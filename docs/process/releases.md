@@ -26,6 +26,7 @@ Before starting, ask these in one message, each with its default, and take "go" 
 5. Check out main's commit on its own for the run, so main can take the notes while it goes on: `git worktree add --detach .claude/worktrees/release-run origin/main`.
 6. In it, `scripts/release.sh <minor|patch|major> --dry-run`, then the same with `--yes`, in the background, its output to a log. It is the longest step of all.
 7. Watch it. A failure or a stall is looked into as [debugging.md](debugging.md) says, never run again to see if it passes. A fix goes through the notes worktree, lands on main, and the run starts again from step 5 with the new commit; tell the owner, since the release is then that commit.
+8. A run that stopped after its checks passed (in the tests of real windows, say), once why is found and needs no change to the code, starts again in the same checkout on the same commit with `--reuse-checks`: `scripts/ci.sh --full`, about 8 minutes, isn't run again when that commit passed it there today and what it left in `build/` is as it left it, and the run says why when it runs them all the same. Everything after the checks runs again: the tests of real windows, the signing, the notarizing and the draft. A run on a new commit checks it in full.
 
 ## 3. Meanwhile: the notes and the guide
 
@@ -41,7 +42,7 @@ What is released is the commit the run checks, so the notes are of that commit's
 
 When the run has made the draft and the notes are on main on GitHub: `scripts/release.sh notes X.Y.Z`.
 It reads the notes from GitHub's main, never from a checkout, so what the release shows is what main has.
-Read the run's record of the tests it ran (`build/logs/release-X.Y.Z-tests.txt`, shown after the tests of real windows): each test bundle's count run and skipped, the tests of real windows', and each test skipped by name. Every gated suite runs in a release (large files, disk images, release-only, real windows), so a skipped test there is looked into before publishing, and the report to the owner says what the record shows. One is skipped on purpose: the frame-time benchmark among the tests of real windows (`FrameTimeGUITests`), as speed is measured on demand only.
+Read the run's record of the tests it ran (`build/logs/release-X.Y.Z-tests.txt`, shown after the tests of real windows): whether the checks ran in this run or were reused from an earlier one, and when, then each test bundle's count run and skipped, the tests of real windows', and each test skipped by name. Every gated suite runs in a release (large files, disk images, release-only, real windows), so a skipped test there is looked into before publishing, and the report to the owner says what the record shows. One is skipped on purpose: the frame-time benchmark among the tests of real windows (`FrameTimeGUITests`), as speed is measured on demand only.
 Then check the draft without opening the app (that would take the screen): its version, its text, the disk image and the ZIP attached, and that the app in the downloaded ZIP (`gh release download vX.Y.Z`) is X.Y.Z (`CFBundleShortVersionString`) and passes Gatekeeper (`spctl --assess --type execute`).
 
 ## 5. Publish

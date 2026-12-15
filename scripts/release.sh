@@ -1,5 +1,5 @@
 #!/bin/bash
-# scripts/release.sh <major|minor|patch|X.Y.Z> [--yes] [--dry-run]   the release's run
+# scripts/release.sh <major|minor|patch|X.Y.Z> [--yes] [--dry-run] [--reuse-checks]   the release's run
 # scripts/release.sh notes X.Y.Z                                     its notes, from main on GitHub, onto its release
 # scripts/release.sh publish X.Y.Z [--yes]                           its draft published, once its notes are on it
 # scripts/release.sh cask X.Y.Z                                      the Homebrew cask brought to a published release
@@ -27,6 +27,12 @@
 # mdemirhan/homebrew-tap gets the version and the disk image's SHA-256 as GitHub has it, so brew upgrade finds it.
 #
 # --dry-run stops after saying what it would release. --yes skips the question before the release starts.
+#
+# --reuse-checks starts again a run that stopped after its checks passed (in the tests of real windows, say), on the
+# same commit: scripts/ci.sh --full isn't run again when build/logs/release-checks.txt, which a run writes once it
+# passes, names this commit and today's fuzz seed, and what it left in build/ is as it left it. Otherwise it says why and
+# runs the checks. The tests of real windows, the signing, the notarizing and the draft are never skipped, and the
+# record of the tests run says the checks were reused, from which run.
 set -Eeuo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -43,12 +49,17 @@ APP_BUNDLE="${OUT_DIR}/Browsey.app"
 # The guide's and the README's Download buttons go to releases/latest/download/Browsey-arm64.dmg, which GitHub
 # sends to the newest release's asset of that name: keep the name.
 SHARE_FILES=("${OUT_DIR}/Browsey-arm64.dmg" "${OUT_DIR}/Browsey-arm64.zip")
-USAGE="Usage: scripts/release.sh <major|minor|patch|X.Y.Z> [--yes] [--dry-run]
+USAGE="Usage: scripts/release.sh <major|minor|patch|X.Y.Z> [--yes] [--dry-run] [--reuse-checks]
        scripts/release.sh notes X.Y.Z
        scripts/release.sh publish X.Y.Z [--yes]
        scripts/release.sh cask X.Y.Z"
 # The Homebrew tap whose cask a published release updates (tests give a folder of their own).
 HOMEBREW_TAP="${BROWSEY_HOMEBREW_TAP:-https://github.com/mdemirhan/homebrew-tap.git}"
+# What a run's checks left when they passed, for --reuse-checks: the commit, the fuzz seed, when, and a fingerprint of
+# the test bundles' logs and results (the record of the tests run counts them) and the library the tests of real windows
+# run with, both of which scripts/ci.sh writes.
+CHECKS_RECORD="build/logs/release-checks.txt"
+CHECKS_LEFT=(build/logs/bundles build/silent-alerts.dylib)
 # The draft's text until its notes are put on it; "publish" refuses it.
 NOTES_TO_COME="The notes for this release are being written."
 
@@ -107,6 +118,7 @@ ACTION=run
 REQUEST=""
 YES=0
 DRY_RUN=0
+REUSE_CHECKS=0
 if [[ "${1:-}" == notes || "${1:-}" == publish || "${1:-}" == cask ]]; then
     ACTION="$1"
     shift
@@ -115,6 +127,7 @@ while [[ $# -gt 0 ]]; do
     case "$1" in
         --yes) YES=1 ;;
         --dry-run) [[ "${ACTION}" == run ]] || die "${USAGE}"; DRY_RUN=1 ;;
+        --reuse-checks) [[ "${ACTION}" == run ]] || die "${USAGE}"; REUSE_CHECKS=1 ;;
         --*) die "${USAGE}" ;;
         *) [[ -z "${REQUEST}" ]] || die "${USAGE}"; REQUEST="$1" ;;
     esac
@@ -289,6 +302,20 @@ else
     printf 'The notes: docs/releases/%s.md, not in this commit; they go on the draft afterwards.\n' "${VERSION}"
 fi
 
+# The fuzz tests draw many more cases than a commit's check, from a seed of the day: a failure names the seed that makes
+# it again.
+FUZZ_SEED="$(date +%Y%m%d)"
+# With --reuse-checks, when the checks this commit passed here earlier today: empty when they run.
+CHECKS_PASSED=""
+if [[ "${REUSE_CHECKS}" == 1 ]]; then
+    if WHY="$(reusable_checks "${CHECKS_RECORD}" "${CHECKED_COMMIT}" "${FUZZ_SEED}" "$(checks_fingerprint "${CHECKS_LEFT[@]}")")"; then
+        CHECKS_PASSED="${WHY}"
+        printf 'The checks: reused, as this commit passed them here at %s (%s).\n' "${CHECKS_PASSED}" "${CHECKS_RECORD}"
+    else
+        printf 'The checks: run again, as they can'"'"'t be reused: %s\n' "${WHY}"
+    fi
+fi
+
 if [[ "${DRY_RUN}" == 1 ]]; then
     while IFS= read -r problem; do
         [[ -z "${problem}" ]] || echo "Would stop: ${problem}"
@@ -305,13 +332,27 @@ if [[ "${YES}" == 0 ]]; then
     fi
 fi
 
-# The fuzz tests draw many more cases than a commit's check, from a seed of the day: a failure names the seed that makes
-# it again.
-FUZZ_SEED="$(date +%Y%m%d)"
-printf '\nThe fuzz tests start at seed %s (UNDO_FUZZ_SEED, BATCH_RENAME_FUZZ_SEED).\n' "${FUZZ_SEED}"
-run "Clean build with zero warnings, every test including the large-file and release-only ones, format lint, and the release app" \
-    env BROWSEY_LARGE_FILE_TESTS=1 BROWSEY_RELEASE_TESTS=1 UNDO_FUZZ_CASES=1000 UNDO_FUZZ_SEED="${FUZZ_SEED}" \
-    BATCH_RENAME_FUZZ_CASES=4000 BATCH_RENAME_FUZZ_SEED="${FUZZ_SEED}" scripts/ci.sh --full
+CHECKS_TITLE="Clean build with zero warnings, every test including the large-file and release-only ones, format lint, and the release app"
+if [[ -n "${CHECKS_PASSED}" ]]; then
+    printf '\n==> %s\n' "${CHECKS_TITLE}"
+    printf 'Reused: this commit passed them here at %s, at the fuzz seed %s.\n' "${CHECKS_PASSED}" "${FUZZ_SEED}"
+else
+    # Taken away first: checks that fail or are stopped leave no record of an earlier pass behind them.
+    rm -f "${CHECKS_RECORD}"
+    printf '\nThe fuzz tests start at seed %s (UNDO_FUZZ_SEED, BATCH_RENAME_FUZZ_SEED).\n' "${FUZZ_SEED}"
+    run "${CHECKS_TITLE}" \
+        env BROWSEY_LARGE_FILE_TESTS=1 BROWSEY_RELEASE_TESTS=1 UNDO_FUZZ_CASES=1000 UNDO_FUZZ_SEED="${FUZZ_SEED}" \
+        BATCH_RENAME_FUZZ_CASES=4000 BATCH_RENAME_FUZZ_SEED="${FUZZ_SEED}" scripts/ci.sh --full
+    # A run that stops later, on this commit, can start again without them (--reuse-checks).
+    assert_unchanged_since "${CHECKED_COMMIT}" "the checks"
+    mkdir -p build/logs
+    {
+        printf 'commit=%s\n' "${CHECKED_COMMIT}"
+        printf 'seed=%s\n' "${FUZZ_SEED}"
+        printf 'passed=%s\n' "$(date '+%Y-%m-%d %H:%M')"
+        printf 'results=%s\n' "$(checks_fingerprint "${CHECKS_LEFT[@]}")"
+    } >"${CHECKS_RECORD}"
+fi
 
 # The tests that put windows, menus and a disk on screen: the only tests of real windows, so a release runs them.
 GUI_LOG="build/logs/release-gui-tests.log"
@@ -355,6 +396,13 @@ TEST_RECORD="build/logs/release-${VERSION}-tests.txt"
     # The suites only a release runs, each on: with none of their tests skipped below, every one of them ran.
     printf 'Run with: large files, release-only tests, disk images (%s), the tests of real windows.\n' \
         "${BROWSEY_NO_DISK_IMAGES:+off: BROWSEY_NO_DISK_IMAGES is set}${BROWSEY_NO_DISK_IMAGES:-on}"
+    # The bundles' counts below are from the checks, so whether they ran in this run is said.
+    if [[ -n "${CHECKS_PASSED}" ]]; then
+        printf 'The checks (scripts/ci.sh --full, fuzz seed %s): reused from the run that passed them at %s, whose results these are.\n' \
+            "${FUZZ_SEED}" "${CHECKS_PASSED}"
+    else
+        printf 'The checks (scripts/ci.sh --full, fuzz seed %s): run in this run.\n' "${FUZZ_SEED}"
+    fi
     # Each test process the check ran wrote its log and was to write its results beside it: one that wrote none is
     # named, not left out. Results with no log of their own (a test's own child process) are counted with their
     # bundle's.
@@ -441,6 +489,10 @@ DRAFTED=1
 
 URL="$(gh release view "${TAG}" --json url --jq .url || true)"
 printf '\nDraft release %s is ready: %s\n' "${TAG}" "${URL:-see the releases page on GitHub}"
+if [[ -n "${CHECKS_PASSED}" ]]; then
+    printf 'Its checks were reused from the run of this commit that passed them at %s (fuzz seed %s).\n' \
+        "${CHECKS_PASSED}" "${FUZZ_SEED}"
+fi
 if [[ -n "${NOTES_FILE}" ]]; then
     printf 'It has its notes. Publish it with: scripts/release.sh publish %s\n' "${VERSION}"
 else

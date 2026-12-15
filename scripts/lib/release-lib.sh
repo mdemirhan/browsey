@@ -69,3 +69,58 @@ find_unfinished_releases() {
         echo "${latest_tag} is on GitHub without a release, left by a release that stopped after pushing it: make its release on GitHub, or delete the tag (git push origin :${latest_tag}; git tag -d ${latest_tag}) to start over."
     fi
 }
+
+# checks_fingerprint <path>...: one SHA-256 of what the release's checks left at each path (the test bundles' logs and
+# results, the library that keeps the tests of real windows silent), each file with its name, so a record of checks
+# that passed can tell whether they are still what those checks left. A missing path counts as missing.
+checks_fingerprint() {
+    local path file
+    for path in "$@"; do
+        if [[ -d "${path}" ]]; then
+            while IFS= read -r file; do
+                printf '%s %s\n' "${file}" "$(shasum -a 256 <"${file}" | cut -c1-64)"
+            done < <(find "${path}" -type f | LC_ALL=C sort)
+        elif [[ -f "${path}" ]]; then
+            printf '%s %s\n' "${path}" "$(shasum -a 256 <"${path}" | cut -c1-64)"
+        else
+            printf '%s missing\n' "${path}"
+        fi
+    done | shasum -a 256 | cut -c1-64
+}
+
+# reusable_checks <record> <commit> <seed> <fingerprint>: whether the checks a release's record says passed stand for
+# this run's: the same commit, the same seed of the day, and what they left in build/ as they left it. Prints when they
+# passed; fails with the reason the checks run again.
+reusable_checks() {
+    local record="$1" commit="$2" seed="$3" fingerprint="$4" key value
+    local passed="" passed_commit="" passed_seed="" passed_results=""
+    if [[ ! -f "${record}" ]]; then
+        echo "no run of the release passed them in this checkout (${record} is missing)."
+        return 1
+    fi
+    while IFS='=' read -r key value; do
+        case "${key}" in
+            commit) passed_commit="${value}" ;;
+            seed) passed_seed="${value}" ;;
+            passed) passed="${value}" ;;
+            results) passed_results="${value}" ;;
+        esac
+    done <"${record}"
+    if [[ -z "${passed_commit}" || -z "${passed_seed}" || -z "${passed}" || -z "${passed_results}" ]]; then
+        echo "${record} isn't a whole record."
+        return 1
+    fi
+    if [[ "${passed_commit}" != "${commit}" ]]; then
+        echo "the checks that passed here were of commit ${passed_commit:0:12}, not this one."
+        return 1
+    fi
+    if [[ "${passed_seed}" != "${seed}" ]]; then
+        echo "they passed at the fuzz seed ${passed_seed}, not today's, ${seed}."
+        return 1
+    fi
+    if [[ "${passed_results}" != "${fingerprint}" ]]; then
+        echo "what they left in build/ changed since they passed (another check ran here, or a file was removed)."
+        return 1
+    fi
+    echo "${passed}"
+}

@@ -56,7 +56,7 @@ A version comes from git: a release is a commit tagged `vX.Y.Z`, and any other b
 To make a release:
 
 ```bash
-scripts/release.sh <major|minor|patch|X.Y.Z> [--yes] [--dry-run]
+scripts/release.sh <major|minor|patch|X.Y.Z> [--yes] [--dry-run] [--reuse-checks]
 scripts/release.sh notes X.Y.Z
 scripts/release.sh publish X.Y.Z [--yes]
 ```
@@ -80,6 +80,7 @@ The checkout needs no branch: `git worktree add --detach <folder> origin/main` m
 How an agent makes a release, step by step, is in [process/releases.md](process/releases.md).
 The first release is asked for by exact version, as there is nothing yet for `major`, `minor` or `patch` to count from.
 `--dry-run` only says what it would release and what would stop it.
+`--reuse-checks` is for a run that stopped after its checks passed, in the tests of real windows say, started again on the same commit in the same checkout: step 1 isn't run again when that commit passed it there today and what it left in `build/` is unchanged. Otherwise the run says why and checks as usual. Steps 2 to 5 always run, and the record of the tests run (`build/logs/release-X.Y.Z-tests.txt`) says the checks were reused, from which run.
 
 The frame times of scrolling are measured on demand, not by a release: `scripts/frame-times.sh` scrolls the List, Icons and Compact List in a real window and shows the numbers against an earlier run's file (`--against <file>`) or the last release measured on the same Mac model.
 Load and power move them, so compare with a run made just before on the same Mac.

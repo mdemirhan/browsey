@@ -667,6 +667,149 @@ import Testing
         }
     }
 
+    // --reuse-checks: a run that stopped after its checks passed starts again without them, on the same commit, and
+    // runs everything after them. A stand-in for scripts/ci.sh counts its runs and leaves test results, as the real one
+    // does; the tests of real windows fail the first time.
+    @Test func aRunThatStoppedAfterItsChecksStartsAgainWithoutThem() throws {
+        try withCheckout { checkout throws in
+            try checkout.passingChecks()
+            let runs = checkout.root.appendingPathComponent("ci-runs")
+            try checkout.stub(
+                "scripts/ci.sh",
+                """
+                echo run >>"\(runs.path)"
+                mkdir -p build/logs/bundles
+                echo "passed" >build/logs/bundles/BrowseyFoundationTests-1.log
+                """)
+            try checkout.git("add", ".")
+            try checkout.commit("a stand-in for the checks that counts its runs")
+            try checkout.git("push", "-q", "origin", "main")
+            let checked = try checkout.git("rev-parse", "HEAD").trimmingCharacters(in: .newlines)
+            func checksRun() throws -> Int {
+                ((try? String(contentsOf: runs, encoding: .utf8)) ?? "").split(separator: "\n").count
+            }
+            let passingSwift = try String(contentsOfFile: checkout.bin + "/swift", encoding: .utf8)
+            try checkout.stub("swift", inBin: true, "exit 1")
+
+            // With no run before it, there is nothing to reuse: the checks run, and their pass is recorded.
+            let first = try checkout.release("0.3.0", "--yes", "--reuse-checks")
+            #expect(!first.succeeded)
+            #expect(first.output.contains("The checks: run again, as they can't be reused: no run of the release"))
+            #expect(first.output.contains("The tests that drive real windows failed."))
+            #expect(try checksRun() == 1)
+            let record = try String(
+                contentsOfFile: checkout.path + "/build/logs/release-checks.txt", encoding: .utf8)
+            #expect(record.hasPrefix("commit=\(checked)\nseed="), "\(record)")
+
+            // Without the option, a run checks again.
+            let again = try checkout.release("0.3.0", "--yes")
+            #expect(!again.succeeded)
+            #expect(!again.output.contains("The checks:"))
+            #expect(try checksRun() == 2)
+
+            // The dry run says they would be reused; the run reuses them and does all the rest.
+            let dryRun = try checkout.release("0.3.0", "--dry-run", "--reuse-checks")
+            #expect(
+                dryRun.output.contains("The checks: reused, as this commit passed them here at "), "\(dryRun.output)")
+            try passingSwift.write(toFile: checkout.bin + "/swift", atomically: true, encoding: .utf8)
+            let reused = try checkout.release("0.3.0", "--yes", "--reuse-checks")
+            #expect(reused.succeeded, "\(reused.output)")
+            #expect(try checksRun() == 2)
+            #expect(reused.output.contains("Reused: this commit passed them here at "))
+            #expect(reused.output.contains("==> The tests that drive real windows"))
+            #expect(reused.output.contains("Its checks were reused from the run of this commit that passed them at "))
+            #expect(try checkout.git("rev-list", "-n", "1", "v0.3.0").trimmingCharacters(in: .newlines) == checked)
+            let tests = try String(
+                contentsOfFile: checkout.path + "/build/logs/release-0.3.0-tests.txt", encoding: .utf8)
+            #expect(tests.contains("The checks (scripts/ci.sh --full, fuzz seed "), "\(tests)")
+            #expect(tests.contains("): reused from the run that passed them at "), "\(tests)")
+        }
+    }
+
+    // The checks are reused only for the commit that passed them, with what they left in build/ as they left it.
+    @Test func checksAreReusedOnlyForTheCommitThatPassedThem() throws {
+        try withCheckout { checkout throws in
+            try checkout.passingChecks()
+            try checkout.stub("swift", inBin: true, "exit 1")
+            let first = try checkout.release("0.3.0", "--yes")
+            #expect(first.output.contains("The tests that drive real windows failed."))
+            #expect(FileManager.default.fileExists(atPath: checkout.path + "/build/logs/release-checks.txt"))
+
+            // Another check run here since leaves other results.
+            let bundles = checkout.path + "/build/logs/bundles"
+            try FileManager.default.createDirectory(atPath: bundles, withIntermediateDirectories: true)
+            try "other".write(toFile: bundles + "/BrowseyFoundationTests-1.log", atomically: true, encoding: .utf8)
+            #expect(
+                try checkout.release("0.3.0", "--dry-run", "--reuse-checks").output.contains(
+                    "what they left in build/ changed since they passed"))
+            try FileManager.default.removeItem(atPath: bundles)
+            #expect(
+                try checkout.release("0.3.0", "--dry-run", "--reuse-checks").output.contains(
+                    "The checks: reused"))
+
+            try checkout.commit("a commit after the checks")
+            try checkout.git("push", "-q", "origin", "main")
+            let moved = try checkout.release("0.3.0", "--dry-run", "--reuse-checks")
+            #expect(moved.output.contains("the checks that passed here were of commit "), "\(moved.output)")
+            #expect(moved.output.contains(", not this one."))
+        }
+    }
+
+    // The record's matching: the commit, the seed of the day, what the checks left, and a record that is whole.
+    @Test func aRecordOfChecksStandsOnlyForTheSameCommitSeedAndResults() throws {
+        try withTemporaryDirectory(prefix: "browsey-checks") { folder throws in
+            let bundles = folder.url.appendingPathComponent("bundles")
+            try FileManager.default.createDirectory(at: bundles, withIntermediateDirectories: true)
+            try "passed".write(to: bundles.appendingPathComponent("a.log"), atomically: true, encoding: .utf8)
+            let library = folder.url.appendingPathComponent("silent-alerts.dylib").path
+            func fingerprint() throws -> String {
+                try Self.call("checks_fingerprint", [bundles.path, library]).output
+                    .trimmingCharacters(in: .newlines)
+            }
+            let left = try fingerprint()
+            #expect(left.count == 64)
+            let record = folder.url.appendingPathComponent("release-checks.txt").path
+            let commit = String(repeating: "c", count: 40)
+            try "commit=\(commit)\nseed=20261214\npassed=2026-12-14 10:32\nresults=\(left)\n".write(
+                toFile: record, atomically: true, encoding: .utf8)
+            func reusable(commit: String = commit, seed: String = "20261214", results: String? = nil) throws
+                -> Outcome
+            {
+                try Self.call("reusable_checks", [record, commit, seed, results ?? (try fingerprint())])
+            }
+
+            let same = try reusable()
+            #expect(same.succeeded)
+            #expect(same.output == "2026-12-14 10:32\n")
+            let otherCommit = try reusable(commit: String(repeating: "d", count: 40))
+            #expect(!otherCommit.succeeded)
+            #expect(otherCommit.output.contains("were of commit cccccccccccc, not this one."))
+            let otherDay = try reusable(seed: "20261215")
+            #expect(!otherDay.succeeded)
+            #expect(otherDay.output.contains("at the fuzz seed 20261214, not today's, 20261215."))
+
+            // A file of results changed, added or gone, or the library made since, changes the fingerprint.
+            try "failed".write(to: bundles.appendingPathComponent("a.log"), atomically: true, encoding: .utf8)
+            #expect(!(try reusable().succeeded))
+            try "passed".write(to: bundles.appendingPathComponent("a.log"), atomically: true, encoding: .utf8)
+            #expect(try reusable().succeeded)
+            try "more".write(to: bundles.appendingPathComponent("b.xml"), atomically: true, encoding: .utf8)
+            #expect(try reusable().output.contains("what they left in build/ changed since they passed"))
+            try FileManager.default.removeItem(at: bundles.appendingPathComponent("b.xml"))
+            try "lib".write(toFile: library, atomically: true, encoding: .utf8)
+            #expect(!(try reusable().succeeded))
+            try FileManager.default.removeItem(atPath: library)
+            #expect(try fingerprint() == left)
+
+            try "commit=\(commit)\nseed=20261214\n".write(toFile: record, atomically: true, encoding: .utf8)
+            #expect(try reusable().output.contains("isn't a whole record"))
+            try FileManager.default.removeItem(atPath: record)
+            let none = try reusable()
+            #expect(!none.succeeded)
+            #expect(none.output.contains("no run of the release passed them in this checkout"))
+        }
+    }
+
     // The disk image tests are part of a release's check.
     @Test func aReleaseRefusesToSkipTheDiskImageTests() throws {
         try withCheckout { checkout throws in
@@ -809,6 +952,8 @@ import Testing
             #expect(try checkout.release("notes").output.contains("Usage: scripts/release.sh"))
             #expect(try checkout.release("notes", "minor").output.contains("Usage: scripts/release.sh"))
             #expect(try checkout.release("publish", "0.1.0", "--dry-run").output.contains("Usage: scripts/release.sh"))
+            #expect(
+                try checkout.release("publish", "0.1.0", "--reuse-checks").output.contains("Usage: scripts/release.sh"))
             #expect(try checkout.release("cask", "minor").output.contains("Usage: scripts/release.sh"))
             #expect(try checkout.release("soon", "--dry-run").output.contains("not major, minor, patch"))
         }
