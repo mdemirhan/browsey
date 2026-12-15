@@ -21,6 +21,10 @@ final class FolderSizeService {
         func stored() {
             for window in windows.values { window.value?.sizesStored() }
         }
+
+        func forgotten(_ paths: [String]) {
+            for window in windows.values { window.value?.sizesForgotten(paths) }
+        }
     }
 
     private let router = Router()
@@ -35,6 +39,9 @@ final class FolderSizeService {
             },
             onStored: {
                 MainActor.assumeIsolated { router.stored() }
+            },
+            onForgotten: { paths in
+                MainActor.assumeIsolated { router.forgotten(paths) }
             })
         jobs.onActivityChanged = { ActivityCenter.shared.sizesChanged() }
     }

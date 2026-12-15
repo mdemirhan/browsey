@@ -82,6 +82,44 @@ private func runServicePaste(
 private let keepBoth = CopyPastePolicy(file: .keepBoth, directory: .merge, mismatch: .skip)
 
 struct WriteServiceRuntimeTests {
+    // A paste says whether it put items in a folder already there, which the folder sizes forget whole.
+    @Test func saysWhetherItMergedAFolderIntoOneAlreadyThere() async throws {
+        let fileSystem = MockWriteServiceFileSystem([
+            ("/source/d", .directory()), ("/source/d/x.txt", .file(size: 1)), ("/source/e", .directory()),
+            ("/target", .directory()), ("/target/d", .directory()),
+        ])
+        let merged = try await runServicePaste(
+            fileSystem, sources: ["/source/d"], into: "/target", policy: keepBoth,
+            answer: { _ in Answer(action: .merge) })
+        #expect(merged.result?.merged == true)
+        let placed = try await runServicePaste(
+            fileSystem, sources: ["/source/e"], into: "/target", policy: keepBoth,
+            answer: { _ in Answer(action: .skip) })
+        #expect(placed.result?.merged == false)
+    }
+
+    // A Replace names the item it took away under the name the disk holds it by too, where that differs from the
+    // pasted item's (another case, on a disk that doesn't tell case apart): what was kept by that name is let go.
+    @Test func aReplaceNamesWhatItTookAwayAsTheDiskHeldIt() async throws {
+        let directory = try TemporaryDirectory(prefix: "replace-held-name")
+        defer { directory.remove() }
+        let root = directory.path
+        try FileManager.default.createDirectory(atPath: "\(root)/dst/Photos", withIntermediateDirectories: true)
+        // Only a disk that doesn't tell case apart finds "photos" as "Photos".
+        guard FileManager.default.fileExists(atPath: "\(root)/dst/photos") else { return }
+        let fileSystem = MockWriteServiceFileSystem([
+            ("\(root)/src", .directory()), ("\(root)/src/photos", .directory()),
+            ("\(root)/src/photos/a.txt", .file(size: 1)), ("\(root)/dst", .directory()),
+            ("\(root)/dst/photos", .directory()),
+        ])
+        fileSystem.enableTrash()
+        let run = try await runServicePaste(
+            fileSystem, sources: ["\(root)/src/photos"], into: "\(root)/dst",
+            policy: CopyPastePolicy(file: .overwrite, directory: .overwrite, mismatch: .skip))
+
+        #expect(run.result?.replacedPaths == ["\(root)/dst/photos", "\(root)/dst/Photos"])
+    }
+
     @Test func appliesAStandingAnswerOnlyToConflictsOfTheSameKind() async throws {
         let fileSystem = MockWriteServiceFileSystem([
             ("/source/a.txt", .file(size: 1)), ("/source/b.txt", .file(size: 2)), ("/source/c.txt", .file(size: 3)),

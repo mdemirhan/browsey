@@ -183,13 +183,20 @@ How folders are measured, as planned and built, is in [records/folder-sizes.md](
   Only Stop, closing the window or quitting end it early.
   A write by the app under it lets it finish;
   the folders that hold the change are given their size but not kept, and are measured again when next asked for.
-  Asking again for a folder being measured or waiting, Recalculate included, joins that measurement, whose answer is as fresh as a new one's.
+  Asking again for a folder being measured or waiting, Recalculate included, joins that measurement, whose answer is as fresh as a new one's;
+  only an automatic one that is taking sizes stored inside (below) is stopped instead, and the folder walked whole.
   At most 10 asked requests wait for the whole app, a run of several folders counting as one;
   past that the oldest waiting one is dropped, never the one running, so a burst of requests doesn't keep the Mac walking long after they stopped mattering.
 - **Calculate Size measures again, one folder or several**, though it walks a large selection again.
-  A folder being measured or waiting is left to finish.
-  The Info panel's Calculate, shown only while a size is missing, measures only what is missing;
+  A folder being measured or waiting is left to finish, but for the one the window measures by itself, which is asked for first in the same run, its walk becoming a walk of everything.
+  The Info panel's Calculate, shown only while a size is missing, measures only what is missing, walking it whole;
   its refresh button measures all again.
+- **A size asked for walks the whole folder; one the app measures by itself takes the sizes stored inside it** (decisions.md).
+  Going down from the folder, a sub-folder whose size is stored, measured on the same disk, is counted with that size and not walked; so after a write in `~/Documents/Work`, going back to `~` lists `~`, `~/Documents` and `~/Documents/Work` and walks what the write made, rather than the whole home folder.
+  A size asked for (Calculate Size, the refresh buttons, Calculate where a size is missing) gives the walk nothing to take: it walks everything, is never answered by a walk that took stored sizes, and stops one of the same folder that is under way.
+  A walk that took stored sizes answers only the measurements the app makes by itself, and, once it ends whole, what it took joins its measurement, so a delete under it is still taken off the folders above.
+  An automatic walk that gave way takes what it stored before it stopped.
+  A measurement that forgets the folders above it (it couldn't give them the difference) has every window ask for them again, so none goes on showing a size the store no longer has.
 - **The status bar measures folders only when asked, from the size's place.**
   Where a size isn't known, "Calculate size" in the accent stands where the size will be ("17 items · Calculate size"), so the line is no wider than once it is measured: it measures what is missing, the folder on screen with nothing selected, else the selected folders.
   A size with a measured folder in it has a small grey refresh button after it ("Calculate Size Again"), which measures them all again.
@@ -221,6 +228,15 @@ How folders are measured, as planned and built, is in [records/folder-sizes.md](
   A size let go leaves the folders inside a measured one without sizes until it is measured again, so none goes on a warning, and no count or age lets one go, though a measurement of the home folder keeps hundreds of thousands.
 - **Folder sizes changed outside the app stay as they were measured** until measured again;
   the app's own writes still adjust or forget them.
+  An automatic measurement walks only what has no size stored, so it doesn't catch such a change elsewhere: asking for the size does.
+- **The app's own writes forget only the folder sizes they changed.**
+  A delete takes the item off the folders above where their measurement is known to have counted it, and forgets them otherwise.
+  A paste, Duplicate, Copy To, Move To, Extract, Compress, Convert Images, Make Alias or Make Symbolic Link, or a batch rename in one folder, with no item failed or stopped and no folder merged into one already there, forgets what it placed or renamed and the folders holding it, not the sizes of what was already in the folder it wrote in;
+  a copy keeps its originals' sizes, and an item skipped for a conflict changed nothing.
+  A merge (Merge, Add Missing, Replace if Newer of a folder), or a write with an item failed or stopped, forgets the folder written into whole: a merge into `Photos` by the name `photos` on a disk that doesn't tell case apart says `photos`, and the size stored as `Photos` would stay.
+  A rename within one folder forgets the sizes at its old and new name but keeps the folders above, whose totals it doesn't change; what a walk stored of them while it ran is forgotten, as it may have missed the item between its two names.
+  A tag, Locked or Hidden forgets no size, except a tag on a disk that keeps it in a "._" file beside the item (FAT, exFAT, most shares), whose size a folder counts;
+  a change of the read and write settings forgets, as a folder may become readable or not.
 - **A folder size waiting for another says "Waiting…"**, apart from one being measured, so a long wait doesn't look like a slow walk.
   In the Activity list a Calculate Size on several folders is one row, counting those done, with one Stop.
 - **While the Activity list is open no row changes place.**

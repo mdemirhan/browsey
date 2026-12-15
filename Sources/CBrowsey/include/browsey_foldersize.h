@@ -2,6 +2,7 @@
 #ifndef BROWSEY_FOLDERSIZE_H
 #define BROWSEY_FOLDERSIZE_H
 
+#include <stddef.h>
 #include <stdint.h>
 
 /// Why a folder's totals leave something out (bits of `partial`; 0 when they are complete): something inside
@@ -75,6 +76,22 @@ void browsey_finished_folders_free(browsey_finished_folder *head);
 int64_t browsey_folder_walk_dev(const browsey_folder_walk *walk);
 
 browsey_folder_walk_result browsey_folder_walk_get_result(const browsey_folder_walk *walk);
+
+/// A folder whose size is known already, by its path as the disk holds its name: a walk given it counts it with that
+/// size instead of walking it (`browsey_folder_walk_set_known`).
+typedef struct {
+    const char *path;
+    browsey_folder_stats stats;
+    /// The disk it was measured on: a walk takes only sizes of the disk it walks.
+    int64_t dev;
+} browsey_known_folder;
+
+/// Gives the walk the sizes it takes instead of walking those folders, copied. Before the run. Returns 0, or ENOMEM.
+int browsey_folder_walk_set_known(browsey_folder_walk *walk, const browsey_known_folder *known, size_t count);
+
+/// Whether the walk took known folder `index` (as given to `browsey_folder_walk_set_known`) instead of walking it. Once
+/// the run has returned.
+int browsey_folder_walk_known_used(const browsey_folder_walk *walk, size_t index);
 
 /// Frees the walk and what it still holds. Not while it runs.
 void browsey_folder_walk_destroy(browsey_folder_walk *walk);

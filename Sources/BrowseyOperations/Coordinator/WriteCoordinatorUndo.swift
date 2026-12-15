@@ -272,7 +272,18 @@ extension WriteCoordinator {
         operation.emit(
             operation.progress(
                 status, completedItemCount: run.completedItemCount, totalItemCount: totalItemCount, result: result),
-            removedItems: run.removedItems)
+            removedItems: run.removedItems, changedWhole: Self.foldersHoldingMerges(units))
+    }
+
+    /// The folders holding each folder a merge in `units` put items into. A merge's paths are spelled as the items
+    /// pasted were, and the folder merged into may be stored under another spelling (`photos` into `Photos`, on a disk
+    /// that doesn't tell case apart): undone or done again, its folder sizes are forgotten whole, as a paste that
+    /// merged forgets the folder it pasted into.
+    nonisolated static func foldersHoldingMerges(_ units: [UndoUnit]) -> [String] {
+        units.flatMap(\.steps).flatMap { step -> [String] in
+            guard case .merged(let merged) = step else { return [] }
+            return [NodePath.dirname(merged.to)] + foldersHoldingMerges(merged.units)
+        }
     }
 
     /// `undoOvertaken`: why an Undo (or Redo) was refused when another operation changed the history while it looked at

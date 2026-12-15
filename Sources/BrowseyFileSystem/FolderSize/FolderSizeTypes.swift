@@ -173,6 +173,20 @@ public struct FinishedFolders: Equatable, Sendable {
     }
 }
 
+/// A folder whose size is stored, which a walk counts with that size instead of walking it: its path as the disk
+/// holds its name, its totals, and the disk it was measured on (a walk takes only its own disk's).
+public struct KnownFolderSize: Equatable, Sendable {
+    public var path: String
+    public var totals: FolderTotals
+    public var dev: Int64
+
+    public init(path: String, totals: FolderTotals, dev: Int64) {
+        self.path = path
+        self.totals = totals
+        self.dev = dev
+    }
+}
+
 /// What a walk ends with: the root's totals, the disk, and the folders finished and not taken yet.
 public struct FolderSizeResult: Equatable, Sendable {
     public var total: Int64
@@ -183,10 +197,12 @@ public struct FolderSizeResult: Equatable, Sendable {
     public var dirs: [FinishedFolders.Folder]
     /// What the walk left out of the folder.
     public var partial: FolderSizePartial
+    /// The known sizes (`KnownFolderSize`) the walk counted instead of walking those folders.
+    public var taken: [String]
 
     public init(
         total: Int64, diskTotal: Int64, fileCount: Int, folderCount: Int, dev: Int64? = nil,
-        dirs: [FinishedFolders.Folder] = [], partial: FolderSizePartial = []
+        dirs: [FinishedFolders.Folder] = [], partial: FolderSizePartial = [], taken: [String] = []
     ) {
         self.total = total
         self.diskTotal = diskTotal
@@ -195,6 +211,7 @@ public struct FolderSizeResult: Equatable, Sendable {
         self.dev = dev
         self.dirs = dirs
         self.partial = partial
+        self.taken = taken
     }
 }
 

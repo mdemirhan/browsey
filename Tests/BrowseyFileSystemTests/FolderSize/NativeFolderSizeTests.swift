@@ -36,12 +36,16 @@ struct MeasuredWalk {
     }
 }
 
+/// A walk of `path`, counting the folders of `known` met with their known sizes.
 @MainActor
 func measure(
-    _ native: NativeFolderSize = NativeFolderSize(), _ path: String, background: Bool = false
+    _ native: NativeFolderSize = NativeFolderSize(), _ path: String, background: Bool = false,
+    known: [KnownFolderSize] = []
 ) async throws -> MeasuredWalk {
     var batches: [FinishedFolders] = []
-    let result = try await native.getFolderSize(path, background: background) { batches.append($0) }.value
+    let result = try await native.getFolderSize(path, background: background, known: known) {
+        batches.append($0)
+    }.value
     return MeasuredWalk(result: result, batches: batches)
 }
 

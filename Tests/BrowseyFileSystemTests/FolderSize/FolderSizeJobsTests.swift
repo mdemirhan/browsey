@@ -35,14 +35,18 @@ private final class MockNative: FolderSizeNative {
     }
 
     var calls: [(path: String, background: Bool)] = []
+    /// The known sizes each walk was given, in the order of `calls`.
+    var knownGiven: [[KnownFolderSize]] = []
     var cancelCount = 0
     private var gate: Gate?
     private var finishedActive: (@MainActor (FinishedFolders) -> Void)?
 
     func getFolderSize(
-        _ path: String, background: Bool, onFinished: @escaping @MainActor (FinishedFolders) -> Void
+        _ path: String, background: Bool, known: [KnownFolderSize],
+        onFinished: @escaping @MainActor (FinishedFolders) -> Void
     ) -> Task<FolderSizeResult, any Error> {
         calls.append((path, background))
+        knownGiven.append(known)
         if gate != nil {
             Issue.record("a folder size walk of \(path) started while another was under way")
         }
@@ -115,11 +119,13 @@ private func settle() async {
 @MainActor @Suite(.serialized) struct FolderSizeJobsTests {
     private func make(
         _ native: MockNative, homePath: String = NSHomeDirectory(), onSettled: ((Int?, String) -> Void)? = nil,
-        onStored: (() -> Void)? = nil, pressure: MemoryPressure = MemoryPressure()
+        onStored: (() -> Void)? = nil, onForgotten: (([String]) -> Void)? = nil,
+        pressure: MemoryPressure = MemoryPressure()
     ) -> FolderSizeJobs {
         // A pressure of the test's own, which only it tells: the Mac's memory doesn't reach these tests.
         let jobs = FolderSizeJobs(
-            native: native, homePath: homePath, onSettled: onSettled, onStored: onStored, pressure: pressure)
+            native: native, homePath: homePath, onSettled: onSettled, onStored: onStored, onForgotten: onForgotten,
+            pressure: pressure)
         // Ids that can't repeat: the tests that count jobs start hundreds within a millisecond, where two of
         // the app's ids (the millisecond and 24 random bits) are the same about once in 400 runs, and the
         // second job replaces the first.
@@ -131,6 +137,7 @@ private func settle() async {
         return jobs
     }
 
+    @discardableResult
     private func start(
         _ jobs: FolderSizeJobs, _ path: String, owner: Int? = nil, recalculate: Bool = false, automatic: Bool = false
     )
@@ -1372,5 +1379,232 @@ private func settle() async {
         native.resolveActive()
         await settle()
         #expect(jobs.getStatus(jobId: running.jobId).status == .ready)
+    }
+}
+
+// MARK: Measurements the app makes by itself take the sizes stored inside
+
+extension FolderSizeJobsTests {
+    /// `/r` measured whole, with `/r/a`, `/r/b` and `/r/b/c` inside, then a write in `/r/a`: `/r` and `/r/a` forgotten,
+    /// `/r/b` and `/r/b/c` kept.
+    private func measuredThenWrittenIn(_ native: MockNative, _ jobs: FolderSizeJobs) async {
+        start(jobs, "/r")
+        native.resolveActive(
+            result(
+                1000, 2000, 30, 6,
+                dirs: ["/r/a": [100, 200, 3, 0], "/r/b": [800, 1600, 26, 2], "/r/b/c": [500, 1000, 10, 0]]))
+        await settle()
+        FolderSizeWrites.forget(changedPaths: ["/r/a/new.txt"])
+    }
+
+    @Test func anAutomaticMeasurementIsGivenTheSizesStoredInsideAndOneAskedForIsnt() async {
+        let native = MockNative()
+        let jobs = make(native)
+        await measuredThenWrittenIn(native, jobs)
+        #expect(jobs.cachedSize("/r") == nil)
+
+        start(jobs, "/r", owner: 1, automatic: true)
+        // The outermost size stored: `/r/b`, not `/r/b/c` inside it, nor `/r/a`, forgotten.
+        #expect(native.knownGiven.last?.map(\.path) == ["/r/b"])
+        #expect(native.knownGiven.last?.first?.totals.sizeBytes == 800)
+        native.rejectActive(cancelledError)
+        await settle()
+
+        start(jobs, "/r", owner: 2, recalculate: true)
+        #expect(native.knownGiven.last?.isEmpty == true)
+    }
+
+    @Test func aSizeAskedForStopsAWalkTakingStoredSizesAndWalksEverything() async {
+        let native = MockNative()
+        let jobs = make(native)
+        await measuredThenWrittenIn(native, jobs)
+        let automatic = start(jobs, "/r", owner: 1, automatic: true)
+        let cancels = native.cancelCount
+
+        let asked = start(jobs, "/r", owner: 1, recalculate: true)
+        #expect(asked.jobId == automatic.jobId)
+        #expect(native.cancelCount == cancels + 1)
+        native.rejectActive(cancelledError)
+        await settle()
+
+        // The same measurement runs again, asked for: everything walked.
+        #expect(native.calls.last?.path == "/r")
+        #expect(native.calls.last?.background == false)
+        #expect(native.knownGiven.last?.isEmpty == true)
+        native.resolveActive(result(1200, 2400, 31, 6))
+        await settle()
+        #expect(jobs.getStatus(jobId: asked.jobId).status == .ready)
+        #expect(jobs.getStatus(jobId: asked.jobId).sizeBytes == 1200)
+    }
+
+    @Test func aWalkTakingStoredSizesThatEndsAsASizeIsAskedForIsntItsAnswer() async {
+        let native = MockNative()
+        let jobs = make(native)
+        await measuredThenWrittenIn(native, jobs)
+        let automatic = start(jobs, "/r", owner: 1, automatic: true)
+        start(jobs, "/r", owner: 1)
+        let walks = native.calls.count
+
+        // It ended before it heard it was to stop.
+        native.resolveActive(result(1100, 2200, 30, 6, dirs: ["/r/a": [200, 400, 4, 0]]))
+        await settle()
+
+        #expect(jobs.getStatus(jobId: automatic.jobId).status == .running)
+        #expect(native.calls.count == walks + 1)
+        #expect(native.knownGiven.last?.isEmpty == true)
+        // What it finished is kept, as any walk's is.
+        #expect(jobs.cachedSize("/r/a") == 200)
+        native.resolveActive(result(1300, 2600, 32, 6))
+        await settle()
+        #expect(jobs.getStatus(jobId: automatic.jobId).sizeBytes == 1300)
+    }
+
+    @Test func aWalkGivenNoStoredSizesIsJoinedBySizeAskedForWithNoRestart() async {
+        let native = MockNative()
+        let jobs = make(native)
+        let automatic = start(jobs, "/fresh", owner: 1, automatic: true)
+        #expect(native.knownGiven.last?.isEmpty == true)
+        let cancels = native.cancelCount
+
+        let asked = start(jobs, "/fresh", owner: 2)
+        #expect(asked.jobId == automatic.jobId)
+        #expect(native.cancelCount == cancels)
+        native.resolveActive(result(10, 20, 1, 0))
+        await settle()
+        #expect(jobs.getStatus(jobId: asked.jobId).status == .ready)
+        #expect(native.calls.count == 1)
+    }
+
+    @Test func aSizeAskedForWaitingInsideAWalkTakingStoredSizesIsntAnsweredByIt() async {
+        let native = MockNative()
+        let jobs = make(native)
+        jobs.frontOwner = 1
+        await measuredThenWrittenIn(native, jobs)
+        start(jobs, "/r", owner: 1, automatic: true)
+        let asked = start(jobs, "/r/a", owner: 2)
+        let automatic = start(jobs, "/r/a", owner: 3, automatic: true)
+        #expect(asked.jobId == automatic.jobId)
+        let other = start(jobs, "/r/d", owner: 4, automatic: true)
+
+        native.finish(["/r/a": [150, 300, 4, 0], "/r/d": [7, 8, 1, 0]])
+        await settle()
+
+        // The one asked for waits for a walk of its own; the one the app started is answered.
+        #expect(jobs.getStatus(jobId: asked.jobId).status == .queued)
+        #expect(jobs.getStatus(jobId: other.jobId).status == .ready)
+        #expect(jobs.getStatus(jobId: other.jobId).sizeBytes == 7)
+    }
+
+    @Test func afterAWalkTakingStoredSizesADeleteUnderOneIsTakenOffTheTotal() async {
+        let native = MockNative()
+        let jobs = make(native)
+        await measuredThenWrittenIn(native, jobs)
+        start(jobs, "/r", owner: 1, automatic: true)
+        native.resolveActive(
+            FolderSizeResult(
+                total: 1100, diskTotal: 2200, fileCount: 31, folderCount: 6, dev: 16,
+                dirs: folders(["/r/a": [300, 600, 5, 0]]), taken: ["/r/b"]))
+        await settle()
+        #expect(jobs.cachedSize("/r") == 1100)
+
+        FolderSizeWrites.forget(removedItems: [removedFile("/r/b/c/f.txt")])
+
+        #expect(jobs.cachedSize("/r/b/c") == 400)
+        #expect(jobs.cachedSize("/r/b") == 700)
+        #expect(jobs.cachedSize("/r") == 1000)
+    }
+
+    @Test func aStoredSizeTheWalkDidntTakeStaysOnItsOwnMeasurement() async {
+        let native = MockNative()
+        let jobs = make(native)
+        await measuredThenWrittenIn(native, jobs)
+        // `/r` measured again without taking `/r/b`: a delete in `/r/b` can't be taken off it.
+        start(jobs, "/r", owner: 1, automatic: true)
+        native.resolveActive(result(1100, 2200, 31, 6, dirs: ["/r/a": [300, 600, 5, 0]]))
+        await settle()
+
+        FolderSizeWrites.forget(removedItems: [removedFile("/r/b/c/f.txt")])
+
+        #expect(jobs.cachedSize("/r/b") == 700)
+        #expect(jobs.cachedSize("/r") == nil)
+    }
+
+    @Test func aMeasurementThatForgetsTheFoldersAboveItSaysWhich() async {
+        let native = MockNative()
+        var forgotten: [[String]] = []
+        let jobs = make(native, onForgotten: { forgotten.append($0) })
+        start(jobs, "/p")
+        native.resolveActive(result(100, 200, 2, 1, dirs: ["/p/q": [50, 100, 1, 0]]))
+        await settle()
+
+        // A folder not measured with `/p`: what `/p` counted of it isn't known.
+        start(jobs, "/p/new")
+        native.resolveActive(result(10, 20, 1, 0))
+        await settle()
+
+        #expect(forgotten == [["/p"]])
+        #expect(jobs.cachedSize("/p") == nil)
+    }
+
+    @Test func aRenameForgetsTheSizesAtItsTwoNamesNotTheFoldersAbove() async {
+        let native = MockNative()
+        let jobs = make(native)
+        start(jobs, "/r")
+        native.resolveActive(result(1000, 2000, 30, 6, dirs: ["/r/a": [100, 200, 3, 1], "/r/a/x": [40, 80, 1, 0]]))
+        await settle()
+
+        FolderSizeWrites.renamed(from: "/r/a", to: "/r/b")
+
+        #expect(jobs.cachedSize("/r") == 1000)
+        #expect(jobs.cachedSize("/r/a") == nil)
+        #expect(jobs.cachedSize("/r/a/x") == nil)
+    }
+
+    @Test func aRenameForgetsWhatAWalkStoredOfTheFoldersAboveWhileItRan() async {
+        let native = MockNative()
+        let jobs = make(native)
+        FolderSizeWrites.noteWriteStarting()
+        // Measured while the rename ran: it may have missed the folder between its two names.
+        start(jobs, "/q")
+        native.resolveActive(result(500, 1000, 10, 2, dirs: ["/q/s": [50, 100, 1, 0]]))
+        await settle()
+
+        FolderSizeWrites.renamed(from: "/q/a", to: "/q/b")
+        FolderSizeWrites.noteWriteEnded()
+
+        #expect(jobs.cachedSize("/q") == nil)
+        #expect(jobs.cachedSize("/q/s") == 50)
+    }
+
+    // A walk taking stored sizes that ends just as a size is asked for answers a window's automatic measurement,
+    // which starts another of that window's at once: the one asked for, waiting again, makes it give way.
+    @Test func aSizeAskedForWaitingAgainMakesAnAutomaticWalkStartedMeanwhileGiveWay() async {
+        let native = MockNative()
+        var startNext: (() -> Void)?
+        let jobs = make(native, onSettled: { owner, _ in if owner == 2 { startNext?() } })
+        jobs.frontOwner = 1
+        await measuredThenWrittenIn(native, jobs)
+        start(jobs, "/r", owner: 1, automatic: true)
+        start(jobs, "/r/a", owner: 2, automatic: true)
+        startNext = { [jobs] in
+            startNext = nil
+            jobs.start(FolderSizeStartRequest(path: "/o", automatic: true), owner: 2)
+        }
+        let asked = start(jobs, "/r", owner: 1)
+        let cancels = native.cancelCount
+
+        // It ended before it heard it was to stop, and answered window 2's, which starts `/o`.
+        native.resolveActive(result(1100, 2200, 30, 6, dirs: ["/r/a": [200, 400, 4, 0]]))
+        await settle()
+
+        #expect(native.calls.last?.path == "/o")
+        #expect(native.cancelCount == cancels + 1)
+        native.rejectActive(cancelledError)
+        await settle()
+        #expect(native.calls.last?.path == "/r")
+        #expect(native.knownGiven.last?.isEmpty == true)
+        native.resolveActive(result(1300, 2600, 32, 6))
+        await settle()
+        #expect(jobs.getStatus(jobId: asked.jobId).sizeBytes == 1300)
     }
 }

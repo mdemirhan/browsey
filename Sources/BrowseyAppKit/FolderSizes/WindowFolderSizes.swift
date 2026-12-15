@@ -338,6 +338,14 @@ final class WindowFolderSizes {
         if changed { bumpVersion() }
     }
 
+    /// A measurement forgot these folders' sizes (the folders holding it, which it couldn't give the difference): the
+    /// ones this window shows are asked about again, so a size the store no longer has leaves the screen.
+    func sizesForgotten(_ paths: [String]) {
+        let shown = paths.map(DiskPath.init).filter { cache[$0] != nil }
+        guard !shown.isEmpty else { return }
+        queueProbes(shown, .refresh)
+    }
+
     /// Sizes were stored, by any window's measurement: what this window shows without a size, or with one that may
     /// have changed, is asked about again (no walk: the answers are looked up), at most every `storedInterval`, so
     /// a folder another window measured shows here when its size arrives.
@@ -478,7 +486,7 @@ final class WindowFolderSizes {
         if let jobID = pollJobs[path] {
             guard !automatic, askedJobs[path] == nil else { return }
             let joined = backend.start(
-                FolderSizeStartRequest(path: path.string, recalculate: false, automatic: false), owner: owner)
+                FolderSizeStartRequest(path: path.string, recalculate: recalculate, automatic: false), owner: owner)
             guard joined.jobId != jobID else {
                 askedJobs[path] = jobID
                 return
@@ -537,8 +545,9 @@ final class WindowFolderSizes {
     }
 
     /// Several folders, one after another, as one request: each waits for the one before, and says so until its
-    /// turn comes. Folders being calculated, or waiting to be, are left alone: their answer is as fresh as a new
-    /// one's. With `recalculate` false, so are folders whose size is known. A
+    /// turn comes. Folders being calculated asked for, or waiting to be, are left alone: their answer is as fresh as
+    /// a new one's. One the app measures by itself is asked for first, which makes its measurement one asked for (a
+    /// walk of everything). With `recalculate` false, folders whose size is known are left alone too. A
     /// folder stopped part way (Stop, or dropped from the jobs' queue) stops the run; another run doesn't, and
     /// Stop on a folder whose turn hasn't come takes only that one out.
     func calculate(_ paths: [String], recalculate: Bool = false) {
@@ -548,6 +557,10 @@ final class WindowFolderSizes {
         var seen = Set<DiskPath>()
         for path in paths.map(DiskPath.init) where seen.insert(path).inserted {
             switch cache[path]?.entry {
+            case .calculating where pollJobs[path] != nil && askedJobs[path] == nil:
+                // The window's measurement made by itself (there is one at most): first, so it is asked for at once.
+                wanted.insert(path, at: 0)
+                continue
             case .calculating: continue
             case .ready where !recalculate: continue
             default: break

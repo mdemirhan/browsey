@@ -31,10 +31,13 @@ public enum FolderSizeAdjust {
     /// `path` was measured again, `old` its size before (nil when not known) and `new` the size now: each measured
     /// folder holding it takes the difference, when its measurement is known to have counted `old` (the same
     /// measurement all the way down, on the same disk). Anything uncertain is forgotten, and measured again when next
-    /// asked for. A folder on another disk holds it only as a folder, which hasn't changed.
+    /// asked for. A folder on another disk holds it only as a folder, which hasn't changed. Returns the folders
+    /// forgotten.
+    @discardableResult
     public static func adjustForRemeasure(
         _ cache: FolderSizeCache, _ path: String, old: FolderSizeStats?, new: FolderSizeStats
-    ) {
+    ) -> [String] {
+        var forgotten: [String] = []
         for folder in ancestorsOf(path) {
             guard let holder = cache.get(folder) else { continue }
             if let holderDev = holder.dev, let newDev = new.dev, holderDev != newDev { continue }
@@ -42,6 +45,7 @@ public enum FolderSizeAdjust {
                 countedIn(cache, NodePath.dirname(path), folder) == .yes
             else {
                 cache.delete(folder)
+                forgotten.append(folder)
                 continue
             }
             let change = Contribution(
@@ -49,11 +53,13 @@ public enum FolderSizeAdjust {
                 fileCount: new.fileCount - old.fileCount, folderCount: new.folderCount - old.folderCount)
             guard var next = add(holder, change) else {
                 cache.delete(folder)
+                forgotten.append(folder)
                 continue
             }
             next.partial.formUnion(new.partial)
             cache.set(folder, next)
         }
+        return forgotten
     }
 
     private static func adjustForRemoval(_ cache: FolderSizeCache, _ removal: RemovedItem, _ homeTrash: HomeTrash) {

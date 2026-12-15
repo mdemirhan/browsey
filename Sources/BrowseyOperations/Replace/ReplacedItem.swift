@@ -18,11 +18,12 @@ func removeReplacedItem(
         let records = recordsUndo(context, node)
         let id = itemIdOf(dev: current.dev, ino: current.ino)
         let looks = records ? stampWithoutId(StampReader(fileSystem), node.destinationPath, id) : nil
-        // On a disk that ignores case, "X.TXT" replaces "x.txt": an Undo puts the item back under its own name.
-        let replacedPath = records ? pathAsOnDisk(node.destinationPath) : node.destinationPath
+        // On a disk that ignores case, "X.TXT" replaces "x.txt": an Undo puts the item back under its own name, and
+        // what was kept of the item replaced (its folder sizes) is kept under that name too.
+        let replacedPath = pathAsOnDisk(node.destinationPath)
         let trashPath = try fileSystem.trash(node.destinationPath)
         noteChanged(context)
-        context.shared.replacedPaths.append(node.destinationPath)
+        noteReplaced(context, node.destinationPath, heldAs: replacedPath)
         if let trashPath {
             context.shared.trashedPaths.append(trashPath)
             if records {
@@ -95,7 +96,7 @@ func removeReplacedItem(
     markCantUndo(context, .deletedForGood)
     noteChanged(context)
     // Named before deleting: a delete that fails part way has still removed some of it.
-    context.shared.replacedPaths.append(node.destinationPath)
+    noteReplaced(context, node.destinationPath, heldAs: pathAsOnDisk(node.destinationPath))
     try fileSystem.rm(node.destinationPath, recursive: destination.kind == .directory, force: true)
     return .deletedForGood
 }
@@ -177,4 +178,13 @@ private func mountedInsideMessage(_ mountedPath: String, inside folderPath: Stri
         : basenameOf(mountedPath)
     return
         "\u{201C}\(within)\u{201D} is another disk, mounted inside \u{201C}\(folder)\u{201D}, so \u{201C}\(folder)\u{201D} wasn\u{2019}t deleted for good and nothing was replaced. Eject it and try again."
+}
+
+/// The item a Replace takes away, at the path the paste names (`path`) and, where the disk holds its name otherwise
+/// (another case or accent form), at that one too: whatever kept the old item by its name no longer stands for it.
+private func noteReplaced(_ context: ExecutionContext, _ path: String, heldAs held: String) {
+    context.shared.replacedPaths.append(path)
+    if !held.utf8.elementsEqual(path.utf8) {
+        context.shared.replacedPaths.append(held)
+    }
 }

@@ -181,6 +181,49 @@ struct FolderSizeRunsTests {
         #expect(jobs.started == ["/running", "/a", "/c", "/b"])
     }
 
+    // Calculate Size on a selection takes in the folder the window measures by itself, first: it is asked for at once,
+    // which makes that measurement one asked for (a walk of everything), and the run is one, with one Stop.
+    @Test func aSelectionsRunTakesInTheFolderMeasuredByItselfFirst() async {
+        sizes.calculate("/auto", automatic: true)
+        sizes.calculate(["/x", "/auto", "/y"], recalculate: true)
+
+        #expect(jobs.started == ["/auto", "/auto"])
+        #expect(jobs.starts.map(\.automatic) == [true, false])
+        #expect(jobs.starts.last?.recalculate == true)
+        #expect(sizes.activeRuns.count == 1)
+        #expect(sizes.activeRuns.first?.total == 3)
+        #expect(sizes.cachedEntry("/x") == .calculating(jobID: "", waiting: true))
+
+        jobs.finish("/auto")
+        sizes.settled(jobId: OneAtATimeJobs.job("/auto"))
+        #expect(jobs.started == ["/auto", "/auto", "/x"])
+        sizes.cancel(["/x", "/auto", "/y"])
+        #expect(jobs.cancels == [OneAtATimeJobs.job("/x")])
+        #expect(sizes.entry("/y") == .idle)
+    }
+
+    // The refresh button on a folder the window measures by itself asks for a fresh measurement, not the one under way.
+    @Test func refreshingAFolderMeasuredByItselfAsksForAFreshMeasurement() {
+        sizes.calculate("/auto", automatic: true)
+        sizes.recalculate("/auto")
+        #expect(jobs.starts.map(\.automatic) == [true, false])
+        #expect(jobs.starts.last?.recalculate == true)
+    }
+
+    // A size the store forgot leaves the window: it isn't shown as if it were still known.
+    @Test func aSizeTheStoreForgotLeavesTheWindow() async {
+        jobs.known = ["/h": 5, "/h/a": 2]
+        await show("/h", "/h/a")
+        #expect(sizes.cachedEntry("/h") != nil)
+        jobs.known = ["/h/a": 2]
+
+        sizes.sizesForgotten(["/h", "/elsewhere"])
+        await settle()
+
+        #expect(sizes.cachedEntry("/h") == nil)
+        #expect(sizes.cachedEntry("/h/a") != nil)
+    }
+
     // Stop on the selection cancels the one being measured and starts no more.
     @Test func stoppingTheRunCancelsTheRunningFolderAndStartsNoMore() {
         sizes.calculate(["/a", "/b", "/c"])

@@ -144,7 +144,7 @@ final class UndoTest {
     init(
         root: String, trashDir: String, configure: (UndoTestFileSystem) -> Void = { _ in },
         diskHasTrash: (@Sendable (String) throws -> Bool)? = nil,
-        undoCheckWithinMs: Double = WriteCoordinator.undoCheckWithinMs
+        undoCheckWithinMs: Double = WriteCoordinator.undoCheckWithinMs, caches: WriteCaches = WriteCaches()
     ) {
         self.root = root
         self.trashDir = trashDir
@@ -157,7 +157,7 @@ final class UndoTest {
             writeService: StubWriteService(), fileSystem: fileSystem,
             options: WriteCoordinatorOptions(
                 homePath: root, recordUndo: { history.record($0) }, diskHasTrash: diskHasTrash, undoHistory: history,
-                undoCheckWithinMs: undoCheckWithinMs, logError: { log.log($0, $1) }))
+                undoCheckWithinMs: undoCheckWithinMs, caches: caches, logError: { log.log($0, $1) }))
     }
 
     /// Waits for the end of `handle`'s operation, told by the window when it comes. A poll with a 10 s deadline

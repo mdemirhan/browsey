@@ -65,6 +65,61 @@ public enum WriteEffects {
         return outermostPaths(ordered, set: seen).map { String(decoding: $0, as: UTF8.self) }
     }
 
+    /// Whether a write names every item it puts in a folder (`targetPath`, or the paste's folder), so the folder sizes
+    /// need not forget what was already in that folder.
+    private static func namesEveryItem(_ action: WriteOperationAction) -> Bool {
+        switch action {
+        case .paste, .copyTo, .moveTo, .duplicate, .compress, .extract, .convertImages, .makeAlias, .makeSymbolicLink,
+            .batchRename:
+            true
+        case .trash, .deleteImmediately, .rename, .newFolder, .newFolderWithSelection, .pasteAsFile, .newFile,
+            .changePermissions, .changeTags, .undo, .redo:
+            false
+        }
+    }
+
+    /// Whether `item` was copied, its original left as it was: as the item says, else as the write does.
+    private static func wasCopied(_ item: some WrittenItem, _ action: WriteOperationAction, cut: Bool) -> Bool {
+        item.mode.map { $0 == .copy } ?? !movedItems(action, cut: cut)
+    }
+
+    /// What a finished write changed of the folder sizes: as `pathsChangedByWrite`, but a write that names every item
+    /// it put in a folder, with none failed or stopped and no folder merged into one already there, doesn't forget
+    /// the sizes of what was already in that folder (only that folder's own size and those above it, as holding its
+    /// items), an item it copied leaves the sizes of its original as they were, and an item skipped for a conflict
+    /// changed nothing. A merge changes what is inside a folder already there, which may be stored under another
+    /// spelling of its name than the one the write reports; a write cut short may have left behind what it doesn't
+    /// name: those forget the folder written into, whole. `cut`: a paste of what was cut.
+    public static func pathsChangedForFolderSizes(
+        action: WriteOperationAction, cut: Bool = false, targetPath: String?, items: [some WrittenItem],
+        trashedPaths: [String], replacedPaths: [String] = [], merged: Bool = false
+    ) -> [String] {
+        let whole = !items.contains { $0.status == .failed || $0.status == .cancelled }
+        guard namesEveryItem(action), whole, !merged else {
+            return pathsChangedByWrite(
+                targetPath: targetPath, items: items.map { ($0.sourcePath, $0.destinationPath) },
+                trashedPaths: trashedPaths + replacedPaths)
+        }
+        return pathsChangedByWrite(
+            items: items.filter { $0.status != .skipped }.map { item in
+                (wasCopied(item, action, cut: cut) ? nil : item.sourcePath, item.destinationPath)
+            },
+            trashedPaths: trashedPaths + replacedPaths)
+    }
+
+    /// The old and new path of a rename of one item within its folder, which changes no folder's total above it;
+    /// nil for any other write.
+    public static func renameWithinOneFolder(action: WriteOperationAction, items: [some WrittenItem]) -> (
+        from: String, to: String
+    )? {
+        guard action == .rename, items.count == 1, let item = items.first, item.status == .completed,
+            let from = item.sourcePath, let to = item.destinationPath, !from.isEmpty, !to.isEmpty,
+            !from.utf8.elementsEqual(to.utf8),
+            NodePath.dirname(from).utf8.elementsEqual(NodePath.dirname(to).utf8)
+        else { return nil }
+        return (from, to)
+    }
+
     /// The paths not inside another of them. Each folder holding one is looked at once, so the files of
     /// one folder stop at the folder.
     private static func outermostPaths(_ ordered: [Bytes], set paths: Set<Bytes>) -> [Bytes] {

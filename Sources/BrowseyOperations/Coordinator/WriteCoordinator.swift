@@ -291,6 +291,11 @@ public final class WriteCoordinator {
         options.caches.forget(changedPaths, removedItems)
     }
 
+    /// A write that changed no folder's size (a tag, Locked): the listings are forgotten, and no size.
+    func forgetListings(changed paths: [String]) {
+        options.caches.forgetListings(paths)
+    }
+
     /// `recordFinishedWrite`: the Undo history is told what an operation did.
     func recordFinishedWrite(_ finished: FinishedWrite) {
         options.recordUndo?(finished)
@@ -349,13 +354,19 @@ public final class WriteCoordinator {
         if event.status.isTerminal {
             copyPasteRequests[operationId] = nil
             copyPasteModes[operationId] = nil
-            // Folder listings read before the operation finished may show the old contents.
+            // Folder listings read before the operation finished may show the old contents (they are all let go),
+            // and the folder sizes of what it changed.
             let changed =
                 event.result.map { result in
-                    WriteEffects.pathsChangedByWrite(
-                        destinationDirectoryPath: result.destinationDirectoryPath,
-                        items: result.items.map { ($0.sourcePath, $0.destinationPath) },
-                        trashedPaths: result.trashedPaths ?? [])
+                    WriteEffects.pathsChangedForFolderSizes(
+                        action: action, cut: result.mode == .cut, targetPath: result.destinationDirectoryPath,
+                        items: result.items.map { item in
+                            WriteEffectItem(
+                                sourcePath: item.sourcePath, destinationPath: item.destinationPath,
+                                status: item.status, mode: item.mode)
+                        },
+                        trashedPaths: result.trashedPaths ?? [], replacedPaths: result.replacedPaths ?? [],
+                        merged: result.merged)
                 } ?? []
             forgetCachedResponses(changed)
             options.caches.writeEnded()

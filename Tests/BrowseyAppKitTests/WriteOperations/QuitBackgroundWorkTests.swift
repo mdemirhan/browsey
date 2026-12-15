@@ -57,7 +57,8 @@ private final class HeldFolderSize: FolderSizeNative {
     private var gate: Gate?
 
     func getFolderSize(
-        _ path: String, background: Bool, onFinished: @escaping @MainActor (FinishedFolders) -> Void
+        _ path: String, background: Bool, known: [KnownFolderSize],
+        onFinished: @escaping @MainActor (FinishedFolders) -> Void
     ) -> Task<FolderSizeResult, any Error> {
         walked.append(path)
         let gate = Gate()

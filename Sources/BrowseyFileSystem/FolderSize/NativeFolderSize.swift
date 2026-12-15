@@ -7,13 +7,24 @@ import os
 public protocol FolderSizeNative: AnyObject {
     /// Starts measuring `path` now, and returns what the measurement ends with. `onFinished` is handed the
     /// folders inside it measured so far, as they finish (and, when the walk is stopped or fails, those it
-    /// finished before, ahead of the error). A `background` walk runs at a lower priority.
+    /// finished before, ahead of the error). A `background` walk runs at a lower priority. A folder of `known` met
+    /// inside it is counted with its known size instead of walked; the result says which were (`taken`).
     func getFolderSize(
-        _ path: String, background: Bool, onFinished: @escaping @MainActor (FinishedFolders) -> Void
+        _ path: String, background: Bool, known: [KnownFolderSize],
+        onFinished: @escaping @MainActor (FinishedFolders) -> Void
     ) -> Task<FolderSizeResult, any Error>
 
     /// Stops the walk under way.
     func cancelFolderSize()
+}
+
+extension FolderSizeNative {
+    /// A walk of everything in `path`.
+    func getFolderSize(
+        _ path: String, background: Bool, onFinished: @escaping @MainActor (FinishedFolders) -> Void
+    ) -> Task<FolderSizeResult, any Error> {
+        getFolderSize(path, background: background, known: [], onFinished: onFinished)
+    }
 }
 
 /// The folder size walker: one walk at a time. The folder size jobs start the next walk only once the last has
@@ -26,10 +37,11 @@ public final class NativeFolderSize: FolderSizeNative {
     public init() {}
 
     public func getFolderSize(
-        _ path: String, background: Bool, onFinished: @escaping @MainActor (FinishedFolders) -> Void
+        _ path: String, background: Bool, known: [KnownFolderSize],
+        onFinished: @escaping @MainActor (FinishedFolders) -> Void
     ) -> Task<FolderSizeResult, any Error> {
         assert(active == nil, "a folder size walk started while another was under way")
-        guard let walk = FolderWalk(path: path, background: background) else {
+        guard let walk = FolderWalk(path: path, background: background, known: known) else {
             return Task { throw Self.error(ENOMEM, "folder size", path) }
         }
         active = walk
@@ -104,10 +116,33 @@ private final class FolderWalkHandle: @unchecked Sendable {
     let walk: OpaquePointer
     private let notifier: Unmanaged<FolderWalkNotifier>
 
-    init?(path: String, background: Bool, continuation: AsyncStream<Void>.Continuation) {
+    init?(
+        path: String, background: Bool, known: [KnownFolderSize], continuation: AsyncStream<Void>.Continuation
+    ) {
         let notifier = Unmanaged.passRetained(FolderWalkNotifier(continuation))
         let created = browsey_folder_walk_create(path, background ? 1 : 0, notifyFolderWalk, notifier.toOpaque())
         guard let created else {
+            notifier.release()
+            return nil
+        }
+        // The walk keeps copies of the paths: these live only for the call.
+        let paths = known.map { strdup($0.path) }
+        defer {
+            for path in paths { free(path) }
+        }
+        let table = zip(known, paths).map { size, path in
+            browsey_known_folder(
+                path: UnsafePointer(path),
+                stats: browsey_folder_stats(
+                    size_bytes: size.totals.sizeBytes, disk_bytes: size.totals.diskBytes,
+                    file_count: Int64(size.totals.fileCount), folder_count: Int64(size.totals.folderCount),
+                    partial: size.totals.partial.rawValue),
+                dev: size.dev)
+        }
+        guard !paths.contains(nil),
+            table.withUnsafeBufferPointer({ browsey_folder_walk_set_known(created, $0.baseAddress, $0.count) == 0 })
+        else {
+            browsey_folder_walk_destroy(created)
             notifier.release()
             return nil
         }
@@ -141,16 +176,21 @@ private final class FolderWalk {
     private let handle: FolderWalkHandle
     private let path: String
     private let background: Bool
+    private let known: [KnownFolderSize]
     private let signals: AsyncStream<Void>
     private let signalContinuation: AsyncStream<Void>.Continuation
 
-    init?(path: String, background: Bool) {
+    init?(path: String, background: Bool, known: [KnownFolderSize]) {
         self.path = path
         self.background = background
+        self.known = known
         let (signals, continuation) = AsyncStream.makeStream(of: Void.self, bufferingPolicy: .bufferingNewest(1))
         self.signals = signals
         signalContinuation = continuation
-        guard let handle = FolderWalkHandle(path: path, background: background, continuation: continuation) else {
+        guard
+            let handle = FolderWalkHandle(
+                path: path, background: background, known: known, continuation: continuation)
+        else {
             return nil
         }
         self.handle = handle
@@ -232,9 +272,10 @@ private final class FolderWalk {
             error.rootChanged = result.root_changed != 0
             throw error
         }
+        let taken = known.indices.filter { browsey_folder_walk_known_used(walk, $0) != 0 }.map { known[$0].path }
         return FolderSizeResult(
             total: result.size_bytes, diskTotal: result.disk_bytes, fileCount: Int(result.file_count),
             folderCount: Int(result.folder_count), dev: dev, dirs: leftover,
-            partial: FolderSizePartial(rawValue: result.partial))
+            partial: FolderSizePartial(rawValue: result.partial), taken: taken)
     }
 }

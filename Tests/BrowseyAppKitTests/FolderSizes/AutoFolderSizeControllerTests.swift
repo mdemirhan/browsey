@@ -225,19 +225,20 @@ struct AutoFolderSizeControllerTests {
         #expect(jobs.starts.map(\.automatic) == [false, true])
     }
 
-    // Calculate Size on the rest of the selection, then Stop on it: the folder it measures itself goes on, and the
-    // stopped ones aren't started by itself once that one ends.
+    // Calculate Size on the selection, then Stop on the rest of it: the folder it measures itself is asked for first
+    // and goes on, and the stopped ones aren't started, by the run or by itself, once that one ends.
     @Test func foldersAskedForAndStoppedAreNotStartedByItself() {
         auto.setPaths(["/Users/demo/a", "/Users/demo/b", "/Users/demo/c"])
         wait()
-        jobs.nextStart = FolderSizeStartResponse(jobId: "job-2", status: .queued)
+        jobs.nextStart = FolderSizeStartResponse(jobId: "job-1", status: .running)
         sizes.calculate(["/Users/demo/a", "/Users/demo/b", "/Users/demo/c"], recalculate: true)
+        #expect(jobs.starts.map(\.automatic) == [true, false])
         sizes.cancel(["/Users/demo/b", "/Users/demo/c"])
         timers.advance(WindowFolderSizes.repaintInterval)
-        #expect(jobs.cancels == ["job-2"])
+        #expect(jobs.cancels.isEmpty)
         jobs.nextStart = FolderSizeStartResponse(jobId: "job-3", status: .running)
         finish("job-1", "/Users/demo/a")
-        #expect(jobs.starts.filter(\.automatic).map(\.path) == ["/Users/demo/a"])
+        #expect(jobs.starts.map(\.path) == ["/Users/demo/a", "/Users/demo/a"])
     }
 
     // A measurement the jobs say was stopped (Stop in the Activity list) ends the rest too.

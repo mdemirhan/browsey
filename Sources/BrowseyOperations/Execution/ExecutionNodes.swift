@@ -280,6 +280,9 @@ func executeDirectoryNode(_ context: ExecutionContext, _ currentNode: ResolvedCo
         context.shared.completedItemCount += 1
         emitProgress(context, .running, currentNode, nil)
     }
+    if currentNode.action == .merge {
+        context.shared.merged = true
+    }
     // A folder merged into one already there: each of its items is undone on its own, as one step of the folder.
     let recordsItems = currentNode.action == .merge && recordsUndo(context, currentNode)
     let mergedFrom = recordsItems ? ownSourcePath(context, currentNode) : currentNode.node.sourcePath

@@ -168,6 +168,8 @@ final class ExecutionShared {
     /// Where the items a Replace moved out of the way went in the Trash, which they changed.
     var trashedPaths: [String] = []
     var replacedPaths: [String] = []
+    /// Whether a folder was merged into one already there.
+    var merged = false
     /// The files and links a move to another disk copied under a hidden name, by the path of their original:
     /// each original is removed only once its copy is checked (see removeMovedSources).
     var copiedForMove: [NameKeys.Exact: CopiedItem] = [:]

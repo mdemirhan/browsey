@@ -124,6 +124,7 @@ func executeCopyPasteFromAnalysisHere(_ run: CopyPasteRun) {
             ?? (cancelled ? cancelledMessage : firstFailure(itemResults)))
     result.trashedPaths = shared.trashedPaths.isEmpty ? nil : shared.trashedPaths
     result.replacedPaths = shared.replacedPaths.isEmpty ? nil : shared.replacedPaths
+    result.merged = shared.merged
     result.undoLog = undoLog
     run.emit(
         CopyPasteProgressEvent(

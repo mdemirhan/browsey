@@ -126,6 +126,14 @@ public enum FolderSizeWrites {
         for jobs in live { jobs.forget(changedPaths: changedPaths, removedItems: removedItems) }
     }
 
+    /// After a rename of one item within its folder: the sizes at and inside its old and new path are forgotten, but
+    /// not those of the folders above, whose totals a rename doesn't change. A walk that ran while it did may have
+    /// missed the item between its two names: what it stored meanwhile of the folders above is forgotten, as is what
+    /// it stores still.
+    public static func renamed(from: String, to: String) {
+        for jobs in live { jobs.renamed(from: from, to: to) }
+    }
+
     private static var live: [FolderSizeJobs] {
         listeners.compactMap(\.jobs)
     }
@@ -153,6 +161,9 @@ public final class FolderSizeJobs {
     private let onSettled: ((Int?, String) -> Void)?
     // Told when sizes were stored, so every window can show those it is waiting for, not only the one that asked.
     private let onStored: (() -> Void)?
+    // Told the folders whose sizes a measurement forgot (the folders holding it, when it couldn't give them the
+    // difference), so no window goes on showing a size the store no longer has.
+    private let onForgotten: (([String]) -> Void)?
 
     // Only a store adds a size, so none goes while removals are taken off. What was stored while a write ran
     // is noted there, until its end has been cleared.
@@ -174,7 +185,9 @@ public final class FolderSizeJobs {
     private var jobOrder: [String: Int] = [:]
     private var jobSequence = 0
 
-    private var activeJobId: String?
+    // The walk under way, and so the job it measures (`activeJobId`).
+    private var activeRun: Run?
+    private var activeJobId: String? { activeRun?.jobId }
     // Measurements waiting for the one that runs, in the order they were asked for. The next to run is the first
     // asked for (not automatic), then the first of the window in front (`frontOwner`), then the first asked.
     private var queuedJobIds: [String] = []
@@ -219,7 +232,7 @@ public final class FolderSizeJobs {
     public init(
         native: any FolderSizeNative, homePath: String = DiskPath.home.string,
         onSettled: ((Int?, String) -> Void)? = nil, onStored: (() -> Void)? = nil,
-        pressure: MemoryPressure = .shared
+        onForgotten: (([String]) -> Void)? = nil, pressure: MemoryPressure = .shared
     ) {
         self.native = native
         self.homePath = homePath
@@ -228,6 +241,7 @@ public final class FolderSizeJobs {
         homeTrashKey = PathKey(homeTrashPath)
         self.onSettled = onSettled
         self.onStored = onStored
+        self.onForgotten = onForgotten
         FolderSizeWrites.register(self)
         // No cap (the owner, 2026-12-07): the sizes kept go only when macOS is very short of memory, all of them, as
         // half of them would leave folders inside a measured one without sizes all the same. A warning keeps them.
@@ -259,13 +273,23 @@ public final class FolderSizeJobs {
             + removedItems.flatMap { removed in
                 removed.intoHomeTrash == false ? [removed.path] : [removed.path, homeTrashPath]
             }
-        // Cancelled but still stopping, it may yet finish: what it stores then is looked at the same way.
-        if let activeJobId, let activeJob = jobs[activeJobId] {
-            let under = touchedPaths.filter { WriteEffects.isAffectedByChange(activeJob.path, changedPaths: [$0]) }
-            if !under.isEmpty {
-                changedUnderWalk[activeJobId, default: ChangesUnderWalk()].add(under)
-            }
+        noteChangedUnderActiveWalk(touchedPaths)
+    }
+
+    /// The paths a write changed under the folder being walked: what the walk stores of the folders they touch isn't
+    /// kept. Cancelled but still stopping, it may yet finish: what it stores then is looked at the same way.
+    private func noteChangedUnderActiveWalk(_ paths: [String]) {
+        guard let activeJobId, let activeJob = jobs[activeJobId] else { return }
+        let under = paths.filter { WriteEffects.isAffectedByChange(activeJob.path, changedPaths: [$0]) }
+        if !under.isEmpty {
+            changedUnderWalk[activeJobId, default: ChangesUnderWalk()].add(under)
         }
+    }
+
+    fileprivate func renamed(from: String, to: String) {
+        cache.forgetAtOrInside([from, to])
+        cache.forgetRecordedHolding([from, to], atToo: false)
+        noteChangedUnderActiveWalk([from, to])
     }
 
     /// The sizes stored since the write started of the folders whose totals its removals change (those that
@@ -408,10 +432,14 @@ public final class FolderSizeJobs {
     }
 
     /// The sizes a walk just stored answer the measurements waiting for them (a folder inside the one walked): they
-    /// end now, with no walk of their own.
-    private func answerWaiting(from dirs: [FinishedFolders.Folder]) {
+    /// end now, with no walk of their own. A walk that took stored sizes instead of walking (`reusing`) answers only
+    /// the measurements the app started itself: one asked for is answered by a walk of everything.
+    private func answerWaiting(from dirs: [FinishedFolders.Folder], reusing: Bool) {
         guard !queuedJobIds.isEmpty, !dirs.isEmpty else { return }
-        let waiting = queuedJobIds.filter { jobs[$0]?.status == .queued && !preemptedJobIds.contains($0) }
+        let waiting = queuedJobIds.filter { jobId in
+            jobs[jobId]?.status == .queued && !preemptedJobIds.contains(jobId)
+                && (!reusing || backgroundJobIds.contains(jobId))
+        }
         guard !waiting.isEmpty else { return }
         let stored = Set(dirs.map { PathKey($0.path) })
         for jobId in waiting {
@@ -430,10 +458,18 @@ public final class FolderSizeJobs {
         }
     }
 
-    /// Whether a measurement walked the home folder's Trash: a folder is finished only after the folders inside
-    /// it, so the Trash comes before the home folder.
+    /// One walk: whether it takes stored sizes instead of walking them, fixed as it starts (only a measurement the app
+    /// started itself does, and only when some are stored inside it), and whether it walked the home folder's Trash (a
+    /// folder is finished only after the folders inside it, so the Trash comes before the home folder).
     private final class Run {
+        let jobId: String
+        let reusing: Bool
         var homeTrashWalked = false
+
+        init(jobId: String, reusing: Bool) {
+            self.jobId = jobId
+            self.reusing = reusing
+        }
     }
 
     private func noteWalked(_ run: Run, _ dirs: [FinishedFolders.Folder]) {
@@ -469,13 +505,17 @@ public final class FolderSizeJobs {
     }
 
     private func runJob(_ jobId: String, path: String) {
-        activeJobId = jobId
         measurementCount += 1
         let measurement = measurementCount
         // Kept when measured again, so the window never sees it go down.
         setJob(jobId, job(jobId, path, .running, measuredFolderCount: jobs[jobId]?.measuredFolderCount ?? 0))
 
-        let run = Run()
+        // A measurement the app started itself takes the sizes stored inside the folder instead of walking them; one
+        // asked for walks everything.
+        let automatic = backgroundJobIds.contains(jobId)
+        let known = automatic ? cache.frontier(inside: path) : []
+        let run = Run(jobId: jobId, reusing: !known.isEmpty)
+        activeRun = run
         // The folders inside `path` are stored as each is finished, even once the measurement is cancelled or
         // fails (each was finished whole), but for those a write changed meanwhile.
         let onFinished: @MainActor (FinishedFolders) -> Void = { [self] measured in
@@ -486,15 +526,15 @@ public final class FolderSizeJobs {
                 current.measuredFolderCount += measured.dirs.count
                 setJob(jobId, current)
             }
-            answerWaiting(from: kept)
+            answerWaiting(from: kept, reusing: run.reusing)
             onStored?()
         }
-        let walk = native.getFolderSize(path, background: backgroundJobIds.contains(jobId), onFinished: onFinished)
+        let walk = native.getFolderSize(path, background: automatic, known: known, onFinished: onFinished)
         Task { @MainActor [self] in
             let outcome = await walk.result
             // The walk is over: a measurement asked for while its end is told (a window measuring several folders
             // in turn asks for the next one then) starts at once instead of waiting for this one to be put away.
-            if activeJobId == jobId { activeJobId = nil }
+            if activeJobId == jobId { activeRun = nil }
             switch outcome {
             case .success(let result):
                 measured(result, jobId: jobId, path: path, measurement: measurement, run: run)
@@ -507,11 +547,18 @@ public final class FolderSizeJobs {
 
     private func measured(_ result: FolderSizeResult, jobId: String, path: String, measurement: Int, run: Run) {
         noteWalked(run, result.dirs)
+        if run.reusing && !backgroundJobIds.contains(jobId) {
+            // Asked for while a walk that took stored sizes ran, and ended before it could be stopped: that isn't
+            // the answer. What it finished is kept, as any walk's is; it waits again, for a walk of everything.
+            notAnAnswer(result, jobId: jobId, measurement: measurement)
+            return
+        }
         let key = PathKey(path)
         if key == homeTrashKey {
             homeTrashCounted = true
         } else if key == homeKey {
-            homeTrashCounted = run.homeTrashWalked
+            // A Trash size the walk took was stored by a walk that could read it.
+            homeTrashCounted = run.homeTrashWalked || result.taken.contains { PathKey($0) == homeTrashKey }
         }
         // A write landed under it while it was walked: the size is given to who asked, as one measured while
         // something outside the app changed the folder is, but not kept, as it may have seen part of the change. The
@@ -528,12 +575,18 @@ public final class FolderSizeJobs {
                 folderCount: result.folderCount, dev: result.dev, measurement: measurement, partial: result.partial)
             let old = previousSizes.removeValue(forKey: jobId) ?? cache.get(path)
             // The folders holding it take the difference, or are forgotten, before its new size is stored.
-            FolderSizeAdjust.adjustForRemeasure(cache, path, old: old, new: measuredStats)
+            let forgotten = FolderSizeAdjust.adjustForRemeasure(cache, path, old: old, new: measuredStats)
             cache.store(path, measuredStats)
+            // What it took instead of walking it counted whole: those sizes join this measurement, so a delete
+            // under one is taken off this total as after a walk of everything.
+            if run.reusing {
+                cache.joinMeasurement(result.taken, measurement)
+            }
+            if !forgotten.isEmpty {
+                onForgotten?(forgotten)
+            }
         }
-        let kept = unchanged(result.dirs, jobId: jobId)
-        storeMeasured(result.dev, kept, measurement: measurement)
-        answerWaiting(from: kept)
+        keepFinished(result, jobId: jobId, measurement: measurement, reusing: run.reusing)
         defer { onStored?() }
         // Stopped, and ended all the same: its size isn't kept, so it stays stopped rather than show one.
         if changed, jobs[jobId]?.status == .cancelled { return }
@@ -545,6 +598,29 @@ public final class FolderSizeJobs {
         ready.folderCount = result.folderCount
         ready.partial = partial
         setJob(jobId, ready)
+    }
+
+    /// The folders a walk finished and handed over with its end are stored, but for those a write changed meanwhile,
+    /// and answer the measurements waiting for them.
+    private func keepFinished(_ result: FolderSizeResult, jobId: String, measurement: Int, reusing: Bool) {
+        let kept = unchanged(result.dirs, jobId: jobId)
+        storeMeasured(result.dev, kept, measurement: measurement)
+        answerWaiting(from: kept, reusing: reusing)
+    }
+
+    /// A walk that took stored sizes, of a measurement asked for once it ran: the folders it finished are kept, and
+    /// answer what the app measures by itself, and the measurement waits again for a walk of everything, unless it
+    /// was stopped.
+    private func notAnAnswer(_ result: FolderSizeResult, jobId: String, measurement: Int) {
+        keepFinished(result, jobId: jobId, measurement: measurement, reusing: true)
+        if var current = jobs[jobId], current.status != .cancelled {
+            preemptedJobIds.insert(jobId)
+            if current.status != .queued {
+                current.status = .queued
+                setJob(jobId, current)
+            }
+        }
+        onStored?()
     }
 
     private func failed(_ error: any Error, jobId: String, path: String, run: Run) {
@@ -572,9 +648,7 @@ public final class FolderSizeJobs {
     }
 
     private func finally(_ jobId: String, path: String, run: Run) {
-        if activeJobId == jobId {
-            activeJobId = nil
-        }
+        if activeJobId == jobId { activeRun = nil }
         // The walk is over: what writes changed under it was for its sizes only.
         changedUnderWalk[jobId] = nil
         let current = jobs[jobId]
@@ -583,8 +657,10 @@ public final class FolderSizeJobs {
             return
         }
         if preemptedJobIds.remove(jobId) != nil && current?.status == .queued {
-            // Gave way: it waits again, in its place.
+            // Gave way: it waits again, in its place. Asked for meanwhile, it is one asked for that waits: a walk
+            // the app makes by itself for a window not in front, started while it was out of the queue, gives way.
             queuedJobIds.append(jobId)
+            preemptForQueued()
         } else {
             forgetJob(jobId)
         }
@@ -674,6 +750,11 @@ public final class FolderSizeJobs {
                 dropAskedOverLimit()
             } else if queuedJobIds.contains(jobId) {
                 dropAskedOverLimit()
+            } else if jobId == activeJobId, activeRun?.reusing == true {
+                // Its walk takes stored sizes, which a size asked for doesn't: it stops, and the measurement waits
+                // again, now asked for, for a walk of everything, after the measurements asked for before it. A walk
+                // given none walks everything already, and goes on.
+                preemptActive()
             }
         }
         preemptForQueued()

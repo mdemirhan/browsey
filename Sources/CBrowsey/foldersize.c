@@ -24,6 +24,11 @@
 // error). The walk fails only when the folder itself can't be opened or listed, or isn't there any more
 // when the walk ends.
 //
+// A walk may be given sizes known already (`browsey_folder_walk_set_known`), by path: a sub-folder found with a known
+// size of the walk's disk, under its path as the disk holds its name, is counted with that size (its totals and what
+// they leave out) and not walked, and the walk notes that it took it. Only the folders the walk finds are looked up, so
+// a size of a folder gone, mounted on, or reached through a link is never taken.
+//
 // Each folder is finished as soon as everything inside it has been walked: it counts its own listing
 // and each sub-folder not finished yet, and whichever thread brings that count to zero adds the
 // folder's totals into its parent's and puts the folder on the finished list. The consumer takes from
@@ -159,6 +164,57 @@ static void walk_dirs_free(walk_dir_t *head) {
   }
 }
 
+/* ── Sizes known already ─────────────────────────────────────────── */
+
+/* A folder whose size the walk takes instead of walking it (`browsey_folder_walk_set_known`), found by its exact
+   path: a hash table of the entries' indices, open addressing, at most half full. */
+typedef struct {
+  char *path;
+  size_t len;
+  uint64_t hash;
+  browsey_folder_stats stats;
+  int64_t dev;
+  atomic_int used; /* set by the worker that took it */
+} known_entry_t;
+
+typedef struct {
+  known_entry_t *entries;
+  size_t count;
+  int32_t *slots; /* entry indices, -1 for none; a power of two long */
+  size_t slot_mask;
+} known_table_t;
+
+static uint64_t path_hash(const char *path, size_t len) {
+  uint64_t h = 0xcbf29ce484222325ULL;
+  for (size_t i = 0; i < len; i++) {
+    h ^= (unsigned char)path[i];
+    h *= 0x100000001b3ULL;
+  }
+  return h;
+}
+
+static void known_free(known_table_t *table) {
+  for (size_t i = 0; i < table->count; i++) free(table->entries[i].path);
+  free(table->entries);
+  free(table->slots);
+  table->entries = NULL;
+  table->slots = NULL;
+  table->count = 0;
+  table->slot_mask = 0;
+}
+
+/* The entry for the folder at `path`, byte for byte, or NULL. */
+static known_entry_t *known_find(const known_table_t *table, const char *path, size_t len) {
+  if (table->count == 0) return NULL;
+  uint64_t hash = path_hash(path, len);
+  for (size_t slot = hash & table->slot_mask;; slot = (slot + 1) & table->slot_mask) {
+    int32_t index = table->slots[slot];
+    if (index < 0) return NULL;
+    known_entry_t *entry = &table->entries[index];
+    if (entry->hash == hash && entry->len == len && memcmp(entry->path, path, len) == 0) return entry;
+  }
+}
+
 /* ── Concurrent work queue ───────────────────────────────────────── */
 
 typedef struct dir_node {
@@ -180,6 +236,7 @@ typedef struct {
   atomic_int *cancelled;
   atomic_int failed;     /* set on allocation failure; walk aborts with ENOMEM */
   atomic_int root_errno; /* why the folder walked couldn't be listed at all */
+  const known_table_t *known; /* sizes taken instead of walking */
 } work_queue_t;
 
 static void wq_init(work_queue_t *wq, dev_t dev, atomic_int *cancelled) {
@@ -192,6 +249,7 @@ static void wq_init(work_queue_t *wq, dev_t dev, atomic_int *cancelled) {
   wq->cancelled = cancelled;
   atomic_store(&wq->failed, 0);
   atomic_store(&wq->root_errno, 0);
+  wq->known = NULL;
 }
 
 /* `dir`'s totals leave something out, for `reason` (`BROWSEY_PARTIAL_…`). */
@@ -462,6 +520,20 @@ static process_dir_result_t process_dir(int dirfd, walk_dir_t *dir, thread_arg_t
             memcpy(child_path, dir_path, dir_len);
             if (sep_len) child_path[dir_len] = '/';
             memcpy(child_path + dir_len + sep_len, name, name_len + 1);
+            /* A size known already, of this disk, under the path as the disk holds its name, is counted as it
+               is: what is inside it is added as a finished sub-folder's would be, and it isn't walked. */
+            known_entry_t *known = known_find(wq->known, child_path, dir_len + sep_len + name_len);
+            if (known && known->dev == (int64_t)wq->root_dev) {
+              direct_bytes += known->stats.size_bytes;
+              direct_disk_bytes += known->stats.disk_bytes;
+              direct_file_count += known->stats.file_count;
+              direct_folder_count += known->stats.folder_count;
+              if (known->stats.partial) mark_partial(dir, known->stats.partial);
+              atomic_store(&known->used, 1);
+              free(child_path);
+              ptr += entry_len;
+              continue;
+            }
             child = walk_dir_new(child_path, dir);
           }
           if (!child) {
@@ -653,6 +725,7 @@ struct browsey_folder_walk {
   _Atomic int64_t dev;  /* the disk walked, set before any worker starts */
   browsey_folder_walk_result result;
   finished_list_t finished;
+  known_table_t known;
 };
 
 browsey_folder_walk *browsey_folder_walk_create(const char *root_path, int background,
@@ -690,8 +763,49 @@ browsey_folder_walk_result browsey_folder_walk_get_result(const browsey_folder_w
   return walk->result;
 }
 
+int browsey_folder_walk_set_known(browsey_folder_walk *walk, const browsey_known_folder *known, size_t count) {
+  known_free(&walk->known);
+  if (count == 0) return 0;
+  if (count > INT32_MAX / 2) return ENOMEM;
+  size_t slots = 16;
+  while (slots < count * 2) slots *= 2;
+  walk->known.entries = calloc(count, sizeof(known_entry_t));
+  walk->known.slots = malloc(slots * sizeof(int32_t));
+  if (!walk->known.entries || !walk->known.slots) {
+    known_free(&walk->known);
+    return ENOMEM;
+  }
+  for (size_t i = 0; i < slots; i++) walk->known.slots[i] = -1;
+  walk->known.slot_mask = slots - 1;
+  for (size_t i = 0; i < count; i++) {
+    known_entry_t *entry = &walk->known.entries[i];
+    entry->path = strdup(known[i].path);
+    if (!entry->path) {
+      walk->known.count = i;
+      known_free(&walk->known);
+      return ENOMEM;
+    }
+    entry->len = strlen(entry->path);
+    entry->hash = path_hash(entry->path, entry->len);
+    entry->stats = known[i].stats;
+    entry->dev = known[i].dev;
+    atomic_init(&entry->used, 0);
+    size_t slot = entry->hash & walk->known.slot_mask;
+    while (walk->known.slots[slot] >= 0) slot = (slot + 1) & walk->known.slot_mask;
+    walk->known.slots[slot] = (int32_t)i;
+  }
+  walk->known.count = count;
+  return 0;
+}
+
+int browsey_folder_walk_known_used(const browsey_folder_walk *walk, size_t index) {
+  if (index >= walk->known.count) return 0;
+  return atomic_load(&walk->known.entries[index].used);
+}
+
 void browsey_folder_walk_destroy(browsey_folder_walk *walk) {
   if (!walk) return;
+  known_free(&walk->known);
   browsey_finished_folders_free(finished_take(&walk->finished));
   pthread_mutex_destroy(&walk->finished.lock);
   free(walk->root_path);
@@ -733,6 +847,7 @@ void browsey_folder_walk_run(browsey_folder_walk *w) {
   work_queue_t wq;
   wq_init(&wq, root_stat.st_dev, &w->cancelled);
   wq.respells = browsey_listing_respells_names(root_fd);
+  wq.known = &w->known;
   if (!wq_push(&wq, root_fd, root)) {
     result->errnum = ENOMEM;
     result->cancelled = atomic_load(&w->cancelled);

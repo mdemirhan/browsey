@@ -17,12 +17,59 @@ import Testing
         let window = TestWindow()
         try await Coordinators.startPaste(coordinator, window)
 
-        service.emit(Coordinators.event(.completed, trashedPaths: ["/Users/demo/.Trash/a.txt"]))
+        let placed = CopyPasteItemResult(
+            sourcePath: "/Users/demo/a.txt", destinationPath: "/Users/demo/target/a.txt", sourceKind: .file,
+            status: .completed, error: nil)
+        service.emit(Coordinators.event(.completed, items: [placed], trashedPaths: ["/Users/demo/.Trash/a.txt"]))
 
-        // Only a trash, Undo or Redo is taken to have changed the Trash; a Replace's own trashed paths are forgotten.
-        #expect(forgotten == [["/Users/demo/target", "/Users/demo/.Trash/a.txt"]])
+        // Only a trash, Undo or Redo is taken to have changed the Trash; a Replace's own trashed paths are forgotten,
+        // with what it placed (and so the folders holding it), not what else is in the folder pasted into.
+        #expect(forgotten == [["/Users/demo/target/a.txt", "/Users/demo/.Trash/a.txt"]])
         #expect(window.progress.last?.result?.trashedPaths == ["/Users/demo/.Trash/a.txt"])
         await coordinator.shutDown(maxWaitMs: 0)
+    }
+
+    /// A paste of `items` into `/Users/demo/target`, as `status` ended: the paths the folder sizes forget.
+    private func forgottenAfterPaste(
+        _ items: [CopyPasteItemResult], mode: CopyPasteMode = .copy, status: CopyPasteOperationStatus = .completed,
+        merged: Bool = false
+    ) async throws -> [[String]] {
+        let service = StubWriteService()
+        var forgotten: [[String]] = []
+        let coordinator = WriteCoordinator(
+            writeService: service, fileSystem: TestLocalFileSystem.stub(),
+            options: WriteCoordinatorOptions(caches: WriteCaches(forget: { changed, _ in forgotten.append(changed) })))
+        try await Coordinators.startPaste(coordinator, TestWindow())
+        var event = Coordinators.event(status, mode: mode, items: items)
+        event.result?.merged = merged
+        service.emit(event)
+        await coordinator.shutDown(maxWaitMs: 0)
+        return forgotten
+    }
+
+    private func item(_ name: String, _ status: WriteItemEndStatus = .completed) -> CopyPasteItemResult {
+        CopyPasteItemResult(
+            sourcePath: "/Users/demo/from/\(name)", destinationPath: "/Users/demo/target/\(name)",
+            sourceKind: .directory, status: status, error: nil)
+    }
+
+    // A paste that put every item in place forgets what it placed, and so the folders holding it, but not the sizes
+    // of what was already in the folder pasted into; a copy leaves its originals' sizes, a move doesn't.
+    @Test func aPasteForgetsTheSizesOfWhatItPlacedNotOfTheFolderPastedInto() async throws {
+        #expect(try await forgottenAfterPaste([item("a"), item("b", .skipped)]) == [["/Users/demo/target/a"]])
+        #expect(
+            try await forgottenAfterPaste([item("a")], mode: .cut)
+                == [["/Users/demo/from/a", "/Users/demo/target/a"]])
+    }
+
+    // A paste that merged a folder, or in which an item failed, forgets the folder pasted into whole, as before.
+    @Test func aPasteThatMergedOrFailedForgetsTheFolderPastedIntoWhole() async throws {
+        #expect(
+            try await forgottenAfterPaste([item("a")], merged: true)
+                == [["/Users/demo/target", "/Users/demo/from/a"]])
+        #expect(
+            try await forgottenAfterPaste([item("a"), item("b", .failed)], status: .partial)
+                == [["/Users/demo/target", "/Users/demo/from/a", "/Users/demo/from/b"]])
     }
 
     @Test func holdsTheBusyLockWhileLocalWriteOperationsAreInFlightAndReleasesItOnTerminalEvents() async throws {

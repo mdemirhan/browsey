@@ -321,6 +321,74 @@ public final class FolderSizeCache {
         }
     }
 
+    /// The stored sizes a walk of `path` can take instead of walking them: those inside it whose folder holding them
+    /// has none, found by going down only through folders without a size. A size with no disk is left out, as a walk
+    /// takes only sizes of its own disk. None for `/`, which no measurement made by itself walks.
+    func frontier(inside path: String) -> [KnownFolderSize] {
+        var folder = path
+        while folder.utf8.count > 1 && folder.utf8.last == Self.slash { folder.removeLast() }
+        guard !folder.isEmpty, folder != "/" else { return [] }
+        let root = findNode(folder)
+        guard root >= 0 else { return [] }
+        var found: [KnownFolderSize] = []
+        var stack: [Int32] = []
+        pushChildren(of: root, onto: &stack)
+        while let id = stack.popLast() {
+            if let stats = readStats(id) {
+                if let dev = stats.dev {
+                    found.append(
+                        KnownFolderSize(
+                            path: reconstructPath(of: id),
+                            totals: FolderTotals(
+                                sizeBytes: stats.sizeBytes, diskBytes: stats.diskBytes, fileCount: stats.fileCount,
+                                folderCount: stats.folderCount, partial: stats.partial),
+                            dev: dev))
+                }
+            } else {
+                pushChildren(of: id, onto: &stack)
+            }
+        }
+        return found
+    }
+
+    private func pushChildren(of id: Int32, onto stack: inout [Int32]) {
+        var child = nodePtr(id).pointee.firstChild
+        while child != -1 {
+            stack.append(child)
+            child = nodePtr(child).pointee.nextSibling
+        }
+    }
+
+    /// The sizes a walk took instead of walking (`paths`) join its measurement: each one still stored, and the sizes
+    /// inside it stored under the same measurement as it, going down only through those, take `measurement`. The walk
+    /// counted them whole, so a delete under one can be taken off the walk's total. Changed in place, not noted as
+    /// stored during a write (they were stored before it).
+    func joinMeasurement(_ paths: [String], _ measurement: Int) {
+        var stack: [Int32] = []
+        let inline = measurement >= Int(Int32.min) && measurement <= Int(Int32.max)
+        for path in paths {
+            let id = findNode(path)
+            guard id >= 0, let stats = readStats(id), stats.measurement != measurement else { continue }
+            let old = stats.measurement
+            stack.append(id)
+            while let current = stack.popLast() {
+                let np = nodePtr(current)
+                let flags = np.pointee.flags
+                guard (flags & Self.flagHasSize) != 0 else { continue }
+                // Most sizes are kept in the node itself: only the number changes, read and written in place.
+                if inline && (flags & Self.flagHasWideStats) == 0 {
+                    guard Int(np.pointee.measurement) == old else { continue }
+                    np.pointee.measurement = Int32(measurement)
+                } else {
+                    guard var stats = readStats(current), stats.measurement == old else { continue }
+                    stats.measurement = measurement
+                    writeStats(current, stats, markRecorded: false)
+                }
+                pushChildren(of: current, onto: &stack)
+            }
+        }
+    }
+
     // MARK: Test diagnostics
 
     var nodeChunkCount: Int { nodeChunks.count }

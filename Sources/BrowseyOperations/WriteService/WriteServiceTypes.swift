@@ -396,6 +396,9 @@ public struct CopyPasteOperationResult: Equatable, Sendable {
     public var error: String?
     /// What the paste did, for Undo.
     public var undoLog: UndoLog?
+    /// Whether it put items in a folder already there (Merge, Add Missing, Replace if Newer of a folder), which
+    /// changes what is inside that folder.
+    public var merged = false
 
     public init(
         operationId: String, mode: CopyPasteMode, status: CopyPasteOperationStatus, destinationDirectoryPath: String,

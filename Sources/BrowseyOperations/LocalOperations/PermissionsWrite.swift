@@ -184,7 +184,11 @@ extension WriteCoordinator {
             }
             options.caches.writeEnded()
             if !run.items.isEmpty {
-                options.caches.forget(run.items.map(\.path), [])
+                switch change {
+                // Locked and Hidden change no size; the read and write settings may make a folder readable or not.
+                case .locked, .hidden: forgetListings(changed: run.items.map(\.path))
+                case .bit, .mode: options.caches.forget(run.items.map(\.path), [])
+                }
                 recordPermissions(run.items, visit: visit)
             }
             return run

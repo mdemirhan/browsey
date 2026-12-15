@@ -120,10 +120,21 @@ extension WriteCoordinator {
         let fileSystem = self.fileSystem
         return try await prepareWithReservedSlot {
             options.caches.writeStarting()
-            let run = await LocalOperations.onDisk { TagsWrite.change(change, paths: paths, fileSystem: fileSystem) }
+            // A tag changes no size, but on a disk that keeps it in a "._" file beside the item, which a folder's size
+            // counts (FAT, exFAT, most shares), or one that doesn't say: asked once for each folder the items are in.
+            let (run, besideFiles) = await LocalOperations.onDisk {
+                let run = TagsWrite.change(change, paths: paths, fileSystem: fileSystem)
+                let folders = Set(run.items.map { DiskPath(NodePath.dirname($0.path)) })
+                return (run, folders.contains { (try? NativeFS.usesAppleDouble($0.string)) != false })
+            }
+            let changed = run.items.map(\.path)
             options.caches.writeEnded()
             if !run.items.isEmpty {
-                options.caches.forget(run.items.map(\.path), [])
+                if besideFiles {
+                    options.caches.forget(changed, [])
+                } else {
+                    forgetListings(changed: changed)
+                }
                 recordTags(run.items, visit: visit)
             }
             return run
