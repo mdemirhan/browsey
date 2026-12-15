@@ -12,6 +12,19 @@ private final class Disk {
     var children: [String: [TreePaths.Child]] = [:]
     var reads: [String] = []
     var failing: [String: String] = [:]
+    /// Folders whose reads wait until `release`.
+    var holding: Set<String> = []
+    private var waiting: [String: [CheckedContinuation<Void, Never>]] = [:]
+
+    func waitIfHeld(_ path: String) async {
+        guard holding.contains(path) else { return }
+        await withCheckedContinuation { waiting[path, default: []].append($0) }
+    }
+
+    func release(_ path: String) {
+        holding.remove(path)
+        for read in waiting.removeValue(forKey: path) ?? [] { read.resume() }
+    }
 
     func folder(_ path: String, _ names: [String], hidden: [String] = [], aliases: [String] = []) {
         children[path] =
@@ -48,6 +61,7 @@ private final class Rig {
         let disk = self.disk
         model.readChildren = { path, includeHidden in
             disk.reads.append(path)
+            await disk.waitIfHeld(path)
             if let text = disk.failing[path] { throw Failure(text: text) }
             return (disk.children[path] ?? []).filter { includeHidden || !$0.isHidden }
         }
@@ -246,6 +260,112 @@ struct SidebarModelTests {
         #expect(draws.first?.childrenOfSrc.contains("/Users/demo/src/new") == true)
         #expect(draws.first?.loading == false)
         #expect(rig.model.nodes["/Users/demo/src/app"]?.childPaths == ["/Users/demo/src/app/added"])
+    }
+
+    @Test @MainActor func aTabsTreeOpensDownToItsFolderInOneDraw() async {
+        let rig = Rig()
+        // A tab restored at launch, shown for the first time: its tree has only its top, nothing read.
+        rig.model.restore(
+            rootPath: "/Users/demo", selected: .filesystem("/Users/demo/src/app"), subview: .tree,
+            favoritesExpanded: true, locationsExpanded: true)
+        var draws: [[String]] = []
+        rig.model.onChange = { draws.append(rig.visible()) }
+        await rig.model.folderOpened("/Users/demo/src/app", .other)
+        #expect(rig.disk.reads == ["/Users/demo", "/Users/demo/src"])
+        // No draw shows the tree part of the way down: each has the folder's row.
+        #expect(!draws.isEmpty)
+        #expect(draws.allSatisfy { $0.contains("fs:/Users/demo/src/app") })
+        #expect(rig.model.selected == .filesystem("/Users/demo/src/app"))
+        #expect(rig.model.nodes["/Users/demo/src"]?.expanded == true)
+    }
+
+    @Test @MainActor func aFolderOutsideTheTreeMovesItsTopAndOpensDownToItInOneDraw() async {
+        let rig = Rig()
+        await rig.model.folderOpened("/Users/demo/Documents", .other)
+        var draws: [[String]] = []
+        rig.model.onChange = { draws.append(rig.visible()) }
+        rig.disk.folder("/Applications", ["Utilities"])
+        await rig.model.folderOpened("/Applications/Utilities", .other)
+        #expect(rig.model.rootPath == "/")
+        // The new top is never drawn alone before what is under it.
+        #expect(!draws.isEmpty)
+        #expect(draws.allSatisfy { $0.contains("fs:/Applications/Utilities") })
+    }
+
+    @Test @MainActor func readingTheFolderAgainReadsItsWayAndDrawsItWhole() async {
+        let rig = Rig()
+        await rig.model.folderOpened("/Users/demo/src/app", .other)
+        await rig.model.loadChildren("/Users/demo/src/app", expandOnSuccess: true)
+        rig.disk.reads = []
+        rig.disk.folder("/Users/demo/src", ["app", "lib", "new"])
+        var draws: [(ids: [String], loading: Bool)] = []
+        rig.model.onChange = {
+            draws.append((rig.visible(), rig.model.nodes.all.contains { $0.loading }))
+        }
+        await rig.model.folderOpened("/Users/demo/src/app", SidebarOpen(forceTreeReload: true))
+        // The open folder on screen is read again with its way.
+        #expect(rig.disk.reads == ["/Users/demo", "/Users/demo/src", "/Users/demo/src/app"])
+        #expect(!draws.isEmpty)
+        #expect(draws.allSatisfy { $0.ids.contains("fs:/Users/demo/src/new") && !$0.loading })
+    }
+
+    @Test @MainActor func aFolderOnTheWayThatCantBeReadShowsWhyAsTheRestOfTheWayIsDrawn() async {
+        let rig = Rig()
+        rig.disk.failing["/Users/demo/src"] = "no permission"
+        var draws: [(ids: [String], error: String?)] = []
+        rig.model.onChange = {
+            draws.append((rig.visible(), rig.model.nodes["/Users/demo/src"]?.error))
+        }
+        await rig.model.folderOpened("/Users/demo/src/app", .other)
+        #expect(rig.disk.reads == ["/Users/demo", "/Users/demo/src"])
+        #expect(rig.model.nodes["/Users/demo/src"]?.error != nil)
+        #expect(rig.model.nodes["/Users/demo/src"]?.loading == false)
+        // Home's folders and the error under the folder that couldn't be read come in the same draw.
+        #expect(!draws.isEmpty)
+        #expect(draws.allSatisfy { $0.ids.contains("fs:/Users/demo/Documents") && $0.error != nil })
+    }
+
+    @Test @MainActor func anotherFolderOpenedWhileTheWayIsReadIsWhereTheTreeEnds() async {
+        let rig = Rig()
+        rig.disk.holding = ["/Users/demo/src"]
+        let first = Task { await rig.model.folderOpened("/Users/demo/src/app", .other) }
+        await settleModel()
+        #expect(rig.disk.reads == ["/Users/demo", "/Users/demo/src"])
+        // Nothing read for the first folder is drawn yet.
+        #expect(rig.model.nodes["/Users/demo"]?.loaded != true)
+        await rig.model.folderOpened("/Users/demo/Documents", .other)
+        #expect(rig.model.selected == .filesystem("/Users/demo/Documents"))
+        rig.disk.release("/Users/demo/src")
+        await first.value
+        // What the first walk read still lands, as the disk holds it, but its way stays closed; the selection stays
+        // with the folder opened last.
+        #expect(rig.model.selected == .filesystem("/Users/demo/Documents"))
+        #expect(rig.model.nodes["/Users/demo/src"]?.childPaths.contains("/Users/demo/src/app") == true)
+        #expect(rig.model.nodes["/Users/demo/src"]?.expanded == false)
+        #expect(rig.visible().contains("fs:/Users/demo/Documents"))
+    }
+
+    @Test @MainActor func aFolderWhoseWayIsOpenAlreadyDrawsOnce() async {
+        let rig = Rig()
+        await rig.model.folderOpened("/Users/demo/src/app", .other)
+        var draws = 0
+        rig.model.onChange = { draws += 1 }
+        rig.disk.reads = []
+        await rig.model.folderOpened("/Users/demo/src", .other)
+        #expect(rig.disk.reads.isEmpty)
+        #expect(draws == 1)
+        #expect(rig.model.selected == .filesystem("/Users/demo/src"))
+    }
+
+    @Test @MainActor func aPlaceInLocationsRootsTheTreeWithoutDrawingItsTopAlone() async {
+        let rig = Rig()
+        await rig.model.folderOpened("/Users/demo/src", .other)
+        var draws: [[String]] = []
+        rig.model.onChange = { draws.append(rig.visible()) }
+        await rig.model.folderOpened("/", SidebarOpen(origin: .location(.location("/"))))
+        #expect(rig.model.rootPath == "/")
+        #expect(!draws.isEmpty)
+        #expect(draws.allSatisfy { $0.contains("fs:/Applications") })
     }
 
     @Test @MainActor func aBranchThatCantBeReadAgainKeepsWhatItListsAndTheRestUpdate() async {

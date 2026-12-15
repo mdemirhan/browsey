@@ -515,13 +515,14 @@ final class SidebarModel {
 
     /// The tree starts at `path`. The folders it knows are kept as they are, open or closed, inside the new top or not:
     /// a top it comes back to shows its branches as they were left, and they are read again
-    /// (`branchesToReadAgain`). A read under way still lands on its folder.
-    func initializeTree(_ path: String) {
+    /// (`branchesToReadAgain`). A read under way still lands on its folder. Without `draws`, the views are told by
+    /// whoever goes on to fill the tree.
+    func initializeTree(_ path: String, draws: Bool = true) {
         if !TreePaths.same(path, rootPath), nodes[path]?.loaded == true { branchesToReadAgain = path }
         rootPath = path
         rootIsAsKept = false
         ensureNode(path, expanded: true)
-        onChange()
+        if draws { onChange() }
     }
 
     /// A top the tree came back to, whose kept branches are read again once the tree has followed the folder there.
@@ -610,16 +611,13 @@ final class SidebarModel {
     ) async {
         let includeHidden = includeHiddenOverride ?? self.includeHidden
         let activePath = activePath ?? currentPath
-        let forcedHidden =
-            includeHidden || rootPath.isEmpty ? nil : await forcedHiddenChild(of: path, activePath: activePath)
+        let (forcedHidden, forcedPackage) = await forcedChildren(
+            of: path, includeHidden: includeHidden, activePath: activePath)
         let current = nodes[path]
-        let forcedPackage =
-            rootPath.isEmpty ? nil : forcedPackageChild(of: path, activePath: activePath)
         if current?.loading == true, !forceReload { return }
         let listedAsNow = current?.loaded == true && current?.loadedIncludeHidden == includeHidden
-        if !forceReload, let current, current.loaded, current.loadedIncludeHidden == includeHidden,
-            current.forcedVisibleHiddenChildPath.map(DiskPath.init) == forcedHidden.map(DiskPath.init),
-            current.forcedVisiblePackageChildPath.map(DiskPath.init) == forcedPackage.map(DiskPath.init)
+        if !forceReload, let current,
+            current.lists(includeHidden: includeHidden, forcedHidden: forcedHidden, forcedPackage: forcedPackage)
         {
             if expandOnSuccess, !current.expanded {
                 update(path) { $0.expanded = true }
@@ -628,33 +626,91 @@ final class SidebarModel {
             return
         }
 
-        // Numbered across the whole tree, not per folder: forgetting the requests under way (a new root, another
-        // tab) can then never make an old answer look like a new one.
-        nextRequestID += 1
-        let requestID = nextRequestID
-        treeRequests[ExactKeyBox(path)] = requestID
         if nodes[path] == nil { nodes[path] = TreeNodeState(path: path, expanded: true) }
         update(path) {
             $0.loading = true
             $0.error = nil
         }
         onChange()
+        let branch = await readBranch(
+            path, includeHidden: includeHidden, forcedHidden: forcedHidden, forcedPackage: forcedPackage)
+        guard applyBranch(branch, expandOnSuccess: expandOnSuccess) else { return }
+        if case .success = branch.answer, !listedAsNow { readKeptBranchesAgain(inside: path) }
+        onChange()
+    }
+
+    /// The hidden folder and the package `path` lists though it would leave them out, as the way to `activePath` goes
+    /// through them.
+    private func forcedChildren(
+        of path: String, includeHidden: Bool, activePath: String
+    ) async -> (hidden: String?, package: String?) {
+        let hidden = includeHidden || rootPath.isEmpty ? nil : await forcedHiddenChild(of: path, activePath: activePath)
+        let package = rootPath.isEmpty ? nil : forcedPackageChild(of: path, activePath: activePath)
+        return (hidden, package)
+    }
+
+    // MARK: Reading before drawing
+
+    /// A folder of the tree read and not yet applied. `syncTree` and `refreshBranches` read every folder they need
+    /// first and only then apply them, parents first, so the tree changes in one step and draws once rather than
+    /// opening a level at a time.
+    private struct BranchRead {
+        let path: String
+        let requestID: Int
+        let includeHidden: Bool
+        let forcedHidden: String?
+        let forcedPackage: String?
+        let answer: Result<[TreePaths.Child], Error>
+    }
+
+    /// What a branch read lists once applied, or nil if the folder couldn't be read.
+    private func children(of branch: BranchRead) -> [String]? {
+        (try? branch.answer.get()).map {
+            listed(
+                $0, includeHidden: branch.includeHidden, forcedHidden: branch.forcedHidden,
+                forcedPackage: branch.forcedPackage
+            ).map(\.path)
+        }
+    }
+
+    /// Reads `path`'s subfolders to apply later (`applyBranch`), numbered so that a read of the same folder started
+    /// after this one wins. Numbered across the whole tree, not per folder: forgetting the requests under way (a new
+    /// root, another tab) can then never make an old answer look like a new one.
+    private func readBranch(
+        _ path: String, includeHidden: Bool, forcedHidden: String?, forcedPackage: String?
+    ) async -> BranchRead {
+        nextRequestID += 1
+        let requestID = nextRequestID
+        treeRequests[ExactKeyBox(path)] = requestID
+        let answer: Result<[TreePaths.Child], Error>
         do {
-            let response = try await read(path, includeHidden: includeHidden, forcedHidden: forcedHidden)
-            guard treeRequests[ExactKeyBox(path)] == requestID else { return }
-            apply(
-                response, to: path, includeHidden: includeHidden, forcedHidden: forcedHidden,
-                forcedPackage: forcedPackage, expandOnSuccess: expandOnSuccess)
-            if !listedAsNow { readKeptBranchesAgain(inside: path) }
+            answer = .success(try await read(path, includeHidden: includeHidden, forcedHidden: forcedHidden))
         } catch {
-            guard treeRequests[ExactKeyBox(path)] == requestID else { return }
+            answer = .failure(error)
+        }
+        return BranchRead(
+            path: path, requestID: requestID, includeHidden: includeHidden, forcedHidden: forcedHidden,
+            forcedPackage: forcedPackage, answer: answer)
+    }
+
+    /// Puts what a branch read found into the tree, without drawing it. False when a later read of the folder took
+    /// its place, and nothing was applied.
+    @discardableResult
+    private func applyBranch(_ branch: BranchRead, expandOnSuccess: Bool) -> Bool {
+        guard treeRequests[ExactKeyBox(branch.path)] == branch.requestID else { return false }
+        switch branch.answer {
+        case .success(let response):
+            apply(
+                response, to: branch.path, includeHidden: branch.includeHidden, forcedHidden: branch.forcedHidden,
+                forcedPackage: branch.forcedPackage, expandOnSuccess: expandOnSuccess)
+        case .failure(let error):
             AppLog.info("couldn't read a folder in the tree: \(String(describing: error))")
-            update(path) {
+            update(branch.path) {
                 $0.loading = false
                 $0.error = Self.message(of: error)
             }
         }
-        onChange()
+        return true
     }
 
     private func read(_ path: String, includeHidden: Bool, forcedHidden: String?) async throws -> [TreePaths.Child] {
@@ -738,15 +794,22 @@ final class SidebarModel {
         guard let listed, !TreePaths.same(listed, kept), NameKeys.pathsMatchIgnoringEncoding(listed, kept) else {
             return
         }
-        initializeTree(listed)
+        initializeTree(listed, draws: false)
     }
 
-    /// Opens the tree down to `path` (each ancestor read in turn), moving the root when `path` is
-    /// outside it. The folder itself is read only if it is already open.
+    /// Opens the tree down to `path`, moving the root when `path` is outside it. The folder itself is read only if it
+    /// is already open.
+    ///
+    /// The folders on the way that need reading (every one with `forceReload`) are read one after another, and only
+    /// then put into the tree, parents first, which draws once. A tab shown for the first time since launch, or Go To
+    /// a folder deep in a branch not yet read, opens the tree at the folder in one step rather than at its top and
+    /// then a level at a time. On a slow disk nothing new shows until the last of them is read: showing each level as
+    /// it came once a moment had passed was weighed and left out, as more code than so rare a case is worth.
     func syncTree(to path: String, includeHidden: Bool? = nil, forceReload: Bool = false, version: Int? = nil) async {
         let includeHidden = includeHidden ?? self.includeHidden
         let version = version ?? viewVersion
         let isCurrent = { [weak self] in self?.viewVersion == version }
+        let rootBefore = rootPath
         await takeListedSpellingOfKeptRoot(holding: path)
         if !isCurrent() { return }
         let nextRoot =
@@ -755,32 +818,57 @@ final class SidebarModel {
         // Byte for byte, as the tree tells its folders apart: a top kept from an earlier launch may spell an accent
         // otherwise than the folder's listing does, and the tree then starts again from the listing's spelling.
         if !TreePaths.same(nextRoot, rootPath) {
-            initializeTree(nextRoot)
-        } else {
-            ensureNode(nextRoot, expanded: true)
+            initializeTree(nextRoot, draws: false)
         }
-        await loadChildren(
-            nextRoot, includeHiddenOverride: includeHidden, expandOnSuccess: false, activePath: path,
-            forceReload: forceReload)
-        if TreePaths.same(path, nextRoot) || !isCurrent() {
-            if isCurrent() { await readKeptBranchesAgain() }
-            return
+        // The tree is drawn again only if it changed: a folder whose way is open and read already draws once, with its
+        // row selected, by whoever asked.
+        var changed = !TreePaths.same(rootBefore, rootPath)
+        func ensure(_ folder: String, expanded: Bool) {
+            let before = nodes[folder]
+            ensureNode(folder, expanded: expanded)
+            if nodes[folder] != before { changed = true }
         }
-        for ancestor in TreePaths.ancestorChain(from: nextRoot, to: path).dropFirst().dropLast() {
-            ensureNode(ancestor, expanded: true)
-            await loadChildren(
-                ancestor, includeHiddenOverride: includeHidden, expandOnSuccess: true, activePath: path,
-                forceReload: forceReload)
-            if !isCurrent() { return }
+        ensure(nextRoot, expanded: true)
+        // The folders on the way, and whether each is opened: the top is open already, and the folder itself keeps
+        // its state, read only when it is open.
+        var way: [(path: String, opens: Bool)] = [(nextRoot, false)]
+        if !TreePaths.same(path, nextRoot) {
+            way += TreePaths.ancestorChain(from: nextRoot, to: path).dropFirst().dropLast().map { ($0, true) }
+            if nodes[path]?.expanded == true || forceReload { way.append((path, false)) }
         }
-        let focused = nodes[path]
-        if !TreePaths.same(path, nextRoot), focused?.expanded == true || forceReload {
-            ensureNode(path, expanded: focused?.expanded ?? false)
-            await loadChildren(
-                path, includeHiddenOverride: includeHidden, expandOnSuccess: false, activePath: path,
-                forceReload: forceReload)
+        var levels: [(path: String, opens: Bool, read: BranchRead?, listedAsNow: Bool)] = []
+        for (folder, opens) in way {
+            let (forcedHidden, forcedPackage) = await forcedChildren(
+                of: folder, includeHidden: includeHidden, activePath: path)
+            if !isCurrent() { break }
+            let node = nodes[folder]
+            let listedAsNow = node?.loaded == true && node?.loadedIncludeHidden == includeHidden
+            // A folder being read already is left to that read, as one listed as it would be read now is left as it is.
+            let reads =
+                forceReload
+                || (node?.loading != true
+                    && node?.lists(
+                        includeHidden: includeHidden, forcedHidden: forcedHidden, forcedPackage: forcedPackage)
+                        != true)
+            let read =
+                reads
+                ? await readBranch(
+                    folder, includeHidden: includeHidden, forcedHidden: forcedHidden, forcedPackage: forcedPackage)
+                : nil
+            levels.append((folder, opens, read, listedAsNow))
+            if !isCurrent() { break }
         }
-        onChange()
+        // Another folder opened meanwhile: what was read is still put in, as it is what the disk holds, but the way is
+        // left closed, as the newer walk opens its own.
+        let superseded = !isCurrent()
+        for level in levels {
+            let opens = level.opens && !superseded
+            ensure(level.path, expanded: opens)
+            guard let read = level.read, applyBranch(read, expandOnSuccess: opens) else { continue }
+            changed = true
+            if case .success = read.answer, !level.listedAsNow { readKeptBranchesAgain(inside: level.path) }
+        }
+        if changed { onChange() }
         if isCurrent() { await readKeptBranchesAgain() }
     }
 
@@ -880,11 +968,11 @@ final class SidebarModel {
         noteMove(
             to: path, from: previous, isArrowStep: request.isArrowStep, byClick: request.byClick,
             byTypeahead: request.byTypeahead)
-        if request.rerootTree { initializeTree(path) }
+        if request.rerootTree { initializeTree(path, draws: false) }
         var reveal = path
         if isLocation, !inTrash, !stepToShortcut {
             let top = TreePaths.resolveRootPath(for: path, homePath: homePath)
-            if !TreePaths.same(top, rootPath) { initializeTree(top) }
+            if !TreePaths.same(top, rootPath) { initializeTree(top, draws: false) }
             if !includeHidden, TreePaths.hasHiddenSegment(path, withinRoot: top) { reveal = top }
         }
         if syncsTree {
@@ -939,9 +1027,9 @@ final class SidebarModel {
             if viewVersion != version { return }
             if !rootPath.isEmpty {
                 if let root, !root.isEmpty, !TreePaths.same(root, rootPath), TreePaths.isWithinTreeRoot(path, root) {
-                    initializeTree(root)
+                    initializeTree(root, draws: false)
                 } else if !TreePaths.isWithinTreeRoot(path, rootPath) {
-                    initializeTree(TreePaths.resolveRootPath(for: path, homePath: homePath))
+                    initializeTree(TreePaths.resolveRootPath(for: path, homePath: homePath), draws: false)
                 }
             }
         }
@@ -990,7 +1078,7 @@ final class SidebarModel {
             select(id, subview: separate ? .favorites : nil)
             if !Paths.isInsideTrash(path, homePath: homePath) {
                 let top = TreePaths.resolveRootPath(for: path, homePath: homePath)
-                if !TreePaths.same(top, rootPath) { initializeTree(top) }
+                if !TreePaths.same(top, rootPath) { initializeTree(top, draws: false) }
                 await syncTree(to: top, version: version)
                 if viewVersion != version { return }
             }
@@ -1155,13 +1243,6 @@ final class SidebarModel {
     /// The tree's open branches read again, from `path` down. All of them are read before
     /// any is applied, parents first, so the tree changes in one step and draws once.
     func refreshBranches(from path: String? = nil, recursive: Bool = true) async {
-        struct BranchRead {
-            let path: String
-            let requestID: Int
-            let forcedHidden: String?
-            let forcedPackage: String?
-            let answer: Result<[TreePaths.Child], Error>
-        }
         let includeHidden = self.includeHidden
         let activePath = currentPath
         var reads: [BranchRead] = []
@@ -1170,50 +1251,21 @@ final class SidebarModel {
             guard seen.insert(ExactKeyBox(path)).inserted, let node = nodes[path], node.loaded || node.expanded else {
                 return
             }
-            let forcedHidden =
-                includeHidden || rootPath.isEmpty ? nil : await forcedHiddenChild(of: path, activePath: activePath)
-            let forcedPackage =
-                rootPath.isEmpty ? nil : forcedPackageChild(of: path, activePath: activePath)
-            nextRequestID += 1
-            let requestID = nextRequestID
-            treeRequests[ExactKeyBox(path)] = requestID
-            let answer: Result<[TreePaths.Child], Error>
-            do {
-                answer = .success(try await read(path, includeHidden: includeHidden, forcedHidden: forcedHidden))
-            } catch {
-                answer = .failure(error)
-            }
-            reads.append(
-                BranchRead(
-                    path: path, requestID: requestID, forcedHidden: forcedHidden, forcedPackage: forcedPackage,
-                    answer: answer))
+            let (forcedHidden, forcedPackage) = await forcedChildren(
+                of: path, includeHidden: includeHidden, activePath: activePath)
+            let branch = await readBranch(
+                path, includeHidden: includeHidden, forcedHidden: forcedHidden, forcedPackage: forcedPackage)
+            reads.append(branch)
             guard recursive else { return }
             // What the folder will list once applied, or what it lists now if it couldn't be read.
-            let children =
-                (try? answer.get()).map {
-                    listed($0, includeHidden: includeHidden, forcedHidden: forcedHidden, forcedPackage: forcedPackage)
-                        .map(\.path)
-                } ?? nodes[path]?.childPaths ?? []
+            let children = self.children(of: branch) ?? nodes[path]?.childPaths ?? []
             for child in children where staysExpanded(nodes[child]) { await refresh(child) }
         }
         await refresh(path ?? rootPath)
         guard !reads.isEmpty else { return }
         isApplyingBranches = true
         defer { isApplyingBranches = false }
-        for read in reads where treeRequests[ExactKeyBox(read.path)] == read.requestID {
-            switch read.answer {
-            case .success(let response):
-                apply(
-                    response, to: read.path, includeHidden: includeHidden, forcedHidden: read.forcedHidden,
-                    forcedPackage: read.forcedPackage, expandOnSuccess: false)
-            case .failure(let error):
-                AppLog.info("couldn't read a folder in the tree: \(String(describing: error))")
-                update(read.path) {
-                    $0.loading = false
-                    $0.error = Self.message(of: error)
-                }
-            }
-        }
+        for branch in reads { applyBranch(branch, expandOnSuccess: false) }
         onChange()
     }
 
@@ -1697,5 +1749,15 @@ extension SidebarOpen.Origin {
         case .favorite, .location, .alias: true
         case .other, .folder: false
         }
+    }
+}
+
+extension TreeNodeState {
+    /// The folder lists its subfolders as reading it now would: read, with hidden folders shown or not as asked, and
+    /// the same hidden folder and package kept on the way to the folder on screen.
+    fileprivate func lists(includeHidden: Bool, forcedHidden: String?, forcedPackage: String?) -> Bool {
+        loaded && loadedIncludeHidden == includeHidden
+            && forcedVisibleHiddenChildPath.map(DiskPath.init) == forcedHidden.map(DiskPath.init)
+            && forcedVisiblePackageChildPath.map(DiskPath.init) == forcedPackage.map(DiskPath.init)
     }
 }

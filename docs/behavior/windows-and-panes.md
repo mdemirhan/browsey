@@ -254,6 +254,13 @@ Two panes, tabs, saved views, the toolbar, the menus and their keys, Back and Fo
   the second click of a double-click only opens or closes the folder's branch in the tree.
   With Expand Folders with a Single Click on (View ▸ Folder Tree, the options bar's panel), the first click already does both, and the second does nothing more.
   A click on a path bar segment still waits 250 ms, as a double-click there edits the path.
+- **The tree opens down to a folder in one step.**
+  The folders on the way that aren't read yet (every one of them when the folder is read again) are read first, then drawn together, so the tree never shows itself opening from its top a level at a time:
+  a tab shown for the first time since launch, Go To a folder deep in a branch not yet open, a folder outside the tree's top, View ▸ Refresh.
+  A folder on the way that can't be read shows why in that same draw, and the rest of the way still opens.
+  On a slow disk nothing new shows in the tree until the last folder on the way is read.
+  Showing each level as it came once a moment had passed was weighed and left out (2026-12-15): more code than so rare a case is worth.
+  `SidebarModel.syncTree` does it; `refreshBranches` reads the tree's open branches again the same way.
 - **Opening files: what a double-click and Return do is the app's, set apart for the file views and for Previews**.
   Settings → Files → Opening Files is a small grid, its columns Icons, List, Compact List and Previews, its rows Double-click a file (Open with Its App, or Show in Viewer) and Return (Rename, or Show in Viewer), and under it "Apps, folders, installers, disk images and scripts always open."
   At first a double-click opens a file in its app in the file views and shows it in the viewer in Previews, as a view of pictures is for looking at them, and Return renames in both, as Finder's does.
