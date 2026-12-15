@@ -11,7 +11,7 @@
   <meta property="og:title" content="What's new · Browsey Help">
   <meta property="og:description" content="Every release of Browsey, newest first, and what each one brought.">
   <meta property="og:url" content="https://browsey.app/whats-new.html">
-  <meta property="og:image" content="https://browsey.app/img/two-panes.webp?v=23bead8103">
+  <meta property="og:image" content="https://browsey.app/img/two-panes.webp?v=01e96e43bd">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="style.css?v=e987405fd6">
   <script src="site.js?v=e987405fd6" defer></script>
@@ -43,139 +43,195 @@
     <div class="page-body">
       <nav class="sidebar" aria-label="Guides"><button class="sidebar-toggle" type="button" aria-expanded="false">All guides</button><ul class="guide-list"><li><a href="getting-started.html">Getting Started</a></li><li><a href="finding-files.html">Finding Files</a></li><li><a href="sidebar.html">Sidebar & Tree</a></li><li><a href="copy-and-move.html">Copying & Moving</a></li><li><a href="tabs.html">Tabs & Panes</a></li><li><a href="views.html">Views</a></li><li><a href="photos.html">Photos</a></li><li><a href="culling.html">Culling a Shoot</a></li><li><a href="reading.html">Reading Files</a></li><li><a href="renaming.html">Rename & Convert</a></li><li><a href="sizes.html">Sizes & Info</a></li><li><a href="keys.html">Keys & Settings</a></li><li><a href="features.html">All Features</a></li><li class="current"><a href="whats-new.html" aria-current="page">What's New</a><ul class="toc"><li><a href="#browsey-3">Browsey 3</a></li><li><a href="#file-trail-2">File Trail 2</a></li><li><a href="#file-trail-1">File Trail 1</a></li><li><a href="#before-1-0">Before 1.0</a></li></ul></li></ul></nav>
       <article class="prose">
-        <section class="series"><h2 id="browsey-3">Browsey 3</h2><div class="series-overview"><p>Browsey 3 is File Trail under a new name, and the start of its next chapter. 3.0 brought a guide to every part of the app on the web, the Viewer as a view of its own, and the tools for choosing the best of a shoot: ratings from other apps, Compare, focus checks and RAWs shown with their saved edits. 3.1 lets files go back and forth between Browsey and Finder by copy and paste, and shows HTML, SVG, CSV and JSON files in a Preview, as it does Markdown. 3.2 lets Go To find files as well as folders, tags with all seven of Finder's colors on Finder's keys, and makes large folders scroll and filter more smoothly.</p>
-</div><section class="release"><h3 id="v3.2.1">Browsey 3.2.1 <span class="release-day">December 11, 2026</span></h3><p>This is a small patch release with two updates: the folder tree keeps itself tidy from the start, and the app's own words are clearer.</p>
+        <section class="series"><h2 id="browsey-3">Browsey 3</h2><div class="series-overview"><p>Browsey 3 is File Trail with a new name, and the start of its next chapter. 3.0 brought a guide on the web to every part of the app, and the Viewer as a view of its own. It also brought tools for picking the best photos of a shoot: ratings from other apps, Compare, focus checks, and RAW photos shown with your edits. 3.1 lets you copy and paste files between Browsey and Finder, and shows HTML, SVG, CSV and JSON files as a preview. 3.2 lets Go To find files as well as folders, and gives tags all seven of Finder's colors on Finder's keys. It also makes large folders scroll and filter more smoothly. 3.3 brings a new Date filter, exact star ratings and a clearer paste dialog, and lets you choose where new windows and tabs open.</p>
+</div><section class="release"><h3 id="v3.3.0">Browsey 3.3.0 <span class="release-day">December 14, 2026</span></h3><p><em>New to Browsey? <a href="whats-new.html#v3.0.0">3.0's notes</a> show everything it does.</em></p>
+<p>Browsey 3.3 brings a new Date filter, exact star ratings and a clearer paste dialog. You can also choose where new windows and tabs open. Many things are faster, and several bugs are fixed.</p>
+<h4 id="v3.3.0-finding-and-filtering">Finding and filtering</h4>
+<ul>
+<li><strong>Filter by year, month or day.</strong> The Filter Bar's Date menu now lists the dates the files in the folder actually have. A folder of photos from 2022 to 2024 shows those three years, and you can open a year to pick single months. You can also leave a month out: check 2022, then uncheck June. Today, Yesterday, Previous 7 Days and Previous 30 Days are at the top. <a href="finding-files.html#the-filter-bar">The Filter Bar →</a></li>
+<li><strong>Choose which date to filter by.</strong> A menu at the top of the Date menu picks the date it uses: Date Modified, Date Created, Date Last Opened, Date Added or Date Taken.</li>
+<li><strong>Exact star ratings.</strong> The Rating menu now has one entry for each rating, from five stars down to one, so you can show only the four-star photos. If you had chosen &quot;★★★ or More&quot;, it becomes three, four and five stars, and you see the same photos.</li>
+<li><strong>Open Go To in a new tab.</strong> In File ▸ Go To, press ⌘↩ to open the folder in a new tab. <a href="finding-files.html#go-to">Go To →</a></li>
+</ul>
+<h4 id="v3.3.0-tabs-and-windows">Tabs and windows</h4>
+<ul>
+<li><strong>Choose where new windows and tabs open.</strong> In Settings → General, <em>New windows and tabs open in</em> can now be your home folder or any folder you pick. By default they still open in the folder you're in. <a href="tabs.html#tabs">Tabs →</a></li>
+<li><strong>Save a window exactly as it is.</strong> Save Window View now saves each tab as you set it up: its panes, folders, views and filters. You no longer need to make a tab view for each tab first. <a href="tabs.html#save-a-layout-bring-it-back-with-a-key">Save a layout →</a></li>
+<li><strong>Window views in two menus.</strong> The Layout menu now has Open Window View, to open one in a new window, and Open Window View in This Window, to replace the window you're in. You no longer hold ⌥ for the second.</li>
+<li><strong>Two settings changed.</strong> &quot;Reopen previous windows and tabs&quot; is now called <em>Reopen windows and tabs when Browsey starts</em>. The Show notifications setting is gone, and notifications always show.</li>
+</ul>
+<h4 id="v3.3.0-copy-and-paste">Copy and paste</h4>
+<ul>
+<li><strong>A clearer paste dialog.</strong> When you paste items whose names are already taken, the dialog now shows the size and date of both copies, with an arrow next to the newer one. A colored word on each item says what will happen to it: Adding, Skipping, Keeping both, Merging or Replacing. The bottom of the dialog says how many items will go to the Trash. <a href="copy-and-move.html#when-names-collide">When names collide →</a></li>
+<li><strong>Renamed choices.</strong> The buttons that answer for every item have new names. Keep All is now Keep Both, Replace Older is Replace if Newer, and Replace is Replace All.</li>
+</ul>
+<h4 id="v3.3.0-photos">Photos</h4>
+<ul>
+<li><strong>HDR photos.</strong> HDR photos, such as those from recent iPhones, now show an HDR badge in the Viewer and an HDR line in the Info panel. To show them without the extra brightness, turn off <em>Show HDR photos in HDR</em> in Settings → Previews. <a href="photos.html#open-a-photo">Open a photo →</a></li>
+<li><strong>Better Preview Rows.</strong> Very wide panoramas now show their middle part at a useful height instead of a thin strip. Small images are no longer enlarged until they look blurry. Portrait videos stand upright from the start, so rows no longer jump as previews load.</li>
+<li><strong>Date Taken comes only from the photo.</strong> Date Taken is now read only from the photo or video file itself, and videos have one too. Before, files without one showed the date the file was created. Now they're grouped under No Date Taken, and Batch Rename leaves their names as they are.</li>
+<li><strong>Sidecar files hidden at first.</strong> Preview Grid and Preview Rows now start with sidecar files (such as XMP) folded into their photos, as the Viewer does. If you select a sidecar file on its own in the List and switch to these views, it stays visible.</li>
+</ul>
+<h4 id="v3.3.0-reading-and-editing-text">Reading and editing text</h4>
+<ul>
+<li><strong>Text settings for each pane.</strong> Text size, Wrap Lines and Line Numbers can now be different in each pane. When editing, the line with the cursor is highlighted.</li>
+<li><strong>Links that open other apps ask first.</strong> In Markdown and HTML files, web and email links open right away. A link that would open any other app asks you first.</li>
+</ul>
+<h4 id="v3.3.0-keeping-your-place">Keeping your place</h4>
+<ul>
+<li><strong>Sorting keeps your selection.</strong> When you sort or group another way, the selected items stay selected and scroll into view.</li>
+<li><strong>Closing the Viewer keeps your place.</strong> The list goes back to where you had scrolled it, instead of leaving the file you viewed at the bottom.</li>
+</ul>
+<h4 id="v3.3.0-faster">Faster</h4>
+<ul>
+<li><strong>Lighter on battery.</strong> Windows that are hidden, minimized or covered stop watching their folders. They catch up as soon as you return to them.</li>
+<li><strong>Faster folder tree.</strong> The folder tree now opens straight to your folder instead of unfolding one level at a time.</li>
+<li><strong>Faster with photos and long files.</strong> Folders of RAW photos load their previews sooner. Typing in a filter no longer makes previews of files it hides. Typing in a code file with a very long line, such as a minified script, no longer slows down.</li>
+</ul>
+<h4 id="v3.3.0-fixes">Fixes</h4>
+<ul>
+<li><strong>Current sizes.</strong> When another app changes a file, the status bar, the Info panel and Search Again now show its new size and dates.</li>
+<li><strong>Safer saves on shared folders.</strong> Saving a text file on a network share no longer overwrites a newer version someone saved from another Mac. Browsey shows a warning instead.</li>
+<li><strong>Safer moves.</strong> If the power goes out or a disk is unplugged while moving files to another disk, Browsey no longer finishes the move with a copy that may be incomplete. It keeps the copy next to the original and tells you.</li>
+<li><strong>A stuck network share no longer blocks other folders.</strong> Your other folders keep updating while a share is not responding.</li>
+<li><strong>Tabs opened from Finder stay in front.</strong> Opening a file or folder in Browsey from Finder or the Dock no longer jumps back to the tab you were on.</li>
+<li><strong>Wrap Lines works right away.</strong> Turning Wrap Lines back on now wraps the text at once, without reopening the file.</li>
+<li><strong>Ratings from other apps.</strong> Star ratings changed in another app now show in the Viewer for photos in search results. A RAW photo no longer takes edits from a sidecar file that belongs to its JPEG.</li>
+<li><strong>No freeze when gathering files.</strong> Gathering many files whose names clash with files you already gathered no longer freezes Browsey.</li>
+</ul>
+</section>
+<section class="release"><h3 id="v3.2.1">Browsey 3.2.1 <span class="release-day">December 11, 2026</span></h3><p>This is a small update. The folder tree stays tidy from the start, and the app's messages and help are clearer.</p>
 <ul>
 <li><strong>A tidy folder tree from the start.</strong> Fold Folders You've Left and Shorten Long Folders are now on by default. <a href="sidebar.html#keep-it-tidy">Keep the tree tidy →</a></li>
-<li><strong>Clearer messages and help.</strong> Notifications now fit on their line, so the hint at the end is no longer cut off, and messages name the file they're about. Settings, the in-app guide, the welcome window and the command palette say what each command and setting does in plain sentences.</li>
+<li><strong>Clearer messages and help.</strong> Notifications now fit on one line, so the hint at the end is no longer cut off. Messages now name the file they're about. Settings, the in-app guide, the welcome window and the command palette describe each command and setting in plain sentences.</li>
 </ul>
 </section>
 <section class="release"><h3 id="v3.2.0">Browsey 3.2.0 <span class="release-day">December 11, 2026</span></h3><p><em>New to Browsey? <a href="whats-new.html#v3.0.0">3.0's notes</a> show everything it does.</em></p>
-<p>This release lets Go To find files as well as folders, tags with all seven of Finder's colors on Finder's own keys, gives the Viewer quicker keys for faces and 50%, and makes large folders scroll and filter more smoothly.</p>
+<p>Go To can now find files as well as folders. Tags use all seven of Finder's colors, on Finder's own keys. The Viewer has quicker keys for faces and 50%, and large folders scroll and filter more smoothly.</p>
 <h4 id="v3.2.0-finding-and-moving-around">Finding and moving around</h4>
 <ul>
-<li><strong>Go To a file, not only a folder.</strong> File ▸ Go To, until now Go to Folder, takes the path of a file too: it opens the file's folder, scrolls to the file and selects it. Paths pasted from the Terminal work as they are, in quotes or with a backslash before each space, here and in Move To, Extract To and the path bar. Start with <code>./</code> to type a path from the folder you are in. <a href="finding-files.html#go-to">Go To →</a></li>
-<li><strong>Keys for commands you reach for often.</strong> File ▸ Reveal in Folder is now ⇧⌘R, to go from a search result or the file in the Viewer to its folder. Show Original is ⌥⌘R, and ⌃⌘↓ opens the selected folder in a new tab. Copy to Other Pane and Move to Other Pane now have ⌃⌥C and ⌃⌥M, so a laptop needs no Fn; F5 and F6 still work.</li>
-<li><strong>Long names shortened as Finder does.</strong> A name too long for its place now loses its middle, so you see how it starts and how it ends, in every view, the filmstrip and the menus.</li>
+<li><strong>Go To a file, not only a folder.</strong> File ▸ Go To, which was Go to Folder, now takes the path of a file too. It opens the file's folder, scrolls to the file and selects it. You can paste paths from the Terminal as they are, in quotes or with a backslash before each space. This works in Go To, Move To, Extract To and the path bar. Start a path with <code>./</code> to type it from the folder you're in. <a href="finding-files.html#go-to">Go To →</a></li>
+<li><strong>Keys for commands you use often.</strong> File ▸ Reveal in Folder is now ⇧⌘R. Use it to go from a search result, or the file in the Viewer, to its folder. Show Original is ⌥⌘R, and ⌃⌘↓ opens the selected folder in a new tab. Copy to Other Pane is now ⌃⌥C and Move to Other Pane is ⌃⌥M, so you don't need the Fn key on a laptop. F5 and F6 still work.</li>
+<li><strong>Long names shortened as in Finder.</strong> A name that is too long now loses letters from its middle, so you see how it starts and how it ends. This is the same in every view, the filmstrip and the menus.</li>
 </ul>
 <h4 id="v3.2.0-tags">Tags</h4>
 <ul>
-<li><strong>All seven of Finder's colors, on Finder's keys.</strong> ⌃1 to ⌃7 put Red, Orange, Yellow, Green, Blue, Purple and Gray on the selection, as in Finder, and ⌃0 takes every tag off. These were ⌥1 to ⌥5 and ⌥0; tag keys you set yourself in Settings → Shortcuts → Tags stay as you set them. <a href="photos.html#culling">Sort a shoot with tag keys →</a></li>
+<li><strong>All seven of Finder's colors, on Finder's keys.</strong> ⌃1 to ⌃7 put Red, Orange, Yellow, Green, Blue, Purple and Gray on the selection, as in Finder. ⌃0 removes every tag. These keys were ⌥1 to ⌥5 and ⌥0 before. Tag keys you set yourself in Settings → Shortcuts → Tags stay as you set them. <a href="photos.html#culling">Sort a shoot with tag keys →</a></li>
 </ul>
 <h4 id="v3.2.0-the-viewer">The Viewer</h4>
 <ul>
-<li><strong>Faces with one key.</strong> D zooms to the next face's eyes, or the next subject in a picture with no face, and ⇧D to the one before; ⇧Z still goes to the next, while ⌥⇧Z no longer goes back. A small notice at the bottom right says which face or subject it is, &quot;Face 2 of 3&quot;, in place of the dashed box drawn round a subject before.</li>
-<li><strong>50% with one key.</strong> ⌥Z zooms to 50%, and back to fit, as ⌃Z does for 100%. <a href="photos.html#check-a-shot-with-one-key">Check a shot →</a></li>
+<li><strong>Zoom to faces with one key.</strong> D zooms to the next face's eyes, or to the next subject in a picture without faces. ⇧D goes back to the one before. ⇧Z still goes to the next one, and ⌥⇧Z no longer goes back. A small notice at the bottom right says which face or subject it is, such as &quot;Face 2 of 3&quot;. It replaces the dashed box that was drawn around the subject before.</li>
+<li><strong>Zoom to 50% with one key.</strong> ⌥Z zooms to 50% and back to fit, as ⌃Z does for 100%. <a href="photos.html#check-a-shot-with-one-key">Check a shot →</a></li>
 </ul>
 <h4 id="v3.2.0-faster-in-large-folders">Faster in large folders</h4>
 <ul>
-<li><strong>Smoother scrolling and filtering.</strong> Folders of thousands of files scroll more smoothly in every view, their kinds and tags filling in as you go, and typing to filter them keeps up with every key. In the views that show previews, those of what is on screen come first, even after paging down quickly.</li>
+<li><strong>Smoother scrolling and filtering.</strong> Folders with thousands of files scroll more smoothly in every view, and kinds and tags fill in as you go. Typing to filter keeps up with every key. In the views with previews, the previews you can see load first, even after you page down quickly.</li>
 </ul>
 <h4 id="v3.2.0-fixes">Fixes</h4>
 <ul>
-<li><strong>Option keys on other keyboard layouts.</strong> On Dvorak and other layouts, a key such as ⌥Z now runs the command with that letter, not the one whose key sits in the same place on a US keyboard. Keys you set on such a layout in 3.1.1 keep working.</li>
+<li><strong>Option keys on other keyboard layouts.</strong> On Dvorak and other layouts, a key such as ⌥Z now runs the command with that letter. Before, it ran the command for the key in the same place on a US keyboard. Keys you set on such a layout in 3.1.1 keep working.</li>
 </ul>
 </section>
-<section class="release"><h3 id="v3.1.1">Browsey 3.1.1 <span class="release-day">December 9, 2026</span></h3><p>This release makes every zoom in the Viewer go back to fit, shows what Live Text found, opens the right-click menu from the keyboard, and shows RAWs with their Capture One and Lightroom edits more faithfully.</p>
+<section class="release"><h3 id="v3.1.1">Browsey 3.1.1 <span class="release-day">December 9, 2026</span></h3><p>In the Viewer, choosing a zoom level again now goes back to fit, and you can see what Live Text found. You can also open the right-click menu from the keyboard, and RAW photos look closer to your Capture One and Lightroom edits.</p>
 <ul>
-<li><strong>Every zoom goes back to fit.</strong> Zoom to 25%, 50%, 100% and 200% in the Viewer's ⋯ menu now take you back to fit when you choose them again, as Z does, for pictures, PDFs and documents alike. ⌃Z goes to 100% and back.</li>
-<li><strong>Zoom by your screen's own pixels.</strong> On a Retina display, Settings → Previews ▸ Use actual screen pixels for zoom makes 100% show each pixel of the photo on one pixel of the screen, as Capture One and Lightroom do, for judging sharpness. Left off, 100% matches Preview. <a href="photos.html#check-a-shot-with-one-key">Check a shot →</a></li>
-<li><strong>See what Live Text found.</strong> While Live Text is on, a banner under the Viewer's header says whether it is still reading the picture, found text or found none. Copy All Text in the banner copies all of it at once, and its close button turns Live Text off. <a href="photos.html#pointer-tools">Pointer tools →</a></li>
-<li><strong>Open the right-click menu from the keyboard.</strong> ⌃↩ opens the menu of the selected items right beside them, in every view, the folder tree and the Viewer, or the folder's own menu when nothing is selected. Return then chooses the highlighted item.</li>
-<li><strong>Option keys for any command.</strong> In Settings → Shortcuts, any command can now have ⌥ and a letter as its key, not only the tag keys. <a href="keys.html#your-own-keys">Your own keys →</a></li>
-<li><strong>Shorter right-click menus.</strong> The items other apps add to menus through Services no longer appear at the bottom of Browsey's. Right-clicking text you are editing in the Viewer now offers Cut, Copy, Paste and Select All above the file's commands, instead of a long list of text tools; the file's own Cut is now called Cut File.</li>
+<li><strong>Every zoom goes back to fit.</strong> In the Viewer's ⋯ menu, choosing 25%, 50%, 100% or 200% a second time now goes back to fit, as Z does. This works for pictures, PDFs and documents. ⌃Z goes to 100% and back.</li>
+<li><strong>Zoom by your screen's own pixels.</strong> On a Retina display, turn on <em>Use actual screen pixels for zoom</em> in Settings → Previews. Then 100% shows each pixel of the photo on one pixel of the screen, as Capture One and Lightroom do, which helps you judge sharpness. With it off, 100% looks the same as in Preview. <a href="photos.html#check-a-shot-with-one-key">Check a shot →</a></li>
+<li><strong>See what Live Text found.</strong> While Live Text is on, a banner under the Viewer's header says whether it is still reading the picture, found text or found none. Copy All Text in the banner copies all of the text at once. Its close button turns Live Text off. <a href="photos.html#pointer-tools">Pointer tools →</a></li>
+<li><strong>Open the right-click menu from the keyboard.</strong> Press ⌃↩ to open the menu for the selected items, right next to them. This works in every view, the folder tree and the Viewer. With nothing selected, it opens the folder's own menu. Return then chooses the highlighted item.</li>
+<li><strong>Option keys for any command.</strong> In Settings → Shortcuts, you can now give any command ⌥ and a letter as its key, not only the tag keys. <a href="keys.html#your-own-keys">Your own keys →</a></li>
+<li><strong>Shorter right-click menus.</strong> The items other apps add through Services no longer appear at the bottom of Browsey's menus. When you right-click text you're editing in the Viewer, Cut, Copy, Paste and Select All now come first, instead of a long list of text tools. The file's own Cut is now called Cut File.</li>
 </ul>
 <h4 id="v3.1.1-fixes">Fixes</h4>
 <ul>
-<li><strong>RAWs look closer to your Capture One and Lightroom edits.</strong> With Use Saved Edits, a RAW edited in Capture One had its Highlight and White adjustments turned the wrong way, and its sharpening, noise reduction and color balance were off from what you had set; negative Clarity and Structure now soften the picture as they do there. A Lightroom photo toned partly with Color Grading and partly with the older Split Toning now shows both. <a href="photos.html#raw-edits">RAWs with your edits →</a></li>
+<li><strong>RAW photos look closer to your Capture One and Lightroom edits.</strong> With Use Saved Edits on, RAW photos edited in Capture One had their Highlight and White adjustments reversed. Their sharpening, noise reduction and color balance were also off. These now match what you set. Negative Clarity and Structure now soften the picture, as they do in Capture One. A Lightroom photo toned with both Color Grading and the older Split Toning now shows both. <a href="photos.html#raw-edits">RAWs with your edits →</a></li>
 </ul>
 </section>
 <section class="release"><h3 id="v3.1.0">Browsey 3.1.0 <span class="release-day">December 9, 2026</span></h3><p><em>New to Browsey? <a href="whats-new.html#v3.0.0">3.0's notes</a> show everything it does.</em></p>
-<p>This release lets files go back and forth between Browsey and Finder, shows HTML, SVG, CSV and JSON files as pages, pictures, tables and trees, lets the Viewer's filmstrip run down the side, and brings many fixes and small improvements.</p>
+<p>Browsey 3.1 lets you copy and paste files between Browsey and Finder. It shows HTML, SVG, CSV and JSON files as pages, pictures, tables and trees. The Viewer's filmstrip can now run down the side, and there are many fixes and small improvements.</p>
 <h4 id="v3.1.0-files-and-folders">Files and folders</h4>
 <ul>
-<li><strong>Copy and paste files between Browsey and other apps.</strong> Files you copy or cut in Browsey now paste in Finder, Mail, Messages and Save dialogs, and files you copy in Finder paste in Browsey, where ⌥⌘V moves them, as in Finder. Finder can't cut files, so files cut in Browsey paste there as copies. Copying text or a picture in between leaves your files on Browsey's clipboard. <a href="copy-and-move.html#with-other-apps">More on Finder and other apps →</a></li>
-<li><strong>Drop onto an alias or a link of a folder.</strong> Files dropped on an alias or a symbolic link of a folder go into the folder it leads to, so you can drag an app onto the Applications link beside it on a disk image, as in Finder.</li>
-<li><strong>Make symbolic links.</strong> File ▸ Make Symbolic Link, under Make Alias, makes a symbolic link beside each selected item, for the Terminal, scripts and git, which don't follow aliases. A symbolic link's icon now has a small chain where an alias has its arrow, so you can tell the two apart.</li>
-<li><strong>Type a path from where you are.</strong> Double-click the path bar and the folders inside the one shown are listed straight away. One Backspace lists the folders beside it.</li>
-<li><strong>Convert Images is much faster</strong> with many pictures, as it now converts several at once. A RAW turned in Lightroom or Bridge comes out turned, and Remove location now takes the location out wherever the file keeps it. <a href="renaming.html#convert-images">Convert images →</a></li>
-<li><strong>Stop a disk image that won't open.</strong> A disk image being opened shows in the Activity list, and Stop ends it, so an image on a share that stopped answering no longer stays stuck until you quit.</li>
+<li><strong>Copy and paste files between Browsey and other apps.</strong> Files you copy or cut in Browsey now paste in Finder, Mail, Messages and Save dialogs. Files you copy in Finder paste in Browsey, and ⌥⌘V moves them, as in Finder. Finder can't cut files, so files you cut in Browsey arrive there as copies. Copying text or a picture in between doesn't lose the files you copied in Browsey. <a href="copy-and-move.html#with-other-apps">More on Finder and other apps →</a></li>
+<li><strong>Drop files onto an alias or a link of a folder.</strong> Files dropped on an alias or a symbolic link of a folder now go into that folder. For example, you can drag an app onto the Applications link next to it on a disk image.</li>
+<li><strong>Make symbolic links.</strong> File ▸ Make Symbolic Link, under Make Alias, makes a symbolic link next to each selected item. Symbolic links work with the Terminal, scripts and git, which don't follow aliases. A symbolic link's icon now has a small chain, and an alias keeps its arrow, so you can tell them apart.</li>
+<li><strong>Type a path from the folder you're in.</strong> Double-click the path bar, and the folders inside the current one are listed right away. Press Backspace once to list the folders next to it.</li>
+<li><strong>Faster Convert Images.</strong> Converting many pictures is much faster, because several are converted at once. A RAW you rotated in Lightroom or Bridge now comes out rotated. Remove location now removes the location wherever the file stores it. <a href="renaming.html#convert-images">Convert images →</a></li>
+<li><strong>Stop a disk image that won't open.</strong> A disk image that is opening now shows in the Activity list, and Stop ends it. Before, an image on a network share that wasn't responding stayed stuck until you quit.</li>
 </ul>
 <h4 id="v3.1.0-the-viewer">The Viewer</h4>
 <ul>
 <li>
-<p><strong>Preview HTML, SVG, CSV and JSON.</strong> These files now open as their Preview, as Markdown does, with Source a click away. An HTML page shows as a browser draws it, without running its scripts or fetching anything from the web. An SVG drawing fits the pane and zooms like a picture. A CSV file is a table whose rows copy straight into a spreadsheet, and JSON is a tree in the file's own order that points to the line of any mistake. The next file opens in Source or Preview, whichever you chose last. <a href="reading.html#html-svg-csv-and-json">HTML, SVG, CSV and JSON →</a></p>
+<p><strong>Preview HTML, SVG, CSV and JSON.</strong> These files now open as a preview, like Markdown, and Source is one click away. An HTML page looks as it would in a browser, but its scripts don't run and nothing is loaded from the web. An SVG drawing fits the pane and zooms like a picture. A CSV file shows as a table, and its rows copy straight into a spreadsheet. A JSON file shows as a tree, and points to the line of any mistake. The next file opens in Source or Preview, whichever you chose last. <a href="reading.html#html-svg-csv-and-json">HTML, SVG, CSV and JSON →</a></p>
 </li>
 <li>
-<p><strong>Run the filmstrip down the right side.</strong> The filmstrip can now run down the Viewer's right side instead of along the bottom, so the photo keeps the window's whole height. Choose On Right under Filmstrip in the status bar's view options, or Filmstrip on Right in the Viewer's ⋯ menu, and drag its edge to make its pictures bigger. Each pane keeps its own. <a href="views.html#filmstrip">The filmstrip →</a></p>
-<p><img src="img/filmstrip-right.webp?v=d8561a8d8f" alt="A tall photo in the Viewer, the filmstrip down its right side" /></p>
+<p><strong>Put the filmstrip on the right.</strong> The filmstrip can now run down the Viewer's right side instead of along the bottom, so the photo gets the window's full height. Choose On Right under Filmstrip in the status bar's view options, or Filmstrip on Right in the Viewer's ⋯ menu. Drag its edge to make the pictures bigger. Each pane keeps its own choice. <a href="views.html#filmstrip">The filmstrip →</a></p>
+<p><img src="img/filmstrip-right.webp?v=5d4a10de79" alt="A tall photo in the Viewer, the filmstrip down its right side" /></p>
 </li>
 <li>
-<p><strong>The Viewer stays with its folder.</strong> Going to another folder, or opening one in a new tab or window, now shows it in the view you had before the Viewer, or in the folder's own saved view. To keep the Viewer open from folder to folder, as 3.0 did, turn off Settings → General ▸ Close the Viewer when opening another folder.</p>
+<p><strong>The Viewer stays with its folder.</strong> When you go to another folder, or open one in a new tab or window, it now shows in the view you used before the Viewer, or in the folder's saved view. To keep the Viewer open from folder to folder, as in 3.0, turn off <em>Close the Viewer when opening another folder</em> in Settings → General.</p>
 </li>
 <li>
-<p><strong>Editing text keeps your place.</strong> In Edit, Return keeps the line's indent and carries a list on, bullets, numbers and checkboxes alike, and Return on an empty item ends the list. Tab and ⇧Tab indent and outdent the selected lines. <a href="reading.html#code-and-text">Code and text →</a></p>
+<p><strong>Editing text keeps your place.</strong> When editing, Return keeps the line's indent and continues a list of bullets, numbers or checkboxes. Return on an empty item ends the list. Tab and ⇧Tab indent and outdent the selected lines. <a href="reading.html#code-and-text">Code and text →</a></p>
 </li>
 <li>
-<p><strong>A quieter Viewer.</strong> The arrow keys stop at the first and last picture without a beep. When Zoom to Next Face or Subject or Zoom to Focus Point has nothing to zoom to, a notification says why, such as &quot;No faces or subjects found&quot;. Mute a movie and the next ones play muted too.</p>
+<p><strong>A quieter Viewer.</strong> The arrow keys stop at the first and last picture without a beep. When Zoom to Next Face or Subject or Zoom to Focus Point has nothing to zoom to, a notification says why, such as &quot;No faces or subjects found&quot;. When you mute a movie, the next ones play muted too.</p>
 </li>
 </ul>
 <h4 id="v3.1.0-also">Also</h4>
 <ul>
 <li><strong>⌘E ejects, as in Finder.</strong> Edit in Text Editor is now ⇧⌘E. Keys you set yourself in Settings → Shortcuts stay as you set them.</li>
-<li><strong>File and View menus that fit a laptop's screen.</strong> A few items moved into submenus: File ▸ Open In has the ways to open an item in the Viewer, a new tab, a new window or the other pane, Save as Template is now under File ▸ New File, and View ▸ Panes has Duplicate Pane, Swap Panes, Close Other Pane and Make Panes Equal Width. Their keys are unchanged.</li>
-<li><strong>Hear about new versions once.</strong> The first launch of a new version, like this one, says what's new in it, with a link to its notes. Browsey still makes no network connections: it only compares its version with the one you ran before.</li>
-<li><strong>Many fixes and small improvements</strong> throughout the app, in copying and moving, the Viewer, previews, and Markdown and text files. Error messages now say plainly what went wrong, and the app's wording is clearer throughout.</li>
+<li><strong>File and View menus that fit a laptop screen.</strong> A few items moved into submenus, and their keys are the same. File ▸ Open In has the ways to open an item: in the Viewer, a new tab, a new window or the other pane. Save as Template is now under File ▸ New File. View ▸ Panes has Duplicate Pane, Swap Panes, Close Other Pane and Make Panes Equal Width.</li>
+<li><strong>Learn about each new version once.</strong> The first time you open a new version, like this one, Browsey says what's new and links to the notes. Browsey still makes no network connections. It only compares its version with the one you used before.</li>
+<li><strong>Many fixes and small improvements</strong> in copying and moving, the Viewer, previews, and Markdown and text files. Error messages now say plainly what went wrong, and the app's wording is clearer everywhere.</li>
 </ul>
 </section>
 <section class="release"><h3 id="v3.0.0">Browsey 3.0.0 <span class="release-day">December 7, 2026</span></h3><p><strong>Browsey: File &amp; Photo Browser for Mac. See everything. Find anything.</strong> Fast and native, free and open source, with no account and no tracking.</p>
-<p><strong>File Trail is now Browsey, and 3.0 is its biggest release yet:</strong> a new Viewer, ratings from Lightroom and Capture One, focus checks, RAWs shown with your edits, Live Text, and a guide to every part of the app.</p>
-<p><img src="img/picture-viewer.webp?v=cf5c57916f" alt="Browsey's Viewer showing a photo large over a filmstrip of its folder" /></p>
+<p><strong>File Trail is now Browsey, and 3.0 is its biggest release yet.</strong> It brings a new Viewer, ratings from Lightroom and Capture One, focus checks, RAW photos shown with your edits, Live Text, and a guide to every part of the app.</p>
+<p><img src="img/picture-viewer.webp?v=67b45ea13e" alt="Browsey's Viewer showing a photo large over a filmstrip of its folder" /></p>
 <p><em>Coming from File Trail? macOS will ask again for access to your folders, and your settings start fresh. Once you're set up, File Trail can go to the Trash.</em></p>
 <h4 id="v3.0.0-the-new-viewer">The new Viewer</h4>
-<p>The Viewer is now a view of its own, next to Icons and List: one photo large, the whole folder in a filmstrip underneath. Press Space to open it and Esc to go back. <a href="views.html#the-viewer">See the Viewer →</a></p>
-<p><img src="img/several.webp?v=ec22ebf785" alt="Several photos shown side by side in the Viewer" /></p>
+<p>The Viewer is now a view of its own, next to Icons and List. It shows one photo large, with the whole folder in a filmstrip underneath. Press Space to open it and Esc to go back. <a href="views.html#the-viewer">See the Viewer →</a></p>
+<p><img src="img/several.webp?v=302f96c57b" alt="Several photos shown side by side in the Viewer" /></p>
 <ul>
-<li><strong>See several photos side by side.</strong> Select a few and they share the window, as large as they fit. Take one out and the rest grow to fill the space.</li>
+<li><strong>See several photos side by side.</strong> Select a few photos and they share the window, each as large as it fits. Take one out and the others grow to fill the space.</li>
 <li><strong>It stays open as you move around</strong>, from folder to folder and in search results. A folder of photos can open in the Viewer every time.</li>
 <li><strong>The filmstrip works like a list.</strong> Select, drag, right-click, tag and trash in it. Drag its top edge to make it bigger, and show names under the pictures.</li>
 </ul>
 <h4 id="v3.0.0-your-ratings-from-lightroom-capture-one-and-bridge">Your ratings from Lightroom, Capture One and Bridge</h4>
-<p><img src="img/ratings-filter.webp?v=b9fc09965a" alt="Photos in Preview Grid with their star ratings, and the Filter Bar's Rating menu" /></p>
+<p><img src="img/ratings-filter.webp?v=269b2f0021" alt="Photos in Preview Grid with their star ratings, and the Filter Bar's Rating menu" /></p>
 <ul>
 <li><strong>Stars and rejects show on every photo</strong>, in the grid, the rows and the Viewer.</li>
-<li><strong>Show only your best.</strong> The Filter Bar's new Rating menu narrows a folder to three stars or more, the unrated or the rejects.</li>
+<li><strong>Show only your best.</strong> The Filter Bar's new Rating menu shows only photos with three stars or more, only unrated photos, or only rejected ones.</li>
 <li>Browsey reads ratings and never changes them.</li>
 </ul>
 <h4 id="v3.0.0-compare-shots-side-by-side">Compare shots side by side</h4>
-<p><img src="img/picture-compare.webp?v=b483931c84" alt="Two shots of a burst compared side by side, the pick on the left" /></p>
+<p><img src="img/picture-compare.webp?v=116cfed6e7" alt="Two shots of a burst compared side by side, the pick on the left" /></p>
 <ul>
-<li><strong>Find the best frame of a burst in one pass.</strong> Keep the better of two shots and bring in the next until only the best is left. Start from View ▸ Compare.</li>
+<li><strong>Find the best frame of a burst in one pass.</strong> Compare two shots, keep the better one, and bring in the next. At the end, only the best is left. Start from View ▸ Compare.</li>
 <li><strong>Both shots zoom and pan together</strong>, so you check the same detail in each.</li>
 </ul>
 <h4 id="v3.0.0-focus-peaking-focus-point-and-scores">Focus Peaking, Focus Point and Scores</h4>
-<p><img src="img/viewer-scores.webp?v=5022c49f6f" alt="An owl with the camera's focus point on its eye and the Scores panel giving its sharpness and quality" /></p>
+<p><img src="img/viewer-scores.webp?v=29ee713681" alt="An owl with the camera's focus point on its eye and the Scores panel giving its sharpness and quality" /></p>
 <ul>
 <li><strong>Focus Point</strong> shows where the camera focused, on Sony, Canon and iPhone photos, and zooms straight there.</li>
 <li><strong>Scores</strong> tells you how sharp a photo is where it matters, rates its quality, and spots anyone who blinked.</li>
 <li><strong>Focus Peaking</strong> marks the parts of a photo in focus in green.</li>
 <li><strong>Z zooms to the same spot in every shot</strong>, and one key jumps from face to face.</li>
 </ul>
-<p><img src="img/viewer-focus-peaking.webp?v=bb83405ee9" alt="A fox with the edges in focus marked in green, the grass in front and the water behind left soft" /></p>
+<p><img src="img/viewer-focus-peaking.webp?v=d3660dbff9" alt="A fox with the edges in focus marked in green, the grass in front and the water behind left soft" /></p>
 <h4 id="v3.0.0-histogram-and-exposure-warnings">Histogram and exposure warnings</h4>
-<p><img src="img/viewer-histogram-exposure.webp?v=c2241e3a89" alt="A photo with its histogram, blown highlights marked in red and blocked shadows in blue" /></p>
+<p><img src="img/viewer-histogram-exposure.webp?v=3e4429af5f" alt="A photo with its histogram, blown highlights marked in red and blocked shadows in blue" /></p>
 <ul>
-<li><strong>Check the exposure at a glance.</strong> The histogram shows how a photo's tones fall, and Exposure Warnings mark blown highlights in red and blocked shadows in blue, on one photo or several side by side.</li>
+<li><strong>Check the exposure at a glance.</strong> The histogram shows how a photo's tones are spread from dark to bright. Exposure Warnings mark blown highlights in red and blocked shadows in blue, on one photo or several side by side.</li>
 </ul>
 <h4 id="v3.0.0-raw-files-with-your-edits">RAW files with your edits</h4>
-<p><img src="img/viewer-raw-split.webp?v=253d9fc4f9" alt="A RAW photo of a ground squirrel on a rock split down the middle: on the left flat, as the camera made it, on the right with its Capture One edits" /></p>
+<p><img src="img/viewer-raw-split.webp?v=29ac910720" alt="A RAW photo of a ground squirrel on a rock split down the middle: on the left flat, as the camera made it, on the right with its Capture One edits" /></p>
 <ul>
 <li><strong>See your RAWs as you edited them.</strong> Turn on Use Saved Edits and a RAW shows with the edits you made in Lightroom, Camera Raw or Capture One, instead of the camera's own preview.</li>
 <li><strong>Auto-Adjust</strong> gives a RAW you haven't edited yet an instant first pass.</li>
 <li><strong>RAWs you rotated in Lightroom or Bridge</strong> now show rotated.</li>
 </ul>
 <h4 id="v3.0.0-live-text">Live Text</h4>
-<p><img src="img/viewer-live-text.webp?v=51aa0bea66" alt="A trail sign with all its text selected and the right-click menu open, offering Copy Text" /></p>
+<p><img src="img/viewer-live-text.webp?v=9299aa21df" alt="A trail sign with all its text selected and the right-click menu open, offering Copy Text" /></p>
 <ul>
 <li><strong>Copy text straight out of a photo or a screenshot.</strong> Select it, copy it, or click a link, an address or a phone number in it.</li>
 <li><strong>Copy part of a picture</strong> with Select Area, at full resolution.</li>
@@ -206,7 +262,7 @@
 <li><strong>Some keys are gone</strong> from rarely used commands: Window View 1 to 5, Browsey Help, Duplicate Pane and Show Clipboard. You can give them keys again in Settings → Shortcuts. Go ▸ Documents, Desktop, Downloads and Applications now use Finder's keys.</li>
 <li><strong>The toolbar's View Options button is gone.</strong> Folders First is in the Sort menu, and Hidden Files is in the view menu.</li>
 <li><strong>The Info Row is gone.</strong> Its details are in the list's columns, the status bar and the Info panel.</li>
-<li><strong>View ▸ Switch Preview Grid and Rows is gone.</strong> Command-4 and Command-5 go to each.</li>
+<li><strong>View ▸ Switch Preview Grid and Rows is gone.</strong> Command-4 opens Preview Grid and Command-5 opens Preview Rows.</li>
 <li><strong>Settings → Browsing is gone</strong>, with its Finder text and icon sizes.</li>
 <li><strong>The format badge on pictures</strong> (RAW, JPG) is off unless you turn it on in Settings → Previews.</li>
 </ul>

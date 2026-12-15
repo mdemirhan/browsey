@@ -11,7 +11,7 @@
   <meta property="og:title" content="Everything Browsey does · Browsey Help">
   <meta property="og:description" content="The complete reference, area by area, a line or two for each capability.">
   <meta property="og:url" content="https://browsey.app/features.html">
-  <meta property="og:image" content="https://browsey.app/img/two-panes.webp?v=23bead8103">
+  <meta property="og:image" content="https://browsey.app/img/two-panes.webp?v=01e96e43bd">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="style.css?v=e987405fd6">
   <script src="site.js?v=e987405fd6" defer></script>
@@ -68,7 +68,8 @@ It also searches the folders behind &quot;N more&quot;, but not inside folded ro
 <ul>
 <li><strong>Go To (<code>⌘K</code> or <code>⇧⌘G</code>)</strong> lists the folders you visit most frequently alongside your Favorites, matching from a few letters, and finds the folders inside the one you're in by name too.
 Start with <code>/</code>, <code>~</code> or <code>./</code> to enter a folder or file path directly, with Tab completion;
-entering a file path opens its containing folder, scrolls to it and selects it.</li>
+entering a file path opens its containing folder, scrolls to it and selects it.
+<code>⌘↩</code>, or a click with <code>⌘</code> held, opens the folder in a new tab instead, or for a file its folder with the file selected.</li>
 <li><strong>The path bar</strong>: click any segment to jump there, click a <code>›</code> separator to list sibling folders at that level, or double-click the bar to type a path with live suggestions like Go To, starting from the folders inside the one shown.</li>
 <li><strong>Back and Forward</strong> keep multi-step history: press and hold either button to pick from the folders it leads to.</li>
 <li><strong>The Go menu</strong> includes Home, Documents, Desktop, Downloads, Library, Macintosh HD, Applications, and the Trash, matching Finder, with Finder's keys (<code>⇧⌘H</code> Home, <code>⇧⌘O</code> Documents, <code>⇧⌘D</code> Desktop, <code>⌥⌘L</code> Downloads, <code>⇧⌘A</code> Applications), each customizable in Shortcuts.</li>
@@ -76,12 +77,13 @@ entering a file path opens its containing folder, scrolls to it and selects it.<
 </ul>
 <h2 id="tabs-panes-windows-and-saved-views">Tabs, panes, windows and saved views</h2>
 <p align="center">
-  <img src="img/icon-view-tabs.webp?v=37eda8ce4b" alt="A folder of photos in Icons view with a marquee selection box over ten items, inside a window with three tabs">
+  <img src="img/icon-view-tabs.webp?v=dafcc960db" alt="A folder of photos in Icons view with a marquee selection box over ten items, inside a window with three tabs">
 </p>
 <h3 id="tabs-and-dual-panes">Tabs and dual panes</h3>
 <ul>
 <li><strong>Tabs</strong>, up to 25 per window, each keeping its own folder, history, folder tree, view, sort order, and search.
-<code>⌘T</code> opens a tab on the folder you're in, with the same items selected and the list scrolled to the same place, and <code>⌘N</code> a window the same way; <code>⇧⌘T</code> reopens the last closed tab as you left it.</li>
+<code>⌘T</code> opens a tab on the folder you're in, with the same items selected and the list scrolled to the same place, and <code>⌘N</code> a window the same way; <code>⇧⌘T</code> reopens the last closed tab as you left it.
+With <em>New windows and tabs open in</em> in Settings → General set to Home, or to a folder you choose with Other…, new tabs and windows open there instead.</li>
 <li><strong>Two panes</strong> in any tab (<code>⌘\</code>), each with its own folder, history, view, filter, and search.
 <code>⌃⌥C</code> (or <code>F5</code>) copies the selection to the other pane and <code>⌃⌥M</code> (or <code>F6</code>) moves it;
 <code>⌃⌘↓</code> opens the selected folder in a new tab, <code>⌥⌘↓</code> opens the selected folder in the other pane (or shows the selected file there in the Viewer), and <code>⌘U</code> swaps the two panes.</li>
@@ -103,15 +105,17 @@ Showing hidden files applies to both panes of a tab together.</li>
 A tab view can also preserve the settings of every view (not only the active one; each view can be included or left out separately) and how search results display. A pane can start in the Viewer; closing the Viewer then shows the view you choose.
 Unchecked attributes stay as the target tab already has them.
 Any tab view can be set as the default for new tabs.</li>
-<li><strong>Window views</strong>: save a multi-tab window where each tab opens with a tab view, optionally keeping window size and panels.
-Layout opens a window view in a new window, or with <code>⌥</code> in place of the current window;
+<li><strong>Window views</strong>: save a multi-tab window, optionally keeping window size and panels.
+Each tab is kept as it is (its panes, folders, views, filters and divider, saved in the window view alone, with no tab view made for it), opens with a tab view, or opens as a plain new tab.
+Edit… changes what a tab kept as it is keeps, in Tab View Options.
+Layout ▸ Open Window View opens one in a new window, and Layout ▸ Open Window View in This Window in place of the current window;
 the first five can be given keys in Settings → Shortcuts.
 The Views window manages folder views, tab views, and window views in one place to reorder, rename, edit, or delete them.</li>
 <li><strong>Restore on launch</strong>: optionally reopen your windows, tabs, and panes right where you left off.</li>
 </ul>
 <h2 id="search-and-filtering">Search and filtering</h2>
 <p align="center">
-  <img src="img/search-groups.webp?v=a721bb6880" alt="Search results for trip in a project, grouped under the relative folder each result lives in: app › src › components, app › src › pages, and app › tests">
+  <img src="img/search-groups.webp?v=eea880f6e5" alt="Search results for trip in a project, grouped under the relative folder each result lives in: app › src › components, app › src › pages, and app › tests">
 </p>
 <h3 id="disk-walking-search">Disk-walking search</h3>
 <ul>
@@ -136,7 +140,7 @@ The search field widens to 380 pt while focused, and wider still for long querie
 <strong>Advanced Search… (<code>⌥⌘F</code>)</strong> opens a larger sheet that explains how the query reads and lets you click conditions in.</li>
 </ul>
 <p align="center">
-  <img src="img/advanced-search.webp?v=87ffbc5909" alt="The Advanced Search sheet showing a multi-condition query (ext:swift,json modified:30d skip:fixtures) with syntax tinting, a plain-English breakdown, and clickable condition chips">
+  <img src="img/advanced-search.webp?v=e6fe0a9a68" alt="The Advanced Search sheet showing a multi-condition query (ext:swift,json modified:30d skip:fixtures) with syntax tinting, a plain-English breakdown, and clickable condition chips">
 </p>
 <ul>
 <li><strong>Cheap-first evaluation</strong>: metadata not present in a directory listing is read only for items that passed earlier checks, cheapest first, without ever opening file contents.
@@ -157,9 +161,15 @@ Search stops at 50,000 results.</li>
 <strong>Fuzzy</strong> keeps names containing your letters in order with matches highlighted;
 <strong>Contains</strong> keeps names that have exactly what you typed, as one run of letters.
 Backspace edits what you typed, Space still opens the Viewer and <code>⇧Space</code> types a space (if you remove Space's shortcut in Settings → Shortcuts, Space types a space), <code>Esc</code> restores the full list, and <code>⌘F</code> turns your typed filter into a subfolder search.</li>
-<li><strong>The Filter Bar (<code>⇧⌘F</code>, or the toolbar funnel)</strong> narrows by tags, rating (where the folder has pictures: &quot;★★★ or More&quot;, Unrated, Rejected), category, date, and extension — multiple selections per menu, each showing the live count of items it would leave — plus saved name filters (including exclusions).
+<li><strong>The Filter Bar (<code>⇧⌘F</code>, or the toolbar funnel)</strong> narrows the folder by tags, star ratings, category, date and extension, and by names you add to it (to show or to hide). You can choose several values in each menu, and each value shows how many items choosing it would leave.
+<ul>
+<li><strong>Rating</strong> lists the exact ratings, from <code>★★★★★</code> down to <code>★</code>, then Unrated and Rejected, where the folder has pictures.</li>
+<li><strong>Date</strong> starts with Today, Yesterday, Previous 7 Days and Previous 30 Days, then lists years, months or days, depending on how many of them the folder's dates fall in. A year opens to its months and a month to its days, by the arrow beside it or the → and ← keys. Uncheck a month inside a checked year to leave it out: &quot;2022 except June&quot;.</li>
+<li>A picker at the top of the Date menu chooses which date it reads: Date Modified, Date Created, Date Last Opened, Date Added or Date Taken. Each pane keeps its own, and a new tab takes it.
 Active filter choices follow you across folders, persist across quits, and are captured by tab views;
 hiding the bar pauses filtering while remembering your selections for when you open it again.</li>
+</ul>
+</li>
 </ul>
 <h2 id="copying-moving-and-undoing">Copying, moving and undoing</h2>
 <h3 id="cut-copy-gather-and-paste">Cut, copy, gather and paste</h3>
@@ -193,9 +203,15 @@ It asks before copying files likely to hold secrets (such as <code>.env</code> o
 </ul>
 <h3 id="conflicts-safety-and-undo">Conflicts, safety and Undo</h3>
 <ul>
-<li><strong>Clear conflict resolution</strong>: before overwriting anything, choose per item (<em>Skip</em>, <em>Keep Both</em>, <em>Replace</em>, or <em>Merge</em> for folders) or for all conflicts (<em>Skip</em>, <em>Add Missing</em> (which copies only items the destination lacks), <em>Keep All</em>, <em>Replace Older</em>, or <em>Replace</em>).
-Every replaced item goes to the Trash rather than being destroyed.</li>
-<li><strong>Replace Older</strong>: updates a backup cleanly by merging matching folders and replacing a file only when the one being copied is newer.
+<li><strong>Clear conflict resolution</strong>: before overwriting anything, choose per item (<em>Skip</em>, <em>Keep Both</em>, <em>Replace</em>, or <em>Merge</em> for folders) or for all conflicts (<em>Skip</em>, <em>Add Missing</em> (which pastes only what the destination doesn't have yet), <em>Keep Both</em>, <em>Replace if Newer</em>, or <em>Replace All</em>).
+Each item takes two lines: its name, then what happens to it in a colored word (Adding, Skipping, Keeping both, Merging, Replacing) and the size and date of the one being pasted and of the one already there, whatever you choose, with an arrow after the newer one.
+Where both are kept, the new name follows the name (&quot;notes.txt → notes copy.txt&quot;).
+A merged folder says what goes into the folder already there, and a replaced one what goes to the Trash with it.
+The top of the sheet counts how the files of the same name compare, and the footer counts what will go to the Trash, including what is inside folders.
+The sheet grows wider with the window.
+Every replaced item goes to the Trash rather than being destroyed.
+On a disk without a Trash, the sheet says what will be deleted, and you're asked before anything is.</li>
+<li><strong>Replace if Newer</strong>: updates a backup cleanly by merging matching folders and replacing a file only when the one being copied is newer.
 Offered on APFS, HFS+, exFAT, and SMB (omitted on FAT, whose timestamps can drift by an hour).</li>
 <li><strong>Safe writes</strong>: cross-disk moves verify each copy and sync to disk before removing the original, and a Replace interrupted by a quit or crash resumes cleanly on next launch.</li>
 <li><strong>Undo and Redo (<code>⌘Z</code>, <code>⇧⌘Z</code>)</strong> cover renames, moves, copies, folder merges, tags, Move to Trash, New Folder, New Folder with Selection, Compress, Extract, Convert Images, and Paste as File, one step at a time.
@@ -215,7 +231,7 @@ the new file opens inline for naming.</li>
 <li><strong>Inline single rename</strong> with Return, as in Finder, or <code>F2</code> (Settings → Files → Opening Files can make Return show the file in the Viewer instead);
 the edit field expands to fit long filenames as you type.</li>
 <li><strong>Batch rename</strong> for multiple selected items (Return or <code>F2</code> with several selected): Replace Text, Add Text, Format (counters, custom text, or dates), and Change Case, with a live before-and-after preview of every filename.</li>
-<li><strong>Regular expressions, Date Taken, and presets</strong>: Replace Text supports regular expressions, photos can be named using the date they were taken, and recurring rename rules can be saved as presets.</li>
+<li><strong>Regular expressions, Date Taken, and presets</strong>: Replace Text supports regular expressions, photos and movies can be named using the date they were taken, and recurring rename rules can be saved as presets. An item without a date taken keeps its name, and the preview says why.</li>
 <li><strong>Collision rules</strong>: when a target name already exists, choose whether to add a number, skip those items, or rename none.</li>
 </ul>
 <h2 id="archives-and-images">Archives and images</h2>
@@ -235,7 +251,7 @@ Several images are converted at once, so a large batch finishes several times so
 <h2 id="views">Views</h2>
 <h3 id="file-views-and-folder-views">File views and folder views</h3>
 <p align="center">
-  <img src="img/folder-view.webp?v=d39a2ed498" alt="A project folder in List view grouped by Date Modified under Today, Yesterday, Previous 7 Days, and Previous 30 Days, with the Folder View Options popover open">
+  <img src="img/folder-view.webp?v=549209f549" alt="A project folder in List view grouped by Date Modified under Today, Yesterday, Previous 7 Days, and Previous 30 Days, with the Folder View Options popover open">
 </p>
 <ul>
 <li><strong>Icons</strong> displays Quick Look previews for photos, PDFs, and documents at your chosen size.
@@ -253,21 +269,26 @@ Layout ▸ Manage Folder Views… lists, opens, and clears saved folder views.</
 </ul>
 <h3 id="photo-browsing-preview-grid-and-preview-rows">Photo browsing: Preview Grid and Preview Rows</h3>
 <p align="center">
-  <img src="img/preview-grid.webp?v=3434aba78a" alt="A folder of photos in Preview Grid view, each showing its filename and shutter speed, aperture, and ISO underneath, with one selected">
+  <img src="img/preview-grid.webp?v=b8f62d67f4" alt="A folder of photos in Preview Grid view, each showing its filename and shutter speed, aperture, and ISO underneath, with one selected">
 </p>
 <ul>
 <li><strong>Preview Grid (<code>⌘4</code>) and Preview Rows (<code>⌘5</code>)</strong> let you browse pictures at any size from 64 to 512 pt via the slider, <code>⌘+</code> / <code>⌘−</code>, or trackpad pinch.
 <strong>Preview Grid</strong> places each item in a uniform square with captions for fast picking;
-<strong>Preview Rows</strong> keeps every picture uncropped in its natural aspect ratio, filling edge-to-edge rows.
+<strong>Preview Rows</strong> keeps every picture uncropped in its natural aspect ratio, filling edge-to-edge rows; only a panorama wider than 8:1 or a strip taller than 3:1 fills its place with its middle.
+In both, a picture is shown at most twice its size in pixels, or as large as an icon if that is larger, so a small image stays sharp instead of filling a row; it then keeps its name below it.
+A thin picture, such as a panorama in Preview Grid or a one-pixel strip, is selected by clicking on it or near it: its clickable area is at least a third of the row or square thick, and never under 32 pt.
+Movies are laid out at their own shape (portrait phone clips upright) from the start, so rows don't move as their previews come.
 Each mode remembers its own size, captions, background, and sidecar preference.</li>
-<li><strong>Captions and badges</strong>: show None, Name, or Details (exposure settings <code>1/250 s · f/8 · ISO 100</code> for photos, or size and page count for PDFs), placed under or overlaid at the foot of each thumbnail; Preview Grid starts with the name below each picture, Preview Rows with the name on top of it.
+<li><strong>Captions and badges</strong>: show None, Name, or Details (exposure settings <code>1/250 s · f/8 · ISO 100</code> for photos, or size and page count for PDFs), placed under or overlaid at the foot of each thumbnail; Preview Grid and Preview Rows both start with the name below each picture.
 With <em>Show the format on pictures</em> turned on in Settings → Previews (off at first), in a folder with pictures in more than one format, each picture shows its format (RAW, JPG, HEIC); Finder tags appear as colored dots.</li>
 <li><strong>Fast loading and disk cache</strong>: each tile displays the picture's average color immediately and fades the image in over it.
 Photos and camera RAWs (via their embedded JPEG) are read directly and cached on disk (1 GB by default, or up to 2 GB with <em>Use more memory, disk and processor for speed</em> set to More in Settings → General), so revisited folders appear instantly even after relaunch.
 Documents, videos, and cloud-only files display Quick Look previews.</li>
 <li><strong>Background Behind Pictures</strong> (View menu, status-bar options, toolbar view menu): choose Window, Neutral Gray (18% gray), or Black per preview mode;
 the Viewer has its own.</li>
-<li><strong>Sidecar Files</strong> (View menu, status-bar options, toolbar view menu): show editor sidecars (XMP, Lightroom's ACR, AAE, and related formats) as separate files, or fold them into their paired photos. Preview Grid, Preview Rows and the Viewer's filmstrip each have their own choice (Show as Files at first in Preview Grid and Rows, Fold into Pictures in the Viewer).
+<li><strong>Sidecar Files</strong> (View menu, status-bar options, toolbar view menu): show editor sidecars (XMP, Lightroom's ACR, AAE, and related formats) as separate files, or fold them into their paired photos. Preview Grid, Preview Rows and the Viewer's filmstrip each have their own choice (Fold into Pictures at first in all three).
+A sidecar you select on its own in the List stays in view when you switch to one of those views: press Space on an XMP to open that XMP in the Viewer.
+It folds away when you leave the view or go to another folder.
 Folded photos display an XMP badge and automatically carry their sidecars when copied, moved, renamed, moved to the Trash, or dragged out to Finder or another app.
 A sidecar shared by a RAW and its JPEG stays with whichever is left: moving or renaming only one of them takes a copy of the sidecar with it, and moving one to the Trash leaves the sidecar with the other.
 Search results have their own Sidecar Files choice. When sidecars are folded, each picture found brings its sidecars with it, even though they didn't match the search.</li>
@@ -280,14 +301,15 @@ Search results have their own Sidecar Files choice. When sidecars are folded, ea
 <li><strong>Scores (<code>Q</code>)</strong>: how sharp a picture is where it matters (across the eyes of its largest face, else where the camera focused), its faces with their quality and the ones with an eye closed in orange, and its overall quality as macOS rates it. Scores are worked out on your Mac, only for the pictures on screen, each once and four at a time. They show as a panel at the top right, one line on each picture with several shown, and &quot;Sharper&quot; on the sharper of Compare's two.</li>
 <li><strong>Pointer tools, one at a time</strong>: what a click on a picture does. With none, a click only selects and a double-click zooms. The <strong>Zoom Tool</strong> zooms with a single click, as <code>Z</code> does. <strong>Select Area (<code>M</code>)</strong> draws an area on the picture, with its size in the picture's own pixels shown beside it, to move and resize by its handles; <code>⌘C</code> (or Copy Selected Area in its right-click menu) copies that part at the file's full resolution, rotated as shown; a double-click inside the area, <code>Z</code> or Zoom to Area zooms so it fills the pane, and that zoom becomes the one <code>Z</code> goes to afterwards; <code>⌘A</code> switches to Select Area and selects the whole picture. <strong>Live Text</strong> selects the text in the picture. Each pane keeps its pointer tool, and Folder View Options and Tab View Options have a Pointer Tool line.</li>
 <li><strong>Live Text (<code>T</code>)</strong>: the text in the picture shown is found on the Mac, every line outlined, to select with a drag, or all of it with ⌘A, and copy with ⌘C or Copy Selected Text at the top of its right-click menu; click a date, address, phone number or link in it for what you can do with it. While on, an accent banner under the Viewer's header shows whether Live Text is scanning, found text (with a one-click Copy All Text link) or found none, with a close button to turn it off even if its toolbar button is hidden. Nothing leaves the Mac: no Look Up, no Translate. It works on a single picture, not with several shown or in Compare; nothing is analyzed while it is off.</li>
-<li><strong>Other apps' sidecars</strong> are read too: RawTherapee's rating and color label show with the other ratings, and the Info panel names the app that edited a picture (from a Photos, DxO, ON1, Capture One or Camera Raw sidecar) and where a drone movie was shot (from its flight log).</li>
+<li><strong>Other apps' sidecars</strong> are read too: RawTherapee's rating and color label show with the other ratings, and the Info panel names the app that edited a picture (from a Photos, DxO or ON1 sidecar) and where a drone movie was shot (from its flight log).</li>
 <li><strong>RAWs rotated in Lightroom or Bridge show rotated</strong> everywhere: the rotation their sidecar records replaces the camera's, in the previews, the viewer, the Icons view and the filmstrip, and in the images Convert Images makes from them.</li>
 </ul>
 <h3 id="grouping-sorting-and-tags">Grouping, sorting and tags</h3>
 <ul>
-<li><strong>Grouping in every view</strong>: group by name, dates (including <strong>Date Taken</strong> by day with item counts), size, kind, category, or tag, with items sorted inside each group and an option to reverse group order.
+<li><strong>Grouping in every view</strong>: group by name, dates (including <strong>Date Taken</strong> by day with item counts, and No Date Taken for items without one), size, kind, category, or tag, with items sorted inside each group and an option to reverse group order.
 Search results can group by folder too, and folder views remember grouping.</li>
 <li><strong>Sorting</strong>: sort by name, Date Modified, Date Created, Date Last Opened, Date Added, Date Taken, size, kind, category, or tags, with optional <em>Folders First</em> (also in the toolbar's Sort menu) and hidden files toggled on <code>⇧⌘.</code> (or from the toolbar's view menu).</li>
+<li><strong>The selection stays through a new order</strong>: sorting or grouping another way keeps what is selected, and scrolls to it in its new place.</li>
 <li><strong>Locale-aware names and dates</strong>: names sort naturally according to your language (<code>file2</code> before <code>file10</code>), macOS document packages (such as Keynote files) appear as single items, and recent dates read naturally (&quot;24 min ago&quot;, &quot;Yesterday, 6:03 PM&quot;).</li>
 <li><strong>Finder tags</strong>: shown as colored dots, by name in the Tags column, in tooltips, and in the Info panel.
 Assign tag colors from the File or right-click menu, or open <strong>Tags…</strong> to apply or remove any named tag on your Mac (with mixed-state dashes across multi-selections).</li>
@@ -332,11 +354,12 @@ Tab views and relaunches keep it.</li>
 </ul>
 <h3 id="code-markdown-pdfs-and-documents">Code, Markdown, PDFs and documents</h3>
 <p align="center">
-  <img src="img/markdown-pane.webp?v=e6424fb8b6" alt="A project folder on the left with README.md selected, and the right pane rendering the Markdown with headings, bullet points, a table, and numbered steps">
+  <img src="img/markdown-pane.webp?v=0086f6f956" alt="A project folder on the left with README.md selected, and the right pane rendering the Markdown with headings, bullet points, a table, and numbered steps">
 </p>
 <ul>
-<li><strong>Syntax-highlighted code and in-place editing</strong>: highlights nearly 80 languages and formats, including embedded scripts/styles inside HTML, Vue, Svelte, and Markdown code blocks.
+<li><strong>Syntax-highlighted code and in-place editing</strong>: highlights nearly 80 languages and formats, including embedded scripts/styles inside HTML, Vue, Svelte, and Markdown code blocks. A line longer than 20,000 characters, as in a minified file, is shown without colors and gets no automatic indent after a bracket, so typing in it stays quick.
 Switch between Read and Edit with the bar's button, Return or <code>Esc</code>; the next file opens in the same mode. <code>⌘S</code> saves in the background, so a slow or stalled network share never freezes the app (the bar says <em>Saving…</em> while it takes long). Read mode scrolls smoothly with the arrow keys, <code>⌘↑</code> and <code>⌘↓</code> go to the top and the end, and Browsey asks before discarding unsaved edits.
+In Edit, the line with the caret is shaded from where its text starts, and its line number is drawn brighter than the others in a dark theme and darker in a light one.
 Editing keeps your place: Return keeps the line's indent and continues a list (<code>-</code>, <code>*</code>, <code>+</code>, <code>•</code>, numbers counting up and <code>- [ ]</code> checkboxes, in Markdown, plain text, logs, reStructuredText, AsciiDoc, Org and Typst, and <code>&gt;</code> quotes in Markdown, plain text and logs).
 Return on an empty item ends the list, or takes a nested one a level out.
 In code (and CSS, YAML and TOML), Return after <code>{</code>, <code>[</code> or <code>(</code> (or <code>:</code> in Python and YAML) goes a level deeper, between a bracket and its closer puts the closer on its own line, and a closing bracket typed alone on a line lines up with the line that opened it; brackets inside strings and comments are left alone.
@@ -344,7 +367,7 @@ Tab and <code>⇧Tab</code> indent and outdent the selected lines or nest a list
 Backspace takes back a level of those spaces, or the list marker just before the caret.
 <code>⌥Return</code> and <code>⌥Tab</code> type a plain line break and tab.
 Files are read as UTF-8, UTF-16 or UTF-32 by their byte-order mark, and older Western files as Windows Latin 1, saved back the same way.</li>
-<li><strong>Rendered Markdown</strong>: links go to headings, local files (selected in the Viewer) and folders; web links open in your browser.
+<li><strong>Rendered Markdown</strong>: links go to headings, local files (selected in the Viewer) and folders; web links open in your browser and email links in your mail app; a link that opens any other app asks first.
 Scroll with arrows, Space, or page keys;
 press Return to jump into Edit mode at your reading line, and <code>Esc</code> to go back to reading at the same spot.
 The Source or Preview choice belongs to the pane: the next Markdown file opens the same way, kept with the pane in a saved tab.
@@ -364,11 +387,11 @@ Return edits the source, and <code>Esc</code> shows the edits in the Preview bef
 <code>⌘O</code> opens the selected file in its default app.</li>
 <li><strong>Double-click behavior</strong>: double-clicking a picture in Preview Grid or Rows opens it in the Viewer;
 Settings → Files → Opening Files configures double-click and Return per view kind, and <code>⌥</code>-double-click triggers the alternate action once.</li>
-<li><strong>Viewer bar and menus</strong>: Read/Edit toggle, Save, Follow, a Picture menu for pictures, and a <code>⋯</code> menu for Find, zoom, language override, independent Light/Dark appearance with three themes each, text size, line wrapping, and line numbers; right-click the bar to choose its buttons.</li>
+<li><strong>Viewer bar and menus</strong>: Read/Edit toggle, Save, Follow, a Picture menu for pictures, and a <code>⋯</code> menu for Find, zoom, language override, independent Light/Dark appearance with three themes each, text size, line wrapping, and line numbers (each pane keeps its own text size, wrapping and line numbers); right-click the bar to choose its buttons.</li>
 </ul>
 <h3 id="picture-viewer-and-raw-culling">Picture viewer and RAW culling</h3>
 <p align="center">
-  <img src="img/picture-viewer.webp?v=cf5c57916f" alt="A photo of Milford Sound in the picture viewer on black, with its RGB histogram at the top right, camera, lens, and exposure at the bottom left, and the folder's filmstrip underneath">
+  <img src="img/picture-viewer.webp?v=67b45ea13e" alt="A photo of Milford Sound in the picture viewer on black, with its RGB histogram at the top right, camera, lens, and exposure at the bottom left, and the folder's filmstrip underneath">
 </p>
 <ul>
 <li><strong>Zero-lag stepping and preloading</strong>: <code>→</code> and <code>←</code> move through a folder's pictures (respecting active filters) while adjacent files prepare in advance on either side.</li>
@@ -395,7 +418,7 @@ From any other view, <code>⌃⌘Y</code> (View ▸ Compare) switches to the Vie
 <li><code>L</code>: <strong>Sync Pictures</strong> (above).</li>
 </ul>
 </li>
-<li><strong>Filmstrip, culling and HDR</strong>: a filmstrip runs along the bottom, or down the right side, for jumping directly to any shot (<code>F</code> hides or shows it). <code>⌘⌫</code> moves what is selected to the Trash and shows the next. HDR images render with display headroom. The background can be Window, Neutral Gray or Black; over gray and black, the viewer's bars and status bar turn dark so the photo isn't framed in glare.
+<li><strong>Filmstrip, culling and HDR</strong>: a filmstrip runs along the bottom, or down the right side, for jumping directly to any shot (<code>F</code> hides or shows it). <code>⌘⌫</code> moves what is selected to the Trash and shows the next. HDR photos (with a gain map, or ProRAW) show with the display's extra brightness, and the viewer's bar says HDR; <em>Show HDR photos in HDR</em> in Settings → Previews shows them in standard range instead. The background can be Window, Neutral Gray or Black; over gray and black, the viewer's bars and status bar turn dark so the photo isn't framed in glare.
 Each pane remembers its active viewer tools with its tab, and new panes inherit the last used set.</li>
 </ul>
 <h2 id="sizes-and-information">Sizes and information</h2>
@@ -414,7 +437,7 @@ finished rows stay dimmed in place while the popover is open so <em>Stop</em> ne
 <li><strong>The Info panel (<code>⌘I</code>)</strong>: docked in the window or in a window of its own (Show Info Panel in Its Own Window) that describes the frontmost Browsey window, with foldable sections that remember their state.
 Shows kind, exact bytes and on-disk size, location (with a one-click path copy button), tags, dates, permissions, download origin, and format-specific details:
 <ul>
-<li><strong>Photos</strong>: dimensions, color profile, camera, lens, focal length (and 35 mm equivalent), exposure, compensation, mode, metering, white balance, flash, date taken, location, embedded RAW preview details, plus <strong>All Metadata…</strong> listing every EXIF, TIFF, GPS, and IPTC field with per-row Copy and a filter that finds a field by its name or value.</li>
+<li><strong>Photos</strong>: dimensions, color profile, HDR (gain map or ProRAW), camera, lens, focal length (and 35 mm equivalent), exposure, compensation, mode, metering, white balance, flash, date taken, location, embedded RAW preview details, plus <strong>All Metadata…</strong> listing every EXIF, TIFF, GPS, and IPTC field with per-row Copy and a filter that finds a field by its name or value.</li>
 <li><strong>Other files</strong>: movie length, PDF page count, app version and code-signing identity, disk format, disk image format/file system/capacity/encryption without mounting, and alias or symlink targets.</li>
 <li><strong>Multi-item selection</strong>: summarized cleanly on one line per section.</li>
 <li><strong>Copy anything</strong>: every value stays on one line, reveals in full on hover, and copies whole via right-click Copy (exact byte counts, full download URLs).</li>
@@ -424,7 +447,7 @@ Shows kind, exact bytes and on-disk size, location (with a one-click path copy b
 </ul>
 <h2 id="keyboard-and-commands">Keyboard and commands</h2>
 <p align="center">
-  <img src="img/settings-shortcuts.webp?v=768bb9f28a" alt="The Shortcuts section of Browsey Settings showing commands with dual keyboard shortcut slots and a search field">
+  <img src="img/settings-shortcuts.webp?v=a1a52d1613" alt="The Shortcuts section of Browsey Settings showing commands with dual keyboard shortcut slots and a search field">
 </p>
 <ul>
 <li><strong>Selection helpers</strong>: <em>Select All</em> (<code>⌘A</code>), <em>Deselect All</em> (<code>⌥⌘A</code>), and <em>Invert Selection</em> act on the currently visible list (select the few files to skip, then invert to grab the rest).</li>
@@ -445,7 +468,7 @@ Browsey still connects to nothing: it only compares its version with the one tha
 <li><strong>Customizable toolbar</strong>: choose View ▸ Customize Toolbar (or right-click the toolbar) to drag controls in, reorder them, or remove them.</li>
 <li><strong>Middle-truncating menus</strong>: long names in menus truncate in the middle so menus stay compact and readable.</li>
 <li><strong>Settings</strong> has four pages: General, Previews, Files and Shortcuts.</li>
-<li><strong>Everyday preferences</strong>: choose your preferred text editor and terminal app, prioritize apps in Open With, configure double-click (Open with Its App or Show in Viewer) and Return (Rename or Show in Viewer) separately for the file views and the preview views, choose whether mounted disk images and extracted archives open in a new tab or window, limit how many items Open and Edit act on at once, and turn session restore, notifications and the marks on copied and cut items on or off.</li>
+<li><strong>Everyday preferences</strong>: choose your preferred text editor and terminal app, prioritize apps in Open With, configure double-click (Open with Its App or Show in Viewer) and Return (Rename or Show in Viewer) separately for the file views and the preview views, choose whether mounted disk images and extracted archives open in a new tab or window, limit how many items Open and Edit act on at once, choose where new windows and tabs open (the folder you're in, Home or a folder you choose), and turn reopening your windows and tabs at start and the marks on copied and cut items on or off.</li>
 </ul>
 <h2 id="with-the-rest-of-the-mac">With the rest of the Mac</h2>
 <ul>
