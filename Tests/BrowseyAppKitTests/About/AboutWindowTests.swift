@@ -56,7 +56,7 @@ func texts(_ identifier: String, in root: NSView) -> [String] {
         let controller = make(info, Recorder())
         let view = controller.aboutView
         #expect(texts("about.title", in: view) == ["Browsey"])
-        #expect(texts("about.tagline", in: view) == ["A file browser that stays out of your way."])
+        #expect(texts("about.tagline", in: view) == ["See everything. Find anything."])
         #expect(views("about.icon", in: view).count == 1)
         #expect(texts("about.row.label", in: view) == ["Version", "macOS"])
         #expect(texts("about.row.value", in: view) == ["0.1.0 (df11088)", "27.0, Apple silicon"])

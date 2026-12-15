@@ -21,7 +21,7 @@ public struct AboutInfo: Equatable, Sendable {
 
 public enum AboutText {
     public static let appName = "Browsey"
-    public static let tagline = "A file browser that stays out of your way."
+    public static let tagline = "See everything. Find anything."
     public static let copyright = "© 2026 Mustafa Demirhan"
     public static let repositoryURL = "https://github.com/mdemirhan/browsey"
     public static let issuesURL = repositoryURL + "/issues"
