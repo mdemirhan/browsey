@@ -86,3 +86,29 @@ struct FolderSizeForgettingTests {
         #expect(WriteCoordinator.foldersHoldingMerges([]).isEmpty)
     }
 }
+
+/// What a write that removed an item where another came back tells the folder sizes.
+@MainActor
+@Suite struct RemovedAndArrivedForgettingTests {
+    // An Undo of a Replace takes the new item away and puts the old one back at the same path: the path is forgotten,
+    // not only taken off as a removal (which would leave out what came back).
+    @Test func aPathAnItemCameBackToIsForgottenThoughOneWasRemovedThere() {
+        var forgotten: [[String]] = []
+        let coordinator = WriteCoordinator(
+            writeService: StubWriteService(), fileSystem: TestLocalFileSystem.stub(),
+            options: WriteCoordinatorOptions(caches: WriteCaches(forget: { changed, _ in forgotten.append(changed) })))
+        let now = Date()
+        let back = WriteOperationItem(
+            sourcePath: "/h/.Trash/report.pdf", destinationPath: "/h/Docs/report.pdf", status: .completed)
+        let result = LocalWriteResults.result(
+            operationId: "undo-1", action: .undo, targetPath: nil, startedAt: now, finishedAt: now,
+            totalItemCount: 1, completedItemCount: 1, items: [back], status: .completed, error: nil)
+        let removed = RemovedItem(path: "/h/Docs/report.pdf", item: nil, intoHomeTrash: true)
+
+        coordinator.emitLocalWriteOperationEvent(
+            WriteOperationEvent(operationId: "undo-1", action: .undo, status: .completed, result: result),
+            removedItems: [removed])
+
+        #expect(forgotten.first?.contains("/h/Docs/report.pdf") == true)
+    }
+}

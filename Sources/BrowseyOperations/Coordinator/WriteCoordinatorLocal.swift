@@ -140,7 +140,10 @@ extension WriteCoordinator {
             options.caches.renamed(rename.from, rename.to)
             return
         }
-        let removedPaths = Set(removedItems.map { Array($0.path.utf8) })
+        // A path an item went from is taken off the sizes, not forgotten; unless another item came to it (an Undo of a
+        // Replace takes the new item away and puts the old one back there).
+        let arrived = Set(result.items.compactMap { $0.destinationPath.map { Array($0.utf8) } })
+        let removedPaths = Set(removedItems.map { Array($0.path.utf8) }).subtracting(arrived)
         let changed = WriteEffects.pathsChangedForFolderSizes(
             action: event.action, targetPath: result.targetPath, items: result.items,
             trashedPaths: result.trashedPaths ?? [])
