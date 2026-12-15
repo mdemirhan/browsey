@@ -138,28 +138,29 @@ import Testing
         #expect(managed == [.tabViews, .windowViews])
     }
 
-    @Test func listsTheWindowViewsTheFirstFiveWithTheirKeysEachWithAnItemForThisWindow() {
-        let entries = (1...6).map { SavedViewMenuEntry(id: "w\($0)", name: "Work \($0)") }
+    // Two submenus list every window view, one opening it in a new window and one in place of this window: no ⌥
+    // alternates and no More submenu.
+    @Test func listsEveryWindowViewInTwoSubmenus() {
+        let entries = (1...7).map { SavedViewMenuEntry(id: "w\($0)", name: "Work \($0)") }
         let (built, router) = build(.init(windowViews: entries))
         let menu = submenu(built.menu, "Layout")
         let shown = titles(menu)
         let start = shown.firstIndex(of: "Save Window View…") ?? 0
-        let pairs: [String] = entries.prefix(5).flatMap { [$0.name, "\($0.name) in This Window"] }
-        let expected: [String] = ["Save Window View…"] + pairs + ["More Window Views", "Manage Window Views…"]
+        let expected = [
+            "Save Window View…", "Open Window View", "Open Window View in This Window", "Manage Window Views…",
+        ]
         #expect(Array(shown[start...]) == expected)
-        let more = submenu(menu, "More Window Views")
-        #expect(titles(more) == ["Work 6", "Work 6 in This Window"])
-        // Neither has a key to begin with, so ⌥ shows "in This Window" in the item's place.
-        let first = item(menu, "Work 1")
-        #expect(first.keyEquivalent == "")
-        let here = item(menu, "Work 1 in This Window")
-        #expect(here.isAlternate)
-        #expect(here.keyEquivalentModifierMask == [.option])
-        #expect(item(menu, "Work 5").keyEquivalent == "")
-        // Past the first five, the same.
-        #expect(item(more, "Work 6").keyEquivalent == "")
-        #expect(item(more, "Work 6 in This Window").isAlternate)
-        #expect(item(more, "Work 6 in This Window").keyEquivalentModifierMask == [.option])
+        let open = submenu(menu, "Open Window View")
+        let here = submenu(menu, "Open Window View in This Window")
+        #expect(titles(open) == entries.map(\.name))
+        #expect(titles(here) == entries.map(\.name))
+        for item in open.items + here.items {
+            #expect(!item.isAlternate)
+            #expect(item.keyEquivalent == "")
+            #expect(item.action == #selector(MenuCommandRouter.chooseMenuItem(_:)))
+        }
+        #expect(item(open, "Work 7").identifier?.rawValue == ApplicationMenu.windowViewItemID("w7"))
+        #expect(item(here, "Work 7").identifier?.rawValue == ApplicationMenu.windowViewItemID("w7", inThisWindow: true))
 
         var opened: [String] = []
         router.onOpenWindowView = { id, _ in opened.append(id) }
@@ -167,46 +168,46 @@ import Testing
         #expect(opened == ["w2"])
     }
 
+    // With no window view saved, Layout has only Save Window View… and Manage Window Views….
+    @Test func noWindowViewsNoSubmenus() {
+        let shown = titles(submenu(build(.init()).0.menu, "Layout"))
+        let start = shown.firstIndex(of: "Save Window View…") ?? 0
+        #expect(Array(shown[start...]) == ["Save Window View…", "Manage Window Views…"])
+    }
+
     // Five or fewer: no More submenu.
     @Test func fiveSavedViewsNeedNoMore() {
         let entries = (1...5).map { SavedViewMenuEntry(id: "v\($0)", name: "View \($0)") }
         let (built, _) = build(.init(tabViews: entries, windowViews: entries))
         let shown = titles(submenu(built.menu, "Layout"))
-        #expect(!shown.contains("More Tab Views") && !shown.contains("More Window Views"))
+        #expect(!shown.contains("More Tab Views"))
     }
 
-    @Test func keysThatDontDifferByOptionAloneShowBothItemsEachWithItsKey() {
+    // Each item has its own key or none: a key given to a window view and not to its "in This Window" leaves the
+    // latter with none, and the reverse.
+    @Test func eachWindowViewItemHasItsOwnKey() {
         let bindings = ShortcutCommands.resolve([
-            "openWindowView1": ["Cmd+Option+F1"], "openWindowView1InThisWindow": ["Ctrl+Cmd+Option+F1"],
-            "openWindowView2": ["Ctrl+Cmd+2"], "openWindowView2InThisWindow": ["Ctrl+Cmd+F1"],
-            "openWindowView3InThisWindow": ["Ctrl+Cmd+Option+Shift+3"],
+            "openWindowView1": ["Cmd+Shift+1"],
+            "openWindowView2InThisWindow": ["Ctrl+Cmd+Option+2"],
+            "openWindowView3": ["Ctrl+Cmd+3"], "openWindowView3InThisWindow": ["Ctrl+Cmd+Option+3"],
         ]).bindings
-        let entries = (1...3).map { SavedViewMenuEntry(id: "w\($0)", name: "Work \($0)") }
+        let entries = (1...6).map { SavedViewMenuEntry(id: "w\($0)", name: "Work \($0)") }
         let (built, _) = build(.init(shortcuts: bindings, windowViews: entries))
-        let menu = submenu(built.menu, "Layout")
-        // Its key has ⌥ already: nothing can be ⌥ away from it.
-        #expect(item(menu, "Work 1").keyEquivalentModifierMask == [.option, .command])
-        #expect(!item(menu, "Work 1 in This Window").isAlternate)
-        // Another key altogether.
-        let second = item(menu, "Work 2 in This Window")
-        #expect(!second.isAlternate)
-        #expect(second.keyEquivalentModifierMask == [.control, .command])
-        #expect(item(menu, "Work 2").keyEquivalent == "2")
-        // ⌥ and more.
-        #expect(!item(menu, "Work 3 in This Window").isAlternate)
-    }
-
-    @Test func aKeyGivenToInThisWindowPairsWhileTheyDifferByOptionAlone() {
-        let bindings = ShortcutCommands.resolve([
-            "openWindowView1": ["Ctrl+Cmd+1"], "openWindowView1InThisWindow": ["Ctrl+Cmd+Option+1"],
-        ]).bindings
-        let (built, _) = build(
-            .init(shortcuts: bindings, windowViews: [SavedViewMenuEntry(id: "w1", name: "Work 1")]))
-        let menu = submenu(built.menu, "Layout")
-        let here = item(menu, "Work 1 in This Window")
-        #expect(here.isAlternate)
-        #expect(here.keyEquivalent == item(menu, "Work 1").keyEquivalent)
-        #expect(here.keyEquivalentModifierMask == [.control, .option, .command])
+        let layout = submenu(built.menu, "Layout")
+        let open = submenu(layout, "Open Window View")
+        let here = submenu(layout, "Open Window View in This Window")
+        #expect(item(open, "Work 1").keyEquivalent == "1")
+        #expect(item(open, "Work 1").keyEquivalentModifierMask == [.shift, .command])
+        #expect(item(here, "Work 1").keyEquivalent == "")
+        #expect(item(open, "Work 2").keyEquivalent == "")
+        #expect(item(here, "Work 2").keyEquivalent == "2")
+        #expect(item(here, "Work 2").keyEquivalentModifierMask == [.control, .option, .command])
+        #expect(item(open, "Work 3").keyEquivalentModifierMask == [.control, .command])
+        #expect(item(here, "Work 3").keyEquivalentModifierMask == [.control, .option, .command])
+        #expect((open.items + here.items).allSatisfy { !$0.isAlternate })
+        // Past the first five, no key.
+        #expect(item(open, "Work 6").keyEquivalent == "")
+        #expect(item(here, "Work 6").keyEquivalent == "")
     }
 
     // Rename leaves off Return while Return renames (as in Finder, so pressing Return in an open File menu confirms

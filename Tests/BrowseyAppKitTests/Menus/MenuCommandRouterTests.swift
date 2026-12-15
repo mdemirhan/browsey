@@ -353,6 +353,23 @@ import Testing
         #expect(router.validateMenuItem(goBack))
     }
 
+    // A window view in place of this window is on where Save Window View… is, as only a window with the keyboard and
+    // nothing holding it can be replaced; in a new window it is always on.
+    @Test func aWindowViewInThisWindowIsOnWhereSaveWindowViewIs() {
+        let (_, router, _) = make()
+        func item(_ inThisWindow: Bool) -> NSMenuItem {
+            let item = NSMenuItem(title: "Work", action: nil, keyEquivalent: "")
+            item.identifier = NSUserInterfaceItemIdentifier(
+                ApplicationMenu.windowViewItemID("w1", inThisWindow: inThisWindow))
+            return item
+        }
+        #expect(router.validateMenuItem(item(true)))
+        #expect(router.validateMenuItem(item(false)))
+        router.setItem(AppCommand.saveWindowView.rawValue, enabled: false)
+        #expect(!router.validateMenuItem(item(true)))
+        #expect(router.validateMenuItem(item(false)))
+    }
+
     // ⌘R, ⇧⌘R and ⌥⌘R each reach their own menu item (Refresh, Reveal in Folder, Show Original) through AppKit's
     // key-equivalent dispatch when all three are enabled.
     @Test func dispatchesCommandRShiftCommandRAndOptionCommandRToDistinctCommands() throws {

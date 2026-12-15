@@ -82,7 +82,7 @@ How to use Browsey, with pictures, is in [the guide](https://browsey.app/) (Help
 - **Window views**: save a multi-tab window, optionally keeping window size and panels.
   Each tab is kept as it is (its panes, folders, views, filters and divider, saved in the window view alone, with no tab view made for it), opens with a tab view, or opens as a plain new tab.
   Edit… changes what a tab kept as it is keeps, in Tab View Options.
-  Layout opens a window view in a new window, or with `⌥` in place of the current window;
+  Layout ▸ Open Window View opens one in a new window, and Layout ▸ Open Window View in This Window in place of the current window;
   the first five can be given keys in Settings → Shortcuts.
   The Views window manages folder views, tab views, and window views in one place to reorder, rename, edit, or delete them.
 - **Restore on launch**: optionally reopen your windows, tabs, and panes right where you left off.

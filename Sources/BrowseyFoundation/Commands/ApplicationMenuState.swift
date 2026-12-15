@@ -389,17 +389,22 @@ public enum ApplicationMenu {
 
     // MARK: Saved views
 
-    /// How many tab views, and how many window views, Layout lists in itself: the ones that can be given keys (Tab
-    /// View 1 to 5, Window View 1 to 5). The rest are in its More Tab Views and More Window Views.
+    /// How many tab views Layout lists in itself: the ones that can be given keys (Tab View 1 to 5). The rest are in
+    /// its More Tab Views.
     public static let savedViewsShown = TabViews.slotCommands.count
+
+    /// Layout's two submenus of window views: one opens a window view in a new window, the other in place of the
+    /// window the menu acts on.
+    public static let windowViewsTitle = "Open Window View"
+    public static let windowViewsHereTitle = "Open Window View in This Window"
 
     /// The id of the Layout item that applies a tab view to the tab the menu acts on.
     public static func tabViewItemID(_ tabViewID: String) -> String {
         tabViewPrefix + tabViewID
     }
 
-    /// The id of the Layout item that opens a window view in a new window, and of the one ⌥ shows in its place,
-    /// which opens it in place of the window the menu acts on.
+    /// The id of the Layout item that opens a window view in a new window, or, in the other submenu, in place of the
+    /// window the menu acts on.
     public static func windowViewItemID(_ windowViewID: String, inThisWindow: Bool = false) -> String {
         (inThisWindow ? windowViewHerePrefix : windowViewPrefix) + windowViewID
     }

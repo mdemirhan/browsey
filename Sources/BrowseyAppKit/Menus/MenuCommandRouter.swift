@@ -43,7 +43,7 @@ final class MenuCommandRouter: NSObject, NSMenuItemValidation {
     /// in front, which may not be able to take the command.
     var onNewWindowFromOtherWindow: (() -> Void)?
     /// A window view chosen in Layout, by its id: in a window of its own, or in place of the explorer window given
-    /// (the item ⌥ shows), which has the keyboard. It opens with no explorer window open too.
+    /// (Open Window View in This Window), which has the keyboard. It opens with no explorer window open too.
     var onOpenWindowView: ((String, (any ExplorerWindowHandle)?) -> Void)?
     /// Manage Folder Views…, Manage Tab Views… or Manage Window Views…: the Views window, on that pane.
     var onManageViews: ((ViewsWindowPane) -> Void)?
@@ -70,6 +70,11 @@ final class MenuCommandRouter: NSObject, NSMenuItemValidation {
         // A template's item is on where New File ▸ Text File is: the folder on screen takes a new file.
         if ApplicationMenu.templateItem(id) != nil {
             return !disabledItemIDs.contains(AppCommand.newTextFile.rawValue)
+        }
+        // A window view in place of this window is on where Save Window View… is: an explorer window has the keyboard
+        // and nothing holds it. In a new window it is always on.
+        if let view = ApplicationMenu.windowViewItem(id) {
+            return !view.inThisWindow || !disabledItemIDs.contains(AppCommand.saveWindowView.rawValue)
         }
         return !disabledItemIDs.contains(id)
     }

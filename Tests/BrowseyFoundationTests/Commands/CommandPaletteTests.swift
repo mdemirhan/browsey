@@ -120,10 +120,11 @@ struct CommandPaletteTests {
         let given = ShortcutCommands.assign(ShortcutCommands.defaultBindings, .openWindowView1, slot: 0, "Ctrl+Cmd+1")
         let withKey = CommandPalette.entries(bindings: given, states: [:], windowViews: views)
         #expect(Self.entry("windowView:w1", in: withKey)?.keys == ["⌃", "⌘", "1"])
-        #expect(first?.place == "Layout > Window Views")
+        #expect(first?.place == "Layout > Open Window View")
         let here = Self.entry("windowViewHere:w1", in: entries)
         #expect(here?.title == "Window View \u{201C}Work 1\u{201D} in This Window")
         #expect(here?.keys == [])
+        #expect(here?.place == "Layout > Open Window View in This Window")
         #expect(Self.entry("windowView:w6", in: entries)?.keys == [])
         #expect(!entries.contains { $0.id == "openWindowView1" || $0.id == "openWindowView1InThisWindow" })
     }

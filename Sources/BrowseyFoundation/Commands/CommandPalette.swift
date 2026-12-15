@@ -207,7 +207,7 @@ public enum CommandPalette {
         guard let menuPath else { return nil }
         let parts = menuPath.components(separatedBy: " > ")
         guard parts.count > 1 else { return nil }
-        // "Layout > Window Views, with Option" names a variant, not a place.
+        // "File > Close Tab, with Option" names a variant, not a place.
         return parts.dropLast().joined(separator: " > ").components(separatedBy: ",")[0]
     }
 
@@ -300,7 +300,8 @@ public enum CommandPalette {
                 result.append(
                     CommandPaletteEntry(
                         id: itemID, title: inThisWindow ? "\(name) in This Window" : name,
-                        place: "Layout > Window Views",
+                        place: "Layout > "
+                            + (inThisWindow ? ApplicationMenu.windowViewsHereTitle : ApplicationMenu.windowViewsTitle),
                         keys: slots.indices.contains(index) ? keys(bindings, slots[index]) : [],
                         enabled: states[itemID]?.enabled ?? true, group: .tabs, run: .menuItem(itemID),
                         help: inThisWindow

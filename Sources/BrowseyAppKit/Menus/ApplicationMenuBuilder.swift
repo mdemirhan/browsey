@@ -427,10 +427,11 @@ enum ApplicationMenuBuilder {
             itemsByID: context.itemsByID)
     }
 
-    /// Whether a window view's item for this window can be the one ⌥ shows in place of its item: macOS swaps two items
-    /// only when their keys differ by ⌥ alone, or neither has one. Otherwise both show, each with its own key.
-    nonisolated static func pairs(_ key: MenuKeyEquivalent?, _ inThisWindow: MenuKeyEquivalent?) -> Bool {
-        switch (key, inThisWindow) {
+    /// Whether an item can be the one ⌥ shows in place of another (Close Tab for Close Pane, Delete Immediately… for
+    /// Move to Trash): macOS swaps two items only when their keys differ by ⌥ alone, or neither has one. Otherwise both
+    /// show, each with its own key.
+    nonisolated static func pairs(_ key: MenuKeyEquivalent?, _ alternate: MenuKeyEquivalent?) -> Bool {
+        switch (key, alternate) {
         case (nil, nil): true
         case (let key?, let other?):
             !key.modifiers.contains(.option) && other.key == key.key && other.modifiers == key.modifiers.union(.option)
@@ -534,31 +535,26 @@ enum ApplicationMenuBuilder {
             menu.addItem(plain("Manage Tab Views\u{2026}", id: ApplicationMenu.manageTabViewsItemID))
         }
 
-        /// Layout's Window Views: Save, the first five window views with their keys, the rest in More Window Views,
-        /// and Manage. Each window view has an item for opening it in place of this window, which ⌥ shows in its
-        /// place while their keys differ by ⌥ alone.
+        /// Layout's Window Views: Save, then two submenus listing every window view, Open Window View (in a new
+        /// window) and Open Window View in This Window, the first five of each with their keys, and Manage. The
+        /// submenus show only once a window view is saved.
         func addWindowViews(to menu: NSMenu) {
             menu.addItem(.sectionHeader(title: "Window Views"))
             menu.addItem(command(.saveWindowView, "Save Window View\u{2026}"))
-            addSavedViews(options.windowViews, more: "More Window Views", to: menu) { entry, index, menu in
-                let keyed = WindowViews.slotCommands.indices.contains(index)
-                let key = keyed ? chosenKey(WindowViews.slotCommands[index]) : nil
-                let hereKey = keyed ? chosenKey(WindowViews.inThisWindowSlotCommands[index]) : nil
-                let name = MenuName.shortened(entry.name)
-                let open = savedViewItem(ApplicationMenu.windowViewItemID(entry.id), name)
-                let here = savedViewItem(
-                    ApplicationMenu.windowViewItemID(entry.id, inThisWindow: true), "\(name) in This Window")
-                apply(key, to: open)
-                apply(hereKey, to: here)
-                if ApplicationMenuBuilder.pairs(key, hereKey) {
-                    if key == nil {
-                        open.keyEquivalentModifierMask = []
-                        here.keyEquivalentModifierMask = .option
+            if !options.windowViews.isEmpty {
+                for inThisWindow in [false, true] {
+                    let slots = inThisWindow ? WindowViews.inThisWindowSlotCommands : WindowViews.slotCommands
+                    let title = inThisWindow ? ApplicationMenu.windowViewsHereTitle : ApplicationMenu.windowViewsTitle
+                    _ = addSubmenu(to: menu, title: title) { submenu in
+                        for (index, entry) in options.windowViews.enumerated() {
+                            let item = savedViewItem(
+                                ApplicationMenu.windowViewItemID(entry.id, inThisWindow: inThisWindow),
+                                MenuName.shortened(entry.name))
+                            if slots.indices.contains(index) { apply(chosenKey(slots[index]), to: item) }
+                            submenu.addItem(item)
+                        }
                     }
-                    here.isAlternate = true
                 }
-                menu.addItem(open)
-                menu.addItem(here)
             }
             menu.addItem(plain("Manage Window Views\u{2026}", id: ApplicationMenu.manageWindowViewsItemID))
         }

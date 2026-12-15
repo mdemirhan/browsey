@@ -7,10 +7,11 @@ extension ExplorerWindows {
     /// The window views kept, in the menu's order.
     var windowViews: [WindowView] { store.preferences().windowViews }
 
-    /// Opens the window view `id` in a new window, or in place of `tab`'s window (the menu's item with ⌥). Its tabs
-    /// start as new tabs from the pane `tab` (or the window in front) shows, and each takes its tab view, or the
-    /// settings it keeps of its own, as it is first shown. A window held by a sheet, a dialog or a name being edited isn't replaced: nothing opens, with a
-    /// beep. One with a file edited and not saved asks about it first, and opens nothing on Cancel.
+    /// Opens the window view `id` in a new window, or in place of `tab`'s window (Open Window View in This Window).
+    /// Its tabs start as new tabs from the pane `tab` (or the window in front) shows, and each takes its tab view, or
+    /// the settings it keeps of its own, as it is first shown. A window held by a sheet, a dialog or a name being
+    /// edited isn't replaced: nothing opens, with a beep. One with a file edited and not saved asks about it first,
+    /// and opens nothing on Cancel.
     func openWindowView(id: String, inPlaceOf tab: MainWindowController? = nil, editsAsked: Bool = false) {
         let kept = windowViews
         guard let index = SavedViewNames.index(id: id, in: kept) else { return }

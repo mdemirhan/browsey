@@ -132,7 +132,11 @@ Two panes, tabs, saved views, the toolbar, the menus and their keys, Back and Fo
 
 - **A tab's settings and a window's tabs are saved by name as tab views and window views, beside folder views**.
   One menu of its own, Layout, after View, holds the three: Folder View's items, then Tab Views, then Window Views, each under a heading;
-  past the first five of each, the ones that can have keys, the rest are in More Tab Views and More Window Views.
+  past the first five tab views, the ones that can have keys, the rest are in More Tab Views.
+  Window views are in two submenus, each listing them all: Open Window View, in a new window, and Open Window View in This Window, in place of this one, each item with its own key or none.
+  The two show once a window view is saved.
+  Open Window View in This Window's items are dimmed where Save Window View… is (no explorer window has the keyboard, or a sheet or dialog holds it), as nothing could be replaced there.
+  Not built: the window view and its "in This Window" as one item, with ⌥ showing the other, as AppKit swaps two items only while their keys differ by ⌥ alone: a key given to one and not the other split them into two items, and ⌥ with the first's key then did nothing.
   One window, Views, lists them.
   The menu is Layout, one word as View and Window beside it.
   The plan, with the tests behind it, is [plans/tab-and-window-views.md](../plans/tab-and-window-views.md).
@@ -181,8 +185,7 @@ Two panes, tabs, saved views, the toolbar, the menus and their keys, Back and Fo
     A quit in that moment saves the tab as it is then, as nothing waits any more.
     In `app-state.json` a tab's own settings are kept apart, under `windowViewTabs` by window view, the tab `null` in its window view's `tabs`: 3.1 and 3.2, which read a tab only as a tab view's id, open it as a plain new tab and write the apart ones back as they read them.
     Reading puts each back where its tab is `null` still; one for a tab or a window view an earlier release changed in between is dropped at the next write.
-    It opens in a new window;
-    with ⌥, in place of this one.
+    It opens in a new window, or, from Open Window View in This Window, in place of this one.
   - **A tab view can be the one new tabs open with** (the Views window's Tab Views pane, None by default): New Tab and New Window take it once their tab is ready, New Window wherever it is chosen (in a window, from the Dock's menu, while Settings has the keyboard, with no window open).
     With no window open New Window's tab is the one that was in front in the window closed last, with one pane, at that window's place and size, on the folder New windows and tabs open in names if it names one, and it takes the new-tab view as any new tab;
     a click on the Dock icon with no window open, and a second launch then, open the same.
@@ -191,8 +194,7 @@ Two panes, tabs, saved views, the toolbar, the menus and their keys, Back and Fo
   - **Keys: ⌥⌘1 to ⌥⌘5 apply tab views 1 to 5;
     the window views have none to begin with**, as a whole window is opened from a view far less often than a tab is given one.
     The keys go by the list's order, and Settings → Shortcuts gives the first five window views theirs.
-    "In This Window" has none to begin with either: with no key on either, ⌥ shows it in the window view's place;
-    given keys, it pairs with the window view's only while the two differ by ⌥ alone, as AppKit pairs only those, and otherwise both show.
+    "In This Window" has none to begin with either, and its key is its own: nothing gives it the window view's key with ⌥.
     Not built: ⇧⌘1 to ⇧⌘5, as ⇧⌘3, ⇧⌘4 and ⇧⌘5 are macOS's screenshot keys.
   - **The Views window** has Settings' layout: a toolbar of Folder Views, Tab Views and Window Views, its title the pane's.
     Folder Views is the Folder Views window as it was.

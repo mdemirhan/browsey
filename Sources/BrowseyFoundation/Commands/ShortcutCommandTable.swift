@@ -409,36 +409,36 @@ extension ShortcutCommands {
         // is opened from a view far less often than a tab is given one; each can be given one in Settings → Shortcuts.
         ShortcutCommandDefinition(
             id: .openWindowView1, label: "Window View 1", group: .tabs, defaults: [],
-            menuPath: "Layout > Window Views"),
+            menuPath: "Layout > Open Window View"),
         ShortcutCommandDefinition(
             id: .openWindowView2, label: "Window View 2", group: .tabs, defaults: [],
-            menuPath: "Layout > Window Views"),
+            menuPath: "Layout > Open Window View"),
         ShortcutCommandDefinition(
             id: .openWindowView3, label: "Window View 3", group: .tabs, defaults: [],
-            menuPath: "Layout > Window Views"),
+            menuPath: "Layout > Open Window View"),
         ShortcutCommandDefinition(
             id: .openWindowView4, label: "Window View 4", group: .tabs, defaults: [],
-            menuPath: "Layout > Window Views"),
+            menuPath: "Layout > Open Window View"),
         ShortcutCommandDefinition(
             id: .openWindowView5, label: "Window View 5", group: .tabs, defaults: [],
-            menuPath: "Layout > Window Views"),
-        // The same five in place of the window the menu acts on: the items ⌥ shows in their place, with no keys to
-        // begin with either.
+            menuPath: "Layout > Open Window View"),
+        // The same five in place of the window the menu acts on, in a submenu of their own, with no keys to begin
+        // with either.
         ShortcutCommandDefinition(
             id: .openWindowView1InThisWindow, label: "Window View 1 in This Window", group: .tabs, defaults: [],
-            menuPath: "Layout > Window Views, with Option"),
+            menuPath: "Layout > Open Window View in This Window"),
         ShortcutCommandDefinition(
             id: .openWindowView2InThisWindow, label: "Window View 2 in This Window", group: .tabs, defaults: [],
-            menuPath: "Layout > Window Views, with Option"),
+            menuPath: "Layout > Open Window View in This Window"),
         ShortcutCommandDefinition(
             id: .openWindowView3InThisWindow, label: "Window View 3 in This Window", group: .tabs, defaults: [],
-            menuPath: "Layout > Window Views, with Option"),
+            menuPath: "Layout > Open Window View in This Window"),
         ShortcutCommandDefinition(
             id: .openWindowView4InThisWindow, label: "Window View 4 in This Window", group: .tabs, defaults: [],
-            menuPath: "Layout > Window Views, with Option"),
+            menuPath: "Layout > Open Window View in This Window"),
         ShortcutCommandDefinition(
             id: .openWindowView5InThisWindow, label: "Window View 5 in This Window", group: .tabs, defaults: [],
-            menuPath: "Layout > Window Views, with Option"),
+            menuPath: "Layout > Open Window View in This Window"),
         ShortcutCommandDefinition(
             id: .toggleTwoPanes, label: "Two Panes", group: .tabs, defaults: ["Cmd+\\"],
             menuPath: "View > Two Panes"),

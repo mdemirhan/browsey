@@ -616,7 +616,7 @@ extension HelpContent {
                         HelpRow(
                             label: "Window views",
                             description:
-                                "Layout ▸ Save Window View… saves this window’s tabs as a named window view, each as it is now or with a tab view. The Layout menu opens it in a new window, or, with Option held, in place of this window."
+                                "Layout ▸ Save Window View… saves this window’s tabs as a named window view, each as it is now or with a tab view. Layout ▸ Open Window View opens it in a new window, and Layout ▸ Open Window View in This Window in place of this window."
                         ),
                         HelpRow(
                             label: "The Views window",
