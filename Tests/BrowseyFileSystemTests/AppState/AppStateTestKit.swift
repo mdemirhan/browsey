@@ -82,6 +82,41 @@ final class RecordingFileSystem: StateFileSystem, @unchecked Sendable {
     }
 }
 
+/// The real file system, whose next write, once held, waits until the test lets it go: a disk slow to flush.
+final class HeldFileSystem: StateFileSystem, @unchecked Sendable {
+    private let lock = NSLock()
+    private let disk = DiskFileSystem()
+    private var holds = 0
+    /// Signalled as a held write begins.
+    let entered = DispatchSemaphore(value: 0)
+    /// Lets a held write go on.
+    let release = DispatchSemaphore(value: 0)
+
+    func holdNextWrite() {
+        lock.lock()
+        holds += 1
+        lock.unlock()
+    }
+
+    func exists(_ path: String) -> Bool { disk.exists(path) }
+    func createDirectory(_ path: String) throws { try disk.createDirectory(path) }
+    func read(_ path: String) throws -> Data { try disk.read(path) }
+
+    func write(_ path: String, _ contents: String) throws {
+        lock.lock()
+        let held = holds > 0
+        if held { holds -= 1 }
+        lock.unlock()
+        if held {
+            entered.signal()
+            release.wait()
+        }
+        try disk.write(path, contents)
+    }
+
+    func rename(_ from: String, _ to: String) throws { try disk.rename(from, to) }
+}
+
 enum StateTestKit {
     static func json(_ text: String) -> JSONNode {
         (try? JSONNode.parse(Data(text.utf8))) ?? .null

@@ -34,6 +34,9 @@ public final class AppStateStore: @unchecked Sendable {
     private enum StoreFile: Hashable { case state, visits, destinations, recentCommands, folderViews }
 
     private let lock = NSLock()
+    /// Held by a save from before its texts are made until its files are written, so saves go one at a time, in the
+    /// order they began: an older text is never written over a newer one. Taken before `lock`, never while it is held.
+    private let writeLock = NSLock()
     public let filePath: String
     private let visitsFilePath: String
     private let destinationsFilePath: String
@@ -53,12 +56,15 @@ public final class AppStateStore: @unchecked Sendable {
     /// When the files were last written, on `clock`.
     private var lastSaveAt: Double?
     /// The text each file was last written with in this run; a file not written yet has none, so its first change
-    /// is always written.
+    /// is always written. A save's own (`writeLock`).
     private var writtenText: [StoreFile: String] = [:]
     /// Files that were there and couldn't be read, and are still as they were found: each is set aside before the first
-    /// write over it (`setAside`).
+    /// write over it (`setAside`). A save's own (`writeLock`) once the store is made.
     private var unreadableFiles: Set<StoreFile> = []
     private var unsavedFiles: Set<StoreFile> = []
+    /// How many times each file was changed: a save that wrote a file leaves it unsaved when it changed again while
+    /// its text was being written.
+    private var changeCounts: [StoreFile: Int] = [:]
     private var cancelPromptSave: (@Sendable () -> Void)?
     private var cancelDeferredSave: (@Sendable () -> Void)?
 
@@ -361,9 +367,7 @@ public final class AppStateStore: @unchecked Sendable {
 
     /// Writes whatever has not been written yet. Called when the app quits.
     public func flush() {
-        locked {
-            if !unsavedFiles.isEmpty { save() }
-        }
+        save()
     }
 
     // MARK: Internals (the lock is held)
@@ -432,6 +436,7 @@ public final class AppStateStore: @unchecked Sendable {
 
     private func markUnsaved(_ file: StoreFile) {
         unsavedFiles.insert(file)
+        changeCounts[file, default: 0] += 1
     }
 
     private func saveSoon() {
@@ -459,17 +464,44 @@ public final class AppStateStore: @unchecked Sendable {
     }
 
     private func flushFromTimer() {
-        locked { save() }
+        save()
     }
 
-    // Writes only the files that changed since they were last written.
+    // MARK: Saving (`writeLock` is held, `lock` only where it says)
+
+    /// Writes only the files that changed since they were last written. Their texts are made under `lock`, as they
+    /// stand then; they are written and flushed to the drive outside it, so reading or changing the state (a folder
+    /// visited, a setting) never waits for the disk while a save goes on.
     private func save() {
+        writeLock.lock()
+        defer { writeLock.unlock() }
+        let (pending, lastSaveBefore) = locked {
+            let before = lastSaveAt
+            return (texts(), before)
+        }
+        guard !pending.isEmpty else { return }
+        let changed = Set(pending.lazy.filter { self.writtenText[$0.file] != $0.text }.map(\.file))
+        // A file whose write fails, or whose text can't be made, stays unsaved: the next write, or the one at quit,
+        // tries it again.
+        let saved = pending.filter { write($0.file, $0.path, $0.text) }
+        locked {
+            // One changed again while it was written stays unsaved: its next write has the change.
+            for file in saved where changeCounts[file.file, default: 0] == file.changes {
+                unsavedFiles.remove(file.file)
+            }
+            // Nothing was written after all: the next write isn't held off by this one.
+            if !changed.isEmpty, !saved.contains(where: { changed.contains($0.file) }) { lastSaveAt = lastSaveBefore }
+        }
+    }
+
+    /// The text of each file not saved, as the state is now, and how many changes it holds. `lock` is held. When one is
+    /// to be written, the write counts from now: a change made while it is written waits for the next write as one made
+    /// just after it does (and from the write before, if this one writes nothing).
+    private func texts() -> [(file: StoreFile, path: String, text: String, changes: Int)] {
         cancelPromptSave?()
         cancelPromptSave = nil
         cancelDeferredSave?()
         cancelDeferredSave = nil
-        // A file whose write fails, or whose text can't be made, stays unsaved: the next write, or the one at quit,
-        // tries it again.
         let files: [(StoreFile, String, () throws -> String)] = [
             (.visits, visitsFilePath, { VisitedFolders.serialize(self.visitedFolders) }),
             (.destinations, destinationsFilePath, { VisitedFolders.serialize(self.destinationFolders) }),
@@ -477,16 +509,16 @@ public final class AppStateStore: @unchecked Sendable {
             (.folderViews, folderViewsFilePath, { try self.views.serialize() }),
             (.state, filePath, { try AppStateJSON.serialize(self.state) }),
         ]
+        var texts: [(file: StoreFile, path: String, text: String, changes: Int)] = []
         for (file, path, serialize) in files where unsavedFiles.contains(file) {
-            let text: String
             do {
-                text = try serialize()
+                texts.append((file, path, try serialize(), changeCounts[file, default: 0]))
             } catch {
                 onPersistError(error)
-                continue
             }
-            if write(file, path, text) { unsavedFiles.remove(file) }
         }
+        if texts.contains(where: { writtenText[$0.file] != $0.text }) { lastSaveAt = clock() }
+        return texts
     }
 
     /// What a file that couldn't be read is renamed to, beside it.
@@ -511,7 +543,6 @@ public final class AppStateStore: @unchecked Sendable {
         setAside(file, path)
         guard writeAtomically(path, text) else { return false }
         writtenText[file] = text
-        lastSaveAt = clock()
         return true
     }
 

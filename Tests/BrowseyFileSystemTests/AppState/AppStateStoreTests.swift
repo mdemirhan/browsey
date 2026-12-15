@@ -323,6 +323,32 @@ struct AppStateStoreTests {
         }
     }
 
+    // A write that failed (a disk full for a moment) isn't a write: the next change is written a moment later, as
+    // with no write before it, not 30 s after the one that failed.
+    @Test func aWriteThatFailedDoesntHoldOffTheNext() throws {
+        try Kit.withFolder { folder in
+            let path = Kit.statePath(folder)
+            let timer = ManualTimer()
+            let files = RecordingFileSystem()
+            files.failWrites = RecordingFileSystem.Failure(message: "disk full")
+            let now = LockedValue(0.0)
+            let store = Kit.store(path, fileSystem: files, timer: timer, clock: { now.value }, onPersistError: { _ in })
+            store.update { $0.autoCalculateFolderSizes = false }
+            now.value = 1000
+            timer.run()
+            #expect(files.written.isEmpty)
+            files.failWrites = nil
+            now.value = 2000
+            store.update { $0.markClipboardItems = false }
+            #expect(timer.pendingDelays == [1000])
+            now.value = 3000
+            timer.run()
+            let preferences = Kit.readFile(path)["preferences"]
+            #expect(preferences?["autoCalculateFolderSizes"] == .bool(false))
+            #expect(preferences?["markClipboardItems"] == .bool(false))
+        }
+    }
+
     @Test func remembersTheFoldersViewsAcrossRestarts() throws {
         try Kit.withFolder { folder in
             let path = Kit.statePath(folder)
@@ -930,6 +956,44 @@ struct AppStateStoreTests {
                     ? JSONNode.string(rng.pick(names) + (rng.chance(0.5) ? "\(index)" : "")) : garbage(&rng)
                 return .object(["name": name, "settings": garbageSettings(&rng)])
             })
+    }
+
+    // A save on a disk slow to flush its files (another app writing gigabytes to it): a setting changed and the
+    // settings read meanwhile, as the main thread does at every folder visited, don't wait for it. The change made
+    // while the file was written is in the file once the next write comes.
+    @Test func aSaveOnASlowDiskHoldsUpNoChangeAndKeepsTheChangeMadeMeanwhile() throws {
+        try Kit.withFolder { folder in
+            let path = Kit.statePath(folder)
+            let timer = ManualTimer()
+            let files = HeldFileSystem()
+            let store = Kit.store(path, fileSystem: files, timer: timer)
+            store.update { $0.autoCalculateFolderSizes = false }
+            files.holdNextWrite()
+            let saved = DispatchSemaphore(value: 0)
+            DispatchQueue.global().async {
+                timer.run()
+                saved.signal()
+            }
+            #expect(files.entered.wait(timeout: .now() + 10) == .success)
+
+            let changed = DispatchSemaphore(value: 0)
+            DispatchQueue.global().async {
+                store.update { $0.markClipboardItems = false }
+                _ = store.preferences()
+                changed.signal()
+            }
+            let changedMeanwhile = changed.wait(timeout: .now() + 2) == .success
+            files.release.signal()
+            #expect(changedMeanwhile)
+            #expect(saved.wait(timeout: .now() + 10) == .success)
+            #expect(changedMeanwhile || changed.wait(timeout: .now() + 10) == .success)
+            #expect(Kit.readFile(path)["preferences"]?["autoCalculateFolderSizes"] == .bool(false))
+
+            store.flush()
+            let preferences = Kit.readFile(path)["preferences"]
+            #expect(preferences?["autoCalculateFolderSizes"] == .bool(false))
+            #expect(preferences?["markClipboardItems"] == .bool(false))
+        }
     }
 }
 
