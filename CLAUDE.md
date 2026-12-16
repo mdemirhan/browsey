@@ -32,6 +32,7 @@ A native macOS file browser and professional photo viewer in Swift and AppKit. I
 ## Test data
 
 - `Tests/Golden/*.json` are expected results kept by hand (some were first recorded from the Electron app), never regenerated from the code's output. Whoever makes a change updates the goldens it moves, without asking the owner, each value checked against what the change should do; none is deleted without the owner's yes. The rules, the one exception and the bases-and-changes layout are in `docs/process/code.md` ("Goldens are expected results kept by hand").
+- No agent makes tens of thousands of folders or files: a check makes a few thousand at most, in the session's scratch folder outside the home folder, and deletes them when it ends; a large folder is one already there (`docs/process/changes.md`, "Checking"). Say so in the brief of every agent that runs checks.
 - Fixtures are built by `bun tools/fixtures/generate.ts` (it needs [Bun](https://bun.sh)) into `~/Library/Caches/browsey-dev`. The tests that read them are skipped without them; `scripts/release.sh` refuses to start.
 - Comments describe this app on its own terms: no record IDs (`B-…`, `F-…`, `T-…`), "Port of …" headers, Electron file or function names, or comparisons with "the original".
 

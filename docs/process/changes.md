@@ -143,6 +143,11 @@ What each reads best, for choosing one: Astra a design or an algorithm (a layout
   What the steps can't drive (holding a modifier key alone) it says at the start, rather than trying around it.
   It runs the build of the latest commit.
   A rerun because its own scenario was wrong is what this rules out. A small change has no QA agent unless a QA option asks for one, and where the tests already cover its behavior one adds little.
+- **No agent makes tens of thousands of folders or files** (the owner, 2026-12-15): what a check makes is as few as its case needs, a few thousand at most, in the session's scratch folder (outside the home folder), and deleted when the checks end.
+  A case about a large folder uses one already there (the fixtures in `~/Library/Caches/browsey-dev`, the test folders in `~/z-tmp`), or measures at two smaller sizes and says how the time grows.
+  Only scenarios, reports and pictures stay in `build/checks/<name>/`.
+  The brief of every agent that runs checks says so.
+  Why: a QA agent's 1.06 million folders, left in `build/checks/` inside the home folder, made the home folder's size take 13 s instead of a few.
 - **Before the code reviews, one pass over the diff looks for what can be simpler** (`/simplify` in Claude Code).
 - **Before a review, the change is ready for one**: it is committed, it builds, `scripts/ci.sh --affected` passes, and the subclasses, overrides and callers of a method whose behavior, signature or order of calls changed are found (`rg`) and named in the brief.
   A reviewer's time goes to what the tests can't show.

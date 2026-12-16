@@ -19,7 +19,8 @@ by a scratch scenario:
 
 - `scripts/build-app.sh debug --out build/check-app` (a release build takes over a minute and is for `scripts/release.sh`
   and `scripts/ci.sh --full`). Quit a running copy first.
-- Write a throwaway scenario on a scratch folder and run the app's binary with `--automation <scenario> --out <folder>
+- Write a throwaway scenario on a scratch folder (a few thousand items at most, in the session's scratch folder, deleted
+  when the check ends: `docs/process/changes.md`, "Checking") and run the app's binary with `--automation <scenario> --out <folder>
   --elements tools/capture/elements.json --user-data-dir <folder>`, with `CFFIXED_USER_HOME` set to a scratch home, as
   `scripts/readme-screenshots.sh` does. `report.json` in the out folder says how each step went.
 - A scenario runs in the background: the app never takes the front, so the keyboard stays with the app in use, and is
