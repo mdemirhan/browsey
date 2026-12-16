@@ -158,10 +158,9 @@ final class SettingsPageView: NSView {
             \.markClipboardItems)
         popup(
             behavior, "Calculate folder sizes automatically",
-            "Browsey calculates the size of the selected folders, or of the folder you’re in when nothing is "
-                + "selected. It does this while the Info panel is open, or always. With Always, the sizes show in the "
-                + "status bar and the Size column even when the panel is closed. This works in your home folder and "
-                + "for apps anywhere. For other folders, choose File ▸ Calculate Size.",
+            "Sizes are calculated for the selected folders, or the folder you’re in, inside your home folder, and "
+                + "for apps anywhere. With Always, they also show in the status bar and the Size column when the Info "
+                + "panel is closed. For other folders, choose File ▸ Calculate Size.",
             label: "Calculate folder sizes automatically",
             options: AutoFolderSizeMode.allCases.map { ($0, $0.label) }, \.autoFolderSizeMode)
         toggle(
@@ -176,9 +175,9 @@ final class SettingsPageView: NSView {
             \.leavesViewerInAnotherFolder)
         popup(
             behavior, "Use more memory, disk and processor for speed",
-            "With More, the Viewer prepares more pictures and renders camera RAWs before you reach them. The picture "
-                + "shown is made at full size for zooming in. More previews and recent folders stay in memory, and up "
-                + "to 2 GB of previews are kept on disk instead of 1 GB.",
+            "With More, the Viewer gets more pictures ready on either side, and makes the one shown at full size, "
+                + "so zooming in is instant. More previews and recent folders stay in memory, and up to 2 GB of "
+                + "previews stay on disk instead of 1 GB.",
             label: "Use more memory, disk and processor for speed",
             options: MemoryForSpeed.allCases.map { ($0, $0.label) }, \.memoryForSpeed)
     }

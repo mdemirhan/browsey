@@ -215,10 +215,10 @@ How folders are measured, as planned and built, is in [records/folder-sizes.md](
   Search results and a Trash that lists other disks' items have no size, so nothing there.
   The status bar, always on screen, starts no measurement by itself;
   only the window's automatic measurement does (below).
-- **Settings → General ▸ Calculate folder sizes automatically: While the Info Panel Is Open (at first), Always or Never.**
+- **Settings → General ▸ Calculate folder sizes automatically: With Info Panel (at first), Always or Never.**
   One value for the whole app, as how the app behaves everywhere (the owner, 2026-12-16).
   Each window measures by itself what its Info panel describes in the active pane: the folder selected, the folders among several selected from the top of the list down, else, with nothing selected, the folder on screen; only the home folder, folders in it, and bundles anywhere (apps, a Photos library), so a disk is never walked by browsing to its top.
-  While the Info Panel Is Open does so while the panel shows, in the window or in its own window;
+  With Info Panel does so while the panel shows, in the window or in its own window;
   Always with the panel closed too, so the status bar and the Size column show the sizes: the walk of the folder on screen gives every folder in it a size, so opening `~` fills its Size column;
   Never measures nothing by itself, and Calculate Size and the refresh buttons still do.
   With the panel closed, Get Info's item is left for the panel's return and the selection measured, as the status bar shows it, and over search results or a Trash listing other disks the folder on screen isn't measured, as the status bar shows no size there, nor a way to stop it.

@@ -1,7 +1,7 @@
 import Foundation
 
 /// Settings → General ▸ Calculate folder sizes automatically: when the folders the Info panel describes are measured by
-/// themselves. While the Info Panel Is Open at first; Always, with the panel closed too, the selected folders or the
+/// themselves. With Info Panel at first; Always, with the panel closed too, the selected folders or the
 /// folder on screen, whose size and those of the folders in it then show in the status bar and the Size column; Never.
 /// The app's, the same in every window. Kept as two keys (`AppPreferences.autoFolderSizeMode`).
 public enum AutoFolderSizeMode: String, CaseIterable, Sendable, Hashable {
@@ -10,7 +10,7 @@ public enum AutoFolderSizeMode: String, CaseIterable, Sendable, Hashable {
     /// The name in Settings.
     public var label: String {
         switch self {
-        case .infoPanel: "While the Info Panel Is Open"
+        case .infoPanel: "With Info Panel"
         case .always: "Always"
         case .never: "Never"
         }

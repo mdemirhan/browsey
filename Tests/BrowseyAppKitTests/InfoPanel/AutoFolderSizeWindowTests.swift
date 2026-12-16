@@ -34,7 +34,7 @@ extension ExplorerWindowlessTests {
             tab.content.entries.first { $0.name == name }?.path ?? ""
         }
 
-        // While the Info Panel Is Open measures with the panel open only; Always, closed too, the folder selected,
+        // With Info Panel measures with the panel open only; Always, closed too, the folder selected,
         // the folder on screen with nothing selected, or the folders among several from the top down; Never, neither.
         @Test func eachChoiceMeasuresWhereItSays() async throws {
             let harness = try ExplorerHarness.windowless()

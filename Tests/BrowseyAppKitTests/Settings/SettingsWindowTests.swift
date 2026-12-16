@@ -282,13 +282,13 @@ import Testing
                 == "The windows and tabs that were open when you quit come back. Otherwise one window opens in Home.")
     }
 
-    // Calculate folder sizes automatically is a choice of three, While the Info Panel Is Open at first: each writes the
+    // Calculate folder sizes automatically is a choice of three, With Info Panel at first: each writes the
     // two keys it is kept in, Never both off; another window's choice of Always is shown.
     @Test func choosesWhenFolderSizesAreCalculatedFromItsPopUp() throws {
         let (controller, recorder) = Kit.make()
         let popup = try Kit.control("Calculate folder sizes automatically", SettingsPopup.self, in: controller)
-        #expect(popup.itemTitles == ["While the Info Panel Is Open", "Always", "Never"])
-        #expect(popup.titleOfSelectedItem == "While the Info Panel Is Open")
+        #expect(popup.itemTitles == ["With Info Panel", "Always", "Never"])
+        #expect(popup.titleOfSelectedItem == "With Info Panel")
         popup.choose("always")
         #expect(recorder.patches.last == ["autoCalculateFolderSizesAlways": .bool(true)])
         popup.choose("never")

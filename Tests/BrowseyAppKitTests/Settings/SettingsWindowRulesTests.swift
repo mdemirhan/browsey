@@ -38,15 +38,14 @@ import Testing
         #expect(target(2, 4, 1) == nil)
     }
 
-    /// The folder-size choice's description says what each choice does, where, and what to use elsewhere.
+    /// The folder-size choice's description says which folders, what Always adds, and what to use elsewhere.
     @Test func folderSizeChoiceHasItsDescription() throws {
         let (controller, _) = Kit.make(tab: .general)
         let row = try Kit.row("Calculate folder sizes automatically", in: controller)
         #expect(
             row.descriptionText?.stringValue
-                == "Browsey calculates the size of the selected folders, or of the folder you’re in when nothing is "
-                + "selected. It does this while the Info panel is open, or always. With Always, the sizes show in the "
-                + "status bar and the Size column even when the panel is closed. This works in your home folder and "
-                + "for apps anywhere. For other folders, choose File ▸ Calculate Size.")
+                == "Sizes are calculated for the selected folders, or the folder you’re in, inside your home folder, "
+                + "and for apps anywhere. With Always, they also show in the status bar and the Size column when the "
+                + "Info panel is closed. For other folders, choose File ▸ Calculate Size.")
     }
 }
