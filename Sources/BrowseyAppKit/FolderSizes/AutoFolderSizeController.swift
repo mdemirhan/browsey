@@ -126,6 +126,10 @@ final class AutoFolderSizeController {
             if case .calculating(let job, _) = sizes.entry(path), !job.isEmpty {
                 startedPath = path
                 startedJob = job
+                // The next starts as this one ends, as in a run of Calculate Size, not at the next repaint: between
+                // the two the selection would read as not measured, and the status bar's stop ring would give way
+                // to Calculate size each time, where a Stop finds nothing to stop.
+                sizes.whenEnded(path) { [weak self] _ in self?.advance() }
                 return
             }
         }

@@ -150,6 +150,30 @@ struct AutoFolderSizeControllerTests {
         #expect(jobs.cancels.isEmpty)
     }
 
+    // The next folder starts as the one before ends, not at the next repaint: while the run goes on, one of the
+    // folders is always being measured, so the selection never reads as not measured between two of them (where the
+    // status bar's stop ring would give way to Calculate size and wait its moment again), and Stop at any moment
+    // ends the run.
+    @Test func theNextFolderStartsAsTheOneBeforeEnds() {
+        let paths = ["/Users/demo/a", "/Users/demo/b", "/Users/demo/c"]
+        auto.setPaths(paths)
+        wait()
+        jobs.nextStart = FolderSizeStartResponse(jobId: "job-2", status: .running)
+        jobs.finish("job-1", "/Users/demo/a", size: 5)
+        sizes.settled(jobId: "job-1")
+        #expect(jobs.starts.map(\.path) == ["/Users/demo/a", "/Users/demo/b"])
+        let selection = SelectionSizing.summarize(
+            paths.map { SelectionItem(path: $0, isFolderSizeEligible: true) }, fileSize: { _ in nil },
+            folderSize: { sizes.entryNow($0) })
+        #expect(selection.folderSizeEntry == .calculating(jobID: "", waiting: false))
+        sizes.cancel(paths)
+        #expect(jobs.cancels == ["job-2"])
+        jobs.nextStart = FolderSizeStartResponse(jobId: "job-3", status: .running)
+        timers.advance(WindowFolderSizes.repaintInterval)
+        wait()
+        #expect(jobs.starts.map(\.path) == ["/Users/demo/a", "/Users/demo/b"])
+    }
+
     // Known sizes, failed folders and those being measured for Calculate Size are passed over.
     @Test func severalFoldersPassOverThoseKnownFailedOrBeingMeasured() {
         jobs.known = ["/Users/demo/known": 5]

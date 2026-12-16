@@ -601,6 +601,12 @@ final class WindowFolderSizes {
         stoppedAt[path] = stops
     }
 
+    /// `ended` is told once the measurement of `path` under way ends, whichever way, as its entry changes and before
+    /// the views repaint: what follows it starts with no moment between them in which nothing is measured.
+    func whenEnded(_ path: String, _ ended: @escaping (FolderSizeEntry) -> Void) {
+        finishWaiters[DiskPath(path), default: []].append(ended)
+    }
+
     /// Whether the measurement of `path` under way, running or waiting, was asked for, not only started by the app
     /// itself.
     func isAskedFor(_ path: String) -> Bool { askedJobs[DiskPath(path)] != nil }
