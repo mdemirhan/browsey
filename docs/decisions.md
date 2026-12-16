@@ -169,11 +169,14 @@ Without that yes, what was built goes in `behavior/`, and the proposal is listed
 
 ## Trade-offs accepted
 
-- **Folder sizes are best effort, measured when asked, and not kept live by watching for changes**: what can't be measured is left out and the rest shown, and a size changed outside the app stays as measured until measured again.
+- **Folder sizes are best effort, and not kept live by watching for changes**: what can't be measured is left out and the rest shown, and a size changed outside the app stays as measured until measured again.
   Watching every folder under a measured one would cost far more than a size now and then out of date.
+  (2026-12-16: it said "measured when asked", before the app could measure folders by itself with the Info panel closed.)
 - **A folder size someone asks for walks the whole folder; one the app measures by itself uses the sizes it already has for the folders inside; the app's own writes forget as little as is safe, and a delete takes itself off the sizes above it** (2026-12-15).
   Going back to a folder after a change then takes a short walk, not a walk of everything in it, and asking for a size is how it catches up with changes made outside the app.
   Chosen over every write updating the sizes in place (several times the code, and a wrong size nothing flags when a write misreports it) and over every write only forgetting (each delete would lose the size shown).
+- **What the app measures by itself is what the active pane points at, never every folder it lists** (2026-12-16): the selected folders, or the folder on screen, whose walk gives the folders in it their sizes too, in the home folder and apps anywhere.
+  Measuring each row on its own would walk far more for sizes the folder's walk already gives, and the other pane waits until it is the active one, so a window walks one folder at a time.
 - **Search results change only where Browsey's own write touched them, and nothing watches the folders searched**: a search of Home or the disk would see every change on the Mac.
 - **There is no guard against an archive made to fill the disk**: an extract that fills it fails and takes back what it wrote, and a cap would refuse real archives to stop a case no one meets by chance.
 

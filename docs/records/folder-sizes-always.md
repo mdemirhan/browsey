@@ -132,4 +132,4 @@ New, a trade-off:
 - The kept size for folders inside one measured: left out, the smaller change (findings 2, 3).
 - The double-click fix: built, in a commit of its own, as it is older than the change.
 - Always's costs (finding 9): accepted for now, as Always is chosen by hand; to the owner.
-- decisions.md: not changed; the proposed words wait for the owner.
+- decisions.md: not changed while the owner was away; both entries proposed above were added once the owner said yes to their words ("do it", 2026-12-16).
