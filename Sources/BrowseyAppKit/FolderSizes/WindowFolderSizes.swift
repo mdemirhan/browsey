@@ -44,8 +44,10 @@ final class WindowFolderSizes {
     static let storedInterval = 0.5
 
     /// "ask": a size the window doesn't know, or one that may have changed (kept on no answer). "refresh": one a
-    /// write may have changed, forgotten when the jobs no longer know it.
-    enum ProbeKind { case ask, refresh }
+    /// write may have changed, forgotten when the jobs no longer know it, but kept out of date for the automatic
+    /// measurement to replace (`Slot.outOfDate`). "forget": one inside a folder moved away or replaced, let go when the
+    /// jobs no longer know it. Each is a stronger question than the one before.
+    enum ProbeKind: Comparable { case ask, refresh, forget }
 
     private struct Slot {
         var entry: FolderSizeEntry
@@ -54,6 +56,10 @@ final class WindowFolderSizes {
         var sequence: Int
         /// The repaint (`version`) at which it was last stored or read.
         var readAt: Int
+        /// A ready size the store has forgotten since (a write under the folder): it reads as the folder's size only
+        /// while the window's automatic measurement is going to measure the folder, which replaces it, and as no size
+        /// otherwise. Any entry stored for the folder makes a new slot without it.
+        var outOfDate = false
     }
 
     private let backend: any FolderSizeBackend
@@ -114,6 +120,9 @@ final class WindowFolderSizes {
     private var probeFlushQueued = false
     /// A repaint for sizes `entryNow` found, on the next turn.
     private var repaintQueued = false
+    /// The folders the window's automatic measurement is going to measure (`AutoFolderSizeController`): an out-of-date
+    /// size of one of them stays shown until its measurement replaces it.
+    private var measuredByItself: Set<DiskPath> = []
 
     init(
         backend: any FolderSizeBackend, owner: Int, homePath: String = DiskPath.home.string,
@@ -217,6 +226,38 @@ final class WindowFolderSizes {
         }
     }
 
+    /// What a slot reads as: its entry, or no size for an out-of-date one the window isn't going to measure.
+    private func shown(_ path: DiskPath, _ slot: Slot) -> FolderSizeEntry {
+        slot.outOfDate && !measuredByItself.contains(path) ? .idle : slot.entry
+    }
+
+    /// The folders the window's automatic measurement is going to measure, in place of those before: what an
+    /// out-of-date size of a folder in or out of them reads as changes with them, repainted at once (`repaintNow`) or
+    /// with the next repaint, for a caller that is itself told of a repaint.
+    func measureByItself(_ paths: [String], repaintNow: Bool = true) {
+        let next = Set(paths.map(DiskPath.init))
+        guard next != measuredByItself else { return }
+        let moved = next.symmetricDifference(measuredByItself)
+        measuredByItself = next
+        // At once, not within the repaint interval: the status bar and the list read the folder before the Info panel
+        // names it, and would show no size until the next repaint.
+        guard moved.contains(where: { cache[$0]?.outOfDate == true }) else { return }
+        if repaintNow {
+            repaintTimer?.cancel()
+            repaint()
+        } else {
+            bumpVersion()
+        }
+    }
+
+    /// Whether the automatic measurement should measure `path`: it has no size, or an out-of-date one.
+    func needsMeasuring(_ path: String) -> Bool {
+        let key = DiskPath(path)
+        if cache[key]?.outOfDate == true { return true }
+        if case .idle = entry(key: key) { return true }
+        return false
+    }
+
     // MARK: Probes
 
     /// A folder's size, or idle when it isn't known: then the jobs are asked (all the folders a redraw asks about,
@@ -228,7 +269,7 @@ final class WindowFolderSizes {
     private func entry(key path: DiskPath) -> FolderSizeEntry {
         if let slot = cache[path] {
             if slot.readAt != version { cache[path]?.readAt = version }
-            return slot.entry
+            return shown(path, slot)
         }
         if let missed = probeMissedAt[path], now() - missed.time < Self.probeMissCooldown {
             return .idle
@@ -247,11 +288,16 @@ final class WindowFolderSizes {
     /// one asking is often in the middle of its own update.
     func entryNow(_ path: String) -> FolderSizeEntry {
         let key = DiskPath(path)
-        if let slot = cache[key] {
+        // An out-of-date size is looked up too: the store may have the folder's size again.
+        if let slot = cache[key], !slot.outOfDate {
             if slot.readAt != version { cache[key]?.readAt = version }
             return slot.entry
         }
         guard let probe = backend.probeMany([path]).first else {
+            if let slot = cache[key] {
+                if slot.readAt != version { cache[key]?.readAt = version }
+                return shown(key, slot)
+            }
             noteProbeMiss(key)
             return .idle
         }
@@ -270,8 +316,10 @@ final class WindowFolderSizes {
         return size
     }
 
-    /// The size of a folder once it is calculated.
+    /// The size of a folder once it is calculated, for sorting, grouping and the size bars: an out-of-date one counts as
+    /// none, as it will be gone in a moment, so a row doesn't move for it.
     func readySize(_ path: String) -> Int64? {
+        if cache[DiskPath(path)]?.outOfDate == true { return nil }
         if case .ready(let size, _, _, _) = entry(path) { return size }
         return nil
     }
@@ -281,7 +329,8 @@ final class WindowFolderSizes {
 
     /// What a ready size leaves out, and why (empty: complete); nil without a ready size. Nothing shows it yet.
     func partial(_ path: String) -> FolderSizePartial? {
-        guard let slot = cache[DiskPath(path)], case .ready = slot.entry else { return nil }
+        let key = DiskPath(path)
+        guard let slot = cache[key], case .ready = shown(key, slot) else { return nil }
         return slot.partial
     }
 
@@ -291,9 +340,12 @@ final class WindowFolderSizes {
 
     private func queueProbes(_ paths: some Sequence<DiskPath>, _ kind: ProbeKind) {
         for path in paths {
-            // A refresh is the stronger question: a size it can't confirm is forgotten.
-            if probeQueue[path] == .refresh { continue }
-            if probeQueue[path] == nil { probeQueueOrder.append(path) }
+            // The stronger question stands: a size it can't confirm is forgotten.
+            if let queued = probeQueue[path] {
+                if queued >= kind { continue }
+            } else {
+                probeQueueOrder.append(path)
+            }
             probeQueue[path] = kind
         }
         if !probeQueue.isEmpty, !probeFlushQueued {
@@ -321,13 +373,19 @@ final class WindowFolderSizes {
                 let size = FolderSizeEntry.ready(
                     sizeBytes: probe.sizeBytes, diskBytes: probe.diskBytes, fileCount: probe.fileCount,
                     folderCount: probe.folderCount)
-                if current != size || cache[path]?.partial != probe.partial {
+                if current != size || cache[path]?.partial != probe.partial || cache[path]?.outOfDate == true {
                     setEntry(path, size, partial: probe.partial)
                     changed = true
                 }
-            } else if kind == .refresh {
+            } else if kind != .ask {
                 probeMissedAt[path] = nil
-                if current != nil {
+                if kind == .refresh, case .ready? = current {
+                    // Kept, out of date, for the automatic measurement to replace (`outOfDate`).
+                    if cache[path]?.outOfDate == false {
+                        cache[path]?.outOfDate = true
+                        changed = true
+                    }
+                } else if current != nil {
                     cache[path] = nil
                     changed = true
                 }
@@ -339,7 +397,8 @@ final class WindowFolderSizes {
     }
 
     /// A measurement forgot these folders' sizes (the folders holding it, which it couldn't give the difference): the
-    /// ones this window shows are asked about again, so a size the store no longer has leaves the screen.
+    /// ones this window shows are asked about again, so a size the store no longer has leaves the screen, unless the
+    /// window's automatic measurement is going to replace it (`outOfDate`).
     func sizesForgotten(_ paths: [String]) {
         let shown = paths.map(DiskPath.init).filter { cache[$0] != nil }
         guard !shown.isEmpty else { return }
@@ -373,8 +432,8 @@ final class WindowFolderSizes {
         for missed in probeMissedAt.keys where isInside(missed) { inside.append(missed) }
         for (cached, slot) in cache where isInside(cached) {
             if case .calculating = slot.entry { continue }
-            // A folder whose own calculation was stopped or failed shows no size either.
-            var wanted = includeKnown
+            // A folder whose own calculation was stopped or failed shows no size either, nor one out of date.
+            var wanted = includeKnown || slot.outOfDate
             switch slot.entry {
             case .idle, .error: wanted = true
             default: break
@@ -447,7 +506,7 @@ final class WindowFolderSizes {
             updateEntry(path, .error(message: result.error ?? "Unknown error"))
             // A folder moved away or replaced while it was measured has the sizes inside it forgotten by the jobs:
             // those shown here go with them.
-            askAgainInside(path, includeKnown: true, kind: .refresh)
+            askAgainInside(path, includeKnown: true, kind: .forget)
         case .cancelled:
             stopPolling(path)
             noteStop(path)
@@ -568,7 +627,7 @@ final class WindowFolderSizes {
                 wanted.insert(path, at: 0)
                 continue
             case .calculating: continue
-            case .ready where !recalculate: continue
+            case .ready where !recalculate && cache[path]?.outOfDate != true: continue
             default: break
             }
             wanted.append(path)

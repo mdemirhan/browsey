@@ -210,7 +210,8 @@ struct FolderSizeRunsTests {
         #expect(jobs.starts.last?.recalculate == true)
     }
 
-    // A size the store forgot leaves the window: it isn't shown as if it were still known.
+    // A size the store forgot leaves the window: it isn't shown as if it were still known, and is measured by itself
+    // as one with no size.
     @Test func aSizeTheStoreForgotLeavesTheWindow() async {
         jobs.known = ["/h": 5, "/h/a": 2]
         await show("/h", "/h/a")
@@ -220,7 +221,8 @@ struct FolderSizeRunsTests {
         sizes.sizesForgotten(["/h", "/elsewhere"])
         await settle()
 
-        #expect(sizes.cachedEntry("/h") == nil)
+        #expect(sizes.entry("/h") == .idle)
+        #expect(sizes.needsMeasuring("/h"))
         #expect(sizes.cachedEntry("/h/a") != nil)
     }
 
@@ -237,8 +239,10 @@ struct FolderSizeRunsTests {
         }
         await settle()
 
-        #expect(sizes.cachedEntry("/auto") == nil)
+        #expect(sizes.entry("/auto") == .idle)
+        #expect(sizes.needsMeasuring("/auto"))
         #expect(sizes.cachedEntry("/asked") != nil)
+        #expect(!sizes.needsMeasuring("/asked"))
     }
 
     // Stop on the selection cancels the one being measured and starts no more.
@@ -428,7 +432,8 @@ struct FolderSizeRunsTests {
         jobs.known = [:]
         sizes.forgetChangedSizes(["/a/b"], intoTrash: false)
         await settle()
-        #expect(sizes.cachedEntry("/a") == nil)
+        #expect(sizes.entry("/a") == .idle)
+        #expect(sizes.needsMeasuring("/a"))
     }
 
     // One they answer the same for changes nothing, and the window isn't repainted for it.

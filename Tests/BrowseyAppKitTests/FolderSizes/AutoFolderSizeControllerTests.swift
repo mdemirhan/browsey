@@ -270,4 +270,212 @@ struct AutoFolderSizeControllerTests {
         #expect(jobs.starts.map(\.path) == ["/Users/demo/a", "/Users/demo/a"])
         #expect(jobs.starts.map(\.automatic) == [true, true])
     }
+
+    // MARK: A size forgotten, kept until the automatic measurement replaces it
+
+    private let home = "/Users/demo"
+
+    private func ready(_ size: Int64) -> FolderSizeEntry {
+        .ready(sizeBytes: size, diskBytes: size, fileCount: 1, folderCount: 0)
+    }
+
+    /// `path` shown with `size`, then forgotten by a paste inside it while the window measured nothing by itself.
+    private func forgottenByAPaste(_ path: String, size: Int64 = 100) {
+        jobs.known = [path: size]
+        _ = sizes.entry(path)
+        sizes.flushProbes()
+        #expect(sizes.entry(path) == ready(size))
+        jobs.known = [:]
+        sizes.forgetChangedSizes([path + "/z-tmp/new.txt"], intoTrash: false)
+        sizes.flushProbes()
+    }
+
+    // Back in a folder whose size a paste inside it forgot, the Info panel measuring it by itself: its last size reads
+    // as its size at once, for the panel and the status bar alike, through the moment before the measurement starts;
+    // the measurement then replaces it. Nothing reads as not measured on the way.
+    @Test func aForgottenSizeReadsAsItsLastUntilTheMeasurementReplacesIt() {
+        forgottenByAPaste(home)
+        #expect(sizes.entry(home) == .idle)
+        auto.setPath(home)
+        #expect(sizes.entry(home) == ready(100))
+        #expect(sizes.entryNow(home) == ready(100))
+        aMomentLater()
+        #expect(sizes.entryNow(home) == ready(100))
+        #expect(jobs.starts.isEmpty)
+        wait()
+        #expect(jobs.starts.map(\.path) == [home])
+        #expect(jobs.starts.first?.automatic == true)
+        #expect(sizes.entry(home) == .calculating(jobID: "job-1"))
+        finish("job-1", home)
+        #expect(sizes.entry(home) == .ready(sizeBytes: 5, diskBytes: 5, fileCount: 2, folderCount: 1))
+        #expect(!sizes.needsMeasuring(home))
+    }
+
+    // A folder the window doesn't measure by itself shows no size the store forgot: nothing would replace it. The
+    // panel moving on before the measurement starts takes the last size off the screen again, with a repaint.
+    @Test func aForgottenSizeReadsAsNoneWhereNothingWillMeasureIt() {
+        forgottenByAPaste(home)
+        var repaints = 0
+        sizes.observe(jobs) { repaints += 1 }
+        auto.setPath(home)
+        timers.advance(WindowFolderSizes.repaintInterval)
+        #expect(repaints == 1)
+        #expect(sizes.entry(home) == ready(100))
+        auto.setPath(home + "/z-tmp")
+        timers.advance(WindowFolderSizes.repaintInterval)
+        #expect(repaints == 2)
+        #expect(sizes.entry(home) == .idle)
+        #expect(sizes.entryNow(home) == .idle)
+        #expect(sizes.readySize(home) == nil)
+        #expect(sizes.partial(home) == nil)
+    }
+
+    // Stop on the measurement takes the last size away, as after any Stop, and what else the window was going to
+    // measure by itself shows no last size either: nothing more is measured until the folders change.
+    @Test func aStopTakesTheLastSizesAway() {
+        forgottenByAPaste(home + "/a", size: 10)
+        forgottenByAPaste(home + "/b", size: 20)
+        auto.setPaths([home + "/a", home + "/b"])
+        #expect(sizes.entry(home + "/b") == ready(20))
+        wait()
+        #expect(jobs.starts.map(\.path) == [home + "/a"])
+        sizes.cancel(home + "/a")
+        timers.advance(WindowFolderSizes.repaintInterval)
+        #expect(sizes.entry(home + "/a") == .idle)
+        #expect(sizes.entry(home + "/b") == .idle)
+        #expect(jobs.starts.count == 1)
+    }
+
+    // A measurement that fails shows its failure, not the last size.
+    @Test func aFailedMeasurementTakesTheLastSizeAway() {
+        forgottenByAPaste(home)
+        auto.setPath(home)
+        wait()
+        jobs.statuses["job-1"] = FolderSizeJob(jobId: "job-1", path: home, status: .error, error: "No")
+        sizes.settled(jobId: "job-1")
+        #expect(sizes.entry(home) == .error(message: "No"))
+    }
+
+    // The folder itself renamed, moved or deleted: its last size goes, whatever measures it.
+    @Test func aFolderThatChangedItselfKeepsNoLastSize() {
+        forgottenByAPaste(home + "/a", size: 10)
+        auto.setPath(home + "/a")
+        #expect(sizes.entry(home + "/a") == ready(10))
+        sizes.forgetChangedSizes([home + "/a"], intoTrash: false)
+        #expect(sizes.cachedEntry(home + "/a") == nil)
+    }
+
+    // The store knowing the size again (another window measured it) makes it current, even at the same size: it is
+    // then not measured again by itself.
+    @Test func aSizeTheStoreKnowsAgainIsNoLongerOutOfDate() {
+        forgottenByAPaste(home)
+        #expect(sizes.needsMeasuring(home))
+        jobs.known = [home: 100]
+        sizes.sizesStored()
+        timers.advance(WindowFolderSizes.storedInterval)
+        sizes.flushProbes()
+        #expect(!sizes.needsMeasuring(home))
+        #expect(sizes.entry(home) == ready(100))
+    }
+
+    // Calculate on several folders measures one whose size is out of date, as one with no size.
+    @Test func aRunOfSeveralFoldersMeasuresAnOutOfDateOne() {
+        forgottenByAPaste(home + "/a", size: 10)
+        sizes.calculate([home + "/a"])
+        #expect(jobs.starts.map(\.path) == [home + "/a"])
+    }
+
+    // The window's automatic folders changing shows or hides a last size at once, not at the next repaint: the status
+    // bar and the list read the folder before the Info panel names it.
+    @Test func aLastSizeShowsAtOnceWhenThePanelNamesItsFolder() {
+        forgottenByAPaste(home)
+        var repaints = 0
+        sizes.observe(jobs) { repaints += 1 }
+        // The forget's repaint, just now: the next would wait for the interval.
+        timers.advance(WindowFolderSizes.repaintInterval)
+        #expect(repaints == 1)
+        auto.setPath(home)
+        #expect(repaints == 2)
+    }
+
+    // Sorting, grouping and the size bars count an out-of-date size as none, so a selected row doesn't move for it.
+    @Test func anOutOfDateSizeIsntSortedBy() {
+        forgottenByAPaste(home)
+        auto.setPath(home)
+        #expect(sizes.entry(home) == ready(100))
+        #expect(sizes.readySize(home) == nil)
+    }
+
+    // What the status bar and the panel ask at once looks the folder up in the store even where the window keeps an
+    // out-of-date size: the store may have measured it again.
+    @Test func aSizeTheStoreHasAgainIsReadAtOnce() {
+        forgottenByAPaste(home)
+        jobs.known = [home: 7]
+        #expect(sizes.entryNow(home) == ready(7))
+        #expect(!sizes.needsMeasuring(home))
+    }
+
+    // Stop on one of the folders in the moment before they are measured ends what the others show waiting, then.
+    @Test func aStopBeforeTheFoldersAreDueTakesTheLastSizesAway() {
+        jobs.nextStart = FolderSizeStartResponse(jobId: "asked", status: .running)
+        sizes.calculate(home + "/a")
+        forgottenByAPaste(home + "/b", size: 20)
+        auto.setPaths([home + "/a", home + "/b"])
+        #expect(sizes.entry(home + "/b") == ready(20))
+        aMomentLater()
+        sizes.cancel(home + "/a")
+        timers.advance(WindowFolderSizes.repaintInterval)
+        #expect(sizes.entry(home + "/b") == .idle)
+        wait()
+        #expect(jobs.starts.map(\.path) == [home + "/a"])
+    }
+
+    // A folder moved away or replaced while it was measured: the sizes inside it the store no longer has go, even one
+    // the window would have kept for its automatic measurement.
+    @Test func theSizesInsideAFolderMovedAwayGo() {
+        forgottenByAPaste(home + "/a/sub", size: 3)
+        auto.setPath(home + "/a/sub")
+        #expect(sizes.entry(home + "/a/sub") == ready(3))
+        sizes.calculate(home + "/a")
+        // A weaker question asked first gives way to the stronger one.
+        sizes.sizesForgotten([home + "/a/sub"])
+        jobs.statuses["job-1"] = FolderSizeJob(jobId: "job-1", path: home + "/a", status: .error, error: "Gone")
+        sizes.settled(jobId: "job-1")
+        sizes.flushProbes()
+        #expect(sizes.cachedEntry(home + "/a/sub") == nil)
+    }
+
+    // Moving on stops its own measurement, which isn't taken for a Stop: a folder still among the folders keeps its
+    // last size throughout, at every repaint on the way.
+    @Test func itsOwnStopOnMovingOnKeepsTheOthersLastSizes() {
+        forgottenByAPaste(home + "/b", size: 20)
+        auto.setPaths([home + "/a", home + "/b"])
+        wait()
+        #expect(jobs.starts.map(\.path) == [home + "/a"])
+        // Long enough after the last repaint that the stop's repaints at once, calling back in.
+        timers.advance(1)
+        var seen: [FolderSizeEntry] = []
+        sizes.observe(jobs) { [sizes, home] in seen.append(sizes.entry(home + "/b")) }
+        auto.setPaths([home + "/b"])
+        timers.advance(WindowFolderSizes.repaintInterval)
+        #expect(!seen.isEmpty)
+        #expect(!seen.contains(.idle))
+        #expect(sizes.entry(home + "/b") == ready(20))
+    }
+
+    // A Stop on one of the folders repaints once in its turn, not again from within that repaint; what the others
+    // showed waiting goes at the next.
+    @Test func aStopRepaintsOnceThenTheLastSizesGo() {
+        forgottenByAPaste(home + "/b", size: 20)
+        auto.setPaths([home + "/a", home + "/b"])
+        wait()
+        timers.advance(1)
+        var repaints = 0
+        sizes.observe(jobs) { repaints += 1 }
+        sizes.cancel(home + "/a")
+        #expect(repaints == 1)
+        timers.advance(WindowFolderSizes.repaintInterval)
+        #expect(repaints == 2)
+        #expect(sizes.entry(home + "/b") == .idle)
+    }
 }

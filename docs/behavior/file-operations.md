@@ -196,7 +196,7 @@ How folders are measured, as planned and built, is in [records/folder-sizes.md](
   A size asked for (Calculate Size, the refresh buttons, Calculate where a size is missing) gives the walk nothing to take: it walks everything, is never answered by a walk that took stored sizes, and stops one of the same folder that is under way.
   A walk that took stored sizes answers only the measurements the app makes by itself, and, once it ends whole, what it took joins its measurement, so a delete under it is still taken off the folders above.
   An automatic walk that gave way takes what it stored before it stopped.
-  A size the store forgets, by a measurement that couldn't give the folders above it the difference or by a write (a tag on a disk that keeps it in a "._" file, which the windows aren't told of as a write), has every window ask for it again, so none goes on showing a size the store no longer has.
+  A size the store forgets, by a measurement that couldn't give the folders above it the difference or by a write (a tag on a disk that keeps it in a "._" file, which the windows aren't told of as a write), has every window ask for it again, so none goes on showing a size the store no longer has, but for one the window's automatic measurement is about to replace (below).
 - **The status bar measures folders only when asked, from the size's place.**
   Where a size isn't known, "Calculate size" in the accent stands where the size will be ("17 items · Calculate size"), so the line is no wider than once it is measured: it measures what is missing, the folder on screen with nothing selected, else the selected folders.
   A size with a measured folder in it has a small grey refresh button after it ("Calculate Size Again"), which measures them all again.
@@ -224,6 +224,11 @@ How folders are measured, as planned and built, is in [records/folder-sizes.md](
   A folder being measured stays measured while it stays selected.
   Stop on any of the selected folders, one the app measures by itself or one asked for with Calculate Size or the refresh button, ends the rest until the selection changes, and what was stopped isn't started again: Stop means stop, so a size asked for and stopped isn't measured again by itself a moment later.
   A selected folder whose size is forgotten after a change under it is measured again by itself, whoever measured it before.
+- **A size forgotten after a change stays shown until the automatic measurement replaces it.**
+  A window keeps a folder's last size when the store forgets it (`WindowFolderSizes`, out of date), and shows it only while that window's Info panel is going to measure the folder by itself: the panel's item or selected folders, with Calculate folder sizes automatically on, in the home folder or a bundle.
+  It shows wherever that folder's size does in the window (the Info panel, the status bar, the list's Size column), as a size measured again does: so back in `~` after a paste in `~/z-tmp`, `~` shows its last size and the refresh button at once, not Calculate, and the new size takes its place once measured.
+  Anywhere else it reads as no size, as nothing would replace it: the status bar alone, a list row not selected, the panel closed or in a hidden tab, automatic sizes off, a folder outside the home folder.
+  It goes once the measurement is called off (the panel moved on, Stop on any of its folders, a failure) or the folder itself changed, and a size the store has again replaces it.
 - **The folder sizes measured are all kept, with no cap, until macOS says memory is very short**, when every one is let go and each folder is measured again when next asked for.
   A size let go leaves the folders inside a measured one without sizes until it is measured again, so none goes on a warning, and no count or age lets one go, though a measurement of the home folder keeps hundreds of thousands.
 - **Folder sizes changed outside the app stay as they were measured** until measured again;

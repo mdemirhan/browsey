@@ -586,8 +586,10 @@ final class InfoController {
         let preferences = host.preferences
         let shortcuts = shortcutDisplay(preferences)
         shownPanel.closeTooltip = Tooltips.format("Hide Info Panel", shortcutLabel: shortcuts.label(.toggleInfoPanel))
-        let selection = selectionDetails()
+        // The folders measured by itself first: a size waiting for that measurement reads as its last one
+        // (`WindowFolderSizes.measureByItself`), for the selection's sum as for the item's size.
         updateAutoSize(preferences)
+        let selection = selectionDetails()
         // Another item: asked at once, as what it takes is under a millisecond and the panel waits for it
         // (`holdGrace`); a folder read again waits instead (`folderChanged`).
         if let path = targetPath, propertiesLoad.needsAsking(path) {

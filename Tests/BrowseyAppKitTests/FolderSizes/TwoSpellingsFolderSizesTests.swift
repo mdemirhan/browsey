@@ -166,8 +166,10 @@ struct TwoSpellingsFolderSizesTests {
         sizes.forgetChangedSizes([composed + "/new.txt"], intoTrash: false)
         await settle()
         #expect(jobs.probes.map(bytes) == [bytes([composed, decomposed]), bytes([composed])])
-        #expect(sizes.cachedEntry(composed) == nil)
+        #expect(sizes.entry(composed) == .idle)
+        #expect(sizes.needsMeasuring(composed))
         #expect(sizes.cachedEntry(decomposed) == ready(20))
+        #expect(!sizes.needsMeasuring(decomposed))
     }
 
     // The folder the Info panel points at is measured by itself: pointing at the other one stops the first and

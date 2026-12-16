@@ -406,6 +406,7 @@ How to use Browsey, with pictures, is in [the guide](https://browsey.app/) (Help
 - **Zero browsing overhead**: nothing is measured automatically while you browse so large folders open instantaneously.
   When the Info panel is visible, selected folders inside your Home directory, and apps anywhere, measure automatically (*Calculate folder sizes automatically* in Settings → General).
   An automatic measurement uses the sizes already measured inside the folder, so after you change something in Browsey, your Home folder's size comes back in moments instead of after a walk through all of it.
+  Until it does, the size it had before stays shown.
   Calculate Size and the refresh button always measure everything again.
 - **Activity indicator**: a progress ring at the end of the toolbar title fills during copies, moves, deletes, or size calculations, and spins while a disk image is being opened (with `+N` when additional tasks run or wait).
   Click it to inspect every active and queued task with a *Stop* button;
