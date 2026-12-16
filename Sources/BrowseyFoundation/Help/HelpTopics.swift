@@ -1071,7 +1071,7 @@ extension HelpContent {
                         HelpRow(
                             label: "By themselves",
                             description:
-                                "With the Info panel open, folders in your home folder are measured when you select them. Settings → General → Calculate folder sizes automatically turns this off."
+                                "With the Info panel open, folders in your home folder are measured when you select them, or the folder you’re in when nothing is selected. Settings → General → Calculate folder sizes automatically can do this always, even with the panel closed, or never."
                         ),
                         HelpRow(
                             label: "Measure again",

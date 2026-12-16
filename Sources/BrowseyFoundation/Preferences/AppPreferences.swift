@@ -69,8 +69,14 @@ public struct AppPreferences: Codable, Equatable, Sendable {
     /// The Viewer shows a photo with HDR (a gain map, a ProRAW) with the display's extra brightness where the display
     /// has it; off, in standard range (Settings → Previews). On at first.
     public var viewerShowsHDR: Bool
-    /// With the Info panel open, the one folder selected in the home folder is measured by itself.
+    /// Folders are measured by themselves (Settings → General ▸ Calculate folder sizes automatically): with the Info
+    /// panel open, or always with `autoCalculateFolderSizesAlways`; off, never. Read and written as one choice,
+    /// `autoFolderSizeMode`.
     public var autoCalculateFolderSizes: Bool
+    /// With `autoCalculateFolderSizes`, folders are measured by themselves with the Info panel closed too. A key of its
+    /// own beside that one, as a 3.3 build reads only that one: Always is "with the panel open" to it, and what it
+    /// changes there this build follows.
+    public var autoCalculateFolderSizesAlways: Bool = false
     /// The room left on the disk in every folder's status bar; off, only at a disk's top folder and for a disk
     /// selected (Settings → General).
     public var showAvailableSpace: Bool
@@ -180,7 +186,8 @@ public struct AppPreferences: Codable, Equatable, Sendable {
             viewerFilmstrip: .first, leavesViewerInAnotherFolder: true,
             markClipboardItems: true, iconPreviewKindsOff: [], previewFormatBadges: false,
             viewerZoomPhysicalPixels: false, viewerShowsHDR: true,
-            autoCalculateFolderSizes: true, showAvailableSpace: false, folderTreeOpen: true, propertiesOpen: false,
+            autoCalculateFolderSizes: true, autoCalculateFolderSizesAlways: false, showAvailableSpace: false,
+            folderTreeOpen: true, propertiesOpen: false,
             infoPanelPoppedOut: false, infoPanelPopOutShown: false, infoFoldedSections: [.more],
             topToolbarItems: ToolbarItems.defaultTopItems, terminalApp: nil,
             defaultTextEditor: AppPreferenceLimits.defaultTextEditor, openWithApplications: [],
@@ -211,6 +218,16 @@ extension AppPreferences {
     /// What Return does in views of `views`.
     public func returnKeyAction(in views: OpeningViews) -> ReturnKeyAction {
         views == .previews ? previewsReturnKeyAction : returnKeyAction
+    }
+
+    /// When folders are measured by themselves: the pair of keys it is kept in, read as one choice. Never writes both
+    /// off, so a 3.3 build turning it on again gives "with the panel open", not Always.
+    public var autoFolderSizeMode: AutoFolderSizeMode {
+        get { !autoCalculateFolderSizes ? .never : autoCalculateFolderSizesAlways ? .always : .infoPanel }
+        set {
+            autoCalculateFolderSizes = newValue != .never
+            autoCalculateFolderSizesAlways = newValue == .always
+        }
     }
 
     /// What a double-click on a file does in views of `views`.

@@ -4571,7 +4571,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     /// The folder on screen, when its size is the status bar's with nothing selected: not one that couldn't be read,
     /// of which nothing is known, and not a Trash that also lists what is on other disks, which a folder's size says
     /// nothing of.
-    private var statusFolderPath: String? {
+    var statusFolderPath: String? {
         guard !folderPath.isEmpty else { return nil }
         if case .failed = settled { return nil }
         let folder = DiskPath(folderPath)

@@ -202,6 +202,29 @@ struct AutoFolderSizeControllerTests {
         #expect(jobs.starts.map(\.path) == ["/Users/demo/a", "/Users/demo/b"])
     }
 
+    // The same folders in another order (another sort, a size arriving in a list sorted by size) are no other
+    // folders: a Stop stays, nothing waits the moment again, and the rest are measured in the new order.
+    @Test func theSameFoldersInAnotherOrderKeepAStopAndTheirPlace() {
+        auto.setPaths(["/Users/demo/a", "/Users/demo/b"])
+        wait()
+        sizes.cancel(["/Users/demo/a", "/Users/demo/b"])
+        timers.advance(WindowFolderSizes.repaintInterval)
+        auto.setPaths(["/Users/demo/b", "/Users/demo/a"])
+        wait()
+        #expect(jobs.starts.map(\.path) == ["/Users/demo/a"])
+        // Not stopped: reordered while one is measured, the next in the new order follows it, with no wait.
+        auto.setPaths(["/Users/demo/c", "/Users/demo/d", "/Users/demo/e"])
+        jobs.nextStart = FolderSizeStartResponse(jobId: "job-2", status: .running)
+        wait()
+        #expect(jobs.starts.map(\.path) == ["/Users/demo/a", "/Users/demo/c"])
+        let cancels = jobs.cancels
+        auto.setPaths(["/Users/demo/c", "/Users/demo/e", "/Users/demo/d"])
+        #expect(jobs.cancels == cancels)
+        jobs.nextStart = FolderSizeStartResponse(jobId: "job-3", status: .running)
+        finish("job-2", "/Users/demo/c")
+        #expect(jobs.starts.map(\.path) == ["/Users/demo/a", "/Users/demo/c", "/Users/demo/e"])
+    }
+
     // Stop on a size asked for stays stopped: a folder whose size was known, measured again (the refresh button)
     // and stopped, isn't started again by itself.
     @Test func aRecalculationStoppedIsNotStartedAgainByItself() {

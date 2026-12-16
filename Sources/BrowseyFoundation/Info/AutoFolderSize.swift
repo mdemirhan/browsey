@@ -1,5 +1,22 @@
 import Foundation
 
+/// Settings → General ▸ Calculate folder sizes automatically: when the folders the Info panel describes are measured by
+/// themselves. While the Info Panel Is Open at first; Always, with the panel closed too, the selected folders or the
+/// folder on screen, whose size and those of the folders in it then show in the status bar and the Size column; Never.
+/// The app's, the same in every window. Kept as two keys (`AppPreferences.autoFolderSizeMode`).
+public enum AutoFolderSizeMode: String, CaseIterable, Sendable, Hashable {
+    case infoPanel, always, never
+
+    /// The name in Settings.
+    public var label: String {
+        switch self {
+        case .infoPanel: "While the Info Panel Is Open"
+        case .always: "Always"
+        case .never: "Never"
+        }
+    }
+}
+
 public enum AutoFolderSize {
     /// How long a folder stays selected, or in the Info panel, before it is measured.
     public static let delayMilliseconds = 500.0
@@ -7,13 +24,14 @@ public enum AutoFolderSize {
     /// The folder the Info panel measures by itself: the item Get Info put in it (`showInfoPath`, once the panel shows
     /// it as `infoItem`), else the one item selected, else, with nothing selected, the folder on screen
     /// (`shownFolder`), however it was opened. It is measured when it is the home folder, a folder in it, or a bundle
-    /// anywhere.
+    /// anywhere. `measures`: whether the window measures by itself at all (the setting, and the panel open unless it is
+    /// Always).
     public static func path(
-        infoPanelOpen: Bool, selectedPaths: [String],
+        measures: Bool, selectedPaths: [String],
         selected: (path: String, kind: EntryKind)?, shownFolder: (path: String, kind: EntryKind)? = nil,
         showInfoPath: String? = nil, infoItem: (path: String, kind: EntryKind)? = nil, homePath: String
     ) -> String? {
-        guard infoPanelOpen else { return nil }
+        guard measures else { return nil }
         let item: (path: String, kind: EntryKind)?
         if let showInfoPath {
             item = infoItem?.path == showInfoPath ? infoItem : nil
@@ -30,17 +48,17 @@ public enum AutoFolderSize {
     /// with several items selected and nothing from Get Info in the panel, those of `selection` (the selected items
     /// shown, in the list's order) measured by the same rules, the home folder, folders in it and bundles anywhere.
     public static func paths(
-        infoPanelOpen: Bool, selectedPaths: [String],
+        measures: Bool, selectedPaths: [String],
         selected: (path: String, kind: EntryKind)?, selection: [(path: String, kind: EntryKind)] = [],
         shownFolder: (path: String, kind: EntryKind)? = nil, showInfoPath: String? = nil,
         infoItem: (path: String, kind: EntryKind)? = nil, homePath: String
     ) -> [String] {
-        guard infoPanelOpen else { return [] }
+        guard measures else { return [] }
         if selectedPaths.count > 1, showInfoPath == nil {
             return selection.filter { isMeasured($0, homePath: homePath) }.map(\.path)
         }
         let one = path(
-            infoPanelOpen: infoPanelOpen, selectedPaths: selectedPaths, selected: selected,
+            measures: measures, selectedPaths: selectedPaths, selected: selected,
             shownFolder: shownFolder, showInfoPath: showInfoPath, infoItem: infoItem, homePath: homePath)
         return one.map { [$0] } ?? []
     }

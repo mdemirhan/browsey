@@ -156,10 +156,14 @@ final class SettingsPageView: NSView {
             behavior, "Mark copied and cut items",
             "Items on the clipboard show a mark in the tree and the list.",
             \.markClipboardItems)
-        toggle(
+        popup(
             behavior, "Calculate folder sizes automatically",
-            "In the Info panel, for your home folder and any folder in it, and for apps anywhere.",
-            \.autoCalculateFolderSizes)
+            "Browsey calculates the size of the selected folders, or of the folder you’re in when nothing is "
+                + "selected. It does this while the Info panel is open, or always. With Always, the sizes show in the "
+                + "status bar and the Size column even when the panel is closed. This works in your home folder and "
+                + "for apps anywhere. For other folders, choose File ▸ Calculate Size.",
+            label: "Calculate folder sizes automatically",
+            options: AutoFolderSizeMode.allCases.map { ($0, $0.label) }, \.autoFolderSizeMode)
         toggle(
             behavior, "Show available space in every folder",
             "Otherwise, the status bar shows available space only at a disk’s top folder or when a disk is selected.",

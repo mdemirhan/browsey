@@ -15,7 +15,8 @@ import Foundation
 final class AutoFolderSizeController {
     private let sizes: WindowFolderSizes
     private let delay: Double
-    private var paths: [String] = []
+    /// The folders it measures, in order.
+    private(set) var paths: [String] = []
     private let scheduler: any TimerScheduling
     private var timer: TimerToken?
     /// The folders have stayed the same for the moment: they are measured.
@@ -49,7 +50,14 @@ final class AutoFolderSizeController {
     func setPaths(_ next: [String]) {
         // Another folder by its path's bytes: one whose name differs only in how an accent is spelled is another.
         let keys = next.map(DiskPath.init)
-        guard keys != paths.map(DiskPath.init) else { return }
+        let before = paths.map(DiskPath.init)
+        guard keys != before else { return }
+        // The same folders in another order (another sort, or a size arriving in a list sorted by size): the rest are
+        // measured in the new order, with no wait again, and what was stopped stays stopped.
+        if keys.count == before.count, Set(keys) == Set(before) {
+            paths = next
+            return
+        }
         timer?.cancel()
         timer = nil
         if let startedPath, !keys.contains(DiskPath(startedPath)) { leave() }

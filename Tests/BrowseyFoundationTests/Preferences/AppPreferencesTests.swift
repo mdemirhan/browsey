@@ -4,6 +4,45 @@ import Testing
 @testable import BrowseyFoundation
 
 struct AppPreferencesTests {
+    // Calculate folder sizes automatically is one choice kept in two keys: the one a 3.3 build reads, and Always beside
+    // it. Each of the four pairs a file can hold reads as a choice; each choice writes both, Never both off, so a 3.3
+    // build turning the setting on again gives "while the Info panel is open", not Always; and through the edits the
+    // windows make, both keys are written.
+    @Test func folderSizesAutomaticallyIsOneChoiceInTwoKeys() throws {
+        func read(_ preferences: String) throws -> AppPreferences {
+            let text = "{\"preferences\": {\(preferences)}}"
+            return try #require(try AppStateReader.read(data: Data(text.utf8), defaults: .defaults()).preferences)
+        }
+        // A file written by 3.3, with the one key, or none.
+        #expect(try read("").autoFolderSizeMode == .infoPanel)
+        #expect(try read(#""autoCalculateFolderSizes": true"#).autoFolderSizeMode == .infoPanel)
+        #expect(try read(#""autoCalculateFolderSizes": false"#).autoFolderSizeMode == .never)
+        // Both keys: Always only with the first on.
+        #expect(
+            try read(#""autoCalculateFolderSizes": true, "autoCalculateFolderSizesAlways": true"#).autoFolderSizeMode
+                == .always)
+        let off = try read(#""autoCalculateFolderSizes": false, "autoCalculateFolderSizesAlways": true"#)
+        #expect(off.autoFolderSizeMode == .never)
+        // Read as it is, not set right: 3.3 turning it on again from here gives Always back, as chosen last.
+        #expect(off.autoCalculateFolderSizesAlways)
+        var preferences = AppPreferences.defaults()
+        for (mode, pair) in [
+            (AutoFolderSizeMode.always, (true, true)), (.never, (false, false)), (.infoPanel, (true, false)),
+        ] {
+            preferences.autoFolderSizeMode = mode
+            #expect(preferences.autoCalculateFolderSizes == pair.0, "\(mode)")
+            #expect(preferences.autoCalculateFolderSizesAlways == pair.1, "\(mode)")
+        }
+        var edited = EditedPreferences(.defaults())
+        edited.autoFolderSizeMode = .always
+        #expect(edited.preferences.autoFolderSizeMode == .always)
+        #expect(edited.written == [.autoCalculateFolderSizesAlways])
+        edited.autoFolderSizeMode = .never
+        #expect(edited.preferences.autoCalculateFolderSizes == false)
+        #expect(edited.preferences.autoCalculateFolderSizesAlways == false)
+        #expect(Set(edited.written) == [.autoCalculateFolderSizes, .autoCalculateFolderSizesAlways])
+    }
+
     @Test func clampsNumericPreferencesAndRoundsToWholePixels() {
         #expect(AppPreferenceLimits.clampPaneWidth(279.6, 200...320) == 280)
         #expect(AppPreferenceLimits.clampPaneWidth(99.2, 200...320) == 200)
@@ -75,6 +114,8 @@ struct AppPreferencesTests {
         #expect(defaults.newWindowsFolder == nil)
         #expect(defaults.markClipboardItems)
         #expect(defaults.autoCalculateFolderSizes)
+        // Folder sizes are measured by themselves while the Info panel is open, as before Always.
+        #expect(defaults.autoFolderSizeMode == .infoPanel)
         #expect(!defaults.propertiesOpen)
         #expect(defaults.folderTreeOpen)
         #expect(defaults.topToolbarItems == ToolbarItems.defaultTopItems)
@@ -163,7 +204,7 @@ struct AppPreferencesTests {
         // Every preference key is listed.
         let preferenceKeys = (try? JSONNode.of(AppPreferences.defaults()))?.object ?? [:]
         #expect(Set(preferenceKeys.keys) == Set(PreferenceKey.allCases.map(\.rawValue)))
-        #expect(PreferenceKey.allCases.count == 91)
+        #expect(PreferenceKey.allCases.count == 92)
     }
 
     // Every kind shows its previews at first, as in Finder; the kinds turned off are read back known ones only, each

@@ -576,7 +576,7 @@ struct InfoPanelModelTests {
             -> String?
         {
             AutoFolderSize.path(
-                infoPanelOpen: open, selectedPaths: selected, selected: selected.first.map { ($0, kind) },
+                measures: open, selectedPaths: selected, selected: selected.first.map { ($0, kind) },
                 homePath: home)
         }
         #expect(path(selected: ["/Users/demo/Projects"]) == "/Users/demo/Projects")
@@ -608,7 +608,7 @@ struct InfoPanelModelTests {
             -> [String]
         {
             AutoFolderSize.paths(
-                infoPanelOpen: panel, selectedPaths: selected, selected: nil, selection: selection,
+                measures: panel, selectedPaths: selected, selected: nil, selection: selection,
                 showInfoPath: showInfo, infoItem: item, homePath: home)
         }
         #expect(paths() == ["/Users/demo/Projects", "/Applications/Keynote.app", "/Users/demo/Music"])
@@ -619,11 +619,11 @@ struct InfoPanelModelTests {
         // One item selected, or none, is what `path` names.
         let one = (path: "/Users/demo/Projects", kind: EntryKind.directory)
         #expect(
-            AutoFolderSize.paths(infoPanelOpen: true, selectedPaths: [one.path], selected: one, homePath: home)
+            AutoFolderSize.paths(measures: true, selectedPaths: [one.path], selected: one, homePath: home)
                 == [one.path])
         #expect(
             AutoFolderSize.paths(
-                infoPanelOpen: true, selectedPaths: [], selected: nil, shownFolder: (home, .directory),
+                measures: true, selectedPaths: [], selected: nil, shownFolder: (home, .directory),
                 homePath: home) == [home])
     }
 
@@ -637,7 +637,7 @@ struct InfoPanelModelTests {
             showInfo: String? = nil, item: (path: String, kind: EntryKind)? = nil
         ) -> String? {
             AutoFolderSize.path(
-                infoPanelOpen: panel, selectedPaths: selected,
+                measures: panel, selectedPaths: selected,
                 selected: selected.first.map { ($0, .directory) }, shownFolder: (folder, kind), showInfoPath: showInfo,
                 infoItem: item, homePath: autoHome)
         }
@@ -656,7 +656,7 @@ struct InfoPanelModelTests {
     @Test func measuresAnAppOutsideTheHomeFolder() {
         let app = (path: "/Applications/Keynote.app", kind: EntryKind.bundle)
         #expect(
-            AutoFolderSize.path(infoPanelOpen: true, selectedPaths: [app.path], selected: app, homePath: autoHome)
+            AutoFolderSize.path(measures: true, selectedPaths: [app.path], selected: app, homePath: autoHome)
                 == app.path)
     }
 
@@ -666,7 +666,7 @@ struct InfoPanelModelTests {
             showInfo: String?, item: (path: String, kind: EntryKind)?
         ) -> String? {
             AutoFolderSize.path(
-                infoPanelOpen: open, selectedPaths: selected ?? [autoFolder.path], selected: entry ?? autoFolder,
+                measures: open, selectedPaths: selected ?? [autoFolder.path], selected: entry ?? autoFolder,
                 showInfoPath: showInfo, infoItem: item, homePath: autoHome)
         }
         let shown = (path: "/Users/demo/Music", kind: EntryKind.directory)

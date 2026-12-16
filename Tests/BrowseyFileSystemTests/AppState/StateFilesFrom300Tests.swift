@@ -81,6 +81,11 @@ struct StateFilesFrom300Tests {
             reason: "added in 3.3: whether the Viewer shows HDR photos with the display's extra brightness; on at first"
         ),
         Expected(
+            path: ["preferences", "autoCalculateFolderSizesAlways"], kind: .added, reads: .bool(false),
+            reason:
+                "added in 3.4: folder sizes measured by themselves with the Info panel closed too (Always); off at first"
+        ),
+        Expected(
             path: ["preferences", "newWindowsOpenIn"], kind: .added, reads: .string("currentFolder"),
             reason: "added in 3.3: the folder New Tab and New Window open on; the folder they are opened from at first"),
         Expected(
@@ -217,7 +222,8 @@ struct StateFilesFrom300Tests {
         let missing = PreferenceKey.allCases.map(\.rawValue).filter { wrote[$0] == nil }
         #expect(
             missing == [
-                "viewerZoomPhysicalPixels", "viewerShowsHDR", "newWindowsOpenIn", "newWindowsFolder", "lastRunVersion",
+                "viewerZoomPhysicalPixels", "viewerShowsHDR", "autoCalculateFolderSizesAlways", "newWindowsOpenIn",
+                "newWindowsFolder", "lastRunVersion",
             ]
         )
     }

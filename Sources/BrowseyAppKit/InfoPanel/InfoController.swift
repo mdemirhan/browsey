@@ -220,7 +220,8 @@ final class InfoController {
     }
     /// The panel shown into.
     private var shownPanel: InfoPanelView { drivesPopOut ? InfoPopOut.shared.panel : panel }
-    private var homePath: String { DiskPath.home.string }
+    /// The home folder, inside which folders are measured by themselves (tests put their own).
+    var homePath = DiskPath.home.string
     private var folderPath: String { host.shownFolderPath }
 
     // MARK: The target
@@ -567,6 +568,10 @@ final class InfoController {
             // does, instead of showing at once with dashes.
             if paintedKey == nil { paintedKey = "\u{0}another tab" }
         }
+        // The folders measured by itself first: a size waiting for that measurement reads as its last one
+        // (`WindowFolderSizes.measureByItself`), for the selection's sum as for the item's size. With Always, also
+        // with the panel closed.
+        updateAutoSize(host.preferences)
         guard panelOpen else {
             // It doesn't show: nothing is described or asked for. Opening it updates it (`.panels`).
             propertiesRead.stop()
@@ -576,7 +581,6 @@ final class InfoController {
             volumeRead.stop()
             propertiesLoad.stop()
             volumeRequested = nil
-            auto.setPath(nil)
             paintedKey = nil
             holdDeadline?.cancel()
             holdDeadline = nil
@@ -586,9 +590,6 @@ final class InfoController {
         let preferences = host.preferences
         let shortcuts = shortcutDisplay(preferences)
         shownPanel.closeTooltip = Tooltips.format("Hide Info Panel", shortcutLabel: shortcuts.label(.toggleInfoPanel))
-        // The folders measured by itself first: a size waiting for that measurement reads as its last one
-        // (`WindowFolderSizes.measureByItself`), for the selection's sum as for the item's size.
-        updateAutoSize(preferences)
         let selection = selectionDetails()
         // Another item: asked at once, as what it takes is under a millisecond and the panel waits for it
         // (`holdGrace`); a folder read again waits instead (`folderChanged`).
@@ -862,27 +863,38 @@ final class InfoController {
         update()
     }
 
+    /// The folders the window measures by itself (Settings → General ▸ Calculate folder sizes automatically): those
+    /// the panel describes while it is open, and with Always the same with it closed, but for Get Info's item, which
+    /// the closed panel no longer shows, and the folder of search results or of a Trash listing other disks, whose
+    /// size the status bar doesn't show either. Decided before anything is looked up, as it runs at every update.
     private func updateAutoSize(_ preferences: AppPreferences) {
+        let mode = preferences.autoFolderSizeMode
+        let open = panelOpen
+        // A tab behind another tab, in a minimized window, or not yet shown (restored or merged in, waiting unread)
+        // measures nothing by itself: what it asked for goes, and it asks again when it is shown.
+        let window = host.window
+        let hidden = !host.loaded || window?.isBehindAnotherTab == true || window?.isMiniaturized == true
+        guard !hidden, mode == .always || (mode == .infoPanel && open) else { return auto.setPath(nil) }
         var selected: (path: String, kind: BrowseyFoundation.EntryKind)?
         if let entry = content.selectedEntries.first, content.selection.paths.count == 1 {
             selected = (entry.path, BrowseyFoundation.EntryKind(rawValue: entry.kind.rawValue) ?? .other)
         }
         // With nothing selected it describes the folder on screen, however it was opened: its kind is the one the
-        // panel has for it once its properties are in (a bundle opened as a folder), else a folder's.
+        // panel has for it once its properties are in (a bundle opened as a folder), else a folder's. With the panel
+        // closed, as the status bar shows it: none over search results or a Trash listing other disks.
         var folder: (path: String, kind: BrowseyFoundation.EntryKind)?
         if content.selection.paths.isEmpty, !folderPath.isEmpty {
-            let item = resolved?.item
-            folder = (folderPath, item?.path == folderPath ? item?.kind ?? .directory : .directory)
+            if open {
+                let item = resolved?.item
+                folder = (folderPath, item?.path == folderPath ? item?.kind ?? .directory : .directory)
+            } else if content.searchDisplay == nil, content.statusFolderPath != nil {
+                folder = (folderPath, .directory)
+            }
         }
-        // A tab behind another tab, or in a minimized window, measures nothing by itself: what it asked for goes,
-        // and it asks again when it is shown.
-        let window = host.window
-        let hidden = window?.isBehindAnotherTab == true || window?.isMiniaturized == true
-        let measures = preferences.autoCalculateFolderSizes && !hidden
-        let shown = targetOverride == nil ? nil : resolved?.item
+        let shown = open && targetOverride != nil ? resolved?.item : nil
         // Several selected: the folders among those shown, from the top of the list down.
         var several: [(path: String, kind: BrowseyFoundation.EntryKind)] = []
-        if measures, panelOpen, viewerLeadShown == nil, content.selection.paths.count > 1 {
+        if viewerLeadShown == nil, content.selection.paths.count > 1 {
             let placed = content.selectedEntries.filter(\.isFolderSizeEligible).compactMap { entry in
                 content.position(of: entry.path).map { (entry, $0) }
             }
@@ -892,9 +904,10 @@ final class InfoController {
         }
         auto.setPaths(
             AutoFolderSize.paths(
-                infoPanelOpen: measures && panelOpen,
+                measures: true,
                 selectedPaths: content.selection.paths, selected: selected, selection: several, shownFolder: folder,
-                showInfoPath: targetOverride, infoItem: shown.map { ($0.path, $0.kind) }, homePath: homePath))
+                showInfoPath: open ? targetOverride : nil, infoItem: shown.map { ($0.path, $0.kind) },
+                homePath: homePath))
     }
 
     // MARK: Open With

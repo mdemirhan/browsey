@@ -1034,12 +1034,16 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     func wentToTheBack(for other: MainWindowController) {
         for pane in panes { pane.visitTracker.showing(other.shownFolderPath) }
         for pane in panes where pane.dropWaitingReadAgain() { treeOutOfDate = true }
+        // Its automatic folder size goes.
+        infoController?.update()
     }
 
     /// The tab is on screen again after another one, or for the first time. Get Info's item doesn't
     /// outlast it.
     func cameBack() {
         infoController?.letShowInfosItemGo()
+        // Its automatic folder size is asked for again.
+        infoController?.update()
         // The keyboard goes back to the pane the tab had it in, not the search field a window remembers on its own.
         // A tab just made gives it out when its first folder comes. A dialog open on the tab keeps
         // it and hands it back to the pane when it closes.

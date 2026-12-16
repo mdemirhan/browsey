@@ -403,8 +403,9 @@ How to use Browsey, with pictures, is in [the guide](https://browsey.app/) (Help
   Manual size requests queue ahead of automatic reads without canceling each other, and measured sizes update across all open windows.
 - **Available space**: the status bar says how much room is left on a disk at its top folder with nothing selected, or when the disk itself is selected, or in every folder with *Show available space in every folder* in Settings → General.
 - **Honest measurements**: folders that change mid-read are skipped, unreadable folders count as empty (matching Finder), changes made by other apps aren't measured until you click Calculate Size or refresh, and queued folders display "Waiting…".
-- **Zero browsing overhead**: nothing is measured automatically while you browse so large folders open instantaneously.
-  When the Info panel is visible, selected folders inside your Home directory, and apps anywhere, measure automatically (*Calculate folder sizes automatically* in Settings → General).
+- **Zero browsing overhead**: at first, nothing is measured automatically while you browse with the Info panel closed, so large folders open instantaneously, and a measurement never holds up opening a folder.
+  When the Info panel is visible, selected folders inside your Home directory, or the folder you're in with nothing selected, and apps anywhere, measure automatically (*Calculate folder sizes automatically* in Settings → General).
+  Set it to *Always* to measure them with the Info panel closed too, so the status bar and the Size column show their sizes, or to *Never* to turn it off.
   An automatic measurement uses the sizes already measured inside the folder, so after you change something in Browsey, your Home folder's size comes back in moments instead of after a walk through all of it.
   Until it does, the size it had before stays shown.
   Calculate Size and the refresh button always measure everything again.

@@ -214,20 +214,31 @@ How folders are measured, as planned and built, is in [records/folder-sizes.md](
   A disk's top folder, and a disk selected, have neither Calculate size nor the refresh button: either would walk the whole disk, and the Info panel says how much of it is used.
   Search results and a Trash that lists other disks' items have no size, so nothing there.
   The status bar, always on screen, starts no measurement by itself;
-  only the Info panel does.
+  only the window's automatic measurement does (below).
+- **Settings → General ▸ Calculate folder sizes automatically: While the Info Panel Is Open (at first), Always or Never.**
+  One value for the whole app, as how the app behaves everywhere (the owner, 2026-12-16).
+  Each window measures by itself what its Info panel describes in the active pane: the folder selected, the folders among several selected from the top of the list down, else, with nothing selected, the folder on screen; only the home folder, folders in it, and bundles anywhere (apps, a Photos library), so a disk is never walked by browsing to its top.
+  While the Info Panel Is Open does so while the panel shows, in the window or in its own window;
+  Always with the panel closed too, so the status bar and the Size column show the sizes: the walk of the folder on screen gives every folder in it a size, so opening `~` fills its Size column;
+  Never measures nothing by itself, and Calculate Size and the refresh buttons still do.
+  With the panel closed, Get Info's item is left for the panel's return and the selection measured, as the status bar shows it, and over search results or a Trash listing other disks the folder on screen isn't measured, as the status bar shows no size there, nor a way to stop it.
+  The other pane waits until it is the active one, so a window walks one folder at a time.
+  A tab behind another, a minimized window, and a tab not yet shown (restored at launch or merged in, waiting unread) measure nothing.
+  It is kept as two keys, `autoCalculateFolderSizes` and `autoCalculateFolderSizesAlways` beside it, as a 3.3 build reads only the first: to it Always is "while the panel is open", and what it changes there this build follows; Never writes both off.
 - **Folder sizes the app measures by itself give way.**
-  An automatic walk (the Info panel's) of a window not in front stops for any size asked for and for the front window's automatic one, and waits again while its window still describes that folder;
+  An automatic walk (the window's own, above) of a window not in front stops for any size asked for and for the front window's automatic one, and waits again while its window still describes that folder;
   a tab behind another or a minimized window drops its walk, and a request whose view moved on or closed leaves the queue: a window not looked at shouldn't make the one that is wait.
 - **With several folders selected, the app measures each by itself.**
-  With Calculate folder sizes automatically on and the Info panel open, the selected folders in the home folder and the bundles anywhere are measured one after another, from the top of the list down, once the selection has stayed 0.5 s: the panel sums the selection, and a selection's size waiting on Calculate would go against the setting.
+  When the window measures by itself (above), the selected folders in the home folder and the bundles anywhere are measured one after another, from the top of the list down, once the selection has stayed 0.5 s: the panel sums the selection, and a selection's size waiting on Calculate would go against the setting.
   One automatic walk at a time, so the window still has one automatic request and the rules above hold for each folder.
   A folder being measured stays measured while it stays selected.
   Stop on any of the selected folders, one the app measures by itself or one asked for with Calculate Size or the refresh button, ends the rest until the selection changes, and what was stopped isn't started again: Stop means stop, so a size asked for and stopped isn't measured again by itself a moment later.
+  The same folders in another order (another sort, or a size arriving in a list sorted by size) are no change: a Stop stays, and the rest are measured in the new order without waiting the 0.5 s again.
   A selected folder whose size is forgotten after a change under it is measured again by itself, whoever measured it before.
 - **A size forgotten after a change stays shown until the automatic measurement replaces it.**
-  A window keeps a folder's last size when the store forgets it (`WindowFolderSizes`, out of date), and shows it only while that window's Info panel is going to measure the folder by itself: the panel's item or selected folders, with Calculate folder sizes automatically on, in the home folder or a bundle.
+  A window keeps a folder's last size when the store forgets it (`WindowFolderSizes`, out of date), and shows it only while that window's automatic measurement is going to measure the folder (above).
   It shows wherever that folder's size does in the window (the Info panel, the status bar, the list's Size column), as a size measured again does: so back in `~` after a paste in `~/z-tmp`, `~` shows its last size and the refresh button at once, not Calculate, and the new size takes its place once measured.
-  Anywhere else it reads as no size, as nothing would replace it: the status bar alone, a list row not selected, the panel closed or in a hidden tab, automatic sizes off, a folder outside the home folder.
+  Anywhere else it reads as no size, as nothing would replace it: a list row not selected (a folder inside the one being measured among them, as its measurement may end without it), the panel closed unless the choice is Always, a hidden tab, Never, a folder outside the home folder.
   It goes once the measurement is called off (the panel moved on, Stop on any of its folders, a failure) or the folder itself changed, and a size the store has again replaces it.
 - **The folder sizes measured are all kept, with no cap, until macOS says memory is very short**, when every one is let go and each folder is measured again when next asked for.
   A size let go leaves the folders inside a measured one without sizes until it is measured again, so none goes on a warning, and no count or age lets one go, though a measurement of the home folder keeps hundreds of thousands.

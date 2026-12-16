@@ -76,7 +76,8 @@ extension PreferenceKey {
             // Settings shows it.
             [.statusBar, .commands]
         case .theme, .accent, .viewMode, .searchViewMode, .sortBy, .sortDirection, .foldersFirst,
-            .autoCalculateFolderSizes, .folderTreeOpen, .propertiesOpen, .infoPanelPoppedOut,
+            .autoCalculateFolderSizes, .autoCalculateFolderSizesAlways, .folderTreeOpen, .propertiesOpen,
+            .infoPanelPoppedOut,
             .infoPanelPopOutShown, .infoFoldedSections, .topToolbarItems,
             .terminalApp, .defaultTextEditor, .openWithApplications, .diskImageOpensIn, .returnKeyAction,
             .previewsReturnKeyAction, .doubleClickAction, .previewsDoubleClickAction,

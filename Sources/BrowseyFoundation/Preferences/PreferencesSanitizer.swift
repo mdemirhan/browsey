@@ -396,6 +396,8 @@ public enum PreferencesSanitizer {
             viewerZoomPhysicalPixels: bool(record, "viewerZoomPhysicalPixels", defaults.viewerZoomPhysicalPixels),
             viewerShowsHDR: bool(record, "viewerShowsHDR", defaults.viewerShowsHDR),
             autoCalculateFolderSizes: bool(record, "autoCalculateFolderSizes", defaults.autoCalculateFolderSizes),
+            autoCalculateFolderSizesAlways: bool(
+                record, "autoCalculateFolderSizesAlways", defaults.autoCalculateFolderSizesAlways),
             showAvailableSpace: bool(record, "showAvailableSpace", defaults.showAvailableSpace),
             folderTreeOpen: bool(record, "folderTreeOpen", defaults.folderTreeOpen),
             propertiesOpen: bool(record, "propertiesOpen", defaults.propertiesOpen),

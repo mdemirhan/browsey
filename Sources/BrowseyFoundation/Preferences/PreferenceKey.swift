@@ -10,7 +10,7 @@ public enum PreferenceKey: String, CaseIterable, Sendable, Hashable {
         viewerSidecars, viewerFilmstrip, leavesViewerInAnotherFolder
     case markClipboardItems, iconPreviewKindsOff, previewFormatBadges, viewerZoomPhysicalPixels,
         viewerShowsHDR,
-        autoCalculateFolderSizes,
+        autoCalculateFolderSizes, autoCalculateFolderSizesAlways,
         showAvailableSpace, folderTreeOpen, propertiesOpen
     case infoPanelPoppedOut, infoPanelPopOutShown, infoFoldedSections, topToolbarItems, terminalApp,
         defaultTextEditor,
@@ -84,6 +84,7 @@ public enum PreferenceKey: String, CaseIterable, Sendable, Hashable {
         case .viewerZoomPhysicalPixels: .of(\.viewerZoomPhysicalPixels)
         case .viewerShowsHDR: .of(\.viewerShowsHDR)
         case .autoCalculateFolderSizes: .of(\.autoCalculateFolderSizes)
+        case .autoCalculateFolderSizesAlways: .of(\.autoCalculateFolderSizesAlways)
         case .showAvailableSpace: .of(\.showAvailableSpace)
         case .folderTreeOpen: .of(\.folderTreeOpen)
         case .propertiesOpen: .of(\.propertiesOpen)
@@ -231,6 +232,13 @@ public struct EditedPreferences {
             preferences[keyPath: keyPath] = newValue
             note(key)
         }
+    }
+
+    /// When folders are measured by themselves, written as its two keys: a field of its own here, as the preferences'
+    /// is made of two and has no key to note.
+    public var autoFolderSizeMode: AutoFolderSizeMode {
+        get { preferences.autoFolderSizeMode }
+        set { apply { $0.autoFolderSizeMode = newValue } }
     }
 
     /// A change written on whole preferences: the fields whose values it changed are written.

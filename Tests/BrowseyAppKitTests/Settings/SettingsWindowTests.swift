@@ -264,23 +264,42 @@ import Testing
         #expect(
             switches.map { $0.accessibilityLabel() ?? "" } == [
                 "Reopen windows and tabs when Browsey starts", "Mark copied and cut items",
-                "Calculate folder sizes automatically", "Show available space in every folder",
-                "Close the Viewer when opening another folder",
+                "Show available space in every folder", "Close the Viewer when opening another folder",
             ])
         // On at first but the room left on the disk in every folder, which Finder too shows only when asked.
-        #expect(switches.map(\.isOn) == [true, true, true, false, true])
+        #expect(switches.map(\.isOn) == [true, true, false, true])
         #expect(switches.allSatisfy { $0.frame.size == SettingsMetrics.switchSize })
         for control in switches { Kit.click(control) }
         #expect(
             recorder.saved == [
                 "restoreSessionOnStartup": .bool(false),
-                "markClipboardItems": .bool(false), "autoCalculateFolderSizes": .bool(false),
-                "showAvailableSpace": .bool(true), "leavesViewerInAnotherFolder": .bool(false),
+                "markClipboardItems": .bool(false), "showAvailableSpace": .bool(true),
+                "leavesViewerInAnotherFolder": .bool(false),
             ])
         let reopen = try Kit.row("Reopen windows and tabs when Browsey starts", in: controller)
         #expect(
             reopen.descriptionText?.stringValue
                 == "The windows and tabs that were open when you quit come back. Otherwise one window opens in Home.")
+    }
+
+    // Calculate folder sizes automatically is a choice of three, While the Info Panel Is Open at first: each writes the
+    // two keys it is kept in, Never both off; another window's choice of Always is shown.
+    @Test func choosesWhenFolderSizesAreCalculatedFromItsPopUp() throws {
+        let (controller, recorder) = Kit.make()
+        let popup = try Kit.control("Calculate folder sizes automatically", SettingsPopup.self, in: controller)
+        #expect(popup.itemTitles == ["While the Info Panel Is Open", "Always", "Never"])
+        #expect(popup.titleOfSelectedItem == "While the Info Panel Is Open")
+        popup.choose("always")
+        #expect(recorder.patches.last == ["autoCalculateFolderSizesAlways": .bool(true)])
+        popup.choose("never")
+        #expect(
+            recorder.patches.last
+                == ["autoCalculateFolderSizes": .bool(false), "autoCalculateFolderSizesAlways": .bool(false)])
+        popup.choose("infoPanel")
+        #expect(recorder.patches.last == ["autoCalculateFolderSizes": .bool(true)])
+        recorder.current.autoFolderSizeMode = .always
+        controller.preferencesChanged(PreferencesChange(keys: [.autoCalculateFolderSizesAlways], senderID: 3))
+        #expect(popup.titleOfSelectedItem == "Always")
     }
 
     @Test func choosesWhereNewWindowsAndTabsOpenFromItsPopUp() async throws {
@@ -329,13 +348,13 @@ import Testing
         let switches = views("settings.switch", in: controller.settingsView).compactMap { $0 as? SettingsSwitch }
         // Each edit changes the app's preferences, with only what it changed.
         Kit.click(switches[1])
-        Kit.click(switches[2])
-        #expect(recorder.patches == [["markClipboardItems": .bool(false)], ["autoCalculateFolderSizes": .bool(false)]])
+        Kit.click(switches[0])
+        #expect(recorder.patches == [["markClipboardItems": .bool(false)], ["restoreSessionOnStartup": .bool(false)]])
         // Another window's change is shown and not written back.
-        #expect(!switches[3].isOn)
+        #expect(!switches[2].isOn)
         recorder.current.showAvailableSpace = true
         controller.preferencesChanged(PreferencesChange(keys: [.showAvailableSpace], senderID: 3))
-        #expect(switches[3].isOn)
+        #expect(switches[2].isOn)
         #expect(recorder.patches.count == 2)
         // The window's own change, told back to it, changes nothing.
         controller.preferencesChanged(PreferencesChange(keys: [.markClipboardItems], senderID: nil))
