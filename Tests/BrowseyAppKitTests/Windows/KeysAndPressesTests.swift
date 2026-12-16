@@ -308,6 +308,27 @@ extension ExplorerWindowlessTests {
             await harness.close()
         }
 
+        // A selection of several narrowed to one item by a click long before, then a double-click into the window not
+        // in front, whose first press only brought the window forward: the second press alone opens that item, not
+        // the selection the old click narrowed.
+        @Test func aSecondPressAloneOpensOnlyItsItem() async throws {
+            let harness = try ExplorerHarness.windowless()
+            let (tab, list) = try await harness.openList()
+            var opened: [String] = []
+            tab.openFile = { opened.append($0.lastPathComponent) }
+            let note = try #require(tab.content.entries.first { $0.name == "note.txt" })
+            let alpha = try #require(tab.content.entries.first { $0.name == "Alpha" })
+            tab.content.select(paths: [alpha.path, note.path])
+            tab.content.narrowSelection(to: note)
+            let row = list.center(ofRow: list.rowNames.firstIndex(of: "note.txt") ?? 0)
+            list.press(at: row, count: 2, from: 2)
+            #expect(await waitUntil { !opened.isEmpty })
+            await Task.yield()
+            #expect(opened == ["note.txt"])
+            #expect(list.selectedNames == ["note.txt"])
+            await harness.close()
+        }
+
         @Test func aSecondPressAloneOnAnIconOpens() async throws {
             let harness = try ExplorerHarness.windowless()
             let (tab, probe) = try await harness.openGrid(.viewAsIcons)

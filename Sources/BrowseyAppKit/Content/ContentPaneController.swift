@@ -3561,7 +3561,9 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             if let last = lastPress, time - last.time <= NSEvent.doubleClickInterval {
                 if let key, last.key == key { count = last.count + 1 }
             } else {
+                // No press of its own begins the run: a selection a click of its own narrowed before is no part of it.
                 count = systemCount
+                narrowedFrom = nil
             }
         }
         lastPress = (key, time, count)

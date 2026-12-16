@@ -163,6 +163,7 @@ The List, Icons, Compact List, Preview Grid, Preview Rows and Viewer views, thei
 - **A double-click opens only the item both its presses were on.**
   Rows can move between the two presses, as a list sorted by size takes each folder's size as it arrives: a second press on another item is a click of its own, which selects that item and opens nothing, and the next press on it opens it.
   The presses are counted on the item by the pane itself; in a window not in front, whose first press only brings it forward and never reaches the list, the second is counted as the system counts it, and opens the item as in Finder.
+  It opens that item alone: a selection of several that a click of its own narrowed before isn't brought back, as only a double-click whose first press narrowed it acts on them all.
 - **The rename field shows the whole name, growing as it is typed**.
   In the Icons, Previews and Compact List views it wraps the name onto lines over the items under it:
   centered under the icon and wider than the label up to 1¾ times its width (at most 320 unless the label is wider) in the Icons view, as wide as the picture's place in the Previews view, at its caption, and as wide as its column, lined up with the name, in the Compact List, up to 8 lines before it scrolls,
