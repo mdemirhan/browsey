@@ -72,13 +72,14 @@ struct GridProbe {
     /// A press and the release where it went down (or at the last move); the events that follow the press are handed to
     /// the pane the way its event loop would take them.
     /// `released` false: the release never reaches the window (something took the mouse while it was down); the
-    /// button is up once the moves are over.
+    /// button is up once the moves are over. `first`: the click count the presses start from, 2 for the second press of a
+    /// double-click alone.
     func press(
         at point: NSPoint, moves: [NSPoint] = [], count: Int = 1, modifiers: NSEvent.ModifierFlags = [],
-        released: Bool = true
+        released: Bool = true, from first: Int = 1
     ) {
         guard let grid else { return }
-        for number in 1...max(1, count) {
+        for number in first...max(first, count) {
             var queue: [NSEvent] = []
             for move in moves {
                 if let event = MouseEvents.event(.leftMouseDragged, at: move, in: window, modifiers: modifiers) {

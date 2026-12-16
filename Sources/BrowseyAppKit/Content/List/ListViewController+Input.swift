@@ -41,7 +41,9 @@ extension ListViewController {
         let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
         let held = ContentSelection.Modifiers(
             meta: flags.contains(.command), shift: flags.contains(.shift), control: flags.contains(.control))
-        if event.clickCount < 2 { host.clickBegan() }
+        // Counted on the item: a second press on another item than the first (the rows moved between the two) is a
+        // click of its own.
+        let clickCount = host.pressCount(on: entry.path, systemCount: event.clickCount, at: event.timestamp)
         let selected = host.selection.paths.contains { DiskPath($0) == key }
         if let next = host.selection.afterPress(
             entryPaths: host.entryPaths, path: entry.path, selected: selected, modifiers: held)
@@ -68,7 +70,7 @@ extension ListViewController {
             let upPoint = table.convert(next.locationInWindow, from: nil)
             guard table.row(at: upPoint) == row else { return }
             clicked(
-                entry: entry, key: key, clickCount: event.clickCount, modifiers: held,
+                entry: entry, key: key, clickCount: clickCount, modifiers: held,
                 option: next.modifierFlags.contains(.option) || flags.contains(.option))
             return
         }
@@ -103,6 +105,7 @@ extension ListViewController {
         let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
         let meta = flags.contains(.command)
         let shift = flags.contains(.shift)
+        _ = host.pressCount(on: nil, systemCount: event.clickCount, at: event.timestamp)
         if !meta, !shift { host.selectionChanged(.empty) }
         runMarquee(from: event, at: point, meta: meta, shift: shift)
     }

@@ -167,8 +167,12 @@ protocol ContentPaneHost: AnyObject {
     /// A click narrows a selection of several to `entry`: a double-click that follows on it acts on them all, as in
     /// Finder.
     func narrowSelection(to entry: DirectoryEntry)
-    /// A press that begins a click of its own, not the second of a double-click.
-    func clickBegan()
+    /// A press on the item at `path`, or on empty space (nil), made at `time` and counted `systemCount` by the
+    /// system: how many presses of a run it is, counted on the item itself. Rows move under the pointer between two
+    /// presses (a size arriving in a list sorted by size), so a press on another item than the press before it begins
+    /// a run of its own and opens nothing. A run the pane saw no press of, as the press that brought the window forward
+    /// is kept back (`FirstClickGate`), is counted as the system counts it. A press counted 1 begins a click of its own.
+    func pressCount(on path: String?, systemCount: Int, at time: TimeInterval) -> Int
     /// A header asked for the folder to be ordered by this column.
     func requestSort(_ sortBy: SortByPreference)
     /// The view's sort descriptor was set directly (a scenario's sort step): the folder is put in exactly this order.

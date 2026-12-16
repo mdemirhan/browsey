@@ -254,6 +254,73 @@ extension ExplorerWindowlessTests {
             await harness.close()
         }
 
+        // A double-click whose second press lands on another item, as the rows moved between the two (a folder's size
+        // arriving in a list sorted by size), opens nothing: the second press is a click of its own on that item, and
+        // the next press on it, which the system counts as a third, opens it.
+        @Test func aSecondPressOnAnotherItemOpensNothing() async throws {
+            let harness = try ExplorerHarness.windowless()
+            let (tab, list) = try await harness.openList()
+            var opened: [String] = []
+            tab.openFile = { opened.append($0.lastPathComponent) }
+            let row = { (name: String) in list.center(ofRow: list.rowNames.firstIndex(of: name) ?? 0) }
+            list.press(at: row("Alpha"))
+            list.press(at: row("note.txt"), count: 2, from: 2)
+            #expect(list.selectedNames == ["note.txt"])
+            #expect(opened.isEmpty)
+            list.press(at: row("note.txt"), count: 3, from: 3)
+            #expect(await waitUntil { !opened.isEmpty })
+            await Task.yield()
+            #expect(opened == ["note.txt"])
+            await harness.close()
+        }
+
+        @Test func aSecondPressOnAnotherIconOpensNothing() async throws {
+            let harness = try ExplorerHarness.windowless()
+            let (tab, probe) = try await harness.openGrid(.viewAsIcons)
+            var opened: [String] = []
+            tab.openFile = { opened.append($0.lastPathComponent) }
+            let alpha = try #require(probe.iconItems["Alpha"])
+            let note = try #require(probe.iconItems["note.txt"])
+            probe.press(at: probe.point(in: alpha.view))
+            probe.press(at: probe.point(in: note.view), count: 2, from: 2)
+            #expect(probe.selectedNames == ["note.txt"])
+            #expect(opened.isEmpty)
+            probe.press(at: probe.point(in: note.view), count: 3, from: 3)
+            #expect(await waitUntil { !opened.isEmpty })
+            await Task.yield()
+            #expect(opened == ["note.txt"])
+            await harness.close()
+        }
+
+        // A double-click in a window not in front: its first press only brings the window forward
+        // (`FirstClickGate`) and never reaches the list, so the list sees the second alone, and it opens the item, as
+        // in Finder.
+        @Test func aSecondPressAloneOpens() async throws {
+            let harness = try ExplorerHarness.windowless()
+            let (tab, list) = try await harness.openList()
+            var opened: [String] = []
+            tab.openFile = { opened.append($0.lastPathComponent) }
+            let row = list.center(ofRow: list.rowNames.firstIndex(of: "note.txt") ?? 0)
+            list.press(at: row, count: 2, from: 2)
+            #expect(await waitUntil { !opened.isEmpty })
+            await Task.yield()
+            #expect(opened == ["note.txt"])
+            await harness.close()
+        }
+
+        @Test func aSecondPressAloneOnAnIconOpens() async throws {
+            let harness = try ExplorerHarness.windowless()
+            let (tab, probe) = try await harness.openGrid(.viewAsIcons)
+            var opened: [String] = []
+            tab.openFile = { opened.append($0.lastPathComponent) }
+            let note = try #require(probe.iconItems["note.txt"])
+            probe.press(at: probe.point(in: note.view), count: 2, from: 2)
+            #expect(await waitUntil { !opened.isEmpty })
+            await Task.yield()
+            #expect(opened == ["note.txt"])
+            await harness.close()
+        }
+
         // The items a test trashes go to its stand-in, and Undo puts them back from there.
         @Test func aTrashedItemGoesToTheStandIn() async throws {
             let name = "stand-in-\(UUID().uuidString).txt"

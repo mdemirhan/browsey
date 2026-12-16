@@ -158,7 +158,7 @@ extension ExplorerWindowlessTests {
             tab.perform(.viewAsIcons)
             content.select(paths: paths)
             let b = try entry("b.txt", harness, tab)
-            content.clickBegan()
+            _ = content.pressCount(on: b.path, systemCount: 1, at: 0)
             content.narrowSelection(to: b)
             #expect(content.selection.paths == [b.path])
             content.doubleClicked(b, newTab: false, option: false)
@@ -167,7 +167,7 @@ extension ExplorerWindowlessTests {
 
             tab.perform(.viewAsPreviewGrid)
             content.select(paths: paths)
-            content.clickBegan()
+            _ = content.pressCount(on: b.path, systemCount: 1, at: 0)
             content.narrowSelection(to: b)
             content.doubleClicked(b, newTab: false, option: false)
             let viewer = try #require(await waitUntil { tab.activePane.viewer != nil } ? tab.activePane.viewer : nil)
@@ -180,7 +180,7 @@ extension ExplorerWindowlessTests {
             box.opened = []
             content.select(paths: paths)
             content.narrowSelection(to: b)
-            content.clickBegan()
+            _ = content.pressCount(on: b.path, systemCount: 1, at: 0)
             content.doubleClicked(b, newTab: false, option: false)
             #expect(await waitUntil { box.opened == [b.path] })
         }

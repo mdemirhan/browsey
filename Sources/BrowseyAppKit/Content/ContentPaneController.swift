@@ -111,6 +111,8 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     /// The selection a click narrowed to one item, kept until the next click begins: a double-click on that item acts
     /// on them all.
     private var narrowedFrom: (path: DiskPath, selection: ContentSelection)?
+    /// The last press on the pane's items or empty space, and how it was counted (`pressCount`).
+    private var lastPress: (key: DiskPath?, time: TimeInterval, count: Int)?
     var onSortRequested: ((SortByPreference) -> Void)?
     var onSortSetFromOutside: ((SortByPreference, Bool) -> Void)?
     var onSelectionChanged: ((ContentSelection) -> Void)?
@@ -3552,8 +3554,19 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         selectionChanged(.single(entry.path))
     }
 
-    func clickBegan() {
-        narrowedFrom = nil
+    func pressCount(on path: String?, systemCount: Int, at time: TimeInterval) -> Int {
+        let key = path.map(DiskPath.init)
+        var count = 1
+        if systemCount >= 2 {
+            if let last = lastPress, time - last.time <= NSEvent.doubleClickInterval {
+                if let key, last.key == key { count = last.count + 1 }
+            } else {
+                count = systemCount
+            }
+        }
+        lastPress = (key, time, count)
+        if count == 1 { narrowedFrom = nil }
+        return count
     }
 
     func requestSort(_ sortBy: SortByPreference) {
