@@ -1,6 +1,6 @@
 # Building Browsey
 
-How to build Browsey from source, check a change and make a release.
+How to build Browsey from source, check a change and make a signed app.
 What the app does is in the [README](../README.md) and [features.md](features.md);
 the rules for working on the code are in [CLAUDE.md](../CLAUDE.md) and [principles.md](principles.md).
 
@@ -29,16 +29,10 @@ scripts/ci.sh --full               # all of it built from clean, and the release
 ```
 
 Each step prints one line, and the full logs are in `build/logs/`.
-`--affected` is the check while working; a branch gets a full run before it lands, which finds what the suites chosen missed.
-Only the tests wait for another test run on the Mac: the build and the lints go on meanwhile.
-
+What each run checks, and the tests it leaves out unless asked (large files, real windows, release-only), is in [process/code.md](process/code.md), "Testing".
 Open issues are in [state/known-issues.md](state/known-issues.md) and [state/battery.md](state/battery.md).
 
-`scripts/ci.sh` leaves out the few tests that write large files to disk images (stopping a long copy, filling a disk), the tests that put real windows, menus and disks on screen, and a few slow release-only tests.
-Run them with `BROWSEY_LARGE_FILE_TESTS=1 scripts/ci.sh`, `BROWSEY_GUI_TESTS=1 scripts/with-test-lock.sh swift test --no-parallel --filter GUITests` and `BROWSEY_RELEASE_TESTS=1 scripts/ci.sh`;
-`scripts/release.sh` runs all three.
-
-## Making a signed app and a release
+## Making a signed app
 
 To make the app people download, under `build/release`:
 
@@ -53,41 +47,9 @@ create it once with `xcrun notarytool store-credentials browsey --apple-id <emai
 `scripts/make-release-app.sh --help` has the details.
 
 A version comes from git: a release is a commit tagged `vX.Y.Z`, and any other build is named after the last release before it, with how many commits it is past it (`0.1.0+dev.4`).
-To make a release:
-
-```bash
-scripts/release.sh <major|minor|patch|X.Y.Z> [--yes] [--dry-run] [--reuse-checks]
-scripts/release.sh notes X.Y.Z
-scripts/release.sh publish X.Y.Z [--yes]
-```
-
-From a clean checkout of the commit that is `main` on GitHub, with the test fixtures built, it:
-
-1. runs `scripts/ci.sh --full` with the large-file tests, the release-only tests and the fuzz tests at more cases, from a seed of the day;
-2. runs the tests of real windows;
-3. tags the commit it checked;
-4. builds the notarized app and checks that its version is the tag and that nothing moved meanwhile;
-5. pushes the tag, and makes a draft GitHub release with the disk image and the ZIP.
-
-A failure before the push takes back the tag.
-It stops if an earlier release was left unfinished.
-
-The notes are `docs/releases/X.Y.Z.md`, written for people and committed to `main`; the guide's What's New page is made from the same files.
-They aren't needed to start: the draft gets them when the commit checked has them, and a line saying they are coming otherwise.
-`notes X.Y.Z` puts them on the release as `main` on GitHub has them, and again after a correction to the file; `publish X.Y.Z` publishes the draft only when its text is that file.
-Change the notes in the file, never on GitHub, or the release page and What's New will differ.
-The checkout needs no branch: `git worktree add --detach <folder> origin/main` makes one for the run, so `main` can take the notes while it goes on.
-How an agent makes a release, step by step, is in [process/releases.md](process/releases.md).
-The first release is asked for by exact version, as there is nothing yet for `major`, `minor` or `patch` to count from.
-`--dry-run` only says what it would release and what would stop it.
-`--reuse-checks` is for a run that stopped after its checks passed, in the tests of real windows say, started again on the same commit in the same checkout: step 1 isn't run again when that commit passed it there today and what it left in `build/` is unchanged. Otherwise the run says why and checks as usual. Steps 2 to 5 always run, and the record of the tests run (`build/logs/release-X.Y.Z-tests.txt`) says the checks were reused, from which run.
-
-The frame times of scrolling are measured on demand, not by a release: `scripts/frame-times.sh` scrolls the List, Icons and Compact List in a real window and shows the numbers against an earlier run's file (`--against <file>`) or the last release measured on the same Mac model.
-Load and power move them, so compare with a run made just before on the same Mac.
-
-The README's screenshots come from `scripts/readme-screenshots.sh`, which shows the demo project in a throwaway home folder.
-Each is a scene in `tools/capture/readme/`, and one run takes them all again;
-the demo's photos are public-domain pictures kept in `tools/capture/readme/photos/`, with where each came from.
+A release is made with `scripts/release.sh` (its usage says what it does), as [process/releases.md](process/releases.md) says.
+Speed is measured on demand: [process/code.md](process/code.md), "Speed".
+The README's screenshots come from `scripts/readme-screenshots.sh` ([site/README.md](../site/README.md), "Screenshots").
 
 ## How it is built
 

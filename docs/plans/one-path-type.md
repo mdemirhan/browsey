@@ -1,6 +1,6 @@
 # Plan: every path is a `DiskPath`
 
-**Status:** not started.
+**Status:** the type is in place and widely used (`DiskPath` is in about 190 source files; "What is already in place" below); the planned steps, converting the remaining `String` paths and deleting the bridges, are not started. Phase 6 of [maintainability.md](maintainability.md) starts them in the write engine.
 Written on 2026-11-21 for whoever carries it out, person or agent.
 It builds on the work described under "What is already in place";
 read that part against the code before starting, since the code is what is true.
@@ -381,7 +381,7 @@ that is right, but a `didSet` that then fires for a respelling may do visible wo
   making a `DiskPath` from a native Swift string copies nothing, from a bridged one copies once.
 - `name` and `parent` go through `NodePath`, which builds scalar arrays.
   If they land in per-row code, measure, and give `DiskPath` a byte-based `name` if needed.
-- No benchmarks are added (`CLAUDE.md`, "Benchmarks").
+- No benchmarks are added (`docs/process/code.md`, "Speed").
   The gate is the release's frame times: run `FrameTimeGUITests` at the end and compare with step 0.
   Where a speed fix needs a guard, use a CPU-time test (`CPUTime.measureThread`).
 - `CommandAvailabilityTests.buildsTheMenuStateForABigFolderWithEverythingSelectedWithoutAFreeze` sits at about two thirds of its one-second bound in a debug build and has crossed it once in a parallel run;
@@ -451,7 +451,7 @@ the guards' own tests.
 - Comments describe the app on its own terms: no "previously", no step numbers, no record ids.
 - Do what the step says.
   What else is found goes into the report, not into the change.
-- Where a choice is the owner's (a behaviour that changes for a person, a format, a rule in `docs/decisions`), stop and ask with a recommendation.
+- Where a choice is the owner's (a behaviour that changes for a person, a format, a rule in `docs/decisions.md`), stop and ask with a recommendation.
 - If agents are used for parts of a step, each gets its own worktree, is told the commit to start from (an agent's worktree starts at an older commit), and its commits are cherry-picked and reviewed.
 
 ## Conventions to persist

@@ -1,6 +1,6 @@
 # The List's rows and the Icons view's names: what was measured (2026-11-28)
 
-After phase 2 (`docs/plans/performance.md`), the owner found scrolling `2500-files` in the List the choppiest. Recorded
+After phase 2 ([`docs/records/performance.md`](../performance.md)), the owner found scrolling `2500-files` in the List the choppiest. Recorded
 with Instruments while they scrolled, the List's main thread was busy 600 to 850 ms of each second on the first pass and
 the second alike: the cost was building and drawing each row as it came in, not reading anything. Six ideas were tried
 behind switches in one build, against the state the owner had tried (`claude/perf-phase2-golden`), and the four that

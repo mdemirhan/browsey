@@ -40,10 +40,13 @@ The elements of the site's own keep pages short (`build.ts` says how each is wri
 
 ## The README
 
-`README.md` shares three sections with the home page (`pages/index.html`): "Start here", "What Browsey can do" and "Coming from Finder?", its links going to the guide on the web; a change to them in one is made to the other in the same commit (`CLAUDE.md`).
-Its introduction, "Why switch to Browsey", FAQ and footer are its own, as the home page's hero is the guide's.
-GitHub shows it without styles or scripts, so its cards and tiles are tables, and its pictures are the README's own from `docs/screenshots`.
-The build fails when a guide, capability or heading of the shared sections is missing from the README, or when a link of the README goes to a page or section the site doesn't have.
+`README.md` shares two sections with the home page (`pages/index.html`), in the same words and order: "Start here", a card for every guide and the one tour of the app, and "Coming from Finder?".
+Every link in them goes to the guide at <https://browsey.app/>.
+A change to them is made in both in the same commit: a guide added, renamed or removed, a heading or a line reworded, a picture changed.
+GitHub shows the README without styles or scripts, so its cards are a table, and its pictures are the README's own from `docs/screenshots` where the home page shows the guide's.
+Its introduction, "Why switch to Browsey", FAQ and footer (the license, the issues, privacy, building from source) are its own, for people deciding whether to try the app, as the home page's hero is the guide's.
+They say what the app does for people, not how it does it ("search that's instant and always finds what's there", not that it walks the disk).
+`bun site/build.ts` fails when a guide or heading of the shared sections is missing from the README, or when a link of the README goes to a page or section the site doesn't have: run it after changing either.
 
 ## The rest of the site
 
@@ -62,16 +65,14 @@ scripts/help-site.sh publish
 
 It builds the site from what is committed, with the guide's pictures from `build/help-shots`, and pushes it to the `gh-pages` branch, which holds only the built site, so the pictures never enter `main`'s history.
 It pushes to GitHub, so it is run by the owner or with the owner's yes, as a release is.
-The first time, GitHub Pages is turned on for the repository: Settings → Pages → Deploy from a branch → `gh-pages`, `/ (root)`.
-The site is served at its own address: the build writes `CNAME` (`browsey.app`, from `siteURL` in `site/build.ts`), and the domain's DNS points at GitHub Pages (A records `185.199.108.153` to `185.199.111.153`, AAAA `2606:50c0:8000::153` to `2606:50c0:8003::153`, and `www` a CNAME to `mdemirhan.github.io`).
-A `.app` address opens only over HTTPS, so the site is reached once GitHub has issued its certificate; then Settings → Pages → Enforce HTTPS.
+The site is served at `browsey.app` from GitHub Pages (the `gh-pages` branch, HTTPS enforced): the build writes `CNAME` from `siteURL` in `site/build.ts`, and the domain's DNS points at GitHub Pages.
 
 ## Writing
 
 The pages are for the people who use the app, as the release notes are: what they can do and how, in plain words, with the keys.
 Each fact is checked against the app or `docs/features.md`; where a page and the app differ, the app is right and the page is changed.
 
-Clear and precise over short or clever (the owner, 2026-12-11). This holds for the pages, `docs/features.md` (the All Features page) and the README alike:
+Clear and precise over short or clever. This holds for the pages, `docs/features.md` (the All Features page) and the README alike:
 
 - **Say what happens, not what it is like.** No comparison that adds nothing: not "as for text", "as you'd expect", "as usual", "as in a list", "as in every view", "like Photos". Comparing with Finder is kept only where it tells a Finder user something that differs, as in the "Coming from Finder" tables.
 - **Name the thing.** Each "it" and "its" has one clear referent; a command is called by its name in the menus (Add to Copied Items, not "the Adds"), and no shorthand of our own ("the lead", "a place", "the select" without saying what it is, "Selecting is looking").

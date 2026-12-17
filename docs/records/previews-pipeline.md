@@ -1,6 +1,6 @@
 # The previews' pipeline
 
-How previews and the Viewer's pictures are made, cached and read ahead, with the measurements behind it: the detail under [behavior/views.md](../behavior/views.md).
+How previews and the Viewer's pictures are made, cached and read ahead, with the measurements behind it: the detail under [behavior/views/previews.md](../behavior/views/previews.md).
 
 > **Not a decision.** This file records how the previews are made and why; it binds nothing. The owner's decisions are only in [docs/decisions.md](../decisions.md).
 
@@ -73,7 +73,7 @@ A picture kept in it waits for its turn among those made four at once, as one ma
 - It is read before ImageIO is asked, and written after, on a queue of its own at a low priority, never in the way of a picture on screen;
   more than 64 MB of pictures waiting to be written are dropped rather than held, and written the next time.
   A file in iCloud only is never read nor written.
-  A picture of an encrypted volume other than the cache's own is neither written nor read (views.md says why).
+  A picture of an encrypted volume other than the cache's own is neither written nor read (behavior/views/previews.md says why).
 - Its size: 1 GB at Standard, about 25,000 pictures at the default size (40 MB per 1,000), 2 GB with More;
   least recently used first out.
   A read sets an entry's date at most once a day;
@@ -93,6 +93,9 @@ The oldest half is let go when macOS says memory is short, all of it when very s
 leaving a preview view lets nothing go, and nothing is let go by time: the budget and memory pressure bound what is kept.
 With More, the previews of the last three folders a pane left are kept apart, in half of that at most, those that were on screen first, so the next folder's don't push them out and Back shows them at once;
 at Standard the next folder's push them out, the least recently used first.
+Leaving a folder offers the store only the files on screen and, nearest them first, twice as many more as it keeps pictures (`keepTheFolderLeft`).
+Offering every file, nearest the screen first, took 32 ms of the main thread for a folder of 100,000 in a debug build;
+offering about 6,300 for a store of 3,000 pictures takes 2.5 ms (2026-11-30, commit dbf8c75a).
 They go first when memory is short.
 Quick Look's own disk cache is left alone.
 
@@ -148,7 +151,7 @@ Closed eyes are Core Image's face detector's (`CIDetectorEyeBlink`), matched to 
 Vision's eye outlines aren't used for closed eyes, as a smile's squint measured as a closed eye does and small faces' outlines were noise on the portraits tried.
 A picture is scored 150 ms after it is drawn, at most four at a time across the app (`ScoringLimit`).
 Measured on an M4 Max before the copy was made: 20 to 30 ms a picture for the requests and the sharpness, about 0.1 s for eleven, against the 50 to 470 ms the Viewer spends drawing them.
-The copy adds a decode of up to 1536 pixels for a JPEG or HEIF among several ([plans/viewer-focus-and-scores.md](../plans/viewer-focus-and-scores.md)).
+The copy adds a decode of up to 1536 pixels for a JPEG or HEIF among several ([viewer-focus-and-scores.md](viewer-focus-and-scores.md)).
 
 ## Live Text in the Viewer
 

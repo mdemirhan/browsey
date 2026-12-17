@@ -3,47 +3,37 @@
 #        scripts/codex-review.sh --resume <thread> --brief <file> --out <file>
 #        scripts/codex-review.sh --print-prompt [--resume <thread>] --brief <file> [--base <commit>]
 #
-# `--print-prompt` prints what would be sent and runs no model: what the model is told can be read, and tested.
-#
 # A review by ChatGPT, through the Codex CLI (`codex exec`), of this checkout's changes since <base> (where the branch
 # left main, by default), committed or not. The brief says what to review; how to report comes from
-# scripts/lib/review-rules.md, added to every run (docs/process/reviews.md, "What a reviewer is told"); the report is
-# written to <out>. Runs in the foreground until Codex is done, often
-# 2 to 15 minutes: an agent runs it in the background.
+# scripts/lib/review-rules.md, added to every run (docs/process/reviews.md, "What a reviewer is told"). Runs in the
+# foreground until Codex is done, often 2 to 15 minutes: an agent runs it in the background.
 #
-# `--resume <thread>` sends the brief as a follow-up in the thread of an earlier run, with the same sandbox and
-# model: a question about the report, or findings from other reviewers to weigh, without the code being read again.
+# Writes:
+#   <out>                the report, Codex's last message
+#   <out>.progress       a line a step as it goes: the model, each command Codex ran with its exit code, each one that
+#                        failed marked so with the first line of its error, and how the run ended
+#   <out>.events.jsonl   every event Codex sent
+# The thread's id is in both and in the script's last line, with the model run.
 #
-# What it does as it goes is written beside the report, a line a step: <out>.progress (the time, then each command
-# Codex ran with its exit code, each one that failed marked so with the first line of its error, and how the run
-# ended), which `tail -f` or a watch shows; <out>.events.jsonl has every event Codex sent, and the thread's id is in
-# both and in the script's last line.
+# --resume <thread> sends the brief as a follow-up in that thread, with the same sandbox and model: a question about the
+# report, or other reviewers' findings to weigh, without the code being read again. --print-prompt prints what would be
+# sent and runs no model.
 #
-# Why it is run this way, so no one has to find out again (codex-cli 0.177, 2026-12-12):
-# - Codex reviews the checkout itself, in its read-only sandbox (Seatbelt): every command it likes runs (git, rg,
-#   sed, find), and every write is refused by macOS, in the checkout, in $TMPDIR and everywhere else, as is the
-#   network for its commands; `swift build` fails at once. So there is no copy of the checkout to make, as there is
-#   for Gemini, whose agy has no mode that reads freely and writes nothing. The checkout isn't edited while it runs.
-# - `codex exec` with the brief as the prompt, not `codex exec review`: the review subcommand follows its own
-#   instructions and answered a commit in three lines of its own format, where `exec` followed
-#   docs/process/reviews.md (one trial each, on the same commit, 2026-12-12).
-# - `approval_policy = "never"`: exec can't ask anyone, so a command the sandbox would need approval for fails at
-#   once rather than waiting, and the run says it failed.
-# - `--ignore-user-config`: the user's ~/.codex/config.toml starts MCP servers (one with a 120 s start), plugins,
-#   a notify program at each turn's end and subagents, none of which a review wants. Sign-in still comes from
-#   ~/.codex. The model and effort are given here instead: the newest GPT Astra in `codex debug models`, at high
-#   (scripts/lib/review-models.sh), so a new version is used the day Codex lists it; gpt-6.3-astra, the newest on
-#   2026-12-13, when the list holds none. `--model` names a model outright. The model and effort run are the first line
-#   of <out>.progress and in the script's last line, for the report to name.
-# - `--disable multi_agent`, and the prompt asks it to work itself: a headless run ends with the model's own
-#   answer, so work handed to a subagent never reaches the report (as a Gemini run showed, 2026-12-05).
-# - The prompt goes in on stdin (`-`): a long brief fits, and exec doesn't wait on a stdin left open.
-# - Not `--ephemeral`: the thread is kept in ~/.codex/sessions so `--resume` can continue it.
-# - `--json`, so a run can be watched as it goes; `-o` writes the last message, the report, to <out>.
-# - No diff is handed to it: it reads what it needs with its own tools, from <base>.
-# - How to report (a finding's path to meet it, what a blocker is, the contrived case for the owner to weigh, five or
-#   so findings in full) comes from scripts/lib/review-rules.md on every run, after the lines above and before the
-#   brief, so it doesn't hang on whoever writes the brief remembering it; a run resumed is reminded of it in a line.
+# The model is the newest GPT Astra in `codex debug models` at --effort, high by default (scripts/lib/review-models.sh);
+# gpt-6.3-astra when the list holds none. --model names one outright.
+#
+# Constraints:
+# - Codex reviews the checkout itself, in its read-only sandbox: every command it likes runs, and every write is
+#   refused, a build included. The checkout isn't edited while it runs.
+# - `codex exec` with the brief as the prompt, not `codex exec review`, which follows its own format instead of
+#   docs/process/reviews.md.
+# - approval_policy = "never": exec can't ask anyone, so a command that would need approval fails at once.
+# - --ignore-user-config: the user's ~/.codex/config.toml starts MCP servers, plugins, a notify program and subagents,
+#   none of which a review wants. Sign-in still comes from ~/.codex.
+# - --disable multi_agent, and the prompt asks it to work itself: work handed to a subagent never reaches the report.
+# - The prompt goes in on stdin (`-`), so a long brief fits.
+# - Not --ephemeral: the thread is kept in ~/.codex/sessions for --resume.
+# - --json, so a run can be watched as it goes; -o writes the report to <out>.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 # shellcheck source=lib/review-models.sh

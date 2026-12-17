@@ -3,62 +3,40 @@
 #        scripts/gemini-review.sh --resume <conversation> --brief <file> --out <file>
 #        scripts/gemini-review.sh --print-prompt [--resume <conversation>] --brief <file> [--base <commit>]
 #
-# `--print-prompt` prints what would be sent and runs no model, making no copy: what the model is told can be read,
-# and tested.
-#
 # A review by Gemini, through the Antigravity CLI (`agy`), of this checkout's changes since <base> (where the branch
 # left main, by default), committed or not. The brief says what to review; how to report comes from
-# scripts/lib/review-rules.md, added to every run (docs/process/reviews.md, "What a reviewer is told"); the report is
-# written to <out>. Runs in the foreground until Gemini is done, often
-# 5 to 15 minutes: an agent runs it in the background.
+# scripts/lib/review-rules.md, added to every run (docs/process/reviews.md, "What a reviewer is told"). Runs in the
+# foreground until Gemini is done, often 5 to 15 minutes: an agent runs it in the background.
 #
-# What it does as it goes is written beside the report, a line a step: <out>.progress (the time, then each file read,
-# search, folder listed or command run, each one refused or failed marked so with why, and how the run ended), which
-# `tail -f` or a watch shows; <out>.events.jsonl has every event agy sent. The conversation's id is in both and in the
-# script's last line, for questions about the report afterwards: `--resume <conversation>` sends the brief as a
-# follow-up in that conversation (a question about the report, or other reviewers' findings to weigh), in a new copy
-# with the same tools and sandbox.
+# Writes:
+#   <out>                the report
+#   <out>.progress       a line a step as it goes: the model, each file read, search, folder listed or command run, each
+#                        one refused or failed marked so with why, and how the run ended (`tail -f` or a watch shows it)
+#   <out>.events.jsonl   every event agy sent
+#   <out>.log            agy's own output, which says why a run that wrote no report ended
+# The conversation's id is in both and in the script's last line, with the model run.
 #
-# The model is the newest Gemini Neon in `agy models` at the effort asked for, high by default, as its effort is part of
-# its name (gemini-4-neon-high) (scripts/lib/review-models.sh), so a new version is used the day agy lists it;
-# gemini-4-neon-<effort>, the newest on 2026-12-13, when the list holds none. `--model` names a model outright, effort
-# and all. The model run is the first line of <out>.progress and in the script's last line, for the report to name.
+# --resume <conversation> sends the brief as a follow-up in that conversation (a question about the report, or other
+# reviewers' findings to weigh), in a new copy with the same tools. --print-prompt prints what would be sent and runs no
+# model, making no copy.
 #
-# Why it is run this way, so no one has to find out again:
-# - Gemini reviews a copy of the checkout, not the checkout: a clone of the repository at HEAD, its remote removed,
-#   with the checkout's uncommitted changes and new files copied in. It is made in two seconds, as git links the
-#   repository's objects into it rather than copying them, and is deleted when the run ends (or at the next run, after
-#   a run that was killed). In the copy it runs in agy's auto mode with every tool: what it writes, and any git command,
-#   stays in the copy; `--sandbox` keeps its commands from writing outside it. The prompt asks for a review only.
-#   The clone isn't `--shared`: the sandbox keeps commands from reading outside the copy, so git there couldn't reach
-#   objects left in the repository. Its folder is named by its real path (`/private/var`, not `/var`), or agy's file
-#   permissions take a write inside it for one outside.
-#   Replaced (2026-12-08) plan mode on the checkout itself: plan mode offers only reading a file, no search, no file
-#   finding, no folder listing and no command, so Gemini guessed paths, and up to 70% of a run's reads were of files
-#   that don't exist (103 of 243 in one run); a run took 7 to 15 minutes. A worktree was weighed for the copy and
-#   left: it shares the repository's branches, tags and stash, which a git command in it could change.
-#   Looked at again with agy 1.5.30 (2026-12-12): its modes are still accept-edits, auto and plan, and `--sandbox`
-#   still lets a command write in its own folder, so the copy stays. Codex, whose sandbox refuses every write, reviews
-#   the checkout itself (scripts/codex-review.sh).
-# - No build or test runs: one test run at a time on this Mac (CLAUDE.md), and a review needs neither. The prompt
-#   says so, and the commands that would are denied (`deny` below), so one tried anyway is refused, not run.
-# - The prompt asks it to work itself: a headless run ends with Gemini's own answer, so one that handed its reading to
-#   subagents wrote only "I have dispatched two searches" as its report (2026-12-05).
-# - `--output-format stream-json`, so a run can be watched: plain text output comes all at once, at the end, and a run
-#   that stalled or went astray showed nothing for half an hour (2026-12-07). The report is the stream's last event,
-#   `result`, whose `response` is the answer the text output would have been. Paths in it that name the copy are
-#   written as this checkout's. Weighed again (2026-12-12) against `--output-format json`, one object at the end:
-#   kept, as the stream alone shows a run stalled within minutes, marks each tool refused or failed (how the reads of
-#   files that don't exist were found), and its `init` event gives the conversation's id for questions afterwards.
-# - A follow-up runs as the review did, through `--resume`, not `agy --conversation <id> --mode plan` by hand: in
-#   plan mode a headless run can't use a command, and one Gemini reached for was refused with no answer at all
-#   (2026-12-12). The copy it read before is gone, so the follow-up's prompt names the new one.
-# - A tool that would ask first ends a headless run then and there, with no report and agy's status still SUCCESS
-#   (its reason is only in <out>.log): so what a review needs is allowed beforehand (`allow` below), and a run that
-#   wrote no report says where to look.
-# - How to report (a finding's path to meet it, what a blocker is, the contrived case for the owner to weigh, five or
-#   so findings in full) comes from scripts/lib/review-rules.md on every run, after the lines on how to work and before
-#   the brief, so it doesn't hang on whoever writes the brief remembering it; a run resumed is reminded of it in a line.
+# The model is the newest Gemini Neon in `agy models` at --effort, high by default, as the effort is part of its name
+# (scripts/lib/review-models.sh); gemini-4-neon-<effort> when the list holds none. --model names one outright.
+#
+# Constraints:
+# - Gemini reviews a copy of the checkout (a clone at HEAD, its remote removed, with the uncommitted changes and new
+#   files copied in, deleted when the run ends), in agy's auto mode with every tool and --sandbox: what it writes, and
+#   any git command, stays in the copy. agy has no mode that reads freely and writes nothing, and plan mode can't search.
+#   The clone isn't --shared, as the sandbox keeps git from reading outside it, and its folder is named by its real path,
+#   or agy takes a write inside it for one outside.
+# - No build or test runs: one test run at a time on this Mac, and a review needs neither. The commands that would are
+#   denied.
+# - The prompt asks Gemini to work itself: a headless run ends with its own answer, so work handed to a subagent never
+#   reaches the report.
+# - --output-format stream-json, so a run can be watched as it goes; the report is the stream's last event.
+# - A tool that would ask first ends a headless run with no report and a status of SUCCESS, so what a review needs is
+#   allowed beforehand.
+# - A follow-up runs through --resume, never `agy --conversation <id> --mode plan` by hand: plan mode can't run a command.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 # shellcheck source=lib/review-models.sh

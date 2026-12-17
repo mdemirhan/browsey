@@ -1,7 +1,8 @@
 # Archives
 
+**Status:** Phase 1 (Compress and Extract) is built; Phase 2, browsing an archive as a read-only folder, is set aside for later, not started.
 The plan for archives in Browsey.
-The owner's decisions behind it are in [behavior/archives.md](../behavior/archives.md) ("Archives are made and taken apart with the system's libarchive", "Archives will be browsed as read-only folders", and "Search doesn't look inside archives" in [behavior/names-and-search.md](../behavior/names-and-search.md)).
+How it behaves is in [behavior/archives.md](../behavior/archives.md) ("Archives are made and taken apart with the system's libarchive", "Archives will be browsed as read-only folders", and "Search doesn't look inside archives" in [behavior/names-and-search.md](../behavior/names-and-search.md)).
 
 ## Phase 1: Compress and Extract (done)
 
@@ -39,7 +40,7 @@ How Extract writes what it reads (`Sources/CBrowsey/archive.c`):
 
 ## Phase 2: Browsing an archive as a read-only folder
 
-**Status:** set aside for later (the owner, 2026-12-08); not started.
+**Status:** set aside for later; not started.
 Revised on 2026-12-08.
 What is marked **Open** waits on the owner;
 the rest is the plan as recommended, and is checked against the code when it is built.

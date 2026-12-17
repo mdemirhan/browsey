@@ -1,10 +1,10 @@
 #!/bin/bash
 # Usage: scripts/keep-screen-on.sh --while <pid> [--for <minutes>]
 #
-# Keeps the display on and the screen from locking while the owner is away and an agent works (docs/process/changes.md,
-# "While the owner is away"), for as long as process <pid> runs: the agent's own CLI, `$PPID` in the shell its command
-# runs in. It stops when that process ends, when it is stopped (a kill or Ctrl-C), or after <minutes>, 720 (12 hours)
-# by default, whichever comes first, so a hold can't outlive the work by more than a minute.
+# Keeps the display on and the screen from locking while the owner is away and an agent works (docs/process/away.md),
+# for as long as process <pid> runs: the agent's own CLI, `$PPID` in the shell its command runs in. It stops when
+# that process ends, when it is stopped (a kill or Ctrl-C), or after <minutes>, 720 (12 hours) by default, whichever
+# comes first, so a hold can't outlive the work by more than a minute.
 #
 # Why it is done this way, so no one has to find out again:
 # - The Claude desktop app keeps the Mac from sleeping, but not the display: it turns off after its idle time, and
@@ -13,7 +13,7 @@
 # - `caffeinate -d` keeps the display on; `-u` says the user is active, which keeps the screen saver, and the lock it
 #   brings, from starting. `-u` holds only for its `-t`, so one long `caffeinate` would need a guess at how long the
 #   work takes; a minute at a time, renewed while the process runs, needs none.
-# - It can't unlock a screen that is already locked: whoever runs the GUI tests checks first (changes.md).
+# - It can't unlock a screen that is already locked: whoever runs the GUI tests checks first (away.md).
 set -euo pipefail
 
 watched=""

@@ -4,35 +4,29 @@
 # scripts/release.sh publish X.Y.Z [--yes]                           its draft published, once its notes are on it
 # scripts/release.sh cask X.Y.Z                                      the Homebrew cask brought to a published release
 #
-# The run, from a clean checkout of the commit that is main on GitHub, checks the commit (scripts/ci.sh --full with the large-file tests, the
-# release-only tests and the fuzz tests at more cases from a seed of the day, then the tests of real windows), tags it
-# vX.Y.Z (the version comes from the tag, see scripts/version.sh), builds the signed and notarized app, pushes the tag,
-# and makes a draft GitHub release with the disk image and the ZIP. Nothing is published by this script: publish the
-# draft on GitHub. The frame times of scrolling aren't part of a release: scripts/frame-times.sh measures them on demand.
+# The run, from a clean checkout of the commit that is main on GitHub with the fixtures built, checks the commit
+# (scripts/ci.sh --full with the large-file tests, the release-only tests and the fuzz tests at more cases from a seed of
+# the day, then the tests of real windows), tags it vX.Y.Z (the version comes from the tag, see scripts/version.sh),
+# builds the signed and notarized app, checks its version is the tag and nothing moved meanwhile, pushes the tag, and
+# makes a draft GitHub release with the disk image and the ZIP. A failure before the push takes the tag back, and it
+# stops if an earlier release was left unfinished. The run publishes nothing: "publish" does, with the owner's yes. The
+# frame times of scrolling aren't part of a release: scripts/frame-times.sh measures them on demand.
 #
-# The notes are docs/releases/X.Y.Z.md, written for people and committed to main: the GitHub release's text and the
-# guide's What's New page are both made from that one file (docs/process/code.md, "Each release's notes are a file on
-# main"). They aren't needed to start: the run takes minutes, and the notes are written and read over meanwhile. The run
-# gives the draft the notes when the commit it checks has them already, and a line saying they are coming otherwise;
-# "notes" puts them on the release once they are on main on GitHub, and puts them on again after a correction to the
-# file. "publish" publishes the draft only when its text is the file's, word for word. The tag's message is the release's
-# name alone: the notes are a file, and a tag pushed to GitHub can't be corrected.
+# The notes are docs/releases/X.Y.Z.md on main (docs/process/releases.md). The run gives the draft the notes when the
+# commit it checks has them, and a line saying they are coming otherwise. "notes" puts them on the release once they are
+# on main on GitHub, and again after a correction to the file. "publish" publishes the draft only when its text is the
+# file's, word for word, then brings the Homebrew cask (Casks/browsey.rb in mdemirhan/homebrew-tap) to the release's
+# version and the disk image's SHA-256 as GitHub has it; "cask" does that again after a failure. The tag's message is
+# the release's name alone.
 #
 # The run needs no branch: a checkout of main's commit made for the release (git worktree add --detach <folder>
-# origin/main) leaves main free to take the notes while it runs.
-#
-# The first release is asked for by exact version: there is no release yet for major, minor or patch to count from.
-#
-# Publishing brings the Homebrew cask to the release ("cask" does it again after a failure): Casks/browsey.rb in the tap
-# mdemirhan/homebrew-tap gets the version and the disk image's SHA-256 as GitHub has it, so brew upgrade finds it.
+# origin/main) leaves main free to take the notes while it runs. The first release is asked for by exact version.
 #
 # --dry-run stops after saying what it would release. --yes skips the question before the release starts.
-#
-# --reuse-checks starts again a run that stopped after its checks passed (in the tests of real windows, say), on the
-# same commit: scripts/ci.sh --full isn't run again when build/logs/release-checks.txt, which a run writes once it
-# passes, names this commit and today's fuzz seed, and what it left in build/ is as it left it. Otherwise it says why and
-# runs the checks. The tests of real windows, the signing, the notarizing and the draft are never skipped, and the
-# record of the tests run says the checks were reused, from which run.
+# --reuse-checks starts again a run that stopped after its checks passed, on the same commit: scripts/ci.sh --full isn't
+# run again when build/logs/release-checks.txt names this commit and today's fuzz seed, and what it left in build/ is as
+# it left it; otherwise it says why and runs the checks. The tests of real windows, the signing, the notarizing and the
+# draft always run, and the record of the tests run (build/logs/release-X.Y.Z-tests.txt) says the checks were reused.
 set -Eeuo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

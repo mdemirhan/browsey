@@ -45,7 +45,7 @@ The trace is not in the code; the patch that adds it is kept to measure the chan
   `applySettleLate` runs an animated layout pass and redraws the item, even when the shape changes nothing: 31 passes
   after one key, 119 after a clear. A preview given from memory as an item is made runs it inside `prepareContent`.
 - **The cold entry** filled the screen's previews in 0.76 s (half) and 1.06 s (all) at 64 pt, by Quick Look four at a
-  time: the queue chosen in [preview-loads-and-cache/](../records/preview-loads-and-cache/), which stays.
+  time: the queue chosen in [preview-loads-and-cache/](../preview-loads-and-cache/README.md), which stays.
 - **Documents came square.** The previews of spreadsheets, Word documents and text files in the trace were all
   256 × 256 at this size, so documents keep the square Rows gives them.
 
@@ -323,8 +323,8 @@ The 1.74 s is Quick Look making the 29 spreadsheets' previews four at a time. Th
 had begun before the keys; the movie left is one seen for the first time, at 16:9, which doesn't move.
 
 `scripts/stalls.sh` (2,500 and 10,000 files, Rows and Grid at 64 pt, Icons at 32 and 64 pt, Rows at 192, Grid at 160,
-three runs each), the build before ([stalls-before.json](stalls-before.json)) against the final one
-([stalls-after.json](stalls-after.json)): the main thread's busy times within the Mac's usual 10–20%, one measure in
+three runs each), the build before (`stalls-before.json`) against the final one
+(`stalls-after.json`, both in git history at commit 38f234de): the main thread's busy times within the Mac's usual 10–20%, one measure in
 84 more than a fifth up and three more than a fifth down. In Rows at 64 pt a filter key's average went from 136 to 128 ms
 (2,500 files) and 151 to 127 ms (10,000), a filter cleared from 132 to 125 and 147 to 128 ms, going back in from 120 to
 106 and 127 to 110 ms. The biggest block of one filter key in Rows at 192 pt, 2,500 files, came out at 65 ms against

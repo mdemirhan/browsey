@@ -34,7 +34,7 @@ Paste as File leaves one thing for later:
 - **A file stopped half written** (Browsey quit or crashed while it was being filled) stays next to where it was going, hidden, as `.<id>.browsey-partial`.
   Nothing cleans it up at the next start.
   The same is so of an extract or compress cut short by a quit or a crash on a disk with no folder of the system's own for items being saved (FAT, exFAT, SMB): it can leave a hidden `.<id>.browsey-partial` folder in the destination.
-  No file is at stake: the clipboard, the archive and the files compressed are as they were, and it is left as it is (the owner, 2026-12-13).
+  No file is at stake: the clipboard, the archive and the files compressed are as they were, and it is left as it is.
 
 Copy Contents leaves these for later:
 
@@ -54,7 +54,7 @@ Two things still see only the home folder's:
 - **Search from the Trash**: it searches the home folder's Trash only.
   A filter of the list covers every disk.
 
-There is no Put Back, on any disk.
+There is no Put Back, on any disk: why is in [records/trash-across-disks.md](../records/trash-across-disks.md).
 
 ### Finder's Trash can leave out what Browsey trashed on another disk
 
@@ -67,46 +67,8 @@ To bring such a disk into Finder's Trash, do one of these once:
 - Move something on that disk to the Trash from Finder.
 
 Finder then shows and empties everything in that disk's Trash, including what was already there.
-Browsey does neither of these for you: see the workaround below.
-
-What we found, on macOS 27 (Finder 27.0) with APFS disk images:
-
-- Finder shows a disk's Trash only once it has taken that disk on.
-  It does so when it moves something to the Trash there, or when the disk is mounted with this user's Trash folder (`.Trashes/<uid>`) already on it.
-  It stayed that way across a remount.
-- `FileManager.trashItem`, which Browsey uses, doesn't make Finder take a disk on.
-  Neither do `NSWorkspace.recycle`, `NSWorkspace.noteFileSystemChanged` or Finder's `update` command.
-  This explains two disks behaving differently: one taken on and one not.
-  We didn't establish how the first disk in the original report was taken on.
-- Finder marks the disk's Trash folder hidden when it takes it on (`UF_HIDDEN`, and the invisible bit in `com.apple.FinderInfo`).
-  The mark is a result, not the cause.
-  Setting it by hand doesn't make Finder show the disk, and clearing it doesn't make Finder forget the disk.
-  A remount sets it again.
-- Finder's `delete` follows a symlink: asked to delete a link, it trashed the link's target and left the link in place.
-  Nothing of anyone's should be sent through it without guarding against this.
-
-### A workaround we tried and didn't keep
-
-[`finder-trash-workaround.diff`](../records/finder-trash-workaround.diff) has the implementation, with its tests, made against commit `afa0076`.
-It doesn't apply to later commits, so try it on that one: check it out (`git switch --detach afa0076`), then run `git show main:docs/finder-trash-workaround.diff | git apply`.
-The diff isn't in that commit, hence `git show`.
-
-Before Finder has taken a disk on, Browsey makes an empty hidden file there, has Finder trash it with AppleScript, and removes it from the Trash.
-People's own items still go through `trashItem`, so the symlink problem doesn't reach them.
-This runs in the background after the move, so no delete waits for Finder, and Empty Trash runs it first, for disks whose Trash holds items.
-
-It worked: on a new disk in the built app, trashed items appeared in Finder's Trash very quickly.
-The request took about 0.2 s from a standalone program.
-Under `swift test` the same request took between 4 and 125 s while Finder's main thread sat idle.
-We didn't find out why, and it didn't happen in the app.
-A test that sends real requests to Finder may run into it.
-
-We decided against it for now, because it:
-
-- makes a fake file to set off behavior Apple doesn't document, which a macOS update could change
-- tells a disk Finder knows by the hidden mark, which is undocumented too
-- needs permission to control Finder for something as plain as a delete
-
+Browsey does neither of these for you.
+What was found about how Finder takes a disk on, and a workaround tried and not kept, are in [records/trash-across-disks.md](../records/trash-across-disks.md).
 
 ## Open issues found in the code
 
@@ -122,17 +84,15 @@ not fixed yet.
   Listings, details, item lookups and the viewer's reads and saves of a file go to the disk out of Swift's shared pool (`BlockingWork`, `Listing/DirectoryService.swift`), so a disk that hangs for good no longer stops the app's other work.
   Each read it holds still keeps a thread, and only so many run at once (32 or more of those asked for now, 16 of those that may wait, the details and tags of rows, and 8 for the folder watches: starting one, and reading a watched folder's time, each one at a time for each folder, so a folder on a disk that hangs holds one place for its starts and one for its time reads however often its tab or window comes back), the rest waiting without one: that many reads held at once hold up the reads of their kind that come after them, other folders' too, until the disk gives up, but never an eject, a file operation or anything else the app runs on a dispatch queue.
   A preview read for a row scrolled past while it waits its turn is passed over, never begun (`BlockingWork.runUnlessCancelled`). Disjoint viewport reads of rows' details and tags are cancelled the same way while still waiting their turn; disk calls already in progress, and reads also needed by the selection or another consumer, still finish.
-- **A tab added unread with the Info panel open asks for its item.**
-  Merge All Windows and the tabs brought back at launch wait unread until they are shown;
-  with the Info panel open, each still asks the disk for its folder's details as it is added.
 - **A new folder inside a merge that a full disk ends has no line of its own in the result**, as with a Stop: its items are listed, not the folder.
 - **Always Open With answered by macOS after Browsey stopped waiting** (10 s) says "macOS didn’t answer.", and the apps listed for that kind stay as they were until the window is next brought forward (`OpenWithCatalog`).
 - **Stop on a folder size just as it finishes** shows no size until the folder is asked about again: the window forgets the answer the job already has (`WindowFolderSizes.cancel`).
+- **A window keeps a folder's size after an Undo or Redo of a merge made under another spelling of the name**: the window is told the paths in the pasted spelling, so its own copy of the folder merged into under the disk's spelling keeps its old size until the window asks again;
+  the shared store forgets it, so no automatic total takes it ([records/folder-sizes.md](../records/folder-sizes.md)).
+- **With Calculate folder sizes automatically set to Always and the Info panel closed**, a bundle opened as a folder outside the home folder isn't measured until the panel opens, and several folders selected while the Viewer shows several, or Compare, are not measured.
 - **Quick Look open while another window comes forward** keeps its panel but shows no item there.
-- **A state file that can't be written as JSON** logs the failure again at every later save (`AppStateStore`).
 - **The sign in a toast's icon is drawn in the menu's background color**, as the opaque card had it;
   on glass it should be cut out of the disc.
-- **Each key press in the sidebar builds the tree's rows again** (`SidebarModel.keyContext`).
 - **The journal's record of a move to another disk isn't flushed.**
   Lost at a power cut in the first seconds of the copy, it leaves the copy so far under a hidden name on the other disk, nothing telling of it; its original is whole.
   No file is at stake, and flushing it would cost each folder moved about 9 ms (2026-12-13).
@@ -151,38 +111,40 @@ not fixed yet.
   - **A folder copied (not moved) and put in place by recovery** goes with the hidden folder's own permissions, not its original's, as it never had its metadata.
 - **A crash can leave a partial file under 32 MB behind**: smaller files aren't journaled.
   The same holds for the copy of a shared sidecar a rename or New Folder with Selection makes, built under a hidden name and renamed to its own once whole: a crash in between leaves the few kilobytes hidden.
-  No file is at stake (the original is whole: a move removes it only after the end of the paste writes the copies out), and it is left as it is (the owner, 2026-12-13).
+  No file is at stake (the original is whole: a move removes it only after the end of the paste writes the copies out), and it is left as it is.
   Measured (2026-12-08, a 4 KB sidecar with a tag): the copy takes about 0.2 ms, and the journal's two unflushed writes for it 0.28 ms more, so journaling every such copy would more than double the time of a rename that makes hundreds;
   one journal write for all of a write's copies, about 0.3 ms a write, would cover them.
 - **Quit can still wait on a share reached through a link** (2026-12-08).
   The facts kept of pictures are written at quit without a look at a share's volume, which waits on a share that stopped answering; whether a folder is on a share comes from the mount table, by the path as it is spelled (`PreviewFactsDiskStore.keeps`).
   A folder opened through a link to a share (`~/NAS` pointing at `/Volumes/NAS`) is taken for one of this Mac's, and is looked at.
   Following the link without asking the share needs the path read one name at a time (`lstat`, `readlink`), stopping at the first mount that isn't local: worth doing if someone browses shares that way.
-- **In the code**: `Metrics` has members only its tests read;
-  `WriteOperationOutcome`/`WriteOperationProgress` might give way to `WriteOperationEvent`;
-  `SidebarIcons.symbol` and `drawFavorite` repeat `SymbolGlyph`, but draw a translucent color differently.
+Engineering faults that people don't see (a read asked twice, a log written again, a test's order) are in [tech-debt.md](tech-debt.md).
 
-## Why there is no Put Back
+## The paste review
 
-Looked into on 2026-11-01 and decided against for now: a put back leaves a stale entry in the Trash's `.DS_Store`, and later deletes could then have an unintended effect.
-Removing the entry would mean changing `.DS_Store`, which is dangerous: Finder writes that file too, and our writes might need coordinating with its own, which could get tricky.
+Left when its words were rewritten ([records/paste-conflict-wording.md](../records/paste-conflict-wording.md), "Left").
 
-What the original locations look like, from trashing test files on a disk image:
+- **Return does nothing once a "For all conflicts" button has been clicked**: the sheet leaves Return to the bar while it has the keyboard.
+- **The window can't be made narrower than 760 while the paste review is open.**
+- **A merge's counts**: a package inside a merged folder counts its inner files as new items; a file over a folder inside one counts twice.
+- **Undo is promised where a merge reaches a nested mount** on another disk or one without a Trash (checking would need a Trash question per folder).
+- **Symbolic links get no "newer" mark**, while Replace if Newer compares their dates.
+- **The alert during a paste calls a package a folder** when it can't go to the Trash; a file turned folder mid-copy shows "Package".
 
-- **Where they are**: there is no public API and the items carry no xattr for it.
-  Each Trash folder's `.DS_Store` has two records per item, under its name in the Trash: `ptbL`, the original folder relative to the disk (`/sub/deep/`), and `ptbN`, the original name.
-  So a renamed `api.txt 12-12-06-924.txt` has `ptbN` `api.txt`.
-- **Who writes them**: both `FileManager.trashItem` and Finder's delete.
-  The former's were there at once;
-  Finder's weren't after 3 seconds and were a few seconds later.
-- **What has none**: an item moved in with `mv`, and an item inside a trashed folder (only the folder has a record).
-- **Stale records**: they stay after the item leaves the Trash, and are matched by name alone.
-  A file then moved in by `mv` under the same name picked up the old location.
+## File operations: rare cases left
 
-Reading is simple, about 40 lines of script for the B-tree in `.DS_Store`, and restoring could start from Undo's `PlannedMove(putBack: true)`, which also requires the original parent's id.
-Not checked: the home folder's Trash, which needs Full Disk Access to read and may spell its paths differently;
-whether Finder offers Put Back for `trashItem`'s items;
-and what Finder does when the original folder is gone or a record is stale.
+Each found by the file operations review on disk images, and still so ([records/file-operations-review.md](../records/file-operations-review.md)).
+
+- **A case-only rename the disk takes for the same name is refused as "already exists"** (Greek `ΦΩΣ` to `φως`, `straße` to `STRASSE`): the app's fold (`NameKeys.namesMatchIgnoringCase`, a lowercase) is narrower than APFS's and exFAT's.
+  The Rename sheet's clash check lowercases the same way, so its preview and the run can disagree on such names; the run handles it safely.
+  [plans/file-name-type.md](../plans/file-name-type.md) takes up the cause.
+- **On exFAT a case-only batch rename of a name with Σ is reported as gone though it happened**, and Undo records nothing: a fault of macOS 27's exFAT driver, which `mv` shows too.
+- **A batch rename whose chain has an item that can't move aside late in it** can leave another item numbered ("b 2"), even with Skip or Block; with the stuck item earlier, everything is put back.
+- **A Delete Immediately that fails part way names only the item that stopped it**, not that part of the folder is already gone.
+- **Empty Trash holds the write slot for as long as Finder takes**, up to the script's one-day limit, with no Stop.
+- **A rename or New Folder whose first look at the disk hangs** (a share that stopped answering) keeps the write slot reserved with nothing to stop it.
+- **A person's own `._x` file copied beside `x` to a disk that keeps attributes in `._` files** is written over by the disk's attribute file for `x`; a move notices, a copy reports success.
+- **A folder whose ACL denies its own deletion, moved to another disk,** is emptied and then left behind.
 
 ## Names with accents on FAT and exFAT disks
 
@@ -223,22 +185,7 @@ a listing shouldn't, as that would be one small read per file on a slow USB stic
 
 - **Over 50 MB a file isn't shown**, and over 10 MB its text has no colors.
   Reading a large file a page at a time is for later.
-- **Line endings are made one kind on Save**: a file that mixes them is written with the kind most of its lines have.
-- **Markdown, HTML, SVG, CSV and JSON have Source and Preview, not both side by side.**
-- **An SVG drawing's Preview loads nothing beside it**: shown as a picture, as a browser shows one in a page, a drawing's own links to other pictures or style sheets are left out.
-  An HTML page's pictures and style sheets beside it do load.
-- **A CSV file's first row is always the columns' titles**, as GitHub shows one: a file without titles has its first row of data there. The table doesn't sort by a column.
-- **A JSON file is read in full before its tree shows**: a 50 MB file takes a few seconds, off the main thread, with the source a click away meanwhile.
-- **Markdown's Preview shows pictures on the Mac only**: one on the web shows as its description, by choice (see views.md).
-  Of HTML only `<img>` is drawn, at its `width` and `height` and centered by `align="center"`;
-  other tags show as their text.
-  An animation shows its first frame, and past 256 MB of pictures in one file the rest show as their descriptions.
-- **No find in Keynote, Pages, Numbers or PowerPoint files**: Quick Look shows Keynote's slides, Pages' pages and Numbers' sheets as pictures, with no text in them, and draws a PowerPoint presentation's slides itself.
-  Their text is reachable only through Quick Look's calls beyond its headers, deeper than the ones the viewer uses, and the first try at them stopped the app.
-- **Markdown's links are its own**: an HTML `<a href>` shows as its text, not a link, and an HTML anchor (`<a name>`, an `id`) is no place a link goes to;
-  only headings are.
-- **The colors come from the app's own lexer**, which knows keywords, strings, comments and numbers, not the grammar: a regular expression in JavaScript or a here-document in a shell script is colored as the code around it.
-  It reads a line at a time, so a reST section's title isn't colored, only the line under it, and Typst's code in brackets over several lines is told only by the brackets, not by its statements.
+- Its other limits (line endings on Save, one of Source and Preview at a time, what an SVG, a CSV, JSON and Markdown's Preview leave out, no find in Keynote, Pages, Numbers or PowerPoint files, what the lexer colors) are in [behavior/views/viewer-documents.md](../behavior/views/viewer-documents.md#limits).
 
 ## Search
 
@@ -249,6 +196,8 @@ a listing shouldn't, as that would be one small read per file on a slow USB stic
 ## Windows
 
 - A folder opened with the app at launch is added as a tab to a restored window even when the window already has 25 tabs.
+- A disk ejected while the app runs closes a window view's tab not shown yet that started on it.
+- A tab not shown yet, brought back at launch, says "The tab's folder is gone" though it waited for a tab view ([records/window-view-own-tabs.md](../records/window-view-own-tabs.md)).
 
 ## Convert Images
 
@@ -259,6 +208,10 @@ a listing shouldn't, as that would be one small read per file on a slow USB stic
 ## The Viewer
 
 - A face Vision missed in one picture puts D (or ⇧Z) one person off the others from there on, which another press mends.
+- A picture renamed while shown whose hidden XMP stays behind: the pairing is found gone only for a picture listed before and now ([records/viewer-sidecar-changes.md](../records/viewer-sidecar-changes.md)).
+- Several pictures shown together in search results: one whose sidecar changes while shown shows the change only once shown again.
+- A RAW shown from Quick Look's picture, where ImageIO can't read it, isn't turned by its sidecar, though its version carries the sidecar's turn.
+- An iPhone DNG from another app counts as ProRAW in the Info panel's HDR row ([records/hdr-setting-and-badge.md](../records/hdr-setting-and-badge.md)).
 - A legacy text file in a single-byte encoding other than the one guessed (Cyrillic, Greek, Central European) shows its letters wrong instead of in Quick Look.
 - Not built yet: cameras macOS's RAW decoder doesn't know (LibRaw waits);
   selecting an area of a PDF or of a movie's frame;
@@ -269,6 +222,15 @@ a listing shouldn't, as that would be one small read per file on a slow USB stic
 - A search run again lays a movie edited since out by its old shape until its new preview answers, as it doesn't let go of what was kept of the files it changed before it draws them (a folder's redraw does).
 - A movie replaced in place by a folder of its name keeps its 16:9 place until the folder is listed again.
 - A preview asked for at a smaller size while a larger one of the file is being made takes that one's answer: where Quick Look makes none at the larger size, none shows until the file is asked for again.
+
+## Wording left
+
+Three rows of the UI text audit (2026-11-23) still as it found them.
+
+- A folder size that couldn't be calculated says why only in a tooltip: the line reads "Couldn’t Calculate", title case on a status, with the reason ("The folder is no longer there.") in `failedLine.toolTip` (`FolderSizeCellView`).
+  Putting the reason on the line needs room for it in each view.
+- The search's empty-filter message under Match: Full Path still speaks of names and folders ("Nothing found has that in its name or folder. Press Esc to see all the results.", `SearchBarText`), not the path the search matched.
+- A tab view's summary names fields in its own words, not as the List's columns show them (`TabViewDraft`: "sorted by Name" beside "Hidden files hidden", "viewer in Edit").
 
 ## Renaming items on several disks
 

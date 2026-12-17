@@ -4,7 +4,7 @@ The picture a link to the repository shows on social sites and in chats: GitHub'
 
 | Card | What it shows |
 | --- | --- |
-| [social-preview-dark.png](social-preview-dark.png) | **The one in use** (the owner, 2026-12-07). Two panes in Dark Mode on a dark card: the List with Name and Date Modified fitted to their content, and the Portfolio folder in Preview Rows taking the rest. |
+| [social-preview-dark.png](social-preview-dark.png) | **The one in use**. Two panes in Dark Mode on a dark card: the List with Name and Date Modified fitted to their content, and the Portfolio folder in Preview Rows taking the rest. |
 | [social-preview-light.png](social-preview-light.png) | The same two panes in the light look, on a light card, as `docs/screenshots/two-panes.png` has them. |
 | [social-preview-milford.png](social-preview-milford.png) | The first card: the Viewer on Milford Sound, running off the edge, on a light card. |
 

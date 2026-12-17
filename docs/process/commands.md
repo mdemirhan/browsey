@@ -2,7 +2,7 @@
 
 What a new command needs, so that it can be found everywhere a command is looked for: the menus, the command palette (⇧⌘P), Help and Settings → Shortcuts.
 A command is anything someone can run: a menu item, or something done with a key that has no menu item (Move Half a Page Down, Open Selected Item).
-The decisions on where items go are in [behavior/windows-and-panes.md](../behavior/windows-and-panes.md) ("The menus keep Finder's order and groups", "The command palette lists every command").
+The decision is in [decisions.md](../decisions.md) ("Rules over every key, list and menu": the menus keep Finder's order and groups, and the command palette lists every command); how the menus and the palette work is in [behavior/windows-and-panes.md](../behavior/windows-and-panes.md) ("The menus keep Finder's order and groups", "The command palette lists every command").
 
 ## The one table
 
@@ -47,15 +47,14 @@ These cases need a line in `CommandPalette` (`Sources/BrowseyFoundation/Commands
 - **A symbol beside its name**: add it to `CommandPalette.icon`, where the toolbar or the right-click menus have one for it.
   Nothing fails without it;
   the row has no symbol.
-- **A command the palette shouldn't list**: add it to `excludedCommands` or `excludedMenuItems`, with the reason beside it.
-  Today that is the palette itself, Services, the fifteen saved-view keys (Tab View 1 to 5, Window View 1 to 5 and their "in This Window"), which the palette lists by the views' names instead, Tag Key 1 to 7, which it lists by their tags' names ("Add Tag: Green"), and the viewer's keys of the tag keys and of Remove All Tags (Tag Key 1 in Viewer…), whose entries act on the file a viewer shows already.
+- **A command the palette shouldn't list**: add it to `excludedCommands` or `excludedMenuItems`, with the reason beside it, as each one there has.
 
 `CommandPaletteTests` walks the table and fails on any command that is neither in the palette nor excluded;
 `CommandPaletteMenuTests` does the same for the items of the built menu.
 
 ## Help
 
-- Every table row has a line in `HelpContent.shortcutItems` (`Sources/BrowseyFoundation/Help/HelpTopics.swift`), which the Quick Reference's Keyboard shortcuts page lists, under the topic its `group` names (the guide's ten areas: Getting around, Finding files, Copying and moving, Tabs, Views, Photos, Reading files, Renaming, Sizes).
+- Every table row has a line in `HelpContent.shortcutItems` (`Sources/BrowseyFoundation/Help/HelpTopics.swift`), which the Quick Reference's Keyboard shortcuts page lists, under the topic the line's own `group` names (one of the guide's nine areas: Getting around, Finding files, Copying and moving, Tabs and panes, Views, Photos, Reading files, Rename and convert, Sizes and info).
   `HelpContentTests` fails without it.
 - The command palette shows that line under its list while the command is selected, alone, without the key beside it.
   So it says what the command does and to what, more than its name: "Copy the selected items, to paste into another folder", not "Copy".
@@ -70,12 +69,11 @@ These cases need a line in `CommandPalette` (`Sources/BrowseyFoundation/Commands
 - These goldens are written as bases and each case's changes to its base (`Tests/BrowseyTestSupport/GoldenChanges.swift` says how): a new command goes in the bases, and in a case only where that case gives it something other than its base does.
   A test that fails names the place that differs in each case.
 - `Tests/Golden/shortcut-resolution.json`: a new row in the base's `bindings`, and a new default key in its `commandByShortcut`, in the table's order.
-- `Tests/Golden/command-availability.json` lists the `AppCommand`s that can't run, by name: a new `AppCommand` goes in each base's list where it can't run there, and in the `$remove` or `$insert` of a case where it differs from its base.
-  A base's list is kept in alphabetical order, as the test compares it with the sorted list: a new command goes in its alphabetical place, and an `$insert` names the neighbour before it.
+- `Tests/Golden/command-availability.json` lists the `AppCommand`s that can't run, by name: a new `AppCommand` goes in each base's list where it can't run there, in its alphabetical place, and in the `$remove` or `$insert` of a case where it differs from its base.
 - `Tests/Golden/context-menu.json` and `Tests/Golden/toolbar-sanitize.json` take a new right-click item and a new toolbar button in their bases.
 - The lists kept by hand in `ShortcutsTests` and `ApplicationMenuLayoutTests` name every command and every menu item in order: a new one is added there.
 
-They are edited by hand, never written from the code's output (`docs/process/code.md`, "Goldens are expected results kept by hand", which also says the one thing a script may add).
+They are edited by hand, never written from the code's output ([Tests/Golden/README.md](../../Tests/Golden/README.md), which also says the one thing a script may add).
 
 ## Before it lands
 

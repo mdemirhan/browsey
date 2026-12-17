@@ -1,6 +1,6 @@
 # Battery and background work
 
-**Smooth first, then battery** (the owner, 2026-11-22).
+**Smooth first, then battery**.
 What can't be seen may keep its data current where that is cheap, so it is right the moment it is shown.
 Nothing that happens out of sight changes what the user is doing: a viewer, a selection, the keyboard, a question.
 A cost is cut only where it is measured, and never by making a view slower or less smooth to show.
@@ -9,29 +9,13 @@ The rows below are weighed by this.
 Background work costs little, so nothing further is planned here.
 Measure before adding anything more elaborate.
 
-## Measured (2026-10-31)
+What was measured is in [records/battery-measurements.md](../records/battery-measurements.md).
 
-A release build with its own `--user-data-dir`, one window on a folder, 60 s per sample, CPU time from `ps` and power from `top`.
-The Mac was busy with other work, so small differences mean nothing.
-A hidden window then did the same work as these visible ones, as the watcher didn't look at visibility.
-Since 2026-12-12 the watches of a window that can't be seen pause after 1.5 s (the folder watcher's row below).
+## How each runs
 
-| Folder watcher latency | Subfolder activity | App CPU per minute | `top` power |
-|---|---|---|---|
-| 0.05 s | None | 0.39 s | 0.6 |
-| 0.05 s | 10 writes a second | 0.38 s | 0.6 |
-| 0.25 s | None | 0.37 s | 0.3 |
-| 0.25 s | 10 writes a second | 0.37 s | 0.6 |
-| 0.05 s | 200 files touched in a tight loop | 1.66 s | 2.7 |
-| 0.25 s | 200 files touched in a tight loop | 0.92 s | 1.8 |
-
-Reading the details of 20,000 selected files took under 0.9 s once, in a debug build.
-
-## Decisions
-
-| Item | Decision | Why |
+| Item | How it runs | Why |
 |---|---|---|
-| Folder watcher | Latency is 0.25 s, nested paths are filtered in raw UTF-8 bytes without string allocation, and watches pause after 1.5 s when a window is hidden, minimized, or fully occluded (except the Trash, or while a visible floating Info panel describes that window). On return each front folder is read once its watch runs, compared item by item by date and size, and only what changed is drawn and its preview checked, as a tab coming back is (`docs/behavior/windows-and-panes.md`, "Changes made outside the app"). | Raw byte filtering removes nested allocation overhead while active; pausing stops hidden-window reloads and idle wake-ups; the read once the new stream runs finds in-place edits without checking every preview again: on a 20,000-picture folder in Previews, a return checked 55 to 90 previews again with the full refresh it had before, and none with this read (2026-12-12). |
+| Folder watcher | Latency is 0.25 s, nested paths are filtered in raw UTF-8 bytes without string allocation, and watches pause after 1.5 s when a window is hidden, minimized, or fully occluded (except the Trash, or while a visible floating Info panel describes that window). On return each front folder is read once its watch runs, compared item by item by date and size, and only what changed is drawn and its preview checked, as a tab coming back is (`docs/behavior/windows-and-panes.md`, "Changes made outside the app"). | Raw byte filtering removes nested allocation overhead while active; pausing stops hidden-window reloads and idle wake-ups; the read once the new stream runs finds in-place edits without checking every preview again (measured in [records/battery-measurements.md](../records/battery-measurements.md)). |
 | Info panel re-reads | Left as is: with the panel open, every outside change re-reads its item. | One extra read per settled change, at most a few a second. With nothing selected it has to re-read anyway. |
 | Details during search | Left as is: details of selected files are read during search too, rather than after it ends. | The worst case is a second, once, and waiting would leave the selection's total unknown until the search ends. |
 | Date groups | Grouped by a date, the folder on screen is grouped again on the system's day-changed notification, which also comes after a wake or a clock change. No timer of the app's own; nothing at all while no pane groups by a date. | The groups move on only at midnight. |
@@ -58,11 +42,11 @@ Other repeating timers run only while something is going on, and stop when it en
 - **A copy** updates its progress while it runs;
   **an open menu** that changes with Option checks the key 20 times a second;
   **animations** (a tree row's arrow turning, the Info panel sliding) run at 60 frames a second while they last.
-- **Photos' sidecars and culling** (`docs/plans/photo-culling.md`, 2026-12-04): what is read out of sight, each once while unchanged.
+- **Photos' sidecars and culling** ([records/photo-culling.md](../records/photo-culling.md), 2026-12-04): what is read out of sight, each once while unchanged.
   - The Previews view reads each picture's sidecars with its facts (XMP and the other apps' files beside it), off the main thread, the files in view first; a sidecar changed, added or removed changes the picture's stamp, so that picture alone is read again. The facts are kept on disk, and a later launch reads only what changed.
   - The Rating filter in another view reads the ratings of the pictures listed, looked up on disk first; nothing is read while it isn't chosen.
   - A shared sidecar (a RAW's and its JPEG's `IMG_0138.xmp`) is read once to learn which picture it names; what it said is kept while its time and size are the same.
   - A search's walk notes the names of sidecars and pictures as it lists each folder, and reads nothing more for them.
-  - The viewer reads the XMP of the picture it shows, and looks for the other apps' sidecars beside it by name; several items shown together make their pictures at their places' size, with a quarter more, again larger only as a place grows past it (the owner, 2026-12-05: twelve at the screen's size would take twelve screens' worth), a RAW from its embedded JPEG, and nothing ahead of them; a picture kept in its own place as others come and go is not made again.
+  - The viewer reads the XMP of the picture it shows, and looks for the other apps' sidecars beside it by name; several items shown together make their pictures at their places' size, with a quarter more, again larger only as a place grows past it (twelve at the screen's size would take twelve screens' worth), a RAW from its embedded JPEG, and nothing ahead of them; a picture kept in its own place as others come and go is not made again.
   - Focus Peaking marks the picture drawn once, and the part at its own pixels once the place rests; Zoom to Next Face asks Vision once a file, on the first D (or ⇧Z).
-  - Live Text (`docs/plans/live-text.md`, 2026-12-06) analyzes nothing while it is off; on, the picture shown alone once for the turn it shows at (about 0.2 s of VisionKit's work), 150 ms after it is drawn, kept while that picture stays drawn; nothing ahead, nothing over several or in Compare, a picture left before its turn not at all.
+  - Live Text ([records/live-text.md](../records/live-text.md), 2026-12-06) analyzes nothing while it is off; on, the picture shown alone once for the turn it shows at (about 0.2 s of VisionKit's work), 150 ms after it is drawn, kept while that picture stays drawn; nothing ahead, nothing over several or in Compare, a picture left before its turn not at all.

@@ -1,7 +1,7 @@
 # Plan: Browsey on the Mac App Store
 
 What the app needs before it can be submitted, from a review of the code and the build as of 1.7.0 (24 November 2026).
-Not started: the owner's decisions below come first.
+**Status:** not started: the owner's decisions below come first.
 The store page's text is in [app-store-listing.md](../app-store-listing.md).
 
 ## In short
@@ -31,7 +31,7 @@ the App Store build gives up what the sandbox doesn't allow.
    Recommended: ask for it with a reason in the review notes;
    if it is refused, the App Store build drops Empty Trash and offers to open the Trash in Finder.
 5. **Opening disk images**, if `hdiutil` doesn't work in the sandbox: open them with DiskImageMounter as the app already does for an image with a password.
-   Finder may then open a window of the disk, which `docs/decisions` set out to avoid.
+   Finder may then open a window of the disk, which `docs/decisions.md` set out to avoid.
 6. **The same bundle ID for both channels** (`app.browsey.mac`).
    Recommended: yes.
    The two then can't be installed side by side under one name, and the App Store build keeps its settings in its sandbox container, apart from the download's, unless they are moved there (below).

@@ -2,18 +2,14 @@
 
 The few rules that stand over everything else in Browsey: how its decisions are read, how safety is weighed, and how work is done with the owner.
 Read this first.
-The decisions themselves, each with its reason, are in [decisions.md](decisions.md), and only there:
-nothing else in the repository is a decision, however it is worded ("Only this file holds decisions" in [decisions.md](decisions.md));
-how a review is reported is in [process/reviews.md](process/reviews.md).
+How a review is reported is in [process/reviews.md](process/reviews.md).
 
 They hold for anyone, person or agent, who works here.
 
 ## Decisions and safety
 
-- **Only [decisions.md](decisions.md) holds decisions.**
-  What [behavior/](behavior/), [records/](records/), [plans/](plans/), code comments, commit messages and tests say describes or records;
-  it binds nothing, and a change that contradicts it updates it in the same commit, with no question to the owner.
-  Something is a decision only if the entry in decisions.md that covers it can be quoted.
+- **Only [decisions.md](decisions.md) holds decisions** ("Only this file holds decisions" there says how to apply it).
+  Everything else describes or records, and a change that contradicts it updates it in the same commit.
 - **A decision is a default with its reason, not a wall.**
   Each entry says why it was made.
   When the reason doesn't hold in the case at hand, when two entries pull against each other, when following one makes the ordinary case worse, or when what the owner reports goes against it, ask before going on: make an exception here, relax the decision in general, or keep it.
@@ -35,7 +31,7 @@ They hold for anyone, person or agent, who works here.
     guarantee it.
     Most of what protects files here is the second: the original stays and a message says why.
   - What Undo or the Trash brings back is not lost.
-- **A guard against a contrived case, or one where no file is at stake, is built only so far** (the owner, 2026-12-12).
+- **A guard against a contrived case, or one where no file is at stake, is built only so far**.
   It stops being built, and goes into the report as a choice with its cost, when it:
   - adds state, a lock, a queue or a thread;
   - adds a setting, or a question or a step to a common action;
@@ -50,10 +46,9 @@ They hold for anyone, person or agent, who works here.
 - **The system's look comes first.**
   Prefer what macOS gives: its controls, its symbols, Liquid Glass where a surface is brief.
   Where Finder has a command, a key or an order of things, the app follows it unless a decision says otherwise, and what Finder doesn't have sits beside what it is most like.
-  The keys that differ from Finder's are listed in one table ("The keys that differ from Finder's" in [decisions.md](decisions.md)), each with why;
+  The keys and the ways that differ from Finder's are in [decisions.md](decisions.md) ("Where the app differs from Finder"), each with why;
   a new one is added there.
-  What the app keeps of its own (font sizes, row heights, its own clipboard for files) is in [decisions.md](decisions.md), each with why.
-- **Every new setting is asked about: the pane's, or the app's** (the owner, 2026-11-30).
+- **Every new setting is asked about: the pane's, or the app's.**
   Before a setting is built, or an existing one moved, the owner is asked whether it belongs to each pane (kept with the pane, its tab, at quit, taken by a pane opened from it, and by tab views and folder views where they keep such things) or to the app (one value everywhere), with a recommendation and why.
   What a view shows and how (sizes, layouts, captions, hidden or folded files, the viewer's tools) is usually the pane's; how the app behaves and looks everywhere (themes, backgrounds, keys, what a step after a tag key does) usually the app's.
   The answer is written in [behavior/](behavior/) with the setting: it is that setting's scope, not a decision ("What is a decision" in [decisions.md](decisions.md)).
@@ -63,6 +58,10 @@ They hold for anyone, person or agent, who works here.
 - **A shortcut hides a problem; a simple answer isn't one.**
   A wait to get past a race, a special case for one folder or one test, a test loosened to pass: those are shortcuts, and aren't taken.
   The simplest code that does what was asked is the one to write.
+- **A comment says what the code can't.**
+  Why the code is so, what must stay true, and what breaks if it changes, in the present tense.
+  History, measurements and who asked go in the commit message or `records/`, at most a one-line pointer.
+  No comment restates a name or a signature; a parameter list that needs a paragraph wants a type.
 
 ## Working with the owner
 
@@ -71,7 +70,7 @@ They hold for anyone, person or agent, who works here.
   When what was asked leaves something out that looks as if it belonged, say which things stay untouched, and ask.
 - **The owner is asked only what is the owner's to say.**
   A choice of how the app behaves, a decision to change, a cost to accept. What can be found out or tried is found out or tried: a change that needs trying in the app is tried by whoever made it (see [tools/capture/README.md](../tools/capture/README.md)), and the report says what was checked and how, not what the owner might try.
-- **When in doubt, the owner is asked** (the owner, 2026-12-12).
+- **When in doubt, the owner is asked.**
   Doubt about whether a case is real or contrived, whether a cost to the ordinary case is worth paying, or whether something is the owner's to say is asked about, not settled alone;
   what can be found out or tried is found out or tried first.
   The question stands on its own:

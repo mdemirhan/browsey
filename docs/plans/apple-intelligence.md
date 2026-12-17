@@ -1,6 +1,6 @@
 # Apple Intelligence, on this Mac only: set aside
 
-Set aside by the owner (2026-11-24), to be taken up again after [search-conditions.md](../records/search-conditions.md).
+**Status:** set aside by the owner (2026-11-24), to be taken up again after [search-conditions.md](../records/search-conditions.md).
 What was planned, what was built and where it is, and what was learned, so a later start doesn't begin from nothing.
 
 ## Where the work is
@@ -30,7 +30,7 @@ The model macOS runs on the Mac (Foundation Models, macOS 26 and later), never A
 Nothing read before it is asked for.
 What the model says is shown before it acts.
 Its answer is a structure the app defines (`@Generable`), never free text.
-One switch in Settings → General, no right-click menu items (the owner, 2026-11-24).
+One switch in Settings → General, no right-click menu items.
 
 1. **Search by description.**
    A fourth Match As, Description: a sentence read on Return into chips, and a line saying what couldn't be searched.
@@ -71,7 +71,7 @@ The owner's own tries found gaps the 32 sentences didn't: "all file names contai
 "documents newer than 2 days old" and "files older than 2 hours" (comparisons, and hours);
 "pictures larger than 1024px" (pixels, read as bytes).
 Each was fixed in the parser, and each showed that a fixed grammar posing as English always has another gap.
-That is why a parser-only Description mode was dropped (the owner, 2026-11-24): without a model there to catch what it misses, it promises English and gives a grammar.
+That is why a parser-only Description mode was dropped: without a model there to catch what it misses, it promises English and gives a grammar.
 The parser stays useful as the first step in front of a model.
 Rules it came to: a phrase the parser can't read but that holds a number or a unit ("1024 dpi") is said to be not understood, never guessed at;
 a bare word is a name's word;

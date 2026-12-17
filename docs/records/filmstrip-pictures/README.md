@@ -7,13 +7,15 @@ numbers showed a gain, and then, away, left the rule the decision was made on: s
 strip's fill time on RAWs at 160 points, first visit and return, with no frame regression. What was decided, on their
 behalf, is at the end.
 
-Here: [previews-pipeline.diff](previews-pipeline.diff), the change built and tested for the other way (not applied;
-its comments name the owner as deciding, which is to be rewritten if it ever is);
-[measure-test.diff](measure-test.diff), the test that took the fill times (not in the suite; its `qlscreen` source was added for "Past 128 points"); [scripts/](scripts/),
-what ran them (`measure2.sh`, `qlnextday.sh`, `frames.sh` with its scenarios and the two shorter runs of ←, `quiet.sh` and `lib.sh` for the quiet
-waits and the test lock); [fill-times.jsonl](fill-times.jsonl) and
-[quick-look-next-day.jsonl](quick-look-next-day.jsonl), every run kept; [frames/](frames/), each frame run's report and
-the app's log of its main thread's blocks.
+Here: [measure-test.diff](measure-test.diff), the test that took the fill times (not in the suite; its `qlscreen`
+source was added for "Past 128 points").
+The rest is in git history at commit 38f234de (`git show 38f234de:docs/records/filmstrip-pictures/<file>`):
+`previews-pipeline.diff`, the change built and tested for the other way (not applied; its comments name the owner as
+deciding, which is to be rewritten if it ever is); `scripts/`, what ran the measurements (`measure2.sh`,
+`qlnextday.sh`, `measure-screen.sh`, `clone.sh`, `frames.sh` with its scenarios and the two shorter runs of ←,
+`quiet.sh` and `lib.sh` for the quiet waits and the test lock); `fill-times.jsonl`, `quick-look-next-day.jsonl` and
+`screen-pixels.jsonl`, every run kept; `frames/`, each frame run's report and the app's log of its main thread's blocks.
+The numbers below are what they hold.
 
 ## What was measured, and how
 
@@ -42,7 +44,7 @@ the app's log of its main thread's blocks.
   scrolled 3,000 points over 1.5 s away from the file shown, back, and away again (`scroll` with `"view": "filmstrip"`,
   each frame timed), then 2 s later → held for 60 steps at 33 ms and 3 s after that ← for 60 (`hold`, every frame
   timed); two runs of each build at 64 and 160 points (`scripts/strip-64.json`, `strip-160.json`; each run's report and
-  the app's log of its main thread's blocks in [frames/](frames/)).
+  the app's log of its main thread's blocks in `frames/`).
 - **A quiet Mac**: each run waited until, for 15 s, the other processes took under a core on average and never three,
   with no build, test or app of another session running; it ran behind the test lock, its others' CPU sampled every
   second, and was run again where another build or test showed up meanwhile (other processes averaged 0.1 to 0.8 of a
@@ -149,7 +151,7 @@ were made. Asked whether Quick Look could simply be asked for the screen's pixel
 in steps of 64 (320 for 129 to 160 points), against 256, at 160 points. The same Mac, method, quiet waits and test
 lock as above; `scripts/measure-screen.sh` (2,000 RAWs: three first visits with a return and a relaunch, two with
 Quick Look the next day; `STRIP_COUNTS="500 1000"`: two of each with a relaunch, one the next day at 500), with
-`clone.sh` given a count; every run kept in [screen-pixels.jsonl](screen-pixels.jsonl).
+`clone.sh` given a count; every run kept in `screen-pixels.jsonl`.
 
 | 2,000 RAWs, 160 pt | First visit: screen / range / next / rest | Return: range / next | Relaunch: range / next | The next day: range / next |
 |---|---|---|---|---|
@@ -176,7 +178,7 @@ first visit, the cache's own doing.
   drawn as before.
 
 **Decided (the owner, 2026-12-08)**: neither. The strip stops at 128 points, where the Icons view's 256 pixels are
-already the screen's, and its pictures stay as they are ([views.md](../../behavior/views.md), "Up to 128 points, for
+already the screen's, and its pictures stay as they are ([views/viewer.md](../../behavior/views/viewer.md#up-to-128-points-for-now), "Up to 128 points, for
 now"). A larger strip is to be looked into and measured with care first; this record is where to start: Quick Look at
 the screen's pixels costs a large shoot's returns, and the Previews pipeline (above) its late frame, its memory a
 picture at its own steps (512 pixels for a 320-pixel place) and a step of the strip's size it doesn't have.

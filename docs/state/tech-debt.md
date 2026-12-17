@@ -6,6 +6,29 @@ Not to be done without a plan of its own;
 what may simply be taken up when a fix touches it says so.
 Open faults are in [known-issues.md](known-issues.md).
 
+## The code's shape
+
+Measured on 2026-12-16; the work for each is planned in [plans/maintainability.md](../plans/maintainability.md).
+
+- **Three controllers are too large to change safely, and their splits are planned.**
+  - `ContentPaneController.swift` is about 4,900 lines in one file, with `show` 324 lines long (Phase 3).
+  - `TextViewerController.swift` is about 3,800 lines, and about 2,700 more lines of Viewer code are in `MainWindowController+Viewer*.swift` (Phase 4).
+  - `MainWindowController` is about 12,000 lines across 28 files, whose extensions share its state, so they are not seams (Phase 5).
+- **The path type is half adopted.**
+  `DiskPath` is used widely, but about 2,229 `String` path declarations remain, 491 of them in Operations ([plans/one-path-type.md](../plans/one-path-type.md), Phase 6).
+  Two faults come with it:
+  9 loose `pathsMatchIgnoringEncoding` matches, which can take an accent twin for the same item;
+  6 name helpers that split a path by `Character` (`ProgressCardText.leafName`, `InfoPanelModel.parentPath`, `DiskImageNames.lastComponent`, `ApplicationPaths.basename` and `dirname`, `ExplorerTabs.parentDirectoryPath`), wrong for a name that starts with a combining mark.
+- **Six timer abstractions, and ten hand-written test clocks.**
+  One each in Foundation, FileSystem, Operations and AppKit, and more;
+  the test clocks (`VirtualTimers`, `ManualTimers`, `StepTimers` and seven others, made in 79 test files) are to become one `TestTimers` in `BrowseyTestSupport` (Phase 2).
+- **`JSString` and `NodePath` are named after the port they came from.**
+  Phase 6 replaces `JSString.equals` (83 uses) with `DiskPath ==` where it compares paths.
+- **Thread safety by an `NSLock` beside a `nonisolated(unsafe) static var`.**
+  The core modules (Foundation, FileSystem, Operations) have 43 `@unchecked Sendable` and 17 `nonisolated(unsafe)`.
+  A file moves to `Mutex` when a change touches it.
+- **Three files of BrowseyFileSystem draw**: `SystemPickers`, `FileDrag` and `LinkBadge` import AppKit, though the module reads the disk and windows belong to BrowseyAppKit.
+
 ## AppKit in place of the app's own
 
 - **The sidebar as a real source-list outline** (about 1,000 lines): a redesign with every sidebar interaction test redone.
@@ -58,9 +81,39 @@ Open faults are in [known-issues.md](known-issues.md).
   `columnsChanged` makes items before the view goes back where it was, which take their requests back as they leave.
   Take one up when a change touches it.
 
+## Faults found in the code that people don't see
+
+- **A tab added unread with the Info panel open asks for its item.**
+  Merge All Windows and the tabs brought back at launch wait unread until they are shown;
+  with the Info panel open, each still asks the disk for its folder's details as it is added.
+- **A state file that can't be written as JSON** logs the failure again at every later save (`AppStateStore`).
+- **Each key press in the sidebar builds the tree's rows again** (`SidebarModel.keyContext`).
+- **In the code**: `Metrics` has members only its tests read;
+  `WriteOperationOutcome`/`WriteOperationProgress` might give way to `WriteOperationEvent`;
+  `SidebarIcons.symbol` and `drawFavorite` repeat `SymbolGlyph`, but draw a translucent color differently.
+
+- **Folder sizes: small faults left when reuse was built** ([records/folder-sizes.md](../records/folder-sizes.md), "Left open").
+  A folder corrected by a measurement again holds sizes of two measurements, so measuring the same folder inside a second time forgets the folders above rather than correcting them;
+  a reused size's `partial` marks stay above it until a size is asked for (nothing shows `partial` yet);
+  two jobs, two full walks, for one folder when a window starts it from within a promoted walk's end;
+  tagging a "._" disk's own top folder checks `/Volumes`, and a tag on a link to an item on such a disk checks the link's folder;
+  `FolderSizeJobs.stopAll` leaves a preempted active job queued.
+  Take one up when a change touches it.
+- **A tab dragged onto another window's tab bar leaves the tab it covers measuring** until switched to (`replaceTabs` doesn't send the covered tab to the back);
+  a walk in a back tab gives way to the front one, so it costs a walk, not a wait.
+- **A window view's window is kept alive after it closes** by its `readyToShow` closure, and `forgetsSecondPane` isn't in the keys' order ([records/window-view-own-tabs.md](../records/window-view-own-tabs.md)).
+- **The file operations review's low findings left in the code** ([records/file-operations-review.md](../records/file-operations-review.md)):
+  a hidden staging name is budgeted in UTF-8 bytes, so a name of letters that decompose into more UTF-16 units than they take bytes can pass HFS+'s limit, which counts decomposed units (L9);
+  an unreadable journal is set aside as `.unreadable-<ms>` without a word to anyone (L10);
+  Replace Text recomposes the untouched part of a name, which byte-comparing tools see (`BatchRename.replaceText` works on the NFC form, L14);
+  inline rename drops a change that is only the accent's encoding, as `InlineRenameRules.decide` compares with `==` (L15);
+  a staging folder is made before its journal entry, so a crash between leaves an empty hidden folder (`reserveStagingFolder` then `journal.add`, L17).
+- **Opening any text file in the Viewer logs "This NSLayoutConstraint is being configured with a constant that exceeds internal limits"** (seen 2026-12-12, and before that day's changes);
+  harmless so far, its source not found.
+
 ## Appearance
 
-- **Increase Contrast for the app's own colors** (the owner, 2026-12-07: later, not declined).
+- **Increase Contrast for the app's own colors** (later, not declined).
   System controls and colors follow it already; the app's own palette (borders, secondary text, the surfaces it draws itself) is chosen by light or dark alone (`WindowMetrics.appearance(of:)`), so with Increase Contrast on they keep their usual contrast.
   Reduce Transparency needs nothing: the glass and the materials are the system's, which it makes opaque.
 
@@ -72,41 +125,29 @@ Open faults are in [known-issues.md](known-issues.md).
 - **Test folder and suite names that no longer match their contents, and duplicate tests of the same behavior.**
 - **32 fixed sleeps right before a check** (enforced by `scripts/lib/test-sleeps.sh` and `scripts/lib/test-sleeps-allowed.txt` across 25 test files so the count can only go down; counted as a standalone `Task.sleep`, `Thread.sleep`, or `usleep` whose next non-blank, non-comment line is `#expect`).
   What remains are genuine wall-clock, OS-daemon, real-window GUI, or external-process waits (`ThreadTimeBudgetTests`, `BlockingWorkTests`, `StoppableCopyTests`, `HdiutilProcessTests`, `NativeFolderSizeTests`, `DecodeGateTests`, `ToolbarStateGUITests`, `OpenKeyRepeatTests`, `FolderWatchPauseGUITests`, `NativeWindowsTests`, `TextViewerPreviewsWindowTests`, `SystemMenuTests`, and small single-sleep negative checks).
+- **Tests the saved views' plan listed that were never written** ([records/tab-and-window-views.md](../records/tab-and-window-views.md), "Not done").
+  A fuzz test of random steps (a tab view applied, folders gone to and back, search, Refresh, a folder view saved or removed, Duplicate Pane), each checking that every setting shown has the one source `PaneViewResolution` gives;
+  tests of real windows for the Tab View and Window View sheets (their height with each view, 1 and 25 tabs), the Views window's panes, and ⌥⌘1 and ⌃⌘1 pressed;
+  windowless tests of a held tab beeping, the gone-folder notice, and Back after a tab view's folders in two panes.
 - **The goldens that depend on the machine** (`kind-strings.json`, `folder-size-trees.json`, `search-sort.json`);
   **tests that depend on installed apps, the system appearance or the keyboard layout.**
   A larger piece of work with little payoff per test.
 - **The size of the screenshots in `docs/screenshots`** (about 8 MB).
+- **One menu test may depend on the tests before it** (`TemplatesInWindowTests.saveAsTemplateRunsWhereverItsItemIsOn` behaves the same way): `CommandRoutesTests`' check that the menu reads the window it is asked about was seen to fail when all of BrowseyAppKitTests ran in one process (the menu falls back to the window in front).
+  `scripts/ci.sh` runs it in its own group, where it passes;
+  it hasn't been tried in one process since the tests were regrouped.
+
+## Speed left unmeasured
+
+- **`scripts/frame-times.sh` doesn't measure the smallest sizes.**
+  It scrolls each view at its default size and its largest;
+  the smallest (32 pt icons, 160 pt columns) in a window as large as the screen, where scrolling stutters most, is what [process/code.md](../process/code.md) ("Speed is measured on demand, in the worst cases") asks of it, and is left from phase 3 of [records/performance.md](../records/performance.md).
+  Until then `scripts/stalls.sh` covers those sizes for opening, going back in and filtering, not frame by frame.
+- **What reading XMP costs on a network share, and while another app rewrites a sidecar, was never timed.**
+  The culling work measured folders with sidecars on the startup disk only ([records/photo-culling-speed.md](../records/photo-culling-speed.md), "Not measured").
+- **One face-quality request took 465 ms once** (`VNDetectFaceCaptureQualityRequest`, a 24 MP JPEG with many faces), against 2 to 5 ms every other time;
+  nothing says it was looked into ([records/viewer-focus-and-scores.md](../records/viewer-focus-and-scores.md)).
 
 ## Optimizations weighed and not made
 
-Each was measured or weighed, and left as it is for the reason beside it.
-Looked at again only when the reason stops holding.
-
-- **The owner of a search (`owner:`) is asked on the main thread as the search is read.**
-  Asked in the background, a name not answered yet would have to be taken as a user, and Return would search for it instead of saying it can't be read;
-  only a Mac joined to a company's directory waits for it, once a name.
-- **The state store's write lock.**
-  `AppStateStore` already separates its outer `writeLock` (disk writes) from its inner `lock` (in-memory state), so reads never wait on disk writes; `FileWriteJournal` still holds its lock across `writeFile`, left as is unless `scripts/stalls.sh` shows the main thread waiting on it.
-- **A click on a folded row's trail in the folder tree looks once on the disk, as it is pressed**, for the folder it opens, and for its parent when that folder is gone.
-  The selection lands with the click, and the folder opened next is read on the same disk at once anyway, so a disk that doesn't answer holds the window there whatever this look does.
-- **A paste looks at the destination for every item, inside a folder that has no conflict too.**
-  Skipping the look inside a folder copied whole, where nothing can be in the way, was measured at 50 to 60 ms saved for 100,000 files on APFS, against a change to the code that decides what conflicts.
-  Looked at again only if a measurement on an SMB share shows a real slowdown.
-- **Undo looks for what it must ask twice, as it starts and again just before it acts.**
-  The second look is what refuses to number a name taken in between;
-  skipping it when the first found nothing would turn an Undo refused whole into one done in part, for a speed not measured.
-- **Convert Images converts four pictures at once (two for AVIF).**
-  Eight at once, measured on an idle Mac with eight 45 MP photos, took half the time of four for JPEG (0.48 s against 0.95 s, about the same memory) and gained nothing for HEIC (0.77 s against 0.70 s, 260 MB more).
-- **A shared sidecar's intent on the clipboard is settled from the pane that shows its folder.**
-  Keeping each sidecar's pictures on the clipboard would settle it there too, at the cost of a field on every item kept and saved.
-- **A picture in the previews' disk cache waits its turn among those made four at once, as one made anew does.**
-  A lane of their own would show the kept half of a folder part kept in about 20 ms rather than 0.05 to 1 s (measured on 24 MP JPEGs, HEICs and PNGs), but the screen would be whole no sooner, and the lane would have to keep everything the queue does (stopping, reading ahead, aliases, a file changed since).
-- **The Viewer's first Space isn't made ahead.**
-  Making it ahead was tried and taken out: less machinery for the first Space's 130 ms.
-- **The Viewer makes only the file shown whole, not the next one ahead.**
-  Making the next whole too (the two next from 32 GB) rendered each RAW again as it became the next (0.2 to 0.65 s, 1 to 3.4 GB at its peak, holding the one turn RAWs are rendered in), for a step zoomed in that lands sharp rather than sharp about 0.3 s later.
-- **Markdown's Source or Preview is kept by the pane only**, not by a folder's view or a tab view: the pane already remembers it, and the options sheets would grow for a case that may not come up (a code folder opening HTML and JSON as source while a notes folder opens Markdown as its Preview).
-- **A spreadsheet's sheet isn't loaded again as it opens**, which made every spreadsheet load twice, and ⌘C over a spreadsheet with nothing selected copies the file rather than nothing.
-- **The filmstrip's pictures are Quick Look's at every size**: ImageIO, measured on 2,000 RAWs of 50 MP at 160 points, was no clear gain in the strip's fill time, with a late frame in each scroll and four times the memory a picture.
-  A strip larger than 128 points is to be measured with care first.
-  Both are in [records/filmstrip-pictures/README.md](../records/filmstrip-pictures/README.md).
+Each measured or weighed and left, with its reason: [records/optimizations-not-made.md](../records/optimizations-not-made.md).

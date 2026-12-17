@@ -71,57 +71,40 @@ the recommendation says what to do about it now, so the owner can answer each wi
 
 Another model follows what it is told on the run more than what a page says, so what matters goes into each run.
 
-- **How to report comes from the review scripts, on every run** (`scripts/lib/review-rules.md`, after their lines on
-  how to work and before the brief; a review resumed is reminded of it in a line).
-  It asks for a way someone meets each finding, step by step, or else a line under "Couldn't be made concrete";
-  a case that needs several unusual things together placed with the owner's choices rather than the blockers, with
-  what guarding against it would add;
-  "blocker" kept for the six above, with how likely and how bad marked apart;
-  how each finding was checked;
-  the callers and overrides of what changed looked at;
-  every blocker and five or so other findings in full, the rest a line each that still names where, the level and what goes wrong;
-  and what was found right.
+- **How to report comes with every run**: the review scripts add `scripts/lib/review-rules.md` after their lines on how to work and before the brief, and a Claude reviewer's prompt includes it.
   `--print-prompt` prints what a script would send, without running a model.
-- **The brief carries what is the change's own**: what to review, the plan, the parts at risk, what the owner has
-  decided in the owner's words (taken as settled, unless the reviewer sees a cost the owner may not have known),
-  and the subclasses, overrides and callers of what changed, found by whoever writes the brief, as a reviewer
-  reading a part may not see who else calls it.
+- **The brief carries what is the change's own**: what to review, the plan, the parts at risk, what the owner has decided in the owner's words (taken as settled, unless the reviewer sees a cost the owner may not have known), and the subclasses, overrides and callers of what changed, found by whoever writes the brief, as a reviewer reading a part may not see who else calls it.
+  Put what the brief needs in its text rather than naming a file elsewhere on the Mac: Gemini reads a copy of the repository, and its commands can't reach outside it.
+- **What a reviewer reports is checked against the code and this page's bar before anything is fixed**: it is a reader, not a judge.
 
-What each reads best (the owner, 2026-12-13): ChatGPT's Astra a design or an algorithm, where a contrived case costs
-least to weigh; Gemini's Neon the code, where faults between parts are found.
-Astra leans to the contrived (a race needing timing no one meets, raised again round after round), and Neon to
-calling a finding graver than it is and to reading a design's words more than its intent: both are why each finding
-is checked against the code before anything is fixed (changes.md).
+Neon reviews every stage unless `/change` names another ([changes.md](changes.md)); for choosing another, Gemini's Neon reads best what breaks between parts of the code (two parts each right alone and wrong together), and ChatGPT's Astra a design or an algorithm (a layout done twice, an offset that isn't the one thought).
+Astra leans to the contrived (a race needing timing no one meets, raised again round after round), and Neon to calling a finding graver than it is and to reading a design's words more than its intent: both are why each finding is checked against the code before anything is fixed ([reviewed-changes.md](reviewed-changes.md)).
+
+A review asked of a session reads the code: it builds and runs tests only when asked, and marks its findings "read only".
 
 ## Reviews by other models
 
-A review by Gemini runs through `scripts/gemini-review.sh --brief <file> --out <file>`, which reviews the branch's changes since it left `main`, committed or not, and writes the report to `--out`.
-The brief says what to look at, and the script adds how to report ("What a reviewer is told").
-It takes 5 to 15 minutes, so an agent runs it in the background.
-Gemini works in a copy of the checkout made for the run (a clone at the branch's commit with the uncommitted changes and new files copied in, deleted when it ends), with every tool agy gives it: it searches with `rg` and `git grep`, and reads git's view with `git diff`, `git log`, `git show` and `git blame`.
-Whatever it writes stays in the copy, and its commands can't write outside it; building and running tests are refused, as one test run at a time is allowed on this Mac and a review needs neither.
-Put what the brief needs in its text rather than naming a file elsewhere on the Mac (a list of findings in a scratch folder): the copy holds the repository only, and its commands can't reach outside it.
-A tool agy would ask about first ends a headless run on the spot, with no report and its status still SUCCESS: the script allows beforehand what a review needs (reading the copy's `.git`, which agy guards as a sensitive path), and a run that wrote no report says so with agy's reason, from `<out>.log`.
-What it does shows as it goes, a line a step, in `<out>.progress` (each file read, search or command, each one refused or failed marked so with why, then how the run ended): an agent watches that file rather than waiting on the report, so a run that stalls or goes astray is seen early. Every event agy sent is in `<out>.events.jsonl`.
-The run's conversation id is in both and in the script's last line: `scripts/gemini-review.sh --resume <conversation> --brief <file> --out <file>`, with the same `--base` as the run it follows, asks about the report afterwards, or hands it other reviewers' findings to weigh, in the same conversation and a new copy with the same tools. (`agy --conversation <id> --mode plan` by hand can't run a command, and a headless run that tries one ends with no answer.)
-It runs the newest Gemini Neon in `agy models`, at the effort `--effort` gives (high by default), falling back to Gemini 4 Neon when the list holds none; `--model` names another model outright, and `--base` another commit to review from.
-Don't call `agy` by hand: the script's header says why each of its flags is what it is, and a headless run in the checkout itself would write files and run commands there on its own.
-What Gemini reports is checked against the code and this page's bar before anything is fixed: it is a reader, not a judge.
+Each runs through its script, never `agy` or `codex` by hand: the script's usage says why each flag is what it is, which model and effort it picks, and what it writes.
 
-A review by ChatGPT runs through `scripts/codex-review.sh --brief <file> --out <file>`, with the same brief, the same `--base`, and the same report to `--out`; it takes 2 to 15 minutes, so an agent runs it in the background too.
-Codex reviews the checkout itself, in its read-only sandbox: every command it likes runs, and macOS refuses every write, a build included, so no copy is made. Leave the checkout unedited while it runs.
-It runs the newest GPT Astra in `codex debug models` at high effort by default, falling back to GPT 6.3 Astra when the list holds none (`--model`, `--effort` for others), without the user's Codex settings, plugins or subagents.
-What it does shows a line a step in `<out>.progress`, every event in `<out>.events.jsonl`, and the thread's id in the script's last line.
-`scripts/codex-review.sh --resume <thread> --brief <file> --out <file>` asks about the report, or hands it other reviewers' findings to weigh, in the same thread and the same sandbox, without the code being read again.
-The script's header says why each flag is what it is; don't call `codex` by hand.
-Neither script is handed a diff: each model reads what it needs with its own tools, from the base it is given.
-Each names the model it ran, and why that one, in the first line of `<out>.progress` and in its last line (`scripts/lib/review-models.sh`).
+```bash
+scripts/gemini-review.sh --brief <file> --out <file> [--base <commit>] [--model <model>] [--effort <level>]
+scripts/gemini-review.sh --resume <conversation> --brief <file> --out <file>
+scripts/codex-review.sh --brief <file> --out <file> [--base <commit>] [--model <model>] [--effort <level>]
+scripts/codex-review.sh --resume <thread> --brief <file> --out <file>
+```
+
+- Each reviews the branch's changes since it left `main` (or `--base`), committed or not, reads what it needs with its own tools, and writes its report to `--out`.
+- Each takes 2 to 15 minutes, so an agent runs it in the background and watches `<out>.progress`, a line a step, rather than waiting on the report: a run that stalls or goes astray is seen early.
+- `--resume`, with the conversation or thread id from the script's last line (and, for Gemini, the same `--base`), asks about the report or hands it other reviewers' findings to weigh.
+- The model it ran, and why that one, is the first line of `<out>.progress` and its last line, for the report to name.
+- Gemini reads a copy of the checkout, so the checkout goes on being worked in.
+  Codex reads the checkout itself, in a sandbox that refuses every write: leave the checkout unedited while it runs.
 
 ## Reviews by Claude models
 
 A review by Claude Opus or Claude Fable runs as an agent of the session, with no script: the `Agent` tool with `model` `opus` or `fable`, and `effort` high for Opus and medium for Fable unless `/change` named another (`opus-xhigh`, `fable-high`).
 Its prompt is the brief, then `scripts/lib/review-rules.md` as it stands, then the commit to review from (where the branch left `main`, or the `--base` a later round gets): it reads the change with `git diff`, `rg` and the files themselves, as the scripts' models do, and is handed no diff.
-It works in a worktree of its own (the `Agent` tool's `isolation: "worktree"`), so the checkout goes on being worked in while it reads (changes.md, "The code reviews and the QA agent run side by side").
+It works in a worktree of its own (the `Agent` tool's `isolation: "worktree"`), so the checkout goes on being worked in while it reads ([reviewed-changes.md](reviewed-changes.md), "Reviews").
 Such a worktree can start at an older commit, so the agent is told to begin with `git checkout --detach <commit>`, the change's last commit, and to write nothing, build nothing and run no tests there.
 What isn't committed isn't in its worktree: the change is committed before the review.
 Its report is its last message; whoever started it keeps it as a script's `--out` would be kept, and asks about it, or hands it other reviewers' findings to weigh, by a message to the same agent rather than a new one.

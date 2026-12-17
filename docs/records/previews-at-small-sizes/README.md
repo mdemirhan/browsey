@@ -104,7 +104,7 @@ In short:
 No name in this folder holds an `i`, so the filter keys empty the view there: they measure nothing of the views and are left out.
 Its flicks reach the end of the folder within a few frames at the small sizes, which is why they show few late frames. The 1000-files folder's flick in Rows 64 does the same.
 
-[stalls.json](stalls.json) holds every number of every case.
+Every number of every case (`stalls.json`, and `stalls-2026-12-13.json` before it) is in git history at commit 38f234de.
 
 ## What the numbers say
 

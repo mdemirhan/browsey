@@ -4,55 +4,40 @@ A native macOS file browser and professional photo viewer in Swift and AppKit. I
 
 ## Read first
 
-- `docs/principles.md`: the few rules over everything else. A decision is a default to ask about, not a wall; safety is weighed against what it costs the ordinary case; do what was asked; ask the owner only what is the owner's to say.
-- `docs/decisions.md`: the owner's decisions, each with its reason. **Only this file holds decisions.** Everything else (`docs/behavior/`, `docs/records/`, `docs/plans/`, code comments, commit messages, tests) describes or records, however it is worded, and binds nothing: a change that contradicts it updates it in the same commit, without asking. A change that goes against an entry in `docs/decisions.md` waits for the owner's yes. Something is a decision only if you can quote the entry there that covers it. Never add, change or remove an entry without the owner's yes to its exact words; "What is a decision" there says what qualifies, and most of what the owner says while work is under way doesn't.
+- `docs/principles.md`: the few rules over everything else.
+- `docs/decisions.md`: the owner's decisions, each with its reason. **Only this file holds decisions**; everything else describes or records, and binds nothing. A change that goes against an entry waits for the owner's yes, and no entry is added, changed or removed without the owner's yes to its exact words.
 - `docs/behavior/`: how the app works today, by area. Read the part that covers what is being changed before changing it, and keep it true.
-- `docs/process/commands.md`: what a new command needs so it is in the menus, the command palette, Help and Settings → Shortcuts. Follow it for every command added.
-- `docs/process/releases.md`: how a release is made, from `/release` to What's New. Follow it for every release.
-- `docs/process/changes.md`: how a change is made, from `/change` to landing: what its size and risk call for, the checks, the reviews, when it lands, the report, and what `/away` changes. Follow it for `/change` and `/away`.
-- `docs/process/reviews.md`: how a review's findings are reported (blocker or not, and why what was left was left). Give it to any reviewer started for one. A review by Gemini runs through `scripts/gemini-review.sh`, and one by ChatGPT through `scripts/codex-review.sh` ("Reviews by other models"), never `agy` or `codex` by hand; one by Claude Opus or Fable is an agent of the session, with no script ("Reviews by Claude models").
-- Open issues are in `docs/state/known-issues.md` and `docs/state/battery.md`, engineering work left for later in `docs/state/tech-debt.md`; what was learned finding a stalled test run or a permission question is in `docs/process/debugging.md`. `docs/README.md` says what is where.
+- `docs/process/changes.md`: how a change is made, from `/change` to landing, and what `/away` changes.
+- `docs/process/code.md`: the rules for code, tests, commits and docs.
+- `docs/process/commands.md`: what a new command needs. Follow it for every command added.
+- `docs/process/releases.md`: how a release is made. Follow it for every release.
+
+When the task needs them: `docs/process/reviews.md` (give it to any reviewer), `docs/process/debugging.md` (a stalled or failing test run, a permission question), `docs/state/` (known issues, battery, tech debt). `docs/README.md` says what is where.
+
+## Before your first command
+
+- Work in a worktree of its own (`.claude/worktrees/<name>`, branch `claude/<name>`), never in the main checkout. Nothing is committed to `main` until the owner says so (`/change` says so unless given `no-land`), and nothing is pushed unless the owner asks (`docs/process/changes.md`, "Landing").
+- A request to delete worktrees or branches covers the ones this session made, however it is worded: others may be another session's work. List them and ask.
+- One test run at a time on this Mac: a `swift test` goes behind the shared lock (`scripts/with-test-lock.sh swift test --filter …`), never bare. Say so in the brief of any agent that may run tests (`docs/process/code.md`, "Testing"). A session that runs agents side by side keeps `scripts/test-lock-watch.sh` going (`docs/process/debugging.md`).
+- An agent never `open`s the app or takes the front: the owner opens it, and a hand check is a scenario in the background (`tools/capture/README.md`).
+- No agent makes tens of thousands of folders or files: a few thousand at most, in the session's scratch folder outside the home folder, deleted at the end. Say so in the brief of every agent that runs checks (`docs/process/changes.md`, "Checking").
+- Goldens are kept by hand, never regenerated from the code's output (`Tests/Golden/README.md`).
+- Before a `scripts/ci.sh` run: `scripts/lint.sh` and `swift build --build-tests` (`docs/process/code.md`, "Testing").
+- A run that stalls or fails now and then is looked into, not run again (`docs/process/debugging.md`).
+- A review by Gemini runs through `scripts/gemini-review.sh`, and one by ChatGPT through `scripts/codex-review.sh`, never `agy` or `codex` by hand (`docs/process/reviews.md`).
+- A comment says what the code can't, on the app's own terms (`docs/principles.md`; `docs/process/code.md`, "Writing code").
+- A commit message is a short subject (about 72 characters at most) saying what is now true, a blank line, then the detail in the body (`docs/process/code.md`, "Commits").
+- For a long doc, list its headings first (`grep -n '^#' <file>`), then read only its part with an offset.
 
 ## Commands
 
-- Check changes: `scripts/ci.sh --scope <filter>`, `scripts/ci.sh --affected` for the test suites the changed files can reach (`scripts/lib/affected-tests.sh`), or `scripts/ci.sh` for everything (the app and the tests built with zero warnings, the tests, format lint). Every run also fails on a new path read back from a file URL in `Sources/` (`url-paths`: `scripts/lib/path-readbacks.sh`, today's in `scripts/lib/url-path-readbacks.txt`), on a direct `URL(fileURLWithPath:)` or `URL(filePath:)` call in `Sources/` (`url-constructors`: `scripts/lib/path-readbacks.sh`), on a read of the key window anywhere but `KeyboardFocus`, as an open menu's own window is the key one while it is open (`key-window`: `scripts/lib/key-window-reads.sh`, the reads allowed, each with its reason, in `scripts/lib/key-window-reads-allowed.txt`), on a new fixed sleep directly before `#expect` in `Tests/` (`test-sleeps`: `scripts/lib/test-sleeps.sh`, per-file caps in `scripts/lib/test-sleeps-allowed.txt`), and on the app's old name, File Trail, anywhere but its history (`old-name`: `scripts/lib/old-name.sh`, the lines allowed in `scripts/lib/old-name-allowed.txt`). `--full` also builds from clean and builds the release app, as `scripts/release.sh` does. Logs are in `build/logs/`. Its test processes play no alert sounds (`tools/silent-alerts`); `BROWSEY_ALERTS_LOG=<file>` lists each one with where it came from.
-- Before a `scripts/ci.sh` run, scoped or full (not after every change): `scripts/lint.sh` (the format lint of the Swift files changed since `main`, committed or not, in seconds; `--fix` formats them first, `--base HEAD` only what isn't committed) and `swift build --build-tests` (warnings fail a run too). A full `scripts/ci.sh` is never the way to find a format slip.
-- Tests that drive real windows: `BROWSEY_GUI_TESTS=1 scripts/with-test-lock.sh swift test --no-parallel --filter GUITests` runs all of them, one at a time, as they share the screen (every such suite's name ends in `GUITests`). `scripts/release.sh` runs them.
-- Large-file tests: set `BROWSEY_LARGE_FILE_TESTS=1`. A release runs them.
-- Release-only tests (the test helpers' own tests, the 150,000-file paste, the file-limit walk, a second launch, the accent parity runs on disk images and in most kinds of accented folder, what the system calls an accented name): set `BROWSEY_RELEASE_TESTS=1`. A release runs them, and the fuzz tests at more cases from a seed of the day: `UNDO_FUZZ_CASES`/`UNDO_FUZZ_SEED` and `BATCH_RENAME_FUZZ_CASES`/`BATCH_RENAME_FUZZ_SEED` run a seed again.
-- `--affected` while working; a full `scripts/ci.sh` before a branch lands, as it finds what the suites chosen missed (`docs/process/code.md`).
-- One test run at a time on this Mac: several at once stall each other. `scripts/ci.sh`'s tests wait for any other run themselves (its build and lints don't wait, and give way to the other run), from every checkout and worktree of the repository and every session, by a lock in the shared git folder (`scripts/lib/test-lock.sh`), and the run says whose run they wait for. `--no-lock` runs at once beside the others, only for an exception: a run that holds the lock and can't be stopped, or the owner asking for it; the lock ends with the process that holds it, so a run that crashed never leaves it held. A `swift test` of your own goes behind the same lock: `scripts/with-test-lock.sh swift test --filter …`, never bare, and never behind a lock of your own in a scratch folder, which keeps out no one else's run. Agents side by side keep their runs scoped and leave the one full run for the end; a plain `swift build` needs no lock. Say so in the brief of any agent that may run tests.
-- A session that runs other sessions or agents side by side keeps `scripts/test-lock-watch.sh` going while they work: it says when the run holding the lock is stalled or held too long, with a sample of its threads, and whoever runs it tells the run's session and stops the run 2 minutes later (`--stop <pid>`). A run meant to take longer, or to wait with no CPU, says so as it takes the lock (`scripts/with-test-lock.sh --expect <minutes> --why <text>`, `--may-idle <why>`), so it isn't stopped. `docs/process/debugging.md` has the times.
-- A run that stalls or fails now and then is looked into, not run again: `docs/process/debugging.md`.
-- App: `scripts/build-app.sh`, then `open "build/Browsey.app"`. To try a change by hand, `scripts/build-app.sh debug` and a scratch `--automation` scenario, which runs in the background unless it says `"front": true`, launched with `open -g` or as the binary (`tools/capture/README.md`); never `open` the app itself to look at something, as it takes the keyboard from whoever is at the Mac.
-- Release: `/release`, or the owner asking for one, follows `docs/process/releases.md`: `scripts/release.sh <major|minor|patch|X.Y.Z>` checks, tags, builds and makes the draft, while the notes are written as `docs/releases/X.Y.Z.md` on main, for the people who use the app (`docs/process/code.md`, "Release notes are written for the people who use the app"); `scripts/release.sh notes X.Y.Z` puts them on the draft and `publish X.Y.Z` publishes it. A release is `minor` unless the owner asks otherwise, and is published only with the owner's explicit yes. The notes are the one copy: a correction goes in the file, never on GitHub's page.
-- README screenshots: `scripts/readme-screenshots.sh`.
-- The guide on the web (Help ▸ Browsey Help): `scripts/help-site.sh preview` builds `site/` and serves it locally; `publish` pushes it to the `gh-pages` branch, only by the owner or with the owner's yes (`site/README.md`). Its own pictures are taken by `scripts/readme-screenshots.sh --guide` into `build/help-shots`, not committed (a checkout without them builds with the published ones); that run takes the screen for minutes, so it is started by the owner, or by a release when the owner says yes to new pictures.
-
-## Test data
-
-- `Tests/Golden/*.json` are expected results kept by hand (some were first recorded from the Electron app), never regenerated from the code's output. Whoever makes a change updates the goldens it moves, without asking the owner, each value checked against what the change should do; none is deleted without the owner's yes. The rules, the one exception and the bases-and-changes layout are in `docs/process/code.md` ("Goldens are expected results kept by hand").
-- No agent makes tens of thousands of folders or files: a check makes a few thousand at most, in the session's scratch folder outside the home folder, and deletes them when it ends; a large folder is one already there (`docs/process/changes.md`, "Checking"). Say so in the brief of every agent that runs checks.
-- Fixtures are built by `bun tools/fixtures/generate.ts` (it needs [Bun](https://bun.sh)) into `~/Library/Caches/browsey-dev`. The tests that read them are skipped without them; `scripts/release.sh` refuses to start.
-- Comments describe this app on its own terms: no record IDs (`B-…`, `F-…`, `T-…`), "Port of …" headers, Electron file or function names, or comparisons with "the original".
-
-## Design
-
-- The system's look and Finder's commands, keys and order, except where `docs/decisions.md` says otherwise (its table of the keys that differ from Finder's among them).
-
-## The guide on the web and the README
-
-- The README shares two sections with the guide's home page (`site/pages/index.html`): "Start here" (a card for every guide) and "Coming from Finder?", every link going to the guide at https://browsey.app/ (`docs/process/code.md`, "The README shares the guide's home page"). Change those in both in the same commit: a guide added, renamed or removed, a heading or a line reworded, a picture changed. The README shows pictures from `docs/screenshots` where the home page shows the guide's own. Its introduction, "Why switch to Browsey", FAQ and footer are its own, for people deciding whether to try the app, as the home page's hero is the guide's. `bun site/build.ts` fails when a guide or heading of the shared sections is missing from the README, or a README link goes to a page or section the guide doesn't have: run it after changing either.
-- The guide, `docs/features.md` and the README are written clearly and precisely, with no comparison that adds nothing ("as for text", "as in a list"): the rules are in `site/README.md`, "Writing". Follow them for every line written there.
-- A feature added or changed gets its line in `docs/features.md`, which is also the guide's All Features page, and in the guide's page for its area where there is one (`site/README.md` says how pages and pictures are made). What a page says is checked against the app.
-
-## Working in this repository
-
-- Never commit to `main` until the owner says so; `/change` says so unless given `no-land` (`docs/process/changes.md`, "Landing"). Work in a worktree of its own (`.claude/worktrees/<name>`, branch `claude/<name>`), never in the main checkout, and commit there. When the owner says to land it, it goes onto local `main` by fast-forward or rebase, with no pull requests and no merge commits. Nothing is pushed unless the owner asks (`docs/process/code.md`).
-- Each thing is decided and done in one place: a change that touches logic decided in several places, or would write work already done elsewhere, looks for the other copies first and brings them into one when that is small, asking the owner where they disagree on a behavior (`docs/process/code.md`, "Writing code").
-- A commit message is a short subject (about 72 characters at most) saying what is now true, a blank line, then the detail in the body (`docs/process/code.md`).
-- A request to delete worktrees or branches covers the ones this session made, however it is worded: others that look idle or merged may be another session's work. List them and ask.
-
-## Benchmarks
-
-- Measured on demand only, never by a release or CI (`docs/process/code.md`, "Speed is measured on demand, in the worst cases"): the frame times of scrolling by `scripts/frame-times.sh`, to include the smallest sizes in a screen-sized window, and the main thread's stalls while large folders are opened, gone back into and filtered by `scripts/stalls.sh`. No benchmark in CI, no budgets, no `--bench` modes; a CPU-time test (`CPUTime.measureThread`) guards a speed fix where one is needed.
+- Check: `scripts/ci.sh --affected` while working, `scripts/ci.sh --scope <filter>`, and `scripts/ci.sh` for everything before a branch lands; `--full` also builds from clean and builds the release app. Logs are in `build/logs/`. What each run checks is in `docs/process/code.md`, "Testing".
+- Lint and build: `scripts/lint.sh` (`--fix`, `--base HEAD`) and `swift build --build-tests`.
+- Tests that run only when asked: `BROWSEY_GUI_TESTS=1 scripts/with-test-lock.sh swift test --no-parallel --filter GUITests` (real windows), `BROWSEY_LARGE_FILE_TESTS=1`, `BROWSEY_RELEASE_TESTS=1`.
+- A run meant to be long or quiet: `scripts/with-test-lock.sh --expect <minutes> --why <text>`, or `--may-idle <why>`.
+- Fixtures: `bun tools/fixtures/generate.ts` (it needs [Bun](https://bun.sh)) into `~/Library/Caches/browsey-dev`. The tests that read them are skipped without them; `scripts/release.sh` refuses to start.
+- App: `scripts/build-app.sh`; `scripts/build-app.sh debug` for a hand check.
+- Release: `/release` (`docs/process/releases.md`).
+- README screenshots: `scripts/readme-screenshots.sh`, and the guide's own pictures with `--guide`: either takes the screen for minutes, so the owner starts it, or a release when the owner says yes to new pictures (`site/README.md`).
+- The guide on the web: `scripts/help-site.sh preview`; `publish` only by the owner or with the owner's yes. Run `bun site/build.ts` after changing the README or the guide (`site/README.md`).
+- Speed, on demand only: `scripts/frame-times.sh`, `scripts/stalls.sh` (`docs/process/code.md`, "Speed").

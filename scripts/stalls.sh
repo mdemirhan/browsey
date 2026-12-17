@@ -11,10 +11,10 @@
 #   - starts on its parent, goes in for the first time, scrolls 8,000 points down and back, flicks 20,000 points down and
 #     back in 0.5 s (about 40 a frame, as a trackpad's flick is at its start), goes out and in again, Back, Forward,
 #     types a filter a key at a time and five keys faster than the app draws, and clears it.
-# The app runs in an optimized build with DEBUG defined, as tools/capture/README.md says to time it, and writes each block
-# of 8 ms or more (Sources/BrowseyFoundation/StallLog.swift); it never takes the front, so the keyboard stays with the app
-# in use. Runs go behind the test lock, one at a time, as test runs do. --cold empties Quick Look's cache of previews
-# (`qlmanage -r cache`) before each run, as a first visit after a while is.
+# The app runs in an optimized build with DEBUG defined, as tools/capture/measuring.md says to time it, and writes each
+# block of 8 ms or more (Sources/BrowseyFoundation/StallLog.swift); it never takes the front, so the keyboard stays with
+# the app in use. Runs go behind the test lock, one at a time, as test runs do. --cold empties Quick Look's cache of
+# previews (`qlmanage -r cache`) before each run, as a first visit after a while is.
 #
 # Each number is the median of --runs runs (3 by default), written to --out (build/stalls.json by default) and shown
 # against an earlier run's file (--against). Nothing passes or fails: a Mac's numbers move by 10 to 20% with its load, so

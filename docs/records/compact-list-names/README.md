@@ -1,6 +1,6 @@
 # The Compact List's names: how they are drawn (2026-11-28)
 
-Phase 2 of the performance plan (`docs/plans/performance.md`, item 7c) drew the Compact List's names once, whole, instead
+Phase 2 of the performance plan ([`docs/records/performance.md`](../performance.md), item 7c) drew the Compact List's names once, whole, instead
 of a strip at a time as they scrolled in. Six ways were built and measured to do it; the owner chose way 5. This record
 keeps what each way was, its code, its numbers and how it looked, for a change that comes back to it.
 
@@ -96,7 +96,7 @@ by more than 8 of 255.
 
 ## How it was measured
 
-- Frames: a scratch scenario per way (`tools/capture/README.md`, "Timing a scroll, once") in an optimized build with
+- Frames: a scratch scenario per way (`tools/capture/measuring.md`, "Timing a scroll, once") in an optimized build with
   `DEBUG` defined, the ways by turns, three runs each.
 - Everything else: `scripts/stalls.sh`, which now flicks as well, against `main` with the same measuring code.
 - Draws: breakpoints that continue by themselves on the name's `draw(_:)` and the item's `configure`, during the same

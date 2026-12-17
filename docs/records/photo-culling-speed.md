@@ -1,6 +1,6 @@
 # Culling photos: what the stars and the sidecars cost (2026-12-04)
 
-The plan in `docs/plans/photo-culling.md` reads each picture's XMP, its own and its sidecars', for the stars, the Rating filter and the turn a sidecar gives a RAW, and draws the stars on the pictures.
+The plan in [photo-culling.md](photo-culling.md) reads each picture's XMP, its own and its sidecars', for the stars, the Rating filter and the turn a sidecar gives a RAW, and draws the stars on the pictures.
 Measured with `scripts/stalls.sh --views previews` (the Previews view at 64 pt in Rows, maximized, medians of three runs) on an M4 Max (16 cores, 128 GB), `main` at 89690a31 against the branch, each run in a checkout of its own, nothing else built or run meanwhile.
 Two folders of 5,000 copies of a 24 MP Sony ARW: one with an XMP sidecar beside each (Lightroom's, with a rating), one without.
 

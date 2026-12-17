@@ -1,357 +1,208 @@
 # Folder sizes
 
-The plan, now built, for how Browsey measures folders: what asks for a measurement, in what order measurements run, what stops one, what each view shows while it waits, runs, ends or fails, and how long a size stays true.
-Today's behavior grew one fix at a time;
-this puts it in one place, says where it falls short, and proposes one set of rules.
-The owner answered its questions on 2026-11-16 and 2026-11-17 ("Decisions" below);
-the standing rules are in [behavior/file-operations.md](../behavior/file-operations.md).
-It is kept here for the record.
+Condensed on 2026-12-16 from eight records (folder-sizes, -reused, -always, -kept-until-measured, sizes-in-place, -updated, -forget-only, -comparison); each is in git history at commit 38f234de, in `docs/records/` (`folder-sizes.md`, `folder-sizes-reused.md`, `folder-sizes-always.md`, `folder-size-kept-until-measured.md`, `sizes-in-place.md`, `folder-sizes-updated.md`, `folder-sizes-forget-only.md`, `folder-sizes-comparison.md`).
 
-What is said of today was read in the code and, where marked *(tried)*, seen in a debug build driven by a scratch scenario on the owner's home folder.
+How Browsey came to measure folders as it does: what was decided, in order, with each reason, the measurements still relied on, and why the designs not taken lost, so none is proposed again.
+How the app behaves today is in [behavior/file-operations.md](../behavior/file-operations.md) ("Folder sizes");
+the decisions that bind are in [decisions.md](../decisions.md), "Trade-offs accepted".
+The store's memory and speed are measured in [folder-size-cache/](folder-size-cache/README.md).
 
-## How it works today
+## The pieces
 
-### The pieces
+- **The walker** (`Sources/CBrowsey/foldersize.c`, `NativeFolderSize`): one walk at a time for the app, on 4 threads, at the utility QoS when the app started it itself.
+  It stays on the disk it starts on, hands back every folder inside as it finishes it, and is best effort (below).
+  Stop sets a flag the threads look at before each listing: a walk stopped ended within 40–50 ms.
+- **The jobs** (`FolderSizeJobs`, one for the app): the queue, and the store (`FolderSizeCache`) of every size measured, for all windows.
+- **The window's copy** (`WindowFolderSizes`, one for each window or tab): what that window knows, asked of the jobs as its views draw folders (one request for all the folders of a redraw), a running job looked at every 0.2 s or as soon as it ends, its views repainted at most every 100 ms.
+- **Automatic measuring** (`AutoFolderSizeController`, `AutoFolderSize`): the folders the active pane points at, measured once they have stayed 0.5 s; only the home folder, folders in it, and bundles anywhere.
+- **The arithmetic** (`FolderSizeAdjust`): a delete taken off the folders above, a size measured again giving them the difference, a new item added.
+  Each stored size carries the number of the measurement that made it, and a folder above takes a change only when every folder from the item up to it holds the same number (`countedIn`): only then is it known to have counted the place changed.
+  Anything else is forgotten.
 
-- **The walker** (`Sources/CBrowsey/foldersize.c`, `NativeFolderSize`): one walk at a time, on 4 threads, at the utility QoS when the app started it itself.
-  It stays on the disk it starts on and is best effort (decision 8, step 1): what is gone, changed or can't be read is left out, and each size says why (`FolderSizePartial`).
-  Before step 1 it failed as incomplete when a listing broke part way or a sub-folder was replaced or went with its parent.
-  Every folder inside is measured whole and handed back as it finishes.
-  Stop sets a flag the threads look at before each listing: a walk stopped *(tried)* ended within 40–50 ms.
-- **The jobs** (`FolderSizeJobs`, one for the app): the queue, and the cache of every size measured, for all windows.
-  One job runs;
-  each window has at most one more waiting, and asking again replaces it.
-  A window's new request stops that window's running walk and goes first;
-  another window's walk is left to finish, and the new request waits behind it.
-  Nothing checks whether the folder asked for is already being walked or waiting.
-- **The window's cache** (`WindowFolderSizes`, one for each window or tab): what that window knows, asked of the jobs as its views draw folders (one request for all the folders of a redraw, a folder not known asked again only after 5 s), and a running job looked at every 0.2 s or as soon as it ends.
-  It repaints its own views at most every 100 ms.
-  Another window's walk does not repaint it.
-- **Auto measure** (`AutoFolderSizeController`, in the Info controller): with *Calculate folder sizes automatically* on and the Info panel or the Info Row open, the folders they describe are measured once they have stayed 0.5 s: Show Info's item, else the items selected (several are measured one after another, from the top of the list down, one at a time), else the folder on screen;
-  only the home folder, folders in it, and bundles anywhere.
-  A selected folder being measured stays measured while the selection grows;
-  Stop on any of them, its own measurement or one asked for (`WindowFolderSizes.wasStopped`), ends the rest until the selection changes, and a size forgotten after a change is measured again.
-  It stops its own walk when the folder changes, when both views close or the setting goes off.
-  While another folder of the window is being measured it waits, as starting would stop that one, and measures once it ends.
+## 1. One set of rules for asking, waiting and stopping (2026-11-16 and 2026-11-17)
 
-### What asks for a measurement
+The behavior had grown one fix at a time.
+Read in the code and tried in a debug build, it fell short in these ways:
+a folder asked for was thrown away by the next one asked for (Finder measures both);
+the front window could wait minutes behind an automatic walk of a home folder in a window or a hidden tab behind it, with a spinner and no word why;
+two windows asking for one folder walked it twice;
+a window didn't hear of a size another window measured;
+waiting looked like running, and a failed walk like one never started;
+a folder measured again inside left the folders holding it with their old totals, so a folder could read smaller than what is inside it;
+and a walk failed whole when a sub-folder was replaced, went with its parent, or a listing broke part way, which happens most in `~` and `~/Library`, the folders measured most.
 
-| Asked by | Measures | Forced (cache ignored) | Started as |
+The owner's decisions:
+
+1. **A size asked for is never stopped by another request**; a second one waits its turn.
+   Asked means any route a person takes (Calculate Size, the Calculate link, the refresh button).
+   At most 10 asked requests wait, for the whole app, a run of several folders counting as one, so a selection of 200 folders is measured whole; past that the oldest waiting is dropped, never the one running.
+2. **Automatic walks of a window not in front give way** to any asked request and to the front window's automatic one, and go back in the queue while their window still describes the folder.
+   When the view that asked moves on or closes, its automatic request is taken out of the queue, or stopped if it runs.
+3. **A tab behind another tab, or a minimized window, drops its automatic walk**; a window merely behind another keeps its place, after the front window's.
+4. **Changes made outside the app leave sizes as they are.**
+   Asked to choose between forgetting the sizes of folders the watchers see change, marking them possibly outdated, and this, the owner chose this.
+5. **Waiting shows "Waiting…"**, apart from running: a dimmed spinner with Stop and "Waiting for another folder" in the Info panel and Info Row, "Waiting…" in the List and the status bar.
+6. **A size that left out folders it can't read doesn't say so**, as Finder doesn't.
+7. **Hard links and iCloud files are counted as they were**: hard links each time they are met; how iCloud files not on the Mac are counted, and how Finder counts either, was not checked.
+8. **Calculating a size is best effort**: what is gone, changed or can't be read while the walk runs is left out and the size shown; a measurement fails only when the folder itself can't be measured.
+   The code knows a complete size from a partial one and why (*changed*, *no access*, *read error*), with nothing shown for now.
+   The reasons are kept apart because *no access* is ordinary (a home folder without Full Disk Access meets protected app containers on every walk), so a note on every home folder's size is not wanted, whatever is done with them later.
+
+With them came: a request for a folder already running or waiting joins that job, from any window; a request for a folder inside one being walked is answered by that walk; every window repaints when a size arrives; a failed folder shows "Couldn't Calculate" with Try Again and is not measured again by itself in that session, so a folder that always fails doesn't keep walking; and a size measured again inside a folder gives the folders holding it the difference (`adjustForRemeasure`), or forgets them where that can't be done exactly.
+One walk at a time stays: a second walk on the same disk mostly slows the first, and the walker already uses 4 threads.
+
+All of it was built, in seven steps, each tried in the app on the home folder with two windows.
+What runs in the background got one place (the owner's ask, 2026-11-17): first a toolbar item of its own, which the owner turned down on trying it (its symbol, and the toolbar moving as it came and went);
+then, from mock-ups the owner chose from, a ring at the end of the title's room, part of the title, so nothing moves and it can't be removed.
+Its list (`TabActivity`, `ActivityView`) shows the file operation and the sizes asked for, an automatic walk only while it holds one up, each with Stop.
+A Window ▸ Activity command was left out: the owner chose the button only, as the Undo History list it is like has none.
+Two windows can't run file operations at once (one runs for the whole app, another is refused with a notice), so the list holds one at most.
+
+## 2. Automatic measurements reuse the sizes stored inside (2026-12-15)
+
+**Before:** a write by the app forgot every size at and inside the folder it wrote into, with every folder above it: a paste into `~` forgot all of the home folder, a Duplicate in `~/Documents` all of `~/Documents`, and a copy forgot its sources though it only read them.
+Only deletes were adjusted.
+With the Info panel open, going back to `~` after a paste then walked about 176,000 folders, though nearly all their sizes were stored.
+
+The owner: "a manual calculate size should always fully calculate. auto calculate however should minimize this time."
+Three designs were written and reviewed four times by Gemini Neon and ChatGPT Astra; the owner chose design 1, Reuse, and the decision is in decisions.md, "Trade-offs accepted".
+
+### What was built
+
+- **An automatic measurement takes stored sizes instead of walking them.**
+  Going down from the folder, a sub-folder whose size is stored with the walk's disk adds its totals and its `partial` and isn't walked.
+  The table given to the walker is the frontier: the stored sizes whose folder holding them has none, made when the walk starts, so a walk started again takes what the last one finished.
+  The walk owns a copy of it (its threads may run on briefly after a stop) and reports which entries it used.
+  After a paste into `~/Documents/Work`, `~` is measured from three listings and a walk of what was pasted.
+- **A size asked for walks everything, and is answered only by a full walk.**
+  Each walk is fixed at its start as full or reusing.
+  A reusing walk answers only automatic requests; an asked request that joins one stops it, and the job runs again as a full walk.
+  The Calculate shown while a size is missing counts as asked (decided while the owner was away, as both reviewers recommended): it walks fully, and a size already stored is shown as it is.
+- **Parts reused join the new measurement** (the restamp): when a reusing walk ends whole, each part it used, and each size inside carrying the part's own number, takes the walk's measurement number, so deletes keep adjusting the folders above.
+  A part a stopped walk used keeps its number: a later delete under it forgets the folders above, which is safe.
+- **A write forgets less.**
+  A paste, Duplicate, Copy To or Move To with no item failed or stopped and nothing merged forgets the folder written into and those above it, but not the sizes inside it, and each item written at and inside; a copy's sources keep theirs.
+  Extract, Compress, Convert Images, Make Alias, Make Symbolic Link and a batch rename in one folder take the same rule.
+  A merge, or a write with an item failed or stopped, still forgets the folder written into whole: a merge into `Photos` by the name `photos` on a disk that ignores case reports `photos`, and the stored `Photos` would stay.
+- **Tags, Locked and Hidden forget no size**, except tags on a disk that keeps them in a "._" file beside the item (FAT, exFAT, most shares), as that file is counted.
+  A change of read and write settings still forgets: a folder may become readable or not.
+- **A size the store forgets leaves every window**, which had kept showing it.
+
+### The restamp's time (still relied on)
+
+The restamp runs on the main thread, with `FolderSizeJobs`.
+Timed in a debug build on a store of folders 10 deep on average: **19 ms over 176,000 sizes (a home folder) and 56 ms over 500,000**, after the pass was made to change the number in the node rather than rewrite each size (35 and 108 ms before).
+A release build runs such a loop several times faster, and the whole store is gone through only when nearly all of it was reused, once per automatic measurement.
+So it runs inline, decided while the owner was away: spreading it over several turns would add state for a pause no one would notice.
+If it ever must be spread, `joinMeasurement` is what works in batches.
+
+### What it costs, accepted
+
+- Changes made outside the app go on longer unseen: an automatic measurement sees them only in the folders it walks.
+  Before, a write under `~` happened to walk all of it, catching caches, Mail and Xcode changing; now `~/Library`'s stored size is reused until someone asks for `~`'s size.
+  Asking for a size is how it catches up.
+- A size made of stored parts is as right as its parts.
+- Left on purpose: a delete of a file another app added, which the reused measurement never counted, takes too much off (best effort, as before);
+  a stored size from a disk since unmounted hides usable sizes below it from the frontier;
+  a stored size of a folder deleted outside the app stays (no walk overwrites it);
+  no "made by reuse" mark on stored sizes;
+  the windows' own copies keep the wider rule, as a window that drops a size it didn't need takes it again from the store with no walk.
+
+### Why the other two designs lost
+
+The criteria were agreed before scoring: complexity, practicality, the default setup (Info panel closed, counting most), the Info panel open, robustness (what a fault leaves: a size measured again, or a wrong one stored silently), and maintainability (what the next person adding a write must get right).
+5 is excellent, 3 a real trade-off, 1 a serious disadvantage.
+Final scores (Claude / Gemini / Astra):
+
+| Criterion | 1 Reuse | 2 Update in place | 3 Forget only |
 |---|---|---|---|
-| Auto measure | the folders the Info panel or Info Row describes | no | automatic |
-| File ▸ Calculate Size, its key, the palette | the selected folders, else the tree's folder, else the folder on screen | yes for one folder; no for several | asked |
-| Right-click ▸ Calculate Size | the right-clicked item or the selection; a sidebar folder not otherwise shown opens the Info panel | yes for one; no for several | asked |
-| "Calculate" in the Info panel or Info Row | that folder, or the selected folders | no | asked |
-| The refresh button beside a size | the same | yes | asked |
+| Complexity | 3 / 3 / 3 | 1 / 1 / 2 | 4 / 4 / 4 |
+| Practicality | 4 / 4 / 4 | 2 / 2 / 2 | 4 / 4 / 4 |
+| Default setup (Info panel closed) | 3 / 3 / 3 | 4 / 4 / 4 | 2 / 2 / 2 |
+| Info panel open | 5 / 5 / 4 | 3 / 3 / 4 | 4 / 4 / 3 |
+| Robustness | 4 / 4 / 4 | 2 / 2 / 3 | 5 / 5 / 5 |
+| Maintainability | 3 / 3 / 3 | 2 / 2 / 2 | 4 / 4 / 4 |
 
-The List's Size column, sort by size and the status bar never start a walk: they show what is known ("--" until then, "Calculating…" while it runs) and sort folders without a size last.
+All three reviewers ranked 1, 3, 2.
+Estimated size: Reuse 350–500 lines and 450–600 of tests; Update in place 1,050–1,500 and 1,200–1,500; Forget only 320–450 added and about 450 removed.
 
-### What stops a measurement
+**Design 2, every write updates the sizes in place**, lost on cost and on what a fault leaves.
+Every write (about fifteen, and each step of Undo and Redo) would report its effects item by item (added, removed, moved), read where the write runs: an item's size before it is moved away or replaced, its spelling on the disk.
+A folder pasted or extracted into a measured folder would need a walk of its own that no one asked for, with pending additions shown by the stop ring, at most 10 at a time, retired when a full measurement above counts the folder first.
+The store would need to move a subtree under a new name.
+A write that reports nothing is forgotten, which is safe; one that reports wrongly leaves a wrong size with nothing to flag it, and every write added later must get its effects right.
+Its gain is sizes staying in the status bar through every common write with the Info panel closed.
+It would come first only if that were valued above three times the code, coupling to every write, and walks no one asked for.
 
-1. Stop in the Info panel or Info Row.
-2. Any new request from the same window, while the window's walk runs: Calculate Size on B stops Calculate Size on A. A has no total;
-   what it measured inside is kept.
-3. A new run of several folders replaces the window's earlier run, with the folders it hadn't reached.
-4. Auto measure, of its own walk only, when its folder changes or the views close.
-5. Closing the window or tab;
-   quitting.
-6. A write by the app inside the folder being walked: the walk is stopped and run again under the same job.
+**Design 3, every write only forgets**, deletes included, with the delete arithmetic, the measurement numbers and the recording of sizes stored during a write removed, and automatic measurements reusing as in design 1.
+It is the smallest and most robust, but each delete would lose the size shown: with the Info panel closed the status bar would show Calculate size after every delete, and measuring a folder again would forget the folders above it though nothing changed.
+A large flat folder shows the cost (Astra): deleting one photo from a folder of 100,000 files lists all 100,000 again, as reuse skips folders, not files; designs 1 and 2 adjust at once.
+A rename would still forget the folders above, as keeping them needs the recording it removes.
+It would come first only if the smallest code were valued above the size staying after a delete, or if the restamp had proved too slow to run inline (it didn't, above).
 
-## Where it falls short
+## 3. A forgotten size stays shown until the automatic measurement replaces it (2026-12-15)
 
-Each is found in the code;
-those marked *(tried)* were seen in the app.
+After a write forgot a folder's size, going back to it showed "Calculate" in the Info panel for half a second, until the automatic measurement started.
+The owner asked for the old size with the refresh button meanwhile, and then pointed out that where nothing will measure the folder by itself (the status bar alone, automatic sizes off) an old size would mislead.
 
-1. **A folder you asked for is thrown away by the next one you ask for** (stop rule 2).
-   Finder measures both.
-2. **The front window can wait minutes behind a window you are not looking at**: an automatic walk of a home folder in a window behind, or in a hidden tab, holds the one walk, and Calculate Size in the front window waits with a spinner and no word why.
-   Nothing stops a tab's automatic walk when the tab goes behind another.
-3. **The same folder can be walked twice**: two windows asking for it (or for it and a folder holding it) each get a job, run one after the other, with no reuse.
-4. **Other windows don't hear of a size that arrives**: a window showing a folder another window measured keeps "--" until something redraws it.
-5. **Waiting looks like running**: a request behind another window's walk shows the spinner and "Calculating…", as if it ran.
-6. **A failed walk looks like one never started**: the Info panel and Info Row show "Calculate", the List "--", and the error message is kept but shown nowhere.
-   Auto measure doesn't try it again, so the folder looks forgotten.
-7. **A size measured again inside a folder leaves the folder's size as it was**: measuring `~/Library/Caches` again after it shrank leaves `~/Library` and `~` with their old totals, so a folder can read smaller than what is inside it.
-8. **Changes made outside the app leave sizes stale** until measured again: only the app's own writes clear or adjust them.
-   A download, a build or Terminal's `rm` is not seen.
-   Kept as it is (decision 4).
-9. **What couldn't be read is not said**: a folder with no access counts as empty, silently;
-   Finder does the same.
-   Kept as it is (decision 6).
-10. **Stop just as a walk finishes** shows no size until the folder is asked about again (known-issues.md).
-11. **Hard links are counted each time they are met** (the walker keeps no record of the files it has seen).
-    How iCloud files not downloaded to the Mac are counted, and how Finder counts either, is not checked.
-    Left as it is (decision 7).
-12. **A walk fails when something changes while it runs**: a sub-folder replaced by a file or a link, or gone with a folder above it, or a listing broken part way by a read error, fails the whole measurement, with no size at all.
-    These happen most in `~` and `~/Library`, the folders measured most.
-    Replaced by best effort (decision 8).
+Decided in the discussion:
+a window keeps a folder's last size after a write forgets it, and shows it only while that window's automatic measurement is going to measure that folder, wherever its size shows in that window, with the refresh button and then the stop ring as for a measurement again.
+Everywhere else, Calculate or "--".
+When the measurement is called off (the panel moves on, Stop, a failure, the folder gone), the old size goes.
+A folder that was itself renamed, moved or deleted keeps nothing.
 
-## Proposed rules
+Built in `WindowFolderSizes`: a ready size the store no longer has is kept marked out of date, and reads as its old size only while its folder is in `measuredByItself`, the set `AutoFolderSizeController` gives it; any new entry clears the mark.
+An out-of-date size is no size to sorting, grouping and the size bars (`readySize`), so a selected row in a list by size doesn't jump three times, and to the run of several folders (`needsMeasuring`).
+The store and the jobs didn't change: what is forgotten stays forgotten.
+A separate dictionary of forgotten sizes, suggested by the design review, was not taken: the flag was built and tested by then, and the dictionary would need its own trimming and its own place in each question.
 
-### Two kinds of request
+## 4. Sizes kept through a rename and a new item (2026-12-16)
 
-- **Asked**: anything the person did to measure a folder (Calculate Size by any route, the Calculate link, the refresh button).
-- **Automatic**: auto measure.
+The owner asked for renames and new items to update the sizes in place, with a random-sequence test.
+It keeps to the 2026-12-15 decision: a rename changes no size, so moving the sizes forgets nothing true, and a new item is added only where `countedIn` says the folder counted the place it went.
+decisions.md's entry was then reworded to name renames and new items.
 
-A request belongs to the window it came from, and knows whether that window is in front (the key window's front tab).
+- **A rename moves the sizes with the name** (`FolderSizeCache.rename`): each node at the old path takes the new name in the same folder, so the folders inside follow at no cost and keep their measurement numbers, and a later delete or new item inside is still exact.
+  Several moves go in two steps, first each to a name no file can have (it holds a NUL byte), then each to its new name, so a swap or a cycle moves each size once.
+  A pair not in one folder, or one path inside another's, is forgotten at both.
+  Only a rename of several in which every item finished, none was copied (a shared sidecar copied beside a renamed picture adds a file) and none nests in another moves sizes (`WriteEffects.renamesWithinFolders`); anything else forgets, as an item skipped may have been moved aside and put back, which nothing in the result says.
+  Sizes a walk stored while the rename ran, at or inside either name, are forgotten first, and a Calculate Size waiting its turn lets go of the size from before (`previousSizes`), so it can't take the difference from a folder that had the name before.
+- **New Folder, New File and Paste as File add the item to the folders above** (`adjustForAdditions`): the item's size is read in the step that already reads its id for Undo.
+  A new folder is stored as empty under the measurement of the folder holding it; without that, the automatic measurement would measure it, find no size before, and forget every folder above, undoing the gain.
+  A folder above whose disk isn't the item's is forgotten (a disk mounted on it since).
+- **Not done: Paste and Duplicate of files.**
+  A pasted file's size is known only by reading it after the copy, one read per item in the write engine (a round trip each on a network share), and since reuse, forgetting the folders above a pasted file costs only a short walk.
+  decisions.md says so ("Paste, Duplicate and moves still forget").
+  A move, a merge, Undo and Redo forget as before.
 
-### Order
+The random-sequence test drives the store as `FolderSizeJobs` does, on a real disk in a temporary folder: renames of one and of several (swaps, cycles, case-only), New Folder, New File, deletes and measurements again, each checked against a fresh walk: a size may be missing, never wrong.
+It also checks that what should be kept is, so it can't pass by forgetting everything.
 
-- One walk at a time for the app, as now.
-  A second walk on the same disk mostly slows the first;
-  the walker already uses 4 threads.
-- The queue runs **asked before automatic**;
-  within each, **the front window's first**, then in the order asked.
-- A request for a folder **already running or waiting joins that job**, from whichever window.
-  A request for a folder **inside one being walked** waits, and is answered by that walk when it finishes the folder (the walk hands back every folder inside as it finishes), with no walk of its own;
-  if the walk doesn't reach it (it gives way, or leaves the folder out), it runs in its turn.
-- An automatic job another window asks for becomes one asked for: it no longer gives way.
-  A walk already running keeps the priority it started at.
+## 5. Always, While the Info Panel Is Open, Never (2026-12-16)
 
-### What stops what
+The owner asked for three choices in place of the on/off setting, and for its text to say plainly that it worked only with the Info panel open.
+Always measures what the Info panel would (option A): the selected folders, or the folder on screen when nothing is selected, whose walk fills its Size column, only in the active pane ("It is the setting for the whole app"), with the same limit (the home folder, folders in it, apps anywhere).
+Two decisions.md entries followed, in the owner's words: "Folder sizes are best effort, and not kept live" lost "measured when asked", and "What the app measures by itself is what the active pane points at, never every folder it lists" is new.
 
-- **Asked is never stopped by another request.**
-  A second asked folder waits its turn;
-  several asked in a row run in the order asked.
-  Only Stop, closing its window, quitting, or a write that makes it outdated (run again, as now) ends it early.
-  Asking again for a folder being walked, Recalculate included, joins that walk: its answer is as fresh as a new one.
-- **At most 10 asked requests wait, for the whole app.**
-  A run of several folders (Calculate Size on a selection) is one request, its folders measured in order, so a selection of 200 folders is measured whole.
-  An 11th drops the oldest waiting request, which goes back to not measured;
-  the one running is never dropped.
-  A request that joined a job already running or waiting doesn't count again.
-- **Automatic gives way.**
-  An asked request from any window, or an automatic one from the front window, stops a running automatic walk of a window that isn't in front.
-  What that walk measured inside is kept, and it goes back in the queue only if its window still describes that folder.
-- **A window has at most one automatic request**, waiting or running;
-  a new folder replaces it, as now.
-- **An automatic request goes when what asked for it no longer wants it**: the Info panel and Info Row describe another folder, both close, or the setting goes off.
-  Waiting, it is taken out of the queue;
-  running, it is stopped.
-  (So it is today, for the window's own request; the rule now holds for a request put back in the queue too.)
-- **A tab behind another tab, or a minimized window, drops its automatic request**, waiting or running.
-  When it is shown again its views ask again.
-  A window merely behind another window keeps its request, behind the front window's.
-- **Stop stops the folder's job for every window that joined it** only when no other window still asks for it;
-  otherwise that window just stops showing it.
+- **Two saved fields, not one three-way value**: `autoCalculateFolderSizes` stays ("measured by itself at all") and `autoCalculateFolderSizesAlways` is new.
+  A file written by a 3.x release is read by every later 3.x, and an older build writes back what it doesn't know as it read it: 3.3 reads only the first field, so Always means the panel's to it and Never off, and what 3.3 changes the new build follows.
+  A single new value would leave 3.3 reading a stale field the new build no longer writes.
+- With the panel closed, Get Info's item doesn't count (the closed panel no longer shows it), nor the folder on screen over search results or a Trash listing other disks, where the status bar shows no size and no Stop.
+  A tab not yet read (restored at launch, merged in) measures nothing.
+- **Not built: a folder inside one being measured keeping its last size.**
+  Both design reviewers found it needs more than it gives (a repaint when the folders measured change, for the folders inside them; the last folder inside flashing "--" as its parent's walk ends), so the row reads "--" for that moment, as with the panel open.
+- **Always's costs**, raised by the reviewers and accepted while the owner was away, as Always is chosen by hand: a walk of the home folder at each launch into it, rows reordering in a list sorted by Size as sizes arrive, and a front window's walk not giving way to an unrelated Calculate Size.
+- **Measured** with `scripts/stalls.sh` (the List, `~/zz-test-templates`, two runs each), While the Info Panel Is Open against Always: the biggest main-thread block at launch 493 against 489 ms; going in, back, Back and Forward and filtering the same or less.
+  Launch settles at 3.2 s instead of 0.7 s with Always, as the walk of the folder on screen fills the sizes in, with no larger block.
+- Many quick folders measured one after another (53 apps selected) never showed the stop ring, each ending before its 0.3 s; the next folder of a run now starts as the one before ends, so the ring shows through the run and Stop ends it.
+- The double-click fault the reviews found here (rows moving between the two presses as sizes arrive, opening the other item) was older and was fixed on its own: a second press on another item is a click of its own, the pane counting a run's presses itself.
 
-### What the views show
+## Left open
 
-| State | Info panel and Info Row | List's Size column | Status bar |
-|---|---|---|---|
-| not measured | Calculate | -- | nothing |
-| waiting | a spinner, dimmed, with Stop; tooltip "Waiting for another folder" | Waiting… | Waiting… |
-| measuring | spinner and Stop (as now) | Calculating… | Calculating… |
-| measured | size, counts, refresh (as now) | size | size |
-| failed | "Couldn't Calculate", the message as its tooltip, and Try Again | -- | nothing |
-| stopped | Calculate (as now) | -- | nothing |
-
-- **Every window that shows a folder repaints when its size arrives**, not only the window that asked.
-  The jobs already tell each window when a measurement settles;
-  they would tell every window.
-- **A failed folder is not measured again automatically** in the same session, so a folder that always fails doesn't keep walking;
-  Try Again does.
-
-### Best effort, and what the code knows of it
-
-A measurement counts what it can and gives a size;
-it fails only when nothing can be measured.
-
-- **Left out, and the walk goes on**:
-  - a sub-folder gone, replaced by a file or a link, gone with a folder above it, or renamed before the walk reached it (*changed*);
-  - a sub-folder with no permission to read, counted as an empty folder, as now (*no access*);
-  - a listing that breaks part way, or a sub-folder that can't be opened for another reason (an I/O error, too many files open): what was read is counted (*read error*).
-  - an item the disk lists but can't describe (its own error in the listing, `ATTR_CMN_ERROR`): left out of the totals (*read error*).
-- **Failed**: the folder itself is gone, isn't a folder, or can't be opened or listed at all, or the walk can't start (no threads, no memory).
-  With what failed as its message.
-- **Stopped** stays apart from both, as now.
-
-Each size knows how complete it is: **complete**, or **partial** with the reasons found (*changed*, *no access*, *read error*), for the folder and for every folder inside it the walk hands back, a reason found in a folder carried up to every folder holding it.
-The reasons go with the size wherever it goes: the walker's result, the jobs' cache, a job's status and the window's entry.
-Nothing shows them for now (decision 8).
-They are kept apart because *no access* is ordinary (the home folder without Full Disk Access meets protected app containers on every walk) and the others are not: whatever is done with them later, a note shown on every home folder's size is not wanted.
-
-A size taken off or added to by the app's writes keeps the completeness it had.
-
-### How long a size stays true
-
-- **A size measured again inside a folder corrects the folders holding it**: the difference is added to each, as removals already are (`FolderSizeAdjust`).
-  Where that can't be done exactly (a folder holding it counted on another measurement that is gone), those sizes are forgotten and shown as not measured.
-- **Changes from outside the app leave sizes as they are**, until measured again (decision 4).
-  The refresh button beside a size is how to measure it again.
-
-## Scenarios
-
-Each with today's behavior and the proposed.
-
-**Mainline**
-
-1. *Info panel open, select a folder in the home folder, wait.*
-   Today: measured after 0.5 s, spinner after 0.3 s more, size *(tried)*.
-   Proposed: the same.
-2. *Arrow down through twenty folders.*
-   Today: none measured until one stays 0.5 s;
-   the one left is stopped.
-   Proposed: the same.
-3. *Calculate Size on one folder.*
-   Today: measured again even when known, at normal priority.
-   Proposed: the same;
-   it now goes ahead of any automatic walk, from any window.
-4. *Select five folders, Calculate Size.*
-   Today: measured one after another, known ones skipped;
-   the status bar sums them as they come.
-   Proposed: the same.
-5. *Calculate Size on A, then on B before A ends.*
-   Today: A is stopped.
-   Proposed: B waits, both are measured.
-6. *Sort by Size after measuring the folder on screen.*
-   Today: every folder inside has its size from that walk, and the bars show.
-   Proposed: the same.
-
-**Several windows**
-
-7. *Window 1 auto-measures the home folder;
-   you switch to window 2 and Calculate Size on a folder.*
-   Today: window 2 waits for the home folder to finish.
-   Proposed: window 1's walk is stopped and put back;
-   window 2's runs now;
-   window 1's runs after, only while window 1 still describes it.
-8. *Both windows show `~/Library`;
-   window 1 measures it.*
-   Today: window 2 shows "--" until it redraws.
-   Proposed: window 2 shows the size when it arrives.
-9. *Both windows ask for `~/Library`.*
-   Today: walked twice.
-   Proposed: walked once.
-10. *Window 1 measures `~`;
-    window 2 asks for `~/Documents`.*
-    Today: waits, then walks `~/Documents` again.
-    Proposed: joins window 1's walk and has its size when that part of the walk is done.
-11. *A tab with the Info panel open goes behind another tab while it measures `~`.*
-    Today: it keeps walking.
-    Proposed: stopped and dropped;
-    measured again when the tab comes back, unless known by then.
-    The same for a minimized window.
-12. *Calculate Size on twelve folders one at a time, each while another runs.*
-    Today: each stops the one before.
-    Proposed: one runs, ten wait, and the oldest waiting is dropped when the twelfth comes.
-13. *The Info panel describes `~`, waiting behind window 1's walk;
-    you select `~/Documents`.*
-    Today: the waiting request is replaced.
-    Proposed: the same;
-    `~` is taken out of the queue.
-
-**Panes**
-
-14. *A second pane opened and closed, then a folder measured in the first.*
-    Today: the first pane hears of its sizes, since both panes now subscribe to the window's cache;
-    before, the pane opened last took them all *(tried)*.
-    Proposed: the same.
-
-**Stopping and failing**
-
-15. *Stop on a folder.*
-    Today: back to "Calculate";
-    what was measured inside is kept. Proposed: the same, and no other window's view of it is stopped.
-16. *A sub-folder's listing fails part way (an I/O error).*
-    Today: the whole folder fails and shows "Calculate";
-    the error is not shown.
-    Proposed: the size of what was read, partial (*read error*), shown as any size.
-17. *A cache folder deleted, or a folder renamed, inside `~/Library` while it is walked.*
-    Today: a deleted one is left out;
-    a renamed one, or one gone with its parent, fails the walk.
-    Proposed: left out, the size shown, partial (*changed*).
-18. *The disk is ejected while one of its folders is walked.*
-    Today: fails, shows "Calculate".
-    Proposed: the folder itself can't be read any more, so it fails: "Couldn't Calculate" with the message, Try Again.
-19. *A folder with sub-folders it has no permission to read (another user's, a protected app container).*
-    Today: counted as empty, silently.
-    Proposed: the same, partial (*no access*), shown as any size (decision 6).
-20. *Quit while measuring.*
-    Today: the walk stops and nothing waiting runs.
-    Proposed: the same.
-
-**Changes**
-
-21. *Move a file into a measured folder in the app.*
-    Today: the folders it touched are measured again when next asked for;
-    removals are taken off exactly.
-    Proposed: the same.
-22. *Measure `~/Library/Caches` again after deleting caches in Terminal.*
-    Today: Caches is right, `~/Library` and `~` keep their old totals.
-    Proposed: they are corrected by the difference.
-23. *Download a 4 GB file into `~/Downloads` with another app.*
-    Today: `~/Downloads` keeps its old size until measured again.
-    Proposed: the same (decision 4).
-
-**Disks and kinds**
-
-24. *Show Info on a folder on another disk or a network volume.*
-    Today: not measured automatically;
-    Calculate Size measures it.
-    Proposed: the same.
-25. *A bundle (an app) anywhere.*
-    Today: measured automatically.
-    Proposed: the same.
-26. *The Trash.*
-    Today: only the home folder's Trash is measured (known-issues.md).
-    Proposed: out of scope here.
-
-## Decisions (2026-11-16, 2026-11-17)
-
-1. **A size asked for is never stopped by another request.**
-   A second one waits its turn.
-   This is for sizes asked for (Calculate Size by any route, the Calculate link, the refresh button);
-   automatic walks give way (2).
-   **At most 10 asked requests wait**, for the whole app, a run of several folders counting as one;
-   past that the oldest waiting one is dropped, never the one running.
-2. **Automatic walks of a window not in front give way** to any asked request and to the front window's automatic one, and are put back in the queue while the window still describes the folder.
-   **When the view that asked moves to another folder or closes, its automatic request is taken out of the queue**, or stopped if it runs.
-3. **A tab behind another tab, or a minimized window, drops its automatic walk.**
-   A window merely behind another keeps its place, after the front window's.
-4. **Changes made outside the app leave sizes as they are**, as today.
-   Asked to choose between forgetting the sizes of the folders the watchers see change, marking them as possibly outdated, and this;
-   the owner chose this.
-5. **A walk waiting shows "Waiting…"**, apart from one running: a dimmed spinner with Stop and the tooltip "Waiting for another folder" in the Info panel and Info Row, "Waiting…" in the List's Size column and the status bar.
-6. **A size that left out folders it has no permission to read doesn't say so**, as Finder doesn't.
-7. **Hard links and iCloud files are counted as they are now**;
-   not part of this plan.
-8. **Calculating a size is best effort** (2026-11-17): what is gone, changed or can't be read while the walk runs is left out, and the size is shown;
-   a measurement fails only when the folder itself can't be measured.
-   This replaces the earlier rule that failed a walk when a sub-folder was replaced or went with a folder above it, or when a listing broke part way.
-   **The code knows a complete size from a partial one, and why it is partial**, with nothing shown for now, so something can be done with it later.
-
-## Order of work
-
-1. **Best effort in the walker** (done): `foldersize.c` and `NativeFolderSize`: the *changed* and *read error* cases left out instead of failing the walk, and each folder's completeness and reasons handed back with its size and carried up.
-   Then the completeness kept with each size in the jobs' cache, a job's status and the window's entry.
-   Its tests: a walk with a sub-folder removed, replaced, renamed, unreadable and failing part way, each with its total and reasons;
-   the root gone or not a folder fails.
-2. **The jobs** (done): `FolderSizeJobs`: asked and automatic kinds, the queue order, front window, joining a job already running or waiting, joining a walk of a folder holding it, the stop rules and the cap of 10 waiting.
-   Tests with the fake walker.
-   Nothing changes in the views yet.
-3. **Every window hears of every size** (done): the jobs say when sizes are stored, and each window looks up again, at most every 0.5 s, the sizes of the folders it shows.
-   The front window is told to the jobs by the window controllers (done with step 2).
-4. **What runs in the background, in one place** (done; 2026-11-17, the owner's ask).
-   Built first as a toolbar item of its own, which the owner turned down on trying it (2026-11-17: its symbol, and the toolbar moving as it came and went);
-   then, from mock-ups the owner chose from, a ring at the end of the title's room, part of the title and no toolbar item (nothing moves, it can't be removed or moved, and the title, plain text, gains no border): it fills as the file operation goes on, spins while a size is measured, with "+N" in a pill growing to its left for the others listed, and a check when a file operation completes;
-   a click opens the list;
-   its list (`TabActivity`, `ActivityView`) rows the file operation and the folder sizes asked for, an automatic walk only while it holds one up (the owner's answer), each with Stop;
-   `ActivityCenter` hears the write broadcast and the jobs.
-   Left out: a Window ▸ Activity command;
-   the owner chose the button only (2026-11-17), as the Undo History list it is like has none.
-   Planned: A toolbar button shown only while something runs or waits (as Safari's Downloads), with a ring when how far along is known, and a popover listing every window's work, each with Stop: file operations (what, where, how far, as their card), folder sizes asked for (the folder, its window, running or waiting, folders measured so far).
-   A command to open it (Window ▸ Activity), with all `docs/process/commands.md` asks of one.
-   The progress card stays as the window's own view.
-   No window of its own and no history.
-   Open, asked when this step starts: whether automatic walks are listed (*recommended:* not, unless one holds up a size asked for), and whether two windows can run file operations at once (found out: they can't; one runs for the whole app, and another asked for meanwhile is refused with a notice, so the list holds one file operation at most).
-5. **The states shown** (done): waiting (a dimmed spinner, "Waiting for another folder", "Stop Waiting"; "Waiting…" in the List and the status bar), and failed ("Couldn't Calculate" with why as its tooltip, and Try Again) in the Info panel and Info Row.
-   Help's Folder sizes says how sizes wait and that a size counts what it can.
-6. **Sizes kept true** (done): a folder measured again changes the folders holding it by the difference, when their measurement counted the size it had (`FolderSizeAdjust.adjustForRemeasure`);
-   otherwise they are forgotten.
-   What this leaves: a corrected folder holds sizes of two measurements, so the same folder inside measured again a second time makes the folders holding it forgotten rather than corrected (measured again when next asked for).
-7. **Hidden tabs and minimized windows** drop their automatic walks (done): auto measure stands down while its tab is behind another tab or its window is minimized, and asks again when it is shown.
-   Tried in the app (two tabs, the home folder);
-   no unit test, as the Info controller has none of its own.
-
-Each step is tried in the app with a scratch scenario on a large folder (the home folder) and two windows, and lands on its own.
+- A folder corrected by a measurement again holds sizes of two measurements, so measuring the same folder inside a second time forgets the folders holding it rather than correcting them; they are measured again when next asked for.
+- A Replace on a disk without a Trash, staged then skipped at its prompt while a walk measured the folder, leaves the staged copy counted (contrived: three things at once).
+- A reused size's `partial` marks stay above it until a size is asked for (nothing shows `partial` yet).
+- Two jobs for one folder when a window starts it from within a promoted walk's end: two full walks, right sizes.
+- Tagging a "._" disk's own top folder checks `/Volumes`; a tag on a link to an item on such a disk checks the link's folder.
+- With Always and the panel closed, a bundle opened as a folder outside the home folder isn't measured until the panel opens (its kind isn't read); several folders selected while the Viewer shows several, or Compare, are not measured; a very large selection is sorted at each update.
+- The tracked ones are in [state/tech-debt.md](../state/tech-debt.md) and [state/known-issues.md](../state/known-issues.md) (Stop just as a walk finishes; only the home folder's Trash measured).
