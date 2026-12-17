@@ -1600,6 +1600,8 @@ extension FolderSizeJobsTests {
 
         #expect(jobs.cachedSize("/w/c") == nil && jobs.cachedSize("/w/c/in") == nil)
         #expect(jobs.cachedSize("/w/b") == 300)
+        // It gave the folder above the difference from what it found, which may have missed part of what moved.
+        #expect(jobs.cachedSize("/w") == nil)
     }
 
     // Names swapped on the disk, and a walk stored both folders under their new contents before the store heard of

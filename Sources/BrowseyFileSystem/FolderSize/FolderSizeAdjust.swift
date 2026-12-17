@@ -99,7 +99,9 @@ public enum FolderSizeAdjust {
                 continue
             }
             next.partial.formUnion(new.partial)
-            cache.set(folder, next)
+            // Noted as stored, like the size it took the difference from: during a write, the walk may have missed
+            // what the write moved, and the write forgets what was stored meanwhile of the folders it touched.
+            cache.store(folder, next)
         }
         return forgotten
     }
