@@ -50,50 +50,11 @@ Six kinds qualify:
   Write the choice and what it buys, not its types or mechanics.
 - **Trade-offs accepted on purpose**: where the app takes "good enough" over complete, to save cost or keep the ordinary case fast, so no one "fixes" it unasked (folder sizes are best effort and not kept live).
 
-Write it so:
-
-- **The promise, not the mechanism.**
-  "A Replace never leaves the person with neither item", not how the code stages it.
-  If an entry names how something is done, write what it guarantees instead;
-  the how goes in a code comment or `behavior/`.
-- **Its reach, not its layer.**
-  A choice inside the code is a decision when reversing it would change much of the app;
-  one that changes a single place (a cache size, a thread count, which API is used) is implementation: a code comment, or `records/`.
-- **The general rule, not the instance.**
-  If it is true of one feature only, it is behavior.
-  Look for the rule behind it ("nothing moves rows under the pointer by itself", not "the tree's options are off at first").
-- **One to three lines: the rule and why.**
-  No sizes, timings, counts, measurements, type names or file names, unless the number is the rule itself (the minimum macOS).
-  A changed entry says in a clause what it replaced and why.
-
-None of these is a decision, even when the owner said it:
-
-- **Go-aheads**: approving a mock, a layout or a proposal ("two columns is fine", "yes, do it").
-- **One feature's specifics**: its look, wording, placement or default.
-- **Per-setting scope**: whether one setting is the pane's or the app's.
-  The owner is still asked each time ([principles.md](principles.md));
-  the answer goes in `behavior/`.
-- **Numbers**: a limit, a size, a timing.
-- **Results of work**: a fix confirmed, a measurement, an optimization left ([state/tech-debt.md](state/tech-debt.md)), a fault left ([state/known-issues.md](state/known-issues.md)).
-- **The state of the app**: a feature not built yet, or built and taken out.
-  "Not yet" is not a rule, and doing it later needs no decision reversed.
-- **One feature's rule widened by an agent**: until the owner says yes to the wider rule, the feature's behavior stays in `behavior/`.
-
-Three questions before proposing an entry: would it still be true after a redesign of the screens;
-would someone reasonably do otherwise;
-does it reach beyond one place, or is it a trade-off someone would otherwise "fix"?
-A no to any of them, or doubt, and it isn't a decision.
-
-**Nothing is added to, changed in or removed from this file without the owner's yes to its exact words.**
-Propose the entry, with which kind of decision it is and why it passes, at the end of the piece of work, with the other open questions.
-Without that yes, what was built goes in `behavior/`, and the proposal is listed in the report.
+How to write an entry, and what is not one: [process/proposing-a-decision.md](process/proposing-a-decision.md).
 
 ## What the app is
 
-- **The app is called Browsey**, and its identifier is `app.browsey.mac`.
-  It was called File Trail until 2.3.1;
-  Filetrail, Inc. holds the FILETRAIL trademark for software of this kind, and Browsey was clear.
-  Nothing carries over from File Trail on a Mac, as it had no users but its owner.
+- **The app is called Browsey**, and its identifier is `app.browsey.mac` (File Trail until 2.3.1, renamed for a trademark; nothing carries over).
 - **The minimum macOS is 26.**
   There are no fallbacks for macOS 14 or 15, and the Liquid Glass look is the only one built.
 - **The system's look and Finder's ways come first.**
@@ -106,7 +67,7 @@ Without that yes, what was built goes in `behavior/`, and the proposal is listed
 - **The accent is the system's unless one is chosen in Settings**, as ignoring the accent the person chose was wrong.
 - **Dates, times, sizes and counts follow the Mac's region;
   the app's words are US English.**
-- **VoiceOver is not a target the app is tested with, but what AppKit gives for free is kept, and cheap fixes are taken** (2026-12-08).
+- **VoiceOver is not a target the app is tested with, but what AppKit gives for free is kept, and cheap fixes are taken**.
   Replaced "Don't add accessibility work", which ruled out fixes that cost next to nothing in an app now public.
 - **Only what macOS ships**: no bundled libraries and no helper programs, so the app is what Apple's frameworks make it (archives through the system's libarchive, pictures through ImageIO and Quick Look).
 
@@ -123,7 +84,7 @@ Without that yes, what was built goes in `behavior/`, and the proposal is listed
   What Browsey renames or moves is followed everywhere by what the write says;
   what another app moves is followed only where the disk keeps an id for each file (APFS, Mac OS Extended).
   On disks that keep none (exFAT, FAT32) nothing is paired up from names, sizes or dates, and that is never worth building.
-- **File Copy, Cut and Paste go through the system's clipboard, and the app keeps its own beside it** (2026-12-08).
+- **File Copy, Cut and Paste go through the system's clipboard, and the app keeps its own beside it**.
   Three promises: files copied in any app paste in any other;
   the clipboard button shows what ⌘V pastes;
   copying text or a picture never takes files off the clipboard.
@@ -141,49 +102,45 @@ Without that yes, what was built goes in `behavior/`, and the proposal is listed
   never on the startup disk, nor for a Trash failure that isn't explained, as such a failure may pass.
 - **A folder moved to another disk goes whole or not at all;
   a plain copy goes on and names its failures**, as a folder left half on each disk is harder to follow and to undo.
-- **Undo and Redo never lose or replace an item, and say why any item was left as it was** (2026-12-08).
+- **Undo and Redo never lose or replace an item, and say why any item was left as it was**.
 - **Whatever the app does to files, their tags and permissions included, goes into the Undo history;
   what can't be undone stays there, marked, and what was done before it can still be undone.**
   Emptying the history made an ordinary move to a USB stick cost every earlier Undo.
 - **Edits not saved are never discarded without asking.**
 - **What comes out of an archive can do no more than the archive's own file could**: it gets the archive's quarantine, loses setuid bits, and names reaching outside the folder are left out.
-- **A file operation carries a picture's sidecars from any view that folds them, and a sidecar two pictures share is never lost** (2026-12-08).
+- **A file operation carries a picture's sidecars from any view that folds them, and a sidecar two pictures share is never lost**.
   Only the preview views and the Viewer fold sidecars, each by its own choice;
   the List, Icons and Compact List show them as files and carry none.
   Where a RAW and its JPEG share one, each picture that goes takes a copy, and the one left keeps it.
 - **Stop means stop**: work that was stopped is never started again by itself.
-- **The app makes no network connections of its own.**
-  So the guide is on the web, opened in the browser, while the app keeps the reference of its commands and keys;
-  and there is no update mechanism: people learn of a new version only by installing it, and the first launch of a new minor or major version says once what is new in it.
-- **Nothing read from an encrypted disk is kept on another disk** (2026-12-08), as it would stay readable there after the encrypted disk is ejected.
+- **The app makes no network connections of its own**, so the guide opens in the browser and there is no update mechanism; the first launch of a new minor or major version says once what is new in it.
+- **Nothing read from an encrypted disk is kept on another disk**, as it would stay readable there after the encrypted disk is ejected.
 - **The log's lines are private in the unified log**, as they hold paths in the home folder and the unified log can leave the Mac in a sysdiagnose.
 - **A file written by a 3.x release is read by every later 3.x release;
-  only a new major version may stop reading an older format** (2026-12-08).
+  only a new major version may stop reading an older format**.
   What 3.1.0 writes is read until 4.0;
   formats from before 3.1.0 are not read, as they were only ever on the owner's Mac.
 - **The app's own files never lose what they hold**: what an older build doesn't know is written back as it was read, a file that can't be read is set aside rather than written over, and a name once retired is never used again.
-- **Caches are not held to the two decisions above** (2026-12-12).
-  Those cover what the person set or made: settings, tabs, folder and pane views, templates.
-  A cache, such as the previews and facts kept in `~/Library/Caches`, is the app's own working copy.
-  A build that can't use a cache's entries, from another format or another build, removes them and makes them again.
+- **Caches are not held to the two decisions above**: a cache, such as the previews and facts in `~/Library/Caches`, is the app's own working copy, and a build that can't use its entries removes them and makes them again.
 
 ## Trade-offs accepted
 
 - **Folder sizes are best effort, and not kept live by watching for changes**: what can't be measured is left out and the rest shown, and a size changed outside the app stays as measured until measured again.
   Watching every folder under a measured one would cost far more than a size now and then out of date.
-  (2026-12-16: it said "measured when asked", before the app could measure folders by itself with the Info panel closed.)
-- **A folder size someone asks for walks the whole folder; one the app measures by itself uses the sizes it already has for the folders inside; the app's own writes forget as little as is safe: a delete takes itself off the sizes above it, a new folder or file adds itself, and a rename keeps the sizes under the new name** (2026-12-15; renames and new items 2026-12-16).
+- **A folder size someone asks for walks the whole folder; one the app measures by itself uses the sizes it already has for the folders inside; the app's own writes forget as little as is safe: a delete takes itself off the sizes above it, a new folder or file adds itself, and a rename keeps the sizes under the new name**.
   Going back to a folder after a change then takes a short walk, not a walk of everything in it, and asking for a size is how it catches up with changes made outside the app.
   Chosen over every write updating the sizes in place (several times the code, and a wrong size nothing flags when a write misreports it) and over every write only forgetting (each delete would lose the size shown).
   Paste, Duplicate and moves still forget: reading each item they place again would cost more than the short walk it saves.
-- **What the app measures by itself is what the active pane points at, never every folder it lists** (2026-12-16): the selected folders, or the folder on screen, whose walk gives the folders in it their sizes too, in the home folder and apps anywhere.
+- **What the app measures by itself is what the active pane points at, never every folder it lists**: the selected folders, or the folder on screen, whose walk gives the folders in it their sizes too, in the home folder and apps anywhere.
   Measuring each row on its own would walk far more for sizes the folder's walk already gives, and the other pane waits until it is the active one, so a window walks one folder at a time.
 - **Search results change only where Browsey's own write touched them, and nothing watches the folders searched**: a search of Home or the disk would see every change on the Mac.
 - **There is no guard against an archive made to fill the disk**: an extract that fills it fails and takes back what it wrote, and a cap would refuse real archives to stop a case no one meets by chance.
+- **A guard against a contrived case, or one where no file is at stake, is built only so far**: it stops when it would add state, a lock, a queue or a thread, add a setting or a step to a common action, slow the common path, need a guard of its own, or take more code than what it guards, and what is left is reported as a choice with its cost.
+  Guards that cost the ordinary case more than they save make the app slower and harder to keep right.
 
 ## Rules over every key, list and menu
 
-- **Date Taken is when a picture or movie was taken, read from the file, never a date the file system keeps, everywhere it shows** (2026-12-12).
+- **Date Taken is when a picture or movie was taken, read from the file, never a date the file system keeps, everywhere it shows**.
 - **Names sort one way everywhere**: in the user's language, ignoring case and accents, with numbers in order, and names the language holds equal in a fixed order.
 - **Accents and case match one way everywhere a name is matched against what is typed**: a plain letter finds the letter with or without an accent, a letter typed with its accent finds only that letter, however the disk stores it.
 - **Letters typed in a list filter it;
@@ -236,7 +193,7 @@ until they are, the app stays as it is.
 
 ## How the work is done
 
-The owner's rules for the work, each in full, with why, in [process/code.md](process/code.md) and [process/releases.md](process/releases.md):
+The owner's rules for the work. How each is carried out, with why, is in [process/](process/): landing in changes.md, goldens in Tests/Golden/README.md, speed in code.md, releases in releases.md:
 
 - Nothing is committed to `main` until the owner says so;
   work lands by fast-forward or rebase, with no merge commits and no pull requests, and nothing is pushed unless the owner asks.

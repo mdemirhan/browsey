@@ -15,7 +15,7 @@ They hold for anyone, person or agent, who works here.
   When the reason doesn't hold in the case at hand, when two entries pull against each other, when following one makes the ordinary case worse, or when what the owner reports goes against it, ask before going on: make an exception here, relax the decision in general, or keep it.
   Give a recommendation and what each costs.
   A decision is never followed into a bad result without a word, and never broken without one.
-  What comes of the question is written down: a changed entry says what it replaced and why, and one that is kept says so with the date, so it isn't asked again.
+  What comes of the question is written down in decisions.md: a changed entry says what it replaced and why, and one that is kept says so in its entry, so it isn't asked again.
 - **Safety is weighed, not absolute.**
   "No data is lost" and rules like it carry a price, and the price is said before anything is built:
   - What it costs the ordinary case goes beside what it guards against: the time, an extra question or step, the code added.
@@ -31,14 +31,7 @@ They hold for anyone, person or agent, who works here.
     guarantee it.
     Most of what protects files here is the second: the original stays and a message says why.
   - What Undo or the Trash brings back is not lost.
-- **A guard against a contrived case, or one where no file is at stake, is built only so far**.
-  It stops being built, and goes into the report as a choice with its cost, when it:
-  - adds state, a lock, a queue or a thread;
-  - adds a setting, or a question or a step to a common action;
-  - slows or complicates the common path;
-  - needs a guard of its own;
-  - takes more code than the change it guards.
-
+- **A guard against a contrived case, or one where no file is at stake, is built only so far**: when it stops is in [decisions.md](decisions.md), "Trade-offs accepted".
   Where a case someone can meet could lose or damage files, none of these is a reason to stop: the safe answer is built, and only a cost to the ordinary case waits for the owner's yes.
 
 ## The app
@@ -51,7 +44,7 @@ They hold for anyone, person or agent, who works here.
 - **Every new setting is asked about: the pane's, or the app's.**
   Before a setting is built, or an existing one moved, the owner is asked whether it belongs to each pane (kept with the pane, its tab, at quit, taken by a pane opened from it, and by tab views and folder views where they keep such things) or to the app (one value everywhere), with a recommendation and why.
   What a view shows and how (sizes, layouts, captions, hidden or folded files, the viewer's tools) is usually the pane's; how the app behaves and looks everywhere (themes, backgrounds, keys, what a step after a tag key does) usually the app's.
-  The answer is written in [behavior/](behavior/) with the setting: it is that setting's scope, not a decision ("What is a decision" in [decisions.md](decisions.md)).
+  The answer is written in [behavior/](behavior/) with the setting: it is that setting's scope, not a decision ("None of these is a decision" in [process/proposing-a-decision.md](process/proposing-a-decision.md)).
 - **The ordinary case is the one to build for.**
   What most people do most of the time is to be fast, plain and without questions.
   A rare case gets what it needs to be safe, and no more.
