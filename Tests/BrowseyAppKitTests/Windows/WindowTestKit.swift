@@ -284,12 +284,19 @@ extension MainWindowController {
         }
     }
 
-    /// Waits until nothing is under way (`hasNothingUnderWay`), then lets the main queue run what that work left
-    /// behind: in place of a fixed wait for the app, whatever the Mac is doing. It doesn't wait for a timer that hasn't
-    /// fired, nor for something outside the app (FSEvents, another process).
+    /// Waits until nothing is under way (`hasNothingUnderWay`) and the main queue has run what that work left behind,
+    /// with still nothing under way after it: in place of a fixed wait for the app, whatever the Mac is doing. What the
+    /// queue runs can start more (a list's reads once its folder shows), which is waited for in turn. It doesn't wait for
+    /// a timer that hasn't fired, nor for something outside the app (FSEvents, another process).
     func settled(sourceLocation: SourceLocation = #_sourceLocation) async {
-        #expect(
-            await waitUntil(sourceLocation: sourceLocation) { self.hasNothingUnderWay }, sourceLocation: sourceLocation)
-        await drainMainQueue()
+        for _ in 0..<20 {
+            guard await waitUntil(sourceLocation: sourceLocation, { self.hasNothingUnderWay }) else {
+                Issue.record("the window never had nothing under way", sourceLocation: sourceLocation)
+                return
+            }
+            await drainMainQueue()
+            if hasNothingUnderWay { return }
+        }
+        Issue.record("the window kept starting work after the main queue ran", sourceLocation: sourceLocation)
     }
 }
