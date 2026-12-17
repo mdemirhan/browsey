@@ -159,13 +159,12 @@ What is left:
 - `AppClock` stays the source of "now" for what is shown (`BROWSEY_NOW`), and `StateTimer` stays for work off the main actor.
 - `FolderWatchScheduler`, `CoordinatorClock`, `SidebarModel.schedule` and `VolumeWatcher.dispatchSchedule` get thin adapters when their files are next touched.
 
-2.2 **The app's own rests go through it (the Viewer's are done).**
-What is left:
-- Previews' rests (`PreviewsViewController.swift` 443, 529, 780, 806, 1032, 1397), still `asyncAfter`.
-- The path bar's `segmentClickDelay` (`PathBarView.swift`).
-- The toolbar's history hold, on `timers` but still slept in `ToolbarStateGUITests:53`.
-- Follow's own `followDelay`, instead of borrowing `InfoMetrics.fetchDelay`; one test still sleeps `fetchDelay + 0.3` (`ViewerWindowTests:640`).
-- About 11 `Task.sleep` rests left in app logic (from 23).
+2.2 **The app's own rests go through it (done).**
+- Previews' rests (the front watch, late shapes, near and far shapes, the facts read first, the sharpen after a resize) are on the list's clock, and "when it last scrolled" is the clock's time; the caches' clean-up 20 s after launch stays on a background queue, as it is the app's.
+- The path bar's wait for a double-click (`segmentClickDelay`) is on the path bar row's clock.
+- The toolbar's history hold is tested on a `TestTimers` (`ToolbarStateGUITests`), not slept.
+- Follow has its own `MainWindowController.followDelay`; the test that slept past it moves its clock instead.
+- Kept as they are, with why: `CopyContentsAction.slowDelay` and `undoLookCardAfter` are given by the tests already; the drag's wait for the disks and the Icons' fit pass waiting out a scroll poll real things; `SystemFileClipboard`'s write limit is the app's, not a window's; the automation runner and the animations wait real time on purpose.
 
 2.3 **One "settled" wait over the work-in-flight checks (mostly done).**
 The checks exist; what is left is one helper:

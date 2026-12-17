@@ -389,7 +389,10 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     }
     /// What waits out the Loading… delay and the filter's redraw, and the path bar's clock.
     var timers: any TimerScheduling = TaskTimerScheduler() {
-        didSet { shell.pathBarRow.timers = timers }
+        didSet {
+            shell.pathBarRow.timers = timers
+            previews?.timers = timers
+        }
     }
     /// A Go To that couldn't read its folder (`directoryError` over the folder still shown): the error card shows over
     /// the items until the next folder is read.
@@ -847,6 +850,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         }
         let next: any FolderPane = (mode == .viewer ? makeViewerPane?() ?? nil : nil) ?? ContentViewRegistry.make(mode)
         next.host = self
+        (next as? PreviewsViewController)?.timers = timers
         addChild(next)
         pane = next
         container.paneView = next.view

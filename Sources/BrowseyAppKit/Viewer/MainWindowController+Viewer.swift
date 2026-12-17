@@ -345,9 +345,12 @@ extension MainWindowController {
         return path
     }
 
-    /// The selection of `pane` changed: the other pane, in the Viewer view with Follow on, selects the same items a
-    /// moment after the last change, as the Info panel waits (`InfoMetrics.fetchDelay`), so holding an arrow key
-    /// reads only where it stops; in its own folder, gone to first (`showFollowed`). A file there with edits not saved
+    /// How long after the last change of selection the Viewer view following it selects the same items: as long as
+    /// the Info panel waits (`InfoMetrics.fetchDelay`), so holding an arrow key reads only where it stops.
+    static let followDelay: TimeInterval = 0.08
+
+    /// The selection of `pane` changed: the other pane, in the Viewer view with Follow on, selects the same items
+    /// `followDelay` after the last change; in its own folder, gone to first (`showFollowed`). A file there with edits not saved
     /// is asked about first, as any change of its selection asks; Cancel keeps it.
     func followSelection(of pane: BrowserPane) {
         guard let follower = follower(of: pane), !mirrors(pane, in: follower) else { return }
@@ -359,7 +362,7 @@ extension MainWindowController {
     /// question is open (edits not saved), it waits for the answer, so no second question stacks on the first.
     private func follow(_ pane: BrowserPane, number: Int) {
         viewerFollowTimer?.cancel()
-        viewerFollowTimer = clock.schedule(after: InfoMetrics.fetchDelay) { [weak self, weak pane] in
+        viewerFollowTimer = clock.schedule(after: Self.followDelay) { [weak self, weak pane] in
             guard let self, let pane, number == self.viewerFollowNumber else { return }
             self.viewerFollowTimer = nil
             guard let follower = self.follower(of: pane) else { return }

@@ -626,6 +626,8 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
             let tab = try await tabWithFiles(harness)
+            let timers = TestTimers()
+            tab.useClock(timers)
             select(real(harness, "a.swift"), in: tab)
             tab.perform(.openSelectionInOtherPane)
             let closed = try #require(tab.otherPane)
@@ -636,7 +638,8 @@ extension ExplorerWindowlessTests {
             #expect(!closedRead)
             tab.perform(.toggleTwoPanes)
             #expect(await waitUntil { closedRead }, "the closed pane's read ended")
-            try await Task.sleep(for: .seconds(InfoMetrics.fetchDelay + 0.3))
+            // Past a follow of the closed pane's, had one been set.
+            await timers.advanceAndDrain(MainWindowController.followDelay + 0.3)
             let back = try #require(tab.otherPane)
             #expect(back !== closed && back.viewer == nil && closed.viewer == nil)
             #expect(back.shownViewMode != .viewer)

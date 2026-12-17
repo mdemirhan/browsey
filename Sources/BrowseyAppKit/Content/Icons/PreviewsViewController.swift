@@ -440,13 +440,11 @@ final class PreviewsViewController: IconViewController {
     private func watchFront() {
         guard !frontWatched, isSettling, mayReadAhead else { return }
         frontWatched = true
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in
-            MainActor.assumeIsolated {
-                guard let self else { return }
-                self.frontWatched = false
-                self.checkFront()
-                self.watchFront()
-            }
+        _ = timers.schedule(after: 0.1) { [weak self] in
+            guard let self else { return }
+            self.frontWatched = false
+            self.checkFront()
+            self.watchFront()
         }
     }
 
@@ -508,7 +506,7 @@ final class PreviewsViewController: IconViewController {
     /// Whether the pane scrolled within `scrollRest` seconds and should defer layout-invalidating shape passes until
     /// scrolling pauses.
     private var isScrollThrottlingShapes: Bool {
-        lastScrolled > 0 && ProcessInfo.processInfo.systemUptime - lastScrolled < Self.scrollRest
+        sinceScrolled < Self.scrollRest
     }
 
     /// Shapes that came for pictures already shown: each is drawn whole inside its place, narrower or wider, and
@@ -524,21 +522,18 @@ final class PreviewsViewController: IconViewController {
     private func scheduleLateShapesFlush() {
         guard !lateShapesFlushScheduled, !pendingLateShapeIndices.isEmpty else { return }
         lateShapesFlushScheduled = true
-        let now = ProcessInfo.processInfo.systemUptime
-        let wait = max(0, Self.scrollRest - (now - lastScrolled))
-        DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [weak self] in
-            MainActor.assumeIsolated {
-                guard let self else { return }
-                self.lateShapesFlushScheduled = false
-                guard !self.pendingLateShapeIndices.isEmpty else { return }
-                if self.isScrollThrottlingShapes {
-                    self.scheduleLateShapesFlush()
-                    return
-                }
-                let indices = self.pendingLateShapeIndices
-                self.pendingLateShapeIndices = IndexSet()
-                self.applySettleLate(indices: indices)
+        let wait = max(0, Self.scrollRest - sinceScrolled)
+        _ = timers.schedule(after: wait) { [weak self] in
+            guard let self else { return }
+            self.lateShapesFlushScheduled = false
+            guard !self.pendingLateShapeIndices.isEmpty else { return }
+            if self.isScrollThrottlingShapes {
+                self.scheduleLateShapesFlush()
+                return
             }
+            let indices = self.pendingLateShapeIndices
+            self.pendingLateShapeIndices = IndexSet()
+            self.applySettleLate(indices: indices)
         }
     }
 
@@ -752,9 +747,18 @@ final class PreviewsViewController: IconViewController {
 
     private var nearShapesWait = false
     private var farShapesWaits = false
-    private var lastFarShapes: TimeInterval?
-    /// When the pane last scrolled, by `ProcessInfo.systemUptime`.
-    private var lastScrolled: TimeInterval = 0
+    private var lastFarShapes: ContinuousClock.Instant?
+    /// When the pane last scrolled, on `timers`; nil before it has.
+    private var lastScrolled: ContinuousClock.Instant?
+    /// Seconds since the pane last scrolled; infinite before it has.
+    private var sinceScrolled: TimeInterval { lastScrolled.map { seconds(since: $0) } ?? .infinity }
+
+    /// The clock of the pane's rests: the list's (`ContentPaneController.timers`).
+    var timers: any TimerScheduling = TaskTimerScheduler()
+
+    private func seconds(since then: ContinuousClock.Instant) -> TimeInterval {
+        (timers.now - then) / .seconds(1)
+    }
 
     /// In view, and a screen above and below.
     private var itemsNearTheScreen: Range<Int> {
@@ -772,49 +776,43 @@ final class PreviewsViewController: IconViewController {
         nearShapesWait = true
         // At most once in `nearShapesEvery`, and deferred until scrolling rests when actively flicking so
         // `gridLayout.invalidateLayout()` never spikes mid-scroll frames.
-        let now = ProcessInfo.processInfo.systemUptime
-        let throttleWait = max(0, lastNearShapes + Self.nearShapesEvery - now)
-        let scrollWait = isScrollThrottlingShapes ? max(0, Self.scrollRest - (now - lastScrolled)) : 0
+        let throttleWait = lastNearShapes.map { max(0, Self.nearShapesEvery - seconds(since: $0)) } ?? 0
+        let scrollWait = isScrollThrottlingShapes ? max(0, Self.scrollRest - sinceScrolled) : 0
         let wait = max(throttleWait, scrollWait)
-        DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [weak self] in
-            MainActor.assumeIsolated {
-                guard let self else { return }
-                self.nearShapesWait = false
-                if self.isScrollThrottlingShapes {
-                    self.placeShapesSoon()
-                    return
-                }
-                self.lastNearShapes = ProcessInfo.processInfo.systemUptime
-                self.placeShapes(self.unplacedShapes.intersection(IndexSet(integersIn: self.itemsNearTheScreen)))
-                self.placeFarShapesLater()
+        _ = timers.schedule(after: wait) { [weak self] in
+            guard let self else { return }
+            self.nearShapesWait = false
+            if self.isScrollThrottlingShapes {
+                self.placeShapesSoon()
+                return
             }
+            self.lastNearShapes = self.timers.now
+            self.placeShapes(self.unplacedShapes.intersection(IndexSet(integersIn: self.itemsNearTheScreen)))
+            self.placeFarShapesLater()
         }
     }
 
     /// How often the shapes of the items near the screen are placed, at most.
     static var nearShapesEvery: TimeInterval = 0.1
-    private var lastNearShapes: TimeInterval = 0
+    private var lastNearShapes: ContinuousClock.Instant?
 
     private func placeFarShapesLater() {
         guard !farShapesWaits, !unplacedShapes.isEmpty else { return }
         farShapesWaits = true
-        let now = ProcessInfo.processInfo.systemUptime
         let wait = max(
-            lastFarShapes.map { Self.farShapesWait - (now - $0) } ?? Self.farShapesWait,
-            Self.scrollRest - (now - lastScrolled), 0)
-        DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [weak self] in
-            MainActor.assumeIsolated {
-                guard let self else { return }
-                self.farShapesWaits = false
-                guard !self.unplacedShapes.isEmpty else { return }
-                // Still scrolling: once it rests.
-                if ProcessInfo.processInfo.systemUptime - self.lastScrolled < Self.scrollRest {
-                    self.placeFarShapesLater()
-                    return
-                }
-                self.lastFarShapes = ProcessInfo.processInfo.systemUptime
-                self.placeShapes(self.unplacedShapes)
+            lastFarShapes.map { Self.farShapesWait - seconds(since: $0) } ?? Self.farShapesWait,
+            Self.scrollRest - sinceScrolled, 0)
+        _ = timers.schedule(after: wait) { [weak self] in
+            guard let self else { return }
+            self.farShapesWaits = false
+            guard !self.unplacedShapes.isEmpty else { return }
+            // Still scrolling: once it rests.
+            if self.sinceScrolled < Self.scrollRest {
+                self.placeFarShapesLater()
+                return
             }
+            self.lastFarShapes = self.timers.now
+            self.placeShapes(self.unplacedShapes)
         }
     }
 
@@ -1028,12 +1026,10 @@ final class PreviewsViewController: IconViewController {
     private func readFactsFirstSoon() {
         guard !factsFirstWaits, factsReading.isReading else { return }
         factsFirstWaits = true
-        DispatchQueue.main.asyncAfter(deadline: .now() + Self.factsFirstDelay) { [weak self] in
-            MainActor.assumeIsolated {
-                guard let self else { return }
-                self.factsFirstWaits = false
-                self.readFactsFirst()
-            }
+        _ = timers.schedule(after: Self.factsFirstDelay) { [weak self] in
+            guard let self else { return }
+            self.factsFirstWaits = false
+            self.readFactsFirst()
         }
     }
 
@@ -1378,22 +1374,18 @@ final class PreviewsViewController: IconViewController {
 
     /// How long a new size rests before its previews are asked for at it.
     static var sizeRest: TimeInterval = 0.25
-    private var sharpen: DispatchWorkItem?
+    private var sharpen: TimerToken?
 
     private func sharpenOnceTheSizeRests() {
         // The first size of all is asked for at once.
         guard pixelSizeInUse != nil else { return }
         sharpen?.cancel()
-        let work = DispatchWorkItem { [weak self] in
-            MainActor.assumeIsolated {
-                guard let self else { return }
-                self.sharpen = nil
-                guard self.pixelSizeForThePane != self.pixelSizeInUse else { return }
-                self.screenChanged()
-            }
+        sharpen = timers.schedule(after: Self.sizeRest) { [weak self] in
+            guard let self else { return }
+            self.sharpen = nil
+            guard self.pixelSizeForThePane != self.pixelSizeInUse else { return }
+            self.screenChanged()
         }
-        sharpen = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + Self.sizeRest, execute: work)
     }
 
     /// Compares freshly resolved screen space and backing scale against the cached rendering properties on appearance
@@ -1529,7 +1521,7 @@ final class PreviewsViewController: IconViewController {
         guard top != lastTop else { return }
         wentUp = top < lastTop
         lastTop = top
-        lastScrolled = ProcessInfo.processInfo.systemUptime
+        lastScrolled = timers.now
         stopSettlingIfPassed()
         prefetchSoon()
         readFactsFirstSoon()

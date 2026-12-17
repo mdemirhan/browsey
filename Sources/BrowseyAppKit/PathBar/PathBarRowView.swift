@@ -105,9 +105,13 @@ final class PathBarRowView: NSView {
     /// How long the size stays after the slider last moved, in seconds.
     static let sizeValueLinger: TimeInterval = 1.2
     private var sizeValueHide: TimerToken?
-    /// What waits out `sizeValueLinger`, and the editor's pause before it asks for suggestions.
+    /// What waits out `sizeValueLinger`, the editor's pause before it asks for suggestions and the path bar's wait
+    /// for a double-click.
     var timers: any TimerScheduling = TaskTimerScheduler() {
-        didSet { editor.timers = timers }
+        didSet {
+            editor.timers = timers
+            pathBar.timers = timers
+        }
     }
     var sizeValue = 0 {
         didSet {

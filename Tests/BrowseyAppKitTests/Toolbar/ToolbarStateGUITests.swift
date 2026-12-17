@@ -2,6 +2,7 @@
 import AppKit
 import BrowseyFoundation
 import BrowseyOperations
+import BrowseyTestSupport
 import Testing
 
 @testable import BrowseyAppKit
@@ -47,10 +48,12 @@ extension ExplorerWindowGUITests {
             #expect(tab.historyPaths.count == 3)
 
             // Released before 350 ms: no menu.
+            let timers = TestTimers()
+            tab.explorerToolbar.timers = timers
             let forward = try #require(button(tab, .forward))
             forward.onPress?()
             forward.onRelease?(true)
-            try await Task.sleep(for: .milliseconds(400))
+            timers.advance(0.4)
             #expect(menu == nil)
             // A right-click opens it at once; Escape closes it.
             forward.onRightClick?()

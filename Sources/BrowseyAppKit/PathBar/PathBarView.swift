@@ -216,7 +216,9 @@ final class PathBarView: NSView {
     var hasFolderMenus = true
     var onPress: () -> Void = {}
     var onExpandedChange: (Bool) -> Void = { _ in }
-    private var clickTimer: DispatchWorkItem?
+    private var clickTimer: TimerToken?
+    /// What waits out `segmentClickDelay`, to tell a click from a double-click: the path bar row's.
+    var timers: any TimerScheduling = TaskTimerScheduler()
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -366,16 +368,12 @@ final class PathBarView: NSView {
             return
         }
         cancelPendingClick()
-        let work = DispatchWorkItem { [weak self] in
-            MainActor.assumeIsolated {
-                guard let self else { return }
-                self.clickTimer = nil
-                self.setExpanded(false)
-                self.onNavigate(segment.path)
-            }
+        clickTimer = timers.schedule(after: InfoMetrics.segmentClickDelay) { [weak self] in
+            guard let self else { return }
+            self.clickTimer = nil
+            self.setExpanded(false)
+            self.onNavigate(segment.path)
         }
-        clickTimer = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + InfoMetrics.segmentClickDelay, execute: work)
     }
 
     private func segmentDoubleClicked() {
