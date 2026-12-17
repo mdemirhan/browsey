@@ -123,8 +123,8 @@ Unless `no-land` was given, the change lands once all of these hold:
 Before it lands, the branch's commits are squashed into one for the change, and one for each fix found on the way that stands on its own (older than the change, or one that changes behavior apart from it).
 Each review round's fixes go into the commit they fix;
 the plan, moved to [records/](../records/), keeps each round's findings.
-Each commit is then built on its own (`swift build --build-tests`), as the history was rewritten;
-the tests are not run again where the last commit's tree is the one tested, but for Markdown.
+When a landing has more than one commit, each one before the last that changes Swift code is built on its own (`swift build --build-tests`), as the squash made trees no one built;
+the last is the tree the full run tested.
 `main` then moves to the branch by fast-forward or rebase, never by a merge commit, with no pull requests.
 Nothing is pushed unless the owner asks: landing on `main` is local, and pushing to GitHub is a step of its own.
 A test that fails on `main` as well isn't fixed in the change;
