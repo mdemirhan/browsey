@@ -143,7 +143,7 @@ Before the splits, so each split moves fewer tests.
 
 So 2.1 to 2.3 are partly done; what is left of each is below.
 
-2.1 **One main-actor clock (partly done).**
+2.1 **One main-actor clock (done).**
 `TimerScheduling` is the clock, with `sleep(for:)` and `schedule(after:)` now.
 What is left:
 - **"Now" on the clock (done).**
@@ -166,11 +166,12 @@ What is left:
 - Follow has its own `MainWindowController.followDelay`; the test that slept past it moves its clock instead.
 - Kept as they are, with why: `CopyContentsAction.slowDelay` and `undoLookCardAfter` are given by the tests already; the drag's wait for the disks and the Icons' fit pass waiting out a scroll poll real things; `SystemFileClipboard`'s write limit is the app's, not a window's; the automation runner and the animations wait real time on purpose.
 
-2.3 **One "settled" wait over the work-in-flight checks (mostly done).**
-The checks exist; what is left is one helper:
-- `settled()` in `BrowseyTestSupport` waits until nothing navigates, nothing writes, the folder-change gate is idle and every work-in-flight check is false, then runs `drainMainQueue`.
-- The tests that pair the checks with `drainMainQueue` by hand (129 uses in 49 files) move to it when touched.
-- The 63 fixed waits of 100 ms or more that are left are sorted: a wait on the app becomes `settled()` or `waitUntil`; a wait on something real-time (FSEvents, AppKit, a process ending) stays and says what it waits for.
+2.3 **One "settled" wait, and the long fixed waits sorted (done).**
+- `settled()` and `hasNothingUnderWay` are on `MainWindowController` in the AppKit tests' kit (`WindowTestKit.swift`), not `BrowseyTestSupport`, which can't see the window. It waits until no pane navigates or has a change from outside to read, no list reads in the background, Previews neither reads facts nor places late shapes, no viewer reads its file or asks the disk, the Info panel doesn't read and no write holds the window; then it runs `drainMainQueue`.
+- The tests that pair the checks with `drainMainQueue` by hand move to it when touched.
+- Of the 95 fixed waits of 100 ms or more, and polls, sorted on 2026-12-17: 20 now wait on a signal (`settled()`, a `waitUntil` on what is checked, or `drainMainQueue` once the work is seen done); 24 stay and say what real thing they wait for (FSEvents, AppKit's menus and animations, a process, the wall clock under test); 49 are short polls in a loop or fakes slow on purpose, left as they are.
+- Eight stay only until the app gives a signal or a clock, each a small change for when its file is next touched:
+  `SystemFileClipboard`'s write limit (`SystemClipboardBridgeTests`), `PictureLoader.takeRawTurn`'s limit (`PictureLoaderTests`), `DecodeGate`'s stall timer (`DecodeGateTests`), `FolderTurns`' count of starts waiting (`FolderTurnsTests`), `ScreenGeometry.keepsWaitingTabs`' looks (`NativeWindowsTests`), the Info panel's `tagsLoad.readsEnded` (`TagsPopoverTests`), a count of drops under way in `TabDragDrop` (`DragDropMatrixTests`) and `AutomationRunner.settle` (`AutomationStepWindowTests`).
 
 2.4 **A small window driver (done; no mass rewrite, the owner's choice of 2026-12-17).**
 `WindowDriver` (`tab.driver`, in `Tests/BrowseyAppKitTests/Windows/`) and `PaneDriver` give a test its hands on a tab: a pane by side, `select(paths:)` and `select(_ names:)`, `focusList`, `open`, `run` and `canRun` (false where a menu item would be dimmed), `press` (a key down as macOS hands it to the window), `folder`, `entries`, `names`, `selectedPaths`, `selectedNames`, `viewer`, `settled` and `until`.
