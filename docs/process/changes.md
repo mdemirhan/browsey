@@ -120,7 +120,7 @@ Unless `no-land` was given, the change lands once all of these hold:
   one that passed already counts when `main` hasn't moved since and only Markdown files have changed (no test reads the repository's Markdown), so it isn't run again for a fix to the docs;
 - the GUI suites the owner said to run have passed.
 
-Before it lands, the branch's commits are squashed into one for the change, and one for each fix found on the way that stands on its own (older than the change, or one that changes behavior apart from it), as [decisions.md](../decisions.md) has it; a plan that lands step by step lands one commit per step.
+Before it lands, the branch's commits are squashed into one for the change, and one for each fix found on the way that stands on its own (older than the change, or one that changes behavior apart from it), as [decisions.md](../decisions.md) has it; a whole phase of a plan is one commit, however many steps it took.
 This holds for any work that lands, `/change` or not, an agent's too: checkpoints made while working never reach `main`.
 Each review round's fixes go into the commit they fix, never a commit of their own;
 the plan, moved to [records/](../records/), keeps each round's findings.
