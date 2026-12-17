@@ -126,6 +126,7 @@ Each review round's fixes go into the commit they fix, never a commit of their o
 the plan, moved to [records/](../records/), keeps each round's findings.
 When a landing has more than one commit, each one before the last that changes Swift code is built on its own (`swift build --build-tests`), as the squash made trees no one built;
 the last is the tree the full run tested.
+`scripts/land.sh` does all of it: `--one <message-file>` squashes the branch into one commit (`--group <message-file> <commit>…` for one commit a group), checks the new tip's tree is the old one, builds each earlier commit on its own, and with `--land` moves `main`; the branch stays as it was if anything fails.
 `main` then moves to the branch by fast-forward or rebase, never by a merge commit, with no pull requests.
 Nothing is pushed unless the owner asks: landing on `main` is local, and pushing to GitHub is a step of its own.
 A test that fails on `main` as well isn't fixed in the change;
