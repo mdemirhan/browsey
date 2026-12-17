@@ -377,6 +377,7 @@ format_out="$logs/.ci-format-summary"
     # No new path read back from a file URL (scripts/lib/path-readbacks.sh). Over all of Sources/ in every run, a
     # scoped or affected one too: it takes a tenth of a second, and its allow-list is checked whole.
     step url-paths '.' path_readbacks Sources scripts/lib/url-path-readbacks.txt
+    step url-constructors '.' file_url_constructors Sources
     # The app's old name only in its history (scripts/lib/old-name.sh), over the whole repository in every run.
     step old-name '.' old_name_check scripts/lib/old-name-allowed.txt
     # The window with the keyboard read in one place, past an open menu's own (scripts/lib/key-window-reads.sh).

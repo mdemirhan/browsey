@@ -87,3 +87,39 @@ path_readbacks() {
                 exit fresh || stale ? 1 : 0
             }'
 }
+
+# file_url_constructors <sources folder>: fails on any direct `URL(fileURLWithPath:)`, `URL(filePath:)`,
+# `URL.init(fileURLWithPath:)`, `.init(fileURLWithPath:)`, `NSURL(fileURLWithPath:)`, or `NSURL.fileURL(withPath:)`
+# call in Swift sources outside comments. Those initializers decompose accents whatever the disk stores; file URLs go
+# through `DiskPath.url(isDirectory:)` or `DiskPath.fileURL()`.
+file_url_constructors() {
+    local sources="$1" lines rc=0
+    if [ ! -d "$sources" ]; then
+        echo "file_url_constructors: needs the sources folder ($sources)"
+        return 2
+    fi
+    lines="$(grep -rnE --include='*.swift' \
+        '(^|[^A-Za-z0-9_])((NS)?URL(\.init)?\((fileURLWithPath|filePath):|\.init\((fileURLWithPath|filePath):|NSURL\.fileURL\(withPath:)' \
+        "$sources")" || rc=$?
+    if [ "$rc" -gt 1 ]; then
+        echo "file_url_constructors: grep failed ($rc)"
+        return "$rc"
+    fi
+    [ "$rc" -eq 1 ] && return 0
+    lines="$(printf '%s\n' "$lines" | grep -vE '^[^:]+:[0-9]+:[[:space:]]*//' | sort -t: -k1,1 -k2,2n)" || true
+    [ -z "$lines" ] && return 0
+    printf '%s\n' "$lines" | awk '
+        function trimmed(text) { gsub(/^[ \t]+|[ \t]+$/, "", text); return text }
+        $0 != "" {
+            colon = index($0, ":")
+            file = substr($0, 1, colon - 1)
+            rest = substr($0, colon + 1)
+            colon = index(rest, ":")
+            print file ":" substr(rest, 1, colon - 1) ": direct file URL constructor: " trimmed(substr(rest, colon + 1))
+        }
+        END {
+            print "URL(fileURLWithPath:) and URL(filePath:) decompose accents whatever the disk stores (the comment on DiskPath, Sources/BrowseyFoundation/DiskPath+URL.swift)."
+            print "Use DiskPath(path).url(isDirectory:) when you know whether it is a folder, or DiskPath(path).fileURL() to ask the disk."
+        }'
+    return 1
+}

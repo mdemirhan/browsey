@@ -255,4 +255,65 @@ struct InfoDetailsReaderTests {
             #expect(alone.latitude == nil)
         }
     }
+
+    // An accented app bundle on a volume that keeps names as written (exFAT) reads its Info.plist and executable
+    // architectures using its exact on-disk spelling.
+    @Test(.tags(.diskImage), .diskImages)
+    func accentedAppBundleOnExfatReadsInfoAndArchitectures() async throws {
+        try await DiskImage.withSharedVolume(.exfat) { folder in
+            let root = DiskPath(folder.path)
+            let app = root.appending("Caf\u{00E9}.app")
+            let macOS = app.appending("Contents/MacOS")
+            try FileManager.default.createDirectory(
+                at: macOS.url(isDirectory: true), withIntermediateDirectories: true)
+            try PropertyListSerialization.data(
+                fromPropertyList: ["CFBundleShortVersionString": "1.2", "CFBundleIdentifier": "demo.cafe"],
+                format: .xml, options: 0
+            ).write(to: app.appending("Contents/Info.plist").url(isDirectory: false))
+            let executable = macOS.appending("Caf\u{00E9}")
+            try FileManager.default.copyItem(
+                at: URL(fileURLWithPath: "/bin/ls"), to: executable.url(isDirectory: false))
+            let info = InfoDetailsReader.app(app.string)
+            #expect(info.version == "1.2")
+            #expect(info.identifier == "demo.cafe")
+            #expect(info.runsOn != nil)
+        }
+    }
+
+    // TextFacts caches NFC and NFD accent twins under distinct byte keys.
+    @Test func accentTwinTextFactsKeepExactBytes() throws {
+        try withTemporaryDirectory { folder in
+            let root = DiskPath(folder.path)
+            let composed = root.appending("Caf\u{00E9}.txt").string
+            let decomposed = root.appending("Cafe\u{0301}.txt").string
+            var statA = stat()
+            statA.st_ino = 101
+            statA.st_dev = 1
+            statA.st_size = 4
+            var statB = stat()
+            statB.st_ino = 202
+            statB.st_dev = 1
+            statB.st_size = 8
+            var countedA = 0
+            var countedB = 0
+            let firstA = TextFacts.of(composed, statA) {
+                countedA += 1
+                return (InfoDetails.Text(lines: 1, encoding: "UTF-8", lineEnding: "LF"), true)
+            }
+            let firstB = TextFacts.of(decomposed, statB) {
+                countedB += 1
+                return (InfoDetails.Text(lines: 2, encoding: "UTF-8", lineEnding: "LF"), true)
+            }
+            let secondA = TextFacts.of(composed, statA) {
+                countedA += 1
+                return (InfoDetails.Text(lines: 99, encoding: "UTF-8", lineEnding: "LF"), true)
+            }
+            let secondB = TextFacts.of(decomposed, statB) {
+                countedB += 1
+                return (InfoDetails.Text(lines: 99, encoding: "UTF-8", lineEnding: "LF"), true)
+            }
+            #expect(firstA?.lines == 1 && secondA?.lines == 1 && countedA == 1)
+            #expect(firstB?.lines == 2 && secondB?.lines == 2 && countedB == 1)
+        }
+    }
 }

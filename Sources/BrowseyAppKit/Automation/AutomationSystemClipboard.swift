@@ -1,5 +1,6 @@
 #if DEBUG
     import AppKit
+    import BrowseyFileSystem
     import BrowseyFoundation
 
     extension AutomationRunner {
@@ -17,7 +18,7 @@
             case "files":
                 pasteboard.clearContents()
                 let expanded = paths.map { ($0 as NSString).expandingTildeInPath }
-                pasteboard.writeObjects(expanded.map { URL(fileURLWithPath: $0) as NSURL })
+                pasteboard.writeObjects(expanded.map { DiskPath($0).fileURL() as NSURL })
             case "text":
                 pasteboard.clearContents()
                 pasteboard.setString(text ?? "", forType: .string)

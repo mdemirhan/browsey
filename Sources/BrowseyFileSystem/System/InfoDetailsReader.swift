@@ -24,9 +24,9 @@ public enum InfoDetailsReader {
         var details = InfoDetails()
         var info = stat()
         let stated = lstat(path, &info) == 0
-        let url = URL(fileURLWithPath: path)
         let isFile = stated && (info.st_mode & S_IFMT) == S_IFREG
         let isDirectory = stated && (info.st_mode & S_IFMT) == S_IFDIR
+        let url = DiskPath(path).url(isDirectory: isDirectory)
         let dataless = stated && info.st_flags & UInt32(SF_DATALESS) != 0
         if stated {
             details.owner = owner(info)
@@ -192,7 +192,7 @@ public enum InfoDetailsReader {
 
     private static func fillFromHeader(_ image: inout InfoDetails.Image, path: String) {
         let options = [kCGImageSourceShouldCache: false] as CFDictionary
-        guard let source = CGImageSourceCreateWithURL(URL(fileURLWithPath: path) as CFURL, options),
+        guard let source = CGImageSourceCreateWithURL(DiskPath(path).url(isDirectory: false) as CFURL, options),
             let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, options) as? [CFString: Any]
         else { return }
         image.readFromFile = true
@@ -357,7 +357,7 @@ public enum InfoDetailsReader {
         let done = DispatchSemaphore(value: 0)
         // This runs on a thread of its own (`BlockingWork`), not one of Swift's, so waiting here holds no one up.
         let load = Task.detached {
-            await box.load(URL(fileURLWithPath: path))
+            await box.load(DiskPath(path).url(isDirectory: false))
             done.signal()
         }
         // Waited in steps, so a read no longer wanted lets go of its thread at once; the load is cancelled too, which
@@ -479,7 +479,7 @@ public enum InfoDetailsReader {
 
     /// The PDF's own pages, from its cross-reference table, and what its information dictionary says.
     private static func fillFromPDF(_ document: inout InfoDetails.Document, path: String) {
-        guard let pdf = CGPDFDocument(URL(fileURLWithPath: path) as CFURL) else { return }
+        guard let pdf = CGPDFDocument(DiskPath(path).url(isDirectory: false) as CFURL) else { return }
         do {
             document.pages = pdf.numberOfPages
             document.locked = pdf.isEncrypted
@@ -567,11 +567,11 @@ public enum InfoDetailsReader {
     /// long as the app runs, so an app updated meanwhile would go on showing its version of before.
     static func app(_ path: String) -> InfoDetails.App {
         var app = InfoDetails.App()
-        let url = URL(fileURLWithPath: path)
+        let appPath = DiskPath(path)
         // A Mac app keeps it in Contents; one made for iPhone or iPad, in the app wrapped inside it; a framework, in
         // its Resources.
         let lists = ["Contents/Info.plist", "WrappedBundle/Info.plist", "Resources/Info.plist", "Info.plist"].map {
-            url.appendingPathComponent($0)
+            appPath.appending($0).url(isDirectory: false)
         }
         guard
             let info = lists.lazy.compactMap({ list -> [String: Any]? in
@@ -585,7 +585,7 @@ public enum InfoDetailsReader {
         app.identifier = info["CFBundleIdentifier"] as? String
         app.minimumSystem = info["LSMinimumSystemVersion"] as? String
         app.copyright = info["NSHumanReadableCopyright"] as? String
-        let architectures = Set(executableArchitectures(of: url, info: info))
+        let architectures = Set(executableArchitectures(of: appPath, info: info))
         let arm = architectures.contains(NSBundleExecutableArchitectureARM64)
         let intel = architectures.contains(NSBundleExecutableArchitectureX86_64)
         app.runsOn = arm && intel ? "Apple silicon and Intel" : arm ? "Apple silicon" : intel ? "Intel" : nil
@@ -593,20 +593,21 @@ public enum InfoDetailsReader {
     }
 
     /// The processors the app's program is built for, read from the program itself.
-    private static func executableArchitectures(of app: URL, info: [String: Any]) -> [Int] {
+    private static func executableArchitectures(of app: DiskPath, info: [String: Any]) -> [Int] {
         // Named in its Info.plist, else after the bundle, as macOS looks for it.
         let named = (info["CFBundleExecutable"] as? String).flatMap { $0.isEmpty ? nil : $0 }
-        let name = named ?? app.deletingPathExtension().lastPathComponent
-        let places = ["Contents/MacOS/\(name)", "WrappedBundle/\(name)", name].map { app.appendingPathComponent($0) }
-        guard let program = places.first(where: { FileManager.default.fileExists(atPath: $0.path) }) else { return [] }
-        return (CFBundleCopyExecutableArchitecturesForURL(program as CFURL) as? [NSNumber])?.map(\.intValue) ?? []
+        let name = named ?? (app.name as NSString).deletingPathExtension
+        let places = ["Contents/MacOS/\(name)", "WrappedBundle/\(name)", name].map { app.appending($0) }
+        guard let program = places.first(where: { access($0.string, F_OK) == 0 }) else { return [] }
+        return (CFBundleCopyExecutableArchitecturesForURL(program.url(isDirectory: false) as CFURL) as? [NSNumber])?
+            .map(\.intValue) ?? []
     }
 
     /// Who signed the app and whether Apple notarized it, without checking its files or going online: a few
     /// milliseconds for most apps, up to a few hundred for a large one.
     public static func signing(_ path: String) -> InfoDetails.Signing? {
         var code: SecStaticCode?
-        guard SecStaticCodeCreateWithPath(URL(fileURLWithPath: path) as CFURL, [], &code) == errSecSuccess,
+        guard SecStaticCodeCreateWithPath(DiskPath(path).fileURL() as CFURL, [], &code) == errSecSuccess,
             let code
         else { return nil }
         var information: CFDictionary?
@@ -703,7 +704,7 @@ enum VolumeNames {
         var device: dev_t
         /// Where it is mounted: a device number can come back for another disk after an eject and a mount, and a disk
         /// renamed is mounted again at its new name.
-        var mountPoint: String
+        var mountPoint: DiskPath
     }
 
     private static let lock = NSLock()
@@ -714,7 +715,7 @@ enum VolumeNames {
         let mountPoint =
             statfs(path, &fs) == 0
             ? withUnsafeBytes(of: fs.f_mntonname) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) } : ""
-        let key = Key(device: device, mountPoint: mountPoint)
+        let key = Key(device: device, mountPoint: DiskPath(mountPoint))
         if let kept = lock.withLock({ known[key] }) { return kept }
         let values = try? url.resourceValues(forKeys: [.volumeLocalizedNameKey, .volumeLocalizedFormatDescriptionKey])
         let read = (values?.volumeLocalizedName, values?.volumeLocalizedFormatDescription)
@@ -736,7 +737,7 @@ enum TextFacts {
     }
 
     private static let lock = NSLock()
-    nonisolated(unsafe) private static var known: [String: (stamp: Stamp, text: InfoDetails.Text?)] = [:]
+    nonisolated(unsafe) private static var known: [DiskPath: (stamp: Stamp, text: InfoDetails.Text?)] = [:]
     static let limit = 64
 
     /// What was counted of the file as `info` describes it, else what `count` answers, kept when the file was read
@@ -746,15 +747,16 @@ enum TextFacts {
         _ path: String, _ info: stat, cancel: ReadCancel = ReadCancel(),
         count: () -> (text: InfoDetails.Text?, read: Bool)
     ) -> InfoDetails.Text? {
+        let key = DiskPath(path)
         let stamp = Stamp(
             file: info.st_ino, device: info.st_dev, size: info.st_size, seconds: info.st_mtimespec.tv_sec,
             nanoseconds: info.st_mtimespec.tv_nsec)
-        if let kept = lock.withLock({ known[path] }), kept.stamp == stamp { return kept.text }
+        if let kept = lock.withLock({ known[key] }), kept.stamp == stamp { return kept.text }
         let (text, read) = count()
         if !read || cancel.isCancelled { return text }
         lock.withLock {
             if known.count >= limit { known.removeAll() }
-            known[path] = (stamp, text)
+            known[key] = (stamp, text)
         }
         return text
     }

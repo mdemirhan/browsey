@@ -58,9 +58,8 @@ names may have moved.
 - **Saved state from earlier versions is taken over** to the listing's spelling when its folder is listed (`Sources/BrowseyFoundation/Preferences/SavedSpellings.swift`, `Sources/BrowseyAppKit/Windows/BrowserPane+SavedSpellings.swift`): folder views, favorites, workspaces, visits, remembered destinations.
   The disk confirms it is the same folder;
   nothing is matched loosely at lookup.
-- **The lint guard.**
-  `scripts/lib/path-readbacks.sh`, run by `scripts/ci.sh` as the `url-paths` step, fails on a new path read back from a file URL;
-  today's few are in `scripts/lib/url-path-readbacks.txt`, each with its reason.
+- **The lint guards.**
+  `scripts/lib/path-readbacks.sh`, run by `scripts/ci.sh` as the `url-paths` and `url-constructors` steps, fails on a new path read back from a file URL (today's few are in `scripts/lib/url-path-readbacks.txt`, each with its reason) and on any direct `URL(fileURLWithPath:)`, `URL(filePath:)`, or `NSURL(fileURLWithPath:)` call in `Sources/`.
   Its own tests are `Tests/BrowseyFoundationTests/Release/PathReadbackCheckTests.swift`.
 - **Tests that guard all this.**
   `DiskPathTests`, `DiskPathURLTests`, `DiskPathOnDiskTests`;

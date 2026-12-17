@@ -129,4 +129,59 @@ import Testing
                 "allowed.txt: Sources/BrowseyAppKit/Home.swift no longer has this line: let home = homeFolderURL.path"))
         #expect(result.output.contains("Take a line that is gone out of allowed.txt"))
     }
+
+    private static func checkConstructors(_ sources: [String: [String]]) throws -> (output: String, passed: Bool) {
+        try withTemporaryDirectory(prefix: "browsey-url-constructors") { root in
+            for (name, lines) in sources {
+                let file = root.appending("Sources/" + name)
+                try FileManager.default.createDirectory(
+                    at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try (lines.joined(separator: "\n") + "\n").write(to: file, atomically: true, encoding: .utf8)
+            }
+            let process = Process()
+            process.executableURL = URL(fileURLWithPath: "/bin/bash")
+            process.arguments = ["-c", "set -uo pipefail; source \"$0\"; file_url_constructors Sources", library]
+            process.currentDirectoryURL = root.url
+            let pipe = Pipe()
+            process.standardOutput = pipe
+            process.standardError = pipe
+            try process.run()
+            let output = String(decoding: pipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+            process.waitUntilExit()
+            return (output, process.terminationStatus == 0)
+        }
+    }
+
+    @Test func directFileURLConstructorsFailWithTheirPlaceAndTheRule() throws {
+        let result = try Self.checkConstructors([
+            "BrowseyFileSystem/Reader.swift": [
+                "let a = URL(fileURLWithPath: path)",
+                "let b = URL(filePath: path)",
+                "let c = NSURL(fileURLWithPath: path)",
+                "let d = URL.init(fileURLWithPath: path)",
+                "let e: URL = .init(filePath: path)",
+                "let f = NSURL.fileURL(withPath: path)",
+            ]
+        ])
+        #expect(!result.passed)
+        for line in 1...6 {
+            #expect(
+                result.output.contains("Sources/BrowseyFileSystem/Reader.swift:\(line): direct file URL constructor:"))
+        }
+        #expect(result.output.contains("DiskPath(path).url(isDirectory:)"))
+    }
+
+    @Test func diskPathURLsAndCommentsPassConstructorCheck() throws {
+        let result = try Self.checkConstructors([
+            "BrowseyFileSystem/Reader.swift": [
+                "// URL(fileURLWithPath: x) decomposes accents",
+                "/// `URL(filePath:)` decomposes accents",
+                "let a = DiskPath(path).url(isDirectory: false)",
+                "let b = DiskPath(path).fileURL()",
+                "let c = CustomURL(filePath: path)",
+            ]
+        ])
+        #expect(result.passed, "\(result.output)")
+        #expect(result.output.isEmpty)
+    }
 }

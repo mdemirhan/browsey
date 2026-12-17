@@ -667,4 +667,30 @@ struct CommandAvailabilityTests {
         #expect(Self.run(.goTrash, Self.context { $0.homePath = "/Users/demo" }))
         #expect(!Self.run(.goTrash, Self.context { $0.homePath = "" }))
     }
+
+    // Two sibling folders that differ only in NFC vs NFD accent spelling are distinct folders on disk: Go to Other
+    // Pane's Folder, Copy to Other Pane, and Move to Other Pane stay available between them.
+    @Test func otherPaneCommandsDistinguishAccentTwinFolders() {
+        let composed = "/Users/demo/Caf\u{00E9}"
+        let decomposed = "/Users/demo/Cafe\u{0301}"
+        let twins = Self.context {
+            $0.paneCount = 2
+            $0.currentPath = composed
+            $0.otherPanePath = decomposed
+            $0.selectedPathsInViewOrder = ["\(composed)/a.txt"]
+        }
+        #expect(Self.run(.goToOtherPaneFolder, twins))
+        #expect(Self.run(.copyToOtherPane, twins))
+        #expect(Self.run(.moveToOtherPane, twins))
+
+        let same = Self.context {
+            $0.paneCount = 2
+            $0.currentPath = composed
+            $0.otherPanePath = composed
+            $0.selectedPathsInViewOrder = ["\(composed)/a.txt"]
+        }
+        #expect(!Self.run(.goToOtherPaneFolder, same))
+        #expect(!Self.run(.copyToOtherPane, same))
+        #expect(!Self.run(.moveToOtherPane, same))
+    }
 }

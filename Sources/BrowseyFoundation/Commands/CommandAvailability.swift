@@ -657,11 +657,12 @@ public enum CommandAvailability {
             guard let other = context.otherPaneFolder ?? context.otherPanePath else {
                 return context.paneCount == nil
             }
-            return !other.isEmpty && other != context.currentPath
+            return !other.isEmpty && DiskPath(other) != DiskPath(context.currentPath)
         case .copyToOtherPane, .moveToOtherPane:
             // Into the folder the other pane shows, from the list: not when both show one folder.
             guard let other = context.otherPanePath else { return context.paneCount == nil && selectedCount > 0 }
-            return selectedCount > 0 && !other.isEmpty && (context.isSearchMode || other != context.currentPath)
+            return selectedCount > 0 && !other.isEmpty
+                && (context.isSearchMode || DiskPath(other) != DiskPath(context.currentPath))
         case .increaseSize, .decreaseSize, .resetSize:
             // The Icons view's icon size and the Compact List's column width, short of their ends; the List has none.
             guard let change = ViewSize.Change(command) else { return true }
