@@ -66,6 +66,7 @@ enum MarkdownRendering {
         var previousListItem: Int?
         var previousAttributes: [NSAttributedString.Key: Any] = [:]
         var previousWasCell = false
+        var previousWasCode = false
         /// The picture the run before showed, and its block.
         var previousImage: (url: URL, block: Int?)?
         var tables: [Int: NSTextTable] = [:]
@@ -136,6 +137,7 @@ enum MarkdownRendering {
             var prefix = ""
             var listDepth = 0
             var cell: (table: Int, columns: [PresentationIntent.TableColumn], row: Int, column: Int)?
+            var isCode = false
 
             // A run in a nested list is in each item around it, the innermost first: that one alone is its item, and
             // its bullet or number is the list right around it's.
@@ -148,6 +150,7 @@ enum MarkdownRendering {
                     attributes[.foregroundColor] = NSColor(theme.color(for: .heading))
                     paragraph.paragraphSpacingBefore = CGFloat(fontSize) * 0.8
                 case .codeBlock:
+                    isCode = true
                     attributes[.font] = ThemeFonts.mono(fontSize)
                     attributes[.backgroundColor] = codeBackground
                     attributes[.foregroundColor] = NSColor(theme.color(for: .code))
@@ -228,7 +231,8 @@ enum MarkdownRendering {
                 attributes[.foregroundColor] = NSColor(theme.color(for: .link))
             }
 
-            if let previousBlock, block != previousBlock {
+            // A code block's own line break ends it (below).
+            if let previousBlock, block != previousBlock, !previousWasCode {
                 // The line break ends the paragraph before it: next to a table it is that paragraph's, so a cell's
                 // block ends with its cell, and the paragraph before a table doesn't end in the table's first cell.
                 // It carries no code background, link or strikethrough: TextKit paints a line break's background to
@@ -246,6 +250,7 @@ enum MarkdownRendering {
             }
             previousBlock = block
             previousWasCell = cell != nil
+            previousWasCode = isCode
             previousAttributes = attributes
             if inlineHTML || blockHTML, let parts = MarkdownHTML.parts(of: piece, file: file) {
                 if blockHTML && MarkdownHTML.isCentered(piece) { paragraph.alignment = .center }
@@ -285,7 +290,7 @@ enum MarkdownRendering {
                 let ascent = prefix.isEmpty ? nil : ((attributes[.font] as? NSFont) ?? body).ascender
                 let attachment = MarkdownPicture(image, hangsFrom: ascent)
                 // The line is the picture's height: the text's line spacing under a tall picture is a gap.
-                let tight = (paragraph.copy() as? NSMutableParagraphStyle) ?? paragraph
+                let tight = (paragraph.mutableCopy() as? NSMutableParagraphStyle) ?? paragraph
                 tight.lineHeightMultiple = 1
                 attributes[.paragraphStyle] = tight
                 if !prefix.isEmpty { result.append(NSAttributedString(string: prefix, attributes: attributes)) }
@@ -293,9 +298,24 @@ enum MarkdownRendering {
                 result.append(NSAttributedString(string: "\u{FFFC}", attributes: attributes))
                 continue
             }
-            let shown =
+            var shown =
                 components.contains { if case .thematicBreak = $0.kind { true } else { false } }
                 ? String(repeating: "─", count: 24) : piece
+            if isCode {
+                // A code block's text ends in its own line break, painted to the end of the line with the code's
+                // background as its other lines' are: no line break between blocks follows it, which would be an empty
+                // line. Its lines are one block, with the paragraph's space after the last only.
+                if !shown.hasSuffix("\n") { shown += "\n" }
+                if let lastBreak = shown.dropLast().lastIndex(of: "\n") {
+                    let tight = (paragraph.mutableCopy() as? NSMutableParagraphStyle) ?? paragraph
+                    tight.paragraphSpacing = 0
+                    var lines = attributes
+                    lines[.paragraphStyle] = tight
+                    result.append(NSAttributedString(string: prefix + shown[...lastBreak], attributes: lines))
+                    shown = String(shown[shown.index(after: lastBreak)...])
+                    prefix = ""
+                }
+            }
             result.append(NSAttributedString(string: prefix + shown, attributes: attributes))
         }
         if let lastCell, lastCell.column + 1 < lastCell.table.numberOfColumns {

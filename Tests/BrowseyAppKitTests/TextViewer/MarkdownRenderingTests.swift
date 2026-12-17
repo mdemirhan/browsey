@@ -162,6 +162,54 @@ struct MarkdownRenderingTests {
         #expect(MarkdownRendering.sourceLine(at: string.length, in: rendered) == nil)
     }
 
+    /// Where each piece's first character sits once `text` is laid out 600 points wide: the baseline's height from the
+    /// top.
+    private func baselines(_ text: NSAttributedString) -> (String) -> CGFloat? {
+        let storage = NSTextStorage(attributedString: text)
+        let layout = NSLayoutManager()
+        storage.addLayoutManager(layout)
+        let container = NSTextContainer(size: NSSize(width: 600, height: CGFloat.greatestFiniteMagnitude))
+        layout.addTextContainer(container)
+        layout.ensureLayout(for: container)
+        return { piece in
+            let range = (storage.string as NSString).range(of: piece)
+            guard range.location != NSNotFound else { return nil }
+            let glyph = layout.glyphIndexForCharacter(at: range.location)
+            return layout.lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil).minY
+                + layout.location(forGlyphAt: glyph).y
+        }
+    }
+
+    // A code block is spaced as a paragraph: no empty line after it, so a heading is as far below it as below a
+    // paragraph, and its lines are one block, with no paragraph's space between them; the same in a list, and last in
+    // the file, where nothing follows its last line.
+    @Test func aCodeBlockIsSpacedAsAParagraph() throws {
+        let theme = TextViewerTheme.dark[0]
+        let code = MarkdownRendering.render(
+            "```\nfirst\nsecond\n```\n### Heading\n", theme: theme, fontSize: 13)
+        let prose = MarkdownRendering.render("Plain\n\n### Heading\n", theme: theme, fontSize: 13)
+        let inCode = baselines(code)
+        let inProse = baselines(prose)
+        let afterCode = try #require(inCode("Heading")) - #require(inCode("second"))
+        let afterProse = try #require(inProse("Heading")) - #require(inProse("Plain"))
+        #expect(abs(afterCode - afterProse) < 3, "a heading \(afterCode) below code, \(afterProse) below a paragraph")
+        let lineStep = try #require(inCode("second")) - #require(inCode("first"))
+        #expect(lineStep < 13 * 1.5, "code's lines \(lineStep) apart")
+        #expect(!code.string.contains("second\n\n"), "no empty line after the code")
+        let string = code.string as NSString
+        for line in ["first", "second"] {
+            let end = NSMaxRange(string.range(of: line))
+            #expect(code.attribute(.backgroundColor, at: end, effectiveRange: nil) != nil, "\(line)'s band runs across")
+        }
+
+        let listed = MarkdownRendering.render("- item\n\n  ```\n  a\n  b\n  ```\n- next\n", theme: theme, fontSize: 13)
+        #expect(paragraphs(listed).map(\.text) == ["•\titem", "a", "b", "•\tnext"])
+        let last = MarkdownRendering.render("Text\n\n```\none\ntwo\n```\n", theme: theme, fontSize: 13)
+        #expect(last.string.hasSuffix("one\ntwo\n"))
+        let styles = paragraphs(last).map { $0.style?.paragraphSpacing ?? -1 }
+        #expect(styles[1] == 0 && styles[2] > 0, "space after the code's last line only: \(styles)")
+    }
+
     private func png(width: Int, height: Int) throws -> Data {
         let rep = try #require(
             NSBitmapImageRep(
