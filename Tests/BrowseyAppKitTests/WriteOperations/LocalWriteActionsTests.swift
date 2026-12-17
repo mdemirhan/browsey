@@ -524,7 +524,7 @@ private final class Fixture {
         #expect(lchflags(failing.path("locked.txt"), UInt32(UF_IMMUTABLE)) == 0)
         _ = await failing.actions.trash([failing.path("Share/a.txt"), failing.path("locked.txt")])
         try await failing.waitForEnds(1)
-        try await Task.sleep(nanoseconds: 50_000_000)
+        await drainMainQueue()
         #expect(failing.asked.isEmpty)
         #expect(failing.ends.first?.status == .failed)
         await fixture.close()

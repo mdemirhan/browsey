@@ -4,6 +4,7 @@
 import AppKit
 import BrowseyFileSystem
 import BrowseyFoundation
+import BrowseyTestSupport
 import Foundation
 import Testing
 
@@ -152,8 +153,11 @@ extension ExplorerWindowlessTests {
             #expect(!dropped.isEmpty)
             #expect(dropped.allSatisfy { ($0 as? GridItemView)?.stoppedAsking == true })
             provider.open()
-            #expect(await waitUntil { listed.allSatisfy { name in provider.all.contains { $0.name == name } } })
-            try await Task.sleep(for: .milliseconds(200))
+            #expect(
+                await waitUntil {
+                    listed.allSatisfy { name in provider.all.contains { $0.name == name } } && !store.hasPendingLoads
+                })
+            await drainMainQueue()
             let madeAfter = provider.all.dropFirst(askedBefore).map(\.name)
             #expect(madeAfter.allSatisfy { listed.contains($0) }, "made after the filter: \(madeAfter)")
 
@@ -212,16 +216,16 @@ extension ExplorerWindowlessTests {
             previews.scrollClamped(to: NSPoint(x: 0, y: previews.places.contentHeight))
             probe.layout()
             // Taken back once the main loop turns, as a load under way is stopped.
-            try await Task.sleep(for: .milliseconds(100))
+            await drainMainQueue()
             let askedBefore = provider.all.count
             provider.open()
             #expect(
                 await waitUntil {
                     probe.layout()
                     let items = probe.previewItems.values
-                    return !items.isEmpty && items.allSatisfy { $0.picture.image != nil }
+                    return !items.isEmpty && items.allSatisfy { $0.picture.image != nil } && !store.hasPendingLoads
                 })
-            try await Task.sleep(for: .milliseconds(200))
+            await drainMainQueue()
             let topNames = Set(top.map { ($0 as NSString).lastPathComponent })
             let madeAfter = provider.all.dropFirst(askedBefore).map(\.name)
             #expect(
@@ -250,10 +254,11 @@ extension ExplorerWindowlessTests {
             tab.perform(.viewAsDetails)
             #expect(await waitUntil { GridProbe(tab: tab).icons == nil })
             // Let go once the main loop turns, as a load under way is stopped.
-            try await Task.sleep(for: .milliseconds(100))
+            await drainMainQueue()
             let askedBefore = provider.all.count
             provider.open()
-            try await Task.sleep(for: .milliseconds(300))
+            #expect(await waitUntil { !store.hasPendingLoads })
+            await drainMainQueue()
             #expect(provider.all.count == askedBefore)
             withExtendedLifetime(store) {}
             await harness.close()
@@ -276,12 +281,13 @@ extension ExplorerWindowlessTests {
                 return pane.collection.visibleItems().count == tab.content.entries.count
                     && Set(provider.all.map(\.name)).isSuperset(of: tab.content.entries.map(\.name))
             }
-            #expect(await waitUntil { allShown() })
-            try await Task.sleep(for: .milliseconds(100))
+            #expect(await waitUntil { allShown() && !store.hasPendingLoads })
+            await drainMainQueue()
             #expect(provider.checks == 0)
             let listing = pane.listing
             for text in ["y", "y-0", "", "x", ""] { filter(text, tab, harness, probe) }
-            try await Task.sleep(for: .milliseconds(300))
+            #expect(await waitUntil { !store.hasPendingLoads })
+            await drainMainQueue()
             #expect(provider.checks == 0)
             #expect(pane.listing === listing)
 
@@ -294,7 +300,8 @@ extension ExplorerWindowlessTests {
             filter("", tab, harness, probe)
             #expect(await waitUntil { provider.checks == 12 })
             filter("y", tab, harness, probe)
-            try await Task.sleep(for: .milliseconds(300))
+            #expect(await waitUntil { !store.hasPendingLoads })
+            await drainMainQueue()
             #expect(provider.checks == 12)
 
             tab.perform(.refreshOrApplySearchSort)
@@ -386,14 +393,15 @@ extension ExplorerWindowlessTests {
             filter("", tab, harness, probe)
             let index = try #require(movie())
             #expect(abs(laidOut(previews, index) - 9.0 / 16) < 0.05, "laid out at its shape at once")
-            try await Task.sleep(for: .milliseconds(300))
+            #expect(await waitUntil { !store.hasPendingLoads && !previews.hasPendingLateShapes })
+            await drainMainQueue()
             probe.layout()
             #expect(previews.lateSettles == moves)
             #expect(abs(laidOut(previews, index) - 9.0 / 16) < 0.05)
 
             tab.perform(.refreshOrApplySearchSort)
-            #expect(await waitUntil { provider.checks > 0 })
-            try await Task.sleep(for: .milliseconds(300))
+            #expect(await waitUntil { provider.checks > 0 && !store.hasPendingLoads && !previews.hasPendingLateShapes })
+            await drainMainQueue()
             probe.layout()
             #expect(abs(laidOut(previews, try #require(movie())) - 9.0 / 16) < 0.05)
             #expect(previews.lateSettles == moves)
@@ -448,15 +456,16 @@ extension ExplorerWindowlessTests {
             #expect(
                 await waitUntil {
                     probe.layout()
-                    return probe.previewItems.count == names.count
+                    return probe.previewItems.count == names.count && !store.hasPendingLoads
+                        && !previews.hasPendingLateShapes
                 })
-            try await Task.sleep(for: .milliseconds(200))
+            await drainMainQueue()
             let before = previews.lateSettles
             for entry in tab.content.entries.prefix(6) {
                 previews.pictureShapeKnown(of: DiskPath(entry.path), size: NSSize(width: 100, height: 200))
             }
-            #expect(await waitUntil { previews.lateSettles > before })
-            try await Task.sleep(for: .milliseconds(100))
+            #expect(await waitUntil { previews.lateSettles > before && !previews.hasPendingLateShapes })
+            await drainMainQueue()
             #expect(previews.lateSettles == before + 1)
             await harness.close()
         }

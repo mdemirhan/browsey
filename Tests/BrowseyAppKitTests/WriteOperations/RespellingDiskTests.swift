@@ -240,8 +240,12 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { asked.isHolding })
             tab.content.select(paths: [folder + "/z.txt"])
             asked.letGo()
-            #expect(await waitUntil { asked.paths.count == 3 && row("the\u{301}.txt", in: tab) != nil })
-            try? await Task.sleep(for: .milliseconds(200))
+            #expect(
+                await waitUntil {
+                    asked.paths.count == 3 && row("the\u{301}.txt", in: tab) != nil
+                        && !tab.activePane.hasPendingFolderChangeRead
+                })
+            await drainMainQueue()
             #expect(bytes(tab.content.selection.paths) == bytes([folder + "/z.txt"]))
             #expect(recorder.shown.isEmpty)
             withExtendedLifetime(operations) {}

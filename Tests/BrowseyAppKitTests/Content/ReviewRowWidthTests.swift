@@ -222,7 +222,7 @@ struct ReviewStaleDetailsTests {
         controller.requestMetadata(for: [path])
         await settle { reads.count == 2 }
         reads.answerOldest()
-        try? await Task.sleep(for: .milliseconds(20))
+        await drainMainQueue()
         #expect(controller.isReadingDetails)
         #expect(controller.metadata(for: path) == nil)
         reads.answerAll()

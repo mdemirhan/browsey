@@ -167,7 +167,8 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { tab.goToBox == nil })
             #expect(await waitUntil { bytes(tab.content.selection.paths) == bytes([made.folder + "/inside.txt"]) })
             // Nothing opens later either.
-            try? await Task.sleep(for: .milliseconds(300))
+            #expect(await waitUntil { !tab.activePane.hasPendingFolderChangeRead })
+            await drainMainQueue()
             #expect(group.tabs.count == 1)
             #expect(made.harness.windows.count == 1)
             #expect(bytes(made.harness.store.destinations().map(\.path)) == bytes([made.folder]))

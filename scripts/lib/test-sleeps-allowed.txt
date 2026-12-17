@@ -7,28 +7,14 @@
 #
 # By hand: bash -c 'source scripts/lib/test-sleeps.sh; test_sleeps Tests scripts/lib/test-sleeps-allowed.txt'
 
-Tests/BrowseyAppKitTests/Content/DateFilterReadsTests.swift	5
-Tests/BrowseyAppKitTests/Content/Groups/DateTakenTests.swift	1
-Tests/BrowseyAppKitTests/Content/Groups/SearchValuesTests.swift	1
-Tests/BrowseyAppKitTests/Content/Icons/PreviewFactsReadingTests.swift	1
-Tests/BrowseyAppKitTests/Content/Icons/PreviewRequestsTests.swift	5
-Tests/BrowseyAppKitTests/Content/Icons/PreviewsPicturesTests.swift	3
-Tests/BrowseyAppKitTests/Content/ReviewRowWidthTests.swift	1
-Tests/BrowseyAppKitTests/Content/SelectionSizeInWindowTests.swift	1
 Tests/BrowseyAppKitTests/ContextMenus/ContextMenuRoutesTests.swift	1
 Tests/BrowseyAppKitTests/ContextMenus/TagsPopoverTests.swift	1
 Tests/BrowseyAppKitTests/Dialogs/MoveToBoxTests.swift	1
 Tests/BrowseyAppKitTests/DragDrop/DragDropEachDragTests.swift	1
 Tests/BrowseyAppKitTests/InfoPanel/PermissionsPopoverTests.swift	1
-Tests/BrowseyAppKitTests/Search/SearchRoutesTests.swift	1
-Tests/BrowseyAppKitTests/Sidebar/SidebarRowPressesTests.swift	1
-Tests/BrowseyAppKitTests/TextViewer/FilmstripViewTests.swift	2
 Tests/BrowseyAppKitTests/Toolbar/SystemMenuTests.swift	1
 Tests/BrowseyAppKitTests/Toolbar/ToolbarStateGUITests.swift	4
-Tests/BrowseyAppKitTests/Windows/AliasWindowTests.swift	1
 Tests/BrowseyAppKitTests/Windows/AutomationStepWindowTests.swift	1
-Tests/BrowseyAppKitTests/Windows/ComposedAccentEnteringTests.swift	1
-Tests/BrowseyAppKitTests/Windows/ComposedAccentFolderTests.swift	1
 Tests/BrowseyAppKitTests/Windows/DeleteImmediatelyWindowTests.swift	1
 Tests/BrowseyAppKitTests/Windows/DiskRenamedTests.swift	1
 Tests/BrowseyAppKitTests/Windows/FolderWatchPauseGUITests.swift	1
@@ -36,9 +22,6 @@ Tests/BrowseyAppKitTests/Windows/NativeWindowsTests.swift	1
 Tests/BrowseyAppKitTests/Windows/OpenKeyRepeatTests.swift	4
 Tests/BrowseyAppKitTests/Windows/RawFilesPerPaneTests.swift	1
 Tests/BrowseyAppKitTests/Windows/TextViewerPreviewsWindowTests.swift	2
-Tests/BrowseyAppKitTests/WriteOperations/ExtractedElsewhereTests.swift	1
-Tests/BrowseyAppKitTests/WriteOperations/LocalWriteActionsTests.swift	1
-Tests/BrowseyAppKitTests/WriteOperations/RespellingDiskTests.swift	1
 Tests/BrowseyFileSystemTests/DiskImages/HdiutilProcessTests.swift	1
 Tests/BrowseyFileSystemTests/FolderSize/NativeFolderSizeTests.swift	1
 Tests/BrowseyFileSystemTests/Icons/AccentIconsTests.swift	1

@@ -268,8 +268,12 @@ extension ExplorerWindowlessTests {
             var begun = pane.readsBegun
             pane.reload(changedPaths: [])
             // The read, and the one more it asks for: then nothing, as every read comes in the Mac's own zone.
-            #expect(await waitUntil { asked == 1 && pane.readsBegun >= begun + 2 && !tab.isNavigating })
-            try await Task.sleep(for: .milliseconds(300))
+            #expect(
+                await waitUntil {
+                    asked == 1 && pane.readsBegun >= begun + 2 && !pane.hasPendingFolderChangeRead
+                        && !tab.content.hasPendingBackgroundReads
+                })
+            await drainMainQueue()
             #expect(asked == 1)
             // A listing with no Date Taken, then one with it again: read again once more.
             tab.perform(.sortByName)
@@ -314,10 +318,10 @@ extension ExplorerWindowlessTests {
             func settle(in folder: URL) async throws {
                 #expect(
                     await waitUntil {
-                        DiskPath(pane.folderPath) == DiskPath(folder.path) && !tab.isNavigating
-                            && pane.folderChangeGateIsIdle
+                        DiskPath(pane.folderPath) == DiskPath(folder.path) && !pane.hasPendingFolderChangeRead
+                            && pane.folderChangeGateIsIdle && !tab.content.hasPendingBackgroundReads
                     })
-                try await Task.sleep(for: .milliseconds(300))
+                await drainMainQueue()
                 #expect(pane.folderChangeGateIsIdle)
             }
             // On to another folder: the first's read waits, and goes, as the pane doesn't end there.
@@ -405,10 +409,10 @@ extension ExplorerWindowlessTests {
             ]
             for (command, listed) in steps {
                 tab.perform(command)
-                #expect(await waitUntil { listed(tab) && !tab.isNavigating }, "\(command)")
+                #expect(await waitUntil { listed(tab) && !tab.activePane.hasPendingFolderChangeRead }, "\(command)")
                 harness.layout(tab)
-                // Long enough for the rows on screen to have asked for any details they would.
-                try await Task.sleep(for: .milliseconds(300))
+                #expect(await waitUntil { !tab.content.hasPendingBackgroundReads })
+                await drainMainQueue()
                 #expect(tab.content.staleMetadata.isEmpty && asked.isEmpty, "\(command): \(asked)")
             }
         }
@@ -538,7 +542,8 @@ extension ExplorerWindowlessTests {
             try FileManager.default.createSymbolicLink(at: link, withDestinationURL: other)
             // The same walk's results again: the date read stays.
             tab.content.showSearch(results("search:clip", run: 1))
-            try await Task.sleep(for: .milliseconds(200))
+            #expect(await waitUntil { !tab.content.hasPendingBackgroundReads })
+            await drainMainQueue()
             #expect(linkDate() == taken && groupValue() == groupedFirst)
             // A new walk shows nothing at first, and finds the link in a later update.
             tab.content.showSearch(results("search:mov", run: 2, found: false))
@@ -548,7 +553,8 @@ extension ExplorerWindowlessTests {
             // The walk's next update keeps what was read.
             let groupedAgain = groupValue()
             tab.content.showSearch(results("search:mov", run: 2))
-            try await Task.sleep(for: .milliseconds(200))
+            #expect(await waitUntil { !tab.content.hasPendingBackgroundReads })
+            await drainMainQueue()
             #expect(groupValue() == groupedAgain)
         }
 

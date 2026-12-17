@@ -204,7 +204,8 @@ extension ExplorerWindowlessTests {
             #expect(tab.content.searchDisplay?.run == run)
             #expect(!tab.content.detailsNow(at: DiskPath(first.path)).changed)
             // Nothing read again for it, now or a moment later as the rows ask.
-            try await Task.sleep(for: .milliseconds(300))
+            #expect(await waitUntil { !tab.content.hasPendingBackgroundReads })
+            await drainMainQueue()
             #expect(reads.withLock { $0 } == readsBefore, "\(reads.withLock { $0 }) reads, \(readsBefore) before")
             engine.done = true
             await window.close()

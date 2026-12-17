@@ -1,5 +1,6 @@
 import BrowseyFileSystem
 import BrowseyFoundation
+import BrowseyTestSupport
 import Foundation
 import Testing
 
@@ -101,7 +102,8 @@ struct SearchValuesTests {
             await waitUntil { values.value(.dateTaken, of: "/a") != nil && values.value(.dateTaken, of: "/bb") != nil })
         #expect(asked == [["/a", "/bb"], ["/a", "/bb"]])
         release?.resume()
-        try? await Task.sleep(for: .milliseconds(100))
+        #expect(await waitUntil { !values.isReading })
+        await drainMainQueue()
         #expect(values.value(.dateTaken, of: "/a") == .number(2))
         #expect(values.value(.dateTaken, of: "/bb") == .number(2))
     }

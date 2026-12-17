@@ -305,7 +305,8 @@ import Testing
         strip.isHidden = true
         strip.layoutSubtreeIfNeeded()
         strip.show(items, current: 0)
-        try await Task.sleep(for: .milliseconds(300))
+        #expect(await waitUntil { !IconThumbnails.store.hasPendingLoads })
+        await drainMainQueue()
         #expect(strip.previewPaths.isEmpty)
         #expect(items.allSatisfy { !IconThumbnails.store.wasAsked(path: $0.path) })
         // Shown again, as the Viewer shows it: it lays itself out anew, and asks.
@@ -389,7 +390,8 @@ import Testing
             """.utf8
         ).write(to: folder.url.appending(path: "turned.xmp"))
         strip.ring(0)
-        try await Task.sleep(for: .milliseconds(300))
+        #expect(await waitUntil { !IconThumbnails.store.hasPendingLoads })
+        await drainMainQueue()
         #expect(strip.drawnPicture(at: 0).size == upright, "\(strip.drawnPicture(at: 0).size) against \(upright)")
         strip.picturesChanged([DiskPath(path)])
         #expect(

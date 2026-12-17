@@ -1,6 +1,7 @@
 // Each test presses the row's list as the window does, with the sidebar's clock moved by hand
 import AppKit
 import BrowseyFoundation
+import BrowseyTestSupport
 import Foundation
 import Testing
 
@@ -435,7 +436,7 @@ extension ExplorerWindowlessTests {
             // To the other list: the sidebar never lost it, and the tree's filter stays.
             #expect(window.makeFirstResponder(controller.sections.outline))
             await settle()
-            try? await Task.sleep(for: .milliseconds(20))
+            await drainMainQueue()
             #expect(controller.isFocused)
             #expect(controller.model.filter.query == "a")
 

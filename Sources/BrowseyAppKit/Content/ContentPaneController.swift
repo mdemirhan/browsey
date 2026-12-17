@@ -229,6 +229,11 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     private var viewportMetadataFlights: [ViewportFlight] = []
     private var viewportTagID = 0
     private var viewportTagFlights: [ViewportFlight] = []
+    /// Whether any background metadata, tag, filter-date, or search-value read is currently in flight.
+    var hasPendingBackgroundReads: Bool {
+        !viewportMetadataFlights.isEmpty || !viewportTagFlights.isEmpty || filterDateReadTask != nil
+            || searchValues.isReading
+    }
     private(set) var entries: [DirectoryEntry] = []
     /// Whether the listing holds a picture, which offers the bar's Rating menu: worked out once a listing, when the bar
     /// asks.

@@ -179,6 +179,8 @@ public final class ThumbnailStore {
     /// The loads under way of each file. One dropped from the queue before it started goes with its work, and the
     /// emptied lists are swept now and then.
     private var pending: [DiskPath: [WeakLoad]] = [:]
+    /// Whether any thumbnail load is currently in flight, for deterministic tests.
+    public var hasPendingLoads: Bool { pending.values.contains { $0.contains { $0.load != nil } } }
 
     /// A store keeping its previews' pictures under `memoryLimit` bytes, the Icons view's budget on this Mac unless
     /// another is given, and at most `noPreviewLimit` answers that a file has none.

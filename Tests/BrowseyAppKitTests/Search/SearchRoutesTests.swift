@@ -4,6 +4,7 @@ import AppKit
 import BrowseyFileSystem
 import BrowseyFoundation
 import BrowseyOperations
+import BrowseyTestSupport
 import Foundation
 import Testing
 
@@ -466,7 +467,7 @@ extension ExplorerWindowlessTests {
             reads.letGo()
             #expect(await waitUntil { reads.reading == 0 })
             // Its answer, had it been taken, comes on the main thread right after the read.
-            try await Task.sleep(for: .milliseconds(50))
+            await drainMainQueue()
             #expect(samePath(tab.shownFolderPath, beta))
             #expect(tab.content.entries.allSatisfy { $0.path.hasSuffix("/Beta/\($0.name)") })
             #expect(samePath(try #require(watches.watchedPaths[tab.windowID]), beta))

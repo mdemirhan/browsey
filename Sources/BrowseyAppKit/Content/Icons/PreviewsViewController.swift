@@ -499,6 +499,8 @@ final class PreviewsViewController: IconViewController {
     /// The items whose late shapes came and aren't taken in yet: taken in together as the main loop turns, or once a
     /// scroll rests, each by its shape in `aspects` then, so an older shape never takes the place of a newer one.
     private var pendingLateShapeIndices = IndexSet()
+    /// Whether a coalesced late-shape layout flush is queued or waiting, for deterministic tests.
+    var hasPendingLateShapes: Bool { lateShapesFlushScheduled || !pendingLateShapeIndices.isEmpty }
     private var lateShapesFlushScheduled = false
     /// How many times late shapes were taken in and drew a picture otherwise, for a test.
     private(set) var lateSettles = 0

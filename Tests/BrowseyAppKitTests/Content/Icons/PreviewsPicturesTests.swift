@@ -277,7 +277,8 @@ extension ExplorerWindowlessTests {
             tab.updatePreferences { $0.memoryForSpeed = .more }
             PreviewFactsCache.shared.removeAll()
             previews.reload(scrollToTop: false)
-            try await Task.sleep(for: .milliseconds(300))
+            #expect(await waitUntil { !previews.isReadingFacts && !IconThumbnails.store.hasPendingLoads })
+            await drainMainQueue()
             #expect(previews.prefetchedPaths.isEmpty)
             #expect(!previews.isReadingFacts && PreviewFactsCache.shared.count == 0)
             previews.viewDidAppear()
@@ -543,7 +544,8 @@ extension ExplorerWindowlessTests {
             #expect(previews.places.place(ofItem: 0) == square)
             // The picture's header said 3:1: a preview of another shape doesn't move it.
             previews.pictureShapeKnown(of: DiskPath(try path(tab, "b.png")), size: NSSize(width: 200, height: 200))
-            try await Task.sleep(for: .milliseconds(300))
+            #expect(await waitUntil { !previews.hasPendingLateShapes })
+            await drainMainQueue()
             #expect(abs(aspect(1) - 3) < 0.05)
             await harness.close()
         }
@@ -1050,7 +1052,8 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { abs(shape() - 36.0 / 64) < 0.02 })
             previews.pictureShapeKnown(
                 of: DiskPath(tab.content.entries[index].path), size: NSSize(width: 16, height: 9))
-            try await Task.sleep(for: .milliseconds(200))
+            #expect(await waitUntil { !previews.hasPendingLateShapes })
+            await drainMainQueue()
             #expect(abs(shape() - 36.0 / 64) < 0.02)
             await harness.close()
         }

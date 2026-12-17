@@ -82,7 +82,8 @@ extension ExplorerWindowlessTests {
             #expect(opened.shownFolderPath == out.path)
             #expect(Set(opened.content.selection.paths.map(NodePath.basename)) == Set(names.map { "\($0).txt" }))
             // Nothing else opens later.
-            try? await Task.sleep(for: .milliseconds(300))
+            #expect(await waitUntil { !opened.activePane.hasPendingFolderChangeRead })
+            await drainMainQueue()
             #expect(group.tabs.count == 2)
             await window.close()
         }

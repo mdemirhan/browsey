@@ -42,6 +42,8 @@ final class SearchValues {
 
     /// The fields read now.
     var fields: Set<ItemValueField> { Set(known.keys) }
+    /// Whether any search-value read task is currently running, for deterministic tests.
+    var isReading: Bool { !reading.isEmpty }
 
     /// A result's value of a field; nil while it isn't read (or the field isn't needed).
     func value(_ field: ItemValueField, of path: String) -> ItemValue? { known[field]?[DiskPath(path)] }

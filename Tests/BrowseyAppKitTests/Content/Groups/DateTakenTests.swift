@@ -144,7 +144,8 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { tab.content.dateTaken(of: photo) == taken })
             PreviewFactsCache.shared.keep(.inCloudOnly, of: key, stamp: PreviewFactsCache.Stamp(photo))
             #expect(tab.content.dateTaken(of: photo) == nil)
-            try await Task.sleep(for: .milliseconds(300))
+            #expect(await waitUntil { !tab.content.hasPendingBackgroundReads })
+            await drainMainQueue()
             #expect(tab.content.dateTaken(of: photo) == nil)
             // Listed again (here by Refresh; a change on the disk lists it again too), it is read again.
             tab.perform(.refreshOrApplySearchSort)

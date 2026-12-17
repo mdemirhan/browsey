@@ -27,6 +27,7 @@ import Testing
         var delay: TimeInterval = 0
 
         var read: [String] { lock.withLock { paths } }
+        var inFlight: Int { lock.withLock { reading } }
         /// The most files read at once, and the most RAWs.
         var most: (all: Int, raws: Int) { lock.withLock { (mostAtOnce, mostRawsAtOnce) } }
 
@@ -165,7 +166,8 @@ import Testing
         reading.stop()
         #expect(!reading.isReading)
         reads.letGo()
-        try? await Task.sleep(for: .milliseconds(200))
+        #expect(await waitUntil { reads.inFlight == 0 && !reading.isReading })
+        await drainMainQueue()
         #expect(told.all == ["d.arw", "e.arw"])
         #expect(!reads.read.contains("/f/g.arw"))
     }

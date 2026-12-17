@@ -1,6 +1,7 @@
 import AppKit
 import BrowseyFileSystem
 import BrowseyFoundation
+import BrowseyTestSupport
 import Foundation
 import Testing
 
@@ -116,8 +117,8 @@ extension ExplorerWindowlessTests {
             window.select(["gone.txt"])
             try FileManager.default.removeItem(atPath: path(window, "gone.txt"))
             tab.perform(.makeSymbolicLink)
-            #expect(await waitUntil { !tab.isWriteLocked })
-            try await Task.sleep(for: .milliseconds(200))
+            #expect(await waitUntil { !tab.isWriteLocked && !tab.activePane.hasPendingFolderChangeRead })
+            await drainMainQueue()
             #expect(
                 (try? FileManager.default.destinationOfSymbolicLink(atPath: path(window, "gone.txt symlink"))) == nil)
             await window.close()
