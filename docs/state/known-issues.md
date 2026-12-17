@@ -130,6 +130,7 @@ Left when its words were rewritten ([records/paste-conflict-wording.md](../recor
 - **Undo is promised where a merge reaches a nested mount** on another disk or one without a Trash (checking would need a Trash question per folder).
 - **Symbolic links get no "newer" mark**, while Replace if Newer compares their dates.
 - **The alert during a paste calls a package a folder** when it can't go to the Trash; a file turned folder mid-copy shows "Package".
+- **Add Missing, then a click on Paste, pasted nothing in an automation scenario**, the same on `main` then; a unit test choosing it and pressing Return pastes. Not looked into apart.
 
 ## File operations: rare cases left
 
@@ -213,6 +214,8 @@ a listing shouldn't, as that would be one small read per file on a slow USB stic
 - A RAW shown from Quick Look's picture, where ImageIO can't read it, isn't turned by its sidecar, though its version carries the sidecar's turn.
 - An iPhone DNG from another app counts as ProRAW in the Info panel's HDR row ([records/hdr-setting-and-badge.md](../records/hdr-setting-and-badge.md)).
 - A legacy text file in a single-byte encoding other than the one guessed (Cyrillic, Greek, Central European) shows its letters wrong instead of in Quick Look.
+- Select Area with VoiceOver: the tool and ⌘C are reachable, but the area itself can't be set without a pointer ([records/pointer-tools.md](../records/pointer-tools.md)).
+- Show Address in Live Text shows macOS's own map card in a popover; no connection comes from the app's process, but the card's map comes from Apple's servers through that system service. Kept until the owner confirms it fits "no network connections of its own" ([records/live-text.md](../records/live-text.md)).
 - Not built yet: cameras macOS's RAW decoder doesn't know (LibRaw waits);
   selecting an area of a PDF or of a movie's frame;
   QR codes and barcodes in Live Text, which VisionKit on macOS doesn't return.

@@ -115,6 +115,7 @@ In a tab view, Closes To is the view the Viewer opens over, so a tab view an ear
 
 ### Going to another folder keeps the Viewer view, unless the folder's own view keeps another
 
+This is with Close the Viewer when opening another folder off; on, as it is at first, a folder a command opens shows as if the Viewer was left there ("Settings → General ▸ Close the Viewer when opening another folder").
 The ways: the tree, the path bar, a folder's card and Return on a folder, a double-click in the strip, Back and Forward, Enclosing Folder, Go, a favorite, a folder link, after asking about edits not saved.
 The new folder shows its remembered selection, or nothing selected.
 Where the folder keeps no view, or keeps the Viewer, or keeps only other settings, the Viewer view goes on as the pane's view.
@@ -693,7 +694,7 @@ Never because of what the pane reads on its own (its first folder, the folder ag
 
 ### With edits, a command that sends the pane to another folder asks Save, Don't Save or Cancel before the pane moves
 
-Save or Don't Save, and the pane goes where it was sent, staying in the Viewer view unless the folder's own view keeps another ("Going to another folder keeps the Viewer view, unless the folder's own view keeps another");
+Save or Don't Save, and the pane goes where it was sent, staying in the Viewer view unless the folder's own view keeps another or Close the Viewer when opening another folder is on ("Going to another folder keeps the Viewer view, unless the folder's own view keeps another");
 Don't Save puts the text back as the file has it, so edits let go never show as if saved.
 Choosing the folder search results show the items of moves the pane too, from the results to the folder: it asks the same.
 Cancel leaves the pane, the file and its edits as they were, and the sidebar's row goes back to the folder on screen.

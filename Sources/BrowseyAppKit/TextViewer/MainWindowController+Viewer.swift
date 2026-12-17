@@ -422,7 +422,8 @@ extension MainWindowController {
         case .app, .diskImage, .installer, .webLink, .other:
             openFileShown(path)
         case .folder:
-            // Into it, in the Viewer view still, after asking about edits of another pane's file it isn't.
+            // Into it as any command goes to a folder, after asking about edits of another pane's file it isn't:
+            // with Close the Viewer when opening another folder on, the pane leaves the Viewer view.
             go(to: path)
         }
     }
