@@ -186,8 +186,10 @@ func inTrash(_ path: String) -> String {
 }
 
 enum Stats {
-    static func file(dev: Int64? = nil, ino: UInt64? = nil, mtimeMs: Double? = nil) -> WriteServiceStats {
-        WriteServiceStats(type: .file, mtimeMs: mtimeMs, ino: ino, dev: dev)
+    static func file(dev: Int64? = nil, ino: UInt64? = nil, mtimeMs: Double? = nil, links: UInt64? = nil)
+        -> WriteServiceStats
+    {
+        WriteServiceStats(type: .file, mtimeMs: mtimeMs, ino: ino, dev: dev, links: links)
     }
 
     static func directory(dev: Int64? = nil, ino: UInt64? = nil, mtimeMs: Double? = nil) -> WriteServiceStats {

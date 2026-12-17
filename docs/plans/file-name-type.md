@@ -130,6 +130,13 @@ Look at what that place would have to know and whether the app knows it:
 
 This section may be the most useful result even if no type is built.
 
+## Outcome (2026-12-17)
+
+Part 1 was done; the owner took its recommendation: **no type for names.**
+The raw exact-or-folded comparisons were 15 across the four modules, one wrong in a way a person meets (inline rename taking a name spelled otherwise for no change); the type would have changed about 300 declarations and 18 model types, whose synthesized `==` would have to be written by hand and compare bytes anyway, and left the real faults, in how names fold, as they were.
+Fixed directly instead: a rename decides "the item itself" by the file ids where there are ids (APFS takes "straße" and "STRASSE" for one name, which no lowercase does), inline rename compares by bytes, and the names drawn are keyed by `NameKeys.Exact` (`StoredName` gone).
+Left open: measuring how HFS+, FAT32 and case-sensitive APFS fold names, so the Rename sheet's preview can fold as the run does; `docs/process/paths.md`, which option 1 names, doesn't exist, and the rule is in `DiskPath`'s comment.
+
 ### 7. The recommendation
 
 Give one, with the numbers behind it.

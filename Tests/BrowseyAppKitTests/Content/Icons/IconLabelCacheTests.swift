@@ -70,10 +70,10 @@ struct IconLabelCacheTests {
         let pressure = MemoryPressure()
         let remembered = IconLabelText.Remembered(pressure: pressure)
         func fitKey(_ index: Int) -> IconLabelText.FitKey {
-            IconLabelText.FitKey(fontSize: 13, textWidth: 100, firstLineIndent: 0, name: StoredName("\(index)"))
+            IconLabelText.FitKey(fontSize: 13, textWidth: 100, firstLineIndent: 0, name: NameKeys.Exact("\(index)"))
         }
         func widthKey(_ index: Int) -> IconLabelText.WidthKey {
-            IconLabelText.WidthKey(fontSize: 13, name: StoredName("\(index)"))
+            IconLabelText.WidthKey(fontSize: 13, name: NameKeys.Exact("\(index)"))
         }
         for index in 0..<10 {
             remembered.fitted.write(

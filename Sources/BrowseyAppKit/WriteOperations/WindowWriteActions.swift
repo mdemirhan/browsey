@@ -519,13 +519,16 @@ final class WindowWriteActions {
 
     /// Whether `name` in `folder` is an item other than the one named `current` there ("" for none): anything at the
     /// name, a link that leads nowhere included (`lstat`), but the item itself, which a name that differs only in case
-    /// or accents finds on a disk that ignores them, and only there.
+    /// or accents finds on a disk that ignores them, and only there; or the file whose only name it is, by its id,
+    /// whatever the disk folds ("straße" and "STRASSE" on APFS), as a rename decides (`WriteServiceStats.isOnlyName`).
     nonisolated static func nameIsTaken(_ name: String, in folder: String, byOtherThan current: String) -> Bool {
         var there = stat()
         guard lstat(childPath(folder, name), &there) == 0 else { return false }
-        guard !current.isEmpty, NameKeys.namesMatchIgnoringCase(current, name) else { return true }
+        guard !current.isEmpty else { return true }
         var own = stat()
         guard lstat(childPath(folder, current), &own) == 0 else { return true }
+        if WriteServiceStats(own).isOnlyName(WriteServiceStats(there)) { return false }
+        guard NameKeys.namesMatchIgnoringCase(current, name) else { return true }
         return own.st_dev != there.st_dev || own.st_ino != there.st_ino
     }
 

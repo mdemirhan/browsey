@@ -428,7 +428,7 @@ final class CompactListViewController: ItemGridPane {
 @MainActor
 final class NameWidths {
     private var widths = LRUCache<String, Double>(capacity: 10_000)
-    private var marked = LRUCache<StoredName, (marks: [HighlightRange], width: Double)>(capacity: 10_000)
+    private var marked = LRUCache<NameKeys.Exact, (marks: [HighlightRange], width: Double)>(capacity: 10_000)
 
     init(pressure: MemoryPressure = .shared) {
         pressure.subscribe(self) { [weak self] _ in self?.keepNewestHalf() }
@@ -448,7 +448,7 @@ final class NameWidths {
 
     /// The width for `name` with active search `marks`, reusing the cached width while the highlight ranges match.
     func width(_ name: String, marks: [HighlightRange], folderCount: Int, measure: () -> Double) -> Double {
-        let key = StoredName(name)
+        let key = NameKeys.Exact(name)
         if let known = marked.read(key), known.marks == marks { return known.width }
         marked.capacity = max(2 * folderCount, 10_000)
         let width = measure()

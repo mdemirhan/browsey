@@ -61,7 +61,7 @@ class RowTextLabel: PictureLabel {
             kind: .rowText, width: width, height: height, scaleBits: Double(scale).bitPattern,
             appearance: appearance, spaceHash: spaceHash, font: font,
             textColor: LabelColorStamp(textColor ?? .labelColor), pillColor: nil,
-            alignment: alignment.rawValue, firstLineIndentBits: 0, lines: [StoredName(stringValue)])
+            alignment: alignment.rawValue, firstLineIndentBits: 0, lines: [NameKeys.Exact(stringValue)])
     }
 
     override func drawDirectly(in context: CGContext) -> Bool {
@@ -118,7 +118,7 @@ final class NameLabel: RowTextLabel {
             kind: .listName, width: width, height: height, scaleBits: Double(scale).bitPattern,
             appearance: appearance, spaceHash: spaceHash, font: font,
             textColor: LabelColorStamp(textColor ?? .labelColor), pillColor: nil,
-            alignment: NSTextAlignment.left.rawValue, firstLineIndentBits: 0, lines: [StoredName(stringValue)])
+            alignment: NSTextAlignment.left.rawValue, firstLineIndentBits: 0, lines: [NameKeys.Exact(stringValue)])
     }
 
     override func drawDirectly(in context: CGContext) -> Bool {

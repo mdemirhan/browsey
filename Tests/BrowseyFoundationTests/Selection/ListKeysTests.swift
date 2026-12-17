@@ -230,6 +230,21 @@ struct InlineRenameRulesTests {
         #expect(decide("b.txt", trigger: .blur) == .submit)
     }
 
+    // The same name spelled otherwise, an accent composed where it was decomposed, is a change: it is renamed, as a
+    // tool that reads names byte for byte needs it spelled one way.
+    @Test func theSameNameSpelledOtherwiseIsAChange() {
+        let decomposed = "Cafe\u{301}.txt"
+        let composed = "Caf\u{E9}.txt"
+        #expect(decomposed == composed)
+        #expect(
+            InlineRenameRules.decide(draft: composed, original: decomposed, refused: nil, trigger: .enter) == .submit)
+        #expect(
+            InlineRenameRules.decide(draft: decomposed, original: decomposed, refused: nil, trigger: .enter) == .cancel)
+        #expect(
+            InlineRenameRules.decide(draft: composed, original: "a.txt", refused: decomposed, trigger: .enter)
+                == .submit)
+    }
+
     // A refused name is not sent again until it has been edited.
     @Test func aRefusedNameIsNotSentAgainUntilEdited() {
         func decide(_ draft: String, trigger: InlineRenameRules.Trigger) -> InlineRenameRules.Decision {

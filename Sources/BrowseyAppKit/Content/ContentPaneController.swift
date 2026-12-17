@@ -432,7 +432,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     var filterMode: NameMatchMode { filter.isEmpty ? viewFilterMode : typedFilterMode }
     /// The filter as it finds names, and the marks it gave names, kept until the text or the mode changes.
     private var filterMatcher: NameMatcher?
-    private var filterMarks: [StoredName: [HighlightRange]] = [:]
+    private var filterMarks: [NameKeys.Exact: [HighlightRange]] = [:]
     /// The filter typed matches nothing: the state says so in place of the view.
     private var nothingMatches = false
     /// Whether the pane says something in place of the items (`refreshState`).
@@ -2426,7 +2426,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     /// Over search results a name the filter didn't match (its folder did) keeps the search's marks.
     func nameMarks(_ name: String) -> [HighlightRange] {
         if let filterMatcher {
-            let key = StoredName(name)
+            let key = NameKeys.Exact(name)
             let found = filterMarks[key] ?? filterMatcher.marks(in: name, cache: foldedNames)
             if filterMarks.count >= 10_000 { filterMarks.removeAll(keepingCapacity: true) }
             filterMarks[key] = found

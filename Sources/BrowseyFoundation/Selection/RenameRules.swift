@@ -15,9 +15,13 @@ public enum InlineRenameRules {
 
     /// What ending an edit does: an unchanged or emptied name means there is nothing to rename; a name already
     /// refused is not sent again until it has been edited (Return keeps the field open, leaving the field gives up).
+    /// Unchanged is byte for byte: a name spelled otherwise (an accent composed where it was decomposed) is a change,
+    /// which `String`'s `==` would take for none.
     public static func decide(draft: String, original: String, refused: String?, trigger: Trigger) -> Decision {
-        if draft == original || JSText.trimmed(draft).isEmpty { return .cancel }
-        if let refused, draft == refused { return trigger == .blur ? .cancel : .keepOpen }
+        if NameKeys.Exact(draft) == NameKeys.Exact(original) || JSText.trimmed(draft).isEmpty { return .cancel }
+        if let refused, NameKeys.Exact(draft) == NameKeys.Exact(refused) {
+            return trigger == .blur ? .cancel : .keepOpen
+        }
         return .submit
     }
 

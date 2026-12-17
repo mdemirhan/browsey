@@ -396,7 +396,9 @@ public enum UndoPlan {
             let nameTaken = changes.filledPlaces.contains(placeKey(step.to))
             return .ok(nameTaken: nameTaken, renamesItself: false, isFolder: isFolder, id: itemId, kind: kind)
         }
-        let renamesItself = findsItself(fileSystem, step, itemId, itemIdOf(there))
+        // The file whose only name it is, by its id, is the item itself whatever the disk folds ("straße" and
+        // "STRASSE" on APFS); otherwise as a rename decides.
+        let renamesItself = item.isOnlyName(there) || findsItself(fileSystem, step, itemId, itemIdOf(there))
         return .ok(nameTaken: !renamesItself, renamesItself: renamesItself, isFolder: isFolder, id: itemId, kind: kind)
     }
 

@@ -40,18 +40,18 @@ enum IconLabelText {
         }
     }
 
-    /// Byte-exact cache key for two-line fitting (`StoredName` distinguishes NFC and NFD spellings).
+    /// Byte-exact cache key for two-line fitting (`NameKeys.Exact` distinguishes NFC and NFD spellings).
     struct FitKey: Hashable, Sendable {
         var fontSize: Double
         var textWidth: Double
         var firstLineIndent: Double
-        var name: StoredName
+        var name: NameKeys.Exact
     }
 
     /// Byte-exact cache key for single-line width measurements.
     struct WidthKey: Hashable, Sendable {
         var fontSize: Double
-        var name: StoredName
+        var name: NameKeys.Exact
     }
 
     /// Pre-warmed result computed off the main thread for one item's label.
@@ -77,7 +77,7 @@ enum IconLabelText {
     }
 
     /// The names fitted (with their explicit lines and split offsets) and their single-line widths, keyed by byte-exact
-    /// `StoredName` so NFC and NFD encodings never collide. Each keeps `IconLabel.fittedLabelCacheMax`, more than a
+    /// `NameKeys.Exact` so NFC and NFD encodings never collide. Each keeps `IconLabel.fittedLabelCacheMax`, more than a
     /// folder of ten thousand items needs, the least recently used let go first; half go when macOS is short of memory.
     @MainActor
     final class Remembered {
@@ -111,7 +111,7 @@ enum IconLabelText {
     static func isFitted(name: String, layout: IconGridLayout) -> Bool {
         let key = FitKey(
             fontSize: layout.labelFontSize, textWidth: layout.labelTextWidth, firstLineIndent: 0,
-            name: StoredName(name))
+            name: NameKeys.Exact(name))
         return remembered.fitted.peek(key) != nil
     }
 
@@ -124,7 +124,7 @@ enum IconLabelText {
     }
 
     static func width(_ text: String, layout: IconGridLayout) -> Double {
-        let key = WidthKey(fontSize: layout.labelFontSize, name: StoredName(text))
+        let key = WidthKey(fontSize: layout.labelFontSize, name: NameKeys.Exact(text))
         if let cached = remembered.widths.read(key) { return cached }
         let result = TextShortening.width(text, font: font(size: layout.labelFontSize))
         remembered.widths.write(result, for: key)
@@ -143,7 +143,8 @@ enum IconLabelText {
     /// Filmstrip captions).
     static func fitLines(name: String, fontSize: Double, textWidth: Double, firstLineIndent: CGFloat = 0) -> Fitted {
         let key = FitKey(
-            fontSize: fontSize, textWidth: textWidth, firstLineIndent: Double(firstLineIndent), name: StoredName(name))
+            fontSize: fontSize, textWidth: textWidth, firstLineIndent: Double(firstLineIndent),
+            name: NameKeys.Exact(name))
         if let cached = remembered.fitted.read(key) { return cached }
         let font = font(size: fontSize)
         let result = fitLinesCore(
@@ -176,9 +177,9 @@ enum IconLabelText {
             out.append(
                 PrewarmedEntry(
                     fitKey: FitKey(
-                        fontSize: fontSize, textWidth: textWidth, firstLineIndent: 0, name: StoredName(name)),
+                        fontSize: fontSize, textWidth: textWidth, firstLineIndent: 0, name: NameKeys.Exact(name)),
                     fitted: fitted,
-                    widthKey: WidthKey(fontSize: fontSize, name: StoredName(joined)),
+                    widthKey: WidthKey(fontSize: fontSize, name: NameKeys.Exact(joined)),
                     width: width))
         }
         return out

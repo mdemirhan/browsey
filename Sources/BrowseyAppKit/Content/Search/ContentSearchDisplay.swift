@@ -54,7 +54,7 @@ final class ContentSearchContext {
     private let startupDiskName: String
     private let highlightRevision: Int?
     private var folderLabels: [DiskPath: String] = [:]
-    private var matches: [StoredName: [HighlightRange]] = [:]
+    private var matches: [NameKeys.Exact: [HighlightRange]] = [:]
 
     init(
         display: ContentSearchDisplay, requestSort: @escaping (SearchResultsSortByPreference) -> Void,
@@ -90,7 +90,7 @@ final class ContentSearchContext {
     /// What the search matched in a whole name, each word of it, remembered per name as stored.
     func marks(in name: String) -> [HighlightRange] {
         guard highlight != nil else { return [] }
-        let key = StoredName(name)
+        let key = NameKeys.Exact(name)
         if let known = matches[key] { return known }
         let found = NameHighlight.marks(highlight, in: name)
         matches[key] = found

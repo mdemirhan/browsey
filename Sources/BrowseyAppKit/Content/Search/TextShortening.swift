@@ -7,12 +7,12 @@ import CoreText
 @MainActor
 enum TextShortening {
     private struct WidthKey: Hashable {
-        var text: StoredName
+        var text: NameKeys.Exact
         var font: NSFont
     }
 
     private struct ShortenKey: Hashable {
-        var text: StoredName
+        var text: NameKeys.Exact
         var font: NSFont
         var maxWidthBits: UInt64
     }
@@ -40,7 +40,7 @@ enum TextShortening {
 
     /// Pre-warmed single-line width and middle-shortening entry computed off the main thread.
     struct PrewarmedEntry: Sendable {
-        var name: StoredName
+        var name: NameKeys.Exact
         var fullWidth: Double
         var maxWidthBits: UInt64
         var shortened: ShortenedName.Result?
@@ -50,7 +50,7 @@ enum TextShortening {
     static func isPrepared(_ text: String, maxWidth: Double, font: NSFont) -> Bool {
         let single = ShortenedName.singleLine(text)
         guard !single.isEmpty else { return true }
-        let stored = StoredName(single)
+        let stored = NameKeys.Exact(single)
         guard let knownWidth = cache.widths.peek(WidthKey(text: stored, font: font)) else { return false }
         if knownWidth <= maxWidth || maxWidth <= 0 { return true }
         return cache.shortened.peek(ShortenKey(text: stored, font: font, maxWidthBits: maxWidth.bitPattern)) != nil
@@ -84,7 +84,7 @@ enum TextShortening {
                 single, maxWidth: maxWidth, font: font, ellipsisWidth: ellipsisW)
             out.append(
                 PrewarmedEntry(
-                    name: StoredName(single), fullWidth: fullWidth, maxWidthBits: maxWidthBits,
+                    name: NameKeys.Exact(single), fullWidth: fullWidth, maxWidthBits: maxWidthBits,
                     shortened: result.wasShortened ? result : nil))
         }
         return out
@@ -158,7 +158,7 @@ enum TextShortening {
 
     static func width(_ text: String, font: NSFont) -> Double {
         guard !text.isEmpty else { return 0 }
-        let key = WidthKey(text: StoredName(text), font: font)
+        let key = WidthKey(text: NameKeys.Exact(text), font: font)
         if let cached = cache.widths.read(key) { return cached }
         let measured = measureWidthUncached(text, font: font)
         cache.widths.write(measured, for: key)
@@ -185,7 +185,7 @@ enum TextShortening {
         guard !text.isEmpty else {
             return ShortenedName.Result(text: text, headUTF16: 0, tailUTF16: 0, wasShortened: false)
         }
-        let stored = StoredName(text)
+        let stored = NameKeys.Exact(text)
         let widthKey = WidthKey(text: stored, font: font)
         if let knownWidth = cache.widths.read(widthKey), knownWidth <= maxWidth {
             return ShortenedName.Result(text: text, headUTF16: fullUTF16, tailUTF16: fullUTF16, wasShortened: false)

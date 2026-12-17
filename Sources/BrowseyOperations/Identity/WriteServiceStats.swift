@@ -17,10 +17,12 @@ public struct WriteServiceStats: Equatable, Sendable {
     public var birthtimeMs: Double?
     public var ino: UInt64?
     public var dev: Int64?
+    /// How many names lead to the item (`st_nlink`); nil where unknown.
+    public var links: UInt64?
 
     public init(
         type: FileType, size: Int64 = 0, mode: UInt32 = 0, mtimeMs: Double? = nil, birthtimeMs: Double? = nil,
-        ino: UInt64? = nil, dev: Int64? = nil
+        ino: UInt64? = nil, dev: Int64? = nil, links: UInt64? = nil
     ) {
         self.type = type
         self.size = size
@@ -29,9 +31,18 @@ public struct WriteServiceStats: Equatable, Sendable {
         self.birthtimeMs = birthtimeMs
         self.ino = ino
         self.dev = dev
+        self.links = links
     }
 
     public var isFile: Bool { type == .file }
+
+    /// Whether `found`, the item at another name, is this file under the only name it has: the same disk and a file id
+    /// that can be trusted (`fileIdOf`), and one link, so no other name leads to it. A name the disk takes for the
+    /// file's own, whatever it folds ("straße" and "STRASSE" on APFS), finds it so. A folder, or a file with more
+    /// names (a hard link under another name is another entry), is left to the names and the folder's entries.
+    public func isOnlyName(_ found: WriteServiceStats) -> Bool {
+        isFile && links == 1 && dev != nil && fileIdOf(ino) != nil && dev == found.dev && ino == found.ino
+    }
     public var isDirectory: Bool { type == .directory }
     public var isSymbolicLink: Bool { type == .symlink }
 
@@ -51,6 +62,7 @@ public struct WriteServiceStats: Equatable, Sendable {
         birthtimeMs = Self.milliseconds(info.st_birthtimespec)
         ino = UInt64(info.st_ino)
         dev = Int64(info.st_dev)
+        links = UInt64(info.st_nlink)
     }
 
     /// Milliseconds: `sec * 1e3 + nsec / 1e6`.

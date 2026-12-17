@@ -43,7 +43,7 @@ struct LabelPictureKey: Hashable {
     var pillColor: LabelColorStamp?
     var alignment: Int
     var firstLineIndentBits: UInt64
-    var lines: [StoredName]
+    var lines: [NameKeys.Exact]
 }
 
 /// Bounded LRU cache of rendered label bitmaps (`CGImage`), sized from physical memory and relieved under

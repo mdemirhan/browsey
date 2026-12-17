@@ -10,7 +10,7 @@ import os
 /// path it names. Listing a folder gives its items' whole paths.
 final class PlanDisk: IdentityFileSystem, @unchecked Sendable {
     enum Item {
-        case file(ino: UInt64?, size: Int64 = 0)
+        case file(ino: UInt64?, size: Int64 = 0, links: UInt64? = nil)
         case dir(ino: UInt64?)
         case link(to: String)
     }
@@ -44,8 +44,8 @@ final class PlanDisk: IdentityFileSystem, @unchecked Sendable {
             throw OperationError("ENOENT", code: .errno(ENOENT))
         case .link:
             return WriteServiceStats(type: .symlink, ino: 999, dev: 1)
-        case .file(let ino, let size):
-            return WriteServiceStats(type: .file, size: size, mtimeMs: 1000, ino: ino, dev: 1)
+        case .file(let ino, let size, let links):
+            return WriteServiceStats(type: .file, size: size, mtimeMs: 1000, ino: ino, dev: 1, links: links)
         case .dir(let ino):
             return WriteServiceStats(type: .directory, mtimeMs: 1000, ino: ino, dev: 1)
         }
@@ -566,6 +566,38 @@ struct UndoPlanTests {
         }
         #expect(nameTaken)
         #expect(!renamesItself)
+    }
+
+    // Undo of "straße.jpg" renamed "STRASSE.jpg" on APFS, which takes both for one name: the file whose only name it
+    // is, by its id, is the item itself, and goes back to its name.
+    @Test func findsItselfUnderANameTheDiskFoldsBeyondCase() {
+        let fileSystem = disk(
+            docs,
+            [
+                "/Docs/STRASSE.jpg": .file(ino: 10, links: 1), "/Docs/stra\u{DF}e.jpg": .file(ino: 10, links: 1),
+            ])
+        guard
+            case .ok(let nameTaken, let renamesItself, _, _, _) = UndoPlan.checkMove(
+                fileSystem, moveBack(from: "/Docs/STRASSE.jpg", to: "/Docs/stra\u{DF}e.jpg"))
+        else {
+            Issue.record("expected the move to be possible")
+            return
+        }
+        #expect(renamesItself && !nameTaken)
+    }
+
+    // The same file under another name, a hard link, is another entry: the name is taken.
+    @Test func aHardLinkUnderAnotherNameIsAnotherItem() {
+        let fileSystem = disk(
+            docs, ["/Docs/a.txt": .file(ino: 10, links: 2), "/Docs/b.txt": .file(ino: 10, links: 2)])
+        guard
+            case .ok(let nameTaken, let renamesItself, _, _, _) = UndoPlan.checkMove(
+                fileSystem, moveBack(from: "/Docs/a.txt", to: "/Docs/b.txt"))
+        else {
+            Issue.record("expected the move to be possible")
+            return
+        }
+        #expect(nameTaken && !renamesItself)
     }
 
     @Test func keepsAStepToMoveToTheTrashAnItemItCantLookAt() {

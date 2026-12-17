@@ -458,16 +458,18 @@ public enum BatchRenameExecution {
 
     /// Whether the new name is the item's own name spelled differently: only its case (or how an
     /// accented letter is encoded) changes, and the disk finds the item itself under it, not another item spelled
-    /// exactly so.
+    /// exactly so; or the disk finds, by its id, the file whose only name it is, whatever it folds ("straße" and
+    /// "STRASSE" on APFS).
     private static func renamesItself(
         _ fileSystem: some BatchRenameFileSystem, _ item: PlannedItem, _ isCaseSensitive: (String) -> Bool?
     ) -> Bool {
-        guard sameText(NameKeys.looseKey(item.sourceName), NameKeys.looseKey(item.destinationName)) else {
-            return false
-        }
         guard let source = try? fileSystem.lstat(item.sourcePath),
             let destination = try? fileSystem.lstat(item.destinationPath)
         else { return false }
+        if source.isOnlyName(destination) { return true }
+        guard sameText(NameKeys.looseKey(item.sourceName), NameKeys.looseKey(item.destinationName)) else {
+            return false
+        }
         let sameItem =
             source.dev != nil && fileIdOf(source.ino) != nil && source.dev == destination.dev
             && source.ino == destination.ino

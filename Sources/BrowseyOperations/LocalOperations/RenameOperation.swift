@@ -63,9 +63,12 @@ extension WriteCoordinator {
         let destinationStats = LocalOperations.lstatOrNull(fileSystem, destinationPath)
         // On a disk that ignores case, "notes.txt" finds "Notes.txt": the item itself, not another one in the way.
         // On a disk that minds case they are two different items, even two hard links to one file (renaming one
-        // onto the other would do nothing at all).
+        // onto the other would do nothing at all). A file whose only name it is, by its id, is the item itself
+        // whatever the disk folds ("straße" and "STRASSE" on APFS).
         var renamesItself = false
-        if let destinationStats, NameKeys.namesMatchIgnoringCase(sourceName, destinationName),
+        if let destinationStats, sourceStats.isOnlyName(destinationStats) {
+            renamesItself = true
+        } else if let destinationStats, NameKeys.namesMatchIgnoringCase(sourceName, destinationName),
             LocalOperations.isSameItem(sourceStats, destinationStats) || !LocalOperations.hasFileId(sourceStats)
                 || !LocalOperations.hasFileId(destinationStats)
         {

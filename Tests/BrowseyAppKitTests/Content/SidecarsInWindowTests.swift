@@ -1197,6 +1197,14 @@ extension ExplorerWindowlessTests {
             #expect(WindowWriteActions.nameIsTaken("IMG_0002.JPG", in: folder, byOtherThan: "IMG_0001.JPG"))
             #expect(WindowWriteActions.nameIsTaken("IMG_0001.JPG", in: folder, byOtherThan: ""))
             #expect(!WindowWriteActions.nameIsTaken("free.JPG", in: folder, byOtherThan: "IMG_0001.JPG"))
+            // A hard link to the same file under another name is another entry: taken.
+            #expect(link(picture, path(window, "other.JPG")) == 0)
+            #expect(WindowWriteActions.nameIsTaken("other.JPG", in: folder, byOtherThan: "IMG_0001.JPG"))
+            // And so is that link's name in other capitals, which a disk that ignores case finds it by.
+            #expect(WindowWriteActions.nameIsTaken("OTHER.JPG", in: folder, byOtherThan: "IMG_0001.JPG"))
+            // A name the disk folds beyond case finds the item itself, on a disk that does (APFS: "ß" and "SS").
+            #expect(FileManager.default.createFile(atPath: path(window, "stra\u{DF}e.xmp"), contents: Data()))
+            #expect(!WindowWriteActions.nameIsTaken("STRASSE.xmp", in: folder, byOtherThan: "stra\u{DF}e.xmp"))
             await window.close()
         }
 

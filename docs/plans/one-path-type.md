@@ -539,10 +539,8 @@ It is not complete if any step was landed with a failing or skipped test, if a g
 - **Each step is its own commits**, so a step can be taken back alone as long as the steps after it have not started.
   After the cleanup step, backing out means reverting from the end.
 
-## Questions for the owner before starting
+## The owner's answers (2026-12-17)
 
-1. Names stay `String` in this plan.
-   Whether they should get a type of their own, with no `==` so each comparison says which question it asks, is a plan of its own that starts with an investigation: [file-name-type.md](file-name-type.md).
-   Nothing here depends on its answer.
-2. Should the engine name what it made as the disk has it (one disk call per made item), or should callers keep respelling their misses?
-3. Is "no folder on screen" better as `DiskPath?` (this plan) or as an empty path, as today?
+1. **Names stay `String`.** The investigation in [file-name-type.md](file-name-type.md) found 15 raw comparisons of names, one wrong; the faults were in how names fold, which a type wouldn't fix. Its findings were fixed directly (a rename decides "the item itself" by the file ids, inline rename compares by bytes, one byte key for names drawn).
+2. **The engine names what it made as the disk holds it** ([decisions.md](../decisions.md)): nothing to ask on APFS, decomposed on Mac OS Extended, and the disk asked on exFAT and FAT32, only for a name with a character beyond ASCII. The callers' own respelling of their misses goes once it does.
+3. **"No folder on screen" is `DiskPath?`**, nil, not an empty path: what builds a path inside the folder, or compares two folders, then says what it does without one.

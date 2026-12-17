@@ -109,6 +109,87 @@ import Testing
         await coordinator.shutDown(maxWaitMs: 0)
     }
 
+    // APFS takes "straße" and "STRASSE" for one name, which no lowercase does: the file whose only name it is, by its
+    // id, is the item itself, and it is renamed.
+    @Test func renamesToANameTheDiskFoldsBeyondCase() async throws {
+        let fileSystem = TestLocalFileSystem.stub()
+        fileSystem.lstatImpl = { _ in Stats.file(dev: 1, ino: 10, links: 1) }
+        fileSystem.readdirImpl = { _ in ["stra\u{DF}e.jpg"] }
+        let coordinator = WriteCoordinator.local(fileSystem)
+        let window = TestWindow()
+
+        try await coordinator.rename(
+            sourcePath: "/Users/demo/stra\u{DF}e.jpg", destinationName: "STRASSE.jpg", window: window)
+        let end = await window.ended("write-op-1")
+
+        #expect(end.status == .completed)
+        #expect(fileSystem.calls.rename.map(\.1) == ["/Users/demo/STRASSE.jpg"])
+        await coordinator.shutDown(maxWaitMs: 0)
+    }
+
+    // A file with another name (a hard link) found at a name that isn't its own in any case: another entry, taken,
+    // however the folder reads.
+    @Test func refusesAFileWithAnotherNameFoundUnderADifferentName() async throws {
+        let fileSystem = TestLocalFileSystem.stub()
+        fileSystem.lstatImpl = { _ in Stats.file(dev: 1, ino: 10, links: 2) }
+        fileSystem.readdirImpl = { _ in throw POSIXError(.EACCES) }
+        let coordinator = WriteCoordinator.local(fileSystem)
+
+        await #expect(throws: WriteCoordinatorError("An item named \u{201C}b.txt\u{201D} already exists.")) {
+            try await coordinator.rename(
+                sourcePath: "/Users/demo/a.txt", destinationName: "b.txt", window: TestWindow())
+        }
+        #expect(fileSystem.calls.rename.isEmpty)
+        #expect(fileSystem.calls.renameExclusive.isEmpty)
+        await coordinator.shutDown(maxWaitMs: 0)
+    }
+
+    // On a disk that ignores case, "B.txt" finds "b.txt", a hard link to the file being renamed: another entry, so the
+    // rename is refused, where a rename onto it would do nothing and say it was done.
+    @Test(.tags(.diskImage), .diskImages)
+    func refusesAHardLinksNameInOtherCapitals() async throws {
+        try await DiskImage.withSharedVolume(.apfs) { volume in
+            let folder = volume.path + "/links-\(UUID().uuidString)"
+            try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: false)
+            defer { try? FileManager.default.removeItem(atPath: folder) }
+            try write(folder + "/a.txt", "shared")
+            #expect(link(folder + "/a.txt", folder + "/b.txt") == 0)
+            try #require(FileManager.default.fileExists(atPath: folder + "/B.txt"))
+            let coordinator = WriteCoordinator.local(.real())
+
+            await #expect(throws: WriteCoordinatorError("An item named \u{201C}B.txt\u{201D} already exists.")) {
+                try await coordinator.rename(
+                    sourcePath: folder + "/a.txt", destinationName: "B.txt", window: TestWindow())
+            }
+            #expect(try names(folder) == ["a.txt", "b.txt"])
+            await coordinator.shutDown(maxWaitMs: 0)
+        }
+    }
+
+    // On APFS, "straße.txt" renamed "STRASSE.txt", a name it takes for the file's own, is renamed, and a rename back
+    // is too.
+    @Test(.tags(.diskImage), .diskImages)
+    func renamesToANameAPFSFoldsBeyondCaseAndBack() async throws {
+        try await DiskImage.withSharedVolume(.apfs) { volume in
+            let folder = volume.path + "/fold-\(UUID().uuidString)"
+            try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: false)
+            defer { try? FileManager.default.removeItem(atPath: folder) }
+            try write(folder + "/stra\u{DF}e.txt", "street")
+            try #require(Darwin.access(folder + "/STRASSE.txt", F_OK) == 0, "this APFS doesn't fold \u{DF}")
+            let coordinator = WriteCoordinator.local(.real())
+            let window = TestWindow()
+            try await coordinator.rename(
+                sourcePath: folder + "/stra\u{DF}e.txt", destinationName: "STRASSE.txt", window: window)
+            #expect(await window.ended("write-op-1").status == .completed)
+            #expect(try names(folder) == ["STRASSE.txt"])
+            try await coordinator.rename(
+                sourcePath: folder + "/STRASSE.txt", destinationName: "stra\u{DF}e.txt", window: window)
+            #expect(await window.ended("write-op-2").status == .completed)
+            #expect(try names(folder) == ["stra\u{DF}e.txt"])
+            await coordinator.shutDown(maxWaitMs: 0)
+        }
+    }
+
     @Test func refusesANameHeldByAHardLinkToTheSameFile() async throws {
         try await withTemporaryDirectory(prefix: "browsey-rename-link") { root in
             try write(root.appending("a.txt").path, "shared")

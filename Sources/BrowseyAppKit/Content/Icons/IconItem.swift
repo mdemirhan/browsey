@@ -76,7 +76,7 @@ final class IconNameLabel: PictureLabel {
             pillColor: pillColor.map(LabelColorStamp.init),
             alignment: NSTextAlignment.center.rawValue,
             firstLineIndentBits: Double(firstLineIndent).bitPattern,
-            lines: lines.map(StoredName.init))
+            lines: lines.map(NameKeys.Exact.init))
     }
 
     override func drawDirectly(in context: CGContext) -> Bool {

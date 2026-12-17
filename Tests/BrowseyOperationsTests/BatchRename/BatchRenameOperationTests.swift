@@ -308,6 +308,37 @@ private func rename(
         }
     }
 
+    // On APFS, "straße.jpg" renamed "STRASSE.jpg", a name it takes for the file's own, is renamed, not numbered.
+    @Test(.tags(.diskImage), .diskImages)
+    func renamesToANameAPFSFoldsBeyondCase() async throws {
+        try await DiskImage.withSharedVolume(.apfs) { volume in
+            let root = volume.path + "/fold-\(UUID().uuidString)"
+            try FileManager.default.createDirectory(atPath: root, withIntermediateDirectories: false)
+            defer { try? FileManager.default.removeItem(atPath: root) }
+            try write("\(root)/stra\u{DF}e.jpg", "street")
+            try #require(Darwin.access("\(root)/STRASSE.jpg", F_OK) == 0, "this APFS doesn't fold \u{DF}")
+            let (end, _) = try await rename(root, [("stra\u{DF}e.jpg", "STRASSE.jpg")])
+            #expect(end.status == .completed)
+            #expect(try visibleNames(root) == ["STRASSE.jpg"])
+        }
+    }
+
+    // On a disk that ignores case, "K" finds "k", a hard link to the file being renamed: another entry, so the name
+    // is numbered, as for any name taken.
+    @Test(.tags(.diskImage), .diskImages)
+    func numbersAHardLinksNameInOtherCapitalsOnADiskThatIgnoresCase() async throws {
+        try await DiskImage.withSharedVolume(.apfs) { volume in
+            let root = volume.path + "/links-\(UUID().uuidString)"
+            try FileManager.default.createDirectory(atPath: root, withIntermediateDirectories: false)
+            defer { try? FileManager.default.removeItem(atPath: root) }
+            try write("\(root)/h", "one file")
+            #expect(link("\(root)/h", "\(root)/k") == 0)
+            let (end, _) = try await rename(root, [("h", "K")])
+            #expect(end.status == .completed)
+            #expect(try visibleNames(root) == ["K 2", "k"])
+        }
+    }
+
     @Test(.tags(.diskImage), .diskImages)
     func numbersANameAnotherLinkToTheSameFileHasOnADiskThatMindsCase() async throws {
         try await DiskImage.withSharedVolume(.apfsCaseSensitive) { volume in

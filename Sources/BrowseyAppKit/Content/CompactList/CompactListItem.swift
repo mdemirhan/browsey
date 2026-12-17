@@ -25,7 +25,7 @@ final class CompactNameLabel: PictureLabel {
             kind: .compactName, width: width, height: height, scaleBits: Double(scale).bitPattern,
             appearance: appearance, spaceHash: spaceHash, font: font,
             textColor: LabelColorStamp(textColor ?? .labelColor), pillColor: nil,
-            alignment: NSTextAlignment.left.rawValue, firstLineIndentBits: 0, lines: [StoredName(stringValue)])
+            alignment: NSTextAlignment.left.rawValue, firstLineIndentBits: 0, lines: [NameKeys.Exact(stringValue)])
     }
 
     override func drawDirectly(in context: CGContext) -> Bool {
