@@ -104,7 +104,7 @@ public final class FileWriteJournal: WriteJournal, @unchecked Sendable {
         var known = entry
         known.disk =
             state.withLock { $0.entries[entry.id]?.disk }
-            ?? entry.hiddenPath.flatMap { diskId($0.parent.string) }
+            ?? entry.hiddenPath.flatMap { diskId($0.parent.string) }  // path-border
         return known
     }
 

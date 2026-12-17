@@ -177,21 +177,23 @@ struct DiskPathTests {
         }
     }
 
-    // A paste of 100,000 items asks for each one's name and folder and joins its name to the destination. The bound
-    // catches a return to `NodePath`'s scalar arrays, many times slower, not a few percent.
+    // A paste of 100,000 items asks for each one's name and folder and joins its name to the destination. Each part is
+    // bounded on its own, so a return of any one to `NodePath`'s scalar arrays, many times slower, is caught; the
+    // bounds are about five times what each takes in a test build, not a few percent.
     @Test func findsThePartsOfManyPathsQuickly() {
         let paths = (0..<100_000).map {
             DiskPath("/Users/demo/Projects/folder \($0 % 100)/caf\u{E9} \($0 % 7)/f\($0).txt")
         }
         let destination = DiskPath("/Users/demo/Destination")
-        let (total, seconds) = CPUTime.measureThread {
-            paths.reduce(0) { total, path in
-                total + path.name.utf8.count + path.parent.string.utf8.count
-                    + destination.appending(path.name).string.utf8.count
-            }
+        let (names, nameSeconds) = CPUTime.measureThread { paths.map(\.name) }
+        let (parents, parentSeconds) = CPUTime.measureThread { paths.reduce(0) { $0 + $1.parent.string.utf8.count } }
+        let (joined, joinSeconds) = CPUTime.measureThread {
+            names.reduce(0) { $0 + destination.appending($1).string.utf8.count }
         }
-        #expect(seconds < 0.6, "\(seconds)")
-        #expect(total > 0)
+        #expect(nameSeconds < 0.15, "name: \(nameSeconds)")
+        #expect(parentSeconds < 0.15, "parent: \(parentSeconds)")
+        #expect(joinSeconds < 0.4, "appending: \(joinSeconds)")
+        #expect(names.count == paths.count && parents > 0 && joined > 0)
     }
 
     @Test func theExtensionIsNodePaths() {

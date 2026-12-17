@@ -248,7 +248,7 @@ private func removePartialFile(
         if errorCode(error) == .errno(ENOENT) && folderIsThere(fileSystem, path) {
             // Gone from its folder, unless that folder is another disk's: it may then still be on its own.
             return folderIsOnAnotherDisk(path, disk: entry.disk, options.diskId)
-                ? .unreachable(error: diskNotConnected(entry.finalPath.string)) : .nothingLeft
+                ? .unreachable(error: diskNotConnected(entry.finalPath.string)) : .nothingLeft  // path-border
         }
         if errorCode(error) == .errno(ENOENT),
             folderIsGoneForGood({ try fileSystem.lstat($0) }, path, disk: entry.disk, options.diskId)

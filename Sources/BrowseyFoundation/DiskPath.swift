@@ -92,8 +92,9 @@ extension DiskPath: CustomStringConvertible, CustomDebugStringConvertible {
 // MARK: Parts
 
 /// A path's parts, by `NodePath`'s rules; the bytes of every part are kept. They are found by bytes, with no scalar
-/// arrays, for the paths a listing gives (absolute, no slash at the end, no empty, "." or ".." part), as a paste of
-/// 100,000 items asks for them at each; any other path goes through `NodePath`, whose answers they are.
+/// arrays, as a paste of 100,000 items asks for them at each: `name` and `parent` for a path with no slash at the end
+/// (and `parent` for an absolute one), cut at its last slash, which gives `NodePath`'s answer; `appending` for a plain
+/// folder and name (absolute, no empty, "." or ".." part). Any other path goes through `NodePath`.
 extension DiskPath {
     /// The last part: the item's name. "" for "/".
     public var name: String {
@@ -179,7 +180,7 @@ extension DiskPath {
     private static func text(_ bytes: UnsafeBufferPointer<UInt8>, from start: Int, to end: Int) -> String {
         String(unsafeUninitializedCapacity: end - start) { buffer in
             guard end > start, let to = buffer.baseAddress, let from = bytes.baseAddress else { return 0 }
-            to.update(from: from + start, count: end - start)
+            to.initialize(from: from + start, count: end - start)
             return end - start
         }
     }
