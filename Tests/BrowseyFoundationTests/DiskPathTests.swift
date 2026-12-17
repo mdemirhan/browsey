@@ -157,6 +157,70 @@ struct DiskPathTests {
         #expect(DiskPath(decomposed).parent.appending(DiskPath(decomposed).name) == DiskPath(decomposed))
     }
 
+    /// Every path and name `NodePath` has a rule for, against the parts found by bytes: the paths a listing gives are
+    /// found without it, all others through it.
+    @Test func thePartsFoundByBytesAreNodePaths() {
+        let paths = [
+            "", "/", "//", "///", ".", "..", "a", "a/", "a/b", "a//b", "/a", "/a/", "/a//", "/a/b", "/a/b/", "//a",
+            "///a", "//a/b", "/a//b", "/a/./b", "/a/../b", "/a/.", "/a/..", "./a", "../a", "/.", "/..", "/.a/..b/...",
+            "/a/\u{301}b", "/\u{301}", "/\u{301}/x", composed, decomposed, "/tmp/\u{1F600}/x\u{1F600}",
+        ]
+        let names = ["", "a", "a copy.txt", ".", "..", "...", ".a", "a/", "a/b", "/a", "\u{301}b", "caf\u{E9}"]
+        for path in paths {
+            #expect(bytes(DiskPath(path).name) == bytes(NodePath.basename(path)), "name of \(path.debugDescription)")
+            #expect(bytes(DiskPath(path).parent.string) == bytes(NodePath.dirname(path)), "of \(path.debugDescription)")
+            for name in names {
+                #expect(
+                    bytes(DiskPath(path).appending(name).string) == bytes(NodePath.join(path, name)),
+                    "\(path.debugDescription) + \(name.debugDescription)")
+            }
+        }
+    }
+
+    // A paste of 100,000 items asks for each one's name and folder and joins its name to the destination. The bound
+    // catches a return to `NodePath`'s scalar arrays, many times slower, not a few percent.
+    @Test func findsThePartsOfManyPathsQuickly() {
+        let paths = (0..<100_000).map {
+            DiskPath("/Users/demo/Projects/folder \($0 % 100)/caf\u{E9} \($0 % 7)/f\($0).txt")
+        }
+        let destination = DiskPath("/Users/demo/Destination")
+        let (total, seconds) = CPUTime.measureThread {
+            paths.reduce(0) { total, path in
+                total + path.name.utf8.count + path.parent.string.utf8.count
+                    + destination.appending(path.name).string.utf8.count
+            }
+        }
+        #expect(seconds < 0.6, "\(seconds)")
+        #expect(total > 0)
+    }
+
+    @Test func theExtensionIsNodePaths() {
+        let cases: [(path: String, ext: String)] = [
+            ("/a/b.txt", ".txt"), ("/a/b.tar.gz", ".gz"), ("/a/.profile", ""), ("/a/b.", "."), ("/a/b", ""),
+            ("/a.d/b", ""), ("/", ""), ("", ""), ("/a/b.TXT/", ".TXT"), ("/a/caf\u{E9}.e\u{301}", ".e\u{301}"),
+        ]
+        for (path, ext) in cases {
+            #expect(bytes(DiskPath(path).ext) == bytes(ext), "\(path.debugDescription)")
+            #expect(bytes(DiskPath(path).ext) == bytes(NodePath.extname(path)))
+        }
+    }
+
+    @Test func onlyASlashAloneIsTheRoot() {
+        #expect(DiskPath("/").isRoot)
+        for path in ["", "//", "/a", "a", "/.", "/\u{301}"] {
+            #expect(!DiskPath(path).isRoot, "\(path.debugDescription)")
+        }
+    }
+
+    // Two spellings print as two texts in a failed test's message: Swift's text alone prints them alike.
+    @Test func aPathPrintsItsScalarsBeyondASCII() {
+        #expect(String(reflecting: DiskPath(composed)) == #""/tmp/caf\#u{E9}" (/tmp/caf\u{E9})"#)
+        #expect(String(reflecting: DiskPath(decomposed)) == #""/tmp/cafe\#u{301}" (/tmp/cafe\u{301})"#)
+        #expect(String(reflecting: DiskPath(composed)) != String(reflecting: DiskPath(decomposed)))
+        #expect(String(reflecting: DiskPath("/a/\u{1F600}")) == #""/a/\#u{1F600}" (/a/\u{1F600})"#)
+        #expect(String(reflecting: DiskPath("/a b")) == #""/a b""#)
+    }
+
     @Test func insideAFolderIsToldPartByPart() {
         #expect(DiskPath("/a/b").isInside("/a"))
         #expect(DiskPath("/a/b/c/d").isInside("/a/b"))

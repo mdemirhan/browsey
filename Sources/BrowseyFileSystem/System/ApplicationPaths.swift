@@ -1,3 +1,4 @@
+import BrowseyFoundation
 import Foundation
 
 public enum ApplicationPaths {
@@ -37,20 +38,12 @@ public enum ApplicationPaths {
 
     /// The last part of a path, trailing slashes ignored: "" for `/`.
     static func basename(_ path: String) -> String {
-        var end = path.endIndex
-        while end > path.startIndex, path[path.index(before: end)] == "/" { end = path.index(before: end) }
-        return path[path.startIndex..<end].split(separator: "/").last.map(String.init) ?? ""
+        DiskPath(path).name
     }
 
     /// The path without its last part: `/` for a top-level item or `/` itself, `.` for a bare name.
     static func dirname(_ path: String) -> String {
-        var end = path.endIndex
-        while end > path.startIndex, path[path.index(before: end)] == "/" { end = path.index(before: end) }
-        let trimmed = path[path.startIndex..<end]
-        guard let slash = trimmed.lastIndex(of: "/") else { return trimmed.isEmpty && !path.isEmpty ? "/" : "." }
-        var head = trimmed[trimmed.startIndex..<slash]
-        while head.hasSuffix("/") { head = head.dropLast() }
-        return head.isEmpty ? "/" : String(head)
+        DiskPath(path).parent.string
     }
 
     /// The text without the whitespace and line terminators at either end.

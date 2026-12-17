@@ -59,6 +59,19 @@ private func attachOutput(_ mountPoints: String...) -> String {
         #expect(notice.message == "No mountable file systems.")
     }
 
+    // The image is named by the last part of its path: the whole path for "/", which has none. A mark after the slash
+    // is the name's first scalar, not part of the slash.
+    @Test func namesTheImageByTheLastPartOfItsPath() {
+        #expect(
+            DiskImageNames.describeFailure(path: "/", reason: nil).title
+                == "The disk image \u{201C}/\u{201D} couldn\u{2019}t be opened.")
+        let accented = DiskImageNames.describeFailure(path: "/Users/demo/\u{301}a.dmg", reason: nil).title
+        #expect(
+            Array(accented.utf8) == Array("The disk image \u{201C}\u{301}a.dmg\u{201D} couldn\u{2019}t be opened.".utf8)
+        )
+        #expect(DiskImageNames.isDiskImagePath("/Users/demo/\u{301}a.dmg"))
+    }
+
     @Test func saysAnUnexpectedErrorOccurredWithoutAReason() {
         #expect(
             DiskImageNames.describeFailure(path: "/Users/demo/Broken.dmg", reason: nil).message

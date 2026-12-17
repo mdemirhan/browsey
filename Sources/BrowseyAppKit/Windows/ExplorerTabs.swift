@@ -194,12 +194,13 @@ public enum ExplorerTabs {
 
     // MARK: Paths
 
-    /// `parentDirectoryPath`: nil above `/`.
+    /// `parentDirectoryPath`: nil above `/`. A path is taken from the top of the disk even when it doesn't start
+    /// with a slash: "" (no folder on screen) goes up to `/`, and the walk up from a path ends there.
     public static func parentDirectoryPath(_ path: String) -> String? {
-        if path == "/" { return nil }
-        let parts = path.split(separator: "/")
-        if parts.count <= 1 { return "/" }
-        return "/" + parts.dropLast().joined(separator: "/")
+        let path = DiskPath(path)
+        if path.isRoot { return nil }
+        let fromTheTop = path.string.utf8.first == UInt8(ascii: "/") ? path : DiskPath("/" + path.string)
+        return fromTheTop.parent.string
     }
 
     /// `/Volumes/<name>` for a path on another disk, else `/`.

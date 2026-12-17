@@ -137,10 +137,9 @@ public struct ProgressCardText: Equatable, Sendable {
         detailValue = Self.leafName(path)
     }
 
-    /// `leafName`: the last part of the path, the path itself for the top of the disk.
+    /// `leafName`: the last part of the path, "/" for the top of the disk, which has no name of its own.
     public static func leafName(_ path: String) -> String {
-        let trimmed = path.count > 1 ? String(path.reversed().drop(while: { $0 == "/" }).reversed()) : path
-        guard let slash = trimmed.lastIndex(of: "/"), trimmed.count > 1 else { return trimmed }
-        return String(trimmed[trimmed.index(after: slash)...])
+        let path = DiskPath(path)
+        return path.isRoot ? path.string : path.name
     }
 }

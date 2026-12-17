@@ -178,12 +178,13 @@ public enum InfoPanelModel {
         return InfoRow(label: "Contains", value: .text(contents ?? pending), muted: contents == nil)
     }
 
+    /// The folder the item is in; nil for the top of the disk and for a name alone, which show none.
     public static func parentPath(_ path: String) -> String? {
-        var trimmed = path
-        while trimmed.hasSuffix("/") { trimmed.removeLast() }
-        guard !trimmed.isEmpty, let slash = trimmed.lastIndex(of: "/") else { return nil }
-        let index = trimmed.distance(from: trimmed.startIndex, to: slash)
-        return index == 0 ? "/" : String(trimmed.prefix(index))
+        let slash = UInt8(ascii: "/")
+        var trimmed = path.utf8[...]
+        while trimmed.last == slash { trimmed = trimmed.dropLast() }
+        guard trimmed.contains(slash) else { return nil }
+        return DiskPath(path).parent.string
     }
 
     public enum OpensWithState: Equatable, Sendable {

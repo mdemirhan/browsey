@@ -72,21 +72,68 @@ extension DiskPath: ExpressibleByStringLiteral, ExpressibleByStringInterpolation
 
 extension DiskPath: CustomStringConvertible, CustomDebugStringConvertible {
     public var description: String { string }
-    public var debugDescription: String { string.debugDescription }
+
+    /// The text as Swift writes it, then, when it holds anything beyond ASCII, each such scalar by its number: a
+    /// name composed and the same name decomposed print alike as text, and a failed test must tell them apart.
+    public var debugDescription: String {
+        guard !string.utf8.allSatisfy({ $0 < 0x80 }) else { return string.debugDescription }
+        var scalars = ""
+        for scalar in string.unicodeScalars {
+            if scalar.isASCII {
+                scalars.unicodeScalars.append(scalar)
+            } else {
+                scalars += "\\u{" + String(scalar.value, radix: 16, uppercase: true) + "}"
+            }
+        }
+        return string.debugDescription + " (" + scalars + ")"
+    }
 }
 
 // MARK: Parts
 
-/// A path's parts, by `NodePath`'s rules; the bytes of every part are kept.
+/// A path's parts, by `NodePath`'s rules; the bytes of every part are kept. They are found by bytes, with no scalar
+/// arrays, for the paths a listing gives (absolute, no slash at the end, no empty, "." or ".." part), as a paste of
+/// 100,000 items asks for them at each; any other path goes through `NodePath`, whose answers they are.
 extension DiskPath {
     /// The last part: the item's name. "" for "/".
-    public var name: String { NodePath.basename(string) }
+    public var name: String {
+        var text = string
+        return text.withUTF8 { bytes in
+            guard let last = bytes.last, last != Self.slash else { return NodePath.basename(string) }
+            let slash = Self.lastSlash(bytes)
+            return slash < 0 ? string : Self.text(bytes, from: slash + 1, to: bytes.count)
+        }
+    }
 
     /// The folder the path is in. "/" for "/" and for what is at the top of the disk; "." for a name alone.
-    public var parent: DiskPath { DiskPath(NodePath.dirname(string)) }
+    public var parent: DiskPath {
+        var text = string
+        return text.withUTF8 { bytes in
+            guard bytes.first == Self.slash, let last = bytes.last, last != Self.slash else {
+                return DiskPath(NodePath.dirname(string))
+            }
+            switch Self.lastSlash(bytes) {
+            case 0: return Self.root
+            // "//a" is "//"'s, by NodePath's rule for a leading double slash.
+            case 1: return DiskPath(NodePath.dirname(string))
+            case let slash: return DiskPath(Self.text(bytes, from: 0, to: slash))
+            }
+        }
+    }
 
-    /// The path of `name` in this folder, joined as `NodePath.join` joins.
-    public func appending(_ name: String) -> DiskPath { DiskPath(NodePath.join(string, name)) }
+    /// The path of `name` in this folder, joined as `NodePath.join` joins: "." and ".." parts and doubled slashes are
+    /// taken out of both.
+    public func appending(_ name: String) -> DiskPath {
+        guard Self.isPlainName(name), isPlainFolder else { return DiskPath(NodePath.join(string, name)) }
+        return DiskPath(isRoot ? "/" + name : string + "/" + name)
+    }
+
+    /// The name's extension: its last "." and what follows, "" when there is none or the name starts with it
+    /// (`NodePath.extname`).
+    public var ext: String { NodePath.extname(string) }
+
+    /// Whether the path is "/", byte for byte: "//" and "" are not.
+    public var isRoot: Bool { string.utf8.count == 1 && string.utf8.first == Self.slash }
 
     /// Whether the path still contains any "." or ".." component.
     public var hasDotSegments: Bool {
@@ -112,6 +159,71 @@ extension DiskPath {
 
     public func isAtOrInside(_ folder: DiskPath) -> Bool {
         self == folder || isInside(folder)
+    }
+
+    private static let slash = UInt8(ascii: "/")
+    private static let dot = UInt8(ascii: ".")
+    private static let root = DiskPath("/")
+
+    // The loops below index the bytes rather than call the generic collection methods, which a debug build, the
+    // tests' with their speed guard, leaves unspecialised and slow.
+
+    /// Where the last slash is; -1 for none.
+    private static func lastSlash(_ bytes: UnsafeBufferPointer<UInt8>) -> Int {
+        var index = bytes.count - 1
+        while index >= 0, bytes[index] != slash { index -= 1 }
+        return index
+    }
+
+    /// The bytes from `start` up to `end` as text: whole UTF-8, as they are cut at a slash.
+    private static func text(_ bytes: UnsafeBufferPointer<UInt8>, from start: Int, to end: Int) -> String {
+        String(unsafeUninitializedCapacity: end - start) { buffer in
+            guard end > start, let to = buffer.baseAddress, let from = bytes.baseAddress else { return 0 }
+            to.update(from: from + start, count: end - start)
+            return end - start
+        }
+    }
+
+    /// Whether the `count` bytes at `start` are "." or "..".
+    private static func isDots(_ bytes: UnsafeBufferPointer<UInt8>, at start: Int, count: Int) -> Bool {
+        bytes[start] == dot && (count == 1 || (count == 2 && bytes[start + 1] == dot))
+    }
+
+    /// Whether the path is one `NodePath.join` leaves as it is: absolute, with no empty, "." or ".." part, and no
+    /// slash at the end but for "/" itself.
+    private var isPlainFolder: Bool {
+        var text = string
+        return text.withUTF8 { bytes in
+            let count = bytes.count
+            guard count > 0, bytes[0] == Self.slash else { return false }
+            var partStart = 1
+            var index = 1
+            while index <= count {
+                if index == count || bytes[index] == Self.slash {
+                    let length = index - partStart
+                    if length == 0 && count > 1 { return false }
+                    if length > 0 && Self.isDots(bytes, at: partStart, count: length) { return false }
+                    partStart = index + 1
+                }
+                index += 1
+            }
+            return true
+        }
+    }
+
+    /// Whether `name` is one part that `NodePath.join` keeps as it is: not empty, no slash, not "." or "..".
+    private static func isPlainName(_ name: String) -> Bool {
+        var name = name
+        return name.withUTF8 { bytes in
+            let count = bytes.count
+            guard count > 0, !isDots(bytes, at: 0, count: count) else { return false }
+            var index = 0
+            while index < count {
+                if bytes[index] == slash { return false }
+                index += 1
+            }
+            return true
+        }
     }
 }
 

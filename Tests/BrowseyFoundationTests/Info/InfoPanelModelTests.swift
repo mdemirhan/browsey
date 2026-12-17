@@ -681,4 +681,19 @@ struct InfoPanelModelTests {
         #expect(path(showInfo: outside.path, item: outside) == nil)
         #expect(path(open: false, showInfo: shown.path, item: shown) == nil)
     }
+
+    // The folder an item is in, none for the top of the disk or a name alone. A mark after the slash is the name's
+    // first scalar, not part of the slash.
+    @Test func theFolderAnItemIsInIsWhatComesBeforeItsLastSlash() {
+        #expect(InfoPanelModel.parentPath("/") == nil)
+        #expect(InfoPanelModel.parentPath("") == nil)
+        #expect(InfoPanelModel.parentPath("a") == nil)
+        #expect(InfoPanelModel.parentPath("a//") == nil)
+        #expect(InfoPanelModel.parentPath("/a") == "/")
+        #expect(InfoPanelModel.parentPath("/Users/demo/a.txt") == "/Users/demo")
+        #expect(InfoPanelModel.parentPath("/Users/demo/") == "/Users")
+        #expect(InfoPanelModel.parentPath("a/b") == "a")
+        #expect(InfoPanelModel.parentPath("/a/\u{301}b") == "/a")
+        #expect(InfoPanelModel.parentPath("/\u{301}") == "/")
+    }
 }

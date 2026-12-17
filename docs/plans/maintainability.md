@@ -498,7 +498,7 @@ The 9 loose matches and the 6 Character-based helpers are unchanged.
 - Does the engine name what it made as the disk spells it?
 - Is "no folder" `DiskPath?` or an empty path?
 
-6.A **`DiskPath`'s missing API.**
+6.A **`DiskPath`'s missing API** (done on 2026-12-17).
 - `name`, `parent` and `appending` by bytes, as fast as Operations' own `dirnameOf`/`basenameOf` (`ExecutionPaths.swift:7–37`, kept because "a paste of 100,000 items asks for it at each"), with a `CPUTime.measureThread` guard.
 - `ext`, `isRoot`, and a `debugDescription` that shows scalars, so composed and decomposed names print differently.
 - The six name helpers that split by Character (`ProgressCardText.leafName`, `InfoPanelModel.parentPath`, `DiskImageNames.lastComponent`, `ApplicationPaths.basename`/`dirname`, `ExplorerTabs.parentDirectoryPath`) are wrong for a name that starts with a combining mark.
@@ -508,6 +508,9 @@ The 9 loose matches and the 6 Character-based helpers are unchanged.
   - `InfoPanelModel.parentPath("/")` and `ExplorerTabs.parentDirectoryPath("/")` are `nil`, where `DiskPath("/").parent` is `"/"`.
   So each wraps `DiskPath` with its own answer for the root, tested.
 - Small, low risk.
+- As done: `dirnameOf`/`basenameOf` call `DiskPath`'s `parent` and `name`, so the bytes are cut in one place.
+  `ExplorerTabs.parentDirectoryPath` also keeps taking "" and a path with no leading slash from the top of the disk ("" goes up to "/"), as the toolbar's Up and `pathAndAncestors` rely on it.
+  A path with a doubled slash, which no listing gives, now has `NodePath`'s parent in `InfoPanelModel`, `ApplicationPaths` and `ExplorerTabs` (`"/a//b"` is in `"/a/"`, `"//a"` in `"//"`), where they took the doubled slash out.
 
 6.B **The journal's entries become `DiskPath`** (`WriteJournal.swift:12–85`: `ReplaceJournalEntry`, `PartialFileJournalEntry`, `BatchRenameJournalEntry.Item`, `WriteJournalEntry.hiddenPath`; about 120 uses in StagedPlacement, BatchRenameExecution, WriteRecovery, CopyPasteRecovery, ExecutionFiles and ExecutionMoves).
 - The file on disk doesn't change: `JournalJSON` writes `.string` and reading wraps it.

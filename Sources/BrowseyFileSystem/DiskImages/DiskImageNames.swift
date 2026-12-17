@@ -26,10 +26,9 @@ public enum DiskImageNames {
         return (title, "\(String(first).uppercased())\(trimmed.dropFirst()).")
     }
 
-    /// What follows the last slash; the whole path when there is none.
+    /// What follows the last slash: the whole path when there is none, "" for "/" and for a path that ends in one.
     private static func lastComponent(_ path: String) -> String {
-        guard let slash = path.lastIndex(of: "/") else { return path }
-        return String(path[path.index(after: slash)...])
+        path.utf8.last == UInt8(ascii: "/") ? "" : DiskPath(path).name
     }
 
     /// The text without white space at either end: tab to carriage return, the space and no-break space, the other

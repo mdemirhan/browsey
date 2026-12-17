@@ -120,4 +120,16 @@ struct ProgressCardTextTests {
         #expect(bare.detailValue == "inner")
         #expect(bare.metaStart == "0 of 1 item")
     }
+
+    // A card names an item by the last part of its path, and the top of the disk, which has no name, by "/". A mark
+    // after the slash is the name's first scalar, not part of the slash.
+    @Test func namesAnItemByTheLastPartOfItsPath() {
+        #expect(ProgressCardText.leafName("/") == "/")
+        #expect(ProgressCardText.leafName("/Users/demo/a.txt") == "a.txt")
+        #expect(ProgressCardText.leafName("/Users/demo/") == "demo")
+        #expect(ProgressCardText.leafName("a.txt") == "a.txt")
+        #expect(ProgressCardText.leafName("") == "")
+        #expect(Array(ProgressCardText.leafName("/a/\u{301}b").utf8) == Array("\u{301}b".utf8))
+        #expect(Array(ProgressCardText.leafName("/\u{301}").utf8) == Array("\u{301}".utf8))
+    }
 }

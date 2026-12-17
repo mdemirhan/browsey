@@ -1,6 +1,6 @@
 # Plan: every path is a `DiskPath`
 
-**Status:** the type is in place and widely used (`DiskPath` is in 196 source files; "What is already in place" below); the planned steps, converting the remaining `String` paths and deleting the bridges, are not started. Phase 6 of [maintainability.md](maintainability.md) starts them in the write engine.
+**Status:** the type is in place and widely used (`DiskPath` is in 196 source files; "What is already in place" below); the planned steps, converting the remaining `String` paths and deleting the bridges, are started by Phase 6 of [maintainability.md](maintainability.md), in the write engine: step 1 has `DiskPath`'s parts by bytes, `ext`, `isRoot`, the scalars in `debugDescription`, and the six name helpers that split by `Character` moved onto it.
 Written on 2026-11-21 for whoever carries it out, person or agent.
 It builds on the work described under "What is already in place";
 read that part against the code before starting, since the code is what is true.
@@ -39,7 +39,8 @@ names may have moved.
   `==`, `hash(into:)` and `<` are by bytes (`ExactBytes`, in the same file).
   `Codable` as a single-value string, so JSON is the bare string.
   `ExpressibleByStringLiteral` and interpolation (the literal initialiser is `@_disfavoredOverload` so `paths.map(DiskPath.init)` means `init(_:)`).
-  `.string`, `.name`, `.parent`, `.appending(_:)`, `.isInside(_:)`, `.isAtOrInside(_:)`, the parts by `NodePath`'s rules.
+  `.string`, `.name`, `.parent`, `.appending(_:)`, `.ext`, `.isRoot`, `.isInside(_:)`, `.isAtOrInside(_:)`, the parts by `NodePath`'s rules (`name`, `parent` and `appending` found by bytes for a listing's paths).
+  `debugDescription` gives the scalars beyond ASCII, so two spellings print apart.
 - **The sibling for text that is not a whole path.**
   `NameKeys.Exact` (`Sources/BrowseyFoundation/Names/NameKeys.swift`): names, and the normalised keys `exactDestinationKey` builds.
   It shares `ExactBytes` with `DiskPath` and converts to neither.
@@ -358,7 +359,8 @@ check each before replacing it, and keep it (by bytes) where the difference is u
 ### Slicing by `Character`
 
 A combining mark right after a slash glues to it as one `Character`, so `hasPrefix`, `dropFirst(n)`, `split(separator: "/")` and `lastIndex(of: "/")` on a `String` path are wrong for a name that starts with a combining mark.
-Known sites: `TreePaths.hasHiddenSegment` and `childPath`, `AppWriteOperations`' parsing of `fs:`, `SearchResults.relative`, `ExplorerListing.suggestionQuery`, `ExplorerTabs.parentDirectoryPath`.
+Known sites: `TreePaths.hasHiddenSegment` and `childPath`, `AppWriteOperations`' parsing of `fs:`, `SearchResults.relative`, `ExplorerListing.suggestionQuery`.
+The six name helpers that split by `Character` (`ProgressCardText.leafName`, `InfoPanelModel.parentPath`, `DiskImageNames.lastComponent`, `ApplicationPaths.basename`/`dirname`, `ExplorerTabs.parentDirectoryPath`) are on `DiskPath`, each with such a test.
 Path arithmetic on `DiskPath` must work on bytes or scalars, never `Character`s;
 add one test with a name beginning `\u{301}`.
 
@@ -390,8 +392,9 @@ that is right, but a `didSet` that then fires for a respelling may do visible wo
   never in a draw path.
   `==` is a `memcmp` and cheaper than `String`'s;
   making a `DiskPath` from a native Swift string copies nothing, from a bridged one copies once.
-- `name` and `parent` go through `NodePath`, which builds scalar arrays.
-  If they land in per-row code, measure, and give `DiskPath` a byte-based `name` if needed.
+- `name`, `parent` and `appending` are found by bytes for a listing's paths, faster than `NodePath`'s scalar arrays and than the engine's own `dirnameOf`/`basenameOf`, which now call them;
+  `DiskPathTests.findsThePartsOfManyPathsQuickly` bounds their CPU time.
+  `ext` still goes through `NodePath`: if it lands in per-row code, measure it.
 - No benchmarks are added (`docs/process/code.md`, "Speed").
   The gate is the release's frame times: run `FrameTimeGUITests` at the end and compare with step 0.
   Where a speed fix needs a guard, use a CPU-time test (`CPUTime.measureThread`).
