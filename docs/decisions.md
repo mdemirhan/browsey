@@ -197,6 +197,8 @@ The owner's rules for the work. How each is carried out, with why, is in [proces
 
 - Nothing is committed to `main` until the owner says so;
   work lands by fast-forward or rebase, with no merge commits and no pull requests, and nothing is pushed unless the owner asks.
+- **A change lands on `main` as one commit**: a feature, a fix, a refactor, or each step of a plan that lands step by step, with its review rounds' fixes folded into it. Checkpoints made while working stay on the branch; a fix found on the way that stands on its own is a commit of its own.
+  So `main` reads as one commit per thing done, each of which can be read, built and reverted whole.
 - A release goes one minor version up unless the owner asks otherwise, and is published only with the owner's explicit yes;
   its notes are written for the people who use the app.
 - Goldens are expected results kept by hand, never regenerated from the code's output.

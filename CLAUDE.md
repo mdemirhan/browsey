@@ -26,6 +26,7 @@ When the task needs them: `docs/process/reviews.md` (give it to any reviewer), `
 - A run that stalls or fails now and then is looked into, not run again (`docs/process/debugging.md`).
 - A review by Gemini runs through `scripts/gemini-review.sh`, and one by ChatGPT through `scripts/codex-review.sh`, never `agy` or `codex` by hand (`docs/process/reviews.md`).
 - A comment says what the code can't, on the app's own terms (`docs/principles.md`; `docs/process/code.md`, "Writing code").
+- A change lands as one commit, its review fixes folded in, never as the checkpoints made on the way (`docs/decisions.md`; how, `docs/process/changes.md`, "Landing").
 - A commit message is a short subject (about 72 characters at most) saying what is now true, a blank line, then the detail in the body (`docs/process/code.md`, "Commits").
 - For a long doc, list its headings first (`grep -n '^#' <file>`), then read only its part with an offset.
 
