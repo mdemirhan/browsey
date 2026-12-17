@@ -340,6 +340,36 @@ struct FileWriteJournalTests {
         }
     }
 
+    /// The app's journal writes each entry's disk last, on every kind of entry; a Replace that isn't a move by copy
+    /// leaves `movingCopy` out.
+    @Test func writesTheDiskOfEveryKindOfEntryLast() throws {
+        try withTemporaryDirectory { directory in
+            let filePath = directory.path + "/replace-journal.json"
+            let journal = FileWriteJournal.open(filePath, diskId: { _ in "0A1B2C3D-0000-4000-8000-000000000001" })
+            try journal.add(
+                .replace(
+                    ReplaceJournalEntry(
+                        id: "0011223344556677", stagingPath: "/d/.f.browsey-0a1b2c3d", finalPath: "/d/f",
+                        sourcePath: "/s/f", moved: true, staged: true)))
+            try journal.add(
+                .partialFile(PartialFileJournalEntry(id: "8899aabbccddeeff", partialPath: "/d/.b", finalPath: "/d/b")))
+            try journal.add(
+                .batchRename(
+                    BatchRenameJournalEntry(
+                        id: "0123456789abcdef",
+                        items: [
+                            .init(
+                                temporaryPath: "/d/.browsey-rename-0a1b2c3d4e5f", originalPath: "/d/a", newPath: "/d/c")
+                        ])))
+
+            #expect(
+                Disk.read(filePath)
+                    == #"[{"id":"0011223344556677","stagingPath":"/d/.f.browsey-0a1b2c3d","finalPath":"/d/f","sourcePath":"/s/f","moved":true,"staged":true,"disk":"0A1B2C3D-0000-4000-8000-000000000001"},{"kind":"partial_file","id":"8899aabbccddeeff","partialPath":"/d/.b","finalPath":"/d/b","disk":"0A1B2C3D-0000-4000-8000-000000000001"},{"kind":"batch_rename","id":"0123456789abcdef","items":[{"temporaryPath":"/d/.browsey-rename-0a1b2c3d4e5f","originalPath":"/d/a","newPath":"/d/c"}],"disk":"0A1B2C3D-0000-4000-8000-000000000001"}]"#
+            )
+            #expect(FileWriteJournal.open(filePath).entries() == journal.entries())
+        }
+    }
+
     // Paths are written by hand: a quote, a backslash, a line break, a tab, a control character, a name stored
     // decomposed and one beyond the basic plane come back as they were, byte for byte. One that didn't would set the
     // whole journal aside, and the items it guards with it.
