@@ -2,6 +2,7 @@ import AppKit
 import BrowseyFileSystem
 import BrowseyFoundation
 import BrowseyOperations
+import BrowseyTestSupport
 import Testing
 
 @testable import BrowseyAppKit
@@ -94,11 +95,11 @@ struct WindowSeamsTests {
         let test = try #require(Test.current)
         await #expect(throws: Thrown.self) {
             try await WindowSeamsTrait().provideScope(for: test, testCase: Test.Case.current) {
-                await MainActor.run { MainWindowController.dialogTimers = ManualTimers() }
+                await MainActor.run { MainWindowController.dialogTimers = TestTimers() }
                 throw Thrown()
             }
         }
         #expect(type(of: MainWindowController.dialogTimers) == type(of: before))
-        #expect(!(MainWindowController.dialogTimers is ManualTimers))
+        #expect(!(MainWindowController.dialogTimers is TestTimers))
     }
 }

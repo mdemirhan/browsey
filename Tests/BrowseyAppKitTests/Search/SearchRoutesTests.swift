@@ -65,14 +65,14 @@ extension ExplorerWindowlessTests {
             let tab: MainWindowController
             let list: ListProbe
             let engine: FakeSearchEngine
-            let timers: ManualTimers
+            let timers: TestTimers
         }
 
         private func open() async throws -> Opened {
             let harness = try ExplorerHarness.windowless()
             let (tab, list) = try await harness.openList()
             let engine = FakeSearchEngine()
-            let timers = ManualTimers()
+            let timers = TestTimers()
             tab.search.session.engine = engine
             tab.search.session.timers = timers
             return Opened(harness: harness, tab: tab, list: list, engine: engine, timers: timers)
@@ -432,7 +432,7 @@ extension ExplorerWindowlessTests {
             other.ensureLoaded()
             #expect(await waitUntil { other.workspace.isReady && other.loaded })
             let engine = FakeSearchEngine()
-            let timers = ManualTimers()
+            let timers = TestTimers()
             other.search.session.engine = engine
             other.search.session.timers = timers
             engine.finds = { _ in ([], true, false) }
@@ -580,7 +580,7 @@ extension ExplorerWindowlessTests {
             operations.dialogs.show = { _, _, _ in }
             operations.dialogs.confirm = { _, _ in false }
             let engine = FakeSearchEngine()
-            let timers = ManualTimers()
+            let timers = TestTimers()
             tab.search.session.engine = engine
             tab.search.session.timers = timers
             engine.finds = { _ in (names, false, false) }

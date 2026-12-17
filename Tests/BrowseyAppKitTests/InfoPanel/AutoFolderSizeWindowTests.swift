@@ -3,6 +3,7 @@
 import AppKit
 import BrowseyFileSystem
 import BrowseyFoundation
+import BrowseyTestSupport
 import Foundation
 import Testing
 
@@ -106,7 +107,7 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             let (tab, _) = try await harness.openList()
             let engine = FakeSearchEngine()
-            let timers = ManualTimers()
+            let timers = TestTimers()
             tab.search.session.engine = engine
             tab.search.session.timers = timers
             let info = try measuring(tab, harness, .always)

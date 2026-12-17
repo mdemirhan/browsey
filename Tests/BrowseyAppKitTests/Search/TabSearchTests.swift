@@ -1,6 +1,7 @@
 import AppKit
 import BrowseyFileSystem
 import BrowseyFoundation
+import BrowseyTestSupport
 import Foundation
 import Testing
 
@@ -10,11 +11,11 @@ extension ExplorerWindowlessTests {
     @MainActor
     @Suite struct TabSearchTests {
         /// A windowless tab whose search runs on the stand-in, with timers moved by hand.
-        private func open() async throws -> (ExplorerHarness, MainWindowController, FakeSearchEngine, ManualTimers) {
+        private func open() async throws -> (ExplorerHarness, MainWindowController, FakeSearchEngine, TestTimers) {
             let harness = try ExplorerHarness.windowless()
             let tab = try await harness.openList()
             let engine = FakeSearchEngine()
-            let timers = ManualTimers()
+            let timers = TestTimers()
             tab.tab.search.session.engine = engine
             tab.tab.search.session.timers = timers
             return (harness, tab.tab, engine, timers)

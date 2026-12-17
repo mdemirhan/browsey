@@ -1,3 +1,4 @@
+import BrowseyTestSupport
 import Foundation
 import Testing
 
@@ -23,12 +24,12 @@ struct RelativeClockTests {
         var visible = true
     }
 
-    private func makeRig() -> (timers: VirtualTimers, clock: RelativeClock, visibility: Visibility) {
+    private func makeRig() -> (timers: TestTimers, clock: RelativeClock, visibility: Visibility) {
         // Thursday, 14:44:20.
-        let timers = VirtualTimers(start: local(1, 14, 44, 20))
+        let timers = TestTimers(date: local(1, 14, 44, 20))
         let visibility = Visibility()
         let clock = RelativeClock(
-            clock: { timers.now }, timeZone: zone, scheduler: timers,
+            clock: { timers.date }, timeZone: zone, scheduler: timers,
             isWindowVisible: { visibility.visible })
         return (timers, clock, visibility)
     }
@@ -43,11 +44,11 @@ struct RelativeClockTests {
         let counter = Counter()
         let unsubscribe = rig.clock.subscribe { counter.calls += 1 }
 
-        rig.timers.advance(by: 3 * 3600)
+        rig.timers.advance(3 * 3600)
 
         #expect(counter.calls == 0)
         unsubscribe()
-        #expect(rig.timers.count == 0)
+        #expect(rig.timers.pending == 0)
     }
 
     @Test func ticksOnTheMinuteWhileADateOnScreenReadsInMinutes() {
@@ -56,19 +57,19 @@ struct RelativeClockTests {
         let unsubscribe = rig.clock.subscribe { counter.calls += 1 }
         let release = rig.clock.holdMinuteTicks()
 
-        rig.timers.advance(by: 39)
+        rig.timers.advance(39)
         #expect(counter.calls == 0)
-        rig.timers.advance(by: 2)
+        rig.timers.advance(2)
         #expect(counter.calls == 1)
         #expect(rig.clock.relativeNow == local(1, 14, 45, 0))
-        rig.timers.advance(by: 60)
+        rig.timers.advance(60)
         #expect(counter.calls == 2)
 
         release()
-        rig.timers.advance(by: 10 * 60)
+        rig.timers.advance(10 * 60)
         #expect(counter.calls == 2)
         unsubscribe()
-        #expect(rig.timers.count == 0)
+        #expect(rig.timers.pending == 0)
     }
 
     @Test func stopsTickingWhileTheWindowCanNotBeSeenAndCatchesUpWhenItCan() {
@@ -80,13 +81,13 @@ struct RelativeClockTests {
         rig.visibility.visible = false
         rig.clock.windowStateDidChange()
         counter.calls = 0
-        rig.timers.advance(by: 10 * 60)
+        rig.timers.advance(10 * 60)
         #expect(counter.calls == 0)
 
         rig.visibility.visible = true
         rig.clock.windowStateDidChange()
         #expect(counter.calls == 1)
-        rig.timers.advance(by: 60)
+        rig.timers.advance(60)
         #expect(counter.calls == 2)
 
         release()
@@ -98,16 +99,16 @@ struct RelativeClockTests {
         let counter = Counter()
         let unsubscribe = rig.clock.subscribe { counter.calls += 1 }
 
-        rig.timers.advance(by: 9 * 3600 + 15 * 60)
+        rig.timers.advance(9 * 3600 + 15 * 60)
         #expect(counter.calls == 0)
-        rig.timers.advance(by: 60)
+        rig.timers.advance(60)
         #expect(counter.calls == 1)
         // And again the night after.
-        rig.timers.advance(by: 24 * 3600)
+        rig.timers.advance(24 * 3600)
         #expect(counter.calls == 2)
 
         unsubscribe()
-        #expect(rig.timers.count == 0)
+        #expect(rig.timers.pending == 0)
     }
 
     @Test func releasingTwiceDoesNothingTheSecondTime() {
@@ -118,7 +119,7 @@ struct RelativeClockTests {
         let unsubscribe = rig.clock.subscribe { counter.calls += 1 }
         first()
         first()
-        rig.timers.advance(by: 61)
+        rig.timers.advance(61)
         // The second hold is still there.
         #expect(counter.calls == 1)
         second()

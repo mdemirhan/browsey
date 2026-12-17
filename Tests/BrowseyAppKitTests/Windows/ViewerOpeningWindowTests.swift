@@ -132,7 +132,7 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
             let tab = try await opened(harness)
-            let timers = ManualTimers()
+            let timers = TestTimers()
             tab.viewerTimers = timers
             tab.holdsViewerOpening = true
             let pane = tab.activePane
@@ -167,7 +167,7 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
             let tab = try await opened(harness)
-            let timers = ManualTimers()
+            let timers = TestTimers()
             tab.viewerTimers = timers
             tab.holdsViewerOpening = true
             let pane = tab.activePane

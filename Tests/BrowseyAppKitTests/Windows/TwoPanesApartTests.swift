@@ -3,6 +3,7 @@
 import AppKit
 import BrowseyFileSystem
 import BrowseyFoundation
+import BrowseyTestSupport
 import Foundation
 import Testing
 
@@ -272,7 +273,7 @@ extension ExplorerWindowlessTests {
         /// busy the Mac is.
         private func visitsByHand(_ panes: BrowserPane...) {
             for pane in panes {
-                pane.visitTracker = FolderVisitTracker(scheduler: ManualTimers()) { path, kind in
+                pane.visitTracker = FolderVisitTracker(scheduler: TestTimers()) { path, kind in
                     MainWindowController.visitStore()?.recordFolderVisit(path, kind: kind)
                 }
             }
@@ -550,7 +551,7 @@ extension ExplorerWindowlessTests {
             engine.finds = { _ in (["notes.md"], false, false) }
             for pane in [left, right] {
                 pane.search.session.engine = engine
-                pane.search.session.timers = ManualTimers()
+                pane.search.session.timers = TestTimers()
             }
             let (info, asked) = try await showingInfo(tab, real(harness, "Gamma"), harness)
             let shows = toolbarShows(tab)

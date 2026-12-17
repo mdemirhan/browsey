@@ -190,7 +190,7 @@ extension ExplorerWindowlessTests {
                     return tab.content.metadata(for: a)?.sizeBytes == 5
                 })
             let engine = FakeSearchEngine()
-            let timers = ManualTimers()
+            let timers = TestTimers()
             tab.search.session.engine = engine
             tab.search.session.timers = timers
             engine.finds = { _ in (["b.txt"], false, false) }
@@ -658,7 +658,7 @@ extension ExplorerWindowlessTests {
                         && tab.content.listingReads.dateTakenTimeZoneID != nil
                 })
             let engine = FakeSearchEngine()
-            let timers = ManualTimers()
+            let timers = TestTimers()
             tab.search.session.engine = engine
             tab.search.session.timers = timers
             engine.finds = { _ in (["clip.mov"], false, false) }

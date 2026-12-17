@@ -216,7 +216,7 @@ extension ExplorerWindowlessTests {
             let tab = try await tabWithPictures(harness)
             let engine = FakeSearchEngine()
             tab.search.session.engine = engine
-            tab.search.session.timers = ManualTimers()
+            tab.search.session.timers = TestTimers()
             engine.finds = { _ in (["b.jpg"], false, false) }
             let b = real(harness, "b.jpg")
             tab.search.session.submit("b")

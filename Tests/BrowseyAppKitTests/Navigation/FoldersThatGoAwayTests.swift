@@ -427,7 +427,7 @@ extension ExplorerWindowlessTests {
             let tab = try await harness.open()
             let engine = FakeSearchEngine()
             tab.search.session.engine = engine
-            let timers = ManualTimers()
+            let timers = TestTimers()
             tab.search.session.timers = timers
             engine.finds = { _ in (["note.txt"], false, false) }
             let session = tab.search.session

@@ -15,14 +15,14 @@ extension ExplorerWindowlessTests {
             let harness: ExplorerHarness
             let tab: MainWindowController
             let engine: FakeSearchEngine
-            let timers: ManualTimers
+            let timers: TestTimers
         }
 
         private func open() async throws -> Opened {
             let harness = try ExplorerHarness.windowless()
             let (tab, _) = try await harness.openList()
             let engine = FakeSearchEngine()
-            let timers = ManualTimers()
+            let timers = TestTimers()
             tab.search.session.engine = engine
             tab.search.session.timers = timers
             engine.finds = { _ in (["note.txt", "notes.md"], false, false) }

@@ -847,7 +847,7 @@ extension ExplorerWindowlessTests {
                 await tab.navigate(to: root.appendingPathComponent(name).path)
             }
             harness.layout(tab)
-            let timers = ManualTimers()
+            let timers = TestTimers()
             tab.explorerToolbar.timers = timers
             let back = try #require(button(tab, .back))
             defer { AppMenuPresenter.shared.close() }

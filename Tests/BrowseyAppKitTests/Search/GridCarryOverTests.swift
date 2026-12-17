@@ -3,6 +3,7 @@
 import AppKit
 import BrowseyFileSystem
 import BrowseyFoundation
+import BrowseyTestSupport
 import CoreGraphics
 import Foundation
 import Testing
@@ -65,7 +66,7 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             let (tab, probe) = try await harness.openGrid(.viewAsIcons)
             let engine = FakeSearchEngine()
-            let timers = ManualTimers()
+            let timers = TestTimers()
             tab.search.session.engine = engine
             tab.search.session.timers = timers
             engine.finds = { _ in (["note.txt"], false, false) }

@@ -4,6 +4,7 @@ import AppKit
 import BrowseyFileSystem
 import BrowseyFoundation
 import BrowseyOperations
+import BrowseyTestSupport
 import Foundation
 import Testing
 
@@ -52,7 +53,7 @@ extension ExplorerWindowlessTests {
         private func searching(_ window: WritingWindow, finding names: [String]) async throws -> FakeSearchEngine {
             let tab = window.tab
             let engine = FakeSearchEngine()
-            let timers = ManualTimers()
+            let timers = TestTimers()
             tab.search.session.engine = engine
             tab.search.session.timers = timers
             engine.finds = { _ in (names, false, false) }

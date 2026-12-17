@@ -1,6 +1,7 @@
 // What a write that touches the Trash forgets and asks about again, over a stand-in for the folder size jobs
 import BrowseyFileSystem
 import BrowseyFoundation
+import BrowseyTestSupport
 import Foundation
 import Testing
 
@@ -9,7 +10,7 @@ import Testing
 @MainActor
 struct WindowFolderSizesTrashTests {
     private let jobs = FakeJobs()
-    private let timers = ManualTimers()
+    private let timers = TestTimers()
 
     private func sizes(home: String = "/Users/demo") -> WindowFolderSizes {
         WindowFolderSizes(backend: jobs, owner: 1, homePath: home, scheduler: timers) { [timers] in timers.time }

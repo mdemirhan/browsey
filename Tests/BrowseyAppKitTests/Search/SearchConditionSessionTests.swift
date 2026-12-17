@@ -13,7 +13,7 @@ import Testing
 @Suite struct SearchConditionSessionTests {
     let engine = FakeSearchEngine()
     let host = FakeSearchHost()
-    let timers = ManualTimers()
+    let timers = TestTimers()
 
     private func session() -> SearchSession {
         let made = SearchSession(preferences: .defaults(), includeHidden: false, engine: engine, timers: timers)

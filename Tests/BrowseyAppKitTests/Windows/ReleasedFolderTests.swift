@@ -2,6 +2,7 @@
 import AppKit
 import BrowseyFileSystem
 import BrowseyFoundation
+import BrowseyTestSupport
 import Foundation
 import Testing
 
@@ -22,7 +23,7 @@ extension ExplorerWindowlessTests {
                 urls: [harness.folder.appending("note.txt")], location: .zero, window: window)
             defer { info.draggingPasteboard.releaseGlobally() }
             let engine = FakeSearchEngine()
-            let timers = ManualTimers()
+            let timers = TestTimers()
             tab.search.session.engine = engine
             tab.search.session.timers = timers
             engine.finds = { _ in (["note.txt"], false, false) }

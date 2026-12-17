@@ -366,7 +366,7 @@ extension ExplorerWindowlessTests {
         {
             let tab = try await harness.open()
             let engine = FakeSearchEngine()
-            let timers = ManualTimers()
+            let timers = TestTimers()
             tab.search.session.engine = engine
             tab.search.session.timers = timers
             tab.perform(.viewAsDetails)

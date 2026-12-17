@@ -75,7 +75,7 @@ extension ExplorerWindowlessTests {
             let tab = try await opened(harness)
             let engine = FakeSearchEngine()
             tab.search.session.engine = engine
-            tab.search.session.timers = ManualTimers()
+            tab.search.session.timers = TestTimers()
             engine.finds = { _ in (["p1.jpg", "p2.jpg"], false, false) }
             let pane = tab.activePane
             let before = (pane: pane.searchViewMode, app: tab.preferences.searchViewMode)
@@ -808,7 +808,7 @@ extension ExplorerWindowlessTests {
         /// Search results over the pane's folder, as typing in the search field and Return bring them.
         private func search(_ tab: MainWindowController, for text: String) async throws {
             tab.search.session.engine = FakeSearchEngine()
-            tab.search.session.timers = ManualTimers()
+            tab.search.session.timers = TestTimers()
             let field = try #require(tab.searchField)
             field.stringValue = text
             tab.search.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification, object: field))
@@ -989,7 +989,7 @@ extension ExplorerWindowlessTests {
             let tab = try await opened(harness)
             let engine = FakeSearchEngine()
             tab.search.session.engine = engine
-            tab.search.session.timers = ManualTimers()
+            tab.search.session.timers = TestTimers()
             engine.finds = { _ in (["p1.jpg", "q.jpg"], false, false) }
             let pane = tab.activePane
             tab.search.session.submit("p")

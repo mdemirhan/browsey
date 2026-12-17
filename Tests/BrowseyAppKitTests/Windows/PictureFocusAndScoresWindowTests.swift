@@ -184,7 +184,7 @@ extension ExplorerWindowlessTests {
                     width: 1600, height: 1200, color: .grey, blackColumns: 400, to: harness.folder.appending("1.jpg"))
             }
             let viewer = try open(real(harness, "1.jpg"), in: tab)
-            let timers = ManualTimers()
+            let timers = TestTimers()
             viewer.setTimers(timers, now: { timers.now })
             let slot = viewer.pictures.main
             #expect(await waitUntil { slot.drawn != nil && slot.isReadNow })
@@ -227,7 +227,7 @@ extension ExplorerWindowlessTests {
                 }
             }
             let viewer = try open(real(harness, "1.jpg"), in: tab)
-            let timers = ManualTimers()
+            let timers = TestTimers()
             viewer.setTimers(timers, now: { timers.now })
             let slot = viewer.pictures.main
             #expect(await waitUntil { slot.drawn != nil && slot.isReadNow })
@@ -296,7 +296,7 @@ extension ExplorerWindowlessTests {
                     width: 1200, height: 800, color: .blue, to: harness.folder.appending("1.jpg"))
             }
             let viewer = try open(real(harness, "1.jpg"), in: tab)
-            let timers = ManualTimers()
+            let timers = TestTimers()
             viewer.setTimers(timers, now: { timers.now })
             let slot = viewer.pictures.main
             #expect(await waitUntil { slot.drawn != nil && slot.isReadNow })
@@ -340,7 +340,7 @@ extension ExplorerWindowlessTests {
                 }
             }
             let viewer = try open(real(harness, "1.jpg"), in: tab)
-            let timers = ManualTimers()
+            let timers = TestTimers()
             viewer.setTimers(timers, now: { timers.now })
             let pictures = viewer.pictures
             #expect(await waitUntil { pictures.main.drawn != nil && pictures.main.isReadNow })
@@ -423,7 +423,7 @@ extension ExplorerWindowlessTests {
                     width: 1200, height: 800, color: .blue, to: harness.folder.appending("1.jpg"))
             }
             let viewer = try open(real(harness, "1.jpg"), in: tab)
-            let timers = ManualTimers()
+            let timers = TestTimers()
             viewer.setTimers(timers, now: { timers.now })
             let slot = viewer.pictures.main
             #expect(await waitUntil { slot.drawn != nil && slot.isReadNow })

@@ -903,7 +903,7 @@ extension ExplorerWindowlessTests {
             defer { Task { await harness.close() } }
             let (tab, pictures) = try await folder(harness, count: 11, width: 600, height: 400)
             let viewer = try await show(pictures, leading: pictures[0], in: tab)
-            let timers = ManualTimers()
+            let timers = TestTimers()
             viewer.setTimers(timers, now: { timers.now })
             let slots = viewer.pictures.severalPictures
             try #require(slots.count == 11)

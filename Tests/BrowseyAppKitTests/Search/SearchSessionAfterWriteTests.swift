@@ -3,6 +3,7 @@
 import BrowseyFileSystem
 import BrowseyFoundation
 import BrowseyOperations
+import BrowseyTestSupport
 import Foundation
 import Testing
 import os
@@ -13,7 +14,7 @@ import os
 @Suite struct SearchSessionAfterWriteTests {
     let engine = FakeSearchEngine()
     let host = FakeSearchHost()
-    let timers = ManualTimers()
+    let timers = TestTimers()
 
     /// A session that searched "/demo" for "no" and found `names`.
     private func searched(_ names: [String], running: Bool = false) -> SearchSession {

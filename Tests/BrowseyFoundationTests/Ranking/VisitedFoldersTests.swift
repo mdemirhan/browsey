@@ -1,3 +1,4 @@
+import BrowseyTestSupport
 import Foundation
 import Testing
 
@@ -223,9 +224,9 @@ struct FolderVisitTrackerTests {
         var visits: [String] = []
     }
 
-    private func makeTracker() -> (tracker: FolderVisitTracker, recorded: Recorded, timers: VirtualTimers) {
+    private func makeTracker() -> (tracker: FolderVisitTracker, recorded: Recorded, timers: TestTimers) {
         let recorded = Recorded()
-        let timers = VirtualTimers(start: Date(timeIntervalSince1970: 0))
+        let timers = TestTimers(date: Date(timeIntervalSince1970: 0))
         let tracker = FolderVisitTracker(scheduler: timers) { path, kind in
             recorded.visits.append("\(path) \(kind.rawValue)")
         }
@@ -246,7 +247,7 @@ struct FolderVisitTrackerTests {
         #expect(timers.pendingDelays == [FolderVisitTracker.stayDelay])
         // Still on screen: nothing is decided yet.
         tracker.showing("/a")
-        timers.advance(by: FolderVisitTracker.stayDelay)
+        timers.advance(FolderVisitTracker.stayDelay)
         #expect(recorded.visits == ["/a stay"])
         // Decided once: leaving it later changes nothing.
         tracker.showing("/b")

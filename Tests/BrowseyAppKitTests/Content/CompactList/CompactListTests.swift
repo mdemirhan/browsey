@@ -1,6 +1,7 @@
 import AppKit
 import BrowseyFileSystem
 import BrowseyFoundation
+import BrowseyTestSupport
 import Foundation
 import Testing
 
@@ -317,7 +318,7 @@ extension ExplorerWindowlessTests {
             let (tab, probe) = try await harness.openGrid(.viewAsList, files: 12)
             let compact = try #require(probe.compact)
             let bar = tab.content.contentShell.pathBarRow
-            let timers = ManualTimers()
+            let timers = TestTimers()
             bar.timers = timers
             #expect(bar.sizeLabel.isHidden)
             tab.perform(.increaseSize)

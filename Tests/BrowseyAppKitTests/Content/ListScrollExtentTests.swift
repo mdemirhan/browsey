@@ -1,6 +1,7 @@
 import AppKit
 import BrowseyFileSystem
 import BrowseyFoundation
+import BrowseyTestSupport
 import Foundation
 import Testing
 
@@ -43,7 +44,7 @@ extension ExplorerWindowlessTests {
             return (harness, tab)
         }
 
-        private func searching(_ text: String, in tab: MainWindowController, _ timers: ManualTimers) throws {
+        private func searching(_ text: String, in tab: MainWindowController, _ timers: TestTimers) throws {
             let field = try #require(tab.searchField)
             field.stringValue = text
             tab.search.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification, object: field))
@@ -91,7 +92,7 @@ extension ExplorerWindowlessTests {
             let (harness, tab) = try await openLong()
             try expectEndsAtLastRow(tab, rows: tab.content.entries.count)
             let engine = FakeSearchEngine()
-            let timers = ManualTimers()
+            let timers = TestTimers()
             tab.search.session.engine = engine
             tab.search.session.timers = timers
             let names = (0..<400).map { "Alpha/result\($0).txt" }

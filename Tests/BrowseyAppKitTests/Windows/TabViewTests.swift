@@ -661,7 +661,7 @@ extension ExplorerWindowlessTests {
             let tab = try await harness.open()
             let engine = FakeSearchEngine()
             tab.search.session.engine = engine
-            tab.search.session.timers = ManualTimers()
+            tab.search.session.timers = TestTimers()
             engine.finds = { _ in (["note.txt"], false, false) }
             tab.search.session.submit("note")
             let pane = tab.activePane

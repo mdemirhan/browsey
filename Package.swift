@@ -23,7 +23,7 @@ let package = Package(
         .executableTarget(name: "Browsey", dependencies: ["BrowseyAppKit"], path: "Sources/Browsey"),
         // Golden files, tree snapshots and temp folders for the tests (see CLAUDE.md). A regular target, as all four
         // test bundles share it and a test target can't depend on another test target.
-        .target(name: "BrowseyTestSupport", path: "Tests/BrowseyTestSupport"),
+        .target(name: "BrowseyTestSupport", dependencies: ["BrowseyFoundation"], path: "Tests/BrowseyTestSupport"),
         // The app bundle's tests run with the main run loop held from the start (`hold.c`).
         .target(name: "BrowseyTestMainLoop", path: "Tests/BrowseyTestMainLoop"),
         .testTarget(

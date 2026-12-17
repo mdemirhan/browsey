@@ -1,6 +1,7 @@
 import AppKit
 import BrowseyFileSystem
 import BrowseyFoundation
+import BrowseyTestSupport
 import Foundation
 import Testing
 
@@ -227,7 +228,7 @@ extension ExplorerWindowlessTests {
             let info = try #require(tab.infoController)
             info.showInfo(for: "/")
             #expect(await waitUntil { reads.current == 1 && !info.isAsking })
-            let timers = ManualTimers()
+            let timers = TestTimers()
             info.setTimers(timers)
             info.update()
             await timers.advanceAndDrain(InfoMetrics.fetchDelay + 0.1)

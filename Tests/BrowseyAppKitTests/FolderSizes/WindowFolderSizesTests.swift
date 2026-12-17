@@ -43,7 +43,7 @@ final class FakeJobs: FolderSizeBackend {
 @MainActor
 struct WindowFolderSizesTests {
     let jobs = FakeJobs()
-    let timers = ManualTimers()
+    let timers = TestTimers()
     let sizes: WindowFolderSizes
 
     init() {

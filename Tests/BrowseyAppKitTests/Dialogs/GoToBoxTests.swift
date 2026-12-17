@@ -1,6 +1,7 @@
 import AppKit
 import BrowseyFileSystem
 import BrowseyFoundation
+import BrowseyTestSupport
 import Foundation
 import Testing
 
@@ -75,14 +76,14 @@ extension ExplorerWindowlessTests {
     @Suite(.restoresWindowSeams) struct GoToBoxTests {
         /// A windowless tab whose opened folders are the harness's, and whose completions wait for timers moved by
         /// hand.
-        private func open() async throws -> (ExplorerHarness, MainWindowController, ManualTimers) {
+        private func open() async throws -> (ExplorerHarness, MainWindowController, TestTimers) {
             let harness = try ExplorerHarness.windowless()
             let tab = try await harness.open()
             // No favorites but the ones a test sets.
             tab.updatePreferences { $0.favorites = [] }
             let store = harness.store
             MainWindowController.visitStore = { store }
-            let timers = ManualTimers()
+            let timers = TestTimers()
             MainWindowController.dialogTimers = timers
             return (harness, tab, timers)
         }
@@ -524,7 +525,7 @@ extension ExplorerWindowlessTests {
                     score: 1)
             }
             let box = GoToFolderBox(
-                places: places, options: .goTo(currentPath: ""), timers: ManualTimers(), requestCompletions: { _ in [] }
+                places: places, options: .goTo(currentPath: ""), timers: TestTimers(), requestCompletions: { _ in [] }
             )
             box.frame = NSRect(x: 0, y: 0, width: 400, height: 300)
             box.opened(in: window)
@@ -554,7 +555,7 @@ extension ExplorerWindowlessTests {
                     backing: .buffered, defer: true)
                 window.isReleasedWhenClosed = false
                 let box = GoToFolderBox(
-                    places: [], options: .goTo(currentPath: ""), timers: ManualTimers(), requestCompletions: { _ in [] }
+                    places: [], options: .goTo(currentPath: ""), timers: TestTimers(), requestCompletions: { _ in [] }
                 )
                 box.opened(in: window)
                 box.pointerMoved(over: 0, at: CGPoint(x: 10, y: 10))

@@ -1,6 +1,7 @@
 // Results that come late or twice, searches that fail, and what each new search does to the selection
 import BrowseyFileSystem
 import BrowseyFoundation
+import BrowseyTestSupport
 import Foundation
 import Testing
 
@@ -60,7 +61,7 @@ private final class CompanionsEngine: SearchEngine {
 @Suite struct SearchSessionAnswersTests {
     let engine = FakeSearchEngine()
     let host = FakeSearchHost()
-    let timers = ManualTimers()
+    let timers = TestTimers()
 
     private func session(_ engine: (any SearchEngine)? = nil) -> SearchSession {
         let made = SearchSession(

@@ -54,7 +54,7 @@ extension ExplorerWindowlessTests {
         private func viewer(
             memory: UInt64 = 16 << 30, budget: Int? = nil, rules: PictureWholeRules = largeRaws,
             refusesWholes: Bool = false, pressure: MemoryPressure = MemoryPressure(), wholes gate: WholeGate? = nil
-        ) -> (pictures: ViewerPictures, window: NSWindow, steps: StepLog, loader: PictureLoader, timers: ManualTimers) {
+        ) -> (pictures: ViewerPictures, window: NSWindow, steps: StepLog, loader: PictureLoader, timers: TestTimers) {
             let steps = StepLog()
             let loader = PictureLoader(
                 memoryLimit: budget, pressure: pressure, physicalMemory: memory, wholeRules: rules
@@ -64,13 +64,13 @@ extension ExplorerWindowlessTests {
                 if refusesWholes, job.step == .whole { return PictureMade(job.kept, refused: true) }
                 return PictureLoader.work(job)
             }
-            let timers = ManualTimers()
+            let timers = TestTimers()
             let (pictures, window) = viewer(on: loader, timers: timers)
             return (pictures, window, steps, loader, timers)
         }
 
         /// Another viewer's pictures on `loader`, as two panes have, on a window of its own that never comes on screen.
-        private func viewer(on loader: PictureLoader, timers: ManualTimers = ManualTimers()) -> (
+        private func viewer(on loader: PictureLoader, timers: TestTimers = TestTimers()) -> (
             pictures: ViewerPictures, window: NSWindow
         ) {
             let pictures = ViewerPictures(loader: loader)
@@ -96,7 +96,7 @@ extension ExplorerWindowlessTests {
         }
 
         /// Zoomed to 100% and rested.
-        private func zoomedIn(_ slot: PictureSlot, _ timers: ManualTimers) async {
+        private func zoomedIn(_ slot: PictureSlot, _ timers: TestTimers) async {
             slot.imageView.actualSize()
             await timers.advanceAndDrain(ViewerImageView.settleDelay * 2)
         }
@@ -322,7 +322,7 @@ extension ExplorerWindowlessTests {
                 steps.add(job)
                 return PictureLoader.work(job)
             }
-            let timers = ManualTimers()
+            let timers = TestTimers()
             let (pictures, window) = viewer(on: loader, timers: timers)
             defer { withExtendedLifetime(window) {} }
             pictures.memory = .more

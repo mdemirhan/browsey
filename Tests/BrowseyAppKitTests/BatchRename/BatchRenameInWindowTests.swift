@@ -490,9 +490,9 @@ extension ExplorerWindowlessTests {
         }
 
         /// Results of a search in the tab's folder, found by a stand-in for the search.
-        private func search(_ names: [String], in tab: MainWindowController) throws -> ManualTimers {
+        private func search(_ names: [String], in tab: MainWindowController) throws -> TestTimers {
             let engine = FakeSearchEngine()
-            let timers = ManualTimers()
+            let timers = TestTimers()
             tab.search.session.engine = engine
             tab.search.session.timers = timers
             engine.finds = { _ in (names, false, false) }

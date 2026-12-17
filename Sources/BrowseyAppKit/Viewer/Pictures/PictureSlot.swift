@@ -97,7 +97,7 @@ final class PictureSlot {
         panel.caption.rating = header?.rating
         showInfo()
     }
-    /// Timers and monotonic clock for rest delays; tests inject `ManualTimers`.
+    /// Timers and monotonic clock for rest delays; tests give it `TestTimers`.
     var timers: any TimerScheduling = TaskTimerScheduler() {
         didSet { imageView.timers = timers }
     }

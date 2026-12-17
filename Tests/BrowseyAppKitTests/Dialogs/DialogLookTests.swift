@@ -1,6 +1,7 @@
 import AppKit
 import BrowseyFileSystem
 import BrowseyFoundation
+import BrowseyTestSupport
 import Foundation
 import Testing
 
@@ -15,7 +16,7 @@ extension ExplorerWindowlessTests {
             tab.updatePreferences { $0.favorites = [] }
             let store = harness.store
             MainWindowController.visitStore = { store }
-            MainWindowController.dialogTimers = ManualTimers()
+            MainWindowController.dialogTimers = TestTimers()
             return (harness, tab)
         }
 

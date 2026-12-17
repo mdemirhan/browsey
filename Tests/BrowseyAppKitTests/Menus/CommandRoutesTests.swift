@@ -192,7 +192,7 @@ extension ExplorerWindowlessTests {
             let (tab, _) = try await harness.openList()
             tab.setSearchViewMode(.icons)
             tab.search.session.engine = FakeSearchEngine()
-            tab.search.session.timers = ManualTimers()
+            tab.search.session.timers = TestTimers()
             let field = try #require(tab.searchField)
             field.stringValue = "note"
             tab.search.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification, object: field))
@@ -725,7 +725,7 @@ extension ExplorerWindowlessTests {
             let engine = FakeSearchEngine()
             engine.finds = { _ in (["Alpha/one.txt", "Beta/two.txt"], false, false) }
             tab.search.session.engine = engine
-            tab.search.session.timers = ManualTimers()
+            tab.search.session.timers = TestTimers()
             let field = try #require(tab.searchField)
             field.stringValue = "t"
             tab.search.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification, object: field))

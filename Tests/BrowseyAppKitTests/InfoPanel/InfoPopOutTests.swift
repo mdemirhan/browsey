@@ -3,6 +3,7 @@
 import AppKit
 import BrowseyFileSystem
 import BrowseyFoundation
+import BrowseyTestSupport
 import Foundation
 import Testing
 
@@ -107,7 +108,7 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             let tab = try await harness.open()
             let info = try #require(tab.infoController)
-            let timers = ManualTimers()
+            let timers = TestTimers()
             info.setTimers(timers)
             let reads = Reads()
             info.detailsReader = { path, sidecars, cancel in
@@ -144,7 +145,7 @@ extension ExplorerWindowlessTests {
             tab.perform(.toggleInfoPanel)
             harness.layout(tab)
             let info = try #require(tab.infoController)
-            let timers = ManualTimers()
+            let timers = TestTimers()
             info.setTimers(timers)
             let folderName = harness.folder.path.split(separator: "/").last.map(String.init) ?? ""
             await timers.advanceAndDrain(InfoMetrics.fetchDelay + InfoMetrics.frameInterval + 0.05)

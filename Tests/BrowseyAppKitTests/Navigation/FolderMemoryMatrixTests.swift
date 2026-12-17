@@ -1,6 +1,7 @@
 import AppKit
 import BrowseyFileSystem
 import BrowseyFoundation
+import BrowseyTestSupport
 import Foundation
 import Testing
 
@@ -223,7 +224,7 @@ extension ExplorerWindowlessTests {
             let tab = try await harness.open()
             let probe = FolderReadProbe()
             harness.reading(through: probe, in: tab)
-            let timers = ManualTimers()
+            let timers = TestTimers()
             tab.content.timers = timers
             let beta = URL(fileURLWithPath: tab.folderPath).appendingPathComponent("Beta").path
             probe.hold(beta)

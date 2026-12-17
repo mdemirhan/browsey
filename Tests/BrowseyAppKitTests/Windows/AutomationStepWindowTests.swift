@@ -140,7 +140,7 @@
                 tab.perform(.viewAsDetails)
                 harness.layout(tab)
                 let engine = FakeSearchEngine()
-                let timers = ManualTimers()
+                let timers = TestTimers()
                 tab.search.session.engine = engine
                 tab.search.session.timers = timers
                 let details = tab.content.loaders.metadata

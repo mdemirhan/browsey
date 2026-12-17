@@ -2,6 +2,7 @@
 // Selection act on what the list shows, ⇧Space types the filter's space while there is one, the filter bar's ✕ clears it, and a filter nothing matches is said in place of the whole view
 import AppKit
 import BrowseyFoundation
+import BrowseyTestSupport
 import Foundation
 import Testing
 
@@ -155,7 +156,7 @@ extension ExplorerWindowlessTests {
             }
             let (tab, list) = try await harness.openList(folder.path)
             let engine = FakeSearchEngine()
-            let timers = ManualTimers()
+            let timers = TestTimers()
             tab.search.session.engine = engine
             tab.search.session.timers = timers
             engine.finds = { _ in (["one.txt", "two.txt", "three.txt"], false, false) }

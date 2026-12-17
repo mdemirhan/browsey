@@ -343,7 +343,7 @@ extension ExplorerWindowlessTests {
             let pane = tab.activePane
             let engine = FakeSearchEngine()
             tab.search.session.engine = engine
-            tab.search.session.timers = ManualTimers()
+            tab.search.session.timers = TestTimers()
             engine.finds = { _ in (["Alpha/a.jpg", "Beta/b.jpg"], false, false) }
             tab.search.session.submit("jpg")
             #expect(await waitUntil { pane.searchStore?.showsResults == true && pane.content.entries.count == 2 })
@@ -407,7 +407,7 @@ extension ExplorerWindowlessTests {
             #expect(pane.viewMode == .viewer && pane.viewBeforeViewer == .icons)
             let engine = FakeSearchEngine()
             tab.search.session.engine = engine
-            tab.search.session.timers = ManualTimers()
+            tab.search.session.timers = TestTimers()
             engine.finds = { _ in (["Alpha/a.jpg", "Beta/b.jpg"], false, false) }
             tab.search.session.submit("jpg")
             #expect(await waitUntil { pane.searchStore?.showsResults == true && pane.content.entries.count == 2 })
@@ -440,7 +440,7 @@ extension ExplorerWindowlessTests {
             let pane = tab.activePane
             let engine = FakeSearchEngine()
             tab.search.session.engine = engine
-            tab.search.session.timers = ManualTimers()
+            tab.search.session.timers = TestTimers()
             engine.finds = { _ in (["Beta/b.jpg"], false, false) }
             tab.search.session.submit("b")
             #expect(await waitUntil { pane.searchStore?.showsResults == true && pane.content.entries.count == 1 })
@@ -524,7 +524,7 @@ extension ExplorerWindowlessTests {
             tab.perform(.viewAsViewer)
             let engine = FakeSearchEngine()
             tab.search.session.engine = engine
-            tab.search.session.timers = ManualTimers()
+            tab.search.session.timers = TestTimers()
             engine.finds = { _ in (["p1.jpg"], false, false) }
             tab.search.session.submit("p")
             #expect(await waitUntil { pane.searchStore?.showsResults == true })
@@ -741,7 +741,7 @@ extension ExplorerWindowlessTests {
             let pane = tab.activePane
             let engine = FakeSearchEngine()
             tab.search.session.engine = engine
-            tab.search.session.timers = ManualTimers()
+            tab.search.session.timers = TestTimers()
             engine.finds = { _ in (["p1.jpg"], false, false) }
             tab.search.session.submit("p")
             #expect(await waitUntil { pane.searchStore?.showsResults == true && !pane.content.entries.isEmpty })

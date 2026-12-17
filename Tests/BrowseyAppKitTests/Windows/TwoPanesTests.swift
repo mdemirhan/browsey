@@ -1,6 +1,7 @@
 import AppKit
 import BrowseyFileSystem
 import BrowseyFoundation
+import BrowseyTestSupport
 import Foundation
 import Testing
 
@@ -466,7 +467,7 @@ extension ExplorerWindowlessTests {
         // A path being typed in the path bar stays, with the keyboard, and its suggestions open over the bar where it
         // is now.
         @Test(arguments: [false, true]) func swapPanesWhileAPathIsTyped(rightActive: Bool) async throws {
-            let timers = ManualTimers()
+            let timers = TestTimers()
             try await swapKeepsTheActivePane(rightActive: rightActive) { tab, active, _ in
                 let row = active.content.contentShell.pathBarRow
                 row.editor.timers = timers

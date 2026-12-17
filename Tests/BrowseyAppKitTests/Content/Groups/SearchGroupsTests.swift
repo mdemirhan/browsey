@@ -23,7 +23,7 @@ extension ExplorerWindowlessTests {
         private func searched(_ harness: ExplorerHarness) async throws -> (MainWindowController, Reads) {
             let tab = try await harness.open(try harness.makeGroupedFolder().path)
             let engine = FakeSearchEngine()
-            let timers = ManualTimers()
+            let timers = TestTimers()
             tab.search.session.engine = engine
             tab.search.session.timers = timers
             tab.perform(.viewAsDetails)
@@ -53,7 +53,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { tab.groupTitles == ["Zero Bytes", "100 KB to 1 MB", "1 to 10 MB"] })
             #expect(reads.paths.count == 3)
             let engine = try #require(tab.search.session.engine as? FakeSearchEngine)
-            let timers = try #require(tab.search.session.timers as? ManualTimers)
+            let timers = try #require(tab.search.session.timers as? TestTimers)
             engine.finds = { _ in (["a-today.pdf", "b-today.txt", "d-old.txt"], false, false) }
             let field = try #require(tab.searchField)
             field.stringValue = "yy"

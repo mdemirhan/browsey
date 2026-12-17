@@ -2,6 +2,7 @@
 import AppKit
 import BrowseyFileSystem
 import BrowseyFoundation
+import BrowseyTestSupport
 import Testing
 
 @testable import BrowseyAppKit
@@ -14,11 +15,11 @@ struct FilterRedrawTests {
     /// A folder's list in the List, never shown; `waiting` stands in for keys waiting in the app's queue.
     private func pane(
         _ names: [String] = Self.many, waiting: @escaping () -> Bool
-    ) -> (content: ContentPaneController, timers: ManualTimers) {
+    ) -> (content: ContentPaneController, timers: TestTimers) {
         _ = NSApplication.shared
         let content = ContentPaneController(
             mode: .details, folderSizes: FolderSizeService.shared.sizes(for: 9_004), loaders: .placeholder)
-        let timers = ManualTimers()
+        let timers = TestTimers()
         content.timers = timers
         content.keyIsWaiting = waiting
         content.view.frame = NSRect(x: 0, y: 0, width: 900, height: 600)
@@ -122,7 +123,7 @@ struct FilterRedrawTests {
         _ = NSApplication.shared
         let content = ContentPaneController(
             mode: .icons, folderSizes: FolderSizeService.shared.sizes(for: 9_005), loaders: .placeholder)
-        let timers = ManualTimers()
+        let timers = TestTimers()
         content.timers = timers
         content.keyIsWaiting = { true }
         content.view.frame = NSRect(x: 0, y: 0, width: 900, height: 600)

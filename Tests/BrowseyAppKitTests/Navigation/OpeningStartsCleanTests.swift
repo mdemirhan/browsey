@@ -132,7 +132,7 @@ extension ExplorerWindowlessTests {
         }
 
         /// Runs what was put off for later, until nothing is left, and lets what it started run.
-        private func comeBack(_ timers: ManualTimers) async {
+        private func comeBack(_ timers: TestTimers) async {
             for _ in 0..<10 where timers.pending > 0 {
                 timers.advance(MainWindowController.retryDelay)
                 await settle()
@@ -154,7 +154,7 @@ extension ExplorerWindowlessTests {
             let files = HeldFolder(beta)
             defer { files.letGo() }
             reading(files, tab, harness)
-            let timers = ManualTimers()
+            let timers = TestTimers()
             tab.timers = timers
 
             model.selectItem(.filesystem(beta))
@@ -227,7 +227,7 @@ extension ExplorerWindowlessTests {
             let files = HeldFolder(beta)
             defer { files.letGo() }
             reading(files, tab, harness)
-            let timers = ManualTimers()
+            let timers = TestTimers()
             tab.timers = timers
 
             tab.go(to: beta)

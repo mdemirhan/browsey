@@ -89,7 +89,7 @@ extension ExplorerWindowlessTests {
         // read: that read may have started before the change.
         @Test func aChangeWhileTheFolderIsBeingReadAgainIsAskedForAgain() async throws {
             let (harness, tab, probe) = try await opened()
-            let timers = ManualTimers()
+            let timers = TestTimers()
             tab.timers = timers
             let folder = tab.folderPath
             tab.services.directoryService.cache.clear()

@@ -2,6 +2,7 @@
 import AppKit
 import BrowseyFileSystem
 import BrowseyFoundation
+import BrowseyTestSupport
 import Foundation
 import Testing
 
@@ -63,7 +64,7 @@ extension ExplorerWindowlessTests {
             let child = try harness.makeFolder(named: ".SubFolder", files: 1)
             let tab = try await harness.open(child.path)
             let engine = FakeSearchEngine()
-            let timers = ManualTimers()
+            let timers = TestTimers()
             tab.search.session.engine = engine
             tab.search.session.timers = timers
             let parent = child.deletingLastPathComponent().path
@@ -411,7 +412,7 @@ extension ExplorerWindowlessTests {
             let opened = try await harness.openList()
             let tab = opened.tab
             let engine = FakeSearchEngine()
-            let timers = ManualTimers()
+            let timers = TestTimers()
             tab.search.session.engine = engine
             tab.search.session.timers = timers
             engine.finds = { _ in (["alpha.txt", "beta.txt"], true, false) }

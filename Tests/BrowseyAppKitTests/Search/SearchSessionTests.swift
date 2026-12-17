@@ -106,7 +106,7 @@ final class FakeSearchHost: SearchSessionHost {
 @Suite struct SearchSessionTests {
     let engine = FakeSearchEngine()
     let host = FakeSearchHost()
-    let timers = ManualTimers()
+    let timers = TestTimers()
 
     private func session() -> SearchSession {
         let made = SearchSession(

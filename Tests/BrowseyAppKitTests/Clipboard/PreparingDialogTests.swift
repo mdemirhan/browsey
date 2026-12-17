@@ -1,6 +1,7 @@
 // "Preparing to Paste…" comes only when the analysis is slow and never flashes, on the timers moved by hand
 import AppKit
 import BrowseyFoundation
+import BrowseyTestSupport
 import Foundation
 import Testing
 import os
@@ -124,7 +125,7 @@ private final class Finishing {
 
 @MainActor
 @Suite struct PreparingDialogTests {
-    private let timers = ManualTimers()
+    private let timers = TestTimers()
     private let sheet = FakeSheet()
     private let notices = Notices()
 

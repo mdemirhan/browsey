@@ -153,8 +153,9 @@ What is left:
   Per-object `var timers` grew from 10 to 18.
   One clock goes on `ExplorerServices`, which the harness replaces per tab (`servicesOverride`), and every `timers` reads it when it schedules, never in an `init`.
   A test checks that each rest runs on the harness's clock.
-- **One test clock.**
-  The 10 hand-written test clocks (`ManualTimers`, now in `Tests/BrowseyAppKitTests/Windows/ManualTimers.swift` with `now` and `advanceAndDrain`, `VirtualTimers`, `StepTimers` and seven others, made in 79 test files) become one `TestTimers` in `BrowseyTestSupport`.
+- **One test clock (done for `TimerScheduling`).**
+  `ManualTimers`, `VirtualTimers` and `StepTimers` (79 test files) are one `TestTimers` in `BrowseyTestSupport`, with `time`, `now`, `date`, `pending`, `pendingDelays` and `advanceAndDrain`.
+  The seven clocks of other protocols (`StateTimer`, `FolderWatchScheduler`, the coordinator's `ManualClock` and others) sit on it when their files are next touched.
 - `AppClock` stays the source of "now" for what is shown (`BROWSEY_NOW`), and `StateTimer` stays for work off the main actor.
 - `FolderWatchScheduler`, `CoordinatorClock`, `SidebarModel.schedule` and `VolumeWatcher.dispatchSchedule` get thin adapters when their files are next touched.
 

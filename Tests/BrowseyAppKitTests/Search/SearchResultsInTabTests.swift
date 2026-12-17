@@ -12,17 +12,17 @@ import Testing
 extension ExplorerWindowlessTests {
     @MainActor
     @Suite struct SearchResultsInTabTests {
-        private func open() async throws -> (ExplorerHarness, MainWindowController, FakeSearchEngine, ManualTimers) {
+        private func open() async throws -> (ExplorerHarness, MainWindowController, FakeSearchEngine, TestTimers) {
             let harness = try ExplorerHarness.windowless()
             let tab = try await harness.open()
             let engine = FakeSearchEngine()
-            let timers = ManualTimers()
+            let timers = TestTimers()
             tab.search.session.engine = engine
             tab.search.session.timers = timers
             return (harness, tab, engine, timers)
         }
 
-        private func search(_ text: String, in tab: MainWindowController, _ timers: ManualTimers) throws {
+        private func search(_ text: String, in tab: MainWindowController, _ timers: TestTimers) throws {
             let field = try #require(tab.searchField)
             field.stringValue = text
             tab.search.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification, object: field))

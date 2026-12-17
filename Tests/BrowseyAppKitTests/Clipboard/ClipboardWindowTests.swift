@@ -3,6 +3,7 @@ import AppKit
 import BrowseyFileSystem
 import BrowseyFoundation
 import BrowseyOperations
+import BrowseyTestSupport
 import Foundation
 import Testing
 
@@ -61,8 +62,8 @@ struct WritingWindow {
     }
 
     /// The tab's drag timers, moved by hand from now on.
-    func manualDragTimers() -> ManualTimers {
-        let timers = ManualTimers()
+    func manualDragTimers() -> TestTimers {
+        let timers = TestTimers()
         tab.dragDrop.timers = timers
         return timers
     }

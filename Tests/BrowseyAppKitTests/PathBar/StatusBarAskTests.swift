@@ -3,6 +3,7 @@
 import AppKit
 import BrowseyFileSystem
 import BrowseyFoundation
+import BrowseyTestSupport
 import Foundation
 import Testing
 
@@ -11,7 +12,7 @@ import Testing
 @MainActor
 @Suite struct StatusBarAskTests {
     let jobs = FakeJobs()
-    let timers = ManualTimers()
+    let timers = TestTimers()
     let sizes: WindowFolderSizes
 
     init() {

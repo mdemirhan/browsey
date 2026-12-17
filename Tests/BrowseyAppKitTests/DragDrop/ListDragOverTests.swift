@@ -2,6 +2,7 @@ import AppKit
 import BrowseyFileSystem
 import BrowseyFoundation
 import BrowseyOperations
+import BrowseyTestSupport
 import Foundation
 import Testing
 
@@ -199,7 +200,7 @@ extension ExplorerWindowlessTests {
         /// the drag's pasteboard is the caller's to release.
         private func dragOverTheTree(
             _ window: WritingWindow, sequence: Int
-        ) async throws -> (timers: ManualTimers, drag: StubDraggingInfo, alpha: String) {
+        ) async throws -> (timers: TestTimers, drag: StubDraggingInfo, alpha: String) {
             let tab = window.tab
             let alpha = window.folder.appendingPathComponent("Alpha").path
             let model = tab.sidebarController.model

@@ -272,7 +272,7 @@ final class ViewerController: NSViewController, NSTextViewDelegate {
     private let body = ViewerBodyView()
     /// The bar that says the file changed on disk or went while edited, made the first time it is needed.
     private var conflictBarIfMade: ViewerConflictBar?
-    /// Timers and monotonic clock used by this viewer and its pictures; tests inject `ManualTimers`.
+    /// Timers and monotonic clock used by this viewer and its pictures; tests give it `TestTimers`.
     var timers: any TimerScheduling = TaskTimerScheduler()
     var now: () -> ContinuousClock.Instant = { .now }
 

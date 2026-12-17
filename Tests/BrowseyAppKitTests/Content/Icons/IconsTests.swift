@@ -1,6 +1,7 @@
 import AppKit
 import BrowseyFileSystem
 import BrowseyFoundation
+import BrowseyTestSupport
 import Foundation
 import Testing
 
@@ -332,7 +333,7 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             let (tab, probe) = try await harness.openGrid(.viewAsIcons)
             let bar = tab.content.contentShell.pathBarRow
-            let timers = ManualTimers()
+            let timers = TestTimers()
             bar.timers = timers
             let slider = bar.sizeSlider
             #expect(bar.showsSizeSlider && !slider.isHidden)
@@ -387,7 +388,7 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             let (tab, probe) = try await harness.openGrid(.viewAsIcons)
             let bar = tab.content.contentShell.pathBarRow
-            let timers = ManualTimers()
+            let timers = TestTimers()
             bar.timers = timers
             let icons = try #require(probe.icons)
             #expect(tab.menuState.disabledCommands.filter { ViewSize.Change($0) != nil } == [.resetSize])

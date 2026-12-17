@@ -2,6 +2,7 @@
 // where the file is moved or renamed, and says so when the file goes
 import AppKit
 import BrowseyFoundation
+import BrowseyTestSupport
 import Foundation
 import Testing
 
@@ -499,7 +500,7 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
             let tab = try await tabWithFiles(harness)
-            let timers = ManualTimers()
+            let timers = TestTimers()
             tab.viewerTimers = timers
             tab.panes[0].content.select(paths: [real(harness, "a.swift")])
             let viewer = try #require(try await openInOtherPane(real(harness, "a.swift"), in: tab).viewer)

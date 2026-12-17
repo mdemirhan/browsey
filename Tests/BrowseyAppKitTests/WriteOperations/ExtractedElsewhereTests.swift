@@ -97,7 +97,7 @@ extension ExplorerWindowlessTests {
             let beta = window.folder.appendingPathComponent("Beta")
             let archives = try zips(["a", "c"], in: alpha) + zips(["b"], in: beta)
             let engine = FakeSearchEngine()
-            let timers = ManualTimers()
+            let timers = TestTimers()
             tab.search.session.engine = engine
             tab.search.session.timers = timers
             engine.finds = { _ in (["Alpha/a.zip", "Alpha/c.zip", "Beta/b.zip"], false, false) }

@@ -1,5 +1,6 @@
 import BrowseyFileSystem
 import BrowseyFoundation
+import BrowseyTestSupport
 import Foundation
 import Testing
 
@@ -56,7 +57,7 @@ private final class ExactJobs: FolderSizeBackend {
 @MainActor
 struct TwoSpellingsFolderSizesTests {
     private let jobs = ExactJobs()
-    private let timers = ManualTimers()
+    private let timers = TestTimers()
     private let sizes: WindowFolderSizes
 
     init() {

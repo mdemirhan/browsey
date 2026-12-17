@@ -1,4 +1,5 @@
 import BrowseyFoundation
+import BrowseyTestSupport
 import Foundation
 import Testing
 
@@ -59,7 +60,7 @@ struct LatestReadTests {
     }
 
     @Test func stopMeansNothingComes() async {
-        let timers = ManualTimers()
+        let timers = TestTimers()
         let read = LatestRead<String, String>()
         read.timers = timers
         let started = Count()

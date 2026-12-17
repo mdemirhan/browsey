@@ -1,6 +1,7 @@
 import AppKit
 import BrowseyFileSystem
 import BrowseyFoundation
+import BrowseyTestSupport
 import Foundation
 import Testing
 
@@ -14,7 +15,7 @@ extension ExplorerWindowlessTests {
             let harness: ExplorerHarness
             let tab: MainWindowController
             let engine: FakeSearchEngine
-            let timers: ManualTimers
+            let timers: TestTimers
             var before: String { harness.folder.path }
             var searched: String { harness.folder.appending("Alpha").path }
             var found: String { harness.folder.appending("Alpha/Inner").path }
@@ -24,7 +25,7 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             let tab = try await harness.open()
             let engine = FakeSearchEngine()
-            let timers = ManualTimers()
+            let timers = TestTimers()
             tab.search.session.engine = engine
             tab.search.session.timers = timers
             engine.finds = { _ in (["Inner/"], false, false) }
@@ -487,7 +488,7 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             let tab = try await harness.open()
             let engine = FakeSearchEngine()
-            let timers = ManualTimers()
+            let timers = TestTimers()
             tab.search.session.engine = engine
             tab.search.session.timers = timers
             engine.finds = { _ in (["Alpha/"], false, false) }

@@ -2,6 +2,7 @@
 import AppKit
 import BrowseyFileSystem
 import BrowseyFoundation
+import BrowseyTestSupport
 import Foundation
 import Testing
 
@@ -131,7 +132,7 @@ extension ExplorerWindowlessTests {
         // A folder's size comes in and moves it past the lead, in view or not.
         @Test func followsTheLeadAsSizesReSortTheList() async throws {
             let jobs = FakeJobs()
-            let timers = ManualTimers()
+            let timers = TestTimers()
             let sizes = WindowFolderSizes(backend: jobs, owner: 1, homePath: "/", scheduler: timers) { [timers] in
                 timers.time
             }
@@ -169,10 +170,10 @@ extension ExplorerWindowlessTests {
 
         /// Ten folders sorted by size, largest first, each size known: `folder-00` to `folder-09` in that order.
         private func sizeSortedFolders(_ view: ExplorerViewMode) -> (
-            ContentPaneController, WindowFolderSizes, ManualTimers, [DirectoryEntry]
+            ContentPaneController, WindowFolderSizes, TestTimers, [DirectoryEntry]
         ) {
             let jobs = FakeJobs()
-            let timers = ManualTimers()
+            let timers = TestTimers()
             let sizes = WindowFolderSizes(backend: jobs, owner: 1, homePath: "/", scheduler: timers) { [timers] in
                 timers.time
             }
@@ -251,7 +252,7 @@ extension ExplorerWindowlessTests {
             let (harness, tab, _) = try await open(.viewAsDetails)
             let names = tab.content.entries.map(\.name)
             let engine = FakeSearchEngine()
-            let timers = ManualTimers()
+            let timers = TestTimers()
             tab.search.session.engine = engine
             tab.search.session.timers = timers
             engine.finds = { _ in (names, false, false) }
@@ -417,7 +418,7 @@ extension ExplorerWindowlessTests {
             let (harness, tab, _) = try await open(.viewAsDetails)
             let names = tab.content.entries.map(\.name)
             let engine = FakeSearchEngine()
-            let timers = ManualTimers()
+            let timers = TestTimers()
             tab.search.session.engine = engine
             tab.search.session.timers = timers
             engine.finds = { _ in (names, true, false) }

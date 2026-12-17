@@ -578,36 +578,11 @@ struct GoToBoxStateTests {
     }
 }
 
-/// Timers moved by hand.
-@MainActor
-final class StepTimers: TimerScheduling {
-    private var jobs: [(id: Int, at: TimeInterval, action: @MainActor () -> Void)] = []
-    private var next = 0
-    private(set) var time: TimeInterval = 0
-
-    func schedule(after delay: TimeInterval, _ action: @escaping @MainActor () -> Void) -> TimerToken {
-        next += 1
-        let id = next
-        jobs.append((id, time + delay, action))
-        return TimerToken { [weak self] in MainActor.assumeIsolated { self?.jobs.removeAll { $0.id == id } } }
-    }
-
-    func advance(_ seconds: TimeInterval) {
-        let limit = time + seconds
-        while let job = jobs.filter({ $0.at <= limit }).min(by: { $0.at < $1.at }) {
-            jobs.removeAll { $0.id == job.id }
-            time = job.at
-            job.action()
-        }
-        time = limit
-    }
-}
-
 @MainActor
 struct PathCompletionRequestsTests {
     // One request 350 ms after the last change; an answer for older text is dropped.
     @Test func asksAfterThePauseAndDropsStaleAnswers() async {
-        let timers = StepTimers()
+        let timers = TestTimers()
         var asked: [String] = []
         var heard: [[GoToCompletion]] = []
         let requests = PathCompletionRequests(timers: timers) { input in
@@ -684,7 +659,7 @@ struct PathCompletionRequestsTests {
     @Test func expandsTheHomeFolderAndTakesAFailureAsNothing() async {
         #expect(PathCompletionRequests.requestPath(" ~/src ", homePath: "/Users/demo") == "/Users/demo/src")
         #expect(PathCompletionRequests.requestPath("~", homePath: "/Users/demo") == "/Users/demo")
-        let timers = StepTimers()
+        let timers = TestTimers()
         var heard: [[GoToCompletion]] = []
         let requests = PathCompletionRequests(timers: timers) { _ in nil }
         requests.onAnswer = { heard.append($0) }

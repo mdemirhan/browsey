@@ -2,6 +2,7 @@
 // window is never shown
 import AppKit
 import BrowseyFoundation
+import BrowseyTestSupport
 import Testing
 
 @testable import BrowseyAppKit
@@ -26,7 +27,7 @@ extension ExplorerWindowlessTests {
             let opened = try await harness.open()
             let window = try #require(opened.window)
             let engine = FakeSearchEngine()
-            let timers = ManualTimers()
+            let timers = TestTimers()
             opened.search.session.engine = engine
             opened.search.session.timers = timers
             engine.finds = { _ in (["note.txt"], false, false) }
@@ -225,7 +226,7 @@ extension ExplorerWindowlessTests {
             let opened = try await harness.open()
             let window = try #require(opened.window)
             let engine = FakeSearchEngine()
-            let timers = ManualTimers()
+            let timers = TestTimers()
             opened.search.session.engine = engine
             opened.search.session.timers = timers
             engine.finds = { _ in (["note.txt"], false, false) }

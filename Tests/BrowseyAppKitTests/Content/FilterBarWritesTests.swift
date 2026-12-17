@@ -177,7 +177,7 @@ extension ExplorerWindowlessTests {
             let tab = try await harness.open()
             tab.perform(.viewAsDetails)
             let engine = FakeSearchEngine()
-            let timers = ManualTimers()
+            let timers = TestTimers()
             tab.search.session.engine = engine
             tab.search.session.timers = timers
             engine.finds = { _ in ((0..<200).map { String(format: "file-%03d.txt", $0) }, false, false) }

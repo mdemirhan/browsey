@@ -1,5 +1,6 @@
 import BrowseyFileSystem
 import BrowseyFoundation
+import BrowseyTestSupport
 import Foundation
 import Testing
 
@@ -8,7 +9,7 @@ import Testing
 @MainActor
 struct AutoFolderSizeControllerTests {
     let jobs = FakeJobs()
-    let timers = ManualTimers()
+    let timers = TestTimers()
     let sizes: WindowFolderSizes
     let auto: AutoFolderSizeController
 

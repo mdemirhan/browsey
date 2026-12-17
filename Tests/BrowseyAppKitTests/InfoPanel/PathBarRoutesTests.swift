@@ -3,6 +3,7 @@
 import AppKit
 import BrowseyFileSystem
 import BrowseyFoundation
+import BrowseyTestSupport
 import Foundation
 import Testing
 
@@ -21,7 +22,7 @@ struct PathEditorSuggestionTests {
     private final class Editing {
         let window: ExplorerTabWindow
         let bar = PathBarRowView()
-        let timers = ManualTimers()
+        let timers = TestTimers()
         var went: [String] = []
 
         init() {
@@ -198,7 +199,7 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             let tab = try await harness.open()
             let bar = tab.content.contentShell.pathBarRow
-            let timers = ManualTimers()
+            let timers = TestTimers()
             bar.editor.timers = timers
             let rows = rows
             bar.requestSuggestions = { _ in rows }
@@ -397,7 +398,7 @@ extension ExplorerWindowlessTests {
             let spacedArchive = nested + "/Archive "
             try FileManager.default.createDirectory(atPath: plainArchive, withIntermediateDirectories: true)
             try FileManager.default.createDirectory(atPath: spacedArchive, withIntermediateDirectories: true)
-            let timers = ManualTimers()
+            let timers = TestTimers()
             bar.editor.timers = timers
             bar.beginEditing()
             bar.editor.field.stringValue = "'\(nested)/Archive '"

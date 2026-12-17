@@ -19,9 +19,9 @@ Measured on 2026-12-16; the work for each is planned in [plans/maintainability.m
   Two faults come with it:
   9 loose `pathsMatchIgnoringEncoding` matches, which can take an accent twin for the same item;
   6 name helpers that split a path by `Character` (`ProgressCardText.leafName`, `InfoPanelModel.parentPath`, `DiskImageNames.lastComponent`, `ApplicationPaths.basename` and `dirname`, `ExplorerTabs.parentDirectoryPath`), wrong for a name that starts with a combining mark.
-- **Six timer abstractions, and ten hand-written test clocks.**
+- **Six timer abstractions, and eight test clocks.**
   One each in Foundation, FileSystem, Operations and AppKit, and more;
-  the test clocks (`VirtualTimers`, `ManualTimers`, `StepTimers` and seven others, made in 79 test files) are to become one `TestTimers` in `BrowseyTestSupport` (Phase 2).
+  the three test clocks of `TimerScheduling` are one `TestTimers` in `BrowseyTestSupport`, and the seven others (for `StateTimer`, `FolderWatchScheduler`, the coordinator's clock and others) are to sit on it when their files are next touched (Phase 2).
 - **`JSString` and `NodePath` are named after the port they came from.**
   Phase 6 replaces `JSString.equals` (83 uses) with `DiskPath ==` where it compares paths.
 - **Thread safety by an `NSLock` beside a `nonisolated(unsafe) static var`.**

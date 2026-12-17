@@ -358,7 +358,7 @@ extension ExplorerWindowlessTests {
             let first = try #require(viewer.several?.selected.first)
             #expect(viewer.severalLead == first && viewer.several?.pageStart == 0)
             // The same set told again, its lead unmoved (a folder read again, a write): the page stays.
-            let timers = ManualTimers()
+            let timers = TestTimers()
             tab.viewerTimers = timers
             list.content.selectionChanged(ContentSelection(paths: all, anchorPath: all.first, leadPath: all.last))
             await timers.advanceAndDrain(InfoMetrics.fetchDelay + 0.3)
@@ -411,7 +411,7 @@ extension ExplorerWindowlessTests {
             #expect(button()?.isHidden == false && button()?.state == .on)
             #expect(viewer.runBarCommand(.viewerFollow))
             #expect(!viewer.follows && button()?.state == .off)
-            let timers = ManualTimers()
+            let timers = TestTimers()
             tab.viewerTimers = timers
             select(real(harness, "b.json"), in: tab)
             await timers.advanceAndDrain(InfoMetrics.fetchDelay + 0.3)
@@ -542,7 +542,7 @@ extension ExplorerWindowlessTests {
             viewer.setEditing(true)
             viewer.textView.insertText("// top\n", replacementRange: NSRange(location: 0, length: 0))
             tab.focusPane(list)
-            let timers = ManualTimers()
+            let timers = TestTimers()
             tab.viewerTimers = timers
             list.content.select(paths: [real(harness, "b.json")])
             tab.perform(.openSelectionInOtherPane)
@@ -581,7 +581,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { again.path == real(harness, "b.json") && again.isText })
             #expect(again.isEditing)
             // Not following, it stays on its file as the list's selection moves.
-            let timers = ManualTimers()
+            let timers = TestTimers()
             tab.viewerTimers = timers
             select(real(harness, "a.swift"), in: tab)
             await timers.advanceAndDrain(InfoMetrics.fetchDelay + 0.3)
@@ -610,7 +610,7 @@ extension ExplorerWindowlessTests {
             #expect(tab.activePane === list)
 
             // The list reads its folder again: what it selects stays selected, and the pane shows it.
-            let timers = ManualTimers()
+            let timers = TestTimers()
             tab.viewerTimers = timers
             try "c\n".write(to: harness.folder.appending("c.txt"), atomically: true, encoding: .utf8)
             tab.perform(.refreshOrApplySearchSort)
@@ -1313,7 +1313,7 @@ extension ExplorerWindowlessTests {
             select(notes, in: tab)
             tab.perform(.viewFile)
             let viewer = try #require(pane.viewer)
-            let timers = ManualTimers()
+            let timers = TestTimers()
             viewer.setTimers(timers, now: { timers.now })
             #expect(await waitUntil { viewer.previewText.string.contains("The lighthouse.") }, "\(shown(viewer))")
             // The next Previews are made only when let go, one at a time, in the order they were asked for.
@@ -1382,7 +1382,7 @@ extension ExplorerWindowlessTests {
                 gates.wait(for: markdown)
                 return made(markdown, theme, size, file, images)
             }
-            let timers = ManualTimers()
+            let timers = TestTimers()
             viewer.setTimers(timers) { timers.now }
             #expect(tab.stepFile(by: 1))
             #expect(await waitUntil { gates.asked.count == 1 })

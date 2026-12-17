@@ -1,7 +1,7 @@
 # The check that no new fixed sleep is added right before an `#expect` in Tests/, for scripts/ci.sh.
 #
 # Fixed sleeps make tests slower and hide races that surface under load (docs/state/tech-debt.md, "Tests"). Wait on an
-# explicit completion signal, an injectable timer/clock (`TimerScheduling`, `ManualTimers`), or `workCount` +
+# explicit completion signal, an injectable timer/clock (`TimerScheduling`, `TestTimers`), or `workCount` +
 # `drainMainQueue()` instead.
 #
 # What is counted: a standalone `Task.sleep(...)`, `Thread.sleep(...)` or `usleep(...)` line in a Swift test file whose

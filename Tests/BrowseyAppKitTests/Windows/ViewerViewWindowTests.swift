@@ -981,7 +981,7 @@ extension ExplorerWindowlessTests {
             let tab = try await opened(harness)
             let engine = FakeSearchEngine()
             tab.search.session.engine = engine
-            tab.search.session.timers = ManualTimers()
+            tab.search.session.timers = TestTimers()
             engine.finds = { _ in (["note.txt"], false, false) }
             let pane = tab.activePane
             pane.content.select(paths: [real(harness, "t.txt")])
@@ -1011,7 +1011,7 @@ extension ExplorerWindowlessTests {
             let tab = try await opened(harness)
             let engine = FakeSearchEngine()
             tab.search.session.engine = engine
-            tab.search.session.timers = ManualTimers()
+            tab.search.session.timers = TestTimers()
             engine.finds = { _ in (["note.txt"], false, false) }
             let pane = tab.activePane
             tab.search.session.submit("note")
@@ -1071,7 +1071,7 @@ extension ExplorerWindowlessTests {
             let tab = try await opened(harness)
             let engine = FakeSearchEngine()
             tab.search.session.engine = engine
-            tab.search.session.timers = ManualTimers()
+            tab.search.session.timers = TestTimers()
             engine.finds = { _ in (["t.txt"], false, false) }
             let pane = tab.activePane
             tab.search.session.submit("t.txt")

@@ -697,7 +697,7 @@ extension ExplorerWindowlessTests {
                     width: 3000, height: 2000, color: .blue, to: harness.folder.appending("p.jpg"))
             }
             let viewer = try open(real(harness, "p.jpg"), in: tab)
-            let timers = ManualTimers()
+            let timers = TestTimers()
             viewer.setTimers(timers, now: { timers.now })
             let image = viewer.imageView
             #expect(await waitUntil { viewer.pictures.main.drawn != nil })
@@ -720,7 +720,7 @@ extension ExplorerWindowlessTests {
                     width: 3000, height: 2000, color: .blue, to: harness.folder.appending("p.jpg"))
             }
             let viewer = try open(real(harness, "p.jpg"), in: tab)
-            let timers = ManualTimers()
+            let timers = TestTimers()
             viewer.setTimers(timers, now: { timers.now })
             let image = viewer.imageView
             #expect(await waitUntil { viewer.pictures.main.drawn != nil })
@@ -790,7 +790,7 @@ extension ExplorerWindowlessTests {
             }
             let (a, b) = (real(harness, "a.jpg"), real(harness, "b.jpg"))
             let viewer = try open(a, in: tab)
-            let timers = ManualTimers()
+            let timers = TestTimers()
             viewer.setTimers(timers, now: { timers.now })
             let slot = viewer.pictures.main
             #expect(await waitUntil { slot.drawn != nil && viewer.file != nil })
@@ -996,7 +996,7 @@ extension ExplorerWindowlessTests {
                     width: 12_000, height: 600, color: .green, to: harness.folder.appending("c.jpg"))
             }
             let viewer = try open(real(harness, "a.gif"), in: tab)
-            let timers = ManualTimers()
+            let timers = TestTimers()
             viewer.setTimers(timers, now: { timers.now })
             let slot = viewer.pictures.main
             try #require(tab.window).layoutIfNeeded()

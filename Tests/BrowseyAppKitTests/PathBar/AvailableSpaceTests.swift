@@ -128,7 +128,7 @@ struct AvailableSpaceTests {
     @Test func aFolderReadAgainReadsEveryRoomShownAfterTheGap() async {
         let reads = Reads()
         let space = space(reads)
-        let timers = ManualTimers()
+        let timers = TestTimers()
         space.timers = timers
         space.uptime = { timers.time }
         space.readAgainGap = 0.3
