@@ -262,4 +262,58 @@ struct WriteServicePasteTests {
             #expect(Disk.read(root.path + "/workspace/source copy/nested/alpha.txt") == "alpha")
         }
     }
+
+    // The active slot is released before the terminal event goes out, so a subscriber reacting to completion can start
+    // the next paste synchronously without hitting `writeOperationBusy`.
+    @Test func releasesTheWriteSlotBeforeEmittingTheTerminalEvent() async throws {
+        try await withTemporaryDirectory { root in
+            try Disk.write(root.path + "/source/first.txt", "1")
+            try Disk.write(root.path + "/source/second.txt", "2")
+            try Disk.makeDirectories(root.path + "/target")
+            let count = OSAllocatedUnfairLock(initialState: 0)
+            let service = WriteService(
+                .init(
+                    fileSystem: NativeWriteFileSystem(),
+                    createOperationId: {
+                        count.withLock { value in
+                            value += 1
+                            return "seq-op-\(value)"
+                        }
+                    }))
+            let firstReport = try await service.analyze(
+                CopyPasteAnalysisRequest(
+                    mode: .copy, sourcePaths: [root.path + "/source/first.txt"],
+                    destinationDirectoryPath: root.path + "/target"),
+                signal: StopSignal())
+            let secondReport = try await service.analyze(
+                CopyPasteAnalysisRequest(
+                    mode: .copy, sourcePaths: [root.path + "/source/second.txt"],
+                    destinationDirectoryPath: root.path + "/target"),
+                signal: StopSignal())
+
+            let events = Events()
+            let secondStartError = OSAllocatedUnfairLock<String?>(initialState: nil)
+            let unsubscribe = service.subscribe { [weak service] event in
+                events.record(event)
+                if event.operationId == "seq-op-1", event.status.isTerminal, let service {
+                    do {
+                        _ = try service.startCopyPaste(report: secondReport, policy: .defaultCopyPaste)
+                    } catch {
+                        secondStartError.withLock { $0 = errorMessage(error) }
+                    }
+                }
+            }
+            defer { unsubscribe() }
+
+            _ = try service.startCopyPaste(report: firstReport, policy: .defaultCopyPaste)
+
+            let firstEnd = await events.waitForTerminal("seq-op-1")
+            #expect(firstEnd?.status == .completed)
+            #expect(secondStartError.withLock { $0 } == nil)
+            let secondEnd = await events.waitForTerminal("seq-op-2")
+            #expect(secondEnd?.status == .completed)
+            #expect(Disk.read(root.path + "/target/first.txt") == "1")
+            #expect(Disk.read(root.path + "/target/second.txt") == "2")
+        }
+    }
 }

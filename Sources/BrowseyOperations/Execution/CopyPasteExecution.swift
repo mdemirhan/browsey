@@ -4,8 +4,9 @@ import Darwin
 import Foundation
 import os
 
-/// Pastes what a review planned (`resolvedNodes`), on a thread with room for deep folders, and returns once
-/// its last event (the one with the result) has gone out. Stopping it (`signal`) leaves nothing half done.
+/// Pastes what a review planned (`resolvedNodes`), on a thread with room for deep folders, passing its last event (the
+/// one with the result) to `run.emit` as its final step before returning. When driven through `WriteService`, that last
+/// event is held until the write slot is released. Stopping it (`signal`) leaves nothing half done.
 public func executeCopyPasteFromAnalysis(_ run: CopyPasteRun) async {
     try? await WriteService.withRoomForDepth(name: "Browsey paste") {
         executeCopyPasteFromAnalysisHere(run)

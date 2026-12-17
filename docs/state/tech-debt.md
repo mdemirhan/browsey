@@ -24,10 +24,10 @@ Open faults are in [known-issues.md](known-issues.md).
 
 ## The write engine
 
-- **One write slot instead of two kept in step by a polling loop, and the early-event buffers.**
+- **One write slot instead of two, and the early-event buffers.**
   Sound today;
   the order of "operation ended" against "next write may start" is delicate.
-  When stalls were measured, the paste's `usleep(50)` loop at its end and the progress hop to the main queue (about 1 µs an event) were left with it.
+  The write service releases its slot before emitting its terminal event, leaving only the early-event buffers and the progress hop to the main queue (about 1 µs an event).
 - **File ids of 2^53 or more treated as unknown.**
   Needs a check on a FAT disk of which ids are really shared.
 

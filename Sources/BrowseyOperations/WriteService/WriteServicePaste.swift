@@ -2,6 +2,7 @@
 // (`executeCopyPasteFromAnalysis`, unless `WriteServiceDependencies.executeCopyPaste` stands in for it).
 import BrowseyFoundation
 import Foundation
+import os
 
 /// A paste to run from its review's report, with the review's choices resolved.
 public struct CopyPasteExecution: Sendable {
@@ -11,7 +12,9 @@ public struct CopyPasteExecution: Sendable {
     public var overrides: [CopyPasteNodeOverride]?
     public var resolvedNodes: [ResolvedCopyPasteNode]
     public var signal: StopSignal
-    /// Sends a progress event to the service's listeners.
+    /// Sends a progress event to the service's listeners. The service holds the terminal event (`result != nil`) until
+    /// the executor returns and the write slot is released, then delivers it so listeners can start a follow-up write
+    /// right away.
     public var emit: @Sendable (CopyPasteProgressEvent) -> Void
     public var fileSystem: any WriteServiceFileSystem
     public var writeJournal: (any WriteJournal)?
@@ -22,7 +25,8 @@ public struct CopyPasteExecution: Sendable {
     public var autoResolve: @Sendable (CopyPasteRuntimeConflict) -> CopyPasteChoice?
 }
 
-/// Runs a paste (`executeCopyPasteFromAnalysis`): its events go out through `emit`, the last with the result.
+/// Runs a paste (`executeCopyPasteFromAnalysis`): its progress events go out through `emit`, and the final event (with
+/// `result != nil`) is held by `WriteService` until this closure returns and the write slot is released.
 /// Throwing makes the service report the whole paste as failed (or cancelled, once stopped).
 public typealias CopyPasteExecutor = @Sendable (CopyPasteExecution) async throws -> Void
 
@@ -70,7 +74,7 @@ extension WriteService {
     )
         async
     {
-        defer {
+        let release = { [self] in
             state.withLock { state in
                 state.pendingResolutions[operationId] = nil
                 state.standingResolutions[operationId] = nil
@@ -80,6 +84,8 @@ extension WriteService {
                 }
             }
         }
+        defer { release() }
+        let terminal = OSAllocatedUnfairLock<CopyPasteProgressEvent?>(initialState: nil)
         do {
             let fileSystem = fileSystem
             let resolvedNodes = try await Self.withRoomForDepth(name: "Browsey paste plan") {
@@ -90,14 +96,28 @@ extension WriteService {
                 CopyPasteExecution(
                     operationId: operationId, report: report, policy: policy,
                     overrides: overrides, resolvedNodes: resolvedNodes, signal: signal,
-                    emit: { [weak self] in self?.emit($0) }, fileSystem: fileSystem, writeJournal: writeJournal,
-                    now: now,
+                    emit: { [weak self] event in
+                        if event.status.isTerminal {
+                            terminal.withLock { if $0 == nil { $0 = event } }
+                        } else {
+                            self?.emit(event)
+                        }
+                    },
+                    fileSystem: fileSystem, writeJournal: writeJournal, now: now,
                     requestResolution: { [weak self] conflict in
                         self?.registerQuestion(operationId, conflict) ?? .immediate(nil)
                     },
                     autoResolve: { [weak self] conflict in self?.standingAnswer(operationId, conflict) }))
         } catch {
-            emit(failureEvent(operationId, report, error: error, cancelled: isAbortError(error) || signal.isStopped))
+            let failure = failureEvent(
+                operationId, report, error: error, cancelled: isAbortError(error) || signal.isStopped)
+            terminal.withLock { if $0 == nil { $0 = failure } }
+        }
+        // Release the write slot before emitting the terminal event so subscribers reacting to completion can start
+        // the next write at once.
+        release()
+        if let end = terminal.withLock({ $0 }) {
+            emit(end)
         }
     }
 
