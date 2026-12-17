@@ -15,13 +15,9 @@ Tests/BrowseyAppKitTests/InfoPanel/PermissionsPopoverTests.swift	1
 Tests/BrowseyAppKitTests/Toolbar/SystemMenuTests.swift	1
 Tests/BrowseyAppKitTests/Toolbar/ToolbarStateGUITests.swift	3
 Tests/BrowseyAppKitTests/Windows/AutomationStepWindowTests.swift	1
-Tests/BrowseyAppKitTests/Windows/DeleteImmediatelyWindowTests.swift	1
 Tests/BrowseyAppKitTests/Windows/DiskRenamedTests.swift	1
 Tests/BrowseyAppKitTests/Windows/FolderWatchPauseGUITests.swift	1
 Tests/BrowseyAppKitTests/Windows/NativeWindowsTests.swift	1
-Tests/BrowseyAppKitTests/Windows/OpenKeyRepeatTests.swift	4
-Tests/BrowseyAppKitTests/Windows/RawFilesPerPaneTests.swift	1
-Tests/BrowseyAppKitTests/Windows/ViewerPreviewsWindowTests.swift	2
 Tests/BrowseyFileSystemTests/DiskImages/HdiutilProcessTests.swift	1
 Tests/BrowseyFileSystemTests/FolderSize/NativeFolderSizeTests.swift	1
 Tests/BrowseyFileSystemTests/Icons/DecodeGateTests.swift	1

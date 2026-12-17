@@ -1231,7 +1231,7 @@ extension ExplorerWindowlessTests {
             // that takes, and not to the middle.
             text.scroll(lines: 0.4)
             for step in 0..<6 {
-                // As keys come, with the run loop turning between them.
+                // As a person's keys come: AppKit lays out and draws the text as the run loop turns between them.
                 try await Task.sleep(for: .milliseconds(150))
                 let before = clip.bounds.origin.y
                 let caret = text.selectedRange().location

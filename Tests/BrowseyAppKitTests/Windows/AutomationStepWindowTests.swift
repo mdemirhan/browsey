@@ -167,7 +167,8 @@
                     await steps.settle()
                     settled = true
                 }
-                // Past the 120 ms a step takes to settle with nothing going on.
+                // The runner settles by the wall clock, as a capture run does: past the 120 ms a step takes to settle
+                // with nothing going on.
                 try await Task.sleep(for: .milliseconds(200))
                 #expect(!settled)
                 #expect(tab.content.metadata(for: shown) == nil)

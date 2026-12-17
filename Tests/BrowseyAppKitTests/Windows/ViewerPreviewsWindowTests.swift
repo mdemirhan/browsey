@@ -1,6 +1,7 @@
 import AppKit
 import BrowseyFileSystem
 import BrowseyFoundation
+import BrowseyTestSupport
 import Foundation
 import Testing
 import WebKit
@@ -260,7 +261,10 @@ extension ExplorerWindowlessTests {
             #expect(tab.handleViewerRightClick(try #require(rightClick(on: page))))
             #expect(opened.menus.isEmpty)
             #expect(await waitUntil { !opened.menus.isEmpty })
-            try await Task.sleep(for: .milliseconds(300))
+            // The page answers in the order it is asked: once it has answered one more question, its answers to both
+            // right-clicks are in, and the main queue's turns run what they left for the run loop.
+            _ = await viewer.askPageSelection(page)
+            await drainMainQueue()
             #expect(opened.menus.count == 1)
             #expect(opened.menus.first?.items.first?.title == "Copy Selected Text")
             #expect(opened.taskRanWhileOpen)
@@ -268,7 +272,8 @@ extension ExplorerWindowlessTests {
             opened.menus = []
             #expect(tab.handleViewerRightClick(try #require(rightClick(on: page))))
             tab.windowDidResignKey(Notification(name: NSWindow.didResignKeyNotification, object: window))
-            try await Task.sleep(for: .milliseconds(500))
+            _ = await viewer.askPageSelection(page)
+            await drainMainQueue()
             #expect(opened.menus.isEmpty)
 
             // A drawing: the file's menu at once, no Copy over it.

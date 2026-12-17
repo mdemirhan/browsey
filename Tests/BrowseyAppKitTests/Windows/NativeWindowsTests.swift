@@ -428,6 +428,8 @@ extension ExplorerWindowlessTests {
             #expect(begun.withLock { $0 } <= limit)
             // Let go, the stalled looks end; those that were waiting their turn when the check answered stay unbegun.
             for _ in 0..<paths.count { held.signal() }
+            // A while for any look still in line to begin, on a thread of its own: the check keeps no way to wait for
+            // its looks once it has answered.
             try? await Task.sleep(for: .milliseconds(300))
             #expect(begun.withLock { $0 } <= limit)
         }

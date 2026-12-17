@@ -170,7 +170,7 @@ extension ExplorerWindowlessTests {
             let folder = tab.shownFolderPath
             #expect(await waitUntil { probe.detailReads(of: folder) > 0 })
             #expect(info.targetPath == folder)
-            try await Task.sleep(for: .milliseconds(200))
+            await tab.settled()
             let before = probe.detailReads(of: folder)
 
             tab.refresh()

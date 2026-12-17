@@ -55,7 +55,7 @@ extension ExplorerWindowlessTests {
             // Nor do they open the archive again, which would extract it once more.
             window.select(["Box.zip"])
             for _ in 0..<3 { tab.openSelection(nil) }
-            try? await Task.sleep(for: .milliseconds(500))
+            await tab.settled()
             #expect(tab.shownFolderPath == shown)
             #expect(tab.writeActions?.session.activeOperationId == nil)
             #expect(try names(window).filter { $0.hasPrefix("Box") } == ["Box", "Box.zip"])
@@ -87,7 +87,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { mounted == [image.path] })
             tab.currentEvent = { returnKey(repeating: true) }
             for _ in 0..<3 { tab.open([image]) }
-            try? await Task.sleep(for: .milliseconds(300))
+            await tab.settled()
             #expect(mounted == [image.path])
 
             // The key let go of and pressed again opens it again.
@@ -116,7 +116,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { mounted == [image] })
             tab.currentEvent = { returnKey(repeating: true) }
             for _ in 0..<3 { tab.open([link]) }
-            try? await Task.sleep(for: .milliseconds(300))
+            await tab.settled()
             #expect(mounted == [image])
             await harness.close()
         }
@@ -176,7 +176,7 @@ extension ExplorerWindowlessTests {
             #expect(tab.windowKeyDown(try commandD(repeating: true)))
             // The list's.
             #expect(pane.handleKeyDown(try commandD(repeating: true)))
-            try? await Task.sleep(for: .milliseconds(300))
+            await tab.settled()
             #expect(tab.writeActions?.session.activeOperationId == nil)
             #expect(try copies() == ["note.txt"])
 

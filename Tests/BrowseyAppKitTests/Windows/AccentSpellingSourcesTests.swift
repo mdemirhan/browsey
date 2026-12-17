@@ -254,6 +254,7 @@ extension ExplorerWindowlessTests {
 
             // The system's events for the folder, watched by its real path: a file made in it.
             if let watched = real(folder), let events = RawFolderEvents(root: watched) {
+                // The system's stream tells of changes only a moment after it starts, and says nothing when it does.
                 try? await Task.sleep(for: .milliseconds(300))
                 AccentDisk.write(Data("y".utf8), to: folder + "/" + spell("cr\u{E8}me.txt"))
                 _ = await waitUntil(timeout: .seconds(5)) { events.paths.contains { $0.hasSuffix(".txt") } }
@@ -269,6 +270,7 @@ extension ExplorerWindowlessTests {
                 path: listing.path, onChange: { if let name = $0 { heard.append(name) } }, onFail: {},
                 onStart: { started = true })
             _ = await waitUntil(timeout: .seconds(5)) { started }
+            // The system's stream runs, but a change made in its first moment can still go untold.
             try? await Task.sleep(for: .milliseconds(300))
             AccentDisk.write(Data("z".utf8), to: folder + "/" + spell("p\u{E2}t\u{E9}.txt"))
             _ = await waitUntil(timeout: .seconds(5)) { !heard.isEmpty }

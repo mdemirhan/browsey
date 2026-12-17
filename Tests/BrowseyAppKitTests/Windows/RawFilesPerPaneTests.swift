@@ -185,7 +185,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { slot.badge == .embedded })
             let jpeg = try #require(slot.drawn?.image)
             #expect(viewer.runPictureCommand(.viewerUseSavedEdits))
-            try await Task.sleep(for: .milliseconds(300))
+            await tab.settled()
             #expect(slot.drawn?.image === jpeg && !slot.isRendering && slot.badge == .embedded)
             #expect(viewer.runPictureCommand(.viewerRawPreview))
             let seen = await watch(slot) { slot.badge == .raw(.edits(.lightroom)) && !slot.isRendering }
