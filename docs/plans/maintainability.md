@@ -172,32 +172,11 @@ The checks exist; what is left is one helper:
 - The tests that pair the checks with `drainMainQueue` by hand (129 uses in 49 files) move to it when touched.
 - The 63 fixed waits of 100 ms or more that are left are sorted: a wait on the app becomes `settled()` or `waitUntil`; a wait on something real-time (FSEvents, AppKit, a process ending) stays and says what it waits for.
 
-2.4 **A small window driver** (`WindowDriver` in Tests, over one tab), covering what tests do most often by reaching in:
-
-```swift
-func select(_ names: [String], in side: PaneSide = .active)
-func select(paths: [String], in side: PaneSide = .active)
-func focus(_ area: FocusArea)                 // .list .tree .viewer .search
-@discardableResult func run(_ c: ExplorerCommand) -> Bool
-func canRun(_ c: ExplorerCommand) -> Bool
-func press(_ key: Key, _ mods: NSEvent.ModifierFlags = [])
-func type(_ text: String)
-func open(_ path: String) async
-var folder: String { get }
-var names: [String] { get }
-var selectedNames: [String] { get }
-var viewMode: ViewMode { get }
-var alert: ShownAlert? { get }                // title, buttons, answer(_:)
-var viewer: ViewerDriver? { get }             // path, kind, isDirty, isEditing, run(_:), save() async
-func pane(_ side: PaneSide) -> PaneDriver
-func settled() async
-func until(_ c: () -> Bool) async -> Bool
-```
-
-It builds on drivers already here (`WritingWindow`, `ListProbe`, `GridProbe`) and on `tab.perform`, the stable entry point tests already use 1,518 times.
-- The most common reach-ins (`content.entries` 585, `content.select(paths:)` 434, `selection.paths` 303, `focusList` 120, `shownFolderPath` 739) move to it mechanically, about 100–120 files.
-- That covers 58% of `.content.*` uses, but only 49 of 179 files stop touching the controller entirely: 95 files test the controller's insides (`contentShell`, `pane`, `inlineRename`, `columnState`).
-  Those move to the extracted types inside each split step, not here.
+2.4 **A small window driver (done; no mass rewrite, the owner's choice of 2026-12-17).**
+`WindowDriver` (`tab.driver`, in `Tests/BrowseyAppKitTests/Windows/`) and `PaneDriver` give a test its hands on a tab: a pane by side, `select(paths:)` and `select(_ names:)`, `focusList`, `open`, `run` and `canRun` (false where a menu item would be dimmed), `press` (a key down as macOS hands it to the window), `folder`, `entries`, `names`, `selectedPaths`, `selectedNames`, `viewer`, `settled` and `until`.
+New tests start with it, and a test touched for another reason may move to it.
+The ~120 files that reach `content.entries`, `content.select(paths:)`, `selection.paths`, `focusList` and `shownFolderPath` are not rewritten: Phase 3 keeps the listing and the selection on `ContentPaneController`, so moving them would save its splits nothing.
+The tests that reach the controller's insides move to the extracted types inside each split step (2.6).
 
 2.5 **Statics put back by one trait.**
 `WindowSeams` saves and restores 10 `MainWindowController` statics (`showCommandPalette` joined them on `main`, `ba94ef87`).
