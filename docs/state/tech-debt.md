@@ -75,11 +75,10 @@ Open faults are in [known-issues.md](known-issues.md).
   Moving them onto real temporary folders is about 1,900 lines of test changes, with medium confidence.
   The file-system protocols' members are all required, so every test double implements them all.
 - **Test folder and suite names that no longer match their contents, and duplicate tests of the same behavior.**
-- **157 fixed sleeps right before a check, most of them that nothing more happened** (counted 2026-12-13: a line in `Tests/` that is a `Task.sleep`, `Thread.sleep` or `usleep` on its own, not a polling loop, whose next line that isn't blank is an `#expect`;
-  the same count gives 116 on 2026-12-07, which this entry gave as 119, and 139 before that day).
+- **160 fixed sleeps right before a check, most of them that nothing more happened** (enforced by `scripts/lib/test-sleeps.sh` and `scripts/lib/test-sleeps-allowed.txt` across 70 test files so the count can only go down; counted as a standalone `Task.sleep`, `Thread.sleep`, or `usleep` whose next non-blank, non-comment line is `#expect`, after converting the three remaining `PictureLoaderTests` sleeps to `workCount` + `drainMainQueue`).
   Where the work waited for is all counted (a picture loader with nothing to do, a read that says it came back), the check now waits for that and then for the main queue to run what was queued on it (`drainMainQueue` in the test support), in no fixed time: 22 so far.
   Of the 119 counted on 2026-12-07, what is left needs a seam of its own: 45 wait out the viewer's own timers (a picture's rest, the settle after a zoom or a move, Scores' and Live Text's rests), which a clock given to the viewer would replace; 48 give a read on another thread (a folder's listing, the tree, Info, search, a write's end) time to come back, its answer taken or dropped where no count says it has; 12 are the text viewer's and 5 the tests of real windows'; 9 are about time itself (a thread's time budget, a clock that must move, a stall told by its length, a tool that must not start).
-  The 43 added since: 15 hold a text viewer's save or wait out its watch's late events; 14 give a read on another thread or a preview's request time to come back; 5 give the system clipboard's look time; 5 are a picture loader's, 2 of which now wait for its `workCount` and the other 3 can too; 3 wait out the viewer's menus and the filmstrip; 1 a closed Move To box's check.
+  The 43 added since: 15 hold a text viewer's save or wait out its watch's late events; 14 give a read on another thread or a preview's request time to come back; 5 give the system clipboard's look time; 5 were a picture loader's, all 5 of which now wait for its `workCount`; 3 wait out the viewer's menus and the filmstrip; 1 a closed Move To box's check.
 - **The goldens that depend on the machine** (`kind-strings.json`, `folder-size-trees.json`, `search-sort.json`);
   **tests that depend on installed apps, the system appearance or the keyboard layout.**
   A larger piece of work with little payoff per test.
@@ -93,9 +92,8 @@ Looked at again only when the reason stops holding.
 - **The owner of a search (`owner:`) is asked on the main thread as the search is read.**
   Asked in the background, a name not answered yet would have to be taken as a user, and Return would search for it instead of saying it can't be read;
   only a Mac joined to a company's directory waits for it, once a name.
-- **The state store holds its lock while it makes each file's text and writes it.**
-  A save of the real files takes about 1 to 3 ms, at most twice a minute, and writing outside the lock would need a queue of its own, a count so an older write can't land after a newer one, and quit waiting for a write under way: more to go wrong than the milliseconds it would spare.
-  Looked at again only if `scripts/stalls.sh` shows the main thread waiting on that lock.
+- **The state store's write lock.**
+  `AppStateStore` already separates its outer `writeLock` (disk writes) from its inner `lock` (in-memory state), so reads never wait on disk writes; `FileWriteJournal` still holds its lock across `writeFile`, left as is unless `scripts/stalls.sh` shows the main thread waiting on it.
 - **A click on a folded row's trail in the folder tree looks once on the disk, as it is pressed**, for the folder it opens, and for its parent when that folder is gone.
   The selection lands with the click, and the folder opened next is read on the same disk at once anyway, so a disk that doesn't answer holds the window there whatever this look does.
 - **A paste looks at the destination for every item, inside a folder that has no conflict too.**

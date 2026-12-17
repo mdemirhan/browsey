@@ -929,7 +929,8 @@ private final class LightsAsked: @unchecked Sendable {
             ahead: false)
         held.open()
         #expect(await waitUntil { heard.last?.madeHDR == true }, "\(asked.all)")
-        try await Task.sleep(for: .milliseconds(100))
+        #expect(await waitUntil { loader.workCount == 0 })
+        await drainMainQueue()
         #expect(asked.all == [true])
         #expect(loader.versions(of: "/bright.heic")?.madeHDR == true)
         loader.stopListening("/bright.heic", token)
@@ -1104,7 +1105,8 @@ private final class LightsAsked: @unchecked Sendable {
             loader.load("/bright.heic", wants: on(hdr: false), ahead: false)
         }
         #expect(await waitUntil { loader.versions(of: "/bright.heic")?.madeHDR == true })
-        try await Task.sleep(for: .milliseconds(200))
+        #expect(await waitUntil { loader.workCount == 0 })
+        await drainMainQueue()
         #expect(asked.all == [true], "\(asked.all)")
         #expect(heard.xdr < 5 && heard.plain < 5, "\(heard)")
         loader.stopListening("/bright.heic", xdr)
@@ -1138,7 +1140,8 @@ private final class LightsAsked: @unchecked Sendable {
 
         // Back on a display without it: kept as made, drawn within that display's range.
         loader.load(url.path, wants: on(hdr: false), ahead: false)
-        try await Task.sleep(for: .milliseconds(200))
+        #expect(await waitUntil { loader.workCount == 0 })
+        await drainMainQueue()
         #expect(loader.versions(of: url.path)?.madeHDR == true)
     }
 

@@ -282,9 +282,8 @@ Data loss:
 2. The counted permanent delete, a must-stay rule: a folder that can't be counted on a disk with no Trash (`Sources/BrowseyOperations/Replace/ReplacedItem.swift:55-59`) and a delete failing part way (`:88`).
 3. Journal text escaping (`Sources/BrowseyOperations/Journal/FileWriteJournal.swift:193`, hand-written): write an entry whose path holds a quote, a backslash, a newline, a control character and NFD text, then read it back.
    A break here sets the whole journal aside and orphans staged items.
-4. `NativeRemoval.removeTree` (`Sources/BrowseyOperations/WriteService/WriteServiceFileSystem.swift:164`): no test names it.
-   Delete a folder holding a symlink to an outside folder on a real disk and check the target survives.
-5. `removeEmptyFolder`'s read before `rmdir` (same file, line 54, must-stay): no test names it.
+4. `NativeRemoval.removeTree` (`Sources/BrowseyOperations/WriteService/WriteServiceFileSystem.swift:164`): **done** — covered by `Tests/BrowseyOperationsTests/WriteService/NativeRemovalTests.swift` (symlinks, folder swapped for link, mount-point boundary, unreadable folders, deep trees).
+5. `removeEmptyFolder`'s read before `rmdir` (same file, line 54, must-stay): **done** — covered by `NativeRemovalTests.swift` (`._` AppleDouble guard).
 6. The staging-name guards `isStagingName` and `isTemporaryName` (must-stay) have one negative case each.
    Add a table: 7 hex digits, uppercase hex, no leading dot, a user's file named like `x.browsey-0000000g`.
 7. A plain folder moved to another disk with a child that fails to copy (`ExecutionNodes.swift:148`): only the package case is tested.
@@ -294,8 +293,7 @@ Data loss:
 
 User-visible:
 
-11. `Sources/BrowseyFoundation/BatchRename/JSRegExp.swift` (622 lines, must-stay) has no direct test;
-    the golden normalizes error text to a prefix, so none of its roughly 20 error messages is checked.
+11. `JSRegExp.swift`: **obsolete** — removed; Batch Rename now uses `NSRegularExpression`.
 12. `Sources/BrowseyFoundation/CopyPaste/RuntimeConflictText.swift` (the conflict card shown mid-paste): no test references it.
 13. Sorting by a click on a List column header (`DetailsHeaderView.onSort`): no test references it.
 14. A double click on a path bar segment cancelling the pending single click (`Sources/BrowseyAppKit/PathBar/PathBarView.swift:375`).
@@ -306,7 +304,7 @@ User-visible:
     `FdProcess` failing to spawn.
 17. Inject the 400 ms Loading delay (`Sources/BrowseyAppKit/Content/ContentPaneController.swift:350`) and the 250 ms `retryDelay` (`MainWindowController.swift:833, 970`).
     `Navigation/FolderMemoryMatrixTests.swift:231`, `Navigation/OpeningStartsCleanTests.swift:167, 228` and `Navigation/FolderChangesMatrixTests.swift:98` sleep past them in real time, so their "nothing showed" checks can pass on a slow Mac without checking anything.
-18. The 350 ms hold on Back and Forward (`Sources/BrowseyAppKit/Toolbar/ExplorerToolbar.swift:499`) is not injectable, so it is checked only before a release.
+18. The 350 ms hold on Back and Forward (`ExplorerToolbar`): **done** — uses injectable `TimerScheduling` and is driven directly by `ToolbarTests.swift`.
 
 ## Package 7: what runs when
 
