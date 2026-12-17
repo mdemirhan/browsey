@@ -167,7 +167,6 @@ struct ReplaceOlderTests {
                 policy: CopyPasteReview.policy(for: .replaceOlder, toleranceMs: 1),
                 fileSystem: NativePaste.withTrash(trash))
 
-            // The newer file and the new one moved.
             #expect(Disk.read(destination + "/a.txt") == "new a")
             #expect(!FileManager.default.fileExists(atPath: source + "/a.txt"))
             #expect(Disk.read(destination + "/c.txt") == "added c")

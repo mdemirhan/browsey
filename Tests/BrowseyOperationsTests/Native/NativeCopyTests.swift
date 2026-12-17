@@ -231,7 +231,7 @@ struct NativeCopyStopFlagTests {
                 try Files.write(source, "")
                 // Over 1 MB, which copyfile copies through the fork's own file, in chunks; and larger than the whole
                 // disk, so it can't fit whatever APFS keeps back on a full disk or gives back after the fill. A fork
-                // of the free space plus 2 MB, measured after the fill, once fitted in a full CI run.
+                // of the free space plus 2 MB, measured after the fill, can fit in a full CI run.
                 let forkSize = Files.totalBytes(volume.path) + 2 * 1024 * 1024
                 try Files.write(source + "/..namedfork/rsrc", [UInt8](repeating: 7, count: forkSize))
 

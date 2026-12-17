@@ -153,7 +153,6 @@ struct UndoExecutionTests {
             #expect(t.snapshot().filter { !$0.hasPrefix("paste-trash") } == before)
             #expect(try UndoDisk.read("\(root)/dst/a.txt") == "old")
             #expect(UndoDisk.names(pasteTrash) == [])
-            // And done again.
             try await t.undo(.redo)
             #expect(try UndoDisk.read("\(root)/dst/a.txt") == "new")
             #expect(UndoDisk.exists("\(root)/src/a.txt") == (mode == .copy))

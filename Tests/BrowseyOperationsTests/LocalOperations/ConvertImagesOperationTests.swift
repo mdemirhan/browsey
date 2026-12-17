@@ -115,7 +115,6 @@ private final class Encoded: @unchecked Sendable {
                     "Scan 1 2.png", "Scan 1.png", "Scan 2 2.png", "Scan 2.png", "Scan 3 2.jpg", "Scan 3 2.png",
                     "Scan 3 3.png", "Scan 3.jpg", "Scan 3.png",
                 ])
-            // Nothing was replaced.
             #expect(try scans.map { try Data(contentsOf: URL(fileURLWithPath: "\(root)/\($0)")) } == originals)
             #expect(try String(contentsOfFile: "\(root)/Scan 3.jpg", encoding: .utf8) == "mine")
             await t.shutDown()

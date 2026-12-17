@@ -984,7 +984,6 @@ struct UndoFuzzTests {
                 throw fail(seed, testCase, "Undo left something it never got to.")
             }
             left += undone.filter { $0.status != .completed }.count
-            // And Redo of what was undone.
             testCase.notePlaces()
             let redone = try await testCase.undoAll(.redo)
             let afterRedo = testCase.ids()

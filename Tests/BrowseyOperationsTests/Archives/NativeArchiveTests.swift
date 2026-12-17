@@ -234,7 +234,7 @@ import Testing
         let folders = try Folders()
         defer { folders.directory.remove() }
         // Many small items: the umask would be cleared once for each. A few hundred in all are enough to be seen, as
-        // extracting no longer goes near the umask; the other threads spin while it runs.
+        // extracting never goes near the umask; the other threads spin while it runs.
         var tar = TarBuilder()
         for index in 0..<100 { tar.add("folder\(index)/", .folder, mode: 0o755) }
         try tar.write(to: folders.archive)

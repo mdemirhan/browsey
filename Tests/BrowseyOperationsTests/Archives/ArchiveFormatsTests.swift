@@ -103,7 +103,6 @@ import Testing
         try noise.write(to: URL(fileURLWithPath: "\(folders.source)/noise.bin"))
         let archive = try folders.archive(
             "noise.7z", ["-c", "--format", "7zip", "--options", "compression=store"], of: ["noise.bin"])
-        // Whole, it comes out as it went in.
         let whole = try Self.extract(archive, into: folders.out)
         #expect(try Data(contentsOf: URL(fileURLWithPath: whole)) == noise)
         try FileManager.default.removeItem(atPath: whole)
@@ -128,7 +127,6 @@ import Testing
         }
         let archive = "\(folders.root)/three.tar"
         try tar.write(to: archive)
-        // Whole, it comes out as it went in.
         let whole = try Self.extract(archive, into: folders.out)
         #expect(try FileManager.default.contentsOfDirectory(atPath: whole).sorted() == ["a.txt", "b.txt", "c.txt"])
         try FileManager.default.removeItem(atPath: whole)

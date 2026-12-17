@@ -155,7 +155,6 @@ struct UndoLooksTests {
                 }
                 let back = ["a.txt": "someone else's", "a 2.txt": "two", "a 3.txt": "one"]
                 #expect(contents() == back)
-                // And both ways again.
                 #expect(try await t.undo(.redo).status == .completed)
                 #expect(contents() == ["a.txt": "someone else's"])
                 #expect(try await t.undo().status == .completed)

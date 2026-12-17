@@ -181,7 +181,6 @@ struct CopyPasteExecutionCutTests {
         let first = events.last?.result?.items.first
         #expect(first?.status == .failed)
         #expect(first?.error?.contains("the original folder couldn\u{2019}t be removed") == true)
-        // Its items were moved.
         #expect(fileSystem.exists("/target/dir/a.txt"))
         #expect(!fileSystem.exists("/source/dir/a.txt"))
         // The emptied original stays (rmdir failed).

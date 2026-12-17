@@ -191,7 +191,6 @@ struct LargeTreeExecutionTests {
 
         let result = events.last?.result
         #expect(result?.status == .completed)
-        // The folder, then each file in it.
         #expect(result?.items.count == Self.fileCount + 1)
         #expect(result?.items.first?.destinationPath == "/target/project")
         #expect(result?.items.last?.destinationPath == "/target/project/files/\(Self.fileName(Self.fileCount - 1))")

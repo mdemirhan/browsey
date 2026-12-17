@@ -355,7 +355,6 @@ struct UndoMergeTests {
             #expect(UndoDisk.names("\(src)/F") == ["a.txt"])
             #expect(t.inTrash() == ["1-New"])
             #expect(UndoDisk.names("\(dst)/F") == [])
-            // And Redo of all three.
             for _ in 0..<3 {
                 #expect(try await t.undo(.redo).status == .completed)
             }

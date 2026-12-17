@@ -58,7 +58,7 @@ struct UndoPermissionsTests {
     }
 
     // A visit over tens of thousands of items takes each change in without looking through all of them for each
-    // one: 30,000 items took 7 seconds a click before. An item changed twice keeps its first setting and takes the
+    // one. An item changed twice keeps its first setting and takes the
     // newest, and one back as it was is left out.
     @Test func aVisitOfThousandsOfItemsTakesAChangeInAtOnce() {
         func item(_ index: Int, _ before: Int, _ after: Int) -> PermissionsUndoItem {

@@ -305,7 +305,7 @@ import Testing
     /// An archive whose items are larger than the disk it is taken apart on: the extract fails, says the disk is full,
     /// and leaves nothing it wrote (its items, its hidden folder, wherever the disk keeps it: the system's folder for
     /// items being saved on APFS, a hidden folder beside them on FAT32), so the disk has the room it had; the archive
-    /// is as it was. No guard against an archive made to fill a disk (the owner, 2026-12-07): this is what holds
+    /// is as it was. No guard against an archive made to fill a disk: this is what holds
     /// instead. Only a release runs it: it mounts a small image of each.
     @Test(
         .tags(.diskImage), .diskImages, .enabled(if: ReleaseTests.enabled),
