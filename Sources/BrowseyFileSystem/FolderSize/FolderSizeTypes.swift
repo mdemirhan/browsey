@@ -66,7 +66,6 @@ public struct FolderSizeStats: Equatable, Sendable {
     public var folderCount: Int
     public var dev: Int64?
     public var measurement: Int
-    /// What the measurement left out of it.
     public var partial: FolderSizePartial
 
     public init(
@@ -148,7 +147,6 @@ public struct FolderTotals: Equatable, Sendable {
     public var diskBytes: Int64
     public var fileCount: Int
     public var folderCount: Int
-    /// What the walk left out of it.
     public var partial: FolderSizePartial
 
     public init(
@@ -206,7 +204,6 @@ public struct FolderSizeResult: Equatable, Sendable {
     public var folderCount: Int
     public var dev: Int64?
     public var dirs: [FinishedFolders.Folder]
-    /// What the walk left out of the folder.
     public var partial: FolderSizePartial
     /// The known sizes (`KnownFolderSize`) the walk counted instead of walking those folders.
     public var taken: [String]

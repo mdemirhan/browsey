@@ -13,7 +13,6 @@ public enum FolderIdentity {
         return String(cString: resolved)
     }
 
-    /// Whether a folder is at `path`.
     public static func isFolder(_ path: String) -> Bool {
         var info = stat()
         guard stat(path, &info) == 0 else { return false }

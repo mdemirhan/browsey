@@ -10,7 +10,6 @@ public struct SystemOpener: Sendable {
     public var openWithApplication: @Sendable (_ applicationPath: String, _ paths: [String]) async throws -> Void
     /// Shows the items selected in their folders (`open -R`).
     public var reveal: @Sendable ([String]) async throws -> Void
-    /// Opens a URL.
     public var openURL: @Sendable (URL) async throws -> Void
 
     public init(

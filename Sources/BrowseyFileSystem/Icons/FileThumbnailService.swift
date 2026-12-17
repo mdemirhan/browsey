@@ -143,7 +143,6 @@ public struct PictureColor: Sendable, Hashable {
     }
 }
 
-/// The answer to a preview request.
 public struct ThumbnailResponse: Sendable {
     /// The file's state the preview was made from; nil when the file could not be read.
     public var version: String?
@@ -388,7 +387,6 @@ public struct QuickLookThumbnailRenderer: PreprobedThumbnailRendering {
     /// How close to the largest size Quick Look gives the search comes.
     static let searchStep = 128
 
-    /// How many pictures ImageIO decodes at once.
     static let maxDecodes = 2
     static let decodes = DecodeGate(limit: maxDecodes)
 

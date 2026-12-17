@@ -8,7 +8,6 @@ public enum FolderSizeJobStatus: String, Equatable, Sendable {
     var isFinished: Bool { self != .queued && self != .running }
 }
 
-/// One measurement as a window sees it.
 public struct FolderSizeJob: Equatable, Sendable {
     public var jobId: String
     public var path: String
@@ -65,14 +64,12 @@ public struct FolderSizeStartResponse: Equatable, Sendable {
     }
 }
 
-/// The size known of one folder.
 public struct FolderSizeProbe: Equatable, Sendable {
     public var path: String
     public var sizeBytes: Int64
     public var diskBytes: Int64
     public var fileCount: Int
     public var folderCount: Int
-    /// What the size leaves out.
     public var partial: FolderSizePartial
 
     public init(
@@ -251,14 +248,13 @@ public final class FolderSizeJobs {
         self.onStored = onStored
         self.onForgotten = onForgotten
         FolderSizeWrites.register(self)
-        // No cap (the owner, 2026-12-07): the sizes kept go only when macOS is very short of memory, all of them, as
+        // No cap: the sizes kept go only when macOS is very short of memory, all of them, as
         // half of them would leave folders inside a measured one without sizes all the same. A warning keeps them.
         pressure.subscribe(self) { [weak self] level in
             if level == .critical { self?.cache.removeAll() }
         }
     }
 
-    /// How many folder sizes are kept.
     var keptSizeCount: Int { cache.size }
 
     // MARK: Write interaction
@@ -344,7 +340,6 @@ public final class FolderSizeJobs {
 
     // MARK: Jobs
 
-    /// How many jobs are kept.
     public var jobCount: Int { jobs.count }
 
     private func setFolderSizeJob(_ jobId: String, _ job: FolderSizeJob) {

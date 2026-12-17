@@ -49,7 +49,6 @@ public struct WorkspaceIconSource: IconSource {
     }
 }
 
-/// What the cache holds for an icon.
 public enum IconLookup {
     /// Never asked for (or dropped from the cache).
     case missing

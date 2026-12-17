@@ -18,7 +18,7 @@ public enum LinkBadge {
 
     /// The disc's place in an icon of `rect` drawn `pixels` wide: the arrow's place on an alias, as macOS draws it,
     /// shadow included. It is a little over a third of an icon drawn 64 pixels wide or less (a list's), and a little
-    /// over a quarter of a larger one, as macOS's arrow is (measured against its own icons, 2026-12-08).
+    /// over a quarter of a larger one, as macOS's arrow is.
     static func discRect(in rect: NSRect, pixels: CGFloat) -> NSRect {
         let side = rect.width * (pixels <= 64 ? 0.36 : 0.27)
         return NSRect(x: rect.minX, y: rect.minY, width: side, height: side)

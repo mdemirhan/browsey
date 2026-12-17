@@ -50,7 +50,6 @@ public struct PreviewFacts: Sendable, Hashable {
     /// Width over height; nil for a shape that is none.
     public var aspect: Double? { width > 0 && height > 0 ? width / height : nil }
 
-    /// The kinds of file whose facts are read.
     public enum Kind: Sendable {
         case picture, pdf, movie
     }
@@ -75,7 +74,6 @@ public struct PreviewFacts: Sendable, Hashable {
 
     private static let scalingExtensions: Set<String> = ["svg", "svgz", "eps", "epsf", "epsi", "ai", "emf", "wmf"]
 
-    /// What a read of a file's facts found.
     public enum Found: Sendable, Hashable {
         case facts(PreviewFacts)
         /// No picture, PDF or movie, or one that can't be read.

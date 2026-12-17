@@ -12,7 +12,6 @@ public protocol StateFileSystem: Sendable {
     func rename(_ from: String, _ to: String) throws
 }
 
-/// The real file system.
 public struct DiskFileSystem: StateFileSystem {
     /// How a file written is written out to its drive; a test fails them.
     var flushCalls = FlushCalls()

@@ -306,7 +306,6 @@ public final class AppStateStore: @unchecked Sendable {
         }
     }
 
-    /// The window closed last, or none yet.
     public func lastClosedWindow() -> StoredExplorerWindow? {
         locked { state.lastClosedWindow }
     }

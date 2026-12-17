@@ -13,7 +13,6 @@ public final class DirectoryService: Sendable {
     private let fileSystem: any ExplorerFileSystem
     private let kinds: KindLabeler
     private let trash: TrashFolders
-    /// The order names are listed in.
     private let order: NameOrder
     /// Shared with the folder watch, which tells it what changed outside the app.
     public let cache: ResponseCache

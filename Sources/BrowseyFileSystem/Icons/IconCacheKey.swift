@@ -1,7 +1,6 @@
 import BrowseyFoundation
 import Foundation
 
-/// The kinds of listing entry an icon is asked for.
 public enum IconEntryKind: Sendable, Equatable {
     case file, directory, symlinkFile, symlinkDirectory, alias, aliasDirectory, bundle, other
 }
@@ -44,7 +43,6 @@ public struct IconEntry: Sendable, Equatable {
 public enum GenericIconKind: String, Sendable, CaseIterable {
     case folder, emptyFolder, file, executable
 
-    /// The cache key of the kind.
     public var cacheKey: String {
         switch self {
         case .folder: "kind:directory"

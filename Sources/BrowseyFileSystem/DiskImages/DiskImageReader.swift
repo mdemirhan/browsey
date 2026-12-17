@@ -171,7 +171,6 @@ struct Bytes {
     func be16(_ at: Int) -> UInt16? { word(at, 2, bigEndian: true).map { UInt16($0) } }
     func byte(_ at: Int) -> UInt8? { at >= 0 && at < bytes.count ? bytes[at] : nil }
 
-    /// Whether `text` is at `at`.
     func has(_ text: String, at: Int) -> Bool {
         let wanted = Array(text.utf8)
         guard at >= 0, at + wanted.count <= bytes.count else { return false }

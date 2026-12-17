@@ -366,8 +366,8 @@ public enum DatesTaken {
     }
 
     /// "2026-05-14T18:02:11" on this Mac's clock, in milliseconds since 1970. A photo's time is the camera's clock as
-    /// it showed it where it was taken, never moved into this Mac's zone: 15:00 abroad reads 15:00 here (the owner,
-    /// 2026-11-29), and the Info panel says the offset the camera wrote beside it.
+    /// it showed it where it was taken, never moved into this Mac's zone: 15:00 abroad reads 15:00 here, and the Info
+    /// panel says the offset the camera wrote beside it.
     public static func milliseconds(local: String) -> Int64? {
         milliseconds(local: local, timeZone: .current)
     }

@@ -218,7 +218,7 @@ public enum FinderTags {
     }
 
     /// Puts `tag` on the items that don't have it, and leaves those that do as they are: a tag key's change, which a
-    /// second press never takes off (the owner, 2026-11-30: a key that took the tag off an item that had it was
+    /// second press never takes off (a key that took the tag off an item that had it was
     /// unpredictable).
     @discardableResult
     public static func add(_ tag: FinderTag, to paths: [String]) -> FinderTagsWritten {

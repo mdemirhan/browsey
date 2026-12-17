@@ -52,7 +52,6 @@ public struct PicturePreviewRenderer: ThumbnailRendering {
     /// what it holds of itself and its image are read from the one opening, its header parsed once, though the second
     /// waits its turn to be decoded. ImageIO's sources are used from one thread at a time, as each step is.
     public final class OpenedPicture: @unchecked Sendable {
-        /// The file opened.
         public let url: URL
         let source: CGImageSource
         let index: Int

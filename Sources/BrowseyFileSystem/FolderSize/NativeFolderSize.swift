@@ -14,12 +14,10 @@ public protocol FolderSizeNative: AnyObject {
         onFinished: @escaping @MainActor (FinishedFolders) -> Void
     ) -> Task<FolderSizeResult, any Error>
 
-    /// Stops the walk under way.
     func cancelFolderSize()
 }
 
 extension FolderSizeNative {
-    /// A walk of everything in `path`.
     func getFolderSize(
         _ path: String, background: Bool, onFinished: @escaping @MainActor (FinishedFolders) -> Void
     ) -> Task<FolderSizeResult, any Error> {
@@ -170,7 +168,6 @@ private final class FolderWalkEnd: Sendable {
     var hasEnded: Bool { ended.withLock { $0 } }
 }
 
-/// One walk of the C walker.
 @MainActor
 private final class FolderWalk {
     private let handle: FolderWalkHandle

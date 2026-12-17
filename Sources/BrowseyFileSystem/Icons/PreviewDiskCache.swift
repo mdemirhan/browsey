@@ -56,7 +56,6 @@ public final class PreviewDiskCache: Sendable {
     static let restAfterFailure: TimeInterval = 60
     /// The largest entry read: a picture at 2048 pixels is a few hundred kilobytes.
     static let largestEntry = 32 * MemoryBudget.megabyte
-    /// How many folders the entries are spread over.
     static let folderCount = 256
 
     /// A file as the cache knows it: where it is (its volume and file ID) and its version.
@@ -119,7 +118,6 @@ public final class PreviewDiskCache: Sendable {
     /// The format of the entries written, which names the app's folder of them (`AppStatePaths.previewsCache`).
     public static var format: UInt16 { EntryHeader.format }
 
-    /// The folder the entries are in.
     public let directory: DiskPath
     private let state: OSAllocatedUnfairLock<State>
     private let queue: DispatchQueue
