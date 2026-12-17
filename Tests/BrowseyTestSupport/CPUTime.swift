@@ -9,7 +9,7 @@ public enum CPUTime {
 
     /// The CPU seconds `work` used on this thread, run at the highest quality of service so the system keeps it on a
     /// performance core: CPU time on an efficiency core, where a busy Mac puts a thread of lower service, runs two to
-    /// three times as long for the same work, and once took a check of 0.2 s past its bound of 0.8 (2026-11-30).
+    /// three times as long for the same work.
     public static func measureThread<T>(_ work: () throws -> T) rethrows -> (value: T, seconds: Double) {
         var previous = QOS_CLASS_UNSPECIFIED
         var relative: Int32 = 0

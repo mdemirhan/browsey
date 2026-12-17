@@ -242,8 +242,8 @@ extension TestPictures {
 
 /// A little-endian TIFF laid out as cameras write one: the header, the IFDs, then the data. ImageIO reads an IFD a few
 /// hundred bytes at once, and where the file ended within them it gave the RAW rendered for its embedded JPEG: with the
-/// IFDs written last, after the data, whether it did hung on the length of their values, the camera's name among them
-/// (2026-12-06). A real camera's file ends with its data.
+/// IFDs written last, after the data, whether it did hung on the length of their values, the camera's name among them.
+/// A real camera's file ends with its data.
 private struct TIFFWriter {
     enum Entry {
         case short(UInt16, [UInt16])
