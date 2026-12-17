@@ -54,7 +54,7 @@ extension ExplorerWindowlessTests {
         private func viewer(
             memory: UInt64 = 16 << 30, budget: Int? = nil, rules: PictureWholeRules = largeRaws,
             refusesWholes: Bool = false, pressure: MemoryPressure = MemoryPressure(), wholes gate: WholeGate? = nil
-        ) -> (pictures: ViewerPictures, window: NSWindow, steps: StepLog, loader: PictureLoader) {
+        ) -> (pictures: ViewerPictures, window: NSWindow, steps: StepLog, loader: PictureLoader, timers: ManualTimers) {
             let steps = StepLog()
             let loader = PictureLoader(
                 memoryLimit: budget, pressure: pressure, physicalMemory: memory, wholeRules: rules
@@ -64,13 +64,17 @@ extension ExplorerWindowlessTests {
                 if refusesWholes, job.step == .whole { return PictureMade(job.kept, refused: true) }
                 return PictureLoader.work(job)
             }
-            let (pictures, window) = viewer(on: loader)
-            return (pictures, window, steps, loader)
+            let timers = ManualTimers()
+            let (pictures, window) = viewer(on: loader, timers: timers)
+            return (pictures, window, steps, loader, timers)
         }
 
         /// Another viewer's pictures on `loader`, as two panes have, on a window of its own that never comes on screen.
-        private func viewer(on loader: PictureLoader) -> (pictures: ViewerPictures, window: NSWindow) {
+        private func viewer(on loader: PictureLoader, timers: ManualTimers = ManualTimers()) -> (
+            pictures: ViewerPictures, window: NSWindow
+        ) {
             let pictures = ViewerPictures(loader: loader)
+            pictures.setTimers(timers, now: { timers.now })
             pictures.room = { (CGSize(width: 800, height: 600), false) }
             let window = NSWindow(
                 contentRect: NSRect(x: 0, y: 0, width: 300, height: 200), styleMask: .borderless, backing: .buffered,
@@ -92,9 +96,9 @@ extension ExplorerWindowlessTests {
         }
 
         /// Zoomed to 100% and rested.
-        private func zoomedIn(_ slot: PictureSlot) async throws {
+        private func zoomedIn(_ slot: PictureSlot, _ timers: ManualTimers) async {
             slot.imageView.actualSize()
-            try await Task.sleep(for: .seconds(ViewerImageView.settleDelay * 2))
+            await timers.advanceAndDrain(ViewerImageView.settleDelay * 2)
         }
 
         private func isWhole(_ slot: PictureSlot, _ width: CGFloat, _ height: CGFloat) -> Bool {
@@ -122,22 +126,23 @@ extension ExplorerWindowlessTests {
             let folder = try TemporaryDirectory()
             defer { folder.remove() }
             let url = try dng(folder, "a.dng")
-            let (pictures, window, steps, _) = viewer(rules: PictureWholeRules())
+            let (pictures, window, steps, _, timers) = viewer(rules: PictureWholeRules())
             defer { withExtendedLifetime(window) {} }
             let slot = try await show(url, in: pictures)
-            try await zoomedIn(slot)
+            await zoomedIn(slot, timers)
             #expect(await waitUntil(timeout: .seconds(60)) { isWhole(slot, 1600, 1200) })
             #expect(slot.partsBegun == 0 && slot.wholesAsked == 1)
             // Drawn once the view has rested, never on the frame that zooms.
-            #expect(await waitUntil { slot.imageView.detailRect == CGRect(x: 0, y: 0, width: 1600, height: 1200) })
+            await timers.advanceAndDrain(ViewerImageView.settleDelay * 2)
+            #expect(slot.imageView.detailRect == CGRect(x: 0, y: 0, width: 1600, height: 1200))
             #expect(isGreen(slot.imageView.detailImage))
             let made = steps.count(url.path)
             slot.imageView.move(middle: CGPoint(x: 0.1, y: 0.9))
-            try await Task.sleep(for: .seconds(ViewerImageView.settleDelay * 3))
+            await timers.advanceAndDrain(ViewerImageView.settleDelay * 3)
             #expect(steps.count(url.path) == made && slot.partsBegun == 0 && slot.wholesAsked == 1)
             // Fitted, it stays drawn, on the screen for the next zoom, which shows it at once.
             slot.imageView.fitToPane()
-            try await Task.sleep(for: .seconds(ViewerImageView.settleDelay * 2))
+            await timers.advanceAndDrain(ViewerImageView.settleDelay * 2)
             #expect(slot.imageView.detailRect == CGRect(x: 0, y: 0, width: 1600, height: 1200))
             slot.imageView.actualSize()
             #expect(slot.imageView.detailRect == CGRect(x: 0, y: 0, width: 1600, height: 1200))
@@ -151,10 +156,10 @@ extension ExplorerWindowlessTests {
             let url = try dng(folder, "a.dng")
             var rules = Self.largeRaws
             rules.rest = .seconds(60)
-            let (pictures, window, _, _) = viewer(rules: rules)
+            let (pictures, window, _, _, timers) = viewer(rules: rules)
             defer { withExtendedLifetime(window) {} }
             let slot = try await show(url, in: pictures)
-            try await zoomedIn(slot)
+            await zoomedIn(slot, timers)
             #expect(await waitUntil(timeout: .seconds(60)) { slot.partDrawn != nil })
             #expect(!isWhole(slot, 1600, 1200) && slot.partsBegun == 1 && slot.wholesAsked == 0)
         }
@@ -164,10 +169,12 @@ extension ExplorerWindowlessTests {
             let folder = try TemporaryDirectory()
             defer { folder.remove() }
             let url = try dng(folder, "a.dng")
-            let (pictures, window, _, _) = viewer()
+            let (pictures, window, _, _, timers) = viewer()
             defer { withExtendedLifetime(window) {} }
             let slot = try await show(url, in: pictures)
-            try await zoomedIn(slot)
+            await zoomedIn(slot, timers)
+            #expect(await waitUntil(timeout: .seconds(60)) { slot.partDrawn != nil })
+            await timers.advanceAndDrain(Self.largeRaws.rest + .milliseconds(50))
             #expect(await waitUntil(timeout: .seconds(60)) { isWhole(slot, 1600, 1200) })
             #expect(slot.partsBegun == 1 && slot.wholesAsked == 1)
         }
@@ -179,14 +186,15 @@ extension ExplorerWindowlessTests {
             let url = try dng(folder, "a.dng")
             var rules = Self.largeRaws
             rules.rest = .seconds(60)
-            let (pictures, window, _, _) = viewer(rules: rules)
+            let (pictures, window, _, _, timers) = viewer(rules: rules)
             defer { withExtendedLifetime(window) {} }
             let slot = try await show(url, in: pictures)
-            try await zoomedIn(slot)
+            await zoomedIn(slot, timers)
             #expect(await waitUntil(timeout: .seconds(60)) { slot.partDrawn != nil })
             #expect(slot.wholesAsked == 0)
             let middle = slot.imageView.place.middle
             slot.imageView.move(middle: CGPoint(x: middle.x + 0.01, y: middle.y))
+            await timers.advanceAndDrain(ViewerImageView.settleDelay * 2)
             #expect(await waitUntil(timeout: .seconds(60)) { isWhole(slot, 1600, 1200) })
             #expect(slot.wholesAsked == 1)
         }
@@ -199,13 +207,13 @@ extension ExplorerWindowlessTests {
             let (a, b) = (try dng(folder, "a.dng"), try dng(folder, "b.dng"))
             var rules = Self.largeRaws
             rules.rest = .seconds(2)
-            let (pictures, window, steps, _) = viewer(rules: rules)
+            let (pictures, window, steps, _, timers) = viewer(rules: rules)
             defer { withExtendedLifetime(window) {} }
             let slot = try await show(a, in: pictures)
-            try await zoomedIn(slot)
+            await zoomedIn(slot, timers)
             #expect(await waitUntil(timeout: .seconds(60)) { slot.partDrawn != nil })
             _ = try await show(b, in: pictures)
-            try await Task.sleep(for: .seconds(2.5))
+            await timers.advanceAndDrain(.seconds(2.5))
             #expect(steps.count(a.path, .whole) == 0 && slot.wholesAsked == 0)
         }
 
@@ -214,12 +222,12 @@ extension ExplorerWindowlessTests {
             let folder = try TemporaryDirectory()
             defer { folder.remove() }
             let url = try dng(folder, "a.dng")
-            let (pictures, window, steps, _) = viewer(memory: 8 << 30)
+            let (pictures, window, steps, _, timers) = viewer(memory: 8 << 30)
             defer { withExtendedLifetime(window) {} }
             let slot = try await show(url, in: pictures)
-            try await zoomedIn(slot)
+            await zoomedIn(slot, timers)
             #expect(await waitUntil(timeout: .seconds(60)) { slot.partDrawn != nil })
-            try await Task.sleep(for: .milliseconds(400))
+            await timers.advanceAndDrain(.milliseconds(400))
             #expect(slot.wholesAsked == 0 && steps.count(url.path, .whole) == 0)
             #expect(!isWhole(slot, 1600, 1200))
         }
@@ -232,13 +240,14 @@ extension ExplorerWindowlessTests {
             defer { folder.remove() }
             let url = try dng(folder, "a.dng")
             // 8 MB, less than the whole's 7.7 MB beside the pictures kept.
-            let (pictures, window, _, loader) = viewer(budget: 8 << 20, rules: PictureWholeRules())
+            let (pictures, window, _, loader, timers) = viewer(budget: 8 << 20, rules: PictureWholeRules())
             defer { withExtendedLifetime(window) {} }
             pictures.memory = memory
             let slot = try await show(url, in: pictures)
             slot.imageView.zoom(to: 0.7 / window.backingScaleFactor)
+            await timers.advanceAndDrain(ViewerImageView.settleDelay * 2)
             #expect(await waitUntil(timeout: .seconds(60)) { isWhole(slot, 1600, 1200) })
-            try await zoomedIn(slot)
+            await zoomedIn(slot, timers)
             #expect(isWhole(slot, 1600, 1200) && slot.partsBegun == 0)
             #expect(loader.partsHeld == 0 && loader.partsShown == 1600 * 1200 * 4)
         }
@@ -247,10 +256,10 @@ extension ExplorerWindowlessTests {
             let folder = try TemporaryDirectory()
             defer { folder.remove() }
             let url = try dng(folder, "a.dng")
-            let (pictures, window, _, _) = viewer(rules: PictureWholeRules(), refusesWholes: true)
+            let (pictures, window, _, _, timers) = viewer(rules: PictureWholeRules(), refusesWholes: true)
             defer { withExtendedLifetime(window) {} }
             let slot = try await show(url, in: pictures)
-            try await zoomedIn(slot)
+            await zoomedIn(slot, timers)
             #expect(await waitUntil(timeout: .seconds(60)) { slot.partDrawn != nil })
             #expect(slot.wholesAsked == 1 && slot.partsBegun == 1 && !isWhole(slot, 1600, 1200))
         }
@@ -262,14 +271,16 @@ extension ExplorerWindowlessTests {
             let folder = try TemporaryDirectory()
             defer { folder.remove() }
             let url = try dng(folder, "a.dng")
-            let (pictures, window, steps, _) = viewer(rules: PictureWholeRules())
+            let (pictures, window, steps, _, timers) = viewer(rules: PictureWholeRules())
             defer { withExtendedLifetime(window) {} }
             pictures.prepareAhead([], aheadCount: 0, memory: .more)
             let slot = try await show(url, in: pictures)
             #expect(await waitUntil(timeout: .seconds(60)) { isWhole(slot, 1600, 1200) })
             #expect(steps.count(url.path, .render) == 1 && steps.count(url.path, .whole) == 0)
             #expect(slot.wholesAsked == 0)
-            #expect(await waitUntil { slot.imageView.detailRect == CGRect(x: 0, y: 0, width: 1600, height: 1200) })
+            await timers.advanceAndDrain(ViewerImageView.settleDelay + 0.05)
+            await timers.advanceAndDrain(PictureWholeRules().rest + .milliseconds(50))
+            #expect(slot.imageView.detailRect == CGRect(x: 0, y: 0, width: 1600, height: 1200))
             let drawn = slot.imageView.detailImage
             slot.imageView.actualSize()
             #expect(slot.imageView.detailImage === drawn)
@@ -282,17 +293,15 @@ extension ExplorerWindowlessTests {
             defer { folder.remove() }
             let (a, b) = (try dng(folder, "a.dng"), try dng(folder, "b.dng"))
             var rules = PictureWholeRules()
-            // Long enough that a step after a picture made at the screen's size comes before it, however busy the Mac.
             rules.rest = .seconds(2)
-            let (pictures, window, steps, _) = viewer(rules: rules)
+            let (pictures, window, steps, _, timers) = viewer(rules: rules)
             defer { withExtendedLifetime(window) {} }
             pictures.memory = .more
-            let landed = ContinuousClock.now
             let slot = try await show(a, in: pictures)
             #expect(steps.askedWhole(a.path, .render), "landed on at rest: rendered whole with its picture")
             _ = try await show(b, in: pictures)
-            try #require(ContinuousClock.now - landed < rules.rest, "the step came fast")
             #expect(steps.count(b.path, .render) == 1 && !steps.askedWhole(b.path, .render))
+            await timers.advanceAndDrain(rules.rest + .milliseconds(50))
             #expect(await waitUntil(timeout: .seconds(60)) { isWhole(slot, 1600, 1200) })
             #expect(steps.count(b.path, .whole) == 1 && steps.count(b.path, .render) == 1)
         }
@@ -313,14 +322,13 @@ extension ExplorerWindowlessTests {
                 steps.add(job)
                 return PictureLoader.work(job)
             }
-            let (pictures, window) = viewer(on: loader)
+            let timers = ManualTimers()
+            let (pictures, window) = viewer(on: loader, timers: timers)
             defer { withExtendedLifetime(window) {} }
             pictures.memory = .more
-            let landed = ContinuousClock.now
             let slot = try await show(a, in: pictures)
             pictures.show(b.path, modified: nil, fit: .opening, scale: 1)
-            try #require(ContinuousClock.now - landed < rules.rest, "the step came fast")
-            try await Task.sleep(for: rules.rest + .milliseconds(300))
+            await timers.advanceAndDrain(rules.rest + .milliseconds(300))
             #expect(steps.count(b.path, .render) == 0)
             held.open()
             #expect(
@@ -341,7 +349,7 @@ extension ExplorerWindowlessTests {
             try TestPictures.writeJPEG(width: 1600, height: 1200, color: .green, to: url)
             var rules = Self.largeRaws
             rules.rest = .seconds(60)
-            let (pictures, window, steps, _) = viewer(rules: rules)
+            let (pictures, window, steps, _, _) = viewer(rules: rules)
             defer { withExtendedLifetime(window) {} }
             pictures.memory = .more
             let slot = try await show(url, in: pictures)
@@ -354,10 +362,11 @@ extension ExplorerWindowlessTests {
             defer { folder.remove() }
             let url = folder.url.appending(path: "a.jpg")
             try TestPictures.writeJPEG(width: 1600, height: 1200, color: .green, to: url)
-            let (pictures, window, steps, _) = viewer()
+            let (pictures, window, steps, _, timers) = viewer()
             defer { withExtendedLifetime(window) {} }
             pictures.memory = .more
             let slot = try await show(url, in: pictures)
+            await timers.advanceAndDrain(Self.largeRaws.rest + .milliseconds(50))
             #expect(await waitUntil(timeout: .seconds(60)) { isWhole(slot, 1600, 1200) })
             #expect(
                 slot.wholesAsked == 1 && steps.count(url.path, .whole) == 1,
@@ -370,7 +379,7 @@ extension ExplorerWindowlessTests {
             let folder = try TemporaryDirectory()
             defer { folder.remove() }
             let (a, b) = (try dng(folder, "a.dng"), try dng(folder, "b.dng"))
-            let (pictures, window, steps, loader) = viewer(memory: 32 << 30, rules: PictureWholeRules())
+            let (pictures, window, steps, loader, _) = viewer(memory: 32 << 30, rules: PictureWholeRules())
             defer { withExtendedLifetime(window) {} }
             pictures.memory = .more
             _ = try await show(a, in: pictures)
@@ -386,7 +395,7 @@ extension ExplorerWindowlessTests {
             let folder = try TemporaryDirectory()
             defer { folder.remove() }
             let (a, b) = (try dng(folder, "a.dng"), try dng(folder, "b.dng"))
-            let (pictures, window, steps, loader) = viewer(rules: PictureWholeRules())
+            let (pictures, window, steps, loader, timers) = viewer(rules: PictureWholeRules())
             defer { withExtendedLifetime(window) {} }
             pictures.memory = .more
             let slot = try await show(a, in: pictures)
@@ -397,7 +406,8 @@ extension ExplorerWindowlessTests {
             let made = steps.count(a.path)
             pictures.show(a.path, modified: nil, fit: .opening, scale: 1)
             #expect(slot.path == a.path && isWhole(slot, 1600, 1200))
-            try await Task.sleep(for: .milliseconds(300))
+            await timers.advanceAndDrain(.milliseconds(300))
+            #expect(await waitUntil { loader.workCount == 0 })
             #expect(steps.count(a.path) == made)
         }
 
@@ -407,7 +417,7 @@ extension ExplorerWindowlessTests {
             defer { folder.remove() }
             let (a, b) = (folder.url.appending(path: "a.jpg"), folder.url.appending(path: "b.jpg"))
             for url in [a, b] { try TestPictures.writeJPEG(width: 1600, height: 1200, color: .green, to: url) }
-            let (pictures, window, steps, _) = viewer(rules: PictureWholeRules())
+            let (pictures, window, steps, _, timers) = viewer(rules: PictureWholeRules())
             defer { withExtendedLifetime(window) {} }
             pictures.prepareAhead([], aheadCount: 0, memory: .more)
             pictures.showSeveral(pictureEntries([a.path, b.path]), lead: a.path, more: 0)
@@ -417,9 +427,9 @@ extension ExplorerWindowlessTests {
                 await waitUntil(timeout: .seconds(60)) {
                     slot.drawn != nil && slot.drawn?.image === slot.versions.rendered?.image
                 })
-            try await zoomedIn(slot)
+            await zoomedIn(slot, timers)
             #expect(await waitUntil(timeout: .seconds(60)) { slot.partDrawn != nil })
-            try await Task.sleep(for: .milliseconds(300))
+            await timers.advanceAndDrain(.milliseconds(300))
             #expect(slot.wholesAsked == 0 && slot.partsBegun >= 1)
             #expect(steps.count(a.path, .whole) == 0)
         }
@@ -432,14 +442,16 @@ extension ExplorerWindowlessTests {
             let url = try dng(folder, "a.dng")
             var rules = Self.largeRaws
             rules.rest = .seconds(60)
-            let (pictures, window, _, _) = viewer(rules: rules)
+            let (pictures, window, _, _, timers) = viewer(rules: rules)
             defer { withExtendedLifetime(window) {} }
             let slot = try await show(url, in: pictures)
             slot.imageView.actualSize()
             slot.imageView.move(middle: CGPoint(x: 0.1, y: 0.1))
+            await timers.advanceAndDrain(ViewerImageView.settleDelay * 2)
             #expect(await waitUntil(timeout: .seconds(60)) { slot.partDrawn != nil })
             #expect(slot.partsBegun == 1)
             slot.imageView.move(middle: CGPoint(x: 0.9, y: 0.9))
+            await timers.advanceAndDrain(ViewerImageView.settleDelay * 2)
             #expect(await waitUntil(timeout: .seconds(60)) { isWhole(slot, 1600, 1200) })
             #expect(slot.partsBegun == 1 && slot.wholesAsked == 1)
         }
@@ -450,18 +462,19 @@ extension ExplorerWindowlessTests {
             let folder = try TemporaryDirectory()
             defer { folder.remove() }
             let url = try dng(folder, "a.dng")
-            let (first, window, steps, loader) = viewer(rules: PictureWholeRules())
+            let (first, window, steps, loader, timers) = viewer(rules: PictureWholeRules())
             defer { withExtendedLifetime(window) {} }
-            let (second, secondWindow) = viewer(on: loader)
+            let (second, secondWindow) = viewer(on: loader, timers: timers)
             defer { withExtendedLifetime(secondWindow) {} }
             let one = try await show(url, in: first)
-            try await zoomedIn(one)
+            await zoomedIn(one, timers)
             #expect(await waitUntil(timeout: .seconds(60)) { isWhole(one, 1600, 1200) })
             let made = steps.count(url.path)
             let two = try await show(url, in: second)
-            try await zoomedIn(two)
+            await zoomedIn(two, timers)
             #expect(await waitUntil { isWhole(two, 1600, 1200) })
-            #expect(await waitUntil { two.imageView.detailImage != nil })
+            await timers.advanceAndDrain(ViewerImageView.settleDelay * 2)
+            #expect(two.imageView.detailImage != nil)
             #expect(two.imageView.detailImage === one.imageView.detailImage)
             #expect(steps.count(url.path) == made && two.partsBegun == 0)
             #expect(loader.partsShown == 1600 * 1200 * 4 && loader.partsHeld == 0)
@@ -472,7 +485,7 @@ extension ExplorerWindowlessTests {
             let folder = try TemporaryDirectory()
             defer { folder.remove() }
             let (a, b, c) = (try dng(folder, "a.dng"), try dng(folder, "b.dng"), try dng(folder, "c.dng"))
-            let (pictures, window, steps, _) = viewer(rules: PictureWholeRules())
+            let (pictures, window, steps, _, timers) = viewer(rules: PictureWholeRules())
             defer { withExtendedLifetime(window) {} }
             _ = try await show(a, in: pictures)
             pictures.beginCompare(candidate: b.path)
@@ -482,7 +495,7 @@ extension ExplorerWindowlessTests {
                 await waitUntil(timeout: .seconds(60)) {
                     candidate.drawn != nil && candidate.drawn?.image === candidate.versions.rendered?.image
                 })
-            try await zoomedIn(candidate)
+            await zoomedIn(candidate, timers)
             #expect(await waitUntil(timeout: .seconds(60)) { isWhole(candidate, 1600, 1200) })
             let made = steps.count(b.path)
             // Make Select: the candidate becomes the select, and the candidate steps on.
@@ -500,10 +513,10 @@ extension ExplorerWindowlessTests {
             let folder = try TemporaryDirectory()
             defer { folder.remove() }
             let url = try dng(folder, "a.dng")
-            let (pictures, window, _, _) = viewer(rules: PictureWholeRules())
+            let (pictures, window, _, _, timers) = viewer(rules: PictureWholeRules())
             defer { withExtendedLifetime(window) {} }
             let slot = try await show(url, in: pictures)
-            try await zoomedIn(slot)
+            await zoomedIn(slot, timers)
             #expect(await waitUntil(timeout: .seconds(60)) { isWhole(slot, 1600, 1200) })
             slot.switchRaw()
             #expect(slot.badge == .embedded && slot.partDrawn == nil && slot.imageView.detailRect == nil)
@@ -518,15 +531,16 @@ extension ExplorerWindowlessTests {
             let folder = try TemporaryDirectory()
             defer { folder.remove() }
             let url = try dng(folder, "a.dng")
-            let (first, window, steps, loader) = viewer(budget: 8 << 20, rules: PictureWholeRules())
+            let (first, window, steps, loader, timers) = viewer(budget: 8 << 20, rules: PictureWholeRules())
             defer { withExtendedLifetime(window) {} }
-            let (second, secondWindow) = viewer(on: loader)
+            let (second, secondWindow) = viewer(on: loader, timers: timers)
             defer { withExtendedLifetime(secondWindow) {} }
             let one = try await show(url, in: first)
             one.imageView.zoom(to: 0.7 / window.backingScaleFactor)
+            await timers.advanceAndDrain(ViewerImageView.settleDelay * 2)
             #expect(await waitUntil(timeout: .seconds(60)) { isWhole(one, 1600, 1200) })
             let two = try await show(url, in: second)
-            try await zoomedIn(two)
+            await zoomedIn(two, timers)
             #expect(await waitUntil { isWhole(two, 1600, 1200) })
             #expect(steps.count(url.path, .whole) == 1 && two.partsBegun == 0)
             #expect(loader.partsShown == 1600 * 1200 * 4)
@@ -538,14 +552,14 @@ extension ExplorerWindowlessTests {
             let a = try dng(folder, "a.dng")
             let b = folder.url.appending(path: "b.jpg")
             try TestPictures.writeJPEG(width: 1600, height: 1200, color: .green, to: b)
-            let (first, window, _, loader) = viewer(budget: 4 << 20, rules: PictureWholeRules())
+            let (first, window, _, loader, timers) = viewer(budget: 4 << 20, rules: PictureWholeRules())
             defer { withExtendedLifetime(window) {} }
-            let (second, secondWindow) = viewer(on: loader)
+            let (second, secondWindow) = viewer(on: loader, timers: timers)
             defer { withExtendedLifetime(secondWindow) {} }
             let one = try await show(a, in: first)
             let two = try await show(b, in: second)
-            try await zoomedIn(one)
-            try await zoomedIn(two)
+            await zoomedIn(one, timers)
+            await zoomedIn(two, timers)
             #expect(await waitUntil(timeout: .seconds(60)) { isWhole(one, 1600, 1200) && isWhole(two, 1600, 1200) })
             #expect(one.partsBegun == 0 && two.partsBegun == 0)
         }
@@ -557,16 +571,16 @@ extension ExplorerWindowlessTests {
             defer { folder.remove() }
             let url = try dng(folder, "a.dng")
             let pressure = MemoryPressure()
-            let (pictures, window, _, loader) = viewer(rules: PictureWholeRules(), pressure: pressure)
+            let (pictures, window, _, loader, timers) = viewer(rules: PictureWholeRules(), pressure: pressure)
             defer { withExtendedLifetime(window) {} }
             let slot = try await show(url, in: pictures)
-            try await zoomedIn(slot)
+            await zoomedIn(slot, timers)
             #expect(await waitUntil(timeout: .seconds(60)) { isWhole(slot, 1600, 1200) })
             pressure.tell(.critical)
             #expect(await waitUntil(timeout: .seconds(60)) { slot.partDrawn != nil && !isWhole(slot, 1600, 1200) })
             #expect(slot.partsBegun == 1 && slot.wholesAsked == 1 && loader.partsShown < 1600 * 1200 * 4)
             slot.imageView.move(middle: CGPoint(x: 0.3, y: 0.3))
-            try await Task.sleep(for: .seconds(ViewerImageView.settleDelay * 3))
+            await timers.advanceAndDrain(ViewerImageView.settleDelay * 3)
             #expect(slot.wholesAsked == 1)
         }
         // Swap at Standard: the select's whole goes to the candidate, which shows its file, rather than being made
@@ -575,10 +589,10 @@ extension ExplorerWindowlessTests {
             let folder = try TemporaryDirectory()
             defer { folder.remove() }
             let (a, b) = (try dng(folder, "a.dng"), try dng(folder, "b.dng"))
-            let (pictures, window, steps, loader) = viewer(rules: PictureWholeRules())
+            let (pictures, window, steps, loader, timers) = viewer(rules: PictureWholeRules())
             defer { withExtendedLifetime(window) {} }
             let main = try await show(a, in: pictures)
-            try await zoomedIn(main)
+            await zoomedIn(main, timers)
             #expect(await waitUntil(timeout: .seconds(60)) { isWhole(main, 1600, 1200) })
             pictures.beginCompare(candidate: b.path)
             pictures.stage.layoutSubtreeIfNeeded()
@@ -587,7 +601,7 @@ extension ExplorerWindowlessTests {
                 await waitUntil(timeout: .seconds(60)) {
                     candidate.drawn != nil && candidate.drawn?.image === candidate.versions.rendered?.image
                 })
-            try await zoomedIn(candidate)
+            await zoomedIn(candidate, timers)
             #expect(await waitUntil(timeout: .seconds(60)) { isWhole(candidate, 1600, 1200) })
             let made = (steps.count(a.path), steps.count(b.path))
             // Swap: b becomes the select, a the candidate.
@@ -597,7 +611,7 @@ extension ExplorerWindowlessTests {
             pictures.stepCandidate(to: a.path)
             // Both at once, synchronously, and nothing asked or begun afterwards.
             #expect(isWhole(main, 1600, 1200) && isWhole(candidate, 1600, 1200))
-            try await Task.sleep(for: .milliseconds(300))
+            await timers.advanceAndDrain(.milliseconds(300))
             #expect(await waitUntil { loader.workCount == 0 })
             #expect(steps.count(a.path) == made.0 && steps.count(b.path) == made.1)
             #expect(candidate.wholesAsked == 1 && candidate.partsBegun == 0)
@@ -610,11 +624,11 @@ extension ExplorerWindowlessTests {
             let url = try dng(folder, "a.dng")
             let pressure = MemoryPressure()
             let gate = WholeGate()
-            let (pictures, window, steps, loader) = viewer(
+            let (pictures, window, steps, loader, timers) = viewer(
                 rules: PictureWholeRules(), pressure: pressure, wholes: gate)
             defer { withExtendedLifetime(window) {} }
             let slot = try await show(url, in: pictures)
-            try await zoomedIn(slot)
+            await zoomedIn(slot, timers)
             #expect(await waitUntil { steps.count(url.path, .whole) == 1 })
             pressure.tell(.critical)
             gate.open()
@@ -629,11 +643,11 @@ extension ExplorerWindowlessTests {
             let folder = try TemporaryDirectory()
             defer { folder.remove() }
             let (a, b) = (try dng(folder, "a.dng"), try dng(folder, "b.dng"))
-            let (pictures, window, _, _) = viewer(rules: PictureWholeRules())
+            let (pictures, window, _, _, timers) = viewer(rules: PictureWholeRules())
             defer { withExtendedLifetime(window) {} }
             pictures.memory = .more
             let slot = try await show(a, in: pictures)
-            try await zoomedIn(slot)
+            await zoomedIn(slot, timers)
             #expect(await waitUntil(timeout: .seconds(60)) { isWhole(slot, 1600, 1200) })
             pictures.show(b.path, modified: nil, fit: .none, scale: slot.imageView.scale)
             #expect(
@@ -651,19 +665,19 @@ extension ExplorerWindowlessTests {
             let folder = try TemporaryDirectory()
             defer { folder.remove() }
             let url = try dng(folder, "a.dng")
-            let (pictures, window, _, _) = viewer()
+            let (pictures, window, _, _, timers) = viewer()
             defer { withExtendedLifetime(window) {} }
             let slot = try await show(url, in: pictures)
-            try await zoomedIn(slot)
+            await zoomedIn(slot, timers)
             #expect(await waitUntil(timeout: .seconds(60)) { slot.imageView.detailRect != nil })
             let whole = CGRect(x: 0, y: 0, width: 1600, height: 1200)
-            let until = ContinuousClock.now + .seconds(60)
+            await timers.advanceAndDrain(Self.largeRaws.rest + .milliseconds(50))
             var gaps = 0
-            while slot.imageView.detailRect != whole, ContinuousClock.now < until {
+            let reached = await waitUntil(timeout: .seconds(60)) {
                 if slot.imageView.detailRect == nil { gaps += 1 }
-                try await Task.sleep(for: .milliseconds(2))
+                return slot.imageView.detailRect == whole
             }
-            #expect(slot.imageView.detailRect == whole && gaps == 0)
+            #expect(reached && gaps == 0)
             #expect(isGreen(slot.imageView.detailImage))
         }
 
@@ -674,34 +688,31 @@ extension ExplorerWindowlessTests {
             defer { folder.remove() }
             let url = try dng(folder, "a.dng")
             let gate = WholeGate()
-            let (pictures, window, steps, _) = viewer(rules: PictureWholeRules(), wholes: gate)
+            let (pictures, window, steps, _, timers) = viewer(rules: PictureWholeRules(), wholes: gate)
             defer { withExtendedLifetime(window) {} }
             let slot = try await show(url, in: pictures)
-            try await zoomedIn(slot)
+            await zoomedIn(slot, timers)
             #expect(await waitUntil(timeout: .seconds(60)) { steps.count(url.path, .whole) == 1 })
             let whole = CGRect(x: 0, y: 0, width: 1600, height: 1200)
             let middle = slot.imageView.place.middle
             var moves = 0
-            var lastMove = ContinuousClock.now
-            // Moved again before the view rests (`ViewerImageView.settleDelay`); whether the whole is on the screen is
-            // looked at only where the view didn't rest between two moves (a busy Mac may hold one back that long).
-            func move() async throws {
-                let rested = ContinuousClock.now - lastMove >= .seconds(ViewerImageView.settleDelay)
-                if moves > 0, !rested { #expect(slot.imageView.detailRect != whole) }
+            // Moved again before the view rests (`ViewerImageView.settleDelay`): the whole stays off the screen on
+            // every move frame until the virtual clock advances past settleDelay without another move.
+            func move() async {
+                if moves > 0 { #expect(slot.imageView.detailRect != whole) }
                 moves += 1
                 let nudge = moves.isMultiple(of: 2) ? 0.001 : -0.001
                 slot.imageView.move(middle: CGPoint(x: middle.x + nudge, y: middle.y))
-                lastMove = .now
-                try await Task.sleep(for: .seconds(ViewerImageView.settleDelay / 4))
+                await timers.advanceAndDrain(ViewerImageView.settleDelay / 4)
             }
-            try await move()
+            await move()
             gate.open()
-            let until = ContinuousClock.now + .seconds(60)
-            while !isWhole(slot, 1600, 1200), ContinuousClock.now < until { try await move() }
-            #expect(isWhole(slot, 1600, 1200))
-            for _ in 0..<8 { try await move() }
+            #expect(await waitUntil(timeout: .seconds(60)) { isWhole(slot, 1600, 1200) })
+            #expect(slot.imageView.detailRect != whole)
+            for _ in 0..<8 { await move() }
             // At rest: drawn.
-            #expect(await waitUntil { slot.imageView.detailRect == whole })
+            await timers.advanceAndDrain(ViewerImageView.settleDelay * 2)
+            #expect(slot.imageView.detailRect == whole)
         }
 
         // A file renamed with its whole shown keeps it, drawn, and nothing is made again.
@@ -709,17 +720,17 @@ extension ExplorerWindowlessTests {
             let folder = try TemporaryDirectory()
             defer { folder.remove() }
             let url = try dng(folder, "a.dng")
-            let (pictures, window, steps, loader) = viewer(rules: PictureWholeRules())
+            let (pictures, window, steps, loader, timers) = viewer(rules: PictureWholeRules())
             defer { withExtendedLifetime(window) {} }
             let slot = try await show(url, in: pictures)
-            try await zoomedIn(slot)
+            await zoomedIn(slot, timers)
             #expect(
                 await waitUntil(timeout: .seconds(60)) { slot.imageView.detailRect != nil && isWhole(slot, 1600, 1200) }
             )
             let renamed = folder.url.appending(path: "b.dng")
             try FileManager.default.moveItem(at: url, to: renamed)
             slot.moved(to: renamed.path)
-            try await Task.sleep(for: .seconds(ViewerImageView.settleDelay * 3))
+            await timers.advanceAndDrain(ViewerImageView.settleDelay * 3)
             #expect(await waitUntil { loader.workCount == 0 })
             #expect(slot.path == renamed.path && isWhole(slot, 1600, 1200))
             #expect(slot.imageView.detailRect == CGRect(x: 0, y: 0, width: 1600, height: 1200))
@@ -731,10 +742,10 @@ extension ExplorerWindowlessTests {
             let folder = try TemporaryDirectory()
             defer { folder.remove() }
             let url = try dng(folder, "a.dng")
-            let (pictures, window, steps, _) = viewer(rules: PictureWholeRules())
+            let (pictures, window, steps, _, timers) = viewer(rules: PictureWholeRules())
             defer { withExtendedLifetime(window) {} }
             let slot = try await show(url, in: pictures)
-            try await zoomedIn(slot)
+            await zoomedIn(slot, timers)
             #expect(await waitUntil(timeout: .seconds(60)) { isWhole(slot, 1600, 1200) })
             try TestPictures.writeDNG(
                 width: 1600, height: 1200, raw: .blue, embedded: .red, embeddedWidth: 160, to: url)
@@ -755,10 +766,10 @@ extension ExplorerWindowlessTests {
             let folder = try TemporaryDirectory()
             defer { folder.remove() }
             let (a, b) = (try dng(folder, "a.dng"), try dng(folder, "b.dng"))
-            let (pictures, window, _, loader) = viewer(rules: PictureWholeRules())
+            let (pictures, window, _, loader, timers) = viewer(rules: PictureWholeRules())
             defer { withExtendedLifetime(window) {} }
             let slot = try await show(a, in: pictures)
-            try await zoomedIn(slot)
+            await zoomedIn(slot, timers)
             #expect(await waitUntil(timeout: .seconds(60)) { isWhole(slot, 1600, 1200) })
             pictures.showSeveral(pictureEntries([a.path, b.path]), lead: a.path, more: 0)
             pictures.stage.layoutSubtreeIfNeeded()
@@ -766,7 +777,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { loader.partsShown < 1600 * 1200 * 4 && loader.partsHeld == 0 })
             pictures.endSeveral()
             pictures.stage.layoutSubtreeIfNeeded()
-            try await zoomedIn(slot)
+            await zoomedIn(slot, timers)
             #expect(await waitUntil(timeout: .seconds(60)) { isWhole(slot, 1600, 1200) })
         }
 
@@ -778,9 +789,9 @@ extension ExplorerWindowlessTests {
             defer { folder.remove() }
             let (x, y) = (folder.url.appending(path: "x.jpg"), folder.url.appending(path: "y.jpg"))
             for url in [x, y] { try TestPictures.writeJPEG(width: 1600, height: 1200, color: .green, to: url) }
-            let (first, window, steps, loader) = viewer(rules: PictureWholeRules())
+            let (first, window, steps, loader, timers) = viewer(rules: PictureWholeRules())
             defer { withExtendedLifetime(window) {} }
-            let (second, secondWindow) = viewer(on: loader)
+            let (second, secondWindow) = viewer(on: loader, timers: timers)
             defer { withExtendedLifetime(secondWindow) {} }
             _ = try await show(x, in: first)
             first.showSeveral(pictureEntries([x.path, y.path]), lead: x.path, more: 0)
@@ -791,9 +802,9 @@ extension ExplorerWindowlessTests {
                     severalSlot.drawn != nil && severalSlot.drawn?.image === severalSlot.versions.rendered?.image
                 })
             let two = try await show(x, in: second)
-            try await zoomedIn(two)
+            await zoomedIn(two, timers)
             #expect(await waitUntil(timeout: .seconds(60)) { isWhole(two, 1600, 1200) })
-            try await Task.sleep(for: .milliseconds(500))
+            await timers.advanceAndDrain(.milliseconds(500))
             #expect(await waitUntil { loader.workCount == 0 })
             #expect(steps.count(x.path, .whole) == 1 && isWhole(two, 1600, 1200))
             // Neither picture of the first viewer holds a whole.
@@ -806,17 +817,17 @@ extension ExplorerWindowlessTests {
             let folder = try TemporaryDirectory()
             defer { folder.remove() }
             let (a, b) = (try dng(folder, "a.dng"), try dng(folder, "b.dng"))
-            let (pictures, window, steps, loader) = viewer(rules: PictureWholeRules())
+            let (pictures, window, steps, loader, timers) = viewer(rules: PictureWholeRules())
             defer { withExtendedLifetime(window) {} }
             let slot = try await show(a, in: pictures)
-            try await zoomedIn(slot)
+            await zoomedIn(slot, timers)
             #expect(await waitUntil(timeout: .seconds(60)) { isWhole(slot, 1600, 1200) })
             let made = steps.count(a.path, .whole) + steps.count(a.path, .render)
             pictures.showSeveral(pictureEntries([a.path, b.path]), lead: a.path, more: 0)
             pictures.stage.layoutSubtreeIfNeeded()
             pictures.endSeveral()
             pictures.show(b.path, modified: nil, fit: .none, scale: slot.imageView.scale)
-            try await Task.sleep(for: .milliseconds(500))
+            await timers.advanceAndDrain(.milliseconds(500))
             #expect(await waitUntil(timeout: .seconds(60)) { loader.workCount == 0 })
             #expect(steps.count(a.path, .whole) + steps.count(a.path, .render) == made)
         }
@@ -833,10 +844,10 @@ extension ExplorerWindowlessTests {
             try data.prefix(data.count / 2).write(to: cut)
             let noise = folder.url.appending(path: "noise.jpg")
             try Data((0..<20_000).map { UInt8(truncatingIfNeeded: ($0 &* 2_654_435_761) >> 7) }).write(to: noise)
-            let (pictures, window, _, loader) = viewer()
+            let (pictures, window, _, loader, timers) = viewer()
             defer { withExtendedLifetime(window) {} }
             let slot = try await show(cut, in: pictures)
-            try await zoomedIn(slot)
+            await zoomedIn(slot, timers)
             #expect(
                 await waitUntil(timeout: .seconds(60)) {
                     loader.workCount == 0 && !loader.wholeComing(of: cut.path, adjustments: .none)

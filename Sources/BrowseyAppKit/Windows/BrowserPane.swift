@@ -208,6 +208,10 @@ final class BrowserPane {
     private var folderChanges = FolderChangeGate(maxChangedPaths: FolderWatches.maxChangedPaths)
     /// The changes waiting to be read.
     var pendingChange: FolderChangeGate.Pending? { folderChanges.pending }
+    /// Whether a folder load or queued folder-change read is in flight, for deterministic tests.
+    var hasPendingFolderChangeRead: Bool {
+        isNavigating || folderChanges.pending != nil || folderChanges.drain != .idle
+    }
     /// A change from outside is being taken in: Get Info's item stays.
     private(set) var isTakingInOutsideChange = false
     /// The folder visits the Go To box counts, of this pane's folders: each pane decides on the folders it opens, so

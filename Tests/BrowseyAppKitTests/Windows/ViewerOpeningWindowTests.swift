@@ -132,13 +132,15 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
             let tab = try await opened(harness)
+            let timers = ManualTimers()
+            tab.viewerTimers = timers
             tab.holdsViewerOpening = true
             let pane = tab.activePane
             pane.content.select(paths: [real(harness, "p1.jpg")])
             #expect(tab.viewFile())
             tab.perform(.viewAsList)
             #expect(pane.viewerOpening == nil, "taken back at once")
-            try await Task.sleep(for: MainWindowController.viewerOpeningLimit + .milliseconds(200))
+            await timers.advanceAndDrain(MainWindowController.viewerOpeningLimit + .milliseconds(200))
             #expect(pane.viewer == nil && pane.viewerOpening == nil)
             #expect(tab.shownViewMode != .viewer && tab.shownViewMode != .icons)
         }
@@ -165,6 +167,8 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
             let tab = try await opened(harness)
+            let timers = ManualTimers()
+            tab.viewerTimers = timers
             tab.holdsViewerOpening = true
             let pane = tab.activePane
             let path = real(harness, "p2.jpg")
@@ -177,10 +181,11 @@ extension ExplorerWindowlessTests {
             #expect(tab.escapeViewerOpening(escape))
             #expect(pane.viewerOpening == nil)
             #expect(PictureLoader.shared.listenerCount(of: path) == 0)
-            try await Task.sleep(for: MainWindowController.viewerOpeningLimit + .milliseconds(200))
+            await timers.advanceAndDrain(MainWindowController.viewerOpeningLimit + .milliseconds(200))
             #expect(pane.viewer == nil && tab.shownViewMode == .icons)
             #expect(!tab.escapeViewerOpening(escape), "nothing left to take back")
             #expect(tab.viewFile())
+            await timers.advanceAndDrain(MainWindowController.viewerOpeningLimit + .milliseconds(50))
             #expect(await waitUntil { pane.viewer != nil })
         }
 

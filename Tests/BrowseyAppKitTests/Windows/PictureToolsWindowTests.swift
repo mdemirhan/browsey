@@ -410,7 +410,7 @@ extension ExplorerWindowlessTests {
             let made = viewer.pictures.areaCopiesMade
             #expect(viewer.performEdit(.editCopy) && viewer.performEdit(.editCopy) && viewer.performEdit(.editCopy))
             #expect(await waitUntil { !viewer.pictures.isCopyingArea && copied.count == 2 })
-            try await Task.sleep(for: .milliseconds(200))
+            await drainMainQueue()
             #expect(viewer.pictures.areaCopiesMade == made + 1 && copied == [.copied(drawn.size), .copied(drawn.size)])
             // Something else copied while a copy is made: that copy doesn't take its place.
             #expect(viewer.performEdit(.editCopy))
@@ -697,14 +697,17 @@ extension ExplorerWindowlessTests {
                     width: 3000, height: 2000, color: .blue, to: harness.folder.appending("p.jpg"))
             }
             let viewer = try open(real(harness, "p.jpg"), in: tab)
+            let timers = ManualTimers()
+            viewer.setTimers(timers, now: { timers.now })
             let image = viewer.imageView
             #expect(await waitUntil { viewer.pictures.main.drawn != nil })
             try #require(tab.window).layoutIfNeeded()
             #expect(viewer.zoom(.zoomOut) && image.fit == .none && !image.isLargerThanPane)
-            try await Task.sleep(for: .seconds(ViewerImageView.settleDelay * 3))
+            await timers.advanceAndDrain(ViewerImageView.settleDelay * 3)
             #expect(tab.activePane.viewerLastPlace == nil, "\(String(describing: tab.activePane.viewerLastPlace))")
             #expect(viewer.zoom(to: 2))
-            #expect(await waitUntil { tab.activePane.viewerLastPlace != nil })
+            await timers.advanceAndDrain(ViewerImageView.settleDelay * 2)
+            #expect(tab.activePane.viewerLastPlace != nil)
         }
 
         // The mouse held on a fitted picture shows 100% at the point pressed, following the pointer, and fits again
@@ -717,6 +720,8 @@ extension ExplorerWindowlessTests {
                     width: 3000, height: 2000, color: .blue, to: harness.folder.appending("p.jpg"))
             }
             let viewer = try open(real(harness, "p.jpg"), in: tab)
+            let timers = ManualTimers()
+            viewer.setTimers(timers, now: { timers.now })
             let image = viewer.imageView
             #expect(await waitUntil { viewer.pictures.main.drawn != nil })
             let window = try #require(tab.window)
@@ -732,7 +737,8 @@ extension ExplorerWindowlessTests {
             }
             let left = NSPoint(x: fitted.minX + fitted.width * 0.25, y: fitted.midY)
             canvas.mouseDown(with: try mouse(.leftMouseDown, left))
-            #expect(await waitUntil { image.isHeld })
+            await timers.advanceAndDrain(ViewerImageView.holdDelay + 0.05)
+            #expect(image.isHeld)
             #expect(image.isActualSize)
             #expect(image.place.middle.x < 0.5)
             // The pointer moving to the right shows the right of the picture.
@@ -748,7 +754,7 @@ extension ExplorerWindowlessTests {
             canvas.mouseDown(with: try mouse(.leftMouseDown, left, count: 2))
             canvas.mouseUp(with: try mouse(.leftMouseUp, left, count: 2))
             #expect(image.isActualSize && !image.isHeld)
-            try await Task.sleep(for: .milliseconds(400))
+            await timers.advanceAndDrain(.milliseconds(400))
             #expect(image.isActualSize && !image.isHeld)
         }
 
@@ -784,6 +790,8 @@ extension ExplorerWindowlessTests {
             }
             let (a, b) = (real(harness, "a.jpg"), real(harness, "b.jpg"))
             let viewer = try open(a, in: tab)
+            let timers = ManualTimers()
+            viewer.setTimers(timers, now: { timers.now })
             let slot = viewer.pictures.main
             #expect(await waitUntil { slot.drawn != nil && viewer.file != nil })
             #expect(isRed(shownColor(slot)))
@@ -791,7 +799,8 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { viewer.path == b && slot.drawn != nil && viewer.file?.path == b })
             // A file as it was is not made again: the picture drawn stays.
             let drawn = slot.drawn?.image
-            try await Task.sleep(for: .milliseconds(300))
+            await timers.advanceAndDrain(.milliseconds(300))
+            #expect(await waitUntil { PictureLoader.shared.workCount == 0 })
             #expect(slot.drawn?.image === drawn)
             // Saved by another app meanwhile.
             try TestPictures.writeJPEG(width: 300, height: 200, color: .green, to: URL(fileURLWithPath: a))
@@ -987,12 +996,14 @@ extension ExplorerWindowlessTests {
                     width: 12_000, height: 600, color: .green, to: harness.folder.appending("c.jpg"))
             }
             let viewer = try open(real(harness, "a.gif"), in: tab)
+            let timers = ManualTimers()
+            viewer.setTimers(timers, now: { timers.now })
             let slot = viewer.pictures.main
             try #require(tab.window).layoutIfNeeded()
             func zoomedAndRested(_ name: String) async throws {
                 #expect(await waitUntil { viewer.path == real(harness, name) && slot.drawn != nil })
                 for _ in 0..<10 { slot.imageView.zoomInStep() }
-                try await Task.sleep(for: .seconds(ViewerImageView.settleDelay * 4))
+                await timers.advanceAndDrain(ViewerImageView.settleDelay * 4)
             }
             try await zoomedAndRested("a.gif")
             #expect(slot.header?.frames == 2)
@@ -1102,7 +1113,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { viewer.pictures.main.drawn != nil })
             #expect(!tab.canPerform(.trashSelection))
             tab.perform(.trashSelection)
-            try await Task.sleep(for: .milliseconds(300))
+            await drainMainQueue()
             #expect(viewer.path == a && FileManager.default.fileExists(atPath: a))
         }
 

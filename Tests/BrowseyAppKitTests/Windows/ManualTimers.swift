@@ -81,14 +81,17 @@ final class ManualTimers: TimerScheduling {
         advance(Double(parts.seconds) + Double(parts.attoseconds) * 1e-18)
     }
 
-    /// Advances by `seconds` and drains the main queue so resumed async tasks run to their next suspension point.
+    /// Drains pending main-actor tasks so newly spawned `Task { await timers.sleep(...) }` jobs register their timers,
+    /// advances the virtual clock by `seconds`, and drains again so resumed tasks run to their next suspension point.
     func advanceAndDrain(_ seconds: TimeInterval) async {
+        await drainMainQueue()
         advance(seconds)
         await drainMainQueue()
     }
 
-    /// Advances by `duration` and drains the main queue so resumed async tasks run to their next suspension point.
+    /// Drains pending main-actor tasks, advances the virtual clock by `duration`, and drains again.
     func advanceAndDrain(_ duration: Duration) async {
+        await drainMainQueue()
         advance(duration)
         await drainMainQueue()
     }

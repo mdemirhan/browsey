@@ -116,6 +116,8 @@ final class ViewerImageView: NSScrollView {
     static let step: CGFloat = 1.25
     /// How long the scale and the place rest before the part shown is made at its own pixels.
     static let settleDelay: TimeInterval = 0.15
+    /// How long the mouse is held, without moving, before the picture shows zoomed: past a click's length.
+    static let holdDelay: TimeInterval = 0.3
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -1011,8 +1013,6 @@ private final class PictureCanvas: NSView {
         case ended
     }
 
-    /// How long the mouse is held, without moving, before the picture shows zoomed: past a click's length.
-    static let holdDelay: TimeInterval = 0.3
     var timers: any TimerScheduling = TaskTimerScheduler()
     private var holdWork: TimerToken?
     private var holding = false
@@ -1187,7 +1187,7 @@ private final class PictureCanvas: NSView {
         // Held past a click's length without moving, on a picture fitted: zoomed there while held.
         guard canHold() else { return }
         let at = event.locationInWindow
-        holdWork = timers.schedule(after: Self.holdDelay) { [weak self] in
+        holdWork = timers.schedule(after: ViewerImageView.holdDelay) { [weak self] in
             guard let self, self.pressedAt != nil, !self.dragged else { return }
             self.holdWork = nil
             self.holding = true

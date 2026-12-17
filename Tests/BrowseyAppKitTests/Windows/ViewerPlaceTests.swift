@@ -499,6 +499,8 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
             let tab = try await tabWithFiles(harness)
+            let timers = ManualTimers()
+            tab.viewerTimers = timers
             tab.panes[0].content.select(paths: [real(harness, "a.swift")])
             let viewer = try #require(try await openInOtherPane(real(harness, "a.swift"), in: tab).viewer)
             #expect(await waitUntil { viewer.isText })
@@ -513,7 +515,7 @@ extension ExplorerWindowlessTests {
             // edited file stays on screen.
             readAgain(tab.panes[0], in: tab)
             #expect(await waitUntil { tab.panes[0].content.listedEntry(at: real(harness) + "/a.swift") == nil })
-            try await Task.sleep(for: .seconds(InfoMetrics.fetchDelay + 0.3))
+            await timers.advanceAndDrain(InfoMetrics.fetchDelay + 0.3)
             #expect(viewer.path == moved && viewer.isDirty)
             #expect(await viewer.saveAndWait())
             #expect(try String(contentsOfFile: moved, encoding: .utf8) == "// top\nlet a = 1\n")

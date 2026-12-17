@@ -335,8 +335,9 @@ extension ExplorerWindowlessTests {
             // The folder read again for the change on disk the write made, as the watcher would.
             tab.activePane.reload(
                 changedPaths: pictures + (sidecars ? ["01.xmp", "02.xmp", "03.xmp"].map { real(harness, $0) } : []))
-            // A picture made again would be drawn anew in a few milliseconds: each is still the one drawn before.
-            try await Task.sleep(for: .milliseconds(800))
+            #expect(
+                await waitUntil { !tab.activePane.hasPendingFolderChangeRead && PictureLoader.shared.workCount == 0 })
+            await drainMainQueue()
             #expect(zip(slots, drawn).allSatisfy { $0.drawn?.image === $1 }, "none made again")
             await harness.close()
         }
@@ -352,8 +353,9 @@ extension ExplorerWindowlessTests {
             let drawn = slots.map { $0.drawn?.image }
             // Read again for a change on disk naming them, the folder as it was (an echo of a write's own).
             tab.activePane.reload(changedPaths: pictures)
-            // A picture read again would be made and drawn anew in a few milliseconds.
-            try await Task.sleep(for: .milliseconds(800))
+            #expect(
+                await waitUntil { !tab.activePane.hasPendingFolderChangeRead && PictureLoader.shared.workCount == 0 })
+            await drainMainQueue()
             #expect(zip(slots, drawn).allSatisfy { $0.drawn?.image === $1 }, "none read again")
             #expect(slots.allSatisfy { $0.versions.headerTried && $0.header != nil }, "their shapes and stars kept")
         }
@@ -901,6 +903,8 @@ extension ExplorerWindowlessTests {
             defer { Task { await harness.close() } }
             let (tab, pictures) = try await folder(harness, count: 11, width: 600, height: 400)
             let viewer = try await show(pictures, leading: pictures[0], in: tab)
+            let timers = ManualTimers()
+            viewer.setTimers(timers, now: { timers.now })
             let slots = viewer.pictures.severalPictures
             try #require(slots.count == 11)
             let counter = ScoringCounter()
@@ -918,12 +922,13 @@ extension ExplorerWindowlessTests {
                 }
             }
             try press("q", 12, in: tab)
+            await timers.advanceAndDrain(PictureSlot.scoringRest + .milliseconds(50))
             #expect(await waitUntil { slots.allSatisfy { $0.scores != nil } })
             #expect(await counter.most <= 4)
             #expect(await counter.total == 11)
             #expect(slots.allSatisfy { $0.panel.scores.isLine && !$0.panel.scores.isHidden })
             #expect(slots.allSatisfy { $0.panel.scores.frame.width > 0 })
-            try await Task.sleep(for: .milliseconds(300))
+            await timers.advanceAndDrain(.milliseconds(300))
             #expect(await counter.hidden == 0 && hidden.scores == nil)
             // Turned off: every line goes.
             try press("q", 12, in: tab)

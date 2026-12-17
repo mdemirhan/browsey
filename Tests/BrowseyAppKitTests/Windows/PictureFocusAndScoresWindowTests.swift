@@ -63,8 +63,8 @@ extension ExplorerWindowlessTests {
             #expect(!viewer.settings.pictureTools.focusPoint && viewer.pictures.focusNote == nil)
             try press(arrow(NSLeftArrowFunctionKey), 123, in: tab)
             #expect(await waitUntil { viewer.path == real(harness, "2.jpg") && slot.drawn != nil })
-            try await Task.sleep(for: .milliseconds(200))
-            #expect(slot.panel.marks.focus.isEmpty)
+            await drainMainQueue()
+            #expect(slot.panel.marks.focus.isEmpty && slot.focusAreas == nil)
         }
 
         // ⇧A zooms to where the camera focused, as ⇧Z zooms to a face: at the zoom last chosen in the pane, 100% at
@@ -93,7 +93,7 @@ extension ExplorerWindowlessTests {
             // Zoomed in already, at that zoom.
             #expect(viewer.zoom(to: 3))
             try press("A", 0, .shift, in: tab)
-            try await Task.sleep(for: .milliseconds(200))
+            await drainMainQueue()
             #expect(abs(image.scale - 3) < 0.001)
             // No focus point recorded: a notification says so, and the picture stays as it opened, at the zoom the one
             // before had.
@@ -184,8 +184,10 @@ extension ExplorerWindowlessTests {
                     width: 1600, height: 1200, color: .grey, blackColumns: 400, to: harness.folder.appending("1.jpg"))
             }
             let viewer = try open(real(harness, "1.jpg"), in: tab)
+            let timers = ManualTimers()
+            viewer.setTimers(timers, now: { timers.now })
             let slot = viewer.pictures.main
-            #expect(await waitUntil { slot.drawn != nil })
+            #expect(await waitUntil { slot.drawn != nil && slot.isReadNow })
             #expect(viewer.pictureCommandApplies(.viewerScores) && slot.panel.scores.isHidden)
             let calls = ScorerCalls()
             slot.scorer = { url, _, image, _ in
@@ -196,6 +198,7 @@ extension ExplorerWindowlessTests {
             try press("q", 12, in: tab)
             #expect(viewer.settings.pictureTools.scores)
             #expect(!slot.panel.scores.isHidden && slot.panel.scores.scores == nil)
+            await timers.advanceAndDrain(PictureSlot.scoringRest + .milliseconds(50))
             #expect(await waitUntil { slot.scores != nil })
             let scores = try #require(slot.scores)
             #expect(scores.faces.isEmpty && scores.sharpness == 64 && slot.panel.scores.scores == scores)
@@ -204,7 +207,7 @@ extension ExplorerWindowlessTests {
             #expect(slot.panel.scores.isHidden && slot.panel.marks.faces.isEmpty)
             try press("q", 12, in: tab)
             #expect(!slot.panel.scores.isHidden && slot.panel.scores.scores == scores)
-            try await Task.sleep(for: .milliseconds(300))
+            await timers.advanceAndDrain(.milliseconds(300))
             #expect(await calls.names == ["1.jpg"])
             // The faces Scores found are boxed over the picture, an eye closed or not.
             let face = ScoredFace(box: CGRect(x: 0.4, y: 0.3, width: 0.1, height: 0.12), quality: 66, eyesClosed: true)
@@ -224,22 +227,29 @@ extension ExplorerWindowlessTests {
                 }
             }
             let viewer = try open(real(harness, "1.jpg"), in: tab)
+            let timers = ManualTimers()
+            viewer.setTimers(timers, now: { timers.now })
             let slot = viewer.pictures.main
-            #expect(await waitUntil { slot.drawn != nil })
+            #expect(await waitUntil { slot.drawn != nil && slot.isReadNow })
             let calls = ScorerCalls()
             slot.scorer = { url, _, _, _ in
                 await calls.add(url.lastPathComponent)
                 return PictureScores(sharpness: 70, quality: 60, faces: [])
             }
             try press("q", 12, in: tab)
+            await timers.advanceAndDrain(PictureSlot.scoringRest + .milliseconds(50))
             #expect(await waitUntil { slot.scores != nil })
             for _ in 0..<3 { try press(arrow(NSRightArrowFunctionKey), 124, in: tab) }
-            #expect(await waitUntil { viewer.path == real(harness, "4.jpg") && slot.scores != nil })
-            try await Task.sleep(for: .milliseconds(400))
+            #expect(await waitUntil { viewer.path == real(harness, "4.jpg") && slot.drawn != nil && slot.isReadNow })
+            await timers.advanceAndDrain(PictureSlot.scoringRest + .milliseconds(50))
+            #expect(await waitUntil { slot.scores != nil })
+            await timers.advanceAndDrain(.milliseconds(400))
             #expect(await calls.names == ["1.jpg", "4.jpg"])
             // Stepped back to one scored before: scored again, as it is shown again.
             try press(arrow(NSLeftArrowFunctionKey), 123, in: tab)
-            #expect(await waitUntil { viewer.path == real(harness, "3.jpg") && slot.scores != nil })
+            #expect(await waitUntil { viewer.path == real(harness, "3.jpg") && slot.drawn != nil && slot.isReadNow })
+            await timers.advanceAndDrain(PictureSlot.scoringRest + .milliseconds(50))
+            #expect(await waitUntil { slot.scores != nil })
             #expect(await calls.names == ["1.jpg", "4.jpg", "3.jpg"])
         }
 
@@ -286,8 +296,10 @@ extension ExplorerWindowlessTests {
                     width: 1200, height: 800, color: .blue, to: harness.folder.appending("1.jpg"))
             }
             let viewer = try open(real(harness, "1.jpg"), in: tab)
+            let timers = ManualTimers()
+            viewer.setTimers(timers, now: { timers.now })
             let slot = viewer.pictures.main
-            #expect(await waitUntil { slot.drawn != nil })
+            #expect(await waitUntil { slot.drawn != nil && slot.isReadNow })
             let calls = ScorerCalls()
             slot.scorer = { url, _, _, _ in
                 await calls.add(url.lastPathComponent)
@@ -297,20 +309,21 @@ extension ExplorerWindowlessTests {
             // Turned on as its menu item does: a hidden picture has no keyboard for the key.
             #expect(viewer.runPictureCommand(.viewerScores))
             #expect(viewer.settings.pictureTools.scores)
-            try await Task.sleep(for: .milliseconds(400))
+            await timers.advanceAndDrain(.milliseconds(400))
             #expect(await calls.names.isEmpty && slot.scores == nil)
             // Hidden during the rest: dropped, and begun again once shown.
             slot.panel.isHidden = false
-            try await Task.sleep(for: .milliseconds(20))
+            await timers.advanceAndDrain(.milliseconds(20))
             slot.panel.isHidden = true
-            try await Task.sleep(for: .milliseconds(400))
+            await timers.advanceAndDrain(.milliseconds(400))
             #expect(await calls.names.isEmpty && slot.scores == nil)
             // Shown again, as a view it is in shows again too (a pane's cell laid out at last): its tools run.
             slot.panel.superview?.isHidden = true
             slot.panel.isHidden = false
-            try await Task.sleep(for: .milliseconds(300))
+            await timers.advanceAndDrain(.milliseconds(300))
             #expect(await calls.names.isEmpty && slot.scores == nil)
             slot.panel.superview?.isHidden = false
+            await timers.advanceAndDrain(PictureSlot.scoringRest + .milliseconds(50))
             #expect(await waitUntil { slot.scores != nil })
             #expect(await calls.names == ["1.jpg"])
         }
@@ -327,8 +340,10 @@ extension ExplorerWindowlessTests {
                 }
             }
             let viewer = try open(real(harness, "1.jpg"), in: tab)
+            let timers = ManualTimers()
+            viewer.setTimers(timers, now: { timers.now })
             let pictures = viewer.pictures
-            #expect(await waitUntil { pictures.main.drawn != nil })
+            #expect(await waitUntil { pictures.main.drawn != nil && pictures.main.isReadNow })
             let calls = ScorerCalls()
             for slot in [pictures.main, pictures.candidate] {
                 slot.scorer = { url, _, _, _ in
@@ -338,8 +353,12 @@ extension ExplorerWindowlessTests {
                 }
             }
             try press("c", 8, in: tab)
-            #expect(await waitUntil { viewer.isComparing && pictures.candidate.drawn != nil })
+            #expect(
+                await waitUntil {
+                    viewer.isComparing && pictures.candidate.drawn != nil && pictures.candidate.isReadNow
+                })
             try press("q", 12, in: tab)
+            await timers.advanceAndDrain(PictureSlot.scoringRest + .milliseconds(50))
             #expect(await waitUntil { pictures.main.scores != nil && pictures.candidate.scores != nil })
             #expect(await calls.names.sorted() == ["1.jpg", "2.jpg"])
             #expect(pictures.candidate.isSharper)
@@ -351,12 +370,17 @@ extension ExplorerWindowlessTests {
                 })
             #expect(pictures.main.scores?.sharpness == 80 && pictures.candidate.scores?.sharpness == 50)
             #expect(pictures.main.isSharper && !pictures.candidate.isSharper)
-            try await Task.sleep(for: .milliseconds(400))
+            await timers.advanceAndDrain(.milliseconds(400))
             #expect(await calls.names.sorted() == ["1.jpg", "2.jpg"])
             // Make Select: the candidate (1) becomes the select, keeping its scores; the next shot (3) is scored.
             try press("s", 1, in: tab)
             #expect(
-                await waitUntil { pictures.main.path == real(harness, "1.jpg") && pictures.candidate.scores != nil })
+                await waitUntil {
+                    pictures.main.path == real(harness, "1.jpg") && pictures.candidate.drawn != nil
+                        && pictures.candidate.isReadNow
+                })
+            await timers.advanceAndDrain(PictureSlot.scoringRest + .milliseconds(50))
+            #expect(await waitUntil { pictures.candidate.scores != nil })
             #expect(pictures.main.scores?.sharpness == 50)
             #expect(await calls.names.sorted() == ["1.jpg", "2.jpg", "3.jpg"])
         }
@@ -399,26 +423,52 @@ extension ExplorerWindowlessTests {
                     width: 1200, height: 800, color: .blue, to: harness.folder.appending("1.jpg"))
             }
             let viewer = try open(real(harness, "1.jpg"), in: tab)
+            let timers = ManualTimers()
+            viewer.setTimers(timers, now: { timers.now })
             let slot = viewer.pictures.main
-            #expect(await waitUntil { slot.drawn != nil })
+            #expect(await waitUntil { slot.drawn != nil && slot.isReadNow })
             let calls = ScorerCalls()
+            let firstCallHold = ScorerGate()
             slot.scorer = { url, _, _, _ in
                 await calls.add(url.lastPathComponent)
-                try? await Task.sleep(for: .milliseconds(200))
+                if url.lastPathComponent == "1.jpg" { await firstCallHold.wait() }
                 return PictureScores(sharpness: 70, quality: 60, faces: [])
             }
             try press("q", 12, in: tab)
             try press("a", 0, in: tab)
             // The rest passed and the scorer at work.
-            try await Task.sleep(for: .milliseconds(250))
+            await timers.advanceAndDrain(PictureSlot.scoringRest + .milliseconds(50))
+            #expect(await waitUntil { firstCallHold.entered })
             #expect(await calls.names == ["1.jpg"] && slot.scores == nil)
             let renamed = real(harness, "1.jpg").replacingOccurrences(of: "1.jpg", with: "one.jpg")
             try FileManager.default.moveItem(atPath: real(harness, "1.jpg"), toPath: renamed)
             slot.moved(to: renamed)
+            firstCallHold.release()
+            await timers.advanceAndDrain(PictureSlot.scoringRest + .milliseconds(50))
             #expect(await waitUntil { slot.scores != nil && !slot.panel.scores.isHidden })
             #expect(await calls.names == ["1.jpg", "one.jpg"])
             #expect(slot.panel.scores.scores?.sharpness == 70)
         }
+    }
+}
+
+/// Holds a test scorer call in flight until released so rename-during-scoring needs no wall-clock sleep.
+@MainActor
+private final class ScorerGate {
+    private(set) var entered = false
+    private var open = false
+    private var waiter: CheckedContinuation<Void, Never>?
+
+    func wait() async {
+        entered = true
+        guard !open else { return }
+        await withCheckedContinuation { waiter = $0 }
+    }
+
+    func release() {
+        open = true
+        waiter?.resume()
+        waiter = nil
     }
 }
 

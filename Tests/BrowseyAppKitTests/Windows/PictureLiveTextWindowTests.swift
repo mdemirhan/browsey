@@ -66,11 +66,13 @@ extension ExplorerWindowlessTests {
                     width: 1200, height: 800, color: .blue, to: harness.folder.appending("2.jpg"))
             }
             let viewer = try open(real(harness, "1.jpg"), in: tab)
+            let timers = ManualTimers()
+            viewer.setTimers(timers, now: { timers.now })
             let slot = viewer.pictures.main
             #expect(await waitUntil { slot.drawn != nil })
             let calls = countingReader(slot)
             // Off at first: nothing is looked for, nothing shows.
-            try await Task.sleep(for: .milliseconds(400))
+            await timers.advanceAndDrain(.milliseconds(400))
             #expect(calls.turns.isEmpty && slot.panel.text.isHidden)
             #expect(viewer.pictureCommandApplies(.viewerLiveText))
             #expect(tab.viewerSelectAll(in: tab.activePane) == .pictureArea(choosesTool: true))
@@ -79,6 +81,7 @@ extension ExplorerWindowlessTests {
             #expect(tab.viewerSelectAll(in: tab.activePane) == ViewerSelectAll.nothing)
             #expect(tab.menuState.disabledCommands.contains(.editSelectAll))
             #expect(viewer.settings.pictureTools.pointer == .liveText)
+            await timers.advanceAndDrain(PictureSlot.scoringRest + .milliseconds(50))
             #expect(await waitUntil { slot.pictureText != nil })
             let text = try #require(slot.pictureText)
             #expect(text.contains("HARBOR STREET MARKET") && text.contains("OPEN EVERY SATURDAY"))
@@ -101,11 +104,13 @@ extension ExplorerWindowlessTests {
             #expect(slot.panel.text.isHidden && slot.pictureText == nil)
             #expect(tab.viewerSelectAll(in: tab.activePane) == .pictureArea(choosesTool: true))
             try press("t", 17, in: tab)
+            await timers.advanceAndDrain(PictureSlot.scoringRest + .milliseconds(50))
             #expect(await waitUntil { slot.pictureText != nil })
             #expect(calls.turns == [0])
             // A picture with no text: looked at once, and nothing shows.
             try press(arrow(NSRightArrowFunctionKey), 124, in: tab)
             #expect(await waitUntil { viewer.path == real(harness, "2.jpg") && slot.drawn != nil })
+            await timers.advanceAndDrain(PictureSlot.scoringRest + .milliseconds(50))
             #expect(await waitUntil { calls.turns.count == 2 && !slot.isReadingText })
             #expect(slot.pictureText == nil && slot.panel.text.isHidden)
             #expect(tab.viewerSelectAll(in: tab.activePane) == ViewerSelectAll.nothing)
@@ -123,13 +128,17 @@ extension ExplorerWindowlessTests {
                     lines: ["HARBOR STREET MARKET", "OPEN EVERY SATURDAY"], to: harness.folder.appending("1.jpg"))
             }
             let viewer = try open(real(harness, "1.jpg"), in: tab)
+            let timers = ManualTimers()
+            viewer.setTimers(timers, now: { timers.now })
             let slot = viewer.pictures.main
             #expect(await waitUntil { slot.drawn != nil })
             let calls = countingReader(slot)
             try press("t", 17, in: tab)
+            await timers.advanceAndDrain(PictureSlot.scoringRest + .milliseconds(50))
             #expect(await waitUntil { slot.pictureText != nil })
             try press("r", 15, in: tab)
             #expect(await waitUntil { slot.imageView.rotation.quarters == 1 })
+            await timers.advanceAndDrain(PictureSlot.scoringRest + .milliseconds(50))
             #expect(await waitUntil { calls.turns == [0, 1] && slot.pictureText != nil })
             // Upright, the first line runs along the top from the left; turned right it runs down the right side, once
             // VisionKit has placed it at its next layout.
@@ -142,7 +151,7 @@ extension ExplorerWindowlessTests {
             try press("R", 15, .shift, in: tab)
             #expect(await waitUntil { slot.imageView.rotation.quarters == 0 && slot.pictureText != nil })
             #expect(await waitUntil { slot.panel.text.takesPress(at: textPoint(slot, 0.2, 0.1)) })
-            try await Task.sleep(for: .milliseconds(300))
+            await timers.advanceAndDrain(.milliseconds(300))
             #expect(calls.turns == [0, 1])
         }
 
@@ -158,10 +167,13 @@ extension ExplorerWindowlessTests {
                 try TestPictures.writeTextJPEG(lines: ["NEXT MARKET"], to: harness.folder.appending("2.jpg"))
             }
             let viewer = try open(real(harness, "1.jpg"), in: tab)
+            let timers = ManualTimers()
+            viewer.setTimers(timers, now: { timers.now })
             let slot = viewer.pictures.main
             #expect(await waitUntil { slot.drawn != nil })
             let calls = countingReader(slot)
             try press("t", 17, in: tab)
+            await timers.advanceAndDrain(PictureSlot.scoringRest + .milliseconds(50))
             #expect(await waitUntil { slot.pictureText != nil })
             // Compare's candidate looks for none either.
             viewer.pictures.candidate.textReader = { _, quarters in
@@ -187,11 +199,13 @@ extension ExplorerWindowlessTests {
                 }
                 each.updateLiveText()
             }
-            try await Task.sleep(for: .milliseconds(300))
+            await timers.advanceAndDrain(.milliseconds(300))
             #expect(calls.turns == [0], "nothing is looked for in Compare or over several")
             // One picture again: its text shows again (its picture drawn anew, found again).
             tab.activePane.content.select(paths: [real(harness, "1.jpg")])
-            #expect(await waitUntil { !viewer.showsSeveral && viewer.path == real(harness, "1.jpg") })
+            #expect(
+                await waitUntil { !viewer.showsSeveral && viewer.path == real(harness, "1.jpg") && slot.drawn != nil })
+            await timers.advanceAndDrain(PictureSlot.scoringRest + .milliseconds(50))
             #expect(await waitUntil { slot.pictureText != nil && !slot.panel.text.isHidden })
             #expect(viewer.pictureCommandApplies(.viewerLiveText))
         }
@@ -634,11 +648,14 @@ extension ExplorerWindowlessTests {
                     lines: ["HARBOR STREET MARKET", "OPEN EVERY SATURDAY"], to: harness.folder.appending("1.jpg"))
             }
             let viewer = try open(real(harness, "1.jpg"), in: tab)
+            let timers = ManualTimers()
+            viewer.setTimers(timers, now: { timers.now })
             let slot = viewer.pictures.main
             let text = slot.panel.text
             #expect(await waitUntil { slot.drawn != nil })
             let calls = countingReader(slot)
             try press("t", 17, in: tab)
+            await timers.advanceAndDrain(PictureSlot.scoringRest + .milliseconds(50))
             #expect(await waitUntil { slot.pictureText != nil })
             let shown = try #require(text.analysis)
             text.selectLines([0])
@@ -646,7 +663,7 @@ extension ExplorerWindowlessTests {
             slot.readAgain()
             #expect(text.analysis === shown && !text.isHidden && text.hasSelection)
             #expect(await waitUntil { slot.isReadNow && slot.drawn?.image !== drawnBefore })
-            try await Task.sleep(for: .milliseconds(400))
+            await timers.advanceAndDrain(.milliseconds(400))
             // Read and drawn again: the same text, its selection too, not looked for anew.
             #expect(text.analysis === shown && text.hasSelection && calls.turns == [0])
             // Turned while it is read again: the text found upright doesn't lie across the picture turned.
@@ -658,7 +675,7 @@ extension ExplorerWindowlessTests {
             // Read again again before the first was drawn: what was found is kept through both.
             slot.readAgain()
             #expect(await waitUntil { slot.isReadNow && slot.drawn?.image !== drawnSecond })
-            try await Task.sleep(for: .milliseconds(400))
+            await timers.advanceAndDrain(.milliseconds(400))
             // Upright again: what was found upright shows again, not looked for anew.
             #expect(text.analysis === shown)
             #expect(calls.turns == [0])
@@ -800,6 +817,8 @@ extension ExplorerWindowlessTests {
                     width: 200, height: 150, colors: [.red, .blue], to: harness.folder.appending("a.gif"))
             }
             let viewer = try open(real(harness, "a.gif"), in: tab)
+            let timers = ManualTimers()
+            viewer.setTimers(timers, now: { timers.now })
             let slot = viewer.pictures.main
             #expect(await waitUntil { slot.drawn != nil })
             tab.updatePreferences { $0.textViewerSettings.pictureTools.pointer = .liveText }
@@ -808,7 +827,7 @@ extension ExplorerWindowlessTests {
             viewer.settings = settings
             #expect(slot.isAnimated && !slot.showsLiveText)
             #expect(!viewer.pictureCommandApplies(.viewerLiveText))
-            try await Task.sleep(for: .milliseconds(300))
+            await timers.advanceAndDrain(.milliseconds(300))
             #expect(!slot.isReadingText && text(slot).isHidden)
             #expect(viewer.liveTextBarIfMade?.isHidden != false)
         }
@@ -824,15 +843,19 @@ extension ExplorerWindowlessTests {
                 }
             }
             let viewer = try open(real(harness, "1.jpg"), in: tab)
+            let timers = ManualTimers()
+            viewer.setTimers(timers, now: { timers.now })
             let slot = viewer.pictures.main
             #expect(await waitUntil { slot.drawn != nil })
             let calls = countingReader(slot)
             try press("t", 17, in: tab)
+            await timers.advanceAndDrain(PictureSlot.scoringRest + .milliseconds(50))
             #expect(await waitUntil { slot.pictureText != nil })
             for _ in 0..<3 { try press(arrow(NSRightArrowFunctionKey), 124, in: tab) }
             #expect(await waitUntil { viewer.path == real(harness, "4.jpg") && slot.drawn != nil })
+            await timers.advanceAndDrain(PictureSlot.scoringRest + .milliseconds(50))
             #expect(await waitUntil { slot.pictureText?.contains("4") == true })
-            try await Task.sleep(for: .milliseconds(300))
+            await timers.advanceAndDrain(.milliseconds(300))
             #expect(calls.turns == [0, 0], "the pictures passed before the rest aren't looked at")
         }
 

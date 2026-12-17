@@ -148,6 +148,8 @@ final class PictureSlot {
     /// Focus peaking's marks: one made at a time, the latest asked for; those made of the picture drawn and of the
     /// part shown, by the picture each was made of.
     private let peakingWork = LatestWork()
+    /// Whether focus peaking is currently being computed off the main thread, for deterministic tests.
+    var isUpdatingPeaking: Bool { peakingWork.isBusy }
     private var peaked: (image: ObjectIdentifier, marks: CGImage?)?
     private var detailPeaked: (image: ObjectIdentifier, rect: CGRect, marks: CGImage?)?
     /// The faces found in the picture drawn, in Zoom to Next Face's order: nil until looked for, for this file.
@@ -1442,6 +1444,8 @@ final class PictureSlot {
     /// The faces being looked for in the picture shown (`shows`): a ⇧Z pressed again meanwhile waits for them rather
     /// than looking again.
     private var facesLooking: (shows: Int, task: Task<[PictureFace], Never>)?
+    /// Whether faces are currently being looked up for the picture shown, for deterministic tests.
+    var isFindingFaces: Bool { facesLooking != nil }
 
     /// The faces in the picture drawn, in Zoom to Next Face's order, found off the main thread the first time they are
     /// asked for and kept with the file: none before a picture is drawn, or where Vision finds none. A picture drawn

@@ -162,8 +162,12 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { viewer.pictures.main.imageView.peaking != nil })
             // The next picture, of one color: nothing marked.
             try press(arrow(NSRightArrowFunctionKey), 124, in: tab)
-            #expect(await waitUntil { viewer.path == real(harness, "2.jpg") && viewer.pictures.main.drawn != nil })
-            try await Task.sleep(for: .milliseconds(300))
+            #expect(
+                await waitUntil {
+                    viewer.path == real(harness, "2.jpg") && viewer.pictures.main.drawn != nil
+                        && !viewer.pictures.main.isUpdatingPeaking
+                })
+            await drainMainQueue()
             #expect(viewer.pictures.main.imageView.peaking == nil)
             try press(arrow(NSLeftArrowFunctionKey), 123, in: tab)
             #expect(await waitUntil { viewer.pictures.main.imageView.peaking != nil })
@@ -288,7 +292,7 @@ extension ExplorerWindowlessTests {
             slot.subjectFinder = { _ in [] }
             for _ in 0..<3 { try press("Z", 6, .shift, in: tab) }
             #expect(await waitUntil { gate.looks == 1 })
-            try await Task.sleep(for: .milliseconds(100))
+            await drainMainQueue()
             #expect(gate.looks == 1)
             gate.open()
             #expect(await waitUntil { viewer.pictures.faceRank == 0 })
@@ -348,7 +352,8 @@ extension ExplorerWindowlessTests {
             try press("z", 6, in: tab)
             #expect(slot.imageView.fit != .none)
             gate.open()
-            try await Task.sleep(for: .milliseconds(200))
+            #expect(await waitUntil { gate.finished == 1 && !slot.isFindingFaces })
+            await drainMainQueue()
             #expect(slot.imageView.fit != .none && viewer.pictures.faceRank == nil)
         }
 
@@ -500,8 +505,11 @@ extension ExplorerWindowlessTests {
             try press("z", 6, in: tab)
             #expect(pictures.main.imageView.fit != .none && pictures.faceRank == nil)
             try press("c", 8, in: tab)
-            #expect(await waitUntil { viewer.isComparing && pictures.candidate.drawn != nil })
-            try await Task.sleep(for: .milliseconds(300))
+            #expect(
+                await waitUntil {
+                    viewer.isComparing && pictures.candidate.drawn != nil && !pictures.candidate.isFindingFaces
+                })
+            await drainMainQueue()
             #expect(pictures.candidate.imageView.fit != .none)
         }
 
@@ -578,12 +586,14 @@ extension ExplorerWindowlessTests {
 @MainActor
 private final class FacesGate {
     private(set) var looks = 0
+    private(set) var finished = 0
     private var isOpen = false
     private var waiting: [CheckedContinuation<Void, Never>] = []
 
     func look(finding faces: [PictureFace]) async -> [PictureFace] {
         looks += 1
         if !isOpen { await withCheckedContinuation { waiting.append($0) } }
+        finished += 1
         return faces
     }
 

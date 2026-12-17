@@ -37,7 +37,6 @@ Tests/BrowseyAppKitTests/PathBar/AvailableSpaceTests.swift	3
 Tests/BrowseyAppKitTests/Search/SearchRoutesTests.swift	1
 Tests/BrowseyAppKitTests/Sidebar/SidebarRowPressesTests.swift	1
 Tests/BrowseyAppKitTests/TextViewer/FilmstripViewTests.swift	2
-Tests/BrowseyAppKitTests/TextViewer/PictureWholeSlotTests.swift	12
 Tests/BrowseyAppKitTests/Toolbar/SystemMenuTests.swift	1
 Tests/BrowseyAppKitTests/Toolbar/ToolbarStateGUITests.swift	4
 Tests/BrowseyAppKitTests/Windows/AliasWindowTests.swift	1
@@ -49,18 +48,10 @@ Tests/BrowseyAppKitTests/Windows/DiskRenamedTests.swift	1
 Tests/BrowseyAppKitTests/Windows/FolderWatchPauseGUITests.swift	1
 Tests/BrowseyAppKitTests/Windows/NativeWindowsTests.swift	1
 Tests/BrowseyAppKitTests/Windows/OpenKeyRepeatTests.swift	4
-Tests/BrowseyAppKitTests/Windows/PictureFocusAndScoresWindowTests.swift	9
-Tests/BrowseyAppKitTests/Windows/PictureLiveTextWindowTests.swift	7
-Tests/BrowseyAppKitTests/Windows/PictureSyncAndFacesWindowTests.swift	4
-Tests/BrowseyAppKitTests/Windows/PictureToolsWindowTests.swift	5
-Tests/BrowseyAppKitTests/Windows/PictureViewerWindowTests.swift	2
 Tests/BrowseyAppKitTests/Windows/RawFilesPerPaneTests.swift	1
-Tests/BrowseyAppKitTests/Windows/SeveralWindowTests.swift	3
 Tests/BrowseyAppKitTests/Windows/TabsCarryTheViewTests.swift	3
 Tests/BrowseyAppKitTests/Windows/TextViewerPreviewsWindowTests.swift	2
 Tests/BrowseyAppKitTests/Windows/TwoPanesInStepTests.swift	1
-Tests/BrowseyAppKitTests/Windows/ViewerOpeningWindowTests.swift	2
-Tests/BrowseyAppKitTests/Windows/ViewerPlaceTests.swift	1
 Tests/BrowseyAppKitTests/WriteOperations/ExtractedElsewhereTests.swift	1
 Tests/BrowseyAppKitTests/WriteOperations/LocalWriteActionsTests.swift	1
 Tests/BrowseyAppKitTests/WriteOperations/PasteEndsMatrixTests.swift	2

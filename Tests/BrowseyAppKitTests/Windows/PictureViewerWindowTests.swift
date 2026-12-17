@@ -106,8 +106,8 @@ extension ExplorerWindowlessTests {
             tab.activePane.changeOwnSettings { $0.rawFiles.show = .embeddedOnly }
             let viewer = try open(d, in: tab)
             let slot = viewer.pictures.main
-            #expect(await waitUntil { slot.drawn != nil })
-            try await Task.sleep(for: .milliseconds(400))
+            #expect(await waitUntil { slot.drawn != nil && PictureLoader.shared.workCount == 0 })
+            await drainMainQueue()
             #expect(slot.badge == .embedded && !slot.isRendering)
             #expect(PictureLoader.shared.versions(of: d)?.renderTried == false)
             #expect(isRed(shownColor(slot)))
@@ -226,7 +226,7 @@ extension ExplorerWindowlessTests {
             #expect(picture.isLargerThanPane && !picture.isGliding)
             try arrow(right: true, .option, in: tab)
             #expect(picture.isGliding)
-            try await Task.sleep(for: .milliseconds(200))
+            await drainMainQueue()
             #expect(viewer.path == w)
             // ⌥↓ moves it within as ⌥→ does, whatever its zoom; ⌥ with any arrow is the picture's.
             picture.stopGliding()
