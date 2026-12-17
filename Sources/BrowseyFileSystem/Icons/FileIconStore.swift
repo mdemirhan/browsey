@@ -104,6 +104,9 @@ public final class FileIconStore {
     private var pending: [Key: (id: Int, task: Task<NSImage?, Never>)] = [:]
     private var fetchCount = 0
 
+    /// Whether any icon load is currently in flight, for deterministic tests.
+    public var hasPendingLoads: Bool { !pending.isEmpty }
+
     public init(
         source: any IconSource = WorkspaceIconSource(), samples: IconSamples = IconSamples(),
         sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) },

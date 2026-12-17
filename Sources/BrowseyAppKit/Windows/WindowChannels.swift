@@ -136,6 +136,8 @@ public final class SharedClipboard {
     private(set) var isTakingIn = false
     /// The look under way, reading the files of the copy at its change count.
     private var looking: (task: Task<TakenIn?, Never>, changeCount: Int)?
+    /// Whether a system-clipboard look or write is currently in flight, for deterministic tests.
+    var hasPendingSystemWork: Bool { looking != nil || system?.hasPendingWrites == true }
 
     public init(sendToOtherWindows: @escaping (Int?, CopyPasteClipboard) -> Void = { _, _ in }) {
         self.sendToOtherWindows = sendToOtherWindows

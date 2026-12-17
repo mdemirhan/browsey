@@ -1,5 +1,6 @@
 import AppKit
 import BrowseyFoundation
+import BrowseyTestSupport
 import Foundation
 import Testing
 
@@ -590,7 +591,8 @@ extension ExplorerWindowlessTests {
             let added = URL(fileURLWithPath: real(harness, "")).appending(path: "Added")
             try FileManager.default.createDirectory(at: added, withIntermediateDirectories: true)
             tab.perform(.refreshOrApplySearchSort)
-            try? await Task.sleep(for: .milliseconds(100))
+            #expect(await waitUntil { !tab.activePane.hasPendingFolderChangeRead })
+            await drainMainQueue()
 
             #expect(model.nodes[real(harness, "")]?.childPaths.contains(added.path) != true)
             #expect(model.selected == .favorite(alpha.path))
@@ -600,8 +602,8 @@ extension ExplorerWindowlessTests {
             let nodes = model.nodes[alpha.path]
 
             tab.perform(.toggleHiddenFiles)
-            #expect(await waitUntil { !tab.isNavigating })
-            try? await Task.sleep(for: .milliseconds(100))
+            #expect(await waitUntil { !tab.activePane.hasPendingFolderChangeRead })
+            await drainMainQueue()
 
             #expect(model.selected == .favorite(alpha.path))
             #expect(tab.favoritePath == alpha.path)
@@ -625,8 +627,8 @@ extension ExplorerWindowlessTests {
             await arrived(tab)
 
             tab.perform(.toggleHiddenFiles)
-            #expect(await waitUntil { !tab.isNavigating })
-            try? await Task.sleep(for: .milliseconds(100))
+            #expect(await waitUntil { !tab.activePane.hasPendingFolderChangeRead })
+            await drainMainQueue()
 
             #expect(model.selected == .filesystem(link.path))
 

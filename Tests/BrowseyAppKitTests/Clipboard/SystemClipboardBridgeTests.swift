@@ -4,6 +4,7 @@
 import AppKit
 import BrowseyFileSystem
 import BrowseyFoundation
+import BrowseyTestSupport
 import Foundation
 import Testing
 
@@ -297,7 +298,7 @@ struct SystemClipboardBridgeTests {
         // The look has begun reading: Paste and the Adds must wait for it.
         #expect(rig.clipboard.hasUnlookedChange)
         let second = Task { await rig.clipboard.lookAtSystem() }
-        try await Task.sleep(for: .milliseconds(30))
+        await drainMainQueue()
         #expect(rig.clipboard.contents.sourcePaths == [a])
         gate.open()
         #expect(await first.value?.count == 1)
@@ -432,7 +433,7 @@ struct SystemClipboardBridgeTests {
         rig.pasteboard.writeObjects([URL(fileURLWithPath: finder) as NSURL])
         #expect(rig.clipboard.hasUnlookedChange)
         let look = Task { await rig.clipboard.lookAtSystem() }
-        try await Task.sleep(for: .milliseconds(30))
+        await drainMainQueue()
         #expect(rig.clipboard.contents.sourcePaths == [a])
         writing.open()
         #expect(await look.value?.count == 1)

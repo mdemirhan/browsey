@@ -14,7 +14,8 @@ final class LatestRead<Key: Equatable & Sendable, Value: Sendable> {
     /// What is asked for, waiting or being read; nil once answered or stopped.
     private(set) var asked: Key?
     private var request = 0
-    private var timer: DispatchWorkItem?
+    var timers: any TimerScheduling = TaskTimerScheduler()
+    private var timer: TimerToken?
     private var running: ReadCancel?
     private var task: Task<Void, Never>?
 
@@ -56,26 +57,22 @@ final class LatestRead<Key: Equatable & Sendable, Value: Sendable> {
         asked = key
         request += 1
         let current = request
-        let work = DispatchWorkItem { [weak self] in
-            MainActor.assumeIsolated {
+        timer = timers.schedule(after: delay) { [weak self] in
+            guard let self, self.request == current else { return }
+            self.timer = nil
+            let cancel = ReadCancel()
+            self.running = cancel
+            self.task = Task { @MainActor [weak self] in
+                let outcome = await read(cancel)
+                self?.readsEnded += 1
                 guard let self, self.request == current else { return }
-                self.timer = nil
-                let cancel = ReadCancel()
-                self.running = cancel
-                self.task = Task { @MainActor [weak self] in
-                    let outcome = await read(cancel)
-                    self?.readsEnded += 1
-                    guard let self, self.request == current else { return }
-                    self.task = nil
-                    self.running = nil
-                    self.asked = nil
-                    guard case .some(let value) = outcome, !cancel.isCancelled else { return }
-                    answered(value)
-                }
+                self.task = nil
+                self.running = nil
+                self.asked = nil
+                guard case .some(let value) = outcome, !cancel.isCancelled else { return }
+                answered(value)
             }
         }
-        timer = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
     }
 
     /// Nothing is wanted any more: what waits doesn't start, and what runs is told so its answer is dropped.

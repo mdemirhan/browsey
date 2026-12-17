@@ -1,4 +1,5 @@
 // How the room left on a disk is read for the status bars, and read again
+import BrowseyTestSupport
 import Foundation
 import Testing
 
@@ -116,8 +117,8 @@ struct AvailableSpaceTests {
         space.readAllAgain()
         #expect(reads.paths.count == 1, "\(reads.paths)")
         reads.release()
-        #expect(await waitUntil { reads.paths.count == 2 }, "\(reads.paths)")
-        try? await Task.sleep(for: .milliseconds(100))
+        #expect(await waitUntil { reads.paths.count == 2 && !space.isBusy }, "\(reads.paths)")
+        await drainMainQueue()
         #expect(reads.paths == ["/a", "/a"], "\(reads.paths)")
     }
 
@@ -127,6 +128,9 @@ struct AvailableSpaceTests {
     @Test func aFolderReadAgainReadsEveryRoomShownAfterTheGap() async {
         let reads = Reads()
         let space = space(reads)
+        let timers = ManualTimers()
+        space.timers = timers
+        space.uptime = { timers.time }
         space.readAgainGap = 0.3
         let left = NSObject()
         let right = NSObject()
@@ -135,19 +139,20 @@ struct AvailableSpaceTests {
         space.watch(right, path: "/b") {}
         _ = space.bytes(for: "/a")
         _ = space.bytes(for: "/b")
-        #expect(await waitUntil { told == 1 && reads.paths.count == 2 })
+        #expect(await waitUntil { told == 1 && reads.paths.count == 2 && !space.isBusy })
         space.folderReadAgain("/elsewhere")
         reads.bytes = 7
-        // The first reads at once; those within the gap (asked in the same turn, so no load on the Mac can let the
-        // gap pass between them) read once more after it, however often asked.
+        // The first reads at once; those within the gap read once more after it, however often asked.
         space.folderReadAgain("/a")
         space.folderReadAgain("/a")
         space.folderReadAgain("/b")
-        #expect(await waitUntil { reads.paths.count == 6 }, "\(reads.paths)")
+        #expect(await waitUntil { reads.paths.count == 4 })
+        await timers.advanceAndDrain(0.35)
+        #expect(await waitUntil { reads.paths.count == 6 && !space.isBusy }, "\(reads.paths)")
         #expect(Set(reads.paths[2..<4]) == ["/a", "/b"] && Set(reads.paths[4..<6]) == ["/a", "/b"])
         #expect(await waitUntil { told == 2 && space.bytes(for: "/a") == 7 && space.bytes(for: "/b") == 7 })
         // Nothing more is asked: nothing more is read, and the same value again tells no one.
-        try? await Task.sleep(for: .milliseconds(400))
+        await timers.advanceAndDrain(0.4)
         #expect(reads.paths.count == 6 && told == 2, "\(reads.paths)")
     }
 
@@ -177,7 +182,8 @@ struct AvailableSpaceTests {
         space.unwatch(owner)
         reads.bytes = 9
         space.readAllAgain()
-        try? await Task.sleep(for: .milliseconds(100))
+        #expect(await waitUntil { !space.isBusy })
+        await drainMainQueue()
         #expect(reads.paths.count == 3 && told == 3, "\(reads.paths)")
     }
 }

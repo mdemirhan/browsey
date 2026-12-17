@@ -3,6 +3,7 @@
 import AppKit
 import BrowseyFileSystem
 import BrowseyFoundation
+import BrowseyTestSupport
 import Foundation
 import Testing
 
@@ -146,8 +147,11 @@ extension ExplorerWindowlessTests {
                 items: [WriteOperationItem(sourcePath: nil, destinationPath: made, status: .completed)], aside: [])
 
             tab.applyWriteEnd(refresh)
-            #expect(await waitUntil { tab.content.listed.contains { $0.path == made } })
-            try await Task.sleep(for: .milliseconds(200))
+            #expect(
+                await waitUntil {
+                    tab.content.listed.contains { $0.path == made } && !right.hasPendingFolderChangeRead
+                })
+            await drainMainQueue()
             #expect(!right.content.listed.contains { $0.path == outside })
 
             // A write that doesn't say what it touched reads it, as one that went into its folder does.

@@ -59,7 +59,9 @@ struct LatestReadTests {
     }
 
     @Test func stopMeansNothingComes() async {
+        let timers = ManualTimers()
         let read = LatestRead<String, String>()
+        read.timers = timers
         let started = Count()
         var answers: [String] = []
         read.ask(
@@ -69,7 +71,7 @@ struct LatestReadTests {
                 return "a"
             }, answered: { answers.append($0) })
         read.stop()
-        try? await Task.sleep(for: .milliseconds(100))
+        await timers.advanceAndDrain(0.1)
         #expect(answers.isEmpty && started.items.isEmpty && !read.isAsking)
     }
 

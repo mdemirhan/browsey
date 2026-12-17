@@ -4,6 +4,7 @@ import AppKit
 import BrowseyFileSystem
 import BrowseyFoundation
 import BrowseyOperations
+import BrowseyTestSupport
 import Foundation
 import Testing
 
@@ -414,8 +415,8 @@ extension ExplorerWindowlessTests {
             tab.go(to: beta)
             #expect(await waitUntil { tab.shownFolderPath == beta })
             probe.letGo()
-            #expect(await waitUntil { probe.reads(of: alpha) >= 1 })
-            try await Task.sleep(for: .milliseconds(50))
+            #expect(await waitUntil { probe.reads(of: alpha) >= 1 && !tab.activePane.hasPendingFolderChangeRead })
+            await drainMainQueue()
             #expect(tab.shownFolderPath == beta)
             await harness.close()
         }
@@ -633,8 +634,8 @@ extension ExplorerWindowlessTests {
             try FileManager.default.createDirectory(atPath: made, withIntermediateDirectories: false)
             harness.services.directoryService.cache.clear()
             try #require(front.group).select(back)
-            #expect(await waitUntil { !back.isNavigating })
-            try await Task.sleep(for: .milliseconds(100))
+            #expect(await waitUntil { !back.activePane.hasPendingFolderChangeRead })
+            await drainMainQueue()
             #expect(back.sidebarController.model.nodes[alpha]?.childPaths.contains(made) == false)
             withExtendedLifetime(operations) {}
             await harness.close()

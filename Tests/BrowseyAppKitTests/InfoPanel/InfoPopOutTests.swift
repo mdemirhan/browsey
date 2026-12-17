@@ -107,6 +107,8 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             let tab = try await harness.open()
             let info = try #require(tab.infoController)
+            let timers = ManualTimers()
+            info.setTimers(timers)
             let reads = Reads()
             info.detailsReader = { path, sidecars, cancel in
                 reads.add()
@@ -114,17 +116,19 @@ extension ExplorerWindowlessTests {
             }
             tab.perform(.toggleInfoPanel)
             tab.content.select(paths: [harness.folder.appending("note.txt").path])
-            #expect(await waitUntil { reads.value == 1 })
-            try await Task.sleep(for: .milliseconds(100))
+            await timers.advanceAndDrain(InfoMetrics.fetchDelay + 0.05)
+            #expect(await waitUntil { reads.value == 1 && !info.isAsking })
+            await timers.advanceAndDrain(0.1)
             #expect(reads.value == 1)
             info.itemsChanged()
             tab.perform(.toggleInfoPanel)
-            try await Task.sleep(for: .milliseconds(200))
+            await timers.advanceAndDrain(InfoMetrics.fetchDelay + 0.2)
             #expect(reads.value == 1)
             tab.perform(.toggleInfoPanel)
-            #expect(await waitUntil { reads.value == 2 })
+            await timers.advanceAndDrain(InfoMetrics.fetchDelay + 0.05)
+            #expect(await waitUntil { reads.value == 2 && !info.isAsking })
             // And once: the answer cleared the mark.
-            try await Task.sleep(for: .milliseconds(200))
+            await timers.advanceAndDrain(InfoMetrics.fetchDelay + 0.2)
             #expect(reads.value == 2)
             await harness.close()
         }
@@ -140,7 +144,10 @@ extension ExplorerWindowlessTests {
             tab.perform(.toggleInfoPanel)
             harness.layout(tab)
             let info = try #require(tab.infoController)
+            let timers = ManualTimers()
+            info.setTimers(timers)
             let folderName = harness.folder.path.split(separator: "/").last.map(String.init) ?? ""
+            await timers.advanceAndDrain(InfoMetrics.fetchDelay + InfoMetrics.frameInterval + 0.05)
             #expect(await waitUntil { texts("infoPanel.name", in: tab) == [folderName] })
             // The details never come in time: only the wait shows another item.
             info.detailsReader = { _, _, cancel in
@@ -148,14 +155,17 @@ extension ExplorerWindowlessTests {
                 return nil
             }
             info.holdGrace = 0.3
-            let started = ContinuousClock.now
-            for name in ["a.txt", "b.txt", "c.txt"] {
-                tab.content.select(paths: [harness.folder.appending(name).path])
-                try await Task.sleep(for: .milliseconds(120))
-            }
-            #expect(await waitUntil { texts("infoPanel.name", in: tab) != [folderName] })
-            // Shown about 0.3 s after the first change, not 0.3 s after the last one (0.54 s).
-            #expect(ContinuousClock.now - started < .milliseconds(500))
+            // 0.12s after a.txt and b.txt (0.24s total < 0.3s) stays on the previous item; another 0.12s after c.txt
+            // (0.36s >= 0.3s from the first change, even though only 0.12s after c.txt) fires the hold deadline.
+            tab.content.select(paths: [harness.folder.appending("a.txt").path])
+            await timers.advanceAndDrain(0.12)
+            #expect(texts("infoPanel.name", in: tab) == [folderName])
+            tab.content.select(paths: [harness.folder.appending("b.txt").path])
+            await timers.advanceAndDrain(0.12)
+            #expect(texts("infoPanel.name", in: tab) == [folderName])
+            tab.content.select(paths: [harness.folder.appending("c.txt").path])
+            await timers.advanceAndDrain(0.12)
+            #expect(texts("infoPanel.name", in: tab) != [folderName])
             await harness.close()
         }
     }

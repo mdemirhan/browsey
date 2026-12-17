@@ -54,14 +54,16 @@ private final class CountingIcons: IconSource, @unchecked Sendable {
 
             store.dropAccentDrawnIcons()
             FileIconStore(source: source, samples: samples, pressure: MemoryPressure()).dropAccentDrawnIcons()
-            try await Task.sleep(for: .milliseconds(100))
+            #expect(await waitUntil { !store.hasPendingLoads })
+            await drainMainQueue()
             #expect(source.count(of: sample) == 1)
 
             let users = IconEntry(path: "/Users", name: "Users", kind: .directory)
             view.show(users, store: store, deferLoad: false)
             #expect(await waitUntil { source.count(of: "/Users") == 1 })
             FileIconStore(source: source, samples: samples, pressure: MemoryPressure()).dropAccentDrawnIcons()
-            try await Task.sleep(for: .milliseconds(100))
+            #expect(await waitUntil { !store.hasPendingLoads })
+            await drainMainQueue()
             #expect(source.count(of: "/Users") == 1)
         }
     }

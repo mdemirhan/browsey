@@ -7,10 +7,6 @@
 #
 # By hand: bash -c 'source scripts/lib/test-sleeps.sh; test_sleeps Tests scripts/lib/test-sleeps-allowed.txt'
 
-Tests/BrowseyAppKitTests/Clipboard/ClipboardShelfWindowTests.swift	1
-Tests/BrowseyAppKitTests/Clipboard/PasteHintTests.swift	1
-Tests/BrowseyAppKitTests/Clipboard/SystemClipboardBridgeTests.swift	2
-Tests/BrowseyAppKitTests/Clipboard/SystemClipboardWindowTests.swift	2
 Tests/BrowseyAppKitTests/Content/DateFilterReadsTests.swift	5
 Tests/BrowseyAppKitTests/Content/Groups/DateTakenTests.swift	1
 Tests/BrowseyAppKitTests/Content/Groups/SearchValuesTests.swift	1
@@ -19,21 +15,11 @@ Tests/BrowseyAppKitTests/Content/Icons/PreviewRequestsTests.swift	5
 Tests/BrowseyAppKitTests/Content/Icons/PreviewsPicturesTests.swift	3
 Tests/BrowseyAppKitTests/Content/ReviewRowWidthTests.swift	1
 Tests/BrowseyAppKitTests/Content/SelectionSizeInWindowTests.swift	1
-Tests/BrowseyAppKitTests/Content/TrashHeaderTests.swift	1
 Tests/BrowseyAppKitTests/ContextMenus/ContextMenuRoutesTests.swift	1
 Tests/BrowseyAppKitTests/ContextMenus/TagsPopoverTests.swift	1
 Tests/BrowseyAppKitTests/Dialogs/MoveToBoxTests.swift	1
 Tests/BrowseyAppKitTests/DragDrop/DragDropEachDragTests.swift	1
-Tests/BrowseyAppKitTests/InfoPanel/ImageMetadataTests.swift	1
-Tests/BrowseyAppKitTests/InfoPanel/InfoIconAccentTests.swift	2
-Tests/BrowseyAppKitTests/InfoPanel/InfoPopOutTests.swift	3
-Tests/BrowseyAppKitTests/InfoPanel/InfoTests.swift	1
-Tests/BrowseyAppKitTests/InfoPanel/LatestReadTests.swift	1
 Tests/BrowseyAppKitTests/InfoPanel/PermissionsPopoverTests.swift	1
-Tests/BrowseyAppKitTests/Navigation/FolderChangesMatrixTests.swift	3
-Tests/BrowseyAppKitTests/Navigation/FoldersThatGoAwayTests.swift	2
-Tests/BrowseyAppKitTests/Navigation/OpeningStartsCleanTests.swift	1
-Tests/BrowseyAppKitTests/PathBar/AvailableSpaceTests.swift	3
 Tests/BrowseyAppKitTests/Search/SearchRoutesTests.swift	1
 Tests/BrowseyAppKitTests/Sidebar/SidebarRowPressesTests.swift	1
 Tests/BrowseyAppKitTests/TextViewer/FilmstripViewTests.swift	2
@@ -49,12 +35,9 @@ Tests/BrowseyAppKitTests/Windows/FolderWatchPauseGUITests.swift	1
 Tests/BrowseyAppKitTests/Windows/NativeWindowsTests.swift	1
 Tests/BrowseyAppKitTests/Windows/OpenKeyRepeatTests.swift	4
 Tests/BrowseyAppKitTests/Windows/RawFilesPerPaneTests.swift	1
-Tests/BrowseyAppKitTests/Windows/TabsCarryTheViewTests.swift	3
 Tests/BrowseyAppKitTests/Windows/TextViewerPreviewsWindowTests.swift	2
-Tests/BrowseyAppKitTests/Windows/TwoPanesInStepTests.swift	1
 Tests/BrowseyAppKitTests/WriteOperations/ExtractedElsewhereTests.swift	1
 Tests/BrowseyAppKitTests/WriteOperations/LocalWriteActionsTests.swift	1
-Tests/BrowseyAppKitTests/WriteOperations/PasteEndsMatrixTests.swift	2
 Tests/BrowseyAppKitTests/WriteOperations/RespellingDiskTests.swift	1
 Tests/BrowseyFileSystemTests/DiskImages/HdiutilProcessTests.swift	1
 Tests/BrowseyFileSystemTests/FolderSize/NativeFolderSizeTests.swift	1

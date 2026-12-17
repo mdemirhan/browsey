@@ -120,8 +120,9 @@ extension ExplorerWindowlessTests {
                     done.resume()
                 }
             }
-            // Its answer reaches the main actor a moment after the read ends.
-            try await Task.sleep(for: .milliseconds(300))
+            // Wait for the in-flight Trash read task to deliver its answer on the main actor.
+            #expect(await waitUntil { window.tab.trashReadsInFlight == 0 })
+            await drainMainQueue()
             #expect(window.tab.trashIsEmpty == nil)
             await window.close()
         }

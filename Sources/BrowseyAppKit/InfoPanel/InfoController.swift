@@ -39,15 +39,34 @@ final class InfoController {
     private var paintedKey: String?
     /// The hold's deadline, set at the first change not yet shown and kept through the changes after it, so a key
     /// held down shows an item every `holdGrace` at least; and whether it has passed.
-    private var holdDeadline: DispatchWorkItem?
+    private var holdDeadline: TimerToken?
     private var holdPassed = false
     /// Whether the panel is keeping the item before while another one's answers come: its buttons do nothing
     /// meanwhile, as what they would act on isn't the item shown.
     private var isHolding: Bool { holdDeadline != nil }
     /// How long another item is waited for before it shows with dashes (tests set it to 0).
     var holdGrace = InfoMetrics.holdGrace
-    private var frameQueued = false
-    private var lookupPatience: DispatchWorkItem?
+    private var frameTimer: TimerToken?
+    private var frameQueued: Bool { frameTimer != nil }
+    private var lookupPatience: TimerToken?
+    private var timers: any TimerScheduling = TaskTimerScheduler()
+
+    /// Injects a timer scheduler for every delayed read and hold timer of the Info panel (used by deterministic tests).
+    func setTimers(_ timers: any TimerScheduling) {
+        self.timers = timers
+        propertiesRead.timers = timers
+        volumeRead.timers = timers
+        lookupRead.timers = timers
+        tagsLoad.timers = timers
+        detailsRead.timers = timers
+        signingRead.timers = timers
+    }
+
+    /// Whether any background read of the Info panel is currently waiting or running, for deterministic tests.
+    var isAsking: Bool {
+        propertiesRead.isAsking || volumeRead.isAsking || lookupRead.isAsking || tagsLoad.isAsking
+            || detailsRead.isAsking || signingRead.isAsking
+    }
     // The copy buttons.
     private var observation: ExplorerWindowObservation?
     private var relativeRelease: RelativeClock.Release?
@@ -129,6 +148,9 @@ final class InfoController {
     }
 
     isolated deinit {
+        holdDeadline?.cancel()
+        lookupPatience?.cancel()
+        frameTimer?.cancel()
         relativeRelease?()
     }
 
@@ -499,15 +521,10 @@ final class InfoController {
         if let type, let known = lookupByType[type] { _ = lookup.answered(generation, known) }
         lookupPatience?.cancel()
         let pinned = host.preferences.openWithApplications
-        let patience = DispatchWorkItem { [weak self] in
-            MainActor.assumeIsolated {
-                guard let self, self.lookup.patienceRanOut(generation) else { return }
-                self.updateNextFrame()
-            }
+        lookupPatience = timers.schedule(after: InfoMetrics.openWithPatience) { [weak self] in
+            guard let self, self.lookup.patienceRanOut(generation) else { return }
+            self.updateNextFrame()
         }
-        lookupPatience = patience
-        DispatchQueue.main.asyncAfter(
-            deadline: .now() + InfoMetrics.openWithPatience, execute: patience)
         lookupRead.askAsync(
             path, after: 0,
             read: { _ in
@@ -658,28 +675,21 @@ final class InfoController {
             return true
         }
         guard holdDeadline == nil else { return false }
-        let deadline = DispatchWorkItem { [weak self] in
-            MainActor.assumeIsolated {
-                guard let self, self.holdDeadline != nil else { return }
-                self.holdDeadline = nil
-                self.holdPassed = true
-                self.update()
-            }
+        holdDeadline = timers.schedule(after: holdGrace) { [weak self] in
+            guard let self, self.holdDeadline != nil else { return }
+            self.holdDeadline = nil
+            self.holdPassed = true
+            self.update()
         }
-        holdDeadline = deadline
-        DispatchQueue.main.asyncAfter(deadline: .now() + holdGrace, execute: deadline)
         return false
     }
 
     /// An answer came: what came within the same frame is shown in one change.
     private func updateNextFrame() {
         guard !frameQueued else { return }
-        frameQueued = true
-        DispatchQueue.main.asyncAfter(deadline: .now() + InfoMetrics.frameInterval) { [weak self] in
-            MainActor.assumeIsolated {
-                self?.frameQueued = false
-                self?.update()
-            }
+        frameTimer = timers.schedule(after: InfoMetrics.frameInterval) { [weak self] in
+            self?.frameTimer = nil
+            self?.update()
         }
     }
 

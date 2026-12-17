@@ -305,8 +305,8 @@ extension ExplorerWindowlessTests {
             tab.shownMetadataPopover = { made.append($0) }
             tab.showAllMetadata(first, from: anchor)
             tab.showAllMetadata(second, from: anchor)
-            #expect(await waitUntil { !made.isEmpty })
-            try await Task.sleep(for: .milliseconds(300))
+            #expect(await waitUntil { !made.isEmpty && tab.metadataReadsInFlight == 0 })
+            await drainMainQueue()
             #expect(made.map(\.path) == [second])
             made.first?.close()
             await harness.close()

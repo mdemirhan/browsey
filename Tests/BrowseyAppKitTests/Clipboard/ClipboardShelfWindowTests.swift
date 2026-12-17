@@ -5,6 +5,7 @@ import AppKit
 import BrowseyFileSystem
 import BrowseyFoundation
 import BrowseyOperations
+import BrowseyTestSupport
 import Foundation
 import Testing
 
@@ -265,7 +266,8 @@ extension ExplorerWindowlessTests {
             select(window, ["Alpha/README.md"])
             tab.perform(.addToCopied)
             // Asked and answered: nothing changed.
-            try await Task.sleep(for: .milliseconds(100))
+            #expect(await waitUntil { !tab.services.clipboard.hasPendingSystemWork })
+            await drainMainQueue()
             #expect(tab.services.clipboard.contents.sourcePaths == [path(window, "Beta/README.md")])
             await window.close()
         }

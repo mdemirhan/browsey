@@ -3,6 +3,7 @@
 import AppKit
 import BrowseyFileSystem
 import BrowseyFoundation
+import BrowseyTestSupport
 import Foundation
 import Testing
 
@@ -441,9 +442,11 @@ extension ExplorerWindowlessTests {
                 }
             }
             _ = await actions.copyTo([locked], destination: path(window, "Gamma"))
-            #expect(await waitUntil { endedWithNothing && !tab.isWriteLocked })
+            #expect(
+                await waitUntil { endedWithNothing && !tab.isWriteLocked && !tab.activePane.hasPendingFolderChangeRead }
+            )
             withExtendedLifetime(observation) {}
-            try await Task.sleep(for: .milliseconds(100))
+            await drainMainQueue()
             #expect(engine.starts.count == searches)
             #expect(tab.searchRootPath != nil)
             CopyPasteResultPresenter.shared.sheet?.buttons.last?.perform()
@@ -458,8 +461,11 @@ extension ExplorerWindowlessTests {
             #expect(group.selected === other)
             let otherActions = try #require(other.writeActions)
             _ = await otherActions.trash([path(window, "Beta")])
-            #expect(await waitUntil { !window.exists("Beta") && !other.isWriteLocked })
-            try await Task.sleep(for: .milliseconds(100))
+            #expect(
+                await waitUntil {
+                    !window.exists("Beta") && !other.isWriteLocked && !other.activePane.hasPendingFolderChangeRead
+                })
+            await drainMainQueue()
             #expect(engine.starts.count == searches)
             tab.search.session.hideResults()
             await window.close()

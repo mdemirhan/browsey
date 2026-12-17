@@ -2,6 +2,7 @@
 import AppKit
 import BrowseyFileSystem
 import BrowseyFoundation
+import BrowseyTestSupport
 import Foundation
 import Testing
 
@@ -60,9 +61,9 @@ extension ExplorerWindowlessTests {
             #expect(probe.reads(of: folder) == 0)
 
             tab.holdFolderChanges(.dialog, false)
-            #expect(await waitUntil { probe.reads(of: folder) == 1 })
+            #expect(await waitUntil { probe.reads(of: folder) == 1 && !tab.activePane.hasPendingFolderChangeRead })
             #expect(tab.pendingChange == nil)
-            try await Task.sleep(for: .milliseconds(50))
+            await drainMainQueue()
             #expect(probe.reads(of: folder) == 1)
             await harness.close()
         }
@@ -78,8 +79,8 @@ extension ExplorerWindowlessTests {
             changed(harness, tab, ["\(folder)/c"])
             probe.letGo()
             #expect(await waitUntil { probe.reads(of: folder) == 2 })
-            #expect(await waitUntil { tab.pendingChange == nil })
-            try await Task.sleep(for: .milliseconds(50))
+            #expect(await waitUntil { !tab.activePane.hasPendingFolderChangeRead })
+            await drainMainQueue()
             #expect(probe.reads(of: folder) == 2)
             await harness.close()
         }
@@ -138,8 +139,8 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { tab.shownFolderPath == beta && !tab.isNavigating })
             probe.letGo()
             // The tree reads it too.
-            #expect(await waitUntil { probe.reads(of: folder) >= 1 })
-            try await Task.sleep(for: .milliseconds(50))
+            #expect(await waitUntil { probe.reads(of: folder) >= 1 && !tab.activePane.hasPendingFolderChangeRead })
+            await drainMainQueue()
             #expect(tab.shownFolderPath == beta)
             #expect(tab.content.folderPath == beta)
             #expect(tab.content.listed.map(\.name) == ["Inner"])

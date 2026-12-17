@@ -3,6 +3,7 @@
 import AppKit
 import BrowseyFileSystem
 import BrowseyFoundation
+import BrowseyTestSupport
 import Foundation
 import Testing
 
@@ -261,8 +262,8 @@ extension ExplorerWindowlessTests {
             let files = HeldFolder("")
             reading(files, tab, harness)
             tab.holdFolderChanges(.dialog, false)
-            #expect(tab.pendingChange == nil)
-            try await Task.sleep(for: .milliseconds(50))
+            #expect(tab.pendingChange == nil && !tab.activePane.hasPendingFolderChangeRead)
+            await drainMainQueue()
             #expect(files.reads(of: beta) == 0)
             await harness.close()
         }

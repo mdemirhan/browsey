@@ -1,6 +1,7 @@
 // ⌘V with an image or text on the system's clipboard and no files to paste: a toast names Paste as File's key
 import AppKit
 import BrowseyFoundation
+import BrowseyTestSupport
 import Foundation
 import Testing
 
@@ -41,7 +42,8 @@ extension ExplorerWindowlessTests {
             tab.perform(.moveItemsHere)
             board.clearContents()
             tab.perform(.editPaste)
-            try await Task.sleep(for: .milliseconds(200))
+            #expect(await waitUntil { !tab.services.clipboard.hasPendingSystemWork })
+            await drainMainQueue()
             #expect(toasts(tab).isEmpty)
             withExtendedLifetime(operations) {}
             await harness.close()

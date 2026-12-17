@@ -2215,14 +2215,21 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
 
     /// Counts the reads asked for, so an older one that answers late does not replace a newer answer.
     private var trashReads = 0
+    /// In-flight Trash emptiness checks, for deterministic tests.
+    private(set) var trashReadsInFlight = 0
+    /// In-flight All Metadata popover reads, for deterministic tests.
+    var metadataReadsInFlight = 0
 
     func refreshTrashState() {
         let read = trashIsEmptyReader
         trashReads += 1
         let asked = trashReads
+        trashReadsInFlight += 1
         Task { [weak self] in
             let empty = await BlockingWork.run(qos: .utility) { read() }
-            guard let self, asked == self.trashReads, self.trashIsEmpty != empty else { return }
+            guard let self else { return }
+            self.trashReadsInFlight -= 1
+            guard asked == self.trashReads, self.trashIsEmpty != empty else { return }
             self.trashIsEmpty = empty
             self.commandsChanged()
         }

@@ -4,6 +4,7 @@
 import AppKit
 import BrowseyFileSystem
 import BrowseyFoundation
+import BrowseyTestSupport
 import Foundation
 import Testing
 
@@ -288,7 +289,8 @@ extension ExplorerWindowlessTests {
             // Before Clear's look ends, a Copy.
             bridged.window.select(["note.txt"])
             tab.perform(.copySelection)
-            try await Task.sleep(for: .milliseconds(200))
+            #expect(await waitUntil { !tab.services.clipboard.hasPendingSystemWork })
+            await drainMainQueue()
             #expect(tab.services.clipboard.contents.sourcePaths == [bridged.path("note.txt")])
             await bridged.close()
         }
@@ -298,7 +300,8 @@ extension ExplorerWindowlessTests {
             let bridged = try await Bridged.open()
             await bridged.copiesText("just text")
             bridged.tab.perform(.pasteSelection)
-            try await Task.sleep(for: .milliseconds(150))
+            #expect(await waitUntil { !bridged.tab.services.clipboard.hasPendingSystemWork })
+            await drainMainQueue()
             #expect(!bridged.tab.services.clipboard.contents.hasItems)
             #expect(bridged.window.recorder.shown.isEmpty)
             await bridged.close()

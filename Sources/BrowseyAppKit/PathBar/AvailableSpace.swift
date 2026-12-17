@@ -29,6 +29,10 @@ final class AvailableSpace {
     var mountPoints: () -> [String] = { MountTable.list().map(\.path) }
     /// The least time between two reads for a folder read again.
     var readAgainGap = 2.0
+    /// Timer scheduler for the `readAgainGap` cooldown; tests inject a virtual scheduler.
+    var timers: any TimerScheduling = TaskTimerScheduler()
+    /// Monotonic clock in seconds for `readAgainGap`; tests pair with `timers.time`.
+    var uptime: () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }
 
     /// What was read of each disk a status bar shows, by its mount point; let go of once none shows it. Paths are told
     /// apart byte for byte (`DiskPath`).
@@ -41,8 +45,12 @@ final class AvailableSpace {
     /// When a folder read again last read the room again (`systemUptime`, which a clock set back doesn't move), and
     /// whether one waits for the gap to pass.
     private var lastFolderRead: TimeInterval?
-    private var folderReadWaits = false
+    private var folderReadTimer: TimerToken?
+    private var folderReadWaits: Bool { folderReadTimer != nil }
     private var activation: NSObjectProtocol?
+
+    /// Whether any disk read or deferred cooldown read is currently in flight, for deterministic tests.
+    var isBusy: Bool { !reading.isEmpty || !again.isEmpty || folderReadWaits }
 
     /// The app's is `shared`; a test makes its own, which the app coming to the front leaves alone (`readsOnActivation`
     /// false): a test process becomes active while its tests run.
@@ -58,6 +66,7 @@ final class AvailableSpace {
     }
 
     isolated deinit {
+        folderReadTimer?.cancel()
         if let activation { NotificationCenter.default.removeObserver(activation) }
     }
 
@@ -112,20 +121,17 @@ final class AvailableSpace {
     func folderReadAgain(_ path: String) {
         let path = DiskPath(path)
         guard watchers.values.contains(where: { $0.path == path }), !folderReadWaits else { return }
-        let now = ProcessInfo.processInfo.systemUptime
+        let now = uptime()
         let since = lastFolderRead.map { now - $0 } ?? .infinity
         guard since < readAgainGap else {
             lastFolderRead = now
             return readAllAgain()
         }
-        folderReadWaits = true
-        DispatchQueue.main.asyncAfter(deadline: .now() + (readAgainGap - since)) { [weak self] in
-            MainActor.assumeIsolated {
-                guard let self else { return }
-                self.folderReadWaits = false
-                self.lastFolderRead = ProcessInfo.processInfo.systemUptime
-                self.readAllAgain()
-            }
+        folderReadTimer = timers.schedule(after: readAgainGap - since) { [weak self] in
+            guard let self else { return }
+            self.folderReadTimer = nil
+            self.lastFolderRead = self.uptime()
+            self.readAllAgain()
         }
     }
 
