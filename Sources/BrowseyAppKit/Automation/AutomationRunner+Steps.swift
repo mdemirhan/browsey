@@ -315,7 +315,7 @@
         func picture(
             _ action: String, at: CGPoint, to: CGPoint?, count: Int, item: String? = nil,
             modifiers: NSEvent.ModifierFlags = [], milliseconds: Int = 0, ofShown: Bool = false,
-            viewer: TextViewerController, window: NSWindow
+            viewer: ViewerController, window: NSWindow
         ) async -> Outcome {
             let slot = viewer.pictures.main
             let picture = slot.imageView

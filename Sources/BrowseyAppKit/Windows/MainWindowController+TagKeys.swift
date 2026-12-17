@@ -65,7 +65,7 @@ extension MainWindowController {
         /// The pane whose items they are: the active pane.
         weak var pane: BrowserPane?
         /// The Viewer view's viewer, which steps to the next item.
-        weak var viewer: TextViewerController?
+        weak var viewer: ViewerController?
         /// How many times that viewer had been put away when the key was pressed: once more, and it is another Viewer
         /// view's.
         var viewerPutAway: Int?

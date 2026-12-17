@@ -122,7 +122,7 @@ extension ExplorerWindowlessTests {
         /// saves written through `held`.
         private func editing(
             _ harness: ExplorerHarness, through held: HeldWrites, watch: FakeViewerWatch? = nil
-        ) async throws -> (MainWindowController, BrowserPane, TextViewerController) {
+        ) async throws -> (MainWindowController, BrowserPane, ViewerController) {
             try "let a = 1\n".write(to: harness.folder.appending("a.swift"), atomically: true, encoding: .utf8)
             try "{\"b\": 2}\n".write(to: harness.folder.appending("b.json"), atomically: true, encoding: .utf8)
             let tab = try await harness.open()
@@ -149,7 +149,7 @@ extension ExplorerWindowlessTests {
             return box.value
         }
 
-        private func type(_ text: String, in viewer: TextViewerController) {
+        private func type(_ text: String, in viewer: ViewerController) {
             viewer.textView.insertText(text, replacementRange: NSRange(location: 0, length: 0))
         }
 
@@ -783,7 +783,7 @@ extension ExplorerWindowlessTests {
         }
 
         /// The bar's Use Their Version, pressed as a click would.
-        private func useTheirVersion(in viewer: TextViewerController) throws {
+        private func useTheirVersion(in viewer: ViewerController) throws {
             func button(in view: NSView) -> NSButton? {
                 if let button = view as? NSButton, button.title == "Use Their Version", !button.isHidden {
                     return button
@@ -841,7 +841,7 @@ extension ExplorerWindowlessTests {
         /// In Edit after the file's text was put in place of `edited`: Undo brings the edits back, Redo the file's
         /// text, and a key typed then saved writes `file` with that key alone.
         private func undoRedoThenTypeAndSave(
-            _ viewer: TextViewerController, _ harness: ExplorerHarness, edited: String, file: String
+            _ viewer: ViewerController, _ harness: ExplorerHarness, edited: String, file: String
         ) async throws {
             viewer.setEditing(true)
             let undo = try #require(viewer.textView.undoManager)
@@ -860,7 +860,7 @@ extension ExplorerWindowlessTests {
         }
 
         /// The text's colors, in and around the view, are those of the same text colored anew, as Swift.
-        private func colorsAreThoseOfTheTextAnew(_ viewer: TextViewerController) throws -> Bool {
+        private func colorsAreThoseOfTheTextAnew(_ viewer: ViewerController) throws -> Bool {
             let difference = try ColorsAnew.firstDifference(
                 in: viewer.textView, language: TextLanguage.detect(fileName: "a.swift"), theme: viewer.currentTheme)
             if let difference { Issue.record(Comment(rawValue: difference)) }

@@ -8,7 +8,7 @@ import Testing
     // The filmstrip and the navigator show at first; the histogram, the warnings and the info don't. Compare isn't
     // kept.
     @Test func theFilmstripShowsAtFirstAndTheRestDont() {
-        let shown = TextViewerSettings().pictureTools
+        let shown = ViewerSettings().pictureTools
         #expect(shown.filmstrip && !shown.histogram && !shown.exposureWarnings && !shown.info)
         #expect(shown.navigator)
         #expect(!shown[.compare])
@@ -17,25 +17,25 @@ import Testing
         #expect(changed == shown)
         changed[.histogram] = true
         #expect(changed.histogram && changed[.histogram])
-        #expect(TextViewerSettings().rawFiles == RawFilesOptions(show: .embeddedThenRaw))
+        #expect(ViewerSettings().rawFiles == RawFilesOptions(show: .embeddedThenRaw))
     }
 
     // Saved and read back; what isn't understood takes its default.
     @Test func theToolsAndTheRawSettingAreSavedAndReadBack() throws {
-        var settings = TextViewerSettings()
+        var settings = ViewerSettings()
         settings.pictureTools.histogram = true
         settings.pictureTools.filmstrip = false
         settings.pictureTools.navigator = false
         settings.rawFiles = RawFilesOptions(show: .rawOnly, savedEdits: true)
         let saved = try JSONDecoder().decode(JSONNode.self, from: JSONEncoder().encode(settings))
-        #expect(TextViewerSettings.sanitize(saved) == settings)
+        #expect(ViewerSettings.sanitize(saved) == settings)
         let odd = JSONNode.object([
             "pictureTools": .object([
                 "histogram": .string("yes"), "info": .bool(true), "compare": .bool(true), "navigator": .number(0),
             ]),
             "rawFiles": .string("sometimes"),
         ])
-        let read = TextViewerSettings.sanitize(odd)
+        let read = ViewerSettings.sanitize(odd)
         #expect(read.pictureTools.info && !read.pictureTools.histogram && read.pictureTools.filmstrip)
         #expect(read.pictureTools.navigator)
         #expect(read.rawFiles == RawFilesOptions())

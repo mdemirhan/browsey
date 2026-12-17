@@ -641,7 +641,7 @@ extension MainWindowController {
 
     /// The viewers of either pane's Viewer view whose file, or a folder it is in, is among `paths`, with edits not
     /// saved.
-    private func editedViewers(among paths: [String]) -> [TextViewerController] {
+    private func editedViewers(among paths: [String]) -> [ViewerController] {
         panes.compactMap { self.viewerOfView(in: $0) }.filter { viewer in
             guard viewer.isDirty, let shown = viewer.path else { return false }
             // The file, or a folder it is in.

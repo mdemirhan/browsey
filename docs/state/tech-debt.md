@@ -12,7 +12,7 @@ Measured on 2026-12-16; the work for each is planned in [plans/maintainability.m
 
 - **Three controllers are too large to change safely, and their splits are planned.**
   - `ContentPaneController.swift` is about 4,900 lines in one file, with `show` 324 lines long (Phase 3).
-  - `TextViewerController.swift` is about 3,800 lines, and about 2,700 more lines of Viewer code are in `MainWindowController+Viewer*.swift` (Phase 4).
+  - `ViewerController.swift` is about 3,800 lines, and about 2,700 more lines of Viewer code are in `MainWindowController+Viewer*.swift` (Phase 4).
   - `MainWindowController` is about 12,000 lines across 28 files, whose extensions share its state, so they are not seams (Phase 5).
 - **The path type is half adopted.**
   `DiskPath` is used widely, but about 2,229 `String` path declarations remain, 491 of them in Operations ([plans/one-path-type.md](../plans/one-path-type.md), Phase 6).
@@ -124,7 +124,7 @@ Measured on 2026-12-16; the work for each is planned in [plans/maintainability.m
   The file-system protocols' members are all required, so every test double implements them all.
 - **Test folder and suite names that no longer match their contents, and duplicate tests of the same behavior.**
 - **32 fixed sleeps right before a check** (enforced by `scripts/lib/test-sleeps.sh` and `scripts/lib/test-sleeps-allowed.txt` across 25 test files so the count can only go down; counted as a standalone `Task.sleep`, `Thread.sleep`, or `usleep` whose next non-blank, non-comment line is `#expect`).
-  What remains are genuine wall-clock, OS-daemon, real-window GUI, or external-process waits (`ThreadTimeBudgetTests`, `BlockingWorkTests`, `StoppableCopyTests`, `HdiutilProcessTests`, `NativeFolderSizeTests`, `DecodeGateTests`, `ToolbarStateGUITests`, `OpenKeyRepeatTests`, `FolderWatchPauseGUITests`, `NativeWindowsTests`, `TextViewerPreviewsWindowTests`, `SystemMenuTests`, and small single-sleep negative checks).
+  What remains are genuine wall-clock, OS-daemon, real-window GUI, or external-process waits (`ThreadTimeBudgetTests`, `BlockingWorkTests`, `StoppableCopyTests`, `HdiutilProcessTests`, `NativeFolderSizeTests`, `DecodeGateTests`, `ToolbarStateGUITests`, `OpenKeyRepeatTests`, `FolderWatchPauseGUITests`, `NativeWindowsTests`, `ViewerPreviewsWindowTests`, `SystemMenuTests`, and small single-sleep negative checks).
 - **Tests the saved views' plan listed that were never written** ([records/tab-and-window-views.md](../records/tab-and-window-views.md), "Not done").
   A fuzz test of random steps (a tab view applied, folders gone to and back, search, Refresh, a folder view saved or removed, Duplicate Pane), each checking that every setting shown has the one source `PaneViewResolution` gives;
   tests of real windows for the Tab View and Window View sheets (their height with each view, 1 and 25 tabs), the Views window's panes, and ⌥⌘1 and ⌃⌘1 pressed;

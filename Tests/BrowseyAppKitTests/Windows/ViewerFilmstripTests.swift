@@ -22,7 +22,7 @@ extension ExplorerWindowlessTests {
         }
 
         /// A tab on the harness's folder with two pictures, `p1.jpg` shown in the Viewer view.
-        private func opened(_ harness: ExplorerHarness) async throws -> (MainWindowController, TextViewerController) {
+        private func opened(_ harness: ExplorerHarness) async throws -> (MainWindowController, ViewerController) {
             try TestPictures.writeJPEG(width: 60, height: 40, color: .blue, to: harness.folder.appending("p1.jpg"))
             try TestPictures.writeJPEG(width: 60, height: 40, color: .green, to: harness.folder.appending("p2.jpg"))
             let tab = try await harness.open()

@@ -34,7 +34,7 @@ extension PictureViewerWindowKit {
         return tab
     }
 
-    func open(_ path: String, in tab: MainWindowController) throws -> TextViewerController {
+    func open(_ path: String, in tab: MainWindowController) throws -> ViewerController {
         tab.activePane.content.select(paths: [path])
         tab.perform(.viewFile)
         return try #require(tab.activePane.viewer)
@@ -82,14 +82,14 @@ extension PictureViewerWindowKit {
     /// The bar's menu `id` names: the Picture menu (`textViewer.pictureMenu`) or ⋯ (`textViewer.menu`); nil for the
     /// Picture menu while no picture shows.
     /// As it opens: brought up to date by its delegate, as AppKit asks before showing it.
-    func barMenu(_ id: String, in viewer: TextViewerController) -> NSMenu? {
+    func barMenu(_ id: String, in viewer: ViewerController) -> NSMenu? {
         let menu = (identified(id, in: viewer.view).first as? NSPopUpButton).flatMap { $0.isHidden ? nil : $0.menu }
         if let menu { menu.delegate?.menuNeedsUpdate?(menu) }
         return menu
     }
 
     /// The item called `title` of the bar's menus, the Picture menu's first, then ⋯'s.
-    func menuItem(_ title: String, in viewer: TextViewerController) -> NSMenuItem? {
+    func menuItem(_ title: String, in viewer: ViewerController) -> NSMenuItem? {
         ["textViewer.pictureMenu", "textViewer.menu"].compactMap { barMenu($0, in: viewer) }.flatMap(\.items)
             .first { $0.title == title || $0.attributedTitle?.string.hasPrefix(title) == true }
     }

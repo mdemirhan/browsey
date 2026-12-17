@@ -233,7 +233,7 @@ a small copy analyzed gave visibly different results on dark pictures, the pictu
 
 The bar's look (button kind, sizes, gaps) is one value (`ViewerBarStyle`), so another look is tried there alone.
 A zoom changing alone (a pinch) writes the zoom and nothing else, the ⋯ menu made again as it opens.
-Show in Toolbar's ticks are kept in `TextViewerSettings.toolbarItems`.
+Show in Toolbar's ticks are kept in `ViewerSettings.toolbarItems`.
 Quick Look's style sheet turns selecting off with `-webkit-user-select: none !important`, which no style of the page's undoes;
 the viewer takes it out as each document loads with `_removeAllUserStyleSheets`, asked first as Quick Look's other calls are.
 Find in a document Quick Look shows in a web view runs the app's script in every frame, as a spreadsheet's sheet comes in a frame from an origin of its own, and the page asks each frame by messages.

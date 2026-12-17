@@ -53,7 +53,7 @@ extension ExplorerWindowlessTests {
         /// `name` shown in place of `pane`'s folder, its RAW rendered.
         private func view(
             _ name: String, in pane: BrowserPane, of tab: MainWindowController, _ harness: ExplorerHarness
-        ) async throws -> TextViewerController {
+        ) async throws -> ViewerController {
             tab.focusPane(pane)
             #expect(await waitUntil { pane.content.listedEntry(at: real(harness, name)) != nil })
             pane.content.select(paths: [real(harness, name)])
@@ -68,7 +68,7 @@ extension ExplorerWindowlessTests {
         }
 
         /// The Picture menu, brought up to date as it opens.
-        private func pictureMenu(_ viewer: TextViewerController) -> NSMenu? {
+        private func pictureMenu(_ viewer: ViewerController) -> NSMenu? {
             let menu = (identified("textViewer.pictureMenu", in: viewer.view).first as? NSPopUpButton)?.menu
             if let menu { menu.delegate?.menuNeedsUpdate?(menu) }
             return menu

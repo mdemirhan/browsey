@@ -1,7 +1,7 @@
 # Plan: keep the code and the process maintainable
 
 **Status:** proposed, 2026-12-16; brought up to date with `main` on 2026-12-17. Of Phase 0, 0.1 and 0.2 are done; Phase 1 is replaced by [lighter-docs.md](lighter-docs.md); `main` has since done part of 2.1–2.3 (the Viewer's timers, the work-in-flight checks, 120 fewer fixed waits), and each item says what is left. The rest is not started and waits for the owner's go.
-Sizes on `main` today: `ContentPaneController.swift` 4,948 lines, `TextViewerController.swift` 3,851, `MainWindowController.swift` 3,179 (all its files 9,627), `BrowserPane.swift` 1,908.
+Sizes on `main` today: `ContentPaneController.swift` 4,948 lines, `ViewerController.swift` 3,851, `MainWindowController.swift` 3,179 (all its files 9,627), `BrowserPane.swift` 1,908.
 Written for the owner to choose from, and for whoever carries out each step, person or agent.
 Numbers are from commit `38f234de`; line numbers move, so read each part against the code before starting it.
 This file binds nothing: where it and [decisions.md](../decisions.md) disagree, decisions.md wins and the item goes back to the owner.
@@ -16,8 +16,8 @@ Measured over the six weeks of history (2026-10-31 to 2026-12-16):
   Commits that look like refactoring fell from about 12% of a week's commits to about 5%, while feature commits went from about 33% to 60–70%.
 - **`ContentPaneController.swift`** went from 1,113 to 4,896 lines (≈223 functions, ≈177 stored properties, 41 `on…` callbacks), with no file split off.
   It had the most commits of any file in the last three weeks (141); `show` (≈904–1227) is 324 lines, 7 levels deep, and every recent feature added its own reset there.
-- **`TextViewerController.swift`** is 3,821 lines plus 542 in its extensions, and 2,753 more lines of Viewer code live in `MainWindowController+Viewer*.swift`.
-  The `TextViewer/` folder went from 0 to 27k lines in four weeks; 24% of all commits since 2026-11-25 touched it.
+- **`ViewerController.swift`** is 3,821 lines plus 542 in its extensions, and 2,753 more lines of Viewer code live in `MainWindowController+Viewer*.swift`.
+  The `Viewer/` folder went from 0 to 27k lines in four weeks; 24% of all commits since 2026-11-25 touched it.
 - **`MainWindowController`** is about 12,000 lines across 28 files; its extensions share state, so they are not seams.
   About 20 helper types hold the concrete class; `performCommand` is 347 lines, `wireContent` 288, `BrowserPane.attemptNavigation` 319 with 13 parameters.
 - **The path type is half adopted.** `DiskPath` has 1,444 references, but 2,229 `String` path declarations remain.
@@ -163,7 +163,7 @@ What is left:
 - Previews' rests (`PreviewsViewController.swift` 443, 529, 780, 806, 1032, 1397), still `asyncAfter`.
 - The path bar's `segmentClickDelay` (`PathBarView.swift`).
 - The toolbar's history hold, on `timers` but still slept in `ToolbarStateGUITests:53`.
-- Follow's own `followDelay`, instead of borrowing `InfoMetrics.fetchDelay`; one test still sleeps `fetchDelay + 0.3` (`TextViewerWindowTests:640`).
+- Follow's own `followDelay`, instead of borrowing `InfoMetrics.fetchDelay`; one test still sleeps `fetchDelay + 0.3` (`ViewerWindowTests:640`).
 - About 11 `Task.sleep` rests left in app logic (from 23).
 
 2.3 **One "settled" wait over the work-in-flight checks (mostly done).**
@@ -342,7 +342,7 @@ It keeps the Viewer's promises (docs/behavior/views/viewer.md, viewer-pictures.m
 - the keyboard going into the text.
 
 4.1 **The name.**
-- `TextViewer` becomes `Viewer`: the folders in `Sources/` and `Tests/` together (`affected-tests.sh` matches by folder), `TextViewerController` → `ViewerController`, and `TextViewerSettings`, `TextViewerTheme` and `TextViewerAppearance` to match.
+- Done: `TextViewer` became `Viewer`: the folders in `Sources/` and `Tests/` together (`affected-tests.sh` matches by folder), `TextViewerController` → `ViewerController`, and `TextViewerSettings`, `TextViewerTheme` and `TextViewerAppearance` to match.
 - **Kept as they are:** `PreferenceKey.textViewerSettings` and its JSON key `"textViewerSettings"` (read by `PreferencesSanitizer.swift:455`, fixed by `Tests/Recorded/3.0.0/app-state-cases.json` and `Tests/Golden/prefs-sanitize.json`); the property `AppPreferences.textViewerSettings`, unless a `CodingKey` keeps the key; the 50 accessibility identifiers `"textViewer.*"` (tests and `tools/capture/elements.json` use them).
 - Mechanical, one commit, at a quiet moment, as it touches everything open on the Viewer.
 - Small, low risk.
@@ -416,7 +416,7 @@ Large, medium risk.
 **Tests that move:**
 - 2,452 references to 141 members in 54 files.
 - 854 of them go to parts a split moves (`pictures` 318, `textView` 182, `findBar` 45, `filmstrip` 41, `pdfView` 39).
-- `TextViewerWindowTests` (596 references, 3,279 lines) is the largest and is split along with 4.3 to 4.5.
+- `ViewerWindowTests` (596 references, 3,279 lines) is the largest and is split along with 4.3 to 4.5.
 
 ## Phase 5: MainWindowController (large, medium risk)
 
@@ -579,7 +579,7 @@ Phase 0 ──► Phase 1 (docs) ───────────────�
 ```
 
 - **Phase 1** touches only docs, and runs beside everything.
-- **4.1 (the rename) goes first among the code steps**: 2.2 edits the Viewer's files (`MainWindowController+Viewer*.swift`, `ViewerImageView`, `PictureSlot`, `PictureWhole`, `TextViewerController`), which the rename moves.
+- **4.1 (the rename) goes first among the code steps**: 2.2 edits the Viewer's files (`MainWindowController+Viewer*.swift`, `ViewerImageView`, `PictureSlot`, `PictureWhole`, `ViewerController`), which the rename moves.
   It is one mechanical commit; doing it before 2.2 saves a rebase of every later step.
 - **2.1 to 2.4 come before any split**: before 3.0 and 4.2, not only 3.4 and 4.3.
   2.3 and 2.4 edit async workers and 100–120 tests that the splits also change.

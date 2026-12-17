@@ -26,7 +26,7 @@ What, if anything, should the previews show, and at what cost?
   Its entry is named by the file's volume, its file ID and the step; the sidecar's turn is checked against the entry and replaces it where it differs, but it is not part of the name.
   A preview with edits kept the same way would replace the plain one and be replaced by it at every turn of the switch.
 - **The two switches are each pane's**, kept with the pane; the disk cache is the app's.
-- **The develop code lives with the Viewer**: `RawDevelop` and the reading of XMP develop settings and Capture One's settings are in `Sources/BrowseyAppKit/TextViewer/Pictures/`; the preview renderer and the disk cache are in `Sources/BrowseyFileSystem/Icons/`.
+- **The develop code lives with the Viewer**: `RawDevelop` and the reading of XMP develop settings and Capture One's settings are in `Sources/BrowseyAppKit/Viewer/Pictures/`; the preview renderer and the disk cache are in `Sources/BrowseyFileSystem/Icons/`.
 - **What it costs to render a RAW** ([previews-quick-look-and-imageio.md](../records/previews-quick-look-and-imageio.md)):
 
   | A picture each | Time |

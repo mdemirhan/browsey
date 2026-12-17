@@ -94,7 +94,7 @@ final class BrowserPane {
     /// for byte. What needs a URL makes one from this path (`DiskPath.url(isDirectory:)`).
     private(set) var folderPath: String
     /// The Viewer view's viewer, while the pane shows its folder in the Viewer view; nil in any other view.
-    var viewer: TextViewerController?
+    var viewer: ViewerController?
     /// The view the pane goes back to as its Viewer view is left (Esc's last step, the bar's ✕, Close Viewer, another
     /// view chosen): the last view other than the Viewer it showed folders in, whatever a folder's view showed meanwhile;
     /// nil before it was ever in one, Icons then (`PaneViewResolution.paneViewAfterViewer`).

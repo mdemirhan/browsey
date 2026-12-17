@@ -147,7 +147,7 @@ public struct AppPreferences: Codable, Equatable, Sendable {
     /// The Convert Images sheet as last used.
     public var convertImagesSettings: ConvertImagesSettings
     /// The text viewer's own look: its appearance, themes, font size, wrapping and line numbers.
-    public var textViewerSettings: TextViewerSettings
+    public var textViewerSettings: ViewerSettings
     /// Tabs' settings saved by name (Layout ▸ Tab Views), in the order the menu lists them.
     public var tabViews: [TabView]
     /// Windows made of tab views, saved by name (Layout ▸ Window Views), in the order the menu lists them.

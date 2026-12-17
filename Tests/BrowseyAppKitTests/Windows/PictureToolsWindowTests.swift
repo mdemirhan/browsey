@@ -14,7 +14,7 @@ extension ExplorerWindowlessTests {
     @MainActor
     @Suite struct PictureToolsWindowTests: PictureViewerWindowKit {
         /// The titles of a bar's menu, without separators, a title with a key cut before the tab that holds it.
-        private func menuTitles(_ id: String, in viewer: TextViewerController) -> [String] {
+        private func menuTitles(_ id: String, in viewer: ViewerController) -> [String] {
             barMenu(id, in: viewer)?.items.filter { !$0.isSeparatorItem }.map { String($0.title.prefix { $0 != "\t" }) }
                 ?? []
         }
@@ -975,11 +975,11 @@ extension ExplorerWindowlessTests {
             try rate(harness, "a.jpg.xmp", 3)
             #expect(
                 await waitUntil { slot.header?.rating == .stars(3) }, "\(String(describing: slot.header?.rating))")
-            #expect(TextViewerController.isSidecarName("A.JPG.XMP", of: "a.jpg"))
-            #expect(TextViewerController.isSidecarName("a.xmp", of: "A.JPG"))
-            #expect(TextViewerController.isSidecarName("a.pp3", of: "a.jpg"))
-            #expect(!TextViewerController.isSidecarName("a.txt", of: "a.jpg"))
-            #expect(!TextViewerController.isSidecarName("ab.xmp", of: "a.jpg"))
+            #expect(ViewerController.isSidecarName("A.JPG.XMP", of: "a.jpg"))
+            #expect(ViewerController.isSidecarName("a.xmp", of: "A.JPG"))
+            #expect(ViewerController.isSidecarName("a.pp3", of: "a.jpg"))
+            #expect(!ViewerController.isSidecarName("a.txt", of: "a.jpg"))
+            #expect(!ViewerController.isSidecarName("ab.xmp", of: "a.jpg"))
         }
 
         // A picture made at its own size has no part made at its own pixels, however far it is zoomed: it would be
@@ -1157,8 +1157,8 @@ extension ExplorerWindowlessTests {
             tab.focusPane(tab.activePane)
             // Text in Read: a picture's tools don't apply, the menu has none of them and the bar no buttons for them;
             // the filmstrip and Extend Selection are every file's.
-            let everyFiles = TextViewerController.extendSelectionCommands.union([.viewerFilmstrip])
-            for command in TextViewerController.pictureCommands where !everyFiles.contains(command) {
+            let everyFiles = ViewerController.extendSelectionCommands.union([.viewerFilmstrip])
+            for command in ViewerController.pictureCommands where !everyFiles.contains(command) {
                 #expect(!viewer.pictureCommandApplies(command), "\(command)")
             }
             #expect(viewer.pictureCommandApplies(.viewerFilmstrip))

@@ -20,7 +20,7 @@ extension ExplorerWindowlessTests {
         /// `notes.md` with `markdown` beside `b.json` and the folder Alpha, shown in the Viewer view, read.
         private func notesInPlace(
             _ harness: ExplorerHarness, _ markdown: String
-        ) async throws -> (MainWindowController, TextViewerController) {
+        ) async throws -> (MainWindowController, ViewerController) {
             try markdown.write(to: harness.folder.appending("notes.md"), atomically: true, encoding: .utf8)
             try "{\"b\": 2}\n".write(to: harness.folder.appending("b.json"), atomically: true, encoding: .utf8)
             let tab = try await harness.open()
@@ -35,7 +35,7 @@ extension ExplorerWindowlessTests {
         }
 
         /// Clicks the link whose text is `text` in the Preview.
-        private func click(_ text: String, in viewer: TextViewerController) throws {
+        private func click(_ text: String, in viewer: ViewerController) throws {
             let shown = viewer.previewText
             let range = (shown.string as NSString).range(of: text)
             try #require(range.location != NSNotFound, "\(text) is in the Preview")
@@ -80,7 +80,7 @@ extension ExplorerWindowlessTests {
             let (tab, viewer) = try await notesInPlace(harness, markdown)
             let pane = tab.activePane
             let clip = try #require(viewer.previewView.enclosingScrollView).contentView
-            func topLine(_ viewer: TextViewerController) -> Int? {
+            func topLine(_ viewer: ViewerController) -> Int? {
                 MarkdownRendering.sourceLine(
                     at: viewer.previewView.firstCharacterShown, in: viewer.previewView.attributedString())
             }

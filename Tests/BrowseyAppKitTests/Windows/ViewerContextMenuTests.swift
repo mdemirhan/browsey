@@ -32,7 +32,7 @@ extension ExplorerWindowlessTests {
             return tab
         }
 
-        private func open(_ path: String, in tab: MainWindowController) throws -> TextViewerController {
+        private func open(_ path: String, in tab: MainWindowController) throws -> ViewerController {
             tab.activePane.content.select(paths: [path])
             tab.perform(.viewFile)
             return try #require(tab.activePane.viewer)

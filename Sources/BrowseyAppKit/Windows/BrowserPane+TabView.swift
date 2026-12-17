@@ -29,7 +29,7 @@ extension BrowserPane {
     /// The viewer's settings in this pane: the app's theme, with its own text size, Wrap Lines, Line Numbers, picture
     /// tools and RAW options, or, before it has its own, the app's; the folder's view's where it keeps the Viewer's
     /// tools or RAW options, unless `own`.
-    func viewerSettings(_ preferences: AppPreferences, own: Bool = false) -> TextViewerSettings {
+    func viewerSettings(_ preferences: AppPreferences, own: Bool = false) -> ViewerSettings {
         var settings = preferences.textViewerSettings
         if let own = viewSizes {
             settings.text = own.viewerText

@@ -45,7 +45,7 @@ extension ExplorerWindowlessTests {
             pane.reload()
         }
 
-        private func shown(_ viewer: TextViewerController?) -> String {
+        private func shown(_ viewer: ViewerController?) -> String {
             viewer?.path.map(NodePath.basename) ?? "no viewer"
         }
 
@@ -140,7 +140,7 @@ extension ExplorerWindowlessTests {
             let tab = try await tabWithFiles(harness)
             let pane = tab.activePane
             await settled(pane)
-            func edit(_ name: String) async throws -> TextViewerController {
+            func edit(_ name: String) async throws -> ViewerController {
                 pane.content.select(paths: [real(harness, name)])
                 tab.perform(.viewFile)
                 let viewer = try #require(pane.viewer)
@@ -196,7 +196,7 @@ extension ExplorerWindowlessTests {
             await settled(pane)
             try FileManager.default.createSymbolicLink(
                 atPath: harness.folder.path + "/Here", withDestinationPath: real(harness))
-            func edit() async throws -> TextViewerController {
+            func edit() async throws -> ViewerController {
                 pane.content.select(paths: [real(harness, "a.swift")])
                 tab.perform(.viewFile)
                 let viewer = try #require(pane.viewer)
@@ -421,7 +421,7 @@ extension ExplorerWindowlessTests {
             #expect(viewer.isDirty && viewer.textView.string == "// mine\nlet a = 1\n")
         }
 
-        private func conflictShown(_ viewer: TextViewerController) -> Bool {
+        private func conflictShown(_ viewer: ViewerController) -> Bool {
             func shown(in view: NSView) -> Bool {
                 (view is ViewerConflictBar && !view.isHidden) || view.subviews.contains(where: shown(in:))
             }

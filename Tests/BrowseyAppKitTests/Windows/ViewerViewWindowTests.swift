@@ -41,7 +41,7 @@ extension ExplorerWindowlessTests {
 
         private func names(_ paths: [String]) -> [String] { paths.map(NodePath.basename) }
 
-        private func viewer(_ tab: MainWindowController) throws -> TextViewerController {
+        private func viewer(_ tab: MainWindowController) throws -> ViewerController {
             try #require(tab.viewerInView)
         }
 

@@ -57,7 +57,7 @@ extension ExplorerWindowlessTests {
         }
 
         /// `path` in the Viewer view, any Viewer view before closed first.
-        private func open(_ path: String, in tab: MainWindowController) async throws -> TextViewerController {
+        private func open(_ path: String, in tab: MainWindowController) async throws -> ViewerController {
             if tab.activePane.viewer != nil { #expect(await tab.closeViewer(in: tab.activePane)) }
             tab.activePane.content.select(paths: [path])
             tab.perform(.viewFile)
@@ -65,7 +65,7 @@ extension ExplorerWindowlessTests {
         }
 
         /// Whether `viewer` has read `name` and shows it as it should: its card, or its content.
-        private func showsAsItShould(_ viewer: TextViewerController, _ name: String) -> Bool {
+        private func showsAsItShould(_ viewer: ViewerController, _ name: String) -> Bool {
             guard viewer.fileName == name, viewer.file != nil, let expected = Self.kinds[name] else { return false }
             return viewer.shownCard == expected
         }
@@ -178,7 +178,7 @@ extension ExplorerWindowlessTests {
         }
 
         /// Presses the card's button, as a click does.
-        private func press(_ viewer: TextViewerController) throws {
+        private func press(_ viewer: ViewerController) throws {
             let button = viewer.card.button
             #expect(button.isEnabled && !button.isHidden)
             #expect(NSApp.sendAction(try #require(button.action), to: button.target, from: button))

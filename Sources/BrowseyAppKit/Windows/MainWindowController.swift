@@ -340,9 +340,9 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     /// How the window's viewers and the Viewer view coming up read a file: one read for both, so a Viewer view that
     /// comes up before its file is read waits for that read (`ViewerReadAhead`); a test's own to time it.
     var readViewerFile: @Sendable (String) async -> ViewerFile = { await ViewerFile.read($0) }
-    /// How the Preview of a Markdown file the Viewer view comes up on is made (`TextViewerController.makePreview`, a
+    /// How the Preview of a Markdown file the Viewer view comes up on is made (`ViewerController.makePreview`, a
     /// test's taking its time).
-    var makeViewerPreview: @Sendable (String, TextViewerTheme, Double, URL?, MarkdownImages) -> MarkdownPreview = {
+    var makeViewerPreview: @Sendable (String, ViewerTheme, Double, URL?, MarkdownImages) -> MarkdownPreview = {
         MarkdownRendering.made($0, theme: $1, fontSize: $2, file: $3, images: $4)
     }
     /// The commands are to be told of a change once the turn is over (`commandsChangedSoon`).
@@ -1395,9 +1395,9 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         case .saveViewerFile: commandViewer?.canSave == true
         case .nextViewerFile, .previousViewerFile: canStepFile(by: id == .nextViewerFile ? 1 : -1)
         case .firstViewerFile, .lastViewerFile: canStepFile(by: id == .lastViewerFile ? 1 : -1, toEnd: true)
-        case _ where TextViewerController.pictureCommands.contains(id):
+        case _ where ViewerController.pictureCommands.contains(id):
             commandViewer?.pictureCommandApplies(id) ?? false
-        case _ where TextViewerController.barCommands.contains(id): commandViewer?.barCommandApplies(id) ?? false
+        case _ where ViewerController.barCommands.contains(id): commandViewer?.barCommandApplies(id) ?? false
         default: nil
         }
     }
@@ -1415,9 +1415,9 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
             guard viewerInView != nil else { return false }
             stepFile(by: id == .nextViewerFile ? 1 : -1)
             return true
-        case _ where TextViewerController.pictureCommands.contains(id):
+        case _ where ViewerController.pictureCommands.contains(id):
             return commandViewer?.runPictureCommand(id) ?? false
-        case _ where TextViewerController.barCommands.contains(id):
+        case _ where ViewerController.barCommands.contains(id):
             return commandViewer?.runBarCommand(id) ?? false
         default:
             break

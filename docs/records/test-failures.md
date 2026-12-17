@@ -78,7 +78,7 @@ Read one when a failure looks like it; debugging.md has the line to look at firs
 - **A system daemon that quits between two requests of one job, and launchd's throttle on starting it again.**
   Quick Look makes a Word document's page in quicklookd when asked, and the viewer's web view asks quicklookd for the page as it loads, a moment later.
   In a full run quicklookd now and then quit cleanly (`exit(0)`) 0.3 to 0.5 s after it started, before the page's ask: its launchd job (`/System/Library/LaunchAgents/com.apple.quicklook.plist`) allows a pressured exit and has a `ThrottleInterval` of 1, so the ask waited a second for a new quicklookd, which had no page to give.
-  The page loaded empty and stayed so, and `aWordDocumentsTextCanBeSelected` failed with `page ""` (`TextViewerWindowTests`, three times on 2026-11-25, one of them the 1.8.0 release's check).
+  The page loaded empty and stayed so, and `aWordDocumentsTextCanBeSelected` failed with `page ""` (`ViewerWindowTests`, three times on 2026-11-25, one of them the 1.8.0 release's check).
   The stall samples showed WebKit's process throttle at work, which looked like the web process kept from drawing;
   it wasn't: the web process answered every script, and its page held nothing.
   What showed it was the unified log, which keeps a test process's WebKit lines and the web process's own for a few days: `/usr/bin/log show --start … --end … --predicate 'processID == <pid>'` around the failure had the page's main resource finish with `length=0`, and launchd's lines (`--predicate 'process == "launchd"'`, grepped for `com.apple.quicklook`) had quicklookd's exit, `service spawn deferred by 1 seconds due to throttle`, and the new one.
@@ -94,11 +94,11 @@ Read one when a failure looks like it; debugging.md has the line to look at firs
   The viewer took it for the next file's, let go of its "the keyboard goes into Quick Look" mark, and the next file's own load then replaced the view with the keyboard in it: the window kept the keyboard (`theKeyboardGoesFromOneQuickLookPreviewToTheNext`, 2026-11-29, older than the change it showed up beside).
   The test alone, 15 times with every core kept busy by `yes`, failed about one time in five, and so did a checkout without the change: that told older from new.
   Printing each load and where the keyboard was showed the two loads for one file, the first naming the file before.
-  The mark is now let go only once the keyboard is moved, or is outside Quick Look's view (`TextViewerController.quickLookLoaded`); 25 runs under the same load, none failed.
+  The mark is now let go only once the keyboard is moved, or is outside Quick Look's view (`ViewerController.quickLookLoaded`); 25 runs under the same load, none failed.
 - **A file the viewer shows, renamed while it lost what it knows the file by.**
   In the 2.3.1 release's check, `aFileInPlaceFollowsItsRenameAndMove` saw the viewer say "no longer there" for a file another app renamed (2026-12-03, `ViewerPlaceTests`).
   The unified log of the test process had the file's bookmark made as it was read and the folder's watch begun, then nothing asked of the bookmark after the rename: the viewer held no identity for the file by then.
   Two ways lead there, and the log doesn't tell which it was: a bookmark that couldn't be made as the file was read (`try?`), and a read again after a change whose file was renamed just before the read, which put a file with no identity in place of the one shown.
   25 runs of the test with every core kept busy and the disk written all the while passed, and 160,000 bookmarks made and resolved beside six disk images mounting and unmounting never failed: neither came again on its own.
   Both are closed: a read again that finds nothing where it read keeps the file shown and asks the disk where it is (`ViewerFile.wasThere`), and a file read with no identity, first or again, takes one at a look made at once while it is still there.
-  `aFileRenamedAsItIsReadAgainIsFollowed` renames the file inside the read (`TextViewerController.readFile`), and `aFileReadWithoutItsIdentityTakesItAndFollowsARename` reads it with none; each fails without its fix.
+  `aFileRenamedAsItIsReadAgainIsFollowed` renames the file inside the read (`ViewerController.readFile`), and `aFileReadWithoutItsIdentityTakesItAndFollowsARename` reads it with none; each fails without its fix.

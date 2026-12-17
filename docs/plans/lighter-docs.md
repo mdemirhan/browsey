@@ -372,7 +372,7 @@ A pass saves 15–25% of the comment words in a file.
   - an alternative rejected and why;
   - pointers to the CI lints.
 - Start with the 15 files that hold most of the words (about 105,000, a fifth of the total).
-  `ContentPaneController.swift`, `TextViewerController.swift` and `MainWindowController.swift` go just before their splits in [maintainability.md](maintainability.md), never in the same commit: each split's agent then reads about 3,000 fewer tokens per file, and neither diff hides the other.
+  `ContentPaneController.swift`, `ViewerController.swift` and `MainWindowController.swift` go just before their splits in [maintainability.md](maintainability.md), never in the same commit: each split's agent then reads about 3,000 fewer tokens per file, and neither diff hides the other.
 - **Tests** get a pass of their own after `Sources/` (about 298,000 comment words in about 830 files), one commit per test bundle:
   - the comment above a test or suite that says what it checks stays, and so does a line naming the bug a test guards against;
   - what goes is inline narration that repeats the next `#expect`, history, owner notes, and measurements;

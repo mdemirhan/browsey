@@ -39,7 +39,7 @@ extension ExplorerWindowlessTests {
         /// `name` shown in place of `pane`'s folder, its picture drawn.
         private func view(
             _ name: String, in pane: BrowserPane, of tab: MainWindowController, _ harness: ExplorerHarness
-        ) async throws -> TextViewerController {
+        ) async throws -> ViewerController {
             tab.focusPane(pane)
             #expect(await waitUntil { pane.content.listedEntry(at: real(harness, name)) != nil })
             pane.content.select(paths: [real(harness, name)])
@@ -71,13 +71,13 @@ extension ExplorerWindowlessTests {
             await arrived(right)
             let leftViewer = try await view("p.jpg", in: left, of: tab, harness)
             let rightViewer = try await view("q.jpg", in: right, of: tab, harness)
-            func header(_ viewer: TextViewerController) throws -> ViewerHeaderView {
+            func header(_ viewer: ViewerController) throws -> ViewerHeaderView {
                 try #require(identified("textViewer.header", in: viewer.view).first as? ViewerHeaderView)
             }
-            func navigatorShown(_ viewer: TextViewerController) -> Bool {
+            func navigatorShown(_ viewer: ViewerController) -> Bool {
                 identified("textViewer.item.navigator", in: viewer.view).first?.isHidden == false
             }
-            func choose(_ title: String, from viewer: TextViewerController) throws {
+            func choose(_ title: String, from viewer: ViewerController) throws {
                 let event = try #require(
                     NSEvent.mouseEvent(
                         with: .rightMouseDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0,

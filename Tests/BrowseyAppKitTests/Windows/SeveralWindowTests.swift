@@ -53,7 +53,7 @@ extension ExplorerWindowlessTests {
         /// opened on `lead`, as a double-click on it opens them.
         private func show(
             _ chosen: [String], leading lead: String? = nil, in tab: MainWindowController
-        ) async throws -> TextViewerController {
+        ) async throws -> ViewerController {
             tab.activePane.content.selectionChanged(
                 ContentSelection(paths: chosen, anchorPath: chosen.first, leadPath: lead ?? chosen.first))
             #expect(tab.viewFile(leading: lead ?? chosen.first))

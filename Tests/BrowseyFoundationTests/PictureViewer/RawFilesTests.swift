@@ -10,7 +10,7 @@ import Testing
         let options = RawFilesOptions()
         #expect(options.show == .embeddedThenRaw && !options.savedEdits && !options.autoAdjust)
         #expect(options.adjustments == .none && options.adjustments.isNone)
-        #expect(TextViewerSettings().rawFiles == options)
+        #expect(ViewerSettings().rawFiles == options)
     }
 
     // The adjustments follow the switches whatever is shown: one J renders under Embedded JPEG Only is adjusted too.
@@ -39,7 +39,7 @@ import Testing
     // The app's settings read back what RAW files show with the switches.
     @Test func theViewerSettingsReadWhatRawFilesShowAndTheSwitches() {
         let now = JSONNode.object(["rawFiles": .object(["show": .string("rawOnly"), "autoAdjust": .bool(true)])])
-        #expect(TextViewerSettings.sanitize(now).rawFiles == RawFilesOptions(show: .rawOnly, autoAdjust: true))
+        #expect(ViewerSettings.sanitize(now).rawFiles == RawFilesOptions(show: .rawOnly, autoAdjust: true))
     }
 
     // A pane's change goes to the app's part by part: a switch another pane turned meanwhile stays as turned there.

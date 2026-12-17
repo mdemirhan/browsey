@@ -537,8 +537,8 @@ final class TabViewOptionsSheet: SavedViewSheet {
     /// The sizes the Text line offers: every size the viewer's text takes.
     private static let textSizes = Array(
         stride(
-            from: TextViewerSettings.fontSizes.lowerBound,
-            through: TextViewerSettings.fontSizes.upperBound, by: 1))
+            from: ViewerSettings.fontSizes.lowerBound,
+            through: ViewerSettings.fontSizes.upperBound, by: 1))
     /// The Text line: the text's size, then Wrap Lines and Line Numbers, ticked where on.
     private lazy var textSizePopUp = popUp(
         Self.textSizes.map { "\(Int($0)) pt" }, label: "Text Size", width: FolderViewPopover.previewPlaceWidth,

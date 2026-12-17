@@ -39,7 +39,7 @@ extension ExplorerWindowlessTests {
         /// `name` shown in place of `pane`'s folder, its text read.
         private func view(
             _ name: String, in pane: BrowserPane, of tab: MainWindowController, _ harness: ExplorerHarness
-        ) async throws -> TextViewerController {
+        ) async throws -> ViewerController {
             tab.focusPane(pane)
             #expect(await waitUntil { pane.content.listedEntry(at: real(harness, name)) != nil })
             pane.content.select(paths: [real(harness, name)])
@@ -51,7 +51,7 @@ extension ExplorerWindowlessTests {
         }
 
         /// What `viewer` shows of its text: its size, its lines wrapped, its line numbers.
-        private func shown(_ viewer: TextViewerController) -> ViewerTextLook {
+        private func shown(_ viewer: ViewerController) -> ViewerTextLook {
             ViewerTextLook(
                 fontSize: Double(viewer.textView.font?.pointSize ?? 0),
                 wrapLines: viewer.textView.textContainer?.widthTracksTextView == true,

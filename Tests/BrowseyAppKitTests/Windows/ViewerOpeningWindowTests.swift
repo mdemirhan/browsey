@@ -427,15 +427,15 @@ private final class ReadCount: @unchecked Sendable {
 private final class PreviewsMade: @unchecked Sendable {
     private let lock = NSLock()
     private var made = 0
-    private let making: @Sendable (String, TextViewerTheme, Double, URL?, MarkdownImages) -> MarkdownPreview
+    private let making: @Sendable (String, ViewerTheme, Double, URL?, MarkdownImages) -> MarkdownPreview
 
-    init(_ making: @escaping @Sendable (String, TextViewerTheme, Double, URL?, MarkdownImages) -> MarkdownPreview) {
+    init(_ making: @escaping @Sendable (String, ViewerTheme, Double, URL?, MarkdownImages) -> MarkdownPreview) {
         self.making = making
     }
 
     var count: Int { lock.withLock { made } }
 
-    var make: @Sendable (String, TextViewerTheme, Double, URL?, MarkdownImages) -> MarkdownPreview {
+    var make: @Sendable (String, ViewerTheme, Double, URL?, MarkdownImages) -> MarkdownPreview {
         { [self] text, theme, size, file, images in
             lock.withLock { made += 1 }
             return making(text, theme, size, file, images)

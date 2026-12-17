@@ -54,7 +54,7 @@ extension ExplorerWindowlessTests {
         }
 
         /// `path` selected alone, shown in the Viewer view.
-        private func show(_ path: String, in tab: MainWindowController) throws -> TextViewerController {
+        private func show(_ path: String, in tab: MainWindowController) throws -> ViewerController {
             tab.activePane.content.select(paths: [path])
             if tab.activePane.viewer == nil { tab.perform(.viewFile) }
             return try #require(tab.activePane.viewer)
@@ -62,7 +62,7 @@ extension ExplorerWindowlessTests {
 
         /// Return pressed with the keyboard in the viewer, given to its own keys as the window gives them: no window
         /// event is sent.
-        private func pressReturn(in viewer: TextViewerController) throws -> Bool {
+        private func pressReturn(in viewer: ViewerController) throws -> Bool {
             let event = try #require(
                 NSEvent.keyEvent(
                     with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil,

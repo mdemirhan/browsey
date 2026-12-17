@@ -25,7 +25,7 @@ extension ExplorerWindowlessTests {
         }
 
         /// The pointer moved to `point` in the window, over the viewer, as its root view is told.
-        private func movePointer(to point: NSPoint, over viewer: TextViewerController, in window: NSWindow) throws {
+        private func movePointer(to point: NSPoint, over viewer: ViewerController, in window: NSWindow) throws {
             viewer.pictures.pointer = { point }
             let event = try #require(
                 NSEvent.mouseEvent(

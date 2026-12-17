@@ -21,7 +21,7 @@ Tests/BrowseyAppKitTests/Windows/FolderWatchPauseGUITests.swift	1
 Tests/BrowseyAppKitTests/Windows/NativeWindowsTests.swift	1
 Tests/BrowseyAppKitTests/Windows/OpenKeyRepeatTests.swift	4
 Tests/BrowseyAppKitTests/Windows/RawFilesPerPaneTests.swift	1
-Tests/BrowseyAppKitTests/Windows/TextViewerPreviewsWindowTests.swift	2
+Tests/BrowseyAppKitTests/Windows/ViewerPreviewsWindowTests.swift	2
 Tests/BrowseyFileSystemTests/DiskImages/HdiutilProcessTests.swift	1
 Tests/BrowseyFileSystemTests/FolderSize/NativeFolderSizeTests.swift	1
 Tests/BrowseyFileSystemTests/Icons/AccentIconsTests.swift	1
