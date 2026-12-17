@@ -28,6 +28,48 @@ public enum FolderSizeAdjust {
         cache.forgetAtOrInside(removedFolders)
     }
 
+    /// After a write made new items (`AddedItem`): each measured folder above one takes it in, when its measurement
+    /// is known to have counted the folder it went into, on the item's disk, and is left as it is when its measurement
+    /// stopped at another disk before it. Anything uncertain is forgotten, and measured again when next asked for. A folder made is stored
+    /// as empty, under the measurement of the folder holding it when that one has a size from the same disk, so the
+    /// folders above count it as a folder, and what is made in it later is taken in the same way. What was stored at
+    /// and inside an item's path before (of an item that had the name) is forgotten first.
+    public static func adjustForAdditions(_ cache: FolderSizeCache, _ additions: [AddedItem]) {
+        for addition in additions {
+            let path = addition.path
+            let item = addition.item
+            cache.forgetAtOrInside([path])
+            let parent = NodePath.dirname(path)
+            if item.kind == .folder, let holder = cache.get(parent), holder.dev == item.dev {
+                cache.set(
+                    path,
+                    FolderSizeStats(
+                        sizeBytes: 0, diskBytes: 0, fileCount: 0, folderCount: 0, dev: item.dev,
+                        measurement: holder.measurement))
+            }
+            // Decided against the sizes as they were, then applied.
+            var changes: [(folder: String, change: Contribution?)] = []
+            for folder in ancestorsOf(path) where cache.has(folder) {
+                switch countedIn(cache, parent, folder) {
+                case .no: continue
+                case .unknown: changes.append((folder, nil))
+                // Counted, but on another disk than the item's: one mounted on the folder since it was measured.
+                case .yes where cache.get(folder)?.dev != item.dev: changes.append((folder, nil))
+                case .yes:
+                    changes.append((folder, contributionTo(cache, path, item, folder, sameMeasurement: true)))
+                }
+            }
+            for (folder, change) in changes {
+                guard let stats = cache.get(folder) else { continue }
+                if let change, let next = add(stats, change) {
+                    cache.set(folder, next)
+                } else {
+                    cache.delete(folder)
+                }
+            }
+        }
+    }
+
     /// `path` was measured again, `old` its size before (nil when not known) and `new` the size now: each measured
     /// folder holding it takes the difference, when its measurement is known to have counted `old` (the same
     /// measurement all the way down, on the same disk). Anything uncertain is forgotten, and measured again when next

@@ -107,17 +107,33 @@ public enum WriteEffects {
             trashedPaths: trashedPaths + replacedPaths)
     }
 
-    /// The old and new path of a rename of one item within its folder, which changes no folder's total above it;
-    /// nil for any other write.
-    public static func renameWithinOneFolder(action: WriteOperationAction, items: [some WrittenItem]) -> (
+    /// The old and new path of each item a Rename, or a Rename of several, gave another name in its folder, which
+    /// changes no folder's total above it: when every item finished, none was copied (a sidecar), no two took one
+    /// name, and none of the paths is inside another. Nil for any other write, or when an item failed, was stopped (it
+    /// may be under another name than the one it was to take) or was skipped (it may have been moved aside a while
+    /// and put back).
+    public static func renamesWithinFolders(action: WriteOperationAction, items: [some WrittenItem]) -> [(
         from: String, to: String
-    )? {
-        guard action == .rename, items.count == 1, let item = items.first, item.status == .completed,
-            let from = item.sourcePath, let to = item.destinationPath, !from.isEmpty, !to.isEmpty,
-            !from.utf8.elementsEqual(to.utf8),
-            NodePath.dirname(from).utf8.elementsEqual(NodePath.dirname(to).utf8)
-        else { return nil }
-        return (from, to)
+    )]? {
+        guard action == .rename || action == .batchRename, !items.isEmpty else { return nil }
+        var moves: [(from: String, to: String)] = []
+        var sources = Set<Bytes>()
+        var destinations = Set<Bytes>()
+        for item in items {
+            guard item.mode != .copy, item.status == .completed, let from = item.sourcePath, !from.isEmpty,
+                let to = item.destinationPath, !to.isEmpty, sources.insert(Array(from.utf8)).inserted,
+                destinations.insert(Array(to.utf8)).inserted,
+                NodePath.dirname(from).utf8.elementsEqual(NodePath.dirname(to).utf8)
+            else { return nil }
+            if !from.utf8.elementsEqual(to.utf8) {
+                moves.append((from, to))
+            }
+        }
+        let named = sources.union(destinations)
+        for path in named where foldersHolding(path, { named.contains($0) }) {
+            return nil
+        }
+        return moves
     }
 
     /// The paths not inside another of them. Each folder holding one is looked at once, so the files of

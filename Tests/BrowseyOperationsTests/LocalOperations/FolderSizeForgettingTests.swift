@@ -15,13 +15,15 @@ struct FolderSizeForgettingTests {
     @MainActor private final class Told {
         var forgot: [[String]] = []
         var listingsOnly = 0
-        var renamed: [(from: String, to: String)] = []
+        var renamed: [[String]] = []
+        var added: [[AddedItem]] = []
 
         var caches: WriteCaches {
             WriteCaches(
                 forget: { [weak self] changed, _ in self?.forgot.append(changed) },
                 forgetListings: { [weak self] _ in self?.listingsOnly += 1 },
-                renamed: { [weak self] from, to in self?.renamed.append((from, to)) })
+                renamed: { [weak self] moves in self?.renamed.append(moves.map { "\($0.from) > \($0.to)" }) },
+                added: { [weak self] items in self?.added.append(items) })
         }
     }
 
@@ -64,9 +66,54 @@ struct FolderSizeForgettingTests {
             let t = UndoTest(root: root, trashDir: trashDir, caches: told.caches)
 
             try await t.rename("\(root)/d/inner", "renamed")
-            #expect(told.renamed.map(\.from) == ["\(root)/d/inner"])
-            #expect(told.renamed.map(\.to) == ["\(root)/d/renamed"])
+            #expect(told.renamed == [["\(root)/d/inner > \(root)/d/renamed"]])
             #expect(told.forgot.isEmpty)
+            await t.shutDown()
+        }
+    }
+
+    @Test func aRenameOfSeveralKeepsTheFoldersAboveNamesSwappedOrNot() async throws {
+        try await withUndoFolder { root, trashDir in
+            try UndoDisk.mkdir("\(root)/d/a")
+            try UndoDisk.mkdir("\(root)/d/b")
+            try UndoDisk.write("\(root)/d/c.txt", "x")
+            let told = Told()
+            let t = UndoTest(root: root, trashDir: trashDir, caches: told.caches)
+
+            try await t.batchRename([
+                ("\(root)/d/a", "b", true), ("\(root)/d/b", "a", true), ("\(root)/d/c.txt", "e.txt", false),
+            ])
+
+            #expect(told.forgot.isEmpty)
+            #expect(
+                told.renamed.map { $0.sorted() }
+                    == [
+                        [
+                            "\(root)/d/a > \(root)/d/b", "\(root)/d/b > \(root)/d/a",
+                            "\(root)/d/c.txt > \(root)/d/e.txt",
+                        ]
+                    ])
+            await t.shutDown()
+        }
+    }
+
+    @Test func newFolderAndNewFileAreTakenIntoTheSizesAboveWithWhatTheyAre() async throws {
+        try await withUndoFolder { root, trashDir in
+            try UndoDisk.mkdir("\(root)/d")
+            let told = Told()
+            let t = UndoTest(root: root, trashDir: trashDir, caches: told.caches)
+
+            try await t.newFolder("\(root)/d", "made")
+            _ = try await t.finish(
+                t.coordinator.createFile(
+                    parentDirectoryPath: "\(root)/d", fileName: "new.txt", contents: Data("hello".utf8),
+                    action: .newFile, window: t.window))
+
+            #expect(told.forgot.isEmpty)
+            #expect(told.added.map { $0.map(\.path) } == [["\(root)/d/made"], ["\(root)/d/new.txt"]])
+            #expect(told.added.first?.first?.item.kind == .folder)
+            let file = told.added.last?.first?.item
+            #expect(file?.kind == .file && file?.sizeBytes == 5 && (file?.diskBytes ?? 0) > 0)
             await t.shutDown()
         }
     }

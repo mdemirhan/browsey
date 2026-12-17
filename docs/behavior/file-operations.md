@@ -249,10 +249,13 @@ How folders are measured, as planned and built, is in [records/folder-sizes.md](
   An automatic measurement walks only what has no size stored, so it doesn't catch such a change elsewhere: asking for the size does.
 - **The app's own writes forget only the folder sizes they changed.**
   A delete takes the item off the folders above where their measurement is known to have counted it, and forgets them otherwise.
-  A paste, Duplicate, Copy To, Move To, Extract, Compress, Convert Images, Make Alias or Make Symbolic Link, or a batch rename in one folder, with no item failed or stopped and no folder merged into one already there, forgets what it placed or renamed and the folders holding it, not the sizes of what was already in the folder it wrote in;
+  New Folder, New File and Paste as File add the item to the folders above in the same way, on the item's disk, and a new folder is stored as empty, so it shows Zero KB at once and what is made in it next is added too.
+  A rename, or a rename of several with every item renamed and no sidecar copied, keeps each folder's size, and those of the folders inside it, under its new name, names swapped among them or not, and keeps the folders above, whose totals it doesn't change.
+  What a walk stored while the rename ran, at, inside or above either name, is forgotten rather than kept or moved, as it may have missed the item between its two names, or seen the names already swapped.
+  A Calculate Size waiting its turn doesn't then take the size from before for the difference it gives the folders above.
+  A paste, Duplicate, Copy To, Move To, Extract, Compress, Convert Images, Make Alias or Make Symbolic Link, or a rename of several with an item skipped or a sidecar copied, with no item failed or stopped and no folder merged into one already there, forgets what it placed or renamed and the folders holding it, not the sizes of what was already in the folder it wrote in;
   a copy keeps its originals' sizes, and an item skipped for a conflict changed nothing.
   A merge (Merge, Add Missing, Replace if Newer of a folder), or a write with an item failed or stopped, forgets the folder written into whole: a merge into `Photos` by the name `photos` on a disk that doesn't tell case apart says `photos`, and the size stored as `Photos` would stay.
-  A rename within one folder forgets the sizes at its old and new name but keeps the folders above, whose totals it doesn't change; what a walk stored of them while it ran is forgotten, as it may have missed the item between its two names.
   A tag, Locked or Hidden forgets no size, except a tag on a disk that keeps it in a "._" file beside the item (FAT, exFAT, most shares), whose size a folder counts;
   a change of the read and write settings forgets, as a folder may become readable or not.
 - **A folder size waiting for another says "Waiting…"**, apart from one being measured, so a long wait doesn't look like a slow walk.

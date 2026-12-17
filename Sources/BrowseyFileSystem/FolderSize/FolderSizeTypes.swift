@@ -119,6 +119,17 @@ public struct RemovedItem: Equatable, Sendable {
     }
 }
 
+/// An item a write made (New Folder, New File), as read just after: a folder made is empty.
+public struct AddedItem: Equatable, Sendable {
+    public var path: String
+    public var item: ItemSize
+
+    public init(path: String, item: ItemSize) {
+        self.path = path
+        self.item = item
+    }
+}
+
 /// The home folder's Trash, and whether a measurement that reached it could read it (only an app with Full
 /// Disk Access can): nil until one has tried.
 public struct HomeTrash: Equatable, Sendable {

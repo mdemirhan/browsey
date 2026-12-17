@@ -151,7 +151,7 @@ extension WriteCoordinator {
     /// `emitSingleItemResult`: the end of a rename or new folder, which each change a single item.
     static func emitSingleItemResult(
         _ operation: LocalWriteOperation, startedAt: Date, sourcePath: String?, destinationPath: String,
-        status: WriteOperationStatus, error: String?, undoLog: UndoLog? = nil
+        status: WriteOperationStatus, error: String?, undoLog: UndoLog? = nil, addedItems: [AddedItem] = []
     ) {
         let completedItemCount = status == .completed ? 1 : 0
         let item = WriteOperationItem(
@@ -164,7 +164,7 @@ extension WriteCoordinator {
             operation.progress(
                 status, completedItemCount: completedItemCount, totalItemCount: 1, currentSourcePath: sourcePath,
                 currentDestinationPath: destinationPath, result: result),
-            undoLog: undoLog)
+            addedItems: addedItems, undoLog: undoLog)
     }
 
     /// An item's status for an operation's: the same words.

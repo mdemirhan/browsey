@@ -122,14 +122,11 @@ extension WriteCoordinator {
             return
         }
         // Outside the do, for the same reason as a rename's.
-        let created = await LocalOperations.onDisk { () -> UndoStep in
-            .created(
-                path: destinationPath, id: readItemId({ try fileSystem.lstat($0) }, destinationPath),
-                stamp: readItemStamp(StampReader(fileSystem), destinationPath))
-        }
+        let (created, added) = await LocalOperations.onDisk { LocalOperations.readMade(fileSystem, destinationPath) }
         emitSingleItemResult(
             operation, startedAt: startedAt, sourcePath: nil, destinationPath: destinationPath, status: .completed,
             error: nil,
-            undoLog: undoable() ? .undoable(units: [UndoUnit(steps: [created])]) : .notUndoable(reason: .noTrash))
+            undoLog: undoable() ? .undoable(units: [UndoUnit(steps: [created])]) : .notUndoable(reason: .noTrash),
+            addedItems: added)
     }
 }

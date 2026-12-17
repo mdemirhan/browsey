@@ -67,6 +67,16 @@ enum LocalOperations {
         }
     }
 
+    /// An item New Folder or New File just made, read on the disk: its step for Undo, and its size for the folder sizes
+    /// above it (none when it can't be read).
+    static func readMade(_ fileSystem: some LocalWriteFileSystem, _ path: String) -> (UndoStep, [AddedItem]) {
+        let step = UndoStep.created(
+            path: path, id: readItemId({ try fileSystem.lstat($0) }, path),
+            stamp: readItemStamp(StampReader(fileSystem), path))
+        guard case .size(let item) = readItemSize(fileSystem, path) else { return (step, []) }
+        return (step, [AddedItem(path: path, item: item)])
+    }
+
     /// Whether the two are one item: the same disk and the same file id, when the id can be trusted.
     static func isSameItem(_ left: WriteServiceStats, _ right: WriteServiceStats) -> Bool {
         left.dev != nil && hasFileId(left) && left.dev == right.dev && left.ino == right.ino

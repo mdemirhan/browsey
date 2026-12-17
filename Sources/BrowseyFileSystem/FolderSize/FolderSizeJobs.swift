@@ -126,12 +126,20 @@ public enum FolderSizeWrites {
         for jobs in live { jobs.forget(changedPaths: changedPaths, removedItems: removedItems) }
     }
 
-    /// After a rename of one item within its folder: the sizes at and inside its old and new path are forgotten, but
-    /// not those of the folders above, whose totals a rename doesn't change. A walk that ran while it did may have
-    /// missed the item between its two names: what it stored meanwhile of the folders above is forgotten, as is what
-    /// it stores still.
-    public static func renamed(from: String, to: String) {
-        for jobs in live { jobs.renamed(from: from, to: to) }
+    /// After items were renamed, each within its folder: the sizes at and inside each old path are kept under the new
+    /// one (`FolderSizeCache.rename`), and those of the folders above are kept, as a rename changes no total. A walk
+    /// that ran while it did may have missed an item between its two names: what it stored meanwhile of the folders
+    /// above is forgotten, as is what it stores still.
+    public static func renamed(_ moves: [(from: String, to: String)]) {
+        guard !moves.isEmpty else { return }
+        for jobs in live { jobs.renamed(moves) }
+    }
+
+    /// After a write made new items: each is taken into the sizes of the folders above it, where that can be done
+    /// exactly, and those are forgotten otherwise (see `FolderSizeAdjust.adjustForAdditions`).
+    public static func added(_ items: [AddedItem]) {
+        guard !items.isEmpty else { return }
+        for jobs in live { jobs.added(items) }
     }
 
     private static var live: [FolderSizeJobs] {
@@ -275,6 +283,7 @@ public final class FolderSizeJobs {
             + removedItems.flatMap { removed in
                 removed.intoHomeTrash == false ? [removed.path] : [removed.path, homeTrashPath]
             }
+        forgetSizesBefore(touchedPaths)
         noteChangedUnderActiveWalk(touchedPaths)
     }
 
@@ -288,10 +297,38 @@ public final class FolderSizeJobs {
         }
     }
 
-    fileprivate func renamed(from: String, to: String) {
-        cache.forgetAtOrInside([from, to])
-        cache.forgetRecordedHolding([from, to], atToo: false)
-        noteChangedUnderActiveWalk([from, to])
+    /// What was stored since the write started, at, inside or holding either name, may have been walked while the item
+    /// was between them (part of it missed, or the names already swapped): it is forgotten, not moved.
+    fileprivate func renamed(_ moves: [(from: String, to: String)]) {
+        let paths = moves.flatMap { [$0.from, $0.to] }
+        cache.forgetRecordedHolding(paths, atToo: false)
+        cache.forgetRecordedAtOrInside(paths)
+        forgetSizesBefore(paths)
+        cache.rename(moves)
+        noteChangedUnderActiveWalk(paths)
+    }
+
+    /// The sizes stored since the write started of the folders above a new item may count it already: they are
+    /// forgotten rather than take it in twice.
+    fileprivate func added(_ items: [AddedItem]) {
+        let paths = items.map(\.path)
+        cache.forgetRecordedHolding(paths, atToo: false)
+        forgetSizesBefore(paths)
+        FolderSizeAdjust.adjustForAdditions(cache, items)
+        noteChangedUnderActiveWalk(paths)
+    }
+
+    /// A measurement asked for again keeps the size its folder had, for the folders holding it to take the difference
+    /// from once it is walked (`previousSizes`). A write at, inside or holding that folder since may have given its
+    /// path to another folder, or changed what the size was: it is let go, and the folders holding it take no
+    /// difference from it.
+    private func forgetSizesBefore(_ paths: [String]) {
+        guard !previousSizes.isEmpty else { return }
+        for (jobId, _) in previousSizes {
+            if let path = jobs[jobId]?.path, WriteEffects.isAffectedByChange(path, changedPaths: paths) {
+                previousSizes[jobId] = nil
+            }
+        }
     }
 
     /// The sizes stored since the write started of the folders whose totals its removals change (those that

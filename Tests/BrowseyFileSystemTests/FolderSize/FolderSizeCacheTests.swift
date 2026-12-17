@@ -270,6 +270,51 @@ private struct RandomCache {
             }
         }
 
+        /// As `FolderSizeCache.rename` says: each item's sizes taken out, then put back under its new path after what
+        /// is there is forgotten; every pair forgotten at both paths when one isn't in one folder, or a path of one is
+        /// inside a path of another.
+        func rename(_ moves: [(from: String, to: String)]) {
+            func inOneFolder(_ from: String, _ to: String) -> Bool {
+                let slash = UInt8(ascii: "/")
+                guard let fromEnd = from.utf8.lastIndex(of: slash), let toEnd = to.utf8.lastIndex(of: slash),
+                    from.utf8.last != slash, to.utf8.last != slash, !from.utf8.elementsEqual(to.utf8)
+                else { return false }
+                return from.utf8[..<fromEnd].elementsEqual(to.utf8[..<toEnd])
+            }
+            func isInside(_ path: String, _ folder: String) -> Bool {
+                Array(path.utf8).starts(with: Array(folder.utf8) + [UInt8(ascii: "/")])
+            }
+            let valid = moves
+            let paths = valid.flatMap { [$0.from, $0.to] }
+            if !moves.allSatisfy({ inOneFolder($0.from, $0.to) })
+                || (valid.count > 1 && paths.contains(where: { path in paths.contains { isInside(path, $0) } }))
+            {
+                forgetAtOrInside(paths)
+                return
+            }
+            var taken: [[(rest: [UInt8], stats: FolderSizeStats, recorded: Bool)]] = []
+            for move in valid {
+                let from = Array(move.from.utf8)
+                var subtree: [(rest: [UInt8], stats: FolderSizeStats, recorded: Bool)] = []
+                for (key, stats) in sizes {
+                    let bytes = Array(key.string.utf8)
+                    guard bytes == from || bytes.starts(with: from + [UInt8(ascii: "/")]) else { continue }
+                    subtree.append((Array(bytes[from.count...]), stats, recorded?.contains(key) == true))
+                    sizes[key] = nil
+                    recorded?.remove(key)
+                }
+                taken.append(subtree)
+            }
+            for (move, subtree) in zip(valid, taken) {
+                forgetAtOrInside([move.to])
+                for entry in subtree {
+                    let key = DiskPath(String(decoding: Array(move.to.utf8) + entry.rest, as: UTF8.self))
+                    sizes[key] = entry.stats
+                    if entry.recorded { recorded?.insert(key) }
+                }
+            }
+        }
+
         func forgetAffected(_ changedPaths: [String]) {
             var looked = Set<DiskPath>()
             for changed in changedPaths {
@@ -296,6 +341,85 @@ private struct RandomCache {
         }
     }
 
+    @Test func aRenameKeepsTheSizesAtAndInsideTheOldNameUnderTheNewOne() {
+        let cache = FolderSizeCache()
+        cache.store("/h", stats(100, measurement: 3))
+        cache.store("/h/a", stats(40, measurement: 3))
+        cache.store("/h/a/x", stats(10, measurement: 3))
+        cache.store("/h/a/x/y", stats(5, measurement: 3))
+        // Left from an item that had the new name before.
+        cache.store("/h/b", stats(999))
+        cache.store("/h/b/old", stats(9))
+
+        cache.rename([(from: "/h/a", to: "/h/b")])
+
+        #expect(cache.get("/h/b") == stats(40, measurement: 3))
+        #expect(cache.get("/h/b/x")?.sizeBytes == 10 && cache.get("/h/b/x/y")?.sizeBytes == 5)
+        #expect(cache.get("/h/b/old") == nil)
+        #expect(cache.get("/h/a") == nil && cache.get("/h/a/x") == nil)
+        #expect(cache.get("/h")?.sizeBytes == 100)
+        #expect(cache.size == 4)
+        var found: [String] = []
+        cache.forEachPresent(in: ["/h/a", "/h/b", "/h/b/x"]) { path, _ in found.append(path) }
+        #expect(found == ["/h/b", "/h/b/x"])
+    }
+
+    @Test func namesSwappedOrGoingRoundMoveEachSizeOnce() {
+        let cache = FolderSizeCache()
+        for (name, size) in [("a", 1), ("b", 2), ("c", 3), ("d", 4), ("e", 5)] {
+            cache.store("/h/\(name)", stats(Int64(size)))
+            cache.store("/h/\(name)/in", stats(Int64(size * 10)))
+        }
+
+        cache.rename([
+            (from: "/h/a", to: "/h/b"), (from: "/h/b", to: "/h/a"),
+            (from: "/h/c", to: "/h/d"), (from: "/h/d", to: "/h/e"), (from: "/h/e", to: "/h/c"),
+        ])
+
+        let sizes = Dictionary(uniqueKeysWithValues: cache.entries().map { ($0.path, $0.stats.sizeBytes) })
+        #expect(
+            sizes == [
+                "/h/b": 1, "/h/b/in": 10, "/h/a": 2, "/h/a/in": 20, "/h/d": 3, "/h/d/in": 30, "/h/e": 4, "/h/e/in": 40,
+                "/h/c": 5, "/h/c/in": 50,
+            ])
+    }
+
+    @Test func aRenameItCantPlaceIsForgottenAtBothNames() {
+        let cache = FolderSizeCache()
+        for path in ["/h/a", "/h/a/b", "/h/c", "/i/d", "/h/z"] {
+            cache.store(path, stats(1))
+        }
+        // Into another folder: not a rename it is told of.
+        cache.rename([(from: "/i/d", to: "/h/d")])
+        #expect(cache.get("/i/d") == nil)
+        // One inside another: where the inner one went depends on which went first.
+        cache.rename([(from: "/h/a", to: "/h/A"), (from: "/h/a/b", to: "/h/a/B")])
+        #expect(cache.entries().map(\.path).sorted() == ["/h/c", "/h/z"])
+        // With one it can't place, none is moved.
+        cache.rename([(from: "/h/c", to: "/h/C"), (from: "/h/z/in", to: "/i/in")])
+        #expect(cache.entries().map(\.path) == ["/h/z"])
+    }
+
+    @Test func aRenameKeepsALongNameTheOneItHadAndWhatWasNotedDuringAWrite() {
+        let cache = FolderSizeCache()
+        let long = String(repeating: "n", count: Int(UInt16.max) + 10)
+        cache.store("/h/\(long)", stats(7))
+        cache.store("/h/short", stats(8))
+        cache.startRecording()
+        cache.store("/h/noted", stats(9))
+
+        cache.rename([
+            (from: "/h/\(long)", to: "/h/s"), (from: "/h/short", to: "/h/\(long)2"), (from: "/h/noted", to: "/h/n"),
+        ])
+
+        #expect(cache.get("/h/s")?.sizeBytes == 7 && cache.get("/h/\(long)2")?.sizeBytes == 8)
+        #expect(cache.get("/h/\(long)") == nil && cache.get("/h/short") == nil)
+        // Stored during the write, it is still: what holds it is forgotten, and it with them.
+        cache.forgetRecordedHolding(["/h/n/inner"], atToo: false)
+        #expect(cache.get("/h/n") == nil && cache.recordedCount == 0)
+        #expect(cache.size == 2)
+    }
+
     @Test func differentialOracleMatchesAcrossAllOperationsAndOddPathForms() {
         let pool = [
             "", "/", "//", "/a", "/a/", "//a", "/a/b", "/a/b/", "/a//b", "/a/b/c", "/ab", "/ab/c",
@@ -304,6 +428,7 @@ private struct RandomCache {
         ]
         var atTooTrueCount = 0
         var atTooFalseCount = 0
+        var renameCount = 0
         for seed in 1...250 {
             var rng = RandomGenerator(seed: seed)
             let cache = FolderSizeCache()
@@ -313,7 +438,7 @@ private struct RandomCache {
             for _ in 0..<90 {
                 step += 1
                 let path = pool[rng.next(pool.count)]
-                let op = rng.next(14)
+                let op = rng.next(15)
                 let devVal: Int64? =
                     op % 4 == 0 ? nil : (op % 4 == 1 ? 0 : (op % 4 == 2 ? 16 : Int64(Int32.max) + Int64(step)))
                 let entry = FolderSizeStats(
@@ -352,6 +477,20 @@ private struct RandomCache {
                     let targets = [pool[rng.next(pool.count)]]
                     cache.forgetAffected(targets)
                     oracle.forgetAffected(targets)
+                case 13:
+                    // Mostly names in one folder, among the pool's and new ones, swapped or not; now and then a pair
+                    // that isn't.
+                    let names = ["a", "b", "x", "sub", "caf\u{E9}"]
+                    let moves = (0..<(1 + rng.next(3))).map { _ -> (from: String, to: String) in
+                        let from = pool[rng.next(pool.count)]
+                        guard rng.next(5) > 0, let end = from.utf8.lastIndex(of: UInt8(ascii: "/")) else {
+                            return (from, pool[rng.next(pool.count)])
+                        }
+                        return (from, String(from.utf8[...end])! + names[rng.next(names.count)])
+                    }
+                    renameCount += 1
+                    cache.rename(moves)
+                    oracle.rename(moves)
                 default:
                     cache.removeAll()
                     oracle.removeAll()
@@ -369,6 +508,7 @@ private struct RandomCache {
             }
         }
         #expect(atTooTrueCount > 100 && atTooFalseCount > 100)
+        #expect(renameCount > 1000)
     }
 
     /// The same comparison on a pool large enough that the cache's storage changes as a home folder's sizes make it

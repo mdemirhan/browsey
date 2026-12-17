@@ -3,7 +3,7 @@ import Testing
 @testable import BrowseyFoundation
 
 /// What a write changed of the folder sizes (`pathsChangedForFolderSizes`) and when a rename keeps the folders above
-/// (`renameWithinOneFolder`).
+/// (`renamesWithinFolders`).
 @Suite struct WriteEffectsFolderSizesTests {
     private func item(
         _ from: String?, _ to: String?, _ status: WriteItemEndStatus = .completed, mode: ClipboardMode? = nil
@@ -61,20 +61,45 @@ import Testing
                 == ["/h/new", "/x/a", "/h/a"])
     }
 
+    private func moves(_ action: WriteOperationAction, _ items: [WriteEffectItem]) -> [String]? {
+        WriteEffects.renamesWithinFolders(action: action, items: items)?.map { "\($0.from) > \($0.to)" }
+    }
+
     @Test func aRenameWithinOneFolderIsToldApart() {
-        let within = WriteEffects.renameWithinOneFolder(action: .rename, items: [item("/h/d/a", "/h/d/b")])
-        #expect(within?.from == "/h/d/a" && within?.to == "/h/d/b")
-        // Another folder, another write, more than one item, not finished, or no change: not one.
-        #expect(WriteEffects.renameWithinOneFolder(action: .rename, items: [item("/h/d/a", "/h/e/a")]) == nil)
-        #expect(WriteEffects.renameWithinOneFolder(action: .batchRename, items: [item("/h/d/a", "/h/d/b")]) == nil)
+        #expect(moves(.rename, [item("/h/d/a", "/h/d/b")]) == ["/h/d/a > /h/d/b"])
+        // Another folder, another write, not finished, or copied: none.
+        #expect(moves(.rename, [item("/h/d/a", "/h/e/a")]) == nil)
+        #expect(moves(.moveTo, [item("/h/d/a", "/h/d/b")]) == nil)
+        #expect(moves(.undo, [item("/h/d/a", "/h/d/b")]) == nil)
+        #expect(moves(.rename, [item("/h/d/a", "/h/d/b", .failed)]) == nil)
+        #expect(moves(.rename, [item("/h/d/a", "/h/d/b", .cancelled)]) == nil)
+        // A rename that copied a sidecar beside it changed a folder's total.
         #expect(
-            WriteEffects.renameWithinOneFolder(
-                action: .rename, items: [item("/h/d/a", "/h/d/b"), item("/h/d/c", "/h/d/e")]) == nil)
-        #expect(WriteEffects.renameWithinOneFolder(action: .rename, items: [item("/h/d/a", "/h/d/b", .failed)]) == nil)
-        #expect(WriteEffects.renameWithinOneFolder(action: .rename, items: [item("/h/d/a", "/h/d/a")]) == nil)
+            moves(.rename, [item("/h/d/a.jpg", "/h/d/b.jpg"), item("/h/d/a.xmp", "/h/d/b.xmp", mode: .copy)]) == nil)
+        // No change of name moves nothing.
+        #expect(moves(.rename, [item("/h/d/a", "/h/d/a")]) == [])
         // Accents spelled two ways are two names.
+        #expect(moves(.rename, [item("/h/d/caf\u{E9}", "/h/d/cafe\u{301}")]) == ["/h/d/caf\u{E9} > /h/d/cafe\u{301}"])
+    }
+
+    @Test func aRenameOfSeveralIsToldApartWhenEachStayedInItsFolder() {
+        // Names swapped, in two folders.
         #expect(
-            WriteEffects.renameWithinOneFolder(action: .rename, items: [item("/h/d/caf\u{E9}", "/h/d/cafe\u{301}")])
-                != nil)
+            moves(.batchRename, [item("/h/d/a", "/h/d/b"), item("/h/d/b", "/h/d/a"), item("/h/e/c", "/h/e/C")])
+                == ["/h/d/a > /h/d/b", "/h/d/b > /h/d/a", "/h/e/c > /h/e/C"])
+        // One skipped: it may have been moved aside for a while and put back, which nothing here says.
+        #expect(moves(.batchRename, [item("/h/d/a", "/h/d/b"), item("/h/e/x", nil, .skipped)]) == nil)
+        // Two to one name: not what a rename does.
+        #expect(moves(.batchRename, [item("/h/d/a", "/h/d/c"), item("/h/d/b", "/h/d/c")]) == nil)
+        // One failed, perhaps left under another name ("b 2"), or one put in another folder: none.
+        #expect(moves(.batchRename, [item("/h/d/a", "/h/d/b"), item("/h/d/c", "/h/d/c 2", .failed)]) == nil)
+        #expect(moves(.batchRename, [item("/h/d/a", "/h/d/b"), item("/h/d/c", "/h/e/c")]) == nil)
+        // A copy of a sidecar shared by two pictures, made beside the one renamed.
+        #expect(
+            moves(.batchRename, [item("/h/d/p.jpg", "/h/d/q.jpg"), item("/h/d/p.xmp", "/h/d/q.xmp", mode: .copy)])
+                == nil)
+        // An item inside another's old path (search results), or the same item twice: none.
+        #expect(moves(.batchRename, [item("/h/d", "/h/D"), item("/h/d/a", "/h/d/b")]) == nil)
+        #expect(moves(.batchRename, [item("/h/d/a", "/h/d/b"), item("/h/d/a", "/h/d/c")]) == nil)
     }
 }

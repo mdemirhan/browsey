@@ -15,13 +15,14 @@ public struct LocalWriteOperation {
 
     /// Tells the window how the operation is doing. A terminal event first forgets
     /// what the operation changed (`removedItems`: what a delete removed, read just before, taken off the measured
-    /// folders' sizes), records `undoLog` for Undo (left out when it changed nothing), and frees the slot.
+    /// folders' sizes; `addedItems`: what it made, read just after, taken into them), records `undoLog` for Undo (left
+    /// out when it changed nothing), and frees the slot.
     public func emit(
-        _ event: WriteOperationEvent, removedItems: [RemovedItem] = [], undoLog: UndoLog? = nil,
-        changedWhole: [String] = []
+        _ event: WriteOperationEvent, removedItems: [RemovedItem] = [], addedItems: [AddedItem] = [],
+        undoLog: UndoLog? = nil, changedWhole: [String] = []
     ) {
         coordinator?.emitLocalWriteOperationEvent(
-            event, removedItems: removedItems, undoLog: undoLog, changedWhole: changedWhole)
+            event, removedItems: removedItems, addedItems: addedItems, undoLog: undoLog, changedWhole: changedWhole)
     }
 
     /// The event of this operation with `status` and the given counts (`queued`, `running`).
@@ -102,15 +103,15 @@ extension WriteCoordinator {
     /// `changedWhole`: folders the write changed inside without naming what (the folder holding one an Undo of a merge
     /// put items back out of), whose folder sizes are forgotten at and inside.
     func emitLocalWriteOperationEvent(
-        _ event: WriteOperationEvent, removedItems: [RemovedItem] = [], undoLog: UndoLog? = nil,
-        changedWhole: [String] = []
+        _ event: WriteOperationEvent, removedItems: [RemovedItem] = [], addedItems: [AddedItem] = [],
+        undoLog: UndoLog? = nil, changedWhole: [String] = []
     ) {
         let operationId = event.operationId
         let sender = senders[operationId]
         // Release the operation before telling the window, so a window reacting to the final event can start the
         // next write.
         if event.status.isTerminal {
-            forgetWritten(event, removedItems: removedItems, changedWhole: changedWhole)
+            forgetWritten(event, removedItems: removedItems, addedItems: addedItems, changedWhole: changedWhole)
             options.caches.writeEnded()
             if let undoLog {
                 recordFinishedWrite(
@@ -127,18 +128,27 @@ extension WriteCoordinator {
         }
     }
 
-    /// What a local write changed, forgotten: the listings, and the folder sizes it changed (`WriteEffects`), a rename
-    /// within one folder keeping the sizes of the folders above it.
-    private func forgetWritten(_ event: WriteOperationEvent, removedItems: [RemovedItem], changedWhole: [String]) {
+    /// What a local write changed, forgotten: the listings, and the folder sizes it changed (`WriteEffects`). A rename
+    /// within folders keeps the sizes under the new names, and those of the folders above; a write that made new items
+    /// and changed nothing else takes them into the sizes above.
+    private func forgetWritten(
+        _ event: WriteOperationEvent, removedItems: [RemovedItem], addedItems: [AddedItem], changedWhole: [String]
+    ) {
         guard let result = event.result else {
             forgetCachedResponses(changedWhole, removedItems)
             return
         }
-        if removedItems.isEmpty, changedWhole.isEmpty,
-            let rename = WriteEffects.renameWithinOneFolder(action: event.action, items: result.items)
-        {
-            options.caches.renamed(rename.from, rename.to)
-            return
+        if removedItems.isEmpty, changedWhole.isEmpty {
+            if addedItems.isEmpty,
+                let moves = WriteEffects.renamesWithinFolders(action: event.action, items: result.items)
+            {
+                options.caches.renamed(moves)
+                return
+            }
+            if !addedItems.isEmpty, Self.madeOnly(addedItems, result.items) {
+                options.caches.added(addedItems)
+                return
+            }
         }
         // A path an item went from is taken off the sizes, not forgotten; unless another item came to it (an Undo of a
         // Replace takes the new item away and puts the old one back there).
@@ -148,6 +158,18 @@ extension WriteCoordinator {
             action: event.action, targetPath: result.targetPath, items: result.items,
             trashedPaths: result.trashedPaths ?? [])
         forgetCachedResponses(changed.filter { !removedPaths.contains(Array($0.utf8)) } + changedWhole, removedItems)
+    }
+}
+
+extension WriteCoordinator {
+    /// Whether a write's items are the new items it says it made and nothing else: each finished, with no old path.
+    nonisolated static func madeOnly(_ added: [AddedItem], _ items: [WriteOperationItem]) -> Bool {
+        let made = Set(added.map { Array($0.path.utf8) })
+        return items.count == made.count && added.count == made.count
+            && items.allSatisfy { item in
+                item.status == .completed && (item.sourcePath ?? "").isEmpty
+                    && item.destinationPath.map { made.contains(Array($0.utf8)) } == true
+            }
     }
 }
 

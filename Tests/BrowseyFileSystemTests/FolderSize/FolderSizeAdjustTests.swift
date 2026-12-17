@@ -327,3 +327,111 @@ private func adjust(
         }
     }
 }
+
+private func add(_ entries: [String: FolderSizeStats], _ additions: [AddedItem]) -> [String: FolderSizeStats] {
+    let cache = FolderSizeCache()
+    for (path, entry) in entries {
+        cache.store(path, entry)
+    }
+    FolderSizeAdjust.adjustForAdditions(cache, additions)
+    return Dictionary(uniqueKeysWithValues: cache.entries().map { ($0.path, $0.stats) })
+}
+
+private func made(_ path: String, _ item: ItemSize) -> AddedItem {
+    AddedItem(path: path, item: item)
+}
+
+/// What a new item does to the sizes: the mirror of a delete.
+@Suite struct FolderSizeAdditionTests {
+    @Test func addsANewFileToEveryMeasuredFolderThatHoldsIt() {
+        #expect(
+            add(
+                [
+                    "/Users/demo": sized(1_000, 10, 2),
+                    "/Users/demo/Downloads": sized(600, 6, 0),
+                    "/Users/demo/Music": sized(300, 3),
+                ],
+                [made("/Users/demo/Downloads/a.txt", file(50))])
+                == [
+                    "/Users/demo": sized(1_050, 11, 2),
+                    "/Users/demo/Downloads": sized(650, 7, 0),
+                    "/Users/demo/Music": sized(300, 3),
+                ])
+    }
+
+    @Test func storesANewFolderAsEmptyUnderItsFoldersMeasurementAndCountsItAbove() {
+        let after = add(
+            [
+                "/Users/demo": sized(1_000, 10, 2, measurement: 4),
+                "/Users/demo/Downloads": sized(600, 6, 0, measurement: 4),
+            ],
+            [made("/Users/demo/Downloads/new", folder())])
+        #expect(after["/Users/demo/Downloads/new"] == sized(0, 0, 0, measurement: 4))
+        #expect(after["/Users/demo/Downloads"] == sized(600, 6, 1, measurement: 4))
+        #expect(after["/Users/demo"] == sized(1_000, 10, 3, measurement: 4))
+    }
+
+    // So that a file made in it next is added too, rather than forgetting every folder above.
+    @Test func aFileMadeInANewFolderIsAddedAllTheWayUp() {
+        #expect(
+            add(
+                ["/Users/demo": sized(1_000, 10, 2)],
+                [made("/Users/demo/new", folder()), made("/Users/demo/new/a.txt", file(5))])
+                == [
+                    "/Users/demo": sized(1_005, 11, 3),
+                    "/Users/demo/new": sized(5, 1, 0),
+                ])
+    }
+
+    @Test func forgetsAFolderWhoseMeasurementMayNotHaveReachedTheNewItem() {
+        // Nothing known for Private, nor so for the new folder in it.
+        #expect(
+            add(
+                ["/Users/demo": sized(1_000, 10, 2), "/Users/demo/Music": sized(300, 3)],
+                [made("/Users/demo/Private/new", folder()), made("/Users/demo/Private/a.txt", file(1))])
+                == ["/Users/demo/Music": sized(300, 3)])
+    }
+
+    @Test func forgetsAFolderRatherThanAddThroughAFolderMeasuredOnItsOwn() {
+        #expect(
+            add(
+                ["/": sized(9_000, 90, 20), "/Users": measuredAgain(1_000, 10, 2)],
+                [made("/Users/a.txt", file(100))])
+                == ["/Users": measuredAgain(1_100, 11, 2)])
+    }
+
+    @Test func leavesAFolderMeasuredOnAnotherDiskWhoseMeasurementStoppedAtTheDisk() {
+        #expect(
+            add(
+                ["/": sized(5_000, 50, 10, dev: otherDisk), "/Users": sized(1_000, 10, 2)],
+                [made("/Users/a.txt", file(100))])
+                == ["/": sized(5_000, 50, 10, dev: otherDisk), "/Users": sized(1_100, 11, 2)])
+    }
+
+    // A disk mounted outside the app on a folder whose size was stored: what is made on it isn't on the disk the
+    // sizes above were measured on.
+    @Test func forgetsTheFoldersAboveRatherThanAddWhatIsOnADiskMountedSince() {
+        #expect(
+            add(
+                ["/Users": sized(1_000, 10, 2), "/Users/mnt": sized(0, 0, 0)],
+                [made("/Users/mnt/a.txt", file(100, dev: otherDisk))]
+            ).isEmpty)
+    }
+
+    @Test func forgetsWhatWasStoredUnderTheNewNameBefore() {
+        // A folder of that name deleted outside the app, its sizes still stored.
+        #expect(
+            add(
+                ["/Users": sized(1_000, 10, 2), "/Users/gone": sized(400, 4), "/Users/gone/in": sized(100, 1)],
+                [made("/Users/gone", folder())])
+                == ["/Users": sized(1_000, 10, 3), "/Users/gone": sized(0, 0, 0)])
+    }
+
+    @Test func addsNothingForWhatAMeasurementDoesntCount() {
+        #expect(
+            add(
+                ["/Users": sized(1_000, 10, 2)],
+                [made("/Users/pipe", ItemSize(kind: .other, sizeBytes: 0, diskBytes: 0, dev: disk))])
+                == ["/Users": sized(1_000, 10, 2)])
+    }
+}

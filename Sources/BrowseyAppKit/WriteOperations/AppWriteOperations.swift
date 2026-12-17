@@ -84,9 +84,13 @@ final class AppWriteOperations {
                         FolderSizeWrites.forget(changedPaths: changed, removedItems: removed)
                     },
                     forgetListings: { _ in cache.clear() },
-                    renamed: { from, to in
+                    renamed: { moves in
                         cache.clear()
-                        FolderSizeWrites.renamed(from: from, to: to)
+                        FolderSizeWrites.renamed(moves)
+                    },
+                    added: { items in
+                        cache.clear()
+                        FolderSizeWrites.added(items)
                     },
                     writeStarting: { FolderSizeWrites.noteWriteStarting() },
                     writeEnded: {

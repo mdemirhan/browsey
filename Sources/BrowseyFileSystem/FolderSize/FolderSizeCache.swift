@@ -285,6 +285,91 @@ public final class FolderSizeCache {
         }
     }
 
+    /// Items renamed, each within its folder (`from` and `to` hold the same folder, spelled the same): the sizes at and
+    /// inside `from` are at and inside `to` now, and what was stored at and inside `to` before is forgotten (left from
+    /// an item that had the name before). Each folder keeps its size and measurement, and the folders inside it follow
+    /// it whatever their number, as it is only renamed where it is kept. Several are moved through names no item can
+    /// have (they hold a NUL), so names swapped among them, or going round, move each size once. When a pair's two
+    /// paths aren't two names in one folder, or a path of one pair is inside a path of another (where the inner one
+    /// went then depends on the order they were renamed in), every pair is forgotten at both paths.
+    public func rename(_ moves: [(from: String, to: String)]) {
+        guard moves.allSatisfy({ Self.isRenameInOneFolder($0.from, $0.to) }) else {
+            forgetAtOrInside(moves.flatMap { [$0.from, $0.to] })
+            return
+        }
+        let valid = moves
+        if valid.count > 1 {
+            let paths = valid.flatMap { [$0.from, $0.to] }
+            let named = Set(paths.map(PathKey.init))
+            let nested = paths.contains { path in
+                var inside = false
+                var none = Set<PathKey>()
+                Self.forEachHolder(of: path, looked: &none) { holder in
+                    if !inside, named.contains(PathKey(holder)) { inside = true }
+                }
+                return inside
+            }
+            if nested {
+                forgetAtOrInside(valid.flatMap { [$0.from, $0.to] })
+                return
+            }
+        }
+        if valid.count == 1 {
+            relabel(valid[0].from, to: valid[0].to)
+            return
+        }
+        // Each aside in the folder of its item: "<folder>/\0<n>".
+        let aside = valid.enumerated().map { index, move in
+            let folder = move.from.utf8[...move.from.utf8.lastIndex(of: Self.slash)!]
+            return String(decoding: folder, as: UTF8.self) + "\u{0}\(index)"
+        }
+        for (move, path) in zip(valid, aside) {
+            relabel(move.from, to: path)
+        }
+        for (move, path) in zip(valid, aside) {
+            relabel(path, to: move.to)
+        }
+    }
+
+    /// Whether `from` and `to` are two names in one folder, spelled the same in both, neither ending in "/".
+    private static func isRenameInOneFolder(_ from: String, _ to: String) -> Bool {
+        guard let fromEnd = from.utf8.lastIndex(of: slash), let toEnd = to.utf8.lastIndex(of: slash),
+            from.utf8.last != slash, to.utf8.last != slash, !from.utf8.elementsEqual(to.utf8)
+        else { return false }
+        return from.utf8[..<fromEnd].elementsEqual(to.utf8[..<toEnd])
+    }
+
+    /// The node at `from` given the last name of `to`, in the same folder, after what is at and inside `to` is
+    /// forgotten. Nothing stored at or inside `from` leaves `to` with nothing.
+    private func relabel(_ from: String, to: String) {
+        forgetAtOrInsideOne(to)
+        let id = findNode(from)
+        guard id > Self.relativeRoot else { return }
+        let name = Array(to.utf8[to.utf8.index(after: to.utf8.lastIndex(of: Self.slash)!)...])
+        unlinkFromHashTable(id)
+        let np = nodePtr(id)
+        if (np.pointee.flags & Self.flagHasOversizedName) != 0 {
+            oversizedNames.removeValue(forKey: id)
+            np.pointee.flags &= ~Self.flagHasOversizedName
+        } else {
+            slabLiveBytes -= Int(np.pointee.nameLen)
+            slabDeadBytes += Int(np.pointee.nameLen)
+        }
+        let stored = name.withUnsafeBufferPointer { buffer in
+            allocateName(buffer.baseAddress!, len: buffer.count, for: id)
+        }
+        np.pointee.nameOffset = stored.offset
+        np.pointee.nameLen = stored.len
+        if stored.oversized {
+            np.pointee.flags |= Self.flagHasOversizedName
+        }
+        let bucket = Int(hashOfNode(id) & UInt64(buckets.count - 1))
+        np.pointee.hashNext = buckets[bucket]
+        buckets[bucket] = id
+        structuralVersion &+= 1
+        compactSlabIfNeeded()
+    }
+
     /// From now on, what is stored is noted, until `stopRecording`: what was stored while a write ran may
     /// have been measured after it removed something.
     public func startRecording() {
@@ -322,6 +407,25 @@ public final class FolderSizeCache {
                 if id >= 0, isRecorded(id) {
                     _ = deleteNode(id)
                 }
+            }
+        }
+    }
+
+    /// Of the sizes stored since `startRecording`, those at and inside `paths`, forgotten.
+    public func forgetRecordedAtOrInside(_ paths: [String]) {
+        guard recordingActive, recordedCount > 0 else { return }
+        for path in paths {
+            let top = findNode(path)
+            guard top > Self.relativeRoot else { continue }
+            var recorded: [Int32] = []
+            var stack = [top]
+            while let id = stack.popLast() {
+                if isRecorded(id) { recorded.append(id) }
+                pushChildren(of: id, onto: &stack)
+            }
+            // Deepest first, so a folder emptied is let go before the one holding it is looked at.
+            for id in recorded.reversed() {
+                _ = deleteNode(id)
             }
         }
     }

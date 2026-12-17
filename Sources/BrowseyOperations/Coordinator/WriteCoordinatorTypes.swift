@@ -176,21 +176,27 @@ public struct WriteCaches {
     /// Forgets the listings only, for a write at `changedPaths` that changes no folder's size (a tag, Locked). Not
     /// given: `forget`.
     public var forgetListings: (_ changedPaths: [String]) -> Void
-    /// A rename of one item within its folder: the listings forgotten, and the folder sizes at and inside its old and
-    /// new path, not those of the folders above, whose totals it doesn't change. Not given: `forget` with both paths.
-    public var renamed: (_ from: String, _ to: String) -> Void
+    /// Items renamed, each within its folder: the listings forgotten, and the folder sizes at and inside each old path
+    /// kept under its new one, those of the folders above as they were, as their totals don't change. Not given:
+    /// `forget` with both paths of each.
+    public var renamed: (_ moves: [(from: String, to: String)]) -> Void
+    /// New items a write made, each read just after: the listings forgotten, and each taken into the folder sizes
+    /// above it. Not given: `forget` with their paths.
+    public var added: (_ items: [AddedItem]) -> Void
     public var writeStarting: () -> Void
     public var writeEnded: () -> Void
 
     public init(
         forget: @escaping (_ changedPaths: [String], _ removedItems: [RemovedItem]) -> Void = { _, _ in },
         forgetListings: ((_ changedPaths: [String]) -> Void)? = nil,
-        renamed: ((_ from: String, _ to: String) -> Void)? = nil,
+        renamed: ((_ moves: [(from: String, to: String)]) -> Void)? = nil,
+        added: ((_ items: [AddedItem]) -> Void)? = nil,
         writeStarting: @escaping () -> Void = {}, writeEnded: @escaping () -> Void = {}
     ) {
         self.forget = forget
         self.forgetListings = forgetListings ?? { forget($0, []) }
-        self.renamed = renamed ?? { forget([$0, $1], []) }
+        self.renamed = renamed ?? { moves in forget(moves.flatMap { [$0.from, $0.to] }, []) }
+        self.added = added ?? { items in forget(items.map(\.path), []) }
         self.writeStarting = writeStarting
         self.writeEnded = writeEnded
     }

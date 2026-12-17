@@ -1546,18 +1546,138 @@ extension FolderSizeJobsTests {
         #expect(jobs.cachedSize("/p") == nil)
     }
 
-    @Test func aRenameForgetsTheSizesAtItsTwoNamesNotTheFoldersAbove() async {
+    @Test func aRenameKeepsTheSizesUnderTheNewNameAndTheFoldersAbove() async {
         let native = MockNative()
         let jobs = make(native)
         start(jobs, "/r")
         native.resolveActive(result(1000, 2000, 30, 6, dirs: ["/r/a": [100, 200, 3, 1], "/r/a/x": [40, 80, 1, 0]]))
         await settle()
 
-        FolderSizeWrites.renamed(from: "/r/a", to: "/r/b")
+        FolderSizeWrites.renamed([(from: "/r/a", to: "/r/b")])
 
         #expect(jobs.cachedSize("/r") == 1000)
-        #expect(jobs.cachedSize("/r/a") == nil)
-        #expect(jobs.cachedSize("/r/a/x") == nil)
+        #expect(jobs.cachedSize("/r/a") == nil && jobs.cachedSize("/r/a/x") == nil)
+        #expect(jobs.cachedSize("/r/b") == 100 && jobs.cachedSize("/r/b/x") == 40)
+    }
+
+    // A walk of the folder renamed, or of one inside it, under way as it is renamed: what it finishes after is stored
+    // under the old name, where nothing is any more, so it is kept nowhere.
+    @Test func aWalkUnderWayInsideARenamedFolderKeepsNothingAfterIt() async {
+        let native = MockNative()
+        let jobs = make(native)
+        start(jobs, "/r")
+        native.resolveActive(result(1000, 2000, 30, 6, dirs: ["/r/a": [100, 200, 3, 1]]))
+        await settle()
+        start(jobs, "/r/a/x", recalculate: true)
+        FolderSizeWrites.noteWriteStarting()
+        FolderSizeWrites.renamed([(from: "/r/a", to: "/r/b")])
+        FolderSizeWrites.noteWriteEnded()
+
+        native.finish(["/r/a/x/y": [5, 10, 1, 0]])
+        native.resolveActive(result(40, 80, 1, 1))
+        await settle()
+
+        #expect(jobs.cachedSize("/r/a/x") == nil && jobs.cachedSize("/r/a/x/y") == nil)
+        #expect(jobs.cachedSize("/r/b") == 100 && jobs.cachedSize("/r") == 1000)
+    }
+
+    // A walk inside the folder finished it between the rename on the disk and the store hearing of it: it missed what
+    // was renamed away under it, so it isn't carried to the new name.
+    @Test func whatAWalkStoredInsideARenamedFolderWhileItRanIsntMoved() async {
+        let native = MockNative()
+        let jobs = make(native)
+        start(jobs, "/w")
+        native.resolveActive(result(1000, 2000, 30, 6, dirs: ["/w/a": [100, 200, 3, 1], "/w/b": [300, 600, 3, 1]]))
+        await settle()
+        FolderSizeWrites.noteWriteStarting()
+        start(jobs, "/w/a", recalculate: true)
+        native.finish(["/w/a/in": [5, 10, 1, 0]])
+        native.resolveActive(result(60, 120, 2, 1))
+        await settle()
+
+        FolderSizeWrites.renamed([(from: "/w/a", to: "/w/c")])
+        FolderSizeWrites.noteWriteEnded()
+
+        #expect(jobs.cachedSize("/w/c") == nil && jobs.cachedSize("/w/c/in") == nil)
+        #expect(jobs.cachedSize("/w/b") == 300)
+    }
+
+    // Names swapped on the disk, and a walk stored both folders under their new contents before the store heard of
+    // it: swapping them again would leave each with the other's size.
+    @Test func whatAWalkStoredOfSwappedFoldersWhileTheyWereSwappedIsntSwappedAgain() async {
+        let native = MockNative()
+        let jobs = make(native)
+        start(jobs, "/s")
+        native.resolveActive(result(400, 800, 4, 2, dirs: ["/s/a": [100, 200, 1, 0], "/s/b": [300, 600, 3, 0]]))
+        await settle()
+        FolderSizeWrites.noteWriteStarting()
+        start(jobs, "/s", recalculate: true)
+        native.finish(["/s/a": [300, 600, 3, 0], "/s/b": [100, 200, 1, 0]])
+
+        FolderSizeWrites.renamed([(from: "/s/a", to: "/s/b"), (from: "/s/b", to: "/s/a")])
+        FolderSizeWrites.noteWriteEnded()
+        native.resolveActive(result(400, 800, 4, 2))
+        await settle()
+
+        #expect(jobs.cachedSize("/s/a") != 100 && jobs.cachedSize("/s/b") != 300)
+    }
+
+    // Recalculate waits behind another walk, keeping the size the folder had; the folder's name then goes to another
+    // folder. What the walk finds is not the change from that size.
+    @Test func aRecalculationWaitingItsTurnDoesntTakeTheSizeBeforeAWriteForTheDifference() async {
+        let native = MockNative()
+        let jobs = make(native)
+        start(jobs, "/q")
+        native.resolveActive(result(100, 200, 2, 2, dirs: ["/q/a": [10, 20, 1, 0], "/q/b": [90, 180, 1, 0]]))
+        await settle()
+        start(jobs, "/other")
+        start(jobs, "/q/a", recalculate: true)
+
+        FolderSizeWrites.noteWriteStarting()
+        FolderSizeWrites.renamed([(from: "/q/a", to: "/q/b"), (from: "/q/b", to: "/q/a")])
+        FolderSizeWrites.noteWriteEnded()
+        native.resolveActive(result(1, 1, 1, 0))
+        await settle()
+        native.resolveActive(result(90, 180, 1, 0))
+        await settle()
+
+        #expect(jobs.cachedSize("/q") == 100 || jobs.cachedSize("/q") == nil)
+    }
+
+    @Test func aNewItemIsTakenIntoTheFoldersAbove() async {
+        let native = MockNative()
+        let jobs = make(native)
+        start(jobs, "/n")
+        native.resolveActive(result(1000, 2000, 30, 6, dirs: ["/n/a": [100, 200, 3, 1]]))
+        await settle()
+
+        FolderSizeWrites.added([
+            AddedItem(path: "/n/a/f.txt", item: ItemSize(kind: .file, sizeBytes: 7, diskBytes: 4096, dev: 16)),
+            AddedItem(path: "/n/new", item: ItemSize(kind: .folder, sizeBytes: 0, diskBytes: 0, dev: 16)),
+        ])
+
+        #expect(jobs.cachedSize("/n/a") == 107 && jobs.cachedSize("/n") == 1007)
+        #expect(jobs.cachedSize("/n/new") == 0)
+    }
+
+    // Measured while New Folder ran: the walk may count the folder already, so its size isn't added to.
+    @Test func aNewItemForgetsWhatAWalkStoredOfTheFoldersAboveWhileItRan() async {
+        let native = MockNative()
+        let jobs = make(native)
+        start(jobs, "/m")
+        native.resolveActive(result(1000, 2000, 30, 6, dirs: ["/m/s": [50, 100, 1, 0]]))
+        await settle()
+        FolderSizeWrites.noteWriteStarting()
+        start(jobs, "/m/s", recalculate: true)
+        native.resolveActive(result(50, 100, 1, 1))
+        await settle()
+
+        FolderSizeWrites.added([
+            AddedItem(path: "/m/s/new", item: ItemSize(kind: .folder, sizeBytes: 0, diskBytes: 0, dev: 16))
+        ])
+        FolderSizeWrites.noteWriteEnded()
+
+        #expect(jobs.cachedSize("/m/s") == nil && jobs.cachedSize("/m") == nil)
     }
 
     @Test func aRenameForgetsWhatAWalkStoredOfTheFoldersAboveWhileItRan() async {
@@ -1569,7 +1689,7 @@ extension FolderSizeJobsTests {
         native.resolveActive(result(500, 1000, 10, 2, dirs: ["/q/s": [50, 100, 1, 0]]))
         await settle()
 
-        FolderSizeWrites.renamed(from: "/q/a", to: "/q/b")
+        FolderSizeWrites.renamed([(from: "/q/a", to: "/q/b")])
         FolderSizeWrites.noteWriteEnded()
 
         #expect(jobs.cachedSize("/q") == nil)
