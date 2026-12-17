@@ -108,32 +108,43 @@ public enum WriteEffects {
     }
 
     /// The old and new path of each item a Rename, or a Rename of several, gave another name in its folder, which
-    /// changes no folder's total above it: when every item finished, none was copied (a sidecar), no two took one
-    /// name, and none of the paths is inside another. Nil for any other write, or when an item failed, was stopped (it
-    /// may be under another name than the one it was to take) or was skipped (it may have been moved aside a while
-    /// and put back).
+    /// changes no folder's total above it: when every item finished, none was copied (a sidecar), and the names are
+    /// renames the folder sizes can keep (`areRenamesWithinFolders`). Nil for any other write, or when an item failed,
+    /// was stopped (it may be under another name than the one it was to take) or was skipped (it may have been moved
+    /// aside a while and put back).
     public static func renamesWithinFolders(action: WriteOperationAction, items: [some WrittenItem]) -> [(
         from: String, to: String
     )]? {
         guard action == .rename || action == .batchRename, !items.isEmpty else { return nil }
         var moves: [(from: String, to: String)] = []
-        var sources = Set<Bytes>()
-        var destinations = Set<Bytes>()
         for item in items {
             guard item.mode != .copy, item.status == .completed, let from = item.sourcePath, !from.isEmpty,
-                let to = item.destinationPath, !to.isEmpty, sources.insert(Array(from.utf8)).inserted,
-                destinations.insert(Array(to.utf8)).inserted,
-                NodePath.dirname(from).utf8.elementsEqual(NodePath.dirname(to).utf8)
+                let to = item.destinationPath, !to.isEmpty
             else { return nil }
+            // A name that didn't change moves nothing.
             if !from.utf8.elementsEqual(to.utf8) {
                 moves.append((from, to))
             }
         }
-        let named = sources.union(destinations)
-        for path in named where foldersHolding(path, { named.contains($0) }) {
-            return nil
+        return areRenamesWithinFolders(moves) ? moves : nil
+    }
+
+    /// Whether the folder sizes can keep each old path's sizes under its new one: each is two different names in one
+    /// folder, spelled the same in both, neither ending in "/"; no two from one path or to one path; and no path of one
+    /// inside a path of another, as where the inner one went would then depend on the order they were renamed in.
+    public static func areRenamesWithinFolders(_ moves: [(from: String, to: String)]) -> Bool {
+        var sources = Set<Bytes>()
+        var destinations = Set<Bytes>()
+        for move in moves {
+            let from = Array(move.from.utf8)
+            let to = Array(move.to.utf8)
+            guard let fromEnd = from.lastIndex(of: slash), let toEnd = to.lastIndex(of: slash),
+                from.last != slash, to.last != slash, from != to, from[..<fromEnd] == to[..<toEnd],
+                sources.insert(from).inserted, destinations.insert(to).inserted
+            else { return false }
         }
-        return moves
+        let named = sources.union(destinations)
+        return !named.contains { path in foldersHolding(path) { named.contains($0) } }
     }
 
     /// The paths not inside another of them. Each folder holding one is looked at once, so the files of

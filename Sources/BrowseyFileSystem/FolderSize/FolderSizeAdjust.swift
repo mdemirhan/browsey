@@ -1,10 +1,10 @@
 import BrowseyFoundation
 import Foundation
 
-/// After a delete, each measured folder that held a removed item has the item taken off its size instead
-/// of being forgotten, when its measurement is known to have counted the item, and with what. Anything
-/// uncertain is forgotten and measured again when next asked for, as before. Sizes of the removed items
-/// and everything inside them are forgotten.
+/// The folder sizes changed in place by what the app did, instead of forgotten: an item deleted is taken off the
+/// folders that held it, an item made is added to them, and a folder measured again gives them the difference, each
+/// where their measurement is known to have counted the place it changed, and with what. Anything uncertain is
+/// forgotten and measured again when next asked for.
 public enum FolderSizeAdjust {
     private enum Counted {
         case yes, no, unknown
@@ -30,10 +30,10 @@ public enum FolderSizeAdjust {
 
     /// After a write made new items (`AddedItem`): each measured folder above one takes it in, when its measurement
     /// is known to have counted the folder it went into, on the item's disk, and is left as it is when its measurement
-    /// stopped at another disk before it. Anything uncertain is forgotten, and measured again when next asked for. A folder made is stored
-    /// as empty, under the measurement of the folder holding it when that one has a size from the same disk, so the
-    /// folders above count it as a folder, and what is made in it later is taken in the same way. What was stored at
-    /// and inside an item's path before (of an item that had the name) is forgotten first.
+    /// stopped at another disk before it. Anything uncertain is forgotten, and measured again when next asked for. A
+    /// folder made is stored as empty, under the measurement of the folder holding it when that one has a size from
+    /// the same disk, so the folders above count it as a folder, and what is made in it later is taken in the same
+    /// way. What was stored at and inside an item's path before (of an item that had the name) is forgotten first.
     public static func adjustForAdditions(_ cache: FolderSizeCache, _ additions: [AddedItem]) {
         for addition in additions {
             let path = addition.path
@@ -59,14 +59,7 @@ public enum FolderSizeAdjust {
                     changes.append((folder, contributionTo(cache, path, item, folder, sameMeasurement: true)))
                 }
             }
-            for (folder, change) in changes {
-                guard let stats = cache.get(folder) else { continue }
-                if let change, let next = add(stats, change) {
-                    cache.set(folder, next)
-                } else {
-                    cache.delete(folder)
-                }
-            }
+            apply(cache, changes)
         }
     }
 
@@ -166,6 +159,12 @@ public enum FolderSizeAdjust {
             changes.append((folder, contribution.map { scale($0, sign) }))
         }
 
+        apply(cache, changes)
+    }
+
+    /// The changes decided against the sizes as they were: each folder takes its change, or is forgotten where it has
+    /// none (not known) or would go below zero.
+    private static func apply(_ cache: FolderSizeCache, _ changes: [(folder: String, change: Contribution?)]) {
         for (folder, change) in changes {
             guard let stats = cache.get(folder) else { continue }
             if let change, let next = add(stats, change) {

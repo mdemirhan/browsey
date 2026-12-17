@@ -271,25 +271,11 @@ private struct RandomCache {
         }
 
         /// As `FolderSizeCache.rename` says: each item's sizes taken out, then put back under its new path after what
-        /// is there is forgotten; every pair forgotten at both paths when one isn't in one folder, or a path of one is
-        /// inside a path of another.
+        /// is there is forgotten; every pair forgotten at both paths when they aren't renames the sizes can keep.
         func rename(_ moves: [(from: String, to: String)]) {
-            func inOneFolder(_ from: String, _ to: String) -> Bool {
-                let slash = UInt8(ascii: "/")
-                guard let fromEnd = from.utf8.lastIndex(of: slash), let toEnd = to.utf8.lastIndex(of: slash),
-                    from.utf8.last != slash, to.utf8.last != slash, !from.utf8.elementsEqual(to.utf8)
-                else { return false }
-                return from.utf8[..<fromEnd].elementsEqual(to.utf8[..<toEnd])
-            }
-            func isInside(_ path: String, _ folder: String) -> Bool {
-                Array(path.utf8).starts(with: Array(folder.utf8) + [UInt8(ascii: "/")])
-            }
             let valid = moves
-            let paths = valid.flatMap { [$0.from, $0.to] }
-            if !moves.allSatisfy({ inOneFolder($0.from, $0.to) })
-                || (valid.count > 1 && paths.contains(where: { path in paths.contains { isInside(path, $0) } }))
-            {
-                forgetAtOrInside(paths)
+            guard WriteEffects.areRenamesWithinFolders(moves) else {
+                forgetAtOrInside(moves.flatMap { [$0.from, $0.to] })
                 return
             }
             var taken: [[(rest: [UInt8], stats: FolderSizeStats, recorded: Bool)]] = []
