@@ -33,10 +33,20 @@ enum MarkdownLink: Equatable, Sendable {
 
     /// The line of `markdown` (from 1) its heading named `name` starts on: the name GitHub gives a heading, its text in
     /// lowercase with spaces as hyphens and punctuation left out, a second heading of the same text named with "-1"
-    /// after it, a third "-2". A name in another case finds it too. Nil when no heading has the name.
+    /// after it, a third "-2". A name in another case finds it too. Where no heading has the name, the line of an HTML
+    /// tag with it as its `id` or `name` (`<a name="setup"></a>`); nil when none has.
     static func headingLine(_ name: String, in markdown: String) -> Int? {
         let wanted = name.lowercased()
-        return headings(in: markdown).first { $0.name == name || $0.name == wanted }?.line
+        if let line = headings(in: markdown).first(where: { $0.name == name || $0.name == wanted })?.line {
+            return line
+        }
+        let quoted = NSRegularExpression.escapedPattern(for: name)
+        guard let anchor = (try? Regex(#"<[^<>]*\s(?:id|name)\s*=\s*["']?"# + quoted + #"(?:["'\s/>])"#))?.ignoresCase()
+        else {
+            return nil
+        }
+        let lines = markdown.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
+        return lines.firstIndex { $0.contains(anchor) }.map { $0 + 1 }
     }
 
     /// Each heading of `markdown` in order: its name, as `headingLine` finds it by, and the line it starts on.

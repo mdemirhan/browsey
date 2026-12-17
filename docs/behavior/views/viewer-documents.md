@@ -199,7 +199,7 @@ A kind the system can't play (an AVI, an MKV) is Quick Look's.
 
 A relative path is read from the file's folder;
 the picture is drawn at its pixels as points, as a browser shows it, shrunk to fit the pane and never enlarged.
-An HTML `<img>` is drawn the same way at its `width` and `height`, centered by `align="center"`, with the tags around it left out.
+An HTML `<img>` is drawn the same way at its `width` and `height`, centered by `align="center"` or `<center>`, with the tags around it left out.
 A picture that starts a list item has the bullet at its top.
 One on the web shows as its description: fetching it tells whoever serves it that the file was read (a tracking pixel), and the viewer reads nothing from the network.
 The text shows first and the pictures once they are read, the Preview keeping its place, so a file of a hundred photos never shows nothing for seconds;
@@ -207,6 +207,18 @@ they are read again when the file changes on disk, those shown staying until the
 The pictures of one file are drawn at a limited size and a limited total, so a file of many photos can't take gigabytes;
 one past that is told by its size in pixels and not drawn ([the previews' pipeline](../../records/previews-pipeline.md) has the limits).
 A picture that is a symbolic link is read as its original.
+
+### HTML in Markdown shows as a browser shows it, for what a README writes
+
+The tags of HTML's elements are left out.
+`<b>` and `<strong>`, `<i>` and `<em>`, `<code>` and `<kbd>`, `<sup>`, `<sub>`, `<s>` and `<del>`, `<u>` and `<ins>`, and `<mark>` style the text they hold;
+`<h1>` to `<h6>` make it a heading, `<summary>` makes it bold, and `<a href>` makes it a link, followed as a Markdown link is.
+`<br>` breaks the line, in a table's cell too, and a block element (`<p>`, `<div>`, `<details>`, a table's row) starts a paragraph.
+`align="center"` and `<center>` center a block of HTML.
+Comments, and `<script>` and `<style>` with what they hold, show nothing, and take no place.
+A tag of no HTML element, as `Vec<String>` written outside code, shows as written: it is more likely text than a tag.
+A tag left open styles the rest of its paragraph and no further.
+`<details>` shows open.
 
 ### Markdown's Preview is made off the main thread
 
@@ -221,7 +233,7 @@ the find bar finds in the one made.
 ### A link in Markdown's Preview opens what it names, in the app where it can
 
 A relative path is read from the file's folder, as a picture's is.
-`#name` goes to that heading of the file, by the name GitHub gives it (its text in lowercase, spaces as hyphens, punctuation left out; a second heading of the same text `-1`), with no step of Back;
+`#name` goes to that heading of the file, by the name GitHub gives it (its text in lowercase, spaces as hyphens, punctuation left out; a second heading of the same text `-1`), or else to an HTML tag with that `name` or `id` (`<a name="setup"></a>`), with no step of Back;
 one the file doesn't have beeps.
 **A file in the same folder is selected**, and shown at the heading the link names, if any;
 Back stays a folder step, and the selection is how to go back.
@@ -316,12 +328,11 @@ The size limits are also among the open issues in [state/known-issues.md](../../
 - **A CSV file's first row is always the columns' titles**, as GitHub shows one: a file without titles has its first row of data there. The table doesn't sort by a column.
 - **A JSON file is read in full before its tree shows**: a 50 MB file takes a few seconds, off the main thread, with the source a click away meanwhile.
 - **Markdown's Preview shows pictures on the Mac only**: one on the web shows as its description, by choice ("Markdown's Preview shows the pictures on the disk, never one on the web", above).
-  Of HTML only `<img>` is drawn, at its `width` and `height` and centered by `align="center"`;
-  other tags show as their text.
   An animation shows its first frame, and past 256 MB of pictures in one file the rest show as their descriptions.
 - **No find in Keynote, Pages, Numbers or PowerPoint files**: Quick Look shows Keynote's slides, Pages' pages and Numbers' sheets as pictures, with no text in them, and draws a PowerPoint presentation's slides itself.
   Their text is reachable only through Quick Look's calls beyond its headers, deeper than the ones the viewer uses, and the first try at them stopped the app.
-- **Markdown's links are its own**: an HTML `<a href>` shows as its text, not a link, and an HTML anchor (`<a name>`, an `id`) is no place a link goes to;
-  only headings are.
+- **Markdown's HTML is what READMEs use**: a table written in HTML shows a paragraph a row, `<details>` is always open, and `<picture>` shows its `<img>` rather than the picture for the light or dark look.
+  Markdown inside a block of HTML stays as written, as CommonMark reads it, and a tag doesn't reach the Markdown blocks it wraps (a `<div align="center">` around a heading).
+  A link to an anchor below a block of HTML's first line (`<summary id="faq">` inside `<details>`) goes to what follows the block.
 - **The colors come from the app's own lexer**, which knows keywords, strings, comments and numbers, not the grammar: a regular expression in JavaScript or a here-document in a shell script is colored as the code around it.
   It reads a line at a time, so a reST section's title isn't colored, only the line under it, and Typst's code in brackets over several lines is told only by the brackets, not by its statements.

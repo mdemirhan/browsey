@@ -371,7 +371,7 @@ struct MarkdownRenderingTests {
 
     // An HTML `<img>`, as a README writes one to size or center a picture: its picture on the disk at the size given,
     // the tags around it left out, centered as the HTML says, in a paragraph of its own; read with the file too. One
-    // on the web keeps its description, and HTML with no picture stays as it is written.
+    // on the web keeps its description, and the tags of other HTML are left out.
     @Test func anHTMLPictureShowsAtItsSizeCenteredAndTheTagsAroundItGo() throws {
         let folder = try TemporaryDirectory()
         defer { try? FileManager.default.removeItem(at: folder.url) }
@@ -403,30 +403,213 @@ struct MarkdownRenderingTests {
         let second = MarkdownRendering.render(markdown, theme: theme, fontSize: 13, file: file, images: read)
         #expect(pictures(second.text) == [NSSize(width: 300, height: 150)])
         let found = paragraphs(second.text)
-        #expect(found.map(\.text) == ["Intro", "\u{FFFC}", "Next", "from the web and <b>bold</b>"])
+        #expect(found.map(\.text) == ["Intro", "\u{FFFC}", "Next", "from the web and bold"])
         #expect(found[1].style?.alignment == .center)
         #expect(found[3].style?.alignment != .center)
     }
 
     // An `<img>` tag's attributes, in either quotes or none, a size in pixels only, the source read from the file's
-    // folder; text between tags kept with its spaces made one.
+    // folder; text between tags kept with its spaces made one, none at a paragraph's start or end.
     @Test func anHTMLPicturesAttributesAreRead() throws {
         let file = URL(fileURLWithPath: "/Users/me/notes/README.md")
-        let parts = try #require(
-            MarkdownHTML.parts(
-                of: "<div>\n <IMG SRC='a b.png' width=120px height=\"50%\">\n  Caption <i>here</i>\n</div>",
-                file: file))
+        var open: [MarkdownHTML.Tag] = []
+        let parts = MarkdownHTML.parts(
+            of: "<div>\n <IMG SRC='a b.png' width=120px height=\"50%\">\n  Caption <i>here</i>\n</div>",
+            file: file, open: &open)
+        let picture = MarkdownHTML.Picture(
+            url: URL(fileURLWithPath: "/Users/me/notes/a b.png"), alt: "", width: 120, height: nil)
         #expect(
             parts == [
-                .picture(
-                    MarkdownHTML.Picture(
-                        url: URL(fileURLWithPath: "/Users/me/notes/a b.png"), alt: "", width: 120, height: nil)),
-                .text("Caption here"),
+                .picture(picture, []), .text(" Caption ", []), .text("here", [MarkdownHTML.Tag(name: "i")]),
             ])
-        #expect(MarkdownHTML.parts(of: "<details><summary>More</summary>", file: file) == nil)
+        #expect(open.isEmpty)
         #expect(MarkdownHTML.isCentered("<p align=center>"))
+        #expect(MarkdownHTML.isCentered("<center>"))
         #expect(!MarkdownHTML.isCentered("<p align=\"left\">"))
-        let picture = MarkdownHTML.Picture(url: nil, alt: "", width: nil, height: 30)
-        #expect(picture.size(of: NSSize(width: 40, height: 20)) == NSSize(width: 60, height: 30))
+        let sized = MarkdownHTML.Picture(url: nil, alt: "", width: nil, height: 30)
+        #expect(sized.size(of: NSSize(width: 40, height: 20)) == NSSize(width: 60, height: 30))
+    }
+
+    // HTML is read as a browser shows it: an element's tags are left out, a closing tag closes the tags opened inside
+    // it, one left open stays open for the HTML after it, comments and scripts show nothing, a block element breaks
+    // the paragraph, and a tag of no HTML element is text as written.
+    @Test func htmlIsReadAsABrowserShowsIt() {
+        var open: [MarkdownHTML.Tag] = []
+        func read(_ html: String) -> [MarkdownHTML.Part] { MarkdownHTML.parts(of: html, file: nil, open: &open) }
+        let bold = MarkdownHTML.Tag(name: "b")
+        #expect(read("<b>") == [] && open == [bold])
+        #expect(read("<i>x</b>y") == [.text("x", [bold, MarkdownHTML.Tag(name: "i")]), .text("y", [])])
+        #expect(open.isEmpty)
+        #expect(
+            read("<!-- a\nnote --><span>kept</span> <script>alert(1)</script><style>p {}</style>") == [
+                .text("kept", [])
+            ])
+        #expect(read("Vec<String> and <T>") == [.text("Vec<String> and <T>", [])])
+        #expect(
+            read("<p>one</p>\n<p>two<br>three</p>") == [
+                .text("one", []), .paragraphBreak, .text("two\u{2028}three", []),
+            ])
+        #expect(read("a &amp; b &copy; c&nbsp;d") == [.text("a & b © c d", [])])
+        #expect(
+            read("<table><tr><th>A</th><th>B</th></tr><tr><td>1</td><td>2</td></tr></table>") == [
+                .text("A B", []), .paragraphBreak, .text("1 2", []),
+            ])
+        let file = URL(fileURLWithPath: "/Users/me/notes/README.md")
+        _ = MarkdownHTML.parts(of: "<a href=\"docs/Guide.md#setup\">", file: file, open: &open)
+        #expect(open.first?.link == URL(string: "file:///Users/me/notes/docs/Guide.md#setup"))
+    }
+
+    // The tags that style text style the Markdown they hold: bold, italic, keys and code, raised and lowered, struck,
+    // underlined and marked, each in its own face; a tag left open goes no further than its paragraph, a comment
+    // shows nothing, and a tag of no HTML element shows as written.
+    @Test func inlineHTMLStylesTheTextItHolds() throws {
+        let markdown = """
+            <b>bold</b> <i>slanted</i> <kbd>Key</kbd> x<sup>up</sup> H<sub>down</sub>O <s>gone</s> <u>under</u> \
+            <mark>marked</mark> <!-- note -->Vec<String> <b>open
+
+            after
+            """
+        let rendered = MarkdownRendering.render(markdown, theme: TextViewerTheme.light[0], fontSize: 13)
+        let string = rendered.string as NSString
+        func value(_ key: NSAttributedString.Key, at word: String) -> Any? {
+            let range = string.range(of: word)
+            return range.location == NSNotFound ? nil : rendered.attribute(key, at: range.location, effectiveRange: nil)
+        }
+        func traits(_ word: String) -> NSFontDescriptor.SymbolicTraits? {
+            (value(.font, at: word) as? NSFont)?.fontDescriptor.symbolicTraits
+        }
+        #expect(!rendered.string.contains("<b>") && !rendered.string.contains("note"))
+        #expect(rendered.string.contains("Vec<String>"))
+        #expect(traits("bold")?.contains(.bold) == true)
+        #expect(traits("slanted")?.contains(.italic) == true)
+        #expect(traits("Key")?.contains(.monoSpace) == true && value(.backgroundColor, at: "Key") != nil)
+        #expect((value(.baselineOffset, at: "up") as? CGFloat ?? 0) > 0)
+        #expect((value(.baselineOffset, at: "down") as? CGFloat ?? 0) < 0)
+        #expect(value(.strikethroughStyle, at: "gone") != nil)
+        #expect(value(.underlineStyle, at: "under") != nil)
+        #expect(value(.backgroundColor, at: "marked") != nil)
+        #expect(traits("open")?.contains(.bold) == true)
+        #expect(traits("after")?.contains(.bold) == false, "a tag left open ends with its paragraph")
+        #expect(value(.backgroundColor, at: "after") == nil)
+    }
+
+    // Block HTML as READMEs write it: a comment shows nothing and takes no place, a centered heading is a centered
+    // heading, `<details>` shows open with its summary bold, `<br>` breaks a table cell's line, a script shows
+    // nothing, and a centered row of badges on the web is their descriptions, each a link.
+    @Test func blockHTMLShowsAsAReadmeMeansIt() throws {
+        let markdown = """
+            <!--
+            hidden note
+            -->
+
+            <h1 align="center">Title</h1>
+
+            <details>
+            <summary>More</summary>
+
+            Inside
+
+            </details>
+
+            | a | b |
+            |---|---|
+            | one<br>two | x |
+
+            <script>alert(1)</script>
+
+            <p align="center">
+              <a href="https://example.com/ci"><img src="https://example.com/ci.svg" alt="CI"></a>
+              <a href="https://example.com/docs"><img src="https://example.com/docs.svg" alt="Docs"></a>
+            </p>
+            """
+        let rendered = MarkdownRendering.render(markdown, theme: TextViewerTheme.light[0], fontSize: 13)
+        let found = paragraphs(rendered)
+        #expect(found.map(\.text) == ["Title", "More", "Inside", "a", "b", "one\u{2028}two", "x", "CI Docs"])
+        #expect(found[0].style?.alignment == .center)
+        #expect((found[0].font?.pointSize ?? 0) > 20, "a heading's size")
+        #expect(found[1].font.map { $0.fontDescriptor.symbolicTraits.contains(.bold) } == true)
+        #expect(found[7].style?.alignment == .center)
+        let string = rendered.string as NSString
+        let link = { (word: String) in
+            rendered.attribute(.link, at: string.range(of: word).location, effectiveRange: nil) as? URL
+        }
+        #expect(link("CI") == URL(string: "https://example.com/ci"))
+        #expect(link("Docs") == URL(string: "https://example.com/docs"))
+        #expect(rendered.attribute(.link, at: string.range(of: " Docs").location, effectiveRange: nil) == nil)
+    }
+
+    // HTML laid out over several lines, as a formatter writes it, shows as written on one: a row of linked badges, a
+    // logo for the light or dark look, an HTML table, with one space between words and none at a line's start or end
+    // or in a link's end; a rule; a list item starting with a tag keeps its bullet; `<li>` in a table's cell starts
+    // a line; two HTML blocks in a quote are two paragraphs; `Result<A, B>` in HTML is text.
+    @Test func htmlOverSeveralLinesShowsAsABrowserShowsIt() throws {
+        let markdown = """
+            <p align="center">
+              <a href="https://example.com/ci">
+                <img src="https://example.com/ci.svg" alt="CI">
+              </a>
+              <a href="https://example.com/docs">
+                <img src="https://example.com/docs.svg" alt="Docs">
+              </a>
+            </p>
+
+            <picture>
+              <source media="(prefers-color-scheme: dark)" srcset="dark.png">
+              <img alt="Logo" src="https://example.com/light.png">
+            </picture>
+
+            <table>
+              <tr>
+                <th>A</th>
+                <th>B</th>
+              </tr>
+            </table>
+
+            <hr>
+
+            - <b>Bold</b> start
+            - <!-- note --> plain
+
+            | Keys |
+            |---|
+            | <ul><li>copy</li><li>paste</li></ul> |
+
+            > <p>First</p>
+            >
+            > <p>Second</p>
+
+            <p>Returns Result<A, B></p>
+            """
+        let rendered = MarkdownRendering.render(markdown, theme: TextViewerTheme.light[0], fontSize: 13)
+        #expect(
+            paragraphs(rendered).map(\.text) == [
+                "CI Docs", "Logo", "A B", String(repeating: "─", count: 24), "•\tBold start", "•\tplain", "Keys",
+                "copy\u{2028}paste", "First", "Second", "Returns Result<A, B>",
+            ])
+        let string = rendered.string as NSString
+        let docs = NSMaxRange(string.range(of: "Docs"))
+        #expect(rendered.attribute(.link, at: docs - 1, effectiveRange: nil) != nil)
+        #expect(docs == string.length || rendered.attribute(.link, at: docs, effectiveRange: nil) == nil)
+    }
+
+    // An HTML link is a link, read from the Markdown file's folder; an HTML anchor that shows nothing leads to what
+    // follows it.
+    @Test func anHTMLLinkLeadsWhereItSays() throws {
+        let file = URL(fileURLWithPath: "/Users/me/notes/README.md")
+        let markdown = "See <a href=\"docs/Guide.md\">the guide</a>.\n\n<a name=\"first-run\"></a>\n## Setup\n"
+        let made = MarkdownRendering.made(
+            markdown, theme: TextViewerTheme.light[0], fontSize: 13, file: file, images: MarkdownImages()
+        ).text
+        let string = made.string as NSString
+        let link = made.attribute(.link, at: string.range(of: "the guide").location, effectiveRange: nil) as? URL
+        #expect(link == URL(fileURLWithPath: "/Users/me/notes/docs/Guide.md"))
+        #expect(
+            MarkdownLink.target(of: link as Any, shown: file.path)
+                == .disk(
+                    path: "/Users/me/notes/docs/Guide.md", heading: nil))
+        let line = try #require(MarkdownLink.headingLine("first-run", in: markdown))
+        #expect(line == 3)
+        let location = try #require(MarkdownRendering.location(fromSourceLine: line, in: made))
+        #expect(string.substring(from: location).hasPrefix("Setup"))
     }
 }

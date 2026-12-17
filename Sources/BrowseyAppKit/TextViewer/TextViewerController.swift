@@ -2083,7 +2083,10 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         var location = 0
         if let name {
             guard let line = MarkdownLink.headingLine(name, in: textView.string) else { return false }
-            location = MarkdownRendering.location(ofSourceLine: line, in: previewView.attributedString())
+            let preview = previewView.attributedString()
+            location =
+                MarkdownRendering.location(fromSourceLine: line, in: preview)
+                ?? MarkdownRendering.location(ofSourceLine: line, in: preview)
         }
         // Laid out whole, as it is drawn, so it is as tall as the way to the heading.
         if let manager = previewView.layoutManager, let container = previewView.textContainer {

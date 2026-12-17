@@ -119,6 +119,53 @@ enum MarkdownRendering {
             let first = previous.map { $0.id == next.id && $0.row == next.row ? $0.column + 1 : 0 } ?? 0
             for column in first..<max(first, next.column) { empty(next, row: next.row, column: column) }
         }
+        let headingSizes: [Double] = [1.9, 1.5, 1.25, 1.1, 1.0, 0.95]
+        func heading(_ level: Int) -> NSFont {
+            ThemeFonts.sans(fontSize * headingSizes[min(max(level, 1), 6) - 1] + 1, .bold)
+        }
+        /// `attributes` in the HTML tags `tags`, the outermost first.
+        func styled(
+            _ attributes: [NSAttributedString.Key: Any], by tags: [MarkdownHTML.Tag]
+        ) -> [NSAttributedString.Key: Any] {
+            var styled = attributes
+            for tag in tags {
+                let font = styled[.font] as? NSFont ?? body
+                switch tag.name {
+                case "b", "strong", "summary": styled[.font] = withTrait(.bold, of: font)
+                case "i", "em": styled[.font] = withTrait(.italic, of: font)
+                case "code", "kbd", "samp", "tt":
+                    styled[.font] = ThemeFonts.mono(Double(font.pointSize) - 1)
+                    styled[.foregroundColor] = NSColor(theme.color(for: .code))
+                    styled[.backgroundColor] = codeBackground
+                case "s", "del", "strike": styled[.strikethroughStyle] = NSUnderlineStyle.single.rawValue
+                case "u", "ins": styled[.underlineStyle] = NSUnderlineStyle.single.rawValue
+                case "mark": styled[.backgroundColor] = NSColor.systemYellow.withAlphaComponent(0.35)
+                case "sup", "sub":
+                    styled[.font] = NSFont(descriptor: font.fontDescriptor, size: font.pointSize * 0.75) ?? font
+                    styled[.baselineOffset] = font.pointSize * (tag.name == "sup" ? 0.35 : -0.2)
+                case "a":
+                    guard let link = tag.link else { break }
+                    styled[.link] = link
+                    styled[.foregroundColor] = NSColor(theme.color(for: .link))
+                case let name where name.count == 2 && name.hasPrefix("h"):
+                    styled[.font] = heading(Int(name.dropFirst()) ?? 1)
+                    styled[.foregroundColor] = NSColor(theme.color(for: .heading))
+                default: break
+                }
+            }
+            return styled
+        }
+        /// What a line break between paragraphs doesn't carry: TextKit paints a line break's background, underline and
+        /// strikethrough to the end of its line, and it is no link and no line of the Markdown.
+        let notOnLineBreaks: [NSAttributedString.Key] = [
+            .backgroundColor, .link, .strikethroughStyle, .underlineStyle, .baselineOffset, Self.sourceLine,
+        ]
+        /// The HTML tags open in the block `tagsBlock`, from its HTML so far: they style the Markdown after them in it.
+        var openTags: [MarkdownHTML.Tag] = []
+        var tagsBlock: Int?
+        /// A block element's tag that showed nothing in a paragraph (`<li>` in a table's cell): the next piece of the
+        /// same block starts a line.
+        var lineDue = false
         var runNumber = 0
 
         for run in parsed.runs {
@@ -128,8 +175,20 @@ enum MarkdownRendering {
             let components = intent?.components ?? []
             let inlineHTML = run.inlinePresentationIntent?.contains(.inlineHTML) ?? false
             let blockHTML = run.inlinePresentationIntent?.contains(.blockHTML) ?? false
-            // A block of HTML comes with no block of its own: it is given one, so it is a paragraph of its own.
-            let block = components.first?.identity ?? (blockHTML ? -runNumber : nil)
+            // A block of HTML comes with no block of its own, or its list's or quote's: it is given one, so it is a
+            // paragraph of its own.
+            let block = blockHTML ? -runNumber : components.first?.identity
+            if block != tagsBlock {
+                openTags = []
+                tagsBlock = block
+            }
+            // HTML is read as a browser shows it (`MarkdownHTML`); a piece that shows nothing, a comment or a tag
+            // alone, takes no place.
+            let html = inlineHTML || blockHTML ? MarkdownHTML.parts(of: piece, file: file, open: &openTags) : nil
+            if html?.isEmpty == true {
+                lineDue = lineDue || (inlineHTML && MarkdownHTML.startsParagraph(piece))
+                continue
+            }
             var attributes: [NSAttributedString.Key: Any] = [.foregroundColor: text, .font: body]
             let paragraph = NSMutableParagraphStyle()
             paragraph.paragraphSpacing = CGFloat(fontSize) * 0.6
@@ -145,8 +204,7 @@ enum MarkdownRendering {
             for (index, component) in components.enumerated() {
                 switch component.kind {
                 case .header(let level):
-                    let sizes: [Double] = [1.9, 1.5, 1.25, 1.1, 1.0, 0.95]
-                    attributes[.font] = ThemeFonts.sans(fontSize * sizes[min(level, 6) - 1] + 1, .bold)
+                    attributes[.font] = heading(level)
                     attributes[.foregroundColor] = NSColor(theme.color(for: .heading))
                     paragraph.paragraphSpacingBefore = CGFloat(fontSize) * 0.8
                 case .codeBlock:
@@ -230,52 +288,62 @@ enum MarkdownRendering {
                 attributes[.link] = link
                 attributes[.foregroundColor] = NSColor(theme.color(for: .link))
             }
+            if html == nil, !openTags.isEmpty { attributes = styled(attributes, by: openTags) }
 
             // A code block's own line break ends it (below).
             if let previousBlock, block != previousBlock, !previousWasCode {
                 // The line break ends the paragraph before it: next to a table it is that paragraph's, so a cell's
                 // block ends with its cell, and the paragraph before a table doesn't end in the table's first cell.
-                // It carries no code background, link or strikethrough: TextKit paints a line break's background to
-                // the end of its line. Nor a line of the Markdown, so the next block is found at its own first line.
+                // It carries none of `notOnLineBreaks`, so the next block is found at its own first line too.
                 let nearTable = previousWasCell || cell != nil
                 var lineBreak = nearTable ? previousAttributes : attributes
-                for key in [NSAttributedString.Key.backgroundColor, .link, .strikethroughStyle, Self.sourceLine] {
-                    lineBreak[key] = nil
-                }
+                for key in notOnLineBreaks { lineBreak[key] = nil }
                 result.append(NSAttributedString(string: "\n", attributes: lineBreak))
             }
             if block != previousBlock {
                 emptyCells(from: lastCell, to: place)
                 lastCell = place
             }
+            if lineDue, block == previousBlock {
+                var lineBreak = attributes
+                for key in notOnLineBreaks { lineBreak[key] = nil }
+                result.append(NSAttributedString(string: "\u{2028}", attributes: lineBreak))
+            }
+            lineDue = false
             previousBlock = block
             previousWasCell = cell != nil
             previousWasCode = isCode
             previousAttributes = attributes
-            if inlineHTML || blockHTML, let parts = MarkdownHTML.parts(of: piece, file: file) {
+            if let html {
                 if blockHTML && MarkdownHTML.isCentered(piece) { paragraph.alignment = .center }
-                paragraph.lineHeightMultiple = 1
-                var shown = prefix
-                for part in parts {
+                if html.contains(where: { if case .picture = $0 { true } else { false } }) {
+                    paragraph.lineHeightMultiple = 1
+                }
+                var lead = prefix
+                for part in html {
                     switch part {
-                    case .text(let words):
-                        shown += words
-                    case .picture(let picture):
+                    case .text(let words, let tags):
+                        result.append(
+                            NSAttributedString(string: lead + words, attributes: styled(attributes, by: tags)))
+                    case .paragraphBreak:
+                        var lineBreak = attributes
+                        for key in notOnLineBreaks { lineBreak[key] = nil }
+                        result.append(NSAttributedString(string: blockHTML ? "\n" : "\u{2028}", attributes: lineBreak))
+                    case .picture(let picture, let tags):
+                        let around = styled(attributes, by: tags)
                         let image = picture.url.flatMap { $0.isFileURL ? images[$0] : nil }
                         if let url = picture.url, url.isFileURL { found(url, image: image) }
                         guard let image else {
-                            shown += picture.alt
-                            continue
+                            result.append(NSAttributedString(string: lead + picture.alt, attributes: around))
+                            break
                         }
-                        result.append(NSAttributedString(string: shown, attributes: attributes))
-                        shown = ""
-                        let attachment = MarkdownPicture(image, size: picture.size(of: image.size))
-                        var pictured = attributes
-                        pictured[.attachment] = attachment
+                        if !lead.isEmpty { result.append(NSAttributedString(string: lead, attributes: around)) }
+                        var pictured = around
+                        pictured[.attachment] = MarkdownPicture(image, size: picture.size(of: image.size))
                         result.append(NSAttributedString(string: "\u{FFFC}", attributes: pictured))
                     }
+                    lead = ""
                 }
-                if !shown.isEmpty { result.append(NSAttributedString(string: shown, attributes: attributes)) }
                 continue
             }
             // A picture read takes the place of its text. Its text may be several runs (`![a *b*](c.png)`): the
@@ -320,9 +388,7 @@ enum MarkdownRendering {
         }
         if let lastCell, lastCell.column + 1 < lastCell.table.numberOfColumns {
             var lineBreak = previousAttributes
-            for key in [NSAttributedString.Key.backgroundColor, .link, .strikethroughStyle, Self.sourceLine] {
-                lineBreak[key] = nil
-            }
+            for key in notOnLineBreaks { lineBreak[key] = nil }
             result.append(NSAttributedString(string: "\n", attributes: lineBreak))
             emptyCells(from: lastCell, to: nil)
         }
@@ -360,6 +426,18 @@ enum MarkdownRendering {
             } else {
                 found = range.location
             }
+        }
+        return found
+    }
+
+    /// Where the Preview `text` shows the first piece from the Markdown's line `line` (from 1) on: a heading's, or what
+    /// follows an HTML anchor (`<a name="setup"></a>`) that shows nothing itself. Nil when nothing comes from it on.
+    static func location(fromSourceLine line: Int, in text: NSAttributedString) -> Int? {
+        var found: Int?
+        text.enumerateAttribute(sourceLine, in: NSRange(location: 0, length: text.length)) { value, range, stop in
+            guard let start = value as? Int, start >= line else { return }
+            found = range.location
+            stop.pointee = true
         }
         return found
     }

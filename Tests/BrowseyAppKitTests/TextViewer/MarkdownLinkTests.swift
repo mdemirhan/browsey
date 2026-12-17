@@ -80,4 +80,19 @@ struct MarkdownLinkTests {
         #expect(MarkdownLink.headingLine("Getting-Started", in: markdown) == 3)
         #expect(MarkdownLink.headingLine("nowhere", in: markdown) == nil)
     }
+
+    // An HTML anchor is a place a link goes to, by its `name` or `id`, where no heading has the name; a name that only
+    // starts the same is not it.
+    @Test func anHTMLAnchorIsAPlaceALinkGoesTo() {
+        let markdown = "# Top\n\n<a name=\"install\"></a>\nText\n\n<p id='usage-notes'>Notes</p>\n\n## Install\n"
+        #expect(MarkdownLink.headingLine("usage-notes", in: markdown) == 6)
+        #expect(MarkdownLink.headingLine("usage", in: markdown) == nil)
+        #expect(MarkdownLink.headingLine("install", in: markdown) == 8, "a heading first")
+        #expect(MarkdownLink.headingLine("top", in: markdown) == 1)
+        let anchored = "Intro\n\n<a id=\"faq\"></a>\n"
+        #expect(MarkdownLink.headingLine("faq", in: anchored) == 3)
+        let cased = "Intro\n\n<A NAME=\"Setup\"></a>\n<p data-id=\"faq\">x</p>\n"
+        #expect(MarkdownLink.headingLine("setup", in: cased) == 3, "in another case")
+        #expect(MarkdownLink.headingLine("faq", in: cased) == nil, "an attribute only ending in id")
+    }
 }
