@@ -523,4 +523,25 @@ private func waitUntil(seconds: Double, _ condition: () -> Bool) async throws ->
             #expect(try runtime.getUpdate(jobId: ids[69], cursor: 0).done)
         }
     }
+
+    // A search started on APFS that walks into a mounted FAT32 or exFAT volume still asks that volume for the
+    // spelling it holds for accented names.
+    @Test(.tags(.diskImage), .diskImages, arguments: [DiskImage.Kind.fat32, .exfat])
+    func aSearchCrossingOntoARespellingDiskKeepsHeldAccents(kind: DiskImage.Kind) async throws {
+        let runtime = WalkSearchRuntime()
+        defer { runtime.close() }
+        try await DiskImage.withSharedVolume(kind) { folder in
+            let token = UUID().uuidString.lowercased()
+            let topName = "caf\u{E9}-top-\(token).txt"
+            let deepName = "caf\u{E9}-deep-\(token).txt"
+            try makeSearchFile(folder.path + "/" + topName)
+            try makeSearchFolder(folder.path + "/sub")
+            try makeSearchFile(folder.path + "/sub/" + deepName)
+            let apfsParent = folder.deletingLastPathComponent().deletingLastPathComponent()
+            let (update, items) = try runWalk(runtime, SearchRequest(rootPath: apfsParent.path, query: token))
+            #expect(update.status == .complete)
+            let names = Set(items.map { DiskPath($0.name) })
+            #expect(names == [DiskPath(topName), DiskPath(deepName)])
+        }
+    }
 }

@@ -311,7 +311,6 @@ Known limits:
 - The disk can forget an item (it lets go of what it has not used for long) and then hold it by the next spelling that asks.
   A path the app kept from before may then differ from a fresh listing's until the folder is read again;
   on FAT32 a rename by the kept path fails only if another app asked by the other spelling in between.
-- A search decides by its root whether results are respelled: one started above a FAT or exFAT disk (in `/Volumes`) leaves that disk's results as its folders list them.
 - A name longer than 1,023 bytes decomposed is left as listed.
 - Unmeasured, and to be measured before anyone relies on them: network shares (SMB, NFS, WebDAV), NTFS, and FAT/exFAT on a macOS older than 27.
   A disk of a kind not in the list is taken at its listing's word, as before.

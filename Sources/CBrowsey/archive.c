@@ -53,6 +53,7 @@ browsey_archive_control *browsey_archive_control_create(void) {
         atomic_init(&control->items, 0);
         atomic_init(&control->skipped, 0);
         atomic_init(&control->no_attributes, 0);
+        atomic_init(&control->names_asked, 0);
         control->failed_path[0] = '\0';
     }
     return control;
@@ -609,10 +610,9 @@ static int scratch_file(void) {
     size_t length = confstr(_CS_DARWIN_USER_TEMP_DIR, path, sizeof(path));
     if (length == 0 || length + 32 > sizeof(path)) snprintf(path, sizeof(path), "/tmp/");
     strlcat(path, "browsey-archive.XXXXXX", sizeof(path));
-    int fd = mkstemp(path);
+    int fd = mkostemp(path, O_CLOEXEC);
     if (fd < 0) return -1;
     unlink(path);
-    fcntl(fd, F_SETFD, FD_CLOEXEC);
     return fd;
 }
 

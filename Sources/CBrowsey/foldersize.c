@@ -53,6 +53,7 @@
 
 #include "CBrowsey.h"
 #include "browsey_foldersize.h"
+#include "cbrowsey_internal.h"
 
 #define BULK_BUF_SIZE (256 * 1024)
 #define NUM_THREADS 4
@@ -424,71 +425,97 @@ static process_dir_result_t process_dir(int dirfd, walk_dir_t *dir, thread_arg_t
     listed = 1;
     if (count == 0) break;
 
-    char *ptr = buf;
+    const char *buf_end = buf + BULK_BUF_SIZE;
+    const char *ptr = buf;
+    int corrupt = 0;
     for (int i = 0; i < count; i++) {
-      uint32_t entry_len;
+      uint32_t entry_len = 0;
+      if ((size_t)(buf_end - ptr) < sizeof(entry_len)) {
+        corrupt = 1;
+        break;
+      }
       memcpy(&entry_len, ptr, sizeof(entry_len));
-      char *p = ptr + sizeof(uint32_t);
+      if (entry_len < sizeof(uint32_t) + sizeof(attribute_set_t) ||
+          entry_len > (size_t)(buf_end - ptr)) {
+        corrupt = 1;
+        break;
+      }
+      const char *entry_end = ptr + entry_len;
+      const char *p = ptr + sizeof(uint32_t);
+      ptr = entry_end;
 
       /* attribute_set_t (20 bytes, always first) */
       attribute_set_t returned;
-      memcpy(&returned, p, sizeof(returned));
-      p += sizeof(returned);
+      if (!browsey_bulk_read(&p, entry_end, &returned, sizeof(returned))) {
+        corrupt = 1;
+        break;
+      }
 
       /* ATTR_CMN_ERROR -- uint32_t, packed before every other attribute: an entry the disk couldn't describe is
          left out, and the folder's totals say something is. */
       if (returned.commonattr & ATTR_CMN_ERROR) {
-        uint32_t entry_error;
-        memcpy(&entry_error, p, sizeof(entry_error));
-        p += sizeof(entry_error);
+        uint32_t entry_error = 0;
+        if (!browsey_bulk_read(&p, entry_end, &entry_error, sizeof(entry_error))) {
+          corrupt = 1;
+          break;
+        }
         if (entry_error != 0) {
           mark_partial(dir, BROWSEY_PARTIAL_READ_ERROR);
-          ptr += entry_len;
           continue;
         }
       }
 
       /* ATTR_CMN_NAME (bit 0) -- attrreference_t (8 bytes) */
       const char *name = NULL;
-      char *name_ref_start = p;
+      uint32_t name_len = 0;
       if (returned.commonattr & ATTR_CMN_NAME) {
-        attrreference_t name_ref;
-        memcpy(&name_ref, p, sizeof(name_ref));
-        name = name_ref_start + name_ref.attr_dataoffset;
-        p += sizeof(name_ref);
+        if (!browsey_bulk_read_name(&p, entry_end, &name, &name_len)) {
+          corrupt = 1;
+          break;
+        }
+        if (name_len == 0) {
+          name = NULL;
+        }
       }
 
       /* ATTR_CMN_OBJTYPE (bit 3) -- uint32_t */
       uint32_t obj_type = 0;
       if (returned.commonattr & ATTR_CMN_OBJTYPE) {
-        memcpy(&obj_type, p, sizeof(obj_type));
-        p += sizeof(obj_type);
+        if (!browsey_bulk_read(&p, entry_end, &obj_type, sizeof(obj_type))) {
+          corrupt = 1;
+          break;
+        }
       }
 
       /* ATTR_DIR_MOUNTSTATUS -- uint32_t, folders only */
       uint32_t mount_status = 0;
       if (returned.dirattr & ATTR_DIR_MOUNTSTATUS) {
-        memcpy(&mount_status, p, sizeof(mount_status));
-        p += sizeof(mount_status);
+        if (!browsey_bulk_read(&p, entry_end, &mount_status, sizeof(mount_status))) {
+          corrupt = 1;
+          break;
+        }
       }
 
       /* File attrs in bit order: ALLOCSIZE (bit 2) then DATALENGTH (bit 9) */
       int64_t alloc_size = 0;
       if (returned.fileattr & ATTR_FILE_ALLOCSIZE) {
-        memcpy(&alloc_size, p, sizeof(alloc_size));
-        p += sizeof(alloc_size);
+        if (!browsey_bulk_read(&p, entry_end, &alloc_size, sizeof(alloc_size))) {
+          corrupt = 1;
+          break;
+        }
       }
 
       int64_t data_size = 0;
       if (returned.fileattr & ATTR_FILE_DATALENGTH) {
-        memcpy(&data_size, p, sizeof(data_size));
-        p += sizeof(data_size);
+        if (!browsey_bulk_read(&p, entry_end, &data_size, sizeof(data_size))) {
+          corrupt = 1;
+          break;
+        }
       }
 
       /* Skip . and .. */
-      if (name && name[0] == '.' &&
-          (name[1] == '\0' || (name[1] == '.' && name[2] == '\0'))) {
-        ptr += entry_len;
+      if (name && ((name_len == 1 && name[0] == '.') ||
+                   (name_len == 2 && name[0] == '.' && name[1] == '.'))) {
         continue;
       }
 
@@ -506,23 +533,24 @@ static process_dir_result_t process_dir(int dirfd, walk_dir_t *dir, thread_arg_t
         int mounted_on = (mount_status & DIR_MNTSTATUS_MNTPOINT) != 0;
         if (!mounted_on) {
           char held[BROWSEY_HELD_NAME_SIZE];
-          if (wq->respells && browsey_name_has_accent_bytes(name, strlen(name)) &&
+          size_t entry_name_len = name_len;
+          if (wq->respells && browsey_name_has_accent_bytes(name, entry_name_len) &&
               browsey_held_name_on(dirfd, wq->root_dev, name, held, sizeof(held)) == 0) {
             name = held;
+            entry_name_len = strlen(held);
           }
           /* Build child path: dir_path + "/" + name, with no second "/" after "/". */
           size_t dir_len = strlen(dir_path);
           size_t sep_len = dir_len > 0 && dir_path[dir_len - 1] == '/' ? 0 : 1;
-          size_t name_len = strlen(name);
-          char *child_path = malloc(dir_len + sep_len + name_len + 1);
+          char *child_path = malloc(dir_len + sep_len + entry_name_len + 1);
           walk_dir_t *child = NULL;
           if (child_path) {
             memcpy(child_path, dir_path, dir_len);
             if (sep_len) child_path[dir_len] = '/';
-            memcpy(child_path + dir_len + sep_len, name, name_len + 1);
+            memcpy(child_path + dir_len + sep_len, name, entry_name_len + 1);
             /* A size known already, of this disk, under the path as the disk holds its name, is counted as it
                is: what is inside it is added as a finished sub-folder's would be, and it isn't walked. */
-            known_entry_t *known = known_find(wq->known, child_path, dir_len + sep_len + name_len);
+            known_entry_t *known = known_find(wq->known, child_path, dir_len + sep_len + entry_name_len);
             if (known && known->dev == (int64_t)wq->root_dev) {
               direct_bytes += known->stats.size_bytes;
               direct_disk_bytes += known->stats.disk_bytes;
@@ -531,7 +559,6 @@ static process_dir_result_t process_dir(int dirfd, walk_dir_t *dir, thread_arg_t
               if (known->stats.partial) mark_partial(dir, known->stats.partial);
               atomic_store(&known->used, 1);
               free(child_path);
-              ptr += entry_len;
               continue;
             }
             child = walk_dir_new(child_path, dir);
@@ -549,8 +576,10 @@ static process_dir_result_t process_dir(int dirfd, walk_dir_t *dir, thread_arg_t
           }
         }
       }
-
-      ptr += entry_len;
+    }
+    if (corrupt) {
+      mark_partial(dir, BROWSEY_PARTIAL_READ_ERROR);
+      break;
     }
   }
 
@@ -606,44 +635,6 @@ static void finish_part(thread_arg_t *ta, walk_dir_t *dir) {
 
 /* ── Opening a queued folder ─────────────────────────────────────── */
 
-#define SUBDIR_OPEN_FLAGS (O_RDONLY | O_DIRECTORY | O_NOFOLLOW)
-
-/* Opens the folder at `path`. A path too long for one call is opened a part at a time,
-   each part relative to the folder before it, so no folder is too deep to measure. */
-static int open_dir_path(const char *path) {
-  if (strlen(path) < PATH_MAX) return open(path, SUBDIR_OPEN_FLAGS);
-  int at = AT_FDCWD;
-  const char *rest = path;
-  while (strlen(rest) >= PATH_MAX) {
-    /* The longest start of what is left that fits, cut at a "/". */
-    const char *cut = rest + PATH_MAX - 1;
-    while (cut > rest && *cut != '/') cut--;
-    if (cut == rest) {
-      if (at != AT_FDCWD) close(at);
-      errno = ENAMETOOLONG;
-      return -1;
-    }
-    char part[PATH_MAX];
-    size_t part_len = (size_t)(cut - rest);
-    memcpy(part, rest, part_len);
-    part[part_len] = '\0';
-    int fd = openat(at, part, SUBDIR_OPEN_FLAGS);
-    int saved = errno;
-    if (at != AT_FDCWD) close(at);
-    if (fd < 0) {
-      errno = saved;
-      return -1;
-    }
-    at = fd;
-    rest = cut + 1;
-  }
-  int fd = openat(at, rest, SUBDIR_OPEN_FLAGS);
-  int saved = errno;
-  if (at != AT_FDCWD) close(at);
-  errno = saved;
-  return fd;
-}
-
 /* Opens a queued sub-folder, or -1 when it isn't walked. One on another disk (an open can
    cross onto one, as an automount does) is skipped. One that couldn't be opened is skipped
    too, and the folder holding it says why (`open_error_reason`).
@@ -658,7 +649,7 @@ static int open_dir_path(const char *path) {
 static int open_queued_dir(work_queue_t *wq, walk_dir_t *dir) {
   browsey_folder_walk_open_hook hook = atomic_load(&open_hook);
   if (hook != NULL) hook(dir->path);
-  int fd = open_dir_path(dir->path);
+  int fd = browsey_open_dir_nofollow(dir->path);
   if (fd < 0) {
     int reason = open_error_reason(errno);
     atomic_store(&dir->skipped, 1);
@@ -817,7 +808,7 @@ void browsey_folder_walk_run(browsey_folder_walk *w) {
   browsey_folder_walk_result *result = &w->result;
   memset(result, 0, sizeof(*result));
 
-  int root_fd = open(w->root_path, O_RDONLY | O_DIRECTORY);
+  int root_fd = open(w->root_path, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
   if (root_fd < 0) {
     result->errnum = errno;
     result->cancelled = atomic_load(&w->cancelled);

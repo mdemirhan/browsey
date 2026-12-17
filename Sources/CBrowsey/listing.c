@@ -2,6 +2,7 @@
 // shows besides the name.
 #include <errno.h>
 #include <fcntl.h>
+#include <limits.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/attr.h>
@@ -11,12 +12,70 @@
 #include <unistd.h>
 
 #include "CBrowsey.h"
+#include "cbrowsey_internal.h"
 
 #define BULK_BUFFER_SIZE (256 * 1024)
+#define BROWSEY_DIR_NOFOLLOW_FLAGS (O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
+
+int browsey_open_dir_nofollow(const char *path) {
+    if (strlen(path) < PATH_MAX) {
+        return open(path, BROWSEY_DIR_NOFOLLOW_FLAGS);
+    }
+    int at = AT_FDCWD;
+    const char *rest = path;
+    while (strlen(rest) >= PATH_MAX) {
+        const char *cut = rest + PATH_MAX - 1;
+        while (cut > rest && *cut != '/') {
+            cut--;
+        }
+        if (cut == rest) {
+            if (at != AT_FDCWD) {
+                close(at);
+            }
+            errno = ENAMETOOLONG;
+            return -1;
+        }
+        char part[PATH_MAX];
+        size_t part_length = (size_t)(cut - rest);
+        memcpy(part, rest, part_length);
+        part[part_length] = '\0';
+        int fd = openat(at, part, BROWSEY_DIR_NOFOLLOW_FLAGS);
+        int saved = errno;
+        if (at != AT_FDCWD) {
+            close(at);
+        }
+        if (fd < 0) {
+            errno = saved;
+            return -1;
+        }
+        at = fd;
+        rest = cut + 1;
+        while (*rest == '/') {
+            rest++;
+        }
+    }
+    if (*rest == '\0') {
+        if (at != AT_FDCWD) {
+            return at;
+        }
+        errno = ENOENT;
+        return -1;
+    }
+    int fd = openat(at, rest, BROWSEY_DIR_NOFOLLOW_FLAGS);
+    int saved = errno;
+    if (at != AT_FDCWD) {
+        close(at);
+    }
+    errno = saved;
+    return fd;
+}
 
 static int grow_entries(BrowseyDirListing *listing, size_t *capacity) {
     if (listing->count < *capacity) {
         return 0;
+    }
+    if (*capacity > SIZE_MAX / 2 / sizeof(BrowseyDirEntry)) {
+        return ENOMEM;
     }
     size_t next = *capacity == 0 ? 256 : *capacity * 2;
     BrowseyDirEntry *entries = realloc(listing->entries, next * sizeof(BrowseyDirEntry));
@@ -29,11 +88,19 @@ static int grow_entries(BrowseyDirListing *listing, size_t *capacity) {
 }
 
 static int grow_names(BrowseyDirListing *listing, size_t *capacity, size_t needed) {
-    if (listing->names_length + needed <= *capacity) {
+    if (needed > SIZE_MAX - listing->names_length) {
+        return ENOMEM;
+    }
+    size_t required = listing->names_length + needed;
+    if (required <= *capacity) {
         return 0;
     }
     size_t next = *capacity == 0 ? 8192 : *capacity;
-    while (next < listing->names_length + needed) {
+    while (next < required) {
+        if (next > SIZE_MAX / 2) {
+            next = required;
+            break;
+        }
         next *= 2;
     }
     char *names = realloc(listing->names, next);
@@ -106,7 +173,7 @@ int browsey_name_has_accent_bytes(const char *name, size_t length) {
 
 int browsey_read_directory(const char *path, unsigned int attributes, BrowseyDirListing *listing) {
     memset(listing, 0, sizeof(*listing));
-    int fd = open(path, O_RDONLY | O_DIRECTORY);
+    int fd = open(path, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
     if (fd < 0) {
         return errno;
     }
@@ -163,19 +230,36 @@ int browsey_read_directory(const char *path, unsigned int attributes, BrowseyDir
         if (count == 0) {
             break;
         }
-        char *cursor = buffer;
+        const char *buffer_end = buffer + BULK_BUFFER_SIZE;
+        const char *cursor = buffer;
         for (int index = 0; index < count; index++) {
-            char *record = cursor;
-            uint32_t record_length = *(uint32_t *)record;
-            cursor += record_length;
+            uint32_t record_length = 0;
+            if ((size_t)(buffer_end - cursor) < sizeof(record_length)) {
+                result = EIO;
+                goto done;
+            }
+            memcpy(&record_length, cursor, sizeof(record_length));
+            if (record_length < sizeof(uint32_t) + sizeof(attribute_set_t) ||
+                record_length > (size_t)(buffer_end - cursor)) {
+                result = EIO;
+                goto done;
+            }
+            const char *record_end = cursor + record_length;
+            const char *field = cursor + sizeof(uint32_t);
+            cursor = record_end;
 
-            char *field = record + sizeof(uint32_t);
-            attribute_set_t returned = *(attribute_set_t *)field;
-            field += sizeof(attribute_set_t);
+            attribute_set_t returned;
+            if (!browsey_bulk_read(&field, record_end, &returned, sizeof(returned))) {
+                result = EIO;
+                goto done;
+            }
             // An entry the disk could not describe carries an error, packed first.
             if (returned.commonattr & ATTR_CMN_ERROR) {
-                uint32_t error = *(uint32_t *)field;
-                field += sizeof(uint32_t);
+                uint32_t error = 0;
+                if (!browsey_bulk_read(&field, record_end, &error, sizeof(error))) {
+                    result = EIO;
+                    goto done;
+                }
                 if (error != 0) {
                     continue;
                 }
@@ -183,12 +267,11 @@ int browsey_read_directory(const char *path, unsigned int attributes, BrowseyDir
             if (!(returned.commonattr & ATTR_CMN_NAME)) {
                 continue;
             }
-            attrreference_t *name_reference = (attrreference_t *)field;
-            char *name = field + name_reference->attr_dataoffset;
-            field += sizeof(attrreference_t);
-            uint32_t length = name_reference->attr_length;
-            if (length > 0) {
-                length -= 1; // the terminating NUL
+            const char *name = NULL;
+            uint32_t length = 0;
+            if (!browsey_bulk_read_name(&field, record_end, &name, &length)) {
+                result = EIO;
+                goto done;
             }
             if (length == 0 || (length == 1 && name[0] == '.') || (length == 2 && name[0] == '.' && name[1] == '.')) {
                 continue;
@@ -197,23 +280,32 @@ int browsey_read_directory(const char *path, unsigned int attributes, BrowseyDir
             BrowseyDirEntry entry;
             memset(&entry, 0, sizeof(entry));
             if (returned.commonattr & ATTR_CMN_OBJTYPE) {
-                fsobj_type_t type = *(fsobj_type_t *)field;
-                field += sizeof(fsobj_type_t);
+                fsobj_type_t type = 0;
+                if (!browsey_bulk_read(&field, record_end, &type, sizeof(type))) {
+                    result = EIO;
+                    goto done;
+                }
                 entry.type = type == VDIR ? BROWSEY_ENTRY_DIRECTORY
                              : type == VREG ? BROWSEY_ENTRY_FILE
                              : type == VLNK ? BROWSEY_ENTRY_SYMLINK
                                             : BROWSEY_ENTRY_OTHER;
             }
             if (returned.commonattr & ATTR_CMN_CRTIME) {
-                struct timespec time = *(struct timespec *)field;
-                field += sizeof(struct timespec);
+                struct timespec time;
+                if (!browsey_bulk_read(&field, record_end, &time, sizeof(time))) {
+                    result = EIO;
+                    goto done;
+                }
                 entry.crtime_sec = time.tv_sec;
                 entry.crtime_nsec = (int32_t)time.tv_nsec;
                 entry.crtime_valid = 1;
             }
             if (returned.commonattr & ATTR_CMN_MODTIME) {
-                struct timespec time = *(struct timespec *)field;
-                field += sizeof(struct timespec);
+                struct timespec time;
+                if (!browsey_bulk_read(&field, record_end, &time, sizeof(time))) {
+                    result = EIO;
+                    goto done;
+                }
                 entry.mtime_sec = time.tv_sec;
                 entry.mtime_nsec = (int32_t)time.tv_nsec;
                 entry.mtime_valid = 1;
@@ -221,37 +313,60 @@ int browsey_read_directory(const char *path, unsigned int attributes, BrowseyDir
             if (returned.commonattr & ATTR_CMN_FNDRINFO) {
                 // Bytes 8 and 9 of Finder's information are its flags: kIsAlias is 0x8000, kHasBundle 0x2000 (a
                 // folder shown as one item), kHasCustomIcon 0x0400, the label 0x000E.
-                entry.is_alias = (((uint8_t *)field)[8] & 0x80) != 0;
-                entry.has_bundle_bit = (((uint8_t *)field)[8] & 0x20) != 0;
-                entry.has_custom_icon = (((uint8_t *)field)[8] & 0x04) != 0;
-                entry.finder_label = (((uint8_t *)field)[9] >> 1) & 0x07;
-                field += 32;
+                uint8_t finder[32];
+                if (!browsey_bulk_read(&field, record_end, finder, sizeof(finder))) {
+                    result = EIO;
+                    goto done;
+                }
+                entry.is_alias = (finder[8] & 0x80) != 0;
+                entry.has_bundle_bit = (finder[8] & 0x20) != 0;
+                entry.has_custom_icon = (finder[8] & 0x04) != 0;
+                entry.finder_label = (finder[9] >> 1) & 0x07;
             }
             if (returned.commonattr & ATTR_CMN_ACCESSMASK) {
-                entry.mode = *(uint32_t *)field;
+                uint32_t mode = 0;
+                if (!browsey_bulk_read(&field, record_end, &mode, sizeof(mode))) {
+                    result = EIO;
+                    goto done;
+                }
+                entry.mode = mode;
                 entry.mode_valid = 1;
-                field += sizeof(uint32_t);
             }
             if (returned.commonattr & ATTR_CMN_FLAGS) {
-                entry.has_hidden_flag = (*(uint32_t *)field & UF_HIDDEN) != 0;
-                field += sizeof(uint32_t);
+                uint32_t flags = 0;
+                if (!browsey_bulk_read(&field, record_end, &flags, sizeof(flags))) {
+                    result = EIO;
+                    goto done;
+                }
+                entry.has_hidden_flag = (flags & UF_HIDDEN) != 0;
             }
             // After the flags: attributes are packed in the order of their bits.
             if (returned.commonattr & ATTR_CMN_ADDEDTIME) {
-                struct timespec time = *(struct timespec *)field;
-                field += sizeof(struct timespec);
+                struct timespec time;
+                if (!browsey_bulk_read(&field, record_end, &time, sizeof(time))) {
+                    result = EIO;
+                    goto done;
+                }
                 entry.added_sec = time.tv_sec;
                 entry.added_nsec = (int32_t)time.tv_nsec;
                 entry.added_valid = 1;
             }
             if (returned.dirattr & ATTR_DIR_ENTRYCOUNT) {
-                entry.is_empty_folder = *(uint32_t *)field == 0;
-                field += sizeof(uint32_t);
+                uint32_t child_count = 0;
+                if (!browsey_bulk_read(&field, record_end, &child_count, sizeof(child_count))) {
+                    result = EIO;
+                    goto done;
+                }
+                entry.is_empty_folder = child_count == 0;
             }
             if (entry.type != BROWSEY_ENTRY_DIRECTORY && (returned.fileattr & ATTR_FILE_DATALENGTH)) {
-                entry.size = *(off_t *)field;
+                off_t size = 0;
+                if (!browsey_bulk_read(&field, record_end, &size, sizeof(size))) {
+                    result = EIO;
+                    goto done;
+                }
+                entry.size = size;
                 entry.size_valid = 1;
-                field += sizeof(off_t);
             }
 
             // The name the disk holds for the item, which is how every other call names it.

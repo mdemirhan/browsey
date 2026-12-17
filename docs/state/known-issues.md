@@ -198,8 +198,6 @@ What that leaves:
   opened again, about 20 ms.
   Names in plain ASCII cost nothing, and no other kind of disk is asked.
   Every name with a letter outside ASCII is asked, also one that can only be spelled one way (most Chinese and Japanese names).
-- **A search started above such a disk** (in `/Volumes`) leaves that disk's results as they were listed: a result with an accent may not select its row, and can fail to rename (FAT) or delete for good (exFAT) from the results.
-  A search started on the disk is right.
 - **A disk can forget an item it hasn't used for long**, and then hold it by the next spelling that asks.
   Until the folder is read again, a path kept from before may not match the row;
   on FAT a rename then fails only if another app asked by the other spelling in between.

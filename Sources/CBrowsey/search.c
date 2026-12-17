@@ -35,9 +35,16 @@
 
 #include "CBrowsey.h"
 #include "browsey_search.h"
+#include "cbrowsey_internal.h"
 
 #define SEARCH_MAX_THREADS 32
 #define SEARCH_DEFAULT_THREADS 4
+#define SEARCH_DEVICE_CACHE_MAX 16
+
+typedef struct {
+    dev_t dev;
+    int respells;
+} search_device_entry;
 
 /* ── The folders still to list ───────────────────────────────────── */
 
@@ -67,7 +74,9 @@ struct browsey_search {
     atomic_int root_errno;
     int respells; /* the disk searched lists names otherwise than it holds them */
     dev_t root_dev;
-    int run; /* browsey_search_run was called */
+    search_device_entry device_cache[SEARCH_DEVICE_CACHE_MAX];
+    int device_cache_count; /* under the lock */
+    int run;                /* browsey_search_run was called */
 };
 
 static int search_should_stop(browsey_search *search) {
@@ -142,43 +151,36 @@ static void search_done_with_folder(browsey_search *search) {
     pthread_mutex_unlock(&search->lock);
 }
 
-/* ── Opening a folder ────────────────────────────────────────────── */
-
-#define SEARCH_OPEN_FLAGS (O_RDONLY | O_DIRECTORY | O_NOFOLLOW)
-
-/* Opens the folder at `path`, which a path too long for one call is opened a part at a time,
-   each part relative to the one before, so no folder is too deep to search. */
-static int search_open_path(const char *path) {
-    if (strlen(path) < PATH_MAX) return open(path, SEARCH_OPEN_FLAGS);
-    int at = AT_FDCWD;
-    const char *rest = path;
-    while (strlen(rest) >= PATH_MAX) {
-        const char *cut = rest + PATH_MAX - 1;
-        while (cut > rest && *cut != '/') cut--;
-        if (cut == rest) {
-            if (at != AT_FDCWD) close(at);
-            errno = ENAMETOOLONG;
-            return -1;
-        }
-        char part[PATH_MAX];
-        size_t part_length = (size_t)(cut - rest);
-        memcpy(part, rest, part_length);
-        part[part_length] = '\0';
-        int fd = openat(at, part, SEARCH_OPEN_FLAGS);
-        int saved = errno;
-        if (at != AT_FDCWD) close(at);
-        if (fd < 0) {
-            errno = saved;
-            return -1;
-        }
-        at = fd;
-        rest = cut + 1;
+/* Whether the disk holding `dev` (open as `fd`) respells accented names; cached per device per search. */
+static int search_device_respells(browsey_search *search, dev_t dev, int fd) {
+    if (dev == search->root_dev) {
+        return search->respells;
     }
-    int fd = openat(at, rest, SEARCH_OPEN_FLAGS);
-    int saved = errno;
-    if (at != AT_FDCWD) close(at);
-    errno = saved;
-    return fd;
+    pthread_mutex_lock(&search->lock);
+    for (int index = 0; index < search->device_cache_count; index++) {
+        if (search->device_cache[index].dev == dev) {
+            int cached = search->device_cache[index].respells;
+            pthread_mutex_unlock(&search->lock);
+            return cached;
+        }
+    }
+    pthread_mutex_unlock(&search->lock);
+    int answer = browsey_listing_respells_names(fd);
+    pthread_mutex_lock(&search->lock);
+    for (int index = 0; index < search->device_cache_count; index++) {
+        if (search->device_cache[index].dev == dev) {
+            int cached = search->device_cache[index].respells;
+            pthread_mutex_unlock(&search->lock);
+            return cached;
+        }
+    }
+    if (search->device_cache_count < SEARCH_DEVICE_CACHE_MAX) {
+        search->device_cache[search->device_cache_count].dev = dev;
+        search->device_cache[search->device_cache_count].respells = answer;
+        search->device_cache_count++;
+    }
+    pthread_mutex_unlock(&search->lock);
+    return answer;
 }
 
 /* A folder that is gone, or no longer a folder, since it was listed is nothing the search
@@ -208,7 +210,10 @@ static int search_reserve(search_worker *worker, size_t length) {
 
 /* Lists the folder open as `fd` (closed here), at `folder` (`folder_length` bytes): each file and
    folder passed goes to the callbacks, and each folder to the stack when the walk goes deeper. */
-static void search_list(search_worker *worker, int fd, const char *folder, size_t folder_length, int is_root) {
+static void search_list(
+    search_worker *worker, int fd, const char *folder, size_t folder_length, int is_root, dev_t dir_dev,
+    int dir_respells
+) {
     browsey_search *search = worker->search;
     const browsey_search_options *options = &search->options;
     DIR *listing = fdopendir(fd);
@@ -279,8 +284,8 @@ static void search_list(search_worker *worker, int fd, const char *folder, size_
 
         /* The name the disk holds for the item, which is how the rest of the app names it. */
         const char *listed_name = name;
-        if (search->respells && browsey_name_has_accent_bytes(name, name_length) &&
-            browsey_held_name_on(fd, search->root_dev, name, held, sizeof(held)) == 0) {
+        if (dir_respells && browsey_name_has_accent_bytes(name, name_length) &&
+            browsey_held_name_on(fd, dir_dev, name, held, sizeof(held)) == 0) {
             name = held;
             name_length = strlen(held);
         }
@@ -343,16 +348,21 @@ static void *search_worker_main(void *argument) {
     browsey_search *search = worker->search;
     search_node *node;
     while ((node = search_pop(search)) != NULL) {
-        int fd = search_open_path(node->path);
+        int fd = browsey_open_dir_nofollow(node->path);
         if (fd < 0) {
             if (!search_is_gone(errno)) atomic_store(&search->unreadable, 1);
         } else {
             struct stat info;
             /* A folder with the flag that hides it, and all inside it, are left out unless asked for. */
-            if (!search->options.include_hidden && fstat(fd, &info) == 0 && (info.st_flags & UF_HIDDEN) != 0) {
+            if (fstat(fd, &info) != 0) {
+                int errnum = errno;
+                close(fd);
+                if (!search_is_gone(errnum)) atomic_store(&search->unreadable, 1);
+            } else if (!search->options.include_hidden && (info.st_flags & UF_HIDDEN) != 0) {
                 close(fd);
             } else {
-                search_list(worker, fd, node->path, node->length, 0);
+                int dir_respells = search_device_respells(search, info.st_dev, fd);
+                search_list(worker, fd, node->path, node->length, 0, info.st_dev, dir_respells);
             }
         }
         free(node->path);
@@ -401,7 +411,7 @@ browsey_search_result browsey_search_run(browsey_search *search) {
     search->run = 1;
 
     /* The folder searched may be reached through a link, as /tmp is. */
-    int root_fd = open(search->root_path, O_RDONLY | O_DIRECTORY);
+    int root_fd = open(search->root_path, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
     if (root_fd < 0) {
         result.errnum = errno;
         result.stopped = atomic_load(&search->stopped);
@@ -439,7 +449,8 @@ browsey_search_result browsey_search_run(browsey_search *search) {
     pthread_mutex_lock(&search->lock);
     search->active = 1;
     pthread_mutex_unlock(&search->lock);
-    search_list(&workers[0], root_fd, search->root_path, strlen(search->root_path), 1);
+    search_list(
+        &workers[0], root_fd, search->root_path, strlen(search->root_path), 1, search->root_dev, search->respells);
 
     pthread_t threads[SEARCH_MAX_THREADS];
     int created = 0;
