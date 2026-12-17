@@ -10,8 +10,8 @@ extension ExplorerWindowlessTests {
     @MainActor
     @Suite struct StatusBarSizeTests {
         // Measuring a folder stores the sizes of the folders in it: one of them selected says its size in the same
-        // change as the selection, never Calculate size for a moment while the window fetches it (the owner,
-        // 2026-12-03: the text was reset and set back on each click).
+        // change as the selection, never Calculate size for a moment while the window fetches it (the text must not be
+        // reset and set back on each click).
         @Test func aSubfolderOfAMeasuredFolderShowsItsSizeAtOnce() async throws {
             let harness = try ExplorerHarness.windowless()
             let topURL = harness.folder.appending("Top")

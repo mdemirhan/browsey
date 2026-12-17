@@ -837,7 +837,7 @@ extension ExplorerWindowlessTests {
         }
 
         // Remember View in the Viewer view keeps the Viewer, whichever way it came, closing to the view it goes back
-        // to there: the folder's own where it keeps one (the owner, 2026-12-06).
+        // to there: the folder's own where it keeps one.
         @Test func rememberViewInTheViewerKeepsTheViewer() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
@@ -908,7 +908,7 @@ extension ExplorerWindowlessTests {
         }
 
         // The Viewer view however it came, Space too, is what Remember View, a tab view saved and the Keep box keep:
-        // the Viewer, closing to the view it goes back to (the owner, 2026-12-06: a look that saved nothing is no more).
+        // the Viewer, closing to the view it goes back to: a look that saved nothing is no more.
         @Test func theViewerIsKeptAsTheViewWhicheverWayItCame() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
@@ -954,7 +954,7 @@ extension ExplorerWindowlessTests {
             #expect(pane.viewMode == .icons && tab.viewerInView == nil)
         }
 
-        // The Viewer view is left in a folder that keeps a view of its own (the owner, 2026-12-07), Space's as ⌘6's:
+        // The Viewer view is left in a folder that keeps a view of its own, Space's as ⌘6's:
         // the folder's view shows, and the next folder without one the view the pane had before.
         @Test func theViewerIsLeftInAFolderWithItsOwnView() async throws {
             let harness = try ExplorerHarness.windowless()

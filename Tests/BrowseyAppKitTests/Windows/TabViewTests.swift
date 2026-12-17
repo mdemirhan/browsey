@@ -771,7 +771,7 @@ extension ExplorerWindowlessTests {
         }
 
         // A tab view of one pane that opens the viewer shows the pane in the Viewer view, on the file selected, read or
-        // edited as it says; with nothing selected, saying so, as the Viewer shows the selection (the owner, 2026-12-05).
+        // edited as it says; with nothing selected, saying so, as the Viewer shows the selection.
         @Test func aOnePaneTabViewOpensTheViewerInPlace() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }

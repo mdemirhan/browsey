@@ -8,7 +8,7 @@ import Testing
 @testable import BrowseyAppKit
 
 extension ExplorerWindowlessTests {
-    /// The Viewer view shows the selection (the owner, 2026-12-05, `docs/plans/viewer-shows-the-selection.md`): several
+    /// The Viewer view shows the selection (`docs/records/viewer-shows-the-selection.md`): several
     /// selected items together, every kind, up to twelve places and "and N more…" past them; the lead the keys and the
     /// bar are about; the commands acting on the whole selection; Sync Pictures; nothing selected said as such.
     @MainActor
@@ -599,7 +599,7 @@ extension ExplorerWindowlessTests {
 
         // MARK: Nothing selected
 
-        // Nothing selected, the Viewer says so (the owner, 2026-12-05): Deselect All, ⌘6 from a view with nothing
+        // Nothing selected, the Viewer says so: Deselect All, ⌘6 from a view with nothing
         // selected, and Space with nothing selected; → then selects the first file and ← the last.
         @Test func nothingSelectedSaysSo() async throws {
             let harness = try ExplorerHarness.windowless()
@@ -651,7 +651,7 @@ extension ExplorerWindowlessTests {
         }
 
         // Over several the zoom commands zoom the lead, the others following with Sync Pictures on; the warnings and
-        // focus peaking show on every picture; the histogram and the info stay off (the owner, 2026-12-05).
+        // focus peaking show on every picture; the histogram and the info stay off.
         @Test func theZoomAndTheWarningsActOverSeveral() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
@@ -759,7 +759,7 @@ extension ExplorerWindowlessTests {
             #expect(pictures.severalPictures.allSatisfy { $0.showsEmbedded } && pictures.showsEmbedded)
         }
 
-        // ⇧Z over several, one count for all (the owner, 2026-12-05): each picture takes its own face at the walk's
+        // ⇧Z over several, one count for all: each picture takes its own face at the walk's
         // step, round its own faces, whatever face the lead is on, a face in the lead's spot or not; one with none goes
         // to the lead's spot. Other pictures shown, or the lead fitted again, start the walk over.
         @Test func zoomToFaceLandsEveryPictureWithAFaceOnOne() async throws {
@@ -812,7 +812,7 @@ extension ExplorerWindowlessTests {
         }
 
         // Zoomed, every picture shown together has its navigator, all of one longest side, a landscape's wide and a
-        // portrait's tall, sized by the smallest place, not each by its own (the owner, 2026-12-05).
+        // portrait's tall, sized by the smallest place, not each by its own.
         @Test func everyPictureZoomedShowsItsNavigatorAtOneSize() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
@@ -842,7 +842,7 @@ extension ExplorerWindowlessTests {
         // MARK: What goes on around them
 
         // Every file moved to the Trash, folders left: the folder before them is selected, as the item that takes
-        // their place is (2026-12-06; before, nothing, folders being passed over), its card shown and the items gone
+        // their place is, its card shown and the items gone
         // no longer on screen.
         @Test func noFileLeftSelectsTheFolderBefore() async throws {
             PreparingSheet.isEnabled = false

@@ -55,7 +55,7 @@ extension ExplorerWindowlessTests {
             #expect(workspace.frame(of: resizer).maxX == column.maxX)
             #expect(workspace.frame(of: workspace.contentColumn.band).minX == column.maxX)
             #expect(workspace.frame(of: workspace.mainCell).minX == column.maxX)
-            // The rows that used to reach the hairline stop at the edge instead of notching the sidebar.
+            // The rows stop at the edge instead of notching the sidebar.
             #expect(workspace.mainCell.layer?.masksToBounds == true)
 
             // The content's background is the system's content material, Finder's, under both columns from the

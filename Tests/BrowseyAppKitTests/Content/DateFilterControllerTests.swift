@@ -530,7 +530,7 @@ extension ExplorerWindowlessTests {
             tab.content.currentTimeZone = { tz }
             tab.content.now = { Date(timeIntervalSince1970: Double(self.msUTC(2026, 12, 12)) / 1000.0) }
 
-            // B1 part 1: Applying a Tab View (setPaneFilters) to a populated pane drops a newly hidden selection.
+            // Applying a Tab View (setPaneFilters) to a populated pane drops a newly hidden selection.
             let julPath = URL(fileURLWithPath: folder).appendingPathComponent("jul.jpg").path
             tab.content.select(paths: [julPath])
             #expect(tab.content.selection.paths == [julPath])
@@ -538,8 +538,8 @@ extension ExplorerWindowlessTests {
             #expect(tab.content.entries.map(\.name) == ["jan.jpg"])
             #expect(!tab.content.selection.paths.contains(julPath))
 
-            // B1 part 2: Deferred Date Taken filter resolved by a replacement listing carrying dateTakenMs drops newly
-            // hidden selections while respecting dateTakenTimeZoneID provenance (C1).
+            // Deferred Date Taken filter resolved by a replacement listing carrying dateTakenMs drops newly
+            // hidden selections while respecting dateTakenTimeZoneID provenance.
             tab.content.clearFilters()
             tab.content.select(paths: [julPath])
             var held: [CheckedContinuation<[Int64?]?, Never>] = []
@@ -594,7 +594,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { loaderCalls == 1 && !tab.content.readingDates })
             #expect(tab.content.entries.isEmpty)
 
-            // S1: Explicit Refresh invalidates cached Last Opened even if the listing entries look unchanged.
+            // Explicit Refresh invalidates cached Last Opened even if the listing entries look unchanged.
             tab.content.invalidateSlowFilterDatesForRefresh()
             tab.content.show(
                 folder: tab.content.folderPath, entries: tab.content.listedWhole, selecting: nil, keepingScroll: true,
@@ -770,7 +770,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { resume != nil })
             #expect(tab.content.datesUnread)
 
-            // S8: While Date is deferred, filtersHide must NOT falsely say alpha.jpg is hidden by the unread Date filter.
+            // While Date is deferred, filtersHide must NOT falsely say alpha.jpg is hidden by the unread Date filter.
             let alphaPath = URL(fileURLWithPath: folder).appendingPathComponent("alpha.jpg").path
             let betaPath = URL(fileURLWithPath: folder).appendingPathComponent("beta.jpg").path
             #expect(!tab.content.filtersHide(alphaPath, withTags: ["Green"]))
@@ -815,7 +815,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { !tab.content.readingDates && tab.content.entries.map(\.name) == ["jan.jpg"] })
             #expect(tab.content.selection.leadPath == janPath)
 
-            // C3: Failed folder refresh clears Date menu demand without leaving stale reading state.
+            // Failed folder refresh clears Date menu demand without leaving stale reading state.
             tab.content.showError(
                 folder: tab.content.folderPath,
                 error: FolderReadError(message: "Operation not permitted", errnum: EPERM))

@@ -61,7 +61,7 @@ extension ExplorerWindowlessTests {
             let tab = try #require(app.frontTab)
             let window = try #require(tab.window)
             #expect(window.isZoomed)
-            // What AppKit proposed for a tab it never zoomed, on the owner's Mac.
+            // What AppKit proposed for a tab it never zoomed.
             let appKitsOwn = NSRect(x: 0, y: 20, width: 1646, height: 1064)
             #expect(!tab.windowShouldZoom(window, toFrame: appKitsOwn))
             #expect(!window.isZoomed)

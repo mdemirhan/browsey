@@ -9,7 +9,6 @@ import Testing
 extension ExplorerWindowlessTests {
     @MainActor
     @Suite struct SelectionListTests {
-        /// The views with this identifier in the tab's window.
         func shown(_ id: String, _ tab: MainWindowController) -> [NSView] {
             identified(id, in: tab.window?.contentView)
         }

@@ -248,8 +248,7 @@ struct TextViewFindTests {
     }
 
     // A find over a megabyte and a half whose 250,000 matches are one letter's, typed first into the find bar, costs
-    // about what looking through the text costs, and a step costs next to nothing. Marking every match took 0.40 s
-    // where the search alone took 0.16, and 100 steps 26 s; now 0.17 s and 1 ms.
+    // about what looking through the text costs, and a step costs next to nothing.
     @Test func findingALetterInALongTextCostsAboutItsSearch() throws {
         let (view, find, window) = preview(lines: 28_000)
         defer { window.close() }

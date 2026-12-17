@@ -76,8 +76,8 @@ extension ExplorerWindowlessTests {
             #expect(pane.navigationHistory == history)
         }
 
-        // View ▸ as Viewer (⌘6) with nothing selected selects nothing, as no view's key does, and says so (the owner,
-        // 2026-12-05); → selects the first item, a folder too (2026-12-06). A folder of folders alone says nothing is
+        // View ▸ as Viewer (⌘6) with nothing selected selects nothing, as no view's key does, and says so;
+        // → selects the first item, a folder too. A folder of folders alone says nothing is
         // selected, as any folder does, its strip the folders.
         @Test func asViewerWithNothingSelectedSaysSo() async throws {
             let harness = try ExplorerHarness.windowless()
@@ -176,7 +176,7 @@ extension ExplorerWindowlessTests {
 
         // MARK: Stepping
 
-        // → and ← select the next and previous item alone, folders too, as a list's arrows do (the owner, 2026-12-06),
+        // → and ← select the next and previous item alone, folders too, as a list's arrows do,
         // a folder showing its card, and stop at the ends; ⇧← runs the selection over a folder too.
         @Test func arrowsStopAtFoldersAndAtTheEnds() async throws {
             let harness = try ExplorerHarness.windowless()
@@ -666,7 +666,7 @@ extension ExplorerWindowlessTests {
 
         // C from one picture compares it with the next: the selection is the two, the candidate leading; → steps the
         // candidate through the folder's pictures, the selection following. The keys and the menus act on the
-        // selection, the two, as everywhere (the owner, 2026-12-05). Compare ended, the two show together.
+        // selection, the two, as everywhere. Compare ended, the two show together.
         @Test func compareFromOnePictureSelectsTheTwo() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
@@ -769,7 +769,7 @@ extension ExplorerWindowlessTests {
             #expect(!tab.stepFile(by: 1), "the last selected picture")
         }
 
-        // Several selected show together in the Viewer, every kind (the owner, 2026-12-05): Space shows them, a
+        // Several selected show together in the Viewer, every kind: Space shows them, a
         // picture's place, a text's tile; the commands act on the whole selection; a click on a place moves the lead;
         // ⌫ takes the lead out of the selection, nothing done to its file; Esc goes back to the view before, the
         // selection kept.
@@ -832,7 +832,7 @@ extension ExplorerWindowlessTests {
         }
 
         // ⌘↑ and ⌘↓ in a text being read are the text's, to its top and its end, as in any text: not Enclosing Folder
-        // and Open (the owner, 2026-12-04). Over a picture they stay the window's.
+        // and Open. Over a picture they stay the window's.
         @Test func commandArrowsInTextBeingReadScrollIt() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
@@ -889,7 +889,7 @@ extension ExplorerWindowlessTests {
         }
 
         // ⇧→ and ⇧← over text being read extend the selection, as ← and → step over every kind of file, with the
-        // keyboard in the text too (2026-12-06; before, they selected text); text being edited keeps them.
+        // keyboard in the text too; text being edited keeps them.
         @Test func shiftArrowExtendsOverTextBeingRead() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }

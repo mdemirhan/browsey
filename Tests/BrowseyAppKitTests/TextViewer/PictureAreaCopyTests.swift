@@ -79,7 +79,6 @@ struct PictureAreaCopyTests {
         return folder
     }
 
-    /// `image` written to `url` as `type`, with `properties`.
     private func write(_ image: CGImage, to url: URL, as type: UTType, _ properties: [CFString: Any] = [:]) throws {
         let destination = try #require(
             CGImageDestinationCreateWithURL(url as CFURL, type.identifier as CFString, 1, nil))
@@ -342,7 +341,6 @@ struct PictureAreaCopyTests {
                 url, header: header, upright: CGRect(x: 10, y: 5, width: 20, height: 10), rotation: PictureRotation(),
                 develop: .plain))
         #expect(part.width == 20 && part.height == 10 && part.colorSpace?.model == .indexed)
-        // Its PNG reads back with its pixels.
         let png = try #require(PictureAreaCopy.clipboardPNG(part))
         let pasted = try #require(
             CGImageSourceCreateWithData(png as CFData, nil).flatMap { CGImageSourceCreateImageAtIndex($0, 0, nil) })

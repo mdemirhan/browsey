@@ -99,7 +99,6 @@ import Testing
         let at = (storage.string as NSString).range(of: "report !draft").location
         #expect((storage.attribute(.font, at: at, effectiveRange: nil) as? NSFont)?.isFixedPitch == true)
         #expect(storage.attribute(.backgroundColor, at: at, effectiveRange: nil) != nil)
-        // Still read-only.
         #expect(!editor.isEditable)
     }
     // Copied, the text is plain: its color and fonts are the label's, and near-white text pasted into another app

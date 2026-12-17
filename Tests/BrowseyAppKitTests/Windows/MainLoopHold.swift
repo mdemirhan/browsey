@@ -8,7 +8,7 @@ import Testing
 /// and no summary, and the rest of the run never happens. So the tests run in a loop of ours inside that one, which a
 /// stop only sends round again. The process still ends as it should: the entry point calls `exit` when the tests finish.
 /// The loop is started as the test process loads (`BrowseyTestMainLoop`'s `hold.c`), before any test runs: a test that
-/// posted an event before one that asked for the hold had begun ended the process (2026-11-29, 2026-11-30); `begin`
+/// posted an event before one that asked for the hold had begun ended the process; `begin`
 /// starts one of its own only where that one isn't running.
 @MainActor
 enum MainLoopHold {

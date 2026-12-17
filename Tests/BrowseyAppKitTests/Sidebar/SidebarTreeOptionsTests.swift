@@ -13,7 +13,6 @@ private final class TreeRig {
     var children: [String: [String]] = [:]
     var reads: [String] = []
     var opened: [(String, SidebarOpen)] = []
-    /// Folders deleted from the disk by hand.
     var gone: Set<String> = []
     static let home = "/Users/demo"
     static let long = (1...20).map { String(format: "f%02d", $0) }

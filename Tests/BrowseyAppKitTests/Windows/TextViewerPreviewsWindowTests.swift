@@ -279,7 +279,7 @@ extension ExplorerWindowlessTests {
             let drawing = try #require(web())
             #expect(tab.handleViewerRightClick(try #require(rightClick(on: drawing))))
             #expect(opened.menus.count == 1)
-            // Opened at once from the window's own handling of the press, as in the last release: here the test's task
+            // Opened at once from the window's own handling of the press: here the test's task
             // calls it, so whether other tasks run while it is open says nothing of the app's.
             #expect(opened.menus.first?.items.first?.title != "Copy Selected Text")
         }

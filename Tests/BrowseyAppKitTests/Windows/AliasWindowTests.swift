@@ -52,7 +52,6 @@ extension ExplorerWindowlessTests {
             #expect(Links.isFinderAlias(made))
             #expect(Links.original(of: made) == path(window, "a.txt"))
             #expect(await listed(window, "a.txt alias")?.kind == .alias)
-            // What it made is selected.
             #expect(await waitUntil { tab.content.selection.paths == [made] })
             // Written under a hidden name and then named, it still knows where the item is from itself: copied
             // with the item, it leads to the copy.

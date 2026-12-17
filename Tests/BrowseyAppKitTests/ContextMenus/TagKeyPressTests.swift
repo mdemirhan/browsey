@@ -117,7 +117,6 @@ extension ExplorerWindowlessTests {
             #expect(read(paths[0]) == [work, green])
             await written(tab)
 
-            // The List's keys too.
             tab.perform(.viewAsDetails)
             tab.content.focusList()
             let list = try #require(tab.content.pane as? ListViewController)
@@ -147,7 +146,6 @@ extension ExplorerWindowlessTests {
             #expect(tab.windowKeyDown(try option(3, tab)))
             await written(tab)
             #expect(read(path) == [FinderTag(name: Self.gone.name, color: .purple)])
-            // Nothing selected: nothing to tag.
             tab.content.applySelection(.empty)
             #expect(tab.pressTagKey(.tagKey1))
             await written(tab)

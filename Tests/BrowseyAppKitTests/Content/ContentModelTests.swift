@@ -300,17 +300,13 @@ struct ContentModelTests {
             columnSet: columns, layout: DesignTokens.details)
         bar.layoutSubtreeIfNeeded()
 
-        // No eager toolTip string was assigned on the bar itself.
         #expect(bar.toolTip == nil)
-        // Hovering over the name area falls back to the item's path.
         #expect(bar.toolTip(at: NSPoint(x: 20, y: 14)) == entry.path)
-        // Hovering over the modified column computes the exact date tooltip on demand.
         let modifiedLabel = bar.subviews.first { $0.accessibilityIdentifier() == "list.row.cell.modified" }
         #expect(modifiedLabel?.toolTip == nil)
         if let frame = modifiedLabel?.frame {
             #expect(bar.toolTip(at: NSPoint(x: frame.midX, y: frame.midY)) == DateText.shared.exactDateTime(modified))
         }
-        // Hovering over the permissions column computes symbolic permissions on demand.
         let permsLabel = bar.subviews.first { $0.accessibilityIdentifier() == "list.row.cell.permissions" }
         #expect(permsLabel?.toolTip == nil)
         if let frame = permsLabel?.frame {
@@ -359,7 +355,6 @@ struct ContentModelTests {
         #expect(bar.registeredColumnToolTipTags == colTagsBefore)
         #expect(bar.registeredNameToolTipTags != nameTagsBefore)
         #expect(bar.registeredNameToolTipTags.count >= 2)
-        // Tag-dot region is strictly disjoint from the name region beside it.
         let taggedRegions = bar.registeredToolTipRects
         for i in taggedRegions.indices {
             for j in (i + 1)..<taggedRegions.count {

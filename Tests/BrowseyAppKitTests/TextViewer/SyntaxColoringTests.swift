@@ -131,7 +131,6 @@ struct SyntaxColoringTests {
         return difference == nil
     }
 
-    /// Whether any of `range` of `view`'s text has a color of its own.
     private func hasColor(_ view: NSTextView, in range: NSRange) throws -> Bool {
         let manager = try #require(view.layoutManager)
         var location = range.location
@@ -203,9 +202,8 @@ struct SyntaxColoringTests {
     }
 
     // Typing in a minified file of megabytes on one line costs the coloring next to nothing a key: the line isn't lexed
-    // or colored at each key, nor the paragraph AppKit tells of copied out to look for line breaks, which took two
-    // seconds a key. Measured against the same typing with no coloring, as AppKit's own laying out of such a line is
-    // most of what a key costs.
+    // or colored at each key, nor the paragraph AppKit tells of copied out to look for line breaks. Measured against the
+    // same typing with no coloring, as AppKit's own laying out of such a line is most of what a key costs.
     @Test func typingInAMinifiedLineOfMegabytesCostsTheColoringLittle() async throws {
         let text = String(repeating: "var a=1;/* x */", count: 150_000)
         func typed(_ view: NSTextView) -> Double {
@@ -344,8 +342,8 @@ struct SyntaxColoringTests {
     }
 
     // A large text replaced whole (Revert to Saved, Use Their Version) has its states worked out off the main thread,
-    // as a read text's are, not lexed line by line on it, which held a text of 10 MB there for seconds; once worked
-    // out, it is colored as it now reads.
+    // as a read text's are, not lexed line by line on it, which would hold a text of 10 MB there for seconds; once
+    // worked out, it is colored as it now reads.
     @Test func aLargeTextReplacedWholeIsWorkedOutOffTheMainThread() async throws {
         let line = "let value = \"text\" + 1 // a note\n"
         let (view, coloring) = try laidOut(String(repeating: line, count: 400 * 1024 / line.utf8.count))

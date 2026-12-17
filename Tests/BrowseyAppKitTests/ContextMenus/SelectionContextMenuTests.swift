@@ -56,7 +56,6 @@ extension ExplorerWindowlessTests {
             #expect(items.contains("Open"))
             #expect(items.contains("Rename"))
             #expect(!items.contains("New File"))
-            // Selection stays intact.
             #expect(tab.content.selection.paths == [note.path])
 
             // Anchor sits on note.txt's row in the Name column, not in the middle of the pane.

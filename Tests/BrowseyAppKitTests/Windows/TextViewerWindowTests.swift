@@ -43,7 +43,7 @@ extension ExplorerWindowlessTests {
 
         // Open in Viewer shows the file in the Viewer view, the pane's view of its folder: no step of Back, and what
         // acts on the folder works there; Esc leaves the Viewer view for the view before, the file selected. It shows
-        // whatever is selected, a folder or nothing too (the owner, 2026-12-05).
+        // whatever is selected, a folder or nothing too.
         @Test func openInViewerShowsTheViewerViewAndEscGoesBack() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
@@ -282,9 +282,8 @@ extension ExplorerWindowlessTests {
 
         // Open in Other Pane on a file: the other pane shows it in the Viewer view, its view from then on, selected in its
         // folder, and follows the list from then on: each file, and a folder, the list selects is selected there;
-        // several, the same several, led by the same one, shown together; nothing, nothing, said so (the owner,
-        // 2026-12-05). The keyboard stays in the list. Two Panes closes it as it closes any second pane, and brings it
-        // back following.
+        // several, the same several, led by the same one, shown together; nothing, nothing, said so. The keyboard stays
+        // in the list. Two Panes closes it as it closes any second pane, and brings it back following.
         @Test func openInOtherPaneShowsAFileThereAndFollowsTheList() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
@@ -1298,7 +1297,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { widths() == [20, 40] }, "\(widths())")
         }
 
-        // Markdown's Preview is made off the main actor (the owner, 2026-12-07). Made again from the same file (edits
+        // Markdown's Preview is made off the main actor. Made again from the same file (edits
         // read back here), the Preview it showed stays on screen until the new one is made, never empty; a Preview made
         // for text asked for before another is let go when it comes after; what the find bar looks for is found in the
         // one made, and marked there.
@@ -2428,7 +2427,7 @@ extension ExplorerWindowlessTests {
             #expect(emptied == "0")
             viewer.quickLook.checkEmptyPage(web)
             // Asked again once, or, on a busy Mac where the page asked again comes empty for a moment first, up to the
-            // limit (seen in a full run, 2026-11-30: twice, then the document).
+            // limit.
             let askedAgain = await eventually {
                 let retries = viewer.quickLook.emptyPageRetries
                 guard (1...QuickLookHost.emptyPageRetryLimit).contains(retries) else { return false }
@@ -2645,7 +2644,7 @@ extension ExplorerWindowlessTests {
             #expect(viewer.copiesWhatIsSelected)
         }
 
-        // Select All with one file shown selects inside it, what Copy then copies (the owner, 2026-12-06): all of a
+        // Select All with one file shown selects inside it, what Copy then copies: all of a
         // text's source, all of Markdown's Preview, all of a PDF's text, the page of a Word document Quick Look shows,
         // not a font, RTF (text that can't be selected), a Keynote document or a scan;
         // the keyboard goes to the file where it was elsewhere in the viewer, and the pane's selection stays the file.

@@ -459,7 +459,7 @@ extension ExplorerWindowlessTests {
             #expect(abs(middle.x - viewer.imageView.place.middle.x) < 0.02)
             #expect(abs(middle.y - viewer.imageView.place.middle.y) < 0.02)
 
-            // Esc ends it, the two still selected (the owner, 2026-12-04), so the Viewer shows the two together, the
+            // Esc ends it, the two still selected, so the Viewer shows the two together, the
             // candidate leading; C compares them again.
             try press("\u{1b}", 53, in: tab)
             #expect(!viewer.isComparing && candidate.panel.isHidden)

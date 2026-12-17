@@ -200,7 +200,6 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { tab.content.entries.contains { $0.name == "new.txt" } })
             #expect(tab.selectedPaths == [note])
             #expect(tab.content.container(for: .none))
-            // A selected item removed outside drops out.
             try FileManager.default.removeItem(atPath: note)
             tab.refresh()
             #expect(await waitUntil { tab.selectedPaths.isEmpty })

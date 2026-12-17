@@ -166,7 +166,6 @@ struct ActivityViewTests {
         #expect(ring.ringFrame.maxX == ring.bounds.maxX - TitleActivityView.inset && ring.ringFrame.size == alone.size)
         #expect(widthChanges == 2)
 
-        // A press opens the list.
         var clicks = 0
         ring.onClick = { clicks += 1 }
         #expect(ring.accessibilityPerformPress())

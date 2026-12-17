@@ -80,7 +80,7 @@ extension ExplorerWindowlessTests {
         }
 
         // A click on a picture zooms nothing; a double-click zooms to the zoom last chosen and back, ⇧ to 100% and
-        // back (the owner, 2026-12-06). The Zoom tool zooms with a click, a double-click counting once, ⇧ to 100%;
+        // back. The Zoom tool zooms with a click, a double-click counting once, ⇧ to 100%;
         // off again, a click zooms nothing.
         @Test func aDoubleClickZoomsAndTheZoomToolZoomsWithAClick() async throws {
             let harness = try ExplorerHarness.windowless()
@@ -151,7 +151,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { viewer.pictures.main.drawn != nil })
             let window = try #require(tab.window)
             window.layoutIfNeeded()
-            // With no tool the pointer is the open hand, fitted or not (the owner, 2026-12-06), over the picture alone;
+            // With no tool the pointer is the open hand, fitted or not, over the picture alone;
             // with Select Area it is the area's, and with Live Text none of the picture's, VisionKit's I-beam over its text
             // having no hand under it.
             #expect(image.cursor === NSCursor.openHand)
@@ -241,7 +241,7 @@ extension ExplorerWindowlessTests {
             #expect(tab.preferences.textViewerSettings.pictureTools.pointer == PointerTool.none)
         }
 
-        // Select All over one picture is the whole picture as Select Area's area (the owner, 2026-12-06): from no
+        // Select All over one picture is the whole picture as Select Area's area: from no
         // pointer tool or the Zoom tool Select Area is chosen first, as M would, the pane's and the app's; Copy then
         // copies the whole picture at its own pixels. The pane's selection doesn't change, nor the zoom. An area drawn
         // before becomes the whole picture; Esc clears it, the tool staying; turned, the area is the picture turned.
@@ -466,7 +466,7 @@ extension ExplorerWindowlessTests {
             #expect(abs(shown.width - room.width) <= 2 || abs(shown.height - room.height) <= 2, "\(shown) \(room)")
             try click(area, at: try onPicture(image, x: 0.5, down: 0.5), count: 2, in: window)
             #expect(image.fit != .none && area.area == drawn)
-            // Zoom to Area is the zoom chosen, as ⌘+'s is (the owner, 2026-12-06); Z with an area drawn zooms to the
+            // Zoom to Area is the zoom chosen, as ⌘+'s is; Z with an area drawn zooms to the
             // area, as a double-click in it does, and Z again fits. Drawing or moving an area chooses no zoom.
             let areaScale = image.scale(fillingShown: drawn)
             #expect(abs(areaScale - 1) > 0.01)

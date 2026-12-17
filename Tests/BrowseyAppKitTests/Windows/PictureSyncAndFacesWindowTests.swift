@@ -513,7 +513,7 @@ extension ExplorerWindowlessTests {
             #expect(pictures.candidate.imageView.fit != .none)
         }
 
-        // In Compare each picture takes its own face at the walk's step, round its own faces (the owner, 2026-12-05): a
+        // In Compare each picture takes its own face at the walk's step, round its own faces: a
         // select with one face stays on it while the candidate's three go round, though one is in the select's spot.
         @Test func compareWalksEachPicturesOwnFaces() async throws {
             let harness = try ExplorerHarness.windowless()
@@ -541,7 +541,7 @@ extension ExplorerWindowlessTests {
         }
 
         // In Compare the walk goes on as the candidate steps and through Make Select: the count isn't started over by
-        // another candidate, nor by the candidate made the select (the owner, 2026-12-05).
+        // another candidate, nor by the candidate made the select.
         @Test func compareGoesOnCountingAsTheCandidateSteps() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }

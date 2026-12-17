@@ -576,7 +576,6 @@ import Testing
         #expect(!items.contains { $0.isHidden })
     }
 
-    /// Records the items chosen.
     private final class ChosenItems: NSObject {
         var ids: [String] = []
         @objc func choose(_ sender: NSMenuItem) { ids.append(sender.identifier?.rawValue ?? "") }

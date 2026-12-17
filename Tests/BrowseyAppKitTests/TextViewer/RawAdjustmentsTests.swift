@@ -257,7 +257,7 @@ import Testing
                 format: .RGBA8, colorSpace: space)
             return pixel[0]
         }
-        // Broad step transition (5 pixels off the step) is softened toward the middle compared to the original 51 / 204.
+        // Broad step transition (5 pixels off the step) is softened toward the middle compared to 51 / 204.
         #expect(luma(at: 95) > 51 && luma(at: 105) < 204, "\(luma(at: 95)) / \(luma(at: 105))")
         // The 1-pixel sharp black line stays much darker than a full Gaussian dissolve of the same strength (~147).
         #expect(luma(at: 140) < 100, "1px line luma: \(luma(at: 140))")
@@ -271,7 +271,6 @@ import Testing
         private let lock = NSLock()
         private var made: [(step: PictureLoader.Step, adjustments: RawAdjustments)] = []
         var all: [(step: PictureLoader.Step, adjustments: RawAdjustments)] { lock.withLock { made } }
-        /// The renderings asked for with `adjustments`.
         func renders(_ adjustments: RawAdjustments) -> Int {
             all.filter { $0.step == .render && $0.adjustments == adjustments }.count
         }

@@ -74,9 +74,8 @@ final class ExplorerHarness {
     }
 
     /// The windowless harnesses not closed yet, each with the test that made it: what a test leaves open, the
-    /// windowless tests' scope closes as the test ends (`closeLeftOpen`). Left open, its windows stayed open for the
-    /// rest of the process, a dozen of them after a few seconds, and every test after it laid them out and told them of
-    /// every change.
+    /// windowless tests' scope closes as the test ends (`closeLeftOpen`). Left open, its windows would stay open for
+    /// the rest of the process, and every test after it would lay them out and tell them of every change.
     private static var leftOpen: [(test: Test.ID, harness: ExplorerHarness)] = []
 
     /// Closes the harnesses `test` made and didn't close.
@@ -210,7 +209,7 @@ final class AsyncGate {
 ///
 /// The clock counts the wait's own turns, each at most a few steps: in a full run a thousand tests share the main actor,
 /// a step of 25 ms can come back a second late, and the work waited for waits its turn on the same main actor, so a wait
-/// by the wall clock gave up with the work's answer queued right behind it (`PreviewFactsReadingTests`, 2026-11-30). A
+/// by the wall clock gave up with the work's answer queued right behind it (`PreviewFactsReadingTests`). A
 /// wait still gives up after four times `timeout` by the wall clock, so a hang ends.
 @MainActor
 func waitUntil(

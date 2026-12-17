@@ -105,8 +105,8 @@ import Testing
         let all = names(600)
         reading.read(wanted(all + ["0001.arw"]))
         #expect(reading.isReading)
-        // Where the reading and the lanes were, if it doesn't end: it once stopped after 571 files with no thread
-        // reading (2026-11-30).
+        // Where the reading and the lanes were, if it doesn't end: a run once stopped after 571 files with no thread
+        // reading.
         let ended = await waitUntil { !reading.isReading }
         #expect(ended, "\(reading.state); \(BlockingWork.counts)")
         #expect(told.all == all)

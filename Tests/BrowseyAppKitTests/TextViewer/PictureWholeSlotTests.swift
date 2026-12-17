@@ -782,8 +782,8 @@ extension ExplorerWindowlessTests {
         }
 
         // Two viewers on one file, one showing several (its picture shown alone hidden behind, on the same file), the other
-        // zoomed in: the whole is made once and shown in the second; the first, taking none, never takes it away (it
-        // once did, and the file was made whole again and again).
+        // zoomed in: the whole is made once and shown in the second; the first, taking none, never takes it away (or
+        // the file would be made whole again and again).
         @Test func aViewerShowingSeveralLeavesTheOtherViewersWhole() async throws {
             let folder = try TemporaryDirectory()
             defer { folder.remove() }

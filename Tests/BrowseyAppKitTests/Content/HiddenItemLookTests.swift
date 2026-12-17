@@ -24,7 +24,6 @@ extension ExplorerWindowlessTests {
             harness.layout(tab)
             let entry = try #require(tab.content.entries.first { $0.name == ".secret.txt" })
 
-            // The List.
             let rows = bars(tab)
             let hiddenRow = try #require(rows.first { $0.entry?.name == ".secret.txt" })
             let plainRow = try #require(rows.first { $0.entry?.name == "note.txt" })
@@ -32,7 +31,6 @@ extension ExplorerWindowlessTests {
             #expect(hiddenRow.nameLabel.alphaValue == 1)
             #expect(plainRow.nameCell.iconView.alphaValue == 1)
 
-            // The Compact List.
             let probe = GridProbe(tab: tab)
             tab.perform(.viewAsList)
             #expect(await waitUntil { probe.compact != nil })

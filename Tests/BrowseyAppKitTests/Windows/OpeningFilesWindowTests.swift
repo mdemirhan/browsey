@@ -185,7 +185,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { box.opened == [b.path] })
         }
 
-        // Space (Open in Viewer) on several items shows them all together in the Viewer view (the owner, 2026-12-05): the
+        // Space (Open in Viewer) on several items shows them all together in the Viewer view: the
         // folder among them as its icon, the lead the one the selection had; → and ← move the lead across them, "of 5
         // selected", the selection kept; the steps stop at the last; the selection stays as it is when the view goes.
         @Test func theViewerShowsTheSelectionTogether() async throws {
@@ -225,7 +225,7 @@ extension ExplorerWindowlessTests {
         }
 
         // Folders alone selected show too, as their icons, and nothing selected says so: Open in Viewer runs whatever
-        // the selection is (the owner, 2026-12-05).
+        // the selection is.
         @Test func foldersAloneAndNothingSelectedShowToo() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }

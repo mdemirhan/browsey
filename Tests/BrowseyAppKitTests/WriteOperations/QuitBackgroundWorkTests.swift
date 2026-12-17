@@ -82,7 +82,7 @@ private final class HeldFolderSize: FolderSizeNative {
     // Quitting stops the folder walk under way and the measurement waiting behind it, and returns without waiting for
     // the walk to end: the walk here lasts until the test ends it, so a quit that waited for it would not return.
     // The limit only stops that hang: each await here waits its turn on a main actor the app bundle's other tests
-    // keep busy in a full run, which once took it past a minute (2026-11-30, `docs/process/debugging.md`).
+    // keep busy in a full run, which can take it past a minute (`docs/process/debugging.md`).
     @Test(.timeLimit(.minutes(3)))
     func quittingWhileAFolderIsMeasuredEndsAtOnce() async {
         let native = HeldFolderSize()

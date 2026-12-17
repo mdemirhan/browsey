@@ -9,7 +9,6 @@ import Testing
 /// The viewer's Markdown Preview.
 @MainActor
 struct MarkdownRenderingTests {
-    /// Each paragraph of the rendered text, with its text and its style.
     private func paragraphs(_ text: NSAttributedString) -> [(text: String, style: NSParagraphStyle?, font: NSFont?)] {
         var found: [(String, NSParagraphStyle?, NSFont?)] = []
         let string = text.string as NSString
@@ -163,7 +162,6 @@ struct MarkdownRenderingTests {
         #expect(MarkdownRendering.sourceLine(at: string.length, in: rendered) == nil)
     }
 
-    /// A picture `width` by `height` pixels, as PNG.
     private func png(width: Int, height: Int) throws -> Data {
         let rep = try #require(
             NSBitmapImageRep(
@@ -172,7 +170,6 @@ struct MarkdownRenderingTests {
         return try #require(rep.representation(using: .png, properties: [:]))
     }
 
-    /// The pictures of the rendered text, in order.
     private func pictures(_ text: NSAttributedString) -> [NSSize] {
         var found: [NSSize] = []
         text.enumerateAttribute(.attachment, in: NSRange(location: 0, length: text.length)) { value, _, _ in

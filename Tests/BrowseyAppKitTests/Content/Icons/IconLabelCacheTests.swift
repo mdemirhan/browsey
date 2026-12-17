@@ -146,13 +146,11 @@ struct IconLabelCacheTests {
         let imgB = try #require(b.layer?.contents) as AnyObject
         #expect(imgA === imgB)
 
-        // Changing text color produces a distinct bitmap.
         b.textColor = .white
         b.displayIfNeeded()
         let imgWhite = try #require(b.layer?.contents) as AnyObject
         #expect(imgWhite !== imgA)
 
-        // Memory pressure store relieves cleanly.
         let pressure = MemoryPressure()
         let store = LabelPictures.Store(pressure: pressure)
         let cg = try #require(a.layer?.contents as! CGImage?)

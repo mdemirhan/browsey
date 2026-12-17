@@ -27,7 +27,7 @@
     @MainActor
     @Suite struct AutomationWatchdogTests {
         // A hung step is reported: the timer's closure runs on the watchdog's queue, where a closure the compiler took as
-        // the main actor's would trap (crash report 2026-10-31) and leave no report.
+        // the main actor's would trap and leave no report.
         @Test func aStepThatHangsIsReportedFromTheWatchdogsQueue() async throws {
             let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)

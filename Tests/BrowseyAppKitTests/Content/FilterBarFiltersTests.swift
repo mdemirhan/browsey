@@ -732,7 +732,6 @@ extension ExplorerWindowlessTests {
             #expect(tab.content.paneFilters.isShown)
             #expect(!tab.content.keptFilters.isShown)
 
-            // Duplicate the tab and wait for the copy's initial read to finish.
             let group = try #require(tab.group)
             group.duplicateTab(tab)
             #expect(await waitUntil { group.tabs.count == 2 })

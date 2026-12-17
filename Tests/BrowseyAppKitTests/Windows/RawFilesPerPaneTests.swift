@@ -7,8 +7,8 @@ import Testing
 @testable import BrowseyAppKit
 
 extension ExplorerWindowlessTests {
-    /// How RAW files show (what they show, Use Saved Edits and Auto-Adjust) is each pane's, as the picture tools are
-    /// (the owner, 2026-12-06): a pane that never chose starts with the app's, the last choice made in any pane, and a
+    /// How RAW files show (what they show, Use Saved Edits and Auto-Adjust) is each pane's, as the picture tools are:
+    /// a pane that never chose starts with the app's, the last choice made in any pane, and a
     /// choice is that pane's from then on and the app's. A switch turned while a RAW shows renders it again at once,
     /// the picture changing once.
     @MainActor

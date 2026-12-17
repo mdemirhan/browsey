@@ -1,4 +1,4 @@
-// The Viewer's filmstrip has a size and captions of its own (the owner, 2026-12-07), and a side (2026-12-08): View ▸
+// The Viewer's filmstrip has a size and captions of its own, and a side: View ▸
 // Captions ▸ Filmstrip and the status bar's options choose its names, None, One Line or Two Lines, in the Viewer view,
 // the options, the ⋯ menu and the palette its side, at the bottom or on the right, its inner edge dragged its size,
 // said in the status bar as it goes; the pane keeps them, and the app's as set last; a folder's view keeps them on its

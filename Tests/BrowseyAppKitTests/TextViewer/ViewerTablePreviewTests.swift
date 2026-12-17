@@ -45,8 +45,8 @@ struct ViewerTablePreviewTests {
     }
 
     // A wide table makes the cells of the columns in view, not of every column, and makes those that come into view as
-    // it scrolls sideways: scrolling a page of a table 150 columns wide took 441 ms in a debug build, a cell made for
-    // every column and a line placed for each, and takes 11.
+    // it scrolls sideways: making a cell for every column and placing a line for each
+    // would make scrolling a page of a table 150 columns wide far slower.
     @Test func aWideTableMakesTheCellsOfTheColumnsInViewAndScrollsAtTheirCost() throws {
         let (view, window) = shown(table(columns: 150, rows: 400))
         defer { window.close() }
@@ -342,8 +342,8 @@ struct ViewerTablePreviewTests {
     }
 
     // A table a thousand columns wide shows in a fraction of a second: each column measures the few longest of its
-    // first rows, not all 200, and tells a column of numbers by its fields' bytes. It took 2.3 s, measuring all of
-    // them and reading each field as text; now 0.27 s.
+    // first rows, not all 200, and tells a column of numbers by its fields' bytes, not by measuring all of
+    // them and reading each field as text.
     @Test func aThousandColumnsShowAtOnce() throws {
         let table = table(columns: 1000, rows: 200)
         let view = ViewerTablePreview(frame: NSRect(x: 0, y: 0, width: 800, height: 600))

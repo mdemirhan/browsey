@@ -32,7 +32,7 @@ extension ExplorerWindowlessTests.TagKeyPressTests {
         #expect(pane.content.selection.paths == [pictures[0], pictures[1]])
 
         // Both selected, both tagged, as in a list; with two tagged there is no next one to show, so Compare stays on
-        // them (the owner, 2026-12-05).
+        // them.
         #expect(tab.viewerPagesKey(try option(1, tab)))
         await written(tab)
         #expect(read(pictures[1]) == [FinderTag(name: "Green", color: .green)])

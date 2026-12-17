@@ -217,7 +217,7 @@ extension ExplorerWindowlessTests {
             let kept = made.parent + "/note.txt"
             let cut = ClipboardRules.set(.cut, [disk + "/one.txt", kept], capturedAt: "t")
             windows.clipboard.set(cut, from: nil)
-            // As the system's notice has it (measured: the accent in two, whatever the mount table says).
+            // As the system's notice has it (the accent in two, whatever the mount table says).
             let url = URL(fileURLWithPath: disk, isDirectory: true)
             #expect(DiskPath(urlSpelling: url) == DiskPath(made.decomposed))
 

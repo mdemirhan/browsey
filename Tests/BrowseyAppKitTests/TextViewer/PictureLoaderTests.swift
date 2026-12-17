@@ -1805,7 +1805,7 @@ private final class LightsAsked: @unchecked Sendable {
     }
 
     // The Viewer view's strip: worked out from a list, kept for that list only, every item a place the arrows stop
-    // at, folders too (the owner, 2026-12-06), the files among them read ahead and the pictures among those; nothing
+    // at, folders too, the files among them read ahead and the pictures among those; nothing
     // selected finds the item that took the place of those that went.
     @Test func theStripIsKeptForItsListAndStepsThroughEveryItem() {
         var list = ["a.jpg", "Sub", "notes.txt", "b.dng", "c.png", "Zed.jpg"].map { name in

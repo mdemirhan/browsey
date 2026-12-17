@@ -67,7 +67,6 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { tab.content.mode == mode })
         }
 
-        /// The Previews view, its sidecars folded.
         private func fold(_ window: WritingWindow) async {
             await show(window.tab, .viewAsPreviewGrid, .previewGrid)
             window.tab.perform(.sidecarsFolded)
@@ -720,7 +719,6 @@ extension ExplorerWindowlessTests {
             #expect(tab.search.session.committedQuery == text)
         }
 
-        /// The results' own choice folded, in the Previews view.
         private func foldResults(_ tab: MainWindowController) async {
             if tab.content.mode != .previewGrid { await show(tab, .viewAsPreviewGrid, .previewGrid) }
             tab.perform(.sidecarsFolded)
@@ -1813,7 +1811,6 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { window.exists("File 1.xmp") && window.exists("File 2.xmp") })
             #expect(await waitUntil { !window.tab.isWriteLocked })
             #expect(!window.exists("IMG_0003.xmp"))
-            // One Undo puts it all back, the copy gone.
             window.tab.perform(.undo)
             #expect(await waitUntil { window.exists("IMG_0003.xmp") && window.exists("IMG_0003.ARW") })
             #expect(await waitUntil { !window.exists("File 1.xmp") && !window.exists("File 2.xmp") })

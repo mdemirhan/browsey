@@ -136,15 +136,14 @@ struct ViewerHeaderLayoutTests {
         header.layoutSubtreeIfNeeded()
         // Sync Pictures stays in its place over one picture, dimmed, so the bar doesn't move as Compare begins.
         #expect(shownTool(.sync, in: header) && (view("tool.sync", in: header) as? NSButton)?.isEnabled == false)
-        // Scores is Show in Toolbar's to tick (the owner, 2026-12-05): not on the default bar.
+        // Scores is Show in Toolbar's to tick: not on the default bar.
         #expect(!shownTool(.scores, in: header))
         let tools = try PictureTool.allCases.filter { $0 != .scores }.map {
             try frame("textViewer.tool.\($0.rawValue)", in: header)
         }
-        // Histogram, Warnings, Focus Peaking, Focus Point and Info together, Use Saved Edits and Auto-Adjust after them
-        // (on the default bar since 2026-12-06); the pointer tools, Zoom, Select Area and Live Text, together, as one
-        // turning the others off (the owner, 2026-12-06); Compare and Sync Pictures together; a group's gap apart. The
-        // filmstrip is every file's, last, after the zoom.
+        // Histogram, Warnings, Focus Peaking, Focus Point and Info together, Use Saved Edits and Auto-Adjust after
+        // them; the pointer tools, Zoom, Select Area and Live Text, together, as one turning the others off; Compare and
+        // Sync Pictures together; a group's gap apart. The filmstrip is every file's, last, after the zoom.
         let style = ViewerBarStyle.current
         #expect(
             near(tools[0].maxX + style.inGroupGap, tools[1].minX)
@@ -162,7 +161,7 @@ struct ViewerHeaderLayoutTests {
                 && near(tools[6].maxX + style.inGroupGap, tools[7].minX))
         #expect(near(tools[7].maxX + style.groupGap, tools[8].minX))
         #expect(near(tools[8].maxX + style.inGroupGap, tools[9].minX))
-        // The turn is Show in Toolbar's to tick (the owner, 2026-12-06): not on the default bar.
+        // The turn is Show in Toolbar's to tick: not on the default bar.
         #expect(!shown("rotateLeft", in: header) && !shown("rotateRight", in: header))
         #expect(tools[9].maxX + style.groupGap <= tools[10].minX + 0.01)
         #expect(try tools.last!.maxX <= frame("textViewer.pictureMenu", in: header).minX)
@@ -452,7 +451,7 @@ struct ViewerHeaderLayoutTests {
             header.menuTitles.contains("Zoom to Next Face or Subject") && !header.pictureMenuTitles.contains("Zoom In"))
 
         // Several shown together: the menus, the faces, the zoom, the warnings and focus peaking; the histogram and the
-        // info, which are off there (the owner, 2026-12-05), stay in their places dimmed, so the bar doesn't move.
+        // info, which are off there, stay in their places dimmed, so the bar doesn't move.
         var several = self.picture()
         several.pictureBar = .init(on: [], enabled: [.exposureWarnings, .focusPeaking], badge: nil, rendering: false)
         several.position = nil

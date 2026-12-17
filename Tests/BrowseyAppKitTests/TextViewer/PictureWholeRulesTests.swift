@@ -21,7 +21,7 @@ import Testing
     }
 
     // A RAW up to 37 MP is made whole on any Mac; a larger one only from 16 GB, as its rendering whole took 2 to 3.4 GB
-    // while it ran, and past 50 MP, as measured, with memory in proportion to its pixels.
+    // while it ran, and past 50 MP, with memory in proportion to its pixels.
     @Test(arguments: [
         (6000.0, 4000.0, eight, true),  // 24 MP Sony A9
         (7360.0, 4912.0, eight, true),  // 36 MP Nikon D810

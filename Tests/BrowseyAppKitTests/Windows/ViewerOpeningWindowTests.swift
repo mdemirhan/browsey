@@ -106,7 +106,7 @@ extension ExplorerWindowlessTests {
             #expect(tab.viewerInView?.path == real(harness, "p3.jpg"))
         }
 
-        // ⌘6 comes up the same way (the owner, 2026-12-06): the view before stays while the file is made ready, a
+        // ⌘6 comes up the same way: the view before stays while the file is made ready, a
         // second ⌘6 brings it up at once, and another view chosen meanwhile takes it back.
         @Test func commandSixComesUpInOneGoToo() async throws {
             let harness = try ExplorerHarness.windowless()

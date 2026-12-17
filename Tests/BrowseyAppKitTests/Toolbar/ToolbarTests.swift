@@ -512,7 +512,6 @@ extension ExplorerWindowlessTests {
             tab.content.focusList()
             tab.explorerToolbar.refreshStates()
             #expect(button(tab, .openSelection)?.isEnabled == false)
-            // Enclosing Folder runs its command.
             _ = button(tab, .up)?.accessibilityPerformPress()
             #expect(await waitUntil { NodePath.basename(tab.folderPath) == harness.folder.url.lastPathComponent })
             await harness.close()
@@ -619,7 +618,6 @@ extension ExplorerWindowlessTests {
             #expect(!titles.contains("Layout"))
             // In every view, the same last group.
             #expect(titles.suffix(3) == ["", "Hidden Files", "Folder View"], "\(titles)")
-            // Pressed again, the button closes its menu.
             _ = button.accessibilityPerformPress()
             #expect(menu == nil)
 
@@ -742,12 +740,10 @@ extension ExplorerWindowlessTests {
             // Added in the toolbar: saved.
             native.insertItem(withItemIdentifier: ExplorerToolbar.identifier(.newTab), at: native.items.count)
             #expect(await waitUntil { harness.store.preferences().topToolbarItems.last == .newTab })
-            // Moved.
             let moved = native.items.count - 1
             native.removeItem(at: moved)
             native.insertItem(withItemIdentifier: ExplorerToolbar.identifier(.newTab), at: 1)
             #expect(await waitUntil { harness.store.preferences().topToolbarItems.first == .newTab })
-            // Taken off.
             native.removeItem(at: 1)
             #expect(await waitUntil { !harness.store.preferences().topToolbarItems.contains(.newTab) })
             // A required item can't be taken off: it comes back, at the end.
@@ -835,7 +831,6 @@ extension ExplorerWindowlessTests {
             choose("Ascending")
             #expect(tab.viewState.sortDirection == .asc)
             #expect(sort.tooltip == "Sort By: Size, Ascending")
-            // Pressing the button again closes its menu.
             _ = sort.accessibilityPerformPress()
             _ = sort.accessibilityPerformPress()
             #expect(menu == nil)

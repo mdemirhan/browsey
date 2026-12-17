@@ -7,8 +7,8 @@ import Testing
 @testable import BrowseyAppKit
 
 extension ExplorerWindowlessTests {
-    /// How the viewer shows text (its size, Wrap Lines and Line Numbers) is each pane's, as the picture tools are (the
-    /// owner, 2026-12-13): a pane that never chose starts with the last choice made in any pane, which is the app's,
+    /// How the viewer shows text (its size, Wrap Lines and Line Numbers) is each pane's, as the picture tools are:
+    /// a pane that never chose starts with the last choice made in any pane, which is the app's,
     /// and a choice made in a pane is that pane's from then on and the app's, leaving the other pane's as it was.
     @MainActor
     @Suite struct ViewerTextPerPaneTests {

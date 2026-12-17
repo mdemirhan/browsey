@@ -7,7 +7,6 @@ import Testing
 @testable import BrowseyAppKit
 @testable import BrowseyOperations
 
-/// Counts reads.
 private final class ReadCounter: @unchecked Sendable {
     private let lock = NSLock()
     private var count = 0

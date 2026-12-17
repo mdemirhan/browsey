@@ -129,7 +129,6 @@ extension ExplorerWindowlessTests {
             history.record(Self.rename("/p/c", "/p/d"))
             #expect(tab.undoHistoryUI.view?.content.undo.map(\.items) == [["c → d"], ["a → b"]])
 
-            // Escape closes it.
             key(53, "\u{1B}", in: tab.window)
             #expect(!tab.undoHistoryUI.isOpen)
             #expect(!button.isOn)

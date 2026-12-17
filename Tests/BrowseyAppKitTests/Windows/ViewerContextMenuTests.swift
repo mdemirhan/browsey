@@ -154,7 +154,7 @@ extension ExplorerWindowlessTests {
         }
 
         // In the Viewer view, with several selected and shown together, the large area's menu is for the selection,
-        // as the list's is (the owner, 2026-12-05), wherever it is right-clicked.
+        // as the list's is, wherever it is right-clicked.
         @Test func theLargeAreasMenuIsForTheSelection() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }

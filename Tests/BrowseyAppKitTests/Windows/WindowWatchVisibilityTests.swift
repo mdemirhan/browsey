@@ -435,7 +435,6 @@ extension ExplorerWindowlessTests {
             let (group, tab) = try await rig.openWindow(at: alphaPath)
             let alphaKey = DiskPath(tab.shownFolderPath)
 
-            // Pause the window.
             rig.windows.isGroupVisibleForWatching = { _ in false }
             rig.windows.groupVisibilityChanged(group)
             rig.scheduler.advance(by: WindowWatchVisibility.pauseDelayMilliseconds)
@@ -478,13 +477,12 @@ extension ExplorerWindowlessTests {
             #expect(rig.activeWatches[alphaKey] == 1)
             #expect(rig.activeWatches[betaKey] == 1)
 
-            // Pause both panes.
             rig.windows.isGroupVisibleForWatching = { _ in false }
             rig.windows.groupVisibilityChanged(group)
             rig.scheduler.advance(by: WindowWatchVisibility.pauseDelayMilliseconds)
             #expect(rig.activeWatches.isEmpty)
 
-            // Edit #1 while paused (+128 bytes): used to prove the immediate manual refresh read actually completed.
+            // Edit #1 while paused (+128 bytes): the immediate manual refresh read is proved complete below.
             let handle1 = try FileHandle(forWritingTo: URL(fileURLWithPath: notePath))
             handle1.seekToEndOfFile()
             handle1.write(Data(repeating: 0x41, count: 128))
@@ -608,14 +606,12 @@ extension ExplorerWindowlessTests {
             tabB.servicesOverride = rig.services
             let alphaKey = DiskPath(tabA.shownFolderPath)
 
-            // Pause Tab A.
             var visible = false
             rig.windows.isGroupVisibleForWatching = { _ in visible }
             rig.windows.groupVisibilityChanged(group)
             rig.scheduler.advance(by: WindowWatchVisibility.pauseDelayMilliseconds)
             #expect(rig.activeWatches.isEmpty)
 
-            // Edit file in-place while paused.
             let handle = try FileHandle(forWritingTo: URL(fileURLWithPath: notePath))
             handle.seekToEndOfFile()
             handle.write(Data(repeating: 0x33, count: 128))
@@ -722,13 +718,11 @@ extension ExplorerWindowlessTests {
             let (group, tab) = try await rig.openWindow(at: alphaPath)
             let initialSize = tab.activePane.content.listedEntry(at: notePath)?.sizeBytes ?? 0
 
-            // Pause window.
             var visible = false
             rig.windows.isGroupVisibleForWatching = { _ in visible }
             rig.windows.groupVisibilityChanged(group)
             rig.scheduler.advance(by: WindowWatchVisibility.pauseDelayMilliseconds)
 
-            // In-place edit while paused.
             let handle = try FileHandle(forWritingTo: URL(fileURLWithPath: notePath))
             handle.seekToEndOfFile()
             handle.write(Data(repeating: 0x42, count: 256))

@@ -160,7 +160,7 @@ extension ExplorerWindowlessTests {
         }
 
         // Space opens the selection in the Viewer view, and never Quick Look: a folder too, which the Viewer shows as
-        // it shows any item (the owner, 2026-12-05).
+        // it shows any item.
         @Test func spaceOpensTheSelectedFileInTheViewer() async throws {
             let harness = try ExplorerHarness.windowless()
             let tab = try await opened(harness)

@@ -16,7 +16,6 @@ private final class HoldRig {
     private var delivered = 0
     /// The disk: what each folder lists when read.
     var listed: [String: [String]] = [:]
-    /// Folders that can't be read.
     var unreadable: Set<String> = []
     /// The window the sidebar is in when asked, never shown but drawn: the tree's rows are layers only in one.
     private(set) var window: NSWindow?
@@ -110,7 +109,6 @@ private final class HoldRig {
 
     func click(_ path: String) async { await click(.filesystem(path)) }
 
-    /// A click on a folded row's trail.
     func clickTrail(_ path: String) async {
         guard let state = state(.filesystem(path)) else {
             Issue.record("no row of \(path)")
@@ -124,7 +122,6 @@ private final class HoldRig {
         await deliver()
     }
 
-    /// A key pressed in the tree.
     func key(_ code: UInt16, _ characters: String = "") async {
         let event = NSEvent.keyEvent(
             with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil,
@@ -133,7 +130,6 @@ private final class HoldRig {
         await deliver()
     }
 
-    /// The pointer leaves the tree.
     func leave() { controller.sidebarList(tree, pointerInside: false) }
 
     var rows: [TreeItemID] { model.treePresentation.visibleItemIDs }

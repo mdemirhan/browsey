@@ -1,8 +1,8 @@
-// The Viewer view goes on wherever the pane goes (the owner, 2026-12-06): the tree, the path bar, a folder's card,
+// The Viewer view goes on wherever the pane goes: the tree, the path bar, a folder's card,
 // Enclosing Folder, Back and Forward; but a folder whose own view keeps another view shows it, the Viewer left as Esc
-// leaves it (the owner, 2026-12-07), unless the pane goes there to show a file (Follow, Open in Other Pane, a Markdown
+// leaves it, unless the pane goes there to show a file (Follow, Open in Other Pane, a Markdown
 // link). Esc goes back to the view the pane had before it, never to one a folder's view showed on the way; new panes,
-// tabs and windows go back to the same. Search results' Viewer view is theirs alone (the owner, 2026-12-07): a folder
+// tabs and windows go back to the same. Search results' Viewer view is theirs alone: a folder
 // gone to from them, or the folder they cover once they are cleared, shows the pane's own view, and leaving the
 // Viewer over them leaves their own view as it was. All this is with Settings → General ▸ Close the Viewer when opening
 // another folder off; on, as at first, every folder shows as if the Viewer was left there, a file shown in its
@@ -77,7 +77,7 @@ extension ExplorerWindowlessTests {
         }
 
         // The Viewer view chosen by ⌘6 in a folder that keeps a view of its own is the pane's view, so it goes on into
-        // a folder with none: the case where it used to be lost, the pane's own view never having become the Viewer.
+        // a folder with none: the case where it was lost, the pane's own view never having become the Viewer.
         @Test func commandSixInAFolderWithItsOwnViewGoesOnIntoOneWithout() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
@@ -99,7 +99,7 @@ extension ExplorerWindowlessTests {
         }
 
         // Every way into a folder whose own view keeps another view leaves the Viewer view there, the pane going back
-        // to its own view (the owner, 2026-12-07): the tree (a folder gone to), a folder's card (Open, Return),
+        // to its own view: the tree (a folder gone to), a folder's card (Open, Return),
         // Enclosing Folder, Back and Forward.
         @Test func everyWayIntoAFolderWithItsOwnViewLeavesTheViewer() async throws {
             let harness = try ExplorerHarness.windowless()
@@ -356,7 +356,7 @@ extension ExplorerWindowlessTests {
         }
 
         // The Viewer view chosen over search results stays theirs: a folder gone to from them shows in its own view,
-        // the pane's (the owner, 2026-12-07), and Back brings the results back in the Viewer view.
+        // the pane's, and Back brings the results back in the Viewer view.
         @Test func theResultsViewerStaysWithThem() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
@@ -580,7 +580,7 @@ extension ExplorerWindowlessTests {
         }
 
         // Remember View, or Save in Folder View Options, after the Viewer came into the folder and was left there,
-        // keep the view chosen: the Viewer left doesn't come back over it (from the reviews, 2026-12-06).
+        // keep the view chosen: the Viewer left doesn't come back over it.
         @Test func savingAFoldersViewAfterLeavingTheViewerKeepsItLeft() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }

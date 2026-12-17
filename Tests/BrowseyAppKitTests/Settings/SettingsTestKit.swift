@@ -40,7 +40,6 @@ final class SettingsRecorder {
     }
 }
 
-/// The error a picker that could not be shown throws.
 struct PickerFailed: Error {}
 
 @MainActor
@@ -146,7 +145,6 @@ enum SettingsTestKit {
         return walk(root)
     }
 
-    /// Clicks a button of a list's bar.
     static func click(_ button: SettingsListBarButton?) { button?.press() }
 
     /// Clicks a Settings control or push button.
@@ -161,7 +159,6 @@ enum SettingsTestKit {
 
     static func names(_ list: SettingsListView) -> [String] { list.rows.map(\.spec.name) }
 
-    /// A key press made into an event for `window`.
     static func key(
         _ characters: String, code: UInt16, modifiers: NSEvent.ModifierFlags = [], repeat isRepeat: Bool = false,
         ignoring: String? = nil, window: NSWindow?

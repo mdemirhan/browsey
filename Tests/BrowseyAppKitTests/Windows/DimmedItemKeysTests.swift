@@ -51,7 +51,7 @@ extension ExplorerWindowlessTests {
             await harness.close()
         }
 
-        // In the Viewer view Show Filters shows and hides the folder's bar, as in any view (the owner, 2026-12-04), in
+        // In the Viewer view Show Filters shows and hides the folder's bar, as in any view, in
         // the pane's own and in the other pane's.
         @Test func showFiltersWorksInTheViewer() async throws {
             let harness = try ExplorerHarness.windowless()
