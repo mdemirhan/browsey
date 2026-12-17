@@ -153,41 +153,43 @@ extension WriteJournal {
 
 extension WriteJournalEntry {
     /// The entry as JSON: its keys in a fixed order, optional ones left out.
-    var jsonObject: [(String, Any)] {
+    var jsonObject: [(String, JournalJSON.Value)] {
         var object = jsonObjectWithoutDisk
         if let disk {
-            object.append(("disk", disk))
+            object.append(("disk", .string(disk)))
         }
         return object
     }
 
-    private var jsonObjectWithoutDisk: [(String, Any)] {
+    private var jsonObjectWithoutDisk: [(String, JournalJSON.Value)] {
         switch self {
         case .replace(let entry):
-            var object: [(String, Any)] = [
-                ("id", entry.id), ("stagingPath", entry.stagingPath), ("finalPath", entry.finalPath),
-                ("sourcePath", entry.sourcePath), ("moved", entry.moved), ("staged", entry.staged),
+            var object: [(String, JournalJSON.Value)] = [
+                ("id", .string(entry.id)), ("stagingPath", .string(entry.stagingPath)),
+                ("finalPath", .string(entry.finalPath)), ("sourcePath", .string(entry.sourcePath)),
+                ("moved", .bool(entry.moved)), ("staged", .bool(entry.staged)),
             ]
             if entry.movingCopy {
-                object.append(("movingCopy", true))
+                object.append(("movingCopy", .bool(true)))
             }
             return object
         case .partialFile(let entry):
             return [
-                ("kind", "partial_file"), ("id", entry.id), ("partialPath", entry.partialPath),
-                ("finalPath", entry.finalPath),
+                ("kind", .string("partial_file")), ("id", .string(entry.id)),
+                ("partialPath", .string(entry.partialPath)), ("finalPath", .string(entry.finalPath)),
             ]
         case .batchRename(let entry):
             return [
-                ("kind", "batch_rename"), ("id", entry.id),
+                ("kind", .string("batch_rename")), ("id", .string(entry.id)),
                 (
                     "items",
-                    entry.items.map { item -> [(String, Any)] in
-                        [
-                            ("temporaryPath", item.temporaryPath), ("originalPath", item.originalPath),
-                            ("newPath", item.newPath),
-                        ]
-                    }
+                    .array(
+                        entry.items.map { item in
+                            .object([
+                                ("temporaryPath", .string(item.temporaryPath)),
+                                ("originalPath", .string(item.originalPath)), ("newPath", .string(item.newPath)),
+                            ])
+                        })
                 ),
             ]
         }

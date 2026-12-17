@@ -259,21 +259,26 @@ public final class FileWriteJournal: WriteJournal, @unchecked Sendable {
 
 /// The journal's plain values as compact JSON text, keys in the order given.
 enum JournalJSON {
-    static func array(_ objects: [[(String, Any)]]) -> String {
-        "[" + objects.map(object).joined(separator: ",") + "]"
+    /// The kinds of value an entry is written with, and no other: a field of another type (a path) doesn't compile
+    /// until it says which of these it is written as. Written as `null`, a path would make its entry one this build
+    /// can't read, which recovery never acts on, and the item it guards would stay under its hidden name.
+    enum Value {
+        case string(String)
+        case bool(Bool)
+        case object([(String, Value)])
+        case array([Value])
     }
 
-    static func object(_ members: [(String, Any)]) -> String {
+    static func object(_ members: [(String, Value)]) -> String {
         "{" + members.map { string($0.0) + ":" + value($0.1) }.joined(separator: ",") + "}"
     }
 
-    private static func value(_ value: Any) -> String {
+    private static func value(_ value: Value) -> String {
         switch value {
-        case let text as String: string(text)
-        case let flag as Bool: flag ? "true" : "false"
-        case let members as [(String, Any)]: object(members)
-        case let list as [[(String, Any)]]: "[" + list.map(object).joined(separator: ",") + "]"
-        default: "null"
+        case .string(let text): string(text)
+        case .bool(let flag): flag ? "true" : "false"
+        case .object(let members): object(members)
+        case .array(let list): "[" + list.map(Self.value).joined(separator: ",") + "]"
         }
     }
 
