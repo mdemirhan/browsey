@@ -5,6 +5,7 @@ import BrowseyFileSystem
 import BrowseyFoundation
 import BrowseyTestSupport
 import Foundation
+import Testing
 
 @testable import BrowseyAppKit
 
@@ -266,5 +267,29 @@ extension MainWindowController {
         var services = services
         services.timers = timers
         servicesOverride = services
+    }
+}
+
+extension MainWindowController {
+    /// Whether nothing is under way in the window that a test waits for: no pane navigating or with a change from
+    /// outside to read, no list reading in the background, no Previews reading facts or placing late shapes, no viewer
+    /// reading its file or asking the disk about it, no read of the Info panel, and no write holding the window.
+    var hasNothingUnderWay: Bool {
+        guard !isWriteLocked, infoController?.isAsking != true else { return false }
+        return panes.allSatisfy { pane in
+            let previews = pane.content.pane as? PreviewsViewController
+            return !pane.hasPendingFolderChangeRead && !pane.content.hasPendingBackgroundReads
+                && previews?.isReadingFacts != true && previews?.hasPendingLateShapes != true
+                && pane.viewer?.isReadingFile != true && (pane.viewer?.diskChecksInFlight ?? 0) == 0
+        }
+    }
+
+    /// Waits until nothing is under way (`hasNothingUnderWay`), then lets the main queue run what that work left
+    /// behind: in place of a fixed wait for the app, whatever the Mac is doing. It doesn't wait for a timer that hasn't
+    /// fired, nor for something outside the app (FSEvents, another process).
+    func settled(sourceLocation: SourceLocation = #_sourceLocation) async {
+        #expect(
+            await waitUntil(sourceLocation: sourceLocation) { self.hasNothingUnderWay }, sourceLocation: sourceLocation)
+        await drainMainQueue()
     }
 }
