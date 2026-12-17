@@ -24,11 +24,8 @@ Tests/BrowseyAppKitTests/Windows/RawFilesPerPaneTests.swift	1
 Tests/BrowseyAppKitTests/Windows/ViewerPreviewsWindowTests.swift	2
 Tests/BrowseyFileSystemTests/DiskImages/HdiutilProcessTests.swift	1
 Tests/BrowseyFileSystemTests/FolderSize/NativeFolderSizeTests.swift	1
-Tests/BrowseyFileSystemTests/Icons/AccentIconsTests.swift	1
 Tests/BrowseyFileSystemTests/Icons/DecodeGateTests.swift	1
-Tests/BrowseyFileSystemTests/System/FileDragTests.swift	1
 Tests/BrowseyFileSystemTests/Watch/FolderTurnsTests.swift	1
-Tests/BrowseyFoundationTests/BlockingWorkTests.swift	1
 Tests/BrowseyFoundationTests/ThreadTimeBudgetTests.swift	1
 Tests/BrowseyOperationsTests/Copy/StoppableCopyTests.swift	1
 Tests/BrowseyOperationsTests/Undo/UndoLooksTests.swift	1

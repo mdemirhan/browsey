@@ -178,6 +178,7 @@ struct NativeFileSystemTests {
             let added = try #require(listed.addedMs)
             #expect(FileTimes.addedMs(file) == added)
             #expect(native.addedMs(file) == added)
+            // The disk's clock moves on, so the date the move gives is a later one, in milliseconds.
             Thread.sleep(forTimeInterval: 0.02)
             let other = directory.url.appendingPathComponent("sub")
             try FileManager.default.createDirectory(at: other, withIntermediateDirectories: false)

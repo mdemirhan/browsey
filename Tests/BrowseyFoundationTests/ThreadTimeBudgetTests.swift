@@ -8,6 +8,7 @@ import Testing
 struct ThreadTimeBudgetTests {
     @Test func waitingDoesNotSpendIt() {
         let budget = ThreadTimeBudget(.milliseconds(20))
+        // The clock on the wall goes past the budget while the thread does nothing.
         Thread.sleep(forTimeInterval: 0.1)
         #expect(!budget.isSpent)
     }

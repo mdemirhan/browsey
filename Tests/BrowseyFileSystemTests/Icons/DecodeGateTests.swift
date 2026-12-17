@@ -124,6 +124,7 @@ import os
         await pollUntil { alsoHung.running == 1 }
         let third = Task { await gate.run { 3 } }
         await pollUntil { gate.waitingCount == 1 }
+        // Past the 0.2 s after which the gate would give the second's place up, on the real clock the gate keeps.
         try? await Task.sleep(for: .milliseconds(400))
         #expect(gate.waitingCount == 1)
         alsoHung.release(1)

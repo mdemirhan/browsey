@@ -114,7 +114,7 @@ private final class DropCounter {
             let drops = DropCounter(center, store)
             for _ in 0..<3 { center.post(name: NSColor.systemColorsDidChangeNotification, object: nil) }
             await pollUntil { drops.count >= 1 }
-            try await Task.sleep(for: .milliseconds(100))
+            await drainMainQueue()
             #expect(drops.count == 1)
         }
     }

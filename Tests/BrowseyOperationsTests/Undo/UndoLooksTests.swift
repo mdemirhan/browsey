@@ -249,6 +249,7 @@ struct UndoBatchWithoutIdsTests {
         let items = [item("/Docs/b", "/Docs/a", 10), item("/Docs/d", "/Docs/c", 11)]
         let progress = AnswerProgress()
         let before = progress.lastAnswer
+        // The clock moves on, so an answer given now is seen as later than the one before.
         usleep(2_000)
         #expect(UndoPlan.checkBatch(disk, items, progress: progress).count == 2)
         #expect(progress.lastAnswer > before)

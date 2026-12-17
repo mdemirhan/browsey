@@ -88,6 +88,7 @@ import Testing
                 return await HdiutilProcess.run(executable: path, [], grace: 5)
             }
             #expect(await run.value == .stopped)
+            // A tool started all the same would have written its process id by now: it starts in its own time.
             try await Task.sleep(for: .milliseconds(200))
             #expect(!FileManager.default.fileExists(atPath: pidFile.path))
         }

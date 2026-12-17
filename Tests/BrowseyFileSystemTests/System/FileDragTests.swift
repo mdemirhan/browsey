@@ -85,7 +85,7 @@ struct FileDragTests {
             !FileDrag.start(
                 from: view, event: mouseDown(in: window), paths: [], directories: [], images: [], buttonDown: true
             ) { _, _ in called = true })
-        try? await Task.sleep(nanoseconds: 20_000_000)
+        await drainMainQueue()
         #expect(!called)
     }
 

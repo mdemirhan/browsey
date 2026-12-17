@@ -159,7 +159,7 @@ struct StoppableCopyTests {
         ticking.cancel()
         #expect(!running.withLock { $0 })
         let count = ticks.withLock { $0 }
-        // Ten intervals.
+        // Ten of the real ticker's intervals, in which a tick would come were it still going.
         Thread.sleep(forTimeInterval: 0.05)
         #expect(ticks.withLock { $0 } == count)
     }

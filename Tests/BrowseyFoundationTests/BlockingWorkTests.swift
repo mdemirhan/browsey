@@ -21,6 +21,12 @@ struct BlockingWorkTests {
         return true
     }
 
+    /// How many wait their turn in the app's lane of what may wait, as `BlockingWork.counts` tells it.
+    private static func waitingToRunLater() -> Int? {
+        guard let match = BlockingWork.counts.firstMatch(of: #/later \d+ running, (\d+) waiting/#) else { return nil }
+        return Int(match.1)
+    }
+
     @Test func blockedWorkLeavesSwiftsThreadsFree() async {
         // More than the pool's threads, one for each core.
         let count = ProcessInfo.processInfo.activeProcessorCount + 4
@@ -70,7 +76,9 @@ struct BlockingWorkTests {
         }
         let full = await reached { started.withLock { $0 } == limit }
         #expect(full)
-        try? await Task.sleep(for: .milliseconds(200))
+        // Every one has asked: the rest wait their turn in the lane.
+        let asked = await reached { Self.waitingToRunLater() == count - limit }
+        #expect(asked, "\(BlockingWork.counts)")
         // No more than the limit run, however many were asked for.
         #expect(started.withLock { $0 } == limit)
 
