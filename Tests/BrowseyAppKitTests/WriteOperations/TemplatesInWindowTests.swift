@@ -365,6 +365,7 @@ extension ExplorerWindowlessTests {
             menu.recentCommands = { [] }
             menu.recordCommand = { _ in }
             menu.build()
+            menu.router.currentEvent = { nil }
             harness.windows.onMenuState = { [weak menu] id, state in menu?.sync.setWindowState(windowID: id, state) }
             defer { NSApp.mainMenu = nil }
             func item(in menu: NSMenu?) -> NSMenuItem? {

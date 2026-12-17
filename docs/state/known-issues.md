@@ -133,9 +133,6 @@ not fixed yet.
 - **The sign in a toast's icon is drawn in the menu's background color**, as the opaque card had it;
   on glass it should be cut out of the disc.
 - **Each key press in the sidebar builds the tree's rows again** (`SidebarModel.keyContext`).
-- **One menu test may depend on the tests before it** (`TemplatesInWindowTests.saveAsTemplateRunsWhereverItsItemIsOn` behaves the same way): `CommandRoutesTests`' check that the menu reads the window it is asked about was seen to fail when all of BrowseyAppKitTests ran in one process (the menu falls back to the window in front).
-  `scripts/ci.sh` runs it in its own group, where it passes;
-  it hasn't been tried in one process since the tests were regrouped.
 - **The journal's record of a move to another disk isn't flushed.**
   Lost at a power cut in the first seconds of the copy, it leaves the copy so far under a hidden name on the other disk, nothing telling of it; its original is whole.
   No file is at stake, and flushing it would cost each folder moved about 9 ms (2026-12-13).

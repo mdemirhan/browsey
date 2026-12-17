@@ -22,6 +22,7 @@ enum WindowSeams {
         var readImageInfos: @Sendable ([String]) async -> [ImageInfo?]
         var templatesFolderPath: String?
         var templatesFolderOpened: (@MainActor () -> Void)?
+        var showCommandPalette: (@MainActor () -> Void)?
     }
 
     private static var saved: [Int: Saved] = [:]
@@ -36,7 +37,8 @@ enum WindowSeams {
             checkConvertDestination: MainWindowController.checkConvertDestination,
             readImageInfos: MainWindowController.readImageInfos,
             templatesFolderPath: MainWindowController.templatesFolderPath,
-            templatesFolderOpened: MainWindowController.templatesFolderOpened)
+            templatesFolderOpened: MainWindowController.templatesFolderOpened,
+            showCommandPalette: MainWindowController.showCommandPalette)
         return next
     }
 
@@ -51,6 +53,7 @@ enum WindowSeams {
         MainWindowController.readImageInfos = seams.readImageInfos
         MainWindowController.templatesFolderPath = seams.templatesFolderPath
         MainWindowController.templatesFolderOpened = seams.templatesFolderOpened
+        MainWindowController.showCommandPalette = seams.showCommandPalette
     }
 }
 

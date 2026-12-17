@@ -84,6 +84,7 @@ extension ExplorerWindowlessTests {
             focus.makeKey(window, main: window)
             let menu = MainMenu(windows: harness.windows)
             menu.build()
+            menu.router.currentEvent = { nil }
             menu.observeFocus()
             harness.windows.onMenuState = { [weak menu] id, state in menu?.sync.setWindowState(windowID: id, state) }
             return Opened(harness: harness, tab: tab, window: window, menu: menu)

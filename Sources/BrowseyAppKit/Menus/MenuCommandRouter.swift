@@ -61,7 +61,7 @@ final class MenuCommandRouter: NSObject, NSMenuItemValidation {
     func resetEnabled() { disabledItemIDs = [] }
 
     func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
-        let event = NSApp.currentEvent
+        let event = currentEvent()
         if event == nil || event !== lastValidatedEvent {
             lastValidatedEvent = event
             beforeValidating?()

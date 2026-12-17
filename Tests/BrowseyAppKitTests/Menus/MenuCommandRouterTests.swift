@@ -387,4 +387,26 @@ import Testing
         #expect(built.menu.performKeyEquivalent(with: optionCmdR))
         #expect(explorer.performed == [.refreshOrApplySearchSort, .revealInFolder, .showOriginal])
     }
+
+    // `validateMenuItem` reads `currentEvent` rather than `NSApp.currentEvent` directly, coalescing validation within
+    // one event and running `beforeValidating` again when a new event arrives or when there is no event.
+    @Test func validateMenuItemCoalescesWithinCurrentEvent() {
+        let (built, router, _) = make()
+        let paste = menuItem(built, "Edit", "Paste")
+        let first = commandKey("v", code: 9, isRepeat: false)
+        let second = commandKey("v", code: 9, isRepeat: false)
+        var calls = 0
+        router.beforeValidating = { calls += 1 }
+        router.currentEvent = { first }
+        _ = router.validateMenuItem(paste)
+        _ = router.validateMenuItem(paste)
+        #expect(calls == 1)
+        router.currentEvent = { second }
+        _ = router.validateMenuItem(paste)
+        #expect(calls == 2)
+        router.currentEvent = { nil }
+        _ = router.validateMenuItem(paste)
+        _ = router.validateMenuItem(paste)
+        #expect(calls == 4)
+    }
 }

@@ -18,6 +18,7 @@ import Testing
 
         init(built: Bool = true) {
             _ = NSApplication.shared
+            router.currentEvent = { nil }
             sync = ApplicationMenuSync(
                 .init(
                     windows: list, focusedWindow: { [unowned self] in focused }, menu: { [unowned self] in index },

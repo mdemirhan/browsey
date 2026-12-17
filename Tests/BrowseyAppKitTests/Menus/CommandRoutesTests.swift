@@ -27,6 +27,7 @@ extension ExplorerWindowlessTests {
                 sync = ApplicationMenuSync(
                     .init(windows: harness.windows, focusedWindow: { window }, menu: { [unowned self] in index }))
                 router.focusedWindow = { window }
+                router.currentEvent = { nil }
                 router.beforeValidating = { [unowned self] in sync.readWindowState() }
                 router.explorerFor = { [unowned self] in sync.explorerFor($0) }
                 router.isTextEditing = { [unowned self] in sync.state(of: $0).textEditing }
