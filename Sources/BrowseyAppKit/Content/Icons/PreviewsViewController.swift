@@ -506,7 +506,7 @@ final class PreviewsViewController: IconViewController {
     /// Whether the pane scrolled within `scrollRest` seconds and should defer layout-invalidating shape passes until
     /// scrolling pauses.
     private var isScrollThrottlingShapes: Bool {
-        sinceScrolled < Self.scrollRest
+        scrolled(within: Self.scrollRest)
     }
 
     /// Shapes that came for pictures already shown: each is drawn whole inside its place, narrower or wider, and
@@ -753,6 +753,13 @@ final class PreviewsViewController: IconViewController {
     /// Seconds since the pane last scrolled; infinite before it has.
     private var sinceScrolled: TimeInterval { lastScrolled.map { seconds(since: $0) } ?? .infinity }
 
+    /// Whether the pane scrolled less than `rest` seconds ago, compared as durations (`Duration.delay`): a timer set
+    /// for the rest left finds it over, where seconds rounded in a `Double` can leave a sliver and set it again for
+    /// that.
+    private func scrolled(within rest: TimeInterval) -> Bool {
+        lastScrolled.map { timers.now - $0 < .delay(rest) } ?? false
+    }
+
     /// The clock of the pane's rests: the list's (`ContentPaneController.timers`).
     var timers: any TimerScheduling = TaskTimerScheduler()
 
@@ -807,7 +814,7 @@ final class PreviewsViewController: IconViewController {
             self.farShapesWaits = false
             guard !self.unplacedShapes.isEmpty else { return }
             // Still scrolling: once it rests.
-            if self.sinceScrolled < Self.scrollRest {
+            if self.scrolled(within: Self.scrollRest) {
                 self.placeFarShapesLater()
                 return
             }

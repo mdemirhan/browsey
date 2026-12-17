@@ -55,7 +55,9 @@ extension ExplorerWindowlessTests {
             // Nor do they open the archive again, which would extract it once more.
             window.select(["Box.zip"])
             for _ in 0..<3 { tab.openSelection(nil) }
-            await tab.settled()
+            // An extraction the repeats wrongly began is a write analysed off the main thread before anything marks the
+            // window busy, so nothing tells when it would have started: the time an extraction takes to show.
+            try? await Task.sleep(for: .milliseconds(500))
             #expect(tab.shownFolderPath == shown)
             #expect(tab.writeActions?.session.activeOperationId == nil)
             #expect(try names(window).filter { $0.hasPrefix("Box") } == ["Box", "Box.zip"])
@@ -116,7 +118,9 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { mounted == [image] })
             tab.currentEvent = { returnKey(repeating: true) }
             for _ in 0..<3 { tab.open([link]) }
-            await tab.settled()
+            // A mount the repeats wrongly asked for comes after the link's original is looked up off the main thread, which
+            // nothing tells the end of: the time that look takes.
+            try? await Task.sleep(for: .milliseconds(300))
             #expect(mounted == [image])
             await harness.close()
         }
@@ -176,7 +180,9 @@ extension ExplorerWindowlessTests {
             #expect(tab.windowKeyDown(try commandD(repeating: true)))
             // The list's.
             #expect(pane.handleKeyDown(try commandD(repeating: true)))
-            await tab.settled()
+            // A copy the repeats wrongly began is a write analysed off the main thread before anything marks the window
+            // busy, so nothing tells when it would have started: the time a copy takes to show.
+            try? await Task.sleep(for: .milliseconds(300))
             #expect(tab.writeActions?.session.activeOperationId == nil)
             #expect(try copies() == ["note.txt"])
 

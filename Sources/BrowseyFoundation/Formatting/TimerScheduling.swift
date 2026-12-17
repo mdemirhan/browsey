@@ -120,3 +120,12 @@ public struct TaskTimerScheduler: TimerScheduling {
         }
     }
 }
+
+extension Duration {
+    /// A delay given in seconds, to the nanosecond: the same `Duration` each time, where `Duration.seconds(_:)` of a
+    /// `Double` can land a few attoseconds past it (0.15 s comes to 150 ms and 32 attoseconds), so a rest compared
+    /// against a clock that moved on by exactly that much is over.
+    public static func delay(_ seconds: TimeInterval) -> Duration {
+        .nanoseconds(Int64((max(0, seconds) * 1e9).rounded()))
+    }
+}

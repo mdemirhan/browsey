@@ -43,26 +43,21 @@ struct WindowDriver {
 
     // MARK: The active pane
 
-    /// The folder the active pane shows.
+    // What the active pane shows and has selected, as `PaneDriver` reads them; `entries` in the list's order.
     var folder: String { active.folder }
-    /// The items the active pane's list shows, in its order.
     var entries: [DirectoryEntry] { active.entries }
-    /// Their names.
     var names: [String] { active.names }
-    /// The paths selected in the active pane.
     var selectedPaths: [String] { active.selectedPaths }
-    /// Their names.
     var selectedNames: [String] { active.selectedNames }
-    /// What the active pane's Viewer view shows; nil in another view.
+    /// Nil unless the active pane shows the Viewer view.
     var viewer: ViewerController? { active.viewer }
 
-    /// Selects the items at `paths` in the active pane.
     func select(paths: [String]) { active.select(paths: paths) }
-    /// Selects the items named `names` in the active pane's folder.
+    /// Selects the items of the active pane's folder named `names`.
     func select(_ names: [String]) { active.select(names) }
-    /// The active pane's list takes the keyboard.
     func focusList() { active.focusList() }
-    /// The active pane goes to `path`, as a command sends it, and its reads end.
+    /// The active pane goes to `path`, as a command sends it, and waits until it has taken it or given up: its list's
+    /// reads may still run (`settled`).
     @discardableResult
     func open(_ path: String) async -> Bool { await active.open(path) }
 
@@ -80,23 +75,26 @@ struct WindowDriver {
     /// Whether the window would run `command` now.
     func canRun(_ command: AppCommand) -> Bool { tab.canPerform(command) }
 
-    /// A key down, as macOS hands it to the window: what has the keyboard takes it first.
-    func press(_ keyCode: UInt16, _ characters: String = "", _ modifiers: NSEvent.ModifierFlags = []) {
+    /// A key down, as macOS hands it to the window: offered as a key equivalent first (the window's own ⌘ keys, the
+    /// menus'), then to what has the keyboard. `unmodified` is the key's characters without its modifiers, where they
+    /// differ (⇧ and a letter).
+    func press(
+        _ keyCode: UInt16, _ characters: String = "", _ modifiers: NSEvent.ModifierFlags = [],
+        unmodified: String? = nil
+    ) {
         guard let window = tab.window,
             let event = NSEvent.keyEvent(
                 with: .keyDown, location: .zero, modifierFlags: modifiers, timestamp: 0,
                 windowNumber: window.windowNumber, context: nil, characters: characters,
-                charactersIgnoringModifiers: characters, isARepeat: false, keyCode: keyCode)
+                charactersIgnoringModifiers: unmodified ?? characters, isARepeat: false, keyCode: keyCode)
         else { return }
-        window.sendEvent(event)
+        if !window.performKeyEquivalent(with: event) { window.sendEvent(event) }
     }
 
-    /// Waits until nothing is under way in the window, then lets the main queue run (`settled`).
     func settled(sourceLocation: SourceLocation = #_sourceLocation) async {
         await tab.settled(sourceLocation: sourceLocation)
     }
 
-    /// Waits until `condition` holds (`waitUntil`).
     func until(sourceLocation: SourceLocation = #_sourceLocation, _ condition: () -> Bool) async -> Bool {
         await waitUntil(sourceLocation: sourceLocation, condition)
     }
@@ -124,7 +122,8 @@ struct PaneDriver {
 
     func focusList() { pane.content.focusList() }
 
-    /// Goes to `path`, as a command sends it, and waits until the pane has taken it or given up.
+    /// Goes to `path`, as a command sends it, and waits until the pane has taken it or given up: its list's reads may
+    /// still run.
     @discardableResult
     func open(_ path: String) async -> Bool {
         let went = await pane.navigate(to: path, cause: .command)

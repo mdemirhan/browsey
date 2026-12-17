@@ -14,7 +14,7 @@ import Foundation
 public final class TestTimers: TimerScheduling {
     private struct Job {
         let id: Int
-        let at: TimeInterval
+        let at: Duration
         let delay: TimeInterval
         let action: @MainActor () -> Void
     }
@@ -42,11 +42,16 @@ public final class TestTimers: TimerScheduling {
     private var jobs: [Job] = []
     private var next = 0
 
+    /// How long since this clock was made, as a `Duration` that each delay adds to the nanosecond (`Duration.delay`):
+    /// a rest measured against it (`now - then < .delay(rest)`) comes out as the delay it was set with, where seconds
+    /// summed in a `Double` round, and a timer set again for what rounding left falls due at once, again and again.
+    private var elapsed: Duration = .zero
+
     /// Seconds since this clock was made.
-    public private(set) var time: TimeInterval = 0
+    public var time: TimeInterval { Self.seconds(elapsed) }
 
     /// `time` as a `ContinuousClock.Instant`.
-    public var now: ContinuousClock.Instant { origin.advanced(by: .seconds(time)) }
+    public var now: ContinuousClock.Instant { origin.advanced(by: elapsed) }
 
     /// `time` as a `Date`, counted from `date` given at `init`.
     public var date: Date { startDate.addingTimeInterval(time) }
@@ -71,7 +76,7 @@ public final class TestTimers: TimerScheduling {
     public func schedule(after delay: TimeInterval, _ action: @escaping @MainActor () -> Void) -> TimerToken {
         next += 1
         let id = next
-        jobs.append(Job(id: id, at: time + max(0, delay), delay: delay, action: action))
+        jobs.append(Job(id: id, at: elapsed + .delay(delay), delay: delay, action: action))
         let cancelled = cancelled
         return TimerToken {
             cancelled.insert(id)
@@ -80,21 +85,22 @@ public final class TestTimers: TimerScheduling {
 
     /// Moves time on by `seconds`, firing every timer that falls due on the way.
     public func advance(_ seconds: TimeInterval) {
-        let limit = time + max(0, seconds)
+        advance(Duration.delay(seconds))
+    }
+
+    /// Moves time on by `duration`, firing every timer that falls due on the way. A timer's action that moves time on
+    /// itself leaves it where it went, never back.
+    public func advance(_ duration: Duration) {
+        let limit = elapsed + max(.zero, duration)
         while true {
             pruneCancelled()
             // The earliest due; of those due at once, the first set.
             guard let job = jobs.filter({ $0.at <= limit }).min(by: { ($0.at, $0.id) < ($1.at, $1.id) }) else { break }
             jobs.removeAll { $0.id == job.id }
-            time = job.at
+            elapsed = max(elapsed, job.at)
             job.action()
         }
-        time = limit
-    }
-
-    /// Moves time on by `duration`, firing every timer that falls due on the way.
-    public func advance(_ duration: Duration) {
-        advance(Self.seconds(duration))
+        elapsed = max(elapsed, limit)
     }
 
     /// Lets the main queue run, so a `Task { await timers.sleep(…) }` just started sets its timer, moves time on by
@@ -105,9 +111,10 @@ public final class TestTimers: TimerScheduling {
         await drainMainQueue()
     }
 
-    /// `advanceAndDrain` by a `Duration`.
     public func advanceAndDrain(_ duration: Duration) async {
-        await advanceAndDrain(Self.seconds(duration))
+        await drainMainQueue()
+        advance(duration)
+        await drainMainQueue()
     }
 
     private static func seconds(_ duration: Duration) -> TimeInterval {

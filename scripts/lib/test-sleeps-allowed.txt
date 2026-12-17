@@ -10,9 +10,11 @@
 Tests/BrowseyAppKitTests/Toolbar/SystemMenuTests.swift	1
 Tests/BrowseyAppKitTests/Toolbar/ToolbarStateGUITests.swift	3
 Tests/BrowseyAppKitTests/Windows/AutomationStepWindowTests.swift	1
+Tests/BrowseyAppKitTests/Windows/DeleteImmediatelyWindowTests.swift	1	A delete wrongly begun asks after work off the main thread that nothing marks
 Tests/BrowseyAppKitTests/Windows/DiskRenamedTests.swift	1
 Tests/BrowseyAppKitTests/Windows/FolderWatchPauseGUITests.swift	1
 Tests/BrowseyAppKitTests/Windows/NativeWindowsTests.swift	1
+Tests/BrowseyAppKitTests/Windows/OpenKeyRepeatTests.swift	3	A link looked up, or a write analysed, off the main thread before anything marks it
 Tests/BrowseyFileSystemTests/DiskImages/HdiutilProcessTests.swift	1
 Tests/BrowseyFileSystemTests/FolderSize/NativeFolderSizeTests.swift	1
 Tests/BrowseyFileSystemTests/Icons/DecodeGateTests.swift	1

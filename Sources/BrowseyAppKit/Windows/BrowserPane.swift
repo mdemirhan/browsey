@@ -222,7 +222,9 @@ final class BrowserPane {
     private(set) var isTakingInOutsideChange = false
     /// The folder visits the Go To box counts, of this pane's folders: each pane decides on the folders it opens, so
     /// one opened in the other pane never makes this pane's folder a pass-through, nor takes its use.
-    lazy var visitTracker = FolderVisitTracker { path, kind in
+    lazy var visitTracker = FolderVisitTracker(
+        scheduler: WindowClock { [weak self] () -> any TimerScheduling in self?.tab?.clock ?? TaskTimerScheduler() }
+    ) { path, kind in
         MainWindowController.visitStore()?.recordFolderVisit(path, kind: kind)
     }
     /// Where the first read of the pane's folder stands. A tab brought back, or merged in, waits unread until it is
@@ -238,7 +240,7 @@ final class BrowserPane {
     private var afterFirstRead: [(Bool) -> Void] = []
     /// The folders `go(to:)` was asked for that haven't been taken or given up yet: counted when asked, before the
     /// task that reads them starts.
-    private var navigationsAsked = 0
+    private(set) var navigationsAsked = 0
     /// Who waits for the pane's navigations to settle (`whenNavigationSettles`).
     private var afterNavigation: [() -> Void] = []
     /// Whether the pane's folder has been, or is being, read: true as its first read starts, so a test waiting for what

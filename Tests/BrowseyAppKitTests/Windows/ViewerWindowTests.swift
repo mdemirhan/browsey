@@ -361,12 +361,12 @@ extension ExplorerWindowlessTests {
             let timers = TestTimers()
             tab.useClock(timers)
             list.content.selectionChanged(ContentSelection(paths: all, anchorPath: all.first, leadPath: all.last))
-            await timers.advanceAndDrain(InfoMetrics.fetchDelay + 0.3)
+            await timers.advanceAndDrain(MainWindowController.followDelay + 0.3)
             #expect(viewer.severalLead == first && viewer.several?.pageStart == 0)
             // The lead moved in the list, the same set: followed to its page.
             let moved = real(harness, "n14.txt")
             list.content.selectionChanged(ContentSelection(paths: all, anchorPath: all.first, leadPath: moved))
-            await timers.advanceAndDrain(InfoMetrics.fetchDelay)
+            await timers.advanceAndDrain(MainWindowController.followDelay)
             #expect(await waitUntil { viewer.severalLead == moved }, "\(viewer.severalLead ?? "none")")
         }
 
@@ -414,11 +414,11 @@ extension ExplorerWindowlessTests {
             let timers = TestTimers()
             tab.useClock(timers)
             select(real(harness, "b.json"), in: tab)
-            await timers.advanceAndDrain(InfoMetrics.fetchDelay + 0.3)
+            await timers.advanceAndDrain(MainWindowController.followDelay + 0.3)
             #expect(viewer.path == real(harness, "a.swift") && viewerPane.content.selection.paths.count == 1)
             #expect(viewer.runBarCommand(.viewerFollow))
             #expect(viewer.follows)
-            await timers.advanceAndDrain(InfoMetrics.fetchDelay)
+            await timers.advanceAndDrain(MainWindowController.followDelay)
             #expect(await waitUntil { viewer.path == real(harness, "b.json") })
         }
 
@@ -549,7 +549,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { tab.frontAlert != nil })
             try #require(tab.frontAlert?.buttons.first { $0.title == "Cancel" }).performClick(nil)
             #expect(await waitUntil { tab.frontAlert == nil })
-            await timers.advanceAndDrain(InfoMetrics.fetchDelay + 0.3)
+            await timers.advanceAndDrain(MainWindowController.followDelay + 0.3)
             #expect(viewer.path == a && viewer.isDirty && !viewer.follows)
         }
 
@@ -584,7 +584,7 @@ extension ExplorerWindowlessTests {
             let timers = TestTimers()
             tab.useClock(timers)
             select(real(harness, "a.swift"), in: tab)
-            await timers.advanceAndDrain(InfoMetrics.fetchDelay + 0.3)
+            await timers.advanceAndDrain(MainWindowController.followDelay + 0.3)
             #expect(again.path == real(harness, "b.json"))
         }
 
@@ -616,7 +616,7 @@ extension ExplorerWindowlessTests {
             tab.perform(.refreshOrApplySearchSort)
             #expect(await waitUntil { list.content.listedEntry(at: real(harness, "c.txt")) != nil })
             #expect(list.content.selection.paths == [real(harness, "b.json")])
-            await timers.advanceAndDrain(InfoMetrics.fetchDelay + 0.3)
+            await timers.advanceAndDrain(MainWindowController.followDelay + 0.3)
             #expect(back.path == real(harness, "b.json") && back.isText, "shows \(shown(back))")
         }
 

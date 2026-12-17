@@ -271,14 +271,15 @@ extension MainWindowController {
 }
 
 extension MainWindowController {
-    /// Whether nothing is under way in the window that a test waits for: no pane navigating or with a change from
-    /// outside to read, no list reading in the background, no Previews reading facts or placing late shapes, no viewer
+    /// Whether nothing is under way in the window that a test waits for: no pane asked to go somewhere, navigating, or
+    /// with a change from outside to read, no list reading in the background, no Previews reading facts or placing late shapes, no viewer
     /// reading its file or asking the disk about it, no read of the Info panel, and no write holding the window.
     var hasNothingUnderWay: Bool {
         guard !isWriteLocked, infoController?.isAsking != true else { return false }
         return panes.allSatisfy { pane in
             let previews = pane.content.pane as? PreviewsViewController
-            return !pane.hasPendingFolderChangeRead && !pane.content.hasPendingBackgroundReads
+            return pane.navigationsAsked == 0 && !pane.hasPendingFolderChangeRead
+                && !pane.content.hasPendingBackgroundReads
                 && previews?.isReadingFacts != true && previews?.hasPendingLateShapes != true
                 && pane.viewer?.isReadingFile != true && (pane.viewer?.diskChecksInFlight ?? 0) == 0
         }
@@ -286,8 +287,12 @@ extension MainWindowController {
 
     /// Waits until nothing is under way (`hasNothingUnderWay`) and the main queue has run what that work left behind,
     /// with still nothing under way after it: in place of a fixed wait for the app, whatever the Mac is doing. What the
-    /// queue runs can start more (a list's reads once its folder shows), which is waited for in turn. It doesn't wait for
-    /// a timer that hasn't fired, nor for something outside the app (FSEvents, another process).
+    /// queue runs can start more (a list's reads once its folder shows), which is waited for in turn.
+    ///
+    /// It doesn't see work off the main thread that nothing above marks (a link's original looked up, a write's
+    /// analysis before its card shows), nor something outside the app (FSEvents, another process). With a test's clock
+    /// put in (`useClock`), work waiting on one of its timers counts as under way and the clock doesn't move by itself:
+    /// move it past the app's timers first, or `settled()` waits out its limit and fails.
     func settled(sourceLocation: SourceLocation = #_sourceLocation) async {
         for _ in 0..<20 {
             guard await waitUntil(sourceLocation: sourceLocation, { self.hasNothingUnderWay }) else {

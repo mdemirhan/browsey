@@ -120,7 +120,7 @@ final class InfoController {
         liveHost = host
         self.panel = panel
         followedPane = host.content
-        auto = AutoFolderSizeController(sizes: host.folderSizes)
+        auto = AutoFolderSizeController(sizes: host.folderSizes, scheduler: host.clock)
         actions = InfoActions(host: host)
         actions.onLookupsForgotten = { [weak self] in self?.forgetLookups() }
         wirePanel(panel)

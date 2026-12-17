@@ -37,7 +37,9 @@ extension ExplorerWindowlessTests {
             #expect(!tab.canPerform(.deleteImmediately))
 
             tab.perform(.deleteImmediately)
-            await tab.settled()
+            // A delete wrongly begun asks first after work off the main thread, which nothing tells the end of: the time
+            // its question takes to come.
+            try await Task.sleep(for: .milliseconds(300))
             #expect(FileManager.default.fileExists(atPath: path))
             #expect(asked.isEmpty)
             await harness.close()

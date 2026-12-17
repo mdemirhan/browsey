@@ -25,6 +25,7 @@ extension ExplorerWindowlessTests {
                 #expect(isWindowClock(pane.content.timers, of: tab))
                 #expect(isWindowClock(pane.content.contentShell.pathBarRow.timers, of: tab))
                 #expect(isWindowClock(pane.content.contentShell.pathBarRow.editor.timers, of: tab))
+                #expect(isWindowClock(pane.content.contentShell.pathBarRow.pathBar.timers, of: tab))
                 #expect(isWindowClock(pane.search.session.timers, of: tab))
             }
             #expect(isWindowClock(tab.dragDrop.timers, of: tab))
@@ -34,6 +35,22 @@ extension ExplorerWindowlessTests {
             let viewer = tab.makeViewer(in: tab.activePane)
             #expect(isWindowClock(viewer.timers, of: tab))
             #expect(isWindowClock(viewer.pictures.main.timers, of: tab))
+            // Previews, made when the view is chosen, takes the list's clock.
+            #expect(tab.driver.run(.viewAsPreviewGrid))
+            let previews = try #require(await previewsShown(in: tab))
+            #expect(isWindowClock(previews.timers, of: tab))
+        }
+
+        private func previewsShown(in tab: MainWindowController) async -> PreviewsViewController? {
+            _ = await waitUntil { tab.content.pane is PreviewsViewController }
+            return tab.content.pane as? PreviewsViewController
+        }
+
+        @Test func thePastesPreparingWaitIsOnTheWindowsClock() async throws {
+            let window = try await WritingWindow.open()
+            defer { Task { await window.harness.close() } }
+            let writes = try #require(window.tab.writeActions)
+            #expect(isWindowClock(writes.preparingTimers, of: window.tab))
         }
 
         // The parts were made before the clock was put in: their timers run on it all the same.

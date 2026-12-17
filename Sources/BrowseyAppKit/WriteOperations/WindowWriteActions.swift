@@ -26,8 +26,8 @@ final class WindowWriteActions {
     let session: ExplorerWriteSession
     weak var tab: MainWindowController?
     let dialogs: WriteDialogs
-    /// The timers of "Preparing to Paste…".
-    var preparingTimers: any TimerScheduling = TaskTimerScheduler()
+    /// The timers of "Preparing to Paste…": the window's clock.
+    var preparingTimers: any TimerScheduling
     /// How long an Undo may be looked at before its card says so.
     var undoLookCardAfter: Duration = .milliseconds(500)
     /// Puts up "Preparing to Paste…".
@@ -38,6 +38,7 @@ final class WindowWriteActions {
         self.session = session
         self.tab = tab
         self.dialogs = dialogs
+        preparingTimers = tab.map { $0.clock } ?? TaskTimerScheduler()
     }
 
     private var coordinator: WriteCoordinator { session.coordinator }
