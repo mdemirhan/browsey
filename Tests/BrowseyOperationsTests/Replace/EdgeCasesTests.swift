@@ -553,7 +553,7 @@ struct EdgeCasesTests {
 
         #expect(itemFor(result, "/source/a.txt")?.status == .failed)
         let entry = try #require(journal.live.first)
-        #expect(fileSystem.readNode(entry.stagingPath)?.flags == locked)
+        #expect(fileSystem.readNode(entry.stagingPath.string)?.flags == locked)
 
         fileSystem.renameImpl = nil
         let outcomes = recoverInterruptedReplaces(journal.live, fileSystem)
@@ -583,7 +583,7 @@ struct EdgeCasesTests {
 
         let entry = try #require(journal.live.first)
         #expect(entry.moved)
-        #expect(fileSystem.readNode(entry.stagingPath)?.mode == 0o555)
+        #expect(fileSystem.readNode(entry.stagingPath.string)?.mode == 0o555)
         #expect(itemFor(result, "/source/Vault")?.error?.contains("under the hidden name") == true)
     }
 
@@ -609,7 +609,7 @@ struct EdgeCasesTests {
         #expect(itemFor(result, "/source/Vault")?.status == .failed)
         let entry = try #require(journal.live.first)
         #expect(entry.moved)
-        #expect(fileSystem.readNode(entry.stagingPath)?.mode == 0o555)
+        #expect(fileSystem.readNode(entry.stagingPath.string)?.mode == 0o555)
 
         // As macOS 14 does, the disk refuses to rename a folder that can't be written to: recovery opens it for the
         // move, as the paste does.

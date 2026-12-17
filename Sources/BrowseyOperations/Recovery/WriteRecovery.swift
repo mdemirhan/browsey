@@ -121,11 +121,9 @@ private func putBackRenamedItems(
     // Items renamed from search results can be in several folders, on several disks: each must answer, or the whole
     // entry waits, so nothing is put back while a look at a later folder still hangs (and the start with it).
     if let ms = options.answerWithinMs {
-        var seen = Set<NameKeys.Exact>()
-        let folders = entry.items.map { dirnameOf($0.temporaryPath) }.filter {
-            seen.insert(NameKeys.Exact($0)).inserted
-        }
-        if !allAnswerWithin(fileSystem, folders, ms, options.lookups) {
+        var seen = Set<DiskPath>()
+        let folders = entry.items.map(\.temporaryPath.parent).filter { seen.insert($0).inserted }
+        if !allAnswerWithin(fileSystem, folders.map(\.string), ms, options.lookups) {  // path-border
             return
         }
     }
@@ -189,14 +187,14 @@ private func removePartialFiles(
     let outcomes = recoverPartialFiles(entries, fileSystem, options)
     let removed = outcomes.filter { $0.outcome == .removedCopy }
     if !removed.isEmpty {
-        caches.clear(removed.map(\.entry.partialPath))
+        caches.clear(removed.map(\.entry.partialPath.string))  // path-border
     }
     for outcome in outcomes {
         switch outcome.outcome {
         case .unreachable(let error), .failed(let error):
             logger.info(
                 "[browsey] an interrupted copy wasn't removed",
-                ["partialPath": outcome.entry.partialPath, "error": error])
+                ["partialPath": outcome.entry.partialPath.string, "error": error])
             continue
         case .deferred:
             continue
@@ -224,10 +222,10 @@ private func recoverReplaces(
     for outcome in outcomes {
         switch outcome.outcome {
         case .removedCopy, .copyTrashed:
-            changedPaths.append(outcome.entry.stagingPath)
+            changedPaths.append(outcome.entry.stagingPath.string)  // path-border
         default:
             if let path = outcome.outcome.path {
-                changedPaths += [outcome.entry.stagingPath, path]
+                changedPaths += [outcome.entry.stagingPath.string, path]  // path-border
             }
         }
     }
@@ -236,7 +234,7 @@ private func recoverReplaces(
     }
     for outcome in outcomes {
         let entry = outcome.entry
-        let name = basenameOf(entry.finalPath)
+        let name = entry.finalPath.name
         switch outcome.outcome {
         case .failed(let error):
             logger.error(
@@ -245,7 +243,7 @@ private func recoverReplaces(
             // failure is told there too (each message is told once).
             if !retry || entry.movingCopy {
                 report.notices.append(
-                    "\u{201C}\(name)\u{201D} is still under the hidden name \u{201C}\(basenameOf(entry.stagingPath))\u{201D} in \u{201C}\(dirnameOf(entry.stagingPath))\u{201D}. \(error)"
+                    "\u{201C}\(name)\u{201D} is still under the hidden name \u{201C}\(entry.stagingPath.name)\u{201D} in \u{201C}\(entry.stagingPath.parent.string)\u{201D}. \(error)"
                 )
             }
             continue
@@ -271,20 +269,20 @@ private func recoverReplaces(
         case .unreachable(let error):
             logger.info(
                 "[browsey] an interrupted replace can't be reached",
-                ["stagingPath": entry.stagingPath, "error": error])
+                ["stagingPath": entry.stagingPath.string, "error": error])
             // A moved item there is the only copy of what was moved, kept under a hidden name: the person is told
             // once, at start, where to find it. An unfinished copy is only a copy (its original is in place) and
             // is cleared up quietly once the disk is back.
             if entry.moved && !retry {
                 report.notices.append(
-                    "\u{201C}\(name)\u{201D} was being moved onto \u{201C}\(diskName(entry.stagingPath))\u{201D}, which isn\u{2019}t connected. Connect \u{201C}\(diskName(entry.stagingPath))\u{201D}, and Browsey puts \u{201C}\(name)\u{201D} in place. Until then, \u{201C}\(name)\u{201D} is on \u{201C}\(diskName(entry.stagingPath))\u{201D} under the hidden name \u{201C}\(basenameOf(entry.stagingPath))\u{201D}."
+                    "\u{201C}\(name)\u{201D} was being moved onto \u{201C}\(diskName(entry.stagingPath.string))\u{201D}, which isn\u{2019}t connected. Connect \u{201C}\(diskName(entry.stagingPath.string))\u{201D}, and Browsey puts \u{201C}\(name)\u{201D} in place. Until then, \u{201C}\(name)\u{201D} is on \u{201C}\(diskName(entry.stagingPath.string))\u{201D} under the hidden name \u{201C}\(entry.stagingPath.name)\u{201D}."
                 )
             }
             continue
         case .folderGone:
             // The item was the only one, and nothing is left to wait for: said once, and the entry is let go of.
             report.notices.append(
-                "\u{201C}\(name)\u{201D} was being moved into \u{201C}\(basenameOf(dirnameOf(entry.stagingPath)))\u{201D} when Browsey stopped, and that folder is no longer where it was. If the folder was moved or renamed, \u{201C}\(name)\u{201D} is in it under the hidden name \u{201C}\(basenameOf(entry.stagingPath))\u{201D}."
+                "\u{201C}\(name)\u{201D} was being moved into \u{201C}\(entry.stagingPath.parent.name)\u{201D} when Browsey stopped, and that folder is no longer where it was. If the folder was moved or renamed, \u{201C}\(name)\u{201D} is in it under the hidden name \u{201C}\(entry.stagingPath.name)\u{201D}."
             )
         case .keptVisible(let path) where !retry:
             // Neither of its places was free: it is under a name of its own beside where it went, said at start, as it
@@ -296,7 +294,7 @@ private func recoverReplaces(
             .copyKeptAside:
             break
         }
-        var details = ["outcome": outcomeName(outcome.outcome), "stagingPath": entry.stagingPath]
+        var details = ["outcome": outcomeName(outcome.outcome), "stagingPath": entry.stagingPath.string]
         details["path"] = outcome.outcome.path
         logger.info("[browsey] recovered an interrupted replace", details)
         if retry && entry.moved, let path = outcome.outcome.path {
@@ -323,10 +321,10 @@ private func recoverReplaces(
 /// when Browsey stopped, and wasn’t moved: it is still in “src”. What had been copied is in the Trash."
 private func movingCopyNotice(_ entry: ReplaceJournalEntry, _ outcome: ReplaceRecoveryOutcome) -> String? {
     // The original by its own name, the copy by the one it was to have (another, after Keep Both).
-    let name = "\u{201C}\(basenameOf(entry.sourcePath))\u{201D}"
-    let placed = "\u{201C}\(basenameOf(entry.finalPath))\u{201D}"
-    let into = "\u{201C}\(basenameOf(dirnameOf(entry.finalPath)))\u{201D}"
-    let source = "\u{201C}\(basenameOf(dirnameOf(entry.sourcePath)))\u{201D}"
+    let name = "\u{201C}\(entry.sourcePath.name)\u{201D}"
+    let placed = "\u{201C}\(entry.finalPath.name)\u{201D}"
+    let into = "\u{201C}\(entry.finalPath.parent.name)\u{201D}"
+    let source = "\u{201C}\(entry.sourcePath.parent.name)\u{201D}"
     let cutShort = "\(name) was being moved into \(into) when Browsey stopped"
     let notMoved = "\(cutShort), and wasn\u{2019}t moved: it is still in \(source)."
     // A Replace's old item goes just before the copy takes its name: with the place empty, it may be in the Trash

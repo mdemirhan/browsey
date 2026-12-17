@@ -97,7 +97,7 @@ struct PartialFileRecoveryTests {
             }
         }
         let entry = try #require(partialEntries(journal).first)
-        #expect(fileSystem.exists(entry.partialPath))
+        #expect(fileSystem.exists(entry.partialPath.string))
 
         let outcomes = recoverPartialFiles([entry], fileSystem)
 

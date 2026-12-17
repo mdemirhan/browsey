@@ -20,7 +20,8 @@ struct LockedRecoveryTests {
         _ id: String, staging: String, final: String, source: String, moved: Bool = false, staged: Bool
     ) -> ReplaceJournalEntry {
         ReplaceJournalEntry(
-            id: id, stagingPath: staging, finalPath: final, sourcePath: source, moved: moved, staged: staged)
+            id: id, stagingPath: DiskPath(staging), finalPath: DiskPath(final), sourcePath: DiskPath(source),
+            moved: moved, staged: staged)
     }
 
     @Test func finishesAReplaceWhoseNewItemIsLocked() throws {

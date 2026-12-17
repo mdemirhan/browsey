@@ -48,8 +48,8 @@ func stageThenPlace(
     // start finishes or undoes it.
     let journal = context.writeJournal
     var journalEntry = ReplaceJournalEntry(
-        id: randomHex(bytes: 8), stagingPath: temporaryPath, finalPath: finalPath,
-        sourcePath: currentNode.node.sourcePath, moved: false, staged: false)
+        id: randomHex(bytes: 8), stagingPath: DiskPath(temporaryPath), finalPath: DiskPath(finalPath),  // path-border
+        sourcePath: DiskPath(currentNode.node.sourcePath), moved: false, staged: false)
     // Whether what is at the hidden name is this paste's own: only then is it ever removed. A folder is made
     // there first, under a name nothing else had; a file is its own once copied there.
     var stagingIsOurs = false
@@ -84,13 +84,13 @@ func stageThenPlace(
             // Made now, under a hidden name nothing else had: what is there is this paste's own.
             temporaryPath = try reserveStagingFolder(fileSystem, finalPath)
             stagingIsOurs = true
-            journalEntry.stagingPath = temporaryPath
+            journalEntry.stagingPath = DiskPath(temporaryPath)  // path-border
         } else if placement.movesOnItsDisk {
             // A file that was to be moved by a rename, on another disk after all: its copy gets a hidden name of its
             // own, as the flushed record of the move may outlast its removal and would take a copy under that name
             // for the moved item itself.
             temporaryPath = try temporarySiblingPath(fileSystem, finalPath)
-            journalEntry.stagingPath = temporaryPath
+            journalEntry.stagingPath = DiskPath(temporaryPath)  // path-border
         }
         // An item moved by copying keeps its record until its originals are gone: a crash in between leaves it in
         // both places, and the next start says so. Its copy is never put in place by the next start: whole as written

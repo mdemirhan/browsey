@@ -565,13 +565,13 @@ private func completed(_ from: String, _ to: String) -> WriteOperationItem {
                 id: "1",
                 items: [
                     // Free: back under its old name.
-                    .init(temporaryPath: hidden("a"), originalPath: "/trip/p.txt", newPath: "/trip/x.txt"),
+                    .init(temporaryPath: DiskPath(hidden("a")), originalPath: "/trip/p.txt", newPath: "/trip/x.txt"),
                     // Old name taken: its new one.
-                    .init(temporaryPath: hidden("b"), originalPath: "/trip/x.txt", newPath: "/trip/q.txt"),
+                    .init(temporaryPath: DiskPath(hidden("b")), originalPath: "/trip/x.txt", newPath: "/trip/q.txt"),
                     // Both taken: its old name numbered.
-                    .init(temporaryPath: hidden("c"), originalPath: "/trip/y.txt", newPath: "/trip/z.txt"),
+                    .init(temporaryPath: DiskPath(hidden("c")), originalPath: "/trip/y.txt", newPath: "/trip/z.txt"),
                     // Took its name before the crash.
-                    .init(temporaryPath: hidden("d"), originalPath: "/trip/v.txt", newPath: "/trip/w.txt"),
+                    .init(temporaryPath: DiskPath(hidden("d")), originalPath: "/trip/v.txt", newPath: "/trip/w.txt"),
                     // Not a name this app gives: left alone.
                     .init(temporaryPath: "/trip/x.txt", originalPath: "/trip/r.txt", newPath: "/trip/s.txt"),
                 ]), disk)
@@ -593,7 +593,7 @@ private func completed(_ from: String, _ to: String) -> WriteOperationItem {
         let away = BatchRenameJournalEntry.Item(
             temporaryPath: "/gone/.browsey-rename-bbbbbbbbbbbb", originalPath: "/gone/q", newPath: "/gone/r")
         let stuck = BatchRenameJournalEntry.Item(
-            temporaryPath: hidden("a"), originalPath: "/trip/p.txt", newPath: "/trip/o.txt")
+            temporaryPath: DiskPath(hidden("a")), originalPath: "/trip/p.txt", newPath: "/trip/o.txt")
         let recovery = BatchRenameExecution.recover(BatchRenameJournalEntry(id: "1", items: [stuck, away]), disk)
         #expect(recovery == BatchRenameRecovery(restored: [], remaining: [stuck, away]))
     }
@@ -604,7 +604,7 @@ private func completed(_ from: String, _ to: String) -> WriteOperationItem {
         let disk = MemoryDisk(["/trip/keep.txt"])
         disk.folderPaths = ["/trip"]
         let item = BatchRenameJournalEntry.Item(
-            temporaryPath: hidden("a"), originalPath: "/trip/p.txt", newPath: "/trip/q.txt")
+            temporaryPath: DiskPath(hidden("a")), originalPath: "/trip/p.txt", newPath: "/trip/q.txt")
         let entry = BatchRenameJournalEntry(id: "1", items: [item], disk: "stick-1")
 
         let other = BatchRenameExecution.recover(entry, disk, diskId: { _ in "stick-2" })
@@ -624,7 +624,7 @@ private func completed(_ from: String, _ to: String) -> WriteOperationItem {
         let disk = MemoryDisk([hidden("a")])
         disk.folderPaths = ["/trip", "/other"]
         let first = BatchRenameJournalEntry.Item(
-            temporaryPath: hidden("a"), originalPath: "/trip/p.txt", newPath: "/trip/q.txt")
+            temporaryPath: DiskPath(hidden("a")), originalPath: "/trip/p.txt", newPath: "/trip/q.txt")
         let elsewhere = BatchRenameJournalEntry.Item(
             temporaryPath: "/other/.browsey-rename-bbbbbbbbbbbb", originalPath: "/other/r", newPath: "/other/s")
         let entry = BatchRenameJournalEntry(id: "1", items: [first, elsewhere], disk: "disk-1")

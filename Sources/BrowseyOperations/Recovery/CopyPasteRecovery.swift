@@ -180,9 +180,9 @@ private func removeLeftCopy(
     let removed = runAlone(options.runWriteAlone, givingWay: givingWay) { () -> ReplaceRecoveryOutcome in
         // Read for certain first, as the removal takes an item that isn't there for one removed: its disk may have
         // gone away since it was decided, or the item been taken away. The next try tells which.
-        guard (try? fileSystem.lstat(entry.stagingPath)) != nil else { return .deferred }
+        guard (try? fileSystem.lstat(entry.stagingPath.string)) != nil else { return .deferred }  // path-border
         do {
-            try removeStagedItem(fileSystem, entry.stagingPath, stop: givingWay)
+            try removeStagedItem(fileSystem, entry.stagingPath.string, stop: givingWay)  // path-border
             return .removedCopy
         } catch is StopError {
             return .deferred
@@ -212,7 +212,7 @@ public func recoverPartialFiles(
             continue
         }
         if let ms = options.answerWithinMs,
-            !answersWithin(fileSystem, dirnameOf(entry.partialPath), ms, options.lookups)
+            !answersWithin(fileSystem, entry.partialPath.parent.string, ms, options.lookups)  // path-border
         {
             outcomes.append(PartialFileRecovery(entry: entry, outcome: .unreachable(error: didntAnswer)))
             continue
@@ -241,14 +241,14 @@ func runAlone<T>(_ runWriteAlone: RunWriteAlone?, givingWay: StopSignal? = nil, 
 private func removePartialFile(
     _ entry: PartialFileJournalEntry, _ fileSystem: some WriteServiceFileSystem, _ options: RecoveryOptions
 ) throws -> PartialFileRecoveryOutcome {
-    let path = entry.partialPath
+    let path = entry.partialPath.string  // path-border
     do {
         _ = try fileSystem.lstat(path)
     } catch {
         if errorCode(error) == .errno(ENOENT) && folderIsThere(fileSystem, path) {
             // Gone from its folder, unless that folder is another disk's: it may then still be on its own.
             return folderIsOnAnotherDisk(path, disk: entry.disk, options.diskId)
-                ? .unreachable(error: diskNotConnected(entry.finalPath)) : .nothingLeft
+                ? .unreachable(error: diskNotConnected(entry.finalPath.string)) : .nothingLeft
         }
         if errorCode(error) == .errno(ENOENT),
             folderIsGoneForGood({ try fileSystem.lstat($0) }, path, disk: entry.disk, options.diskId)
@@ -284,15 +284,15 @@ func isStagingName(_ name: String) -> Bool {
 /// Every folder recovering `entry` looks in: the hidden item's, its final place's, and for a moved item its
 /// original's (on another disk, maybe), which may not answer either.
 private func foldersReadFor(_ entry: ReplaceJournalEntry) -> [String] {
-    var folders = [dirnameOf(entry.stagingPath), dirnameOf(entry.finalPath)]
+    var folders = [entry.stagingPath.parent, entry.finalPath.parent]
     // Only a moved item may go back where it came from; a plain copy never looks there. An item moving to another
     // disk by copy is looked for at its source too, written down as whole or not (the journal may have lost that
     // write): what recovery does with it hangs on whether its original is there.
     if entry.moved || entry.movingCopy {
-        folders.append(dirnameOf(entry.sourcePath))
+        folders.append(entry.sourcePath.parent)
     }
-    var seen = Set<NameKeys.Exact>()
-    return folders.filter { seen.insert(NameKeys.Exact($0)).inserted }
+    var seen = Set<DiskPath>()
+    return folders.filter { seen.insert($0).inserted }.map(\.string)  // path-border
 }
 
 /// Whether looking up each of `paths` comes back within `ms`, all looked up at once.
@@ -344,17 +344,21 @@ private func recoverEntry(
 ) throws
     -> ReplaceRecoveryOutcome
 {
+    // path-border: the file system and the outcomes take paths as text.
+    let (stagingPath, finalPath, sourcePath) = (
+        entry.stagingPath.string, entry.finalPath.string, entry.sourcePath.string
+    )
     // Only an item that is really gone counts as gone. A disk that isn't connected, or a folder that can't be
     // read, hides an item that may be the only copy of someone's data.
     let isDirectory: Bool
     do {
-        isDirectory = try fileSystem.lstat(entry.stagingPath).isDirectory
+        isDirectory = try fileSystem.lstat(stagingPath).isDirectory
     } catch {
-        if errorCode(error) == .errno(ENOENT) && folderIsThere(fileSystem, entry.stagingPath) {
+        if errorCode(error) == .errno(ENOENT) && folderIsThere(fileSystem, stagingPath) {
             // The folder there is another disk's: the item may still be under its hidden name on its own disk, the
             // only copy of what was moved, so the entry waits for that disk as for one that is away.
-            if folderIsOnAnotherDisk(entry.stagingPath, disk: entry.disk, options.diskId) {
-                return .unreachable(error: diskNotConnected(entry.finalPath))
+            if folderIsOnAnotherDisk(stagingPath, disk: entry.disk, options.diskId) {
+                return .unreachable(error: diskNotConnected(finalPath))
             }
             // An item moved to another disk by copy, something at its place and its original still at its source: the
             // person is told to keep the original until they've checked the place. What is there may be the copy,
@@ -366,31 +370,31 @@ private func recoverEntry(
             do {
                 placed =
                     entry.movingCopy
-                    ? try captureFingerprintStrictly(fileSystem, entry.finalPath) : .missing
+                    ? try captureFingerprintStrictly(fileSystem, finalPath) : .missing
             } catch {
                 return .unreachable(error: describeCopyPasteError(error))
             }
             if placed.exists {
                 let source: NodeFingerprint
                 do {
-                    source = try captureFingerprintStrictly(fileSystem, entry.sourcePath)
+                    source = try captureFingerprintStrictly(fileSystem, sourcePath)
                 } catch {
                     // Its source can't be read just now: what is there is said once it can be.
                     return .unreachable(error: describeCopyPasteError(error))
                 }
                 if source.exists {
-                    return .foundInPlace(path: entry.finalPath)
+                    return .foundInPlace(path: finalPath)
                 }
-                if !folderIsThere(fileSystem, entry.sourcePath) {
+                if !folderIsThere(fileSystem, sourcePath) {
                     // Its source's disk isn't connected: whether the original is there is said once it is.
                     return .unreachable(
-                        error: "The disk of \u{201C}\(basenameOf(entry.sourcePath))\u{201D} isn\u{2019}t connected.")
+                        error: "The disk of \u{201C}\(basenameOf(sourcePath))\u{201D} isn\u{2019}t connected.")
                 }
             }
             return .nothingLeft
         }
         if errorCode(error) == .errno(ENOENT),
-            folderIsGoneForGood({ try fileSystem.lstat($0) }, entry.stagingPath, disk: entry.disk, options.diskId)
+            folderIsGoneForGood({ try fileSystem.lstat($0) }, stagingPath, disk: entry.disk, options.diskId)
         {
             // A copy went with its folder, and its original is where it was. A moved item was the only one, and a
             // move's copy may be (its original may have gone since): the person is told where to look.
@@ -399,29 +403,29 @@ private func recoverEntry(
         return .unreachable(error: describeCopyPasteError(error))
     }
     // The hidden name was made for this Replace alone (see isStagingName): what is there is its.
-    if !isStagingName(basenameOf(entry.stagingPath)) {
+    if !isStagingName(basenameOf(stagingPath)) {
         return .nothingLeft
     }
-    let finalTaken = captureFingerprint(fileSystem, entry.finalPath).exists
+    let finalTaken = captureFingerprint(fileSystem, finalPath).exists
     if entry.moved {
         // The staged item is the only copy of what was moved: it is never removed.
         if !finalTaken {
-            try moveUnlocked(fileSystem, entry.stagingPath, entry.finalPath)
-            return .finished(path: entry.finalPath)
+            try moveUnlocked(fileSystem, stagingPath, finalPath)
+            return .finished(path: finalPath)
         }
         // Back where it came from, while its folder is there: one gone since leaves it visible beside where it went,
         // never hidden as the only copy.
-        if !captureFingerprint(fileSystem, entry.sourcePath).exists, folderIsThere(fileSystem, entry.sourcePath) {
-            try moveUnlocked(fileSystem, entry.stagingPath, entry.sourcePath)
-            return .restored(path: entry.sourcePath)
+        if !captureFingerprint(fileSystem, sourcePath).exists, folderIsThere(fileSystem, sourcePath) {
+            try moveUnlocked(fileSystem, stagingPath, sourcePath)
+            return .restored(path: sourcePath)
         }
         let visiblePath = try resolveDuplicateName(
-            basenameOf(entry.finalPath), in: dirnameOf(entry.finalPath), fileSystem,
+            basenameOf(finalPath), in: dirnameOf(finalPath), fileSystem,
             options: .init(
                 isDirectory: isDirectory,
                 // The staged item's hidden name has no package extension: its source tells.
-                isPackage: isDirectory && isPackageFolder(fileSystem, entry.sourcePath)))
-        try moveUnlocked(fileSystem, entry.stagingPath, visiblePath)
+                isPackage: isDirectory && isPackageFolder(fileSystem, sourcePath)))
+        try moveUnlocked(fileSystem, stagingPath, visiblePath)
         return .keptVisible(path: visiblePath)
     }
     if entry.movingCopy {
@@ -431,8 +435,8 @@ private func recoverEntry(
     // worth keeping. A folder put in place here goes without its own tags and dates, which it would have had once
     // named (see metadataLaterFor).
     if entry.staged && !finalTaken {
-        try moveUnlocked(fileSystem, entry.stagingPath, entry.finalPath, aCopy: true)
-        return .finished(path: entry.finalPath)
+        try moveUnlocked(fileSystem, stagingPath, finalPath, aCopy: true)
+        return .finished(path: finalPath)
     }
     // Only a copy to take away: left at start, removed otherwise by `removeLeftCopy`, in a write alone of its own.
     return .copyLeftForLater
@@ -453,18 +457,22 @@ private func recoverEntry(
 private func setAsideMovingCopy(
     _ entry: ReplaceJournalEntry, _ isDirectory: Bool, _ finalTaken: Bool, _ fileSystem: some WriteServiceFileSystem
 ) throws -> ReplaceRecoveryOutcome {
+    // path-border: the file system and the outcomes take paths as text.
+    let (stagingPath, finalPath, sourcePath) = (
+        entry.stagingPath.string, entry.finalPath.string, entry.sourcePath.string
+    )
     let source: NodeFingerprint
     do {
-        source = try captureFingerprintStrictly(fileSystem, entry.sourcePath)
+        source = try captureFingerprintStrictly(fileSystem, sourcePath)
     } catch {
         // Its source can't be read just now: whether its original is there is found out once it can be.
         return .unreachable(error: describeCopyPasteError(error))
     }
-    if !source.exists && !folderIsThere(fileSystem, entry.sourcePath)
-        && sourceDiskMayBeAway(entry.sourcePath, fileSystem)
+    if !source.exists && !folderIsThere(fileSystem, sourcePath)
+        && sourceDiskMayBeAway(sourcePath, fileSystem)
     {
         // Its source's disk isn't connected yet: nothing is touched until it is.
-        return .unreachable(error: diskNotConnected(entry.sourcePath))
+        return .unreachable(error: diskNotConnected(sourcePath))
     }
     if source.exists && !entry.staged {
         return .copyLeftForLater
@@ -475,17 +483,17 @@ private func setAsideMovingCopy(
     // (FAT, exFAT) takes the change without a word. One that refuses it fails the recovery: the copy stays hidden,
     // written down, and the person is told, never shown to others.
     if isDirectory {
-        _ = try unlockForMove(fileSystem, entry.stagingPath)
-        try? fileSystem.setAcl(entry.stagingPath, nil)
-        try fileSystem.chmod(entry.stagingPath, 0o700)
+        _ = try unlockForMove(fileSystem, stagingPath)
+        try? fileSystem.setAcl(stagingPath, nil)
+        try fileSystem.chmod(stagingPath, 0o700)
     }
     let asidePath = try resolveDuplicateName(
-        basenameOf(entry.finalPath), in: dirnameOf(entry.finalPath), fileSystem,
+        basenameOf(finalPath), in: dirnameOf(finalPath), fileSystem,
         options: .init(
             isDirectory: isDirectory,
             // The copy's hidden name has no package extension: its source tells.
-            isPackage: isDirectory && isPackageFolder(fileSystem, entry.sourcePath)))
-    try moveUnlocked(fileSystem, entry.stagingPath, asidePath, aCopy: true)
+            isPackage: isDirectory && isPackageFolder(fileSystem, sourcePath)))
+    try moveUnlocked(fileSystem, stagingPath, asidePath, aCopy: true)
     guard source.exists else {
         return .copyKeptAside(path: asidePath, sourceThere: false, placeFree: !finalTaken)
     }

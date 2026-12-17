@@ -16,13 +16,13 @@ import Testing
         _ root: String, _ journal: FileWriteJournal, name: String = "Photos", id: String = "copy"
     ) throws -> ReplaceJournalEntry {
         let entry = ReplaceJournalEntry(
-            id: id, stagingPath: root + "/.\(name).browsey-0000000a", finalPath: root + "/\(name)",
-            sourcePath: root + "/source/\(name)", moved: false, staged: true, movingCopy: false)
+            id: id, stagingPath: DiskPath(root + "/.\(name).browsey-0000000a"), finalPath: DiskPath(root + "/\(name)"),
+            sourcePath: DiskPath(root + "/source/\(name)"), moved: false, staged: true, movingCopy: false)
         for index in 1...5 {
-            try Disk.write(entry.stagingPath + "/sub-\(index)/a.txt", "a")
-            try Disk.write(entry.stagingPath + "/sub-\(index)/b.txt", "b")
+            try Disk.write(entry.stagingPath.string + "/sub-\(index)/a.txt", "a")
+            try Disk.write(entry.stagingPath.string + "/sub-\(index)/b.txt", "b")
         }
-        try Disk.write(entry.finalPath + "/old.txt", "old")
+        try Disk.write(entry.finalPath.string + "/old.txt", "old")
         try journal.add(.replace(entry))
         return entry
     }
@@ -51,7 +51,7 @@ import Testing
         let left = Disk.list(copy.stagingPath)
         #expect(left.count == 4)
         for folder in left {
-            #expect(Disk.list(copy.stagingPath + "/" + folder) == ["a.txt", "b.txt"])
+            #expect(Disk.list(copy.stagingPath.string + "/" + folder) == ["a.txt", "b.txt"])
         }
         // Written down as not whole before any of it went, so what is left is never put in place.
         var notWhole = copy
@@ -105,7 +105,7 @@ import Testing
                 reopened, NativeWriteFileSystem(), logger: log.logger, leaveCopiesForLater: true)
             #expect(atNextStart == RecoveryReport())
             #expect(Disk.list(copy.stagingPath).count == 4)
-            try FileManager.default.removeItem(atPath: copy.finalPath)
+            try FileManager.default.removeItem(atPath: copy.finalPath.string)
 
             let retried = recoverWrites(reopened, NativeWriteFileSystem(), logger: log.logger, retry: true)
 

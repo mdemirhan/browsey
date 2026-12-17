@@ -278,7 +278,7 @@ struct WholeFolderTests {
 
             #expect(journal.entries.count == 1)
             if case .replace(let entry)? = journal.entries.first {
-                #expect(entry.finalPath == f.dst + "/F")
+                #expect(entry.finalPath == DiskPath(f.dst + "/F"))
                 #expect(entry.movingCopy)
             } else {
                 Issue.record("no folder entry: \(journal.entries)")
@@ -325,7 +325,7 @@ struct WholeFolderTests {
                 if case .add(.replace(let entry)) = write { return entry }
                 return nil
             }
-            #expect(added.map(\.finalPath) == [f.dst + "/F", f.dst + "/F"])
+            #expect(added.map(\.finalPath.string) == [f.dst + "/F", f.dst + "/F"])
             #expect(added.map(\.staged) == [false, true])
             #expect(journal.entries.isEmpty)
             #expect(Disk.list(f.dst) == ["F"])
@@ -444,8 +444,8 @@ struct LargeFileBeingCopiedTests {
             #expect(recorded.count == 1)
             #expect(journal.writes.count == 2)
             // Under a hidden name next to its place.
-            #expect(recorded.first?.partialPath.firstMatch(of: /\/\.movie\.mov\.browsey-[0-9a-f]{8}$/) != nil)
-            #expect(recorded.first?.finalPath == f.dst + "/movie.mov")
+            #expect(recorded.first?.partialPath.string.firstMatch(of: /\/\.movie\.mov\.browsey-[0-9a-f]{8}$/) != nil)
+            #expect(recorded.first?.finalPath == DiskPath(f.dst + "/movie.mov"))
             #expect(journal.entries.isEmpty)
             #expect(Disk.list(f.dst) == ["movie.mov", "small.txt"])
         }

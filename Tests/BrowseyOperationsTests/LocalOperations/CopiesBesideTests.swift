@@ -504,8 +504,8 @@ struct CopiesBesideTests {
             disk.renameExclusiveImpl = { from, to in
                 let entries = self.partialEntries(journal)
                 seen.mutate { $0 = entries }
-                #expect(entries.map(\.partialPath) == [from])
-                #expect(entries.map(\.finalPath) == [destination])
+                #expect(entries.map(\.partialPath.string) == [from])
+                #expect(entries.map(\.finalPath.string) == [destination])
                 #expect(isStagingName(NodePath.basename(from)))
                 try disk.base.renameExclusive(from, to)
             }

@@ -1,3 +1,4 @@
+import BrowseyFoundation
 import Foundation
 
 /// A Replace in progress: the new item is built under `stagingPath`, a hidden name next to `finalPath`, then
@@ -11,9 +12,9 @@ import Foundation
 /// folder that is gone from a disk that is connected is told from a disk that is away, or another one of its name.
 public struct ReplaceJournalEntry: Equatable, Sendable {
     public var id: String
-    public var stagingPath: String
-    public var finalPath: String
-    public var sourcePath: String
+    public var stagingPath: DiskPath
+    public var finalPath: DiskPath
+    public var sourcePath: DiskPath
     public var moved: Bool
     public var staged: Bool
     /// A move to another disk by copy (a folder, or a file put in place of another: copied, then its original
@@ -24,7 +25,7 @@ public struct ReplaceJournalEntry: Equatable, Sendable {
     public var disk: String?
 
     public init(
-        id: String, stagingPath: String, finalPath: String, sourcePath: String, moved: Bool, staged: Bool,
+        id: String, stagingPath: DiskPath, finalPath: DiskPath, sourcePath: DiskPath, moved: Bool, staged: Bool,
         movingCopy: Bool = false, disk: String? = nil
     ) {
         self.disk = disk
@@ -43,11 +44,11 @@ public struct ReplaceJournalEntry: Equatable, Sendable {
 /// so it doesn't take up space unseen.
 public struct PartialFileJournalEntry: Equatable, Sendable {
     public var id: String
-    public var partialPath: String
-    public var finalPath: String
+    public var partialPath: DiskPath
+    public var finalPath: DiskPath
     public var disk: String?
 
-    public init(id: String, partialPath: String, finalPath: String, disk: String? = nil) {
+    public init(id: String, partialPath: DiskPath, finalPath: DiskPath, disk: String? = nil) {
         self.disk = disk
         self.id = id
         self.partialPath = partialPath
@@ -62,11 +63,11 @@ public struct PartialFileJournalEntry: Equatable, Sendable {
 /// renamed across disks holds items of others.
 public struct BatchRenameJournalEntry: Equatable, Sendable {
     public struct Item: Equatable, Sendable {
-        public var temporaryPath: String
-        public var originalPath: String
-        public var newPath: String
+        public var temporaryPath: DiskPath
+        public var originalPath: DiskPath
+        public var newPath: DiskPath
 
-        public init(temporaryPath: String, originalPath: String, newPath: String) {
+        public init(temporaryPath: DiskPath, originalPath: DiskPath, newPath: DiskPath) {
             self.temporaryPath = temporaryPath
             self.originalPath = originalPath
             self.newPath = newPath
@@ -122,7 +123,7 @@ public enum WriteJournalEntry: Equatable, Sendable {
     }
 
     /// The hidden item the entry guards (the first, for a rename of several).
-    public var hiddenPath: String? {
+    public var hiddenPath: DiskPath? {
         switch self {
         case .replace(let entry): entry.stagingPath
         case .partialFile(let entry): entry.partialPath
@@ -165,8 +166,8 @@ extension WriteJournalEntry {
         switch self {
         case .replace(let entry):
             var object: [(String, JournalJSON.Value)] = [
-                ("id", .string(entry.id)), ("stagingPath", .string(entry.stagingPath)),
-                ("finalPath", .string(entry.finalPath)), ("sourcePath", .string(entry.sourcePath)),
+                ("id", .string(entry.id)), ("stagingPath", .string(entry.stagingPath.string)),
+                ("finalPath", .string(entry.finalPath.string)), ("sourcePath", .string(entry.sourcePath.string)),
                 ("moved", .bool(entry.moved)), ("staged", .bool(entry.staged)),
             ]
             if entry.movingCopy {
@@ -176,7 +177,7 @@ extension WriteJournalEntry {
         case .partialFile(let entry):
             return [
                 ("kind", .string("partial_file")), ("id", .string(entry.id)),
-                ("partialPath", .string(entry.partialPath)), ("finalPath", .string(entry.finalPath)),
+                ("partialPath", .string(entry.partialPath.string)), ("finalPath", .string(entry.finalPath.string)),
             ]
         case .batchRename(let entry):
             return [
@@ -186,8 +187,9 @@ extension WriteJournalEntry {
                     .array(
                         entry.items.map { item in
                             .object([
-                                ("temporaryPath", .string(item.temporaryPath)),
-                                ("originalPath", .string(item.originalPath)), ("newPath", .string(item.newPath)),
+                                ("temporaryPath", .string(item.temporaryPath.string)),
+                                ("originalPath", .string(item.originalPath.string)),
+                                ("newPath", .string(item.newPath.string)),
                             ])
                         })
                 ),
@@ -206,7 +208,10 @@ extension WriteJournalEntry {
                 guard let item = item as? [String: Any], let temporaryPath = item["temporaryPath"] as? String,
                     let originalPath = item["originalPath"] as? String, let newPath = item["newPath"] as? String
                 else { return nil }
-                parsed.append(.init(temporaryPath: temporaryPath, originalPath: originalPath, newPath: newPath))
+                parsed.append(
+                    .init(
+                        temporaryPath: DiskPath(temporaryPath), originalPath: DiskPath(originalPath),
+                        newPath: DiskPath(newPath)))
             }
             self = .batchRename(BatchRenameJournalEntry(id: id, items: parsed, disk: entry["disk"] as? String))
             return
@@ -216,7 +221,8 @@ extension WriteJournalEntry {
             guard let partialPath = entry["partialPath"] as? String else { return nil }
             self = .partialFile(
                 PartialFileJournalEntry(
-                    id: id, partialPath: partialPath, finalPath: finalPath, disk: entry["disk"] as? String))
+                    id: id, partialPath: DiskPath(partialPath), finalPath: DiskPath(finalPath),
+                    disk: entry["disk"] as? String))
             return
         }
         // A kind this build doesn't know: the entry is left out.
@@ -228,7 +234,8 @@ extension WriteJournalEntry {
         else { return nil }
         self = .replace(
             ReplaceJournalEntry(
-                id: id, stagingPath: stagingPath, finalPath: finalPath, sourcePath: sourcePath,
+                id: id, stagingPath: DiskPath(stagingPath), finalPath: DiskPath(finalPath),
+                sourcePath: DiskPath(sourcePath),
                 moved: moved, staged: staged, movingCopy: Self.bool(entry["movingCopy"]) == true,
                 disk: entry["disk"] as? String))
     }

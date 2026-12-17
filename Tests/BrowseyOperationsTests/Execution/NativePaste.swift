@@ -390,6 +390,16 @@ enum Disk {
     static func lstat(_ path: String) -> WriteServiceStats? {
         try? PosixFileSystem().lstat(path)
     }
+
+    // The same for a path already typed, as the journal's entries hold theirs.
+
+    static func write(_ path: DiskPath, _ content: String) throws { try write(path.string, content) }
+    static func makeDirectories(_ path: DiskPath) throws { try makeDirectories(path.string) }
+    static func read(_ path: DiskPath) -> String? { read(path.string) }
+    static func exists(_ path: DiskPath) -> Bool { exists(path.string) }
+    static func chmod(_ path: DiskPath, _ mode: mode_t) { chmod(path.string, mode) }
+    static func lock(_ path: DiskPath) { lock(path.string) }
+    static func list(_ path: DiskPath) -> [String] { list(path.string) }
 }
 
 /// Opens, truncates and writes in place, so an existing file keeps its inode.

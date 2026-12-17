@@ -51,7 +51,7 @@ struct StagedPlacementTests {
         #expect(written.value.count == 1)
         let entries = replaceEntries(journal)
         #expect(entries.map(\.staged) == [false, true])
-        #expect(entries.map(\.stagingPath) == [written.value.first, written.value.first])
+        #expect(entries.map(\.stagingPath.string) == [written.value.first, written.value.first])
         #expect(journal.writes.count == 3, "\(journal.writes)")
         #expect(journal.entries.isEmpty)
         #expect(fileSystem.readNode("/target/a.bin")?.size == journaledFileBytes)
@@ -81,7 +81,7 @@ struct StagedPlacementTests {
             if case .replace(let replace) = entry { return replace }
             return nil
         }
-        #expect(left.map(\.stagingPath) == [hidden])
+        #expect(left.map(\.stagingPath.string) == [hidden])
         #expect(left.map(\.staged) == [false])
 
         fileSystem.rmImpl = nil

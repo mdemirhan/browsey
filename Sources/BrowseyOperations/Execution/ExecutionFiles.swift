@@ -49,8 +49,11 @@ func copyFileContents(
         journal != nil && ((try? fileSystem.lstat(sourcePath))?.size ?? 0) >= journaledFileBytes
         ? randomHex(bytes: 8) : nil
     if let journal, let journalId {
+        // path-border
         try journal.add(
-            .partialFile(PartialFileJournalEntry(id: journalId, partialPath: partialPath, finalPath: targetPath)))
+            .partialFile(
+                PartialFileJournalEntry(
+                    id: journalId, partialPath: DiskPath(partialPath), finalPath: DiskPath(targetPath))))
     }
     defer {
         // Complete under its name, or cleared away: nothing is left to recover. A part that couldn't be cleared

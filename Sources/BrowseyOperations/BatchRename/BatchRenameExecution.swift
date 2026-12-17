@@ -216,7 +216,7 @@ public enum BatchRenameExecution {
         var stillWritten: [BatchRenameJournalEntry] = []
         func holdsHiddenItem(_ folder: String) -> Bool {
             stillWritten.contains { entry in
-                entry.items.contains { startsWith($0.temporaryPath, folder + "/") }
+                entry.items.contains { startsWith($0.temporaryPath.string, folder + "/") }  // path-border
             }
         }
         for allOfLevel in deepestFirst {
@@ -241,9 +241,10 @@ public enum BatchRenameExecution {
             var entry = BatchRenameJournalEntry(
                 id: randomHex(bytes: 8),
                 items: blockers.map {
+                    // path-border
                     .init(
-                        temporaryPath: $0.temporaryPath, originalPath: planned[$0.index].sourcePath,
-                        newPath: planned[$0.index].destinationPath)
+                        temporaryPath: DiskPath($0.temporaryPath), originalPath: DiskPath(planned[$0.index].sourcePath),
+                        newPath: DiskPath(planned[$0.index].destinationPath))
                 })
             if let journal, !blockers.isEmpty {
                 do {
@@ -319,15 +320,15 @@ public enum BatchRenameExecution {
             // Every item of this depth is settled. One that could go nowhere else is still under its hidden name (its
             // result says so): it stays written down, for the next start.
             if let journal, !blockers.isEmpty {
-                var stillHidden = Set<NameKeys.Exact>()
+                var stillHidden = Set<DiskPath>()
                 for index in level {
                     if let at = results[index]?.destinationPath, let waited = planned[index].temporaryPath,
                         sameText(at, waited)
                     {
-                        stillHidden.insert(NameKeys.Exact(at))
+                        stillHidden.insert(DiskPath(at))  // path-border
                     }
                 }
-                entry.items = entry.items.filter { stillHidden.contains(NameKeys.Exact($0.temporaryPath)) }
+                entry.items = entry.items.filter { stillHidden.contains($0.temporaryPath) }
                 if entry.items.isEmpty {
                     try? journal.remove(entry.id)
                 } else {
@@ -584,20 +585,24 @@ public enum BatchRenameExecution {
         // An entry written by a version that renamed search results across disks may hold items of other disks,
         // and still keeps only the one. The first item's folder decides for those too: on the disk written down, an
         // item not found is done with wherever it is.
+        // path-border
         let anotherDiskThere =
-            entry.items.first.map { folderIsOnAnotherDisk($0.temporaryPath, disk: entry.disk, diskId) } ?? false
+            entry.items.first.map { folderIsOnAnotherDisk($0.temporaryPath.string, disk: entry.disk, diskId) } ?? false
         for written in entry.items {
-            if !isTemporaryName(NodePath.basename(written.temporaryPath)) {
+            // path-border: the file system takes paths as text.
+            let (temporaryPath, originalPath, newPath) =
+                (written.temporaryPath.string, written.originalPath.string, written.newPath.string)
+            if !isTemporaryName(NodePath.basename(temporaryPath)) {
                 continue
             }
             let isFolder: Bool
             do {
-                isFolder = try fileSystem.lstat(written.temporaryPath).isDirectory
+                isFolder = try fileSystem.lstat(temporaryPath).isDirectory
             } catch {
                 // Gone: it took its name before the crash. Unreadable: its disk may be away.
-                let folderThere = (try? fileSystem.lstat(NodePath.dirname(written.temporaryPath)).isDirectory) ?? false
+                let folderThere = (try? fileSystem.lstat(NodePath.dirname(temporaryPath)).isDirectory) ?? false
                 let goneForGood = folderIsGoneForGood(
-                    { try fileSystem.lstat($0) }, written.temporaryPath, disk: entry.disk, diskId)
+                    { try fileSystem.lstat($0) }, temporaryPath, disk: entry.disk, diskId)
                 if errorCode(error) != .errno(ENOENT) || !((folderThere && !anotherDiskThere) || goneForGood) {
                     recovery.remaining.append(written)
                 }
@@ -605,7 +610,7 @@ public enum BatchRenameExecution {
             }
             // Its old name, its new one, then its old one numbered.
             var path: String?
-            var candidates = [written.originalPath, written.newPath].makeIterator()
+            var candidates = [originalPath, newPath].makeIterator()
             var number = 1
             while true {
                 let candidate: String
@@ -615,13 +620,13 @@ public enum BatchRenameExecution {
                     number += 1
                     if number > maxAddedNumber { break }
                     candidate = NodePath.join(
-                        NodePath.dirname(written.originalPath),
+                        NodePath.dirname(originalPath),
                         numberedName(
-                            NodePath.basename(written.originalPath), isFolder: isFolder, separator: " ", number: number
+                            NodePath.basename(originalPath), isFolder: isFolder, separator: " ", number: number
                         ))
                 }
                 do {
-                    try fileSystem.renameExclusive(written.temporaryPath, candidate)
+                    try fileSystem.renameExclusive(temporaryPath, candidate)
                     path = candidate
                     break
                 } catch {
@@ -631,7 +636,7 @@ public enum BatchRenameExecution {
                 }
             }
             if let path {
-                recovery.restored.append(.init(originalPath: written.originalPath, path: path))
+                recovery.restored.append(.init(originalPath: originalPath, path: path))
             } else {
                 recovery.remaining.append(written)
             }

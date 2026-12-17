@@ -127,8 +127,8 @@ struct PasteRuleAgainstDeletingTests {
             let outcomes = recoverInterruptedReplaces(
                 [
                     ReplaceJournalEntry(
-                        id: "1", stagingPath: staged, finalPath: destination + "/kept.txt",
-                        sourcePath: source + "/kept.txt", moved: false, staged: true)
+                        id: "1", stagingPath: DiskPath(staged), finalPath: DiskPath(destination + "/kept.txt"),
+                        sourcePath: DiskPath(source + "/kept.txt"), moved: false, staged: true)
                 ], NativeWriteFileSystem())
 
             #expect(outcomes.map(\.outcome) == [.finished(path: destination + "/kept.txt")])

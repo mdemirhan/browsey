@@ -40,7 +40,7 @@ struct LargeFileJournalTests {
         #expect(seen.first?.entries.count == 1)
         if case .partialFile(let entry)? = seen.first?.entries.first {
             #expect(entry.id.wholeMatch(of: /[0-9a-f]{16}/) != nil)
-            #expect(entry.partialPath == destination)
+            #expect(entry.partialPath == DiskPath(destination))
             #expect(entry.finalPath == "/target/movie.mov")
         } else {
             Issue.record("no partial_file entry")

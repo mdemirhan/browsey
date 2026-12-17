@@ -105,8 +105,8 @@ struct JournalFailureTests {
                 Issue.record("the hidden folder has no record: \(journal.entries)")
                 return
             }
-            #expect(entry.stagingPath == staging)
-            #expect(entry.finalPath == dst + "/F")
+            #expect(entry.stagingPath == DiskPath(staging))
+            #expect(entry.finalPath == DiskPath(dst + "/F"))
         }
     }
 

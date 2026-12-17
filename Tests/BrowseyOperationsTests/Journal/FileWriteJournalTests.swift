@@ -48,8 +48,9 @@ struct FileWriteJournalTests {
     private func entry(_ directory: TemporaryDirectory, _ id: String, staged: Bool = true) -> WriteJournalEntry {
         .replace(
             ReplaceJournalEntry(
-                id: id, stagingPath: directory.path + "/.\(id).txt.browsey-00000000",
-                finalPath: directory.path + "/\(id).txt", sourcePath: directory.path + "/source/\(id).txt",
+                id: id, stagingPath: DiskPath(directory.path + "/.\(id).txt.browsey-00000000"),
+                finalPath: DiskPath(directory.path + "/\(id).txt"),
+                sourcePath: DiskPath(directory.path + "/source/\(id).txt"),
                 moved: false, staged: staged))
     }
 
@@ -397,7 +398,7 @@ struct FileWriteJournalTests {
                 (entry.stagingPath, "/d/.\(name).browsey-0a1b2c3d"), (entry.finalPath, "/d/\(name)"),
                 (entry.sourcePath, "/s/\(name)"),
             ] {
-                #expect(Array(back.unicodeScalars) == Array(path.unicodeScalars))
+                #expect(Array(back.string.unicodeScalars) == Array(path.unicodeScalars))
             }
         }
     }

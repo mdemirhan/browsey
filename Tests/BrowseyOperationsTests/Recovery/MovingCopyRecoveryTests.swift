@@ -20,7 +20,8 @@ struct MovingCopyRecoveryTests {
 
         func entry(staged: Bool) -> ReplaceJournalEntry {
             ReplaceJournalEntry(
-                id: "move", stagingPath: hidden, finalPath: final, sourcePath: source, moved: false, staged: staged,
+                id: "move", stagingPath: DiskPath(hidden), finalPath: DiskPath(final), sourcePath: DiskPath(source),
+                moved: false, staged: staged,
                 movingCopy: true)
         }
 
@@ -181,8 +182,9 @@ struct MovingCopyRecoveryTests {
             try setup.journal.add(
                 .replace(
                     ReplaceJournalEntry(
-                        id: "file", stagingPath: setup.root + "/dst/.a.txt.browsey-00000000",
-                        finalPath: setup.root + "/dst/a.txt", sourcePath: setup.root + "/src/a.txt", moved: false,
+                        id: "file", stagingPath: DiskPath(setup.root + "/dst/.a.txt.browsey-00000000"),
+                        finalPath: DiskPath(setup.root + "/dst/a.txt"), sourcePath: DiskPath(setup.root + "/src/a.txt"),
+                        moved: false,
                         staged: true, movingCopy: true)))
 
             let report = setup.recover()
@@ -307,8 +309,8 @@ struct MovingCopyRecoveryTests {
             try Disk.write(setup.source + "/a.txt", "a")
             try Disk.write(setup.root + "/dst/F copy/a.txt", "a")
             var entry = setup.entry(staged: true)
-            entry.finalPath = setup.root + "/dst/F copy"
-            entry.stagingPath = setup.root + "/dst/.F copy.browsey-00000000"
+            entry.finalPath = DiskPath(setup.root + "/dst/F copy")
+            entry.stagingPath = DiskPath(setup.root + "/dst/.F copy.browsey-00000000")
             try setup.journal.add(.replace(entry))
 
             let report = setup.recover()

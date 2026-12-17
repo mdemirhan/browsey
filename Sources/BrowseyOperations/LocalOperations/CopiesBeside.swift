@@ -69,8 +69,11 @@ extension LocalOperations {
             journal != nil && ((try? fileSystem.lstat(source))?.size ?? 0) >= journaledFileBytes
             ? randomHex(bytes: 8) : nil
         if let journal, let journalId {
+            // path-border
             try journal.add(
-                .partialFile(PartialFileJournalEntry(id: journalId, partialPath: hidden, finalPath: destination)))
+                .partialFile(
+                    PartialFileJournalEntry(
+                        id: journalId, partialPath: DiskPath(hidden), finalPath: DiskPath(destination))))
         }
         defer {
             // Under its name, or cleared away: nothing is left to recover. One that couldn't be cleared away (its

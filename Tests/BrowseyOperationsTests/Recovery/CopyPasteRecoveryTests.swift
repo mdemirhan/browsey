@@ -137,7 +137,8 @@ struct ReplaceRecoveryAtStartTests {
 
 struct PartialFileRemovalTests {
     private static let part = "/target/.movie.mov.browsey-0000abcd"
-    private static let entry = PartialFileJournalEntry(id: "p", partialPath: part, finalPath: "/target/movie.mov")
+    private static let entry = PartialFileJournalEntry(
+        id: "p", partialPath: DiskPath(part), finalPath: "/target/movie.mov")
 
     @Test func leavesAPartForLaterWhenItsDiskDoesntAnswerOrAnotherWriteRuns() {
         let fileSystem = MockWriteServiceFileSystem([(Self.part, .file(size: 9))])

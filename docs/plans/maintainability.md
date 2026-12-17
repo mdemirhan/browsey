@@ -512,7 +512,7 @@ The 9 loose matches and the 6 Character-based helpers are unchanged.
   `ExplorerTabs.parentDirectoryPath` also keeps taking "" and a path with no leading slash from the top of the disk ("" goes up to "/"), as the toolbar's Up and `pathAndAncestors` rely on it.
   A path with a doubled slash, which no listing gives, now has `NodePath`'s parent in `InfoPanelModel`, `ApplicationPaths` and `ExplorerTabs` (`"/a//b"` is in `"/a/"`, `"//a"` in `"//"`), where they took the doubled slash out.
 
-6.B **The journal's entries become `DiskPath`** (`WriteJournal.swift:12–85`: `ReplaceJournalEntry`, `PartialFileJournalEntry`, `BatchRenameJournalEntry.Item`, `WriteJournalEntry.hiddenPath`; about 120 uses in StagedPlacement, BatchRenameExecution, WriteRecovery, CopyPasteRecovery, ExecutionFiles and ExecutionMoves).
+6.B **The journal's entries become `DiskPath`** (done on 2026-12-17; `WriteJournal.swift:12–85`: `ReplaceJournalEntry`, `PartialFileJournalEntry`, `BatchRenameJournalEntry.Item`, `WriteJournalEntry.hiddenPath`; about 120 uses in StagedPlacement, BatchRenameExecution, WriteRecovery, CopyPasteRecovery, ExecutionFiles and ExecutionMoves).
 - The file on disk doesn't change: `JournalJSON` writes `.string` and reading wraps it.
 - **The guard this step needs first:** `JournalJSON.value(_:)` (`FileWriteJournal.swift:270–278`) takes `Any` and writes `"null"` for a type it doesn't know.
   A `DiskPath` field passed without `.string` would compile with no warning and write `null` for that path, and recovery would then lose it.

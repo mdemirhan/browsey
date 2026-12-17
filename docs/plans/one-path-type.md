@@ -1,6 +1,7 @@
 # Plan: every path is a `DiskPath`
 
-**Status:** the type is in place and widely used (`DiskPath` is in 196 source files; "What is already in place" below); the planned steps, converting the remaining `String` paths and deleting the bridges, are started by Phase 6 of [maintainability.md](maintainability.md), in the write engine: step 1 has `DiskPath`'s parts by bytes, `ext`, `isRoot`, the scalars in `debugDescription`, and the six name helpers that split by `Character` moved onto it.
+**Status:** the type is in place and widely used (`DiskPath` is in 196 source files; "What is already in place" below); the planned steps, converting the remaining `String` paths and deleting the bridges, are started by Phase 6 of [maintainability.md](maintainability.md), in the write engine: step 1 has `DiskPath`'s parts by bytes, `ext`, `isRoot`, the scalars in `debugDescription`, and the six name helpers that split by `Character` moved onto it;
+step 2 has the journal's entries as `DiskPath`, written from a closed set of JSON values (`JournalJSON.Value`), with `// path-border` where the rest of the engine still takes text.
 Written on 2026-11-21 for whoever carries it out, person or agent.
 It builds on the work described under "What is already in place";
 read that part against the code before starting, since the code is what is true.

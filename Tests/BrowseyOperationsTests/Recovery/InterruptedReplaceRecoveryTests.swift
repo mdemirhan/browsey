@@ -23,42 +23,42 @@ struct RecoveringInterruptedReplacesTests {
         moved: Bool = false, staged: Bool = false
     ) -> ReplaceJournalEntry {
         ReplaceJournalEntry(
-            id: id, stagingPath: stagingPath ?? root + "/dst/.report.txt.browsey-00001234",
-            finalPath: finalPath ?? root + "/dst/report.txt", sourcePath: root + "/src/report.txt", moved: moved,
-            staged: staged)
+            id: id, stagingPath: DiskPath(stagingPath ?? root + "/dst/.report.txt.browsey-00001234"),
+            finalPath: DiskPath(finalPath ?? root + "/dst/report.txt"), sourcePath: DiskPath(root + "/src/report.txt"),
+            moved: moved, staged: staged)
     }
 
     @Test func finishesAMoveWhoseOldItemAlreadyWentToTheTrash() throws {
         try withPlaces { root in
             let interrupted = entry(root, moved: true, staged: true)
-            try Disk.write(interrupted.stagingPath, "moved")
+            try Disk.write(interrupted.stagingPath.string, "moved")
 
             let outcomes = recoverInterruptedReplaces([interrupted], NativeWriteFileSystem())
 
-            #expect(outcomes.map(\.outcome) == [.finished(path: interrupted.finalPath)])
-            #expect(Disk.read(interrupted.finalPath) == "moved")
-            #expect(!Disk.exists(interrupted.stagingPath))
+            #expect(outcomes.map(\.outcome) == [.finished(path: interrupted.finalPath.string)])
+            #expect(Disk.read(interrupted.finalPath.string) == "moved")
+            #expect(!Disk.exists(interrupted.stagingPath.string))
         }
     }
 
     @Test func touchesNothingWhileAnotherOperationWritesAndSaysTheEntryIsPutOff() throws {
         try withPlaces { root in
             let interrupted = entry(root, moved: true, staged: true)
-            try Disk.write(interrupted.stagingPath, "moved")
+            try Disk.write(interrupted.stagingPath.string, "moved")
 
             let outcomes = recoverInterruptedReplaces(
                 [interrupted], NativeWriteFileSystem(), RecoveryOptions(runWriteAlone: { _, _ in false }))
 
             #expect(outcomes == [ReplaceRecovery(entry: interrupted, outcome: .deferred)])
-            #expect(Disk.read(interrupted.stagingPath) == "moved")
-            #expect(!Disk.exists(interrupted.finalPath))
+            #expect(Disk.read(interrupted.stagingPath.string) == "moved")
+            #expect(!Disk.exists(interrupted.finalPath.string))
         }
     }
 
     @Test func makesItsChangesInsideRunWriteAloneWhenItIsGiven() throws {
         try withPlaces { root in
             let interrupted = entry(root, moved: true, staged: true)
-            try Disk.write(interrupted.stagingPath, "moved")
+            try Disk.write(interrupted.stagingPath.string, "moved")
             let inside = Locked(false)
             let stagingGoneInside = Locked(false)
 
@@ -67,39 +67,39 @@ struct RecoveringInterruptedReplacesTests {
                 RecoveryOptions(runWriteAlone: { _, write in
                     inside.mutate { $0 = true }
                     write()
-                    let gone = !Disk.exists(interrupted.stagingPath)
+                    let gone = !Disk.exists(interrupted.stagingPath.string)
                     stagingGoneInside.mutate { $0 = gone }
                     inside.mutate { $0 = false }
                     return true
                 }))
 
-            #expect(outcomes.map(\.outcome) == [.finished(path: interrupted.finalPath)])
+            #expect(outcomes.map(\.outcome) == [.finished(path: interrupted.finalPath.string)])
             #expect(stagingGoneInside.value)
             #expect(!inside.value)
-            #expect(Disk.read(interrupted.finalPath) == "moved")
+            #expect(Disk.read(interrupted.finalPath.string) == "moved")
         }
     }
 
     @Test func putsAMovedItemBackWhenTheOldItemWasNeverRemoved() throws {
         try withPlaces { root in
             let interrupted = entry(root, moved: true, staged: true)
-            try Disk.write(interrupted.stagingPath, "moved")
-            try Disk.write(interrupted.finalPath, "old")
+            try Disk.write(interrupted.stagingPath.string, "moved")
+            try Disk.write(interrupted.finalPath.string, "old")
 
             let outcomes = recoverInterruptedReplaces([interrupted], NativeWriteFileSystem())
 
-            #expect(outcomes.map(\.outcome) == [.restored(path: interrupted.sourcePath)])
-            #expect(Disk.read(interrupted.sourcePath) == "moved")
-            #expect(Disk.read(interrupted.finalPath) == "old")
+            #expect(outcomes.map(\.outcome) == [.restored(path: interrupted.sourcePath.string)])
+            #expect(Disk.read(interrupted.sourcePath.string) == "moved")
+            #expect(Disk.read(interrupted.finalPath.string) == "old")
         }
     }
 
     @Test func givesAMovedItemAVisibleNameWhenBothOfItsPlacesAreTaken() throws {
         try withPlaces { root in
             let interrupted = entry(root, moved: true, staged: true)
-            try Disk.write(interrupted.stagingPath, "moved")
-            try Disk.write(interrupted.finalPath, "old")
-            try Disk.write(interrupted.sourcePath, "someone else's")
+            try Disk.write(interrupted.stagingPath.string, "moved")
+            try Disk.write(interrupted.finalPath.string, "old")
+            try Disk.write(interrupted.sourcePath.string, "someone else's")
 
             let outcomes = recoverInterruptedReplaces([interrupted], NativeWriteFileSystem())
 
@@ -113,28 +113,28 @@ struct RecoveringInterruptedReplacesTests {
     @Test func givesAMovedItemAVisibleNameWhenItsOldFolderIsGone() throws {
         try withPlaces { root in
             let interrupted = entry(root, moved: true, staged: true)
-            try Disk.write(interrupted.stagingPath, "moved")
-            try Disk.write(interrupted.finalPath, "old")
+            try Disk.write(interrupted.stagingPath.string, "moved")
+            try Disk.write(interrupted.finalPath.string, "old")
             try FileManager.default.removeItem(atPath: root + "/src")
 
             let outcomes = recoverInterruptedReplaces([interrupted], NativeWriteFileSystem())
 
             #expect(outcomes.map(\.outcome) == [.keptVisible(path: root + "/dst/report copy.txt")])
             #expect(Disk.read(root + "/dst/report copy.txt") == "moved")
-            #expect(Disk.read(interrupted.finalPath) == "old")
+            #expect(Disk.read(interrupted.finalPath.string) == "old")
         }
     }
 
     @Test func finishesACompleteCopyWhoseOldItemAlreadyWentToTheTrash() throws {
         try withPlaces { root in
             let interrupted = entry(root, staged: true)
-            try Disk.write(interrupted.stagingPath, "copy")
-            try Disk.write(interrupted.sourcePath, "copy")
+            try Disk.write(interrupted.stagingPath.string, "copy")
+            try Disk.write(interrupted.sourcePath.string, "copy")
 
             let outcomes = recoverInterruptedReplaces([interrupted], NativeWriteFileSystem())
 
-            #expect(outcomes.map(\.outcome) == [.finished(path: interrupted.finalPath)])
-            #expect(Disk.read(interrupted.finalPath) == "copy")
+            #expect(outcomes.map(\.outcome) == [.finished(path: interrupted.finalPath.string)])
+            #expect(Disk.read(interrupted.finalPath.string) == "copy")
         }
     }
 
@@ -142,9 +142,9 @@ struct RecoveringInterruptedReplacesTests {
         try withPlaces { root in
             let interrupted = entry(
                 root, stagingPath: root + "/dst/.module.browsey-00001234", finalPath: root + "/dst/module")
-            try Disk.makeDirectories(interrupted.stagingPath + "/inner")
-            Disk.chmod(interrupted.stagingPath + "/inner", 0o555)
-            try Disk.makeDirectories(interrupted.finalPath)
+            try Disk.makeDirectories(interrupted.stagingPath.string + "/inner")
+            Disk.chmod(interrupted.stagingPath.string + "/inner", 0o555)
+            try Disk.makeDirectories(interrupted.finalPath.string)
 
             let outcomes = recoverInterruptedReplaces([interrupted], NativeWriteFileSystem())
 
@@ -156,12 +156,12 @@ struct RecoveringInterruptedReplacesTests {
     @Test func removesAnUnfinishedCopyEvenWhenTheOldItemIsGone() throws {
         try withPlaces { root in
             let interrupted = entry(root, staged: false)
-            try Disk.write(interrupted.stagingPath, "partial")
+            try Disk.write(interrupted.stagingPath.string, "partial")
 
             let outcomes = recoverInterruptedReplaces([interrupted], NativeWriteFileSystem())
 
             #expect(outcomes.map(\.outcome) == [.removedCopy])
-            #expect(!Disk.exists(interrupted.finalPath))
+            #expect(!Disk.exists(interrupted.finalPath.string))
         }
     }
 
@@ -179,7 +179,7 @@ struct RecoveringInterruptedReplacesTests {
     @Test func reportsAnEntryItCouldntRecoverAndGoesOnWithTheRest() throws {
         try withPlaces { root in
             let stuck = entry(root, id: "stuck", moved: true, staged: true)
-            try Disk.write(stuck.stagingPath, "moved")
+            try Disk.write(stuck.stagingPath.string, "moved")
             let fine = entry(
                 root, id: "fine", stagingPath: root + "/dst/.other.txt.browsey-00001234",
                 finalPath: root + "/dst/other.txt")

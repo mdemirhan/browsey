@@ -93,17 +93,19 @@ struct FolderGoneRecoveryTests {
             try journal.add(
                 .replace(
                     .init(
-                        id: "moved", stagingPath: hidden, finalPath: gone + "/a.txt",
-                        sourcePath: root.path + "/src/a.txt", moved: true, staged: true, disk: disk)))
+                        id: "moved", stagingPath: DiskPath(hidden), finalPath: DiskPath(gone + "/a.txt"),
+                        sourcePath: DiskPath(root.path + "/src/a.txt"), moved: true, staged: true, disk: disk)))
             try journal.add(
                 .replace(
                     .init(
-                        id: "copied", stagingPath: gone + "/.b.txt.browsey-0123abcd", finalPath: gone + "/b.txt",
-                        sourcePath: root.path + "/src/b.txt", moved: false, staged: false, disk: disk)))
+                        id: "copied", stagingPath: DiskPath(gone + "/.b.txt.browsey-0123abcd"),
+                        finalPath: DiskPath(gone + "/b.txt"),
+                        sourcePath: DiskPath(root.path + "/src/b.txt"), moved: false, staged: false, disk: disk)))
             try journal.add(
                 .partialFile(
                     .init(
-                        id: "part", partialPath: gone + "/.c.bin.browsey-0123abcd", finalPath: gone + "/c.bin",
+                        id: "part", partialPath: DiskPath(gone + "/.c.bin.browsey-0123abcd"),
+                        finalPath: DiskPath(gone + "/c.bin"),
                         disk: disk)))
             try journal.add(
                 .batchRename(
@@ -111,15 +113,17 @@ struct FolderGoneRecoveryTests {
                         id: "batch",
                         items: [
                             .init(
-                                temporaryPath: gone + "/.browsey-rename-0123456789ab", originalPath: gone + "/1",
-                                newPath: gone + "/2")
+                                temporaryPath: DiskPath(gone + "/.browsey-rename-0123456789ab"),
+                                originalPath: DiskPath(gone + "/1"),
+                                newPath: DiskPath(gone + "/2"))
                         ], disk: disk)))
             // The same, written before the disk was kept: it may be a disk that is away, and stays.
             try journal.add(
                 .replace(
                     .init(
-                        id: "old", stagingPath: gone + "/.d.txt.browsey-0123abcd", finalPath: gone + "/d.txt",
-                        sourcePath: root.path + "/src/d.txt", moved: true, staged: true)))
+                        id: "old", stagingPath: DiskPath(gone + "/.d.txt.browsey-0123abcd"),
+                        finalPath: DiskPath(gone + "/d.txt"),
+                        sourcePath: DiskPath(root.path + "/src/d.txt"), moved: true, staged: true)))
 
             let report = recoverWrites(journal, NativeWriteFileSystem(), logger: RecordingLogger().logger)
 

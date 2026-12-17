@@ -72,8 +72,8 @@ struct PartialFileTests {
     private func expectNothingLeft(_ fileSystem: MockWriteServiceFileSystem, _ run: Run) {
         #expect(run.recorded.count == 1)
         if case .partialFile(let entry)? = run.recorded.first {
-            #expect(entry.partialPath.wholeMatch(of: /\/target\/\.movie\.mov\.browsey-[0-9a-f]{8}/) != nil)
-            #expect(entry.finalPath == Self.final)
+            #expect(entry.partialPath.string.wholeMatch(of: /\/target\/\.movie\.mov\.browsey-[0-9a-f]{8}/) != nil)
+            #expect(entry.finalPath == DiskPath(Self.final))
         } else {
             Issue.record("no partial_file entry: \(run.recorded)")
         }
@@ -167,7 +167,7 @@ struct PartialFileTests {
         #expect(fileSystem.readNode(Self.source)?.size == journaledFileBytes)
         #expect(run.live.count == 1)
         if case .partialFile(let entry)? = run.live.first {
-            #expect(fileSystem.exists(entry.partialPath))
+            #expect(fileSystem.exists(entry.partialPath.string))
         } else {
             Issue.record("no partial_file entry: \(run.live)")
         }

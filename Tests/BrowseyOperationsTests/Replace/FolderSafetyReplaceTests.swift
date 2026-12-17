@@ -136,7 +136,7 @@ struct FolderSafetyReplaceTests {
 
             #expect(result.status == .completed)
             #expect(journal.history.map { [$0.moved, $0.staged] } == [[false, false], [false, true]])
-            #expect(journal.history.first?.finalPath == root + "/dst/a.txt")
+            #expect(journal.history.first?.finalPath == DiskPath(root + "/dst/a.txt"))
             #expect(journal.live.isEmpty)
         }
     }
@@ -189,7 +189,7 @@ struct FolderSafetyReplaceTests {
                 return
             }
             #expect(entry.moved && entry.staged)
-            #expect(entry.sourcePath == root + "/src/a.txt")
+            #expect(entry.sourcePath == DiskPath(root + "/src/a.txt"))
             #expect(copying.flushes == [false, false, false])
         }
     }

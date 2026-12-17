@@ -93,8 +93,9 @@ struct WriteRecoveryTests {
         moved: Bool = false, staged: Bool = true, movingCopy: Bool = false
     ) -> ReplaceJournalEntry {
         ReplaceJournalEntry(
-            id: id, stagingPath: stagingPath ?? root + "/.\(id).txt.browsey-00000000",
-            finalPath: finalPath ?? root + "/\(id).txt", sourcePath: sourcePath ?? root + "/source/\(id).txt",
+            id: id, stagingPath: DiskPath(stagingPath ?? root + "/.\(id).txt.browsey-00000000"),
+            finalPath: DiskPath(finalPath ?? root + "/\(id).txt"),
+            sourcePath: DiskPath(sourcePath ?? root + "/source/\(id).txt"),
             moved: moved, staged: staged, movingCopy: movingCopy)
     }
 
@@ -250,7 +251,7 @@ struct WriteRecoveryTests {
 
             #expect(Disk.read(waiting.finalPath) == "moved contents")
             #expect(caches.listingClears == 1)
-            #expect(caches.sizesForgotten == [[waiting.stagingPath, waiting.finalPath]])
+            #expect(caches.sizesForgotten == [[waiting.stagingPath.string, waiting.finalPath.string]])
         }
     }
 
@@ -325,8 +326,8 @@ struct WriteRecoveryTests {
     @Test func anUnfinishedCopyIsLeftAtStartAndRemovedByTheRetryAlone() throws {
         try withJournal { root, journal in
             let copy = createEntry(root, "copy", stagingPath: root + "/.copy.browsey-0000000a", staged: false)
-            try Disk.write(copy.stagingPath + "/inner/a.txt", "part")
-            try Disk.write(copy.stagingPath + "/b.txt", "part")
+            try Disk.write(copy.stagingPath.string + "/inner/a.txt", "part")
+            try Disk.write(copy.stagingPath.string + "/b.txt", "part")
             let moved = createEntry(root, "moved", moved: true)
             try Disk.write(moved.stagingPath, "moved contents")
             try journal.add(.replace(copy))
@@ -339,10 +340,10 @@ struct WriteRecoveryTests {
                 answerWithinMs: recoveryAnswerWithinMs, leaveCopiesForLater: true)
 
             #expect(report.notices.isEmpty)
-            #expect(Disk.read(copy.stagingPath + "/inner/a.txt") == "part")
+            #expect(Disk.read(copy.stagingPath.string + "/inner/a.txt") == "part")
             #expect(Disk.read(moved.finalPath) == "moved contents")
             #expect(journal.entries() == [.replace(copy)])
-            #expect(caches.sizesForgotten == [[moved.stagingPath, moved.finalPath]])
+            #expect(caches.sizesForgotten == [[moved.stagingPath.string, moved.finalPath.string]])
 
             let removedWhile = Locked<(holdingSlot: Bool, onMain: Bool)?>(nil)
             let holding = Locked(false)
@@ -396,7 +397,7 @@ struct WriteRecoveryTests {
             var notWhole = copy
             notWhole.staged = false
             #expect(journal.entries() == [.replace(notWhole)])
-            try FileManager.default.removeItem(atPath: copy.finalPath)
+            try FileManager.default.removeItem(atPath: copy.finalPath.string)
 
             // The next start, read from the file.
             let reopened = FileWriteJournal.open(root + "/replace-journal.json")
@@ -597,8 +598,9 @@ struct WriteRecoveryTests {
                 id: "rename",
                 items: [
                     .init(
-                        temporaryPath: folder + "/.browsey-rename-aaaaaaaaaaaa", originalPath: folder + "/a.jpg",
-                        newPath: folder + "/b.jpg")
+                        temporaryPath: DiskPath(folder + "/.browsey-rename-aaaaaaaaaaaa"),
+                        originalPath: DiskPath(folder + "/a.jpg"),
+                        newPath: DiskPath(folder + "/b.jpg"))
                 ])
             try journal.add(.batchRename(entry))
             let log = RecordingLogger()
@@ -635,7 +637,7 @@ struct WriteRecoveryTests {
             try journal.add(.replace(entry))
             let fileSystem = TestFileSystem()
             fileSystem.lstatImpl = { path in
-                if path == entry.finalPath { throw codedError(.errno(EIO), "EIO: i/o error") }
+                if path == entry.finalPath.string { throw codedError(.errno(EIO), "EIO: i/o error") }
                 return try NativeWriteFileSystem().lstat(path)
             }
 
@@ -718,7 +720,7 @@ struct WriteRecoveryTests {
     @Test func aRemovalRefusedTheSlotLeavesTheCopyAndItsMarkedEntry() throws {
         try withJournal { root, journal in
             let copy = createEntry(root, "copy", staged: true)
-            try Disk.write(copy.stagingPath + "/inner/a.txt", "new contents")
+            try Disk.write(copy.stagingPath.string + "/inner/a.txt", "new contents")
             try Disk.write(copy.finalPath, "old contents")
             try journal.add(.replace(copy))
             let log = RecordingLogger()
@@ -730,7 +732,7 @@ struct WriteRecoveryTests {
 
             #expect(report == RecoveryReport())
             #expect(gaveWay.value == [false, true])
-            #expect(Disk.read(copy.stagingPath + "/inner/a.txt") == "new contents")
+            #expect(Disk.read(copy.stagingPath.string + "/inner/a.txt") == "new contents")
             var notWhole = copy
             notWhole.staged = false
             #expect(journal.entries() == [.replace(notWhole)])
@@ -743,7 +745,7 @@ struct WriteRecoveryTests {
     @Test func aRetryStoppedWhileItDecidesRemovesNothing() throws {
         try withJournal { root, journal in
             let copy = createEntry(root, "copy", staged: true)
-            try Disk.write(copy.stagingPath + "/inner/a.txt", "new contents")
+            try Disk.write(copy.stagingPath.string + "/inner/a.txt", "new contents")
             try Disk.write(copy.finalPath, "old contents")
             try journal.add(.replace(copy))
             let stop = StopSignal()
@@ -760,7 +762,7 @@ struct WriteRecoveryTests {
 
             #expect(report == RecoveryReport())
             #expect(writes.value == 1)
-            #expect(Disk.read(copy.stagingPath + "/inner/a.txt") == "new contents")
+            #expect(Disk.read(copy.stagingPath.string + "/inner/a.txt") == "new contents")
             #expect(journal.entries() == [.replace(copy)])
         }
     }
@@ -770,7 +772,7 @@ struct WriteRecoveryTests {
     @Test func aCopyGoneBeforeItsRemovalLeavesTheEntryForTheNextTry() throws {
         try withJournal { root, journal in
             let copy = createEntry(root, "copy", staged: false)
-            try Disk.write(copy.stagingPath + "/inner/a.txt", "part")
+            try Disk.write(copy.stagingPath.string + "/inner/a.txt", "part")
             try journal.add(.replace(copy))
             let log = RecordingLogger()
             let writes = Locked(0)
@@ -779,7 +781,7 @@ struct WriteRecoveryTests {
                 journal, NativeWriteFileSystem(), logger: log.logger, retry: true,
                 runWriteAlone: { _, write in
                     writes.mutate { $0 += 1 }
-                    if writes.value == 2 { try? FileManager.default.removeItem(atPath: copy.stagingPath) }
+                    if writes.value == 2 { try? FileManager.default.removeItem(atPath: copy.stagingPath.string) }
                     write()
                     return true
                 })
@@ -798,13 +800,13 @@ struct WriteRecoveryTests {
     @Test func aRemovalThatFailsPartWayLeavesItsEntryMarkedAsNotWhole() throws {
         try withJournal { root, journal in
             let copy = createEntry(root, "copy", staged: true)
-            try Disk.write(copy.stagingPath + "/inner/a.txt", "new contents")
+            try Disk.write(copy.stagingPath.string + "/inner/a.txt", "new contents")
             try Disk.write(copy.finalPath, "old contents")
             try journal.add(.replace(copy))
             let log = RecordingLogger()
             let fileSystem = TestFileSystem()
             fileSystem.rmStoppingImpl = { _, _ in
-                try FileManager.default.removeItem(atPath: copy.stagingPath + "/inner/a.txt")
+                try FileManager.default.removeItem(atPath: copy.stagingPath.string + "/inner/a.txt")
                 throw codedError(.errno(EIO), "EIO: i/o error")
             }
 
@@ -815,7 +817,7 @@ struct WriteRecoveryTests {
             notWhole.staged = false
             #expect(journal.entries() == [.replace(notWhole)])
             #expect(log.errors.map(\.message) == ["[browsey] couldn't recover an interrupted replace"])
-            try FileManager.default.removeItem(atPath: copy.finalPath)
+            try FileManager.default.removeItem(atPath: copy.finalPath.string)
 
             let retried = recoverWrites(journal, NativeWriteFileSystem(), logger: log.logger, retry: true)
 
@@ -838,7 +840,9 @@ struct WriteRecoveryTests {
                 ("partial", partial), ("not-ours", notOurs), ("gone", root + "/.gone.mov.browsey-11111111"),
             ] {
                 try journal.add(
-                    .partialFile(PartialFileJournalEntry(id: id, partialPath: partialPath, finalPath: root + "/" + id)))
+                    .partialFile(
+                        PartialFileJournalEntry(
+                            id: id, partialPath: DiskPath(partialPath), finalPath: DiskPath(root + "/" + id))))
             }
             let log = RecordingLogger()
 
@@ -848,7 +852,8 @@ struct WriteRecoveryTests {
             #expect(journal.entries().isEmpty)
             // Kept for a later try when its disk can't be read.
             let unreachable = root + "/gone-disk/.big.browsey-22222222"
-            try journal.add(.partialFile(PartialFileJournalEntry(id: "away", partialPath: unreachable, finalPath: "x")))
+            try journal.add(
+                .partialFile(PartialFileJournalEntry(id: "away", partialPath: DiskPath(unreachable), finalPath: "x")))
             _ = recoverWrites(journal, NativeWriteFileSystem(), logger: log.logger)
             #expect(ids(journal) == ["away"])
             #expect(
@@ -865,7 +870,8 @@ struct WriteRecoveryTests {
             let partial = root + "/.movie.mov.browsey-0a1b2c3d"
             try Disk.write(partial, "all of it")
             Disk.lock(partial)
-            try journal.add(.partialFile(PartialFileJournalEntry(id: "p", partialPath: partial, finalPath: "x")))
+            try journal.add(
+                .partialFile(PartialFileJournalEntry(id: "p", partialPath: DiskPath(partial), finalPath: "x")))
 
             _ = recoverWrites(journal, NativeWriteFileSystem(), logger: RecordingLogger().logger)
 

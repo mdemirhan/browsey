@@ -78,20 +78,22 @@ struct OtherDiskRecoveryTests {
             try journal.add(
                 .replace(
                     .init(
-                        id: "moved", stagingPath: folder + "/.a.txt.browsey-0123abcd", finalPath: folder + "/a.txt",
-                        sourcePath: folder + "/src/a.txt", moved: true, staged: true)))
+                        id: "moved", stagingPath: DiskPath(folder + "/.a.txt.browsey-0123abcd"),
+                        finalPath: DiskPath(folder + "/a.txt"),
+                        sourcePath: DiskPath(folder + "/src/a.txt"), moved: true, staged: true)))
             try journal.add(
                 .partialFile(
                     .init(
-                        id: "part", partialPath: folder + "/.c.bin.browsey-0123abcd", finalPath: folder + "/c.bin")))
+                        id: "part", partialPath: DiskPath(folder + "/.c.bin.browsey-0123abcd"),
+                        finalPath: DiskPath(folder + "/c.bin"))))
             try journal.add(
                 .batchRename(
                     .init(
                         id: "batch",
                         items: [
                             .init(
-                                temporaryPath: folder + "/.browsey-rename-0123456789ab",
-                                originalPath: folder + "/1", newPath: folder + "/2")
+                                temporaryPath: DiskPath(folder + "/.browsey-rename-0123456789ab"),
+                                originalPath: DiskPath(folder + "/1"), newPath: DiskPath(folder + "/2"))
                         ])))
 
             let atStart = recoverWrites(journal, NativeWriteFileSystem(), logger: RecordingLogger().logger)
