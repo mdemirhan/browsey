@@ -73,6 +73,12 @@ final class BrowserPane {
     typealias NavigationOutcome = MainWindowController.NavigationOutcome
     typealias FolderChangeHold = FolderChangeGate.Hold
 
+    private static var nextPaneID: UInt64 = 0
+    /// Monotonic identity for this pane instance, avoiding address-reuse collisions in caches.
+    let paneID: UInt64 = {
+        nextPaneID &+= 1
+        return nextPaneID
+    }()
     /// The tab it is a pane of; set as the tab is made.
     weak var tab: MainWindowController!
     /// Where the tab's folder tree started while this pane was last the active one: it starts there again when the

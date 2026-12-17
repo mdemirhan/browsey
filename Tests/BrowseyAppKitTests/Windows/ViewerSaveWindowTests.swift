@@ -316,9 +316,10 @@ extension ExplorerWindowlessTests {
             type("2", in: again)
             again.save()
             #expect(await waitUntil { held.started == 2 })
+            let loadsBefore = again.loadNumber
             pane.content.select(paths: [b])
             await drainMainQueue()
-            #expect(again.path == a && tab.frontAlert == nil)
+            #expect(again.path == a && again.loadNumber == loadsBefore && tab.frontAlert == nil)
             held.releaseNext()
             #expect(await waitUntil { again.path == b && again.isText })
             #expect(tab.frontAlert == nil)

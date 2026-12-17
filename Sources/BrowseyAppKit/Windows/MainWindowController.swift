@@ -2032,11 +2032,11 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     /// items, listing and known alias targets stay the same.
     private var cachedCommandEntries:
         (
-            paneID: ObjectIdentifier, itemsVersion: UInt64, listedVersion: UInt64, aliasVersion: UInt64,
+            paneID: UInt64, itemsVersion: UInt64, listedVersion: UInt64, aliasVersion: UInt64,
             entries: [CommandEntry]
         )?
     private var commandEntries: [CommandEntry] {
-        let paneID = ObjectIdentifier(activePane)
+        let paneID = activePane.paneID
         let itemsVersion = content.selectionItemsVersion
         let listedVersion = content.listedVersion
         let aliasVersion = AliasOriginals.shared.version
@@ -2218,7 +2218,11 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     /// In-flight Trash emptiness checks, for deterministic tests.
     private(set) var trashReadsInFlight = 0
     /// In-flight All Metadata popover reads, for deterministic tests.
-    var metadataReadsInFlight = 0
+    private(set) var metadataReadsInFlight = 0
+
+    func adjustMetadataReadsInFlight(_ delta: Int) {
+        metadataReadsInFlight += delta
+    }
 
     func refreshTrashState() {
         let read = trashIsEmptyReader

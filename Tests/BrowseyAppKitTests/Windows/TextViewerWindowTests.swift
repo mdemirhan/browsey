@@ -1314,6 +1314,8 @@ extension ExplorerWindowlessTests {
             select(notes, in: tab)
             tab.perform(.viewFile)
             let viewer = try #require(pane.viewer)
+            let timers = ManualTimers()
+            viewer.setTimers(timers, now: { timers.now })
             #expect(await waitUntil { viewer.previewText.string.contains("The lighthouse.") }, "\(shown(viewer))")
             // The next Previews are made only when let go, one at a time, in the order they were asked for.
             let gates = PreviewGates()
@@ -1330,7 +1332,7 @@ extension ExplorerWindowlessTests {
             viewer.textView.insertText("First edit. ", replacementRange: NSRange(location: 9, length: 0))
             viewer.setEditing(false)
             #expect(await waitUntil { gates.asked.count == 1 })
-            await drainMainQueue()
+            await timers.advanceAndDrain(MainWindowController.viewerOpeningLimit + .milliseconds(150))
             #expect(
                 viewer.previewText.string.contains("The lighthouse.") && !viewer.previewText.string.contains("First"))
 

@@ -435,13 +435,13 @@ extension MainWindowController {
         guard let host = anchor.window?.contentView else { return }
         let rect = anchor.convert(anchor.bounds, to: host)
         let sidecars = content.listedSidecars(of: DiskPath(path))
-        metadataReadsInFlight += 1
+        adjustMetadataReadsInFlight(1)
         Task { @MainActor [weak self] in
             let metadata = await BlockingWork.run(qos: .userInitiated) {
                 ImageMetadataReader.read(path, sidecars: sidecars)
             }
             guard let self else { return }
-            self.metadataReadsInFlight -= 1
+            self.adjustMetadataReadsInFlight(-1)
             guard self.infoController?.metadataPath.map({ samePath($0, path) }) == true else { return }
             let popover = ImageMetadataPopover(path: path, metadata: metadata) { [weak self] text, what in
                 _ = self?.infoController?.actions.copy(text, what: what)

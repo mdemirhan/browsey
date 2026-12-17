@@ -232,7 +232,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     /// Whether any background metadata, tag, filter-date, or search-value read is currently in flight.
     var hasPendingBackgroundReads: Bool {
         !viewportMetadataFlights.isEmpty || !viewportTagFlights.isEmpty || filterDateReadTask != nil
-            || searchValues.isReading
+            || searchValues.isReading || isReadingDetails || metadataFlushQueued
     }
     private(set) var entries: [DirectoryEntry] = []
     /// Whether the listing holds a picture, which offers the bar's Rating menu: worked out once a listing, when the bar
@@ -368,7 +368,13 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     /// the time and size its entry had then: the pairings, made again by a folder read, a search's results or their
     /// end, are narrowed by it at once, and only a sidecar not read yet, or changed since, is read again.
     private var sidecarsNamed: [DiskPath: (modified: Int64?, size: Int64?, ext: String?)] = [:]
-    private(set) var selection = ContentSelection.empty
+    private(set) var selection = ContentSelection.empty {
+        didSet {
+            if !ContentSelection.samePaths(oldValue.paths, selection.paths) {
+                selectionItemsVersion &+= 1
+            }
+        }
+    }
     /// What the pane shows in place of items: `loading` while a read is under way, otherwise what the last one
     /// settled on.
     var loadState: ContentLoadState { loading == nil ? settled : .loading }
@@ -3036,7 +3042,6 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
 
     private func updateSelectionModel(_ next: ContentSelection) -> Bool {
         guard next != selection else { return false }
-        if !ContentSelection.samePaths(selection.paths, next.paths) { selectionItemsVersion &+= 1 }
         orderBeforeRemoval = nil
         selection = next
         return true

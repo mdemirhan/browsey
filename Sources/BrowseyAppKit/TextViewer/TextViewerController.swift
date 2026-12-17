@@ -233,7 +233,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         didSet { textView.editRules = TextEditRules(language: language, indentation: indentation) }
     }
     private var knownModified: Date?
-    private var loadNumber = 0
+    private(set) var loadNumber = 0
     /// How the file is read: `ViewerFile.read`, or a test's, which changes the disk around a read.
     var readFile: @Sendable (String) async -> ViewerFile = { await ViewerFile.read($0) }
     /// How Markdown's Preview is made, off the main actor: `MarkdownRendering.made`, or a test's, which takes its time.

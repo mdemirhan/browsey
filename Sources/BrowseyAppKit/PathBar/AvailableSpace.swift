@@ -30,7 +30,12 @@ final class AvailableSpace {
     /// The least time between two reads for a folder read again.
     var readAgainGap = 2.0
     /// Timer scheduler for the `readAgainGap` cooldown; tests inject a virtual scheduler.
-    var timers: any TimerScheduling = TaskTimerScheduler()
+    var timers: any TimerScheduling = TaskTimerScheduler() {
+        didSet {
+            folderReadTimer?.cancel()
+            folderReadTimer = nil
+        }
+    }
     /// Monotonic clock in seconds for `readAgainGap`; tests pair with `timers.time`.
     var uptime: () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }
 

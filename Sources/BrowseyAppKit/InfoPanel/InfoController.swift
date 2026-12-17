@@ -53,6 +53,13 @@ final class InfoController {
 
     /// Injects a timer scheduler for every delayed read and hold timer of the Info panel (used by deterministic tests).
     func setTimers(_ timers: any TimerScheduling) {
+        holdDeadline?.cancel()
+        holdDeadline = nil
+        holdPassed = false
+        lookupPatience?.cancel()
+        lookupPatience = nil
+        frameTimer?.cancel()
+        frameTimer = nil
         self.timers = timers
         propertiesRead.timers = timers
         volumeRead.timers = timers

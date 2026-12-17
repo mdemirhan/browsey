@@ -1114,7 +1114,7 @@ extension ExplorerWindowlessTests {
             #expect(!tab.canPerform(.trashSelection))
             tab.perform(.trashSelection)
             await drainMainQueue()
-            #expect(viewer.path == a && FileManager.default.fileExists(atPath: a))
+            #expect(!tab.isWriteLocked && viewer.path == a && FileManager.default.fileExists(atPath: a))
         }
 
         // Compare's candidate changed on disk while another was shown shows as it is now when stepped back to.

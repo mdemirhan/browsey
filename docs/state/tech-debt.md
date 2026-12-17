@@ -38,10 +38,6 @@ Open faults are in [known-issues.md](known-issues.md).
   Grouped, in the Previews view, with a rename under way or for a new order, every row is still drawn again (the scroll and the selection kept, each preview checked again): drawing every row held the main thread 26 to 60 ms in a folder of 3,000 items (median, by view; 76 ms at worst, 2026-11-22), about 200 ms in the packed views of 10,000.
   Groups need their headers moved with the items, and the List's rows aren't its entries there.
 
-- **The window's commands worked out over the whole selection at every change of it.**
-  `ContentPaneController` now caches `selectedEntries` and its status summary across lead-only moves (`selectionItemsVersion`), `MainWindowController` caches `commandEntries` and skips redundant alias lookups when the selected items are unchanged, `CommandAvailabilityContext` and `ContentSelection` check array buffer identity in O(1), `ExplorerToolbar` hoists per-refresh tooltip and shortcut lookups out of its item loop, and `activePaneChanged` batches window-wide work.
-  Measured in debug builds over 5,000 selected items: a lead step plus menu build dropped from ~20 ms to < 3 ms (status from ~6.5 ms to ~0.01 ms, menu from ~6.0 ms to ~0.06 ms, toolbar refresh from ~3.4 ms to ~0.27 ms) and an active pane switch from ~33 ms to ~3 ms.
-
 ## Small things left as they are
 
 - **The response cache's 3-second lifetime, the hand-written app-state writer, the visited-folders ranking constants, the path bar's 250 ms single-click delay, matching AppKit's private views by class name.**
@@ -74,9 +70,8 @@ Open faults are in [known-issues.md](known-issues.md).
   Moving them onto real temporary folders is about 1,900 lines of test changes, with medium confidence.
   The file-system protocols' members are all required, so every test double implements them all.
 - **Test folder and suite names that no longer match their contents, and duplicate tests of the same behavior.**
-- **32 fixed sleeps right before a check, down from 160 across 70 files** (enforced by `scripts/lib/test-sleeps.sh` and `scripts/lib/test-sleeps-allowed.txt` across 25 test files so the count can only go down; counted as a standalone `Task.sleep`, `Thread.sleep`, or `usleep` whose next non-blank, non-comment line is `#expect`).
-  128 fixed sleeps across 45 test files have been replaced with deterministic seams: injected virtual timers and monotonic clocks (`TimerScheduling` / `ManualTimers`) for the viewer, picture slots, Info panel, and disk-space cooldowns; an injected viewer folder watch seam (`watchFolder`); and read-only in-flight work predicates (`diskChecksInFlight`, `hasPendingFolderChangeRead`, `hasPendingBackgroundReads`, `hasPendingLoads`, `hasPendingLateShapes`, `hasPendingSystemWork`, `isAsking`, `isBusy`, `isReading`, `isUpdatingPeaking`, `isFindingFaces`, `trashReadsInFlight`, `metadataReadsInFlight`) paired with `drainMainQueue()`.
-  The 32 remaining entries are predominantly genuine wall-clock, OS-daemon, GUI-event, or external-process waits (`ThreadTimeBudgetTests`, `BlockingWorkTests`, `StoppableCopyTests`, `HdiutilProcessTests`, `NativeFolderSizeTests`, `DecodeGateTests`, `ToolbarStateGUITests`, `OpenKeyRepeatTests`, `FolderWatchPauseGUITests`, `NativeWindowsTests`, `TextViewerPreviewsWindowTests`, `SystemMenuTests`, and small single-sleep negative checks).
+- **32 fixed sleeps right before a check** (enforced by `scripts/lib/test-sleeps.sh` and `scripts/lib/test-sleeps-allowed.txt` across 25 test files so the count can only go down; counted as a standalone `Task.sleep`, `Thread.sleep`, or `usleep` whose next non-blank, non-comment line is `#expect`).
+  What remains are genuine wall-clock, OS-daemon, real-window GUI, or external-process waits (`ThreadTimeBudgetTests`, `BlockingWorkTests`, `StoppableCopyTests`, `HdiutilProcessTests`, `NativeFolderSizeTests`, `DecodeGateTests`, `ToolbarStateGUITests`, `OpenKeyRepeatTests`, `FolderWatchPauseGUITests`, `NativeWindowsTests`, `TextViewerPreviewsWindowTests`, `SystemMenuTests`, and small single-sleep negative checks).
 - **The goldens that depend on the machine** (`kind-strings.json`, `folder-size-trees.json`, `search-sort.json`);
   **tests that depend on installed apps, the system appearance or the keyboard layout.**
   A larger piece of work with little payoff per test.

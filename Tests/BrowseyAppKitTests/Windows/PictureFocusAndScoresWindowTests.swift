@@ -64,7 +64,7 @@ extension ExplorerWindowlessTests {
             try press(arrow(NSLeftArrowFunctionKey), 123, in: tab)
             #expect(await waitUntil { viewer.path == real(harness, "2.jpg") && slot.drawn != nil })
             await drainMainQueue()
-            #expect(slot.panel.marks.focus.isEmpty && slot.focusAreas == nil)
+            #expect(!slot.isFindingFocus && slot.panel.marks.focus.isEmpty && slot.focusAreas == nil)
         }
 
         // ⇧A zooms to where the camera focused, as ⇧Z zooms to a face: at the zoom last chosen in the pane, 100% at
@@ -94,7 +94,7 @@ extension ExplorerWindowlessTests {
             #expect(viewer.zoom(to: 3))
             try press("A", 0, .shift, in: tab)
             await drainMainQueue()
-            #expect(abs(image.scale - 3) < 0.001)
+            #expect(!slot.isFindingFocus && abs(image.scale - 3) < 0.001)
             // No focus point recorded: a notification says so, and the picture stays as it opened, at the zoom the one
             // before had.
             try press(arrow(NSRightArrowFunctionKey), 124, in: tab)

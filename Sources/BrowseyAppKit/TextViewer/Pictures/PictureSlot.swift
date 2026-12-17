@@ -1599,6 +1599,8 @@ final class PictureSlot {
     }
     /// The focus areas being read for the picture shown (`shows`): a ⇧A pressed again meanwhile waits for them.
     private var focusReading: (shows: Int, task: Task<FocusReading, Never>)?
+    /// Whether focus areas are currently being read off the main thread, for deterministic tests.
+    var isFindingFocus: Bool { focusReading != nil }
     /// Whether the reader knows where the file's camera records its focus point (`FocusReading.knowsCamera`).
     private(set) var focusKnowsCamera = false
 
