@@ -58,7 +58,6 @@ public enum BlockingWork {
         try await run(in: watches, qos: .utility, work)
     }
 
-    /// `runUnlessCancelled` in the folder watches' lane (`runForWatches`).
     public static func runForWatchesUnlessCancelled<T: Sendable, Failure: Error>(
         _ work: @escaping @Sendable () throws(Failure) -> T
     ) async throws(Failure) -> T? {

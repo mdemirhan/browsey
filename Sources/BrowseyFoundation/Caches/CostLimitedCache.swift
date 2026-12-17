@@ -9,7 +9,6 @@ public struct CostLimitedCache<Key: Hashable, Value> {
     public var costLimit: Int { limit }
     @usableFromInline var limit: Int
     public let freeLimit: Int
-    /// What the entries kept cost in all.
     @inlinable
     public var totalCost: Int { spent }
     @usableFromInline var spent = 0

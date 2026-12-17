@@ -88,7 +88,6 @@ public enum CopyPasteClipboard: Equatable, Sendable {
         return picks.allSatisfy { $0.mode == first } ? first : nil
     }
 
-    /// Some items are to be copied and others moved.
     public var isMixed: Bool { hasItems && mode == nil }
 
     public var cutPaths: [String] { picks.filter { $0.mode == .cut }.map(\.path) }
@@ -382,7 +381,6 @@ public enum ClipboardRules {
         return destination + JSString.string(units[source.utf16.count...])
     }
 
-    /// What is known of the item at `path`.
     static func entry(_ entries: [DiskPath: ClipboardSourceEntry], _ path: String) -> ClipboardSourceEntry? {
         entries[DiskPath(path)]
     }

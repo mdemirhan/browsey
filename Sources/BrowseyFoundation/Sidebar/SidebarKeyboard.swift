@@ -6,7 +6,6 @@ public enum SidebarSubview: String, Sendable, Hashable {
     case favorites, tree
 }
 
-/// What the keyboard decisions look at.
 public struct SidebarKeyContext: Sendable {
     /// Favorites are a section of their own, apart from the folder tree (Settings' favorites placement).
     public var separate: Bool
@@ -37,7 +36,6 @@ public struct SidebarKeyContext: Sendable {
     public var favoritesListActive: Bool { separate && subview == .favorites }
 }
 
-/// What a key does in the sidebar.
 public enum SidebarKeyAction: Equatable, Sendable {
     /// Nothing: the key is not taken.
     case none

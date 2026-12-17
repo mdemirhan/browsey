@@ -91,7 +91,6 @@ public enum ImageFormat: String, CaseIterable, Sendable, Codable {
 
 /// How big the new pictures are. None is ever larger than its original, in its width or its height.
 public enum ImageSize: Hashable, Sendable, Codable {
-    /// The original's size.
     case actual
     /// A longest side of at most this many pixels.
     case fitWithin(Int)
@@ -108,7 +107,6 @@ public enum ImageSizeUnit: String, Hashable, Sendable, Codable, CaseIterable {
     case pixels, percent
 }
 
-/// What the sheet chose.
 public struct ImageConversionOptions: Hashable, Sendable, Codable {
     public var format: ImageFormat
     /// 0 to 1, for the formats with a quality.
@@ -217,7 +215,6 @@ public enum ImageConversion {
 
     /// What a size does to the pictures chosen.
     public struct SizeOutcome: Equatable, Sendable {
-        /// Made smaller.
         public var smaller = 0
         /// Already that size or inside the box: kept at their size, converted only.
         public var unchanged = 0

@@ -2,7 +2,6 @@ import Foundation
 
 /// The parts of an icon item's look that `IconGridLayout` does not hold.
 public struct IconItemStyle: Equatable, Sendable {
-    /// The item's padding at its sides.
     public var paddingInline: Double
     /// An item is 2 pt shorter than its row.
     public var heightInset: Double

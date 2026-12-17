@@ -240,7 +240,6 @@ public final class FoldedNameCache {
         self.limit = limit
     }
 
-    /// The names folded and kept.
     public var count: Int { folded.count }
 
     /// Cached single-scalar fold for standalone non-ASCII starters on this cache's thread, avoiding locks, Foundation
@@ -421,9 +420,7 @@ final class FitScratch {
 
 /// How a name stands to the text typed, for choosing the one a filter selects.
 enum NameStanding: Equatable {
-    /// It starts with the text.
     case prefix
-    /// It holds the text as a run of letters.
     case contained
     /// It has the letters in order, fitting this well.
     case fit(Int)
@@ -435,7 +432,6 @@ enum NameStanding: Equatable {
 /// or without an accent ("e" finds "é"; "é" doesn't find "e"), case aside, however the name stores its accents.
 public struct NameMatcher: Sendable {
     public let mode: NameMatchMode
-    /// The text as typed.
     public let text: String
     private let letters: [FoldedLetter]
     /// For each letter typed, whether it is plain: compared with the name's letters without their accents.

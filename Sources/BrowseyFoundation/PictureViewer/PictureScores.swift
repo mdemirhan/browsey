@@ -119,7 +119,7 @@ public enum PictureSharpness {
 
     /// The part of a picture its sharpness is measured over, as a share of it upright: across the eyes of the largest
     /// face (`eyes(of:)`: a face's smooth skin has few edges, sharp or not), else around where the camera focused,
-    /// else the middle half (the owner's plan, 2026-12-05: a portrait whose focus missed the eyes reads soft, though
+    /// else the middle half (a portrait whose focus missed the eyes reads soft, though
     /// the place the camera locked on is crisp); never smaller than a tenth of the picture's side, so a small focus
     /// point still has edges to measure.
     public static func region(focus: [CGRect], faces: [CGRect]) -> CGRect {

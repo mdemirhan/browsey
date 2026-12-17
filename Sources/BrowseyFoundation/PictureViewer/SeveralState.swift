@@ -1,13 +1,12 @@
 // What the Viewer shows of several selected items: a page of them, and how many more
 import Foundation
 
-/// The items the Viewer shows together while several are selected (the owner, 2026-12-05,
-/// `docs/plans/viewer-shows-the-selection.md`): the selection in the list's order, all of it where twelve places hold
-/// it, else a page of eleven with a twelfth place saying how many more. The page is the one the selection's lead is on,
-/// so the lead always shows; pages are eleven items each from the first, so they don't shift as the lead moves within
-/// one, and the last is filled from the end: thirteen selected show the first eleven, or the last eleven once the lead
-/// is past them, never a page of two. Worked out again from the selection at every change: it holds nothing of its
-/// own.
+/// The items the Viewer shows together while several are selected (`docs/records/viewer-shows-the-selection.md`): the
+/// selection in the list's order, all of it where twelve places hold it, else a page of eleven with a twelfth place
+/// saying how many more. The page is the one the selection's lead is on, so the lead always shows; pages are eleven
+/// items each from the first, so they don't shift as the lead moves within one, and the last is filled from the end:
+/// thirteen selected show the first eleven, or the last eleven once the lead is past them, never a page of two. Worked
+/// out again from the selection at every change: it holds nothing of its own.
 ///
 /// Paths are told apart by their bytes, as two names that differ only in how an accent is spelled are two files
 /// (`DiskPath`), never by `String`'s `==`, which takes them for one.
@@ -38,7 +37,7 @@ public struct SeveralState: Equatable, Sendable {
     public var pageSize: Int { selected.count <= Self.places ? selected.count : Self.places - 1 }
 
     /// The first item of the lead's page, among `selected`: of the pages of eleven from the first, the last one
-    /// ending with the last item, as full as the others (the owner, 2026-12-05: a page of two after a selection of
+    /// ending with the last item, as full as the others (a page of two after a selection of
     /// eleven read as most of it gone).
     public var pageStart: Int { min((lead / pageSize) * pageSize, selected.count - pageSize) }
 
@@ -51,7 +50,6 @@ public struct SeveralState: Equatable, Sendable {
     /// The lead's place among `shown`.
     public var leadShown: Int { lead - pageStart }
 
-    /// The lead path.
     public var leadPath: String { selected[lead] }
 
     /// Whether `path` is one of the items shown.

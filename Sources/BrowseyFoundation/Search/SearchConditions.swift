@@ -105,7 +105,6 @@ public enum SearchTagColor: String, CaseIterable, Codable, Sendable, Hashable {
     public var label: String { rawValue.prefix(1).uppercased() + rawValue.dropFirst() }
 }
 
-/// How a size compares.
 public enum SearchComparison: String, CaseIterable, Codable, Sendable, Hashable {
     /// `equal`: the size as typed, to the last digit typed (`SearchSizeRule.bounds`). `atLeast` and `atMost` include
     /// the size itself, as typed (`>=1mb` is 1,000,000 bytes or more).
@@ -456,7 +455,6 @@ public enum SearchCondition: Equatable, Codable, Sendable, Hashable {
     }
 }
 
-/// What a condition's chip says.
 public enum SearchConditionText {
     public static let addTitle = "Add a Condition"
     public static let clearAll = "Clear All"

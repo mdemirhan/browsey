@@ -25,7 +25,6 @@ public enum ShortcutRowNote: Equatable, Sendable {
         }
     }
 
-    /// The sentence of the note.
     public var text: String {
         switch self {
         case .refused(_, let text), .info(_, let text): text
@@ -150,7 +149,6 @@ public enum ShortcutSettingsText {
         }
     }
 
-    /// The label without a trailing "…".
     public static func withoutEllipsis(_ label: String) -> String {
         label.hasSuffix("…") ? String(label.dropLast()) : label
     }
@@ -159,7 +157,6 @@ public enum ShortcutSettingsText {
         withoutEllipsis(ShortcutCommands.definition(id).label)
     }
 
-    /// Why `shortcut` can't be given to `id`.
     public static func refusal(_ refusal: ShortcutCommands.Refusal, _ shortcut: String, for id: ShortcutCommandID)
         -> String
     {
@@ -292,7 +289,6 @@ public struct ShortcutSettingsModel: Equatable, Sendable {
         return saved
     }
 
-    /// `press`: a key pressed while recording.
     public mutating func press(_ slot: ShortcutSlot, _ shortcut: String) -> ShortcutOverrides? {
         switch ShortcutCommands.checkAssignment(bindings, slot.id, shortcut) {
         case .unchanged:

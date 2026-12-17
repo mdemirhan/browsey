@@ -503,7 +503,7 @@ extension ShortcutCommands {
         ShortcutCommandDefinition(
             id: .makeAlias, label: "Make Alias", group: .files, defaults: ["Ctrl+Cmd+A"],
             menuPath: "File > Make Alias"),
-        // Make Symbolic Link has no key (the owner, 2026-12-08), and is an item of its own under Make Alias whatever
+        // Make Symbolic Link has no key, and is an item of its own under Make Alias whatever
         // keys they are given: never the one ⌥ shows in Make Alias's place.
         ShortcutCommandDefinition(
             id: .makeSymbolicLink, label: "Make Symbolic Link", group: .files, defaults: [],
@@ -632,12 +632,11 @@ extension ShortcutCommands {
         ShortcutCommandDefinition(
             id: .viewAsPreviewRows, label: "View as Preview Rows", group: .view, defaults: ["Cmd+5"],
             menuPath: "View > as Preview Rows"),
-        // The sixth view, the next key after the five; Finder's Gallery view is its ⌘4, which is Preview Grid here
-        // (the owner, 2026-12-04).
+        // The sixth view, the next key after the five; Finder's Gallery view is its ⌘4, which is Preview Grid here.
         ShortcutCommandDefinition(
             id: .viewAsViewer, label: "View as Viewer", group: .view, defaults: ["Cmd+6"], menuPath: "View > as Viewer"),
-        // Compare from the list, beside Quick Look's ⌘Y; ⌥⌘Y is Finder's Quick Look slideshow
-        // (the owner, 2026-12-04). C stays the viewer's own (`viewerCompare`), shown on this row.
+        // Compare from the list, beside Quick Look's ⌘Y; ⌥⌘Y is Finder's Quick Look slideshow.
+        // C stays the viewer's own (`viewerCompare`), shown on this row.
         ShortcutCommandDefinition(
             id: .compare, label: "Compare", group: .view, defaults: ["Ctrl+Cmd+Y"], menuPath: "View > Compare"),
         // The preview views' captions and what is behind their pictures and the viewer's are chosen once and left, so
@@ -873,15 +872,15 @@ extension ShortcutCommands {
             id: .nextViewerFile, label: "Next Item", group: .viewer, defaults: ["Right", "Cmd+Option+]"]),
         ShortcutCommandDefinition(
             id: .previousViewerFile, label: "Previous Item", group: .viewer, defaults: ["Left", "Cmd+Option+["]),
-        // What the viewer's bar does with a click, and Esc, for a key of one's own: none to begin with (the owner,
-        // 2026-12-04). Esc still closes the viewer whatever Close Viewer is given.
+        // What the viewer's bar does with a click, and Esc, for a key of one's own: none to begin with. Esc still
+        // closes the viewer whatever Close Viewer is given.
         ShortcutCommandDefinition(id: .firstViewerFile, label: "First Item", group: .viewer, defaults: []),
         ShortcutCommandDefinition(id: .lastViewerFile, label: "Last Item", group: .viewer, defaults: []),
         ShortcutCommandDefinition(id: .closeViewer, label: "Close Viewer", group: .viewer, defaults: []),
         ShortcutCommandDefinition(id: .viewerEditing, label: "Read or Edit", group: .viewer, defaults: []),
         ShortcutCommandDefinition(id: .viewerFollow, label: "Follow", group: .viewer, defaults: []),
-        // What the ⋯ menu and the Picture menu do besides, for the palette and a key of one's own (the owner,
-        // 2026-12-08): Source or Preview, Revert to Saved and Show Next File After a Tag Key take keys; the text's
+        // What the ⋯ menu and the Picture menu do besides, for the palette and a key of one's own: Source or Preview,
+        // Revert to Saved and Show Next File After a Tag Key take keys; the text's
         // look and how RAW files show are set once and left, keyless.
         ShortcutCommandDefinition(id: .viewerPreview, label: "Source or Preview", group: .viewer, defaults: []),
         ShortcutCommandDefinition(id: .viewerRevert, label: "Revert to Saved", group: .viewer, defaults: []),
@@ -901,28 +900,27 @@ extension ShortcutCommands {
             id: .viewerRawOnly, label: "RAW Files: RAW Only", group: .viewer, defaults: [], keyless: true),
         // The picture's tools: Z and C are Lightroom's keys for Zoom and Compare, the rest a letter of the tool's name
         // (J for the JPEG the camera put in a RAW).
-        // Z zooms to the zoom last chosen in the pane, 100% at first (the owner, 2026-12-04), as Lightroom's Z goes back
-        // to the Navigator's zoom, and to the area drawn with Select Area (2026-12-06); 100% itself has a row of its own, ⌃Z, the Z keys being the zoom's (the owner,
-        // 2026-12-04): no command has it, and ⌃Z is no undo on the Mac.
+        // Z zooms to the zoom last chosen in the pane, 100% at first, as Lightroom's Z goes back
+        // to the Navigator's zoom, and to the area drawn with Select Area; 100% itself has a row of its own, ⌃Z, the Z
+        // keys being the zoom's: no command has it, and ⌃Z is no undo on the Mac.
         ShortcutCommandDefinition(
             id: .viewerZoom, label: "Zoom to Fit or Last Zoom", group: .viewer, defaults: ["Z"]),
         ShortcutCommandDefinition(
             id: .viewerZoomActual, label: "Zoom to 100% or to Fit", group: .viewer, defaults: ["Ctrl+Z"]),
-        // Scales of their own, each toggling back to fit as ⌃Z does: 50% sits on ⌥Z beside Z and ⌃Z (the owner,
-        // 2026-12-10); 25% and 200% start with no key.
+        // Scales of their own, each toggling back to fit as ⌃Z does: 50% sits on ⌥Z beside Z and ⌃Z; 25% and 200% start
+        // with no key.
         ShortcutCommandDefinition(id: .viewerZoom25, label: "Zoom to 25% or to Fit", group: .viewer, defaults: []),
         ShortcutCommandDefinition(
             id: .viewerZoom50, label: "Zoom to 50% or to Fit", group: .viewer, defaults: ["Option+Z"]),
         ShortcutCommandDefinition(id: .viewerZoom200, label: "Zoom to 200% or to Fit", group: .viewer, defaults: []),
-        // D / ⇧D step forward and back through faces or subjects, keeping ⇧Z as an alternate for next (the owner,
-        // 2026-12-10).
+        // D / ⇧D step forward and back through faces or subjects, keeping ⇧Z as an alternate for next.
         ShortcutCommandDefinition(
             id: .viewerZoomToFace, label: "Zoom to Next Face or Subject", group: .viewer,
             defaults: ["D", "Shift+Z"]),
         ShortcutCommandDefinition(
             id: .viewerZoomToPreviousFace, label: "Zoom to Previous Face or Subject", group: .viewer,
             defaults: ["Shift+D"]),
-        // ⇧ beside A, as ⇧Z is beside Z (the owner, 2026-12-05).
+        // ⇧ beside A, as ⇧Z is beside Z.
         ShortcutCommandDefinition(
             id: .viewerZoomToFocusPoint, label: "Zoom to Focus Point", group: .viewer, defaults: ["Shift+A"]),
         ShortcutCommandDefinition(
@@ -936,15 +934,15 @@ extension ShortcutCommands {
         // ⌃P: P is left for a Pick, and no command has ⌃P; never over text being edited, as it shows over a picture.
         ShortcutCommandDefinition(
             id: .viewerFocusPeaking, label: "Focus Peaking", group: .viewer, defaults: ["Ctrl+P"]),
-        // A for the camera's AF point, Q for quality (the owner, 2026-12-05); P was left beside Focus Peaking's ⌃P.
+        // A for the camera's AF point, Q for quality; P was left beside Focus Peaking's ⌃P.
         ShortcutCommandDefinition(id: .viewerFocusPoint, label: "Focus Point", group: .viewer, defaults: ["A"]),
         ShortcutCommandDefinition(id: .viewerScores, label: "Scores", group: .viewer, defaults: ["Q"]),
         ShortcutCommandDefinition(id: .viewerInfo, label: "Info over Picture", group: .viewer, defaults: ["I"]),
-        // The pointer tools (the owner, 2026-12-06). Zoom Tool has no key: it is chosen once and left, as the Navigator
+        // The pointer tools. Zoom Tool has no key: it is chosen once and left, as the Navigator
         // is. M is the marquee's key in most picture editors.
         ShortcutCommandDefinition(id: .viewerZoomTool, label: "Zoom Tool", group: .viewer, defaults: []),
         ShortcutCommandDefinition(id: .viewerSelectArea, label: "Select Area", group: .viewer, defaults: ["M"]),
-        // T for text, a viewer key as H and E are; ⌘T (New Tab) is untouched (the owner, 2026-12-05).
+        // T for text, a viewer key as H and E are; ⌘T (New Tab) is untouched.
         ShortcutCommandDefinition(id: .viewerLiveText, label: "Live Text", group: .viewer, defaults: ["T"]),
         // No key: none was asked for.
         ShortcutCommandDefinition(id: .viewerNavigator, label: "Navigator", group: .viewer, defaults: []),
@@ -953,9 +951,9 @@ extension ShortcutCommands {
         ShortcutCommandDefinition(id: .viewerMakeSelect, label: "Make Select", group: .viewer, defaults: ["S"]),
         ShortcutCommandDefinition(
             id: .viewerSwapCompare, label: "Swap Select and Candidate", group: .viewer, defaults: ["Shift+S"]),
-        // L, the Z keys being the zoom's (the owner, 2026-12-04, replacing ⌥Z; 2026-12-05 for Sync Pictures).
+        // L, the Z keys being the zoom's.
         ShortcutCommandDefinition(id: .viewerSyncPictures, label: "Sync Pictures", group: .viewer, defaults: ["L"]),
-        // ⇧ and an arrow extend the selection as they extend a list's (the owner, 2026-12-04): from the file shown, the
+        // ⇧ and an arrow extend the selection as they extend a list's: from the file shown, the
         // next comes in, and back toward it the last goes; the Viewer shows what is selected, together.
         ShortcutCommandDefinition(
             id: .viewerExtendSelectionRight, label: "Extend Selection Right", group: .viewer, defaults: ["Shift+Right"]),
@@ -965,8 +963,8 @@ extension ShortcutCommands {
         // ⌘R is Refresh, so Preview's rotate keys can't be used.
         ShortcutCommandDefinition(id: .viewerRotateRight, label: "Rotate Right", group: .viewer, defaults: ["R"]),
         ShortcutCommandDefinition(id: .viewerRotateLeft, label: "Rotate Left", group: .viewer, defaults: ["Shift+R"]),
-        // Each tag key, and Remove All Tags, with a key of its own in the viewer: the slot's tag, chosen under Tags, and
-        // a key that may be a letter on its own, as the viewer never filters. No key to begin with.
+        // Each tag key, and Remove All Tags, with a key of its own in the viewer: the slot's tag, chosen under Tags,
+        // and a key that may be a letter on its own, as the viewer never filters. No key to begin with.
         ShortcutCommandDefinition(id: .viewerTagKey1, label: "Tag Key 1 in Viewer", group: .viewer, defaults: []),
         ShortcutCommandDefinition(id: .viewerTagKey2, label: "Tag Key 2 in Viewer", group: .viewer, defaults: []),
         ShortcutCommandDefinition(id: .viewerTagKey3, label: "Tag Key 3 in Viewer", group: .viewer, defaults: []),

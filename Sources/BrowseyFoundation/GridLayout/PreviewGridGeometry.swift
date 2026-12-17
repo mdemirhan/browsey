@@ -71,7 +71,7 @@ public struct PreviewPlaces: Equatable, Sendable {
     /// middle shown, so a panorama or a strip doesn't make a row a few points tall.
     public static let aspectRange = (1.0 / 3)...8.0
     /// How thick at least, across its thin side, what takes a click on a picture is: a third of the row's height or of
-    /// the square's side, never under `leastReach` points (the owner, 2026-12-13).
+    /// the square's side, never under `leastReach` points.
     public static let reachShare = 1.0 / 3
     public static let leastReach = 32.0
     /// How much larger than its pixels, a point a pixel, a picture is drawn at most, unless an icon's size is larger.
@@ -88,7 +88,6 @@ public struct PreviewPlaces: Equatable, Sendable {
         }
     }
 
-    /// A row of places.
     public struct Row: Equatable, Sendable {
         public var top: Double
         /// The pictures' height in it.
@@ -321,7 +320,7 @@ public struct PreviewPlaces: Equatable, Sendable {
 
     /// The height of a row in Rows whose every picture is drawn smaller than its place (`drawing`, its pixels too few):
     /// its tallest picture's, with room for a caption below it where captions are over the pictures, and never under
-    /// `leastRowShare` of the size chosen (the owner, 2026-12-13), so a row of small pictures has no empty band over
+    /// `leastRowShare` of the size chosen, so a row of small pictures has no empty band over
     /// them. Its places keep their widths. Nil for a row with any other picture, or with nothing to take off.
     private func shortened(_ items: Range<Int>, height: Double) -> Double? {
         guard metrics.layout == .rows, !pixels.isEmpty, !items.isEmpty else { return nil }
@@ -449,7 +448,6 @@ public struct PreviewPlaces: Equatable, Sendable {
 
     public var itemCount: Int { lefts.count }
 
-    /// The row an item is on.
     public func row(ofItem index: Int) -> Int? {
         guard lefts.indices.contains(index) else { return nil }
         return Int(rowOf[index])
@@ -565,7 +563,6 @@ public struct PreviewPlaces: Equatable, Sendable {
 
     /// What an item draws where, in the scrolling content.
     public struct ItemDrawing: Equatable, Sendable {
-        /// The picture as drawn.
         public var picture: GridRect
         /// It fills its room, cropped where its shape is another (Rows).
         public var fills: Bool

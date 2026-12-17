@@ -12,7 +12,6 @@ public enum BatchRenameSheetText {
         (.replace, "Replace Text"), (.add, "Add Text"), (.format, "Format"), (.changeCase, "Change Case"),
     ]
 
-    /// The radio group's name.
     public static let modeGroupLabel = "How to rename"
 
     /// "Rename 1,234 Items"; one item comes here only to be tried again after a rename of several.
@@ -118,7 +117,6 @@ public enum BatchRenameSheetText {
 
     // MARK: Rows
 
-    /// How a row's note is drawn.
     public enum NoteTone: String, Hashable, Sendable {
         case danger, muted, warning
     }
@@ -196,7 +194,6 @@ public enum BatchRenameSheetText {
         RowNote(text: "A copy: \u{201C}\(picture)\u{201D} keeps the sidecar", tone: .muted)
     }
 
-    /// How a row is drawn as a whole.
     public enum RowTone: Equatable, Sendable {
         case plain
         /// To fix before anything is renamed: tinted as danger.

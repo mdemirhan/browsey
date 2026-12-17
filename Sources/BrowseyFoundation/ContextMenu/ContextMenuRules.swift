@@ -36,13 +36,11 @@ public struct ContextMenuWorld: Equatable, Sendable {
     public var homePath: String
     public var currentPath: String
     public var isSearchMode: Bool
-    /// The paths that are favorites.
     public var favoritePaths: [String]
     /// The Trash has nothing to empty (nil: it can't be told).
     public var trashIsEmpty: Bool?
     /// A file operation is running (`isWriteOperationLocked`).
     public var writeLocked: Bool
-    /// What is on the clipboard can be pasted at the destination.
     public var canPaste: Bool
     /// Where Paste would go for an item's menu (`pasteDestinationPath`), nil when nowhere.
     public var hasPasteDestination: Bool
@@ -204,7 +202,6 @@ public enum ContextMenuRules {
         {
             hidden.insert(.openInOtherPane)
         }
-        // Nothing in the Trash to empty.
         if world.trashIsEmpty == true { hidden.insert(.emptyTrash) }
         // One file operation at a time: while one runs, the others are left out.
         if world.writeLocked {
@@ -227,7 +224,6 @@ public enum ContextMenuRules {
         if world.pasteAsFileKind == nil || pasteAsFileDestination(subject, world) == nil {
             hidden.insert(.pasteAsFileIntoFolder)
         }
-        // Eject is for a disk that can be ejected.
         if subject.ejectableDiskName == nil { hidden.insert(.eject) }
         let isTreeSurface = surface == .treeFolder || surface == .favorite
         let isSingleFolder = entries.count == 1 && (entries.first?.kind.isDirectoryLike ?? false)
@@ -279,7 +275,6 @@ public enum ContextMenuRules {
         if subject.scope != .selection || entries.count != 1 || subject.paths.count != 1 || !entries[0].kind.isLink {
             hidden.insert(.showOriginal)
         }
-        // Edit is for text files.
         if entries.isEmpty || entries.count != subject.paths.count || !entries.allSatisfy({ $0.kind.isEditableFile }) {
             hidden.insert(.edit)
         }
@@ -292,8 +287,7 @@ public enum ContextMenuRules {
         let inTrash = { (path: String) in Paths.isInsideTrash(path, homePath: world.homePath) }
         switch surface {
         case .trash:
-            // In the Trash things are only taken out or deleted for good: nothing is pasted, made or duplicated
-            // there, and what is there is in the Trash already.
+            // In the Trash things are only taken out or deleted for good (`trashHiddenActions`).
             hidden.formUnion(trashHiddenActions)
             return hidden
         case .favorite:

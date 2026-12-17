@@ -51,7 +51,6 @@ public indirect enum JSONNode: Sendable, Equatable, Codable {
         try parse(JSONEncoder().encode(value))
     }
 
-    /// Decodes this value as `type`.
     public func decode<T: Decodable>(_ type: T.Type) throws -> T {
         try JSONDecoder().decode(type, from: JSONEncoder().encode(self))
     }
@@ -63,22 +62,18 @@ public indirect enum JSONNode: Sendable, Equatable, Codable {
         if case .object(let members) = self { members } else { nil }
     }
 
-    /// An array.
     public var array: [JSONNode]? {
         if case .array(let items) = self { items } else { nil }
     }
 
-    /// A string.
     public var string: String? {
         if case .string(let text) = self { text } else { nil }
     }
 
-    /// A number.
     public var number: Double? {
         if case .number(let number) = self { number } else { nil }
     }
 
-    /// A boolean.
     public var bool: Bool? {
         if case .bool(let flag) = self { flag } else { nil }
     }

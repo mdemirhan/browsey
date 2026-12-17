@@ -33,8 +33,8 @@ public enum StallLog {
             on = true
             // A measured run never takes the front, and macOS naps an app in the background whose windows are covered
             // 30 s after it starts: its threads then run at the lowest priority, on the efficiency cores, and the main
-            // thread's work takes five times as long (holding ← in the Viewer 30 s in held it 0.1 to 0.7 s at a time,
-            // 2026-12-08). The person using the app has it in front, where it is never napped: the run is kept from it.
+            // thread's work takes five times as long (holding ← in the Viewer 30 s in held it 0.1 to 0.7 s at a time).
+            // The person using the app has it in front, where it is never napped: the run is kept from it.
             awake = ProcessInfo.processInfo.beginActivity(
                 options: .userInitiatedAllowingIdleSystemSleep, reason: "A measured run")
             mark("start")

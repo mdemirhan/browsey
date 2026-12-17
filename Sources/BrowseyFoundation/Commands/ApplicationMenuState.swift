@@ -169,7 +169,6 @@ public struct ApplicationMenuItemState: Equatable, Sendable {
     }
 }
 
-/// The menu's enable, check and title rules.
 public enum ApplicationMenu {
     /// The commands that still do something while a window other than an explorer window (Settings) has the keyboard:
     /// the edit commands act on its text field, ⌘W closes it, New Window opens one beside the explorer window in
@@ -484,7 +483,6 @@ public enum ApplicationMenu {
 
     // MARK: Applying the states
 
-    /// What `apply` needs of a menu item.
     public protocol ItemControl: AnyObject {
         var isEnabled: Bool { get set }
         var isChecked: Bool { get set }
@@ -542,7 +540,6 @@ extension OptionalDetailColumnKey {
         }
     }
 
-    /// View ▸ Columns' item for the column.
     public var columnCommand: AppCommand {
         switch self {
         case .modified: .showModifiedColumn

@@ -1,7 +1,6 @@
 // The command palette's list: every command, matched to what is typed and put in order
 import Foundation
 
-/// How a command of the palette runs.
 public enum CommandPaletteRun: Equatable, Sendable, Hashable {
     /// As a click on the menu item with this id: the window's commands, About, Settings, a workspace.
     case menuItem(String)
@@ -16,7 +15,6 @@ public enum CommandPaletteSystemItem: String, CaseIterable, Sendable, Hashable {
     case closeWindow, minimize, zoom, fullScreen, bringAllToFront, hide, hideOthers, showAll, quit
 }
 
-/// One command as the palette lists it.
 public struct CommandPaletteEntry: Equatable, Sendable, Identifiable {
     /// What the recent commands keep: the table's id, or the menu item's for a command not in the table.
     public var id: String
@@ -89,9 +87,7 @@ public struct CommandPaletteSavedView: Equatable, Sendable {
 /// What the palette lists and how it orders it. Every row of the shortcut table is a command of the palette, and so are
 /// the menu items that aren't in it; `docs/process/commands.md` says what a new command needs.
 public enum CommandPalette {
-    /// How many recent commands are kept.
     public static let recentLimit = 20
-    /// How many of them are listed while nothing is typed.
     public static let recentShown = 5
     public static let recentTitle = "Recently Used"
     public static let placeholder = "Type a command"
@@ -219,7 +215,6 @@ public enum CommandPalette {
         .closeWindow: "File", .minimize: "Window", .fullScreen: "View",
     ]
 
-    /// The main key of a command, in parts.
     static func keys(_ bindings: ShortcutBindings, _ id: ShortcutCommandID) -> [String] {
         bindings[id]?.first.map(ShortcutLabels.parts) ?? []
     }
@@ -560,7 +555,6 @@ public final class CommandPaletteTitles {
 
     public init() {}
 
-    /// The titles kept.
     public var count: Int { titles.count }
 
     func title(_ title: String) -> Title {

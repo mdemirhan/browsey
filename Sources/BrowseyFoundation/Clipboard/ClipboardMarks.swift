@@ -46,7 +46,6 @@ public struct ClipboardMarks: Equatable, Sendable {
         return flashing?.contains(ExactKey(path)) ?? true
     }
 
-    /// The same marks, with the ones that flash now.
     public func flashing(_ paths: Set<DiskPath>?) -> ClipboardMarks {
         var marks = self
         marks.flashing = paths

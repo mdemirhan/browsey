@@ -172,14 +172,12 @@ public final class CivilDayFinder {
         guessOffsetMs = Int64(calendar.timeZone.secondsFromGMT(for: now)) * 1_000
     }
 
-    /// The day `date` falls on.
     public func day(of date: Date) -> CivilDay { day(of: date.epochMilliseconds64) }
 
     /// From here on (1583, two days in, so in every zone) the calendar is the extended Gregorian one the fast way counts
     /// in; before it, the calendar is asked.
     private static let fastFromMs = Int64(CivilDay(year: 1583, month: 1, day: 3).number) * 86_400_000
 
-    /// The day `ms` falls on.
     public func day(of ms: Int64) -> CivilDay {
         guard ms >= Self.fastFromMs else { return calendarDay(ms) }
         let (quotient, remainder) = (ms + guessOffsetMs).quotientAndRemainder(dividingBy: 86_400_000)

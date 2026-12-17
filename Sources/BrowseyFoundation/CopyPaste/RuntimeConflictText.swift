@@ -1,6 +1,5 @@
 import Foundation
 
-/// The verb of a copy-like operation.
 public enum CopyLikeVerb: String, Equatable, Sendable {
     case paste = "Paste"
     case copy = "Copy"
@@ -77,7 +76,6 @@ public struct RuntimeConflictCard: Equatable, Sendable {
     public var facts: String
 }
 
-/// What the runtime conflict alert says and offers.
 public struct RuntimeConflictText: Equatable, Sendable {
     public var title: String
     public var message: String

@@ -60,7 +60,6 @@ public final class RelativeClock {
         self.isWindowVisible = isWindowVisible
     }
 
-    /// The minute that is now.
     public var relativeNow: Date {
         let ms = clock().epochMilliseconds
         return Date(epochMilliseconds: (ms / 60_000).rounded(.down) * 60_000)

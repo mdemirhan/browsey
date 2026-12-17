@@ -15,9 +15,7 @@ public struct ReviewFact: Codable, Equatable, Sendable {
         self.tag = tag
     }
 
-    /// The tag of two files that look the same.
     public static let sameTag = "same size and date"
-    /// The tag of the newer of two files.
     public static let newerTag = "newer"
 
     /// The line as plain text, for an alert: "From “Downloads”: 2.1 MB · today, 14:02 · newer".
@@ -34,7 +32,6 @@ public struct ReviewColumnTitles: Equatable, Sendable {
     public var into: String
 }
 
-/// The words of a paste's verb.
 public enum ReviewVerb {
     /// "Pasting", from "Paste".
     public static func ing(_ verb: String) -> String {
@@ -93,7 +90,6 @@ public struct ReviewTrashCount: Equatable, Sendable {
     public var folders = 0
     /// What is inside those folders, where every one was counted.
     public var folderItems = 0
-    /// Every replaced folder's contents were counted.
     public var folderItemsKnown = true
 
     public init() {}

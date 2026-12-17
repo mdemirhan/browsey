@@ -1,7 +1,6 @@
 import Foundation
 
 extension TextLanguages {
-    /// Scripting and functional languages, and the shells.
     static let scripting: [TextLanguage] = [
         TextLanguage(
             "javascript", "JavaScript",

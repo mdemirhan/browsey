@@ -48,10 +48,8 @@ public struct NavigationHistory: Equatable, Sendable {
 
     public var current: String? { paths.indices.contains(index) ? paths[index] : nil }
 
-    /// There is a folder before the current one.
     public var canGoBack: Bool { index > 0 }
 
-    /// There is a folder after the current one.
     public var canGoForward: Bool { index >= 0 && index < paths.count - 1 }
 
     /// The folder Back goes to; nil at the first entry.

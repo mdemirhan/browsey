@@ -20,7 +20,7 @@ public enum FolderViewSetting: String, CaseIterable, Sendable, Hashable {
         case .compactList: "Column Width"
         case .previewGridSize, .previewRowsSize: "Size"
         case .previewGridCaptions, .previewRowsCaptions: "Captions"
-        // The captions of several items shown together (the owner, 2026-12-07: "Captions" read as Preview Grid's).
+        // The captions of several items shown together ("Captions" would read as Preview Grid's).
         case .viewerCaptions: "Several Shown"
         case .previewGridBackground, .previewRowsBackground, .viewerBackground: "Background"
         case .previewGridSidecars, .previewRowsSidecars, .viewerSidecars: "Sidecar Files"
@@ -67,7 +67,6 @@ public enum FolderViewSetting: String, CaseIterable, Sendable, Hashable {
         }
     }
 
-    /// A part of a preview view's options.
     public static func preview(_ layout: PreviewsLayout, _ part: PreviewViewKeeps.Part) -> FolderViewSetting {
         switch (layout, part) {
         case (.grid, .size): .previewGridSize
@@ -96,7 +95,6 @@ public enum FolderViewSetting: String, CaseIterable, Sendable, Hashable {
         }
     }
 
-    /// A part of the Viewer's options.
     public static func viewer(_ part: ViewerKeeps.Part) -> FolderViewSetting {
         switch part {
         case .captions: .viewerCaptions
@@ -159,10 +157,9 @@ public struct ViewerKeeps: Codable, Equatable, Sendable {
         case captions, filmstrip, background, sidecars, editing, pictureTools, pointerTool, rawFiles
     }
 
-    /// What the captions of several items shown together show, and where (the owner, 2026-12-06: the Viewer's own,
-    /// where they were Preview Grid's).
+    /// What the captions of several items shown together show, and where.
     public var captions: PreviewCaptions?
-    /// The filmstrip's size and captions, on a line of their own (the owner, 2026-12-07).
+    /// The filmstrip's size and captions, on a line of their own.
     public var filmstrip: FilmstripLook?
     public var background: PictureBackground?
     public var sidecars: SidecarMode?
@@ -172,9 +169,7 @@ public struct ViewerKeeps: Codable, Equatable, Sendable {
     public var pictureTools: PictureToolsShown? {
         didSet { if let tools = pictureTools, tools.pointer != .none { pictureTools = tools.with(pointer: .none) } }
     }
-    /// The pointer tool.
     public var pointerTool: PointerTool?
-    /// How RAW files show.
     public var rawFiles: RawFilesOptions?
 
     /// The pointer tool is `pointerTool`, never the one `pictureTools` has.
@@ -263,7 +258,6 @@ public struct ViewerKeeps: Codable, Equatable, Sendable {
         ViewerKeeps(captions: captions, filmstrip: filmstrip, background: background, sidecars: sidecars)
     }
 
-    /// Keeps no part.
     public var isEmpty: Bool {
         captions == nil && filmstrip == nil && background == nil && sidecars == nil && editing == nil
             && pictureTools == nil
@@ -380,7 +374,6 @@ private struct FolderViewFileKey: CodingKey {
 public struct FolderViewSizes: Equatable, Sendable {
     public var iconSize: Int
     public var compactListWidth: Int
-    /// Preview Grid's and Preview Rows' sizes.
     public var previewSizes: PreviewSizes
     public var previewLooks: PreviewLooks
     /// How each preview view shows sidecar files: as files, or folded into their pictures.
@@ -402,7 +395,6 @@ public struct FolderViewSizes: Equatable, Sendable {
         iconSize: ViewSizeKind.icons.defaultValue, compactListWidth: ViewSizeKind.compactList.defaultValue,
         previewSizes: .defaults)
 
-    /// A view's size.
     public subscript(size: ViewSizeKind) -> Int {
         get {
             switch size {
@@ -429,7 +421,6 @@ public struct FolderViewSizes: Equatable, Sendable {
 public enum ViewSizeKind: String, CaseIterable, Sendable, Hashable {
     case icons, compactList, previewGrid, previewRows
 
-    /// The view it is the size of.
     public var view: ExplorerViewMode {
         switch self {
         case .icons: .icons
@@ -447,7 +438,6 @@ public enum ViewSizeKind: String, CaseIterable, Sendable, Hashable {
         layout == .grid ? .previewGrid : .previewRows
     }
 
-    /// As it first is.
     public var defaultValue: Int {
         switch self {
         case .icons: AppPreferenceLimits.iconSizeDefault
@@ -484,7 +474,6 @@ public struct PreviewCaptions: Codable, Equatable, Sendable {
         self.place = place
     }
 
-    /// `look`'s.
     public init(_ look: PreviewLook) {
         self.init(caption: look.caption, place: look.captionPlace)
     }
@@ -524,7 +513,6 @@ public struct PreviewViewKeeps: Codable, Equatable, Sendable {
             size: sizes.previewSizes[layout], look: sizes.previewLooks[layout], sidecars: sizes.previewSidecars[layout])
     }
 
-    /// Keeps no part.
     public var isEmpty: Bool { size == nil && captions == nil && background == nil && sidecars == nil }
 
     public func keeps(_ part: Part) -> Bool {
@@ -765,7 +753,7 @@ public struct FolderViewKeeps: Codable, Equatable, Sendable {
     }
 
     /// The view the Viewer closes to where none is said (a pane that was never in another view): Icons, the view a new
-    /// window starts in (the owner, 2026-12-06; List before).
+    /// window starts in.
     public static let viewerClosesToFirst = ExplorerViewMode.icons
 
     public init(

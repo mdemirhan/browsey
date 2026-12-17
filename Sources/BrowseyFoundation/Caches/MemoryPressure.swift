@@ -1,7 +1,6 @@
 // How the app's caches hear that macOS is short of memory, and how large a cache of pictures may grow on this Mac
 import Foundation
 
-/// How short of memory macOS says it is.
 public enum MemoryPressureLevel: Sendable, Equatable {
     /// Short: each cache lets go of its oldest half.
     case warning
@@ -31,7 +30,6 @@ public final class MemoryPressure {
         self.listens = listens
     }
 
-    /// How many caches are told now.
     public var subscriberCount: Int { entries.filter { $0.owner != nil }.count }
 
     /// Tells `relieve` of each warning while `owner` lives; `relieve` holds `owner` weakly, if at all.

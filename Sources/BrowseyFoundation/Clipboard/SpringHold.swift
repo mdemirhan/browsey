@@ -4,13 +4,11 @@ import Foundation
 /// The hold of a drag over a folder of the file list: after 700 ms the folder shows it is about to open (its icon
 /// wiggles), and 625 ms later it opens, unless the pointer moves more than 3 pt or the drag-overs stop for 300 ms.
 public struct SpringHold: Sendable {
-    /// What a drag-over does.
     public enum Step: Equatable, Sendable {
         /// Nothing to show (a new hold, or none).
         case idle
         /// The folder is about to open: its icon wiggles.
         case warning(String)
-        /// Open the folder now.
         case open(String)
     }
 

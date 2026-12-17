@@ -144,7 +144,6 @@ public enum CopyPasteChoices {
         }
     }
 
-    /// The answer for all conflicts is Replace if Newer.
     private static func isReplaceOlder(_ policy: CopyPastePolicy) -> Bool {
         policy.file == .overwrite && policy.replaceOlderToleranceMs != nil
     }

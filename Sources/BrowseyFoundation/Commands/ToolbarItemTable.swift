@@ -58,7 +58,6 @@ public enum ToolbarItemID: String, Codable, CaseIterable, Sendable, Hashable {
 }
 
 extension ToolbarItems {
-    /// Every toolbar item, in the table's order.
     public static let definitions: [ToolbarItemDefinition] = [
         ToolbarItemDefinition(id: .back, label: "Back", icon: .back, shortcutCommand: .goBack),
         ToolbarItemDefinition(

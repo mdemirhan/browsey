@@ -10,7 +10,6 @@ public enum PasteAsFileKind: String, Sendable, Equatable, CaseIterable {
 public enum PasteAsFileImageFormat: String, Sendable, Equatable, CaseIterable {
     case png, jpeg, heic, gif, tiff
 
-    /// The clipboard type the image is read as.
     public var typeIdentifier: String {
         switch self {
         case .png: "public.png"
@@ -41,7 +40,6 @@ public enum PasteAsFileImageFormat: String, Sendable, Equatable, CaseIterable {
     }
 }
 
-/// What Paste as File finds on the system's clipboard.
 public enum PasteAsFileChoice: Equatable, Sendable {
     case image(PasteAsFileImageFormat)
     case text
@@ -62,7 +60,6 @@ public enum PasteAsFileChoice: Equatable, Sendable {
 
 /// The rules of Paste as File: what on the system's clipboard becomes a file, what it is named, and what is said.
 public enum PasteAsFile {
-    /// The plain text type.
     public static let textType = "public.utf8-plain-text"
     /// What Finder and other apps put on the clipboard for files they copy.
     public static let fileTypes: Set<String> = ["public.file-url", "NSFilenamesPboardType"]

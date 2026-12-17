@@ -51,7 +51,6 @@ public struct ViewSize: Equatable, Sendable {
         max(range.lowerBound, min(range.upperBound, ((value + step - 1) / step - 1) * step))
     }
 
-    /// The size after a step.
     public func stepped(_ change: Change) -> Int {
         switch change {
         case .bigger: bigger

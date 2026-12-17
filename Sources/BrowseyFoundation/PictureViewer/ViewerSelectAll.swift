@@ -1,7 +1,7 @@
 // What Select All selects in the Viewer view: what is in front, inside the one item shown, or the items
 import Foundation
 
-/// What Select All (⌘A) selects in the Viewer view (the owner, 2026-12-06): what is in front. With one item shown it
+/// What Select All (⌘A) selects in the Viewer view: what is in front. With one item shown it
 /// selects inside it, what Copy would then copy: the text of a text file, a PDF or a document, the text Live Text found
 /// in a picture, or the whole picture as Select Area's area. With two or more shown together, Compare's two among
 /// them, or none, the large area shows the selection itself, so it selects every item.

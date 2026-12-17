@@ -5,7 +5,6 @@ public enum ReviewNodeKind: String, Codable, Equatable, Sendable {
     case missing, file, directory, symlink
 }
 
-/// What the review reads of an item's fingerprint.
 public struct ReviewFingerprint: Codable, Equatable, Sendable {
     public var exists: Bool
     public var kind: ReviewNodeKind
@@ -292,7 +291,6 @@ public enum CopyPasteReview {
             override: overrides[node.id], dates: modifiedDates(node), isPackage: isPackageConflict(node))
     }
 
-    /// The dates Replace if Newer compares.
     static func modifiedDates(_ node: ReviewNode) -> ModifiedDates {
         ModifiedDates(sourceMs: node.sourceFingerprint.mtimeMs, destinationMs: node.destinationFingerprint.mtimeMs)
     }

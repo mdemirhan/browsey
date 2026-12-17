@@ -69,7 +69,7 @@ public enum TextDecoding {
         let body = bomLength > 0 ? data.dropFirst(bomLength) : data
         var decoded = String(data: body, encoding: encoding)
         // UTF-8 by its start, with a byte past it that UTF-8 can't read: read whole as Windows Latin 1, as a file
-        // whose start had that byte is (the owner, 2026-12-07). Only with no mark, which names the encoding, and no
+        // whose start had that byte is. Only with no mark, which names the encoding, and no
         // zero byte anywhere, which no text file has.
         if decoded == nil, encoding == .utf8, bomLength == 0, !body.contains(0) {
             encoding = .windowsCP1252

@@ -33,7 +33,6 @@ public struct SystemClipboardLink: Equatable, Sendable {
         lookedAt = changeCount
     }
 
-    /// What a look at the system's clipboard found (`look`).
     public enum Look: Equatable, Sendable {
         /// Nothing was copied since the last look, or the clipboard holds Browsey's own list.
         case nothingNew

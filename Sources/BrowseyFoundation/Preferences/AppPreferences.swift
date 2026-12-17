@@ -85,7 +85,6 @@ public struct AppPreferences: Codable, Equatable, Sendable {
     public var propertiesOpen: Bool
     /// The Info panel is a window of its own beside the app's windows rather than a column of each: ⌘I shows it there.
     public var infoPanelPoppedOut: Bool
-    /// Whether that window is shown.
     public var infoPanelPopOutShown: Bool
     /// The Info panel's sections that are folded, for every window and item, kept from one launch to the next.
     public var infoFoldedSections: [InfoSection.ID]
@@ -95,7 +94,7 @@ public struct AppPreferences: Codable, Equatable, Sendable {
     public var openWithApplications: [OpenWithApplication]
     public var diskImageOpensIn: DiskImageOpensIn
     /// What Return does in Icons, List and Compact List, and in Previews; what a double-click on a file does in each
-    /// (Settings → Files → Opening Files, the app's, not each pane's: the owner, 2026-11-30).
+    /// (Settings → Files → Opening Files, the app's, not each pane's).
     public var returnKeyAction: ReturnKeyAction
     public var previewsReturnKeyAction: ReturnKeyAction
     public var doubleClickAction: DoubleClickAction
@@ -215,7 +214,6 @@ public struct AppPreferences: Codable, Equatable, Sendable {
 }
 
 extension AppPreferences {
-    /// What Return does in views of `views`.
     public func returnKeyAction(in views: OpeningViews) -> ReturnKeyAction {
         views == .previews ? previewsReturnKeyAction : returnKeyAction
     }
@@ -230,7 +228,6 @@ extension AppPreferences {
         }
     }
 
-    /// What a double-click on a file does in views of `views`.
     public func doubleClickAction(in views: OpeningViews) -> DoubleClickAction {
         views == .previews ? previewsDoubleClickAction : doubleClickAction
     }
@@ -294,7 +291,6 @@ public struct WindowSession: Codable, Equatable, Sendable {
     public var treeWidth: Int
     public var inspectorWidth: Int
 
-    /// The whole session of whole preferences.
     public init(_ preferences: AppPreferences) {
         openTabs = preferences.openTabs
         activeTabIndex = preferences.activeTabIndex
@@ -349,6 +345,5 @@ public struct WindowSession: Codable, Equatable, Sendable {
 }
 
 extension AppPreferences {
-    /// The window session these preferences hold.
     public var windowSession: WindowSession { WindowSession(self) }
 }

@@ -1,6 +1,5 @@
 import Foundation
 
-/// What kind of item a listing row is.
 public enum EntryKind: String, Codable, CaseIterable, Sendable, Hashable {
     case directory
     case file
@@ -100,7 +99,6 @@ public struct CommandAvailabilityContext: Equatable, Sendable {
     /// only the lead moves (`CommandAvailabilityMemo`).
     public var hasSelectedEntry: Bool
     public var selectedTreeTargetPath: String?
-    /// The clipboard holds items to paste.
     public var clipboardHasItems: Bool
     /// Some of the items Copy would take are on the clipboard (Remove from Clipboard).
     public var selectionOnClipboard: Bool
@@ -119,7 +117,6 @@ public struct CommandAvailabilityContext: Equatable, Sendable {
     /// The search on screen has conditions; nil, a context that doesn't say, for yes.
     public var hasSearchConditions: Bool?
     public var tabCount: Int?
-    /// How many panes the tab shows.
     public var paneCount: Int?
     /// The folder the other pane shows, while the tab shows two: empty while it shows none or search results.
     public var otherPanePath: String?
@@ -217,7 +214,6 @@ public struct CommandAvailabilityContext: Equatable, Sendable {
     }
 }
 
-/// Which toolbar and menu commands can run now.
 public enum CommandAvailability {
     /// What a running file operation blocks: anything that would start another one. Copy, Cut and Copy Path only fill
     /// a clipboard, so they stay available. A held key runs them once per press (`WriteStartingShortcuts`).
@@ -311,7 +307,6 @@ public enum CommandAvailability {
 
     // MARK: Targets
 
-    /// What the target rules look at.
     public struct TargetContext: Equatable, Sendable {
         public var currentPath: String
         public var selectedPathsInViewOrder: [String]
@@ -463,7 +458,7 @@ public enum CommandAvailability {
         if command == .goToPage {
             return showsFile && context.filePageCount > 1
         }
-        // The Viewer shows the folder already, and has no groups (the owner, 2026-12-04).
+        // The Viewer shows the folder already, and has no groups.
         if context.viewerViewShown {
             switch command {
             case .viewFile, .groupByNone, .groupByName, .groupByModified, .groupByCreated, .groupByLastOpened,
@@ -597,7 +592,7 @@ public enum CommandAvailability {
             return context.hasSelectedEntry
         case .viewFile:
             // The Viewer shows the selection, whatever it is, a folder's card, several together, or that nothing is
-            // selected (the owner, 2026-12-05): from the list, not the folder tree.
+            // selected: from the list, not the folder tree.
             return focusedPane != .tree
         case .deselectAll:
             return selectedCount > 0

@@ -40,7 +40,6 @@ public enum AboutText {
         ].joined(separator: "\n")
     }
 
-    /// The rows of the About window, label and value.
     public static func rows(_ info: AboutInfo) -> [(label: String, value: String)] {
         [
             (label: "Version", value: formatAppVersion(info)),

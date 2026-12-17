@@ -86,11 +86,9 @@ public struct GoToBoxState: Equatable, Sendable {
     /// something is typed.
     public let subfolders: [GoToCompletion]
     public let purpose: GoToPurpose
-    /// Whether ⌘⌫ forgets a folder.
     public let canForgetPlaces: Bool
     /// The home folder, written "~" in a path the field takes from a row.
     public let homePath: String
-    /// What the field shows.
     public private(set) var text = ""
     /// What the list was made for: what was typed. It differs from `text` while a row is shown in the field.
     public private(set) var listText = ""
@@ -178,7 +176,6 @@ public struct GoToBoxState: Equatable, Sendable {
     /// A name needs a folder picked from the list; a path can be opened as typed.
     public var canSubmit: Bool { submitValue != nil }
 
-    /// The list's heading, while it lists something.
     public var label: String {
         guard isPathMode || hasQuery else { return "Recent and favorite folders" }
         return "\(FormatLocale.count(rows.count)) match\(rows.count == 1 ? "" : "es")"
@@ -216,7 +213,6 @@ public struct GoToBoxState: Equatable, Sendable {
             : "Folders you open and your favorites are listed here. Start with /, ~ or ./ to type a path."
     }
 
-    /// Whether the field shows its ✕.
     public var showsClear: Bool { !text.isEmpty }
 
     /// The path a row puts in the field, ending in "/" for a folder so what is typed next goes inside it, and without

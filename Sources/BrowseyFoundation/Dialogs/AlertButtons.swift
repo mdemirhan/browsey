@@ -48,7 +48,6 @@ public enum AlertButtons {
         ]
     }
 
-    /// One OK.
     public static let notice: [AlertButtonSpec<ConfirmAnswer>] = [AlertButtonSpec("OK", .default, answer: .confirm)]
 
     /// Cancel, and the submit button as the default.

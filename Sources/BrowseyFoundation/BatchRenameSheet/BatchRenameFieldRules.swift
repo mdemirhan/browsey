@@ -12,7 +12,7 @@ public struct BatchRenameNumberDraft: Equatable, Sendable {
         draft = String(value)
     }
 
-    /// Only the digits typed (`/[^\d]/gu` dropped), at most nine.
+    /// Only the digits typed, at most nine.
     public static func digits(_ typed: String) -> String {
         String(String(typed.unicodeScalars.filter { ("0"..."9").contains($0) }.map(Character.init)).prefix(maxDigits))
     }
@@ -38,9 +38,8 @@ public struct BatchRenameNumberDraft: Equatable, Sendable {
     }
 }
 
-/// The text fields' rules.
 public enum BatchRenameTextRules {
-    /// `maxLength={255}`: the text settings are cut to 255 UTF-16 units.
+    /// The text settings are cut to 255 UTF-16 units.
     public static let maxLength = 255
 
     /// What a field keeps of `text`: its first `limit` UTF-16 units, never half a character.

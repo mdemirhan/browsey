@@ -98,7 +98,6 @@ public enum FolderTreeOption: String, CaseIterable, Sendable, Hashable {
         }
     }
 
-    /// The command that turns it on or off.
     public var command: AppCommand {
         switch self {
         case .foldsLeftFolders: .toggleTreeFolding
@@ -128,14 +127,12 @@ public enum FolderTreeOption: String, CaseIterable, Sendable, Hashable {
         }
     }
 
-    /// Whether it is on in `preferences`.
     public func isOn(in preferences: AppPreferences) -> Bool {
         isOn(
             in: preferences.folderTree, singleClick: preferences.singleClickExpandTreeItems,
             favoritesApart: preferences.favoritesPlacement == .separate)
     }
 
-    /// `preferences` with this one turned on or off.
     public func set(_ on: Bool, in preferences: inout AppPreferences) {
         switch self {
         case .foldsLeftFolders: preferences.folderTree.foldsLeftFolders = on

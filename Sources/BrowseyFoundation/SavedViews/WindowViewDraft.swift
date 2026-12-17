@@ -111,7 +111,6 @@ public struct WindowViewDraft: Equatable, Sendable {
         self.propertiesOpen = view.propertiesOpen ?? propertiesOpen
     }
 
-    /// The smallest size a window can be.
     public static var smallestSize: WindowView.Size { WindowView.minimumSize }
 
     /// `size` held between `smallestSize` and `largestSize`.

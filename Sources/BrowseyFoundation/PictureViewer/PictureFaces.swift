@@ -56,9 +56,9 @@ public enum PictureFaces {
     }
 
     /// The face ⇧Z's walk at `step` goes to in a picture with `faces`, its own: its face at the step, round its own
-    /// faces, whichever picture it is, the guide or one shown with it (the owner, 2026-12-05, replacing each other
-    /// picture going to its face in the spot of the guide's, which left them all on one face where the guide had one);
-    /// none for a picture with none, which goes to the guide's spot.
+    /// faces, whichever picture it is, the guide or one shown with it (not each other picture going to its face in the
+    /// spot of the guide's, which leaves them all on one face where the guide has one); none for a picture with none,
+    /// which goes to the guide's spot.
     public static func face(at step: Int, among faces: [PictureFace]) -> PictureFace? {
         index(at: step, count: faces.count).map { faces[$0] }
     }

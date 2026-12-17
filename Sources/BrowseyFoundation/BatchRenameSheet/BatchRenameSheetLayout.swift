@@ -89,7 +89,6 @@ public enum BatchRenameSheetLayout {
         public static let paddingHorizontal = 7.0
     }
 
-    /// The preview and its rows.
     public enum Preview {
         /// 20 from the sheet's sides, radius 8, a half-point edge inside it in the active border color.
         public static let marginHorizontal = 20.0
@@ -150,7 +149,6 @@ public enum BatchRenameSheetLayout {
         public static var height: Double { border + paddingTop + controlHeight + paddingBottom }
     }
 
-    /// The type sizes of the sheet's parts.
     public enum Fonts {
         /// The sheet, its labels, fields, pop-ups and names: the body size.
         public static var body: Double { DesignTokens.typeScale.body }

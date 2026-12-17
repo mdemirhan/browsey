@@ -73,7 +73,6 @@ public enum ViewerCard: String, CaseIterable, Sendable, Hashable {
     case archive
     /// Mount, as opening it does.
     case diskImage
-    /// Open with Installer.
     case installer
     /// A symbolic link or an alias whose original isn't shown: Show Original; the line is where it leads.
     case link

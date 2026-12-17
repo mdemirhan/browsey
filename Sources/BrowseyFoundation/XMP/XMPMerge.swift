@@ -3,7 +3,6 @@ import Foundation
 
 /// Where a field shown came from.
 public enum XMPOrigin: Equatable, Hashable, Sendable {
-    /// A sidecar, by its name.
     case sidecar(String)
     /// The picture's own XMP.
     case file

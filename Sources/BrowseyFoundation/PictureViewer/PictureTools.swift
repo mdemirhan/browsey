@@ -72,7 +72,7 @@ public enum PictureTool: String, CaseIterable, Codable, Sendable, Hashable {
     }
 }
 
-/// What a press on a picture in the Viewer does, one tool at a time (the owner, 2026-12-06): with none, a double-click
+/// What a press on a picture in the Viewer does, one tool at a time: with none, a double-click
 /// zooms and a drag moves a zoomed picture; Zoom zooms with a click too; Select Area draws an area to copy at the
 /// picture's own pixels; Live Text selects the text found in the picture. A double-click zooms with any of them, but
 /// on a word Live Text found.
@@ -120,7 +120,7 @@ public struct PictureToolsShown: Codable, Equatable, Sendable {
     /// The overview of the whole picture over a corner of it while it is zoomed past the pane, with the part shown
     /// marked: the Picture menu's Navigator, with a button in the bar where Show in Toolbar has it ticked.
     public var navigator = true
-    /// Sync Pictures (the owner, 2026-12-05): the pictures shown together, Compare's two or several selected, zoom and
+    /// Sync Pictures: the pictures shown together, Compare's two or several selected, zoom and
     /// move as one; off, each on its own, ⌥ doing the other way for a gesture. On at first.
     public var sync = true
 

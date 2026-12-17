@@ -2,13 +2,11 @@
 import Foundation
 
 /// The filmstrip's captions: none (at first), or each item's name below its place, on one line cut in the middle or on
-/// up to two (the owner, 2026-12-07: "two lines look nice as well"). The name alone: Details' line would take room a
-/// strip's small places don't have. None on top (the owner, 2026-12-07: on a strip's small places "i cannot read
-/// anything").
+/// up to two. The name alone: Details' line would take room a strip's small places don't have. None on top: on a
+/// strip's small places it can't be read.
 public enum FilmstripCaption: String, Codable, CaseIterable, Sendable, Hashable {
     case none, oneLine, twoLines
 
-    /// How many lines the names take below the places.
     public var lineCount: Int {
         switch self {
         case .none: 0
@@ -35,7 +33,7 @@ public enum FilmstripCaption: String, Codable, CaseIterable, Sendable, Hashable 
 }
 
 /// The side of the Viewer the filmstrip runs along: under the file shown, as Finder's Gallery has it (at first), or
-/// down its right side, which leaves a wide pane's picture its height (the owner, 2026-12-08). Not the left, where the
+/// down its right side, which leaves a wide pane's picture its height. Not the left, where the
 /// folder tree is.
 public enum FilmstripSide: String, Codable, CaseIterable, Sendable, Hashable {
     case bottom, right
@@ -55,7 +53,6 @@ public enum FilmstripSide: String, Codable, CaseIterable, Sendable, Hashable {
         }
     }
 
-    /// Its places run down the pane rather than across it.
     public var isVertical: Bool { self == .right }
 }
 
@@ -77,8 +74,7 @@ public struct FilmstripLook: Codable, Equatable, Sendable, Hashable {
         self.side = side
     }
 
-    /// A place of 64 points with no captions, at the bottom: the strip as it was before it had a size, captions or a
-    /// side.
+    /// A place of 64 points with no captions, at the bottom.
     public static let first = FilmstripLook()
 
     /// What a Filmstrip Captions or side `command` makes of `look`; any other command leaves it as it is.
@@ -122,9 +118,9 @@ public struct FilmstripLook: Codable, Equatable, Sendable, Hashable {
 extension AppPreferenceLimits {
     /// The filmstrip's place: from small enough to keep the picture its room to large enough to tell shots apart, and
     /// no larger than the Icons view's largest previews from Quick Look (256 pixels) stay sharp on a Retina screen. A
-    /// larger strip needs larger previews, which are another question (`docs/behavior/views.md`, "The filmstrip").
+    /// larger strip needs larger previews, which are another question (`docs/behavior/views/viewer.md`, "The
+    /// filmstrip").
     public static let filmstripSizeRange = 48...128
-    /// The strip's place before it could be sized.
     public static let filmstripSizeDefault = 64
 
     /// A filmstrip size within its range, in whole points.

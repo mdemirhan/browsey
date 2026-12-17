@@ -143,7 +143,6 @@ public enum PathBarModel {
     // ("\u{301}x") joins the slash before it into one Character, which a comparison of Characters doesn't take for a
     // slash.
 
-    /// Whether `path` is `folder` or inside it.
     private static func isOrIsIn(_ path: String, _ folder: String) -> Bool {
         path.utf8.starts(with: folder.utf8)
             && (path.utf8.count == folder.utf8.count
@@ -155,7 +154,6 @@ public enum PathBarModel {
         path[path.utf8.index(path.utf8.startIndex, offsetBy: prefix.utf8.count)...]
     }
 
-    /// The names between the slashes of `path`.
     private static func folders(_ path: Substring) -> [Substring] {
         path.utf8.split(separator: UInt8(ascii: "/"), omittingEmptySubsequences: true).map { Substring($0) }
     }
@@ -312,7 +310,6 @@ public struct PathSuggestionState: Equatable, Sendable {
         draft = value
     }
 
-    /// The answer to the latest request.
     public mutating func receive(_ rows: [PathSuggestionRow]) {
         preview = nil
         highlighted = -1

@@ -42,7 +42,6 @@ public struct RGBA: Equatable, Hashable, Sendable {
         Int((channel * 255).rounded(.toNearestOrAwayFromZero))
     }
 
-    /// The same colour with a different alpha.
     public func withAlpha(_ alpha: Double) -> RGBA {
         var copy = self
         copy.alpha = alpha

@@ -20,7 +20,6 @@ public struct BatchRenamePresetMenu: Equatable, Sendable {
         }
     }
 
-    /// What choosing an item does.
     public enum Choice: Equatable, Sendable {
         /// Loads the preset's settings entirely; it becomes the current one.
         case load(BatchRenamePreset)
@@ -93,7 +92,7 @@ public struct BatchRenamePresetMenu: Equatable, Sendable {
 
     // MARK: Naming
 
-    /// The longest name a preset takes (`maxLength={80}`).
+    /// The longest name a preset takes.
     public static let maxNameLength = 80
 
     /// The typed name, trimmed, is a saved preset's, ignoring case.

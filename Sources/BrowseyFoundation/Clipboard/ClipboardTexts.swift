@@ -1,6 +1,5 @@
 import Foundation
 
-/// The words of the clipboard, of paste and of drags.
 public enum ClipboardTexts {
     /// “a.txt”, “a.txt” and “b.txt”, or “a.txt”, “b.txt”, “c.txt” and 2 more.
     public static func quotedNames(_ paths: [String], maxShown: Int = 3) -> String {
@@ -264,7 +263,6 @@ extension ClipboardTexts {
             ? "Put Back the Item You Added" : "Put Back the \(FormatLocale.count(count)) Items You Added"
     }
 
-    /// A row as VoiceOver and the tests read it.
     public static func itemAccessibilityLabel(_ item: ClipboardItem) -> String {
         var label = "\(item.name), \(item.mode == .cut ? "cut" : "copied")"
         if item.pastedUnderAnotherName { label += ", \(renamedOnPasteNote)" }
@@ -411,7 +409,6 @@ extension ClipboardTexts {
     public static let copyAgainTitle = "Copy Again for Other Apps"
     public static let copyAgainTooltip = "Finder and other apps will paste these items."
 
-    /// The toast of a Put Back.
     public static func putBackMessage(_ clipboard: CopyPasteClipboard) -> String {
         "Put back \(count(clipboard.picks.count)) on the clipboard"
     }

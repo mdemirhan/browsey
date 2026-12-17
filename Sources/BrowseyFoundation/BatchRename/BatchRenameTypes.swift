@@ -178,7 +178,6 @@ public typealias LocalDateTime = String
 
 public struct BatchRenameItem: Equatable, Sendable {
     public var path: String
-    /// The item's name now.
     public var name: String
     /// Folders have no extension; packages (an .app) and files do.
     public var isFolder: Bool

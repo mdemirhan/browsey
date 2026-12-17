@@ -9,7 +9,6 @@ public final class PathCompletionRequests {
     public var timers: any TimerScheduling
     /// Asks the disk; nil when the request failed.
     public var request: @MainActor (String) async -> [GoToCompletion]?
-    /// An answer that was kept.
     public var onAnswer: @MainActor ([GoToCompletion]) -> Void = { _ in }
     public private(set) var isOpen = false
     private var timer: TimerToken?
@@ -52,7 +51,6 @@ public final class PathCompletionRequests {
         send(value)
     }
 
-    /// Whether a request waits for the pause to end.
     public var isScheduled: Bool { timer != nil }
 
     private func schedule(_ input: String) {

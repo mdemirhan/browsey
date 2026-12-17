@@ -100,7 +100,6 @@ public struct GroupedColumns: Equatable, Sendable, GroupNavigation {
 
     public var itemCount: Int { runs.last.map { $0.firstItem + $0.count } ?? 0 }
 
-    /// Where a column starts across the list.
     public func columnStart(_ column: Int) -> Double { left + Double(column) * columnStep }
 
     /// Where the last column ends, its gap included.
@@ -144,14 +143,12 @@ public struct GroupedColumns: Equatable, Sendable, GroupNavigation {
         return runs[first..<stop]
     }
 
-    /// The items of the columns that meet the stretch.
     public func items(from: Double, to: Double) -> Range<Int> {
         let shown = runs(from: from, to: to)
         guard let first = shown.first, let last = shown.last else { return 0..<0 }
         return first.firstItem..<(last.firstItem + last.count)
     }
 
-    /// The titles of the columns that meet the stretch.
     public func headers(from: Double, to: Double) -> [Header] {
         guard let columns = columns(from: from, to: to) else { return [] }
         return headers.filter { columns.contains($0.column) }

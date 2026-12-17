@@ -6,6 +6,6 @@ public enum IconLabel {
     public static let ellipsis = ShortenedName.ellipsis
     public static let lineCount = 2
     /// Fitted labels (and their lines and widths) each cache keeps, the least recently used let go first: more than a
-    /// folder of ten thousand items needs. It was 4,000, which a large folder outgrew.
+    /// folder of ten thousand items needs.
     public static let fittedLabelCacheMax = 60_000
 }

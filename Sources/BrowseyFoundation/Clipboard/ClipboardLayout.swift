@@ -15,7 +15,6 @@ public enum ClipboardLayout {
         public static let flashOpacities = [0.45, 0.12, 0.0]
     }
 
-    /// The clipboard menu and its rows.
     public enum Menu {
         public static let minWidth = 260.0
         public static let maxWidth = 420.0
@@ -38,7 +37,6 @@ public enum ClipboardLayout {
         public static let itemPaddingLeading = 10.0
         public static let itemPaddingTrailing = 4.0
         public static let itemIconGap = 6.0
-        /// The item's file icon.
         public static let itemIconSize = 18.0
         /// An item's remove button: 20 square, a 12 pt cross.
         public static let removeSize = 20.0
@@ -83,7 +81,6 @@ public enum ClipboardLayout {
     }
 }
 
-/// The timings of drags and drops.
 public enum DragTimings {
     public static let springLoadMs = 700.0
     public static let springWarnMs = 625.0

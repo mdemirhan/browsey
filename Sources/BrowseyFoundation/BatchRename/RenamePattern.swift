@@ -27,14 +27,12 @@ public struct RenamePattern: @unchecked Sendable {
     /// How long a pattern may work over all the names it is given, in the same CPU time: this, and
     /// `timePerCharacter` more for each UTF-16 unit of the names so far. The Rename sheet makes the pattern anew at
     /// each change of its settings and matches every name with it before it answers, so names that each stay under
-    /// `timePerName` would all be matched: 200 names of nineteen "a"s under `(a+)+$`, 36 ms each, kept the sheet
-    /// for 7 s at every key typed.
+    /// `timePerName` would all be matched, and a slow pattern would hold the sheet at every key typed.
+    /// Measurements: docs/records/search-walk.md.
     public static let timeForAllNames: DispatchTimeInterval = .milliseconds(250)
 
     /// What each UTF-16 unit of a name adds to `timeForAllNames`. The time an ordinary pattern takes grows with the
-    /// length of the names, so the limit does: over 50,000 names of 9 to 245 units, patterns that go through a name
-    /// once took up to 0.5 µs a unit, and ones that go through it again from each place in it (`.*foo` where there
-    /// is no "foo", `(.+)\1`) up to 1.8 µs a unit, on an M4 Max. Over five times that leaves slower Macs room.
+    /// length of the names, so the limit does, with room for slower Macs. Measurements: docs/records/search-walk.md.
     public static let timePerCharacter: DispatchTimeInterval = .microseconds(10)
 
     /// The time the pattern has used. It is over once a name took it too long, or all the names so far did: no more

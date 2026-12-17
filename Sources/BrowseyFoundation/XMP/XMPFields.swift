@@ -97,7 +97,6 @@ public struct XMPLabel: Equatable, Hashable, Sendable {
         case red, orange, yellow, green, blue, purple, pink, grey
     }
 
-    /// The color drawn.
     public var color: Color
     /// The name as the file has it ("Red", "Select", "To Do"); the color's own name for a label written as a number.
     public var name: String

@@ -20,17 +20,14 @@ public enum JSString {
         String(decoding: units, as: UTF16.self)
     }
 
-    /// The text without white space at either end.
     static func trimmed(_ text: String) -> String {
         trimmedUnits(Array(text.utf16), start: true, end: true)
     }
 
-    /// The text without white space at its end.
     static func trimmedEnd(_ text: String) -> String {
         trimmedUnits(Array(text.utf16), start: false, end: true)
     }
 
-    /// The text without white space at its start.
     static func trimmedStart(_ text: String) -> String {
         trimmedUnits(Array(text.utf16), start: true, end: false)
     }

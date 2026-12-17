@@ -5,7 +5,7 @@ import Foundation
 /// texture and clarity, sharpening and noise reduction, a vignette. Every value is the app's own brought to one scale,
 /// and is a change from how that app first renders the picture: macOS renders a RAW its own way, so the picture is an
 /// estimate of how it looks in that app, not the same picture. Crops, straightening, turns, lens corrections, local
-/// adjustments, healing, dehaze and grain are left out (the owner, 2026-12-06: tone and color only).
+/// adjustments, healing, dehaze and grain are left out (tone and color only).
 public struct SavedEdits: Equatable, Sendable {
     /// The app whose edits these are. Lightroom and Camera Raw (in Photoshop and Bridge) save the same develop
     /// settings; which of them saved a packet's is told by its history, or else by the app it names as its creator.

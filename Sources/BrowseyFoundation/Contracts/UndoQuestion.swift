@@ -4,7 +4,6 @@ import Foundation
 public enum UndoDirection: String, Sendable, Equatable, CaseIterable {
     case undo, redo
 
-    /// "Undo" or "Redo".
     public var command: String { self == .undo ? "Undo" : "Redo" }
 }
 
@@ -52,11 +51,9 @@ public enum UndoQuestion: Equatable, Sendable {
     }
 }
 
-/// The words of an undo question (`UndoQuestionText`).
 public struct UndoQuestionText: Equatable, Sendable {
     public var title: String
     public var message: String
-    /// The button that goes ahead.
     public var confirmLabel: String
     /// Whether going ahead is the default (Return). Moving changed work to the Trash isn't: a reflex Return then
     /// leaves everything as it is.

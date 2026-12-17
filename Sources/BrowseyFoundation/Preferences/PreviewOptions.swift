@@ -6,7 +6,6 @@ import Foundation
 public enum PreviewsLayout: String, Codable, CaseIterable, Sendable, Hashable {
     case grid, rows
 
-    /// The view it is.
     public var view: ExplorerViewMode {
         switch self {
         case .grid: .previewGrid
@@ -14,10 +13,8 @@ public enum PreviewsLayout: String, Codable, CaseIterable, Sendable, Hashable {
         }
     }
 
-    /// The view's name.
     public var title: String { view.menuName }
 
-    /// The other preview view's.
     public var other: PreviewsLayout { self == .grid ? .rows : .grid }
 }
 
@@ -85,7 +82,6 @@ public enum PreviewCaption: String, Codable, CaseIterable, Sendable, Hashable {
         }
     }
 
-    /// How many lines it takes.
     public var lineCount: Int {
         switch self {
         case .none: 0
@@ -173,15 +169,14 @@ public struct PreviewLook: Codable, Equatable, Sendable, Hashable {
 
 /// A preview view's options as its menus list them, group by group: Captions (what they show, then where), Background,
 /// then Sidecar Files, each the view's own; the Viewer view has the same, its own (its captions those of several items
-/// shown together: the owner, 2026-12-06), with its filmstrip's captions after its own (the owner, 2026-12-07), then the
-/// side the strip runs along (the owner, 2026-12-08). The
+/// shown together), with its filmstrip's captions after its own, then the side the strip runs along. The
 /// toolbar's view menu and the status bar's options button both list these, so the two list the same.
 public struct PreviewOptionGroup {
     public let heading: String?
     public let choices: [(title: String, command: AppCommand)]
 
     /// A preview view's groups, or the Viewer view's (`viewer`), whose captions are headed by what they are under
-    /// (the owner, 2026-12-07: "Captions" there read as Preview Grid's and Rows').
+    /// ("Captions" there would read as Preview Grid's and Rows').
     public static func all(viewer: Bool) -> [PreviewOptionGroup] {
         var groups = [
             PreviewOptionGroup(
@@ -273,7 +268,6 @@ public struct PreviewSizes: Codable, Equatable, Sendable {
         self.rows = rows
     }
 
-    /// The same size in both layouts.
     public init(both size: Int) {
         self.init(grid: size, rows: size)
     }

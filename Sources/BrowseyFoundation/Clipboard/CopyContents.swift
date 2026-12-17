@@ -8,9 +8,7 @@ public enum CopyContentsKind: String, Sendable, Equatable, CaseIterable {
 
 /// What a file's name says it holds, before it is read.
 public enum CopyContentsGuess: String, Sendable, Equatable, CaseIterable {
-    /// An image, by its kind.
     case image
-    /// Text, by its kind.
     case text
     /// A kind the system doesn't know, or no extension at all: what it holds is found out as it is read.
     case unknown
@@ -53,7 +51,6 @@ public enum CopyContents {
         String(NodePath.extname(name).dropFirst()).lowercased()
     }
 
-    /// What the file's name says it holds.
     public static func guess(forName name: String) -> CopyContentsGuess {
         let ext = extensionName(name)
         guard !ext.isEmpty else { return .unknown }
@@ -141,7 +138,6 @@ public enum CopyContents {
 
     // MARK: What is said
 
-    /// The toast once it is on the clipboard.
     public static func copiedTitle(_ kind: CopyContentsKind) -> String {
         kind == .image ? "Copied image" : "Copied text"
     }
@@ -167,7 +163,6 @@ public enum CopyContents {
         kind == .image ? "Images up to 100 MB are copied" : "Text up to 10 MB is copied"
     }
 
-    /// The alert when it failed.
     public static func failureTitle(_ kind: CopyContentsKind?) -> String {
         switch kind {
         case .image: "Couldn\u{2019}t Copy the Image"

@@ -24,11 +24,9 @@ public struct ClipboardItemEntry: Equatable, Sendable {
     }
 }
 
-/// One item on the clipboard (`ClipboardItem`).
 public struct ClipboardItem: Equatable, Sendable {
     public var path: String
     public var name: String
-    /// The folder the item is in.
     public var parentPath: String
     public var entry: ClipboardItemEntry
     /// Nil when the item was copied without saying what it is.
@@ -62,7 +60,6 @@ public struct ClipboardSummary: Equatable, Sendable {
             "\(FormatLocale.count(cutCount)) to move, \(FormatLocale.count(copiedCount)) to copy"
     }
 
-    /// The button's accessible name.
     public var accessibilityLabel: String {
         "Clipboard: \(countLabel)\(intentLabel.map { ", \($0)" } ?? "")"
     }

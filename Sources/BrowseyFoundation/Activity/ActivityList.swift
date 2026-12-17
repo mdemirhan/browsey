@@ -26,7 +26,6 @@ public struct FolderSizeRunActivity: Equatable, Sendable {
     /// The run's id, for Stop.
     public var id: String
     public var folderCount: Int
-    /// The folders it is done with.
     public var doneCount: Int
     /// The job measuring the folder it is on: that folder has no row of its own.
     public var jobId: String?
@@ -57,11 +56,9 @@ public struct ActivityIndicator: Equatable, Sendable {
         self.moreCount = moreCount
     }
 
-    /// The pill's text.
     public var countLabel: String? { moreCount > 0 ? "+\(FormatLocale.count(moreCount))" : nil }
 }
 
-/// One row of the Activity list.
 public struct ActivityItem: Equatable, Sendable, Identifiable {
     public enum Kind: Equatable, Sendable {
         case fileOperation
@@ -184,7 +181,6 @@ public enum ActivityList {
         return items
     }
 
-    /// The row id of the disk image at `path` being opened.
     public static func diskImageID(_ path: String) -> String { "diskImage:" + path }
 
     private static func folderSizeItem(_ size: FolderSizeActivity) -> ActivityItem {

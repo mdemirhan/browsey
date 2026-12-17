@@ -1,7 +1,6 @@
 import Foundation
 import os
 
-/// A command's place in the shortcut table.
 public struct ShortcutCommandDefinition: Sendable, Equatable {
     public var id: ShortcutCommandID
     /// Named as the menus name it.
@@ -63,7 +62,7 @@ public struct ResolvedShortcuts: Sendable, Equatable {
 
     /// The command of a key press: `command(pressed:)` first so an explicit punctuation binding wins, then
     /// `Ctrl+<digit>` when a layout puts ASCII punctuation on a physical number-row key (French `'` on 4, French-PC
-    /// `-` on 6), then an ⌥ letter by the key's position, as 3.1.1 recorded it (`Shortcuts.optionPositionFallback`).
+    /// `-` on 6), then an ⌥ letter by the key's position (`Shortcuts.optionPositionFallback`).
     public func command(for event: ShortcutKeyEvent) -> ShortcutCommandID? {
         if let pressed = Shortcuts.fromKeyboardEvent(event), let id = command(pressed: pressed) { return id }
         if let id = Shortcuts.controlDigitFallback(for: event).flatMap({ command(pressed: $0) }) { return id }
@@ -144,7 +143,6 @@ public enum ShortcutCommands {
         case cancelsDialogs
         case macOS
 
-        /// The reason's name.
         public var reason: String {
             switch self {
             case .needsCommandOrControl: "needsCommandOrControl"
@@ -290,7 +288,6 @@ public enum ShortcutCommands {
     >(
         initialState: nil)
 
-    /// The shortcuts with nothing changed.
     public static let defaultResolved = resolve(JSONNode.object([:]))
 
     /// Whether `shortcuts` holds `shortcut`: strings are equal scalar for scalar.

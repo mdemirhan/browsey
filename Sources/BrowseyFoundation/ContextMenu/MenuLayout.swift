@@ -50,7 +50,6 @@ public struct ToastLayout: Equatable, Sendable {
     }
 }
 
-/// The progress card of a running operation.
 public struct ProgressCardLayout: Equatable, Sendable {
     public var rightInset: Double
     public var width: Double
@@ -64,7 +63,6 @@ public struct ProgressCardLayout: Equatable, Sendable {
     public var detailGap: Double
     public var footerGap: Double
     public var borderWidth: Double
-    /// The small Stop button.
     public var stopHeight: Double
     public var stopMinWidth: Double
     public var stopPaddingHorizontal: Double

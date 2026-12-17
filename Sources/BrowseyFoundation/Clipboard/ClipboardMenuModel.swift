@@ -2,7 +2,6 @@
 // them
 import Foundation
 
-/// A row of the clipboard's list (`ClipboardMenuRow`).
 public enum ClipboardMenuRow: Equatable, Sendable {
     /// What ⌘V does with the items under it, on a clipboard holding both: "Cut", "Copied", with their count.
     case section(mode: ClipboardMode, count: Int)
@@ -26,13 +25,11 @@ public enum ClipboardMenuKeyResult: Equatable, Sendable {
     case copyAgain
 }
 
-/// The keys of the menu.
 public enum ClipboardMenuKey: Equatable, Sendable {
     case escape, tab, down, up, home, end, enter, space, backspace, delete
     case other
 }
 
-/// The clipboard's list as the menu shows it.
 public struct ClipboardMenuModel: Equatable, Sendable {
     public private(set) var rows: [ClipboardMenuRow] = []
     /// The items in the order the list shows them, which the arrow keys go through.
@@ -40,7 +37,6 @@ public struct ClipboardMenuModel: Equatable, Sendable {
     /// The row the keys are on: an item's index, `copyAgainIndex` for Copy Again for Other Apps, `clearIndex` for Clear
     /// Clipboard, `putBackIndex` for Put Back, -1 for none.
     public var activeIndex = -1
-    /// How far the list is scrolled.
     public var scrollTop = 0.0
     /// A clipboard built with Add that a Copy or Cut replaced can be put back: how many items it held, or nil.
     public private(set) var putBackCount: Int?
@@ -61,7 +57,6 @@ public struct ClipboardMenuModel: Equatable, Sendable {
     /// Put Back's index, after Clear Clipboard, while there is one to put back.
     public var putBackIndex: Int? { putBackCount == nil ? nil : clearIndex + 1 }
 
-    /// The last row the keys can be on.
     private var lastIndex: Int { putBackIndex ?? clearIndex }
 
     /// The items changed: the active row keeps its index, so the next item moves up under the keys (clamped). On a
@@ -156,7 +151,6 @@ public struct ClipboardMenuModel: Equatable, Sendable {
 
     public var contentHeight: Double { Double(rows.count) * ClipboardLayout.Menu.rowHeight }
 
-    /// The row at the top of the list for the scroll position.
     public var firstVisibleRow: Int {
         max(0, min(rows.count - 1, Int((scrollTop / ClipboardLayout.Menu.rowHeight).rounded(.down))))
     }
@@ -199,7 +193,6 @@ public struct ClipboardMenuModel: Equatable, Sendable {
         return nil
     }
 
-    /// The row of item `itemIndex`.
     public func rowIndex(ofItem itemIndex: Int) -> Int? {
         rows.firstIndex {
             if case .item(_, let index) = $0 { return index == itemIndex }

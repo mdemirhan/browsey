@@ -8,7 +8,6 @@ import Foundation
 public enum SearchQueryKey: String, CaseIterable, Sendable {
     case kind, category, ext, size, modified, created, added, opened, tag, color, `is`, not, owner, perm, from, skip
 
-    /// The word as typed, with its colon.
     public var word: String { rawValue + ":" }
 
     /// What the field's menu and the suggestions call it.
@@ -70,7 +69,6 @@ public struct SearchQueryWord: Equatable, Sendable {
     public var key: SearchQueryKey?
     public var role: Role
 
-    /// The length of the word and its colon, as typed.
     public var keyLength: Int {
         guard key != nil, let colon = text.firstIndex(of: ":") else { return 0 }
         return text[..<colon].utf16.count + 1
@@ -83,7 +81,6 @@ public struct SearchQueryWord: Equatable, Sendable {
     }
 }
 
-/// The field's text read as a search.
 public struct SearchQuery: Equatable, Sendable {
     /// The text names are matched against: the words that aren't conditions, as typed.
     public var text: String
@@ -263,7 +260,6 @@ public struct SearchQuery: Equatable, Sendable {
         return SearchOwners.id(named: word)
     }
 
-    /// The word each attribute is typed as.
     public static func attributeWord(_ attribute: SearchAttribute) -> String {
         switch attribute {
         case .hidden: "hidden"
@@ -360,7 +356,6 @@ public struct SearchQuery: Equatable, Sendable {
         "k": .kilobytes, "m": .megabytes, "g": .gigabytes,
     ]
 
-    /// What each unit is typed as.
     public static func unitWord(_ unit: SearchSizeUnit) -> String {
         switch unit {
         case .bytes: "b"

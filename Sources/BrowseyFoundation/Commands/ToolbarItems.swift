@@ -37,7 +37,6 @@ public struct ToolbarItemDefinition: Sendable, Equatable {
 /// The toolbar over the file list: its items, their order, and what can be done to that order.
 /// The table itself (`definitions`, `defaultTopItems`, `paletteOrder`) is in ToolbarItemTable.swift.
 public enum ToolbarItems {
-    /// Every item, in the table's order.
     public static let ids: [ToolbarItemID] = definitions.map(\.id)
 
     private static let definitionByID: [ToolbarItemID: ToolbarItemDefinition] = Dictionary(
@@ -91,7 +90,6 @@ public enum ToolbarItems {
         return items.filter { $0 != old }
     }
 
-    /// The two items that hold the search field.
     public static func isSearchField(_ id: ToolbarItemID) -> Bool { id == .search || id == .compactSearch }
 
     /// What can still be put in the toolbar. Every item it does not hold yet, and the

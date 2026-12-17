@@ -150,7 +150,6 @@ public enum Favorites {
         }
     }
 
-    /// What `presentation` takes.
     public struct PresentationInput {
         public var favorites: [FavoritePreference]
         public var favoritesExpanded: Bool

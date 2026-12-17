@@ -1,11 +1,9 @@
 import Foundation
 
-/// How a finished operation ended.
 public enum WriteEndStatus: String, Sendable, Equatable {
     case completed, failed, cancelled, partial
 }
 
-/// How each item of a finished operation ended.
 public enum WriteItemEndStatus: String, Sendable, Equatable, Codable {
     case completed, failed, skipped, cancelled
 }
@@ -86,7 +84,6 @@ public struct WriteEndSummary: Equatable, Sendable {
     var isUndoOrRedo: Bool { action == .undo || action == .redo }
 }
 
-/// What a toast says.
 public struct WriteEndToast: Equatable, Sendable {
     public enum Kind: String, Sendable {
         case success, info

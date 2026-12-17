@@ -87,7 +87,6 @@ public struct GroupedLines: Equatable, Sendable {
         return (number, group.linesStart + Double(line - group.firstLine) * lineExtent)
     }
 
-    /// The items of a line, in order.
     public func items(onLine line: Int) -> Range<Int> {
         guard let (number, _) = self.line(line) else { return 0..<0 }
         let group = groups[number]

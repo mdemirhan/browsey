@@ -26,7 +26,6 @@ public typealias TagKeyTags = [String: TagKeyTag]
 public typealias TagColorNames = [Int: String]
 
 public enum TagKeys {
-    /// The commands of Tag Key 1 to 7, in order.
     public static let slotCommands: [ShortcutCommandID] = [
         .tagKey1, .tagKey2, .tagKey3, .tagKey4, .tagKey5, .tagKey6, .tagKey7,
     ]
@@ -107,7 +106,6 @@ public enum TagKeys {
         return tags[command.rawValue] != defaultTag(of: command, colorNames: colorNames)
     }
 
-    /// Some tag key's tag is not its default.
     public static func anyChanged(_ tags: TagKeyTags, colorNames: TagColorNames) -> Bool {
         slotCommands.contains { isChanged($0, in: tags, colorNames: colorNames) }
     }
@@ -151,7 +149,6 @@ public enum TagKeys {
         return names
     }
 
-    /// How the command palette names a tag key that has a tag.
     public static func paletteTitle(_ tag: TagKeyTag) -> String { "Add Tag: \(tag.name)" }
 
     /// The key shown beside each tag in the Tags menus and the File menu's colors, by the tag's `key`: the main key of

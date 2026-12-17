@@ -1,6 +1,5 @@
 import Foundation
 
-/// A volume's capacity and free space.
 public struct InfoVolume: Equatable, Sendable {
     public var totalBytes: Int64?
     public var availableBytes: Int64?
@@ -11,7 +10,6 @@ public struct InfoVolume: Equatable, Sendable {
     }
 }
 
-/// Several selected items.
 public struct InfoSelection: Equatable, Sendable {
     public var count: Int
     public var folderCount: Int
@@ -31,7 +29,6 @@ public struct InfoSelection: Equatable, Sendable {
 /// What a row of the Information section holds.
 public enum InfoValue: Equatable, Sendable {
     case text(String)
-    /// The folder size cell.
     case folderSize
     /// "Owner: Read & Write" and the octal code, whose tooltip is the nine letters.
     case permissions(words: String, octal: String, symbolic: String)
@@ -125,7 +122,6 @@ public struct InfoRow: Equatable, Sendable {
         self.copyText = copyText
     }
 
-    /// The text the row's Copy copies.
     public var textToCopy: String {
         if let copyText { return copyText }
         switch value {

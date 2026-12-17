@@ -44,7 +44,6 @@ public struct PlaceMatch: Equatable, Sendable {
     public var nameRanges: [Range<Int>]
 }
 
-/// The names the sidebar gives places.
 public enum FavoriteLabel {
     public static func trashPath(homePath: String) -> String {
         homePath.isEmpty ? "" : "\(homePath)/.Trash"

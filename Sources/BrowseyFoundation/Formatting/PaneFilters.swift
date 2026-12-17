@@ -27,8 +27,7 @@ public struct NameFilter: Codable, Equatable, Hashable, Sendable {
 /// named before Kind came to mean what the system calls an item.
 public enum FilterGroup: String, CaseIterable, Codable, CodingKeyRepresentable, Hashable, Sendable {
     case tags
-    /// A picture's rating, as its XMP says (the owner, 2026-12-03: "add the filter, no sort or group"), beside Tags,
-    /// the other menu culling is done by.
+    /// A picture's rating, as its XMP says, beside Tags, the other menu culling is done by.
     case rating
     case category = "kind"
     case date, fileExtension

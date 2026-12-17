@@ -2,7 +2,6 @@ import Foundation
 
 /// Which files are archives Browsey takes apart, and what Extract and Compress name what they make.
 public enum ArchiveNames {
-    /// What an archive holds, as Extract reads it.
     public enum Kind: Equatable, Sendable {
         /// Items, under names of their own (zip, tar, 7z, RAR, xar).
         case items
@@ -18,7 +17,6 @@ public enum ArchiveNames {
         ".tar.gz", ".tar.bz2", ".tar.xz", ".zip", ".tar", ".tgz", ".tbz", ".tbz2", ".txz", ".7z", ".rar", ".xar",
     ]
 
-    /// The suffixes of a single compressed file.
     static let singleFileSuffixes = [".gz", ".bz2", ".xz"]
 
     /// What `name` holds, or nil when it isn't an archive Extract takes apart. Suffixes are matched ignoring case;

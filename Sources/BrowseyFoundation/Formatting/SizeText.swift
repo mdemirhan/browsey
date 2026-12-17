@@ -81,8 +81,6 @@ public enum PermissionText {
         return String(repeating: "0", count: max(0, 3 - digits.count)) + digits
     }
 
-    /// Exposes the symbolic/octal split so views can choose whether they want one combined string or
-    /// separate parts.
     public static func split(_ permissionMode: Int?) -> PermissionParts? {
         guard let permissionMode, let octalText = octal(permissionMode) else { return nil }
         let normalized = permissionMode & 0o777

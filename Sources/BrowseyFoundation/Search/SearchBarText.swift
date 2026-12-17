@@ -1,6 +1,5 @@
 import Foundation
 
-/// How long things wait while searching.
 public enum SearchTiming {
     /// Typing searches on its own once the trimmed text is this long.
     public static let liveSearchMinLength = 2

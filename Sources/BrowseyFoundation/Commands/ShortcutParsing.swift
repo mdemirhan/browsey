@@ -15,7 +15,7 @@ public struct ShortcutKeyEvent: Equatable, Sendable {
     public var key: String
     public var code: String
     /// The position of a key whose `code` is the letter it types where a US keyboard has punctuation (AZERTY's M on
-    /// the US `;`): the name 3.1.1 gave such a key, and so the name of an ⌥ key Settings recorded then.
+    /// the US `;`): the name an earlier version gave such a key, and so the name of an ⌥ key Settings saved then.
     public var positionCode: String?
     public var metaKey: Bool
     public var ctrlKey: Bool
@@ -242,9 +242,9 @@ public enum Shortcuts {
         return fromKeyboardEvent(event) == fallback ? nil : fallback
     }
 
-    /// The shortcut an ⌥ press of a letter had in 3.1.1 where the layout puts that letter on a US punctuation key
-    /// (AZERTY's ⌥M was `Option+;`): named by the key's position, as Settings recorded it then, so a key recorded then
-    /// still runs its command. Nil when it is not such a press or names the same shortcut.
+    /// The shortcut an earlier version gave an ⌥ press of a letter where the layout puts that letter on a US
+    /// punctuation key (AZERTY's ⌥M was `Option+;`): named by the key's position, as Settings saved it then, so a key
+    /// saved then still runs its command. Nil when it is not such a press or names the same shortcut.
     public static func optionPositionFallback(for event: ShortcutKeyEvent) -> String? {
         guard event.altKey, let position = event.positionCode, position != event.code else { return nil }
         var placed = event

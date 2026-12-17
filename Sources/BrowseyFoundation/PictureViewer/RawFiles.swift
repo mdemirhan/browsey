@@ -45,7 +45,6 @@ public struct RawAdjustments: Hashable, Sendable {
         self.autoAdjust = autoAdjust
     }
 
-    /// Nothing is applied.
     public var isNone: Bool { !savedEdits && !autoAdjust }
 
     /// Every way a RAW can be asked for, nothing applied first.
@@ -64,7 +63,7 @@ public struct RawFilesOptions: Codable, Equatable, Sendable {
     /// Auto-Adjust: a RAW with no saved edits applied rendered with Core Image's adjustment of it.
     public var autoAdjust: Bool
 
-    /// Embedded JPEG, Then RAW, nothing applied: today's look, until someone turns one on (the owner, 2026-12-06).
+    /// Embedded JPEG, Then RAW, nothing applied: today's look, until someone turns one on.
     public init(show: RawFilesShow = .embeddedThenRaw, savedEdits: Bool = false, autoAdjust: Bool = false) {
         self.show = show
         self.savedEdits = savedEdits
@@ -116,7 +115,7 @@ public struct RawFilesOptions: Codable, Equatable, Sendable {
     }
 
     /// The RAW Files pull-down's title: what it shows, by its short name, then the switches on, "JPEG, Then RAW ·
-    /// Edits, Auto" (the owner, 2026-12-06: short words, so it fits whole). Embedded JPEG Only names no switch, as none
+    /// Edits, Auto" (short words, so it fits whole). Embedded JPEG Only names no switch, as none
     /// applies to what it shows.
     public var title: String {
         guard show != .embeddedOnly, let switches = switchesTitle else { return show.shortLabel }

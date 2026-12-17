@@ -38,7 +38,6 @@ extension FlowListLayout {
         return paddingInline * 2 + columns * itemWidth + max(0, columns - 1) * columnGap
     }
 
-    /// The column an item is in, and its row.
     public func place(index: Int, rowsPerColumn: Int) -> (column: Int, row: Int) {
         let rows = max(1, rowsPerColumn)
         return (max(0, index) / rows, max(0, index) % rows)

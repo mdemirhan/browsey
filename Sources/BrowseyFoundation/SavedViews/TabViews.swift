@@ -34,7 +34,6 @@ public struct SearchResultsKeeps: Codable, Equatable, Sendable {
     public var columnWidths: SearchColumnWidths
     public var iconSize: Int
     public var compactListWidth: Int
-    /// The Previews view's sizes, Grid's and Rows'.
     public var previewSizes: PreviewSizes
     public var previewLooks: PreviewLooks
     /// How each preview view shows the results' sidecars: as files, or folded into their pictures.
@@ -210,7 +209,6 @@ public struct PaneKeeps: Codable, Equatable, Sendable {
 
 /// What a tab view keeps of a tab: each setting only if kept; nil carries over from the tab it is applied to.
 public struct TabViewKeeps: Codable, Equatable, Sendable {
-    /// The divider between two panes.
     public enum Divider: Equatable, Sendable {
         /// The room shared evenly.
         case even

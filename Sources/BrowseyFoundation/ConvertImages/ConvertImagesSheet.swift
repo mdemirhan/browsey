@@ -4,7 +4,6 @@ import Foundation
 /// and do. No picture is ever made larger, in its width or its height.
 public struct ConvertImagesSheet: Equatable, Sendable {
     public private(set) var settings: ConvertImagesSettings
-    /// How many pictures are converted.
     public let count: Int
     /// One per picture, nil for one that can't be read; nil while they are being read.
     public private(set) var infos: [ImageInfo?]?
@@ -39,7 +38,6 @@ public struct ConvertImagesSheet: Equatable, Sendable {
 
     // MARK: The pictures
 
-    /// What was read of the pictures, once it is.
     public mutating func read(_ infos: [ImageInfo?]) {
         self.infos = infos
         // An exact custom size taken from another selection is made to fit this one's picture.
@@ -71,10 +69,8 @@ public struct ConvertImagesSheet: Equatable, Sendable {
     /// The sizes read, upright.
     public var sizes: [PixelSize] { infos?.compactMap { $0?.size } ?? [] }
 
-    /// The one picture's size, when there is one.
     public var single: PixelSize? { count == 1 ? sizes.first : nil }
 
-    /// How many couldn't be read as pictures.
     public var unreadableCount: Int { infos?.filter { $0 == nil }.count ?? 0 }
 
     // MARK: Format
@@ -89,7 +85,6 @@ public struct ConvertImagesSheet: Equatable, Sendable {
         settings.quality = min(max(quality, 0), 1)
     }
 
-    /// "80%".
     public var qualityText: String { "\(Int((settings.quality * 100).rounded()))%" }
 
     // MARK: Size
@@ -365,7 +360,6 @@ public struct ConvertImagesSheet: Equatable, Sendable {
 
     // MARK: Where they go
 
-    /// What keeps a folder from taking the new images.
     public enum DestinationProblem: Equatable, Sendable {
         /// Not there any more, or on a disk not connected.
         case gone
@@ -416,7 +410,6 @@ public struct ConvertImagesSheet: Equatable, Sendable {
         destinationProblem = problem
     }
 
-    /// The folder's name, as the sheet shows it.
     public var destinationName: String? {
         destination.map { ($0 as NSString).lastPathComponent.isEmpty ? $0 : ($0 as NSString).lastPathComponent }
     }

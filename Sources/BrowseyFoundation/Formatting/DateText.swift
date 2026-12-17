@@ -15,9 +15,7 @@ public final class DateText: @unchecked Sendable {
     private static let hour = 60 * minute
     private static let futureTolerance = minute
 
-    /// The locale the dates are written in.
     public let locale: Locale
-    /// The time zone they are written in.
     public let timeZone: TimeZone
     private let calendar: Calendar
     private let time: DateFormatter

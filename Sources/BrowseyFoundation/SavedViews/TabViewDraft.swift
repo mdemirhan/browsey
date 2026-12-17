@@ -122,7 +122,6 @@ public struct TabViewDraft: Equatable, Sendable {
         public static let paneOwnLines = 2
         public var paneOwnLinesKept: Int { (keepsFollows ? 1 : 0) + (keepsText ? 1 : 0) }
 
-        /// Keep `setting` or not.
         public mutating func keep(_ setting: FolderViewSetting, _ on: Bool) {
             if on { kept.insert(setting) } else { kept.remove(setting) }
         }
@@ -305,13 +304,11 @@ public struct TabViewDraft: Equatable, Sendable {
         foldersNow = now
     }
 
-    /// The pane groups shown, in order.
     public var paneGroups: [PaneGroup] {
         guard keepsPanes else { return [.activePane] }
         return panes == 2 ? [.left, .right] : [.onePane]
     }
 
-    /// The rows of a pane group.
     public subscript(group: PaneGroup) -> Pane {
         get {
             switch group {
@@ -445,7 +442,6 @@ public enum SavedViewText {
         return parts.dropLast().joined(separator: ", ") + " and " + last
     }
 
-    /// A divider as the sheet and the list say it.
     public static func dividerText(_ divider: TabViewKeeps.Divider) -> String {
         switch divider {
         case .even: "even"

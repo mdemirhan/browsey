@@ -33,7 +33,6 @@ public enum ShortenedName {
         }
     }
 
-    /// Shortens `text` to fit within `maxWidth`, measuring widths with `measure`.
     public static func shorten(_ text: String, maxWidth: Double, measure: (String) -> Double) -> String {
         shortenSplit(text, maxWidth: maxWidth, measure: measure).text
     }

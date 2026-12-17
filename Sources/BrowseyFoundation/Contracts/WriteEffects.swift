@@ -212,7 +212,6 @@ public enum WriteEffects {
         movedItems(action, cut: cut) || items.contains { $0.mode == .cut }
     }
 
-    /// Where a write took each item that really moved (`isFollowedMove`).
     public static func followedMoves(_ action: WriteOperationAction, items: [some WrittenItem])
         -> [(from: String, to: String)]
     {
@@ -413,12 +412,10 @@ public struct ChangeMatcher: Sendable {
         self.holders = holders
     }
 
-    /// Whether `path` holds one of the changes, somewhere inside it.
     public func holdsChange(_ path: String) -> Bool {
         holders.contains(Array(path.utf8))
     }
 
-    /// Whether `path` is one of the changes, or inside one.
     public func isAtOrInsideChange(_ path: String) -> Bool {
         let bytes = Array(path.utf8)
         return changed.contains(bytes) || WriteEffects.foldersHolding(bytes) { changed.contains($0) }

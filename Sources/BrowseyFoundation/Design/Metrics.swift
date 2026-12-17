@@ -32,7 +32,6 @@ public struct Metrics: Equatable, Sendable {
         focusRingWidth = DesignTokens.focusRingWidth
     }
 
-    /// Width of a List column.
     public func columnWidths(_ column: DetailColumn, search: Bool = false) -> ColumnWidths {
         .make(column, search: search)
     }

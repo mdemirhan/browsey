@@ -28,13 +28,6 @@ public enum PreferenceKey: String, CaseIterable, Sendable, Hashable {
 
     /// Preferences this app had and took away: a file's are dropped at the next write, not kept as a newer version's
     /// settings would be (`AppState.unknownPreferences`), and none of these names is used again for something new.
-    /// `previewCounts` and `searchPreviewCounts` were how many previews filled the pane.
-    /// `previewLook`, `searchPreviewLook` and `sidecars` were the one Previews view's, `pictureBackground` the app's one
-    /// background behind pictures.
-    /// `compactListWidths`, `iconSizes`, `searchCompactListWidths` and `searchIconSizes` were a size for each of two sets
-    /// of sizes, `density` the set shown and the four `compact…View` switches the set before it.
-    /// `detailRowOpen` was whether a window showed the Info Row.
-    /// `notificationsEnabled` turned the window's notifications off, each then a beep or nothing.
     /// Names retired below the top level, which nothing reads any more and nothing may take again either: a folder
     /// view's `size`; a pane's and a tab view's `previewSizes`, `previewLook`, `sidecars`, `iconSizes`,
     /// `compactListWidths` and `viewer`; a preview view's `look` and `sizes`; the picture tools' `liveText`; the
@@ -193,17 +186,14 @@ extension AppPreferences {
         PreferenceKey.allCases.filter { !$0.field.same(self, other) }
     }
 
-    /// Whether the value of `key` here is another than in `other`.
     public func differs(in key: PreferenceKey, from other: AppPreferences) -> Bool {
         !key.field.same(self, other)
     }
 
-    /// The value of `key` in `source` put here.
     public mutating func take(_ key: PreferenceKey, from source: AppPreferences) {
         key.field.copy(source, &self)
     }
 
-    /// The value of `key`, as the file holds it.
     public func node(_ key: PreferenceKey) -> JSONNode {
         key.field.encode(self)
     }
@@ -250,7 +240,6 @@ public struct EditedPreferences {
         }
     }
 
-    /// The value of `key` in `source` written here.
     public mutating func take(_ key: PreferenceKey, from source: AppPreferences) {
         preferences.take(key, from: source)
         note(key)

@@ -1,12 +1,10 @@
 // What each command and key does while the folder tree has the keyboard.
 
-/// What a command or key does while the folder tree has the keyboard.
 public enum TreeFocusShortcutBucket: String, Sendable, Hashable {
     case treeNavigation, globalExplorer, contentOnly
 }
 
 extension ShortcutPolicy {
-    /// What the command does while the folder tree has the keyboard.
     public static func treeFocusBucket(of command: AppCommand) -> TreeFocusShortcutBucket {
         switch command {
         case .undo, .redo, .editCut, .editCopy, .editPaste, .editSelectAll, .focusFileSearch, .openLocationSheet,

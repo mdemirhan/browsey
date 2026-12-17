@@ -52,7 +52,6 @@ public struct SidecarIndex: Equatable, Sendable {
     /// The extensions whose sidecars belong to a movie only.
     static let movieOnlyExtensions: Set<String> = ["srt"]
 
-    /// No sidecars.
     public static let none = SidecarIndex()
 
     public var isEmpty: Bool { picturesOf.isEmpty }

@@ -1,21 +1,21 @@
 // Several items shown together: balanced rows, the way whose smallest picture is largest
 import Foundation
 
-/// Where several items go in a room (the owner, 2026-12-05, `docs/plans/viewer-shows-the-selection.md`, "The
+/// Where several items go in a room (`docs/records/viewer-shows-the-selection.md`, "The
 /// layout"): every way of putting them in rows, in their order, is tried. In each, a picture is as wide as its shape
 /// at its row's height, an icon no larger than its side, and each row has its own height, set so the smallest picture
 /// is as large as it can be. The way whose smallest picture is largest is taken; of those alike, the one covering most
 /// of the room, then the one of fewest rows, then the one whose rows are most even in count, then the first.
 ///
-/// Replaced rows all as tall as one another with every place in a row as wide as the others, which put a portrait in
-/// half a row's width and took the first of two ways alike on their smallest picture, however much room it left.
+/// Not rows all as tall as one another with every place in a row as wide as the others: that puts a portrait in half
+/// a row's width, and takes the first of two ways alike on their smallest picture, however much room it leaves.
 ///
 /// It runs at every layout of the stage, a window's live resize too: each way is judged with sums worked out once for
 /// every run of items, and places are made only for the way taken.
 public enum SeveralLayout {
     /// The most places shown together (`SeveralState.places`).
     public static let most = SeveralState.places
-    /// The largest an icon is drawn, for an item that has nothing to draw but its icon (the owner, 2026-12-05).
+    /// The largest an icon is drawn, for an item that has nothing to draw but its icon.
     public static let iconSide: CGFloat = 128
     /// The most room "and N more…" takes across: a few words, laid out as an icon is, so it takes no picture's share of
     /// the room; they show in the middle of its place, on two lines where the place is narrow.

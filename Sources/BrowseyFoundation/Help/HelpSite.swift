@@ -32,7 +32,6 @@ public enum HelpSite {
         URL(string: address + guide)!
     }
 
-    /// The guide's page for a topic.
     public static func url(for topic: HelpTopicID) -> URL {
         URL(string: address + (topicPages[topic] ?? ""))!
     }

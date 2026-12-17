@@ -235,7 +235,6 @@ public struct TreeNodes: Equatable, Sendable {
     public var all: [TreeNodeState] { Array(storage.values) }
 }
 
-/// A row as the sidebar presents it (`TreePresentationItem`).
 public struct TreePresentationItem: Equatable, Sendable {
     public var id: TreeItemID
     public var kind: TreeItemKind

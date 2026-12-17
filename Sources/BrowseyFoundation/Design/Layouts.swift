@@ -82,7 +82,6 @@ public struct DetailsLayout: Equatable, Sendable {
     /// The gap between a header title and its sort chevron, and the chevron's margin before the column's end.
     public var headerButtonGap: Double
     public var sortChevronTrailingMargin: Double
-    /// The line under the header.
     public var headerBorderWidth: Double
     /// How far a separator's hit area reaches beyond the header cell, above and to the right.
     public var separatorHitOverhang: Double
@@ -273,7 +272,6 @@ public struct SidebarLayout: Equatable, Sendable {
 
     // MARK: Inside the row
 
-    /// The disclosure button's box.
     public let chevronBox = 14.0
     /// The chevron's size and stroke (it overflows its 14 pt box).
     public let chevronIcon = 16.0

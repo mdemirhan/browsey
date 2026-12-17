@@ -71,7 +71,6 @@ public enum ContextMenuItem: Equatable, Sendable {
     }
 }
 
-/// What a menu says about the items it is for (`ContextMenuOptions`).
 public struct ContextMenuOptions: Equatable, Sendable {
     public var favoriteToggleLabel: String?
     /// The app Edit opens files in, which its label names, as the menu bar's Edit does.

@@ -71,7 +71,6 @@ public enum DetailsColumns {
         return min(max(width.rounded(), limits.min), limits.max)
     }
 
-    /// The titles of the columns.
     public static func title(_ column: DetailColumn) -> String {
         SearchColumnKey(rawValue: column.rawValue)?.label ?? column.rawValue
     }

@@ -415,7 +415,6 @@ private struct Outcome {
         return JSString.string(Array(path.utf16).dropFirst(base.count + 1))
     }
 
-    /// The nearest folder above `path` that is in `candidates`.
     private static func ancestor(of path: String, in candidates: Set<[UInt16]>) -> [UInt16]? {
         var current = path
         var parent = CopyPasteReview.dirname(current)

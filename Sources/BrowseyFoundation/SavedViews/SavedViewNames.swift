@@ -26,7 +26,6 @@ public enum SavedViewNames {
         return views.firstIndex { NameFolding.folded($0.name).utf16.elementsEqual(key.utf16) }
     }
 
-    /// The one with this id.
     public static func index<View: NamedSavedView>(id: String, in views: [View]) -> Int? {
         views.firstIndex { $0.id.utf16.elementsEqual(id.utf16) }
     }
@@ -136,7 +135,6 @@ public enum SavedViewNames {
         return (rest, at)
     }
 
-    /// A new id, with the kind's prefix.
     public static func newID(_ prefix: String) -> String {
         "\(prefix)-\(UUID().uuidString.lowercased())"
     }

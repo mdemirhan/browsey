@@ -353,8 +353,7 @@ public enum BatchRename {
         guard settings.dateFormat == .custom else {
             return settings.dateFormat.tokens.map(value).joined(separator: settings.dateSeparator.rawValue)
         }
-        // /\[([^\]]*)\]|YYYY|YY|MM|DD|HH|mm|ss/gu: text in square brackets is kept as typed, so a word can hold
-        // letters like "ss".
+        // Text in square brackets is kept as typed, so a word can hold letters like "ss".
         let units = Array(settings.customDatePattern.utf16)
         var result: [UInt16] = []
         var index = 0
@@ -379,7 +378,6 @@ public enum BatchRename {
     }
 
     private static func removingBrackets(_ pattern: String) -> String {
-        // /\[[^\]]*\]/gu
         let units = Array(pattern.utf16)
         var result: [UInt16] = []
         var index = 0

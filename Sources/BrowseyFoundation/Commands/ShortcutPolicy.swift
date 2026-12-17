@@ -13,7 +13,6 @@ public enum SelectedTreeTargetKind: String, Sendable, Hashable, Codable {
     case filesystemFolder, favorite, favoritesRoot
 }
 
-/// What decides whether a command or a key can act now.
 public struct ShortcutContext: Equatable, Sendable {
     public var actionNoticeOpen: Bool
     public var copyPasteModalOpen: Bool

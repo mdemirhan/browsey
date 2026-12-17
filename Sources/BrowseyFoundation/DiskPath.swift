@@ -110,7 +110,6 @@ extension DiskPath {
         }
     }
 
-    /// Whether the path is `folder` or somewhere inside it.
     public func isAtOrInside(_ folder: DiskPath) -> Bool {
         self == folder || isInside(folder)
     }

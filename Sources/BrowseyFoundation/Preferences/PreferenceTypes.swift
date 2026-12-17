@@ -1,6 +1,5 @@
 import Foundation
 
-/// The app's two looks, macOS light and macOS dark.
 public enum ThemeMode: String, Codable, Sendable, Hashable {
     case light, dark
 }
@@ -19,7 +18,6 @@ public enum ExplorerViewMode: String, Codable, CaseIterable, Sendable, Hashable 
     /// The views in the order every menu lists them.
     public static let menuOrder: [ExplorerViewMode] = [.icons, .details, .list, .previewGrid, .previewRows, .viewer]
 
-    /// The names the menus give the views.
     public var menuName: String {
         switch self {
         case .icons: "Icons"
@@ -139,7 +137,6 @@ public enum SortDirectionPreference: String, Codable, CaseIterable, Sendable, Ha
     case asc, desc
 }
 
-/// What the file list can be sorted by.
 public enum SortByPreference: String, Codable, CaseIterable, Sendable, Hashable {
     case name, modified, kind, category, size, added, lastOpened, created, dateTaken, tags
 
@@ -313,7 +310,6 @@ public enum OpeningViews: String, CaseIterable, Sendable, Hashable {
 public enum DetailColumnKey: String, Codable, CaseIterable, Sendable, Hashable {
     case name, modified, size, kind, category, created, added, lastOpened, dateTaken, permissions, tags
 
-    /// The column's title.
     public var label: String {
         switch self {
         case .name: "Name"
@@ -445,7 +441,6 @@ public struct DetailColumnWidths: Codable, Equatable, Sendable {
     public var permissions: Int
     public var tags: Int = 190
 
-    /// The widths before any column is resized.
     public static let defaults = DetailColumnWidths(
         name: 320, modified: 152, size: 108, kind: 148, created: 152, added: 152, lastOpened: 152,
         permissions: 108, tags: 190)
@@ -1049,7 +1044,6 @@ public struct OpenPanePreference: Codable, Equatable, Sendable {
 /// The saved shortcuts that differ from their defaults, by command id.
 public typealias ShortcutOverrides = [String: [String]]
 
-/// Constants and small functions of the preferences.
 public enum AppPreferenceLimits {
     public static let openTabsLimit = 25
     public static let openItemLimitMin = 1
@@ -1059,12 +1053,10 @@ public enum AppPreferenceLimits {
     public static let compactListWidthRange = 160...600
     /// View ▸ Make Bigger and Make Smaller widen and narrow the Compact List's columns by this many points.
     public static let compactListWidthStep = 40
-    /// The Compact List's column width before it is changed.
     public static let compactListWidthDefault = 292
     public static let iconSizeRange = 32...128
     /// Icon sizes go in steps of this many points.
     public static let iconSizeStep = 8
-    /// The Icons view's icon size before it is changed.
     public static let iconSizeDefault = 64
 
     /// An icon size within its range, at a whole step.
@@ -1088,7 +1080,7 @@ public enum AppPreferenceLimits {
     public static let defaultDetailColumnOrder: [OptionalDetailColumnKey] = OptionalDetailColumnKey.menuOrder
     public static let defaultSearchColumnOrder: [OptionalSearchColumnKey] = OptionalSearchColumnKey.menuOrder
 
-    /// macOS's own accents in System Settings order, then the copper the app used to default to.
+    /// macOS's own accents in System Settings order, then copper.
     public static let accentOptions: [(value: String, label: String)] = [
         ("#007aff", "Blue"), ("#a550a7", "Purple"), ("#f74f9e", "Pink"), ("#e0383e", "Red"), ("#f7821b", "Orange"),
         ("#ffc600", "Yellow"), ("#62ba46", "Green"), ("#8c8c8c", "Graphite"), ("#d4845a", "Copper"),

@@ -23,7 +23,6 @@ public struct ToastEntry: Equatable, Sendable, Identifiable {
 public enum Toasts {
     /// How long a notification stays: long enough to read a line and a name.
     public static let durationMs = 4000.0
-    /// How many show at once.
     public static let maxVisible = 3
 
     /// An empty message is none.
@@ -46,7 +45,6 @@ public enum Toasts {
 /// How the bottom right of the window is stacked: a running operation's card rests above the
 /// path bar, and notifications above the card when there is one.
 public enum BottomStack {
-    /// The gap above a bar.
     public static let gapAbove = 10.0
     /// The gap between the card and the notifications above it.
     public static let gapBetween = 8.0

@@ -27,7 +27,6 @@ public enum DropRefusal: String, Sendable, Codable {
     case parentIntoChild = "parent_into_child"
 }
 
-/// A dragged item.
 public struct DragItem: Equatable, Sendable, Codable {
     public var path: String
     public var kind: EntryKind
@@ -55,7 +54,6 @@ public final class DragSession: Sendable {
     }
 }
 
-/// What the drag-overs of a drag ask about its items (`DragFacts`).
 public struct DragFacts: Sendable {
     public let sourcePaths: [String]
     let paths: Set<ExactKey>
