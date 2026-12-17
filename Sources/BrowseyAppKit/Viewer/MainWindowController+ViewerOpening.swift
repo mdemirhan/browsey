@@ -193,7 +193,7 @@ extension MainWindowController {
         opening.stripLoads = prefetchStrip(
             of: pane, around: lead,
             length: pane.content.viewerFilmstrip.side.isVertical ? bounds.height : bounds.width)
-        let timers = viewerTimers
+        let timers = clock
         opening.limit = Task { [weak self, weak pane, weak opening] in
             guard await timers.sleep(for: Self.viewerOpeningLimit), let self, let pane, let opening,
                 pane.viewerOpening === opening

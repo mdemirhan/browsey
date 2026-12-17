@@ -501,7 +501,7 @@ extension ExplorerWindowlessTests {
             defer { Task { await harness.close() } }
             let tab = try await tabWithFiles(harness)
             let timers = TestTimers()
-            tab.viewerTimers = timers
+            tab.useClock(timers)
             tab.panes[0].content.select(paths: [real(harness, "a.swift")])
             let viewer = try #require(try await openInOtherPane(real(harness, "a.swift"), in: tab).viewer)
             #expect(await waitUntil { viewer.isText })

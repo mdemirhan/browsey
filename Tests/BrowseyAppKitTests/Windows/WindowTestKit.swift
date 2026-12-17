@@ -259,3 +259,12 @@ final class WindowSetup {
         operation = kind
     }
 }
+
+extension MainWindowController {
+    /// `timers` is the window's clock from now on: every timer its parts set runs on it, those parts made before too.
+    func useClock(_ timers: any TimerScheduling) {
+        var services = services
+        services.timers = timers
+        servicesOverride = services
+    }
+}

@@ -146,13 +146,13 @@ So 2.1 to 2.3 are partly done; what is left of each is below.
 2.1 **One main-actor clock (partly done).**
 `TimerScheduling` is the clock, with `sleep(for:)` and `schedule(after:)` now.
 What is left:
-- **"Now" on the clock.**
-  Today it is a separate closure per object (`now: () -> ContinuousClock.Instant` in the Viewer, `uptime` in `AvailableSpace`); `now` moves onto `TimerScheduling`.
-- **One clock per window, read when used.**
-  The Viewer's timers are copied into each viewer when it is made (`setTimers`), so a test must set `tab.viewerTimers` first or call `setTimers` again afterwards, and a copy taken too early runs on real time without saying so.
-  Per-object `var timers` grew from 10 to 18.
-  One clock goes on `ExplorerServices`, which the harness replaces per tab (`servicesOverride`), and every `timers` reads it when it schedules, never in an `init`.
-  A test checks that each rest runs on the harness's clock.
+- **"Now" on the clock (done).**
+  `TimerScheduling` has `now`; the Viewer's `now` closures, `viewerNow` and `AvailableSpace.uptime` are gone.
+- **One clock per window, read when used (done).**
+  `ExplorerServices.timers` is the clock, and each window's `clock` (`WindowClock`) asks the services for it at every timer, sleep and look at the time.
+  The panes, lists, path bars and their editors, search, drag and drop, the toolbar, the Info panel and every viewer hold it from when they are made, so a clock a test puts in (`useClock`) reaches the parts made before it; `viewerTimers` is gone.
+  `WindowClockTests` checks each part holds it and that a clock put in later is the one used.
+  Not per window, as they aren't: `MainWindowController.dialogTimers` (a static the tests set) and `AvailableSpace.shared` (one for the app).
 - **One test clock (done for `TimerScheduling`).**
   `ManualTimers`, `VirtualTimers` and `StepTimers` (79 test files) are one `TestTimers` in `BrowseyTestSupport`, with `time`, `now`, `date`, `pending`, `pendingDelays` and `advanceAndDrain`.
   The seven clocks of other protocols (`StateTimer`, `FolderWatchScheduler`, the coordinator's `ManualClock` and others) sit on it when their files are next touched.

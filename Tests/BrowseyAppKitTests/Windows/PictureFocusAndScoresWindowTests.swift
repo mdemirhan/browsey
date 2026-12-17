@@ -185,7 +185,7 @@ extension ExplorerWindowlessTests {
             }
             let viewer = try open(real(harness, "1.jpg"), in: tab)
             let timers = TestTimers()
-            viewer.setTimers(timers, now: { timers.now })
+            viewer.setTimers(timers)
             let slot = viewer.pictures.main
             #expect(await waitUntil { slot.drawn != nil && slot.isReadNow })
             #expect(viewer.pictureCommandApplies(.viewerScores) && slot.panel.scores.isHidden)
@@ -228,7 +228,7 @@ extension ExplorerWindowlessTests {
             }
             let viewer = try open(real(harness, "1.jpg"), in: tab)
             let timers = TestTimers()
-            viewer.setTimers(timers, now: { timers.now })
+            viewer.setTimers(timers)
             let slot = viewer.pictures.main
             #expect(await waitUntil { slot.drawn != nil && slot.isReadNow })
             let calls = ScorerCalls()
@@ -297,7 +297,7 @@ extension ExplorerWindowlessTests {
             }
             let viewer = try open(real(harness, "1.jpg"), in: tab)
             let timers = TestTimers()
-            viewer.setTimers(timers, now: { timers.now })
+            viewer.setTimers(timers)
             let slot = viewer.pictures.main
             #expect(await waitUntil { slot.drawn != nil && slot.isReadNow })
             let calls = ScorerCalls()
@@ -341,7 +341,7 @@ extension ExplorerWindowlessTests {
             }
             let viewer = try open(real(harness, "1.jpg"), in: tab)
             let timers = TestTimers()
-            viewer.setTimers(timers, now: { timers.now })
+            viewer.setTimers(timers)
             let pictures = viewer.pictures
             #expect(await waitUntil { pictures.main.drawn != nil && pictures.main.isReadNow })
             let calls = ScorerCalls()
@@ -424,7 +424,7 @@ extension ExplorerWindowlessTests {
             }
             let viewer = try open(real(harness, "1.jpg"), in: tab)
             let timers = TestTimers()
-            viewer.setTimers(timers, now: { timers.now })
+            viewer.setTimers(timers)
             let slot = viewer.pictures.main
             #expect(await waitUntil { slot.drawn != nil && slot.isReadNow })
             let calls = ScorerCalls()

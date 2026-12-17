@@ -97,15 +97,13 @@ final class PictureSlot {
         panel.caption.rating = header?.rating
         showInfo()
     }
-    /// Timers and monotonic clock for rest delays; tests give it `TestTimers`.
+    /// The clock of the rests, and what they are measured by.
     var timers: any TimerScheduling = TaskTimerScheduler() {
         didSet { imageView.timers = timers }
     }
-    var now: () -> ContinuousClock.Instant = { .now }
 
-    func setTimers(_ timers: any TimerScheduling, now: @escaping () -> ContinuousClock.Instant = { .now }) {
+    func setTimers(_ timers: any TimerScheduling) {
         self.timers = timers
-        self.now = now
     }
 
     private var token: Int?
@@ -439,7 +437,7 @@ final class PictureSlot {
         token = nil
         shows += 1
         let number = shows
-        showBegan = now()
+        showBegan = timers.now
         editsCheck?.cancel()
         editsCheck = nil
         sidecarsCheck?.cancel()
@@ -447,7 +445,7 @@ final class PictureSlot {
         landingRest?.cancel()
         landingRest = nil
         if !again {
-            let now = self.now()
+            let now = timers.now
             steppingFast = shownAt.map { now - $0 < loader.wholeRules.rest } ?? false
             shownAt = now
         }
@@ -874,7 +872,7 @@ final class PictureSlot {
         guard let header = versions.header, let picture = toDraw else { return }
         guard picture.image !== drawn?.image else { return }
         let first = drawn == nil
-        if first { landedAt = now() }
+        if first { landedAt = timers.now }
         // The part at its own pixels is the RAW rendered's: one drawn over the embedded JPEG would hide it. A whole
         // asked for, refused or waited for was of the picture drawn before.
         partShown = nil
@@ -1304,7 +1302,7 @@ final class PictureSlot {
     /// view to rest again (`settled` asks and draws them then), so neither hands a picture to the screen nor begins a
     /// rendering while the picture moves or after it was zoomed out.
     private func viewChanged() {
-        viewChangedAt = now()
+        viewChangedAt = timers.now
         if let placeWork {
             placeWork.cancel()
             self.placeWork = nil
@@ -1328,7 +1326,7 @@ final class PictureSlot {
         guard let shown = partShown, shown.isWhole, !isDrawn(shown) else { return }
         placeWork?.cancel()
         placeWork = nil
-        let now = self.now()
+        let now = timers.now
         let wait: Duration
         if zoomedPast {
             let still = Duration.seconds(ViewerImageView.settleDelay)

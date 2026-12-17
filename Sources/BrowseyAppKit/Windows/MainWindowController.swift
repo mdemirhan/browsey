@@ -323,8 +323,11 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     /// Counts a Viewer view's following of the other pane, so only the last selection of a run is followed.
     var viewerFollowNumber = 0
     var viewerFollowTimer: TimerToken?
-    var viewerTimers: any TimerScheduling = TaskTimerScheduler()
-    var viewerNow: () -> ContinuousClock.Instant = { .now }
+    /// The clock every part of the window sets its timers on, read from `services` as each is set: the real one until
+    /// services are installed, as a timer set then doesn't wait for them.
+    lazy var clock = WindowClock { [weak self] in
+        self?.servicesOverride?.timers ?? ExplorerServices.installed?.timers ?? TaskTimerScheduler()
+    }
     var viewerWatchFolder:
         (
             (
@@ -573,6 +576,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         installClipboardAndDrags()
         wirePathBar(activePane)
         infoController = InfoController(host: self, panel: infoPanel)
+        infoController?.setTimers(clock)
+        explorerToolbar.timers = clock
         explorerToolbar.attach(self)
         connectSearchField()
         installBatchRename()

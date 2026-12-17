@@ -133,7 +133,7 @@ extension ExplorerWindowlessTests {
             defer { Task { await harness.close() } }
             let tab = try await opened(harness)
             let timers = TestTimers()
-            tab.viewerTimers = timers
+            tab.useClock(timers)
             tab.holdsViewerOpening = true
             let pane = tab.activePane
             pane.content.select(paths: [real(harness, "p1.jpg")])
@@ -168,7 +168,7 @@ extension ExplorerWindowlessTests {
             defer { Task { await harness.close() } }
             let tab = try await opened(harness)
             let timers = TestTimers()
-            tab.viewerTimers = timers
+            tab.useClock(timers)
             tab.holdsViewerOpening = true
             let pane = tab.activePane
             let path = real(harness, "p2.jpg")

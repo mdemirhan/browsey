@@ -130,7 +130,6 @@ struct AvailableSpaceTests {
         let space = space(reads)
         let timers = TestTimers()
         space.timers = timers
-        space.uptime = { timers.time }
         space.readAgainGap = 0.3
         let left = NSObject()
         let right = NSObject()

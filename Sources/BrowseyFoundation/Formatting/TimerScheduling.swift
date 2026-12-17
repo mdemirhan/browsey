@@ -21,9 +21,13 @@ public protocol TimerScheduling {
     /// Suspends for `delay` on this scheduler's clock, returning false if the surrounding `Task` is cancelled while
     /// waiting.
     func sleep(for delay: Duration) async -> Bool
+    /// The time on this scheduler's clock, for what measures a rest against its timers.
+    var now: ContinuousClock.Instant { get }
 }
 
 extension TimerScheduling {
+    public var now: ContinuousClock.Instant { .now }
+
     /// Runs `action` once, on the main actor, after `delay`.
     public func schedule(after delay: Duration, _ action: @escaping @MainActor () -> Void) -> TimerToken {
         let parts = delay.components

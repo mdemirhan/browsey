@@ -81,6 +81,8 @@ struct ExplorerServices {
     var startupDisk = StartupDisk.shared
     /// Every folder's view (View ▸ Folder View); the app installs the one saved in the store.
     var folderViews = SharedFolderViews()
+    /// The clock the window's timers run on (`MainWindowController.clock`); a test puts its own.
+    var timers: any TimerScheduling = TaskTimerScheduler()
 
     /// The services the app runs, which it installs before any window opens; the tests install theirs. No fallback
     /// is made when none is installed: the tests got faster without them.

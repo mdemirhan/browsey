@@ -272,14 +272,12 @@ final class ViewerController: NSViewController, NSTextViewDelegate {
     private let body = ViewerBodyView()
     /// The bar that says the file changed on disk or went while edited, made the first time it is needed.
     private var conflictBarIfMade: ViewerConflictBar?
-    /// Timers and monotonic clock used by this viewer and its pictures; tests give it `TestTimers`.
+    /// The clock of this viewer and its pictures: the window's (`MainWindowController.clock`).
     var timers: any TimerScheduling = TaskTimerScheduler()
-    var now: () -> ContinuousClock.Instant = { .now }
 
-    func setTimers(_ timers: any TimerScheduling, now: @escaping () -> ContinuousClock.Instant = { .now }) {
+    func setTimers(_ timers: any TimerScheduling) {
         self.timers = timers
-        self.now = now
-        pictures.setTimers(timers, now: now)
+        pictures.setTimers(timers)
     }
 
     /// Watches a folder for file changes; tests inject a deterministic fake instead of real FSEvents.

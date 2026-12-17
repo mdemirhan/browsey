@@ -103,6 +103,7 @@ final class TabDragDrop {
 
     init(tab: MainWindowController) {
         self.tab = tab
+        timers = tab.clock
     }
 
     /// A window is blocked for drags: a write runs (here or in another window), a sheet, a dialog drawn in the window

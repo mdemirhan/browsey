@@ -20,7 +20,8 @@ final class TabSearch: NSObject, SearchSessionHost, NSSearchFieldDelegate {
         self.pane = pane
         // The pane's own order and options: what it was given, or the app's, those chosen last in any pane.
         session = SearchSession(
-            preferences: pane.shownPreferences(tab.preferences), includeHidden: pane.includeHidden, engine: engine)
+            preferences: pane.shownPreferences(tab.preferences), includeHidden: pane.includeHidden, engine: engine,
+            timers: tab.clock)
         super.init()
         session.host = self
         header.showOptions(changed: changedOptions)

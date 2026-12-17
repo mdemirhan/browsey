@@ -79,7 +79,9 @@ final class BrowserPane {
         return nextPaneID
     }()
     /// The tab it is a pane of; set as the tab is made.
-    weak var tab: MainWindowController!
+    weak var tab: MainWindowController! {
+        didSet { if let tab { useClock(tab.clock) } }
+    }
     /// Where the tab's folder tree started while this pane was last the active one: it starts there again when the
     /// pane is active again, so the tree and the bar under it follow the active pane. Nil for a pane never left.
     var treeRootPath: String?
@@ -261,8 +263,14 @@ final class BrowserPane {
     private(set) var carriedView: TabViewState?
     /// The pane on screen as its window opens, which falls back to Home.
     private let startsTheWindow: Bool
-    /// What waits out `retryDelay`; tests move it by hand.
+    /// What waits out `retryDelay`: the window's clock, given with the window (`useClock`).
     var timers: any TimerScheduling = TaskTimerScheduler()
+
+    /// The pane and its list set their timers on `clock`.
+    func useClock(_ clock: any TimerScheduling) {
+        timers = clock
+        content.timers = clock
+    }
     /// The number the pane's folder watch is filed under: the tab's own for its first pane.
     var watchID = 0
     /// The Trash's bar over the list, while the pane shows the Trash.

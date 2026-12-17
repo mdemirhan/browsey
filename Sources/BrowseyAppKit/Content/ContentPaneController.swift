@@ -387,8 +387,10 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         var cardShown = false
         var timer: TimerToken?
     }
-    /// What waits out the Loading… delay; tests move it by hand.
-    var timers: any TimerScheduling = TaskTimerScheduler()
+    /// What waits out the Loading… delay and the filter's redraw, and the path bar's clock.
+    var timers: any TimerScheduling = TaskTimerScheduler() {
+        didSet { shell.pathBarRow.timers = timers }
+    }
     /// A Go To that couldn't read its folder (`directoryError` over the folder still shown): the error card shows over
     /// the items until the next folder is read.
     private(set) var readError: FolderReadError?

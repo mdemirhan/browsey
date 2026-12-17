@@ -67,7 +67,7 @@ extension ExplorerWindowlessTests {
             }
             let viewer = try open(real(harness, "1.jpg"), in: tab)
             let timers = TestTimers()
-            viewer.setTimers(timers, now: { timers.now })
+            viewer.setTimers(timers)
             let slot = viewer.pictures.main
             #expect(await waitUntil { slot.drawn != nil })
             let calls = countingReader(slot)
@@ -129,7 +129,7 @@ extension ExplorerWindowlessTests {
             }
             let viewer = try open(real(harness, "1.jpg"), in: tab)
             let timers = TestTimers()
-            viewer.setTimers(timers, now: { timers.now })
+            viewer.setTimers(timers)
             let slot = viewer.pictures.main
             #expect(await waitUntil { slot.drawn != nil })
             let calls = countingReader(slot)
@@ -168,7 +168,7 @@ extension ExplorerWindowlessTests {
             }
             let viewer = try open(real(harness, "1.jpg"), in: tab)
             let timers = TestTimers()
-            viewer.setTimers(timers, now: { timers.now })
+            viewer.setTimers(timers)
             let slot = viewer.pictures.main
             #expect(await waitUntil { slot.drawn != nil })
             let calls = countingReader(slot)
@@ -649,7 +649,7 @@ extension ExplorerWindowlessTests {
             }
             let viewer = try open(real(harness, "1.jpg"), in: tab)
             let timers = TestTimers()
-            viewer.setTimers(timers, now: { timers.now })
+            viewer.setTimers(timers)
             let slot = viewer.pictures.main
             let text = slot.panel.text
             #expect(await waitUntil { slot.drawn != nil })
@@ -818,7 +818,7 @@ extension ExplorerWindowlessTests {
             }
             let viewer = try open(real(harness, "a.gif"), in: tab)
             let timers = TestTimers()
-            viewer.setTimers(timers, now: { timers.now })
+            viewer.setTimers(timers)
             let slot = viewer.pictures.main
             #expect(await waitUntil { slot.drawn != nil })
             tab.updatePreferences { $0.textViewerSettings.pictureTools.pointer = .liveText }
@@ -844,7 +844,7 @@ extension ExplorerWindowlessTests {
             }
             let viewer = try open(real(harness, "1.jpg"), in: tab)
             let timers = TestTimers()
-            viewer.setTimers(timers, now: { timers.now })
+            viewer.setTimers(timers)
             let slot = viewer.pictures.main
             #expect(await waitUntil { slot.drawn != nil })
             let calls = countingReader(slot)

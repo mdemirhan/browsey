@@ -698,7 +698,7 @@ extension ExplorerWindowlessTests {
             }
             let viewer = try open(real(harness, "p.jpg"), in: tab)
             let timers = TestTimers()
-            viewer.setTimers(timers, now: { timers.now })
+            viewer.setTimers(timers)
             let image = viewer.imageView
             #expect(await waitUntil { viewer.pictures.main.drawn != nil })
             try #require(tab.window).layoutIfNeeded()
@@ -721,7 +721,7 @@ extension ExplorerWindowlessTests {
             }
             let viewer = try open(real(harness, "p.jpg"), in: tab)
             let timers = TestTimers()
-            viewer.setTimers(timers, now: { timers.now })
+            viewer.setTimers(timers)
             let image = viewer.imageView
             #expect(await waitUntil { viewer.pictures.main.drawn != nil })
             let window = try #require(tab.window)
@@ -791,7 +791,7 @@ extension ExplorerWindowlessTests {
             let (a, b) = (real(harness, "a.jpg"), real(harness, "b.jpg"))
             let viewer = try open(a, in: tab)
             let timers = TestTimers()
-            viewer.setTimers(timers, now: { timers.now })
+            viewer.setTimers(timers)
             let slot = viewer.pictures.main
             #expect(await waitUntil { slot.drawn != nil && viewer.file != nil })
             #expect(isRed(shownColor(slot)))
@@ -997,7 +997,7 @@ extension ExplorerWindowlessTests {
             }
             let viewer = try open(real(harness, "a.gif"), in: tab)
             let timers = TestTimers()
-            viewer.setTimers(timers, now: { timers.now })
+            viewer.setTimers(timers)
             let slot = viewer.pictures.main
             try #require(tab.window).layoutIfNeeded()
             func zoomedAndRested(_ name: String) async throws {

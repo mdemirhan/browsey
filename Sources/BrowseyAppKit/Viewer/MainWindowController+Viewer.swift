@@ -359,7 +359,7 @@ extension MainWindowController {
     /// question is open (edits not saved), it waits for the answer, so no second question stacks on the first.
     private func follow(_ pane: BrowserPane, number: Int) {
         viewerFollowTimer?.cancel()
-        viewerFollowTimer = viewerTimers.schedule(after: InfoMetrics.fetchDelay) { [weak self, weak pane] in
+        viewerFollowTimer = clock.schedule(after: InfoMetrics.fetchDelay) { [weak self, weak pane] in
             guard let self, let pane, number == self.viewerFollowNumber else { return }
             self.viewerFollowTimer = nil
             guard let follower = self.follower(of: pane) else { return }
@@ -450,7 +450,7 @@ extension MainWindowController {
         let viewer = ViewerController(
             settings: pane.viewerSettings(preferences), opensForEditing: pane.viewerDefaults.editing,
             opensPreview: pane.viewerOpensPreview)
-        viewer.setTimers(viewerTimers, now: viewerNow)
+        viewer.setTimers(clock)
         if let viewerWatchFolder { viewer.watchFolder = viewerWatchFolder }
         _ = viewer.view
         viewer.filmstrip.iconStore = services.iconStore

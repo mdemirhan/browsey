@@ -147,16 +147,14 @@ final class ViewerPictures {
     /// Whether the mouse is held on any picture shown, which shows it zoomed while held.
     var isHeld: Bool { (slots + severalPictures).contains { $0.imageView.isHeld } }
 
-    /// Timers and monotonic clock forwarded to every picture slot and copy-area slow-toast timer.
+    /// The clock of every picture slot and of the copy area's slow toast.
     var timers: any TimerScheduling = TaskTimerScheduler()
-    var now: () -> ContinuousClock.Instant = { .now }
 
-    func setTimers(_ timers: any TimerScheduling, now: @escaping () -> ContinuousClock.Instant = { .now }) {
+    func setTimers(_ timers: any TimerScheduling) {
         self.timers = timers
-        self.now = now
-        main.setTimers(timers, now: now)
-        candidate.setTimers(timers, now: now)
-        for slot in severalSlots { slot.setTimers(timers, now: now) }
+        main.setTimers(timers)
+        candidate.setTimers(timers)
+        for slot in severalSlots { slot.setTimers(timers) }
     }
 
     /// The sidecars the pane's listing pairs with a picture (`PictureSlot.listedSidecars`), for every slot and the
@@ -1510,7 +1508,7 @@ final class ViewerPictures {
         let panel = PicturePanel()
         panel.overlay.isHidden = false
         let slot = PictureSlot(panel: panel, loader: loader)
-        slot.setTimers(timers, now: now)
+        slot.setTimers(timers)
         slot.listedSidecars = { [weak self] in self?.listedSidecars($0) }
         // Shown with others, a picture is small: each has the part shown made, not its whole.
         slot.makesWholes = false

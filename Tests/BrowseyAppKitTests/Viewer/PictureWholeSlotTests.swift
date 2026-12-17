@@ -74,7 +74,7 @@ extension ExplorerWindowlessTests {
             pictures: ViewerPictures, window: NSWindow
         ) {
             let pictures = ViewerPictures(loader: loader)
-            pictures.setTimers(timers, now: { timers.now })
+            pictures.setTimers(timers)
             pictures.room = { (CGSize(width: 800, height: 600), false) }
             let window = NSWindow(
                 contentRect: NSRect(x: 0, y: 0, width: 300, height: 200), styleMask: .borderless, backing: .buffered,

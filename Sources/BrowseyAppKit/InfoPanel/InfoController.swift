@@ -49,7 +49,7 @@ final class InfoController {
     private var frameTimer: TimerToken?
     private var frameQueued: Bool { frameTimer != nil }
     private var lookupPatience: TimerToken?
-    private var timers: any TimerScheduling = TaskTimerScheduler()
+    private(set) var timers: any TimerScheduling = TaskTimerScheduler()
 
     /// Injects a timer scheduler for every delayed read and hold timer of the Info panel (used by deterministic tests).
     func setTimers(_ timers: any TimerScheduling) {
