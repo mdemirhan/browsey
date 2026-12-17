@@ -55,7 +55,10 @@ final class ViewerImageView: NSScrollView {
             viewChanged()
         }
     }
-    private var settleWork: DispatchWorkItem?
+    var timers: any TimerScheduling = TaskTimerScheduler() {
+        didSet { canvas.timers = timers }
+    }
+    private var settleWork: TimerToken?
 
     enum Fit: Equatable { case opening, fit, none }
 
@@ -164,6 +167,10 @@ final class ViewerImageView: NSScrollView {
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    isolated deinit {
+        settleWork?.cancel()
+    }
 
     /// What takes the keyboard.
     var keyboardView: NSView { canvas }
@@ -781,8 +788,9 @@ final class ViewerImageView: NSScrollView {
     /// shown again where it was (behind several shown) does what a view coming to rest does.
     func settleSoon() {
         settleWork?.cancel()
-        let work = DispatchWorkItem { [weak self] in
+        settleWork = timers.schedule(after: Self.settleDelay) { [weak self] in
             guard let self else { return }
+            self.settleWork = nil
             self.onSettled()
             // At rest zoomed in past the picture fitted, and not held: the place to come back to with the pointer off
             // the picture. A zoom out below the picture fitted shows all of it, and chooses no place.
@@ -790,8 +798,6 @@ final class ViewerImageView: NSScrollView {
                 self.onPlaceRested(self.place.middle)
             }
         }
-        settleWork = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + Self.settleDelay, execute: work)
     }
 
     // MARK: Where it is
@@ -1007,7 +1013,8 @@ private final class PictureCanvas: NSView {
 
     /// How long the mouse is held, without moving, before the picture shows zoomed: past a click's length.
     static let holdDelay: TimeInterval = 0.3
-    private var holdWork: DispatchWorkItem?
+    var timers: any TimerScheduling = TaskTimerScheduler()
+    private var holdWork: TimerToken?
     private var holding = false
     /// The picture upright, turned as the picture is; its contents are the picture at the screen's size.
     private let pictureLayer = CALayer()
@@ -1060,6 +1067,7 @@ private final class PictureCanvas: NSView {
 
     isolated deinit {
         animation?.stopped = true
+        holdWork?.cancel()
     }
 
     var picture: DecodedPicture? {
@@ -1179,13 +1187,12 @@ private final class PictureCanvas: NSView {
         // Held past a click's length without moving, on a picture fitted: zoomed there while held.
         guard canHold() else { return }
         let at = event.locationInWindow
-        let work = DispatchWorkItem { [weak self] in
+        holdWork = timers.schedule(after: Self.holdDelay) { [weak self] in
             guard let self, self.pressedAt != nil, !self.dragged else { return }
+            self.holdWork = nil
             self.holding = true
             self.onHold(.began(at), self.pressInverts)
         }
-        holdWork = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + Self.holdDelay, execute: work)
     }
 
     override func mouseDragged(with event: NSEvent) {

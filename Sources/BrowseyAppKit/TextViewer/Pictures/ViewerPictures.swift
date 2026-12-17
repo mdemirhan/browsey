@@ -147,6 +147,18 @@ final class ViewerPictures {
     /// Whether the mouse is held on any picture shown, which shows it zoomed while held.
     var isHeld: Bool { (slots + severalPictures).contains { $0.imageView.isHeld } }
 
+    /// Timers and monotonic clock forwarded to every picture slot and copy-area slow-toast timer.
+    var timers: any TimerScheduling = TaskTimerScheduler()
+    var now: () -> ContinuousClock.Instant = { .now }
+
+    func setTimers(_ timers: any TimerScheduling, now: @escaping () -> ContinuousClock.Instant = { .now }) {
+        self.timers = timers
+        self.now = now
+        main.setTimers(timers, now: now)
+        candidate.setTimers(timers, now: now)
+        for slot in severalSlots { slot.setTimers(timers, now: now) }
+    }
+
     /// The sidecars the pane's listing pairs with a picture (`PictureSlot.listedSidecars`), for every slot and the
     /// files ahead.
     var listedSidecars: (String) -> [DirectoryEntry]? = { _ in nil }
@@ -975,6 +987,7 @@ final class ViewerPictures {
         let loader = self.loader
         let tell = onAreaCopy
         let slowDelay = areaCopySlowDelay
+        let timers = self.timers
         let task = Task { @MainActor [weak self] in
             // The copy before ends first; one asked for after this one meanwhile takes its place. A viewer gone
             // meanwhile asks for no other, so its copy still lands.
@@ -982,8 +995,8 @@ final class ViewerPictures {
             let current: @MainActor () -> Bool = { count.asked == number }
             guard current() else { return }
             let slow = Task { @MainActor in
-                try? await Task.sleep(for: slowDelay)
-                if !Task.isCancelled { tell(.slow) }
+                guard await timers.sleep(for: slowDelay) else { return }
+                tell(.slow)
             }
             defer { slow.cancel() }
             let work: @Sendable () -> (png: Data, size: CGSize)? = {
@@ -1498,6 +1511,7 @@ final class ViewerPictures {
         let panel = PicturePanel()
         panel.overlay.isHidden = false
         let slot = PictureSlot(panel: panel, loader: loader)
+        slot.setTimers(timers, now: now)
         slot.listedSidecars = { [weak self] in self?.listedSidecars($0) }
         // Shown with others, a picture is small: each has the part shown made, not its whole.
         slot.makesWholes = false

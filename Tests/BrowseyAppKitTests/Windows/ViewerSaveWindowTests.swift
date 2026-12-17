@@ -3,10 +3,36 @@
 // would leave the file waits for the save, staying on it when the save fails.
 import AppKit
 import BrowseyFoundation
+import BrowseyTestSupport
 import Foundation
 import Testing
 
 @testable import BrowseyAppKit
+
+/// Synthetic folder watch for `ViewerSaveWindowTests`, delivering file-change notifications deterministically without
+/// waiting on real FSEvents latency.
+@MainActor
+private final class FakeViewerWatch {
+    private var listeners: [(id: Int, onChange: @MainActor (String?) -> Void)] = []
+    private var nextID = 0
+
+    func watch(
+        _ path: String, onChange: @escaping @MainActor (String?) -> Void, onFail: @escaping @MainActor () -> Void,
+        onStart: @escaping @MainActor () -> Void
+    ) -> @Sendable () -> Void {
+        nextID += 1
+        let id = nextID
+        listeners.append((id, onChange))
+        onStart()
+        return { [weak self] in
+            MainActor.assumeIsolated { self?.listeners.removeAll { $0.id == id } }
+        }
+    }
+
+    func notify(_ name: String?) {
+        for listener in listeners { listener.onChange(name) }
+    }
+}
 
 /// Writes held as a disk that stopped answering holds them: each waits until it is let go of, then writes for real
 /// (or fails as `failure` says). `writesFirst`: the file is written at once and the write's end held instead, so the
@@ -95,11 +121,12 @@ extension ExplorerWindowlessTests {
         /// A tab on the harness's folder with two text files, read, the first open in Edit in its Viewer view, its
         /// saves written through `held`.
         private func editing(
-            _ harness: ExplorerHarness, through held: HeldWrites
+            _ harness: ExplorerHarness, through held: HeldWrites, watch: FakeViewerWatch? = nil
         ) async throws -> (MainWindowController, BrowserPane, TextViewerController) {
             try "let a = 1\n".write(to: harness.folder.appending("a.swift"), atomically: true, encoding: .utf8)
             try "{\"b\": 2}\n".write(to: harness.folder.appending("b.json"), atomically: true, encoding: .utf8)
             let tab = try await harness.open()
+            if let watch { tab.viewerWatchFolder = watch.watch }
             tab.perform(.refreshOrApplySearchSort)
             #expect(await waitUntil { tab.activePane.content.listedEntry(at: real(harness, "b.json")) != nil })
             let pane = tab.activePane
@@ -193,7 +220,7 @@ extension ExplorerWindowlessTests {
             viewer.save()
             viewer.save()
             #expect(!viewer.canSave && tab.paletteKeyCommandCanRun(.saveViewerFile) == false)
-            try await Task.sleep(for: .milliseconds(200))
+            await drainMainQueue()
             #expect(held.started == 1, "one save at a time")
 
             held.releaseNext()
@@ -211,28 +238,34 @@ extension ExplorerWindowlessTests {
         @Test func theAppsOwnSaveNeverRaisesTheChangedOnDiskBar() async throws {
             let harness = try ExplorerHarness.windowless()
             let held = HeldWrites(writesFirst: true)
+            let watch = FakeViewerWatch()
             defer {
                 held.releaseAll()
                 Task { await harness.close() }
             }
-            let (_, _, viewer) = try await editing(harness, through: held)
+            let (_, _, viewer) = try await editing(harness, through: held, watch: watch)
             type("// one\n", in: viewer)
             viewer.save()
             #expect(await waitUntil { held.written == 1 })
             #expect(try onDisk(harness, "a.swift") == "// one\nlet a = 1\n")
             // Edits typed while the watch tells of the write: still unsaved once it ends.
             type("// two\n", in: viewer)
-            // The watch's events (a quarter of a second late) come while the write's end is held.
-            try await Task.sleep(for: .seconds(1))
+            // The watch's event arrives while the write's end is held.
+            watch.notify("a.swift")
+            #expect(await waitUntil { viewer.diskChecksInFlight == 0 })
+            await drainMainQueue()
             #expect(viewer.conflictShown == nil && viewer.gone == nil)
             held.releaseNext()
             #expect(await waitUntil { !viewer.isSaving })
-            try await Task.sleep(for: .seconds(1))
+            watch.notify("a.swift")
+            #expect(await waitUntil { viewer.diskChecksInFlight == 0 })
+            await drainMainQueue()
             #expect(viewer.conflictShown == nil && viewer.gone == nil)
             #expect(viewer.isDirty && viewer.textView.string == "// two\n// one\nlet a = 1\n")
 
             // Another app's change is still told of, over the edits, by the file the save left.
             try "let a = 2\n".write(toFile: real(harness, "a.swift"), atomically: true, encoding: .utf8)
+            watch.notify("a.swift")
             #expect(await waitUntil { viewer.conflictShown == .changed })
             #expect(viewer.isDirty && viewer.textView.string == "// two\n// one\nlet a = 1\n")
 
@@ -240,7 +273,9 @@ extension ExplorerWindowlessTests {
             held.releaseAll()
             #expect(await ended(Task { await viewer.saveAndWait() }) == true)
             #expect(viewer.conflictShown == nil && !viewer.isDirty)
-            try await Task.sleep(for: .seconds(1))
+            watch.notify("a.swift")
+            #expect(await waitUntil { viewer.diskChecksInFlight == 0 })
+            await drainMainQueue()
             #expect(viewer.conflictShown == nil && !viewer.isDirty)
             #expect(try onDisk(harness, "a.swift") == "// two\n// one\nlet a = 1\n")
         }
@@ -264,7 +299,7 @@ extension ExplorerWindowlessTests {
             viewer.save()
             #expect(await waitUntil { held.started == 1 })
             let closing = Task { await tab.closeViewer(in: pane) }
-            try await Task.sleep(for: .milliseconds(300))
+            await drainMainQueue()
             #expect(pane.viewer === viewer && tab.frontAlert == nil)
             held.releaseNext()
             #expect(await ended(closing) == true)
@@ -282,7 +317,7 @@ extension ExplorerWindowlessTests {
             again.save()
             #expect(await waitUntil { held.started == 2 })
             pane.content.select(paths: [b])
-            try await Task.sleep(for: .milliseconds(300))
+            await drainMainQueue()
             #expect(again.path == a && tab.frontAlert == nil)
             held.releaseNext()
             #expect(await waitUntil { again.path == b && again.isText })
@@ -299,7 +334,7 @@ extension ExplorerWindowlessTests {
             type("4", in: again)
             #expect(MainWindowController.tabsWithUnsavedFiles(in: tab.window).contains { $0 === tab })
             let quitting = Task { await tab.confirmLeavingViewers() }
-            try await Task.sleep(for: .milliseconds(300))
+            await drainMainQueue()
             #expect(tab.frontAlert == nil)
             held.releaseNext()
             #expect(await waitUntil { tab.frontAlert?.titleLabel.stringValue == "Save changes to “b.json”?" })
@@ -324,7 +359,7 @@ extension ExplorerWindowlessTests {
             viewer.save()
             #expect(await waitUntil { held.started == 1 })
             tab.perform(.viewAsList)
-            try await Task.sleep(for: .milliseconds(300))
+            await drainMainQueue()
             #expect(tab.shownViewMode == .viewer && pane.viewer === viewer && tab.frontAlert == nil)
             held.releaseNext()
             #expect(await waitUntil { tab.shownViewMode == .list })
@@ -354,7 +389,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { tab.frontAlert?.titleLabel.stringValue == failed })
             #expect(!viewer.isSaving && viewer.isDirty && viewer.saveShown == ("Edited", true))
             #expect(viewer.textView.string == "21let a = 1\n")
-            try await Task.sleep(for: .milliseconds(300))
+            await drainMainQueue()
             #expect(held.started == 1, "the Save asked for again isn't run after a failure")
             #expect(try onDisk(harness, "a.swift") == "let a = 1\n")
             try #require(tab.frontAlert?.buttons.first).performClick(nil)
@@ -365,7 +400,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { held.started == 2 })
             let closing = Task { await tab.closeViewer(in: pane) }
             // Waiting for the save before it is let go.
-            try await Task.sleep(for: .milliseconds(300))
+            await drainMainQueue()
             #expect(tab.frontAlert == nil)
             held.releaseNext()
             #expect(await ended(closing) == false)
@@ -400,7 +435,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { held.started == 1 })
             type("2", in: viewer)
             viewer.revertToSaved()
-            try await Task.sleep(for: .milliseconds(300))
+            await drainMainQueue()
             #expect(viewer.textView.string == "21let a = 1\n", "nothing changes before the save ends")
             held.releaseNext()
             #expect(await waitUntil { !viewer.isSaving && !viewer.isDirty })
@@ -416,11 +451,12 @@ extension ExplorerWindowlessTests {
         @Test func aRenameByBrowseyDuringASaveNeitherRaisesTheBarNorMakesASecondFile() async throws {
             let harness = try ExplorerHarness.windowless()
             let held = HeldWrites(writesFirst: true)
+            let watch = FakeViewerWatch()
             defer {
                 held.releaseAll()
                 Task { await harness.close() }
             }
-            let (tab, _, viewer) = try await editing(harness, through: held)
+            let (tab, _, viewer) = try await editing(harness, through: held, watch: watch)
             let a = real(harness, "a.swift")
             let c = real(harness, "b.json").replacingOccurrences(of: "b.json", with: "c.swift")
             type("1", in: viewer)
@@ -432,7 +468,9 @@ extension ExplorerWindowlessTests {
             held.releaseNext()
             #expect(await waitUntil { !viewer.isSaving })
             #expect(!viewer.isDirty && viewer.gone == nil)
-            try await Task.sleep(for: .seconds(1))
+            watch.notify("c.swift")
+            #expect(await waitUntil { viewer.diskChecksInFlight == 0 })
+            await drainMainQueue()
             #expect(viewer.conflictShown == nil && !viewer.isDirty)
             #expect(try String(contentsOfFile: c, encoding: .utf8) == "1let a = 1\n")
             #expect(!FileManager.default.fileExists(atPath: a))
@@ -522,7 +560,7 @@ extension ExplorerWindowlessTests {
             viewer.save()
             #expect(await waitUntil { held.started == 1 })
             group.closeTab(tab)
-            try await Task.sleep(for: .milliseconds(300))
+            await drainMainQueue()
             #expect(group.tabs.count == 2 && tab.frontAlert == nil)
             held.releaseNext()
             #expect(await waitUntil { group.tabs.count == 1 })
@@ -578,7 +616,7 @@ extension ExplorerWindowlessTests {
             // The loop quit and closing a window or a tab share (`confirmLeaving`), through a tab's own: quit's own
             // (`confirmUnsavedFiles`) brings a window forward, which a windowless test doesn't.
             let quitting = Task { await tab.confirmLeavingViewers() }
-            try await Task.sleep(for: .milliseconds(300))
+            await drainMainQueue()
             other.setEditing(true)
             other.textView.insertText("2", replacementRange: NSRange(location: 0, length: 0))
             #expect(other.isDirty)
@@ -617,7 +655,7 @@ extension ExplorerWindowlessTests {
             try #require(tab.frontAlert?.buttons.first { $0.title == "Don\u{2019}t Save" }).performClick(nil)
             #expect(await waitUntil { !viewer.isDirty && tab.frontAlert == nil })
             // Waiting for the other pane's save, a.swift is edited again.
-            try await Task.sleep(for: .milliseconds(300))
+            await drainMainQueue()
             type("3", in: viewer)
             held.releaseNext()
             #expect(await waitUntil { tab.frontAlert?.titleLabel.stringValue == "Save changes to “a.swift”?" })
@@ -697,7 +735,7 @@ extension ExplorerWindowlessTests {
             viewer.save()
             #expect(await waitUntil { held.started == 1 })
             pane.content.select(paths: [b])
-            try await Task.sleep(for: .milliseconds(300))
+            await drainMainQueue()
             #expect(viewer.path == a && tab.frontAlert == nil)
 
             // The other pane's selection moves off its edited file meanwhile: asked about at once.
@@ -733,7 +771,7 @@ extension ExplorerWindowlessTests {
             let closing = Task { await tab.closeViewer(in: pane) }
             #expect(await waitUntil { tab.frontAlert?.titleLabel.stringValue == "Save changes to “a.swift”?" })
             otherPane.content.select(paths: [a])
-            try await Task.sleep(for: .milliseconds(300))
+            await drainMainQueue()
             #expect(tab.frontAlert?.titleLabel.stringValue == "Save changes to “a.swift”?")
             #expect(other.isDirty && other.path.map { samePath($0, b) } == true)
             #expect(await waitUntil { otherPane.content.selection.paths.map(DiskPath.init) == [DiskPath(b)] })

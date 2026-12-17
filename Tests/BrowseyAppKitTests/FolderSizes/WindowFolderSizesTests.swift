@@ -1,43 +1,10 @@
 import BrowseyFileSystem
 import BrowseyFoundation
+import BrowseyTestSupport
 import Foundation
 import Testing
 
 @testable import BrowseyAppKit
-
-@MainActor
-final class ManualTimers: TimerScheduling {
-    private struct Job {
-        let id: Int
-        let at: TimeInterval
-        let action: @MainActor () -> Void
-    }
-
-    private(set) var time: TimeInterval = 0
-    private var jobs: [Job] = []
-    /// How many are waiting.
-    var pending: Int { jobs.count }
-    private var next = 0
-
-    func schedule(after delay: TimeInterval, _ action: @escaping @MainActor () -> Void) -> TimerToken {
-        next += 1
-        let id = next
-        jobs.append(Job(id: id, at: time + delay, action: action))
-        return TimerToken { [weak self] in
-            MainActor.assumeIsolated { self?.jobs.removeAll { $0.id == id } }
-        }
-    }
-
-    func advance(_ seconds: TimeInterval) {
-        let limit = time + seconds
-        while let job = jobs.filter({ $0.at <= limit }).min(by: { $0.at < $1.at }) {
-            jobs.removeAll { $0.id == job.id }
-            time = job.at
-            job.action()
-        }
-        time = limit
-    }
-}
 
 @MainActor
 final class FakeJobs: FolderSizeBackend {

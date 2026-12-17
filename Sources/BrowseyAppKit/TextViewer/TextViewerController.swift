@@ -272,6 +272,25 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     private let body = ViewerBodyView()
     /// The bar that says the file changed on disk or went while edited, made the first time it is needed.
     private var conflictBarIfMade: ViewerConflictBar?
+    /// Timers and monotonic clock used by this viewer and its pictures; tests inject `ManualTimers`.
+    var timers: any TimerScheduling = TaskTimerScheduler()
+    var now: () -> ContinuousClock.Instant = { .now }
+
+    func setTimers(_ timers: any TimerScheduling, now: @escaping () -> ContinuousClock.Instant = { .now }) {
+        self.timers = timers
+        self.now = now
+        pictures.setTimers(timers, now: now)
+    }
+
+    /// Watches a folder for file changes; tests inject a deterministic fake instead of real FSEvents.
+    var watchFolder:
+        (
+            String, @escaping @MainActor (String?) -> Void, @escaping @MainActor () -> Void,
+            @escaping @MainActor () -> Void
+        ) -> @Sendable () -> Void = { path, onChange, onFail, onStart in
+            FSEventsFolderWatcher.watchFolder(path: path, onChange: onChange, onFail: onFail, onStart: onStart)
+        }
+
     let scrollView = ViewerTextScrollView()
     let textView: ViewerTextView
     private var ruler: LineNumberRuler!
@@ -1861,9 +1880,11 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         if previewShows?.file != loadNumber {
             if keepingWhatShows && previewShows != nil {
                 let limit = MainWindowController.viewerOpeningLimit
+                let timers = self.timers
                 Task { [weak self] in
-                    try? await Task.sleep(for: limit)
-                    guard let self, asked == self.previewsAsked, self.previewMaking != nil else { return }
+                    guard await timers.sleep(for: limit), let self, asked == self.previewsAsked,
+                        self.previewMaking != nil
+                    else { return }
                     self.clearPreview()
                 }
             } else {
@@ -2330,9 +2351,9 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
             return self.saveEnded(outcome, number: number, text: text, base: base, name: name)
         }
         let delay = slowSaveDelay
+        let timers = self.timers
         let slow = Task { [weak self] in
-            try? await Task.sleep(for: delay)
-            guard !Task.isCancelled, let self, self.saving?.number == number else { return }
+            guard await timers.sleep(for: delay), let self, self.saving?.number == number else { return }
             self.saving?.shown = true
             self.refreshChrome()
         }
@@ -2980,22 +3001,26 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         let folder = NodePath.dirname(path)
         let name = Self.nameAnySpelling(NodePath.basename(path))
         watchBegun = nil
-        stopWatching = FSEventsFolderWatcher.watchFolder(
-            path: folder,
-            onChange: { [weak self] changed in
+        stopWatching = watchFolder(
+            folder,
+            { [weak self] changed in
                 // One of the picture's sidecars: what it says is looked at, where nothing else may tell of it (a
                 // search's results, whose folders nothing else watches).
                 if changed.map({ Self.isSidecarName($0, of: name) }) ?? true { self?.sidecarMayHaveChanged() }
                 guard changed.map({ Self.nameAnySpelling($0) == name }) ?? true else { return }
                 self?.changedOnDisk()
-            }, onFail: {},
+            },
+            {},
             // The watch starts a moment after the file was read, and tells only of what changes from then on: a
             // change made in that moment is found by the file's date.
-            onStart: { [weak self] in
+            { [weak self] in
                 self?.watchBegun = path
                 self?.changedOnDisk()
             })
     }
+
+    /// Disk checks currently running off the main thread (`changedOnDisk`), for deterministic tests.
+    private(set) var diskChecksInFlight = 0
 
     /// The file whose folder's watch has begun (`watch`), for a test that changes the folder only once it has.
     private(set) var watchBegun: String?
@@ -3033,6 +3058,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         // it wrote, so its own write is never taken for another app's change, nor its new file for the old one gone.
         guard saving == nil else { return }
         diskChecks += 1
+        diskChecksInFlight += 1
         let number = diskChecks
         let identity = file?.identity
         let wasGone = gone != nil
@@ -3041,7 +3067,9 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
             let check = await BlockingWork.run {
                 DiskCheck(path, identity: identity, wasGone: wasGone, trash: trash)
             }
-            guard let self, number == self.diskChecks, !self.pictures.showsSeveral,
+            guard let self else { return }
+            self.diskChecksInFlight -= 1
+            guard number == self.diskChecks, !self.pictures.showsSeveral,
                 self.filePath.map({ samePath($0, path) }) == true
             else {
                 return
@@ -3430,10 +3458,12 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         if isReadingFile, lastStatus?.isEmpty == false {
             if statusHold?.load != loadNumber {
                 let number = loadNumber
+                let timers = self.timers
                 statusHold = (number, false)
                 Task { [weak self] in
-                    try? await Task.sleep(for: Self.statusHoldTime)
-                    guard let self, self.statusHold?.load == number else { return }
+                    guard await timers.sleep(for: Self.statusHoldTime), let self, self.statusHold?.load == number else {
+                        return
+                    }
                     self.statusHold?.over = true
                     self.refreshFooter()
                 }

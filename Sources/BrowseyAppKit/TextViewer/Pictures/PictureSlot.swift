@@ -97,6 +97,17 @@ final class PictureSlot {
         panel.caption.rating = header?.rating
         showInfo()
     }
+    /// Timers and monotonic clock for rest delays; tests inject `ManualTimers`.
+    var timers: any TimerScheduling = TaskTimerScheduler() {
+        didSet { imageView.timers = timers }
+    }
+    var now: () -> ContinuousClock.Instant = { .now }
+
+    func setTimers(_ timers: any TimerScheduling, now: @escaping () -> ContinuousClock.Instant = { .now }) {
+        self.timers = timers
+        self.now = now
+    }
+
     private var token: Int?
     /// Counts the pictures shown: what is heard for one shown before is no longer this slot's.
     private var shows = 0
@@ -427,7 +438,7 @@ final class PictureSlot {
         token = nil
         shows += 1
         let number = shows
-        showBegan = .now
+        showBegan = now()
         editsCheck?.cancel()
         editsCheck = nil
         sidecarsCheck?.cancel()
@@ -435,7 +446,7 @@ final class PictureSlot {
         landingRest?.cancel()
         landingRest = nil
         if !again {
-            let now = ContinuousClock.now
+            let now = self.now()
             steppingFast = shownAt.map { now - $0 < loader.wholeRules.rest } ?? false
             shownAt = now
         }
@@ -552,9 +563,9 @@ final class PictureSlot {
     /// meanwhile stays at the screen's size, and its whole comes by a step of its own (`askWholeAfterRest`).
     private func restAfterFastStep(_ path: String, _ number: Int) {
         let rest = loader.wholeRules.rest
+        let timers = self.timers
         landingRest = Task { [weak self] in
-            try? await Task.sleep(for: rest)
-            guard !Task.isCancelled, let self, self.shows == number else { return }
+            guard await timers.sleep(for: rest), let self, self.shows == number else { return }
             self.landingRest = nil
             self.steppingFast = false
             guard self.memory == .more, !self.versions.renderTried, self.versions.header?.isRaw != false else { return }
@@ -727,9 +738,11 @@ final class PictureSlot {
         let applied = versions.develop?.edits.map { ($0.source, $0.modified) }
         editsCheck?.cancel()
         // After a rest, as the scores wait: stepping past kept RAWs reads nothing of theirs.
+        let timers = self.timers
         editsCheck = Task { [weak self] in
-            try? await Task.sleep(for: PictureSlot.editsCheckRest)
-            guard !Task.isCancelled, self?.shows == number, self?.rawFiles.savedEdits == true else { return }
+            guard await timers.sleep(for: PictureSlot.editsCheckRest), self?.shows == number,
+                self?.rawFiles.savedEdits == true
+            else { return }
             let found = await PictureWork.run(qos: .utility) {
                 SavedEditsLookup.edits(ofPicture: path).map { ($0.source, $0.modified) }
             }
@@ -790,8 +803,9 @@ final class PictureSlot {
         let number = shows
         let made = (rating: header.rating, turn: header.sidecarTurn)
         sidecarsCheck?.cancel()
+        let timers = self.timers
         sidecarsCheck = Task { [weak self] in
-            if rest > .zero { try? await Task.sleep(for: rest) }
+            if rest > .zero, await !timers.sleep(for: rest) { return }
             guard !Task.isCancelled, self?.shows == number else { return }
             let xmp = await PictureWork.run(qos: .utility) { XMPLookup.summary(ofPicture: path) }
             guard !Task.isCancelled, let self, self.shows == number, let shown = self.path, samePath(shown, path),
@@ -859,7 +873,7 @@ final class PictureSlot {
         guard let header = versions.header, let picture = toDraw else { return }
         guard picture.image !== drawn?.image else { return }
         let first = drawn == nil
-        if first { landedAt = .now }
+        if first { landedAt = now() }
         // The part at its own pixels is the RAW rendered's: one drawn over the embedded JPEG would hide it. A whole
         // asked for, refused or waited for was of the picture drawn before.
         partShown = nil
@@ -1190,9 +1204,9 @@ final class PictureSlot {
         if wholeAsked === drawn.image { return }
         let image = drawn.image
         let rest = loader.wholeRules.rest
+        let timers = self.timers
         restWork = Task { [weak self] in
-            try? await Task.sleep(for: rest)
-            guard !Task.isCancelled, let self, self.path.map({ samePath($0, path) }) == true,
+            guard await timers.sleep(for: rest), let self, self.path.map({ samePath($0, path) }) == true,
                 self.drawn?.image === image
             else { return }
             self.restWork = nil
@@ -1289,7 +1303,7 @@ final class PictureSlot {
     /// view to rest again (`settled` asks and draws them then), so neither hands a picture to the screen nor begins a
     /// rendering while the picture moves or after it was zoomed out.
     private func viewChanged() {
-        viewChangedAt = .now
+        viewChangedAt = now()
         if let placeWork {
             placeWork.cancel()
             self.placeWork = nil
@@ -1314,7 +1328,7 @@ final class PictureSlot {
         guard let shown = partShown, shown.isWhole, !isDrawn(shown) else { return }
         placeWork?.cancel()
         placeWork = nil
-        let now = ContinuousClock.now
+        let now = self.now()
         let wait: Duration
         if zoomedPast {
             let still = Duration.seconds(ViewerImageView.settleDelay)
@@ -1333,9 +1347,9 @@ final class PictureSlot {
             return
         }
         let image = shown.picture.image
+        let timers = self.timers
         placeWork = Task { [weak self] in
-            try? await Task.sleep(for: wait)
-            guard !Task.isCancelled, let self, let shown = self.partShown, shown.picture.image === image,
+            guard await timers.sleep(for: wait), let self, let shown = self.partShown, shown.picture.image === image,
                 !self.isDrawn(shown)
             else { return }
             self.placeWork = nil
@@ -1797,9 +1811,11 @@ final class PictureSlot {
         let number = shows
         let url = DiskPath(path).url(isDirectory: false)
         let scorer = scorer
+        let timers = self.timers
         let task = Task { [weak self] in
-            try? await Task.sleep(for: Self.scoringRest)
-            guard let self, !Task.isCancelled, self.shows == number, self.tools.scores else { return }
+            guard await timers.sleep(for: Self.scoringRest), let self, self.shows == number, self.tools.scores else {
+                return
+            }
             // The picture drawn once the rest is over: the one the screen holds, not a stand-in drawn before it (a
             // picture opened alone from several shown starts from the place's smaller one).
             guard let header = self.versions.header, let image = self.drawn?.image else {
@@ -2010,9 +2026,9 @@ final class PictureSlot {
         if let reading = textReading, reading.image === image, reading.quarters == quarters { return }
         stopReadingText()
         let reader = textReader
+        let timers = self.timers
         let task = Task { [weak self] in
-            try? await Task.sleep(for: Self.scoringRest)
-            guard !Task.isCancelled else { return }
+            guard await timers.sleep(for: Self.scoringRest) else { return }
             // Hidden during the rest (several shown over it) or turned off: looked for again once wanted.
             guard let self, self.showsLiveText, self.isOnScreen else {
                 if let self, self.textReading?.image === image, self.textReading?.quarters == quarters {

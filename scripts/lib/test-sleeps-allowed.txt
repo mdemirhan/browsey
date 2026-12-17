@@ -58,11 +58,9 @@ Tests/BrowseyAppKitTests/Windows/RawFilesPerPaneTests.swift	1
 Tests/BrowseyAppKitTests/Windows/SeveralWindowTests.swift	3
 Tests/BrowseyAppKitTests/Windows/TabsCarryTheViewTests.swift	3
 Tests/BrowseyAppKitTests/Windows/TextViewerPreviewsWindowTests.swift	2
-Tests/BrowseyAppKitTests/Windows/TextViewerWindowTests.swift	10
 Tests/BrowseyAppKitTests/Windows/TwoPanesInStepTests.swift	1
 Tests/BrowseyAppKitTests/Windows/ViewerOpeningWindowTests.swift	2
 Tests/BrowseyAppKitTests/Windows/ViewerPlaceTests.swift	1
-Tests/BrowseyAppKitTests/Windows/ViewerSaveWindowTests.swift	15
 Tests/BrowseyAppKitTests/WriteOperations/ExtractedElsewhereTests.swift	1
 Tests/BrowseyAppKitTests/WriteOperations/LocalWriteActionsTests.swift	1
 Tests/BrowseyAppKitTests/WriteOperations/PasteEndsMatrixTests.swift	2

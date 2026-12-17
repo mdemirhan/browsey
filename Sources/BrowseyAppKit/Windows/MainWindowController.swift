@@ -323,6 +323,16 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     var closedPaneWatchID: Int?
     /// Counts a Viewer view's following of the other pane, so only the last selection of a run is followed.
     var viewerFollowNumber = 0
+    var viewerFollowTimer: TimerToken?
+    var viewerTimers: any TimerScheduling = TaskTimerScheduler()
+    var viewerNow: () -> ContinuousClock.Instant = { .now }
+    var viewerWatchFolder:
+        (
+            (
+                String, @escaping @MainActor (String?) -> Void, @escaping @MainActor () -> Void,
+                @escaping @MainActor () -> Void
+            ) -> @Sendable () -> Void
+        )?
     /// What the window last saved of its panes' viewers (`viewersChanged`).
     var keptViewers: [ViewerPreference?] = []
     /// Whether the Viewer view comes up once what it shows is ready (`openViewerWhenReady`): nil for while the

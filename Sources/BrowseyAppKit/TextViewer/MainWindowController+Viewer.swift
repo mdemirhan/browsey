@@ -360,16 +360,16 @@ extension MainWindowController {
     /// The follow of `pane`'s selection numbered `number`, a moment from now, if no later one came meanwhile. While a
     /// question is open (edits not saved), it waits for the answer, so no second question stacks on the first.
     private func follow(_ pane: BrowserPane, number: Int) {
-        DispatchQueue.main.asyncAfter(deadline: .now() + InfoMetrics.fetchDelay) { [weak self, weak pane] in
-            MainActor.assumeIsolated {
-                guard let self, let pane, number == self.viewerFollowNumber else { return }
-                guard let follower = self.follower(of: pane) else { return }
-                // Either pane asking, or waiting for its save: the selection followed may still be taken back.
-                if follower.viewerAsking || pane.viewerAsking || self.isDialogOpen {
-                    return self.follow(pane, number: number)
-                }
-                self.showFollowed(pane, in: follower)
+        viewerFollowTimer?.cancel()
+        viewerFollowTimer = viewerTimers.schedule(after: InfoMetrics.fetchDelay) { [weak self, weak pane] in
+            guard let self, let pane, number == self.viewerFollowNumber else { return }
+            self.viewerFollowTimer = nil
+            guard let follower = self.follower(of: pane) else { return }
+            // Either pane asking, or waiting for its save: the selection followed may still be taken back.
+            if follower.viewerAsking || pane.viewerAsking || self.isDialogOpen {
+                return self.follow(pane, number: number)
             }
+            self.showFollowed(pane, in: follower)
         }
     }
 
@@ -451,6 +451,8 @@ extension MainWindowController {
         let viewer = TextViewerController(
             settings: pane.viewerSettings(preferences), opensForEditing: pane.viewerDefaults.editing,
             opensPreview: pane.viewerOpensPreview)
+        viewer.setTimers(viewerTimers, now: viewerNow)
+        if let viewerWatchFolder { viewer.watchFolder = viewerWatchFolder }
         _ = viewer.view
         viewer.filmstrip.iconStore = services.iconStore
         viewer.pictures.listedSidecars = { [weak pane] in pane?.content.listedSidecars(of: DiskPath($0)) }
