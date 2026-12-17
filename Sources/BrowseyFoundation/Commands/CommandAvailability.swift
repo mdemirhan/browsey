@@ -60,12 +60,40 @@ public struct FolderViewCommandState: Equatable, Sendable {
     }
 }
 
+/// An array whose equality checks buffer identity in O(1) before falling back to element comparison, for types whose
+/// equality is reflexive (`String`, `CommandEntry`). Keeps `CommandAvailabilityContext` compiler-synthesized `Equatable`
+/// while avoiding O(N) comparisons when only the selection's lead moved.
+private struct IdentityCheckedArray<Element: Equatable & Sendable>: Equatable, Sendable {
+    var elements: [Element]
+
+    init(_ elements: [Element]) { self.elements = elements }
+
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        guard lhs.elements.count == rhs.elements.count else { return false }
+        if lhs.elements.isEmpty { return true }
+        let sameBuffer = lhs.elements.withUnsafeBufferPointer { left in
+            rhs.elements.withUnsafeBufferPointer { right in
+                left.baseAddress != nil && left.baseAddress == right.baseAddress
+            }
+        }
+        return sameBuffer || lhs.elements == rhs.elements
+    }
+}
+
 /// What the window knows when it asks whether a command can run.
 public struct CommandAvailabilityContext: Equatable, Sendable {
     public var shortcutContext: ShortcutContext
     public var currentPath: String
-    public var selectedPathsInViewOrder: [String]
-    public var activeContentEntries: [CommandEntry]
+    private var _selectedPathsInViewOrder: IdentityCheckedArray<String>
+    private var _activeContentEntries: IdentityCheckedArray<CommandEntry>
+    public var selectedPathsInViewOrder: [String] {
+        get { _selectedPathsInViewOrder.elements }
+        set { _selectedPathsInViewOrder = IdentityCheckedArray(newValue) }
+    }
+    public var activeContentEntries: [CommandEntry] {
+        get { _activeContentEntries.elements }
+        set { _activeContentEntries = IdentityCheckedArray(newValue) }
+    }
     /// The list shows at least one item, selected or not: of a folder, what its filter leaves; or search results.
     public var listShowsItems: Bool
     /// An item of the list leads the selection. Which one is no rule's business: the window's answers are kept while
@@ -157,8 +185,8 @@ public struct CommandAvailabilityContext: Equatable, Sendable {
     ) {
         self.shortcutContext = shortcutContext
         self.currentPath = currentPath
-        self.selectedPathsInViewOrder = selectedPathsInViewOrder
-        self.activeContentEntries = activeContentEntries
+        self._selectedPathsInViewOrder = IdentityCheckedArray(selectedPathsInViewOrder)
+        self._activeContentEntries = IdentityCheckedArray(activeContentEntries)
         self.listShowsItems = listShowsItems
         self.hasSelectedEntry = hasSelectedEntry
         self.selectedTreeTargetPath = selectedTreeTargetPath

@@ -403,9 +403,7 @@ extension MainWindowController {
         for other in panes where other !== pane { other.treeRootPath = root }
         sidebarController.activePaneChanged(to: pane.shownFolderPath, root: pane.treeRootPath)
         updateTitle()
-        for change: ExplorerWindowChange in [.folder, .history, .view, .search, .selection, .focusedPane] {
-            notify(change)
-        }
+        notify([.folder, .history, .view, .search, .selection, .focusedPane])
         if saving { group?.tabChanged(self) }
     }
 

@@ -1,7 +1,6 @@
 // The size of what is selected in the status bar, as it is now on disk, in views with no rows on screen to read it
 // again
 import AppKit
-import BrowseyFileSystem
 import BrowseyFoundation
 import BrowseyTestSupport
 import Foundation
@@ -9,6 +8,7 @@ import Testing
 import os
 
 @testable import BrowseyAppKit
+@testable import BrowseyFileSystem
 
 extension ExplorerWindowlessTests {
     @MainActor @Suite(.restoresWindowSeams) struct SelectionSizeInWindowTests {
@@ -253,6 +253,47 @@ extension ExplorerWindowlessTests {
                         && !tab.content.detailsNow(at: DiskPath(note.path)).changed
                 }, "\(String(describing: tab.content.metadata(for: note.path)?.sizeBytes))")
             await window.close()
+        }
+
+        // Moving only the lead across a large selection reuses the cached selection entries, status summary, and
+        // command entries instead of rescanning thousands of items on every step.
+        @Test func steppingLeadAcrossLargeSelectionStaysConstantWork() async throws {
+            let harness = try ExplorerHarness.windowless()
+            let tab = try await harness.open()
+            let folder = harness.folder.path
+            let entries: [DirectoryEntry] = (0..<5_000).map { i in
+                let name = String(format: "IMG_%04d.JPG", i)
+                return DirectoryEntry(
+                    path: "\(folder)/\(name)", name: name, fileExtension: "JPG", kind: .file,
+                    isHidden: false, isSymlink: false, sizeBytes: 4_000_000 + Int64(i),
+                    modifiedMs: 1_700_000_000_000, createdMs: 1_700_000_000_000)
+            }
+            tab.content.show(folder: folder, entries: entries, selecting: nil, keepingScroll: false)
+            let paths = entries.map(\.path)
+            tab.content.select(paths: paths, leadingWithFirstListed: true)
+            _ = tab.menuState
+            await drainMainQueue()
+            let versionBefore = tab.content.selectionItemsVersion
+
+            let (_, stepSeconds) = CPUTime.measureThread {
+                for i in 1...20 {
+                    var next = tab.content.selection
+                    next.leadPath = paths[i]
+                    tab.content.selectionChanged(next)
+                    _ = tab.menuState
+                }
+            }
+            #expect(tab.content.selectionItemsVersion == versionBefore)
+            // 20 lead steps + menu builds over 5,000 selected items took ~400 ms unoptimized before caching.
+            #expect(stepSeconds < 0.2, "20 lead steps over 5,000 selected items took \(stepSeconds)s")
+
+            // Dropping one item updates the selection version and status summary immediately.
+            tab.content.select(paths: Array(paths.prefix(2)), leadingWithFirstListed: true)
+            #expect(tab.content.selectionItemsVersion != versionBefore)
+            #expect(
+                tab.content.contentShell.pathBarRow.statusLine.size
+                    == .size(sizeBytes: 8_000_001, canRefresh: false))
+            await harness.close()
         }
     }
 }

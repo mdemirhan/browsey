@@ -179,9 +179,20 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     let folderSizes: WindowFolderSizes
     private(set) var mode: ExplorerViewMode
     private(set) var folderPath = ""
+    private(set) var listedVersion: UInt64 = 0
+    private(set) var selectionItemsVersion: UInt64 = 0
+    private var detailsVersion: UInt64 = 0
+    private var folderSizesVersion: UInt64 = 0
+    private var cachedSelectedEntries: (itemsVersion: UInt64, listedVersion: UInt64, entries: [DirectoryEntry])?
+    private var cachedSelectionStatus:
+        (
+            itemsVersion: UInt64, listedVersion: UInt64, detailsVersion: UInt64, folderSizesVersion: UInt64,
+            items: Set<DiskPath>, size: SelectionSize
+        )?
     private var skipNextListedObserver = false
     private(set) var listed: [DirectoryEntry] = [] {
         didSet {
+            listedVersion &+= 1
             guard !skipNextListedObserver else { return }
             sourceVersion &+= 1
             listedHasPictures = nil
@@ -425,7 +436,9 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     /// indices and listing tokens across in-place refreshes.
     private(set) var keysVersion = 1
     /// The details of the rows asked for. They start over with another folder or other search results.
-    private var details = PathReadCache<EntryMetadata>()
+    private var details = PathReadCache<EntryMetadata>() {
+        didSet { detailsVersion &+= 1 }
+    }
     /// Items that changed on disk: they keep what is shown until their details are read again.
     var staleMetadata: Set<String> { Set(details.stale.map(\.string)) }
     /// Items whose details are being read, and those a read found nothing for.
@@ -2977,11 +2990,20 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     /// The selected items' own entries: each found by its path's bytes, so of two names that differ only in how an
     /// accent is encoded, the one selected is the one a command acts on.
     var selectedEntries: [DirectoryEntry] {
-        if selection.paths.count <= 2 {
-            return selection.paths.compactMap { listedIndex(of: DiskPath($0)).map { listed[$0] } }
+        if let cached = cachedSelectedEntries,
+            cached.itemsVersion == selectionItemsVersion, cached.listedVersion == listedVersion
+        {
+            return cached.entries
         }
-        let index = listedIndexByPath
-        return selection.paths.compactMap { index[DiskPath($0)].map { listed[$0] } }
+        let entries: [DirectoryEntry]
+        if selection.paths.count <= 2 {
+            entries = selection.paths.compactMap { listedIndex(of: DiskPath($0)).map { listed[$0] } }
+        } else {
+            let index = listedIndexByPath
+            entries = selection.paths.compactMap { index[DiskPath($0)].map { listed[$0] } }
+        }
+        cachedSelectedEntries = (selectionItemsVersion, listedVersion, entries)
+        return entries
     }
 
     /// The listed entry at `path`, shown or left out by the filter.
@@ -3009,6 +3031,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
 
     private func updateSelectionModel(_ next: ContentSelection) -> Bool {
         guard next != selection else { return false }
+        if !ContentSelection.samePaths(selection.paths, next.paths) { selectionItemsVersion &+= 1 }
         orderBeforeRemoval = nil
         selection = next
         return true
@@ -4487,6 +4510,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     // MARK: Folder sizes
 
     private func folderSizesChanged() {
+        folderSizesVersion &+= 1
         barScaleCache = nil
         if sortBy == .size || (groupBy == .size && searchDisplay == nil), !listed.isEmpty {
             // The list is ordered, and grouped, again as each folder size arrives.
@@ -4514,14 +4538,15 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     func updateStatus() {
         pendingStatusUpdate = false
         var line: PathBarRowView.StatusLine
-        let selectedItems = PathBarRowView.StatusSizeOf.items(Set(selection.paths.map(DiskPath.init)))
+        let selectedStatus = selection.isEmpty ? nil : cachedOrComputeSelectionStatus()
+        let selectedItems = PathBarRowView.StatusSizeOf.items(selectedStatus?.items ?? [])
         if let searchDisplay {
             line = .init(
                 text: StatusSummary.search(
                     isSearching: searchDisplay.isRunning, shown: entries.count, totalCount: listed.count,
                     selectedCount: selection.paths.count, itemsRead: searchDisplay.itemsRead,
                     withSidecars: sidecarPicturesShown),
-                size: selection.isEmpty ? nil : StatusSummary.selectionSlot(selectionSize(), offersCalculate: false),
+                size: selectedStatus.flatMap { StatusSummary.selectionSlot($0.size, offersCalculate: false) },
                 sizeOf: selectedItems)
         } else {
             let text = StatusSummary.content(
@@ -4537,8 +4562,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
                 line = .init(
                     text: text, size: size, calculateTooltip: "Calculate the Size of This Folder",
                     sizeOf: .folder(DiskPath(folderPath)))
-            } else {
-                let summary = selectionSize()
+            } else if let summary = selectedStatus?.size {
                 var size = StatusSummary.selectionSlot(
                     summary, offersCalculate: !summary.folderPaths.contains(where: VolumePaths.isVolumeRootPath))
                 // Why a selected folder couldn't be measured, which the selection's sum doesn't keep.
@@ -4554,6 +4578,8 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
                     calculateTooltip: summary.folderPaths.count == 1
                         ? "Calculate the Size of the Selected Folder" : "Calculate the Size of the Selected Folders",
                     sizeOf: selectedItems)
+            } else {
+                line = .init(text: text, size: nil, sizeOf: selectedItems)
             }
         }
         if let space = availableSpacePath {
@@ -4594,6 +4620,22 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         guard let folder = statusFolderPath else { return nil }
         if showsAvailableSpace { return folder }
         return selection.isEmpty && VolumePaths.isVolumeRootPath(folder) ? folder : nil
+    }
+
+    /// The selected paths set and their summed size, reused while the selection's items, listing, metadata and
+    /// folder sizes are unchanged (for example when only the lead moves in the Viewer view).
+    private func cachedOrComputeSelectionStatus() -> (items: Set<DiskPath>, size: SelectionSize) {
+        if let cached = cachedSelectionStatus,
+            cached.itemsVersion == selectionItemsVersion, cached.listedVersion == listedVersion,
+            cached.detailsVersion == detailsVersion, cached.folderSizesVersion == folderSizesVersion
+        {
+            return (cached.items, cached.size)
+        }
+        let items = Set(selection.paths.map(DiskPath.init))
+        let size = selectionSize()
+        // Record `detailsVersion` after `selectionSize()` because requesting unread metadata mutates `details`.
+        cachedSelectionStatus = (selectionItemsVersion, listedVersion, detailsVersion, folderSizesVersion, items, size)
+        return (items, size)
     }
 
     /// The selection's size: known once every item's is. Only the List reads the details of what is on screen: a

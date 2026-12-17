@@ -25,12 +25,25 @@ public struct ContentSelection: Equatable, Sendable, Codable {
 
     public var isEmpty: Bool { paths.isEmpty }
 
+    /// Whether two ordered path lists hold the exact same bytes, checking buffer identity in O(1) first so a lead-only
+    /// move over a large selection doesn't re-scan thousands of paths.
+    public static func samePaths(_ left: [String], _ right: [String]) -> Bool {
+        guard left.count == right.count else { return false }
+        if left.isEmpty { return true }
+        let sameBuffer = left.withUnsafeBufferPointer { l in
+            right.withUnsafeBufferPointer { r in
+                l.baseAddress != nil && l.baseAddress == r.baseAddress
+            }
+        }
+        return sameBuffer || zip(left, right).allSatisfy { DiskPath($0) == DiskPath($1) }
+    }
+
     /// The same paths in the same order, the same anchor and lead, each spelled the same byte for byte.
     public static func == (left: ContentSelection, right: ContentSelection) -> Bool {
         left.gapIndex == right.gapIndex && left.paths.count == right.paths.count
             && left.anchorPath.map(DiskPath.init) == right.anchorPath.map(DiskPath.init)
             && left.leadPath.map(DiskPath.init) == right.leadPath.map(DiskPath.init)
-            && zip(left.paths, right.paths).allSatisfy { DiskPath($0) == DiskPath($1) }
+            && samePaths(left.paths, right.paths)
     }
 
     /// `paths` selected: the first is the anchor and the last the lead (what a paste, a duplicate or a new folder

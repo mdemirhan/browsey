@@ -2018,8 +2018,28 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         notify(.focusedPane)
     }
 
-    /// What the command rules look at of the selection in the file list.
-    private var commandEntries: [CommandEntry] { commandEntries(actedOnEntries) }
+    /// What the command rules look at of the selection in the file list, reused while the active pane's selected
+    /// items, listing and known alias targets stay the same.
+    private var cachedCommandEntries:
+        (
+            paneID: ObjectIdentifier, itemsVersion: UInt64, listedVersion: UInt64, aliasVersion: UInt64,
+            entries: [CommandEntry]
+        )?
+    private var commandEntries: [CommandEntry] {
+        let paneID = ObjectIdentifier(activePane)
+        let itemsVersion = content.selectionItemsVersion
+        let listedVersion = content.listedVersion
+        let aliasVersion = AliasOriginals.shared.version
+        if let cached = cachedCommandEntries,
+            cached.paneID == paneID, cached.itemsVersion == itemsVersion, cached.listedVersion == listedVersion,
+            cached.aliasVersion == aliasVersion
+        {
+            return cached.entries
+        }
+        let entries = commandEntries(actedOnEntries)
+        cachedCommandEntries = (paneID, itemsVersion, listedVersion, aliasVersion, entries)
+        return entries
+    }
 
     /// The folder File ▸ Add to Favorites acts on.
     var favoriteTargetPath: String? {
@@ -2402,35 +2422,49 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     // MARK: Observers
 
     func notify(_ change: ExplorerWindowChange) {
-        // A Viewer view's Follow applies while there are two panes.
-        if change == .panels || change == .commands {
+        notify([change])
+    }
+
+    /// Delivers `changes` to observers while running window-wide work (trash bar, sidebar markers, alias lookup and
+    /// menu reporting) once for the batch.
+    func notify(_ changes: [ExplorerWindowChange]) {
+        guard !changes.isEmpty else { return }
+        if changes.contains(where: { $0 == .panels || $0 == .commands }) {
             for pane in panes {
                 pane.viewer?.refreshFollow()
                 pane.viewer?.refreshCardAvailability()
             }
         }
-        // The tree marks the folders of both panes while there are two.
-        let folderChanged = change == .folder || change == .otherPane(.folder)
-        if folderChanged || change == .panels {
+        let folderChanged = changes.contains { $0 == .folder || $0 == .otherPane(.folder) }
+        if folderChanged || changes.contains(.panels) {
             sidebar.otherPaneFolder = otherPane?.shownFolderPath
             sidebar.paneFolders = showsTwoPanes ? panes.map(\.shownFolderPath) : []
         }
-        // Each pane shows the Trash's bar on its own folder, not on its search results.
-        let searchChanged = change == .search || change == .otherPane(.search)
-        if folderChanged || searchChanged || change == .commands { refreshTrashHeader() }
-        // The Trash on screen changed, or came to the screen: what it holds may not be what was last read.
+        let searchChanged = changes.contains { $0 == .search || $0 == .otherPane(.search) }
+        if folderChanged || searchChanged || changes.contains(.commands) { refreshTrashHeader() }
         if folderChanged, panes.contains(where: { $0.content.contentShell.trashHeader != nil }) {
             refreshTrashState()
         }
         observers.removeAll { $0.token.value?.isValid != true }
-        for observer in observers { observer.handler(change) }
+        for change in changes {
+            for observer in observers { observer.handler(change) }
+        }
         reportMenuStateSoon()
-        if change == .selection || folderChanged || searchChanged { lookUpSelectedAliases() }
+        if changes.contains(.selection) || folderChanged || searchChanged { lookUpSelectedAliases() }
     }
+
+    private var lastAliasLookup:
+        (paneID: ObjectIdentifier, itemsVersion: UInt64, listedVersion: UInt64, isSearch: Bool)?
 
     /// What the selected aliases lead to, for the menus (`AliasOriginals`).
     private func lookUpSelectedAliases() {
-        AliasOriginals.shared.lookUp(content.selectedEntries, filesMayBeAliases: searchRootPath != nil) {
+        let key = (
+            paneID: ObjectIdentifier(activePane), itemsVersion: content.selectionItemsVersion,
+            listedVersion: content.listedVersion, isSearch: searchRootPath != nil
+        )
+        if let last = lastAliasLookup, last == key { return }
+        lastAliasLookup = key
+        AliasOriginals.shared.lookUp(content.selectedEntries, filesMayBeAliases: key.isSearch) {
             [weak self] in self?.reportMenuStateSoon()
         }
     }

@@ -17,6 +17,8 @@ final class AliasOriginals {
     /// By each path's bytes, as two names that differ only in how an accent is spelled are two items.
     private var known: [DiskPath: Known] = [:]
     private var asked: Set<DiskPath> = []
+    /// Bumped whenever a background lookup changes what is known of any alias.
+    private(set) var version: UInt64 = 0
 
     /// At most this many of a selection are looked up: past it, the menus show what they show for any alias.
     static let lookupLimit = 20
@@ -56,7 +58,10 @@ final class AliasOriginals {
                 if (known[path] ?? .notAlias) != kind { anyChanged = true }
                 known[path] = kind == .notAlias ? nil : kind
             }
-            if anyChanged { changed() }
+            if anyChanged {
+                version &+= 1
+                changed()
+            }
         }
     }
 }

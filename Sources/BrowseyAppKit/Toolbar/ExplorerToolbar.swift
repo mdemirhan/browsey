@@ -332,9 +332,13 @@ final class ExplorerToolbar: NSObject, NSToolbarDelegate, NSMenuItemValidation {
         guard let context else { return }
         // Which commands can run is read from the window once, for every item.
         let canPerform = context.commandAvailability()
+        let tooltips = tooltipState
+        let displayShortcuts = shortcuts
         toolbar.allowsUserCustomization = isCustomizing || canPerform(.customizeToolbar)
         for item in toolbar.items {
-            if let id = Self.itemID(item.itemIdentifier), id != .topSeparator { refresh(item, id, canPerform) }
+            if let id = Self.itemID(item.itemIdentifier), id != .topSeparator {
+                refresh(item, id, canPerform, tooltipState: tooltips, shortcuts: displayShortcuts)
+            }
         }
         // Results shown or put away, the sheet up or down: the field may open or fold.
         scheduleSearchWidth()
@@ -361,7 +365,8 @@ final class ExplorerToolbar: NSObject, NSToolbarDelegate, NSMenuItemValidation {
     private var sheetComing = false
 
     private func refresh(
-        _ item: NSToolbarItem, _ id: ToolbarItemID, _ canPerform: @escaping (AppCommand) -> Bool
+        _ item: NSToolbarItem, _ id: ToolbarItemID, _ canPerform: @escaping (AppCommand) -> Bool,
+        tooltipState: ToolbarTooltipState, shortcuts: ShortcutDisplay
     ) {
         guard let context else { return }
         let view = context.viewState
@@ -907,7 +912,9 @@ final class ExplorerToolbar: NSObject, NSToolbarDelegate, NSMenuItemValidation {
         // magnifier is told.
         item.visibilityPriority =
             ToolbarItems.isSearchField(id) ? .user : definition.highPriority ? .high : .standard
-        if flag, let context { refresh(item, id, context.commandAvailability()) }
+        if flag, let context {
+            refresh(item, id, context.commandAvailability(), tooltipState: tooltipState, shortcuts: shortcuts)
+        }
         return item
     }
 
