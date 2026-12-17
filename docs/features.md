@@ -168,7 +168,7 @@ How to use Browsey, with pictures, is in [the guide](https://browsey.app/) (Help
 ### Paste as File and Copy Contents
 
 - **Paste as File (`⇧⌘V`)** saves an image or text copied in another app (such as a screenshot or snippet) as a new file in the folder on screen and opens its name for editing.
-  It keeps the picture's format, takes the text when a copy holds both, and asks before saving something a password manager marked private.
+  It keeps a PNG, JPEG, HEIC or GIF in its format and saves any other picture as PNG, takes the text when a copy holds both, and asks before saving something a password manager marked private.
   `⌘V` with an image or text but no files on the clipboard says so and shows the key for Paste as File.
 - **Paste as File into a specific folder**: right-click a folder in the file list, the folder tree or Favorites and choose *Paste into Folder* ▸ *Paste Image as File into Folder* or *Paste Text as File into Folder*.
   A folder not on screen gets a message with a *Show* button.
@@ -326,7 +326,8 @@ How to use Browsey, with pictures, is in [the guide](https://browsey.app/) (Help
   Drag its inner edge to make its pictures bigger or smaller, and show names under them with View ▸ Captions ▸ Filmstrip (None at first, One Line or Two Lines).
   Each pane keeps its own, and folder views and tab views can keep them too.
 - **Clicks in the filmstrip**: click, `⌘`-click and `⇧`-click select.
-  A selected folder shows a card with its item count and an Open button, which goes into the folder and stays in the Viewer.
+  A selected folder shows a card with its item count and an Open button, which goes into the folder.
+  The Viewer closes there, unless it is set to go with you (below).
   A double-click opens what a list's double-click opens; on a file the Viewer shows, it follows Settings → Files → Opening Files, and `⌥`-double-click does the other action once.
 - **The filmstrip at the bottom or on the right**: On Right leaves a wide photo more of its height.
   Choose At Bottom (at first) or On Right under Filmstrip in the status bar's options or the Viewer's `⋯` menu.

@@ -190,7 +190,7 @@ with nothing left in the folder, the Viewer says so.
 ### The strip is the list
 
 The same items in the same order, after the filters and hidden files, with sidecars as the Viewer's own choice folds them.
-Folders are in it, as their icons: one selected shows a card (its name, how many items its listing has, and Open), and Return, a double-click or Open goes into it, the pane staying in the Viewer view;
+Folders are in it, as their icons: one selected shows a card (its name, how many items its listing has, and Open), and Return, a double-click or Open goes into it as any way to another folder does ("Going to another folder"): the pane leaves the Viewer view while Close the Viewer when opening another folder is on, as it is at first;
 the arrows stop at folders as at files.
 The home folder's Desktop, Documents and Downloads aren't counted for a card, as macOS would ask for permission first though nothing was opened.
 A click selects as a list's does: alone and shown, ⌘ adds or takes out, ⇧ runs from the anchor.
