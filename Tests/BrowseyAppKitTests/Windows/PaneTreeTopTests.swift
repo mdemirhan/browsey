@@ -24,7 +24,10 @@ extension ExplorerWindowlessTests {
 
         private func top(_ tab: MainWindowController, is path: String, named name: String) async {
             let sidebar = tab.sidebarController
-            #expect(await waitUntil { sidebar.treeRootPath == path })
+            // The root can change before the tree is drawn again (`initializeTree(_:draws: false)`), and the bar's
+            // title comes with the drawing.
+            #expect(await waitUntil { sidebar.treeRootPath == path && sidebar.optionsBar.rootButton.title == name })
+            #expect(sidebar.treeRootPath == path)
             #expect(sidebar.optionsBar.rootButton.title == name)
         }
 

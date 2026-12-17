@@ -102,3 +102,7 @@ Read one when a failure looks like it; debugging.md has the line to look at firs
   25 runs of the test with every core kept busy and the disk written all the while passed, and 160,000 bookmarks made and resolved beside six disk images mounting and unmounting never failed: neither came again on its own.
   Both are closed: a read again that finds nothing where it read keeps the file shown and asks the disk where it is (`ViewerFile.wasThere`), and a file read with no identity, first or again, takes one at a look made at once while it is still there.
   `aFileRenamedAsItIsReadAgainIsFollowed` renames the file inside the read (`ViewerController.readFile`), and `aFileReadWithoutItsIdentityTakesItAndFollowsARename` reads it with none; each fails without its fix.
+- **The tree's root changed, its bar not yet drawn.**
+  In a full run (2026-12-17), `eachPaneHasTheTreeStartWhereItHadIt` saw the tree rooted at Alpha while the bar under it still named the folder before (`PaneTreeTopTests`); alone it passed five times.
+  The root is set before the tree is drawn when the drawing is left to the read that fills it (`SidebarModel.initializeTree(_:draws: false)`), and the bar's title comes with the drawing; the test waited for the root and read the title at once.
+  It now waits for both.
