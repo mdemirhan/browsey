@@ -238,12 +238,10 @@ private func settle() async {
         let native = MockNative()
         let jobs = make(native)
 
-        // Populate cache
         _ = start(jobs, "/test")
         native.resolveActive()
         await settle()
 
-        // Second request should hit cache
         let second = start(jobs, "/test")
         #expect(second.status == .ready)
 
@@ -334,7 +332,7 @@ private func settle() async {
         #expect(jobs.cachedSize("/Users/demo/Music") == 1000)
     }
 
-    // 100,000 cached sizes against 10,000 changed paths took 55 s, asked one pair at a time.
+    // 100,000 cached sizes against 10,000 changed paths, asked one pair at a time, is far too slow.
     @Test func forgetsTheSizesALargeWriteTouchedQuicklyHoweverManyAreKept() async {
         let native = MockNative()
         let jobs = make(native)
@@ -900,7 +898,6 @@ private func settle() async {
         let native = MockNative()
         let jobs = make(native)
 
-        // Populate cache
         _ = start(jobs, "/test")
         native.resolveActive()
         await settle()
@@ -1314,7 +1311,6 @@ private func settle() async {
         native.resolveActive()
         await settle()
 
-        // Sub-folder should be cached from the walk
         #expect(jobs.cachedSize("/test/sub") == 500)
 
         // Its counts come along: asking for it afterwards is a cache hit.
@@ -1337,7 +1333,6 @@ private func settle() async {
         native.rejectActive(FolderSizeError(errnum: ECANCELED, message: "ECANCELLED"))
         await settle()
 
-        // Second job should now be running
         #expect(native.calls.count == 2)
         #expect(native.calls.last?.path == "/test/b")
         #expect(native.calls.last?.background == false)

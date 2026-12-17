@@ -973,7 +973,7 @@ private func converted(_ path: String, _ options: ImageConversionOptions) async 
     }
 
     // A RAW turned in Lightroom or Bridge, its turn kept in a sidecar beside it, converts upright as the app shows it
-    // everywhere (the owner, 2026-12-07): in every format, at its size and fitted, drawn again or not, the sheet sizing
+    // everywhere: in every format, at its size and fitted, drawn again or not, the sheet sizing
     // it turned and the size fitted to the turned picture. The sidecar is read as it is when the picture is converted.
     @Test func aRAWTurnedByItsSidecarConvertsAsItShows() async throws {
         let folder = try TemporaryDirectory()
@@ -1084,7 +1084,7 @@ private func converted(_ path: String, _ options: ImageConversionOptions) async 
 
     // A PNG cut short opens with its size, but none of its picture decodes, wherever it was cut: at its own size it is
     // refused as one that can't be opened, in every format, with its metadata or without, as the other files cut short
-    // are. JPEG's encoder used to write it as a file with no picture in it and say it had.
+    // are. JPEG's encoder must not write it as a file with no picture in it and say it had.
     @Test func aPNGCutShortIsRefusedNotWrittenAsAFileWithNoPicture() async throws {
         let folder = try TemporaryDirectory()
         defer { folder.remove() }

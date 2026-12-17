@@ -131,7 +131,6 @@ extension RealWalks {
                 #expect(sub.fileCount == 2)
                 #expect(sub.folderCount == 1)
 
-                // empty has 0 bytes, 0 files
                 let empty = try #require(dirs["\(root)/empty"])
                 #expect(empty.sizeBytes == 0 && empty.fileCount == 0 && empty.folderCount == 0)
             }

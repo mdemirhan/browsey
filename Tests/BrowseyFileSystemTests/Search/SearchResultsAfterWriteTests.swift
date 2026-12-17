@@ -198,7 +198,7 @@ private func paths(_ items: [SearchResultItem]?) -> [String]? {
     }
 
     // 5,000 results renamed at once are placed in a moment: each path is looked up by the folders above it, so the
-    // cost doesn't grow with the renames times the results. Sorting the renames for every result took 34 s here.
+    // cost doesn't grow with the renames times the results. Sorting the renames for every result is far slower.
     @Test func manyRenamesOfManyResultsArePlacedAtOnce() {
         let count = 5_000
         let results = (0..<count).map { found("Folder \($0 % 50)/old \($0).txt") }
