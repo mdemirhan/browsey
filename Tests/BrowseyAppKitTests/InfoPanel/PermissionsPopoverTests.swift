@@ -96,7 +96,7 @@ extension ExplorerWindowlessTests {
             #expect(popover.checklist.state(who: 2, what: 1) == .on)
             #expect(await waitUntil { modes.count == 1 })
             // The first write has answered 664; the second box stays ticked.
-            try await Task.sleep(for: .milliseconds(30))
+            await drainMainQueue()
             #expect(popover.checklist.state(who: 2, what: 1) == .on)
             await popover.waitForWrites()
             #expect(popover.checklist.items.first?.mode == 0o666)

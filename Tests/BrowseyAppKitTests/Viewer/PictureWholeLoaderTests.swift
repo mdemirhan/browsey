@@ -265,7 +265,7 @@ private final class Steps: @unchecked Sendable {
         show("/a.jpg", on: loader, wants(whole: true, now: true))
         for _ in 0..<2 { loader.load("/a.jpg", wants: wants(whole: true, now: true), ahead: false) }
         #expect(await waitUntil { loader.workCount == 0 && steps.count("/a.jpg", .whole) == 1 })
-        try await Task.sleep(for: .milliseconds(200))
+        await drainMainQueue()
         for _ in 0..<3 { loader.load("/a.jpg", wants: wants(whole: true, now: true), ahead: false) }
         #expect(loader.workCount == 0 && steps.count("/a.jpg", .whole) == 1)
         #expect(

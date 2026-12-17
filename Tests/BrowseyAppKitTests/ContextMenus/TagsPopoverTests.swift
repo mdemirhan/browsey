@@ -2,6 +2,7 @@ import AppKit
 import BrowseyFileSystem
 import BrowseyFoundation
 import BrowseyOperations
+import BrowseyTestSupport
 import Foundation
 import Testing
 
@@ -314,11 +315,17 @@ extension ExplorerWindowlessTests {
         @Test func nothingForItemsInTheTrash() async throws {
             let harness = try ExplorerHarness.windowless()
             let tab = try await opened(harness)
-            var made: TagsPopover?
-            tab.shownTagsPopover = { made = $0 }
+            var made: [TagsPopover] = []
+            tab.shownTagsPopover = { made.append($0) }
             tab.editTags([FavoriteLabel.trashPath(homePath: tab.trashHomePath) + "/gone.txt"])
-            try await Task.sleep(for: .milliseconds(200))
-            #expect(made == nil)
+            // Then for an item outside the Trash: its popover, read the same way, is the sign one asked for before it
+            // would have come by now.
+            let path = files(tab)[0]
+            tab.editTags([path])
+            #expect(await waitUntil { !made.isEmpty })
+            await drainMainQueue()
+            #expect(made.map(\.paths) == [[path]])
+            for popover in made { popover.close() }
             await harness.close()
         }
 

@@ -324,6 +324,7 @@ private final class LightsAsked: @unchecked Sendable {
         let other = ViewerPictures(loader: loader)
         other.settings = settings
         other.show("/local/a.dng", modified: nil, fit: .opening, scale: 1)
+        // The limit runs on the wall clock: a while of it, short of the limit, for the next to begin if it didn't wait.
         try await Task.sleep(for: .milliseconds(300))
         if ContinuousClock.now - asked < .milliseconds(900) {
             #expect(order.begun == ["/share/stuck.dng"], "waits its turn before the limit")

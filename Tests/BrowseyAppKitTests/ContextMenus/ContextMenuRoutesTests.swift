@@ -131,7 +131,7 @@ extension ExplorerWindowlessTests {
             window.tab.shownTagsPopover = { shown = $0 }
             window.tab.editTags([path(window, "note.txt")], from: window.tab.window?.contentView)
             #expect(window.recorder.shown.map(\.message) == [WriteDialogs.busyMessage])
-            try? await Task.sleep(for: .milliseconds(200))
+            await drainMainQueue()
             #expect(shown == nil)
             actions.session.applyCard(nil)
             #expect(colors.tab === window.tab)

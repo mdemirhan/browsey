@@ -210,6 +210,7 @@ struct SystemMenuTrackingGUITests {
         var closed = false
         presenter.show(menu, in: window, at: NSPoint(x: 40, y: 40), owner: nil) { closed = true }
         #expect(await waitUntil { menu.isTracking })
+        // AppKit's tracking of the menu, up on screen, before the answer comes.
         try await Task.sleep(for: .milliseconds(200))
         // This task runs while the menu tracks, as the folder menu's answer does.
         menu.markedIndex = 1
@@ -263,9 +264,11 @@ struct SystemMenuTrackingGUITests {
         var closed = false
         presenter.show(menu, in: window, at: NSPoint(x: 40, y: 200), owner: nil) { closed = true }
         #expect(await waitUntil { menu.isTracking })
+        // AppKit's tracking of the menu, up on screen, before it moves.
         try await Task.sleep(for: .milliseconds(200))
         menu.setItems([AppMenuItem(title: "One"), AppMenuItem(title: "Two"), AppMenuItem(title: "Three")])
         presenter.move(to: NSPoint(x: 40, y: 100))
+        // AppKit ends the menu's tracking for the move and puts it up again at the new place, in its own time.
         try await Task.sleep(for: .milliseconds(300))
         #expect(!closed && presenter.isOpen)
         #expect(presenter.place?.top == 100)

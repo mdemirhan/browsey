@@ -415,6 +415,7 @@ struct SystemClipboardBridgeTests {
         DispatchQueue.global().asyncAfter(deadline: .now() + 0.02) { second.open() }
         await waited
         #expect(!rig.system.hasPendingWrites)
+        // The limit's timer runs on the wall clock and comes at 300 ms: a second resume then would crash this run.
         try await Task.sleep(for: .milliseconds(400))
     }
 

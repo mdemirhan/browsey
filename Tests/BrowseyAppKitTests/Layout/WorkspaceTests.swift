@@ -181,6 +181,7 @@ extension ExplorerWindowlessTests {
             let workspace = tab.workspace
             tab.perform(.toggleInfoPanel)
             #expect(workspace.slide == .slidingOut)
+            // AppKit's animation of the first slide runs on for part of its course, so its end falls inside the last.
             try await Task.sleep(for: .milliseconds(100))
             tab.perform(.toggleInfoPanel)
             tab.perform(.toggleInfoPanel)

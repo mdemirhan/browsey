@@ -7,11 +7,6 @@
 #
 # By hand: bash -c 'source scripts/lib/test-sleeps.sh; test_sleeps Tests scripts/lib/test-sleeps-allowed.txt'
 
-Tests/BrowseyAppKitTests/ContextMenus/ContextMenuRoutesTests.swift	1
-Tests/BrowseyAppKitTests/ContextMenus/TagsPopoverTests.swift	1
-Tests/BrowseyAppKitTests/Dialogs/MoveToBoxTests.swift	1
-Tests/BrowseyAppKitTests/DragDrop/DragDropEachDragTests.swift	1
-Tests/BrowseyAppKitTests/InfoPanel/PermissionsPopoverTests.swift	1
 Tests/BrowseyAppKitTests/Toolbar/SystemMenuTests.swift	1
 Tests/BrowseyAppKitTests/Toolbar/ToolbarStateGUITests.swift	3
 Tests/BrowseyAppKitTests/Windows/AutomationStepWindowTests.swift	1

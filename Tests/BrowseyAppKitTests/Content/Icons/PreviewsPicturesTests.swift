@@ -338,7 +338,7 @@ extension ExplorerWindowlessTests {
                 previews.filesChanged(paths: nil)
                 tab.perform(.refreshOrApplySearchSort)
                 #expect(await waitUntil { store.isKept(path: path) && store.loadedPicture(forPath: path) != nil })
-                try? await Task.sleep(for: .milliseconds(100))
+                await tab.settled()
                 probe.layout()
             }
             #expect(item.picture.image != nil)

@@ -3,6 +3,7 @@ import AppKit
 import BrowseyFileSystem
 import BrowseyFoundation
 import BrowseyOperations
+import BrowseyTestSupport
 import Foundation
 import Testing
 
@@ -434,7 +435,9 @@ extension ExplorerWindowlessTests {
             // Dismiss immediately before the async validation task reaches start().
             box.onClose()
             #expect(window.tab.goToBox == nil)
-            try await Task.sleep(for: .milliseconds(100))
+            // The check of the folder ends cancelled and the box is no longer busy; a move started would leave it busy.
+            #expect(await waitUntil { !box.state.submitting })
+            await drainMainQueue()
             #expect(window.exists("note.txt"))
             #expect(!window.exists("Alpha/note.txt"))
             await close(window)

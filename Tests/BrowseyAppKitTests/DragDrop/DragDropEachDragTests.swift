@@ -172,7 +172,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { samePath(tab.folderPath, alpha) && model.selected == .filesystem(alpha) })
             tab.dragDrop.ownDragEnded(paths: [path(window, "note.txt")], operation: .move, over: .elsewhere)
             #expect(await waitUntil { samePath(tab.folderPath, start) && model.selected == .favorite(start) })
-            try await Task.sleep(for: .milliseconds(100))
+            await tab.settled()
             #expect(model.selected == .favorite(start))
             await window.close()
         }
