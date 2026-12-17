@@ -56,7 +56,6 @@ public func errorCode(_ error: any Error) -> ErrorCode? {
     return nil
 }
 
-/// The error's message.
 public func errorMessage(_ error: any Error) -> String {
     if let coded = error as? any CodedError {
         return coded.message

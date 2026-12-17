@@ -27,7 +27,7 @@ extension WriteCoordinator {
 
     // MARK: Operations and their windows
 
-    /// `attachSender`: an operation whose window closed can never be answered or finished from the UI, so it is
+    /// An operation whose window closed can never be answered or finished from the UI, so it is
     /// cancelled instead of holding the write slot forever, unless another window takes it.
     func attachSender(_ operationId: String, _ sender: any WriteOperationWindow) {
         senders[operationId] = sender
@@ -47,7 +47,7 @@ extension WriteCoordinator {
         _ = cancelWriteOperation(operationId)
     }
 
-    /// `handOver`: makes `successor` the window an operation answers to: its progress, Stop and conflict questions
+    /// Makes `successor` the window an operation answers to: its progress, Stop and conflict questions
     /// go there from now on.
     private func handOver(_ operationId: String, to successor: any WriteOperationWindow) {
         if let previous = senders[operationId], pendingAdoption(of: previous)?.operationId == operationId {
@@ -71,7 +71,7 @@ extension WriteCoordinator {
         latestProgress[operationId] = nil
     }
 
-    /// `isOperationOwner`: cancel and conflict answers are only taken from the window that started the operation.
+    /// Cancel and conflict answers are only taken from the window that started the operation.
     func isOperationOwner(_ operationId: String, _ requester: any WriteOperationWindow) -> Bool {
         senders[operationId] === requester
     }
@@ -92,7 +92,7 @@ extension WriteCoordinator {
             clearsCutClipboard: pending.clearsCutClipboard)
     }
 
-    /// `sendProgress`: a window that has closed isn't sent the update; every other window still hears it.
+    /// A window that has closed isn't sent the update; every other window still hears it.
     func sendProgress(_ sender: any WriteOperationWindow, _ payload: WriteOperationEvent) {
         let operationId = payload.operationId
         if !payload.status.isTerminal, senders[operationId] != nil {
@@ -107,7 +107,7 @@ extension WriteCoordinator {
         sender.receive(.progress(payload))
     }
 
-    /// `broadcast`: the other windows hear the update, without the result's items they don't need.
+    /// The other windows hear the update, without the result's items they don't need.
     func broadcast(_ payload: WriteOperationEvent, owner: any WriteOperationWindow) {
         options.broadcastProgress?(payload.forOtherWindows, owner)
     }

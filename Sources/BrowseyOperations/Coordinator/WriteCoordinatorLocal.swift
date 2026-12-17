@@ -38,7 +38,7 @@ public struct LocalWriteOperation {
 }
 
 extension WriteCoordinator {
-    /// `queueLocalWriteOperation`: takes the slot for a local operation of `window` and starts `execute`: from
+    /// Takes the slot for a local operation of `window` and starts `execute`: from
     /// `reservation` when it was checked with the slot held (`prepareWithReservedSlot`). Refused while another
     /// operation runs, or once the app is quitting. A throw from `execute` ends the operation as failed ("New Folder
     /// stopped before it finished. …", with the reason); the slot is freed whatever happens.
@@ -204,7 +204,7 @@ public enum LocalWriteResults {
         return .completed
     }
 
-    /// `stoppedMessage`: "Stopped after 2 items were moved to the Trash." (`done` is "moved to the Trash",
+    /// "Stopped after 2 items were moved to the Trash." (`done` is "moved to the Trash",
     /// "deleted", "renamed"…).
     public static func stoppedMessage(_ doneCount: Int, _ done: String) -> String {
         if doneCount == 0 {
@@ -213,7 +213,7 @@ public enum LocalWriteResults {
         return "Stopped after \(doneCount == 1 ? "1 item was" : "\(FormatLocale.count(doneCount)) items were") \(done)."
     }
 
-    /// `notStartedItems`: the items a stopped Trash or delete never reached, each listed, so the result counts
+    /// The items a stopped Trash or delete never reached, each listed, so the result counts
     /// everything that was left alone.
     public static func notStartedItems(_ paths: [String]) -> [WriteOperationItem] {
         paths.map {

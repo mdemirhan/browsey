@@ -286,7 +286,7 @@ extension WriteCoordinator {
     static func endUndoLog(_ steps: [UndoStep], anyMade: Bool, madeWithoutTrash: Bool = false) -> UndoLog? {
         guard anyMade else { return nil }
         // As for a copy: undoing it would mean deleting it, on a disk without a Trash, so one made there makes the
-        // whole of it not undoable, as a paste onto such a disk is (the owner, 2026-12-07): an Undo that took back the
+        // whole of it not undoable, as a paste onto such a disk is: an Undo that took back the
         // others would leave that one and say nothing of it. One unit per item made, so one that was replaced or that
         // the Trash refuses doesn't keep the others from the Trash.
         if steps.isEmpty || madeWithoutTrash { return .notUndoable(reason: .noTrash) }

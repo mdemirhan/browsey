@@ -143,7 +143,7 @@ public final class UndoHistory {
         }
     }
 
-    /// `record`: a finished operation, on top, leaving nothing to redo. One that can't be undone is kept as what it
+    /// A finished operation, on top, leaving nothing to redo. One that can't be undone is kept as what it
     /// was and why, and the operations before it stay: Undo says it can't be undone, once, and then goes on to them.
     public func record(_ finished: FinishedWrite) {
         // One that changed nothing leaves the history as it was (callers leave it out too).
@@ -168,7 +168,7 @@ public final class UndoHistory {
         changed()
     }
 
-    /// `replaceTop`: the operation on top of the Undo list, `entryId`, holds `units` now: the permissions popover's
+    /// The operation on top of the Undo list, `entryId`, holds `units` now: the permissions popover's
     /// one entry for each time it is open, given each change made while it is. Taken out when `units` is empty (every
     /// item is back as it was). Nothing changes, and it answers false, when `entryId` isn't on top: Undo took it, or
     /// another operation came after it.
@@ -205,7 +205,7 @@ public final class UndoHistory {
         return entry
     }
 
-    /// `needsExactItems`: whether the operation Undo takes next was done before one that can't be undone (and was
+    /// Whether the operation Undo takes next was done before one that can't be undone (and was
     /// passed). That one may have taken its items away and left others of the same kind under their names (a move
     /// to another disk and one back): its Undo takes only the very items, by id, where an Undo otherwise
     /// takes an item of the same kind under the same name for one it moves or renames back. Never for Redo.
@@ -220,7 +220,7 @@ public final class UndoHistory {
         return entry
     }
 
-    /// `passCantUndo`: Undo met the operation that can't be undone and said so: the next Undo goes on to the
+    /// Undo met the operation that can't be undone and said so: the next Undo goes on to the
     /// operation before it. It stays in the list. Returns it, or nil when Undo doesn't meet one next.
     @discardableResult
     public func passCantUndo() -> CantUndoEntry? {
@@ -231,7 +231,7 @@ public final class UndoHistory {
         return entry
     }
 
-    /// `entries`: the operations of one list that can be undone or redone, oldest first.
+    /// The operations of one list that can be undone or redone, oldest first.
     public func entries(_ direction: UndoDirection) -> [UndoEntry] {
         guard direction == .undo else { return redoList }
         return undoList.compactMap { item in
@@ -240,11 +240,11 @@ public final class UndoHistory {
         }
     }
 
-    /// `undoItems`: the Undo list as it happened, oldest first: its operations, and those that can't be undone among
+    /// The Undo list as it happened, oldest first: its operations, and those that can't be undone among
     /// them.
     public func undoItems() -> [UndoHistoryItem] { undoList }
 
-    /// `finish`: an Undo or Redo of `entryId` ended. `done` is what it did, in the order it did it, which is what the
+    /// An Undo or Redo of `entryId` ended. `done` is what it did, in the order it did it, which is what the
     /// other direction reverses; `leftover` is what a stop left to do and what failed to be written, kept on top so
     /// the next Undo goes on from there. What the disk check refused (changed outside the app) is dropped.
     /// `remade`: the folders the Undo made again for merges' items, by the id each had to the one it has now. Every
@@ -291,7 +291,7 @@ public final class UndoHistory {
         changed()
     }
 
-    /// `menu`: named after what is left to do: a stopped Undo of 3 items leaves "of 2 Items". `whole`: with a long
+    /// Named after what is left to do: a stopped Undo of 3 items leaves "of 2 Items". `whole`: with a long
     /// name whole, for a notice or a tooltip; a menu's item shortens it.
     public func menu(whole: Bool = false) -> UndoMenuLabels {
         UndoMenuLabels(
@@ -300,7 +300,7 @@ public final class UndoHistory {
             cantUndo: cantUndoNext != nil)
     }
 
-    /// `onChange`: returns what stops listening.
+    /// Returns what stops listening.
     @discardableResult
     public func onChange(_ listener: @escaping @MainActor () -> Void) -> @MainActor () -> Void {
         let token = nextListener
@@ -311,7 +311,7 @@ public final class UndoHistory {
 
     // MARK: Labels
 
-    /// `labelOf`: "Rename", "Move of “a.txt”", "Copy of 3 Items"…: what the Edit menu puts after "Undo". A paste is
+    /// "Rename", "Move of “a.txt”", "Copy of 3 Items"…: what the Edit menu puts after "Undo". A paste is
     /// a Move when it `moves` anything, a Copy otherwise. `inMenu`: a long name is shortened, as the menus show names.
     public nonisolated static func labelOf(
         _ action: WriteOperationAction, _ units: [UndoUnit], moves: Bool? = nil, inMenu: Bool = false
@@ -370,7 +370,7 @@ public final class UndoHistory {
         }
     }
 
-    /// `itemStepCount`: how many steps `units` hold, each item of a batch rename or of a change of permissions
+    /// How many steps `units` hold, each item of a batch rename or of a change of permissions
     /// counted as one, and each of a merged folder's, with the folder itself when it is made again or removed: what an
     /// Undo's progress counts, and what the history's size is kept by.
     public nonisolated static func itemStepCount(_ units: [UndoUnit]) -> Int {

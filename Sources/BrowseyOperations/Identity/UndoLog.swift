@@ -60,7 +60,6 @@ public struct ItemStamp: Equatable, Codable, Sendable {
     }
 }
 
-/// One renamed item of a batch rename.
 public struct BatchRenamedItem: Equatable, Codable, Sendable {
     public var from: String
     public var to: String
@@ -502,7 +501,6 @@ public struct UndoUnit: Equatable, Codable, Sendable {
     }
 }
 
-/// Why an operation can't be undone.
 public enum CantUndoReason: String, Codable, Sendable {
     /// Something was deleted for good: Delete Immediately, Empty Trash, or a Replace on a disk without a Trash.
     case deletedForGood = "deleted_for_good"

@@ -1,7 +1,6 @@
 import BrowseyFoundation
 import Foundation
 
-/// A write operation's status: the same as a paste's.
 public typealias WriteOperationStatus = CopyPasteOperationStatus
 
 extension CopyPasteOperationStatus {
@@ -56,7 +55,7 @@ public struct WriteOperationItem: WrittenItem, Equatable, Sendable {
     }
 }
 
-/// How an operation ended, as a window hears of it (`WriteOperationResult`).
+/// How an operation ended, as a window hears of it.
 public struct WriteOperationResult: Equatable, Sendable {
     public var operationId: String
     public var action: WriteOperationAction
@@ -106,7 +105,7 @@ public struct WriteOperationResult: Equatable, Sendable {
             trashedPaths: trashedPaths ?? [])
     }
 
-    /// The items the windows other than the operation's own need (`itemsForOtherWindows`).
+    /// The items the windows other than the operation's own need.
     public var itemsForOtherWindows: [WriteOperationItem] {
         let indexed = items.enumerated().map { IndexedItem(index: $0.offset, item: $0.element) }
         return WriteEffects.itemsForOtherWindows(action: action, targetPath: targetPath, items: indexed)
@@ -183,7 +182,7 @@ public struct WriteOperationEvent: Equatable, Sendable {
             runtimeConflict: event.runtimeConflict, result: result, finishing: event.finishing, mode: event.mode)
     }
 
-    /// `forOtherWindows`: all of it but the result's items those windows don't need.
+    /// All of it but the result's items those windows don't need.
     public var forOtherWindows: WriteOperationEvent {
         guard var result else { return self }
         result.items = result.itemsForOtherWindows
@@ -193,7 +192,7 @@ public struct WriteOperationEvent: Equatable, Sendable {
     }
 }
 
-/// An operation handed to a window because the one that started it closed (`WriteOperationAdoption`): its latest
+/// An operation handed to a window because the one that started it closed: its latest
 /// progress (nil before any was reported; its end, when it ended before the window heard of it), and the cut it
 /// clears from the clipboard when it is done.
 public struct WriteOperationAdoption: Equatable, Sendable {

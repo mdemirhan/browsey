@@ -15,7 +15,7 @@ final class ProgressThrottle {
 }
 
 extension WriteCoordinator {
-    /// `deliverProgress`: sends a progress update now, or holds it back if one went out a moment ago. Only plain
+    /// Sends a progress update now, or holds it back if one went out a moment ago. Only plain
     /// "running" updates wait: a question for the user and the end of the operation go out at once, ahead of anything
     /// held back (which is dropped).
     func deliverProgress(

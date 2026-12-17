@@ -249,7 +249,7 @@ func recordsUndo(_ context: ExecutionContext, _ node: ResolvedCopyPasteNode) -> 
     context.recordsUndo && context.shared.undo.ownNodeIds.contains(NameKeys.Exact(node.node.id))
 }
 
-/// `ownSourcePath`: the item's place with its name as the disk keeps it, read before it is moved, for Undo to move it
+/// The item's place with its name as the disk keeps it, read before it is moved, for Undo to move it
 /// back under its own name however it was spelled when chosen. Read only for an item Undo records.
 func ownSourcePath(_ context: ExecutionContext, _ node: ResolvedCopyPasteNode) -> String {
     recordsUndo(context, node) ? pathAsOnDisk(node.node.sourcePath) : node.node.sourcePath

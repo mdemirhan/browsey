@@ -82,7 +82,7 @@ extension WriteServiceFileSystem {
     }
 }
 
-/// `removeEmptyFolder`: rmdir(2) on macOS also removes a folder that holds nothing but "._name" files, deleting
+/// rmdir(2) on macOS also removes a folder that holds nothing but "._name" files, deleting
 /// them, whatever they hold and on any disk (the kernel takes them for orphaned AppleDouble files). Such a file
 /// may be someone's item, so a folder is removed only when it lists nothing at all. One put there between the
 /// look and the removal can still go: no call removes a folder only if it is empty of those too.

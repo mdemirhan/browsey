@@ -65,13 +65,13 @@ extension WriteCoordinator {
         }
     }
 
-    /// How many pictures are encoded at once (the owner, 2026-12-07): four, and two for AVIF, whose encoder already
+    /// How many pictures are encoded at once: four, and two for AVIF, whose encoder already
     /// works on several threads, so more of it at once only adds to the memory. Measured on 45 MP photos: four at once
     /// took a quarter of one's time for JPEG and HEIC, at a few hundred MB more; AVIF at its size gained a fifth.
     nonisolated static func picturesAtOnce(_ format: ImageFormat) -> Int { format == .avif ? 2 : 4 }
 
-    /// Whether the picture at `path` is a camera's RAW, which is converted with no other RAW beside it (the owner,
-    /// 2026-12-07): macOS's RAW decoder crashed the app with several RAWs read at once, and a RAW's rendering takes
+    /// Whether the picture at `path` is a camera's RAW, which is converted with no other RAW beside it:
+    /// macOS's RAW decoder crashed the app with several RAWs read at once, and a RAW's rendering takes
     /// near a gigabyte while it runs. Pictures of other kinds go on beside it.
     nonisolated static func isRaw(_ path: String) -> Bool {
         PicturePreviewRenderer.isRaw(extension: String(NodePath.extname(path).dropFirst()))

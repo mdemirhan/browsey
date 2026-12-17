@@ -6,14 +6,14 @@ import Foundation
 public enum WriteGuards {
     public static let trashFolderRefusal = "The Trash itself can\u{2019}t be moved, renamed or deleted."
 
-    /// `assertNotProtectedPath`: a Trash folder itself, the home folder's or another disk's.
+    /// A Trash folder itself, the home folder's or another disk's.
     public static func assertNotProtectedPath(_ paths: [String], homePath: String) throws {
         for path in paths where Paths.isTrashFolder(NodePath.resolve(path), homePath: homePath) {
             throw WriteCoordinatorError(trashFolderRefusal)
         }
     }
 
-    /// `assertNotIntoTrash`: nothing is pasted, dropped, duplicated or made in the Trash. `verb` is "pasted into",
+    /// Nothing is pasted, dropped, duplicated or made in the Trash. `verb` is "pasted into",
     /// "made in"…
     public static func assertNotIntoTrash(_ destinationDirectoryPath: String, verb: String, homePath: String) throws {
         if Paths.isInsideTrash(NodePath.resolve(destinationDirectoryPath), homePath: homePath) {
@@ -28,7 +28,7 @@ public enum WriteGuards {
         }
     }
 
-    /// `assertNotSystemLocation`: refuses to delete, trash, move or rename the startup disk, a folder that holds the
+    /// Refuses to delete, trash, move or rename the startup disk, a folder that holds the
     /// system, the apps or everyone's files, the home folder and its own folders, or a whole disk. The same folder
     /// can be reached by other paths ("/System/Volumes/Data/Users/me" is the home folder, "/USERS" is "/Users"), so
     /// besides the path, what is on disk is compared: the item's identity, and whether it is where a disk is

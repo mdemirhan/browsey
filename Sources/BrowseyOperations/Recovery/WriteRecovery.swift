@@ -153,7 +153,7 @@ private func putBackRenamedItems(
     }
 }
 
-/// `describePutBack`: "A rename of several items was cut short when Browsey stopped. “a.txt” is back under its
+/// "A rename of several items was cut short when Browsey stopped. “a.txt” is back under its
 /// old name. “b.txt” is named “c.txt”."
 func describePutBack(_ restored: [BatchRenameRecovery.Restored]) -> String {
     let said = restored.prefix(3).map { item in

@@ -57,7 +57,7 @@ public enum UndoHistoryRows {
     /// The most folders an operation's items are counted in: past it the row says "in over 100 folders".
     public static let maxFolders = 100
 
-    /// `content`: the history as the list shows it, at most `limit` operations of each list. With a `cache`, the rows
+    /// The history as the list shows it, at most `limit` operations of each list. With a `cache`, the rows
     /// it holds are used again, and it is left holding the rows of this content.
     @MainActor
     public static func content(
@@ -95,7 +95,7 @@ public enum UndoHistoryRows {
             undoMore: max(0, undo.count - limit))
     }
 
-    /// `row`: an operation that can't be undone, as the list shows it where it happened.
+    /// An operation that can't be undone, as the list shows it where it happened.
     public static func row(_ entry: CantUndoEntry) -> UndoHistoryRow {
         UndoHistoryRow(
             id: entry.id, icon: icon(entry.action), title: cantUndoName(entry), place: nil, placePaths: nil, items: [],
@@ -128,7 +128,7 @@ public enum UndoHistoryRows {
         case tags(String, what: String)
     }
 
-    /// `row`: the entry of the `direction` list, its folders written with `homePath` as "~". Where it happened is
+    /// The entry of the `direction` list, its folders written with `homePath` as "~". Where it happened is
     /// read from its first `maxItemsRead` items; the items past those are counted, and nothing of them is read.
     public static func row(_ entry: UndoEntry, _ direction: UndoDirection, homePath: String) -> UndoHistoryRow {
         var count = 0
@@ -387,7 +387,7 @@ public enum UndoHistoryRows {
 
     // MARK: What can't be undone
 
-    /// `cantUndoName`: the operation that can't be undone, by its command's name: "Delete Immediately".
+    /// The operation that can't be undone, by its command's name: "Delete Immediately".
     public static func cantUndoName(_ entry: CantUndoEntry) -> String {
         switch entry.action {
         case .emptyTrash: return "Empty Trash"
@@ -418,13 +418,13 @@ public enum UndoHistoryRows {
         }
     }
 
-    /// `cantUndoTitle`: what Undo says when it meets it, and the list beside its name: "Delete Immediately can’t be
+    /// What Undo says when it meets it, and the list beside its name: "Delete Immediately can’t be
     /// undone".
     public static func cantUndoTitle(_ entry: CantUndoEntry) -> String {
         "\(cantUndoName(entry)) can\u{2019}t be undone"
     }
 
-    /// `cantUndoReason`: why it can't be undone, "Deleted for good".
+    /// Why it can't be undone, "Deleted for good".
     public static func cantUndoReason(_ entry: CantUndoEntry) -> String {
         switch entry.reason {
         case .deletedForGood, nil: "Deleted for good"

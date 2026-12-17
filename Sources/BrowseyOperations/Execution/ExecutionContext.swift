@@ -108,7 +108,7 @@ enum RecordingStep {
 /// another: undoing one undoes everything inside it. A move to another disk or a permanent delete anywhere makes the
 /// whole paste one that can't be undone, but only once it has changed something.
 struct UndoRecorder {
-    /// The items whose steps are kept (`ownNodeIds`): those the person picked, and each item of a folder merged into
+    /// The items whose steps are kept: those the person picked, and each item of a folder merged into
     /// one already there, as it is reached (`beginMerge`).
     var ownNodeIds: Set<NameKeys.Exact>
     /// The steps of the item being worked on, or nil between items.
@@ -285,7 +285,7 @@ final class ExecutionContext: @unchecked Sendable {
         pastedItems = other.pastedItems
     }
 
-    /// `{ ...context, … }`: a copy with some settings changed.
+    /// A copy with some settings changed.
     func with(_ change: (ExecutionContext) -> Void) -> ExecutionContext {
         let copy = ExecutionContext(copying: self)
         change(copy)

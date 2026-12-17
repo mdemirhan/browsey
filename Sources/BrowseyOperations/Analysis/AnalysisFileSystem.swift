@@ -68,7 +68,7 @@ extension PosixFileSystem: AnalysisFileSystem {
     }
 }
 
-/// `isPackageFolder`: whether a folder is a package, which is pasted whole: never merged with another, as mixing
+/// Whether a folder is a package, which is pasted whole: never merged with another, as mixing
 /// two versions of an app or a document breaks it. macOS is asked when it can be; otherwise the extension tells.
 public func isPackageFolder(_ fileSystem: some AnalysisFileSystem, _ path: String) -> Bool {
     CopyPasteNames.isPackage(folderAt: path) { (try? fileSystem.isPackage($0)) ?? nil }

@@ -64,7 +64,7 @@ extension WriteCoordinator {
         }
     }
 
-    /// `nextFreeFolderPath`: "untitled folder" taken: "untitled folder 2", "untitled folder 3"… (from
+    /// "untitled folder" taken: "untitled folder 2", "untitled folder 3"… (from
     /// "untitled folder 3", the next).
     nonisolated static func nextFreeFolderPath(
         _ parentDirectoryPath: String, _ name: String, _ fileSystem: any LocalWriteFileSystem

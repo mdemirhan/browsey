@@ -77,7 +77,7 @@ extension WriteCoordinator {
         return PreparedRename(sourcePath: sourcePath, destinationPath: destinationPath, renamesItself: renamesItself)
     }
 
-    /// `listsSeparateEntry`: whether the folder holds an entry spelled exactly like `name` apart from the item being
+    /// Whether the folder holds an entry spelled exactly like `name` apart from the item being
     /// renamed, listed as `sourceName` (another item: a hard link). Unknown (false) when the folder can't be read.
     private nonisolated static func listsSeparateEntry(
         _ fileSystem: any LocalWriteFileSystem, _ folder: String, _ sourceName: String, _ name: String
@@ -148,7 +148,7 @@ extension WriteCoordinator {
             status: .completed, error: nil, undoLog: .undoable(units: [UndoUnit(steps: [step])]))
     }
 
-    /// `emitSingleItemResult`: the end of a rename or new folder, which each change a single item.
+    /// The end of a rename or new folder, which each change a single item.
     static func emitSingleItemResult(
         _ operation: LocalWriteOperation, startedAt: Date, sourcePath: String?, destinationPath: String,
         status: WriteOperationStatus, error: String?, undoLog: UndoLog? = nil, addedItems: [AddedItem] = []

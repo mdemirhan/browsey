@@ -2,12 +2,12 @@ import BrowseyFileSystem
 import BrowseyFoundation
 import Foundation
 
-/// An item a no-Trash question was about (`AskedItem`): its id, or how it looked when it has none.
+/// An item a no-Trash question was about: its id, or how it looked when it has none.
 struct AskedItem: Equatable, Sendable {
     var id: ItemId?
     var stamp: ItemStamp?
 
-    /// `canBeToldApart`: whether the item asked about can be told from another one put at its path: by its id, or
+    /// Whether the item asked about can be told from another one put at its path: by its id, or
     /// with none, by everything `looksTheSame` compares being known.
     var canBeToldApart: Bool {
         if id != nil { return true }
@@ -31,7 +31,7 @@ enum ItemSizeLook: Sendable {
 }
 
 enum LocalOperations {
-    /// `looksTheSame`: without an id, an item is taken for the one asked about only when everything known about it
+    /// Without an id, an item is taken for the one asked about only when everything known about it
     /// is the same and known: its kind, its date, a file's size, a folder's item count (a folder's date changes
     /// whenever an item in it is added, removed or renamed).
     static func looksTheSame(_ asked: ItemStamp, _ now: ItemStamp) -> Bool {
@@ -48,7 +48,7 @@ enum LocalOperations {
         try? fileSystem.lstat(path)
     }
 
-    /// `lstatUnlessMissing`: true only when the item is certainly gone; any other trouble reading it is left for the
+    /// True only when the item is certainly gone; any other trouble reading it is left for the
     /// operation itself to report.
     static func lstatUnlessMissing(_ fileSystem: some IdentityFileSystem, _ path: String) -> LstatLook {
         do {
@@ -58,7 +58,7 @@ enum LocalOperations {
         }
     }
 
-    /// `readItemSize`: the item as a folder's measurement counts it, or that it is gone or can't be read.
+    /// The item as a folder's measurement counts it, or that it is gone or can't be read.
     static func readItemSize(_ fileSystem: some LocalWriteFileSystem, _ path: String) -> ItemSizeLook {
         do {
             return .size(try fileSystem.itemSize(path))
@@ -82,12 +82,12 @@ enum LocalOperations {
         left.dev != nil && hasFileId(left) && left.dev == right.dev && left.ino == right.ino
     }
 
-    /// `hasFileId`: FAT and exFAT give empty files ids too large to compare (see `fileIdOf`).
+    /// FAT and exFAT give empty files ids too large to compare (see `fileIdOf`).
     static func hasFileId(_ stats: WriteServiceStats) -> Bool {
         fileIdOf(stats.ino) != nil
     }
 
-    /// `describeWriteError`: a plain sentence for a failed rename, new folder, or the checks before them. Where the
+    /// A plain sentence for a failed rename, new folder, or the checks before them. Where the
     /// error is about a particular item, it is named.
     static func describeWriteError(_ error: any Error, missing: String? = nil, existing: String? = nil) -> String {
         let code = errorCode(error)
@@ -100,7 +100,7 @@ enum LocalOperations {
         return describeCopyPasteError(error)
     }
 
-    /// `describeTrashError`: the Trash gives its reasons as sentences (see `TrashItem`). On a disk with no Trash the
+    /// The Trash gives its reasons as sentences (see `TrashItem`). On a disk with no Trash the
     /// window then offers to delete the item immediately, as Finder does.
     static func describeTrashError(_ error: any Error, _ path: String) -> String {
         let name = NodePath.basename(path)

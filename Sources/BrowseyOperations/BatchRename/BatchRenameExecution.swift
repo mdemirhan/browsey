@@ -82,7 +82,7 @@ public struct LocalBatchRenameFileSystem: BatchRenameFileSystem {
     public var caseSensitivity: ((String) throws -> Bool?)? { { [disk] in try disk.isCaseSensitive($0) } }
 }
 
-/// What a batch rename did (`BatchRenameRun`): every item has a result, in the order asked for.
+/// What a batch rename did: every item has a result, in the order asked for.
 public struct BatchRenameRun: Equatable, Sendable {
     public var items: [WriteOperationItem]
     public var completedItemCount: Int
@@ -95,7 +95,7 @@ public struct BatchRenameRun: Equatable, Sendable {
     }
 }
 
-/// Where the items a crash left under hidden names went (`BatchRenameRecovery`).
+/// Where the items a crash left under hidden names went.
 public struct BatchRenameRecovery: Equatable, Sendable {
     public struct Restored: Equatable, Sendable {
         public var originalPath: String
@@ -345,7 +345,7 @@ public enum BatchRenameExecution {
             cancelled: cancelled && items.contains { $0.status == .cancelled })
     }
 
-    /// `followFolderRename`: a folder that just changed its name (renamed, or put back under another) takes along
+    /// A folder that just changed its name (renamed, or put back under another) takes along
     /// the items inside it, which were all settled before it: their paths say where they are now, under the folder's
     /// new name, renamed or not.
     private static func followFolderRename(_ results: inout [WriteOperationItem?], from: String, to: String?) {
@@ -410,7 +410,7 @@ public enum BatchRenameExecution {
         }
     }
 
-    /// `leaveUnrenamed`: an item that won't take its new name. If it was moved aside, it goes back under its old one.
+    /// An item that won't take its new name. If it was moved aside, it goes back under its old one.
     /// When another item has taken that meanwhile, it gets the old name with a number ("b 2"), and only if even that
     /// fails is it left under the hidden name, and said so.
     private static func leaveUnrenamed(
@@ -433,7 +433,7 @@ public enum BatchRenameExecution {
             sourcePath: item.sourcePath, destinationPath: nil, status: status, error: error, skipReason: skipReason)
     }
 
-    /// `restoreFromTemporaryName`: where an item moved aside ends up: its old path, else its old name with the first
+    /// Where an item moved aside ends up: its old path, else its old name with the first
     /// free number, else (nothing else could be done) the temporary path it is still at.
     private static func restoreFromTemporaryName(
         _ fileSystem: some BatchRenameFileSystem, _ item: PlannedItem, _ temporaryPath: String
@@ -455,7 +455,7 @@ public enum BatchRenameExecution {
         }
     }
 
-    /// `renamesItself`: whether the new name is the item's own name spelled differently: only its case (or how an
+    /// Whether the new name is the item's own name spelled differently: only its case (or how an
     /// accented letter is encoded) changes, and the disk finds the item itself under it, not another item spelled
     /// exactly so.
     private static func renamesItself(
@@ -486,7 +486,7 @@ public enum BatchRenameExecution {
         return !UndoPlan.listsTwoItems(entries, item.sourceName, item.destinationName)
     }
 
-    /// `numberedName`: "Lisbon 2.jpg": the number before the extension, or at the end of a folder's name.
+    /// "Lisbon 2.jpg": the number before the extension, or at the end of a folder's name.
     public static func numberedName(_ name: String, isFolder: Bool, separator: String, number: Int) -> String {
         NumberedNames.addNumberToName(name, isFolder: isFolder, separator: separator, number: number).name
     }
@@ -534,7 +534,7 @@ public enum BatchRenameExecution {
 
     // MARK: Undo
 
-    /// `movedItemsOf`: what a batch rename moved, for Undo: each item that is somewhere else than it was, and still
+    /// What a batch rename moved, for Undo: each item that is somewhere else than it was, and still
     /// there. That is every item renamed, and an item that couldn't take its new name and was left under another name
     /// than its own ("b 2", or the hidden name it waited under). An item that kept its name (skipped, or failed) but
     /// is elsewhere only because its folder was renamed isn't one: undoing the folder's rename takes it back.

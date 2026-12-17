@@ -38,7 +38,7 @@ extension WriteCoordinator {
         }
     }
 
-    /// `assertDeletableImmediately`: the folder an item is in is looked up through any symlinks, so a link inside
+    /// The folder an item is in is looked up through any symlinks, so a link inside
     /// the Trash can't lead the deletion out of it.
     func assertDeletableImmediately(_ paths: [String], window: any WriteOperationWindow) async throws {
         let fileSystem = self.fileSystem
@@ -67,7 +67,7 @@ extension WriteCoordinator {
         }
     }
 
-    /// `placeInTrash`: inside a Trash, a Trash folder itself (a link to one leads to the folder), or outside, its
+    /// Inside a Trash, a Trash folder itself (a link to one leads to the folder), or outside, its
     /// folder looked up through any symlinks. A folder that can't be looked up counts as outside.
     private nonisolated static func placeInTrash(
         _ path: String, _ fileSystem: any LocalWriteFileSystem, homePath: String, realHomePath: String
@@ -81,7 +81,7 @@ extension WriteCoordinator {
             ? .inside : .outside
     }
 
-    /// `assertStillAskedItem`: the item a no-Trash question was about is still at its path (or nothing is: there is
+    /// The item a no-Trash question was about is still at its path (or nothing is: there is
     /// nothing to delete then; true). Anything else there was never asked about.
     nonisolated static func assertStillAskedItem(
         _ path: String, _ asked: AskedItem, _ fileSystem: any LocalWriteFileSystem

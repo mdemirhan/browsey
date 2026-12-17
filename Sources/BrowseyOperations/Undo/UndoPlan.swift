@@ -164,7 +164,7 @@ public struct UnitChanges: Sendable {
     }
 }
 
-/// One item of a batch on its own (`BatchItemCheck`).
+/// One item of a batch on its own.
 public struct BatchItemCheck: Equatable, Sendable {
     public var item: BatchRenamedItem
     public var refusal: Refusal?
@@ -214,14 +214,14 @@ public enum UndoPlan {
     /// How many units `findQuestions` looks at at once.
     static let questionChecksAtOnce = 16
 
-    /// `placeKey`: a place compared as a disk that ignores case and accent encoding does, as the Mac's disks do: on
+    /// A place compared as a disk that ignores case and accent encoding does, as the Mac's disks do: on
     /// one that minds case, two names that differ only in case are at worst asked about though only one of them is
     /// taken.
     public static func placeKey(_ path: String) -> NameKeys.Exact {
         NameKeys.Exact(NameKeys.placeKey(path))
     }
 
-    /// `leavesBefore`: the item at `path` leaves before the step runs. It is found by id, so "x.txt" finds the "X.TXT"
+    /// The item at `path` leaves before the step runs. It is found by id, so "x.txt" finds the "X.TXT"
     /// a step before moved away, on a disk that takes them for one name.
     static func leavesBefore(_ stats: WriteServiceStats, _ path: String, _ changes: UnitChanges) -> Bool {
         if let id = itemIdOf(stats) {
@@ -253,7 +253,7 @@ public enum UndoPlan {
         }
     }
 
-    /// `isExpectedItem`: whether the item at a path is the one a step was about. Its id must match; when moving or
+    /// Whether the item at a path is the one a step was about. Its id must match; when moving or
     /// renaming it back (`relaxed`), an item of the same kind under the same name is taken too, since apps save a
     /// document by replacing its file, which gives it a new id. Without a usable id (FAT, exFAT), the kind is all
     /// there is to go by. An item another step of the same unit is about (`unitIds`: a Replace's old item, back where the
@@ -271,7 +271,7 @@ public enum UndoPlan {
         return itemKind == nil || kindOfStats(stats) == itemKind
     }
 
-    /// `missingReason`: an item that isn't where it was: gone, or on a disk that is no longer connected. An item to
+    /// An item that isn't where it was: gone, or on a disk that is no longer connected. An item to
     /// be put back from the Trash goes by the name it had before (`original`, the place it goes back to), not its
     /// name in the Trash's own folders (".Trash", ".Trashes/501").
     public static func missingReason(_ fileSystem: some IdentityFileSystem, _ path: String, original: String? = nil)
@@ -297,7 +297,7 @@ public enum UndoPlan {
         return String(String.UnicodeScalarView(rest[rest.startIndex..<slash]))
     }
 
-    /// `replacedReason`: the item at `path` isn't the one a step was about (`expected`): another item, or the same
+    /// The item at `path` isn't the one a step was about (`expected`): another item, or the same
     /// one on a disk that was ejected and connected again, which gives it another device number (and Undo can't tell
     /// it is the same disk). `original` as for `missingReason`.
     static func replacedReason(_ path: String, _ expected: ItemId?, _ stats: WriteServiceStats, original: String? = nil)
@@ -320,7 +320,7 @@ public enum UndoPlan {
         return expected.dev != now.dev && expected.ino == now.ino
     }
 
-    /// `checkMove`: whether `step` can be done now, or once the steps before it in the same unit have made `changes`
+    /// Whether `step` can be done now, or once the steps before it in the same unit have made `changes`
     /// (a Replace puts its old item back where the new one was). `unitIds` are the ids the unit's steps are about.
     /// `exactItems`: only the very item is taken, by its id (an Undo past an operation that can't be undone, which
     /// may have left another item of that kind under the name). An item without an id still goes by its kind.
@@ -400,7 +400,7 @@ public enum UndoPlan {
         return .ok(nameTaken: !renamesItself, renamesItself: renamesItself, isFolder: isFolder, id: itemId, kind: kind)
     }
 
-    /// `findsItself`: on a disk that ignores case, "notes.txt" finds "Notes.txt": the item itself, not another in the
+    /// On a disk that ignores case, "notes.txt" finds "Notes.txt": the item itself, not another in the
     /// way. As for a rename: the names match ignoring case and accent encoding, the ids are the same or there is none
     /// to go by (FAT, exFAT), and the folder doesn't list both names as they are spelled. Two hard links to one file,
     /// under two names, are two items.
@@ -464,7 +464,7 @@ public enum UndoPlan {
         return .ok(changed: now.map { !sameStamp(stamp, $0) } ?? true, id: id)
     }
 
-    /// `sameStamp`: a folder is the same when it holds the same items, by name: its date changes with every item
+    /// A folder is the same when it holds the same items, by name: its date changes with every item
     /// added or taken out, so a file moved into a new folder and back out (two Undos) would otherwise make it look
     /// changed; its items' names don't.
     static func sameStamp(_ left: ItemStamp, _ right: ItemStamp) -> Bool {
@@ -478,7 +478,7 @@ public enum UndoPlan {
         return left.size == right.size && left.mtimeMs == right.mtimeMs
     }
 
-    /// `checkBatch`: each item of a batch on its own. Items of the batch make way for each other (a swap), so a name
+    /// Each item of a batch on its own. Items of the batch make way for each other (a swap), so a name
     /// held by another item of it isn't taken. `progress` is told of each item looked at, so a batch of many items on
     /// a slow disk is given time for each; once its wait gives up, the items left aren't looked at (and nothing is
     /// answered: the look is thrown away).
@@ -571,7 +571,7 @@ public enum UndoPlan {
         var placesWithoutId: [NameKeys.Exact: String]
     }
 
-    /// `isOwn`: whether the item found where a batch item goes back is the batch's own: the item itself, or another
+    /// Whether the item found where a batch item goes back is the batch's own: the item itself, or another
     /// of its items (which makes way for it). The same id elsewhere is a hard link to it, another entry. Without an
     /// id to go by (FAT, exFAT), it is the batch's item at that place under another spelling, unless the folder lists
     /// both spellings as two items (as `findsItself` takes a single rename).
@@ -586,7 +586,7 @@ public enum UndoPlan {
         return !listsTwoItems(entries, NodePath.basename(from), NodePath.basename(target))
     }
 
-    /// `checkPermissions`: whether the item a change of permissions is about is still there, and still has the
+    /// Whether the item a change of permissions is about is still there, and still has the
     /// setting it was left with (`item.before`, as the reversed step holds it): one changed since, by another app or
     /// in another way, is left as it is. `exactItems` as for `checkMove`; otherwise another item put in its place (a
     /// document saved by replacing its file) is taken for it. Nil when it can be done.
@@ -624,7 +624,7 @@ public enum UndoPlan {
         return nil
     }
 
-    /// `checkTags`: whether the item a change of tags is about is still there, and still has the tags it was left
+    /// Whether the item a change of tags is about is still there, and still has the tags it was left
     /// with (`item.before`, as the reversed step holds it): one whose tags were changed since, by another app or in
     /// another way, is left as it is. `exactItems` as for `checkMove`; otherwise another item put in its place (a
     /// document saved by replacing its file) is taken for it. A link is followed, as its tags are. Nil when it can be
@@ -662,7 +662,7 @@ public enum UndoPlan {
 
     // MARK: Questions
 
-    /// `findQuestions`: what to ask before undoing `units`: the names that are taken where items would go back, and
+    /// What to ask before undoing `units`: the names that are taken where items would go back, and
     /// the items that would go to the Trash though they changed since. Checked as things will be by then: a step
     /// after one that can't be done isn't looked at, a place a step before it empties counts as free, and one a step
     /// before it fills as taken. It reads the disk: call it off the main actor.
@@ -683,7 +683,7 @@ public enum UndoPlan {
             nameTaken: perUnit.flatMap(\.nameTaken), changed: perUnit.flatMap(\.changed))
     }
 
-    /// `mapAtMost`: `run` for each of `items`, at most `limit` at a time, on threads of their own; the results in the
+    /// `run` for each of `items`, at most `limit` at a time, on threads of their own; the results in the
     /// items' order.
     static func mapAtMost<T: Sendable, R: Sendable>(
         _ limit: Int, _ items: [T], _ run: @escaping @Sendable (T) -> R
@@ -832,7 +832,7 @@ extension UndoPlan {
         return place.utf8.count > inside.utf8.count + 1 && place.hasPrefix(inside + "/")
     }
 
-    /// `checkRemake`: whether the folder a merge removed can be made again where it was: its folder is still the one it
+    /// Whether the folder a merge removed can be made again where it was: its folder is still the one it
     /// was in, and nothing has its name. Nil when it can be.
     public static func checkRemake(_ fileSystem: some IdentityFileSystem, _ folder: RemovedFolder) -> Refusal? {
         let parentPath = NodePath.dirname(folder.path)

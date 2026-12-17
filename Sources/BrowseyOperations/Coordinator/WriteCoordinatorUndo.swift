@@ -12,7 +12,6 @@ struct UndoLook {
     var questions: UndoQuestions
 }
 
-/// The coordinator's Undo state.
 struct UndoState {
     /// What each Undo or Redo looked at asked, by its ticket: starting it is refused when there is something to ask
     /// now that wasn't asked then. Each look gets a ticket of its own, so two windows looking at one Undo each start
@@ -189,7 +188,7 @@ extension WriteCoordinator {
         }
     }
 
-    /// `forgetUndo`: the Undo (or Redo) `prepareUndo` looked at won't be started (its question was cancelled): what
+    /// The Undo (or Redo) `prepareUndo` looked at won't be started (its question was cancelled): what
     /// it asked is let go of.
     public func forgetUndo(ticket: String) {
         undo.asked[ticket] = nil
@@ -286,19 +285,19 @@ extension WriteCoordinator {
         }
     }
 
-    /// `undoOvertaken`: why an Undo (or Redo) was refused when another operation changed the history while it looked at
+    /// Why an Undo (or Redo) was refused when another operation changed the history while it looked at
     /// its items.
     nonisolated static func undoOvertaken(_ direction: UndoDirection) -> String {
         "Something changed while \(direction.command) looked at its items. Choose \(direction.command) again."
     }
 
-    /// `undoNotAnswered`: why an Undo (or Redo) was refused when a disk didn't answer its look at the items.
+    /// Why an Undo (or Redo) was refused when a disk didn't answer its look at the items.
     nonisolated static func undoNotAnswered(_ direction: UndoDirection) -> String {
         let command = direction.command
         return "A disk didn\u{2019}t answer while \(command) looked at its items. Choose \(command) again once it does."
     }
 
-    /// `describeUnaskedQuestion`: what an Undo (or Redo) would ask now that it didn't ask when it was chosen, as the
+    /// What an Undo (or Redo) would ask now that it didn't ask when it was chosen, as the
     /// sentence that refuses to start it; nil when everything was asked.
     nonisolated static func describeUnaskedQuestion(
         _ asked: UndoQuestions, _ now: UndoQuestions, _ direction: UndoDirection
@@ -320,7 +319,7 @@ extension WriteCoordinator {
         return nil
     }
 
-    /// `answerWithin`: what `work` gives, on a thread of its own, or nil when it takes longer than `milliseconds`
+    /// What `work` gives, on a thread of its own, or nil when it takes longer than `milliseconds`
     /// without an answer. A disk that doesn't answer keeps that thread; nothing waits for it, and `stuck` counts it
     /// until it returns. What a look gives once it was given up on is never taken: it was cut short. `stop` gives up
     /// on it at once.

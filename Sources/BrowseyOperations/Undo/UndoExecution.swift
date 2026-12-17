@@ -17,7 +17,7 @@ import os
 // the Trash refusing) stays to be undone, with the steps before it in its unit, so the next Undo tries it again rather
 // than undoing an older operation instead.
 
-/// What an Undo did (`UndoRun`).
+/// What an Undo did.
 public struct UndoRun: Sendable {
     public var items: [WriteOperationItem] = []
     /// What was done, unit by unit in the order it was done: what the other direction undoes.
@@ -82,7 +82,6 @@ public enum UndoExecution {
     static let keepBothAttempts = 3
     static let maxAddedNumber = 10_000
 
-    /// How one step went.
     enum StepOutcome {
         case done(produced: UndoStep?, items: [WriteOperationItem], removed: [RemovedItem])
         /// Refused by the disk check, or something outside the app got in the way.
@@ -192,7 +191,7 @@ public enum UndoExecution {
         }
     }
 
-    /// `runUndo`: reads and writes the disk, one step at a time; call it off the main actor.
+    /// Reads and writes the disk, one step at a time; call it off the main actor.
     public static func runUndo(_ units: [UndoUnit], _ options: UndoRunOptions) -> UndoRun {
         let context = RunContext(options, units: units)
         var run = runUnits(units, context)
@@ -356,7 +355,7 @@ public enum UndoExecution {
         }
     }
 
-    /// `failureCode`: the code a failure of the write to the item at `path` counts as. "No Trash" only when the disk
+    /// The code a failure of the write to the item at `path` counts as. "No Trash" only when the disk
     /// is known to have none: macOS said the Trash isn't supported there, or the disk is a network share; a Trash that
     /// failed without saying why may work next time.
     static func failureCode(_ code: ErrorCode?, cause: (any Error)?, _ path: String, _ context: RunContext)
@@ -388,7 +387,7 @@ public enum UndoExecution {
         }
     }
 
-    /// `writeFailed`: a step whose write (the rename, the Trash, or unlocking the item for them) failed: skipped, or
+    /// A step whose write (the rename, the Trash, or unlocking the item for them) failed: skipped, or
     /// kept to be tried again, as `classifyUndoWriteError` says. `putBackTo` is where an item put back from the Trash
     /// goes: it is told by that name, not the one the Trash gave it.
     private static func writeFailed(
@@ -428,7 +427,7 @@ public enum UndoExecution {
 
     // MARK: Moving back
 
-    /// `moveBack`: a rename or move back, or an item put back from the Trash.
+    /// A rename or move back, or an item put back from the Trash.
     private static func moveBack(
         _ planned: PlannedMove, _ original: UndoStep, _ unitIds: Set<ItemId>, _ context: RunContext
     ) -> StepOutcome {
@@ -582,7 +581,7 @@ public enum UndoExecution {
         case failure(StepOutcome)
     }
 
-    /// `renameInto`: renames the item of a move step to where it goes back, with a number when its name is taken;
+    /// Renames the item of a move step to where it goes back, with a number when its name is taken;
     /// where it went, or why it didn't.
     private static func renameInto(
         _ planned: PlannedMove, _ nameTaken: Bool, _ renamesItself: Bool, _ isFolder: Bool, _ original: UndoStep,
@@ -620,7 +619,7 @@ public enum UndoExecution {
         }
     }
 
-    /// `numbersAsFolder`: whether the item at `path` takes a number at the end of its whole name ("Photos 2"): a
+    /// Whether the item at `path` takes a number at the end of its whole name ("Photos 2"): a
     /// folder does, a package ("Tool.app") takes it before its extension, as a file does.
     static func numbersAsFolder(_ fileSystem: some UndoFileSystem, _ path: String, _ isFolder: Bool) -> Bool {
         guard isFolder else { return false }
@@ -628,7 +627,7 @@ public enum UndoExecution {
         return !(isPackage ?? CopyPasteNames.isPackageName(NodePath.basename(path)))
     }
 
-    /// `freeNumberedPath`: "a 2.txt", "a 3.txt"… next to `path`: the first name that is free, and that no other item
+    /// "a 2.txt", "a 3.txt"… next to `path`: the first name that is free, and that no other item
     /// of the run is still to go back to.
     private static func freeNumberedPath(_ context: RunContext, _ path: String, _ numberedAsFolder: Bool) -> String {
         let fileSystem = context.fileSystem
@@ -647,7 +646,7 @@ public enum UndoExecution {
 
     // MARK: Moving to the Trash
 
-    /// `moveToTrash`: what an operation made (or put back) goes to the Trash; never deleted, even on a disk without
+    /// What an operation made (or put back) goes to the Trash; never deleted, even on a disk without
     /// one.
     private static func moveToTrash(_ planned: PlannedTrash, _ original: UndoStep, _ context: RunContext)
         -> StepOutcome
@@ -718,7 +717,7 @@ public enum UndoExecution {
 
     // MARK: Batch rename
 
-    /// `renameBack`: the items of a batch rename get their names back, as one batch again: that handles swaps ("a"
+    /// The items of a batch rename get their names back, as one batch again: that handles swaps ("a"
     /// and "b" trading names) and a folder renamed with items inside it.
     ///
     /// What is recorded says exactly where each item went, so either list can always put it back: an item that moved
@@ -890,7 +889,7 @@ public enum UndoExecution {
 
     // MARK: Merges
 
-    /// `undoMerge`: the items a merge put into a folder go back, each on its own, to the folder they came from. That
+    /// The items a merge put into a folder go back, each on its own, to the folder they came from. That
     /// folder is made again first when the merge removed it, and given its permissions, flags and date back once they
     /// are in; a folder an Undo made again so is removed again by Redo once nothing is left in it. What was done is the
     /// same merge the other way, for the other direction to do again; what wasn't is the step still to do, with the
@@ -969,7 +968,7 @@ public enum UndoExecution {
         case outcome(StepOutcome)
     }
 
-    /// `remakeFolder`: the folder a merge removed, made again where it was, with its extended attributes (its tags,
+    /// The folder a merge removed, made again where it was, with its extended attributes (its tags,
     /// Finder's information). Refused when another item has its name, or its folder is gone or another: its items
     /// then stay where the merge put them, as they would find no folder to go back to.
     private static func remakeFolder(
@@ -1052,7 +1051,7 @@ public enum UndoExecution {
         "\u{201C}\(NodePath.basename(path))\u{201D} was made again, but its tags, permissions or date couldn\u{2019}t all be put back. Set its tags and permissions in Get Info."
     }
 
-    /// `removeMadeFolder`: the folder an Undo made again for a merge's items, removed once they are out again, as the
+    /// The folder an Undo made again for a merge's items, removed once they are out again, as the
     /// merge removed it: only that very folder, and only when nothing is left in it but what Finder writes on its own
     /// (its view settings). What it was, for the other direction to make it again, and the item that says so; nothing
     /// for a folder left in place because something is in it, or that is gone or another.
@@ -1109,7 +1108,7 @@ public enum UndoExecution {
         return context.options.signal.isStopped
     }
 
-    /// `setTagsBack`: each item given the tags it had (`after`, as the reversed step holds it) where it still has the
+    /// Each item given the tags it had (`after`, as the reversed step holds it) where it still has the
     /// ones it was left with (`before`); one whose tags were changed since is left as it is. What is done is what the
     /// other direction does again; an item whose write failed for a reason that may pass (no permission) is left to
     /// try again.
@@ -1167,7 +1166,7 @@ public enum UndoExecution {
 
     // MARK: Permissions
 
-    /// `setPermissionsBack`: each item given the setting it had (`after`, as the reversed step holds it) where it
+    /// Each item given the setting it had (`after`, as the reversed step holds it) where it
     /// still has the one it was left with (`before`); one changed since is left as it is. A locked item is unlocked
     /// to have its mode put back, and locked again if it was. What is done is what the other direction does again;
     /// an item whose write failed for a reason that may pass (no permission) is left to try again.

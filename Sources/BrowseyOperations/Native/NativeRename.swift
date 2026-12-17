@@ -113,7 +113,7 @@ extension NativeFS {
     /// AppleDouble files begin with 0x00051607.
     static let appleDoubleMagic: [UInt8] = [0x00, 0x05, 0x16, 0x07]
 
-    /// `startsWithAppleDoubleMagic(path)`: false when the file can't be read, and for anything but a file of its own:
+    /// False when the file can't be read, and for anything but a file of its own:
     /// a link is never followed (what it leads to isn't an attributes file), and a pipe is never waited on.
     public static func startsWithAppleDoubleMagic(_ path: String) -> Bool {
         let descriptor = open(path, O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK)
@@ -126,7 +126,7 @@ extension NativeFS {
         return read == header.count && header == appleDoubleMagic
     }
 
-    /// `isAppleDoubleOnItsVolume(path)`: a "._name" file that macOS reads as "name"'s attributes, AppleDouble
+    /// A "._name" file that macOS reads as "name"'s attributes, AppleDouble
     /// data on a disk that keeps attributes that way. Not when the disk keeps them natively or doesn't say.
     public static func isAppleDoubleOnItsVolume(
         _ path: String, usesAppleDouble: (String) throws -> Bool? = NativeFS.usesAppleDouble

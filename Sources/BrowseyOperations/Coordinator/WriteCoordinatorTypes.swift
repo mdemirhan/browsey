@@ -27,7 +27,6 @@ extension WriteService: CoordinatorWriteService {}
 public protocol WriteOperationWindow: AnyObject {
     /// Closed, or on its way out.
     var isClosed: Bool { get }
-    /// Sends it a message.
     func receive(_ message: WriteOperationMessage)
 }
 
@@ -39,7 +38,7 @@ public enum WriteOperationMessage: Equatable, Sendable {
     case adopted(WriteOperationAdoption)
 }
 
-/// What kind of change the running operation is making, in the words a person would use (`WriteOperationKind`).
+/// What kind of change the running operation is making, in the words a person would use.
 public enum WriteOperationKind: String, Sendable, CaseIterable {
     case copy, move, trash, delete, rename
     case batchRename = "batch_rename"
@@ -84,7 +83,7 @@ public struct ActiveWriteOperation: Equatable, Sendable {
     }
 }
 
-/// What a finished operation did, for Undo (`FinishedWrite`): its steps (or why it can't be undone), and its items
+/// What a finished operation did, for Undo: its steps (or why it can't be undone), and its items
 /// as the window hears of them, to name it in the Edit menu.
 public struct FinishedWrite: Equatable, Sendable {
     public enum Action: Equatable, Sendable {

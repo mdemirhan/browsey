@@ -29,7 +29,6 @@ public final class WriteCoordinator {
         /// A write that isn't one of the person's operations (`runWriteAlone`), by a number of its own: one that gave
         /// the slot away and ends later can't free it from whoever holds it then.
         case alone(Int)
-        /// An operation running.
         case operation(String)
 
         public var operationId: String? {
@@ -143,7 +142,6 @@ public final class WriteCoordinator {
 
     // MARK: The write slot
 
-    /// Who holds the slot, if anyone.
     nonisolated var slotHolder: SlotHolder? { slot.withLock { $0.holder } }
 
     var closing: Bool { slot.withLock { $0.closing } }
@@ -218,7 +216,7 @@ public final class WriteCoordinator {
         fileprivate init() {}
     }
 
-    /// `prepareWithReservedSlot`: claims the write slot before async preparation so a second request arriving
+    /// Claims the write slot before async preparation so a second request arriving
     /// meanwhile is refused instead of running alongside this one. `start` runs with the slot still held, and the
     /// operation it queues with the reservation takes it over; otherwise the slot is freed once `start` returns or
     /// throws.
@@ -242,7 +240,7 @@ public final class WriteCoordinator {
         }
     }
 
-    /// `runWriteAlone`: runs a write that isn't one of the person's operations (finishing a Replace a crash cut
+    /// Runs a write that isn't one of the person's operations (finishing a Replace a crash cut
     /// short) only when the slot is free, holding it meanwhile, so the two never write at the same time. When the
     /// slot is taken, or the app is quitting, it doesn't run at all (nil). `write` runs on the calling thread, which
     /// may be any.
@@ -273,7 +271,7 @@ public final class WriteCoordinator {
 
     // MARK: Caches and Undo
 
-    /// `forgetCachedResponses`: the listings and folder sizes forget what an operation changed. It reads nothing from
+    /// The listings and folder sizes forget what an operation changed. It reads nothing from
     /// disk.
     func forgetCachedResponses(_ changedPaths: [String], _ removedItems: [RemovedItem] = []) {
         options.caches.forget(changedPaths, removedItems)
@@ -284,12 +282,12 @@ public final class WriteCoordinator {
         options.caches.forgetListings(paths)
     }
 
-    /// `recordFinishedWrite`: the Undo history is told what an operation did.
+    /// The Undo history is told what an operation did.
     func recordFinishedWrite(_ finished: FinishedWrite) {
         options.recordUndo?(finished)
     }
 
-    /// `pasteUndoLog`: a paste's own log, except that copies onto a disk without a Trash can't be undone.
+    /// A paste's own log, except that copies onto a disk without a Trash can't be undone.
     func pasteUndoLog(_ event: CopyPasteProgressEvent) -> UndoLog? {
         guard let log = event.result?.undoLog else { return nil }
         guard case .undoable(let units) = log else { return log }
@@ -525,7 +523,7 @@ public final class WriteCoordinator {
 
     // MARK: Empty Trash
 
-    /// `emptyTrash`: emptying the Trash while a paste is replacing items would delete the replaced items for good as
+    /// Emptying the Trash while a paste is replacing items would delete the replaced items for good as
     /// they arrive there, so it waits its turn like any other write. It holds the write slot as an operation of its
     /// own, which the other windows and quitting see.
     public func emptyTrash(_ empty: () async -> (ok: Bool, error: String?)) async -> (ok: Bool, error: String?) {
@@ -559,7 +557,7 @@ public final class WriteCoordinator {
         return outcome
     }
 
-    /// `trashLeftAsItWas`: Finder said no before it began, so nothing was emptied: macOS doesn't let Browsey
+    /// Finder said no before it began, so nothing was emptied: macOS doesn't let Browsey
     /// control it (-1743, or -1744 when it would first have to ask the person), or it isn't running (-600).
     public nonisolated static func trashLeftAsItWas(_ error: String?) -> Bool {
         guard let error else { return false }

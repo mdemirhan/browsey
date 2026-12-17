@@ -46,7 +46,7 @@ extension WriteCoordinator {
         }
     }
 
-    /// `rememberItemsWithoutTrash`: a new, empty record of `window`'s, in place of what it had.
+    /// A new, empty record of `window`'s, in place of what it had.
     func rememberItemsWithoutTrash(_ window: any WriteOperationWindow) -> ItemsWithoutTrash {
         let record = ItemsWithoutTrash(window: window)
         itemsWithoutTrash[ObjectIdentifier(window)] = record

@@ -65,7 +65,7 @@ public struct BatchRenameInspection: Equatable, Sendable {
     }
 }
 
-/// What the Rename sheet's checks need of the file system and the native module (`BatchRenameInspectDeps`). Each
+/// What the Rename sheet's checks need of the file system and the native module. Each
 /// disk call blocks; `inspect` makes them off the caller's thread.
 public struct BatchRenameInspectDeps: Sendable {
     public var lstat: @Sendable (String) throws -> WriteServiceStats
