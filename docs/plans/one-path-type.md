@@ -1,6 +1,6 @@
 # Plan: every path is a `DiskPath`
 
-**Status:** the type is in place and widely used (`DiskPath` is in about 190 source files; "What is already in place" below); the planned steps, converting the remaining `String` paths and deleting the bridges, are not started. Phase 6 of [maintainability.md](maintainability.md) starts them in the write engine.
+**Status:** the type is in place and widely used (`DiskPath` is in 196 source files; "What is already in place" below); the planned steps, converting the remaining `String` paths and deleting the bridges, are not started. Phase 6 of [maintainability.md](maintainability.md) starts them in the write engine.
 Written on 2026-11-21 for whoever carries it out, person or agent.
 It builds on the work described under "What is already in place";
 read that part against the code before starting, since the code is what is true.
@@ -97,10 +97,12 @@ names may have moved.
 
 ## What remains to convert
 
-Counts were taken at commit cd15ef9f over `Sources/` and have fallen since;
-take them again before starting (`grep -rnE '\b[a-zA-Z]*[pP]ath[s]?: \[?String' Sources --include='*.swift' | wc -l` is a fair first measure).
+Counts were taken again at commit c7356b8e (2026-12-17) over `Sources/`, and have grown since the first count (at cd15ef9f: about 2,000 declarations in 292 of 536 files, 647 lines naming `DiskPath`, 356 `NodePath.` calls);
+take them again before each step.
+The measures:
+`grep -rnE '\b[a-zA-Z]*[pP]ath[s]?: \[?String' Sources --include='*.swift' | wc -l` for the declarations, the same with `\b(var|let) ` before the name for the stored fields, `grep -rn DiskPath Sources --include='*.swift' | wc -l` for the lines naming `DiskPath` (1,461 in 196 files), and `grep -ro 'NodePath\.' Sources --include='*.swift' | wc -l` for `NodePath`'s calls.
 
-- **About 440 stored fields with path-like names and about 2,000 `String`-typed path declarations including parameters**, in 292 of 536 source files (BrowseyFoundation 74, BrowseyFileSystem 53, BrowseyOperations 52, BrowseyAppKit 113).
+- **About 440 stored fields with path-like names and 2,229 `String`-typed path declarations including parameters**, in 333 of 770 source files (BrowseyFoundation 78, BrowseyFileSystem 75, BrowseyOperations 54, BrowseyAppKit 126).
 - **The models** (each family converts together, with its consumers):
 
 | Family | Types | Where | Mind |
@@ -117,15 +119,16 @@ take them again before starting (`grep -rnE '\b[a-zA-Z]*[pP]ath[s]?: \[?String' 
 | Navigation | `NavigationHistory`, `TabSnapshot`, `PaneSnapshot`, `BrowserPane.folderPath`, `shownFolderPath` | `BrowseyFoundation/Navigation/`, `BrowseyAppKit/Windows/` | |
 | Batch rename | `BatchRenameItem`, `BatchRenameTarget`, `BatchRenameRequest.Item`, `BatchRenameInspection` | `BrowseyFoundation/BatchRename/`, `BrowseyOperations/BatchRename/` | `batch-rename-*.json`, `exec-batch-rename.json` |
 
-- **The helpers** (about 480 qualified call sites): `NodePath` (`basename` 154, `dirname` 109, `join` 54, `resolve` 32, `extname` 6), `Paths` (`isInsideTrash` 30 and four more), `TreePaths` (12 functions), `VolumePaths`, `WriteEffects` (8), `NameKeys`' functions, and three copies of `parentDirectoryPath` (`CommandAvailability.swift`, `InternalDragAndDrop.swift`, `ExplorerTabs.swift`; the last splits by `Character`, unlike its twins: keep one, by bytes).
+- **The helpers** (about 820 qualified call sites): `NodePath` (540: `basename` 247, `dirname` 147, `join` 66, `resolve` 44, `extname` 36), `Paths` (`isInsideTrash` 44 and four more), `TreePaths` (12 functions), `VolumePaths`, `WriteEffects` (8), `NameKeys`' functions, and three copies of `parentDirectoryPath` (`CommandAvailability.swift`, `InternalDragAndDrop.swift`, `ExplorerTabs.swift`; the last splits by `Character`, unlike its twins: keep one, by bytes).
   `ExplorerTabs.volumeRootPath` repeats `VolumePaths`.
-- **The engine's own byte-exact code** (BrowseyOperations: 54 `sameText`, 13 `startsWith`, about 175 `NameKeys.Exact`): correct today, by convention.
-  It converts last and mechanically.
+- **The engine's own byte-exact code** (BrowseyOperations: 57 `sameText`, 14 `startsWith`, 191 `NameKeys.Exact`): correct today, by convention.
+  It converts first, step by step (see "Order of work").
 
 ## Order of work
 
 The models cross module boundaries, so a module cannot be converted alone and stay green.
-Go by family.
+The write engine (BrowseyOperations) goes first, in steps of its own, then the other families.
+It is where two spellings taken as one could lose a file, its code is in the core modules rather than the window controllers that [maintainability.md](maintainability.md) splits at the same time, and what it hands out reaches AppKit at a few borders (results and events).
 Each step ends with the build clean, the scoped suites green and a commit;
 the full check runs at the end of each step.
 Where a converted family meets one not yet converted, bridge with `.string` / `DiskPath(_:)` at that border only, mark the line with a `// path-border` comment, and remove it in the step that converts the other side.
@@ -133,7 +136,7 @@ The last step greps for the marker and finds none.
 
 **Step 0.
 Baseline.**
-Run `scripts/ci.sh` (everything), the release-only tests (`BROWSEY_RELEASE_TESTS=1`), the tests that drive real windows (`BROWSEY_GUI_TESTS=1 swift test --filter GUITests`) and note the frame times `FrameTimeGUITests` prints, for the comparison at the end.
+Run `scripts/ci.sh` (everything), the release-only tests (`BROWSEY_RELEASE_TESTS=1 scripts/ci.sh`), the tests that drive real windows (`BROWSEY_GUI_TESTS=1 scripts/with-test-lock.sh swift test --no-parallel --filter GUITests`, never a bare `swift test`) and note the frame times `FrameTimeGUITests` prints, for the comparison at the end.
 Record the counts above.
 Read the comment on `DiskPath` (`Sources/BrowseyFoundation/DiskPath.swift`), `docs/process/code.md`, `docs/principles.md`, `CLAUDE.md`.
 
@@ -142,24 +145,29 @@ The type's own surface.**
 Give `DiskPath` what callers will need so they never reach for `NodePath` with `.string`: `ext` (as `NodePath.extname`), `resolving(_:)` if `NodePath.resolve` is used on whole paths, `isRoot`, `isEmpty` only if a real use needs it, `components` only if a real use needs it, and `Paths`/`TreePaths`/`VolumePaths`/`WriteEffects` functions taking and returning `DiskPath` (overloads first; the `String` ones go in the cleanup).
 Decide `debugDescription`: two spellings print alike today, which makes a failed test unreadable;
 print the string and, when it holds a non-ASCII byte, its scalars.
-One commit, tests in `DiskPathTests`.
+The helpers that split a path by `Character` (`ProgressCardText.leafName`, `InfoPanelModel.parentPath`, `DiskImageNames.lastComponent`, `ApplicationPaths.basename`/`dirname`, `ExplorerTabs.parentDirectoryPath`) move onto the type, each keeping its own answer for "/".
+Commits of their own, tests in `DiskPathTests` and the helpers' suites.
 
 **Step 2.
+The engine**, in four steps, each landed before the next (maintainability.md, 6.B to 6.E):
+the journal's entries;
+the Undo log and plan;
+Operations' file-system protocols;
+the rest of Operations (requests, results, events, the coordinator, batch rename's engine).
+`sameText`/`startsWith`/`NameKeys.Exact(path)` become `==` and the type.
+Riskiest: the hand-written `Codable` of `UndoLog` and the journal's text.
+Tests: `FileWriteJournalTests` round trip including a decomposed name, and a journal written by an earlier build read back;
+the eight `exec-*` and three `analysis-*` goldens byte for byte;
+the Undo and batch-rename fuzz tests at a fixed seed before and after (`UNDO_FUZZ_SEED`, `BATCH_RENAME_FUZZ_SEED`);
+the disk-image suites.
+
+**Step 3.
 Listing and search** (BrowseyFileSystem's models and `ExplorerFileSystem`; BrowseyAppKit's rows, which already key by `DiskPath` and now stop converting).
 The largest consumer set: every `entry.path`.
 Riskiest: per-row cost and the 60-odd `entry.path ==` sites in BrowseyAppKit.
 Tests: the listing, search and content suites;
 the `TwoSpellings…` suites;
 the listing and search goldens byte for byte.
-
-**Step 3.
-The engine** (requests, results, events, the coordinator, the write service's file-system protocols, batch rename's engine).
-`sameText`/`startsWith`/`NameKeys.Exact(path)` become `==` and the type.
-Riskiest: the hand-written `Codable` of `UndoLog` and the journal's text.
-Tests: `FileWriteJournalTests` round trip including a decomposed name;
-the eight `exec-*` and three `analysis-*` goldens byte for byte;
-the Undo and batch-rename fuzz tests at a fixed seed before and after (`UNDO_FUZZ_SEED`, `BATCH_RENAME_FUZZ_SEED`);
-the disk-image suites.
 
 **Step 4.
 Foundation's models** (clipboard, selection, tree, navigation history, batch rename's plan types, places and ranking).
@@ -186,7 +194,7 @@ Delete the aliases, the helper functions, the `String` overloads of step 1, two 
 The conventions, persisted** (see "Conventions to persist").
 Last, so the guards describe the finished state.
 
-Steps 2 to 6 may be reordered if a different order needs fewer borders;
+Steps 3 to 6 may be reordered if a different order needs fewer borders;
 say why in the report.
 Do not start a step in parallel with another: they meet in the same files.
 
@@ -241,8 +249,11 @@ Known entry points still to check or fix when their family converts:
   Revisit once favorites are always respelled;
   then make them exact.
 - `CopyContentsAction`'s `target != path`.
-- `NameKeys.pathsMatchIgnoringEncoding`: used only to confirm the disk's own answer for one folder (the tree's kept root), never to match two nodes.
-  If that use can ask the disk directly, delete the function.
+- `NameKeys.pathsMatchIgnoringEncoding`: in 9 places, not only the tree's kept root.
+  `SidebarModel` confirms the disk's own answer for one folder (the kept root) with it, never to match two nodes.
+  The other 8 match a folder spelled as some items' paths with the folder a pane shows, in either spelling: `CommandAvailability` (New Folder with Selection's folder against the selected items'), `MainWindowController+Writes` ×2 (the folder New Folder with Selection made against the pane's, and the panes that show where a file was pasted), `AfterWrite` ×2 (the selection a write leaves), `MainWindowController+Sidecars` (the pane that shows a folder's pictures) and `TabDragDrop` ×2 (the dragged pictures in the pane's folder, for their sidecars).
+  Each is where the reverse hazard is most likely to show once its sides are `DiskPath`: respell the side that can be spelled otherwise where it enters, then make the match exact.
+  When no use is left, delete the function.
 
 When a step meets a loose comparison, it stays loose by an explicit call on `.string`, never by leaving a field `String`.
 
@@ -392,8 +403,8 @@ that is right, but a `didSet` that then fires for a respelling may do visible wo
 - Test literals compile unchanged (`ExpressibleByStringLiteral`);
   a test that passes a `String` variable needs `DiskPath(_:)`.
   Change tests mechanically and say how many.
-- Five stand-in disks implement the file-system protocols;
-  two already key by `NameKeys.Exact`.
+- About 15 stand-in disks implement Operations' file-system protocols (`IdentityFileSystem` and the protocols built on it, and `BatchRenameFileSystem`), 14 implement `ExplorerFileSystem` and 4 `StateFileSystem`;
+  `rg -n ': .*(IdentityFileSystem|AnalysisFileSystem|WriteServiceFileSystem|UndoFileSystem|BatchRenameFileSystem|ExplorerFileSystem|StateFileSystem)' Tests` lists them.
   A stand-in that keys by `String` cannot hold two spellings: give it `DiskPath` keys when its protocol converts.
 - `TemporaryDirectory.path` (`Tests/BrowseyTestSupport`) is `/var/folders/…`, not the real path, though its comment says otherwise.
   Tests comparing with `asOnDisk()` take `FolderIdentity.realPath` first.
@@ -422,7 +433,7 @@ At the end, once:
 
 5. `BROWSEY_RELEASE_TESTS=1 scripts/ci.sh` (the 150,000-file paste, the disk-image suites that are release-only, the guards' own tests) and `BROWSEY_LARGE_FILE_TESTS=1` for the large-file suites.
 6. The fuzz tests at the day's seed and at the seed used in step 0.
-7. `BROWSEY_GUI_TESTS=1 swift test --filter GUITests`, and the frame times against step 0: no clear slowdown of a median or of the share of late frames.
+7. `BROWSEY_GUI_TESTS=1 scripts/with-test-lock.sh swift test --no-parallel --filter GUITests`, and the frame times against step 0: no clear slowdown of a median or of the share of late frames.
 8. `scripts/ci.sh --full`.
 9. A hand check in the built app (`tools/capture/README.md`): in a folder stored composed and one stored decomposed, open, rename with an accent, New Folder with Selection, Extract, Move To typed in the other spelling, add and recognise a favorite, quit and reopen.
    Say what `report.json` and the pictures show.

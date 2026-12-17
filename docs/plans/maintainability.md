@@ -483,7 +483,7 @@ The static seams are already restored by `WindowSeams` (2.5).
 
 A track of its own: it touches the core modules, not the controllers, so it can run beside Phases 3–5 (one test run at a time still holds).
 
-6.0 **[one-path-type.md](one-path-type.md) is brought up to date** before any code:
+6.0 **[one-path-type.md](one-path-type.md) is brought up to date** before any code (done on 2026-12-17, counts taken again at `c7356b8e`):
 - its counts (1,641 → 2,229 `String` declarations; 647 → 1,444 `DiskPath` references; `NodePath.` 356 → 540);
 - `pathsMatchIgnoringEncoding`, which it says is used only for the tree's kept root and is used in 9 places (CommandAvailability, SidebarModel, TabDragDrop ×2, MainWindowController+Writes ×2, MainWindowController+Sidecars, AfterWrite ×2);
 - about 15 test file systems, not five;
