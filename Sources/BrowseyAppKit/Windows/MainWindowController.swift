@@ -1743,106 +1743,68 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         // In a folder whose view keeps that view's size, a size set is a change of that view, unsaved until Update.
         // A size set over results is none of the folder's: a tab view's hold on the folder's size stays.
         content.onCompactListWidthChanged = { [weak self, weak pane] width in
-            guard let pane else { return }
-            if !pane.showsSearchResults, pane.folderViewKeeps(.compactList) {
-                pane.changeShownFolderView { $0.sizes.compactListWidth = width }
-                return
-            }
+            guard let self, let pane else { return }
             let results = pane.showsSearchResults
-            pane.changeOwnSettings {
-                if results { $0.searchCompactListWidth = width } else { $0.compactListWidth = width }
-            }
-            if let self { self.group?.tabChanged(self) }
+            self.keepViewSetting(
+                .compactList, in: pane, folderView: { $0.sizes.compactListWidth = width },
+                own: { if results { $0.searchCompactListWidth = width } else { $0.compactListWidth = width } },
+                quietWhenFolderViewKeeps: true)
         }
         content.onIconSizeChanged = { [weak self, weak pane] size in
-            guard let pane else { return }
-            if !pane.showsSearchResults, pane.folderViewKeeps(.icons) {
-                pane.changeShownFolderView { $0.sizes.iconSize = size }
-                return
-            }
+            guard let self, let pane else { return }
             let results = pane.showsSearchResults
-            pane.changeOwnSettings {
-                if results { $0.searchIconSize = size } else { $0.iconSize = size }
-            }
-            if let self { self.group?.tabChanged(self) }
+            self.keepViewSetting(
+                .icons, in: pane, folderView: { $0.sizes.iconSize = size },
+                own: { if results { $0.searchIconSize = size } else { $0.iconSize = size } },
+                quietWhenFolderViewKeeps: true)
         }
         // Each preview view has its own size.
         content.onPreviewSizeChanged = { [weak self, weak pane] layout, size in
-            guard let pane else { return }
-            if !pane.showsSearchResults, pane.folderViewKeeps(.preview(layout, .size)) {
-                pane.changeShownFolderView { $0.sizes[layout]?.size = size }
-                return
-            }
+            guard let self, let pane else { return }
             let results = pane.showsSearchResults
-            pane.changeOwnSettings {
-                if results { $0.searchPreviewSizes[layout] = size } else { $0.previewSizes[layout] = size }
-            }
-            if let self { self.group?.tabChanged(self) }
+            self.keepViewSetting(
+                .preview(layout, .size), in: pane, folderView: { $0.sizes[layout]?.size = size },
+                own: { if results { $0.searchPreviewSizes[layout] = size } else { $0.previewSizes[layout] = size } },
+                quietWhenFolderViewKeeps: true)
         }
         // How sidecars show is each preview view's own option: the pane's, and the app's as set last, or a folder's
-        // view's that keeps that preview view's sidecars.
+        // view's that keeps that preview view's sidecars. Search results have a choice of their own, apart from the
+        // folders'.
         content.onSidecarModeChanged = { [weak self, weak pane] layout, mode in
-            guard let pane else { return }
-            if !pane.showsSearchResults, pane.folderViewKeeps(.preview(layout, .sidecars)) {
-                pane.changeShownFolderView { $0.sizes[layout]?.sidecars = mode }
-            } else {
-                // Search results have a choice of their own, apart from the folders'.
-                let results = pane.showsSearchResults
-                pane.changeOwnSettings {
+            guard let self, let pane else { return }
+            let results = pane.showsSearchResults
+            self.keepViewSetting(
+                .preview(layout, .sidecars), in: pane, folderView: { $0.sizes[layout]?.sidecars = mode },
+                own: {
                     if results { $0.searchPreviewSidecars[layout] = mode } else { $0.previewSidecars[layout] = mode }
-                }
-            }
-            if let self {
-                self.group?.tabChanged(self)
-                self.commandsChanged()
-            }
+                },
+                commands: true)
         }
         // The Viewer view's captions, background and sidecars: a folder's view's that keeps them, or the pane's own,
         // and the app's as set last.
         content.onViewerCaptionsChanged = { [weak self, weak pane] captions in
-            guard let pane else { return }
-            if pane.folderViewKeeps(.viewerCaptions) {
-                pane.changeShownFolderView { $0.viewer?.captions = captions }
-            } else {
-                pane.changeOwnSettings { $0.viewerCaptions = captions }
-            }
-            if let self {
-                self.group?.tabChanged(self)
-                self.commandsChanged()
-            }
+            guard let self, let pane else { return }
+            self.keepViewSetting(
+                .viewerCaptions, in: pane, folderView: { $0.viewer?.captions = captions },
+                own: { $0.viewerCaptions = captions }, commands: true)
         }
         content.onViewerFilmstripChanged = { [weak self, weak pane] look in
-            guard let pane else { return }
-            if pane.folderViewKeeps(.viewerFilmstrip) {
-                pane.changeShownFolderView { $0.viewer?.filmstrip = look }
-            } else {
-                pane.changeOwnSettings { $0.viewerFilmstrip = look }
-            }
-            if let self {
-                self.group?.tabChanged(self)
-                self.commandsChanged()
-            }
+            guard let self, let pane else { return }
+            self.keepViewSetting(
+                .viewerFilmstrip, in: pane, folderView: { $0.viewer?.filmstrip = look },
+                own: { $0.viewerFilmstrip = look }, commands: true)
         }
         content.onViewerBackgroundChanged = { [weak self, weak pane] background in
-            guard let pane else { return }
-            if pane.folderViewKeeps(.viewerBackground) {
-                pane.changeShownFolderView { $0.viewer?.background = background }
-            } else {
-                pane.changeOwnSettings { $0.viewerBackground = background }
-            }
-            if let self { self.group?.tabChanged(self) }
+            guard let self, let pane else { return }
+            self.keepViewSetting(
+                .viewerBackground, in: pane, folderView: { $0.viewer?.background = background },
+                own: { $0.viewerBackground = background })
         }
         content.onViewerSidecarsChanged = { [weak self, weak pane] mode in
-            guard let pane else { return }
-            if pane.folderViewKeeps(.viewerSidecars) {
-                pane.changeShownFolderView { $0.viewer?.sidecars = mode }
-            } else {
-                pane.changeOwnSettings { $0.viewerSidecars = mode }
-            }
-            if let self {
-                self.group?.tabChanged(self)
-                self.commandsChanged()
-            }
+            guard let self, let pane else { return }
+            self.keepViewSetting(
+                .viewerSidecars, in: pane, folderView: { $0.viewer?.sidecars = mode },
+                own: { $0.viewerSidecars = mode }, commands: true)
         }
         // A preview view's captions and background are each kept on its own: a folder's view that keeps that preview
         // view's captions, or its background, keeps the change of it; the rest is the pane's.
@@ -1899,6 +1861,24 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
             self.viewerPaneGone(folderPane, of: pane)
         }
         content.setMode(pane.shownMode)
+    }
+
+    /// A view setting changed in `pane`'s list: the folder's view keeps it where it keeps `setting` (a change of that
+    /// view, unsaved until Update), and the pane's own settings, the app's as set last, take it otherwise. The tab hears
+    /// of it, but for a size the folder's view kept (`quietWhenFolderViewKeeps`); `commands` tells the menus too, whose
+    /// checks follow it.
+    private func keepViewSetting(
+        _ setting: FolderViewSetting, in pane: BrowserPane, folderView: (inout FolderViewKeeps) -> Void,
+        own: (inout PaneViewSizes) -> Void, quietWhenFolderViewKeeps: Bool = false, commands: Bool = false
+    ) {
+        if pane.folderViewKeeps(setting) {
+            pane.changeShownFolderView(folderView)
+            if quietWhenFolderViewKeeps { return }
+        } else {
+            pane.changeOwnSettings(own)
+        }
+        group?.tabChanged(self)
+        if commands { commandsChanged() }
     }
 
     /// The List's widths, as a drag, a step or a double-click left them in `pane`: that pane's own, as its other sizes

@@ -102,6 +102,45 @@ struct PaneFiltersTests {
         #expect(kept(filters) == ["IMG_3.HEIC"])
     }
 
+    // The tags, ratings and dates chosen narrow only once read; the others narrow at once. Only a group with a choice
+    // is asked whether it waits, as finding out may walk the whole folder.
+    @Test func whatIsStillReadDoesntNarrowYet() {
+        var filters = PaneFilters(isShown: true)
+        filters.chosen[.tags] = [FilterValue.tag("Green").id]
+        filters.chosen[.rating] = [FilterValue.ratingChoices[0].id]
+        filters.chosen[.date] = [DateChoice.missing.id]
+        filters.chosen[.category] = [FilterValue.category(.pictures).id]
+        var asked: [FilterGroup] = []
+        let now = filters.narrowingNow { group in
+            asked.append(group)
+            return group != .rating
+        }
+        #expect(asked == [.tags, .rating, .date])
+        #expect(now.chosen[.tags] == nil && now.chosen[.date] == nil)
+        #expect(now.chosen[.rating] == filters.chosen[.rating])
+        #expect(now.chosen[.category] == filters.chosen[.category])
+        #expect(filters.narrowingNow { _ in false } == filters)
+    }
+
+    @Test func filtersThatDontFilterAreAskedNothing() {
+        var hidden = PaneFilters(isShown: false)
+        hidden.chosen[.tags] = [FilterValue.tag("Green").id]
+        var asked = false
+        #expect(
+            hidden.narrowingNow { _ in
+                asked = true
+                return true
+            } == hidden)
+        var onlyCategory = PaneFilters(isShown: true)
+        onlyCategory.chosen[.category] = [FilterValue.category(.pictures).id]
+        #expect(
+            onlyCategory.narrowingNow { _ in
+                asked = true
+                return true
+            } == onlyCategory)
+        #expect(!asked)
+    }
+
     @Test func toggleTakesAValueOffAndDropsAnEmptyMenu() {
         var filters = PaneFilters(isShown: true)
         let id = FilterValue.tag("Green").id

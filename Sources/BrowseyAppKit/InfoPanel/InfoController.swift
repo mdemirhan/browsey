@@ -164,11 +164,11 @@ final class InfoController {
     /// A pane's list read more of its items' details: the panel updates when it is the active one. The
     /// host is held weakly here: a read can end after its tab has gone, and `host` is unowned.
     func watchDetails(of content: ContentPaneController) {
-        content.onDetailsChanged = { [weak self, weak content, weak host] in
+        content.listenToDetails(as: self) { [weak self, weak content, weak host] in
             guard let self, let content, let host, content === host.content else { return }
             self.queueUpdate()
         }
-        content.onTagsChanged = { [weak self, weak content, weak host] in
+        content.listenToTagChanges(as: self) { [weak self, weak content, weak host] in
             guard let self, let content, let host, content === host.content else { return }
             self.tagsChanged()
         }

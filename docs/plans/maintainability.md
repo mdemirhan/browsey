@@ -217,7 +217,7 @@ Runs should also stall less, since waiting on a signal doesn't depend on how loa
 Goal: a controller of about 2,000 lines that owns the listing, the selection and the view mode, with the filter, the reads and the search as types of their own.
 The order is easiest and most useful first; each step is one `/change`.
 
-3.0 **One entry point for "the listing changed".**
+3.0 **One entry point for "the listing changed" (done: `listingChanged(_ ListingChange)`, `ListingChangeTests`, and `show` in stages).**
 `show` and its neighbours reset caches by hand at many sites: `filterListingGeneration &+= 1` 6 times, `cachedDateTree = nil` 10, `filterDatesCompletedKey = nil` 9, `invalidateListedIndex()` 7.
 The resets differ on purpose by path:
 - with `preserveFilterDates` (1041–1050), the filter's dates, its generation and `listingReads` are kept, while `details`, `datesTakenAskedThisListing` and `ratingsAskedThisListing` are reset;
@@ -237,64 +237,49 @@ They are more state that the listing's change must reset or bump, so `ListingCha
 Medium; medium risk, as order matters.
 It comes first because every extraction after it needs one place to hear "the listing changed".
 
-3.1 **Sidecars to a file of their own** (4636–4896): already an extension; only 3 `fileprivate` members open up.
-Mechanical.
+3.1 **Sidecars: done as a type, not as a file.**
+Moved to a file of their own, the sidecars would have opened about 15 private members of the controller to the whole module.
+What stands apart is `SharedSidecarReads`: what shared sidecars say they are for, kept by the time and size their entries had, read off the main thread once at a time.
+Folding sidecars into the listing stays with the listing, which it is part of (the items shown, those kept shown for the selection, the folder shown again when the choice changes).
 
-3.2 **`RatingReads`** (2776–2900).
+3.2 **`RatingReads`** (done: `Content/RatingReads.swift`).
 - Moves `ratingsWaiting`, `ratingsKept`, `ratingsAskedThisListing`, `ratingsAskedCount` and `ratingsReading`.
 - Needs `sidecarFiles(for:)`, `factsStamp(of:key:)` and `listingChanged`.
 - Reports "all read", which the controller turns into `filterChanged(.keptWhereShown)`.
 - About 13 references in. Small, low risk.
 
-3.3 **`DatesTakenReads`** (4164–4350).
+3.3 **`DatesTakenReads`** (done: `Content/DatesTakenReads.swift`).
 - Moves 11 properties (`datesTaken*`, `movieDates*`, `readAgainInZone`).
 - Needs the time zone, `listKey`, `factsStamp` and `listingReads`.
 - Reports rows to draw again, a regroup or reorder, and `onNeedsReadingAgain`.
 - About 16 references in. Small, low risk.
 
-3.4 **`ViewportReads`, one generic type for details and tags** (3897–4138, 4352–4486).
+3.4 **`ViewportReads`, one generic type for details and tags** (done as `ViewportFlights`: the reads under way, and the group-by-folder loop, once; the caches stay with the controller, as `details` counts versions on `didSet`).
 - Moves about 14 properties and removes the copied pairs `cancelAllViewport{Metadata,Tags}`, `cancelDisjointViewport{…}` (3927–3985) and the group-by-folder loop written twice (4005, 4100).
 - `show` touches these caches 7 times directly; after 3.0 it goes through `listingChanged`.
 - Medium.
 
-3.5 **`FilterDateReads`** (1519–1866).
-- Moves 14 properties.
-- 79 references in, the most churned area (+451 lines since 2026-12-07); it depends on 3.0.
-- `folderWasUnwatched` (1740), filed under it by mistake, goes back to the listing.
-- Medium.
+3.5 **`FilterDateReads`** (done as `FilterDates`, `Content/FilterDates.swift`).
+- It holds the read under way, the dates kept for a field, folder and zone, the dates found complete and the Date menu's tree, and answers an item's date as far as it is known.
+- When to read, and whether a read still answers for what is shown, stay with the controller (`reconcileFilterDateDemand`), as they read the filters, the folder and search; so do the listing's generation and reads, which the rest of the listing uses, and `readingDates`, the filter's state as `readingRatings` is.
+- `folderWasUnwatched` is back with the listing.
 
-3.6 **`PaneFilterController`** (1363–1518, 1868–2266, 2730–2775).
-- Owns `paneFilters`, `barOpenedByTyping`, the notice suppression, tag-name demand, `chosenTitles`, `beforeBarFilters` and `keptDayFinder`, and holds 3.2 and 3.5.
-- `effectiveBarFilters` (2730–2745) uses only `PaneFilters` and moves to BrowseyFoundation beside it (`Formatting/PaneFilters.swift`), with unit tests.
-- `filterFacts` (2083–2103) becomes pure once `resolvedDateMs`, `ratingValues` and `tagNamesChangedHere` are passed in.
-- About 150 references in, 285 test references in 16 files.
-- Large, medium risk: the filter is where people feel a mistake at once.
+3.6 **`PaneFilterController`: done in parts, not as one controller.**
+- `PaneFilters.narrowingNow` (Foundation, with unit tests) is `effectiveBarFilters`' rule: the tags, ratings and dates chosen narrow only once read.
+- `PaneFilterState` holds the bar as the tab keeps it: its filters, whether only a typed name opened it, and the notice held back while several changes are made as one.
+- `FilterFacts.of` is `filterFacts` made pure, the tags changed here, the item's date and its rating given.
+- Kept in the controller, as a whole `PaneFilterController` would only move the tangle: refiltering (`filterChanged`), which orders, groups and selects; the tag-name demand, which asks the listing to be read again; the chosen titles and the day finder, each a few lines.
 
-3.7 **The status line's text as a pure function** (4511–4575).
-Only working out `PathBarRowView.StatusLine` becomes pure.
-`updateStatus()` keeps the rest:
-- watching and unwatching the available space;
-- setting `shell.pathBarRow` and `pendingStatusUpdate`;
-- calling `onDetailsChanged` (4570).
+3.7 **The status line's text as a pure function (done: `PathBarRowView.StatusLine.of`, with unit tests).**
+`updateStatus()` keeps the room left on the disk, setting the path bar and the Info panel's notice.
 
-That call is the only one in the app; it is how the Info panel hears of details, sizes, listing and selection changes (`InfoController.swift:138`), through the 21 sites that call `updateStatus()`.
-The selection's part of the status now goes through `cachedOrComputeSelectionStatus()` (`main`, `977a1f2c`), so the pure function takes the selection's status as an input and the cache stays where it is.
-Small.
+3.8 **`ContentPaneEvents` in place of 41 closures: done in part.**
+- `onDetailsChanged` and `onTagsChanged`, single slots a second listener would have taken, are `PaneListeners`: one action an owner (`listenToDetails`, `listenToTagChanges`).
+- The eight view settings' closures in `wireContent` share one `keepViewSetting`: the folder's view's where it keeps the setting, else the pane's own, the tab told but for a size the folder's view kept.
+- Not done, by choice: the other closures as one protocol. Each is a callback of its own with its own wiring; a protocol would rename them, take out no copy and fix nothing, and touch every test that sets one.
 
-3.8 **`ContentPaneEvents` in place of 41 closures.**
-- A `weak var events: ContentPaneEvents?` that `BrowserPane` implements, grouped as open, selection, order, filter, rename, read again and viewer.
-- One `viewSettingChanged(ViewSettingChange)` replaces the 11 closures for column widths, sizes, looks, captions, filmstrip and background.
-  In `wireContent` 8 of them repeat the same `folderViewKeeps ? changeShownFolderView : changeOwnSettings` then `group?.tabChanged`, which is `BrowserPane`'s logic.
-- Providers (context menu, shortcuts, tag key labels, the header menu, `makeViewerPane`) go into a services struct beside `loaders`.
-- `onDetailsChanged` and `onTagsChanged` become a list of observers.
-  They are single slots today, set by `InfoController.swift:138/142`, so a second listener would replace the first.
-- `wireContent` (now at `MainWindowController.swift:1615`, with its 11 `folderViewKeeps` closures at 1747–1927) loses about 150 lines.
-  `main` (`08ac5d73`) already made the pane side a table: the shared settings and their rollback on arrival are keyed on `FolderViewSetting` in `BrowserPane+FolderView.swift`, so `viewSettingChanged` can hand that table the setting directly.
-- Large, medium risk: every callback's timing must stay the same.
-
-3.9 **Search as a listing source** (3233–3473, `KeptFolder` 518–531).
-It swaps about 10 core properties at once.
-Last, and only if 3.0–3.8 left it still tangled.
+3.9 **Search as a listing source: not done.**
+With the reads, the filter's dates and the listing's changes apart (3.0–3.5), the swap of listings for search results no longer tangles them; the plan kept it for if it still did.
 
 **Tests that move with each step:**
 - 3.4: details and tags, 167 references in 24 files.

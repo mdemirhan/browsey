@@ -237,11 +237,12 @@ struct WindowFolderSizesTests {
     @Test func eachPaneIsToldOfRepaintsWhenASecondPaneComesAndGoes() {
         let first = ContentPaneController(mode: .details, folderSizes: sizes, loaders: .placeholder)
         var firstHeard = 0
-        first.onDetailsChanged = { firstHeard += 1 }
+        let listener = NSObject()
+        first.listenToDetails(as: listener) { firstHeard += 1 }
         var second: ContentPaneController? = ContentPaneController(
             mode: .details, folderSizes: sizes, loaders: .placeholder)
         var secondHeard = 0
-        second?.onDetailsChanged = { secondHeard += 1 }
+        second?.listenToDetails(as: listener) { secondHeard += 1 }
         sizes.calculate("/a")
         #expect(firstHeard == 1 && secondHeard == 1)
         second = nil

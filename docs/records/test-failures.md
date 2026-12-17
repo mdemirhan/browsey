@@ -106,3 +106,7 @@ Read one when a failure looks like it; debugging.md has the line to look at firs
   In a full run (2026-12-17), `eachPaneHasTheTreeStartWhereItHadIt` saw the tree rooted at Alpha while the bar under it still named the folder before (`PaneTreeTopTests`); alone it passed five times.
   The root is set before the tree is drawn when the drawing is left to the read that fills it (`SidebarModel.initializeTree(_:draws: false)`), and the bar's title comes with the drawing; the test waited for the root and read the title at once.
   It now waits for both.
+- **A full run with builds beside it.**
+  On 2026-12-17 a full run of Phase 6's branch failed eight `LocalWriteActionsTests` ("Timed out waiting for the operation to end") and three `WebPageFindTests`, all near 145 s, while four builds from scratch ran in another worktree; its test and format steps took twice their time.
+  Both suites start first in the AppKit bundle and wait on the main thread, for a write's end and for WebKit's page; a `waitUntil` that counts only its own turns gave up, so the main thread was held about two minutes.
+  Alone, the two suites passed three times in under a second each, at the same commit. Nothing else builds beside a full run.

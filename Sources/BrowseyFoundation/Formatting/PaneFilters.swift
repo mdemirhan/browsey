@@ -449,6 +449,18 @@ public struct PaneFilters: Codable, Equatable, Sendable {
 
     public func chosenIDs(_ group: FilterGroup) -> [String] { chosen[group] ?? [] }
 
+    /// The filters as they narrow now: the tags, the ratings or the dates chosen narrow only once read, so an item isn't
+    /// hidden for a value not read yet. `waitsFor` is asked only of a group that has a choice, in that order, as finding
+    /// out may walk the whole folder.
+    public func narrowingNow(waitsFor: (FilterGroup) -> Bool) -> PaneFilters {
+        var filters = self
+        guard filters.isFiltering else { return filters }
+        if !filters.chosenIDs(.tags).isEmpty, waitsFor(.tags) { filters.chosen[.tags] = nil }
+        if filters.choosesRatings, waitsFor(.rating) { filters.chosen[.rating] = nil }
+        if filters.choosesDates, waitsFor(.date) { filters.chosen[.date] = nil }
+        return filters
+    }
+
     public func isChosen(_ id: String, in group: FilterGroup) -> Bool { chosenIDs(group).contains(id) }
 
     /// Whether `id` can be chosen in `group` now: at most `savedLimit` values a menu, as many as are read back.
