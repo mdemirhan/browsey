@@ -58,7 +58,7 @@ import Testing
     }
 
     // A file whose first 8 KB read as UTF-8 and whose byte past them doesn't is read whole as Windows Latin 1, as one
-    // with that byte at its start is (the owner, 2026-12-07), and is written back as it was.
+    // with that byte at its start is, and is written back as it was.
     @Test func aByteUTF8CantReadPastTheStartReadsTheFileAsWindowsLatin1() throws {
         let data = Data(repeating: 0x61, count: TextDecoding.sniffLength * 2) + Data([0x63, 0x61, 0x66, 0xE9, 0x0A])
         let (text, format) = try #require(TextDecoding.decode(data))

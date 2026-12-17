@@ -10,10 +10,10 @@ import Testing
     }
 
     // The default is the bar before Show in Toolbar, with the faces, Sync Pictures, the focus point and the pointer
-    // tools: the picture's four tools, the focus point, Use Saved Edits and Auto-Adjust (the owner, 2026-12-06, so
-    // they are found), the Zoom tool, Select Area and Live Text (the owner, 2026-12-06, so the three read as one
+    // tools: the picture's four tools, the focus point, Use Saved Edits and Auto-Adjust (so
+    // they are found), the Zoom tool, Select Area and Live Text (so the three read as one
     // group), Compare, Sync Pictures, the filmstrip, the faces and the zoom. Scores and Zoom to Focus Point are Show in
-    // Toolbar's to add (the owner, 2026-12-05), and so is the turn, which R and ⇧R do (the owner, 2026-12-06).
+    // Toolbar's to add, and so is the turn, which R and ⇧R do.
     @Test func theDefaultIsTheBarAsItWasWithTheFaces() {
         #expect(
             ViewerToolbarItem.defaults == [
@@ -107,7 +107,7 @@ import Testing
         #expect(TextViewerSettings.sanitize(try node("{}")).toolbarItems == nil)
     }
 
-    // A button a later version took away (Copy Text in Picture, 2026-12-06: Select All then Copy does what it did) is
+    // A button a later version took away (Copy Text in Picture: Select All then Copy does the same) is
     // left out of what was kept; what is left being the default's ticks, nothing is kept, so the bar follows the
     // default again as later versions add to it, as it does once a tick brings it back to the default's.
     @Test func aButtonTakenAwayIsLeftOutOfTheTicksKept() throws {

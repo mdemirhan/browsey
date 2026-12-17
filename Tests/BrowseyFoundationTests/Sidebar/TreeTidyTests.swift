@@ -243,8 +243,7 @@ struct TreeTidyTests {
         #expect(rows[0].first == .more(count: 998, first: 0))
         #expect(rows[0].last == .more(count: 999, first: 2_001))
         #expect(rows[0].count == 2 + (998...2_000).count)
-        // Ten of them take 0.03 s; holding each subfolder against every folder shown took 1.1 s with paths compared
-        // as bytes, and longer with them compared as characters.
+        // Ten of them take 0.03 s; holding each subfolder against every folder shown is far slower.
         #expect(seconds < 0.3)
     }
 

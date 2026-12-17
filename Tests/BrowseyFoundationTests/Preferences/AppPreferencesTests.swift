@@ -114,7 +114,7 @@ struct AppPreferencesTests {
         #expect(defaults.newWindowsFolder == nil)
         #expect(defaults.markClipboardItems)
         #expect(defaults.autoCalculateFolderSizes)
-        // Folder sizes are measured by themselves while the Info panel is open, as before Always.
+        // Folder sizes are measured by themselves while the Info panel is open.
         #expect(defaults.autoFolderSizeMode == .infoPanel)
         #expect(!defaults.propertiesOpen)
         #expect(defaults.folderTreeOpen)

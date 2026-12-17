@@ -23,7 +23,7 @@ struct SeveralStateTests {
     }
 
     // The page is the lead's: pages are eleven items each from the first, the last filled from the end, as full as
-    // the others, never a page of two (the owner, 2026-12-05).
+    // the others, never a page of two.
     @Test func thePageIsTheLeads() {
         let all = items(25)
         let middle = try! #require(SeveralState(selected: all, lead: "/f/15.jpg"))

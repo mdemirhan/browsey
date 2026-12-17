@@ -249,7 +249,7 @@ import Testing
     }
 
     // Return and a closer by a minified file's line of megabytes read nothing of it: a key costs about what it does
-    // anywhere, where lexing the line for the block it might open took over a second at each.
+    // anywhere; lexing the line for the block it might open would cost over a second at each.
     @Test func returnAndACloserByALineOfMegabytesCostLittle() throws {
         let line = String(repeating: "var a=1;/* x */", count: 150_000)
         let rules = TextEditRules(language: try #require(TextLanguage.with(id: "javascript")), indentation: nil)

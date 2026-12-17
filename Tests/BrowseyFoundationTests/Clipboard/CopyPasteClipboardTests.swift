@@ -189,7 +189,7 @@ struct CopyPasteClipboardTests {
     }
 
     @Test func leavesItemsWhereAMergeLeftThemWithTheFoldersHoldingThem() {
-        // Put on as it was before the clipboard kept folders and the items in them apart: how a moved folder's
+        // Put on directly, with folders and the items in them together, which `set` keeps apart: how a moved folder's
         // items are followed doesn't depend on that.
         let copied = CopyPasteClipboard.ready(
             picks: ["/src/F/a", "/src/F/b", "/src/F/sub", "/src/F/sub/c/d", "/src/F/other/e", "/src/G"].map {
@@ -239,7 +239,7 @@ struct CopyPasteClipboardTests {
     }
 
     /// A cut item renamed or moved in the app is followed and stays cut; one put in the Trash or deleted comes off
-    /// alone; the others stay as they were. (A cut used to be cancelled whole by any of these.)
+    /// alone; the others stay as they were. (None of these cancels the cut whole.)
     @Test func followsEachCutItemOnItsOwnAndKeepsTheRestCut() {
         let cut = ClipboardRules.set(
             .cut, ["/Users/demo/report.pdf", "/Users/demo/Folder/inner.txt", "/Users/demo/other.txt"],

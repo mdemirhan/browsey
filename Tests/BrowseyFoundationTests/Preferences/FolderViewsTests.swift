@@ -198,7 +198,7 @@ struct FolderViewsTests {
     }
 
     // The Viewer always closes to one of the other views, kept with the view: never the Viewer, never with another
-    // view; where none is given, Icons, as a new window starts (the owner, 2026-12-06). Written only with the Viewer,
+    // view; where none is given, Icons, as a new window starts. Written only with the Viewer,
     // and read back as written.
     @Test func theViewTheViewerClosesToIsKeptWithTheView() throws {
         var keeps = FolderViewKeeps(view: .viewer)

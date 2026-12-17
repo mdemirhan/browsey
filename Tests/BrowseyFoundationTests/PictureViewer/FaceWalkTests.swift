@@ -3,7 +3,7 @@ import Testing
 
 @testable import BrowseyFoundation
 
-/// Which face ⇧Z takes in each picture walked (the owner, 2026-12-05): its own face at the walk's step, round its own
+/// Which face ⇧Z takes in each picture walked: its own face at the walk's step, round its own
 /// faces, whatever face the guide is on; none for a picture with none, which goes to the guide's spot.
 struct FaceWalkTests {
     private func face(_ x: CGFloat, _ y: CGFloat, _ width: CGFloat = 0.1) -> PictureFace {

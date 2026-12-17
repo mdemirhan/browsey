@@ -42,7 +42,7 @@ import Testing
     }
 
     // The focus point and the scores are off at first, kept with the other tools, and read back off from settings
-    // an earlier version saved without them; A, ⇧A and Q are the viewer's own (the owner, 2026-12-05).
+    // an earlier version saved without them; A, ⇧A and Q are the viewer's own.
     @Test func theFocusPointAndTheScoresAreOffAtFirstAndKept() throws {
         let shown = PictureToolsShown()
         #expect(!shown.focusPoint && !shown.scores && !shown[.focusPoint] && !shown[.scores])
@@ -75,7 +75,7 @@ import Testing
     }
 
     // No pointer tool at first, so a Mac that never turns Live Text on never analyzes a picture; one at a time, each
-    // turning the one before off (the owner, 2026-12-06); kept with the other tools, but on a line of its own in Tab
+    // turning the one before off; kept with the other tools, but on a line of its own in Tab
     // View Options and Folder View Options, not in the Picture Tools pull-down. T is Live Text's, M Select Area's, and
     // the Zoom tool has no key.
     @Test func pointerToolIsOneAtATimeAndKept() throws {
@@ -130,7 +130,7 @@ import Testing
         #expect(ShortcutCommands.definition(.viewerZoomTool).defaults.isEmpty)
     }
 
-    // Copy Text in Picture is gone (the owner, 2026-12-06: Select All then Copy does what it did): no command, and a
+    // Copy Text in Picture is gone (Select All then Copy does what it did): no command, and a
     // key given to it in Settings → Shortcuts is let go as the settings are read, the keys of the others kept.
     @Test func copyTextInPictureIsGoneAndItsKeyLetGo() {
         #expect(ShortcutCommandID(rawValue: "viewerCopyPictureText") == nil)

@@ -532,8 +532,8 @@ struct CommandAvailabilityTests {
         #expect(!Self.run(.openHelp, overDialog))
     }
 
-    // ⌘A in a big folder once took seconds here: every command looked up every selected item by walking the whole
-    // listing. The bound is far above the few milliseconds it takes now.
+    // ⌘A in a big folder must not freeze: a command looking up each selected item by walking the whole listing would.
+    // The bound is far above the few milliseconds it takes.
     @Test func buildsTheMenuStateForABigFolderWithEverythingSelectedWithoutAFreeze() {
         let entries = (0..<20_000).map { index in
             index % 10 == 0

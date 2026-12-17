@@ -5,7 +5,7 @@ import Testing
 @testable import BrowseyFoundation
 
 @Suite struct RawFilesTests {
-    // At first: the embedded JPEG then the RAW, nothing applied (the owner, 2026-12-06: both switches off).
+    // At first: the embedded JPEG then the RAW, nothing applied (both switches off).
     @Test func atFirstTheRawShowsAfterItsJPEGWithNothingApplied() {
         let options = RawFilesOptions()
         #expect(options.show == .embeddedThenRaw && !options.savedEdits && !options.autoAdjust)

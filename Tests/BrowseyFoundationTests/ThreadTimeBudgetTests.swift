@@ -4,7 +4,7 @@ import Testing
 @testable import BrowseyFoundation
 
 /// A pattern's time limit counts the work the thread does, so a busy Mac doesn't make a quick pattern look slow: the
-/// Rename sheet once left every name as it was, saying the pattern took too long, when its thread merely waited.
+/// Rename sheet must not leave every name as it was, saying the pattern took too long, when its thread merely waited.
 struct ThreadTimeBudgetTests {
     @Test func waitingDoesNotSpendIt() {
         let budget = ThreadTimeBudget(.milliseconds(20))

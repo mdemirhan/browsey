@@ -50,7 +50,7 @@ struct SeveralLayoutTests {
         #expect(SeveralLayout.places(aspects: [tall, tall], in: CGSize(width: 900, height: 900)).rows == [2])
     }
 
-    // The owner's four (a portrait, a landscape and two portraits): rows of two and two, the landscape at the top right,
+    // Four (a portrait, a landscape and two portraits): rows of two and two, the landscape at the top right,
     // covering half the room, where rows all as tall as one another put the portrait alone on top and covered 39%.
     @Test func fourMixedAreTwoAndTwo() {
         let (places, rows) = laid([tall, wide, tall, tall])
@@ -59,7 +59,7 @@ struct SeveralLayoutTests {
         #expect(covered(places) > 0.49)
     }
 
-    // The owner's five: two and three, each picture as wide as its shape, covering 72% of the room (61% before).
+    // Five: two and three, each picture as wide as its shape, covering 72% of the room.
     @Test func fiveMixedCoverMore() {
         let (places, rows) = laid([tall, wide, tall, tall, 1.52])
         #expect(rows == [2, 3])

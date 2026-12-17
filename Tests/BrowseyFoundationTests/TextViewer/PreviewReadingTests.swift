@@ -48,7 +48,7 @@ struct DelimitedTextTests {
     }
 
     // Only the start of a text tells its separator: a file of one long line, or whose quote is never closed, isn't
-    // looked through whole first. Telling the separator of 21 MB on one line took 3 s.
+    // looked through whole first.
     @Test func theSeparatorIsToldFromTheStartOfALongLine() {
         let line = String(repeating: "ab;", count: 7_000_000)
         let unclosed = "\"open;" + line
