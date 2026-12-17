@@ -31,249 +31,254 @@ struct PaneSettingsOnArrival {
     }
 }
 
+/// Type-erased `Equatable` value for `SharedSettingChanges`'s descriptor table.
+private struct EquatableValue: Equatable, Sendable {
+    let raw: any Equatable & Sendable
+    private let isEqual: @Sendable (any Equatable & Sendable) -> Bool
+
+    init<T: Equatable & Sendable>(_ value: T) {
+        raw = value
+        isEqual = { ($0 as? T) == value }
+    }
+
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.isEqual(rhs.raw)
+    }
+}
+
 /// The columns and sizes every folder without its own shares (the app's), as one pane changed them in the folder it
 /// shows: each as it was before the pane's first change of it there, and as the pane last left it. Only these go back
 /// once the folder keeps the setting, and only where they are still as the pane left them, so a column shown or a size
 /// set from another tab or window meanwhile stays. One changed elsewhere is forgotten as the pane hears of it
 /// (`forgetWhatChangedElsewhere`), so it stays as well when it was set back to what the pane had left.
 struct SharedSettingChanges: Equatable {
-    struct Change<Value: Equatable>: Equatable {
-        var before: Value
-        var after: Value
+    private enum SlotID: Hashable, Sendable {
+        case setting(FolderViewSetting)
+        case column(OptionalDetailColumnKey)
+        case columnOrder
+        case columnWidth(DetailColumnKey)
     }
 
-    var columns: [OptionalDetailColumnKey: Change<Bool>] = [:]
-    var columnOrder: Change<[OptionalDetailColumnKey]>?
-    var columnWidths: [DetailColumnKey: Change<Int>] = [:]
-    var iconSize: Change<Int>?
-    var compactListWidth: Change<Int>?
-    /// Each preview view's size, captions and background, and sidecars.
-    var previewSizes: [PreviewsLayout: Change<Int>] = [:]
-    /// The captions and the background of each preview view's look apart, as they are kept apart.
-    var previewCaptions: [PreviewsLayout: Change<PreviewCaptions>] = [:]
-    var previewBackgrounds: [PreviewsLayout: Change<PictureBackground>] = [:]
-    var previewSidecars: [PreviewsLayout: Change<SidecarMode>] = [:]
-    /// The Viewer's own captions, filmstrip, background and sidecar choice.
-    var viewerCaptions: Change<PreviewCaptions>?
-    var viewerFilmstrip: Change<FilmstripLook>?
-    var viewerBackground: Change<PictureBackground>?
-    var viewerSidecars: Change<SidecarMode>?
-    /// Read or Edit, the picture tools and the RAW options, the app's as chosen last.
-    var viewerEditing: Change<Bool>?
-    var pictureTools: Change<PictureToolsShown>?
-    var pointerTool: Change<PointerTool>?
-    var rawFiles: Change<RawFilesOptions>?
+    private struct Slot: Sendable {
+        let id: SlotID
+        let readApp: @Sendable (AppPreferences) -> EquatableValue
+        let writeApp: @Sendable (inout AppPreferences, EquatableValue) -> Void
+        let restorePane: @Sendable (inout PaneViewSizes, PaneViewSizes) -> Void
 
-    /// The value before the first change stays; one changed back to it is no change.
-    private static func noted<Value: Equatable>(_ change: Change<Value>?, _ before: Value, _ after: Value)
-        -> Change<Value>?
-    {
-        guard before != after else { return change }
-        let first = change?.before ?? before
-        return first == after ? nil : Change(before: first, after: after)
+        static func make<Value: Equatable & Sendable>(
+            _ id: SlotID, readApp: @escaping @Sendable (AppPreferences) -> Value,
+            writeApp: @escaping @Sendable (inout AppPreferences, Value) -> Void,
+            restorePane: @escaping @Sendable (inout PaneViewSizes, PaneViewSizes) -> Void
+        ) -> Slot {
+            Slot(
+                id: id, readApp: { EquatableValue(readApp($0)) },
+                writeApp: { prefs, boxed in if let value = boxed.raw as? Value { writeApp(&prefs, value) } },
+                restorePane: restorePane)
+        }
     }
+
+    private struct Change: Equatable {
+        var before: EquatableValue
+        var after: EquatableValue
+    }
+
+    /// Every shared preference slot owned by `setting`, switched exhaustively on `FolderViewSetting` so a new setting
+    /// cannot be added without wiring its shared-change tracking and arrival rollback here.
+    private static func slots(for setting: FolderViewSetting) -> [Slot] {
+        switch setting {
+        case .view, .groupBy, .sort, .foldersFirst:
+            return []
+        case .columns:
+            var list = OptionalDetailColumnKey.allCases.map { key in
+                Slot.make(
+                    .column(key), readApp: { $0.detailColumns[key] }, writeApp: { $0.detailColumns[key] = $1 },
+                    restorePane: { $0.detailColumns[key] = $1.detailColumns[key] })
+            }
+            list.append(
+                Slot.make(
+                    .columnOrder, readApp: { $0.detailColumnOrder }, writeApp: { $0.detailColumnOrder = $1 },
+                    restorePane: { $0.detailColumnOrder = $1.detailColumnOrder }))
+            list += DetailColumnKey.allCases.map { key in
+                Slot.make(
+                    .columnWidth(key), readApp: { $0.detailColumnWidths[key] },
+                    writeApp: { $0.detailColumnWidths[key] = $1 },
+                    restorePane: { $0.detailColumnWidths[key] = $1.detailColumnWidths[key] })
+            }
+            return list
+        case .icons:
+            return [
+                Slot.make(
+                    .setting(setting), readApp: { $0.iconSize }, writeApp: { $0.iconSize = $1 },
+                    restorePane: { $0.iconSize = $1.iconSize })
+            ]
+        case .compactList:
+            return [
+                Slot.make(
+                    .setting(setting), readApp: { $0.compactListWidth }, writeApp: { $0.compactListWidth = $1 },
+                    restorePane: { $0.compactListWidth = $1.compactListWidth })
+            ]
+        case .previewGridSize, .previewRowsSize:
+            let layout: PreviewsLayout = setting == .previewGridSize ? .grid : .rows
+            return [
+                Slot.make(
+                    .setting(setting), readApp: { $0.previewPointSizes[layout] },
+                    writeApp: { $0.previewPointSizes[layout] = $1 },
+                    restorePane: { $0.previewSizes[layout] = $1.previewSizes[layout] })
+            ]
+        case .previewGridCaptions, .previewRowsCaptions:
+            let layout: PreviewsLayout = setting == .previewGridCaptions ? .grid : .rows
+            return [
+                Slot.make(
+                    .setting(setting), readApp: { PreviewCaptions($0.previewLooks[layout]) },
+                    writeApp: {
+                        $0.previewLooks[layout].caption = $1.caption
+                        $0.previewLooks[layout].captionPlace = $1.place
+                    },
+                    restorePane: {
+                        $0.previewLooks[layout].caption = $1.previewLooks[layout].caption
+                        $0.previewLooks[layout].captionPlace = $1.previewLooks[layout].captionPlace
+                    })
+            ]
+        case .previewGridBackground, .previewRowsBackground:
+            let layout: PreviewsLayout = setting == .previewGridBackground ? .grid : .rows
+            return [
+                Slot.make(
+                    .setting(setting), readApp: { $0.previewLooks[layout].background },
+                    writeApp: { $0.previewLooks[layout].background = $1 },
+                    restorePane: { $0.previewLooks[layout].background = $1.previewLooks[layout].background })
+            ]
+        case .previewGridSidecars, .previewRowsSidecars:
+            let layout: PreviewsLayout = setting == .previewGridSidecars ? .grid : .rows
+            return [
+                Slot.make(
+                    .setting(setting), readApp: { $0.previewSidecars[layout] },
+                    writeApp: { $0.previewSidecars[layout] = $1 },
+                    restorePane: { $0.previewSidecars[layout] = $1.previewSidecars[layout] })
+            ]
+        case .viewerCaptions:
+            return [
+                Slot.make(
+                    .setting(setting), readApp: { $0.viewerCaptions }, writeApp: { $0.viewerCaptions = $1 },
+                    restorePane: { $0.viewerCaptions = $1.viewerCaptions })
+            ]
+        case .viewerFilmstrip:
+            return [
+                Slot.make(
+                    .setting(setting), readApp: { $0.viewerFilmstrip }, writeApp: { $0.viewerFilmstrip = $1 },
+                    restorePane: { $0.viewerFilmstrip = $1.viewerFilmstrip })
+            ]
+        case .viewerBackground:
+            return [
+                Slot.make(
+                    .setting(setting), readApp: { $0.viewerBackground }, writeApp: { $0.viewerBackground = $1 },
+                    restorePane: { $0.viewerBackground = $1.viewerBackground })
+            ]
+        case .viewerSidecars:
+            return [
+                Slot.make(
+                    .setting(setting), readApp: { $0.viewerSidecars }, writeApp: { $0.viewerSidecars = $1 },
+                    restorePane: { $0.viewerSidecars = $1.viewerSidecars })
+            ]
+        case .viewerEditing:
+            return [
+                Slot.make(
+                    .setting(setting), readApp: { $0.textViewerSettings.opensForEditing },
+                    writeApp: { $0.textViewerSettings.opensForEditing = $1 },
+                    restorePane: { $0.viewerEditing = $1.viewerEditing })
+            ]
+        case .pictureTools:
+            // The tools apart from the pointer tool, each with a line of its own.
+            return [
+                Slot.make(
+                    .setting(setting), readApp: { $0.textViewerSettings.pictureTools.with(pointer: .none) },
+                    writeApp: {
+                        $0.textViewerSettings.pictureTools = $1.with(
+                            pointer: $0.textViewerSettings.pictureTools.pointer)
+                    },
+                    restorePane: { $0.pictureTools = $1.pictureTools.with(pointer: $0.pictureTools.pointer) })
+            ]
+        case .pointerTool:
+            return [
+                Slot.make(
+                    .setting(setting), readApp: { $0.textViewerSettings.pictureTools.pointer },
+                    writeApp: { $0.textViewerSettings.pictureTools.pointer = $1 },
+                    restorePane: { $0.pictureTools.pointer = $1.pictureTools.pointer })
+            ]
+        case .rawFiles:
+            return [
+                Slot.make(
+                    .setting(setting), readApp: { $0.textViewerSettings.rawFiles },
+                    writeApp: { $0.textViewerSettings.rawFiles = $1 },
+                    restorePane: { $0.rawFiles = $1.rawFiles })
+            ]
+        }
+    }
+
+    private static let slotsBySetting: [FolderViewSetting: [Slot]] = Dictionary(
+        uniqueKeysWithValues: FolderViewSetting.allCases.map { ($0, slots(for: $0)) })
+    private static let allSlots: [Slot] = FolderViewSetting.allCases.flatMap { slotsBySetting[$0] ?? [] }
+    private static let slotByID: [SlotID: Slot] = Dictionary(uniqueKeysWithValues: allSlots.map { ($0.id, $0) })
+
+    private var tracked: [SlotID: Change] = [:]
+
+    var isEmpty: Bool { tracked.isEmpty }
 
     /// The pane changed the app's settings from `before` to `after`.
     mutating func note(from before: AppPreferences, to after: AppPreferences) {
-        for key in OptionalDetailColumnKey.allCases {
-            columns[key] = Self.noted(columns[key], before.detailColumns[key], after.detailColumns[key])
+        for slot in Self.allSlots {
+            let old = slot.readApp(before)
+            let new = slot.readApp(after)
+            guard old != new else { continue }
+            let first = tracked[slot.id]?.before ?? old
+            tracked[slot.id] = first == new ? nil : Change(before: first, after: new)
         }
-        columnOrder = Self.noted(columnOrder, before.detailColumnOrder, after.detailColumnOrder)
-        for key in DetailColumnKey.allCases {
-            columnWidths[key] = Self.noted(
-                columnWidths[key], before.detailColumnWidths[key], after.detailColumnWidths[key])
-        }
-        iconSize = Self.noted(iconSize, before.iconSize, after.iconSize)
-        compactListWidth = Self.noted(compactListWidth, before.compactListWidth, after.compactListWidth)
-        for layout in PreviewsLayout.allCases {
-            previewSizes[layout] = Self.noted(
-                previewSizes[layout], before.previewPointSizes[layout], after.previewPointSizes[layout])
-            previewCaptions[layout] = Self.noted(
-                previewCaptions[layout], PreviewCaptions(before.previewLooks[layout]),
-                PreviewCaptions(after.previewLooks[layout]))
-            previewBackgrounds[layout] = Self.noted(
-                previewBackgrounds[layout], before.previewLooks[layout].background,
-                after.previewLooks[layout].background)
-            previewSidecars[layout] = Self.noted(
-                previewSidecars[layout], before.previewSidecars[layout], after.previewSidecars[layout])
-        }
-        viewerCaptions = Self.noted(viewerCaptions, before.viewerCaptions, after.viewerCaptions)
-        viewerFilmstrip = Self.noted(viewerFilmstrip, before.viewerFilmstrip, after.viewerFilmstrip)
-        viewerBackground = Self.noted(viewerBackground, before.viewerBackground, after.viewerBackground)
-        viewerSidecars = Self.noted(viewerSidecars, before.viewerSidecars, after.viewerSidecars)
-        viewerEditing = Self.noted(
-            viewerEditing, before.textViewerSettings.opensForEditing, after.textViewerSettings.opensForEditing)
-        // The tools apart from the pointer tool, each with a line of its own.
-        pictureTools = Self.noted(
-            pictureTools, before.textViewerSettings.pictureTools.with(pointer: .none),
-            after.textViewerSettings.pictureTools.with(pointer: .none))
-        pointerTool = Self.noted(
-            pointerTool, before.textViewerSettings.pictureTools.pointer, after.textViewerSettings.pictureTools.pointer)
-        rawFiles = Self.noted(rawFiles, before.textViewerSettings.rawFiles, after.textViewerSettings.rawFiles)
     }
 
-    /// `now` with the columns the pane changed as they were before, where they are still as it left them.
-    func columnsPutBack(in now: AppPreferences) -> AppPreferences {
+    /// `now` with `setting`'s shared preferences as they were before the pane changed them, where they are still as it
+    /// left them.
+    func putBack(_ setting: FolderViewSetting, in now: AppPreferences) -> AppPreferences {
         var next = now
-        for (key, change) in columns where now.detailColumns[key] == change.after {
-            next.detailColumns[key] = change.before
-        }
-        if let columnOrder, now.detailColumnOrder == columnOrder.after { next.detailColumnOrder = columnOrder.before }
-        for (key, change) in columnWidths where now.detailColumnWidths[key] == change.after {
-            next.detailColumnWidths[key] = change.before
+        for slot in Self.slotsBySetting[setting] ?? [] {
+            guard let change = tracked[slot.id], slot.readApp(now) == change.after else { continue }
+            slot.writeApp(&next, change.before)
         }
         return next
     }
+
+    /// Copies `setting`'s own values from `arrival` into `own`.
+    static func restorePane(_ setting: FolderViewSetting, from arrival: PaneViewSizes, into own: inout PaneViewSizes) {
+        for slot in slotsBySetting[setting] ?? [] {
+            slot.restorePane(&own, arrival)
+        }
+    }
+
+    /// `now` with the columns the pane changed as they were before, where they are still as it left them.
+    func columnsPutBack(in now: AppPreferences) -> AppPreferences { putBack(.columns, in: now) }
 
     /// `now` with the Icons view's or the Compact List's size as it was before the pane changed it, where it is still
     /// as the pane left it.
     func sizePutBack(_ size: ViewSizeKind, in now: AppPreferences) -> AppPreferences {
-        var next = now
         switch size {
-        case .icons:
-            if let iconSize, now.iconSize == iconSize.after { next.iconSize = iconSize.before }
-        case .compactList:
-            if let compactListWidth, now.compactListWidth == compactListWidth.after {
-                next.compactListWidth = compactListWidth.before
-            }
-        case .previewGrid, .previewRows:
-            guard let layout = size.previewsLayout else { break }
-            return previewPutBack(.size, of: layout, in: now)
+        case .icons: putBack(.icons, in: now)
+        case .compactList: putBack(.compactList, in: now)
+        case .previewGrid: putBack(.previewGridSize, in: now)
+        case .previewRows: putBack(.previewRowsSize, in: now)
         }
-        return next
-    }
-
-    /// `now` with `part` of `layout`'s options as it was before the pane changed it, where it is still as the pane
-    /// left it. The captions and the background are told apart in the look the pane changed.
-    func previewPutBack(_ part: PreviewViewKeeps.Part, of layout: PreviewsLayout, in now: AppPreferences)
-        -> AppPreferences
-    {
-        var next = now
-        switch part {
-        case .size:
-            if let change = previewSizes[layout], now.previewPointSizes[layout] == change.after {
-                next.previewPointSizes[layout] = change.before
-            }
-        case .captions:
-            if let change = previewCaptions[layout], PreviewCaptions(now.previewLooks[layout]) == change.after {
-                next.previewLooks[layout].caption = change.before.caption
-                next.previewLooks[layout].captionPlace = change.before.place
-            }
-        case .background:
-            if let change = previewBackgrounds[layout], now.previewLooks[layout].background == change.after {
-                next.previewLooks[layout].background = change.before
-            }
-        case .sidecars:
-            if let change = previewSidecars[layout], now.previewSidecars[layout] == change.after {
-                next.previewSidecars[layout] = change.before
-            }
-        }
-        return next
-    }
-
-    /// `now` with `part` of the Viewer's options as it was before the pane changed it, where it is still as the pane
-    /// left it.
-    func viewerPutBack(_ part: ViewerKeeps.Part, in now: AppPreferences) -> AppPreferences {
-        var next = now
-        switch part {
-        case .captions:
-            if let viewerCaptions, now.viewerCaptions == viewerCaptions.after {
-                next.viewerCaptions = viewerCaptions.before
-            }
-        case .filmstrip:
-            if let viewerFilmstrip, now.viewerFilmstrip == viewerFilmstrip.after {
-                next.viewerFilmstrip = viewerFilmstrip.before
-            }
-        case .background:
-            if let viewerBackground, now.viewerBackground == viewerBackground.after {
-                next.viewerBackground = viewerBackground.before
-            }
-        case .sidecars:
-            if let viewerSidecars, now.viewerSidecars == viewerSidecars.after {
-                next.viewerSidecars = viewerSidecars.before
-            }
-        case .editing:
-            if let viewerEditing, now.textViewerSettings.opensForEditing == viewerEditing.after {
-                next.textViewerSettings.opensForEditing = viewerEditing.before
-            }
-        case .pictureTools:
-            let tools = now.textViewerSettings.pictureTools
-            if let pictureTools, tools.with(pointer: .none) == pictureTools.after {
-                next.textViewerSettings.pictureTools = pictureTools.before.with(pointer: tools.pointer)
-            }
-        case .pointerTool:
-            if let pointerTool, now.textViewerSettings.pictureTools.pointer == pointerTool.after {
-                next.textViewerSettings.pictureTools.pointer = pointerTool.before
-            }
-        case .rawFiles:
-            if let rawFiles, now.textViewerSettings.rawFiles == rawFiles.after {
-                next.textViewerSettings.rawFiles = rawFiles.before
-            }
-        }
-        return next
     }
 
     /// What isn't as the pane left it any more was changed elsewhere since, and is no longer the pane's to put back:
     /// not even once it is set as the pane had left it again (a column hidden in another tab, then shown there).
     mutating func forgetWhatChangedElsewhere(now: AppPreferences) {
-        columns = columns.filter { now.detailColumns[$0.key] == $0.value.after }
-        if let columnOrder, now.detailColumnOrder != columnOrder.after { self.columnOrder = nil }
-        columnWidths = columnWidths.filter { now.detailColumnWidths[$0.key] == $0.value.after }
-        if let iconSize, now.iconSize != iconSize.after { self.iconSize = nil }
-        if let compactListWidth, now.compactListWidth != compactListWidth.after { self.compactListWidth = nil }
-        previewSizes = previewSizes.filter { now.previewPointSizes[$0.key] == $0.value.after }
-        previewCaptions = previewCaptions.filter { PreviewCaptions(now.previewLooks[$0.key]) == $0.value.after }
-        previewBackgrounds = previewBackgrounds.filter { now.previewLooks[$0.key].background == $0.value.after }
-        previewSidecars = previewSidecars.filter { now.previewSidecars[$0.key] == $0.value.after }
-        if let viewerCaptions, now.viewerCaptions != viewerCaptions.after { self.viewerCaptions = nil }
-        if let viewerFilmstrip, now.viewerFilmstrip != viewerFilmstrip.after { self.viewerFilmstrip = nil }
-        if let viewerBackground, now.viewerBackground != viewerBackground.after { self.viewerBackground = nil }
-        if let viewerSidecars, now.viewerSidecars != viewerSidecars.after { self.viewerSidecars = nil }
-        if let viewerEditing, now.textViewerSettings.opensForEditing != viewerEditing.after {
-            self.viewerEditing = nil
-        }
-        if let pictureTools, now.textViewerSettings.pictureTools.with(pointer: .none) != pictureTools.after {
-            self.pictureTools = nil
-        }
-        if let pointerTool, now.textViewerSettings.pictureTools.pointer != pointerTool.after { self.pointerTool = nil }
-        if let rawFiles, now.textViewerSettings.rawFiles != rawFiles.after { self.rawFiles = nil }
-    }
-
-    mutating func forgetColumns() {
-        columns = [:]
-        columnOrder = nil
-        columnWidths = [:]
-    }
-
-    mutating func forgetSize(_ size: ViewSizeKind) {
-        switch size {
-        case .icons: iconSize = nil
-        case .compactList: compactListWidth = nil
-        case .previewGrid, .previewRows:
-            if let layout = size.previewsLayout { forget(.size, of: layout) }
+        tracked = tracked.filter { id, change in
+            guard let slot = Self.slotByID[id] else { return false }
+            return slot.readApp(now) == change.after
         }
     }
 
-    /// `part` of `layout`'s options is no longer the pane's to put back.
-    mutating func forget(_ part: PreviewViewKeeps.Part, of layout: PreviewsLayout) {
-        switch part {
-        case .size: previewSizes[layout] = nil
-        case .captions: previewCaptions[layout] = nil
-        case .background: previewBackgrounds[layout] = nil
-        case .sidecars: previewSidecars[layout] = nil
-        }
-    }
-
-    mutating func forget(_ part: ViewerKeeps.Part) {
-        switch part {
-        case .captions: viewerCaptions = nil
-        case .filmstrip: viewerFilmstrip = nil
-        case .background: viewerBackground = nil
-        case .sidecars: viewerSidecars = nil
-        case .editing: viewerEditing = nil
-        case .pictureTools: pictureTools = nil
-        case .pointerTool: pointerTool = nil
-        case .rawFiles: rawFiles = nil
+    /// `setting` is no longer the pane's to put back.
+    mutating func forget(_ setting: FolderViewSetting) {
+        for slot in Self.slotsBySetting[setting] ?? [] {
+            tracked[slot.id] = nil
         }
     }
 }
@@ -506,7 +511,7 @@ extension BrowserPane {
     /// The app's settings changed, here or in another pane, tab or window. What this pane noted of a column or a size
     /// that was changed elsewhere since is forgotten, so a later Remember or Save here leaves it as it was set there.
     func sharedSettingsChanged() {
-        guard let arrival = settingsOnArrival, !arrival.isChangingShared, arrival.shared != SharedSettingChanges(),
+        guard let arrival = settingsOnArrival, !arrival.isChangingShared, !arrival.shared.isEmpty,
             let tab
         else { return }
         settingsOnArrival?.shared.forgetWhatChangedElsewhere(now: tab.preferences)
@@ -540,116 +545,22 @@ extension BrowserPane {
             case .groupBy:
                 groupBy = arrival.groupBy
                 groupReversed = arrival.groupReversed
-            case .icons, .compactList:
-                guard let size = setting.size else { break }
-                if let sizes = arrival.viewSizes {
-                    setViewSize { own in
-                        if size == .icons {
-                            own.iconSize = sizes.iconSize
-                        } else {
-                            own.compactListWidth = sizes.compactListWidth
-                        }
-                    }
-                }
-                let now = tab.preferences
-                let back = arrival.shared.sizePutBack(size, in: now)
-                if back != now {
-                    tab.updatePreferences {
-                        if back.iconSize != now.iconSize { $0.iconSize = back.iconSize }
-                        if back.compactListWidth != now.compactListWidth {
-                            $0.compactListWidth = back.compactListWidth
-                        }
-                    }
-                }
-                settingsOnArrival?.shared.forgetSize(size)
-            case .previewGridSize, .previewGridCaptions, .previewGridBackground, .previewGridSidecars,
-                .previewRowsSize, .previewRowsCaptions, .previewRowsBackground, .previewRowsSidecars:
-                guard let preview = setting.previewPart else { break }
-                let (layout, part) = (preview.layout, preview.part)
-                if let sizes = arrival.viewSizes {
-                    setViewSize { own in
-                        switch part {
-                        case .size: own.previewSizes[layout] = sizes.previewSizes[layout]
-                        case .captions:
-                            own.previewLooks[layout].caption = sizes.previewLooks[layout].caption
-                            own.previewLooks[layout].captionPlace = sizes.previewLooks[layout].captionPlace
-                        case .background:
-                            own.previewLooks[layout].background = sizes.previewLooks[layout].background
-                        case .sidecars: own.previewSidecars[layout] = sizes.previewSidecars[layout]
-                        }
-                    }
-                }
-                let now = tab.preferences
-                let back = arrival.shared.previewPutBack(part, of: layout, in: now)
-                if back != now {
-                    tab.updatePreferences {
-                        if back.previewPointSizes != now.previewPointSizes {
-                            $0.previewPointSizes = back.previewPointSizes
-                        }
-                        if back.previewLooks != now.previewLooks { $0.previewLooks = back.previewLooks }
-                        if back.previewSidecars != now.previewSidecars { $0.previewSidecars = back.previewSidecars }
-                    }
-                }
-                settingsOnArrival?.shared.forget(part, of: layout)
-            case .viewerCaptions, .viewerFilmstrip, .viewerBackground, .viewerSidecars, .viewerEditing, .pictureTools,
+            case .columns, .icons, .compactList,
+                .previewGridSize, .previewGridCaptions, .previewGridBackground, .previewGridSidecars,
+                .previewRowsSize, .previewRowsCaptions, .previewRowsBackground, .previewRowsSidecars,
+                .viewerCaptions, .viewerFilmstrip, .viewerBackground, .viewerSidecars, .viewerEditing, .pictureTools,
                 .pointerTool, .rawFiles:
-                guard let part = setting.viewerPart else { break }
                 if let sizes = arrival.viewSizes {
-                    setViewSize {
-                        switch part {
-                        case .captions: $0.viewerCaptions = sizes.viewerCaptions
-                        case .filmstrip: $0.viewerFilmstrip = sizes.viewerFilmstrip
-                        case .background: $0.viewerBackground = sizes.viewerBackground
-                        case .sidecars: $0.viewerSidecars = sizes.viewerSidecars
-                        case .editing: $0.viewerEditing = sizes.viewerEditing
-                        case .pictureTools: $0.pictureTools = sizes.pictureTools.with(pointer: $0.pictureTools.pointer)
-                        case .pointerTool: $0.pictureTools.pointer = sizes.pictureTools.pointer
-                        case .rawFiles: $0.rawFiles = sizes.rawFiles
-                        }
+                    setViewSize { own in
+                        SharedSettingChanges.restorePane(setting, from: sizes, into: &own)
                     }
                 }
                 let now = tab.preferences
-                let back = arrival.shared.viewerPutBack(part, in: now)
+                let back = arrival.shared.putBack(setting, in: now)
                 if back != now {
-                    tab.updatePreferences {
-                        if back.viewerCaptions != now.viewerCaptions { $0.viewerCaptions = back.viewerCaptions }
-                        if back.viewerFilmstrip != now.viewerFilmstrip { $0.viewerFilmstrip = back.viewerFilmstrip }
-                        if back.viewerBackground != now.viewerBackground { $0.viewerBackground = back.viewerBackground }
-                        if back.viewerSidecars != now.viewerSidecars { $0.viewerSidecars = back.viewerSidecars }
-                        if back.textViewerSettings.opensForEditing != now.textViewerSettings.opensForEditing {
-                            $0.textViewerSettings.opensForEditing = back.textViewerSettings.opensForEditing
-                        }
-                        if back.textViewerSettings.pictureTools != now.textViewerSettings.pictureTools {
-                            $0.textViewerSettings.pictureTools = back.textViewerSettings.pictureTools
-                        }
-                        if back.textViewerSettings.rawFiles != now.textViewerSettings.rawFiles {
-                            $0.textViewerSettings.rawFiles = back.textViewerSettings.rawFiles
-                        }
-                    }
+                    tab.updatePreferences { $0.apply { $0 = back } }
                 }
-                settingsOnArrival?.shared.forget(part)
-            case .columns:
-                if let sizes = arrival.viewSizes {
-                    setViewSize {
-                        $0.detailColumns = sizes.detailColumns
-                        $0.detailColumnOrder = sizes.detailColumnOrder
-                        $0.detailColumnWidths = sizes.detailColumnWidths
-                    }
-                }
-                let now = tab.preferences
-                let back = arrival.shared.columnsPutBack(in: now)
-                if back != now {
-                    tab.updatePreferences {
-                        if back.detailColumns != now.detailColumns { $0.detailColumns = back.detailColumns }
-                        if back.detailColumnOrder != now.detailColumnOrder {
-                            $0.detailColumnOrder = back.detailColumnOrder
-                        }
-                        if back.detailColumnWidths != now.detailColumnWidths {
-                            $0.detailColumnWidths = back.detailColumnWidths
-                        }
-                    }
-                }
-                settingsOnArrival?.shared.forgetColumns()
+                settingsOnArrival?.shared.forget(setting)
             }
         }
         tab.group?.tabChanged(tab)

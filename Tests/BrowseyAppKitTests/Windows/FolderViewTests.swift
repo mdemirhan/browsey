@@ -542,6 +542,36 @@ extension ExplorerWindowlessTests {
             // Changed back by hand, it is no change of the pane's any more.
             changes.note(from: after, to: before)
             #expect(changes == SharedSettingChanges())
+
+            // Coupled fields (preview captions vs background, picture tools vs pointer tool) track and restore apart.
+            var split = SharedSettingChanges()
+            var base = AppPreferences.defaults()
+            base.previewLooks[.grid].caption = .name
+            base.previewLooks[.grid].background = .window
+            base.textViewerSettings.pictureTools.histogram = false
+            base.textViewerSettings.pictureTools.pointer = .none
+            var edited = base
+            edited.previewLooks[.grid].caption = .details
+            edited.previewLooks[.grid].background = .black
+            edited.textViewerSettings.pictureTools.histogram = true
+            edited.textViewerSettings.pictureTools.pointer = .zoom
+            split.note(from: base, to: edited)
+
+            let onlyCaptions = split.putBack(.previewGridCaptions, in: edited)
+            #expect(onlyCaptions.previewLooks[.grid].caption == .name)
+            #expect(onlyCaptions.previewLooks[.grid].background == .black)
+
+            let onlyTools = split.putBack(.pictureTools, in: edited)
+            #expect(!onlyTools.textViewerSettings.pictureTools.histogram)
+            #expect(onlyTools.textViewerSettings.pictureTools.pointer == .zoom)
+
+            var pointerChangedElsewhere = edited
+            pointerChangedElsewhere.textViewerSettings.pictureTools.pointer = .selectArea
+            split.forgetWhatChangedElsewhere(now: pointerChangedElsewhere)
+            let afterElsewhere = split.putBack(.pointerTool, in: edited)
+            #expect(afterElsewhere.textViewerSettings.pictureTools.pointer == .zoom)
+            let toolsStillRestored = split.putBack(.pictureTools, in: edited)
+            #expect(!toolsStillRestored.textViewerSettings.pictureTools.histogram)
         }
 
         // A dimmed item's key still reaches the command: it does nothing where the item is dimmed. View ▸ Columns
