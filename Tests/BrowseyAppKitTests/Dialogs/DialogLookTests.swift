@@ -9,7 +9,7 @@ import Testing
 
 extension ExplorerWindowlessTests {
     @MainActor
-    @Suite(.restoresWindowSeams) struct DialogLookTests {
+    @Suite struct DialogLookTests {
         private func open() async throws -> (ExplorerHarness, MainWindowController) {
             let harness = try ExplorerHarness.windowless()
             let tab = try await harness.open()

@@ -16,7 +16,6 @@ extension ExplorerWindowlessTests {
             let (tab, _) = try await harness.openList()
             let menu = MainMenu(windows: harness.windows, focusedWindow: { tab.window })
             menu.build()
-            defer { NSApp.mainMenu = nil }
             let bar = try #require(NSApp.mainMenu)
             let rename = try #require(menu.built?.itemsByID[AppCommand.renameSelection.rawValue])
             #expect(rename.keyEquivalent.isEmpty)

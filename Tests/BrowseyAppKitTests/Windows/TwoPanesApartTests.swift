@@ -292,7 +292,6 @@ extension ExplorerWindowlessTests {
             defer { Task { await harness.close() } }
             let store = harness.store
             MainWindowController.visitStore = { store }
-            defer { MainWindowController.visitStore = { (NSApp.delegate as? AppDelegate)?.store } }
             let (tab, left, right) = try await twoPanes(harness, right: "Gamma")
             visitsByHand(left, right)
             await open(left, harness, "Alpha")
@@ -309,7 +308,6 @@ extension ExplorerWindowlessTests {
             defer { Task { await harness.close() } }
             let store = harness.store
             MainWindowController.visitStore = { store }
-            defer { MainWindowController.visitStore = { (NSApp.delegate as? AppDelegate)?.store } }
             let (tab, left, right) = try await twoPanes(harness, right: "Gamma")
             visitsByHand(left, right)
             await open(left, harness, "Alpha")
@@ -333,7 +331,6 @@ extension ExplorerWindowlessTests {
             defer { Task { await harness.close() } }
             let store = harness.store
             MainWindowController.visitStore = { store }
-            defer { MainWindowController.visitStore = { (NSApp.delegate as? AppDelegate)?.store } }
             let (tab, left, right) = try await twoPanes(harness, right: "Gamma")
             visitsByHand(left, right)
             await open(right, harness, "Beta")

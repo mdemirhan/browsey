@@ -109,7 +109,6 @@ extension ExplorerWindowlessTests {
                     path, sidecars: sidecars,
                     inCloudOnly: { sidecar in sidecar.hasSuffix("/b.xmp") && inCloud.withLock { $0 } })
             }
-            defer { PreviewsViewController.readFactsForTests = nil }
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
             let folder = try shoot(harness)

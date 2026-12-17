@@ -9,7 +9,7 @@ import Testing
 @testable import BrowseyOperations
 
 @MainActor
-@Suite(.serialized, .localOperationHang)
+@Suite(.localOperationHang)
 struct UndoExecutionTests {
     private func items(_ end: WriteOperationEvent) -> [WriteOperationItem] { end.result?.items ?? [] }
 

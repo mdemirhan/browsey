@@ -7,6 +7,7 @@ import Testing
 
 @testable import BrowseyAppKit
 
+// One at a time: each draws through the main thread's graphics context, which another test would share.
 @MainActor
 @Suite(.serialized) struct MarkedNameDrawingTests {
     static let font = NSFont.systemFont(ofSize: 12)

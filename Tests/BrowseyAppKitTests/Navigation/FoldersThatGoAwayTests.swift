@@ -490,7 +490,6 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             let store = harness.store
             MainWindowController.visitStore = { store }
-            defer { MainWindowController.visitStore = { (NSApp.delegate as? AppDelegate)?.store } }
             let tab = try await harness.open()
             let group = try #require(tab.group)
             let alpha = try #require(tab.content.listed.first { $0.name == "Alpha" })
@@ -510,7 +509,6 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             let store = harness.store
             MainWindowController.visitStore = { store }
-            defer { MainWindowController.visitStore = { (NSApp.delegate as? AppDelegate)?.store } }
             let tab = try await harness.open()
             let group = try #require(tab.group)
             let alpha = harness.folder.appending("Alpha").path
@@ -528,7 +526,6 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             let store = harness.store
             MainWindowController.visitStore = { store }
-            defer { MainWindowController.visitStore = { (NSApp.delegate as? AppDelegate)?.store } }
             let tab = try await harness.open()
             let group = try #require(tab.group)
             group.openNewTab(from: tab)
@@ -545,7 +542,6 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             let store = harness.store
             MainWindowController.visitStore = { store }
-            defer { MainWindowController.visitStore = { (NSApp.delegate as? AppDelegate)?.store } }
             let tab = try await harness.open()
             let group = try #require(tab.group)
             let alpha = harness.folder.appending("Alpha").path

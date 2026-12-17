@@ -88,7 +88,6 @@
                 }
                 menu.build()
                 menu.observeFocus()
-                defer { NSApp.mainMenu = nil }
                 tab.perform(.newWindow)
                 #expect(await waitUntil { harness.windows.allTabs.count == 2 })
                 let other = try #require(harness.windows.allTabs.first { $0 !== tab })

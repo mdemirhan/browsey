@@ -496,9 +496,7 @@ extension ExplorerWindowlessTests {
             final class Answer: @unchecked Sendable { var path: String? }
             let answer = Answer()
             answer.path = beta
-            let picker = MainWindowController.pickDirectory
             MainWindowController.pickDirectory = { _, _ in answer.path }
-            defer { MainWindowController.pickDirectory = picker }
             tab.perform(.saveTabView)
             let sheet = try SheetInput.tabSheet(tab)
             try SheetInput.click("tabViewOptions.keep.Folder", in: sheet)

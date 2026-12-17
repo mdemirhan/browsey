@@ -78,6 +78,7 @@ private func wholeDevice(of path: String) throws -> String {
     return "/dev/\(disk.whole)"
 }
 
+// One at a time: each attaches and ejects a disk image of its own, which hdiutil does in turn.
 @Suite(.serialized) struct VolumeEjectorTests {
     @Test(.tags(.diskImage), .diskImages) func unmountsTheVolumeAndEjectsItsDiskDetachingADiskImage() async throws {
         try await DiskImage.withVolume(.apfs) { folder in

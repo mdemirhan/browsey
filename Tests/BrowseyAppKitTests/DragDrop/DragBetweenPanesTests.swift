@@ -141,7 +141,6 @@ extension ExplorerWindowlessTests {
             let (disks, restore) = holdDisks()
             defer {
                 restore()
-                TabDragDrop.ownDrag = nil
             }
             let session = searchDrag(tab, url(window, "note.txt").path)
             let drags = tab.dragDrop
@@ -230,7 +229,6 @@ extension ExplorerWindowlessTests {
                 leadPath: url(window, "note.txt").path, leadKind: .file)
             TabDragDrop.ownDrag = TabDragDrop.OwnDrag(
                 session: session, windowNumber: tab.window?.windowNumber ?? 0, tab: tab, pane: tab.activePane)
-            defer { TabDragDrop.ownDrag = nil }
 
             tab.dragDrop.paneUnderDrag = right
             let target = try #require(tab.dragDrop.contentTarget(session, entry: nil))

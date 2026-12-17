@@ -385,8 +385,6 @@ extension ExplorerWindowlessTests {
                 wheel,
                 try #require(MouseEvents.event(.leftMouseUp, at: end, in: window)),
             ]
-            let original = PointerTracker.source
-            defer { PointerTracker.source = original }
             // As the window's queue does: an event of a kind not asked for never arrives.
             PointerTracker.source = { _, mask, _ in
                 while !queue.isEmpty {

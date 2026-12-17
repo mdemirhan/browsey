@@ -12,7 +12,7 @@ import Testing
 
 extension ExplorerWindowlessTests {
     @MainActor
-    @Suite(.restoresWindowSeams) struct TemplatesInWindowTests {
+    @Suite struct TemplatesInWindowTests {
         /// A window with the app's file operations, pointed at a Templates folder in a temporary place. The folder
         /// isn't made: a test that wants templates writes them.
         @MainActor
@@ -367,7 +367,6 @@ extension ExplorerWindowlessTests {
             menu.build()
             menu.router.currentEvent = { nil }
             harness.windows.onMenuState = { [weak menu] id, state in menu?.sync.setWindowState(windowID: id, state) }
-            defer { NSApp.mainMenu = nil }
             func item(in menu: NSMenu?) -> NSMenuItem? {
                 for each in menu?.items ?? [] {
                     if each.identifier?.rawValue == "saveAsTemplate" { return each }

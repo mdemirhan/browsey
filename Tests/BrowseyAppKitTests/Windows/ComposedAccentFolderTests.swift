@@ -218,7 +218,6 @@ extension ExplorerWindowlessTests {
             #expect(bytes([URL(fileURLWithPath: made.folder).path]) == bytes([decomposed]))
             let store = made.harness.store
             MainWindowController.visitStore = { store }
-            defer { MainWindowController.visitStore = { (NSApp.delegate as? AppDelegate)?.store } }
             store.recordFolderVisit(decomposed, kind: .goTo)
             store.recordFolderVisit(made.parent, kind: .goTo)
 

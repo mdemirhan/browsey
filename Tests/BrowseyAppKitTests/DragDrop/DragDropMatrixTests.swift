@@ -93,8 +93,6 @@ extension ExplorerWindowlessTests {
         // without a word.
         @Test func aDropThatTurnsOutAMoveIntoTheItemsOwnFolderIsRefusedSilently() async throws {
             let window = try await WritingWindow.open()
-            let saved = TabDragDrop.readDiskIds
-            defer { TabDragDrop.readDiskIds = saved }
             TabDragDrop.readDiskIds = { $0.map { _ -> Int64? in 1 } }
             let session = try #require(window.tab.writeActions?.session)
             var cards = 0
@@ -364,7 +362,6 @@ extension ExplorerWindowlessTests {
             let drags = tab.dragDrop
             _ = drags.automationDragStarted([try entry(window, "note.txt")])
             let own = try #require(TabDragDrop.ownDrag?.session)
-            defer { TabDragDrop.ownDrag = nil }
             let drag = StubDraggingInfo(paths: [path(window, "Beta/other.txt")], sequence: 109, window: tab.window)
             defer { drag.draggingPasteboard.releaseGlobally() }
             drag.draggingSource = FileDragSource(windowNumber: tab.window?.windowNumber ?? 0) { _, _ in }

@@ -31,7 +31,7 @@ final class DiskGate: @unchecked Sendable {
 }
 
 @MainActor
-@Suite(.serialized, .localOperationHang)
+@Suite(.localOperationHang)
 struct UndoStartTests {
     private func items(_ end: WriteOperationEvent) -> [WriteOperationItem] { end.result?.items ?? [] }
 

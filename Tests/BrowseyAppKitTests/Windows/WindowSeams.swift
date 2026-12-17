@@ -7,54 +7,94 @@ import Testing
 
 @testable import BrowseyAppKit
 
-/// The window's static seams a test may replace (the visited folders' store, the dialogs' timers, the folder picker,
-/// the batch rename and image conversion runners, the Templates folder), as they were before each test, put back after it whether it
-/// passed or threw. The suites that replace them are inside ExplorerWindowlessTests, which runs one test at a time,
-/// so no two of them overlap.
+/// The state shared across windows that a test may replace (the window's seams: the visited folders' store, the
+/// dialogs' timers, the folder picker and the runners of batch rename and image conversion; drag and drop's, Previews'
+/// and the pointer's timings and stand-ins; the app's menu), as it was before each test, put back after it whether it
+/// passed or threw. Every test of ExplorerWindowlessTests has it, which runs one test at a time, so no two overlap.
 @MainActor
 enum WindowSeams {
-    private struct Saved {
-        var visitStore: @MainActor () -> AppStateStore?
-        var dialogTimers: any TimerScheduling
-        var pickDirectory: @MainActor (_ defaultPath: String?, _ window: NSWindow?) async -> String?
-        var runBatchRename: @MainActor (WindowWriteActions, BatchRenameRequest) async -> Void
-        var runConvertImages: @MainActor (WindowWriteActions, [String], ImageConversionOptions, String?) async -> Void
-        var checkConvertDestination: @Sendable (String, String) async -> ConvertImagesSheet.DestinationProblem?
-        var readImageInfos: @Sendable ([String]) async -> [ImageInfo?]
-        var templatesFolderPath: String?
-        var templatesFolderOpened: (@MainActor () -> Void)?
-        var showCommandPalette: (@MainActor () -> Void)?
+    /// What one seam was as a test began: putting it back.
+    private typealias PutBack = @MainActor () -> Void
+
+    /// A seam read now, and how to put that value back.
+    private static func seam<Value>(
+        _ read: @escaping @MainActor () -> Value, _ write: @escaping @MainActor (Value) -> Void
+    ) -> @MainActor () -> PutBack {
+        {
+            let value = read()
+            return { write(value) }
+        }
     }
 
-    private static var saved: [Int: Saved] = [:]
+    private static let seams: [@MainActor () -> PutBack] = [
+        seam({ MainWindowController.visitStore }, { MainWindowController.visitStore = $0 }),
+        seam({ MainWindowController.dialogTimers }, { MainWindowController.dialogTimers = $0 }),
+        seam({ MainWindowController.pickDirectory }, { MainWindowController.pickDirectory = $0 }),
+        seam({ MainWindowController.runBatchRename }, { MainWindowController.runBatchRename = $0 }),
+        seam({ MainWindowController.runConvertImages }, { MainWindowController.runConvertImages = $0 }),
+        seam({ MainWindowController.checkConvertDestination }, { MainWindowController.checkConvertDestination = $0 }),
+        seam({ MainWindowController.readImageInfos }, { MainWindowController.readImageInfos = $0 }),
+        seam({ MainWindowController.templatesFolderPath }, { MainWindowController.templatesFolderPath = $0 }),
+        seam({ MainWindowController.templatesFolderOpened }, { MainWindowController.templatesFolderOpened = $0 }),
+        seam({ MainWindowController.showCommandPalette }, { MainWindowController.showCommandPalette = $0 }),
+        seam({ MainWindowController.batchRenameInspector }, { MainWindowController.batchRenameInspector = $0 }),
+        seam({ MainWindowController.writableImageFormats }, { MainWindowController.writableImageFormats = $0 }),
+        seam({ MainWindowController.folderSizesForTests }, { MainWindowController.folderSizesForTests = $0 }),
+        seam({ MainWindowController.heldKeyTookApart }, { MainWindowController.heldKeyTookApart = $0 }),
+        seam({ TabDragDrop.ownDrag }, { TabDragDrop.ownDrag = $0 }),
+        seam({ TabDragDrop.externalDropOperations }, { TabDragDrop.externalDropOperations = $0 }),
+        seam({ TabDragDrop.externalDropAnalyses }, { TabDragDrop.externalDropAnalyses = $0 }),
+        seam({ TabDragDrop.readDiskIds }, { TabDragDrop.readDiskIds = $0 }),
+        seam({ TabDragDrop.bringForward }, { TabDragDrop.bringForward = $0 }),
+        seam({ TabDragDrop.modifiers }, { TabDragDrop.modifiers = $0 }),
+        seam({ TabDragDrop.dragIsHeldOver }, { TabDragDrop.dragIsHeldOver = $0 }),
+        seam({ TabDragDrop.dragWasLetGoOver }, { TabDragDrop.dragWasLetGoOver = $0 }),
+        seam({ TabDragDrop.diskAnswerWaitMs }, { TabDragDrop.diskAnswerWaitMs = $0 }),
+        seam({ TabDragDrop.lookUpOriginal }, { TabDragDrop.lookUpOriginal = $0 }),
+        seam({ PreviewsViewController.lateAfter }, { PreviewsViewController.lateAfter = $0 }),
+        seam({ PreviewsViewController.farShapesWait }, { PreviewsViewController.farShapesWait = $0 }),
+        seam({ PreviewsViewController.scrollRest }, { PreviewsViewController.scrollRest = $0 }),
+        seam({ PreviewsViewController.nearShapesEvery }, { PreviewsViewController.nearShapesEvery = $0 }),
+        seam({ PreviewsViewController.readFactsForTests }, { PreviewsViewController.readFactsForTests = $0 }),
+        seam({ PreviewsViewController.factsFirstDelay }, { PreviewsViewController.factsFirstDelay = $0 }),
+        seam({ PreviewsViewController.iconWait }, { PreviewsViewController.iconWait = $0 }),
+        seam({ PreviewsViewController.screenForTests }, { PreviewsViewController.screenForTests = $0 }),
+        seam({ PreviewsViewController.screenSpaceForTests }, { PreviewsViewController.screenSpaceForTests = $0 }),
+        seam({ PreviewsViewController.sizeRest }, { PreviewsViewController.sizeRest = $0 }),
+        seam({ PreviewsViewController.pagesAheadItems }, { PreviewsViewController.pagesAheadItems = $0 }),
+        seam({ PreviewItem.fadeAfter }, { PreviewItem.fadeAfter = $0 }),
+        seam({ IconViewController.iconScreenSpaceForTests }, { IconViewController.iconScreenSpaceForTests = $0 }),
+        seam({ PointerTracker.source }, { PointerTracker.source = $0 }),
+        seam({ PointerTracker.buttonIsDown }, { PointerTracker.buttonIsDown = $0 }),
+        seam({ PreviewPictureView.reducesMotion }, { PreviewPictureView.reducesMotion = $0 }),
+        seam({ InfoSectionFolds.channel }, { InfoSectionFolds.channel = $0 }),
+        seam({ FirstClickGate.system }, { FirstClickGate.system = $0 }),
+        seam({ ClipboardClashQuestion.ask }, { ClipboardClashQuestion.ask = $0 }),
+        seam({ BrowserPane.savedHome }, { BrowserPane.savedHome = $0 }),
+        seam({ KeyboardFocus.windows }, { KeyboardFocus.windows = $0 }),
+        seam({ PreparingSheet.isEnabled }, { PreparingSheet.isEnabled = $0 }),
+        seam({ InfoController.volumeSizes }, { InfoController.volumeSizes = $0 }),
+        // Set only when changed: setting it tells every sidebar.
+        seam(
+            { SidebarVolumes.shared.override },
+            { if SidebarVolumes.shared.override != $0 { SidebarVolumes.shared.override = $0 } }),
+        seam({ ColorPanelRelay.shared.picked }, { ColorPanelRelay.shared.picked = $0 }),
+        // No app yet as the first test of a process begins: nothing to save, and its menu is put back as none.
+        seam({ NSApp?.mainMenu }, { NSApp?.mainMenu = $0 }),
+    ]
+
+    private static var saved: [Int: [PutBack]] = [:]
     private static var next = 0
 
     static func save() -> Int {
         next += 1
-        saved[next] = Saved(
-            visitStore: MainWindowController.visitStore, dialogTimers: MainWindowController.dialogTimers,
-            pickDirectory: MainWindowController.pickDirectory, runBatchRename: MainWindowController.runBatchRename,
-            runConvertImages: MainWindowController.runConvertImages,
-            checkConvertDestination: MainWindowController.checkConvertDestination,
-            readImageInfos: MainWindowController.readImageInfos,
-            templatesFolderPath: MainWindowController.templatesFolderPath,
-            templatesFolderOpened: MainWindowController.templatesFolderOpened,
-            showCommandPalette: MainWindowController.showCommandPalette)
+        saved[next] = seams.map { $0() }
         return next
     }
 
     static func restore(_ id: Int) {
-        guard let seams = saved.removeValue(forKey: id) else { return }
-        MainWindowController.visitStore = seams.visitStore
-        MainWindowController.dialogTimers = seams.dialogTimers
-        MainWindowController.pickDirectory = seams.pickDirectory
-        MainWindowController.runBatchRename = seams.runBatchRename
-        MainWindowController.runConvertImages = seams.runConvertImages
-        MainWindowController.checkConvertDestination = seams.checkConvertDestination
-        MainWindowController.readImageInfos = seams.readImageInfos
-        MainWindowController.templatesFolderPath = seams.templatesFolderPath
-        MainWindowController.templatesFolderOpened = seams.templatesFolderOpened
-        MainWindowController.showCommandPalette = seams.showCommandPalette
+        guard let putBack = saved.removeValue(forKey: id) else { return }
+        for seam in putBack { seam() }
     }
 }
 
@@ -85,21 +125,46 @@ extension Trait where Self == WindowSeamsTrait {
     static var restoresWindowSeams: Self { WindowSeamsTrait() }
 }
 
-@MainActor
-struct WindowSeamsTests {
-    struct Thrown: Error {}
+extension ExplorerWindowlessTests {
+    // Among the windowless tests, so none of them runs while these change the seams and put them back.
+    @MainActor
+    struct WindowSeamsTests {
+        struct Thrown: Error {}
 
-    // A test that replaced a seam and threw before putting it back leaves it as it was.
-    @Test func aTestThatThrowsLeavesTheSeamsAsTheyWere() async throws {
-        let before = MainWindowController.dialogTimers
-        let test = try #require(Test.current)
-        await #expect(throws: Thrown.self) {
-            try await WindowSeamsTrait().provideScope(for: test, testCase: Test.Case.current) {
-                await MainActor.run { MainWindowController.dialogTimers = TestTimers() }
-                throw Thrown()
+        // A test that replaced a seam and threw before putting it back leaves it as it was.
+        @Test func aTestThatThrowsLeavesTheSeamsAsTheyWere() async throws {
+            let before = MainWindowController.dialogTimers
+            let test = try #require(Test.current)
+            await #expect(throws: Thrown.self) {
+                try await WindowSeamsTrait().provideScope(for: test, testCase: Test.Case.current) {
+                    await MainActor.run { MainWindowController.dialogTimers = TestTimers() }
+                    throw Thrown()
+                }
             }
+            #expect(type(of: MainWindowController.dialogTimers) == type(of: before))
+            #expect(!(MainWindowController.dialogTimers is TestTimers))
         }
-        #expect(type(of: MainWindowController.dialogTimers) == type(of: before))
-        #expect(!(MainWindowController.dialogTimers is TestTimers))
+
+        // Seams of each kind are put back: a value, a stand-in, an option a harness turns off, the app's menu.
+        @Test func everyKindOfSeamIsPutBack() async throws {
+            _ = NSApplication.shared
+            let wait = TabDragDrop.diskAnswerWaitMs
+            let enabled = PreparingSheet.isEnabled
+            let menu = NSApp.mainMenu
+            let reads = PreviewsViewController.readFactsForTests == nil
+            let test = try #require(Test.current)
+            try await WindowSeamsTrait().provideScope(for: test, testCase: Test.Case.current) {
+                await MainActor.run {
+                    TabDragDrop.diskAnswerWaitMs = wait + 1
+                    PreparingSheet.isEnabled = !enabled
+                    NSApp.mainMenu = NSMenu(title: "test")
+                    PreviewsViewController.readFactsForTests = { _ in .unanswered }
+                }
+            }
+            #expect(TabDragDrop.diskAnswerWaitMs == wait)
+            #expect(PreparingSheet.isEnabled == enabled)
+            #expect(NSApp.mainMenu === menu)
+            #expect((PreviewsViewController.readFactsForTests == nil) == reads)
+        }
     }
 }

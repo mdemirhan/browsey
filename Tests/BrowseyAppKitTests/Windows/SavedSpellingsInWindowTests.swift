@@ -335,9 +335,7 @@ extension ExplorerWindowlessTests {
             #expect(symlink(home, named) == 0)
             let link = parent + "/shortcut"
             #expect(symlink(parent + "/Alpha", link) == 0)
-            let before = BrowserPane.savedHome
             BrowserPane.savedHome = SavedSpellings.Home(system: DiskPath(named), real: DiskPath(home))
-            defer { BrowserPane.savedHome = before }
             let store = harness.store
             store.update {
                 $0.favorites = [

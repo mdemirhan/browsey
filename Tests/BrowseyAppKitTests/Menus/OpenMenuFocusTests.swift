@@ -156,7 +156,6 @@ extension ExplorerWindowlessTests {
             let focus = Focus()
             defer { focus.end() }
             let opened = try await open(focus)
-            defer { NSApp.mainMenu = nil }
             try await show(shown, opened)
             opened.menu.sync.readWindowState()
             let before = try itemStates(opened.menu)
@@ -185,7 +184,6 @@ extension ExplorerWindowlessTests {
             let focus = Focus()
             defer { focus.end() }
             let opened = try await open(focus)
-            defer { NSApp.mainMenu = nil }
             try select(["note.txt"], opened.tab)
             let settings = makeOffscreenWindow()
             focus.makeKey(settings, main: settings)
@@ -208,7 +206,6 @@ extension ExplorerWindowlessTests {
             let focus = Focus()
             defer { focus.end() }
             let opened = try await open(focus)
-            defer { NSApp.mainMenu = nil }
             try select(["note.txt"], opened.tab)
             let panel = ShownPanel(
                 contentRect: NSRect(x: 0, y: 0, width: 200, height: 100), styleMask: [.titled], backing: .buffered,
@@ -232,7 +229,6 @@ extension ExplorerWindowlessTests {
             let focus = Focus()
             defer { focus.end() }
             let opened = try await open(focus)
-            defer { NSApp.mainMenu = nil }
             let group = try #require(opened.tab.group)
             let menuWindow = Self.menuWindow()
             focus.makeKey(menuWindow)
@@ -253,7 +249,6 @@ extension ExplorerWindowlessTests {
             let focus = Focus()
             defer { focus.end() }
             let opened = try await open(focus)
-            defer { NSApp.mainMenu = nil }
             try select(["note.txt"], opened.tab)
             focus.makeKey(Self.menuWindow())
 

@@ -9,7 +9,7 @@ import Testing
 @testable import BrowseyOperations
 
 @MainActor
-@Suite(.serialized, .localOperationHang)
+@Suite(.localOperationHang)
 struct UndoPermissionsTests {
     private func file(_ path: String, mode: Int) throws {
         try UndoDisk.write(path, "x")

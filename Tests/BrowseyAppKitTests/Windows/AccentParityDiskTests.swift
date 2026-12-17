@@ -59,7 +59,7 @@ extension ExplorerWindowlessTests {
     /// HFS+ stores every name decomposed and gives it so by every call: a folder with an accent behaves there as a
     /// plain one, whatever was typed. A suite a disk, so a full run spreads them over its processes.
     @MainActor
-    @Suite(.restoresWindowSeams, .enabled(if: ReleaseTests.enabled)) struct AccentParityHFSTests {
+    @Suite(.enabled(if: ReleaseTests.enabled)) struct AccentParityHFSTests {
         @Test(.tags(.diskImage), .diskImages)
         func thePlainFolderDoesWhatEachStepShows() async throws {
             try await AccentParity.checkPlain(on: .hfs)
@@ -76,7 +76,7 @@ extension ExplorerWindowlessTests {
     /// it. The app names every item there as the disk holds it (`browsey_held_name`), so a folder with an accent behaves
     /// as a plain one.
     @MainActor
-    @Suite(.restoresWindowSeams, .enabled(if: ReleaseTests.enabled)) struct AccentParityFAT32Tests {
+    @Suite(.enabled(if: ReleaseTests.enabled)) struct AccentParityFAT32Tests {
         @Test(.tags(.diskImage), .diskImages)
         func thePlainFolderDoesWhatEachStepShows() async throws {
             try await AccentParity.checkPlain(on: .fat32)
@@ -90,7 +90,7 @@ extension ExplorerWindowlessTests {
 
     /// exFAT spells names as FAT32 does; it takes a rename by either spelling, and an unlink only by the one it holds.
     @MainActor
-    @Suite(.restoresWindowSeams, .enabled(if: ReleaseTests.enabled)) struct AccentParityExFATTests {
+    @Suite(.enabled(if: ReleaseTests.enabled)) struct AccentParityExFATTests {
         @Test(.tags(.diskImage), .diskImages)
         func thePlainFolderDoesWhatEachStepShows() async throws {
             try await AccentParity.checkPlain(on: .exfat)

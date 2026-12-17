@@ -111,13 +111,10 @@ extension ExplorerWindowlessTests {
         // Nothing shows until the first rows' shapes are read; then the rows show from the top as their shapes and the
         // next picture's come, and none of them moves as the rest come in.
         @Test func rowsFillInFromTheTopAndNeverMove() async throws {
-            let wait = PreviewsViewController.lateAfter
             PreviewsViewController.lateAfter = 30
             let gate = FactsGate()
             defer {
                 gate.releaseAll()
-                PreviewsViewController.readFactsForTests = nil
-                PreviewsViewController.lateAfter = wait
             }
             let harness = try ExplorerHarness.windowless()
             let (_, probe, previews, names) = try await open(harness, gate, count: 30, named: "Settling") {
@@ -143,13 +140,10 @@ extension ExplorerWindowlessTests {
         // go on as theirs come; the files behind it in the list aren't late, as another reader goes on to them. When
         // its shape comes, narrower, it is drawn whole inside its square, and no place moves.
         @Test func aLateFileShowsAsASquareAndIsDrawnInsideItWhenItsShapeComes() async throws {
-            let wait = PreviewsViewController.lateAfter
             PreviewsViewController.lateAfter = 0.2
             let gate = FactsGate()
             defer {
                 gate.releaseAll()
-                PreviewsViewController.readFactsForTests = nil
-                PreviewsViewController.lateAfter = wait
             }
             let harness = try ExplorerHarness.windowless()
             let (_, probe, previews, names) = try await open(
@@ -186,13 +180,10 @@ extension ExplorerWindowlessTests {
         // Late and wider than its square, a picture keeps its place, drawn whole inside it. With no captions, as a file
         // no preview is made of keeps its caption below, inside its place.
         @Test func aLateWiderFileIsDrawnWholeInsideItsPlace() async throws {
-            let wait = PreviewsViewController.lateAfter
             PreviewsViewController.lateAfter = 0.2
             let gate = FactsGate()
             defer {
                 gate.releaseAll()
-                PreviewsViewController.readFactsForTests = nil
-                PreviewsViewController.lateAfter = wait
             }
             let harness = try ExplorerHarness.windowless()
             let (tab, probe, previews, names) = try await open(
@@ -219,13 +210,10 @@ extension ExplorerWindowlessTests {
 
         // Gone past the rows waiting, the pane shows them laid out with what is known, as before rows waited.
         @Test func goingPastTheRowsWaitingShowsThemAsBefore() async throws {
-            let wait = PreviewsViewController.lateAfter
             PreviewsViewController.lateAfter = 30
             let gate = FactsGate()
             defer {
                 gate.releaseAll()
-                PreviewsViewController.readFactsForTests = nil
-                PreviewsViewController.lateAfter = wait
             }
             let harness = try ExplorerHarness.windowless()
             let (_, probe, previews, _) = try await open(harness, gate, count: 200, named: "Deep")
@@ -242,7 +230,6 @@ extension ExplorerWindowlessTests {
             let gate = FactsGate()
             defer {
                 gate.releaseAll()
-                PreviewsViewController.readFactsForTests = nil
             }
             let harness = try ExplorerHarness.windowless()
             gate.releaseAll()
@@ -274,13 +261,10 @@ extension ExplorerWindowlessTests {
 
         // Files put in and taken out while rows wait leave no row waiting for a file it no longer is, and none for good.
         @Test func filesPutInOrTakenOutWhileRowsWaitLeaveNothingWaiting() async throws {
-            let wait = PreviewsViewController.lateAfter
             PreviewsViewController.lateAfter = 30
             let gate = FactsGate()
             defer {
                 gate.releaseAll()
-                PreviewsViewController.readFactsForTests = nil
-                PreviewsViewController.lateAfter = wait
             }
             let harness = try ExplorerHarness.windowless()
             let (tab, _, previews, names) = try await open(harness, gate, count: 20, named: "Churn")
@@ -303,7 +287,6 @@ extension ExplorerWindowlessTests {
             let gate = FactsGate()
             defer {
                 gate.releaseAll()
-                PreviewsViewController.readFactsForTests = nil
             }
             let harness = try ExplorerHarness.windowless()
             let (tab, _, previews, names) = try await open(
@@ -331,13 +314,10 @@ extension ExplorerWindowlessTests {
         // The picture a row shown looked at (the first of the first row hidden) takes a shape that comes for it in its
         // own row: the row shown doesn't move.
         @Test func theRowShownDoesntMoveForThePictureItLookedAt() async throws {
-            let wait = PreviewsViewController.lateAfter
             PreviewsViewController.lateAfter = 30
             let gate = FactsGate()
             defer {
                 gate.releaseAll()
-                PreviewsViewController.readFactsForTests = nil
-                PreviewsViewController.lateAfter = wait
             }
             let harness = try ExplorerHarness.windowless()
             let (_, _, previews, names) = try await open(
@@ -360,7 +340,6 @@ extension ExplorerWindowlessTests {
         @Test func aWidePicturePutInIsLaidOutByItsShape() async throws {
             let gate = FactsGate()
             gate.releaseAll()
-            defer { PreviewsViewController.readFactsForTests = nil }
             let harness = try ExplorerHarness.windowless()
             let (tab, _, previews, _) = try await open(harness, gate, count: 8, named: "PutIn") { _ in (400, 400) }
             #expect(await waitUntil { !previews.isSettling })
@@ -382,7 +361,6 @@ extension ExplorerWindowlessTests {
         @Test func aShapeBelowTheScreenIsLaidOutByIt() async throws {
             let gate = FactsGate()
             gate.releaseAll()
-            defer { PreviewsViewController.readFactsForTests = nil }
             let harness = try ExplorerHarness.windowless()
             let (_, _, previews, names) = try await open(
                 harness, gate, count: 150, named: "Below", unreadable: Set(0..<150)
@@ -404,13 +382,10 @@ extension ExplorerWindowlessTests {
         // Every reader held (a share that stopped answering): the first row waiting on screen shows anyway, the files
         // not read yet as squares, rather than waiting for good.
         @Test func everyReaderHeldShowsTheFirstRowAnyway() async throws {
-            let wait = PreviewsViewController.lateAfter
             PreviewsViewController.lateAfter = 0.2
             let gate = FactsGate()
             defer {
                 gate.releaseAll()
-                PreviewsViewController.readFactsForTests = nil
-                PreviewsViewController.lateAfter = wait
             }
             let harness = try ExplorerHarness.windowless()
             let (_, probe, previews, _) = try await open(
@@ -427,7 +402,6 @@ extension ExplorerWindowlessTests {
             let gate = FactsGate()
             defer {
                 gate.releaseAll()
-                PreviewsViewController.readFactsForTests = nil
             }
             let harness = try ExplorerHarness.windowless()
             let (_, probe, previews, _) = try await open(harness, gate, count: 12, named: "GridAtOnce", layout: .grid)

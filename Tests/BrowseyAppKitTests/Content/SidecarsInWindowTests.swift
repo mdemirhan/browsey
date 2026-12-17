@@ -13,7 +13,7 @@ import os
 @testable import BrowseyAppKit
 
 extension ExplorerWindowlessTests {
-    @MainActor @Suite(.restoresWindowSeams) struct SidecarsInWindowTests {
+    @MainActor @Suite struct SidecarsInWindowTests {
         /// A folder "Shoot" of pictures with sidecars of both forms, a RAW and JPEG pair sharing one, a sidecar of no
         /// picture and a document, and `extra` files; with the app's file operations. `asFiles`: the app's choice for
         /// folders and for search results is Show as Files in both preview views, where most stories here start and fold
@@ -822,7 +822,6 @@ extension ExplorerWindowlessTests {
                 if read == raw { reads.withLock { $0 += 1 } }
                 return .facts(PreviewFacts(width: 3, height: 2))
             }
-            defer { PreviewsViewController.readFactsForTests = nil }
             let engine = ScriptedEngine()
             engine.items = [raw]
             tab.search.session.engine = engine

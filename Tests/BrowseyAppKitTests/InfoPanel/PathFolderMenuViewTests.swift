@@ -7,6 +7,7 @@ import Testing
 
 @testable import BrowseyAppKit
 
+// One at a time: each opens a menu, which AppKit tracks one at a time.
 @MainActor
 @Suite(.serialized) struct PathFolderMenuViewTests {
     private func open(

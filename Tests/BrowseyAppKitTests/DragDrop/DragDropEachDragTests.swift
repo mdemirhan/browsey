@@ -59,8 +59,6 @@ extension ExplorerWindowlessTests {
         @Test func eachDragAsksTheDisksAgain() async throws {
             let window = try await WritingWindow.open()
             let drags = window.tab.dragDrop
-            let saved = TabDragDrop.readDiskIds
-            defer { TabDragDrop.readDiskIds = saved }
             let alpha = path(window, "Alpha")
             let note = path(window, "note.txt")
             TabDragDrop.readDiskIds = { $0.map { _ -> Int64? in 1 } }
@@ -81,13 +79,10 @@ extension ExplorerWindowlessTests {
         @Test func aDiskThatCouldntBeReadIsAskedAgain() async throws {
             let window = try await WritingWindow.open()
             let drags = window.tab.dragDrop
-            let saved = TabDragDrop.readDiskIds
-            defer { TabDragDrop.readDiskIds = saved }
             let alpha = path(window, "Alpha")
             let note = path(window, "note.txt")
             let target = TabDragDrop.Target(surface: .content, path: alpha, supportsMove: true)
             let savedWait = TabDragDrop.diskAnswerWaitMs
-            defer { TabDragDrop.diskAnswerWaitMs = savedWait }
             TabDragDrop.diskAnswerWaitMs = 0
             TabDragDrop.readDiskIds = { $0.map { _ in nil } }
             #expect(drags.drop(session: external([note]), target: target, offersMove: true, modifiers: [], sequence: 1))
@@ -186,8 +181,6 @@ extension ExplorerWindowlessTests {
             let start = tab.folderPath
             let alpha = path(window, "Alpha")
             let timers = window.manualDragTimers()
-            let saved = TabDragDrop.dragIsHeldOver
-            defer { TabDragDrop.dragIsHeldOver = saved }
             var held = true
             TabDragDrop.dragIsHeldOver = { $0 === tab.window && held }
             let info = StubDraggingInfo(paths: [path(window, "note.txt")], sequence: 78, window: tab.window)
@@ -230,7 +223,6 @@ extension ExplorerWindowlessTests {
                     leadPath: path(window, "note.txt"), leadKind: .file),
                 windowNumber: 0, tab: tab)
             TabDragDrop.ownDrag = own
-            defer { TabDragDrop.ownDrag = nil }
             // One that couldn't be read leaves the folder there, which an Option-drop would duplicate into.
             tab.dragDrop.springOpen(path(window, "gone"), sequence: 9)
             #expect(tab.dragDrop.contentTarget(own.session, entry: nil) == nil)
@@ -304,10 +296,8 @@ extension ExplorerWindowlessTests {
         @Test func aDropRefusedBeforeItStartsBringsTheWindowForward() async throws {
             let window = try await WritingWindow.open()
             let drags = window.tab.dragDrop
-            let saved = TabDragDrop.bringForward
             var broughtForward = 0
             TabDragDrop.bringForward = { _ in broughtForward += 1 }
-            defer { TabDragDrop.bringForward = saved }
             let locked = window.folder.appendingPathComponent("locked.txt")
             try "x".write(to: locked, atomically: true, encoding: .utf8)
             try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: locked.path)
@@ -329,13 +319,8 @@ extension ExplorerWindowlessTests {
         // result sheet it ends with bring the window forward; another operation's don't, nor a quiet end.
         @Test func aQueuedDropsQuestionAndResultBringTheWindowForward() async throws {
             let window = try await WritingWindow.open()
-            let saved = TabDragDrop.bringForward
             var broughtForward = 0
             TabDragDrop.bringForward = { _ in broughtForward += 1 }
-            defer {
-                TabDragDrop.bringForward = saved
-                TabDragDrop.externalDropOperations = []
-            }
             let session = try #require(window.tab.writeActions?.session)
             let ui = try #require(WindowWriteUI.attached(to: session))
             TabDragDrop.externalDropOperations = ["drop-op"]
@@ -397,10 +382,8 @@ extension ExplorerWindowlessTests {
         // A drop on a folder of the tree that doesn't start leaves the tree nothing to select when the next write ends.
         @Test func aDropOnATreeFolderThatDoesntStartLeavesNothingToSelect() async throws {
             let window = try await WritingWindow.open()
-            let saved = TabDragDrop.bringForward
             var broughtForward = 0
             TabDragDrop.bringForward = { _ in broughtForward += 1 }
-            defer { TabDragDrop.bringForward = saved }
             let target = TabDragDrop.Target(
                 surface: .tree, path: path(window, "Beta"), supportsMove: true, selectsInTree: true)
             #expect(
@@ -450,9 +433,7 @@ extension ExplorerWindowlessTests {
         // write ends.
         @Test func aTreeDropWhoseReviewIsCancelledLeavesNothingToSelect() async throws {
             let window = try await WritingWindow.open()
-            let saved = TabDragDrop.bringForward
             TabDragDrop.bringForward = { _ in }
-            defer { TabDragDrop.bringForward = saved }
             try "old".write(
                 to: window.folder.appendingPathComponent("Beta/note.txt"), atomically: true, encoding: .utf8)
             let target = TabDragDrop.Target(
@@ -473,9 +454,7 @@ extension ExplorerWindowlessTests {
         // A drop from another app whose review is cancelled is forgotten with the review.
         @Test func aDropFromAnotherAppWhoseReviewIsCancelledIsForgotten() async throws {
             let window = try await WritingWindow.open()
-            let saved = TabDragDrop.bringForward
             TabDragDrop.bringForward = { _ in }
-            defer { TabDragDrop.bringForward = saved }
             let before = TabDragDrop.externalDropAnalyses
             try "old".write(
                 to: window.folder.appendingPathComponent("Beta/note.txt"), atomically: true, encoding: .utf8)

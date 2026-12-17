@@ -425,7 +425,6 @@ extension ExplorerWindowlessTests {
         @Test func screenColorSpaceChangeRefreshesIconThumbnails() async throws {
             let srgb = ScreenColorSpace(try #require(CGColorSpace(name: CGColorSpace.sRGB)))
             let adobe = ScreenColorSpace(try #require(CGColorSpace(name: CGColorSpace.adobeRGB1998)))
-            defer { IconViewController.iconScreenSpaceForTests = nil }
             IconViewController.iconScreenSpaceForTests = srgb
 
             let harness = try ExplorerHarness.windowless()

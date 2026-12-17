@@ -11,7 +11,7 @@ import os
 @testable import BrowseyFileSystem
 
 extension ExplorerWindowlessTests {
-    @MainActor @Suite(.restoresWindowSeams) struct SelectionSizeInWindowTests {
+    @MainActor @Suite struct SelectionSizeInWindowTests {
         // A file rewritten by another app while the Viewer view shows another, then stepped to: the status bar says its
         // size as it is now, though no row on screen read its details again after the change.
         @Test func theViewerSaysTheSizeOfAFileRewrittenElsewhere() async throws {

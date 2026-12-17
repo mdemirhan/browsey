@@ -10,7 +10,7 @@ import Testing
 
 extension ExplorerWindowlessTests {
     @MainActor
-    @Suite(.restoresWindowSeams) struct ConvertImagesInWindowTests {
+    @Suite struct ConvertImagesInWindowTests {
         /// What the sheet asked to convert, in order.
         final class Requests {
             var all: [(paths: [String], options: ImageConversionOptions)] = []
@@ -242,8 +242,6 @@ extension ExplorerWindowlessTests {
         }
 
         @Test func onlyTheFormatsTheMacCanWriteAreOffered() async throws {
-            let formats = MainWindowController.writableImageFormats
-            defer { MainWindowController.writableImageFormats = formats }
             let opened = try await open()
             select(opened, ["a.jpg"])
             opened.tab.perform(.convertImages)

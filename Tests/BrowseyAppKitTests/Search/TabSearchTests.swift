@@ -166,7 +166,6 @@ extension ExplorerWindowlessTests {
         @Test func aResultsSelectionHasTheSizePlace() async throws {
             let jobs = FakeJobs()
             MainWindowController.folderSizesForTests = { WindowFolderSizes(backend: jobs, owner: $0) }
-            defer { MainWindowController.folderSizesForTests = nil }
             let (harness, tab, engine, timers) = try await open()
             engine.finds = { _ in (["Alpha/"], true, false) }
             try type("Al", in: tab)

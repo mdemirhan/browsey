@@ -8,7 +8,7 @@ import Testing
 @testable import BrowseyOperations
 
 @MainActor
-@Suite(.serialized, .tags(.diskImage), .diskImages, .localOperationHang)
+@Suite(.tags(.diskImage), .diskImages, .localOperationHang)
 struct UndoRealDiskTests {
     /// The coordinator as the app runs it on a disk image: the real Trash, the home folder elsewhere.
     private func onDisk(_ kind: DiskImage.Kind, _ body: @MainActor (UndoTest, String) async throws -> Void)

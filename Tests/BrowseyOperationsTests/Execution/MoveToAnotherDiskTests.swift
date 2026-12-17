@@ -116,11 +116,13 @@ struct MoveToAnotherDiskTests {
         }
     }
 
-    // Stopped once the copy of a file is in place and before its original is removed: the file is whole in its
-    // new place, and the result says it was moved only if its original is gone.
+    // Stopped once the copy of a file is in place and before its original is removed: the file is whole in its new
+    // place and its original goes, as the originals of what was copied go at the end, Stop or not; the file after it
+    // isn't started, and the paste ends partly done. Nothing is in both places, nor in neither.
     @Test func aStopBetweenTheCopyAndTheRemovalLosesNothing() async throws {
         try await withPlaces { src, dst in
             try Disk.write(src + "/a.txt", "a's data")
+            try Disk.write(src + "/b.txt", "b's data")
             let signal = StopSignal()
             let fileSystem = NativePaste.asOnAnotherDisk(src)
             fileSystem.copyFileImpl = { source, destination, stop, onProgress in
@@ -129,13 +131,15 @@ struct MoveToAnotherDiskTests {
             }
 
             let run = try await runPaste(
-                mode: .cut, sources: [src + "/a.txt"], into: dst, fileSystem: fileSystem, signal: signal)
+                mode: .cut, sources: [src + "/a.txt", src + "/b.txt"], into: dst, fileSystem: fileSystem,
+                signal: signal)
 
+            #expect(run.result?.status == .partial)
             #expect(Disk.read(dst + "/a.txt") == "a's data")
-            #expect(Disk.list(dst) == ["a.txt"])
-            let item = run.result?.items.first { $0.sourcePath == src + "/a.txt" }
-            #expect((item?.status == .completed) == !Disk.exists(src + "/a.txt"), "\(String(describing: item))")
-            if Disk.exists(src + "/a.txt") { #expect(Disk.read(src + "/a.txt") == "a's data") }
+            #expect(!Disk.exists(src + "/a.txt"))
+            #expect(run.result?.items.first { $0.sourcePath == src + "/a.txt" }?.status == .completed)
+            #expect(Disk.read(src + "/b.txt") == "b's data")
+            #expect(!Disk.exists(dst + "/b.txt"))
         }
     }
 }

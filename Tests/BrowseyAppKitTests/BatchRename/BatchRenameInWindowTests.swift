@@ -10,7 +10,7 @@ import Testing
 
 extension ExplorerWindowlessTests {
     @MainActor
-    @Suite(.restoresWindowSeams) struct BatchRenameInWindowTests {
+    @Suite struct BatchRenameInWindowTests {
         final class Notices {
             var titles: [String] = []
             var messages: [String] = []
@@ -534,7 +534,6 @@ extension ExplorerWindowlessTests {
                     return try await inner(request)
                 }
             }
-            defer { MainWindowController.batchRenameInspector = native }
             let timers = try search(["source.txt", "Alpha/deep.txt"], in: tab)
             #expect(
                 await waitUntil {

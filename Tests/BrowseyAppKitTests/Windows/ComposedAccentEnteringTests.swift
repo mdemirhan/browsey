@@ -16,7 +16,7 @@ extension ExplorerWindowlessTests {
     /// another app, or told of by the system. Each is to become the path as the disk spells it before anything is
     /// compared with it or written through it: every comparison here is byte for byte.
     @MainActor
-    @Suite(.restoresWindowSeams) struct ComposedAccentEnteringTests: SidebarTesting {
+    @Suite struct ComposedAccentEnteringTests: SidebarTesting {
         private struct Made {
             let harness: ExplorerHarness
             /// The harness's folder by its real path.

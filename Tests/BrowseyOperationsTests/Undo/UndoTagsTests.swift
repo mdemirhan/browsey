@@ -10,7 +10,7 @@ import Testing
 @testable import BrowseyOperations
 
 @MainActor
-@Suite(.serialized, .localOperationHang)
+@Suite(.localOperationHang)
 struct UndoTagsTests {
     private let work = FinderTag(name: "Work", color: .blue)
     private let red = FinderTag(name: "Red", color: .red)

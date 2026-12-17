@@ -10,7 +10,7 @@ import os
 @testable import BrowseyOperations
 
 @MainActor
-@Suite(.serialized, .localOperationHang)
+@Suite(.localOperationHang)
 struct UndoLooksTests {
     private static let notAnswered = WriteCoordinatorError(
         "A disk didn’t answer while Undo looked at its items. Choose Undo again once it does.")

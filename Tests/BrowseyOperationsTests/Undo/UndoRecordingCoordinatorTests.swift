@@ -16,7 +16,7 @@ final class FinishedWrites {
 }
 
 @MainActor
-@Suite(.serialized)
+@Suite(.localOperationHang)
 struct UndoRecordingCoordinatorTests {
     private func idOf(_ path: String) throws -> ItemId? {
         itemIdOf(try PosixFileSystem().lstat(path))
@@ -37,8 +37,10 @@ struct UndoRecordingCoordinatorTests {
         return (coordinator, finished, TestWindow())
     }
 
+    /// Told by the window, not polled: with this suite's tests side by side, a poll's deadline can pass while the
+    /// main actor is busy (see `UndoTestKit.finish`).
     private func end(_ handle: WriteOperationHandle, _ window: TestWindow) async throws -> WriteOperationEvent {
-        try await Coordinators.end(of: handle.operationId, in: window)
+        await window.ended(handle.operationId)
     }
 
     @Test func recordsARenameWithTheItemsIdAndTheFolderItIsIn() async throws {
@@ -509,7 +511,7 @@ struct UndoRecordingCoordinatorTests {
                 window: window, signal: StopSignal())
             let handle = try coordinator.startCopyPaste(
                 CopyPasteStart(report: report, action: .paste, policy: Coordinators.skipMerge), window: window)
-            #expect(try await Coordinators.end(of: handle.operationId, in: window).status == .partial)
+            #expect(await window.ended(handle.operationId).status == .partial)
             #expect(history.generation == generation)
             #expect(history.menu() == UndoMenuLabels(undo: "Rename", redo: nil, cantUndo: false))
             await coordinator.shutDown()

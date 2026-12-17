@@ -240,7 +240,6 @@ extension ExplorerWindowlessTests {
             // The tab's window has the keyboard, as it would on screen.
             let menu = MainMenu(windows: harness.windows, focusedWindow: { tab.window })
             menu.build()
-            defer { NSApp.mainMenu = nil }
             harness.windows.onMenuState = { [weak menu] id, state in menu?.sync.setWindowState(windowID: id, state) }
             let target = ExplorerCommandTarget(handle: tab, focused: true)
             harness.windows.reportMenuState(tab)
@@ -504,7 +503,7 @@ extension ExplorerWindowlessTests {
 
         // File ▸ New File ▸ a template's item makes a file from it in the window that has the keyboard, named in its
         // row; the item is on where Text File is.
-        @Test(.restoresWindowSeams) func aTemplatesMenuItemMakesAFileFromIt() async throws {
+        @Test func aTemplatesMenuItemMakesAFileFromIt() async throws {
             let window = try await WritingWindow.open()
             let tab = window.tab
             let home = try TemporaryDirectory(prefix: "browsey-templates")

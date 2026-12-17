@@ -260,7 +260,7 @@ struct ExplorerWindowGUITests {}
 /// a process. Almost all of their time is the main thread's work, so what speeds them up is more processes
 /// (`scripts/ci.sh`), not tests side by side.
 @MainActor
-@Suite(.serialized, .windowless)
+@Suite(.serialized, .restoresWindowSeams, .windowless)
 struct ExplorerWindowlessTests {}
 
 /// A windowless test: the main loop held, a menu presenter of its own, as a process run by `swift test` has other

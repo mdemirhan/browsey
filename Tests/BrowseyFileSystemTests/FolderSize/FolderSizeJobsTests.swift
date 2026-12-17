@@ -116,6 +116,7 @@ private func settle() async {
     }
 }
 
+// One at a time: each lets a set number of main-actor turns pass (`settle`), which another test would share.
 @MainActor @Suite(.serialized) struct FolderSizeJobsTests {
     private func make(
         _ native: MockNative, homePath: String = NSHomeDirectory(), onSettled: ((Int?, String) -> Void)? = nil,

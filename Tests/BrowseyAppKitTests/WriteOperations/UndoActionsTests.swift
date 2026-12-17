@@ -142,6 +142,7 @@ private final class UndoFixture {
     }
 }
 
+// One at a time: each drives a window's writes and its Undo, through the main actor another test would share.
 @MainActor
 @Suite(.serialized) struct UndoActionsTests {
     @Test func undoesTheLastFileOperation() async throws {

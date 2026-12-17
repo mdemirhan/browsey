@@ -116,8 +116,6 @@ extension ExplorerWindowlessTests {
             let tab = window.tab
             let list = try table(tab)
             try blockByACopy(window)
-            let saved = TabDragDrop.dragWasLetGoOver
-            defer { TabDragDrop.dragWasLetGoOver = saved }
             TabDragDrop.dragWasLetGoOver = { $0 === tab.window }
             let timers = window.manualDragTimers()
             let drag = info(window, at: try point(window, "Alpha"), sequence: 44)
@@ -139,8 +137,6 @@ extension ExplorerWindowlessTests {
             let tab = window.tab
             let list = try table(tab)
             try blockByACopy(window)
-            let saved = TabDragDrop.dragWasLetGoOver
-            defer { TabDragDrop.dragWasLetGoOver = saved }
             TabDragDrop.dragWasLetGoOver = { _ in false }
             let timers = window.manualDragTimers()
             let drag = info(window, at: try point(window, "Alpha"), sequence: 45)
@@ -157,8 +153,6 @@ extension ExplorerWindowlessTests {
         @Test func aDragLetGoWithNoWriteRunningIsNotTold() async throws {
             let window = try await WritingWindow.open()
             let tab = window.tab
-            let saved = TabDragDrop.dragWasLetGoOver
-            defer { TabDragDrop.dragWasLetGoOver = saved }
             TabDragDrop.dragWasLetGoOver = { _ in true }
             let drag = info(window, sequence: 46)
             defer { drag.draggingPasteboard.releaseGlobally() }
@@ -174,12 +168,6 @@ extension ExplorerWindowlessTests {
             let window = try await WritingWindow.open()
             let tab = window.tab
             try blockByACopy(window)
-            let savedLetGo = TabDragDrop.dragWasLetGoOver
-            let savedHeld = TabDragDrop.dragIsHeldOver
-            defer {
-                TabDragDrop.dragWasLetGoOver = savedLetGo
-                TabDragDrop.dragIsHeldOver = savedHeld
-            }
             let timers = window.manualDragTimers()
             var held = true
             TabDragDrop.dragIsHeldOver = { _ in held }
@@ -265,12 +253,6 @@ extension ExplorerWindowlessTests {
         @Test func aTakenDropWithItsWriteStillRunningIsNotToldAsRefused() async throws {
             let window = try await WritingWindow.open()
             let tab = window.tab
-            let savedLetGo = TabDragDrop.dragWasLetGoOver
-            let savedHeld = TabDragDrop.dragIsHeldOver
-            defer {
-                TabDragDrop.dragWasLetGoOver = savedLetGo
-                TabDragDrop.dragIsHeldOver = savedHeld
-            }
             TabDragDrop.dragIsHeldOver = { _ in false }
             TabDragDrop.dragWasLetGoOver = { _ in true }
             let timers = window.manualDragTimers()

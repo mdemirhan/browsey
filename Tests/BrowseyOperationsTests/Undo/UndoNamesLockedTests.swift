@@ -9,7 +9,7 @@ import Testing
 @testable import BrowseyOperations
 
 @MainActor
-@Suite(.serialized, .localOperationHang)
+@Suite(.localOperationHang)
 struct UndoNamesLockedTests {
     private func items(_ end: WriteOperationEvent) -> [WriteOperationItem] { end.result?.items ?? [] }
 

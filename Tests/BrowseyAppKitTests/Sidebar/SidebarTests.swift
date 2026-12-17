@@ -198,7 +198,6 @@ extension ExplorerWindowlessTests {
                     path: "/Volumes/Shared", name: "Shared", isLocal: false, isReadOnly: false, fileSystem: "smbfs",
                     canEject: false, disk: nil),
             ]
-            defer { SidebarVolumes.shared.override = nil }
             let tab = try await harness.open(listed(harness, ""))
             await setPlacement(tab, "separate", harness)
             let controller = sidebar(tab)

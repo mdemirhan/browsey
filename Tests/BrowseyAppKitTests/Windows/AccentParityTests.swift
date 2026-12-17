@@ -18,7 +18,7 @@ extension ExplorerWindowlessTests {
     /// window's folder; `AccentParityNestedTests` has each inside a folder of its own name. A release compares every
     /// kind of folder, any other run a few (`AccentKind.checked`).
     @MainActor
-    @Suite(.restoresWindowSeams) struct AccentParityTests {
+    @Suite struct AccentParityTests {
         // The plain folder's own run is what the others are held against: every step of it did what it is there to
         // show, so a kind that agrees with it agrees with something.
         @Test func thePlainFolderDoesWhatEachStepShows() async throws {
@@ -102,7 +102,7 @@ extension ExplorerWindowlessTests {
     /// folder on screen and in the one above it. A suite of its own, so the two share a full run's time between two
     /// processes.
     @MainActor
-    @Suite(.restoresWindowSeams) struct AccentParityNestedTests {
+    @Suite struct AccentParityNestedTests {
         @Test func thePlainFolderInsideAPlainFolderDoesWhatEachStepShows() async throws {
             try await AccentParity.checkPlain(nested: true)
         }

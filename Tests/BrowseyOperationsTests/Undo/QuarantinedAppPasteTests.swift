@@ -9,7 +9,7 @@ import Testing
 @testable import BrowseyOperations
 
 @MainActor
-@Suite(.serialized)
+@Suite
 struct QuarantinedAppPasteTests {
     private static let quarantine = "com.apple.quarantine"
     /// QTN_FLAG_DO_NOT_TRANSLOCATE.

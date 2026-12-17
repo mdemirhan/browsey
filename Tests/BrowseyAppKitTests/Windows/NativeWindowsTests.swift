@@ -105,7 +105,6 @@ extension ExplorerWindowlessTests {
 
             // The palette's menu, the other window having the keyboard.
             let menu = MainMenu(windows: app.windows, focusedWindow: { other.window })
-            defer { NSApp.mainMenu = nil }
             menu.build()
             var quits = 0
             menu.terminate = { quits += 1 }
@@ -196,7 +195,6 @@ extension ExplorerWindowlessTests {
 
             // File › Duplicate Tab, from the menu, to the tab in front.
             let menu = app.menuBar()
-            defer { NSApp.mainMenu = nil }
             menu.router.focusedWindow = { first.window }
             menu.router.choose(itemID: AppCommand.duplicateTab.rawValue)
             #expect(await waitUntil { group.tabs.count == 3 })

@@ -203,12 +203,10 @@ extension ExplorerWindowlessTests {
             try write(window, "Alpha/README.md", "alpha")
             try write(window, "Beta/README.md", "beta")
             var asked: [[ClipboardNameClash]] = []
-            let ask = ClipboardClashQuestion.ask
             ClipboardClashQuestion.ask = { clashes, _ in
                 asked.append(clashes)
                 return .keepBoth
             }
-            defer { ClipboardClashQuestion.ask = ask }
 
             await open(window, "Alpha", showing: ["README.md"])
             select(window, ["Alpha/README.md"])
@@ -247,9 +245,7 @@ extension ExplorerWindowlessTests {
                 var value = ClipboardClashAnswer.useThisOne
             }
             let answer = Answer()
-            let ask = ClipboardClashQuestion.ask
             ClipboardClashQuestion.ask = { _, _ in answer.value }
-            defer { ClipboardClashQuestion.ask = ask }
 
             await open(window, "Alpha", showing: ["README.md"])
             select(window, ["Alpha/README.md"])

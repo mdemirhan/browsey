@@ -290,12 +290,6 @@ extension ExplorerWindowlessTests {
         // A preview not known yet is waited for with its place showing a faint fill, its average color once one was
         // kept, and the icon never; the picture fades in over it when it comes.
         @Test func aPreviewNotKnownYetShowsItsPlacesColorAndFadesIn() async throws {
-            let wait = PreviewsViewController.iconWait
-            let reduces = PreviewPictureView.reducesMotion
-            defer {
-                PreviewsViewController.iconWait = wait
-                PreviewPictureView.reducesMotion = reduces
-            }
             PreviewsViewController.iconWait = 30
             PreviewPictureView.reducesMotion = { false }
             let harness = try ExplorerHarness.windowless()
@@ -324,8 +318,6 @@ extension ExplorerWindowlessTests {
         // Another answer for the file a place shows (its folder read again, its file checked again) takes the picture's
         // place without a fade: the previews on screen never blink to their colors.
         @Test func aSecondAnswerForTheSameFileDoesNotFadeAgain() async throws {
-            let reduces = PreviewPictureView.reducesMotion
-            defer { PreviewPictureView.reducesMotion = reduces }
             PreviewPictureView.reducesMotion = { false }
             let harness = try ExplorerHarness.windowless()
             let (tab, probe, previews) = try await openPictures(harness, ["a.png", "b.png"], width: 300, height: 200)
@@ -435,7 +427,6 @@ extension ExplorerWindowlessTests {
         @Test func aPictureChangedWhoseFactsAnotherPaneReadTakesThem() async throws {
             let harness = try ExplorerHarness.windowless()
             let (tab, probe, previews) = try await openPictures(harness, ["a.png", "b.png"], width: 600, height: 200)
-            defer { PreviewsViewController.readFactsForTests = nil }
             func aspect() -> Double {
                 let places = previews.places
                 guard let place = places.place(ofItem: 0), let row = places.row(ofItem: 0) else { return 0 }
@@ -477,7 +468,6 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             let names = (0..<12).map { String(format: "%02d.png", $0) }
             let (tab, probe, previews) = try await openPictures(harness, names, width: 600, height: 200, shown: 2)
-            defer { PreviewsViewController.readFactsForTests = nil }
             #expect(previews.places.rows.count > 2)
             let secondTop = previews.places.rows[1].top
             func aspect() -> Double {
@@ -632,7 +622,6 @@ extension ExplorerWindowlessTests {
         // The window moved to a screen of another colour space: the previews are asked for again, made in the new
         // one, and every place, the first too, keeps the picture it drew until its new one comes, with no icon between.
         @Test func aScreenOfAnotherColorSpaceKeepsThePicturesUntilTheNewOnes() async throws {
-            defer { PreviewsViewController.screenSpaceForTests = nil }
             let harness = try ExplorerHarness.windowless()
             let names = ["a.png", "b.png", "c.png"]
             let (tab, probe, previews) = try await openPictures(harness, names, width: 300, height: 200)
@@ -662,8 +651,6 @@ extension ExplorerWindowlessTests {
         // items in view are laid out at once, within the near shapes' wait (`nearShapesEvery`): their shapes come from
         // the files' headers, or from their pictures where those come first, as ImageIO gives such small ones.
         @Test func shapesFarFromTheScreenArePlacedLater() async throws {
-            let wait = PreviewsViewController.farShapesWait
-            defer { PreviewsViewController.farShapesWait = wait }
             PreviewsViewController.farShapesWait = 0.6
             let harness = try ExplorerHarness.windowless()
             let names = (0..<150).map { String(format: "%03d.png", $0) }
@@ -690,8 +677,6 @@ extension ExplorerWindowlessTests {
         // The picture fades in a tenth of a second when it comes after its place was shown; with Reduce Motion it
         // comes at once.
         @Test func thePictureFadesInUnlessMotionIsReduced() {
-            let reduces = PreviewPictureView.reducesMotion
-            defer { PreviewPictureView.reducesMotion = reduces }
             let view = PreviewPictureView()
             let image = NSImage(size: NSSize(width: 4, height: 4))
             PreviewPictureView.reducesMotion = { false }
@@ -872,12 +857,6 @@ extension ExplorerWindowlessTests {
 
         // A picture that comes soon after its place showed shows at once; one that comes late fades in.
         @Test func onlyALatePictureFadesIn() async throws {
-            let reduces = PreviewPictureView.reducesMotion
-            let after = PreviewItem.fadeAfter
-            defer {
-                PreviewPictureView.reducesMotion = reduces
-                PreviewItem.fadeAfter = after
-            }
             PreviewPictureView.reducesMotion = { false }
             PreviewItem.fadeAfter = 30
             let harness = try ExplorerHarness.windowless()
@@ -1062,7 +1041,6 @@ extension ExplorerWindowlessTests {
 
         // A window that moves to a sharper screen asks for its previews again at that screen's pixels.
         @Test func aSharperScreenAsksForSharperPreviews() async throws {
-            defer { PreviewsViewController.screenForTests = nil }
             PreviewsViewController.screenForTests = (scale: 1, longestSide: 10_000)
             let harness = try ExplorerHarness.windowless()
             let (tab, probe, previews) = try await openPictures(harness, ["a.png"], width: 3000, height: 2000)
@@ -1090,8 +1068,6 @@ extension ExplorerWindowlessTests {
 
         // A new size is asked for once it rests: the pictures on screen are drawn at each step meanwhile.
         @Test func previewsAreAskedForAtANewSizeOnceItRests() async throws {
-            let rest = PreviewsViewController.sizeRest
-            defer { PreviewsViewController.sizeRest = rest }
             PreviewsViewController.sizeRest = 0.05
             let harness = try ExplorerHarness.windowless()
             let (tab, probe, previews) = try await openPictures(harness, ["a.png"], width: 3000, height: 2000)
@@ -1108,10 +1084,6 @@ extension ExplorerWindowlessTests {
         @Test func reappearingOnDifferentScreenRefreshesSpaceAndScaleWithoutNotification() async throws {
             let srgb = ScreenColorSpace(try #require(CGColorSpace(name: CGColorSpace.sRGB)))
             let adobe = ScreenColorSpace(try #require(CGColorSpace(name: CGColorSpace.adobeRGB1998)))
-            defer {
-                PreviewsViewController.screenForTests = nil
-                PreviewsViewController.screenSpaceForTests = nil
-            }
             PreviewsViewController.screenForTests = (scale: 1, longestSide: 10_000)
             PreviewsViewController.screenSpaceForTests = srgb
             let harness = try ExplorerHarness.windowless()

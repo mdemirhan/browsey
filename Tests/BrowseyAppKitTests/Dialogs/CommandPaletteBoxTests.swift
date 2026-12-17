@@ -8,7 +8,7 @@ import Testing
 
 extension ExplorerWindowlessTests {
     @MainActor
-    @Suite(.restoresWindowSeams) struct CommandPaletteBoxTests {
+    @Suite struct CommandPaletteBoxTests {
         /// A windowless List and the app's menu over it, the tab's window having the keyboard, as on screen.
         private func open() async throws -> (ExplorerHarness, MainWindowController, MainMenu) {
             let harness = try ExplorerHarness.windowless()
@@ -37,7 +37,6 @@ extension ExplorerWindowlessTests {
         // The foot shows a command's Help line on one line and cuts off what doesn't fit: every command's line fits.
         @Test func everyCommandsHelpLineFitsTheFoot() async throws {
             let (harness, tab, menu) = try await open()
-            defer { NSApp.mainMenu = nil }
             let box = try openBox(tab, menu)
             let label = box.helpLabel
             let cell = try #require(label.cell)
@@ -55,7 +54,6 @@ extension ExplorerWindowlessTests {
         // command in the tab, the box gone and the keyboard back in the list.
         @Test func aCommandTypedAndReturnRunItInTheTab() async throws {
             let (harness, tab, menu) = try await open()
-            defer { NSApp.mainMenu = nil }
             let window = try #require(tab.window)
             #expect(window.makeFirstResponder(tab.content.pane?.focusView))
             #expect(!tab.includeHidden)
@@ -96,7 +94,6 @@ extension ExplorerWindowlessTests {
         // Arrows and ⌃N/⌃P move the selection; Esc closes the box and runs nothing.
         @Test func theArrowsMoveAndEscapeClosesWithoutRunning() async throws {
             let (harness, tab, menu) = try await open()
-            defer { NSApp.mainMenu = nil }
             let window = try #require(tab.window)
             let box = try openBox(tab, menu)
             type("view as", into: box)
@@ -124,7 +121,6 @@ extension ExplorerWindowlessTests {
         // stays, nothing runs and the box stays up. Once the text is the field's own, Return runs the command.
         @Test func theKeysAreTheInputMethodsWhileItComposes() async throws {
             let (harness, tab, menu) = try await open()
-            defer { NSApp.mainMenu = nil }
             let window = try #require(tab.window)
             let box = try openBox(tab, menu)
             try DialogKeys.compose("view as", in: box.field)
@@ -150,7 +146,6 @@ extension ExplorerWindowlessTests {
         // A command that can't run now is dimmed and listed last; Return on it leaves the box up.
         @Test func aDimmedCommandStaysUpAndDoesNotRun() async throws {
             let (harness, tab, menu) = try await open()
-            defer { NSApp.mainMenu = nil }
             let window = try #require(tab.window)
             // Nothing to go forward to: Forward is dimmed, after Go To… and the rest that fit.
             let box = try openBox(tab, menu)
@@ -170,7 +165,6 @@ extension ExplorerWindowlessTests {
         // A click on a dimmed row does what Return on it does: nothing, the box staying up.
         @Test func aClickOnADimmedCommandDoesNotRunIt() async throws {
             let (harness, tab, menu) = try await open()
-            defer { NSApp.mainMenu = nil }
             let box = try openBox(tab, menu)
             type("forward", into: box)
             let forward = try #require(box.rows.firstIndex { $0.entry.id == "goForward" })
@@ -185,7 +179,6 @@ extension ExplorerWindowlessTests {
         // selects nothing: Return runs the row typed for. Moved clearly, it selects the row it is over.
         @Test func thePointerSelectsOnlyOnceItHasClearlyMoved() async throws {
             let (harness, tab, menu) = try await open()
-            defer { NSApp.mainMenu = nil }
             let box = try openBox(tab, menu)
             type("view as", into: box)
             #expect(box.selectedRow?.entry.id == "viewAsIcons")
@@ -211,7 +204,6 @@ extension ExplorerWindowlessTests {
         // command brings it into view, the views moved to the rows now there.
         @Test func onlyTheRowsInViewHaveAView() async throws {
             let (harness, tab, menu) = try await open()
-            defer { NSApp.mainMenu = nil }
             let box = try openBox(tab, menu)
             let limit = DialogLayout.CommandPalette.visibleRows * 2
             func showsItsOwnRows() -> Bool {
@@ -248,7 +240,6 @@ extension ExplorerWindowlessTests {
         // Close Window from the palette closes the window with every tab of it, as File ▸ Close Window does.
         @Test func closeWindowClosesEveryTabOfTheWindow() async throws {
             let (harness, tab, menu) = try await open()
-            defer { NSApp.mainMenu = nil }
             let group = try #require(tab.group)
             tab.perform(.newTab)
             #expect(await waitUntil { group.tabs.count == 2 })
@@ -265,7 +256,6 @@ extension ExplorerWindowlessTests {
         // item's row is: J and Save with the folder on screen.
         @Test func aViewersCommandIsDimmedWithNoViewerToActOnIt() async throws {
             let (harness, tab, menu) = try await open()
-            defer { NSApp.mainMenu = nil }
             let entries = menu.commandPaletteEntries(
                 for: ExplorerCommandTarget(handle: tab, focused: true), ShortcutCommands.defaultBindings)
             for id in [ShortcutCommandID.viewerRawPreview, .viewerHistogram, .saveViewerFile, .nextViewerFile] {
@@ -279,7 +269,6 @@ extension ExplorerWindowlessTests {
         // A key of the palette's that the menu doesn't listen for (one with no ⌘ or ⌃) opens it from the window.
         @Test func aKeyOfThePalettesTheMenuDoesntHearOpensIt() async throws {
             let (harness, tab, menu) = try await open()
-            defer { NSApp.mainMenu = nil }
             tab.updatePreferences { $0.shortcutOverrides = ["showCommandPalette": ["Cmd+Shift+P", "F1"]] }
             let f1 = try #require(
                 NSEvent.keyEvent(
@@ -298,7 +287,6 @@ extension ExplorerWindowlessTests {
         // is back in it after.
         @Test func aCommandRunsInThePaneThatHadTheKeyboard() async throws {
             let (harness, tab, menu) = try await open()
-            defer { NSApp.mainMenu = nil }
             let window = try #require(tab.window)
             let left = tab.activePane
             let right = tab.openSecondPane(at: harness.folder.appending("Alpha").path)
@@ -322,7 +310,6 @@ extension ExplorerWindowlessTests {
         // A command that opens a box of its own opens it once the palette has gone.
         @Test func aCommandThatOpensABoxOpensItOnceThePaletteHasGone() async throws {
             let (harness, tab, menu) = try await open()
-            defer { NSApp.mainMenu = nil }
             let window = try #require(tab.window)
             let box = try openBox(tab, menu)
             type("go to", into: box)
@@ -338,7 +325,6 @@ extension ExplorerWindowlessTests {
         // The page moves have no menu item: the palette runs them in the pane that has the keyboard.
         @Test func runsAPageMoveInTheListThatHasTheKeyboard() async throws {
             let (harness, tab, _) = try await open()
-            defer { NSApp.mainMenu = nil }
             let window = try #require(tab.window)
             #expect(window.makeFirstResponder(tab.content.pane?.focusView))
             tab.content.select(paths: [tab.content.entries[0].path])
@@ -351,7 +337,6 @@ extension ExplorerWindowlessTests {
         // Arrow-key selection moves in an overflowing Command Palette field keep the caret visible with margin.
         @Test func arrowKeyMovesInOverflowingPaletteFieldKeepCaretVisible() async throws {
             let (harness, tab, menu) = try await open()
-            defer { NSApp.mainMenu = nil }
             let window = try #require(tab.window)
             let box = try openBox(tab, menu)
             let editor = try #require(box.field.currentEditor() as? NSTextView)

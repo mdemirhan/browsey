@@ -277,7 +277,6 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             let store = harness.store
             MainWindowController.visitStore = { store }
-            defer { MainWindowController.visitStore = { (NSApp.delegate as? AppDelegate)?.store } }
             let tab = try await harness.open()
             let alpha = URL(fileURLWithPath: tab.folderPath).appendingPathComponent("Alpha").path
             let beta = URL(fileURLWithPath: tab.folderPath).appendingPathComponent("Beta").path

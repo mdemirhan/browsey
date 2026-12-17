@@ -179,17 +179,9 @@ New tests start with it, and a test touched for another reason may move to it.
 The ~120 files that reach `content.entries`, `content.select(paths:)`, `selection.paths`, `focusList` and `shownFolderPath` are not rewritten: Phase 3 keeps the listing and the selection on `ContentPaneController`, so moving them would save its splits nothing.
 The tests that reach the controller's insides move to the extracted types inside each split step (2.6).
 
-2.5 **Statics put back by one trait.**
-`WindowSeams` saves and restores 10 `MainWindowController` statics (`showCommandPalette` joined them on `main`, `ba94ef87`).
-It gains the ones tests set and restore by hand today:
-- `batchRenameInspector`, `writableImageFormats`, `folderSizesForTests`, `heldKeyTookApart`;
-- `TabDragDrop`'s 8 and `PreviewsViewController`'s 7;
-- `PointerTracker`, `PreviewPictureView.reducesMotion`, `InfoSectionFolds.channel`, `FirstClickGate.system`, `ClipboardClashQuestion.ask`, `BrowserPane.savedHome`, `KeyboardFocus.windows`.
-
-These replace 43 hand-written `defer` blocks.
-`PreparingSheet.isEnabled = false` in `WritingWindow.open`, which is never put back, is fixed.
-
-The 12 Operations Undo suites and 7 others marked `.serialized` with no reason found are tried without it, one suite at a time, each run behind the lock.
+2.5 **Statics put back by one trait (done).**
+- `WindowSeams` is a list of 50 seams: the window's statics, drag and drop's, Previews', the pointer's and the Info panel's stand-ins and timings, two shared settings, `PreparingSheet.isEnabled` (which `WritingWindow.open` turned off and never put back) and the app's menu. Every test of `ExplorerWindowlessTests` has it; 109 hand-written restores and the values they saved are gone from 32 files. `WindowSeamsTests` checks seams of each kind come back, also when a test throws.
+- The eleven Operations Undo suites run their tests side by side: none shares anything (each its own folder, its own coordinator); five runs of them together passed. `UndoRecordingCoordinatorTests` now waits for an operation's end as the window tells it, as the others do, where it polled with a 4 s deadline that a busy main actor could pass. Six suites stay `.serialized`, each with a comment saying why: disk images ejected in turn, main-actor turns counted, drawing, menus, windows.
 
 2.6 **The tests a split reaches are found by what it moves, not by type.**
 A map from extracted types to their controller would choose nothing:
@@ -201,11 +193,10 @@ So each split step's brief lists the suites that reach the members it moves, fou
 The full run before landing stays.
 No change to the script.
 
-2.7 **The test-suite audit is closed.**
-- Package 6's open items get their tests: the path bar's double-click cancelling a single click (`segmentClickDelay`, through the clock of 2.1); a child that fails during a folder move; a stop partway through a move to another disk.
-  `removeEmptyFolder` (marked done on `main`, already covered by `NativeRemovalTests`) and the toolbar's hold (done on `main`) are off the list.
-- Items 11 and 16b name code that no longer exists and are dropped.
-- The audit itself was deleted on 2026-12-16 (in git history at commit 38f234de, as `docs/plans/test-suite-audit.md`); its open items are those above.
+2.7 **The test-suite audit is closed (done).**
+- The path bar's double-click cancelling a single click is tested on a `TestTimers` (`PathBarViewTests`), past the click's wait, where it raced a second bar on the real clock.
+- A folder with a child that fails, moved to another disk, and a Stop between a copy put in place and its original removed were tested on `main` already (`MoveToAnotherDiskTests`); the Stop's test now pins the outcome (the file moved whole, its original gone, the next not started, the paste partly done) where it took either.
+- Items 11 and 16b named code that no longer exists and are dropped; `removeEmptyFolder` and the toolbar's hold were done.
 
 **Done when:** no test waits a fixed time for the app's own timers; the remaining fixed waits each say what real-time thing they wait for; window tests reach through the driver for select, run, read and wait.
 

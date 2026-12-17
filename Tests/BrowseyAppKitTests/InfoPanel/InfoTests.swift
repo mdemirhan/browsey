@@ -216,13 +216,11 @@ extension ExplorerWindowlessTests {
                 }
             }
             let reads = Reads()
-            let original = InfoController.volumeSizes
             InfoController.volumeSizes = { _ in
                 var sizes = VolumeInfo.sizes(atPath: "/")
                 sizes.availableBytes = reads.add()
                 return sizes
             }
-            defer { InfoController.volumeSizes = original }
             let harness = try ExplorerHarness.windowless()
             let tab = try await harness.open()
             let info = try #require(tab.infoController)
@@ -332,7 +330,6 @@ extension ExplorerWindowlessTests {
         @Test func aFolderMeasuredAgainKeepsItsSizeUntilTheNewOneComes() async throws {
             let jobs = FakeJobs()
             MainWindowController.folderSizesForTests = { WindowFolderSizes(backend: jobs, owner: $0) }
-            defer { MainWindowController.folderSizesForTests = nil }
             let harness = try ExplorerHarness.windowless()
             let tab = try await harness.open()
             tab.perform(.toggleInfoPanel)
