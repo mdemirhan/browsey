@@ -57,13 +57,11 @@ final class ListFilterBarView: PaneBannerBar, TextStyleSource {
     /// What the buttons say and where they are: `state`, except while a popover is open, when they stay as they were
     /// so the popover doesn't move under the pointer. Brought up to date as it closes.
     private var shownState = FilterBarState()
-    /// The popover open now, if any.
     private(set) var choices: FilterChoicesPopover?
     /// The names and menus with no room in the bar, in their order: in the » menu.
     private(set) var overflowed: [OverflowItem] = []
     /// The name typed matches nothing in a list that has items.
     private(set) var nothingMatches = false
-    /// Whether the bar is on screen.
     private(set) var isShowingFilter = false
 
     enum OverflowItem: Equatable {
@@ -93,7 +91,6 @@ final class ListFilterBarView: PaneBannerBar, TextStyleSource {
     var isGroupLoading: (FilterGroup) -> Bool = { _ in false }
     /// A menu's popover is opening (the Tags menu has the folder's tags read, if they weren't).
     var onOpenGroup: (FilterGroup) -> Void = { _ in }
-    /// A menu's popover closed.
     var onCloseGroup: (FilterGroup) -> Void = { _ in }
     /// The tag keys' keys by tag (`FinderTag.key`), which Tags shows on its rows.
     var tagKeyLabels: () -> [String: String] = { [:] }

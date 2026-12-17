@@ -46,7 +46,6 @@ final class FolderSizeService {
         jobs.onActivityChanged = { ActivityCenter.shared.sizesChanged() }
     }
 
-    /// The cache of the window `windowID`.
     func sizes(for windowID: Int) -> WindowFolderSizes {
         let sizes = WindowFolderSizes(backend: jobs, owner: windowID)
         sizes.onRunsChanged = { ActivityCenter.shared.sizesChanged() }

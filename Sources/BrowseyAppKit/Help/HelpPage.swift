@@ -1,7 +1,6 @@
 import AppKit
 import BrowseyFoundation
 
-/// What the content column shows.
 enum HelpPageKind: Equatable {
     case topic(HelpTopicID)
     case results(String)

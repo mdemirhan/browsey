@@ -77,7 +77,7 @@ final class ViewerFolderPane: NSViewController, FolderPane {
 }
 
 /// The Viewer view's own view, holding the viewer's: files dragged onto it go into the folder shown, or into a folder
-/// under the pointer, one in the strip or the one whose card shows (the owner, 2026-12-04), as a drop on a list goes
+/// under the pointer, one in the strip or the one whose card shows, as a drop on a list goes
 /// into the folder on screen or into a folder's row. The pane's drag hooks decide, copy or move, as for a list.
 final class ViewerDropView: NSView {
     var dropFolder: (NSPoint) -> DirectoryEntry? = { _ in nil }

@@ -374,7 +374,7 @@ final class PreviewsViewController: IconViewController {
     /// the rows fill in from the top as their shapes are read.
     private var waiting = IndexSet()
     /// Whether this listing's rows wait for their shapes: until the pane goes past the rows waiting (a jump deep into a
-    /// folder never seen), when they show laid out with the shapes known and move as the rest come, as they did.
+    /// folder never seen), when they show laid out with the shapes known and move as the rest come.
     private var settles = true
     private var frontWatched = false
     /// Files put in or changed in place since the folder was listed: their shapes are laid out with the rows after
@@ -483,7 +483,7 @@ final class PreviewsViewController: IconViewController {
 
     /// Gone past the rows waiting (a jump deep into a folder never seen, Back to a place far down it): waiting would
     /// leave the screen empty until every shape above it is read, so the rows show laid out with what is known, and
-    /// move as the rest come, as they did before they waited.
+    /// move as the rest come.
     private func stopSettlingIfPassed() {
         guard isSettling, let place = places.place(ofItem: shownEnd) else { return }
         let clip = scroll.contentView.bounds
@@ -731,8 +731,7 @@ final class PreviewsViewController: IconViewController {
         guard !indices.isEmpty else { return }
         unplacedShapes.formUnion(indices)
         // Rows wait for these to show: those within a screen of the view placed at once, out of sight, so the rows show
-        // as soon as they settle; those further away as when nothing waits, so a folder being read doesn't lay itself
-        // out ten times a second for rows no one sees.
+        // as soon as they settle; those further away as when nothing waits.
         if isSettling {
             if isScrollThrottlingShapes {
                 placeShapesSoon()
@@ -1430,7 +1429,7 @@ final class PreviewsViewController: IconViewController {
     /// the rows a scroll brings in show their pictures, not their colors. Their previews stay in the store (its share
     /// of memory, `PreviewThumbnails.memoryLimit`). More than one page ahead only while a page holds at most
     /// `pagesAheadItems`: at the smallest sizes a page holds hundreds, whose pictures, coming in as the pane scrolls,
-    /// held its frames up (32% of a slow scroll's frames late at 64 pt in a folder of 20,000, against 21% with one).
+    /// hold its frames up. Measurements: docs/records/previews-pipeline.md.
     static var pagesAheadItems = 120
 
     /// The pages asked for ahead and behind when a page holds `perPage` previews of `pixels` a side: as the setting
@@ -1587,7 +1586,7 @@ final class PreviewsViewController: IconViewController {
     /// not out of sight, its tab behind another (AppKit takes the window off the screen and the pane hears of it) or
     /// its window minimized ("Reading ahead stops when … its tab or window is hidden"). A settings change or a folder
     /// read again doesn't start it in a pane out of sight; it starts once the pane shows. The window's tab group isn't
-    /// asked: asking makes one, which changed the window's layout.
+    /// asked: asking makes one, which changes the window's layout.
     var mayReadAhead: Bool {
         guard let window = view.window, !outOfSight, !window.isMiniaturized else { return false }
         return true

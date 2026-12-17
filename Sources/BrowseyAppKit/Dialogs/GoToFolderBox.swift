@@ -519,7 +519,6 @@ final class GoToFolderBox: DialogPanelView, NSTextFieldDelegate, GoToRowOwner {
         superview?.needsLayout = true
     }
 
-    /// The labels' text in their colors.
     private func styleLabels() {
         let palette = theme.palette
         let labels: [(NSTextField, RGBA)] = [

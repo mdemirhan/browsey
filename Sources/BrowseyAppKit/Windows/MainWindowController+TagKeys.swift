@@ -61,7 +61,6 @@ extension MainWindowController {
 
     /// What a tag key acts on, and where the selection goes after it.
     struct TagKeyTarget {
-        /// The items tagged.
         var paths: [String]
         /// The pane whose items they are: the active pane.
         weak var pane: BrowserPane?

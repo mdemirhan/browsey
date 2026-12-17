@@ -10,7 +10,6 @@ import BrowseyFoundation
 /// views.
 @MainActor
 final class ViewOptionsPanel: NSView {
-    /// The view whose options show.
     private(set) var shown: ExplorerViewMode
     /// A view's icon clicked: the window shows that view's options.
     var onChoose: (ExplorerViewMode) -> Void = { _ in }
@@ -307,7 +306,6 @@ private final class BadgeImage: NSImageView {
 /// over the status bar's folder view symbol. Never squeezed by a row short of room, so every dot looks the same.
 @MainActor
 final class UnsavedDot: NSView {
-    /// Its width and height.
     static let diameter = 7.0
     /// Drawn only, so a click or the pointer over it goes to what is under it (a view's icon).
     private let passesClicks: Bool
@@ -360,7 +358,6 @@ enum ViewOptionsControls {
         }
     }
 
-    /// The toolbar's symbol for a view.
     static func symbol(of mode: ExplorerViewMode) -> String {
         switch mode {
         case .icons: CommandIcon.icons.symbolName
@@ -413,7 +410,6 @@ enum ViewOptionsControls {
         case savedEdits
         case autoAdjust
 
-        /// `options` with this chosen.
         func applied(to options: RawFilesOptions) -> RawFilesOptions {
             var next = options
             switch self {

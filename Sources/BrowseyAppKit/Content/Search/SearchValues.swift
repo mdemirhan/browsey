@@ -31,7 +31,6 @@ final class SearchValues {
     private var reading: [ItemValueField: Task<Void, Never>] = [:]
     /// What each field still has to read of the results there are now, in order.
     private var waiting: [ItemValueField: [String]] = [:]
-    /// The batch each field's read is out for.
     private var inFlight: [ItemValueField: Set<DiskPath>] = [:]
     /// When each field's read started, or last told of its values.
     private var lastChange: [ItemValueField: TimeInterval] = [:]
@@ -40,7 +39,6 @@ final class SearchValues {
         self.read = read
     }
 
-    /// The fields read now.
     var fields: Set<ItemValueField> { Set(known.keys) }
     /// Whether any search-value read task is currently running, for deterministic tests.
     var isReading: Bool { !reading.isEmpty }

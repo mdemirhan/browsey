@@ -279,7 +279,6 @@ final class PictureStageView: NSView {
     /// The places of the items shown together, in their order, while several are selected; empty otherwise. Each item
     /// keeps its own view as others come and go, so it slides from where it was.
     private(set) var places: [SeveralPlace] = []
-    /// Several items show together.
     var showsSeveral: Bool { !places.isEmpty }
     /// What the layout needs of each place, in their order: a picture's shape (nil while not read), a preview's, or an
     /// icon's side.

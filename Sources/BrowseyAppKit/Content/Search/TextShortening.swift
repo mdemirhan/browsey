@@ -156,7 +156,6 @@ enum TextShortening {
         return (result, fullWidth)
     }
 
-    /// Typographic width of `text` on one line in `font`.
     static func width(_ text: String, font: NSFont) -> Double {
         guard !text.isEmpty else { return 0 }
         let key = WidthKey(text: StoredName(text), font: font)
@@ -166,7 +165,6 @@ enum TextShortening {
         return measured
     }
 
-    /// Cached width of `"…"` in `font`.
     static func ellipsisWidth(for font: NSFont) -> Double {
         if let cached = ellipsisWidths[font] { return cached }
         let measured = width(ShortenedName.ellipsis, font: font)

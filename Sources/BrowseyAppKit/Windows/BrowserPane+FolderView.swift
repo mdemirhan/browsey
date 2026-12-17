@@ -407,7 +407,7 @@ extension BrowserPane {
     /// Every setting as on screen now, each view's size among them.
     var shownKeeps: FolderViewKeeps {
         let preferences = shownPreferences(tab.preferences)
-        // The view on screen, the Viewer whichever way it came (the owner, 2026-12-06), closing to the view it goes
+        // The view on screen, the Viewer whichever way it came, closing to the view it goes
         // back to here.
         return FolderViewKeeps(
             view: viewToKeep, viewerClosesTo: viewAfterViewer, groupBy: shownGroupBy,

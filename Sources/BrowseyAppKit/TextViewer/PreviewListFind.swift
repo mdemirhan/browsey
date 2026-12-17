@@ -30,7 +30,6 @@ final class PreviewListFind<Match: Hashable & Sendable>: ViewerFinding {
         self.repaint = repaint
     }
 
-    /// The match shown, if any.
     var shown: Match? { matchIndex.map { matches[$0] } }
 
     func find(_ text: String) {

@@ -19,7 +19,6 @@ class CopyPasteSheetView: DialogPanelView {
             needsLayout = true
         }
     }
-    /// The note at the footer's left.
     let note = FooterNoteView()
     private let footerLine = DialogFooterLine(thickness: CopyPasteSheetLayout.border)
     /// Whether the list is drawn: the review sheet leaves it out when it has no rows.

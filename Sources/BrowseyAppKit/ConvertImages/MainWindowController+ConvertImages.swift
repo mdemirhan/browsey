@@ -37,7 +37,6 @@ extension MainWindowController {
     /// Reads what the sheet needs of the pictures; tests swap it.
     static var readImageInfos: @Sendable ([String]) async -> [ImageInfo?] = { await ImageConverter.infos($0) }
 
-    /// The Convert Images sheet, while it is up.
     var convertImagesSheet: ConvertImagesSheetView? {
         dialogs.lazy.compactMap { $0.panel as? ConvertImagesSheetView }.first
     }

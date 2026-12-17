@@ -67,7 +67,6 @@ final class InfoIconButton: NSView {
             syncToolTip()
         }
     }
-    /// The size of the drawn glyph.
     var iconSize: Double
     var cornerRadius: Double
     /// (normal, hovered) colors, and the fill under the pointer.

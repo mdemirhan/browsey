@@ -101,12 +101,12 @@ final class ViewerPictures {
     var onChange: () -> Void = {}
     /// Where the pointer is, in the window: the ✕ of an item shown with others shows on the one under it. A test gives its own.
     var pointer: () -> NSPoint? = { nil }
-    /// The zoom last chosen in the pane, kept by the pane while the app runs (the owner, 2026-12-04): what Z, a double-click,
+    /// The zoom last chosen in the pane, kept by the pane while the app runs: what Z, a double-click,
     /// the holds and the faces zoom to. Nil: none chosen yet, 100%.
     var lastZoom: () -> CGFloat? = { nil }
     /// A zoom chosen by hand in any of the pictures, for the pane to keep.
     var onZoomChosen: (CGFloat) -> Void = { _ in }
-    /// The place last zoomed to in the pane, kept by the pane while the app runs (the owner, 2026-12-04): where Z
+    /// The place last zoomed to in the pane, kept by the pane while the app runs: where Z
     /// zooms with the pointer off the picture, as a share of it. Nil: none yet, the middle.
     var lastPlace: () -> CGPoint? = { nil }
     /// The select, or the picture the zoom acts on among several shown (`zoomTarget`), came to rest zoomed in at this
@@ -358,7 +358,7 @@ final class ViewerPictures {
         var wanted: [(path: String, wants: PictureWants)] = []
         for (index, path) in paths.enumerated() where PictureReader.isPicture(path: path) {
             var wants = main.wantsAhead(settings.rawFiles)
-            // Every file ahead has its RAW rendered (the owner, 2026-11-30); those behind keep their embedded JPEG.
+            // Every file ahead has its RAW rendered; those behind keep their embedded JPEG.
             wants.rendersRaw = index < aheadCount
             wanted.append((path, wants))
         }
@@ -483,7 +483,6 @@ final class ViewerPictures {
         updateCaptions()
     }
 
-    /// The captions over the two pictures.
     private func updateCaptions() {
         guard let names = captionNames else { return }
         main.panel.caption.stringValue = "Select: \(names.select)"
@@ -530,7 +529,7 @@ final class ViewerPictures {
     }
 
     /// The person changed how `slot` shows, from `before`, in a gesture that began at `began`: with Sync Pictures on,
-    /// or off with ⌥ held as the gesture began, the other pictures shown together follow (the owner, 2026-12-05). A
+    /// or off with ⌥ held as the gesture began, the other pictures shown together follow. A
     /// zoom or a fit lines them up, each at the zoom `slot` has and at the same place of itself, as a share of its
     /// width and height, at every step of the gesture, so a zoom told in steps (the scale, then the place) ends lined
     /// up; a move takes each the same distance on screen from where it is, so each keeps its own place against the
@@ -638,7 +637,7 @@ final class ViewerPictures {
 
     /// Where a walk is: what it walks, how many steps it has gone (back below 0), the guide's spot's place among its
     /// spots (none for a guide with none), whether the guide walks its subjects for want of a face (the others then
-    /// walk theirs too; with the guide on faces, one with no face stays on the guide's place, as before subjects), and
+    /// walk theirs too; with the guide on faces, one with no face stays on the guide's place), and
     /// the pictures it walks, which another set starts over.
     struct FaceWalk: Equatable {
         var kind = SpotKind.faces
@@ -662,7 +661,7 @@ final class ViewerPictures {
         showsSeveral ? Set(shownTogether.compactMap(\.path).map(DiskPath.init)) : []
     }
 
-    /// The picture whose spots a walk goes through (the owner, 2026-12-04), the picture Z zooms (`zoomTarget`): the
+    /// The picture whose spots a walk goes through, the picture Z zooms (`zoomTarget`): the
     /// select, or the lead among several shown (the first drawn where the lead is no picture), the others going to
     /// their own spot for the walk's count; with Sync Pictures off, the one the keys act on alone.
     private var faceGuide: PictureSlot? { syncs ? zoomTarget : keyTarget }
@@ -685,11 +684,11 @@ final class ViewerPictures {
     func zoomToFace(by step: Int) { zoomToSpot(.faces, by: step) }
 
     /// D (⇧Z) and ⇧D, and ⇧A: a step on through the faces, or back, centered on their eyes, or through the areas the
-    /// camera focused on, centered on each, round from the last to the first and back (the owner, 2026-12-04). Zoomed
+    /// camera focused on, centered on each, round from the last to the first and back. Zoomed
     /// in already, at that zoom; fitted, at the zoom last chosen in the pane, else 100%
     /// (`ViewerImageView.zoomTarget`), as Z zooms. The guide goes to its own spot at the walk's step; in Compare and
     /// with several shown, with Sync Pictures on, each other picture to its own spot at the step, round its own spots,
-    /// one with none to the guide's place (`PictureFaces.index(at:count:)`, the owner, 2026-12-05), and they then move
+    /// one with none to the guide's place (`PictureFaces.index(at:count:)`), and they then move
     /// together with the differences kept. A walk of the other kind starts over. None in any picture walked: a
     /// notification says so (`tellNothingToZoomTo`). Pressed before the picture is drawn, it waits for it
     /// (`spotPressedEarly`).
@@ -1090,8 +1089,8 @@ final class ViewerPictures {
     /// Runs a tool's command that `applies`; Compare's and the tools that are kept are the viewer's to run.
     func run(_ command: ShortcutCommandID) {
         switch command {
-        // With an area drawn on the picture shown alone, Z zooms to it, as a double-click in it does (the owner,
-        // 2026-12-06): Z and a double-click are one.
+        // With an area drawn on the picture shown alone, Z zooms to it, as a double-click in it does: Z and a
+        // double-click are one.
         case .viewerZoom:
             if hasAreaSelected {
                 main.panel.area.zoomToArea()
@@ -1191,7 +1190,7 @@ final class ViewerPictures {
     private var placesComing = 0
     /// The pictures' slots for items shown together, each with its own panel, made as more are needed and kept.
     private(set) var severalSlots: [PictureSlot] = []
-    /// Several selected items show together in place of the file shown (the owner, 2026-12-05).
+    /// Several selected items show together in place of the file shown.
     private(set) var showsSeveral = false {
         didSet { if showsSeveral != oldValue { updateLiveTextApplies() } }
     }
@@ -1299,7 +1298,7 @@ final class ViewerPictures {
     private var clickTarget: PlaceClickTarget?
 
     /// The tools the pictures shown together have: the navigator, the warnings and focus peaking as the pane chose them
-    /// (the owner, 2026-12-05: sharpness and clipping are what a burst is checked for side by side); the histogram and
+    /// (sharpness and clipping are what a burst is checked for side by side); the histogram and
     /// the info off, as they would cover most of a small place.
     private var severalTools: PictureToolsShown {
         var tools = settings.pictureTools
@@ -1490,7 +1489,7 @@ final class ViewerPictures {
         // Laid out before the pictures coming in are asked for: those shown are asked for nothing larger yet.
         guard !placingSeveral else { return }
         for slot in severalPictures { slot.roomMayHaveGrown() }
-        // One size of navigator for every picture shown, by the smallest place (the owner, 2026-12-05).
+        // One size of navigator for every picture shown, by the smallest place.
         let sides: [CGFloat] = severalPictures.map { slot in
             let panel = slot.panel
             return min(panel.bounds.width, panel.bounds.height - panel.captionBelow)
@@ -1522,7 +1521,7 @@ final class ViewerPictures {
         slot.imageView.zoomUsesPhysicalPixels = zoomUsesPhysicalPixels
         slot.imageView.onChange = { [weak self, weak slot] in self?.zoomChanged(of: slot) }
         keepsZoom(slot)
-        // Made for its place, not the screen (the owner, 2026-12-05): twelve cost about one screen's worth.
+        // Made for its place, not the screen: twelve cost about one screen's worth.
         slot.displayShowsHDR = { [weak self] in self?.displayShowsHDR() ?? false }
         slot.room = { [weak self, weak panel] in
             guard let self else { return (CGSize(width: 3840, height: 2160), false) }

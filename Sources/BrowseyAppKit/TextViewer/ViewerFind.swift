@@ -17,7 +17,6 @@ protocol ViewerFinding: AnyObject {
     func find(_ text: String)
     /// The next match, or the one before; it goes round at the ends. Beeps with none.
     func stepMatch(forward: Bool)
-    /// The marks go.
     func stopFinding()
 }
 

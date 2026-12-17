@@ -3,9 +3,6 @@ import AppKit
 import BrowseyFileSystem
 import BrowseyFoundation
 
-/// One pane of a tab: the folder it shows and its history, the view, order and hidden files it shows it with, its
-/// search, and the file list. The tab (`MainWindowController`) holds the window, the sidebar, the toolbar and the Info
-/// panel, which follow the pane the tab has active.
 /// The folder's order, Folders First and groups as on screen: what the folder is read in, so a change of any of them
 /// reads it again.
 struct ShownOrder: Equatable {
@@ -19,7 +16,6 @@ struct ShownOrder: Equatable {
 /// pane reads on its own (its first folder, the folder again, the folder above one that is gone, a folder followed to
 /// its new name, Home for a disk that went) asks nothing.
 enum NavigationCause: Equatable, Sendable {
-    /// A command sends the pane there.
     case command
     /// The pane follows the disk, or reads its folder again.
     case followingDisk
@@ -66,6 +62,9 @@ extension GroupByPreference {
     }
 }
 
+/// One pane of a tab: the folder it shows and its history, the view, order and hidden files it shows it with, its
+/// search, and the file list. The tab (`MainWindowController`) holds the window, the sidebar, the toolbar and the Info
+/// panel, which follow the pane the tab has active.
 @MainActor
 final class BrowserPane {
     typealias HistoryMove = MainWindowController.HistoryMove
@@ -150,11 +149,11 @@ final class BrowserPane {
     /// it: the selection follows the file, as the viewer does.
     var viewerFileMovedTo: (from: String, to: String)?
     /// The zoom last chosen for a picture in the pane's viewer, a Zoom to Area's too, which Z, a double-click, the holds
-    /// and the faces zoom to (the owner, 2026-12-04): kept while the app runs, through viewers closed and opened, and
+    /// and the faces zoom to: kept while the app runs, through viewers closed and opened, and
     /// never saved.
     var viewerLastZoom: CGFloat?
     /// The place last zoomed to in the pane's viewer, the middle of what showed as a share of the picture, where Z zooms
-    /// with the pointer off the picture (the owner, 2026-12-04): kept as the last zoom is.
+    /// with the pointer off the picture: kept as the last zoom is.
     var viewerLastPlace: CGPoint?
     /// The pane let go of its folder: it shows none until one is opened, and keeps none: its label, snapshot and saved
     /// tab have an empty path (`shownFolderPath`). `folderPath` is then only where a new read would start from.
@@ -212,7 +211,6 @@ final class BrowserPane {
     private var navigationTarget: String?
     /// When changes made outside the app are read: see `FolderChangeGate`.
     private var folderChanges = FolderChangeGate(maxChangedPaths: FolderWatches.maxChangedPaths)
-    /// The changes waiting to be read.
     var pendingChange: FolderChangeGate.Pending? { folderChanges.pending }
     /// Whether a folder load or queued folder-change read is in flight, for deterministic tests.
     var hasPendingFolderChangeRead: Bool {
@@ -235,7 +233,6 @@ final class BrowserPane {
     }
 
     private var firstRead = FirstRead.notStarted
-    /// Who waits for the first read to finish.
     private var afterFirstRead: [(Bool) -> Void] = []
     /// The folders `go(to:)` was asked for that haven't been taken or given up yet: counted when asked, before the
     /// task that reads them starts.
@@ -248,7 +245,6 @@ final class BrowserPane {
         if case .notStarted = firstRead { return false }
         return true
     }
-    /// Whether the pane's first read is over.
     var firstReadFinished: Bool {
         if case .finished = firstRead { return true }
         return false
@@ -260,7 +256,6 @@ final class BrowserPane {
     /// view laid over it, is still the folder it was on: the next folder to arrive is another folder, though its path
     /// is the one the pane now has.
     private var placeTaken = false
-    /// A folder has been on screen in this pane.
     private(set) var hasShownFolder = false
     /// The view the pane was started with (`carry`), until its first folder has been shown that way.
     private(set) var carriedView: TabViewState?
@@ -322,7 +317,7 @@ final class BrowserPane {
 
     private var sidebar: SidebarViewController { tab.sidebarController }
 
-    /// Runs `work` in a task that holds the tab until it ends, as the tab's own tasks did: a tab closed meanwhile is
+    /// Runs `work` in a task that holds the tab until it ends: a tab closed meanwhile is
     /// still there for what the work does after its read.
     private func holdingTab(_ work: @escaping @MainActor (BrowserPane) async -> Void) {
         let held = tab
@@ -351,7 +346,7 @@ final class BrowserPane {
         PaneViewResolution.shownView(pane: viewMode, folder: folderViewShown(.view), viewerClosed: viewerClosed)
     }
     /// The view what is saved of the folder's view records now (Remember View, a Keep box, a tab view): the view on
-    /// screen, the Viewer whichever way it came (the owner, 2026-12-06); but a folder whose own Viewer is closed for
+    /// screen, the Viewer whichever way it came; but a folder whose own Viewer is closed for
     /// now still has the Viewer as its view, as closing it is no change.
     var viewToKeep: ExplorerViewMode {
         if viewerClosed, folderViewShown(.view)?.view == .viewer { return .viewer }
@@ -453,7 +448,6 @@ final class BrowserPane {
         return view
     }
 
-    /// The pane shows search results.
     var showsSearchResults: Bool { searchStore?.showsResults == true }
 
     /// Where a pane opened from this one on its folder starts (a new window's, a copy beside it): the selection, the
@@ -1197,11 +1191,6 @@ final class BrowserPane {
         return navigationHistory.holds(place)
     }
 
-    /// `readFailure` is what a folder that can't be read does; by default only the sidebar's favorites, locations and
-    /// links open anyway. `quiet`: the folder is on screen and is only read again, so no "Loading…". `keepingSelection`:
-    /// it is read in place, its selection and scroll staying; `reordered`: in another order, which shows the lead in
-    /// its new place, or the top with nothing selected (`ContentPaneController.show`). `arrives`: the pane's first folder counts as gone to (the
-    /// one step of its history is there already).
     /// Where the folder on screen is in the history, while a Back, Forward or jump that hasn't arrived yet has moved
     /// the history ahead of it; nil when the two agree.
     private var historyIndexOnScreen: Int?
@@ -1213,6 +1202,11 @@ final class BrowserPane {
         navigationHistory.jump(to: index)
     }
 
+    /// `readFailure` is what a folder that can't be read does; by default only the sidebar's favorites, locations and
+    /// links open anyway. `quiet`: the folder is on screen and is only read again, so no "Loading…". `keepingSelection`:
+    /// it is read in place, its selection and scroll staying; `reordered`: in another order, which shows the lead in
+    /// its new place, or the top with nothing selected (`ContentPaneController.show`). `arrives`: the pane's first folder counts as gone to (the
+    /// one step of its history is there already).
     func attemptNavigation(
         to path: String, history move: HistoryMove = .push, open: SidebarOpen = .other, keepingSearch: Bool = false,
         goToFailure: ((String) -> Void)? = nil, readFailure: ReadFailure? = nil, quiet: Bool = false,
@@ -1420,7 +1414,7 @@ final class BrowserPane {
         placeTaken = false
         // The Viewer view on screen as the pane leaves the folder: read before the folder's view on screen gives way to
         // the next one's. Left from search results, only the pane's own Viewer view goes on, as their view is theirs
-        // alone (the owner, 2026-12-07): a Viewer view over them stays with them, for Back to bring back.
+        // alone: a Viewer view over them stays with them, for Back to bring back.
         let viewerWasShown =
             opensAnotherFolder && hasShownFolder
             && (leavesResultsShown ? viewMode == .viewer : shownViewMode == .viewer)
@@ -1447,8 +1441,8 @@ final class BrowserPane {
             folderView = view
             let keepsAnother = folderViewShown(.view)?.view.map { $0 != .viewer } ?? false
             if viewerWasShown, !showsFileHere, leavesViewer || keepsAnother {
-                // A folder whose own view is another than the Viewer shows it, as over any view (the owner,
-                // 2026-12-07): the pane's Viewer view is left as Esc leaves it, the pane going back to the view it
+                // A folder whose own view is another than the Viewer shows it, as over any view:
+                // the pane's Viewer view is left as Esc leaves it, the pane going back to the view it
                 // was in before, so the Viewer doesn't come back in the next folder. With the setting on, any folder
                 // does; one whose own view is the Viewer still shows it.
                 if viewMode == .viewer {
@@ -1604,7 +1598,7 @@ final class BrowserPane {
     /// A view chosen (⌘1 to ⌘6, the toolbar, the View menu, View As). Search results have a view of their own in each
     /// pane (`searchViewMode`): one chosen for them leaves the folder's as it is, for when they end. Over a folder the
     /// Viewer view is the pane's, whatever the folder's view keeps, and stays as the pane goes to folders that keep no
-    /// other view (the owner, 2026-12-07); any other view leaves it, the pane going back to the view it was in before, and is chosen
+    /// other view; any other view leaves it, the pane going back to the view it was in before, and is chosen
     /// as it would have been: the folder's view's, on screen until Save, where that keeps the view, else the pane's.
     func setMode(_ mode: ExplorerViewMode) {
         if let search = searchStore, search.showsResults {

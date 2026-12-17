@@ -113,7 +113,6 @@ public enum StartupTabs {
         tabs.flatMap { tab in [tab.path] + (secondPanePath(of: tab).map { [$0] } ?? []) }
     }
 
-    /// The folder of `tab`'s second pane, where it has one.
     private static func secondPanePath(of tab: StartupTab) -> String? {
         guard let path = tab.secondPane?.path, !path.isEmpty else { return nil }
         return path

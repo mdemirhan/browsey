@@ -57,7 +57,6 @@ public final class ClearButton: NSControl, ThemeApplying {
         needsDisplay = true
     }
 
-    /// The disc's alpha: 28%, 42% under the pointer, 55% pressed.
     var discAlpha: Double { isPressed ? 0.55 : isHovering ? 0.42 : 0.28 }
 
     /// The cross's color: the panel's, so it reads as cut out of the disc.
@@ -105,7 +104,6 @@ public final class ClearButton: NSControl, ThemeApplying {
         if inside { sendAction(action, to: target) }
     }
 
-    /// Clicks the button, as a click on it does.
     public func perform() { sendAction(action, to: target) }
 }
 
@@ -141,7 +139,6 @@ public final class ThemedSearchField: NSView, ThemeApplying, NSTextFieldDelegate
     public let input: NSTextField
     public let clearButton: ClearButton
     public var placeholder: String { didSet { applyPlaceholder() } }
-    /// Told the text after each change.
     public var onChange: (String) -> Void = { _ in }
 
     public static let height = DesignTokens.controlHeights.regular

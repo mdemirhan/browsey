@@ -123,7 +123,6 @@ extension MainWindowController {
         scrim.present(in: window)
     }
 
-    /// Saves what the sheet settled.
     private func saveTabView(_ draft: TabViewDraft) {
         let name = SavedViewNames.clean(draft.name)
         guard !name.isEmpty else { return }

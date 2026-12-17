@@ -21,7 +21,6 @@ struct DecodedPicture: @unchecked Sendable {
 struct PictureHeader: Equatable, Sendable {
     /// Its size in pixels, upright as its orientation turns it: what 100% shows.
     var pixelSize: CGSize
-    /// A camera's RAW file.
     var isRaw = false
     /// ImageIO reads the file; false for a RAW from a camera macOS doesn't know, whose embedded JPEG is found by the
     /// file's own structure.
@@ -259,7 +258,7 @@ enum PictureReader {
             // off: with `Always` left out, ImageIO decodes the sensor's data of a RAW that holds no preview (54 to 70
             // ms for one of 24 megapixels), outside the turn RAWs take to be rendered. And it is asked a pixel smaller
             // than the RAW at most: asked at the RAW's own size or more, ImageIO decodes that data whatever the keys
-            // say (checked 2026-12-07), where a preview the RAW's size is only made a pixel smaller.
+            // say, where a preview the RAW's size is only made a pixel smaller.
             let own = Int(max(header.pixelSize.width, header.pixelSize.height))
             let side = own > 1 ? min(longestSide, own - 1) : longestSide
             guard let source = CGImageSourceCreateWithURL(url as CFURL, sourceOptions),
@@ -432,7 +431,7 @@ enum PictureReader {
     /// half, a quarter or an eighth as large where the share asked has no more pixels than that, cut where the file
     /// stores it and drawn upright alone in Display P3, then made the size asked by Core Image's Lanczos where it is
     /// larger still. Read whole by Core Image, a part 4500 by 3000 of a JPEG of 147 megapixels took 250 to 380 MB
-    /// while it was made, whatever share of it was asked (measured 2026-12-07). Nil for a file that isn't a JPEG
+    /// while it was made, whatever share of it was asked. Nil for a file that isn't a JPEG
     /// ImageIO reads.
     private static func jpegPart(_ url: URL, upright wanted: CGRect, resolution: CGFloat) -> DecodedPicture? {
         guard let source = CGImageSourceCreateWithURL(url as CFURL, sourceOptions),
@@ -481,8 +480,8 @@ enum PictureReader {
     }
 
     /// A RAW rendered once whole at all its pixels, and its picture at the screen's size, no larger than
-    /// `longestSide`, made from that whole rather than by a second rendering: the two took 0.02 to 0.2 s more than the
-    /// picture at the screen's size alone, against 0.2 to 0.65 s for a rendering of its own (measured 2026-12-04).
+    /// `longestSide`, made from that whole rather than by a second rendering, which costs much more
+    /// (measurements: `docs/records/whole-pictures.md`).
     /// Nil for a RAW macOS can't render; the whole alone nil where it adds nothing to the picture at the screen's size.
     /// `develop` is applied to both: one that needs the picture analyzed first (Auto-Adjust) is never asked for here,
     /// as its analysis is of the picture at the screen's size.
@@ -521,9 +520,9 @@ enum PictureReader {
     }
 
     /// The picture upright, as Core Image reads it: a JPEG decoded by ImageIO and handed to Core Image, any other kind
-    /// read by Core Image itself. For a JPEG as fast as Core Image reading the file, and 0.3 s rather than 2.5 s for one
-    /// of 50 megapixels saved without chroma subsampling (4:4:4, as exports at the highest quality are), which Core
-    /// Image read slowly from about 47 megapixels up (measured 2026-12-04).
+    /// read by Core Image itself. For a JPEG as fast as Core Image reading the file, and far faster for one of 50
+    /// megapixels saved without chroma subsampling (4:4:4, as exports at the highest quality are), which Core Image
+    /// reads slowly from about 47 megapixels up (`docs/records/whole-pictures.md`).
     private static func upright(_ url: URL) -> CIImage? {
         guard let source = CGImageSourceCreateWithURL(url as CFURL, sourceOptions),
             let type = (CGImageSourceGetType(source) as String?).flatMap(UTType.init), type.conforms(to: .jpeg),

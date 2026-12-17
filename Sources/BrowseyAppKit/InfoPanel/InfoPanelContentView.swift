@@ -250,7 +250,6 @@ final class InfoPanelContentView: NSView {
         var label: TextBoxField
         var value: NSView
         var extra: TextBoxField?
-        /// Where's copy button.
         var copy: InfoIconButton?
         /// The box of a value that is not plain text, which automation names.
         var box: RowValueBox?
@@ -1111,9 +1110,9 @@ final class SelectableTextField: NSTextField {
 
     /// A right-click on a value selects the whole of it, whichever word it lands on, and shows the system's text
     /// menu, whose Copy copies it: every value alike. Where keeps the system's way, which selects the word under the
-    /// pointer (the owner, 2026-11-26).
+    /// pointer.
     /// `copyWhole`, when set, is what that menu's Copy does instead: the row's value whole, where the text showing was
-    /// shortened to fit (the owner, 2026-11-26).
+    /// shortened to fit.
     override func rightMouseDown(with event: NSEvent) {
         guard lineBreakMode != .byTruncatingHead, let menu = menuSelectingAll(for: event), let editor = currentEditor()
         else { return super.rightMouseDown(with: event) }

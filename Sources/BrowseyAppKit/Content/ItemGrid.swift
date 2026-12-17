@@ -34,7 +34,6 @@ struct GridSelectionColors: Equatable {
 @MainActor
 protocol GridPlacement: AnyObject {
     var placedCount: Int { get }
-    /// The size of the scrolling content in a viewport of this size.
     func contentSize(viewport: NSSize) -> NSSize
     /// Where the item at `index` sits in the scrolling content.
     func itemFrame(at index: Int, viewport: NSSize) -> NSRect

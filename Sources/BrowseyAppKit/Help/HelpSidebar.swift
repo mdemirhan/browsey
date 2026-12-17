@@ -66,7 +66,7 @@ final class HelpTopicButton: TextControl {
 
     private var titleFont: NSFont { ThemeFonts.sans(DesignTokens.typeScale.body, isCurrent ? .semibold : .regular) }
 
-    /// padding 0 8; the icon, 8 of gap, the title.
+    /// 8 each side; the icon, 8 of gap, the title.
     var preferredWidth: CGFloat {
         8 + CGFloat(Self.iconSize) + 8 + ceil((topic.title as NSString).size(withAttributes: [.font: titleFont]).width)
             + 8

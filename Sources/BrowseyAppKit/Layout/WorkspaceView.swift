@@ -28,19 +28,15 @@ final class WorkspaceView: NSView {
     /// The tree pane's cell: the sidebar's views go in it.
     var sidebarCell: WorkspaceCell { sidebarColumn.cell }
     var treeResizer: PaneResizerView { sidebarColumn.resizer }
-    /// The content pane's cell.
     var mainCell: WorkspaceCell { contentColumn.mainCell }
     var inspectorResizer: PaneResizerView { inspectorColumn.resizer }
-    /// The Info panel's cell.
     var inspectorCell: WorkspaceCell { inspectorColumn.cell }
     /// The status bar (`PathBarRowView`), from the sidebar's edge to the window's right; with two panes, under the left
     /// pane only.
     let statusCell = WorkspaceCell()
     /// The right pane's status bar, from the divider to the window's right, while the tab shows two panes.
     let secondStatusCell = WorkspaceCell()
-    /// The right pane's cell.
     var secondCell: WorkspaceCell { contentColumn.secondCell }
-    /// The tab shows two panes side by side.
     private(set) var showsTwoPanes = false
     /// Which pane the tab has active, 0 (left) or 1 (right): the accent line is over it.
     var activePane = 0 {
@@ -495,7 +491,6 @@ final class WorkspaceView: NSView {
     }
 }
 
-/// The sidebar item's view.
 final class WorkspaceSidebarColumn: NSView {
     fileprivate weak var workspace: WorkspaceView?
     let cell = WorkspaceCell()
@@ -574,7 +569,6 @@ final class WorkspaceInspectorColumn: NSView {
     }
 }
 
-/// The content item's view.
 final class WorkspaceContentColumn: NSView {
     fileprivate weak var workspace: WorkspaceView?
     /// The panes' color, from the window's top: the band is the content's color with nothing between them, as under

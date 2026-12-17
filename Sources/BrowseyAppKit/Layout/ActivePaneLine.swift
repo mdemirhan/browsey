@@ -12,11 +12,9 @@ final class ActivePaneLine: NSView {
         case lit
         /// The keyboard is elsewhere in the window.
         case dimmed
-        /// The window is in the background.
         case background
     }
 
-    /// The line's thickness.
     static let lineHeight = 1.5
     /// How far the glow reaches into the pane under the line.
     static let glowHeight = 10.5

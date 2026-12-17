@@ -208,7 +208,6 @@ final class SyntaxColoring: NSObject, NSTextStorageDelegate {
         return cancelled ? nil : states
     }
 
-    /// The line `location` is on.
     func line(at location: Int) -> Int {
         var low = 0
         var high = lineStarts.count - 1

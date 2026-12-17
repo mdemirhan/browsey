@@ -76,7 +76,6 @@ extension ListViewController {
         }
     }
 
-    /// The click that completes a press on an item.
     private func clicked(
         entry: DirectoryEntry, key: DiskPath, clickCount: Int, modifiers held: ContentSelection.Modifiers,
         option: Bool

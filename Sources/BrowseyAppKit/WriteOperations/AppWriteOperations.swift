@@ -147,7 +147,6 @@ final class AppWriteOperations {
         return session
     }
 
-    /// The actions of tab `tab`.
     func actions(for tab: MainWindowController) -> WindowWriteActions? {
         guard let group = tab.group else { return nil }
         let actions = WindowWriteActions(session: session(for: group), tab: tab, dialogs: dialogs)

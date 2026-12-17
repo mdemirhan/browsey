@@ -17,7 +17,7 @@ import BrowseyFoundation
 /// a time for a disk: a read that never ends keeps one thread, not one each time it is asked. macOS says nothing when
 /// free space changes, so it is read again when something may have changed it: a status bar going to another folder,
 /// the folder on screen read again (at most every `readAgainGap`), the app's own writes ending, and the app coming to
-/// the front. No timer reads it (the owner, 2026-12-03): a change made elsewhere on the disk while the app is in front
+/// the front. No timer reads it: a change made elsewhere on the disk while the app is in front
 /// shows at the next of those.
 @MainActor
 final class AvailableSpace {

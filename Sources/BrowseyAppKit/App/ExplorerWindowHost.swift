@@ -5,12 +5,10 @@ import BrowseyFoundation
 /// One explorer window as the app shell and the menu see it. The window controller conforms to it.
 @MainActor
 public protocol ExplorerWindowHandle: AnyObject {
-    /// The id the window's folder watch and menu state are filed under.
     var windowID: Int { get }
     var window: NSWindow? { get }
     /// Visible and not minimized: a menu command may act on it unseen only when it is not.
     var isOnScreen: Bool { get }
-    /// Carries out a menu command.
     func perform(_ command: AppCommand)
     /// What the application menu should show of it now; nil when it doesn't say.
     var currentMenuState: ApplicationMenuState? { get }

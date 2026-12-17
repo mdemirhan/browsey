@@ -11,7 +11,6 @@ import Foundation
 @MainActor
 final class ActivityCenter {
     static let shared = ActivityCenter()
-    /// Posted when `items` changed.
     static let changed = Notification.Name("BrowseyActivityChanged")
     static let interval = 0.25
 
@@ -24,7 +23,6 @@ final class ActivityCenter {
     /// The operation running, and the window it belongs to, for Stop.
     private var operation: (id: String, card: WriteOperationCardState)?
     private weak var operationOwner: (any WriteOperationWindow)?
-    /// How the last file operation ended.
     private var operationCompleted = false
     private var lastOperationEnd: (id: String, status: WriteOperationStatus)?
     /// Stops a file operation as its window's Stop does; the app's write operations set it.
@@ -47,7 +45,6 @@ final class ActivityCenter {
 
     // MARK: What it hears
 
-    /// A file operation moved on, started or ended.
     func writeProgress(_ event: WriteOperationEvent, owner: any WriteOperationWindow) {
         if event.status.isTerminal {
             guard operation?.id == event.operationId else { return }
@@ -75,7 +72,6 @@ final class ActivityCenter {
         queueRefresh()
     }
 
-    /// A folder size started, moved on, waits or ended.
     func sizesChanged() {
         queueRefresh()
     }

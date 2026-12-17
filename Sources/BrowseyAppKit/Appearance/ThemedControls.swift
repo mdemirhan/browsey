@@ -95,7 +95,6 @@ public class TextControl: NSTextField, ThemeApplying {
         return inside
     }
 
-    /// Clicks the control, as a click on it does.
     public func perform() {
         guard isEnabled else { return }
         sendAction(action, to: target)
@@ -234,7 +233,6 @@ public class SystemButton: NSButton, ThemeApplying {
         applyLook()
     }
 
-    /// Clicks the button, as a click on it does.
     public func perform() {
         guard isEnabled else { return }
         sendAction(action, to: target)
@@ -268,7 +266,6 @@ public class SystemButton: NSButton, ThemeApplying {
 /// no clicks and draw nothing. One that sets `refusesFirstResponder` never has the keyboard: only clicks choose.
 class SystemSegmentedControl: NSSegmentedControl, ThemeApplying {
     private(set) var theme = AppearanceModel.shared.theme
-    /// Told the segment chosen, by a click or a key.
     var onSegment: (Int) -> Void = { _ in }
     private(set) var showsFocusRing = false {
         didSet {
@@ -306,7 +303,6 @@ class SystemSegmentedControl: NSSegmentedControl, ThemeApplying {
         }
     }
 
-    /// What tints the selected segment.
     func selectionColor(_ theme: Theme) -> RGBA { theme.accent.solid }
 
     func applyTheme(_ theme: Theme) {
@@ -371,7 +367,6 @@ class SystemSegmentedControl: NSSegmentedControl, ThemeApplying {
 
 // MARK: Link
 
-/// A button that looks like text in the accent color.
 public final class LinkButton: TextControl {
     public var fontSize: Double { didSet { applyStyle() } }
 

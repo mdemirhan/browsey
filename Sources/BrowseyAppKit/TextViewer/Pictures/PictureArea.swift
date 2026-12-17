@@ -5,7 +5,7 @@ import BrowseyFoundation
 import ImageIO
 import UniformTypeIdentifiers
 
-/// Select Area's area over the picture shown alone (the owner, 2026-12-06): while the tool is on, a drag anywhere over
+/// Select Area's area over the picture shown alone: while the tool is on, a drag anywhere over
 /// the picture's room draws an area on it, a drag inside the area moves it and one on a handle resizes it; a click
 /// outside it clears it; a double-click inside it zooms to it (Zoom to Area), anywhere else zooms as on the picture. The area is kept in the pixels of the
 /// picture as it shows, so it follows the zoom and the place; its size in those pixels shows beside it, by the corner
@@ -159,7 +159,7 @@ final class PictureAreaView: NSView {
 
     /// Where the picture's room is in this view: its clip view's, so a press on a scroll bar beside it, kept by a mouse
     /// or "Show scroll bars: Always", is the scroll bar's. An overlay scroll bar, over the picture, is left in it: it
-    /// says nothing of whether it shows (its alpha stays 1 while it is faded out, as checked in the app), and a strip
+    /// says nothing of whether it shows (its alpha stays 1 while it is faded out), and a strip
     /// along two edges that never drew an area would be worse than a press on a scroll bar as it shows drawing one.
     private var room: NSRect {
         guard let picture else { return .zero }

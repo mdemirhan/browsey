@@ -40,7 +40,6 @@ enum KeyboardFocus {
         lastKey = window
     }
 
-    /// The window with the keyboard now.
     static var window: NSWindow? {
         let (key, main) = windows()
         return window(key: key, lastKey: lastKey, main: main)

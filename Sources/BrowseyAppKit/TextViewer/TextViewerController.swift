@@ -975,7 +975,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
 
     /// Which zoom commands would change what shows: a PDF's, a picture's, the text's size, or Quick Look's preview of a
     /// document it draws as a web page or as text; with several shown, the lead's, the others following it with Sync
-    /// Pictures on (the owner, 2026-12-05). Nil for anything else, for which they are dimmed.
+    /// Pictures on. Nil for anything else, for which they are dimmed.
     var zoomSteps: Set<ViewerZoom>? {
         if pictures.showsSeveral, pictures.zoomTarget == nil { return nil }
         var steps = Set<ViewerZoom>()
@@ -1270,7 +1270,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     /// keeping the keyboard, and the next file the pane opens opens in Read (`keysChooseEditing`); in Compare it ends
     /// Compare.
     /// Otherwise, one item shown or several, it leaves the Viewer view for the view before it, the selection kept:
-    /// several shown are no level of their own (the owner, 2026-12-05).
+    /// several shown are no level of their own.
     private func cancel() -> Bool {
         if closeTextFind() { return true }
         // Text selected in the picture (Live Text), or an area drawn on it (Select Area): cleared first, and that is
@@ -1464,9 +1464,9 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     /// file shown (a link followed once the disk says where it goes) checks it is still the one.
     var showingNumber: Int { loadNumber }
 
-    /// Nothing is selected in the Viewer view: it says so, or that the folder has nothing in it where it has nothing
-    /// (the owner, 2026-12-05). Said once, not again at each change while nothing is selected. Edits not saved are the
-    /// caller's to ask about first.
+    /// Nothing is selected in the Viewer view: it says so, or that the folder has nothing in it where it has nothing.
+    /// Said once, not again at each change while nothing is selected. Edits not saved are the caller's to ask about
+    /// first.
     func showNothingSelected(folderHasItems: Bool) {
         guard !showsNothing || nothingSaysNoSelection != folderHasItems || path != nil else { return }
         // Compare has nothing left to compare: it ends, not left on behind the message.
@@ -1857,8 +1857,8 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     }
 
     /// The Preview of the text as it is now, made off the main actor (`MarkdownRendering.made`): a megabyte of Markdown
-    /// takes about a second to parse and lay out in attributes, which held the window on every file shown and every
-    /// picture landing (the owner, 2026-12-07). What shows meanwhile: the same file's Preview as it was, until the new
+    /// takes about a second to parse and lay out in attributes, which would hold the window on every file shown and
+    /// every picture landing. What shows meanwhile: the same file's Preview as it was, until the new
     /// one replaces it, so a picture landing, a theme or a size never blanks it; another file's, stepped from in the
     /// Preview, for at most `MainWindowController.viewerOpeningLimit`, as the Viewer view coming up waits, then nothing;
     /// what wasn't on screen (`keepingWhatShows` false), nothing at once. One asked for from what the Preview on screen
@@ -2253,7 +2253,6 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         return await savesEnded() == .written
     }
 
-    /// "“Notes.txt” was moved to the Trash." or "“Notes.txt” is no longer there."
     static func goneTitle(_ gone: GoneFile, _ name: String) -> String {
         switch gone {
         case .trashed: "\u{201C}\(name)\u{201D} was moved to the Trash."
@@ -2285,7 +2284,6 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         let slow: Task<Void, Never>
     }
 
-    /// How a save ended.
     enum SaveEnd: Equatable, Sendable {
         /// The file has the text it began with.
         case written
@@ -2296,7 +2294,6 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         case letGo
     }
 
-    /// A save is under way.
     var isSaving: Bool { saving != nil }
 
     /// Save would write what isn't written yet: edits, none of them being saved already or asked to be after it.
@@ -3232,8 +3229,8 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         }
     }
 
-    /// The pictures shown beside the file (several shown together, Compare's candidate) renamed or moved by File
-    /// Trail, or a folder they are in: each goes on where it is now, its zoom and place kept, its caption saying its
+    /// The pictures shown beside the file (several shown together, Compare's candidate) renamed or moved by
+    /// Browsey, or a folder they are in: each goes on where it is now, its zoom and place kept, its caption saying its
     /// new name. The window shows the selection under the new names next.
     private func followPicturesBeside(_ moves: [PathMove]) {
         guard pictures.showsSeveral || pictures.isComparing else { return }
@@ -3453,8 +3450,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     private func refreshFooter() {
         guard isViewLoaded else { return }
         // A step to the next file says nothing of it until it is read, a few milliseconds: what was said of the one
-        // before stays meanwhile, so the status bar doesn't blink to the folder's line and back at every step (the
-        // owner, 2026-12-05).
+        // before stays meanwhile, so the status bar doesn't blink to the folder's line and back at every step.
         if isReadingFile, lastStatus?.isEmpty == false {
             if statusHold?.load != loadNumber {
                 let number = loadNumber
@@ -3516,8 +3512,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
                 if let note = pictures.walkNote { parts.append(note) }
             }
         }
-        // No size and no count: the status bar's right side, the selection's, has them, as in every view (the owner,
-        // 2026-12-05).
+        // No size and no count: the status bar's right side, the selection's, has them, as in every view.
         let status = parts.joined(separator: " · ")
         if status != lastStatus {
             lastStatus = status
@@ -3601,7 +3596,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         for slot in pictures.severalSlots { slot.imageView.letGoOfHold() }
     }
 
-    /// Whether the bars take the dark look (the owner, 2026-12-03): over a picture, or the card of a file without one,
+    /// Whether the bars take the dark look: over a picture, or the card of a file without one,
     /// on Neutral Gray or Black, and over a picture in full screen, so the picture isn't framed by light bars; the
     /// theme's over text, a PDF, a document and on Window.
     var chromeIsDark: Bool {
@@ -3712,8 +3707,6 @@ extension NSView {
     }
 }
 
-/// The viewer's root: flipped, and laid out by its controller. It takes the viewer's own keys while the keyboard is
-/// in the viewer, before the menu bar sees them.
 /// What shows the file, under the bar: a right-click on what has no menu of its own (a picture, a scroller, a
 /// message) has the file's.
 final class ViewerBodyView: NSView, @MainActor NSViewContentSelectionInfo {
@@ -3742,13 +3735,14 @@ final class ViewerBodyView: NSView, @MainActor NSViewContentSelectionInfo {
     }
 }
 
+/// The viewer's root: flipped, and laid out by its controller. It takes the viewer's own keys while the keyboard is
+/// in the viewer, before the menu bar sees them.
 final class ViewerRootView: NSView {
     var onLayout: () -> Void = {}
     var onKey: (NSEvent) -> Bool = { _ in false }
     var onShowContextMenu: ((Any?) -> Void)?
     /// The pointer moved over the viewer, to the point in it: bars hidden in full screen show near it.
     var onMouseMoved: (NSPoint) -> Void = { _ in }
-    /// The pointer left the viewer.
     var onMouseExited: () -> Void = {}
     private var tracking: NSTrackingArea?
 

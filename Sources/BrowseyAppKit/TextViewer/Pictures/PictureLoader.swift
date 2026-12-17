@@ -85,7 +85,6 @@ struct PictureVersions: @unchecked Sendable {
         return merged
     }
 
-    /// What it costs in memory.
     var bytes: Int { (embedded?.bytes ?? 0) + (rendered?.bytes ?? 0) }
 
     /// What a picture's sidecars from its folder's listing are, for `sidecarsStamp`: their paths, times and sizes, in
@@ -218,7 +217,6 @@ final class LatestWork {
     }
 }
 
-/// What the viewer asks of a picture.
 struct PictureWants: Equatable, Sendable {
     /// A RAW's embedded JPEG. Another picture has one picture, decoded whichever of the two is asked for: Embedded
     /// JPEG Only asks for no RAW rendered, not for no JPEG.
@@ -251,7 +249,6 @@ struct PictureWants: Equatable, Sendable {
             wholeNow: wholeNow || other.wholeNow, adjustments: adjustments)
     }
 
-    /// Whether this asks for a RAW rendered.
     var rendersARaw: Bool { rendered && rendersRaw }
 
     /// Whether this asks for a picture that isn't a RAW decoded: any picture at all.
@@ -646,7 +643,6 @@ final class PictureLoader {
         return heldWhole(of: file, screen: screen)
     }
 
-    /// A whole of `path` a slot keeps, made with `screen`.
     private func heldWhole(of path: DiskPath, screen: CGImage) -> WholePicture? {
         parts.values.joined().first { $0.whole?.screen === screen && DiskPath($0.path) == path }?.whole
     }
@@ -668,7 +664,6 @@ final class PictureLoader {
         wholes[PictureKey(DiskPath(path), adjustments)]
     }
 
-    /// What is kept of `path`, asked for with `adjustments`, now.
     func versions(of path: String, adjustments: RawAdjustments = .none) -> PictureVersions? {
         cache.peek(PictureKey(DiskPath(path), adjustments))
     }
@@ -908,7 +903,6 @@ final class PictureLoader {
         if !waiting.isEmpty { Task { [weak self] in self?.pump() } }
     }
 
-    /// Lets go of every picture kept.
     func removeAll() {
         for key in Set(running.map(\.key)) { forgotten[key, default: 0] += 1 }
         cache.removeAll()
@@ -1060,8 +1054,8 @@ final class PictureLoader {
             let work = work
             // A RAW's rendering, which takes the one turn for that, runs as soon as the file shown's work whatever it
             // is for: a step may land on a file whose rendering then waits for that turn, which lifts no work begun
-            // at a lower priority (a rendering begun at `.utility` took 3.3 s against 0.45 s, the file shown waiting
-            // behind it, 2026-12-07). Only one runs at a time, so it holds nothing else of the file shown's back.
+            // at a lower priority (measurements: docs/records/previews-pipeline.md). Only one runs at a time, so it
+            // holds nothing else of the file shown's back.
             let urgent =
                 job.rendersRaw || !job.ahead || !running.contains { $0.id != job.id && $0.ahead }
             let asked = PictureJob(

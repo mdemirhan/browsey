@@ -123,7 +123,6 @@ enum IconLabelText {
         }
     }
 
-    /// The width `text` takes on one line.
     static func width(_ text: String, layout: IconGridLayout) -> Double {
         let key = WidthKey(fontSize: layout.labelFontSize, name: StoredName(text))
         if let cached = remembered.widths.read(key) { return cached }

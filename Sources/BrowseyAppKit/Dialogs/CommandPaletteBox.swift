@@ -101,7 +101,6 @@ final class CommandPaletteBox: DialogPanelView, NSTextFieldDelegate {
 
     var field: GoToField { shell.field }
 
-    /// The row selected, if any is shown.
     var selectedRow: CommandPaletteRow? {
         rows.indices.contains(selectedIndex) ? rows[selectedIndex] : nil
     }
@@ -232,7 +231,6 @@ final class CommandPaletteBox: DialogPanelView, NSTextFieldDelegate {
         for row in rowViews + spareRows { row.applyTheme(theme) }
     }
 
-    /// The sections for what is typed, drawn again.
     private func showRows() {
         sections = CommandPalette.sections(entries, query: field.stringValue, recent: recent, titles: Self.titles)
         rows = []
@@ -466,7 +464,6 @@ final class CommandPaletteBox: DialogPanelView, NSTextFieldDelegate {
     }
 }
 
-/// The palette's list, top down.
 @MainActor
 final class PaletteListView: NSView {
     override var isFlipped: Bool { true }
@@ -525,7 +522,6 @@ final class CommandPaletteRowView: NSView, ThemeApplying {
         show(index: index, row: row)
     }
 
-    /// Shows `row`, the list's row `index`.
     func show(index: Int, row: CommandPaletteRow) {
         self.index = index
         self.row = row

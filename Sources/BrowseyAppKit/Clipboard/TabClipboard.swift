@@ -57,7 +57,6 @@ final class TabClipboard {
 
     var isOpen: Bool { menu != nil }
 
-    /// The toolbar's button was clicked: the list opens or closes.
     func toggle(from button: NSView) {
         if isOpen {
             close()
@@ -212,7 +211,6 @@ extension MainWindowController {
             in: window, action: (ClipboardTexts.putBackButton, { [weak self] in self?.putBackClipboard() }))
     }
 
-    /// Copy Again for Other Apps, from the clipboard's list.
     func copyClipboardAgainForOtherApps() {
         services.clipboard.copyAgainForOtherApps()
     }
@@ -231,12 +229,10 @@ extension MainWindowController {
         ).label(id)
     }
 
-    /// The marks follow the clipboard and the setting.
     func clipboardMarksChanged() {
         clipboardUI.marksChanged()
     }
 
-    /// `showClipboard`: the list opens under the toolbar's button.
     func showClipboard() {
         clipboardUI.show()
     }

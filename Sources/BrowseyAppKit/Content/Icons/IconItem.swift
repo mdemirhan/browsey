@@ -17,13 +17,12 @@ enum IconThumbnails {
 
 /// The name under an icon: centred lines, at most two, on the selection's pill when the item is selected. It holds the
 /// label's text (the name as shortened) and draws it whole into its layer's picture (`PictureLabel`), once each time
-/// what it shows changes: drawn by AppKit, it was drawn a strip at a time as it scrolled in, and a frame of a scroll
-/// took twice as long.
+/// what it shows changes: drawn by AppKit, it is drawn a strip at a time as it scrolls in, and a frame of a scroll
+/// takes twice as long.
 final class IconNameLabel: PictureLabel {
     var pillColor: NSColor? {
         didSet { if pillColor != oldValue { needsDisplay = true } }
     }
-    /// The lines the text wraps into.
     var lines: [String] = [] {
         didSet {
             guard
@@ -184,7 +183,6 @@ final class IconThumbnailView: PassThroughView {
 
     private(set) var isFramed = false
     private var shadowDrop: CGFloat = 0
-    /// The picture drawn.
     var image: NSImage? { imageLayer.contents as? NSImage }
 
     func show(_ picture: ThumbnailPicture, theme: Theme, style: IconItemStyle) {
@@ -318,7 +316,6 @@ final class IconItemRootView: PassThroughView, NSCollectionViewElement {
     }
 }
 
-/// An item of the Icon view.
 final class IconItem: NSCollectionViewItem, GridItemView, GridItemDragging, QuickLookPictureItem {
     static let identifier = NSUserInterfaceItemIdentifier("icons.item")
 
@@ -493,7 +490,6 @@ final class IconItem: NSCollectionViewItem, GridItemView, GridItemDragging, Quic
         atOnce.value = false
     }
 
-    /// The path of the picture drawn.
     private var thumbnailPath: DiskPath?
     /// The path of the file whose icon shows in the picture's place, and of the one waited for with nothing drawn.
     private var iconPath: DiskPath?
@@ -557,7 +553,6 @@ final class IconItem: NSCollectionViewItem, GridItemView, GridItemDragging, Quic
 
     private var thumbnailSize = NSSize.zero
 
-    /// Draws the selection, the focus and the clipboard badge.
     func applyLook(pane: IconViewController, entry: DirectoryEntry, key: DiskPath) {
         guard let host = pane.host else { return }
         let theme = host.theme

@@ -47,7 +47,6 @@ final class ReviewSheetModel {
         refresh()
     }
 
-    /// A row's choice.
     func choose(_ choice: CopyPasteChoice, for node: ReviewNode) {
         overrides = CopyPasteReview.overrides(setting: choice, for: node, policy: policy, overrides: overrides)
         refresh()
@@ -65,7 +64,6 @@ final class ReviewSheetModel {
         onChange()
     }
 
-    /// The overrides the paste is started with.
     var nodeOverrides: [CopyPasteNodeOverride] {
         overrides.sorted { $0.key < $1.key }.map { CopyPasteNodeOverride(nodeId: $0.key, action: $0.value) }
     }
@@ -165,7 +163,6 @@ final class CopyPasteReviewSheet: CopyPasteSheetView {
     /// The review grows with the window, so its rows' lines have room.
     override var maxWidth: CGFloat { CGFloat(CopyPasteSheetLayout.reviewMaxWidth) }
 
-    /// Draws what the model says now.
     func update() {
         let text = model.text
         setTitle(text.title, message: text.message)
@@ -421,7 +418,7 @@ final class CopyPasteReviewSheet: CopyPasteSheetView {
         }
         let responder = window?.firstResponder
         // Other controls (menus, Cancel, links) handle Return themselves. The "For all conflicts" bar doesn't: Return
-        // presses the default button while it has the keyboard, as in a macOS dialog (the owner, 2026-12-14).
+        // presses the default button while it has the keyboard, as in a macOS dialog.
         if responder !== primaryButton {
             if let button = responder as? SystemButton {
                 button.perform()

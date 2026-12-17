@@ -21,7 +21,6 @@ final class ContextMenuCoordinator: ContextMenuResponder {
     /// A file operation chosen in a menu (cut, copy, paste, move, rename, duplicate, new folder, trash, delete
     /// immediately, empty trash). The window carries it out for what the menu acts on.
     var fileOperation: (ContextMenuActionID, ContextMenuSubject) -> Void = { _, _ in }
-    /// Search results' "Reveal in Folder".
     var revealSearchResult: (String) -> Void = { _ in }
     /// Get Info for a path: the tab points its Info panel at it. Without one, the panel only opens.
     var showInfo: ((String) -> Void)?
@@ -38,7 +37,6 @@ final class ContextMenuCoordinator: ContextMenuResponder {
     /// though the popover and its window close) asks this, as `tab` is unowned.
     private weak var liveTab: MainWindowController?
 
-    /// Puts the menus on the file list's rows and background, and on the sidebar's rows.
     func install() {
         install(on: tab.activePane)
         tab.sidebarController.contextMenuProvider = { [weak self] request in self?.sidebarMenu(for: request) }
@@ -107,7 +105,7 @@ final class ContextMenuCoordinator: ContextMenuResponder {
 
     /// A right-click on the Viewer view's large area: the list's menu for `entries` (the selection, as a right-click on
     /// a selected item in a list, else the item clicked), as a list's for its items, below `own`, the viewer's items
-    /// for what it shows (Compare's moves, the turns, a text's or a PDF's own) (the owner, 2026-12-04).
+    /// for what it shows (Compare's moves, the turns, a text's or a PDF's own).
     func viewerViewMenu(for entries: [DirectoryEntry], target: String, adding own: NSMenu?, in pane: BrowserPane)
         -> NSMenu?
     {
@@ -809,12 +807,10 @@ final class ContextMenuCoordinator: ContextMenuResponder {
             in: tab.window)
     }
 
-    /// As the commands ask for it.
     func openInTerminal(_ path: String) {
         holdingTheTab { [self] in await openTerminal(path) }
     }
 
-    /// As the commands ask for it.
     func revealInFinder(_ paths: [String]) {
         holdingTheTab { [self] in await showInFinder(paths) }
     }

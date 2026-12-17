@@ -111,7 +111,7 @@ final class ViewerOpening {
 
 extension MainWindowController {
     /// The longest the view before stays on screen once the Viewer view is asked for: a picture's screen-sized decode
-    /// takes 60 to 80 ms, so most come up whole; a slower one shows as it comes, as before.
+    /// takes 60 to 80 ms, so most come up whole; a slower one shows as it comes.
     static let viewerOpeningLimit: Duration = .milliseconds(150)
 
     /// Brings `pane`'s Viewer view up with `enter`, then runs `then`, once what it shows first is ready, so it comes up

@@ -13,9 +13,7 @@ struct WholePicture: @unchecked Sendable {
     var bytes: Int { picture.bytes }
 }
 
-/// The rules for making a picture whole at its own pixels, measured on ten cameras' RAWs, JPEGs, HEICs and a TIFF of
-/// 12 to 50 megapixels (2026-12-04, `docs/records/whole-pictures.md`): rendering a RAW whole takes 0.02 to 0.07 s more than at the screen's size up to 36
-/// megapixels and 0.2 s at 45 to 50; a JPEG or a HEIC decoded whole takes no longer than at the screen's size.
+/// The rules for making a picture whole at its own pixels. Measurements: `docs/records/whole-pictures.md`.
 /// What decides is the memory: what the whole keeps (4 bytes a pixel, 8 with the light above white), and, for a large
 /// RAW, the 2 to 3.4 GB its rendering takes while it runs.
 struct PictureWholeRules: Equatable, Sendable {

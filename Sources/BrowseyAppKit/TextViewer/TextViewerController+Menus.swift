@@ -5,7 +5,7 @@ import WebKit
 
 /// The items over what the file shown has selected, or text being edited, above the file's menu: Copy Selected Text
 /// (text, a page, a PDF, a document, Live Text), Copy Selected Rows (a table's or a tree's) or Copy Selected Area
-/// alone, named apart from the file's Copy File, Copy Path and Copy Text below it (the owner, 2026-12-08), for the
+/// alone, named apart from the file's Copy File, Copy Path and Copy Text below it, for the
 /// view that has it to copy; Cut, Copy, Paste and Select All while editing text, without the system's Look Up,
 /// Translate, Font, Share or Services.
 @MainActor

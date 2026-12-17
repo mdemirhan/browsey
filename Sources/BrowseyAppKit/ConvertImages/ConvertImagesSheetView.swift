@@ -198,7 +198,6 @@ final class ConvertImagesSheetView: DialogPanelView {
         render()
     }
 
-    /// What was read of the pictures, once it is.
     func read(_ infos: [ImageInfo?]) {
         change { $0.read(infos) }
     }

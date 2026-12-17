@@ -352,7 +352,6 @@ class IconViewController: ItemGridPane {
         }
     }
 
-    /// The grid at the icon size saved.
     override func metricsChanged() -> Bool {
         let size = Double(host?.columnState.iconSize ?? AppPreferenceLimits.iconSizeDefault)
         guard size != layout.iconSize else { return false }

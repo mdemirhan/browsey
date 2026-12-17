@@ -214,7 +214,6 @@ struct NamePrompt: Equatable, Sendable {
 
 /// What came of a name submitted in a prompt.
 enum NamePromptReply: Equatable, Sendable {
-    /// The prompt closes.
     case close
     /// The prompt stays open, with this reason under the name.
     case refuse(String)

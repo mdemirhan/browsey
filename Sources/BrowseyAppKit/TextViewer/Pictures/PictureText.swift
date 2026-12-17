@@ -189,7 +189,6 @@ final class PictureTextView: NSView {
         placeOverlay()
     }
 
-    /// Whether text in the picture is selected.
     var hasSelection: Bool { analysis != nil && overlay?.hasActiveTextSelection == true }
 
     /// The text selected, as plain text; empty with none.
@@ -330,7 +329,7 @@ final class PictureTextView: NSView {
             if visible { view?.hideFloatingControls() }
         }
 
-        /// A right-click on the text has the viewer's menu, Copy leading it with text selected (the owner, 2026-12-08),
+        /// A right-click on the text has the viewer's menu, Copy leading it with text selected,
         /// in place of the overlay's text menu; a click on a date, an address, a number or a link keeps the overlay's
         /// menu of what can be done with it, without what may reach the network (`PictureTextMenu`).
         func overlayView(

@@ -71,7 +71,6 @@ final class SettingsListBar: ThemedView {
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
-    /// Every button of the bar.
     var buttons: [SettingsListBarButton] {
         parts.flatMap { part -> [SettingsListBarButton] in
             switch part {

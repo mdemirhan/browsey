@@ -240,7 +240,6 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         case opensUnlessGone
     }
 
-    /// What came of opening a folder.
     enum NavigationOutcome {
         case opened
         /// It couldn't be read, and didn't open.
@@ -354,9 +353,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     /// The file the second pane showed when ⌘\ closed it, for ⌘\ to bring back with it.
     var closedSecondViewer: ViewerPreference?
     var activePane: BrowserPane { panes[activePaneIndex] }
-    /// The active pane's file list.
     var content: ContentPaneController { activePane.content }
-    /// What this window knows of folder sizes.
     let folderSizes: WindowFolderSizes
     /// The window's grid: sidebar, content, Info panel and the toolbar.
     let workspace: WorkspaceView
@@ -738,7 +735,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     }
 
     /// ⌘↑ and ⌘↓ in the Viewer view's text being read, its source or its Preview, scroll it to its top and its end, as
-    /// in any text, rather than go to the enclosing folder or open the selection (the owner, 2026-12-04). The text is
+    /// in any text, rather than go to the enclosing folder or open the selection. The text is
     /// the view of the folder for the window's other commands (`isTextFieldEditing`).
     private func viewerReadTextKeepsKey(_ event: NSEvent) -> Bool {
         guard event.type == .keyDown,
@@ -905,7 +902,6 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         return (folders, min(max(0, state.active), folders.count - 1))
     }
 
-    /// A folder has been on screen in this tab.
     private var hasShownFolder: Bool { activePane.hasShownFolder }
     /// The pane the keyboard goes to as the tab shows its first folder: the one the tab it came from had it in.
     var startingPane = TabSnapshot.FocusedPane.content
@@ -1019,7 +1015,6 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         for pane in panes { pane.readFolderChanges(despite: hold) }
     }
 
-    /// The changes waiting to be read in the active pane.
     var pendingChange: FolderChangeGate.Pending? { activePane.pendingChange }
 
     /// A change from outside is being taken in: Get Info's item stays.
@@ -1540,7 +1535,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         }
         switch selected.count {
         case 0: return
-        // The Viewer view has no row to rename in: the Rename dialog names it (the owner, 2026-12-04).
+        // The Viewer view has no row to rename in: the Rename dialog names it.
         case 1 where viewerInView != nil:
             guard let actions = writeActions else { return }
             let hidden = includeHidden
@@ -1934,7 +1929,6 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         group?.saveSession()
     }
 
-    /// The columns and the views' sizes again, from the preferences (Settings changed them, or a scenario did).
     /// The keys of the size commands, which the status bar's slider names.
     var sizeShortcuts: ShortcutDisplay {
         ShortcutDisplay(shortcuts: ShortcutCommands.resolve(preferences.shortcutOverrides))
@@ -1946,6 +1940,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         sizeShortcuts.label(.toggleHiddenFiles).map { "\($0) shows hidden files" } ?? "View \u{25B8} Hidden Files"
     }
 
+    /// The columns and the views' sizes again, from the preferences (Settings changed them, or a scenario did).
     func refreshColumns() {
         for pane in panes { pane.refreshColumns() }
     }
@@ -2009,7 +2004,6 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         if lastFocusedPane == .tree, panels.folderTreeOpen { sidebar.focusTree() } else { content.focusList() }
     }
 
-    /// The pane that last had the keyboard.
     private func noteFocusedPane() {
         if let pane = focusedPane { lastFocusedPane = pane }
     }
@@ -2017,7 +2011,6 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     /// What the commands read of the keyboard, as it last was.
     private var keyboardHolder: (pane: ExplorerPane?, editing: Bool) = (nil, false)
 
-    /// The keyboard moved in the window.
     func keyboardMoved() {
         explorerToolbar.searchField.showOptionsMark()
         followKeyboardToPane()
@@ -2593,7 +2586,7 @@ extension MainWindowController: ExplorerWindowHandle {
 
     private func performCommand(_ command: AppCommand) {
         // Copy while the keyboard is in what the viewer shows copies what is selected there, and the file shown where
-        // nothing is, as over a picture (the owner, 2026-12-08). A web page (HTML's Preview, a document Quick Look
+        // nothing is, as over a picture. A web page (HTML's Preview, a document Quick Look
         // shows) is asked first; one that can't say copies what it has. Select All in the Viewer view is decided below
         // (`selectAllInViewer`).
         if command == .editCopy,
@@ -3069,7 +3062,7 @@ extension MainWindowController: ExplorerWindowContext {
     }
 
     /// What the commands act on in the active pane: its selection, as in any view, the Viewer view's too however many
-    /// items it shows, Compare's two included (the owner, 2026-12-05).
+    /// items it shows, Compare's two included.
     var selectedPaths: [String] { content.selection.paths }
 
     /// The entries `selectedPaths` names.

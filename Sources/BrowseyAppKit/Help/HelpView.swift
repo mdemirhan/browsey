@@ -145,7 +145,6 @@ public final class HelpView: ThemedView {
     public var topicTitles: [String] { topicButtons.map(\.topic.title) }
     /// The topic marked as the page on screen (not while searching).
     public var currentTopic: HelpTopicID? { topicButtons.first(where: \.isCurrent)?.topic.id }
-    /// Clicks a topic in the sidebar.
     public func clickTopic(_ id: HelpTopicID) { topicButtons.first { $0.topic.id == id }?.perform() }
 
     // MARK: Layout

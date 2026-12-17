@@ -31,7 +31,7 @@ enum PictureNavigatorGeometry {
             width: max(1, (shown.width * scale).rounded()), height: max(1, (shown.height * scale).rounded()))
     }
 
-    /// Pictures shown together have overviews of one longest side (the owner, 2026-12-05): `roomShare` of the
+    /// Pictures shown together have overviews of one longest side: `roomShare` of the
     /// smallest place's shorter side, kept between these, so every picture zoomed shows its navigator, all alike, the
     /// small places not swamped; a picture alone, or in Compare, takes its own share of its pane.
     static let togetherShortest: CGFloat = 56

@@ -6,9 +6,9 @@ import QuartzCore
 /// would jump once per key repeat, slowly and in steps.
 @MainActor
 final class ViewerKeyScroller: NSObject {
-    // About two thirds of a web view's arrows' speed, timed on one, which felt faster than a Word document's preview
-    // (the owner, twice a fifth slower): a press moves about 30 points, and a key held reaches about 665 points a
-    // second within a sixth of a second, stopping within about 25 points when let go.
+    // About two thirds of a web view's arrows' speed, timed on one, which felt faster than a Word document's preview:
+    // a press moves about 30 points, and a key held reaches about 665 points a second within a sixth of a second,
+    // stopping within about 25 points when let go.
     /// Where a press glides at the least, in points.
     static let pressDistance: CGFloat = 30
     /// The speed a press starts at, and the most a key held down reaches, in points a second.

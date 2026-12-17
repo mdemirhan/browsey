@@ -76,7 +76,6 @@ final class TextPromptAccessory: NSView, AlertAccessory, ThemeApplying, NSTextFi
     var text: String { field.stringValue }
     var trimmed: String { InlineRenameRules.trimmedName(text) }
 
-    /// Whether the field has the keyboard.
     var holdsKeyboard: Bool {
         guard let editor = window?.firstResponder as? NSTextView else { return false }
         return editor.delegate === field

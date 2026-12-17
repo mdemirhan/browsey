@@ -3,9 +3,9 @@ import AppKit
 import BrowseyFoundation
 
 /// A folder's size being measured, and the way to stop it: a thin ring turning around a small ✕ that stands still, in
-/// the faint grey of the refresh button it takes the place of and as large, so the line it ends doesn't move (the
-/// owner, 2026-12-03: "easy to understand this is cancel"). Under the pointer both take the accent, as the refresh
-/// button does; a click stops. Waiting for another folder, it is dimmed. With Reduce Motion on, the ring stands still.
+/// the faint grey of the refresh button it takes the place of and as large, so the line it ends doesn't move.
+/// Under the pointer both take the accent, as the refresh button does; a click stops. Waiting for another folder, it
+/// is dimmed. With Reduce Motion on, the ring stands still.
 final class SizeStopRing: NSView {
     var onClick: (() -> Void)?
     /// Waiting for another measurement to end first: dimmed, and its tooltip says so.

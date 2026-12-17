@@ -21,7 +21,6 @@ final class LatestRead<Key: Equatable & Sendable, Value: Sendable> {
 
     /// Whether an ask waits for its read to start.
     var isWaiting: Bool { timer != nil }
-    /// Whether something is asked for and not answered.
     var isAsking: Bool { asked != nil }
     /// How many reads have come back, their answers given or dropped: a test that a late answer was dropped waits for
     /// it to have come back.

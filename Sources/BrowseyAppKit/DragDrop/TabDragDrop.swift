@@ -13,9 +13,7 @@ final class TabDragDrop {
     struct OwnDrag {
         let session: DragSession
         let windowNumber: Int
-        /// The tab it came from.
         weak var tab: MainWindowController?
-        /// The pane of that tab it came from.
         weak var pane: BrowserPane? = nil
         /// What it put on the pasteboard: its items, then the sidecars folded into them that go wholly with them
         /// (`sidecarsOut`), which another app takes as items; empty for its items alone.
@@ -49,7 +47,6 @@ final class TabDragDrop {
         Task { _ = await FileDrag.bringToFront(window) }
     }
     static func needsBringingForward(appActive: Bool, windowIsKey: Bool) -> Bool { !(appActive && windowIsKey) }
-    /// The modifier keys held now.
     static var modifiers: () -> NSEvent.ModifierFlags = { NSEvent.modifierFlags }
     /// Whether a drag is still held anywhere over the window (injectable for tests). Only the list, the grid and the
     /// sidebar hear drag-overs from AppKit, so this looks at the pointer and the button.

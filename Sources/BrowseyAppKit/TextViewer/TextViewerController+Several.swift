@@ -11,7 +11,7 @@ extension TextViewerController {
     var severalLead: String? { pictures.showsSeveral ? pictures.leadPath : nil }
 
     /// Shows the items of `state` together (`entries`, its page, in its order), its lead the one the bar names, "and N
-    /// more…" after them where more are selected (the owner, 2026-12-05): the file shown alone before goes, and no file
+    /// more…" after them where more are selected: the file shown alone before goes, and no file
     /// is read in its place. Edits not saved of the file shown are the window's to ask about first.
     func showSeveral(_ state: SeveralState, entries: [ViewerPictures.SeveralEntry]) {
         let begins = !pictures.showsSeveral

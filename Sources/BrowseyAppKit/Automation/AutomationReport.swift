@@ -4,13 +4,11 @@
     /// What happened to each step of a scenario, written to `<out>/report.json`.
     struct AutomationReport: Codable, Equatable, Sendable {
         enum Status: String, Codable, Sendable {
-            /// Done.
             case ok
             /// Done in part; `message` lists what this app can't do yet.
             case partial
             /// Not done: this app has nothing to do it with yet.
             case unsupported
-            /// Tried and failed.
             case failed
             /// Didn't settle within the watchdog's time.
             case timeout

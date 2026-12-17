@@ -52,7 +52,7 @@ final class FolderViewPopover {
     static let leastRoom = 180.0
     /// Where every row's control starts, from the content's left edge (Tab View Options' too), and in the popover's
     /// right column, under each view's options, past a line's checkbox, its name and its dot: room for "Several Shown"
-    /// changed, whole (2026-12-07, 6 points more than "Picture Tools" needed, the popover as much wider).
+    /// changed, whole.
     static let controlColumn = 128.0
     static let linesControlColumn = 152.0
     /// The room a name of a row needs before its control: its checkbox titled `title`, a changed dot after it, and the
@@ -63,9 +63,8 @@ final class FolderViewPopover {
     /// A pop-up's width, the same for every choice so it doesn't change as one is chosen; Sort By's direction is
     /// narrower, beside its field. The popover's left column has them a little narrower.
     static let popUpWidth = 160.0
-    /// The Viewer's lines' controls: wider, so RAW Files' title, "JPEG, Then RAW · Edits, Auto", fits whole (the owner,
-    /// 2026-12-06), and the picture tools named are cut off less; no wider, so the lines' names fit whole beside them
-    /// in a popover no wider (the owner, 2026-12-06).
+    /// The Viewer's lines' controls: wider, so RAW Files' title, "JPEG, Then RAW · Edits, Auto", fits whole, and the
+    /// picture tools named are cut off less; no wider, so the lines' names fit whole beside them in a popover no wider.
     static let viewerLineWidth = 220.0
     static let directionWidth = 110.0
     static let leftPopUpWidth = 140.0

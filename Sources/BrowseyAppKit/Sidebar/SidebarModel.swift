@@ -73,7 +73,6 @@ final class SidebarModel {
     /// The folder on screen.
     var currentPath = "" { didSet { dropPresentations() } }
     private(set) var volumes: [SidebarVolume] = [] { didSet { dropPresentations() } }
-    /// What the startup disk is called.
     var startupDiskName: () -> String = { VolumePaths.defaultStartupDiskName }
     /// Whether a folder has the flag that hides it, which its path doesn't tell.
     var hasHiddenFlag: (_ path: String) async -> Bool = { _ in false }
@@ -88,7 +87,6 @@ final class SidebarModel {
     /// The folder at a path as its listing spells it, which is how the tree's rows spell theirs; nil when it can't be
     /// listed.
     var listedPath: (_ path: String) async -> String? = { _ in nil }
-    /// Opens the folder at a row's path in the window.
     var openFolder: (_ path: String, _ open: SidebarOpen) -> Void = { _, _ in }
     /// The state changed: the views draw it again.
     var onChange: () -> Void = {}
@@ -153,7 +151,6 @@ final class SidebarModel {
     /// The mode was chosen in the filter's bar: the tab saves it, and new tabs start with it.
     var onFilterModeChanged: (NameMatchMode) -> Void = { _ in }
 
-    /// The tree is filtered by a text typed in it.
     var isFiltering: Bool { filter.isActive }
 
     /// A click or a key in the tree waits to tidy it until the pointer or the keyboard leaves the tree (`holdTidy`): the
@@ -544,7 +541,7 @@ final class SidebarModel {
         await refreshBranches(from: top)
     }
 
-    /// `reinitializeTree`: the root stays, only the path to `focusPath` stays open.
+    /// The root stays, only the path to `focusPath` stays open.
     func reinitializeTree(root: String, focus: String) {
         treeRequests = [:]
         rootPath = root
@@ -960,7 +957,7 @@ final class SidebarModel {
         // shows. It is the Trash's row that is selected there.
         let inTrash = Paths.isInsideTrash(path, homePath: homePath)
         // A favorite or a place in Locations reached by a step of the keyboard opens and leaves the tree where it is:
-        // walking past Macintosh HD doesn't root the tree at the disk. A click roots it as before.
+        // walking past Macintosh HD doesn't root the tree at the disk. A click roots it.
         // So does one opened from the filtered tree (Space, a click): the rows under the filter stay where they are.
         let stepToShortcut =
             (request.isArrowStep || request.fromFilter) && (request.origin.isFavorite || request.origin.isLocation)

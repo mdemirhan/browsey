@@ -5,7 +5,7 @@ import BrowseyFoundation
 /// guide on the web (`HelpSite`). 500 wide and as high as what it shows, not resizable. Open the Guide (Return) opens
 /// the guide and closes it; Close or Esc closes it. It is shown once: the app opens it only while the favorites haven't
 /// been set up yet, which the first window does at once. It comes as a sheet on that window, so it is in front of it and
-/// answered before the window is used: a window of its own came up behind the first window (the owner, 2026-12-07).
+/// answered before the window is used: a window of its own came up behind the first window.
 @MainActor
 public final class WelcomeWindowController: PageWindowController {
     public static let contentWidth: CGFloat = 500

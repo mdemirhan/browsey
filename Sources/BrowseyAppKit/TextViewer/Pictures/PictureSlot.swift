@@ -135,7 +135,6 @@ final class PictureSlot {
     private var opening: (fit: ViewerImageView.Fit, scale: CGFloat, middle: CGPoint?)?
     /// How the picture shown will open, while it isn't drawn yet: what a step made before it is drawn carries on.
     var openingWaited: (fit: ViewerImageView.Fit, scale: CGFloat, middle: CGPoint?)? { opening }
-    /// The version drawn now.
     private(set) var drawn: DecodedPicture?
     /// The part at its own pixels, and the histogram and the warnings: one of each made at a time, the latest asked
     /// for waiting (`LatestWork`).
@@ -1316,7 +1315,6 @@ final class PictureSlot {
         }
     }
 
-    /// Whether `part` is drawn over the picture now.
     private func isDrawn(_ part: Part) -> Bool {
         imageView.detailImage === part.picture.image && imageView.detailRect == part.rect
     }
@@ -1573,8 +1571,6 @@ final class PictureSlot {
     /// Whether the picture is on screen: the picture shown alone stays drawn, hidden, behind several shown, and has
     /// nothing worked out for it then (`shownAgain`).
     private var isOnScreen: Bool { !panel.isHiddenOrHasHiddenAncestor }
-
-    // (`isReadNow` above is read with the picture drawn's count, set where it is drawn and where its file moves.)
 
     /// The picture is on screen again (several shown gave way to it): what its tools want and wasn't worked out while
     /// it was hidden is now.

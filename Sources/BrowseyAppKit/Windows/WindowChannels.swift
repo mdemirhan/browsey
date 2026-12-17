@@ -268,7 +268,6 @@ public final class SharedClipboard {
 
     /// Files another app copied, taken in.
     struct TakenIn: Equatable {
-        /// How many items the list holds now.
         var count: Int
         /// The clipboard built with Add that they replaced, kept to be put back.
         var kept: CopyPasteClipboard?

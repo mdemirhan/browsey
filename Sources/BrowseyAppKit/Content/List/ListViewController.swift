@@ -980,7 +980,6 @@ final class ListViewController: NSViewController, FolderPane, NSTableViewDataSou
         return NSRect(x: x, y: rowRect.minY, width: max(1, nameWidth), height: max(1, rowRect.height))
     }
 
-    /// The entry under a point of the table, for drops.
     func entry(at point: NSPoint) -> DirectoryEntry? {
         return entryIndex(atRow: table.row(at: point)).map { entries[$0] }
     }

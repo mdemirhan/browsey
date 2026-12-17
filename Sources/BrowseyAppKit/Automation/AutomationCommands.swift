@@ -5,7 +5,6 @@
     /// Runs a scenario's `command` step. Its id is the raw value of a `AppCommand`, the commands a window runs.
     @MainActor
     enum AutomationCommands {
-        /// Every command id.
         static let all: Set<String> = [
             "undo", "redo", "editCut", "editCopy", "editPaste", "editSelectAll", "focusFileSearch", "openSelection",
             "editSelection", "openLocationSheet", "openSettings", "zoomIn", "zoomOut", "resetZoom", "openInTerminal",
@@ -55,7 +54,6 @@
         /// The zoom commands, which this app leaves to the system.
         static let leftToTheSystem: Set<String> = ["zoomIn", "zoomOut", "resetZoom"]
 
-        /// The ids `run` carries out: every command but the zoom ones.
         static let supported: Set<String> = all.subtracting(leftToTheSystem)
 
         /// Whether `run` carries out `id`: one of the window's commands it supports, or a command the window's keys run

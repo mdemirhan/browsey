@@ -50,7 +50,6 @@ enum ShellActions {
         }
     }
 
-    /// The Dock menu has one item, New Window.
     static func makeDockMenu(target: AnyObject, action: Selector) -> NSMenu {
         let menu = NSMenu()
         let item = NSMenuItem(title: "New Window", action: action, keyEquivalent: "")

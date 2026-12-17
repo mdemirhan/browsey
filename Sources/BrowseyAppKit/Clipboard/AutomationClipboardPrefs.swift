@@ -1,7 +1,6 @@
 #if DEBUG
     import BrowseyFoundation
 
-    /// The `prefs` key of the clipboard's marks.
     @MainActor
     enum AutomationClipboardPrefs {
         private static var registered = false

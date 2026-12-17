@@ -7,9 +7,9 @@ import os
 /// written there, so Finder and other apps paste it, and files another app copied read from it, so Browsey pastes
 /// them. Only the live app has one; tests give it a clipboard of their own, never this Mac's.
 ///
-/// The clipboard holds one item per file, and writing or reading thousands of them takes long (writing 10,000 took
-/// 0.3 s, reading 150,000 more than 2 s, measured 2026-12-08): both are done off the main thread, the clipboard opened
-/// again by its name there, as Paste as File reads it (`SystemClipboard.read()`).
+/// The clipboard holds one item per file, and writing or reading thousands of them takes long (measurements:
+/// docs/records/system-clipboard.md): both are done off the main thread, the clipboard opened again by its name
+/// there, as Paste as File reads it (`SystemClipboard.read()`).
 @MainActor
 final class SystemFileClipboard {
     let pasteboard: NSPasteboard
@@ -21,7 +21,6 @@ final class SystemFileClipboard {
     private let writer = DispatchQueue(label: "app.browsey.system-clipboard", qos: .userInitiated)
     /// What only the writer's queue reads and changes.
     private let writerState = WriterState()
-    /// Writes asked for and not yet done.
     private var pendingWrites = 0
     /// The deliberate writes asked for so far (`write`): a copy of a file's contents asked for before one of them
     /// lands nothing (`land`).
@@ -62,7 +61,6 @@ final class SystemFileClipboard {
     /// anywhere since Browsey wrote it or took it in.
     var holdsList: Bool { pendingWrites > 0 || link.holdsList(at: pasteboard.changeCount) }
 
-    /// Writes asked for are not done yet.
     var hasPendingWrites: Bool { pendingWrites > 0 }
 
     /// Writes are under way and the clipboard has changed since the last of them was asked for: another app may have
@@ -179,7 +177,6 @@ final class SystemFileClipboard {
         onWritesSettled(leftOut)
     }
 
-    /// Returns once the writes asked for so far are done.
     func settled() async {
         await waitForWrites(within: nil)
     }
@@ -313,7 +310,6 @@ final class SystemFileClipboard {
 
     // MARK: In
 
-    /// What a look at the system's clipboard found.
     enum Found: Equatable {
         case nothingNew
         /// Something other than files Browsey may read was copied: Browsey's list stays.

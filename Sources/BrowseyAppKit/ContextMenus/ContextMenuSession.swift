@@ -3,7 +3,6 @@ import BrowseyFileSystem
 import BrowseyFoundation
 import ObjectiveC
 
-/// What the window gives for one menu.
 struct ContextMenuRequest {
     var subject: ContextMenuSubject
     var world: ContextMenuWorld
@@ -30,7 +29,6 @@ struct ContextMenuRequest {
     var keyShown: ((ShortcutCommandID) -> Bool)?
 }
 
-/// A New File choice as a menu item carries it.
 final class NewFileChoiceBox: NSObject {
     let choice: NewFileChoice
     init(_ choice: NewFileChoice) { self.choice = choice }
@@ -56,7 +54,6 @@ struct OtherPaneMenuItem {
     static let separator = OtherPaneMenuItem(title: "", command: nil, enabled: false, key: nil)
 }
 
-/// An item of the background's New File submenu.
 enum NewFileChoice: Equatable {
     case textFile
     case template(String)

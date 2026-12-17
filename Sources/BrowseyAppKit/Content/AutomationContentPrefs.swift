@@ -35,7 +35,7 @@
                 case "icons": controller.perform(.viewAsIcons)
                 case "details": controller.perform(.viewAsDetails)
                 case "list": controller.perform(.viewAsList)
-                // "previews", a scenario's word from before the view was two, is Preview Grid.
+                // "previews" is a scenario's word for Preview Grid.
                 case "previews", "previewGrid": controller.perform(.viewAsPreviewGrid)
                 case "previewRows": controller.perform(.viewAsPreviewRows)
                 case "viewer": controller.perform(.viewAsViewer)

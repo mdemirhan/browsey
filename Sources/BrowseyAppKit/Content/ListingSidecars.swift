@@ -34,7 +34,6 @@ struct ListingSidecars: Sendable {
 
     var isEmpty: Bool { byPicture.isEmpty }
 
-    /// How many pictures have sidecars.
     var pictureCount: Int { byPicture.count }
 
     private init(

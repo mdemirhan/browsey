@@ -12,12 +12,10 @@ enum SettingsMetrics {
 
     // MARK: Sidebar
 
-    /// The sidebar's width.
     static var sidebarWidth: CGFloat { CGFloat(DesignTokens.settingsSidebarWidth) }
     /// The sidebar's padding: 52 at the top, 10 on the other sides.
     static let sidebarPaddingTop: CGFloat = 52
     static let sidebarPaddingSide: CGFloat = 10
-    /// The gap between sidebar items.
     static let sidebarItemGap: CGFloat = 2
     /// A sidebar item: its height, 8 of padding each side and 8 between its icon and title.
     static let sidebarItemHeight: CGFloat = 30
@@ -72,7 +70,6 @@ enum SettingsMetrics {
     static let sectionNoteMarginTop: CGFloat = 6
     static let sectionNoteMarginSide: CGFloat = 2
     static let noteLineHeight = 1.4
-    /// The room above a section's footer.
     static let sectionFooterGap: CGFloat = 10
 
     // MARK: Cards and rows
@@ -93,11 +90,9 @@ enum SettingsMetrics {
 
     /// A pop-up is at least 120 wide.
     static var popupMinWidth: CGFloat { CGFloat(DesignTokens.settingsPopupMinWidth) }
-    /// A number field is 48 wide.
     static let numberFieldWidth: CGFloat = 48
     /// What an editable field's cell keeps between its frame and its text on each side (the Rename sheet's fields).
     static let fieldCellInset: CGFloat = 2
-    /// The gap between a field and its unit.
     static let unitGap: CGFloat = 6
     /// The system's mini switch.
     static let switchSize = NSSize(width: 36, height: 16)
@@ -160,7 +155,6 @@ enum SettingsMetrics {
     static let listRowPadding: CGFloat = 12
     /// The drag handle's symbol is 11 points.
     static let dragHandleSize: CGFloat = 11
-    /// A list row's icon, 20 by 20.
     static let listIconSize: CGFloat = 20
     /// The bar under a list: 28 tall, 6 of padding each side, 8 between its controls; a segment is 24 wide.
     static let listBarHeight: CGFloat = 28

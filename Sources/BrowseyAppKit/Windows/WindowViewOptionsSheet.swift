@@ -21,7 +21,6 @@ final class WindowViewOptionsSheet: SavedViewSheet {
     /// What each tab's pop-up offers now, in its order, the separator before the tab views as nil.
     private var tabItems: [[WindowViewDraft.TabChoice?]] = []
 
-    /// Save, with the name typed and what is kept.
     var onSave: (WindowViewDraft) -> Void = { _ in }
     /// Edit… of a tab kept with settings of its own: Tab View Options over this sheet for tab `index`, showing `keeps`;
     /// `done` takes what it keeps once Done is pressed, and isn't called on Cancel.
@@ -218,7 +217,6 @@ final class WindowViewOptionsSheet: SavedViewSheet {
         onSave(draft)
     }
 
-    /// The draft changed: the controls show it.
     private func change(_ edit: (inout WindowViewDraft) -> Void) {
         edit(&draft)
         refresh()

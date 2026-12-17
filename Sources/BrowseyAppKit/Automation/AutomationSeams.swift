@@ -48,7 +48,6 @@
             draggingPasteboard.writeObjects(urls as [NSURL])
         }
 
-        /// A drag from a view of this app, with what its session writes.
         init(item: NSPasteboardItem, source: Any, location: NSPoint, window: NSWindow?) {
             draggingDestinationWindow = window
             draggingLocation = location

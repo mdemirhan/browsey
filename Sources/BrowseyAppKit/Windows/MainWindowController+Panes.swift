@@ -3,7 +3,6 @@ import AppKit
 import BrowseyFoundation
 
 extension MainWindowController {
-    /// The tab shows two panes side by side.
     var showsTwoPanes: Bool { panes.count > 1 }
 
     /// The pane that isn't active, while the tab shows two.

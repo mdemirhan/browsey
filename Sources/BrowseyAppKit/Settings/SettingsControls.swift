@@ -25,7 +25,6 @@ enum SettingsStyle {
 
     /// A row's title, a list row's name, a shortcut's label.
     static var body: TextStyle { style(DesignTokens.typeScale.body) { $0.palette.textPrimary } }
-    /// A section's title.
     static var sectionTitle: TextStyle { style(DesignTokens.typeScale.body, .semibold) { $0.palette.textPrimary } }
     /// A row's description: 11 on 14.
     static var description: TextStyle {
@@ -34,7 +33,6 @@ enum SettingsStyle {
             lineHeight: Double(SettingsMetrics.rowDescLineHeight) / DesignTokens.typeScale.small
         ) { $0.palette.settingsLabelSecondary }
     }
-    /// A section's note.
     static var note: TextStyle {
         style(DesignTokens.typeScale.small, lineHeight: SettingsMetrics.noteLineHeight) {
             $0.palette.settingsLabelSecondary
@@ -445,7 +443,6 @@ extension SystemButton {
         return button
     }
 
-    /// The width of a small button.
     var smallWidth: CGFloat {
         SettingsGlyph.textWidth(title, font ?? ThemeFonts.sans(DesignTokens.typeScale.callout))
             + 2 * SettingsMetrics.smallButtonPadding

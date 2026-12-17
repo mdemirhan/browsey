@@ -28,7 +28,6 @@
 
         private static var handlers: [PreferenceKey: Handler] = defaultHandlers
 
-        /// Registers (or replaces) the handler of a preference key.
         static func register(_ key: PreferenceKey, _ handler: @escaping Handler) {
             handlers[key] = handler
         }
@@ -38,7 +37,6 @@
         /// The scenarios' own keys, which no setting has (`AutomationNotificationPrefs`), by name.
         private static var scenarioKeys: [String: Handler] = [:]
 
-        /// Registers the handler of a key of the scenarios' own.
         static func registerScenarioKey(_ name: String, _ handler: @escaping Handler) {
             scenarioKeys[name] = handler
         }
@@ -59,7 +57,6 @@
             controller.search.session.applyDefaults(controller.preferences, keys: options)
         }
 
-        /// Sets the preference `key` of the window's to `value`. Every key goes by its name (`PreferenceKey`).
         static func set(_ key: PreferenceKey, _ value: Scenario.PrefValue, on controller: MainWindowController) {
             let read = read(key, value)
             controller.updatePreferences { $0.take(key, from: read) }
@@ -132,7 +129,6 @@
             }
         }
 
-        /// The handlers the runner starts with.
         private static let defaultHandlers: [PreferenceKey: Handler] = [
             .theme: { value, _ in
                 switch value.string {

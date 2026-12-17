@@ -12,9 +12,7 @@ final class CopyPasteReviewPresenter: PasteReviewPresenting {
     private var startInFlight: String?
     /// The time the rows' dates are written against.
     var now: () -> Double = { AppClock.now.epochMilliseconds }
-    /// The sheet up, if any.
     private(set) weak var sheet: CopyPasteReviewSheet?
-    /// The single-conflict alert up, if any.
     private(set) weak var alert: AlertCard?
 
     /// The review, opened on `policy` (a retry's opens on the retry policy).
@@ -160,7 +158,6 @@ final class CopyPasteReviewPresenter: PasteReviewPresenting {
 final class CopyPasteResultPresenter: WriteResultPresenting {
     static let shared = CopyPasteResultPresenter()
 
-    /// The sheet up, if any.
     private(set) weak var sheet: CopyPasteResultSheet?
 
     func present(_ event: WriteOperationEvent, in tab: MainWindowController) {
@@ -260,6 +257,6 @@ final class CopyPasteResultPresenter: WriteResultPresenting {
 }
 
 extension AlertCard {
-    /// The answers and the aside button (Cancel), which a start disables together (`disabled={starting}`).
+    /// The answers and the aside button (Cancel), which a start disables together.
     fileprivate var allButtons: [SystemButton] { [asideButton].compactMap { $0 } + buttons }
 }

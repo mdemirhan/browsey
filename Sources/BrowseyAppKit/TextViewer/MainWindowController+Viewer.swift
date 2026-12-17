@@ -6,7 +6,6 @@ import BrowseyFoundation
 import UniformTypeIdentifiers
 
 extension MainWindowController {
-    /// The item the selection leads with in `pane`.
     private func leadPath(of pane: BrowserPane) -> String? {
         let selection = pane.content.selection
         return selection.leadPath ?? selection.paths.first
@@ -184,7 +183,6 @@ extension MainWindowController {
         return other
     }
 
-    /// Whether `path` leads the selection of `pane`.
     private func leads(_ path: String, in pane: BrowserPane) -> Bool {
         leadPath(of: pane).map { samePath($0, path) } ?? false
     }
@@ -198,7 +196,7 @@ extension MainWindowController {
     }
 
     /// `follower` shows what `source` selects, as the Viewer shows a selection: the same items, led by the same one, in
-    /// their folder (gone to first); nothing, saying so, where `source` selects nothing (the owner, 2026-12-05). Edits
+    /// their folder (gone to first); nothing, saying so, where `source` selects nothing. Edits
     /// not saved there are asked about first, as any change of its selection asks.
     private func showFollowed(_ source: BrowserPane, in follower: BrowserPane) {
         guard !mirrors(source, in: follower) else { return }
@@ -740,7 +738,7 @@ extension MainWindowController {
         viewer.fileMenu = { [weak self, weak pane, weak viewer] path, own in
             guard let self, let pane, let viewer, self.viewerOfView(in: pane) === viewer else { return own }
             // The list's menu: for the selection, as a right-click on a selected item in a list, however many show,
-            // Compare too (the owner, 2026-12-05); else for the item clicked.
+            // Compare too; else for the item clicked.
             let content = pane.content
             guard let clicked = content.listedEntry(at: path) else { return own }
             let selected = content.selection.paths.contains { samePath($0, path) }
@@ -1023,7 +1021,6 @@ extension MainWindowController {
 
     // MARK: Saved with the tab
 
-    /// What the pane keeps of its viewer in a saved tab, a workspace, Reopen Closed Tab and a pane closed with ⌘\.
     /// A viewer opened, closed, or shows another file or shows it another way: the window's session is saved once what
     /// it keeps of its viewers differs, so the next launch brings back the viewers as they are, and none that was
     /// closed. Quitting doesn't save the windows again.
@@ -1034,6 +1031,7 @@ extension MainWindowController {
         group?.saveSession()
     }
 
+    /// What the pane keeps of its viewer in a saved tab, a workspace, Reopen Closed Tab and a pane closed with ⌘\.
     func savedViewer(of pane: BrowserPane) -> ViewerPreference? {
         // The pane's Viewer view not on screen (search results over it in a view of their own, which aren't brought
         // back): it comes back over the folder with nothing selected, going back to the view it had before.
@@ -1077,7 +1075,7 @@ extension MainWindowController {
 
     /// The pane saved in the Viewer view comes back in it, going back to the view it had before as it is left. One an
     /// earlier version saved as a passing look over another view (the pane's view not the Viewer) comes back with the
-    /// Viewer as its view, as a look is no more (the owner, 2026-12-06). A selection carried with the tab is kept, the
+    /// Viewer as its view, as a look is no more. A selection carried with the tab is kept, the
     /// file leading it.
     private func restoreViewerView(_ saved: ViewerPreference, in pane: BrowserPane) {
         if pane.viewMode != .viewer {

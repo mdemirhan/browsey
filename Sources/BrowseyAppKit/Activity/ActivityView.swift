@@ -146,7 +146,6 @@ final class ActivityRow: NSView {
 
     override var isFlipped: Bool { true }
 
-    /// The item moved on: the row says so, staying the view it was.
     func update(_ next: ActivityItem) {
         guard next != item || isEnded else { return }
         item = next

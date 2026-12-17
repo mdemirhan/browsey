@@ -14,7 +14,6 @@ struct ExplorerCommandTarget {
 final class MenuCommandRouter: NSObject, NSMenuItemValidation {
     /// The explorer window a menu command goes to; see `ApplicationMenuSync.explorerFor`.
     var explorerFor: (NSWindow?) -> ExplorerCommandTarget? = { _ in nil }
-    /// The window that has the keyboard.
     var focusedWindow: () -> NSWindow? = { NSApp.windowWithKeyboard }
     /// Whether a text field of the explorer window has the keyboard: the edit commands are then its own.
     var isTextEditing: (ExplorerCommandTarget) -> Bool = { _ in false }

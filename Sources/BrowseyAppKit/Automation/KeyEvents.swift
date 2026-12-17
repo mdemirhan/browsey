@@ -71,7 +71,6 @@
             window.performKeyEquivalent(with: event) || menu?.performKeyEquivalent(with: event) == true
         }
 
-        /// Key down and key up events for `window`.
         @MainActor
         static func events(_ key: Key, modifiers: NSEvent.ModifierFlags, window: NSWindow) -> [NSEvent] {
             var flags = modifiers

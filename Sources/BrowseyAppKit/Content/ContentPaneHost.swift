@@ -57,7 +57,6 @@ struct ContentDragHooks {
     var dragUpdated: ((any NSDraggingInfo, DirectoryEntry?) -> NSDragOperation)?
     /// The drag was let go over the entry (nil: the folder on screen); whether it was taken.
     var performDrop: ((any NSDraggingInfo, DirectoryEntry?) -> Bool)?
-    /// The drag left the view.
     var dragExited: (() -> Void)?
 }
 
@@ -66,7 +65,6 @@ struct ContentDragHooks {
 protocol ContentPaneHost: AnyObject {
     var theme: Theme { get }
     var folderPath: String { get }
-    /// The entries shown, in order.
     var entries: [DirectoryEntry] { get }
     var selection: ContentSelection { get }
     /// The paths of the entries shown, in order, and where one stands (the selection model works on these).
@@ -118,7 +116,6 @@ protocol ContentPaneHost: AnyObject {
     /// Asks for the tags of items currently in or near the viewport, cancelling any older viewport batch that
     /// scrolled off-screen.
     func requestViewportTags(for paths: [String])
-    /// Whether the active folder view is currently scrolling.
     var isActivelyScrolling: Bool { get }
     func setActivelyScrolling(_ scrolling: Bool)
     func folderSizeEntry(_ path: String) -> FolderSizeEntry
@@ -150,7 +147,6 @@ protocol ContentPaneHost: AnyObject {
 
     // MARK: Rename
 
-    /// The rename going on, if one is.
     var inlineRename: InlineRenameState? { get }
     /// The field's name was handed over, or the rename was given up.
     func renameSubmitted(_ name: String)
@@ -244,7 +240,6 @@ protocol FolderPane: NSViewController {
     var host: (any ContentPaneHost)? { get set }
     /// The view that takes the keyboard.
     var focusView: NSView { get }
-    /// Whether it has the keyboard now.
     var hasKeyboard: Bool { get }
     /// Room the view keeps above its items (the List's column header), which the states below it start under.
     var contentTopInset: Double { get }

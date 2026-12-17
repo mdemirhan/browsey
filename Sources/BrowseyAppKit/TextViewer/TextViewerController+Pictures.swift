@@ -35,7 +35,6 @@ extension TextViewerController {
         return screen.maximumPotentialExtendedDynamicRangeColorComponentValue > 1
     }
 
-    /// Whether a picture shows now.
     var showsPicture: Bool { !pictures.stage.isHidden && pictures.showsPicture }
 
     /// Whether `command`, a picture tool's, can run now. The filmstrip is every file's, in place of a folder.
@@ -199,9 +198,9 @@ extension TextViewerController {
         updateFilmstripShown()
     }
 
-    /// The filmstrip shows where it applies and is turned on, with several shown too, whose items it rings (the owner,
-    /// 2026-12-04: one Filmstrip setting for the pane, as for every kind of file), but while the bars are hidden in
-    /// full screen; on the background behind pictures while a picture shows.
+    /// The filmstrip shows where it applies and is turned on, with several shown too, whose items it rings (one
+    /// Filmstrip setting for the pane, as for every kind of file), but while the bars are hidden in full screen; on the
+    /// background behind pictures while a picture shows.
     func updateFilmstripShown() {
         guard isViewLoaded else { return }
         let hidden = !(filmstripApplies && settings.pictureTools.filmstrip) || barsHidden

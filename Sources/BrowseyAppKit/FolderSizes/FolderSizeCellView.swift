@@ -138,7 +138,7 @@ final class FolderSizeCellView: NSView {
     var onSizeChange: (() -> Void)?
 
     /// The item's last state that wasn't a measurement: Calculate, or a failure and Try Again, stays through a
-    /// measurement's first moment, so a click doesn't empty the value and fill it again (the owner, 2026-12-03). Nil for
+    /// measurement's first moment, so a click doesn't empty the value and fill it again. Nil for
     /// an item shown first while it is measured, which has no such state.
     private var settled: FolderSizeEntry? = .idle
 
@@ -193,7 +193,6 @@ final class FolderSizeCellView: NSView {
         textExtent(field.stringValue, field.font)
     }
 
-    /// The size the cell takes now.
     var naturalSize: NSSize {
         switch shown {
         case .idle:

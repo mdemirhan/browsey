@@ -17,7 +17,7 @@ final class PathBarRowView: NSView {
     /// While the Viewer view shows an item: what it is (a picture's pixels and zoom, a PDF's page, a text's line,
     /// language and format) in place of the folder's path, on the left, giving way first where the pane is narrow;
     /// the selection's count and size stay on the right as in every view, with the Viewer's options and the folder
-    /// view's symbol (the owner, 2026-12-05). Empty while the Viewer's next file is read past a moment: the folder's
+    /// view's symbol. Empty while the Viewer's next file is read past a moment: the folder's
     /// path doesn't show between two files.
     var fileStatus: String? {
         didSet {
@@ -121,7 +121,6 @@ final class PathBarRowView: NSView {
             needsLayout = true
         }
     }
-    /// The gap between the size and its slider.
     static let sizeLabelGap = 6.0
 
     /// What the path keeps before the controls beside the slider give way: this many points, or this share of the
@@ -230,7 +229,7 @@ final class PathBarRowView: NSView {
     private var settled: (sizeOf: StatusSizeOf?, slot: StatusSizeSlot)?
 
     /// What the size's place shows now. While the same folder or selection is measured, what stood there stays and
-    /// only the control after it changes, so the line doesn't move (the owner, 2026-12-03). For the measurement's
+    /// only the control after it changes, so the line doesn't move. For the measurement's
     /// first `InfoMetrics.calculatingDelay` the size or Calculate size shows as it was, with its refresh button or
     /// link, so a quick one shows only its new size; clicked again then, it joins the measurement under way and starts
     /// nothing (`WindowFolderSizes.calculate`). After that moment, the size it had, or Calculate size as plain text
@@ -340,10 +339,8 @@ final class PathBarRowView: NSView {
             needsLayout = true
         }
     }
-    /// The folder view's symbol was clicked.
     var onFolderViewClick: (NSView) -> Void = { _ in }
     let folderViewButton = FolderViewButton()
-    /// The symbol's width.
     static let folderViewWidth = 18.0
 
     let pathBar = PathBarView()
@@ -366,7 +363,6 @@ final class PathBarRowView: NSView {
         }
     }
 
-    /// What the startup disk is called.
     var startupDiskName: () -> String = { VolumePaths.defaultStartupDiskName }
 
     private(set) var isEditing = false
@@ -622,7 +618,7 @@ final class PathBarRowView: NSView {
             right -= InfoMetrics.pathRowGap
         }
         // What gives way where the pane is narrow, in this order: the Previews view's options, the slider, then the
-        // status text's details, then the status text (the owner, 2026-11-30). Each is in the
+        // status text's details, then the status text. Each is in the
         // toolbar's view menu and the View menu too. The path keeps at least `pathKeeps`, or its share of the room.
         let gap = InfoMetrics.pathRowGap
         let room = max(0, right - left)

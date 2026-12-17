@@ -104,7 +104,6 @@ final class InfoTagsView: NSView {
         return lines
     }
 
-    /// The height of one line of chips.
     var lineHeight: CGFloat { ceil(font.ascender - font.descender + font.leading) }
 
     static let lineGap: CGFloat = 4

@@ -357,7 +357,6 @@ final class ExplorerToolbar: NSObject, NSToolbarDelegate, NSMenuItemValidation {
         title.activity.show(ActivityList.indicator(running), endedWell: activityEndedWell())
     }
 
-    /// The system's customizing sheet is up.
     var isCustomizing: Bool { toolbar.customizationPaletteIsRunning }
 
     /// The sheet is up, or about to come up: the empty clipboard and Undo History buttons show.

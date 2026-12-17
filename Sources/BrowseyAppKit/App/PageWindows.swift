@@ -17,9 +17,7 @@ public final class PageWindows {
 
     /// The tab Settings was left on, for this session only (`lastSettingsTab`).
     public private(set) var lastSettingsTab: SettingsTab?
-    /// Opens Settings on the Shortcuts tab, for Help's "Customize…".
     public lazy var openSettingsOnShortcuts: () -> Void = { [weak self] in self?.openSettings(tab: .shortcuts) }
-    /// Reads the preferences Settings shows; throws when they can't be read.
     public var loadPreferences: (() throws -> AppPreferences)?
     /// Changes the app's preferences as Settings edits them, and tells every window.
     public var updatePreferences: (_ change: (inout AppPreferences) -> Void) -> Void = { _ in }
@@ -105,7 +103,6 @@ public final class PageWindows {
         controller.present()
     }
 
-    /// Browsey Help: the guide on the web, in the browser.
     public func openOnlineHelp() {
         openURL(HelpSite.url)
     }

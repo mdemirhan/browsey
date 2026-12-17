@@ -5,7 +5,6 @@ import BrowseyFoundation
 @MainActor
 protocol GoToRowOwner: AnyObject {
     func pointerMoved(over index: Int, at point: CGPoint)
-    /// A click on row `index`, with the modifier keys held.
     func rowClicked(_ index: Int, modifiers: NSEvent.ModifierFlags)
     func rowDoubleClicked(_ index: Int)
 }
@@ -27,7 +26,7 @@ final class GoToRowView: NSView, TextStyleSource, ThemeApplying {
     private static let matchFont = ThemeFonts.sans(DesignTokens.typeScale.body, .bold)
     private static let pathFont = ThemeFonts.sans(DesignTokens.typeScale.callout)
 
-    /// `identifier` names the row, its name and its location for the tests: "goToFolder.suggestion".
+    /// `identifier` names the row, its name and its location for the tests.
     init(index: Int, row: GoToRow, theme: Theme, identifier: String = "goToFolder.suggestion") {
         self.index = index
         self.row = row

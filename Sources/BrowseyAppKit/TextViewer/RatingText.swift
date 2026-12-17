@@ -3,7 +3,7 @@ import AppKit
 import BrowseyFoundation
 
 /// The stars the viewer's bar, Compare's captions and the info over a picture write after a picture's name: the stars
-/// it has in gold, or ✕ in red for a picture another app rejected (the owner, 2026-12-03, the ratings mock).
+/// it has in gold, or ✕ in red for a picture another app rejected.
 enum RatingText {
     /// The gold of the stars: it reads on the bar's light and dark looks and on the captions' dark glass.
     static let gold = NSColor(srgbRed: 224 / 255, green: 164 / 255, blue: 0, alpha: 1)

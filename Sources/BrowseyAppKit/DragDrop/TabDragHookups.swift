@@ -4,7 +4,6 @@ import BrowseyFileSystem
 import BrowseyFoundation
 
 extension MainWindowController {
-    /// Plugs the clipboard's marks and the drags into the panes.
     func installClipboardAndDrags() {
         let drags = dragDrop
         installDrags(on: activePane)

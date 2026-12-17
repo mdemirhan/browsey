@@ -53,11 +53,10 @@ final class PreviewPictureView: PassThroughView {
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
-    /// The picture shown. The layer is given the image itself: given its bitmap, Core Animation prepared it on the main
+    /// The layer is given the image itself: given its bitmap, Core Animation prepared it on the main
     /// thread at each item's commit, which held a scroll up.
     private(set) var image: NSImage?
 
-    /// How long the picture takes to fade in.
     static let fadeDuration: CFTimeInterval = 0.1
     /// Whether the picture comes without fading in: Reduce Motion, replaceable by a test.
     static var reducesMotion: () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
@@ -299,8 +298,8 @@ final class PreviewBadgeLabel: PictureLabel {
 
 /// A picture's rating at its bottom left, as Lightroom, Capture One or Bridge wrote it in its XMP: the stars it has,
 /// white, in the format badge's dark box ("★★★★"), or "★4" where the picture is drawn too narrow for them beside the
-/// sidecars' badge; a white ✕ on red for a picture rejected (the owner, 2026-12-03, look A of the ratings mock). On the
-/// line of a caption on the picture's foot it is "★4" in white with no box, before the name (2026-12-04).
+/// sidecars' badge; a white ✕ on red for a picture rejected. On the
+/// line of a caption on the picture's foot it is "★4" in white with no box, before the name.
 final class PreviewRatingLabel: PictureLabel {
     static let starsFont = NSFont.systemFont(ofSize: 10, weight: .bold)
     static let padding = NSSize(width: 5, height: 3)
@@ -422,7 +421,7 @@ extension IconItem: ThumbnailItem {}
 
 /// An item of the Previews view. Its place shows the picture's average color at once, kept from the last time its
 /// preview was made, and the picture fades in over it when it comes late; a file with no preview shows its icon. The
-/// selection never tints the picture (the owner, 2026-11-30: a tint put the picture in the wrong colors): in both
+/// selection never tints the picture (a tint puts the picture in the wrong colors): in both
 /// layouts it is a ring in the accent on the edge of what is drawn, with a thin gap of the background inside it, each
 /// picture having its own shape there; a caption below is on the Icons view's pill. The caption goes below what is drawn, in its middle, or on top of a
 /// picture's foot, as the pane says: a folder, a document or an icon keeps its caption below. The format, the tags and
@@ -863,8 +862,6 @@ final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, Q
 
     // MARK: Layout
 
-    /// Whether the caption goes on top of the picture's foot: asked for, and over a picture (a photo, a movie's frame),
-    /// not over a folder, a document's page or an icon, whose light shapes the dark fade spoils.
     /// No caption: none chosen, or the name being edited.
     private var captionOff = false
     /// A caption on top of a picture too narrow to carry it, left off as Photos leaves it off small pictures.
@@ -895,6 +892,8 @@ final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, Q
         return (belowColors.name.withAlphaComponent(0.1), belowColors.details)
     }
 
+    /// Whether the caption goes on top of the picture's foot: asked for, and over a picture (a photo, a movie's frame),
+    /// not over a folder, a document's page or an icon, whose light shapes the dark fade spoils.
     private var captionOnTop: Bool {
         guard let look, look.captionPlace == .over, look.captionFrame != nil, iconView.isHidden, !look.limited else {
             return false
@@ -1028,8 +1027,8 @@ final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, Q
             }
             caption.frame = PictureLabel.onWholePixels(frame, scale: scale)
         }
-        // Where there is a caption, its name's line carries the marks (the owner, 2026-12-04, look B and F of the
-        // badges mock): under the picture the sidecars' badge after the name, the stars kept at the picture's bottom
+        // Where there is a caption, its name's line carries the marks:
+        // under the picture the sidecars' badge after the name, the stars kept at the picture's bottom
         // left; on its foot "★4" before the name and the sidecars' badge at the line's right end. Without one, the
         // stars at the bottom left and the sidecars' badge at the bottom right of what is drawn.
         let onLine = look.captionFrame != nil && !captionCrowded
@@ -1124,7 +1123,6 @@ final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, Q
 
     /// Where the caption is in the item, for the rename field over it.
     var captionFrame: NSRect? { look?.captionFrame }
-    /// Where the picture is in the item.
     var pictureFrame: NSRect { picture.frame }
 
     // MARK: Clipboard and drags

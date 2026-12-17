@@ -89,7 +89,6 @@
             /// folder's "N more" when `more` names its first folder's index. Fails when the row clicked moved on screen
             /// and `still` asks it not to.
             case clickTreeRow(path: String, part: String, count: Int, more: Int?, still: Bool)
-            /// The pointer leaves the folder tree for the file list.
             case pointerOffTree
             /// The tree's rows as drawn, one a line in the step's message: its top, the name in the bar under it, then each row indented by depth,
             /// "▾" open, "▸" closed, "⊟" folded with its trail, "…" a "N more", "*" selected.

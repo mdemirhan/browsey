@@ -52,12 +52,10 @@ final class TagDotsView: NSView {
     private static let mostShown = 3
     private var shown: ArraySlice<FinderTagColor> { colors.suffix(Self.mostShown) }
 
-    /// The width the dots of an item with `count` tags take.
     static func width(count: Int) -> CGFloat {
         count == 0 ? 0 : diameter + CGFloat(min(count, mostShown) - 1) * step
     }
 
-    /// The width the dots take.
     var dotsWidth: CGFloat { Self.width(count: colors.count) }
 
     init() {
@@ -195,7 +193,6 @@ final class TagColorsMenuRow: NSView {
     }
 }
 
-/// One color of the row.
 @MainActor
 final class TagColorButton: NSView {
     let color: FinderTagColor

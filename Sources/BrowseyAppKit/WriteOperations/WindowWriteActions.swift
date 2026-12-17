@@ -799,13 +799,11 @@ final class WindowWriteActions {
 
     // MARK: Undo and Redo
 
-    /// Undo of the last file operation.
     @discardableResult
     func undo() async -> CopyLikeOutcome {
         await startUndo(.undo)
     }
 
-    /// Redo of the last file operation undone.
     @discardableResult
     func redo() async -> CopyLikeOutcome {
         await startUndo(.redo)

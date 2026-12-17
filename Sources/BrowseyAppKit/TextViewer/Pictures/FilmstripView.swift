@@ -41,7 +41,7 @@ struct FilmstripItem: Equatable {
 /// either side are drawn and asked for their previews, which come from the Icons view's cache of Quick Look's
 /// previews, so a folder of thousands costs what a screen of it does.
 /// Its places are the size its look says, which dragging its inner edge changes (its top at the bottom, its left on the
-/// right), with each item's name below its place where the look has captions (the owner, 2026-12-07).
+/// right), with each item's name below its place where the look has captions.
 /// Its places run along the strip and its depth is across it: across the pane at the bottom, down it on the right.
 final class FilmstripView: NSView {
     /// A place's side as the strip first is (`FilmstripLook.first`).
@@ -1214,7 +1214,6 @@ private final class FilmstripStrip: NSView, NSViewToolTipOwner {
 
     /// The place of the file at `point`, the near half of the gap on either side with it; nil past the files.
     func index(at point: NSPoint) -> Int? {
-        // Each file's place reaches half the gap on either side of it.
         let index = Int(((along(point) - FilmstripView.inset + FilmstripView.gap / 2) / step).rounded(.down))
         guard items.indices.contains(index), takesPresses(index).contains(point) else { return nil }
         return index

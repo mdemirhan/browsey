@@ -26,7 +26,6 @@ final class ClipboardMenuView: NSView {
     var showsPutBackDot = false {
         didSet { if showsPutBackDot != oldValue { apply() } }
     }
-    /// The item is to be copied or moved as the mode says from now on.
     var onSetMode: (String, ClipboardMode) -> Void = { _, _ in }
     /// The item keeps its own name, and the other of its name is pasted under another (Use This One Instead).
     var onKeepName: (String) -> Void = { _ in }
@@ -350,7 +349,6 @@ final class ClipboardMenuView: NSView {
         drawRows()
     }
 
-    /// A key while the menu is open.
     func key(_ event: NSEvent) -> ClipboardMenuKeyResult {
         let flags = event.modifierFlags
         let key: ClipboardMenuKey =

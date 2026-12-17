@@ -44,7 +44,6 @@ enum PreparingSheet {
     /// Off in tests that run no windows.
     static var isEnabled = true
 
-    /// The dialog's title for the action.
     static func title(_ action: WriteOperationAction) -> String {
         switch action {
         case .moveTo: "Preparing to Move\u{2026}"
@@ -106,7 +105,6 @@ final class PreparingDialog {
         showTimer = timers.schedule(after: Self.showDelay) { [weak self] in self?.show() }
     }
 
-    /// The dialog is up.
     var isShowing: Bool { takeAway != nil }
 
     private func show() {

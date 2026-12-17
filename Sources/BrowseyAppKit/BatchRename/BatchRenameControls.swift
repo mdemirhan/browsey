@@ -12,13 +12,11 @@ func batchRenameStyle(
         alignment: alignment)
 }
 
-/// The natural height of a line of text of this size.
 @MainActor
 func batchRenameLine(_ size: Double) -> CGFloat {
     ThemeFonts.normalLineHeight(ThemeFonts.sans(size))
 }
 
-/// The width a line of text takes.
 @MainActor
 func batchRenameTextWidth(_ text: String, _ size: Double, weight: NSFont.Weight = .regular) -> CGFloat {
     ceil((text as NSString).size(withAttributes: [.font: ThemeFonts.sans(size, weight)]).width)
@@ -55,9 +53,7 @@ final class BatchRenameEditField: NSTextField {
 @MainActor
 final class BatchRenameTextField: NSView, ThemeApplying, NSTextFieldDelegate {
     let field = BatchRenameEditField()
-    /// Told each change of the text, as typed.
     var onChange: (String) -> Void = { _ in }
-    /// Told when the field gives up the keyboard.
     var onBlur: () -> Void = {}
     var limit: Int
     var isInvalid = false { didSet { if isInvalid != oldValue { needsDisplay = true } } }
@@ -265,7 +261,6 @@ final class BatchRenamePopUp: NSPopUpButton {
         selectItem(at: 0)
     }
 
-    /// What it shows closed: the choice, or a pull-down's title.
     var shownText: String { (pullsDown ? itemArray.first?.title : titleOfSelectedItem) ?? "" }
 
     /// The width the pop-up takes by itself: as wide as the system makes it for its widest item.
@@ -313,7 +308,6 @@ final class BatchRenameCheckbox: NSButton {
         state = checked ? .on : .off
     }
 
-    /// Toggles it, as a click does.
     func toggle() {
         setChecked(!isChecked)
         onToggle(isChecked)
@@ -534,7 +528,6 @@ final class BatchRenameTokenButton: TextControl {
 
 // MARK: Glyphs
 
-/// The sheet's drawn glyphs: a folder, a file and the arrow between the names.
 @MainActor
 enum BatchRenameGlyphs {
     /// Strokes SVG path data drawn from a square `viewBox` into `rect`.
@@ -557,7 +550,6 @@ enum BatchRenameGlyphs {
     }
 }
 
-/// A glyph of the sheet, drawn in its frame.
 @MainActor
 final class BatchRenameGlyphView: NSView, ThemeApplying {
     enum Kind {

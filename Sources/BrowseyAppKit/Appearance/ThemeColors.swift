@@ -3,7 +3,6 @@ import AppKit
 import BrowseyFoundation
 
 extension NSColor {
-    /// The color in sRGB, as the theme gives it.
     public convenience init(_ color: RGBA) {
         self.init(srgbRed: color.red, green: color.green, blue: color.blue, alpha: color.alpha)
     }

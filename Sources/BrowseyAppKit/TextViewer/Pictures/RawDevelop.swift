@@ -19,7 +19,6 @@ struct RawDevelop: @unchecked Sendable {
     /// The cube's size: 33 on each side, as fine as Core Image's own looks are.
     static let colorDimension = 33
 
-    /// Nothing applied.
     static let plain = RawDevelop(edits: nil, auto: nil)
 
     init(edits: FoundEdits?, auto: AutoAdjustment?) {
@@ -47,7 +46,6 @@ struct RawDevelop: @unchecked Sendable {
         return auto == nil ? .nothing : .auto
     }
 
-    /// Whether a rendering applies anything.
     var isPlain: Bool { edits == nil && auto == nil }
 
     /// The saved edits for `adjustments` of the RAW at `path`, read off the main thread: nil where Use Saved Edits is

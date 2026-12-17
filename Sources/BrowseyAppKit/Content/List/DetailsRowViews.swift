@@ -66,7 +66,6 @@ final class DetailsCellView: NSTableCellView {
     }
 }
 
-/// The Name cell: the icon, then the name.
 final class NameCellView: NSView, TextStyleSource {
     let iconView = IconPictureView()
     let label = NameLabel()
@@ -141,7 +140,6 @@ final class RowMarkerView: NSView, TextStyleSource {
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 }
 
-/// A size bar, drawn behind the size.
 final class SizeBarView: NSView {
     var color: NSColor = .clear {
         didSet { needsDisplay = true }

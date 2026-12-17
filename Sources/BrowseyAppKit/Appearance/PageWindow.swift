@@ -96,7 +96,6 @@ public class PageWindowController: NSWindowController, NSWindowDelegate {
         positionTrafficLights()
     }
 
-    /// The theme changed: everything in the window redraws with it.
     func themeChanged(_ theme: Theme) {
         window?.contentView?.applyTheme(theme, throughSubviews: true)
     }

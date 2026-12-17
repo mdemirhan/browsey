@@ -20,7 +20,6 @@ enum GlassSurface {
         theme.palette.textPrimary
     }
 
-    /// Puts glass behind `view`'s subviews in place of the fill of its layer.
     static func install(in view: NSView, radius: CGFloat) {
         view.layer?.backgroundColor = NSColor.clear.cgColor
         view.layer?.cornerRadius = radius
@@ -37,7 +36,6 @@ enum GlassSurface {
             cornerHeight: min(radius, view.bounds.height / 2), transform: nil)
     }
 
-    /// Whether `view` lies on glass.
     static func holds(_ view: NSView) -> Bool {
         view.subviews.contains { $0 is PassiveGlass }
     }

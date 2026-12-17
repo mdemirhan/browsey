@@ -77,7 +77,7 @@ final class OpenWithLookupModel {
         }
     }
 
-    /// An app's own icon at the size of a line icon column (`.context-submenu-item .file-icon`: 16 pt).
+    /// An app's own icon at the size of a line icon column (16 pt).
     static func icon(forApplication path: String) -> NSImage {
         let icon = NSWorkspace.shared.icon(forFile: path)
         icon.size = NSSize(width: 16, height: 16)
@@ -86,7 +86,6 @@ final class OpenWithLookupModel {
 }
 
 extension NSMenuItem {
-    /// The row shows the app's icon before its title.
     @MainActor func showApplicationIcon(_ path: String) {
         showImage(OpenWithLookupModel.icon(forApplication: path))
     }

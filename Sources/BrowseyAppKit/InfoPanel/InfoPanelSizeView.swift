@@ -4,7 +4,7 @@ import BrowseyFoundation
 /// The Size value of the Info panel, always one line. A measured folder shows its size and the recalculate button, its
 /// counts having a row of their own; until then the shared cell offers Calculate, or the stop ring. Measured again, the
 /// same item keeps its size, and after `InfoMetrics.calculatingDelay` the stop ring takes the refresh button's place,
-/// as the status bar does (the owner, 2026-12-03: the line kept still).
+/// as the status bar does, so the line keeps still.
 final class InfoPanelSizeView: NSView {
     private let cell: FolderSizeCellView
     /// Selectable as every other value of the panel is.

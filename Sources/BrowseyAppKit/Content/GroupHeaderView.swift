@@ -27,7 +27,6 @@ final class GroupHeaderView: NSView {
         didSet { if spaceAbove != oldValue { needsLayout = true } }
     }
 
-    /// The color of the title.
     static let titleColor = NSColor.secondaryLabelColor
     /// The color of a title that goes on with its group from the column before: a step fainter.
     static let continuedTitleColor = NSColor.tertiaryLabelColor
@@ -123,7 +122,6 @@ final class GroupHeaderView: NSView {
             string: title, attributes: [.font: font, .foregroundColor: color, .paragraphStyle: paragraph])
     }
 
-    /// Where the title is drawn.
     var titleFrame: NSRect {
         let height = ceil(titleSize.height)
         // A grid's title sits above its hairline; a row's in its middle.

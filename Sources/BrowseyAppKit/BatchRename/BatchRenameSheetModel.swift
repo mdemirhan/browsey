@@ -83,7 +83,6 @@ final class BatchRenameSheetModel {
     /// The sidecars their pictures part on, of which the pictures renamed take copies: one a picture outside the sheet
     /// keeps, or one the plan would give two names or leaves with a picture of it.
     private var cachedParted: Set<DiskPath> = []
-    /// Told after every change of what the sheet shows.
     var onChange: () -> Void = {}
 
     init(
@@ -267,7 +266,6 @@ final class BatchRenameSheetModel {
         return made
     }
 
-    /// The folders the checks listed, by their paths.
     private var folders: [DiskPath: BatchRenameFolder] {
         var folders: [DiskPath: BatchRenameFolder] = [:]
         for listed in sheet?.inspect?.folders ?? [] {
@@ -473,7 +471,6 @@ final class BatchRenameSheetModel {
         }
     }
 
-    /// Each target's place, by its path.
     private var targetIndex: [DiskPath: Int] {
         if let cachedTargetIndex { return cachedTargetIndex }
         var made: [DiskPath: Int] = [:]

@@ -1242,7 +1242,6 @@ extension ViewerHeaderView {
     }
 }
 
-/// A menu item that runs a closure.
 final class ClosureMenuItem: NSMenuItem {
     private let run: () -> Void
     /// The key the item shows while its menu is open, where the menu gives keys only then.
@@ -1351,7 +1350,7 @@ final class ViewerMessageView: NSView {
     enum Kind {
         /// The Viewer view on a folder with nothing in it.
         case noFiles
-        /// The Viewer view with nothing selected, as every view shows nothing selected (the owner, 2026-12-05).
+        /// The Viewer view with nothing selected, as every view shows nothing selected.
         case noSelection
         case tooLarge(String, Int64)
         case unreadable(String)
@@ -1388,7 +1387,6 @@ final class ViewerMessageView: NSView {
 
     @objc private func openInEditor() { onOpenInEditor() }
 
-    /// The title shown, as it reads.
     var shownTitle: String { title.stringValue }
 
     func show(_ kind: Kind) {

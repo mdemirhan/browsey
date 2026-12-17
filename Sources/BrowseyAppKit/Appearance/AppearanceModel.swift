@@ -42,11 +42,9 @@ extension Theme {
     }
 }
 
-/// What a selected row is painted with.
 public struct SelectionColors: Equatable, Sendable {
     public var background: RGBA
     public var text: RGBA
-    /// For the secondary cells of a row.
     public var secondaryText: RGBA
 }
 
@@ -70,7 +68,6 @@ extension Theme {
 /// made from that one hex color: nothing else here uses `controlAccentColor` or the system selection highlight.
 @MainActor
 public final class AppearanceModel {
-    /// The one the app's windows use.
     public static let shared = AppearanceModel()
 
     public private(set) var preference: ThemePreference
@@ -159,7 +156,6 @@ public final class AppearanceModel {
         refresh()
     }
 
-    /// The theme and accent of the app's preferences.
     public func apply(_ preferences: AppPreferences) {
         apply(theme: preferences.theme, accent: preferences.accent)
     }
@@ -176,7 +172,6 @@ public final class AppearanceModel {
         refresh()
     }
 
-    /// Follows the macOS appearance while the app runs.
     public func startFollowingSystem(_ application: NSApplication = NSApplication.shared) {
         systemObservation = application.observe(\.effectiveAppearance, options: []) { [weak self] _, _ in
             DispatchQueue.main.async { MainActor.assumeIsolated { self?.systemAppearanceChanged() } }

@@ -550,7 +550,6 @@ final class BatchRenameSheetView: DialogPanelView {
         superview?.needsLayout = true
     }
 
-    /// What the summary says.
     var summaryText: String { summaryLabel.stringValue }
 
     // MARK: Layout

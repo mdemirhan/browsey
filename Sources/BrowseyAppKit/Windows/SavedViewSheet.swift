@@ -116,15 +116,12 @@ class SavedViewSheet: DialogPanelView {
 
     // MARK: What each sheet says
 
-    /// Whether Save can save now.
     var canSave: Bool { false }
     /// The name another saved view has: Save replaces that one. Nil when the name is free or the one being edited.
     var takenName: String? { nil }
-    /// The name as typed, kept in the draft.
     func nameTyped(_ name: String) {}
     /// A saved view chosen from the name's list, by its place in it.
     func namePicked(_ index: Int) {}
-    /// Saves what the sheet shows.
     func save() {}
 
     // MARK: The keyboard
@@ -565,7 +562,6 @@ final class SheetSidebar: NSScrollView, NSTableViewDataSource, NSTableViewDelega
     /// The list the keyboard goes to.
     var list: NSView { table }
     private(set) var rows: [Row] = []
-    /// The item chosen, by its id.
     private(set) var selectedID: String?
     var chosen: (String) -> Void = { _ in }
 

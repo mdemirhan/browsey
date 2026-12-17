@@ -118,7 +118,6 @@ final class AllConflictsControl: SystemSegmentedControl {
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
-    /// What Tab lands on.
     var tabStop: NSView? { self }
 
     var preferredSize: NSSize {
@@ -246,7 +245,6 @@ final class ReviewChoicePopUp: NSPopUpButton, ThemeApplying {
         choices.map { ReviewSheetText.choiceTitle($0, blockedReason: blockedReason) }.joined(separator: "\u{1F}")
     }
 
-    /// Sets the items, and the one chosen.
     func set(_ choices: [CopyPasteChoice], selected: CopyPasteChoice, blockedReason: String?, label: String) {
         titlesKey = Self.titlesKey(choices, blockedReason: blockedReason)
         removeAllItems()
@@ -267,7 +265,7 @@ final class ReviewChoicePopUp: NSPopUpButton, ThemeApplying {
         (selectedItem?.representedObject as? String).flatMap(CopyPasteChoice.init(rawValue:))
     }
 
-    /// As wide as the system makes it for its longest item it can show, at least 112 (as a `select` is): a disabled
+    /// As wide as the system makes it for its longest item it can show, at least 112: a disabled
     /// Replace with its reason widens only the open menu, as the row's third line gives the reason too.
     var preferredWidth: CGFloat {
         if let known = Self.widths[titlesKey] { return known }

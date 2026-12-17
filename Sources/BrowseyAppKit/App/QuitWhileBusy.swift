@@ -27,7 +27,6 @@ public enum StopTrigger: Sendable {
     case close
 }
 
-/// The question asked before an operation is stopped.
 public struct StopQuestion: Equatable, Sendable {
     public var message: String
     public var detail: String

@@ -14,7 +14,6 @@
         var count: Int { times.count }
         var medianMs: Double { times.isEmpty ? 0 : times.sorted()[times.count / 2] }
         var slowestMs: Double { times.max() ?? 0 }
-        /// The frames that took longer than a frame.
         var lateCount: Int { times.filter { $0 > Self.frameMs }.count }
         /// The share of frames that took longer than a frame, 0 to 1.
         var lateShare: Double { times.isEmpty ? 0 : Double(lateCount) / Double(times.count) }

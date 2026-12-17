@@ -13,7 +13,6 @@ protocol WriteResultPresenting: AnyObject {
 /// clipboard following what ended, the question a paused operation asks, and the toast or the result sheet.
 @MainActor
 final class WindowWriteUI {
-    /// Where results with something to read go.
     static var resultPresenter: any WriteResultPresenting = CopyPasteResultPresenter.shared
     private static var attached: [ObjectIdentifier: WindowWriteUI] = [:]
 
@@ -39,7 +38,6 @@ final class WindowWriteUI {
     }
 
     #if DEBUG
-        /// What shows `session`'s operations (tests).
         static func attached(to session: ExplorerWriteSession) -> WindowWriteUI? {
             attached[ObjectIdentifier(session)]
         }

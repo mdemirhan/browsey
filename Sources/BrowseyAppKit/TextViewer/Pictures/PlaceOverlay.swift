@@ -46,7 +46,6 @@ final class PlaceOverlay: NSView {
             pointerMoved()
         }
     }
-    /// The ✕ was pressed.
     var onTakeOut: () -> Void = {}
 
     /// How high the caption's band over the picture's foot is, where captions are On Top: what is placed at the foot
@@ -65,7 +64,7 @@ final class PlaceOverlay: NSView {
     }
     /// Where the pointer is, in the window; nil with none over it (a window not on screen).
     var pointer: () -> NSPoint? = { nil }
-    /// The pointer is over the item: its ✕ shows, lead or not (the owner, 2026-12-04, as Lightroom's Survey view has it).
+    /// The pointer is over the item: its ✕ shows, lead or not, as Lightroom's Survey view has it.
     private(set) var isPointedAt = false {
         didSet { if isPointedAt != oldValue { lookChanged() } }
     }
@@ -77,7 +76,6 @@ final class PlaceOverlay: NSView {
     private let foot = NSView()
     private let stars = PreviewRatingLabel()
     private let tags = TagDotsView()
-    /// The tags' colors its dots show.
     var tagColorsShown: [FinderTagColor] { tags.colors }
     let takeOut = NSButton()
     /// In the room of a picture that can't be drawn: why nothing shows there.

@@ -2,7 +2,6 @@
     import AppKit
 
     extension AppMenuPresenter {
-        /// A scenario is being played (`AutomationRunner`).
         static var isPlayingScenario = false
 
         /// Not in a scenario run or a test process: a system menu's tracking loop would hold it up.
@@ -52,7 +51,6 @@
     final class AppMenuStandInView: NSView {
         override var isFlipped: Bool { true }
 
-        /// One row for each item, from the top down.
         func show(_ menu: AppMenu) {
             for view in subviews { view.removeFromSuperview() }
             let rows = menu.items.enumerated().filter { $0.element.kind != .separator }

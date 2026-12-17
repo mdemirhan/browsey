@@ -3,7 +3,6 @@ import BrowseyFoundation
 @preconcurrency import Quartz
 
 extension MainWindowController {
-    /// The notifications of the tab's window.
     var notifications: NotificationOverlay? { NotificationOverlay.overlay(for: window) }
 
     /// Puts the right-click menus, the notifications and the progress card, and Space for Quick Look on the tab.
@@ -75,8 +74,8 @@ extension MainWindowController {
     /// Space opens the selected file in the viewer, or previews the selected item while it is Quick Look's key, while
     /// the file list has the keyboard (`quickLook` in the key table), unless a filter is being typed: then Space is
     /// part of its text ("my doc") until Esc ends it, and the list takes it. A pinned filter leaves Space to its
-    /// command. The Viewer shows whatever is selected, several together, or with nothing selected says so (the owner,
-    /// 2026-12-05); Quick Look needs something selected. Any other key chosen for either goes through the list's keys.
+    /// command. The Viewer shows whatever is selected, several together, or with nothing selected says so;
+    /// Quick Look needs something selected. Any other key chosen for either goes through the list's keys.
     private func handleSpaceKey(_ event: NSEvent) -> Bool {
         guard event.type == .keyDown, event.keyCode == 49,
             event.modifierFlags.intersection([.command, .control, .option, .shift]).isEmpty,

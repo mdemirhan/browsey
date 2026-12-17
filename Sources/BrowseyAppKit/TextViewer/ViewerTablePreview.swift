@@ -376,7 +376,6 @@ final class ViewerTablePreview: NSView, NSTableViewDataSource, NSTableViewDelega
         PreviewListKeys.movePage(tableView, by: pages)
     }
 
-    /// Whether there is anything to select.
     var hasRows: Bool { tableView.numberOfRows > 0 }
 }
 

@@ -4,11 +4,10 @@ import AppKit
 import BrowseyFileSystem
 import BrowseyFoundation
 
-/// The place of a selected item that isn't a picture, while several show together (the owner, 2026-12-05,
-/// `docs/plans/viewer-shows-the-selection.md`): its preview where its content can be drawn (a PDF's first page, a
-/// document's, a slide, a movie's frame), as large as a picture's place would be, or its icon, at most
-/// `SeveralLayout.iconSide` points, on its row's line. Its caption, ring and ✕ are a picture's (`PlaceOverlay`).
-/// Neither zooms nor moves: a click makes it the lead.
+/// The place of a selected item that isn't a picture, while several show together: its preview where its content can
+/// be drawn (a PDF's first page, a document's, a slide, a movie's frame), as large as a picture's place would be, or
+/// its icon, at most `SeveralLayout.iconSide` points, on its row's line. Its caption, ring and ✕ are a picture's
+/// (`PlaceOverlay`). Neither zooms nor moves: a click makes it the lead.
 final class ItemTileView: NSView {
     /// What the tile draws.
     enum Shown: Equatable {
@@ -173,7 +172,6 @@ final class ItemTileView: NSView {
 /// The twelfth place while more than twelve items are selected: "and N more…", which a click turns to the next page.
 final class MoreTileView: NSView {
     private let label = NSTextField(labelWithString: "")
-    /// A click on it.
     var onClick: () -> Void = {}
     var count = 0 {
         didSet { label.stringValue = "and \(FormatLocale.count(count)) more\u{2026}" }

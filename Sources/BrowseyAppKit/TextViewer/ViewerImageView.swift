@@ -69,7 +69,6 @@ final class ViewerImageView: NSScrollView {
         var origin: CGPoint
     }
 
-    /// How the picture is shown now.
     var view: View { View(fit: fit, scale: scale, origin: contentView.bounds.origin) }
     /// How it was shown as the last change was told, so the next one is told with what it was just before.
     private var lastView: View?
@@ -105,7 +104,7 @@ final class ViewerImageView: NSScrollView {
     }
 
     /// The room left around a fitted picture alone, or in Compare's half: the side that decides the fit comes this
-    /// close to the pane's edges, near what Capture One leaves (the owner, 2026-12-06; 16 until then).
+    /// close to the pane's edges, near what Capture One leaves.
     static let margin: CGFloat = 6
     /// The room left around this one fitted: none for a picture among several, whose places have their gaps already
     /// and whose previews and icons fill theirs, so every item of a row stands on the same line.
@@ -246,9 +245,9 @@ final class ViewerImageView: NSScrollView {
         return min(max(raw, Self.scales.lowerBound), Self.scales.upperBound)
     }
 
-    /// Zoom to Area (the owner, 2026-12-06): `rect`, in the pixels of the picture as it shows, fills the pane, at its
+    /// Zoom to Area: `rect`, in the pixels of the picture as it shows, fills the pane, at its
     /// middle; shown so already, the picture fits again, as every zoom here goes back. A zoom chosen by hand, as ⌘+ and a
-    /// pinch are: Z, a double-click, the holds and the faces go to it once the area is gone (the owner, 2026-12-06).
+    /// pinch are: Z, a double-click, the holds and the faces go to it once the area is gone.
     func zoomToShown(_ rect: CGRect) {
         guard image != nil, rect.width > 0, rect.height > 0 else { return }
         let target = scale(fillingShown: rect)
@@ -438,13 +437,13 @@ final class ViewerImageView: NSScrollView {
         return min(max(raw, Self.scales.lowerBound), Self.scales.upperBound)
     }
 
-    /// The zoom last chosen in the pane (the owner, 2026-12-04): what Z, a double-click, the holds and the faces zoom to.
+    /// The zoom last chosen in the pane: what Z, a double-click, the holds and the faces zoom to.
     /// Nil: none chosen yet, 100%.
     var lastZoom: () -> CGFloat? = { nil }
     /// A zoom chosen by hand, above the picture fitted: ⌘+ and ⌘−, a pinch, Zoom to 50%, 200% or 100%, Zoom to Area.
     var onZoomChosen: (CGFloat) -> Void = { _ in }
-    /// The place last zoomed to in the pane, the middle of what showed as a share of the picture (the owner,
-    /// 2026-12-04): where Z zooms with the pointer off the picture. Nil: none yet, the middle.
+    /// The place last zoomed to in the pane, the middle of what showed as a share of the picture: where Z zooms with
+    /// the pointer off the picture. Nil: none yet, the middle.
     var lastPlace: () -> CGPoint? = { nil }
     /// The picture came to rest zoomed in, at this middle (a Z, a double-click, a drag, a face), not held.
     var onPlaceRested: (CGPoint) -> Void = { _ in }
@@ -493,7 +492,7 @@ final class ViewerImageView: NSScrollView {
         }
     }
 
-    /// What a press on the picture does (the owner, 2026-12-06): with no tool, Live Text's (away from its text) and
+    /// What a press on the picture does: with no tool, Live Text's (away from its text) and
     /// Select Area's (whose area takes the presses before they reach here), a double-click zooms; with Zoom, a single
     /// click does, a double-click counting once. Several shown and Compare have Zoom or none.
     var pointerTool = PointerTool.none {
@@ -535,8 +534,8 @@ final class ViewerImageView: NSScrollView {
     /// The pointer over the picture, the picture itself only, never the room around it: with the Zoom tool the
     /// system's zoom in, or zoom out where a click makes it smaller; with Select Area none of its own, the area's
     /// crosshair over it; with Live Text none either, so VisionKit's I-beam over its text has no hand under it to
-    /// contend with (the owner, 2026-12-06: with the hand under it the I-beam showed only now and then); else the open
-    /// hand, fitted or zoomed (the owner, 2026-12-06, as Capture One shows it): the picture is what a press acts on (a
+    /// contend with (with the hand under it the I-beam shows only now and then); else the open
+    /// hand, fitted or zoomed (as Capture One shows it): the picture is what a press acts on (a
     /// double-click zooms, a press held shows the loupe, a drag moves it zoomed), which the arrow said nothing of. Nil,
     /// the arrow, with no picture drawn.
     var cursor: NSCursor? {
@@ -569,8 +568,8 @@ final class ViewerImageView: NSScrollView {
 
     /// Z with no area drawn, and a double-click outside one: fitted, the zoom last chosen (`zoomTarget`), at the point clicked (in the picture's points) or,
     /// with none, at the place last zoomed to; zoomed, the picture fits the pane again. A picture smaller than the
-    /// pane, which opens at 100%, the zoom it would go to, is enlarged to fit it instead, as Z did before the zoom
-    /// last chosen: Z always changes what shows. Z again takes it back as it opens, not to a zoom chosen, so the next
+    /// pane, which opens at 100%, the zoom it would go to, is enlarged to fit it instead: Z always changes what
+    /// shows. Z again takes it back as it opens, not to a zoom chosen, so the next
     /// picture opens as pictures open rather than at 100%.
     func zoomToggle(at point: NSPoint? = nil) {
         guard image != nil else { return }
@@ -626,9 +625,9 @@ final class ViewerImageView: NSScrollView {
 
     // MARK: Held
 
-    /// The mouse held on a picture shown fitted (the owner, 2026-12-03, Lightroom's loupe): the zoom last chosen (100%
+    /// The mouse held on a picture shown fitted (Lightroom's loupe): the zoom last chosen (100%
     /// at first) at the point pressed, following the pointer while held, and fitted again as it was when let go. A
-    /// click zooms as it always has; Z, a key, has no hold (the owner, 2026-12-04).
+    /// click zooms as it always has; Z, a key, has no hold.
     private struct Loupe {
         /// How the picture was sized before, given back when the mouse is let go.
         var fit: Fit

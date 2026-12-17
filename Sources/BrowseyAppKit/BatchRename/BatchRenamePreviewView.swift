@@ -380,7 +380,6 @@ final class BatchRenameRowCell: NSTableCellView {
 
     static var nameLine: CGFloat { batchRenameLine(BatchRenameSheetLayout.Fonts.body) }
 
-    /// A row's height for a new-name column `newNameWidth` wide.
     static func height(of row: BatchRenamePreviewRow, newNameWidth: CGFloat) -> CGFloat {
         let layout = BatchRenameSheetLayout.Preview.self
         let padding = CGFloat(2 * layout.rowPaddingVertical)
@@ -455,7 +454,6 @@ final class BatchRenameNewNameView: NSView, TextStyleSource {
         }
     }
 
-    /// The column's height: the name's line, and the note's lines under it.
     static func height(of row: BatchRenamePreviewRow, width: CGFloat) -> CGFloat {
         var height = BatchRenameRowCell.nameLine
         if let note = row.note {

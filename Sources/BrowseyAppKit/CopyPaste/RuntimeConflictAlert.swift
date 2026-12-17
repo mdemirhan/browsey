@@ -72,7 +72,7 @@ final class RuntimeConflictAccessory: NSView, AlertAccessory, ThemeApplying {
             x: labelX, y: top + (row - labelHeight) / 2, width: labelWidth, height: labelHeight)
     }
 
-    /// A click on the label toggles the box, as a `<label>` does.
+    /// A click on the label toggles the box.
     override func mouseDown(with event: NSEvent) {
         let point = convert(event.locationInWindow, from: nil)
         guard checkboxLabel.frame.contains(point), checkbox.isEnabled else { return }

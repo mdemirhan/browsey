@@ -19,7 +19,6 @@ public final class TabGroupSession {
             inspectorWidth = session.inspectorWidth
         }
 
-        /// Sets the session keys these are.
         public func write(to preferences: inout EditedPreferences) {
             preferences.folderTreeOpen = folderTreeOpen
             preferences.propertiesOpen = propertiesOpen

@@ -9,7 +9,6 @@ import BrowseyFoundation
 /// Return saves at once. `revert` drops what is typed.
 @MainActor
 final class SizeComboBox: NSComboBox, NSComboBoxDelegate {
-    /// A size taken.
     var chosen: (Int) -> Void = { _ in }
     /// Each size as it is typed, held to the sizes there are.
     var typed: ((Int) -> Void)?
@@ -58,7 +57,6 @@ final class SizeComboBox: NSComboBox, NSComboBoxDelegate {
         if stringValue != title { stringValue = title }
     }
 
-    /// Whether it is being typed in.
     var isEditing: Bool { currentEditor() != nil }
 
     /// Drops what is typed: the field shows the size it had, and nothing is taken.

@@ -57,7 +57,6 @@ final class ClipboardMarkGlyph: NSView {
 enum ClipboardFlash {
     static var reducesMotion: () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
 
-    /// Flashes `view` (a row's box) with `color`, rounded as the row is.
     static func flash(_ view: NSView, color: NSColor, radius: CGFloat) {
         guard !reducesMotion() else { return }
         view.wantsLayer = true

@@ -16,7 +16,6 @@ struct InfoOpenApp: Equatable {
     var name: String
 }
 
-/// What the Info panel shows.
 struct InfoPanelDisplay: Equatable {
     struct Item: Equatable {
         var item: InfoItem

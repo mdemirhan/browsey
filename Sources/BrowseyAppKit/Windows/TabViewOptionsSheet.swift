@@ -31,7 +31,6 @@ final class TabViewOptionsSheet: SavedViewSheet {
     private(set) var shownGroup = TabViewDraft.PaneGroup.left
     private(set) var shownPart = Part.view
 
-    /// Save, with the name typed and what is kept.
     var onSave: (TabViewDraft) -> Void = { _ in }
     /// Choose Folder…, for a pane group: the folder chosen, or nil.
     var chooseFolder: (@escaping (String?) -> Void) -> Void = { $0(nil) }
@@ -260,7 +259,6 @@ final class TabViewOptionsSheet: SavedViewSheet {
     private lazy var viewLines: [ExplorerViewMode: [NSView]] = Dictionary(
         uniqueKeysWithValues: ExplorerViewMode.menuOrder.map { ($0, optionLines($0)) })
 
-    /// A line of a view's options.
     private static let lineHeight = 30.0
 
     /// Each view's options, one view at a time, chosen by its icon; its lines are those made once.
@@ -734,13 +732,11 @@ final class TabViewOptionsSheet: SavedViewSheet {
         onSave(draft)
     }
 
-    /// The draft changed: the controls show it.
     private func change(_ edit: (inout TabViewDraft) -> Void) {
         edit(&draft)
         refresh()
     }
 
-    /// The rows of the pane shown changed.
     private func changePane(_ edit: (inout TabViewDraft.Pane) -> Void) {
         let group = shownGroup
         change { edit(&$0[group]) }

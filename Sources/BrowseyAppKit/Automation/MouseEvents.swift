@@ -15,7 +15,6 @@
             window.makeKeyAndOrderFront(nil)
         }
 
-        /// The views the pointer is over now, as far as a scenario has moved it.
         private static var hovered: [NSView] = []
 
         /// The pointer moves to `point`: this moves no real pointer, but the views whose tracking areas it leaves and

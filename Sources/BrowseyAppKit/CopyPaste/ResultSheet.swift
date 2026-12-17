@@ -181,7 +181,6 @@ final class ResultSectionView: NSView {
         needsDisplay = true
     }
 
-    /// The lines between the rows (`.copy-paste-sheet-row + .copy-paste-sheet-row`).
     private var separators: [CGFloat] = []
 
     override func draw(_ dirtyRect: NSRect) {

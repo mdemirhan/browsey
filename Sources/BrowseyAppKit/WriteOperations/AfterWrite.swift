@@ -6,7 +6,6 @@ import Foundation
 /// What a window does after a write: which folder it reads again, what it selects, where the tree selection goes and
 /// which branches it reads again.
 enum AfterWrite {
-    /// Whether the write is an Undo or a Redo.
     static func isUndoOrRedo(_ action: WriteOperationAction) -> Bool {
         action == .undo || action == .redo
     }
@@ -131,7 +130,6 @@ enum AfterWrite {
 
     /// What a write took and made, as a pane that didn't start it asks: whether its folder was touched.
     struct Touched: Equatable, Sendable {
-        /// The folder the write went into.
         var targetPath: String?
         var items: [WriteOperationItem]
         /// What a Replace put aside, and where.

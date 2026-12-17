@@ -116,7 +116,6 @@ final class SearchSession {
     private var keptResultPaths: Set<DiskPath> = []
     /// The results were put away while the search ran: it runs again when they are shown.
     private(set) var interrupted = false
-    /// The hidden-files setting the results were found with.
     private var searchedHidden: Bool
     /// The options the results on screen were found with: automation's `applyDefaults` changes the options without
     /// searching again, and results found with others are then neither narrowed by more typing nor kept by the next
@@ -139,7 +138,6 @@ final class SearchSession {
     /// Forward bring them back there.
     private(set) var returnPlace: NavigationHistory.Place?
     private var liveTimer: TimerToken?
-    /// The text the live-search timer waits to search for.
     private(set) var pendingLiveQuery: String?
     private var pollTimer: TimerToken?
     /// The tab is in the background: its search is asked about once a second, and typing waits for it to come back.

@@ -23,7 +23,6 @@ final class ViewerTagsView: NSView {
         }
     }
 
-    /// What the names say.
     var text: String { label.stringValue }
 
     var textColor: NSColor? {

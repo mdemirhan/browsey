@@ -4,15 +4,12 @@ import AppKit
 /// window or another app has the focus) is inactive, and what draws a selection asks `isActive`.
 @MainActor
 public final class WindowActivity {
-    /// Whether the window has the focus now.
     private let hasFocus: @MainActor () -> Bool
     private let center: NotificationCenter
     private var observers: [any NSObjectProtocol] = []
     public private(set) var isActive = true
-    /// Told whenever the window gains or loses the focus.
     public var onChange: (Bool) -> Void = { _ in }
 
-    /// Tracks `window` through its key-window notifications.
     public convenience init(window: NSWindow, center: NotificationCenter = .default) {
         self.init(hasFocus: { [weak window] in window?.isKeyWindow ?? false }, window: window, center: center)
     }

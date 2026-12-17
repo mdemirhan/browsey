@@ -1,6 +1,5 @@
 import BrowseyFoundation
 
-/// The colors a List row is drawn in.
 struct RowColors: Equatable {
     /// The bar behind the row; nil for an even row that is not selected.
     var background: RGBA?

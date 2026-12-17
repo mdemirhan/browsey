@@ -127,7 +127,6 @@ public final class ThemedText: NSTextField, ThemeApplying {
         set {}
     }
 
-    /// The text as the theme draws it.
     public var content: @MainActor (Theme) -> NSAttributedString {
         didSet { applyTheme(AppearanceModel.shared.theme) }
     }
@@ -242,7 +241,6 @@ public struct TextStyle {
 }
 
 extension ThemedText {
-    /// A label with a single style.
     public convenience init(_ text: String, style: TextStyle, wrapping: Bool = false, selectable: Bool = false) {
         self.init(wrapping: wrapping, selectable: selectable) { style.string(text, $0) }
     }

@@ -49,7 +49,6 @@
             return "taken with the window unfocused: \(front) has the front and didn't give it up"
         }
 
-        /// Takes the front from whichever app has it.
         static func activate() {
             // A run in the background leaves the keyboard with whatever is in front: the person at the Mac may be
             // using it.

@@ -30,7 +30,6 @@ final class ProgressCardModel {
     private(set) var isVisible = false
     private var pending: ToastCenter.Cancel?
 
-    /// The words of the card now, if it shows.
     var text: ProgressCardText? {
         guard isVisible, let state else { return nil }
         return ProgressCardText(state, currentPath: currentPath())

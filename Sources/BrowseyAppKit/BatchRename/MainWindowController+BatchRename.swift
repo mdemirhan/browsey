@@ -29,7 +29,6 @@ extension MainWindowController {
         static var batchRenameFolderWindowIDs: Set<Int> { Set(batchRenameFolders.keys) }
     #endif
 
-    /// The Rename sheet for several items, while it is up.
     var batchRenameSheet: BatchRenameSheetView? {
         dialogs.lazy.compactMap { $0.panel as? BatchRenameSheetView }.first
     }

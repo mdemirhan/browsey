@@ -192,7 +192,6 @@ final class ViewerPDFView: PDFView {
     private(set) var matchIndex: Int?
     /// Looking for text, which is done a page at a time off the main thread.
     private(set) var isFinding = false
-    /// The matches or the one shown changed.
     var onFindChange: () -> Void = {}
     private var findObservers: [NSObjectProtocol] = []
 
@@ -261,7 +260,6 @@ final class ViewerPDFView: PDFView {
         if isFinding { document?.cancelFindString() }
     }
 
-    /// Stops looking, and takes the marks away.
     func stopFinding() {
         for observer in findObservers { NotificationCenter.default.removeObserver(observer) }
         findObservers = []

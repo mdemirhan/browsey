@@ -53,7 +53,6 @@ public final class AboutWindowController: PageWindowController {
     public required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 }
 
-/// The window's content: the title strip, the header, the rows, the buttons and the footer.
 @MainActor
 public final class AboutView: ThemedView {
     private let info: AboutInfo?
@@ -179,7 +178,7 @@ public final class AboutView: ThemedView {
     }
 
     /// The height that holds the header, `rows` details, the buttons and the footer with nothing left over: the window
-    /// is this high. It was 356 whatever it showed, with a band of nothing between the buttons and the footer.
+    /// is this high.
     static func fittingHeight(rows: Int) -> CGFloat {
         ceil(
             detailsTop + 1 + CGFloat(rows) * rowHeight + 16 + CGFloat(SystemButton.height) + footerGap + footerHeight
@@ -256,7 +255,6 @@ public final class AboutView: ThemedView {
 
     // MARK: Actions
 
-    /// The rows as shown, label and value.
     public var rows: [(label: String, value: String)] {
         zip(labels, values).map { ($0.stringValue, $1.stringValue) }
     }

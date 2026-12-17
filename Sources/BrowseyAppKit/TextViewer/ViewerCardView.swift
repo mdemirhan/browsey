@@ -7,7 +7,6 @@ import BrowseyFoundation
 /// link's address), and one button, which runs the command it names. As Quick Look draws a file it can't preview: the
 /// system's fonts, the details in the secondary color, light and dark, on the background behind pictures.
 final class ViewerCardView: NSView {
-    /// The button was pressed.
     var onAction: () -> Void = {}
     /// The background behind pictures, which the card is drawn on.
     var background = PictureBackground.window {

@@ -237,7 +237,6 @@ final class InfoController {
         }
     }
 
-    /// The item the panel describes.
     var resolvedItemPath: String? { resolved?.item.path }
     private var content: ContentPaneController { host.content }
     /// Whether a panel shows what this controller describes: its window's, or the one in a window of its own while
@@ -247,7 +246,6 @@ final class InfoController {
         let preferences = host.preferences
         return preferences.infoPanelPoppedOut && preferences.infoPanelPopOutShown && InfoPopOut.shared.owner === host
     }
-    /// The panel shown into.
     private var shownPanel: InfoPanelView { drivesPopOut ? InfoPopOut.shared.panel : panel }
     /// The home folder, inside which folders are measured by themselves (tests put their own).
     var homePath = DiskPath.home.string
@@ -265,7 +263,7 @@ final class InfoController {
     }
 
     /// Compare's candidate or the lead among several shown in the active pane's Viewer view: the panel describes it, as
-    /// for one item shown, not the items selected (the owner, 2026-12-05).
+    /// for one item shown, not the items selected.
     private var viewerLeadShown: String? {
         guard let viewer = host.activePane.viewer else { return nil }
         return viewer.severalLead ?? viewer.comparePath ?? viewer.compareWhenShown
@@ -714,7 +712,6 @@ final class InfoController {
         var facts: InfoSelectionFacts
     }
 
-    /// The selected entries the filter leaves shown.
     private var shownSelectedEntries: [DirectoryEntry] {
         content.selectedEntries.filter { content.position(of: $0.path) != nil }
     }

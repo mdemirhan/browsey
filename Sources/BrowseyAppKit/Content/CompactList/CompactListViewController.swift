@@ -420,7 +420,6 @@ final class CompactListViewController: ItemGridPane {
             x: x, y: item.minY + (item.height - rename.height) / 2, width: max(0, right - x), height: rename.height)
     }
 
-    /// The name's font size.
     override func renameFont() -> NSFont { ThemeFonts.sans(DesignTokens.typeScale.name) }
 }
 

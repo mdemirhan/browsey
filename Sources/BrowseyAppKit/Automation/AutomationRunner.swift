@@ -86,7 +86,6 @@
             return nil
         }
 
-        /// The window steps act on.
         var currentWindow: NSWindow? {
             if let current, let shown = Self.tabInFront(of: current) { return shown }
             return controller()?.window
@@ -260,7 +259,6 @@
             }
         }
 
-        /// Why a step couldn't find what it acts on.
         struct Failure: Error {
             let message: String
             init(_ message: String) { self.message = message }
@@ -603,7 +601,6 @@
         }
     }
 
-    /// Finding the window's views by kind.
     @MainActor
     enum Views {
         static func first<T: NSView>(_ type: T.Type, in view: NSView?, where accept: (T) -> Bool = { _ in true }) -> T?

@@ -10,7 +10,6 @@ enum GoToTarget: Equatable {
     case file(folder: String, item: String)
 }
 
-/// How a Go To ended.
 enum GoToOutcome: Equatable {
     case opened
     /// The folder couldn't be read: the read's message.
@@ -35,16 +34,13 @@ extension MainWindowController {
 
     /// The dialogs drawn over the tab's window, the one in front last.
     var dialogs: [DialogScrim] { DialogScrim.all(in: window) }
-    /// The Go To or Move To box, while it is up.
     var goToBox: GoToFolderBox? { dialogs.lazy.compactMap { $0.panel as? GoToFolderBox }.first }
-    /// The alert in front, while one is up.
     var frontAlert: AlertCard? { dialogs.last?.panel as? AlertCard }
     /// Whether a box or an alert is up: the tab's commands and keys wait.
     var isDialogOpen: Bool { !dialogs.isEmpty }
 
     // MARK: Command palette
 
-    /// The command palette, while it is up.
     var commandPaletteBox: CommandPaletteBox? { dialogs.lazy.compactMap { $0.panel as? CommandPaletteBox }.first }
 
     /// Shows the command palette over the tab with `entries`; `run` is told the command chosen once the box has gone

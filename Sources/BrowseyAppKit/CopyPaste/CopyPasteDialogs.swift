@@ -57,7 +57,6 @@ enum CopyPasteDialogs {
 }
 
 extension ReviewReport {
-    /// The analysis report as the review reads it.
     init(_ report: CopyPasteAnalysisReport) {
         self.init(
             analysisId: report.analysisId, mode: report.mode == .cut ? .cut : .copy,

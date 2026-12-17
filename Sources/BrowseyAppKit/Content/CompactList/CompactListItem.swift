@@ -133,7 +133,6 @@ final class DropHighlightView: PassThroughView {
     }
 }
 
-/// An item of the Compact List: the file's icon and its name.
 final class CompactListItem: NSCollectionViewItem, GridItemView, GridItemDragging, QuickLookPictureItem {
     static let identifier = NSUserInterfaceItemIdentifier("compactList.item")
 

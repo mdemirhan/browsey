@@ -1,7 +1,6 @@
 import AppKit
 import BrowseyFoundation
 
-/// One button of an alert, and what pressing it does.
 struct AlertButton {
     var title: String
     var variant: PushButtonVariant = .plain
@@ -21,7 +20,6 @@ extension AlertAccessory {
     func scrollingHeight(forWidth width: CGFloat) -> CGFloat? { nil }
 }
 
-/// What an alert shows (`Alert`'s props).
 struct AlertContent {
     var title: String
     var message: String?
@@ -31,7 +29,7 @@ struct AlertContent {
     var stacked: Bool?
     /// The wide form (520, left aligned, the buttons in a row on the right) for alerts that show more.
     var wide = false
-    /// A button apart from the answers (`alert-button-aside`): at the left of a wide alert's row (Stop Copying), or in
+    /// A button apart from the answers: at the left of a wide alert's row (Stop Copying), or in
     /// the first cell of a compact alert's row, as wide as its title (Cancel).
     var aside: AlertButton?
     var accessory: (any AlertAccessory)?
@@ -325,7 +323,7 @@ final class AlertCard: DialogPanelView {
         }
     }
 
-    /// A push button's title as drawn (an alert's buttons have no minimum width, `min-width: 0`).
+    /// A push button's title as drawn (an alert's buttons have no minimum width).
     private func titleWidth(_ button: SystemButton) -> CGFloat {
         guard let font = button.font else { return 0 }
         return (button.title as NSString).size(withAttributes: [.font: font]).width

@@ -15,7 +15,6 @@ struct GroupHeaderPlace: Equatable {
 /// An item view of the Icons or Compact List view.
 @MainActor
 protocol GridItemView: AnyObject {
-    /// The path of the entry it shows.
     var path: String? { get }
     /// Whether a point (in the item's view) is on a part that takes clicks: the tile or the name of an icon, a list item.
     func takesClick(at point: NSPoint) -> Bool
@@ -140,7 +139,6 @@ class ItemGridPane: NSViewController, FolderPane, NSCollectionViewDataSource, NS
     var itemIdentifier: NSUserInterfaceItemIdentifier { NSUserInterfaceItemIdentifier("grid.item") }
     func makeItem() -> NSCollectionViewItem { NSCollectionViewItem() }
     func makeScrollView() -> ItemGridScrollView { ItemGridScrollView() }
-    /// Shows `entry` in `item`.
     func configure(_ item: NSCollectionViewItem, entry: DirectoryEntry, index: Int) {}
     /// Draws the selection and focus of the item at a place in `entries` again.
     func refreshLook(of item: NSCollectionViewItem, at index: Int) {}

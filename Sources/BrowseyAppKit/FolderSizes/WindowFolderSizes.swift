@@ -283,7 +283,7 @@ final class WindowFolderSizes {
     /// As `entry`, but a folder this window hasn't asked about is looked up in the stored sizes at once (in memory),
     /// not with the next batch of questions. For what describes a few chosen folders, the status bar and the Info
     /// panel: a subfolder of a folder just measured would otherwise read as not measured for a moment, and Calculate
-    /// size flash before its size (the owner, 2026-12-03). The lists, which ask about every folder they draw, keep the
+    /// size flash before its size. The lists, which ask about every folder they draw, keep the
     /// batch. The answer is kept as `entry` keeps one, and the views repaint with it on the next turn, not now: the
     /// one asking is often in the middle of its own update.
     func entryNow(_ path: String) -> FolderSizeEntry {
@@ -701,7 +701,6 @@ final class WindowFolderSizes {
         activityChanged()
     }
 
-    /// `path` no longer waits for its turn in a run.
     private func leaveRun(_ path: DiskPath) {
         guard let run = runWaiting.removeValue(forKey: path) else { return }
         folderRuns[run]?.remove(path)

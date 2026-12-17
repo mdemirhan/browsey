@@ -29,7 +29,7 @@ enum DropHighlight {
                 xRadius: radius, yRadius: radius)
             halo.lineWidth = ClipboardLayout.Drop.rowHaloWidth
             halo.stroke()
-            // `::before`: the 4 pt bar at the leading edge.
+            // The 4 pt bar at the leading edge.
             let bar = NSRect(
                 x: rect.minX, y: rect.minY + ClipboardLayout.Drop.barInset, width: ClipboardLayout.Drop.barWidth,
                 height: max(0, rect.height - 2 * ClipboardLayout.Drop.barInset))
@@ -66,7 +66,7 @@ enum DropHighlight {
         }
     }
 
-    /// The wiggle of a springing folder's icon (`spring-warning-wiggle`), or its pulse with Reduce Motion.
+    /// The wiggle of a springing folder's icon, or its pulse with Reduce Motion.
     static func setWiggle(_ view: NSView, on: Bool) {
         view.wantsLayer = true
         guard let layer = view.layer else { return }

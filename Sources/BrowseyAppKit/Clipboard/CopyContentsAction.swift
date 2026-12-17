@@ -41,7 +41,6 @@ final class CopyContentsAction {
     /// The tab whose "Copying…" shows, for each clipboard: a copy asked for in another tab ends it, as one asked for
     /// in the same tab does, since what it reads won't land.
     private static var copyingIn: [NSPasteboard.Name: WeakCopier] = [:]
-    /// The "Copying…" toast shown, and which copy it is for.
     private var copyingToast: (copy: Int, id: String)?
 
     private final class WeakCopier {

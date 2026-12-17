@@ -5,10 +5,10 @@ import BrowseyFoundation
 /// The status bar's options of a preview view, left of its size slider: one small pull-down, whose menu has the view's
 /// captions (what and where), its background and how it shows sidecars, each under its heading and checked, as the toolbar's view menu
 /// lists them (`PreviewOptionGroup`), and dimmed where it dims them: Sidecar Files over search results alone. Each preview
-/// view has its own (the owner, 2026-11-30), and the button shows those of the view on screen. One button where three
-/// took room the path needs (the owner, 2026-11-30), as what each chose shows already (the captions on the pictures,
+/// view has its own, and the button shows those of the view on screen. One button where three
+/// took room the path needs, as what each chose shows already (the captions on the pictures,
 /// and the status text's "with sidecars" while they fold). The Viewer view has it too, with its own Captions, its
-/// filmstrip's captions (the owner, 2026-12-07) and side (2026-12-08), Background and Sidecar Files.
+/// filmstrip's captions and side, Background and Sidecar Files.
 final class PreviewOptionsButton: NSView {
     let button = NSPopUpButton(frame: .zero, pullsDown: true)
     /// Captions chosen.
@@ -54,7 +54,6 @@ final class PreviewOptionsButton: NSView {
 
     override var isFlipped: Bool { true }
 
-    /// The width the button takes.
     var fittingWidth: CGFloat { ceil(button.intrinsicContentSize.width) }
 
     override func layout() {

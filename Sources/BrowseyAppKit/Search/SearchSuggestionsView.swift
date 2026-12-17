@@ -224,7 +224,6 @@ final class SearchSuggestionRows: NSView {
         return ceil(widest + 2 * Self.rowInset)
     }
 
-    /// Where each row ends, top to bottom.
     var rowBottoms: [Double] { frames().rows.map { Double($0.maxY) } }
 
     var highlightedFrame: NSRect {

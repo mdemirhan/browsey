@@ -12,7 +12,6 @@ extension MainWindowController {
         return viewer
     }
 
-    /// The viewer of the active pane's Viewer view.
     var viewerInView: TextViewerController? { viewerOfView(in: activePane) }
 
     // MARK: Making it
@@ -105,8 +104,8 @@ extension MainWindowController {
     // MARK: Going in and out
 
     /// Space, Open in Viewer, and Return or a double-click set to Show in Viewer: the active pane shows its selection
-    /// in the Viewer view, `lead` leading where it is selected; nothing selected, the Viewer view says so (the owner,
-    /// 2026-12-05). It comes up once what it shows first is ready, in one go (`openViewerWhenReady`), and `then` runs
+    /// in the Viewer view, `lead` leading where it is selected; nothing selected, the Viewer view says so. It comes up
+    /// once what it shows first is ready, in one go (`openViewerWhenReady`), and `then` runs
     /// once it has. False where it shows already.
     @discardableResult
     func viewFile(leading lead: String? = nil, then: (() -> Void)? = nil) -> Bool {
@@ -139,7 +138,7 @@ extension MainWindowController {
     }
 
     /// `pane` shows the Viewer view, chosen as its view however it was asked for (Space, Return, a double-click, ⌘6, the
-    /// toolbar, the View menu: the owner, 2026-12-06), the view before the one Esc goes back to; the keyboard in it, as
+    /// toolbar, the View menu), the view before the one Esc goes back to; the keyboard in it, as
     /// in a view switched to.
     private func enterViewer(_ pane: BrowserPane) {
         guard pane.shownViewMode != .viewer else { return }
@@ -243,7 +242,7 @@ extension MainWindowController {
     }
 
     /// The selection or the list of `pane` changed, by whatever changed them: the Viewer view shows the selection as
-    /// it is now, one item alone, several together (the owner, 2026-12-05), or nothing selected, which it says. Items
+    /// it is now, one item alone, several together, or nothing selected, which it says. Items
     /// that left the list leaving nothing selected (Move to Trash, another app took them) have the file that took their
     /// place selected, as a step would go on. A file with edits not saved is asked about before something else shows,
     /// several items too; Cancel selects it again.
@@ -441,7 +440,7 @@ extension MainWindowController {
             guard let place = content.position(of: path), place != current else { continue }
             members.insert(place)
         }
-        // Compare's select, marked as such (the owner, 2026-12-04), and ringed among the selection.
+        // Compare's select, marked as such, and ringed among the selection.
         let selectMark = comparing ? viewer.path.flatMap { content.position(of: $0) } : nil
         if let selectMark, selectMark != current { members.insert(selectMark) }
         viewer.showFilmstrip(strip, current: current, members: members, selectMark: selectMark)
@@ -486,14 +485,14 @@ extension MainWindowController {
     }
 
     /// The status bar under the Viewer view: on its left what it says of the item on screen ("480 × 320 · 100%"), and
-    /// on its right the selection's count and size, as every view's (the owner, 2026-12-05).
+    /// on its right the selection's count and size, as every view's.
     func showViewerStatus(of pane: BrowserPane) {
         guard let viewer = pane.viewer else { return }
         let parts = [viewer.lastStatus ?? ""].filter { !$0.isEmpty }
         let content = pane.content
         // With nothing to say of what shows (no file, a folder's card): the folder's own status and path bar, as in
         // any view. Not while a file is read: the bar stays the file's, empty, rather than showing the folder's line
-        // for that moment (the owner, 2026-12-05). Nor while several show, whose lead may be a picture, which has its
+        // for that moment. Nor while several show, whose lead may be a picture, which has its
         // pixels to say, or another item, which has nothing: the bar stays theirs as the lead moves, not the path
         // coming and going at each step.
         guard !parts.isEmpty || viewer.isReadingFile || viewer.showsSeveral else {
@@ -506,7 +505,7 @@ extension MainWindowController {
     // MARK: Stepping
 
     /// Next Item and Previous Item (→ and ←, the bar's arrows), First Item and Last Item: the selection moves to the
-    /// next or previous item of the list, folders too, as a list's arrows go (the owner, 2026-12-06), selected alone;
+    /// next or previous item of the list, folders too, as a list's arrows go, selected alone;
     /// with several selected, the lead moves among them, the selection kept, or with several shown among every item
     /// shown, across their pages. In Compare the candidate steps, past the select. Nothing selected, → selects the
     /// first item and ← the last. At an end the key does nothing, quietly, as a list's arrows stop at its ends. False
@@ -624,7 +623,7 @@ extension MainWindowController {
 
     // MARK: The filmstrip
 
-    /// A click in the filmstrip on the item at `index`, as a list takes its clicks (the owner, 2026-12-05): a plain
+    /// A click in the filmstrip on the item at `index`, as a list takes its clicks: a plain
     /// click selects it alone, selected already or not, and shows it; ⌘ adds it to the selection or takes it out; ⇧
     /// selects the run from the anchor. The strip chooses what is selected; a click on an item's place among several
     /// shown moves the lead.
@@ -645,7 +644,7 @@ extension MainWindowController {
     }
 
     /// A double-click in the filmstrip (`index`, the place of its second click), on the item its first click selected:
-    /// as Opening Files says for Preview Grid and Rows, the other picture views (the owner, 2026-12-07), ⌥ making the
+    /// as Opening Files says for Preview Grid and Rows, the other picture views, ⌥ making the
     /// other choice once, as a list's double-click does. Open with its app opens it; Show in Viewer leaves a file the
     /// viewer shows as it is, shown already. What the viewer doesn't show opens either way (a folder goes in, the pane
     /// staying in the Viewer view; an app launches; an installer, a disk image, an archive or a script opens).
@@ -697,7 +696,7 @@ extension MainWindowController {
         return ViewerSelectAll.target(shown, hasItems: !pane.content.entries.isEmpty)
     }
 
-    /// ⌘A in the Viewer view: what is in front (the owner, 2026-12-06). Inside the one item shown, its text, the text
+    /// ⌘A in the Viewer view: what is in front. Inside the one item shown, its text, the text
     /// Live Text found or the whole picture as Select Area's area; with two or more shown, or none, every item. False
     /// where nothing was selected, which beeps unless `beeps` is false (a test's).
     @discardableResult
@@ -724,8 +723,7 @@ extension MainWindowController {
         return true
     }
 
-    /// Deselect All in the Viewer view: nothing selected, as in every view, which the Viewer says (the owner,
-    /// 2026-12-05).
+    /// Deselect All in the Viewer view: nothing selected, as in every view, which the Viewer says.
     func deselectAllInViewer(of pane: BrowserPane) {
         guard !pane.content.selection.isEmpty else { return }
         changeViewerSelection(in: pane, to: .empty)
@@ -743,7 +741,7 @@ extension MainWindowController {
     }
 
     /// ⇧→ and ⇧←: the selection runs from its anchor to the next or previous item from its lead, as a list's ⇧ and an
-    /// arrow do (the owner, 2026-12-05): of any kind, folders too (2026-12-06), and with no count but the folder's; the
+    /// arrow do: of any kind, folders too, and with no count but the folder's; the
     /// Viewer shows what is selected. Nothing selected, the first item or the last. False at an end.
     @discardableResult
     func extendViewerSelection(forward: Bool, in pane: BrowserPane) -> Bool {
@@ -967,8 +965,8 @@ extension MainWindowController {
 
     // MARK: Several shown together
 
-    /// The items `pane` selects shown together, its page and lead, while two or more are selected and listed (the
-    /// owner, 2026-12-05): in the list's order, those its filters hide left out. Nil for fewer.
+    /// The items `pane` selects shown together, its page and lead, while two or more are selected and listed: in
+    /// the list's order, those its filters hide left out. Nil for fewer.
     func severalState(of pane: BrowserPane) -> SeveralState? {
         let content = pane.content
         let selected = content.selection.paths
@@ -998,7 +996,7 @@ extension MainWindowController {
     }
 
     /// Whether a preview may be made of `entry` that is no picture, drawn at its shape among several shown: a PDF, a
-    /// document, a presentation, a spreadsheet, text, a movie (the owner, 2026-12-05). A folder, an app, an archive, a
+    /// document, a presentation, a spreadsheet, text, a movie. A folder, an app, an archive, a
     /// disk image or a file of no kind known shows its icon.
     static func hasPreview(_ entry: DirectoryEntry) -> Bool {
         guard !entry.isDirectoryLike, entry.kind != .alias else { return false }
@@ -1144,7 +1142,6 @@ final class ViewerStrip {
         return nil
     }
 
-    /// The first or last item of the list.
     func endItem(last: Bool) -> String? { last ? list.last?.path : list.first?.path }
 
     /// The place of `path` in the list, by its bytes; a walk through it, for an item that left the list since.

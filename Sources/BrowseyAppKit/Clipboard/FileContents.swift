@@ -18,11 +18,9 @@ enum FileContents: Equatable, Sendable {
         }
     }
 
-    /// Why a file wasn't read.
     enum Failure: Error, Equatable {
         /// Larger than what is copied of it.
         case tooLarge(CopyContentsKind)
-        /// Nothing in it.
         case empty
         /// A file whose name didn't say, and that is neither.
         case notImageOrText

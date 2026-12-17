@@ -245,7 +245,6 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         isDrivenRun(arguments, debugBuild: debugBuild) || (debugBuild && environment["BROWSEY_ALLOW_MULTIPLE"] == "1")
     }
 
-    /// The launch flags that name a file or folder.
     static let pathFlags = ["--user-data-dir", "--automation", "--out", "--elements", "--snapshot"]
 
     /// What the app says before it stops at launch: a path it was given that it can't use, and what to give instead.
@@ -294,7 +293,6 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         !driven && !testProcess
     }
 
-    /// Says why the app can't start, then ends it.
     private static func stopAtLaunch(_ problem: LaunchPathProblem, driven: Bool) -> Never {
         FileHandle.standardError.write(Data("\(problem.title). \(problem.detail)\n".utf8))
         if showsLaunchAlert(driven: driven) {
@@ -362,7 +360,6 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
             })
     }
 
-    /// The explorer windows and Settings, Help and About, made here.
     private func startServices() -> (ExplorerWindows, PageWindows) {
         let store = store ?? Self.stateStore(in: AppStatePaths.userDataDirectory(), logger: logger)
         let windows = ExplorerWindows(store: store, quit: quit)

@@ -892,7 +892,6 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         loading = nil
     }
 
-    /// The read ended with `state`.
     private func settle(_ state: ContentLoadState) {
         endLoading()
         settled = state
@@ -915,7 +914,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     }
 
     /// The folder on screen as it looks now: what is selected and where the list is scrolled, for Back and Forward to
-    /// show it that way again (`captureFolderView`).
+    /// show it that way again.
     func captureFolderView() -> FolderViewMemory? {
         guard !folderPath.isEmpty, loadState != .idle else { return nil }
         let position = pane?.scrollPosition ?? (top: 0.0, left: 0.0)
@@ -1259,8 +1258,6 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         return false
     }
 
-    /// The items a change on disk named (nil: any) may have new content though their entries are as they were: their
-    /// previews are checked again, but for the rows of `reloaded`, drawn again already.
     /// Of `changed`, the items whose files changed, by their date or size: not those whose tags alone did.
     static func filesTouched(
         _ changed: [String], before: [DirectoryEntry], now: [DirectoryEntry]
@@ -1280,6 +1277,8 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         return touched
     }
 
+    /// The items a change on disk named (nil: any) may have new content though their entries are as they were: their
+    /// previews are checked again, but for the rows of `reloaded`, drawn again already.
     private func filesChanged(_ changedPaths: [String]?, besides reloaded: Set<DiskPath>) {
         guard let changedPaths else {
             pane?.filesChanged(paths: nil)
@@ -1344,7 +1343,6 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         bumpKeysVersion()
     }
 
-    /// With no folder at all.
     func showNoFolder() {
         setActivelyScrolling(false)
         folderPath = ""
@@ -1519,7 +1517,6 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         return paneFilters.isShown && !paneFilters.chosenIDs(.tags).isEmpty
     }
 
-    /// Whether the current folder's items' tags are needed.
     var wantsTagNames: Bool { wantsTagNames(forFolder: folderPath) }
 
     /// Whether the current folder has items whose tag names have not yet been read.
@@ -2411,11 +2408,11 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         filterChanged(.bestMatch, coalescing: true)
     }
 
-    /// The mode the view starts in, as it opens: a filter already typed keeps its own.
     /// The mode of the folder's own view, which the pane is saved with: while search results show, the one the folder
     /// comes back in.
     var folderFilterMode: NameMatchMode { keptFolder?.filterMode ?? viewFilterMode }
 
+    /// The mode the view starts in, as it opens: a filter already typed keeps its own.
     func setViewFilterMode(_ mode: NameMatchMode) {
         viewFilterMode = mode
     }
@@ -2733,7 +2730,6 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         }
     }
 
-    /// Search results' groups the other way round, or back.
     func setSearchGroupReversed(_ reversed: Bool) {
         guard reversed != searchGroupReversed else { return }
         searchGroupReversed = reversed
@@ -2826,9 +2822,6 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         return reading
     }()
 
-    /// A picture's values in the Rating menu, as its facts say: the facts of the picture as it is now, or as it was
-    /// while it is read again (a sidecar Lightroom rewrote); none for a folder, any other file, or a picture never
-    /// read.
     /// A picture whose rating isn't read as it is now, nor before.
     private func ratingUnknown(_ entry: DirectoryEntry) -> Bool {
         guard !entry.isDirectoryLike, PreviewFacts.kind(ofExtension: entry.fileExtension) == .picture else {
@@ -2840,6 +2833,9 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             && ratingsKept[key] == nil
     }
 
+    /// A picture's values in the Rating menu, as its facts say: the facts of the picture as it is now, or as it was
+    /// while it is read again (a sidecar Lightroom rewrote); none for a folder, any other file, or a picture never
+    /// read.
     private func ratingValues(of entry: DirectoryEntry) -> [FilterValue] {
         guard !entry.isDirectoryLike, PreviewFacts.kind(ofExtension: entry.fileExtension) == .picture else {
             return []
@@ -3183,7 +3179,6 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         selectionChanged(selection.inverted(entryPaths: entryPaths))
     }
 
-    /// Focuses the view of the folder.
     func focusList() {
         if let focus = pane?.focusView { view.window?.makeFirstResponder(focus) }
     }
@@ -3809,8 +3804,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     }
 
     /// What is behind the pictures of the preview view on screen, or Preview Grid's in the other views: the pane keeps
-    /// it with the view's captions. The Viewer view has its own, however it came (the owner, 2026-12-04 and
-    /// 2026-12-05).
+    /// it with the view's captions. The Viewer view has its own, however it came.
     var pictureBackground: PictureBackground { mode == .viewer ? columnState.viewerBackground : previewLook.background }
 
     /// View ▸ Background Behind Pictures in the Viewer view: its own, which the pane keeps, as it keeps a preview
@@ -3837,8 +3831,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             background: columnState.viewerBackground)
     }
 
-    /// The Viewer view's captions, under several items shown together (the owner, 2026-12-06: its own, where they were
-    /// Preview Grid's).
+    /// The Viewer view's captions, under several items shown together.
     var viewerCaptions: PreviewCaptions { columnState.viewerCaptions }
 
     /// View ▸ Captions and Background Behind Pictures in the Viewer view, and its status bar's options: its own, which
@@ -3860,7 +3853,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     /// The Viewer view's captions were chosen: the pane keeps them, and the app's from then on.
     var onViewerCaptionsChanged: ((PreviewCaptions) -> Void)?
 
-    /// The Viewer view's filmstrip: its places' size and its captions (the owner, 2026-12-07), and its side (2026-12-08).
+    /// The Viewer view's filmstrip: its places' size and its captions, and its side.
     var viewerFilmstrip: FilmstripLook { columnState.viewerFilmstrip }
 
     /// The filmstrip's captions or side chosen (View ▸ Captions ▸ Filmstrip, the status bar's options, the Viewer's ⋯
@@ -4257,7 +4250,6 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         }
     }
 
-    /// Another folder: the dates asked for in the last one are no longer wanted, and their read stops.
     /// A movie's date taken, for the List's column: read off the main thread with the others asked for, kept for the
     /// time and size the file had when asked, and asked again when they differ (the file replaced) or by the next
     /// listing when it had none (a file in iCloud only may have come down since).
@@ -4372,6 +4364,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         movieDatesDoubted.removeAll()
     }
 
+    /// Another folder: the dates asked for in the last one are no longer wanted, and their read stops.
     private func forgetDatesTakenWanted() {
         datesTakenAskedThisListing.removeAll()
         forgetMovieDates()
@@ -4750,8 +4743,6 @@ extension ContentPaneController {
         !sidecars.isEmpty && (searchDisplay != nil || (!folderPath.isEmpty && loadState == .loaded))
     }
 
-    /// The mark on a picture whose sidecars are folded into it: the first one's extension in capitals ("XMP"); nil for
-    /// any other item, and while sidecars show as files.
     /// How many of the pictures shown have sidecars, for the status bar: the whole folder's count unless a filter shows
     /// fewer than it lists, when those shown are counted.
     private var sidecarPicturesShown: Int {
@@ -4775,6 +4766,8 @@ extension ContentPaneController {
         return sidecars.byName[key] ?? []
     }
 
+    /// The mark on a picture whose sidecars are folded into it: the first one's extension in capitals ("XMP"); nil for
+    /// any other item, and while sidecars show as files.
     func sidecarMark(for key: DiskPath) -> String? {
         guard foldsSidecars, let first = sidecars.byPicture[key]?.first else { return nil }
         return SidecarNames.mark(first.name)

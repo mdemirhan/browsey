@@ -84,7 +84,6 @@ final class DialogScrim: NSView {
         window?.contentView?.subviews.compactMap { $0 as? DialogScrim }.filter { !$0.isDismissed } ?? []
     }
 
-    /// The dialog in front in `window`.
     static func front(in window: NSWindow?) -> DialogScrim? { all(in: window).last }
 
     /// Shows the dialog over `window`'s content, the keyboard in it.
@@ -465,7 +464,6 @@ final class DialogTitlebarVeil: NSView {
     override var mouseDownCanMoveWindow: Bool { false }
 }
 
-/// The key codes the dialogs read.
 enum KeyCode {
     static let returnKey: UInt16 = 36
     static let tab: UInt16 = 48

@@ -178,9 +178,9 @@ final class ExplorerTabGroup: ExplorerWindowLike {
     }
 
     /// Zooms the window while it is still hidden, before its folder is read: the folder is laid out at the maximized
-    /// size, where it was laid out at the normal size and then again once the window was zoomed as it was shown
-    /// (100 to 150 ms more at launch in a folder of thousands at the smallest sizes). Zooming through AppKit keeps the
-    /// normal frame for the green button and Un-maximize. A window on screen already is zoomed as `maximize` does.
+    /// size, not laid out at the normal size and then again once the window is zoomed as it is shown. Zooming through
+    /// AppKit keeps the normal frame for the green button and Un-maximize. A window on screen already is zoomed as
+    /// `maximize` does.
     func maximizeBeforeShowing() {
         guard !isMaterialized else {
             maximize()

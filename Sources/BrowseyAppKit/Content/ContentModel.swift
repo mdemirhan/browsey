@@ -112,7 +112,6 @@ struct ShownGroup: Equatable {
 enum ContentLoadState: Equatable {
     /// Nothing read yet (no folder).
     case idle
-    /// A folder is being read.
     case loading
     case loaded
     case failed(FolderReadError)

@@ -294,7 +294,6 @@ final class DetailsHeaderView: NSView {
     var onMove: (DetailColumn, DetailColumn?) -> Void = { _, _ in }
     /// The column being dragged and how far, while one is.
     private var dragged: (column: DetailColumn, offset: Double)?
-    /// The line showing where a dragged column would go.
     private let dropLine = NSView()
 
     override var isFlipped: Bool { true }
@@ -311,7 +310,6 @@ final class DetailsHeaderView: NSView {
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
-    /// The cell showing a column, as it is on screen.
     func cell(for column: DetailColumn) -> DetailsHeaderCell? { cells.first { $0.column == column } }
 
     /// `sortKey` is the key the list is ordered by: a folder's (`SortByPreference`) or search results'

@@ -37,7 +37,6 @@ class ListLabel: NSTextField {
         return font.ascender - font.descender + font.leading
     }
 
-    /// The width the text takes on one line.
     var textWidth: CGFloat {
         guard let font else { return 0 }
         return (stringValue as NSString).size(withAttributes: [.font: font]).width
@@ -45,10 +44,9 @@ class ListLabel: NSTextField {
 }
 
 /// A line of text in a List row: drawn whole into its layer's picture (`PictureLabel`), once each time what it shows
-/// changes. Drawn by AppKit as a text field, the row's text was drawn a strip at a time as each row scrolled in, and
-/// took most of a frame of the scroll. The text starts at the left edge, in the middle of the view's height, and ends
-/// in an ellipsis where the column is too narrow. What else was measured for the List's rows is in
-/// `docs/records/list-and-icons-text/`.
+/// changes. Drawn by AppKit as a text field, the row's text is drawn a strip at a time as each row scrolls in, and
+/// takes most of a frame of the scroll. The text starts at the left edge, in the middle of the view's height, and ends
+/// in an ellipsis where the column is too narrow. Measurements: `docs/records/list-and-icons-text/`.
 class RowTextLabel: PictureLabel {
     /// Where the text sits in the view's width: the size ends at its column's right edge.
     var alignment = NSTextAlignment.left {

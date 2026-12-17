@@ -16,7 +16,6 @@ public final class QuitCoordinator {
         public var frontWindow: () -> NSWindow? = { nil }
         /// A second ⌘Q while the question is open: the question comes forward, to be answered first.
         public var bringStopQuestionForward: () -> Void = {}
-        /// Records every window's place and size in the store.
         public var recordAllBounds: () -> Void = {}
         public var flushStore: () -> Void = {}
         /// Stops a running operation and waits until it has cleaned up after itself; stops the watchers; flushes the
@@ -33,13 +32,9 @@ public final class QuitCoordinator {
         public init() {}
     }
 
-    /// How a call to `quit()` ended.
     public enum Outcome: Equatable, Sendable {
-        /// The app was told to exit.
         case exited
-        /// The person chose Keep Working.
         case keptWorking
-        /// Shutdown was already under way.
         case alreadyShuttingDown
         /// The question was open already; it came forward.
         case questionBroughtForward

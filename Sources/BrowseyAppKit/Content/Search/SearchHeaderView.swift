@@ -9,7 +9,6 @@ import BrowseyFoundation
 final class SearchHeaderView: NSView {
     var onScopeChange: (String) -> Void = { _ in }
     var onFilterChange: (String) -> Void = { _ in }
-    /// The filter field's mode chip was pressed: the other way of matching names is wanted.
     var onToggleFilterMode: () -> Void = {}
     /// Return, ↓, or Esc in an empty filter field: the keyboard goes back to the results.
     var onFocusResults: () -> Void = {}
@@ -20,7 +19,6 @@ final class SearchHeaderView: NSView {
     var onOptions: () -> Void = {}
     var onStop: () -> Void = {}
     var onDone: () -> Void = {}
-    /// The banner's Search Again.
     var onSearchAgain: () -> Void = {}
     /// Refresh's key as it is set now, for Search Again's tooltip.
     var searchAgainShortcut: () -> String? = { nil }
@@ -35,7 +33,6 @@ final class SearchHeaderView: NSView {
     private(set) var scopes: [SearchScopeButton] = []
     /// The scopes as one button, while the bar is too narrow for the segments.
     let scopeMenu = SearchScopePopUp()
-    /// Whether the scopes show as the pop-up rather than the segments.
     private(set) var showsScopeMenu = false
     let filter = SearchFilterField()
     let optionsButton = SearchSmallButton(
@@ -143,7 +140,6 @@ final class SearchHeaderView: NSView {
     /// padding under it.
     static var barHeight: Double { DesignTokens.paneContentTop + trackHeight + layout.scopeBarPaddingBottom }
 
-    /// A press on the header itself gives the pane the keyboard.
     override func mouseDown(with event: NSEvent) { onFocusResults() }
 
     /// Tab or Shift-Tab from one of the bar's stops. Tab walks on from the filter to the end of the row: its ✕ when it
@@ -188,7 +184,6 @@ final class SearchHeaderView: NSView {
         return barHeight + bannerHeight + layout.headerBorderWidth
     }
 
-    /// How the filter matches names, as its chip says it.
     func showFilterMode(_ mode: NameMatchMode) {
         guard filter.modeChip.mode != mode else { return }
         filter.modeChip.mode = mode
@@ -343,7 +338,6 @@ final class SearchHeaderView: NSView {
     }
 }
 
-/// The row of the search scope bar.
 final class SearchScopeBarView: NSView {
     override var isFlipped: Bool { true }
 }
@@ -358,7 +352,6 @@ final class SearchSegmentTrack: SystemSegmentedControl {
     /// Tab or Shift-Tab, which leaves the track wherever it is.
     var onTab: (_ backward: Bool) -> Void = { _ in }
     var onMouseDown: () -> Void = {}
-    /// The segment Tab is at.
     private(set) var keyboardSegment = 0 {
         didSet { noteFocusRingMaskChanged() }
     }
@@ -552,7 +545,6 @@ final class SearchMarkerView: NSView, TextStyleSource {
 /// pane: a click gives the keyboard to the results, and only Tab stops here, where Space or Return opens the menu, in
 /// which the arrows move and Return chooses. No arrow changes the scope while the menu is closed.
 final class SearchScopePopUp: NSPopUpButton {
-    /// A place was chosen in the menu: its path.
     var onChoose: (String) -> Void = { _ in }
     var onMouseDown: () -> Void = {}
     /// Tab or Shift-Tab, which leaves it.
@@ -591,7 +583,6 @@ final class SearchScopePopUp: NSPopUpButton {
         invalidateIntrinsicContentSize()
     }
 
-    /// Checks the place searched, which the button names.
     func showSelection(_ rootPath: String) {
         let root = DiskPath(rootPath)
         guard let index = paths.firstIndex(where: { DiskPath($0) == root }) else { return }
@@ -827,7 +818,6 @@ final class SearchBannerView: NSView, TextStyleSource {
 
     override var isFlipped: Bool { true }
 
-    /// What it says, and whether it offers Search Again.
     func show(text value: String, searchAgain offers: Bool) {
         if text.stringValue != value { text.stringValue = value }
         searchAgain.isHidden = !offers
@@ -835,7 +825,6 @@ final class SearchBannerView: NSView, TextStyleSource {
         needsLayout = true
     }
 
-    /// What it says now.
     var shownText: String { text.stringValue }
 
     /// The text's line with its padding, or the button with a little room above and below, whichever is taller.
@@ -899,7 +888,6 @@ final class SearchFilterField: NSView, NSTextFieldDelegate {
     let clearStop = KeyboardStopView()
     var onChange: (String) -> Void = { _ in }
     var onFocusResults: () -> Void = {}
-    /// The mode chip was pressed.
     var onToggleMode: () -> Void = {}
     /// How the filter matches the names (Fuzzy or Contains), at the field's start; a press switches it.
     let modeChip = ListFilterModeChip()

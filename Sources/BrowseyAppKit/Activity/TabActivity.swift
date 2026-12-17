@@ -17,7 +17,6 @@ final class TabActivity {
 
     var isOpen: Bool { view != nil }
 
-    /// The ring was clicked: the list opens or closes.
     func toggle(from button: NSView) {
         if isOpen {
             close()
