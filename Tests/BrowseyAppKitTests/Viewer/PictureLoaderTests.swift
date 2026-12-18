@@ -1714,6 +1714,9 @@ private final class LightsAsked: @unchecked Sendable {
             return PictureMade(made)
         }
         let loader = PictureLoader(pressure: MemoryPressure(), work: work)
+        // The rendering held is held by the test, not stuck: a full run slow enough to take the limit would let the
+        // RAW left begin beside it before it is left.
+        loader.rawTurnStuckAfter = .seconds(3600)
         // Held for the test, so the two can't share an address.
         let owners = (NSObject(), NSObject())
         defer { withExtendedLifetime(owners) {} }
