@@ -26,8 +26,8 @@ extension ListViewController {
     var dragView: NSView { table }
 
     /// Each row in sight among `paths`: its icon and its name, in the table's coordinates.
-    func dragPlacements(for paths: [DiskPath]) -> [PathBox: FileDragPlacement] {
-        var placements: [PathBox: FileDragPlacement] = [:]
+    func dragPlacements(for paths: [DiskPath]) -> [DiskPath: FileDragPlacement] {
+        var placements: [DiskPath: FileDragPlacement] = [:]
         let rows = table.rows(in: table.visibleRect)
         guard rows.length > 0 else { return placements }
         let wanted = Set(paths)
@@ -102,9 +102,6 @@ extension ListTableView {
         pane?.host?.dragHooks.dragExited?()
     }
 }
-
-/// A path as a key, spelled exactly.
-typealias PathBox = DiskPath
 
 extension BrowseyFileSystem.EntryKind {
     /// The same kind, as the rules of BrowseyFoundation name it.

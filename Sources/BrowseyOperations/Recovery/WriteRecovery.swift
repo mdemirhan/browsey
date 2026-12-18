@@ -274,7 +274,6 @@ private func recoverReplaces(
             // once, at start, where to find it. An unfinished copy is only a copy (its original is in place) and
             // is cleared up quietly once the disk is back.
             if entry.moved && !retry {
-                // path-border: `diskName` takes text.
                 report.notices.append(
                     "\u{201C}\(name)\u{201D} was being moved onto \u{201C}\(diskName(entry.stagingPath))\u{201D}, which isn\u{2019}t connected. Connect \u{201C}\(diskName(entry.stagingPath))\u{201D}, and Browsey puts \u{201C}\(name)\u{201D} in place. Until then, \u{201C}\(name)\u{201D} is on \u{201C}\(diskName(entry.stagingPath))\u{201D} under the hidden name \u{201C}\(entry.stagingPath.name)\u{201D}."
                 )
@@ -369,12 +368,10 @@ private func outcomeName(_ outcome: ReplaceRecoveryOutcome) -> String {
 
 /// "/Volumes/Backup/x/.y" is on "Backup"; anything else on the disk that holds its folder.
 func diskName(_ path: DiskPath) -> String {
-    let prefix = "/Volumes/"
-    if startsWith(path.string, prefix) {
-        let rest = path.string.unicodeScalars.dropFirst(prefix.unicodeScalars.count)
-        let name = rest.prefix { $0 != "/" }
+    if path.isInside("/Volumes") {
+        let name = path.string.utf8.dropFirst("/Volumes/".utf8.count).prefix { $0 != UInt8(ascii: "/") }
         if !name.isEmpty {
-            return String(String.UnicodeScalarView(name))
+            return String(decoding: name, as: UTF8.self)
         }
     }
     return path.parent.name

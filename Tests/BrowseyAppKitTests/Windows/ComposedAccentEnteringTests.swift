@@ -249,10 +249,12 @@ extension ExplorerWindowlessTests {
             let changed = model.onChange
             model.onChange = {
                 changed()
-                if tops.last.map({ !samePath($0, model.rootPath) }) ?? true { tops.append(model.rootPath.string) }
+                if tops.last.map({ !samePath($0, model.rootPath) }) ?? true {
+                    tops.append(model.rootPath?.string ?? "")
+                }
             }
 
-            tab.content.select(paths: [DiskPath(row.path.string)])
+            tab.content.select(paths: [row.path])
             tab.content.focusList()
             tab.perform(.rootTreeAtSelection)
 

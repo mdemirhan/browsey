@@ -6,16 +6,16 @@ import UniformTypeIdentifiers
 /// Draws the icon macOS has for a path.
 public protocol IconSource: Sendable {
     /// Reads the item, which may wait on its disk: the store calls it as `BlockingWork`.
-    func icon(atPath path: String) -> NSImage?
+    func icon(atPath path: DiskPath) -> NSImage?
     /// The icon of a folder as Finder draws it.
-    func folderIcon(atPath path: String) async -> NSImage?
+    func folderIcon(atPath path: DiskPath) async -> NSImage?
     /// The icon of the files with this extension, drawn from their type alone, without reading a file; nil when the
     /// source can't draw it at once.
     func typeIcon(forExtension fileExtension: String) -> NSImage?
 }
 
 extension IconSource {
-    public func folderIcon(atPath path: String) async -> NSImage? {
+    public func folderIcon(atPath path: DiskPath) async -> NSImage? {
         await BlockingWork.run { icon(atPath: path) }
     }
 
@@ -28,8 +28,8 @@ public struct WorkspaceIconSource: IconSource {
 
     public init() {}
 
-    public func icon(atPath path: String) -> NSImage? {
-        NSWorkspace.shared.icon(forFile: path)
+    public func icon(atPath path: DiskPath) -> NSImage? {
+        NSWorkspace.shared.icon(forFile: path.string)
     }
 
     public func typeIcon(forExtension fileExtension: String) -> NSImage? {
@@ -38,10 +38,10 @@ public struct WorkspaceIconSource: IconSource {
 
     /// Quick Look's icon, as NSWorkspace's has neither the sheet of paper of a folder holding something nor the color
     /// of a tag. NSWorkspace's stands in if Quick Look has none.
-    public func folderIcon(atPath path: String) async -> NSImage? {
+    public func folderIcon(atPath path: DiskPath) async -> NSImage? {
         let side = Self.folderIconSide
         let request = QLThumbnailGenerator.Request(
-            fileAt: DiskPath(path).url(isDirectory: true), size: CGSize(width: side, height: side), scale: 2,
+            fileAt: path.url(isDirectory: true), size: CGSize(width: side, height: side), scale: 2,
             representationTypes: .icon)
         guard let representation = try? await QLThumbnailGenerator.shared.generateBestRepresentation(for: request)
         else { return await BlockingWork.run { icon(atPath: path) } }
@@ -295,9 +295,9 @@ public final class FileIconStore {
     {
         enum Drawing: Sendable {
             case drawn(NSImage?)
-            case folder(String)
+            case folder(DiskPath)
             /// A symbolic link's original folder, drawn as a folder is, then given the chain.
-            case linkedFolder(String)
+            case linkedFolder(DiskPath)
         }
         let drawing = await BlockingWork.run { () -> Drawing in
             // Files keyed by extension use their type icon without touching the file on disk; running here keeps

@@ -461,7 +461,7 @@ final class ExplorerToolbar: NSObject, NSToolbarDelegate, NSMenuItemValidation {
             switcher.setTooltips(shortcuts)
         } else if let title = views[id] as? ToolbarTitleView {
             title.field.stringValue = Self.title(of: context)
-            title.field.toolTip = context.shownFolderPath?.string  // path-border
+            title.field.toolTip = context.shownFolderPath?.string
             showActivity(in: title)
         } else if ToolbarItems.isSearchField(id) {
             searchField.isEnabled = !isCustomizing

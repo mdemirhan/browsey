@@ -155,7 +155,7 @@ struct EdgeCasesTests {
         ])
         let signal = StopSignal()
         fileSystem.copyFileImpl = { source, destination, stop, _ in
-            if source.hasSuffix("b.txt") {
+            if source.string.hasSuffix("b.txt") {
                 signal.stop()
                 try stop?.throwIfStopped()
             }
@@ -177,7 +177,7 @@ struct EdgeCasesTests {
         fileSystem.enableTrash()
         let signal = StopSignal()
         fileSystem.copyFileImpl = { source, destination, _, _ in
-            if source.hasSuffix("b.txt") {
+            if source.string.hasSuffix("b.txt") {
                 signal.stop()
                 throw StopError()
             }
@@ -296,7 +296,7 @@ struct EdgeCasesTests {
             try fileSystem.copyDirectly(source, destination, stop: stop)
         }
         fileSystem.rmImpl = { path, recursive, force in
-            if path.hasSuffix("/b.txt") { throw MockWriteServiceFileSystem.error(EIO, path) }
+            if path.string.hasSuffix("/b.txt") { throw MockWriteServiceFileSystem.error(EIO, path) }
             try fileSystem.removeDirectly(path, recursive: recursive, force: force)
         }
 
@@ -318,14 +318,14 @@ struct EdgeCasesTests {
         ])
         fileSystem.getFlagsImpl = { $0 == "/source/Docs/b.txt" ? UInt32(UF_IMMUTABLE) : 0 }
         fileSystem.copyFileImpl = { source, destination, stop, _ in
-            if source.hasSuffix("/b.txt") {
+            if source.string.hasSuffix("/b.txt") {
                 fileSystem.addFile(destination)
                 throw MockWriteServiceFileSystem.error(EACCES, destination)
             }
             try fileSystem.copyDirectly(source, destination, stop: stop)
         }
         fileSystem.rmImpl = { path, recursive, force in
-            if path.hasSuffix("/b.txt") { throw MockWriteServiceFileSystem.error(EIO, path) }
+            if path.string.hasSuffix("/b.txt") { throw MockWriteServiceFileSystem.error(EIO, path) }
             try fileSystem.removeDirectly(path, recursive: recursive, force: force)
         }
 
@@ -476,7 +476,7 @@ struct EdgeCasesTests {
     @Test func leavesTheNewItemToTheNextStartWhenNoNameCanBeGivenToIt() async throws {
         let fileSystem = replaceSetup()
         fileSystem.renameImpl = { from, to in
-            if !to.contains(".browsey-") {
+            if !to.string.contains(".browsey-") {
                 throw codedError(.errno(EIO))
             }
             try fileSystem.renameDirectly(from, to)
@@ -503,7 +503,7 @@ struct EdgeCasesTests {
             if from == "/source/a.txt" {
                 throw codedError(.errno(EXDEV))
             }
-            if from.contains(".browsey-") && !to.contains(".browsey-") {
+            if from.string.contains(".browsey-") && !to.string.contains(".browsey-") {
                 throw codedError(.errno(EIO))
             }
             try fileSystem.renameDirectly(from, to)
@@ -539,10 +539,10 @@ struct EdgeCasesTests {
         // copyfile(3) carries the lock to the copy.
         fileSystem.copyFileImpl = { source, destination, stop, _ in
             try fileSystem.copyDirectly(source, destination, stop: stop)
-            try fileSystem.setFlags(DiskPath(destination), locked)
+            try fileSystem.setFlags(destination, locked)
         }
         fileSystem.renameImpl = { from, to in
-            if !to.contains(".browsey-") {
+            if !to.string.contains(".browsey-") {
                 throw MockWriteServiceFileSystem.error(EIO, to)
             }
             try fileSystem.renameDirectly(from, to)
@@ -597,7 +597,7 @@ struct EdgeCasesTests {
         ])
         fileSystem.enableTrash()
         fileSystem.renameImpl = { from, to in
-            if !to.contains(".browsey-") {
+            if !to.string.contains(".browsey-") {
                 throw MockWriteServiceFileSystem.error(EIO, to)
             }
             try fileSystem.renameDirectly(from, to)
@@ -631,7 +631,7 @@ struct EdgeCasesTests {
 
     @Test func refusesToReplaceWithAnItemLockedInAWayItsOwnerCantUndo() async throws {
         let fileSystem = replaceSetup()
-        fileSystem.getFlagsImpl = { path in path.contains(".browsey-") ? 0x20000 : 0 }
+        fileSystem.getFlagsImpl = { path in path.string.contains(".browsey-") ? 0x20000 : 0 }
         fileSystem.setFlagsImpl = { _, _ in }
 
         let (result, _) = try await edgePaste(fileSystem, sources: ["/source/a.txt"], policy: NativePaste.replaceAll)
@@ -733,7 +733,7 @@ struct EdgeCasesTests {
         let fileSystem = MockWriteServiceFileSystem([("/target/.a.txt.browsey-00000001", .file(size: 2))])
         let calls = Locked<[[String]]>([])
         fileSystem.getFlagsImpl = { _ in 0x2 }
-        fileSystem.setFlagsImpl = { path, flags in calls.mutate { $0.append([path, String(flags)]) } }
+        fileSystem.setFlagsImpl = { path, flags in calls.mutate { $0.append([path.string, String(flags)]) } }
         fileSystem.renameImpl = { _, _ in throw codedError(.errno(EIO)) }
 
         let outcomes = recoverInterruptedReplaces(

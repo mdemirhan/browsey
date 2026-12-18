@@ -1,3 +1,4 @@
+import BrowseyFoundation
 import Foundation
 import Testing
 import os
@@ -40,13 +41,13 @@ final class ManualTicker: ProgressTicker, @unchecked Sendable {
 /// What the fake copy was given, for checking afterwards.
 private final class Calls: @unchecked Sendable {
     private let lock = NSLock()
-    private var calls: [(String, String, CopyControl?)] = []
+    private var calls: [(DiskPath, DiskPath, CopyControl?)] = []
 
-    func record(_ source: String, _ destination: String, _ control: CopyControl?) {
+    func record(_ source: DiskPath, _ destination: DiskPath, _ control: CopyControl?) {
         lock.withLock { calls.append((source, destination, control)) }
     }
 
-    var all: [(String, String, CopyControl?)] { lock.withLock { calls } }
+    var all: [(DiskPath, DiskPath, CopyControl?)] { lock.withLock { calls } }
 }
 
 struct StoppableCopyTests {

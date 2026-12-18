@@ -16,19 +16,19 @@ import Foundation
 /// Trash does (a disk image, a write-protected card): it is told apart first (`isReadOnly`), and says so, with
 /// nothing offered: a delete would fail there too.
 public struct TrashItem: Sendable {
-    public typealias Trash = @Sendable (String) throws -> String?
+    public typealias Trash = @Sendable (DiskPath) throws -> DiskPath?
 
     private let trash: Trash
-    private let lstat: @Sendable (String) throws -> WriteServiceStats
-    private let getFlags: (@Sendable (String) throws -> UInt32)?
-    private let homePath: String
-    private let diskHasTrash: (@Sendable (String) -> Bool)?
-    private let isReadOnly: (@Sendable (String) -> Bool)?
+    private let lstat: @Sendable (DiskPath) throws -> WriteServiceStats
+    private let getFlags: (@Sendable (DiskPath) throws -> UInt32)?
+    private let homePath: DiskPath
+    private let diskHasTrash: (@Sendable (DiskPath) -> Bool)?
+    private let isReadOnly: (@Sendable (DiskPath) -> Bool)?
 
     public init(
-        trash: @escaping Trash, lstat: @escaping @Sendable (String) throws -> WriteServiceStats,
-        getFlags: (@Sendable (String) throws -> UInt32)?, homePath: String,
-        diskHasTrash: (@Sendable (String) -> Bool)? = nil, isReadOnly: (@Sendable (String) -> Bool)? = nil
+        trash: @escaping Trash, lstat: @escaping @Sendable (DiskPath) throws -> WriteServiceStats,
+        getFlags: (@Sendable (DiskPath) throws -> UInt32)?, homePath: DiskPath,
+        diskHasTrash: (@Sendable (DiskPath) -> Bool)? = nil, isReadOnly: (@Sendable (DiskPath) -> Bool)? = nil
     ) {
         self.isReadOnly = isReadOnly
         self.trash = trash
@@ -40,29 +40,31 @@ public struct TrashItem: Sendable {
 
     /// The app's Trash: `NativeFS.trashItem`, with the disk's flags and the mount table's idea of which disks
     /// have a Trash (`makeDiskHasTrash`).
-    public static func live(homePath: String = DiskPath.home.string) -> TrashItem {
+    public static func live(homePath: DiskPath = .home) -> TrashItem {
         let fileSystem = PosixFileSystem()
-        let lstat = { @Sendable (path: String) in try fileSystem.lstat(DiskPath(path)) }  // path-border
+        let trash: Trash = { try NativeFS.trashItem($0) }
+        let lstat: @Sendable (DiskPath) throws -> WriteServiceStats = { try fileSystem.lstat($0) }
+        let getFlags: @Sendable (DiskPath) throws -> UInt32 = { try NativeFS.getFlags($0) }
+        let isReadOnly: @Sendable (DiskPath) -> Bool = { Self.isOnReadOnlyDisk($0) }
         return TrashItem(
-            trash: NativeFS.trashItem, lstat: lstat, getFlags: NativeFS.getFlags,
-            homePath: homePath, diskHasTrash: makeDiskHasTrash(), isReadOnly: Self.isOnReadOnlyDisk)
+            trash: trash, lstat: lstat, getFlags: getFlags, homePath: homePath, diskHasTrash: makeDiskHasTrash(),
+            isReadOnly: isReadOnly)
     }
 
     /// Whether the disk holding `path` is mounted to be read only (`statfs`); false when it can't be told. For a
     /// symbolic link, the disk its name is on, which is the one the move to the Trash changes, not the one it leads
     /// to.
-    public static func isOnReadOnlyDisk(_ path: String) -> Bool {
+    public static func isOnReadOnlyDisk(_ path: DiskPath) -> Bool {
         var info = statfs()
         return NativeFS.statfsOfItem(path, &info) && info.f_flags & UInt32(MNT_RDONLY) != 0
     }
 
-    public func callAsFunction(_ path: String) throws -> String? {
+    public func callAsFunction(_ path: DiskPath) throws -> DiskPath? {
         do {
             return try trash(path)
         } catch {
-            let named = DiskPath(path)  // path-border
-            if isLocked(getFlags.map { flags in { try flags($0.string) } }, named) {
-                throw OperationError(lockedMessage(named))
+            if isLocked(getFlags, path) {
+                throw OperationError(lockedMessage(path))
             }
             let message = errorMessage(error)
             let reason = message.isEmpty ? nil : message
@@ -80,7 +82,7 @@ public struct TrashItem: Sendable {
             let code = errorCode(error)
             let mayHaveNoTrash =
                 code == .errno(ENOTSUP) || code == .errno(EOPNOTSUPP) || (code == nil && diskHasTrash?(path) == false)
-            let name = NodePath.basename(path)
+            let name = path.name
             if item != nil, isReadOnly?(path) == true {
                 throw OperationError(
                     "“\(name)” couldn’t be moved to the Trash because its disk is read-only.", code: .errno(EROFS),

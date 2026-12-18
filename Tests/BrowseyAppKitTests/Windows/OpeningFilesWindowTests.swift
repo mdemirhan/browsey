@@ -256,7 +256,7 @@ extension ExplorerWindowlessTests {
             try harness.keepWriteOperations()
             let pane = tab.activePane
             let (a, b, d) = (real(harness, "a.jpg"), real(harness, "b.txt"), real(harness, "d.jpg"))
-            defer { for path in [a, b, d] { try? FinderTags.write([], to: path) } }
+            defer { for path in [a, b, d] { try? FinderTags.write([], to: DiskPath(path)) } }
             tab.updatePreferences {
                 $0.tagKeys = ["tagKey1": TagKeyTag(name: "Green", color: FinderTagColor.green.rawValue)]
                 $0.selectNextAfterTagKey = true
@@ -272,20 +272,20 @@ extension ExplorerWindowlessTests {
             #expect(tab.pressTagKey(.tagKey1))
             #expect(await waitUntil { tab.tagKeyWriting == nil && !tab.isWriteLocked })
             let green = [FinderTag(name: "Green", color: .green)]
-            #expect(((try? FinderTags.read(a)) ?? []) == green)
-            #expect(((try? FinderTags.read(d)) ?? []) == green)
-            #expect(((try? FinderTags.read(b)) ?? []).isEmpty)
+            #expect(((try? FinderTags.read(DiskPath(a))) ?? []) == green)
+            #expect(((try? FinderTags.read(DiskPath(d))) ?? []) == green)
+            #expect(((try? FinderTags.read(DiskPath(b))) ?? []).isEmpty)
             #expect(
                 viewer.path == DiskPath(a) && pane.content.selection.paths == [DiskPath(a), DiskPath(d)],
                 "several tagged: the Viewer stays")
             // One file: tagged, and on to the next file of the folder.
             pane.content.select(paths: [DiskPath(a)])
             #expect(await waitUntil { viewer.path == DiskPath(a) })
-            try FinderTags.write([], to: a)
+            try FinderTags.write([], to: DiskPath(a))
             #expect(tab.pressTagKey(.tagKey1))
             #expect(await waitUntil { pane.content.selection.paths == [DiskPath(b)] && viewer.path == DiskPath(b) })
             #expect(await waitUntil { tab.tagKeyWriting == nil && !tab.isWriteLocked })
-            #expect(((try? FinderTags.read(a)) ?? []) == green)
+            #expect(((try? FinderTags.read(DiskPath(a))) ?? []) == green)
             await harness.close()
         }
     }

@@ -236,7 +236,7 @@ final class SidebarItemCell: NSTableCellView {
             box.ring = ChromeColors.color(accent.solid)
             box.ringWidth = layout.menuRingWidth
         }
-        box.toolTip = item.kind == .location ? item.label : (item.path?.string ?? item.label)  // path-border
+        box.toolTip = item.kind == .location ? item.label : (item.path?.string ?? item.label)
         box.setAccessibilityLabel(item.label)
         alphaValue = state.dragging ? CGFloat(layout.draggedRowOpacity) : 1
 
@@ -273,7 +273,7 @@ final class SidebarItemCell: NSTableCellView {
                 color: selectedFocused ? onSelection : ChromeColors.color(accent.solid))
         case .location:
             icon.content = .symbol(
-                SidebarIcons.locationSymbolName(for: item.icon ?? .folder, path: item.path?.string),  // path-border
+                SidebarIcons.locationSymbolName(for: item.icon ?? .folder, path: item.path),
                 pointSize: layout.symbolPointSize, color: selectedFocused ? onSelection : .secondaryLabelColor)
         case .filesystem:
             let image = item.path.flatMap { path in
@@ -353,7 +353,7 @@ final class SidebarItemCell: NSTableCellView {
         if item.folded, item.trail != nil {
             chevron.toolTip = "Unfold: bring back the folders that were open here"
             chevron.setAccessibilityLabel("Unfold Folder")
-            let shown = item.path?.string ?? item.label  // path-border
+            let shown = item.path?.string ?? item.label
             box.toolTip = "\(shown)\nFolded. Unfold this folder to bring back the folders that were open in it."
         }
         // What a click on a "N more" does, for assistive apps.

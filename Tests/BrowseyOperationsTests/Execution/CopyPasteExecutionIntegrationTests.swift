@@ -96,7 +96,9 @@ struct CopyPasteExecutionIntegrationTests {
         ] {
             let fileSystem = MockWriteServiceFileSystem(seed)
             fileSystem.copyFileImpl = copyingSize(fileSystem)
-            fileSystem.flushToDiskImpl = { path, _ in throw NativeError.errno(EIO, syscall: "fsync", path: path) }
+            fileSystem.flushToDiskImpl = { path, _ in
+                throw NativeError.errno(EIO, syscall: "fsync", path: path)
+            }
             let operation = try createResolvedOperation(fileSystem, mode: .cut, sources: [source], into: "/target")
             let events = await execute(fileSystem, operation, operationId: "flush-fails")
             for path in kept { #expect(fileSystem.exists(path), "\(path)") }
@@ -237,8 +239,8 @@ struct CopyPasteExecutionIntegrationTests {
         fileSystem.enableUtimes()
         let inPlace = Recorded<String>()
         let plain = Recorded<String>()
-        fileSystem.copyMetadataToRunInPlaceImpl = { _, destination in inPlace.append(destination) }
-        fileSystem.copyMetadataImpl = { _, destination in plain.append(destination) }
+        fileSystem.copyMetadataToRunInPlaceImpl = { _, destination in inPlace.append(destination.string) }
+        fileSystem.copyMetadataImpl = { _, destination in plain.append(destination.string) }
         let result = try await run(fileSystem, .copy, sources)
         #expect(result?.status == .completed)
         return (inPlace.all, plain.all)
@@ -264,7 +266,7 @@ struct CopyPasteExecutionIntegrationTests {
     @Test func fallsBackToTheModeAndDateWhenAFoldersMetadataCantBeCopied() async throws {
         let fileSystem = otherVolumeFolder()
         let chmods = Recorded<[String]>()
-        fileSystem.chmodImpl = { path, mode in chmods.append([path, String(mode, radix: 8)]) }
+        fileSystem.chmodImpl = { path, mode in chmods.append([path.string, String(mode, radix: 8)]) }
         fileSystem.copyMetadataImpl = { _, _ in throw codedError(.errno(ENOTSUP)) }
 
         let result = try await run(fileSystem, .copy, ["/source/dir"])

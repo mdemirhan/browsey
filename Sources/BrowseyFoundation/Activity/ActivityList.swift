@@ -154,7 +154,7 @@ public enum ActivityList {
         for image in diskImages {
             items.append(
                 ActivityItem(
-                    id: diskImageID(image.string), kind: .diskImage, title: ProgressCardText.leafName(image),
+                    id: diskImageID(image), kind: .diskImage, title: ProgressCardText.leafName(image),
                     detail: "Opening", progress: nil, isWaiting: false))
         }
         let askedWaiting = sizes.contains { !$0.isAutomatic && !$0.isRunning }
@@ -181,7 +181,8 @@ public enum ActivityList {
         return items
     }
 
-    public static func diskImageID(_ path: String) -> String { "diskImage:" + path }
+    /// A disk image's row: its path's text after a fixed start, read back by its bytes.
+    public static func diskImageID(_ image: DiskPath) -> String { "diskImage:" + image.string }
 
     private static func folderSizeItem(_ size: FolderSizeActivity) -> ActivityItem {
         let detail: String

@@ -86,9 +86,8 @@ final class QuickLookController: NSObject, @preconcurrency QLPreviewPanelDataSou
         let number = showNumber
         Task {
             // An alias is looked up away from the main thread, and the panel then shows its original.
-            // path-border
             let original = await BlockingWork.run {
-                Links.isFinderAlias(path.string) ? Links.original(of: path.string).map(DiskPath.init) : nil
+                Links.isFinderAlias(path) ? Links.original(of: path) : nil
             }
             guard let original, number == showNumber, let shown = self.path, shown == path else {
                 return

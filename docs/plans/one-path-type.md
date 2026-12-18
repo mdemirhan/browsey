@@ -106,6 +106,7 @@ After the write engine (Phase 6.E of maintainability.md, 2026-12-17): 1,807 decl
 After listing and search (step 3, 2026-12-18): 1,661 declarations (340 stored fields) in 289 files (BrowseyFoundation 492 in 75, BrowseyFileSystem 406 in 71, BrowseyOperations 59 in 15, BrowseyAppKit 704 in 128), 2,310 lines naming `DiskPath` in 262 files, 217 `NodePath.` calls, 328 lines marked `// path-border` (FileSystem 14, Operations 47, AppKit 267).
 After Foundation's models and saved state (steps 4 and 5, 2026-12-18): 1,293 declarations (246 stored fields) in 252 files (BrowseyFoundation 257 in 51, BrowseyFileSystem 401 in 71, BrowseyOperations 56 in 14, BrowseyAppKit 579 in 116), 2,863 lines naming `DiskPath` in 293 files, 200 `NodePath.` calls, 726 lines marked `// path-border` (Foundation 17, FileSystem 17, Operations 40, AppKit 652).
 After BrowseyAppKit's remainder (step 6, 2026-12-18): 546 declarations (62 stored fields) in 133 files (BrowseyFoundation 79 in 28, BrowseyFileSystem 365 in 68, BrowseyOperations 51 in 12, BrowseyAppKit 51 in 25), 3,516 lines naming `DiskPath` in 349 files, 109 `NodePath.` calls, 212 lines marked `// path-border` (Foundation 1, FileSystem 19, Operations 27, AppKit 165).
+After the cleanup (step 7, 2026-12-18): 110 declarations (18 stored fields) in 50 files (BrowseyFoundation 40 in 16, BrowseyFileSystem 25 in 13, BrowseyOperations 14 in 4, BrowseyAppKit 31 in 17), 4,052 lines naming `DiskPath` in 378 files, 50 `NodePath.` calls, no line marked `// path-border`.
 AppKit's 51 are dictionaries keyed by `DiskPath` with text values (which the measure counts), typed text (the path editor, the Go To box's literal, launch arguments, Automation's scenarios), shown text (a settings row's path) and the text a FileSystem call takes or gives (Eject's plan, the preview facts' reader, the thumbnail store, the templates watch); its 165 marks are nearly all where it calls BrowseyFileSystem, which step 7 converts.
 Operations' 59 are the native calls' leaves, the journal's own file, and what it hands Foundation and AppKit as text (the caches' callbacks, `WriteEffects`' items, a review's sample paths, the history's text).
 The measures:
@@ -199,6 +200,25 @@ Cleanup.**
 Delete the aliases, the helper functions, the `String` overloads of step 1, two of the three `parentDirectoryPath`, every `// path-border` line, and `pathsMatchIgnoringEncoding` if unused.
 `NameKeys.Exact` is left for names only: check each remaining use is a name or a normalised key.
 
+As done (2026-12-18):
+
+- Converted, FileSystem and Operations first, then their AppKit sides: folder sizes (`PathKey` and `FolderSizeAdjust.same` gone, `FolderSizeNative`'s text requirement gone), `Links`, `FinderTags`, `FileTimes`, `SystemPackages`, `DatesTaken`, the XMP lookups, `InfoDetailsReader`, `ImageConverter`, the disk image reader and opener, `TrashFolders`, the native write calls (`NativeFS`, `NativeError`, `TrashItem`, the journal's disk ids), `CopyPasteNames`' path helpers and `WriteEffects`' sets;
+  the icon and thumbnail subsystem, saved state's file system (`StateFileSystem`, `AppStateStore`), system actions and Open With, pickers, drag and permissions, disks (`Volume`, `VolumeListing`, Eject's planning, outcome, ejector and coordinator), `FolderIdentity`, the folder watcher's entry, the templates watch, Convert Images' destination, the path bar's suggestions and its editor's home, Settings' folder pop-up, the tab views' folder chooser, `LaunchContext`'s home.
+- The sidebar's "no folder" and the tree's top are nil, not an empty path (`SidebarModel`, the tab's tree top, `TreeTidy`'s folder on screen).
+  One change can be seen: with no folder on screen, a tree rooted at "/" with more than 9 folders and no kept run now stays short ("N more") instead of showing whole, as `TreeTidy`'s rule has it.
+  `Paths.parentDirectoryPath("/a//b")` gives "/a/" where the copies it replaced gave "/a"; no caller passes such a path.
+- Gone: every `// path-border` line, the text forms FileSystem and Operations kept for AppKit, the `String` forms of `Paths`, `TreePaths`, `VolumePaths`, `WriteEffects` and `TabText`, the aliases `ExactKey`, `PathBox` and `SidebarModel.ExactKeyBox`, `samePath` (a test kit's helper now), `TreePaths.same`, `JSString` on paths but typed text, and two of the three `parentDirectoryPath` (`Paths.parentDirectoryPath` is the one, by bytes).
+- Cut by bytes, each with a test of a name that starts with a combining mark: a link's disk (`Links`), an app's path (`ApplicationPaths`), a failed volume's name and the "fs:"/"location:" ids (`EjectPlanning`), a /Volumes name (`VolumeListing`), the path bar's segments and home's Trash (`PathBarModel`, with a test of home's two spellings).
+- Made exact, decided by where each side is born: Eject's set, the ejector's mount check and the outcome's "already gone" (both the mount table's spelling: `planEject` answers with the volume's own path), an icon's cache key (as `FileIconStore` keys it), Open With's types seen, Copy Contents' second look, the copy-paste review's "from" folders, the tests' stand-in disks (below).
+- Left loose, each with its comment: see "Deliberately loose comparisons"; `Volume.isMounted(at:)` is Eject's one.
+- `NameKeys.Exact` is left for names, the normalised keys (`exactDestinationKey`) and the icon cache's keys; node and override ids are opaque text and keep it as they are.
+- Stays text, each kept by part 8's guards with its reason: typed text (the Go To box and its completions, the path editor's typed path and `PathText2.expandHome`, launch arguments, the search field, Automation's scenarios), shown text (the copy-paste review's and result's sentences, Undo's history rows, Settings' rows, the views window's short path, a place's shown path), relative paths (`relativeParentPath`, `TreePaths.relativePath`), leaves at a system call (`stat`, `lstat`, `realpath`, `readlink`'s target, the pasteboard's strings, `ApplicationPaths.normalize`), names and keys (`NameKeys`' keys, `NodePath` itself), and the app's own files (the journal's text, the logs, the preview cache's entries and formats).
+- The operations tests' stand-ins (`TestLocalFileSystem`, `UndoTestFileSystem`, `MockWriteServiceFileSystem`, `NativePaste`'s `TestFileSystem`, `MockAnalysisFileSystem`, `WriteServicePasteTests`' `PathSetWriteFileSystem`) give their hooks `DiskPath`, and their recorders that held a path by text to look it up (the Trash test's ids, the locked names' flags, Convert Images' names taken) key by `DiskPath`;
+  `MockIdentityFileSystem` keys by folded text on purpose, as it is a disk that takes two spellings for one name.
+- Counts (the measures above): 546 declarations (62 stored fields) in 133 files before, 110 (18 stored fields) in 50 after (BrowseyFoundation 40 in 16, BrowseyFileSystem 25 in 13, BrowseyOperations 14 in 4, BrowseyAppKit 31 in 17);
+  212 lines marked `// path-border` before, none after.
+  Part 8's guards over `Sources/`: `path-strings` 111, `path-string-keys` 0, `path-string-compares` 4 (two are a text field against its own text, one a thumbnail's version, one `folder-views.json`'s order rule), `path-readbacks` 8, `path-creators` 7, each kept with its reason.
+
 **Step 8.
 The conventions, persisted** (see "Conventions to persist").
 Last, so the guards describe the finished state.
@@ -258,15 +278,16 @@ Known entry points still to check or fix when their family converts:
 
 - `NameKeys.placeKey`, `looseKey`, `nameKey`, `destinationPathKey`, `namesMatchIgnoringCase`: they model how a disk folds case and accents when it decides whether a name is taken.
   They are not identity.
-- The Volumes folder checks in `EjectPlanning`, `EjectOutcome`, `VolumeEjector`: a miss would lose Eject or report "ejected" without ejecting.
+- The Volumes folder check `Volume.isMounted(at:)`, which Eject's planning asks: a miss would lose Eject.
+  `EjectOutcome` and `VolumeEjector` compare by bytes since step 7: both sides are the mount table's spelling.
 - `FolderWatches.noteChange`: a changed name against the watched folder's own name;
   a match only reads again.
 - `OpenWithCatalog.appKey` and `OpenWithMenu`: an app's key meets only other keys.
 - `makeDiskHasTrash`: lowercased on purpose.
 - A favorite's disk for Eject (`ContextMenuCoordinator`, its name and whether it ejects): matched to the mount table's text as Eject's own planning matches it, or a favorite spelled otherwise would lose Eject; /Volumes can't hold two spellings of one folder.
 - `ExplorerWindows.mountedSpelling`: a disk's unmount notice spells its /Volumes folder as a `URL` does, and is matched to the mount table's spelling by the same rule, so the disk is let go by the spelling its items had.
-- `CopyContentsAction`'s `target != path`: a miss costs one more look at a name.
-- `NameKeys.pathsMatchIgnoringEncoding`, now in 2 places: `SidebarModel` confirms the disk's own answer for the tree's kept root with it, never to match two nodes, and `mountedSpelling` above.
+- `CopyContentsAction`'s `target != path`, by bytes since step 6 (both are the disk's answers): a miss costs one more look at a name.
+- `NameKeys.pathsMatchIgnoringEncoding`, now in 3 places: `SidebarModel` confirms the disk's own answer for the tree's kept root with it, never to match two nodes, `mountedSpelling` and `Volume.isMounted(at:)` above.
   The 8 others (New Folder with Selection's folder, the write-end selection ×2, the panes that show where a file was pasted, New Folder's name field, the sidecars' panes, the drag's sidecars ×2) were made exact in step 6: both sides are the listing's spelling, and the folder on screen takes the listing's spelling when it is read.
 
 Made exact in step 6, each where its sides were found to come from one place, or by respelling at entry:

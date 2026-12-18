@@ -743,7 +743,7 @@ final class PictureSlot {
                 self?.rawFiles.savedEdits == true
             else { return }
             let found = await PictureWork.run(qos: .utility) {
-                SavedEditsLookup.edits(ofPicture: path.string).map { ($0.source, $0.modified) }  // path-border
+                SavedEditsLookup.edits(ofPicture: path).map { ($0.source, $0.modified) }
             }
             guard !Task.isCancelled, let self, self.shows == number, self.rawFiles.savedEdits, let shown = self.path,
                 shown == path, found?.0 != applied?.0 || found?.1 != applied?.1
@@ -806,7 +806,7 @@ final class PictureSlot {
         sidecarsCheck = Task { [weak self] in
             if rest > .zero, await !timers.sleep(for: rest) { return }
             guard !Task.isCancelled, self?.shows == number else { return }
-            let xmp = await PictureWork.run(qos: .utility) { XMPLookup.summary(ofPicture: path.string) }  // path-border
+            let xmp = await PictureWork.run(qos: .utility) { XMPLookup.summary(ofPicture: path) }
             guard !Task.isCancelled, let self, self.shows == number, let shown = self.path, shown == path,
                 xmp?.rating != made.rating || xmp?.orientation != made.turn
             else { return }

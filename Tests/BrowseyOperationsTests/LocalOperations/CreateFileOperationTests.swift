@@ -100,7 +100,9 @@ import Testing
 
     @Test func aFileThatCantBeWrittenFailsAndIsNeverGivenItsName() async throws {
         let fileSystem = TestLocalFileSystem.stub()
-        fileSystem.writeNewFileImpl = { path, _ in throw NativeError.errno(ENOSPC, syscall: "write", path: path) }
+        fileSystem.writeNewFileImpl = { path, _ in
+            throw NativeError.errno(ENOSPC, syscall: "write", path: path)
+        }
         let coordinator = WriteCoordinator.local(fileSystem)
         let window = TestWindow()
         _ = try await coordinator.createFile(
@@ -115,7 +117,9 @@ import Testing
 
     @Test func aFileThatCantBeGivenItsNameIsRemoved() async throws {
         let fileSystem = TestLocalFileSystem.stub()
-        fileSystem.renameExclusiveImpl = { from, _ in throw NativeError.errno(EEXIST, syscall: "rename", path: from) }
+        fileSystem.renameExclusiveImpl = { from, _ in
+            throw NativeError.errno(EEXIST, syscall: "rename", path: from)
+        }
         let coordinator = WriteCoordinator.local(fileSystem)
         let window = TestWindow()
         _ = try await coordinator.createFile(

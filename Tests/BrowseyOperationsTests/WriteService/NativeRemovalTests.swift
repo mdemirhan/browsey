@@ -55,7 +55,7 @@ struct NativeRemovalTests {
             }
 
             #expect(throws: StopError()) {
-                try NativeRemoval.rm(folder, recursive: true, force: true, stop: stop, calls: calls)
+                try NativeRemoval.rm(DiskPath(folder), recursive: true, force: true, stop: stop, calls: calls)
             }
 
             let left = Disk.list(folder)
@@ -166,7 +166,7 @@ struct NativeRemovalTests {
                 return descriptor
             }
 
-            try NativeRemoval.rm(tree, recursive: true, force: false, calls: calls)
+            try NativeRemoval.rm(DiskPath(tree), recursive: true, force: false, calls: calls)
 
             #expect(!Disk.exists(tree))
             #expect(mostOpenBeforeTheNext == 1)
@@ -194,10 +194,10 @@ struct NativeRemovalTests {
             }
 
             let error = #expect(throws: NativeError.self) {
-                try NativeRemoval.rm(folder, recursive: true, force: false, calls: calls)
+                try NativeRemoval.rm(DiskPath(folder), recursive: true, force: false, calls: calls)
             }
 
-            #expect(error?.path == folder + "/swapped")
+            #expect(error?.path == DiskPath(folder + "/swapped"))
             #expect(Disk.list(outside) == ["inner", "kept.txt"])
             #expect(Disk.read(outside + "/inner/kept.txt") == "keep")
             #expect(Disk.read(root.path + "/moved-away/a.txt") == "a")
@@ -222,11 +222,11 @@ struct NativeRemovalTests {
             }
 
             let error = #expect(throws: NativeError.self) {
-                try NativeRemoval.rm(folder, recursive: true, force: false, calls: calls)
+                try NativeRemoval.rm(DiskPath(folder), recursive: true, force: false, calls: calls)
             }
 
             #expect(error?.message.contains("was moved while it was being deleted") == true)
-            #expect(error?.path == folder + "/inner")
+            #expect(error?.path == DiskPath(folder + "/inner"))
             #expect(Disk.list(elsewhere) == ["inner", "kept.txt"])
         }
     }
@@ -301,7 +301,7 @@ struct NativeRemovalTests {
                 try NativeWriteFileSystem().rm(DiskPath(around), recursive: true, force: true)
             }
             #expect(refused?.message.contains("is another disk") == true)
-            #expect(refused?.path == volume.path)
+            #expect(refused?.path == DiskPath(volume.path))
             #expect(files.fileExists(atPath: volume.path + "/SENTINEL.txt"))
             #expect(files.fileExists(atPath: volume.path + "/dir/inner.txt"))
         }

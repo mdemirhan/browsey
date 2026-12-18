@@ -7,7 +7,7 @@ public enum IconEntryKind: Sendable, Equatable {
 
 /// What the icon cache key depends on in a listing entry.
 public struct IconEntry: Sendable, Equatable {
-    public var path: String
+    public var path: DiskPath
     public var name: String
     public var `extension`: String
     public var kind: IconEntryKind
@@ -23,7 +23,7 @@ public struct IconEntry: Sendable, Equatable {
     public var isSymlink: Bool
 
     public init(
-        path: String, name: String = "", extension: String = "", kind: IconEntryKind = .file,
+        path: DiskPath, name: String = "", extension: String = "", kind: IconEntryKind = .file,
         isExecutable: Bool? = nil, hasCustomIcon: Bool = false, tagColor: FinderTagColor? = nil,
         isEmptyFolder: Bool = false, isSymlink: Bool = false
     ) {
@@ -56,7 +56,7 @@ public enum GenericIconKind: String, Sendable, CaseIterable {
 /// An icon to be fetched: where it is cached, and the item (or kind) it is drawn from.
 public struct IconRequest: Sendable, Equatable {
     public var cacheKey: String
-    public var path: String
+    public var path: DiskPath
     public var generic: GenericIconKind?
     /// Drawn as the plain folder of this tag color, which all such folders share.
     public var tint: FinderTagColor?
@@ -70,7 +70,7 @@ public struct IconRequest: Sendable, Equatable {
     public var isSymlink: Bool
 
     public init(
-        cacheKey: String, path: String, generic: GenericIconKind? = nil, tint: FinderTagColor? = nil,
+        cacheKey: String, path: DiskPath, generic: GenericIconKind? = nil, tint: FinderTagColor? = nil,
         isEmptyFolder: Bool = false, isFolder: Bool = false, isAlias: Bool = false, isSymlink: Bool = false
     ) {
         self.isAlias = isAlias
@@ -106,8 +106,8 @@ public struct IconRequest: Sendable, Equatable {
     }
 
     /// An application's own icon, for the app pop-ups and lists in Settings.
-    public static func app(path: String) -> IconRequest {
-        IconRequest(cacheKey: "app:\(path)", path: path)
+    public static func app(path: DiskPath) -> IconRequest {
+        IconRequest(cacheKey: "app:\(path.string)", path: path)
     }
 
     /// The plain folder of a tag color, which all folders of that color share. The path is not used.
@@ -126,8 +126,8 @@ public struct IconRequest: Sendable, Equatable {
 public enum IconCacheKey {
     /// The folders macOS draws with their own icon, by path: the startup disk's and the home folder's. A folder of one
     /// of these names anywhere else is an ordinary folder, drawn with its tag color.
-    static func specialFolderPaths(homePath: String) -> Set<DiskPath> {
-        let home = homePath.hasSuffix("/") ? String(homePath.dropLast()) : homePath
+    static func specialFolderPaths(homePath: DiskPath) -> Set<DiskPath> {
+        let home = homePath.string.utf8.last == UInt8(ascii: "/") ? String(homePath.string.dropLast()) : homePath.string
         let system = ["/Applications", "/Developer", "/Library", "/System", "/Users"]
         let own = [
             "Applications", "Desktop", "Documents", "Downloads", "Library", "Movies", "Music", "Pictures", "Public",
@@ -135,27 +135,29 @@ public enum IconCacheKey {
         return Set((system + own.map { home + "/" + $0 }).map(DiskPath.init))
     }
 
-    private static let specialFolders = specialFolderPaths(homePath: DiskPath.home.string)
+    private static let specialFolders = specialFolderPaths(homePath: .home)
 
     /// A special folder or a disk's top folder, which is drawn as the disk: a drive, a disk image, a network share.
     static func isDrawnBySystem(_ entry: IconEntry) -> Bool {
         isDrawnBySystem(path: entry.path)
     }
 
-    static func isDrawnBySystem(path: String) -> Bool {
-        let trimmed = path.count > 1 && path.hasSuffix("/") ? String(path.dropLast()) : path
-        return VolumePaths.isVolumeRootPath(path) || specialFolders.contains(DiskPath(trimmed))
+    static func isDrawnBySystem(path: DiskPath) -> Bool {
+        let text = path.string
+        let trimmed =
+            text.utf8.count > 1 && text.utf8.last == UInt8(ascii: "/") ? DiskPath(String(text.dropLast())) : path
+        return VolumePaths.isVolumeRootPath(path) || specialFolders.contains(trimmed)
     }
 
     public static func key(for entry: IconEntry) -> String {
         switch entry.kind {
         // An alias is drawn as Finder draws it, by what its original is (`IconSamples.aliasLink`).
         case .bundle, .other, .symlinkFile, .symlinkDirectory, .alias, .aliasDirectory:
-            return "path:\(entry.path)"
+            return "path:\(entry.path.string)"
         case .directory:
             let isEmpty = entry.isEmptyFolder
             if entry.hasCustomIcon || isDrawnBySystem(entry) {
-                return isEmpty ? "path:\(entry.path):empty" : "path:\(entry.path)"
+                return isEmpty ? "path:\(entry.path.string):empty" : "path:\(entry.path.string)"
             }
             return entry.tagColor.map { tintedFolderKey($0, isEmpty: isEmpty) }
                 ?? (isEmpty ? GenericIconKind.emptyFolder : .folder).cacheKey
@@ -171,7 +173,7 @@ public enum IconCacheKey {
         if let executable = entry.isExecutable {
             return executable ? GenericIconKind.executable.cacheKey : GenericIconKind.file.cacheKey
         }
-        return "path:\(entry.path)"
+        return "path:\(entry.path.string)"
     }
 
     /// The key the folders of a tag color share, those holding nothing apart from the others.
@@ -181,7 +183,8 @@ public enum IconCacheKey {
 
     /// The extension of a key the files of one extension share; nil for other keys.
     public static func fileExtension(ofKey key: String) -> String? {
-        key.hasPrefix("ext:") ? String(key.dropFirst(4)) : nil
+        // By bytes: an extension that starts with a combining mark would join the ":" by `Character`.
+        key.utf8.starts(with: "ext:".utf8) ? String(decoding: key.utf8.dropFirst(4), as: UTF8.self) : nil
     }
 
     /// The sample kind to draw a shared key from; nil for keys that go with one path.

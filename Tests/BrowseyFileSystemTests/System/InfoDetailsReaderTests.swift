@@ -19,7 +19,7 @@ struct InfoDetailsReaderTests {
         try withTemporaryDirectory { folder in
             let path = folder.appending("notes.swift").path
             write("let a = 1\r\nlet b = 2\r\nprint(a + b)", to: path)
-            let details = try #require(InfoDetailsReader.read(path))
+            let details = try #require(InfoDetailsReader.read(DiskPath(path)))
             #expect(details.text == InfoDetails.Text(lines: 3, encoding: "UTF-8", lineEnding: "CRLF"))
             #expect(details.owner?.isYou == true)
             #expect(details.sizeOnDisk.map { $0 > 0 } == true)
@@ -42,10 +42,10 @@ struct InfoDetailsReaderTests {
                     .write(to: app.appendingPathComponent("Contents/Info.plist"))
             }
             try write("1.0")
-            #expect(InfoDetailsReader.app(app.path).version == "1.0")
+            #expect(InfoDetailsReader.app(DiskPath(app.path)).version == "1.0")
             try write("2.0")
-            #expect(InfoDetailsReader.app(app.path).version == "2.0")
-            #expect(InfoDetailsReader.app(app.path).identifier == "demo.tool")
+            #expect(InfoDetailsReader.app(DiskPath(app.path)).version == "2.0")
+            #expect(InfoDetailsReader.app(DiskPath(app.path)).identifier == "demo.tool")
         }
     }
 
@@ -59,9 +59,9 @@ struct InfoDetailsReaderTests {
             func facts() -> InfoDetails.Text? {
                 var info = stat()
                 #expect(lstat(path, &info) == 0)
-                return TextFacts.of(path, info) {
+                return TextFacts.of(DiskPath(path), info) {
                     counted += 1
-                    return InfoDetailsReader.textRead(path)
+                    return InfoDetailsReader.textRead(DiskPath(path))
                 }
             }
             #expect(facts()?.lines == 2)
@@ -80,13 +80,15 @@ struct InfoDetailsReaderTests {
             write("one\ntwo\n", to: path)
             let cancel = ReadCancel()
             cancel.cancel()
-            #expect(InfoDetailsReader.text(path, cancel: cancel) == nil)
-            #expect(InfoDetailsReader.read(path, cancel: cancel) == nil)
+            #expect(InfoDetailsReader.text(DiskPath(path), cancel: cancel) == nil)
+            #expect(InfoDetailsReader.read(DiskPath(path), cancel: cancel) == nil)
             var info = stat()
             #expect(lstat(path, &info) == 0)
-            let unwanted = TextFacts.of(path, info, cancel: cancel) { InfoDetailsReader.textRead(path, cancel: cancel) }
+            let unwanted = TextFacts.of(DiskPath(path), info, cancel: cancel) {
+                InfoDetailsReader.textRead(DiskPath(path), cancel: cancel)
+            }
             #expect(unwanted == nil)
-            #expect(InfoDetailsReader.read(path)?.text?.lines == 2)
+            #expect(InfoDetailsReader.read(DiskPath(path))?.text?.lines == 2)
         }
     }
 
@@ -97,9 +99,9 @@ struct InfoDetailsReaderTests {
             let path = folder.appending("locked.txt").path
             write("one\ntwo\n", to: path)
             #expect(chmod(path, 0) == 0)
-            #expect(InfoDetailsReader.read(path)?.text == nil)
+            #expect(InfoDetailsReader.read(DiskPath(path))?.text == nil)
             #expect(chmod(path, 0o644) == 0)
-            #expect(InfoDetailsReader.read(path)?.text?.lines == 2)
+            #expect(InfoDetailsReader.read(DiskPath(path))?.text?.lines == 2)
         }
     }
 
@@ -118,7 +120,7 @@ struct InfoDetailsReaderTests {
             ).write(to: tool.appendingPathComponent("Contents/Info.plist"))
             try FileManager.default.copyItem(
                 atPath: "/bin/ls", toPath: tool.appendingPathComponent("Contents/MacOS/Tool").path)
-            #expect(InfoDetailsReader.app(tool.path).runsOn != nil)
+            #expect(InfoDetailsReader.app(DiskPath(tool.path)).runsOn != nil)
         }
     }
 
@@ -127,12 +129,13 @@ struct InfoDetailsReaderTests {
         try withTemporaryDirectory { folder in
             let path = folder.appending("a.txt").path
             write("one\ntwo\n", to: path)
-            #expect(InfoDetailsReader.read(path)?.text?.lines == 2)
+            #expect(InfoDetailsReader.read(DiskPath(path))?.text?.lines == 2)
             write("one\ntwo", to: path)
-            #expect(InfoDetailsReader.read(path)?.text?.lines == 2)
+            #expect(InfoDetailsReader.read(DiskPath(path))?.text?.lines == 2)
             write("", to: path)
             #expect(
-                InfoDetailsReader.read(path)?.text == InfoDetails.Text(lines: 0, encoding: "UTF-8", lineEnding: "None"))
+                InfoDetailsReader.read(DiskPath(path))?.text
+                    == InfoDetails.Text(lines: 0, encoding: "UTF-8", lineEnding: "None"))
         }
     }
 
@@ -145,12 +148,12 @@ struct InfoDetailsReaderTests {
             _ = froms.withUnsafeBytes { setxattr(path, DownloadMarks.whereFrom, $0.baseAddress, froms.count, 0, 0) }
             let mark = "0083;6a1f2c80;Safari;"
             _ = setxattr(path, DownloadMarks.quarantine, mark, mark.utf8.count, 0, 0)
-            let download = try #require(InfoDetailsReader.read(path)?.download)
+            let download = try #require(InfoDetailsReader.read(DiskPath(path))?.download)
             #expect(download.from == "https://example.net/a.pdf")
             #expect(download.page == "https://example.net/")
             #expect(download.agent == "Safari")
             #expect(download.date == Date(timeIntervalSince1970: 0x6a1f_2c80))
-            #expect(InfoDetailsReader.read(path)?.more.attributes.contains(DownloadMarks.quarantine) == true)
+            #expect(InfoDetailsReader.read(DiskPath(path))?.more.attributes.contains(DownloadMarks.quarantine) == true)
         }
     }
 
@@ -168,7 +171,7 @@ struct InfoDetailsReaderTests {
                     URL(fileURLWithPath: path) as CFURL, UTType.png.identifier as CFString, 1, nil))
             CGImageDestinationAddImage(destination, image, nil)
             #expect(CGImageDestinationFinalize(destination))
-            let read = try #require(InfoDetailsReader.read(path)?.image)
+            let read = try #require(InfoDetailsReader.read(DiskPath(path))?.image)
             #expect(read.width == 3 && read.height == 2)
         }
     }
@@ -179,7 +182,7 @@ struct InfoDetailsReaderTests {
             write("x", to: path)
             let cancel = ReadCancel()
             cancel.cancel()
-            #expect(InfoDetailsReader.read(path, cancel: cancel) == nil)
+            #expect(InfoDetailsReader.read(DiskPath(path), cancel: cancel) == nil)
         }
     }
 
@@ -215,10 +218,10 @@ struct InfoDetailsReaderTests {
     @Test func anAppSaysItsVersionAndSigner() throws {
         let path = "/System/Applications/Calculator.app"
         try #require(FileManager.default.fileExists(atPath: path))
-        let app = try #require(InfoDetailsReader.read(path)?.app)
+        let app = try #require(InfoDetailsReader.read(DiskPath(path))?.app)
         #expect(app.identifier == "com.apple.calculator")
         #expect(app.version != nil && app.runsOn != nil)
-        #expect(InfoDetailsReader.signing(path)?.signedBy == "Apple")
+        #expect(InfoDetailsReader.signing(DiskPath(path))?.signedBy == "Apple")
     }
 
     @Test func codecsAndCamerasAsPeopleKnowThem() {
@@ -242,16 +245,16 @@ struct InfoDetailsReaderTests {
             var media = InfoDetails.Media()
             media.width = 3840
             media.height = 2160
-            InfoDetailsReader.fillFromFlightLog(&media, path: movie)
+            InfoDetailsReader.fillFromFlightLog(&media, path: DiskPath(movie))
             #expect(media.latitude == 46.5197 && media.longitude == 6.6323 && media.placeLog == "DJI_0001.SRT")
             let other = folder.appending("DJI_0002.MP4").path
             write("", to: other)
             write("1\n00:00:00,000 --> 00:00:00,033\nno position yet\n", to: folder.appending("DJI_0002.srt").path)
             var none = InfoDetails.Media()
-            InfoDetailsReader.fillFromFlightLog(&none, path: other)
+            InfoDetailsReader.fillFromFlightLog(&none, path: DiskPath(other))
             #expect(none.latitude == nil && none.placeLog == nil)
             var alone = InfoDetails.Media()
-            InfoDetailsReader.fillFromFlightLog(&alone, path: folder.appending("DJI_0003.MP4").path)
+            InfoDetailsReader.fillFromFlightLog(&alone, path: DiskPath(folder.appending("DJI_0003.MP4").path))
             #expect(alone.latitude == nil)
         }
     }
@@ -273,7 +276,7 @@ struct InfoDetailsReaderTests {
             let executable = macOS.appending("Caf\u{00E9}")
             try FileManager.default.copyItem(
                 at: URL(fileURLWithPath: "/bin/ls"), to: executable.url(isDirectory: false))
-            let info = InfoDetailsReader.app(app.string)
+            let info = InfoDetailsReader.app(app)
             #expect(info.version == "1.2")
             #expect(info.identifier == "demo.cafe")
             #expect(info.runsOn != nil)
@@ -296,19 +299,19 @@ struct InfoDetailsReaderTests {
             statB.st_size = 8
             var countedA = 0
             var countedB = 0
-            let firstA = TextFacts.of(composed, statA) {
+            let firstA = TextFacts.of(DiskPath(composed), statA) {
                 countedA += 1
                 return (InfoDetails.Text(lines: 1, encoding: "UTF-8", lineEnding: "LF"), true)
             }
-            let firstB = TextFacts.of(decomposed, statB) {
+            let firstB = TextFacts.of(DiskPath(decomposed), statB) {
                 countedB += 1
                 return (InfoDetails.Text(lines: 2, encoding: "UTF-8", lineEnding: "LF"), true)
             }
-            let secondA = TextFacts.of(composed, statA) {
+            let secondA = TextFacts.of(DiskPath(composed), statA) {
                 countedA += 1
                 return (InfoDetails.Text(lines: 99, encoding: "UTF-8", lineEnding: "LF"), true)
             }
-            let secondB = TextFacts.of(decomposed, statB) {
+            let secondB = TextFacts.of(DiskPath(decomposed), statB) {
                 countedB += 1
                 return (InfoDetails.Text(lines: 99, encoding: "UTF-8", lineEnding: "LF"), true)
             }

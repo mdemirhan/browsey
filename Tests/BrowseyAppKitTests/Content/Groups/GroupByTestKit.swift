@@ -38,7 +38,7 @@ extension MainWindowController {
     /// (`FileKind`, in the Mac's language), A to Z.
     func kindGroupTitles(_ names: [String], folder: Bool = false) -> [String] {
         let root = (searchRootPath ?? shownFolderPath)?.string ?? ""
-        let kinds = Set(names.map { FileKind.kind(forPath: root + "/" + $0) ?? "" })
+        let kinds = Set(names.map { FileKind.kind(forPath: DiskPath(root + "/" + $0)) ?? "" })
         let sorted = kinds.sorted { NameOrder.current.compareWords($0, $1) < 0 }
         return (folder ? ["Folder"] : []) + sorted
     }

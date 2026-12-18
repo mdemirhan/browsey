@@ -6,7 +6,7 @@ import BrowseyFoundation
 extension SidebarViewController {
     // MARK: What a tab keeps
 
-    var treeRootPath: DiskPath { model.rootPath }
+    var treeRootPath: DiskPath? { model.rootPath }
 
     /// The favorite the tab was opened on, if its favorite row is the selection.
     var favoritePath: DiskPath? { model.selected?.favoritePath }
@@ -21,7 +21,8 @@ extension SidebarViewController {
 
     /// A tab opens with the sidebar it was saved with: the tree's top, the row selected and the sections open.
     func restore(
-        rootPath: DiskPath, folder: DiskPath, favoritePath: DiskPath?, favoritesExpanded: Bool, locationsExpanded: Bool,
+        rootPath: DiskPath?, folder: DiskPath?, favoritePath: DiskPath?, favoritesExpanded: Bool,
+        locationsExpanded: Bool,
         includeHidden: Bool
     ) {
         model.homePath = DiskPath.home
@@ -29,7 +30,7 @@ extension SidebarViewController {
         model.currentPath = folder
         let selected: TreeItemID? =
             favoritePath.map { TreeItemID.favorite($0) }
-            ?? (folder.string.isEmpty ? nil : TreeItemID.filesystem(folder))
+            ?? folder.map { TreeItemID.filesystem($0) }
         model.restore(
             rootPath: rootPath, selected: selected,
             subview: favoritePath != nil && model.placement == .separate ? .favorites : .tree,
@@ -64,7 +65,7 @@ extension SidebarViewController {
 
     /// Another pane of the tab became the active one (`SidebarModel.activePaneChanged`), with where the tree started
     /// while it was last active. Hidden Files is the tab's, so the tree's hidden folders stay as they are.
-    func activePaneChanged(to path: DiskPath, root: DiskPath? = nil) {
+    func activePaneChanged(to path: DiskPath?, root: DiskPath? = nil) {
         // What clicks in the tree left waiting tidies first (`SidebarModel.activePaneChanged`).
         Task { await model.activePaneChanged(to: path, root: root) }
     }

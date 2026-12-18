@@ -192,7 +192,7 @@ extension ExplorerWindowlessTests {
 
             // The first result selected, the list scrolled to its foot: the selected one is far out of view.
             let first = try #require(content.entries.first)
-            content.applySelection(.single(DiskPath(first.path.string)))
+            content.applySelection(.single(first.path))
             content.pane?.scrollPosition = (top: 100_000, left: 0)
             harness.layout(tab)
             let scrolled = try #require(content.pane?.scrollPosition.top)
@@ -203,7 +203,7 @@ extension ExplorerWindowlessTests {
             tab.perform(.showLastSearchResults)
             harness.layout(tab)
             #expect(content.entries.count == 200)
-            #expect(content.selection.paths == [DiskPath(first.path.string)])
+            #expect(content.selection.paths == [first.path])
             #expect(content.pane?.scrollPosition.top == scrolled)
             // A layout afterwards leaves it there too.
             harness.layout(tab)

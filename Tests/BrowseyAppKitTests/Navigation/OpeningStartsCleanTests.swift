@@ -92,7 +92,7 @@ extension ExplorerWindowlessTests {
             tab.go(to: DiskPath(listed(harness, "")))
             #expect(await waitUntil { tab.shownFolderPath == DiskPath(listed(harness, "")) })
             let gamma = try #require(tab.content.entries.first { $0.name == "Gamma" })
-            tab.content.select(paths: [DiskPath(gamma.path.string)])
+            tab.content.select(paths: [gamma.path])
             tab.content.focusList()
             tab.perform(.openSelection)
             #expect(await waitUntil { tab.shownFolderPath == DiskPath(listed(harness, "Gamma")) })

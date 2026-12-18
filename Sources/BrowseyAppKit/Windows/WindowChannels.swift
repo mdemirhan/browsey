@@ -323,10 +323,10 @@ public final class SharedClipboard {
     private nonisolated static func list(_ items: [DraggedInItem], stamp: String) -> CopyPasteClipboard {
         var entries: [DiskPath: ClipboardSourceEntry] = [:]
         for item in items {
-            entries[DiskPath(item.path)] = ClipboardSourceEntry(
+            entries[item.path] = ClipboardSourceEntry(
                 kind: item.kind.rules, isSymlink: item.kind == .symlinkFile || item.kind == .symlinkDirectory)
         }
-        return ClipboardRules.takeIn(items.map { DiskPath($0.path) }, entries: entries, stamp: stamp)  // path-border
+        return ClipboardRules.takeIn(items.map(\.path), entries: entries, stamp: stamp)
     }
 
     /// The list read for a look at `changeCount` takes the place of Browsey's, unless something was copied since (the
@@ -357,10 +357,10 @@ public final class SharedFolderViews {
     /// Posted after every change, for what isn't a window (Settings' list).
     public static let didChange = Notification.Name("BrowseyFolderViewsChanged")
     /// Where a folder that took a view along really is, its links resolved (`followMoves`); a test gives its own.
-    private let realPath: (String) -> String
+    private let realPath: (DiskPath) -> DiskPath
 
     /// With no store, as in tests, the views are kept for the run only.
-    public init(store: AppStateStore? = nil, realPath: @escaping (String) -> String = FolderIdentity.realPath) {
+    public init(store: AppStateStore? = nil, realPath: @escaping (DiskPath) -> DiskPath = FolderIdentity.realPath) {
         self.store = store
         self.realPath = realPath
         views = store?.folderViews() ?? FolderViews()
@@ -394,7 +394,7 @@ public final class SharedFolderViews {
         update(from: nil) { views in
             views.moved(
                 moves.map { (from: $0.from, to: $0.to) },
-                destination: { DiskPath(realPath($0.string)) })  // path-border
+                destination: realPath)
         }
     }
 }

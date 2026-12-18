@@ -10,9 +10,9 @@ public final class IconSamples: @unchecked Sendable {
     /// path each time a part is added.
     private let folder: DiskPath
     private let lock = NSLock()
-    private var made: [GenericIconKind: String]?
-    private var madeTints: [String: String] = [:]
-    private var madeAliasLinks: [String: String] = [:]
+    private var made: [GenericIconKind: DiskPath]?
+    private var madeTints: [String: DiskPath] = [:]
+    private var madeAliasLinks: [String: DiskPath] = [:]
 
     public init(root: URL = IconSamples.defaultRoot) {
         self.root = root
@@ -24,7 +24,7 @@ public final class IconSamples: @unchecked Sendable {
     }
 
     /// The sample item of a kind, made on first use. A failure is not remembered: the next call tries again.
-    public func path(for kind: GenericIconKind) throws -> String {
+    public func path(for kind: GenericIconKind) throws -> DiskPath {
         lock.lock()
         defer { lock.unlock() }
         if let made, let path = made[kind] {
@@ -32,16 +32,16 @@ public final class IconSamples: @unchecked Sendable {
         }
         let paths = try create()
         made = paths
-        return paths[kind] ?? folder.string
+        return paths[kind] ?? folder
     }
 
     /// A folder of ours with only this tag, which Finder and Quick Look draw as a plain folder of its color.
-    public func path(forTint color: FinderTagColor, isEmpty: Bool = false) throws -> String {
+    public func path(forTint color: FinderTagColor, isEmpty: Bool = false) throws -> DiskPath {
         lock.lock()
         defer { lock.unlock() }
         let name = "tag-\(color.rawValue)\(isEmpty ? "-empty" : "")"
         if let path = madeTints[name] { return path }
-        let sample = folder.appending(name).string
+        let sample = folder.appending(name)
         try makeFolder(sample, isEmpty: isEmpty)
         try FinderTags.write([FinderTag(name: String(describing: color), color: color)], to: sample)
         madeTints[name] = sample
@@ -53,20 +53,21 @@ public final class IconSamples: @unchecked Sendable {
     /// (a folder, or an empty file with the same extension), so the alias shows no preview of the original and no color
     /// of its tags, as in Finder; an app, a package, a disk or a folder macOS draws with its own picture is led to
     /// itself, whose picture the alias shows.
-    public func aliasLink(to original: String, isFolder: Bool) throws -> String {
+    public func aliasLink(to original: DiskPath, isFolder: Bool) throws -> DiskPath {
         let name: String
-        let target: String
+        let target: DiskPath
         if isFolder && !IconCacheKey.isDrawnBySystem(path: original) {
             name = "alias-folder"
             target = try path(for: .folder)
         } else if isFolder || IconCacheKey.isDrawnBySystem(path: original) || Self.isFolderOnDisk(original) {
             // A folder not opened in place (`isFolder` false) is a package, whatever its name.
-            name = "alias-item-\(Self.stableHash(original))"
+            name = "alias-item-\(Self.stableHash(original.string))"
             target = original
         } else {
-            let fileExtension = NodePath.extname(NodePath.basename(original)).dropFirst().lowercased()
+            let fileExtension = NodePath.extname(original.name).dropFirst().lowercased()
             if fileExtension.isEmpty {
-                let mode = (try? FileManager.default.attributesOfItem(atPath: original))?[.posixPermissions] as? Int
+                let mode =
+                    (try? FileManager.default.attributesOfItem(atPath: original.string))?[.posixPermissions] as? Int
                 let executable = (mode ?? 0) & 0o111 != 0
                 name = executable ? "alias-executable" : "alias-file"
                 target = try path(for: executable ? .executable : .file)
@@ -78,9 +79,9 @@ public final class IconSamples: @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
         if let made = madeAliasLinks[name] { return made }
-        let link = folder.appending(name).string
-        try? FileManager.default.removeItem(atPath: link)
-        try FileManager.default.createSymbolicLink(atPath: link, withDestinationPath: target)
+        let link = folder.appending(name)
+        try? FileManager.default.removeItem(atPath: link.string)
+        try FileManager.default.createSymbolicLink(atPath: link.string, withDestinationPath: target.string)
         madeAliasLinks[name] = link
         return link
     }
@@ -92,24 +93,24 @@ public final class IconSamples: @unchecked Sendable {
         let paths = [made?[.folder], made?[.emptyFolder]].compactMap { $0 }
         lock.unlock()
         for path in paths {
-            try? FileManager.default.setAttributes([.modificationDate: Date()], ofItemAtPath: path)
+            try? FileManager.default.setAttributes([.modificationDate: Date()], ofItemAtPath: path.string)
         }
     }
 
     /// An empty file of ours named with `fileExtension`, drawn with the icon of the files of that extension.
-    private func sampleFile(withExtension fileExtension: String) throws -> String {
-        let sample = folder.appending("sample.\(fileExtension)").string
-        if !FileManager.default.fileExists(atPath: sample) {
+    private func sampleFile(withExtension fileExtension: String) throws -> DiskPath {
+        let sample = folder.appending("sample.\(fileExtension)")
+        if !FileManager.default.fileExists(atPath: sample.string) {
             try FileManager.default.createDirectory(atPath: folder.string, withIntermediateDirectories: true)
-            try Data().write(to: DiskPath(sample).url(isDirectory: false))
+            try Data().write(to: sample.url(isDirectory: false))
         }
         return sample
     }
 
     /// Whether a folder is at `path`, a link followed.
-    private static func isFolderOnDisk(_ path: String) -> Bool {
+    private static func isFolderOnDisk(_ path: DiskPath) -> Bool {
         var isDirectory: ObjCBool = false
-        return FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory) && isDirectory.boolValue
+        return FileManager.default.fileExists(atPath: path.string, isDirectory: &isDirectory) && isDirectory.boolValue
     }
 
     /// A name for a path that stays the same from launch to launch, unlike `hashValue`: FNV-1a over its bytes.
@@ -122,23 +123,23 @@ public final class IconSamples: @unchecked Sendable {
         return String(hash, radix: 16)
     }
 
-    private func create() throws -> [GenericIconKind: String] {
-        let full = folder.appending("folder").string
-        let emptyFolder = folder.appending("empty-folder").string
-        let document = folder.appending("document").string
-        let executable = folder.appending("executable").string
+    private func create() throws -> [GenericIconKind: DiskPath] {
+        let full = folder.appending("folder")
+        let emptyFolder = folder.appending("empty-folder")
+        let document = folder.appending("document")
+        let executable = folder.appending("executable")
         let files = FileManager.default
         try makeFolder(full, isEmpty: false)
         try makeFolder(emptyFolder, isEmpty: true)
         for (path, mode) in [(document, 0o644), (executable, 0o755)] {
-            try Data().write(to: DiskPath(path).url(isDirectory: false))
-            try files.setAttributes([.posixPermissions: mode], ofItemAtPath: path)
+            try Data().write(to: path.url(isDirectory: false))
+            try files.setAttributes([.posixPermissions: mode], ofItemAtPath: path.string)
         }
         return [.folder: full, .emptyFolder: emptyFolder, .file: document, .executable: executable]
     }
 
-    private func makeFolder(_ path: String, isEmpty: Bool) throws {
-        try FileManager.default.createDirectory(atPath: path, withIntermediateDirectories: true)
-        if !isEmpty { try Data().write(to: DiskPath(path).appending("item").url(isDirectory: false)) }
+    private func makeFolder(_ path: DiskPath, isEmpty: Bool) throws {
+        try FileManager.default.createDirectory(atPath: path.string, withIntermediateDirectories: true)
+        if !isEmpty { try Data().write(to: path.appending("item").url(isDirectory: false)) }
     }
 }

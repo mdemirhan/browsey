@@ -19,7 +19,7 @@ struct PasteRuleAgainstDeletingTests {
     }
 
     private func hasRule(_ path: String) -> Bool {
-        (try? NativeFS.getAcl(path))?.contains("deny") == true
+        (try? NativeFS.getAcl(DiskPath(path)))?.contains("deny") == true
     }
 
     /// The hidden names a paste left in `folder`.

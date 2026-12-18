@@ -20,7 +20,7 @@ import Testing
             let panelURL = URL(fileURLWithPath: root.path + "/Cafe\u{301}.app")
             try #require(systemBytes(of: panelURL) != utf8Bytes(app))
             let choice = await SystemPickers.pickApplication(window: nil) { _, _ in [panelURL] }
-            #expect(choice.appPath.map(utf8Bytes) == utf8Bytes(app))
+            #expect(choice.appPath.map { utf8Bytes($0.string) } == utf8Bytes(app))
             #expect(choice.appName.map(utf8Bytes) == utf8Bytes("Caf\u{E9}"))
         }
     }
@@ -29,12 +29,13 @@ import Testing
         try await withTemporaryDirectory(prefix: "spelling-pick-folder") { root in
             let place = try ComposedPlace(root)
             let panelURL = URL(fileURLWithPath: place.folderSpelledOtherwise, isDirectory: true)
-            let choice = await SystemPickers.pickDirectory(defaultPath: place.folder, window: nil) { panel, _ in
+            let choice = await SystemPickers.pickDirectory(defaultPath: DiskPath(place.folder), window: nil) {
+                panel, _ in
                 // The panel starts in the folder by its path's own bytes.
                 #expect(panel.directoryURL.map { utf8Bytes($0.path) } == utf8Bytes(place.folder))
                 return [panelURL]
             }
-            #expect(choice.path.map(utf8Bytes) == utf8Bytes(place.folder))
+            #expect(choice.path.map { utf8Bytes($0.string) } == utf8Bytes(place.folder))
             // A link chosen as a folder is the place it leads to.
             let link = place.root + "/link"
             try #require(symlink(place.folderSpelledOtherwise, link) == 0)
@@ -108,7 +109,7 @@ import Testing
                 return $0
             })
         let answer = DragPasteboard.draggedIn(
-            DragPasteboardContents(changeCount: 1, paths: paths),
+            DragPasteboardContents(changeCount: 1, paths: paths.map(DiskPath.init)),
             lstat: { _ in DragPasteboard.Stat(isDirectory: false, isSymbolicLink: false) }, respelling: counting)
         #expect(answer.items.count == 10_000)
         #expect(folders.count == 1)
@@ -146,17 +147,17 @@ import Testing
             #expect([savedKey: 1][OpenWithCatalog.appKey(DiskPath(app).fileURL())] == 1)
 
             // The catalog finds the app by either spelling of its path.
-            let found = OpenWithCatalog().lookup(paths: [], appPaths: [app, saved]).appInfo
-            #expect(found.first??.path.utf8.elementsEqual(app.utf8) == true)
-            #expect(found.map { $0?.path } == [app, app])
+            let found = OpenWithCatalog().lookup(paths: [], appPaths: ([app, saved]).map(DiskPath.init)).appInfo
+            #expect(found.first??.path.string.utf8.elementsEqual(app.utf8) == true)
+            #expect(found.map { $0?.path } == [DiskPath(app), DiskPath(app)])
             #expect(found.first??.name == "Caf\u{E9}")
 
             // A pinned app saved under the other spelling is still the app macOS offers: listed once, as pinned.
-            let offered = ApplicationInfo(path: app, name: "Caf\u{E9}", bundleId: nil, version: nil)
+            let offered = ApplicationInfo(path: DiskPath(app), name: "Caf\u{E9}", bundleId: nil, version: nil)
             let lookup = OpenWithLookup(
                 defaultApp: nil, apps: [offered],
                 kinds: [OpenWithKind(contentType: "public.text", name: "text", isFolder: false)],
-                pinnedApps: [ApplicationInfo(path: saved, name: "Caf\u{E9}", bundleId: nil, version: nil)])
+                pinnedApps: [ApplicationInfo(path: DiskPath(saved), name: "Caf\u{E9}", bundleId: nil, version: nil)])
             let sections = OpenWithMenu.sections(
                 lookup: lookup,
                 pinned: [OpenWithApplication(id: "cafe", appPath: DiskPath(saved), appName: "Caf\u{E9}")])

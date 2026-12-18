@@ -15,7 +15,7 @@ private final class FreshSource: IconSource, @unchecked Sendable {
 
     var asked: Int { lock.withLock { count } }
 
-    func icon(atPath path: String) -> NSImage? {
+    func icon(atPath path: DiskPath) -> NSImage? {
         lock.withLock { count += 1 }
         return NSImage(size: NSSize(width: 2, height: 2))
     }
@@ -127,11 +127,11 @@ private final class DropCounter {
             let empty = try samples.path(for: .emptyFolder)
             let old = Date(timeIntervalSinceNow: -86_400)
             for path in [folder, empty] {
-                try FileManager.default.setAttributes([.modificationDate: old], ofItemAtPath: path)
+                try FileManager.default.setAttributes([.modificationDate: old], ofItemAtPath: path.string)
             }
             samples.markFoldersChanged()
             for path in [folder, empty] {
-                let date = try FileManager.default.attributesOfItem(atPath: path)[.modificationDate] as? Date
+                let date = try FileManager.default.attributesOfItem(atPath: path.string)[.modificationDate] as? Date
                 #expect(date.map { $0.timeIntervalSince(old) > 3600 } == true)
             }
         }

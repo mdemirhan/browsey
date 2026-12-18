@@ -93,7 +93,7 @@ public struct RecoveryOptions: Sendable {
     /// changes nothing.
     public var runWriteAlone: RunWriteAlone?
     /// What tells the disk holding a path from every other (`NativeFS.diskId`).
-    public var diskId: @Sendable (String) -> String?
+    public var diskId: @Sendable (DiskPath) -> String?
     /// The lookups of folders that haven't come back, from this try and those before it.
     public var lookups: DiskLookups
     /// At start: an unfinished copy whose original is in place is left (`.copyLeftForLater`), not removed. Removing
@@ -110,7 +110,7 @@ public struct RecoveryOptions: Sendable {
 
     public init(
         answerWithinMs: Int? = nil, runWriteAlone: RunWriteAlone? = nil,
-        diskId: @escaping @Sendable (String) -> String? = { NativeFS.diskId(of: $0) },
+        diskId: @escaping @Sendable (DiskPath) -> String? = { NativeFS.diskId(of: $0) },
         lookups: DiskLookups = DiskLookups(), leaveCopiesForLater: Bool = false, stop: StopSignal? = nil
     ) {
         self.answerWithinMs = answerWithinMs
@@ -516,8 +516,8 @@ private func folderIsThere(_ fileSystem: some IdentityFileSystem, _ path: DiskPa
 /// for (`disk`): a second disk of the same name is where the first was, or a folder was left where it was mounted.
 /// What isn't found in it may still be on its own disk, which is away. Not so when either disk isn't known (an entry
 /// from before it was kept, a disk without an id).
-func folderIsOnAnotherDisk(_ path: DiskPath, disk: String?, _ diskId: (String) -> String?) -> Bool {
-    guard let disk, let found = diskId(path.parent.string) else { return false }  // path-border
+func folderIsOnAnotherDisk(_ path: DiskPath, disk: String?, _ diskId: (DiskPath) -> String?) -> Bool {
+    guard let disk, let found = diskId(path.parent) else { return false }
     return found != disk
 }
 
@@ -533,7 +533,7 @@ private func diskNotConnected(_ path: DiskPath) -> String {
 /// same name is in its place, or when a disk mounted somewhere of its own is away (what is found there is then on
 /// the disk around it).
 func folderIsGoneForGood(
-    _ lstat: (DiskPath) throws -> WriteServiceStats, _ path: DiskPath, disk: String?, _ diskId: (String) -> String?
+    _ lstat: (DiskPath) throws -> WriteServiceStats, _ path: DiskPath, disk: String?, _ diskId: (DiskPath) -> String?
 ) -> Bool {
     guard let disk else { return false }
     var folder = path.parent
@@ -541,7 +541,7 @@ func folderIsGoneForGood(
         do {
             // The first one looked at is the item's own folder: there, the item is only gone from it.
             guard try lstat(folder).isDirectory, folder != path.parent else { return false }
-            return diskId(folder.string) == disk  // path-border
+            return diskId(folder) == disk
         } catch {
             let above = folder.parent
             guard errorCode(error) == .errno(ENOENT), above != folder else { return false }

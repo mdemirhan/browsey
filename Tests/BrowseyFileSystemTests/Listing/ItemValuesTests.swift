@@ -26,8 +26,8 @@ struct ItemValuesTests {
     @Test func theKindIsTheOneTheColumnShows() {
         let asked = AskedPaths()
         let labels = KindLabeler { path in
-            asked.add(path)
-            return path.hasSuffix(".txt") ? "Plain Text Document" : nil
+            asked.add(path.string)
+            return path.string.hasSuffix(".txt") ? "Plain Text Document" : nil
         }
         let fake = fake()
         fake.statHandler = fake.lstatHandler

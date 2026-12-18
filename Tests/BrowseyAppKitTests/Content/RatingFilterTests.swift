@@ -103,11 +103,11 @@ extension ExplorerWindowlessTests {
         @Test func aRatingForNowIsAskedForAgainOnceAListing() async throws {
             let inCloud = OSAllocatedUnfairLock(initialState: true)
             PreviewsViewController.readFactsForTests = { path in
-                let xmp = (path as NSString).deletingPathExtension + ".xmp"
+                let xmp = (path.string as NSString).deletingPathExtension + ".xmp"
                 let sidecars = FileManager.default.fileExists(atPath: xmp) ? [xmp] : []
                 return PreviewFacts.find(
-                    path, sidecars: sidecars,
-                    inCloudOnly: { sidecar in sidecar.hasSuffix("/b.xmp") && inCloud.withLock { $0 } })
+                    path, sidecars: sidecars.map(DiskPath.init),
+                    inCloudOnly: { sidecar in sidecar.string.hasSuffix("/b.xmp") && inCloud.withLock { $0 } })
             }
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
@@ -196,7 +196,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { tab.content.mode == .previewGrid })
             let previews = try #require(tab.content.pane as? PreviewsViewController)
             let b = try #require(tab.content.entries.first { $0.name == "b.jpg" })
-            let key = DiskPath(b.path.string)
+            let key = b.path
             #expect(await waitUntil { previews.itemLook(for: b, key: key)?.rating == .stars(2) })
             try sidecar(URL(fileURLWithPath: folder).appendingPathComponent("b.xmp"), rating: 4)
             tab.services.directoryService.cache.clear()
@@ -209,7 +209,7 @@ extension ExplorerWindowlessTests {
                     return now.flatMap { previews.itemLook(for: $0, key: key)?.rating } == .stars(4)
                 })
             // Shown in the viewer: rewritten again, the viewer's stars follow.
-            tab.content.select(paths: [DiskPath(b.path.string)])
+            tab.content.select(paths: [b.path])
             tab.perform(.viewFile)
             let viewer = try #require(tab.activePane.viewer)
             #expect(await waitUntil { viewer.namedRating == .stars(4) })
@@ -323,7 +323,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { tab.content.mode == .previewGrid })
             let previews = try #require(tab.content.pane as? PreviewsViewController)
             let raw = try #require(tab.content.entries.first { $0.name == "IMG.dng" })
-            let key = DiskPath(raw.path.string)
+            let key = raw.path
             #expect(await waitUntil { previews.itemLook(for: raw, key: key)?.rating == .stars(3) })
             #expect(!previews.previewWaitsForTurn(raw, key: key))
             PreviewFactsCache.shared.removeAll()

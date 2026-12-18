@@ -105,7 +105,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
             argv: launchArguments,
             cwd: LaunchContext.resolveWorkingDirectory(
                 envPWD: ProcessInfo.processInfo.environment["PWD"], cwd: FileManager.default.currentDirectoryPath),
-            homePath: home.string, appPath: Bundle.main.bundlePath  // path-border
+            homePath: home, appPath: Bundle.main.bundlePath
         ).map { DiskPath($0).asOnDisk() }
 
         #if DEBUG
@@ -349,9 +349,10 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
     /// the unified log privately), or to the unified log alone without one.
     private static func stateStore(in userData: URL, logger: AppLogger?) -> AppStateStore {
         let path = AppStatePaths.appState(in: userData).path
-        guard let logger else { return AppStateStore(filePath: path) }
+        // The app's own file, in its own folder.
+        guard let logger else { return AppStateStore(filePath: DiskPath(path)) }
         return AppStateStore(
-            filePath: path,
+            filePath: DiskPath(path),
             onReadError: { error in
                 logger.error(.text("[browsey] failed reading app state \(String(describing: error))"))
             },
@@ -379,7 +380,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         pages.loadPreferences = { [weak channel] in channel?.preferences(for: nil) ?? store.preferences() }
         pages.updatePreferences = { [weak channel] change in channel?.update(from: nil) { $0.apply(change) } }
         let trash = TrashFolders()
-        windows.setResolvedTrashHome(DiskPath(trash.home))  // path-border
+        windows.setResolvedTrashHome(trash.home)
         let folderWatches = FolderWatches(
             .app(cache: directoryService.cache, trash: trash) { [weak windows] windowID, change in
                 windows?.folderChanged(windowID: windowID, change)
@@ -416,8 +417,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
             // On the main queue, which keeps their order: an end never comes before its start.
             onOpening: { path, ended in
                 DispatchQueue.main.async {
-                    // path-border
-                    MainActor.assumeIsolated { ActivityCenter.shared.diskImageOpening(DiskPath(path), ended: ended) }
+                    MainActor.assumeIsolated { ActivityCenter.shared.diskImageOpening(path, ended: ended) }
                 }
             },
             logError: { [weak logger] message in logger?.error(.text(message)) })
@@ -509,8 +509,9 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         // File ▸ New File lists the Templates folder's files, and is built again when they change.
         let templatesPath = AppStatePaths.templates(in: userDataDirectory ?? AppStatePaths.userDataDirectory()).path
+        // The app's own folder.
         MainWindowController.templatesFolderPath = DiskPath(templatesPath)
-        let templates = TemplatesFolderWatch(path: templatesPath)
+        let templates = TemplatesFolderWatch(path: DiskPath(templatesPath))
         templates.onChange = { [weak menu] in menu?.build() }
         templatesWatch = templates
         MainWindowController.templatesFolderOpened = { [weak templates] in templates?.folderMayExist() }

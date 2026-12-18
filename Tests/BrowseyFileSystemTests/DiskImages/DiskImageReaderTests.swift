@@ -11,7 +11,7 @@ enum DiskImageFixtures {
     static var folder: String { Fixtures.root + "/diskimages" }
     static var available: Bool { FileManager.default.fileExists(atPath: folder + "/.fixture-version") }
 
-    static func read(_ name: String) -> InfoDetails.DiskImage? { DiskImageReader.read(folder + "/" + name) }
+    static func read(_ name: String) -> InfoDetails.DiskImage? { DiskImageReader.read(DiskPath(folder + "/" + name)) }
 }
 
 struct DiskImageReaderTests {
@@ -93,10 +93,10 @@ struct DiskImageReaderTests {
     // What isn't a disk image of a kind that is read says nothing; what is damaged says what is certain.
     @Test func whatIsNotReadSaysNothing() throws {
         try withTemporaryDirectory { folder in
-            func write(_ name: String, _ bytes: [UInt8]) -> String {
+            func write(_ name: String, _ bytes: [UInt8]) -> DiskPath {
                 let path = folder.appending(name).path
                 FileManager.default.createFile(atPath: path, contents: Data(bytes))
-                return path
+                return DiskPath(path)
             }
             #expect(DiskImageReader.read(write("empty.dmg", [])) == Image())
             #expect(
@@ -125,7 +125,7 @@ struct DiskImageReaderTests {
             // A folder named as a sparse bundle, with no plist.
             let bundle = folder.appending("x.sparsebundle").path
             try FileManager.default.createDirectory(atPath: bundle, withIntermediateDirectories: true)
-            #expect(DiskImageReader.read(bundle) == Image())
+            #expect(DiskImageReader.read(DiskPath(bundle)) == Image())
         }
     }
 
@@ -139,10 +139,10 @@ struct DiskImageReaderTests {
             }
         }
         try withTemporaryDirectory { folder in
-            func write(_ name: String, _ bytes: [UInt8]) -> String {
+            func write(_ name: String, _ bytes: [UInt8]) -> DiskPath {
                 let path = folder.appending(name).path
                 FileManager.default.createFile(atPath: path, contents: Data(bytes))
-                return path
+                return DiskPath(path)
             }
             // A GPT whose one partition starts within a sector of the largest place a disk can have.
             var gpt = [UInt8](repeating: 0, count: 512 * 4)
@@ -157,7 +157,8 @@ struct DiskImageReaderTests {
                     == Image(format: .readWrite, fileSystems: [], capacity: Int64(gpt.count), encrypted: false))
             // The same from an MBR's extended partition, and a file system looked for at the limit itself.
             #expect(DiskImageVolumes.fileSystem(ImageFile(write("zeros.img", gpt))!, at: Int64.max - 1024) == nil)
-            #expect(DiskImageVolumes.fileSystem(ImageFile(folder.appending("zeros.img").path)!, at: -512) == nil)
+            #expect(
+                DiskImageVolumes.fileSystem(ImageFile(DiskPath(folder.appending("zeros.img").path))!, at: -512) == nil)
 
             // A UDIF table whose chunks are placed from the largest number, and one whose sectors end past it.
             var mish = [UInt8](repeating: 0, count: 204 + 2 * 40)
@@ -190,8 +191,10 @@ struct DiskImageReaderTests {
             header.replaceSubrange(16..<20, with: [0, 0, 0x08, 0])
             let sparse = try #require(SparseImage(ImageFile(write("s.sparseimage", header))!, header: Bytes(header)))
             #expect(sparse.read(Int64.max - 8, 512) == nil)
-            #expect(SparseBundle(path: folder.path, bandSize: 1 << 20, size: 1 << 20).read(Int64.max - 8, 512) == nil)
-            #expect(ImageFile(folder.appending("s.sparseimage").path)?.read(Int64.max - 8, 512) == nil)
+            #expect(
+                SparseBundle(path: DiskPath(folder.path), bandSize: 1 << 20, size: 1 << 20).read(Int64.max - 8, 512)
+                    == nil)
+            #expect(ImageFile(DiskPath(folder.appending("s.sparseimage").path))?.read(Int64.max - 8, 512) == nil)
         }
     }
 
@@ -207,12 +210,14 @@ struct DiskImageReaderTests {
                 .write(to: URL(fileURLWithPath: bundle + "/Info.plist"))
             #expect(mkfifo(bundle + "/token", 0o644) == 0)
             #expect(mkfifo(bundle + "/bands/0", 0o644) == 0)
-            #expect(DiskImageReader.read(bundle) == Image(format: .sparseBundle, capacity: 1 << 20, encrypted: false))
+            #expect(
+                DiskImageReader.read(DiskPath(bundle))
+                    == Image(format: .sparseBundle, capacity: 1 << 20, encrypted: false))
             // One under an image's own name says nothing.
             let pipe = folder.appending("pipe.dmg").path
             #expect(mkfifo(pipe, 0o644) == 0)
-            #expect(DiskImageReader.read(pipe) == nil)
-            #expect(ImageFile(pipe)?.read(0, 8) == nil)
+            #expect(DiskImageReader.read(DiskPath(pipe)) == nil)
+            #expect(ImageFile(DiskPath(pipe))?.read(0, 8) == nil)
         }
     }
 
@@ -227,12 +232,13 @@ struct DiskImageReaderTests {
             FileManager.default.createFile(atPath: image, contents: Data(sparse))
             let link = folder.appending("link.sparseimage").path
             try FileManager.default.createSymbolicLink(atPath: link, withDestinationPath: image)
-            #expect(DiskImageReader.read(link) == Image(format: .sparse, capacity: 1024 * 1024, encrypted: false))
-            #expect(DiskImageReader.read(link) == DiskImageReader.read(image))
+            #expect(
+                DiskImageReader.read(DiskPath(link)) == Image(format: .sparse, capacity: 1024 * 1024, encrypted: false))
+            #expect(DiskImageReader.read(DiskPath(link)) == DiskImageReader.read(DiskPath(image)))
             // One that leads nowhere says nothing.
             let broken = folder.appending("broken.dmg").path
             try FileManager.default.createSymbolicLink(atPath: broken, withDestinationPath: folder.path + "/none")
-            #expect(DiskImageReader.read(broken) == nil)
+            #expect(DiskImageReader.read(DiskPath(broken)) == nil)
         }
     }
 

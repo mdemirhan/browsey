@@ -174,7 +174,7 @@ public enum ContextMenuRules {
         var folders = Set<DiskPath>()
         var first: DiskPath?
         for path in paths {
-            let folder = CommandAvailability.parentDirectoryPath(path.string).map(DiskPath.init) ?? path
+            let folder = Paths.parentDirectoryPath(path) ?? path
             if folders.insert(folder).inserted, first == nil { first = folder }
         }
         return folders.count == 1 ? first : nil

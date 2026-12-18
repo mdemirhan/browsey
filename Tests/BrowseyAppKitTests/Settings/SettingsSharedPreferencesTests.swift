@@ -35,12 +35,12 @@ private final class CountingFileSystem: StateFileSystem, @unchecked Sendable {
     private let disk = DiskFileSystem()
     var writes = 0
 
-    func exists(_ path: String) -> Bool { disk.exists(path) }
-    func createDirectory(_ path: String) throws { try disk.createDirectory(path) }
-    func read(_ path: String) throws -> Data { try disk.read(path) }
-    func rename(_ from: String, _ to: String) throws { try disk.rename(from, to) }
-    func write(_ path: String, _ contents: String) throws {
-        if path.hasSuffix("app-state.json.tmp") { writes += 1 }
+    func exists(_ path: DiskPath) -> Bool { disk.exists(path) }
+    func createDirectory(_ path: DiskPath) throws { try disk.createDirectory(path) }
+    func read(_ path: DiskPath) throws -> Data { try disk.read(path) }
+    func rename(_ from: DiskPath, _ to: DiskPath) throws { try disk.rename(from, to) }
+    func write(_ path: DiskPath, _ contents: String) throws {
+        if path.string.hasSuffix("app-state.json.tmp") { writes += 1 }
         try disk.write(path, contents)
     }
 }
@@ -54,7 +54,7 @@ private final class CountingFileSystem: StateFileSystem, @unchecked Sendable {
         let path = folder.path + "/app-state.json"
         let timer = HandStateTimer()
         let files = CountingFileSystem()
-        let store = AppStateStore(filePath: path, defaultTheme: .light, fileSystem: files, timer: timer)
+        let store = AppStateStore(filePath: DiskPath(path), defaultTheme: .light, fileSystem: files, timer: timer)
         var heard: [PreferencesChange] = []
         let pages = PageWindows(model: AppearanceModel(), preferences: { store.preferences() })
         pages.presentsWindows = false

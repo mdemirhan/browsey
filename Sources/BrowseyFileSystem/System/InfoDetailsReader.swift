@@ -19,14 +19,14 @@ public enum InfoDetailsReader {
     /// longer wanted; what it reads is cheap enough that it checks only between its parts. `sidecars`: a picture's, as
     /// its folder's listing pairs them, where the caller has them (`XMPLookup.summary`).
     public static func read(
-        _ path: String, sidecars: [DirectoryEntry]? = nil, cancel: ReadCancel = ReadCancel()
+        _ path: DiskPath, sidecars: [DirectoryEntry]? = nil, cancel: ReadCancel = ReadCancel()
     ) -> InfoDetails? {
         var details = InfoDetails()
         var info = stat()
-        let stated = lstat(path, &info) == 0
+        let stated = lstat(path.string, &info) == 0
         let isFile = stated && (info.st_mode & S_IFMT) == S_IFREG
         let isDirectory = stated && (info.st_mode & S_IFMT) == S_IFDIR
-        let url = DiskPath(path).url(isDirectory: isDirectory)
+        let url = path.url(isDirectory: isDirectory)
         let dataless = stated && info.st_flags & UInt32(SF_DATALESS) != 0
         if stated {
             details.owner = owner(info)
@@ -63,7 +63,7 @@ public enum InfoDetailsReader {
         // Finder's comment is one of the item's attributes: read only when it has one.
         if details.more.attributes.contains(commentAttribute) { details.comment = comment(path) }
         let type = details.more.contentType.flatMap(UTType.init)
-        let kind = InfoContentKind.of(type, fileExtension: String(NodePath.extname(path).dropFirst()))
+        let kind = InfoContentKind.of(type, fileExtension: String(path.ext.dropFirst()))
         // A file on the disk is read for its own header (a picture's, a PDF's, a movie's), which costs less than asking
         // Spotlight and needs no index; Spotlight is asked for a file kept only in the cloud, which reading would
         // download, and for what only it reads (a Word or Pages document).
@@ -84,7 +84,7 @@ public enum InfoDetailsReader {
         }
         if VolumePaths.isVolumeRootPath(path) { details.volume = volume(path, url: url) }
         // A disk image, a file or a sparse bundle's folder, from its own bytes.
-        if InfoContentKind.of(extension: String(NodePath.extname(path).dropFirst())) == .diskImage, !dataless {
+        if InfoContentKind.of(extension: String(path.ext.dropFirst())) == .diskImage, !dataless {
             details.diskImage = DiskImageReader.read(path)
         }
         if cancel.isCancelled { return nil }
@@ -103,13 +103,13 @@ public enum InfoDetailsReader {
 
     /// Where the file came from: the addresses Safari and the other browsers keep, and the quarantine mark's app and
     /// time (`flags;hex seconds;agent;id`). Nil for a file with neither.
-    static func download(_ path: String) -> InfoDetails.Download? {
+    static func download(_ path: DiskPath) -> InfoDetails.Download? {
         let froms = DownloadMarks.whereFroms(path)
         var result = InfoDetails.Download(from: froms.first, page: froms.count > 1 ? froms[1] : nil)
-        let size = getxattr(path, DownloadMarks.quarantine, nil, 0, 0, XATTR_NOFOLLOW)
+        let size = getxattr(path.string, DownloadMarks.quarantine, nil, 0, 0, XATTR_NOFOLLOW)
         if size > 0, size < 4096 {
             var bytes = [UInt8](repeating: 0, count: size)
-            if getxattr(path, DownloadMarks.quarantine, &bytes, size, 0, XATTR_NOFOLLOW) == size {
+            if getxattr(path.string, DownloadMarks.quarantine, &bytes, size, 0, XATTR_NOFOLLOW) == size {
                 let fields = String(decoding: bytes, as: UTF8.self).split(
                     separator: ";", omittingEmptySubsequences: false)
                 if fields.count > 1, let seconds = UInt64(fields[1], radix: 16), seconds > 0 {
@@ -124,12 +124,12 @@ public enum InfoDetailsReader {
     /// Where Finder keeps an item's comment: a binary property list of one string.
     static let commentAttribute = "com.apple.metadata:kMDItemFinderComment"
 
-    static func comment(_ path: String) -> String? {
-        let size = getxattr(path, commentAttribute, nil, 0, 0, XATTR_NOFOLLOW)
+    static func comment(_ path: DiskPath) -> String? {
+        let size = getxattr(path.string, commentAttribute, nil, 0, 0, XATTR_NOFOLLOW)
         guard size > 0, size <= 1 << 16 else { return nil }
         var data = Data(count: size)
         let read = data.withUnsafeMutableBytes {
-            getxattr(path, commentAttribute, $0.baseAddress, size, 0, XATTR_NOFOLLOW)
+            getxattr(path.string, commentAttribute, $0.baseAddress, size, 0, XATTR_NOFOLLOW)
         }
         guard read == size else { return nil }
         let value = try? PropertyListSerialization.propertyList(from: data, format: nil)
@@ -142,7 +142,7 @@ public enum InfoDetailsReader {
     struct Spotlight {
         let item: MDItem?
 
-        init(_ path: String) { item = MDItemCreate(kCFAllocatorDefault, path as CFString) }
+        init(_ path: DiskPath) { item = MDItemCreate(kCFAllocatorDefault, path.string as CFString) }
 
         func value(_ key: CFString) -> Any? { item.flatMap { MDItemCopyAttribute($0, key) } }
         func string(_ key: CFString) -> String? { value(key) as? String }
@@ -155,7 +155,7 @@ public enum InfoDetailsReader {
 
     // MARK: Pictures
 
-    static func image(path: String, readFile: Bool, sidecars: [DirectoryEntry]? = nil) -> InfoDetails.Image? {
+    static func image(path: DiskPath, readFile: Bool, sidecars: [DirectoryEntry]? = nil) -> InfoDetails.Image? {
         var image = InfoDetails.Image()
         if readFile {
             fillFromHeader(&image, path: path)
@@ -190,9 +190,9 @@ public enum InfoDetailsReader {
         image.longitude = spotlight.number(kMDItemLongitude)
     }
 
-    private static func fillFromHeader(_ image: inout InfoDetails.Image, path: String) {
+    private static func fillFromHeader(_ image: inout InfoDetails.Image, path: DiskPath) {
         let options = [kCGImageSourceShouldCache: false] as CFDictionary
-        guard let source = CGImageSourceCreateWithURL(DiskPath(path).url(isDirectory: false) as CFURL, options),
+        guard let source = CGImageSourceCreateWithURL(path.url(isDirectory: false) as CFURL, options),
             let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, options) as? [CFString: Any]
         else { return }
         image.readFromFile = true
@@ -261,7 +261,7 @@ public enum InfoDetailsReader {
     /// The largest picture the file keeps beside its own. ImageIO says what a RAW's embedded JPEGs are (`{raw}`'s
     /// Thumbnails, among the source's properties) and a HEIC's thumbnails (its file contents) without decoding them;
     /// a JPEG's EXIF thumbnail is found in its header (`JPEGThumbnail`), as ImageIO doesn't say.
-    static func embedded(_ source: CGImageSource, path: String, isRaw: Bool) -> InfoDetails.Image.Size? {
+    static func embedded(_ source: CGImageSource, path: DiskPath, isRaw: Bool) -> InfoDetails.Image.Size? {
         let options = [kCGImageSourceShouldCache: false] as CFDictionary
         let properties = CGImageSourceCopyProperties(source, options) as? [CFString: Any] ?? [:]
         var pictures: [[CFString: Any]] = []
@@ -296,7 +296,7 @@ public enum InfoDetailsReader {
 
     // MARK: Movies and sound
 
-    static func media(path: String, readFile: Bool, cancel: ReadCancel = ReadCancel()) -> InfoDetails.Media? {
+    static func media(path: DiskPath, readFile: Bool, cancel: ReadCancel = ReadCancel()) -> InfoDetails.Media? {
         var media = InfoDetails.Media()
         if readFile { fillFromAsset(&media, path: path, cancel: cancel) }
         if media.seconds == nil { fillFromSpotlight(&media, Spotlight(path)) }
@@ -309,22 +309,22 @@ public enum InfoDetailsReader {
 
     /// The place a drone's flight log beside the movie (`DJI_0001.SRT`, or `DJI_0001.MP4.srt`, beside `DJI_0001.MP4`)
     /// gives for its start: the first log that has one.
-    static func fillFromFlightLog(_ media: inout InfoDetails.Media, path: String) {
-        let movie = DiskPath(path)
+    static func fillFromFlightLog(_ media: inout InfoDetails.Media, path: DiskPath) {
+        let movie = path
         let stem = (movie.name as NSString).deletingPathExtension
         for name in [stem, movie.name] {
             for spelled in ["srt", "SRT"]
-            where fillFromFlightLog(&media, log: movie.parent.appending("\(name).\(spelled)").string) {
+            where fillFromFlightLog(&media, log: movie.parent.appending("\(name).\(spelled)")) {
                 return
             }
         }
     }
 
     /// The place the flight log at `log` gives for its start; false where it isn't there or gives none.
-    private static func fillFromFlightLog(_ media: inout InfoDetails.Media, log: String) -> Bool {
+    private static func fillFromFlightLog(_ media: inout InfoDetails.Media, log: DiskPath) -> Bool {
         var info = stat()
-        guard lstat(log, &info) == 0, info.st_mode & S_IFMT == S_IFREG, info.st_flags & UInt32(SF_DATALESS) == 0,
-            let handle = FileHandle(forReadingAtPath: log)
+        guard lstat(log.string, &info) == 0, info.st_mode & S_IFMT == S_IFREG, info.st_flags & UInt32(SF_DATALESS) == 0,
+            let handle = FileHandle(forReadingAtPath: log.string)
         else { return false }
         defer { try? handle.close() }
         guard let data = try? handle.read(upToCount: flightLogHead),
@@ -332,7 +332,7 @@ public enum InfoDetailsReader {
         else { return false }
         media.latitude = place.latitude
         media.longitude = place.longitude
-        media.placeLog = DiskPath.nameOnDisk(log) ?? NodePath.basename(log)
+        media.placeLog = DiskPath.nameOnDisk(log) ?? log.name
         return true
     }
 
@@ -352,12 +352,12 @@ public enum InfoDetailsReader {
     /// How long a wait for AVFoundation's answer may be before the panel goes on without it.
     static let assetPatience = 2.0
 
-    private static func fillFromAsset(_ media: inout InfoDetails.Media, path: String, cancel: ReadCancel) {
+    private static func fillFromAsset(_ media: inout InfoDetails.Media, path: DiskPath, cancel: ReadCancel) {
         let box = AssetFacts()
         let done = DispatchSemaphore(value: 0)
         // This runs on a thread of its own (`BlockingWork`), not one of Swift's, so waiting here holds no one up.
         let load = Task.detached {
-            await box.load(DiskPath(path).url(isDirectory: false))
+            await box.load(path.url(isDirectory: false))
             done.signal()
         }
         // Waited in steps, so a read no longer wanted lets go of its thread at once; the load is cancelled too, which
@@ -459,7 +459,7 @@ public enum InfoDetailsReader {
 
     // MARK: Documents
 
-    static func document(path: String, isPDF: Bool, readFile: Bool) -> InfoDetails.Document? {
+    static func document(path: DiskPath, isPDF: Bool, readFile: Bool) -> InfoDetails.Document? {
         var document = InfoDetails.Document()
         if isPDF, readFile { fillFromPDF(&document, path: path) }
         if document.pages == nil { fillFromSpotlight(&document, Spotlight(path), isPDF: isPDF) }
@@ -478,8 +478,8 @@ public enum InfoDetailsReader {
     }
 
     /// The PDF's own pages, from its cross-reference table, and what its information dictionary says.
-    private static func fillFromPDF(_ document: inout InfoDetails.Document, path: String) {
-        guard let pdf = CGPDFDocument(DiskPath(path).url(isDirectory: false) as CFURL) else { return }
+    private static func fillFromPDF(_ document: inout InfoDetails.Document, path: DiskPath) {
+        guard let pdf = CGPDFDocument(path.url(isDirectory: false) as CFURL) else { return }
         do {
             document.pages = pdf.numberOfPages
             document.locked = pdf.isEncrypted
@@ -512,13 +512,13 @@ public enum InfoDetailsReader {
 
     /// Its lines, encoding and line endings, decoded as the viewer decodes it. Nil for one that doesn't decode as text,
     /// or once `cancel` says the answer is no longer wanted.
-    static func text(_ path: String, cancel: ReadCancel = ReadCancel()) -> InfoDetails.Text? {
+    static func text(_ path: DiskPath, cancel: ReadCancel = ReadCancel()) -> InfoDetails.Text? {
         textRead(path, cancel: cancel).text
     }
 
     /// `text`, and whether the file was read: one that couldn't be (no permission, a read that failed, a read no
     /// longer wanted) has no answer to keep, where one read that isn't text has.
-    static func textRead(_ path: String, cancel: ReadCancel = ReadCancel()) -> (text: InfoDetails.Text?, read: Bool) {
+    static func textRead(_ path: DiskPath, cancel: ReadCancel = ReadCancel()) -> (text: InfoDetails.Text?, read: Bool) {
         guard let data = contents(path, cancel: cancel) else { return (nil, false) }
         return (text(of: data), true)
     }
@@ -545,8 +545,8 @@ public enum InfoDetailsReader {
 
     /// The file's bytes, read a piece at a time so a read no longer wanted stops within a piece. Nil when it can't
     /// be read or was cancelled.
-    private static func contents(_ path: String, cancel: ReadCancel) -> Data? {
-        guard let handle = FileHandle(forReadingAtPath: path) else { return nil }
+    private static func contents(_ path: DiskPath, cancel: ReadCancel) -> Data? {
+        guard let handle = FileHandle(forReadingAtPath: path.string) else { return nil }
         defer { try? handle.close() }
         var data = Data()
         while true {
@@ -565,9 +565,9 @@ public enum InfoDetailsReader {
 
     /// What the app's own Info.plist says, read from the file each time: `Bundle` keeps the one it read first for as
     /// long as the app runs, so an app updated meanwhile would go on showing its version of before.
-    static func app(_ path: String) -> InfoDetails.App {
+    static func app(_ path: DiskPath) -> InfoDetails.App {
         var app = InfoDetails.App()
-        let appPath = DiskPath(path)
+        let appPath = path
         // A Mac app keeps it in Contents; one made for iPhone or iPad, in the app wrapped inside it; a framework, in
         // its Resources.
         let lists = ["Contents/Info.plist", "WrappedBundle/Info.plist", "Resources/Info.plist", "Info.plist"].map {
@@ -605,9 +605,9 @@ public enum InfoDetailsReader {
 
     /// Who signed the app and whether Apple notarized it, without checking its files or going online: a few
     /// milliseconds for most apps, up to a few hundred for a large one.
-    public static func signing(_ path: String) -> InfoDetails.Signing? {
+    public static func signing(_ path: DiskPath) -> InfoDetails.Signing? {
         var code: SecStaticCode?
-        guard SecStaticCodeCreateWithPath(DiskPath(path).fileURL() as CFURL, [], &code) == errSecSuccess,
+        guard SecStaticCodeCreateWithPath(path.fileURL() as CFURL, [], &code) == errSecSuccess,
             let code
         else { return nil }
         var information: CFDictionary?
@@ -653,7 +653,7 @@ public enum InfoDetailsReader {
 
     // MARK: Disks
 
-    static func volume(_ path: String, url: URL) -> InfoDetails.Volume {
+    static func volume(_ path: DiskPath, url: URL) -> InfoDetails.Volume {
         var volume = InfoDetails.Volume()
         let keys: Set<URLResourceKey> = [
             .volumeLocalizedFormatDescriptionKey, .volumeIsEncryptedKey, .volumeIsInternalKey, .volumeIsLocalKey,
@@ -678,7 +678,7 @@ public enum InfoDetailsReader {
             }
         }
         var fs = statfs()
-        if statfs(path, &fs) == 0 {
+        if statfs(path.string, &fs) == 0 {
             volume.mountPoint = withUnsafeBytes(of: fs.f_mntonname) {
                 String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self)
             }
@@ -710,10 +710,10 @@ enum VolumeNames {
     private static let lock = NSLock()
     nonisolated(unsafe) private static var known: [Key: (name: String?, format: String?)] = [:]
 
-    static func of(_ path: String, device: dev_t, url: URL) -> (name: String?, format: String?) {
+    static func of(_ path: DiskPath, device: dev_t, url: URL) -> (name: String?, format: String?) {
         var fs = statfs()
         let mountPoint =
-            statfs(path, &fs) == 0
+            statfs(path.string, &fs) == 0
             ? withUnsafeBytes(of: fs.f_mntonname) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) } : ""
         let key = Key(device: device, mountPoint: DiskPath(mountPoint))
         if let kept = lock.withLock({ known[key] }) { return kept }
@@ -744,10 +744,10 @@ enum TextFacts {
     /// and the answer is still wanted: a file that couldn't be read (no permission, which a change of its mode gives
     /// back without changing its size or time) is asked again the next time.
     static func of(
-        _ path: String, _ info: stat, cancel: ReadCancel = ReadCancel(),
+        _ path: DiskPath, _ info: stat, cancel: ReadCancel = ReadCancel(),
         count: () -> (text: InfoDetails.Text?, read: Bool)
     ) -> InfoDetails.Text? {
-        let key = DiskPath(path)
+        let key = path
         let stamp = Stamp(
             file: info.st_ino, device: info.st_dev, size: info.st_size, seconds: info.st_mtimespec.tv_sec,
             nanoseconds: info.st_mtimespec.tv_nsec)

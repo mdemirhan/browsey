@@ -78,7 +78,7 @@ extension ExplorerWindowlessTests {
             let image = try #require(tab.content.listed.first { $0.name == "image.dmg" })
             var mounted: [String] = []
             harness.windows.mountDiskImage = {
-                mounted.append($0)
+                mounted.append($0.string)
                 return DiskImageOpenResponse(status: .handedOff)
             }
             var handedToMacOS: [URL] = []
@@ -109,7 +109,7 @@ extension ExplorerWindowlessTests {
             let link = try #require(tab.content.listed.first { $0.name == "Link" })
             var mounted: [String] = []
             harness.windows.mountDiskImage = {
-                mounted.append($0)
+                mounted.append($0.string)
                 return DiskImageOpenResponse(status: .handedOff)
             }
             let image = harness.folder.appending("image.dmg").path

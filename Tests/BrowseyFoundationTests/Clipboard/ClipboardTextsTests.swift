@@ -78,7 +78,7 @@ struct ClipboardTextsTests {
     }
 
     @Test func keepsItemsWithNothingListedAboveThemInTheirOriginalOrder() {
-        let items: [String?] = ["/src/b", "/src/a/inner.txt", "/src/a", "/src/b/deep/x.txt", nil]
+        let items: [DiskPath?] = ["/src/b", "/src/a/inner.txt", "/src/a", "/src/b/deep/x.txt", nil]
         #expect(PasteDestination.topLevelItems(items, path: { $0 }) == ["/src/b", "/src/a", nil])
     }
 

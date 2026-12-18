@@ -13,7 +13,7 @@ final class OpenWithLookupModel {
     private var asked = false
     private var submenus: [(menu: NSMenu, always: Bool, delegate: OpenWithSubmenuDelegate)] = []
     /// How the answer is got; tests give their own.
-    var ask: @Sendable ([String], [String]) async -> OpenWithLookup = { paths, pinned in
+    var ask: @Sendable ([DiskPath], [DiskPath]) async -> OpenWithLookup = { paths, pinned in
         await SystemActions.openWithApplications(paths: paths, pinnedAppPaths: pinned)
     }
 
@@ -45,7 +45,7 @@ final class OpenWithLookupModel {
         let pinnedPaths = pinned.map(\.appPath)
         let ask = ask
         Task { @MainActor [weak self, weak session] in
-            let answer = await ask(paths.map(\.string), pinnedPaths.map(\.string))  // path-border
+            let answer = await ask(paths, pinnedPaths)
             guard let self, let session else { return }
             self.lookup = answer
             for entry in self.submenus { self.fill(entry.menu, always: entry.always, session: session) }
@@ -78,15 +78,15 @@ final class OpenWithLookupModel {
     }
 
     /// An app's own icon at the size of a line icon column (16 pt).
-    static func icon(forApplication path: String) -> NSImage {
-        let icon = NSWorkspace.shared.icon(forFile: path)
+    static func icon(forApplication path: DiskPath) -> NSImage {
+        let icon = NSWorkspace.shared.icon(forFile: path.string)
         icon.size = NSSize(width: 16, height: 16)
         return icon
     }
 }
 
 extension NSMenuItem {
-    @MainActor func showApplicationIcon(_ path: String) {
+    @MainActor func showApplicationIcon(_ path: DiskPath) {
         showImage(OpenWithLookupModel.icon(forApplication: path))
     }
 

@@ -102,7 +102,7 @@ struct FolderTurnsTests {
         let began = OSAllocatedUnfairLock(initialState: false)
         let release = DispatchSemaphore(value: 0)
         let hung = Task {
-            await turns.run(composed) {
+            await turns.run(DiskPath(composed)) {
                 await BlockingWork.runForWatchesUnlessCancelled { () -> Int in
                     began.withLock { $0 = true }
                     release.wait()
@@ -114,7 +114,7 @@ struct FolderTurnsTests {
         #expect(hungBegan)
         let otherRan = OSAllocatedUnfairLock(initialState: false)
         let other = Task {
-            _ = await turns.run(decomposed) { await BlockingWork.runForWatches { 2 } }
+            _ = await turns.run(DiskPath(decomposed)) { await BlockingWork.runForWatches { 2 } }
             otherRan.withLock { $0 = true }
         }
         let ranBeside = await reached { otherRan.withLock { $0 } }

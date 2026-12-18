@@ -162,6 +162,27 @@ extension ExplorerWindowlessTests {
             #expect(copy.savedViewer(of: copy.activePane) == saved)
         }
 
+        // A tab not read yet whose folder was moved, or whose disk went, takes its new place: the file it came back on
+        // was in the folder it left, and isn't saved of it.
+        @Test func aTabNotReadYetThatTakesAnotherPlaceLetsGoOfItsFile() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await opened(harness)
+            tab.activePane.content.select(paths: [DiskPath(real(harness, "t.txt"))])
+            #expect(tab.viewFile())
+            #expect(await waitUntil { tab.viewerInView?.isText == true })
+            let group = try #require(tab.group)
+            group.duplicateTab(tab)
+            let copy = try #require(group.tabs.count == 2 ? group.tabs[1] : nil)
+            let pane = copy.activePane
+            #expect(!pane.firstReadFinished)
+            #expect(copy.savedViewer(of: pane)?.path != nil)
+            let moved = DiskPath(real(harness, "Moved"))
+            #expect(pane.takePlace(path: moved, historyPaths: [moved], historyIndex: 0))
+            #expect(pane.viewerComingBack == nil)
+            #expect(copy.savedViewer(of: pane)?.path == nil)
+        }
+
         // The Viewer view in a folder that keeps its own view (List) comes back in the Viewer view, the folder's view
         // under it and the pane's own view before it (Icons) kept.
         @Test func theViewerInAFolderWithItsOwnViewComesBackInIt() async throws {
@@ -993,7 +1014,8 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
             try TestPictures.writeJPEG(width: 60, height: 40, color: .red, to: harness.folder.appending("q.jpg"))
-            try FinderTags.write([FinderTag(name: "Red", color: .red)], to: harness.folder.appending("q.jpg").path)
+            try FinderTags.write(
+                [FinderTag(name: "Red", color: .red)], to: DiskPath(harness.folder.appending("q.jpg").path))
             let tab = try await opened(harness)
             let engine = FakeSearchEngine()
             tab.search.session.engine = engine

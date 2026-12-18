@@ -23,7 +23,7 @@ import Testing
         let fileSystem = TestLocalFileSystem.stub()
         fileSystem.lstatImpl = { _ in Stats.file() }
         fileSystem.rmImpl = { path, _, _ in
-            if path.hasSuffix("/a.txt") { firstItem.hold() }
+            if path.string.hasSuffix("/a.txt") { firstItem.hold() }
         }
         let coordinator = WriteCoordinator.local(fileSystem, homePath: "/Users/demo")
         let window = TestWindow()

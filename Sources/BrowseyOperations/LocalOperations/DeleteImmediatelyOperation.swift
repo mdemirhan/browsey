@@ -203,7 +203,7 @@ extension WriteCoordinator {
             outcome.before = before
         } catch {
             // What couldn't be deleted may be an item inside the folder (the error names it).
-            let failedPath = ((error as? NativeError)?.path).map(DiskPath.init)  // path-border
+            let failedPath = (error as? NativeError)?.path
             let candidates = (failedPath.map { [$0, $0.parent] } ?? []) + [path, path.parent]
             let locked = findLockedRefusal({ try fileSystem.getFlags($0) }, error, candidates)
             outcome.failure = locked?.message ?? describeCopyPasteError(error)

@@ -45,12 +45,12 @@ struct CopyPasteExecutionEdgeTests {
         // come before the first or after the second.
         let signal = StopSignal()
         partialCancel.copyFileImpl = { source, destination, stop, _ in
-            if source.hasSuffix("two.txt") {
+            if source.string.hasSuffix("two.txt") {
                 signal.stop()
                 waitUntilStopped(stop)
                 try stop?.throwIfStopped()
             }
-            partialCancel.addFile(destination, .file(size: source.hasSuffix("two.txt") ? 2 : 1))
+            partialCancel.addFile(destination, .file(size: source.string.hasSuffix("two.txt") ? 2 : 1))
         }
         let partialOperation = try createResolvedOperation(
             partialCancel, sources: ["/source/one.txt", "/source/two.txt"], into: "/target")

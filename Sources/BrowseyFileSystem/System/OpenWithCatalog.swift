@@ -66,18 +66,19 @@ public final class OpenWithCatalog: @unchecked Sendable {
     // MARK: Lookup
 
     /// Launch Services can be slow on a cold start: call off the main thread.
-    public func lookup(paths: [String], appPaths: [String]) -> LaunchServicesAnswer {
+    public func lookup(paths: [DiskPath], appPaths: [DiskPath]) -> LaunchServicesAnswer {
         let workspace = NSWorkspace.shared
         var kinds: [OpenWithKind] = []
-        var seenTypes = Set<String>()
+        // A type's id, or a file macOS gives no type by its path: byte for byte, so two spellings of a name are two.
+        var seenTypes = Set<BrowseyFoundation.NameKeys.Exact>()
         // The apps that can open every path so far, by key, in Launch Services' order.
         var commonKeys: [String]?
         var urlsByKey: [String: URL] = [:]
         var defaultKey: String?
         var defaultsAgree = true
 
-        for path in paths where !path.isEmpty {
-            let url = DiskPath(path).fileURL()
+        for path in paths where !path.string.isEmpty {
+            let url = path.fileURL()
 
             // Each file can have its own default (Finder's Get Info sets one), so it is asked for each, until
             // two differ.
@@ -95,8 +96,8 @@ public final class OpenWithCatalog: @unchecked Sendable {
 
             // The apps that can open a file depend only on its type: asked once per type.
             let type = try? url.resourceValues(forKeys: [.contentTypeKey]).contentType
-            let typeId = type?.identifier ?? "path:" + path
-            guard seenTypes.insert(typeId).inserted else { continue }
+            let typeId = type?.identifier ?? "path:" + path.string
+            guard seenTypes.insert(BrowseyFoundation.NameKeys.Exact(typeId)).inserted else { continue }
             let appURLs: [URL]
             if let type {
                 let entry = typeEntry(workspace, url: url, path: path, type: type)
@@ -125,7 +126,7 @@ public final class OpenWithCatalog: @unchecked Sendable {
         let apps = (commonKeys ?? []).compactMap { key in urlsByKey[key].flatMap(cachedAppInfo) }
         let defaultApp = defaultKey.flatMap { urlsByKey[$0] }.flatMap(cachedAppInfo)
         let appInfo = appPaths.map { path in
-            path.isEmpty ? nil : cachedAppInfo(DiskPath(path).fileURL())
+            path.string.isEmpty ? nil : cachedAppInfo(path.fileURL())
         }
         return LaunchServicesAnswer(defaultApp: defaultApp, apps: apps, kinds: kinds, appInfo: appInfo)
     }
@@ -148,18 +149,18 @@ public final class OpenWithCatalog: @unchecked Sendable {
         }
         let info = CFBundleCopyInfoDictionaryForURL(url as CFURL) as? [String: Any]
         var name = (try? url.resourceValues(forKeys: [.localizedNameKey]).localizedName) ?? ""
-        if name.isEmpty { name = NodePath.basename(appKey(url)) }
+        if name.isEmpty { name = DiskPath(appKey(url)).name }
         if name.lowercased().hasSuffix(".app") && name.count > 4 { name = String(name.dropLast(4)) }
         let version = info?["CFBundleShortVersionString"] as? String
         let bundleId = info?[kCFBundleIdentifierKey as String] as? String
         return ApplicationInfo(
-            path: appKey(url), name: name, bundleId: bundleId.flatMap { $0.isEmpty ? nil : $0 },
+            path: DiskPath(appKey(url)), name: name, bundleId: bundleId.flatMap { $0.isEmpty ? nil : $0 },
             version: version.flatMap { $0.isEmpty ? nil : $0 })
     }
 
     /// What Finder's Kind column says for the file ("Markdown Document", "Plain Text Document"), as the Kind column
     /// asks it (`FileKind`), else the type's own description ("Markdown", "text").
-    static func kindName(path: String, type: UTType) -> String? {
+    static func kindName(path: DiskPath, type: UTType) -> String? {
         if let kind = FileKind.kind(forPath: path) { return kind }
         let description = type.localizedDescription ?? ""
         return description.isEmpty ? nil : description
@@ -180,7 +181,7 @@ public final class OpenWithCatalog: @unchecked Sendable {
 
     /// The kind of a type and the apps that can open it, in Launch Services' order, worked out from one file of
     /// the type and remembered by the type.
-    private func typeEntry(_ workspace: NSWorkspace, url: URL, path: String, type: UTType) -> TypeEntry {
+    private func typeEntry(_ workspace: NSWorkspace, url: URL, path: DiskPath, type: UTType) -> TypeEntry {
         lock.lock()
         let cached = typeCache.read(type.identifier)
         lock.unlock()
@@ -222,7 +223,7 @@ public final class OpenWithCatalog: @unchecked Sendable {
 
     /// Makes the app the one every file of the type opens in. Refused for folders,
     /// packages and apps.
-    public func setDefaultApplication(appPath: String, contentType: String) async throws {
+    public func setDefaultApplication(appPath: DiskPath, contentType: String) async throws {
         guard !contentType.isEmpty, let type = UTType(contentType) else {
             throw SetDefaultFailure(message: "That kind of file isn\u{2019}t known to macOS.")
         }
@@ -235,7 +236,7 @@ public final class OpenWithCatalog: @unchecked Sendable {
             // What the type opens in has changed, or may have: what is remembered is asked again.
             forget()
         }
-        let appURL = await BlockingWork.run { DiskPath(appPath).fileURL() }
+        let appURL = await BlockingWork.run { appPath.fileURL() }
         let setter = setDefaultInSystem
         let limit = setDefaultTimeLimit
         // Whichever ends first answers: the system's call doesn't stop when asked to, so it isn't waited for past the

@@ -136,8 +136,8 @@ extension ExplorerWindowlessTests {
 
             // A name being renamed is the pane's keyboard too.
             let item = try #require(tab.content.entries.first)
-            tab.content.select(paths: [DiskPath(item.path.string)])
-            #expect(tab.content.beginRename(path: DiskPath(item.path.string)))
+            tab.content.select(paths: [item.path])
+            #expect(tab.content.beginRename(path: item.path))
             harness.layout(tab)
             #expect(line.look == expectedLook(tab, lit: true))
             tab.content.renameCancelled()
@@ -752,7 +752,7 @@ extension ExplorerWindowlessTests {
             tab.contextMenus.contextMenu(
                 otherPane: .copyToOtherPane,
                 subject: ContextMenuSubject(
-                    surface: .content, scope: .selection, paths: [DiskPath(note.path.string)],
+                    surface: .content, scope: .selection, paths: [note.path],
                     targetPath: note.path,
                     entries: [ContextMenuCoordinator.commandEntry(note)]))
             let copied = real(harness, "Beta") + "/note.txt"
@@ -762,7 +762,7 @@ extension ExplorerWindowlessTests {
             tab.contextMenus.contextMenu(
                 otherPane: .openSelectionInOtherPane,
                 subject: ContextMenuSubject(
-                    surface: .content, scope: .selection, paths: [DiskPath(alpha.path.string)],
+                    surface: .content, scope: .selection, paths: [alpha.path],
                     targetPath: alpha.path,
                     entries: [ContextMenuCoordinator.commandEntry(alpha)]))
             #expect(await waitUntil { right.shownFolderPath == DiskPath(real(harness, "Alpha")) })

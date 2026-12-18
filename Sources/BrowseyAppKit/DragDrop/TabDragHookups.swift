@@ -99,9 +99,8 @@ extension SidebarViewController {
             {
                 return own.session
             }
-            // path-border
-            let read = DragPasteboard.draggedIn(DragPasteboardContents(changeCount: 0, paths: paths.map(\.string)))
-            let items = read.items.map { DragItem(path: DiskPath($0.path), kind: $0.kind.rules) }  // path-border
+            let read = DragPasteboard.draggedIn(DragPasteboardContents(changeCount: 0, paths: paths))
+            let items = read.items.map { DragItem(path: $0.path, kind: $0.kind.rules) }
             guard let lead = items.first else { return nil }
             return DragSession(sourceSurface: .external, sourceItems: items, leadPath: lead.path, leadKind: lead.kind)
         }

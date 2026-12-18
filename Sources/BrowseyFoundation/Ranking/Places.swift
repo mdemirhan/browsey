@@ -262,10 +262,8 @@ public enum Places {
 
     /// The path as shown next to a name: the home folder as "~", like Terminal.
     public static func abbreviate(_ path: DiskPath, homePath: DiskPath) -> String {
-        let (path, homePath) = (path.string, homePath.string)
-        if homePath.utf16.count > 1, JSString.equals(path, homePath) || JSString.hasPrefix(path, "\(homePath)/") {
-            return "~" + JSString.string(Array(path.utf16)[homePath.utf16.count...])
-        }
-        return path
+        guard homePath.string.utf8.count > 1, path.isAtOrInside(homePath) else { return path.string }
+        // Cut at the slash after home, so at a whole character.
+        return "~" + String(decoding: path.string.utf8.dropFirst(homePath.string.utf8.count), as: UTF8.self)
     }
 }

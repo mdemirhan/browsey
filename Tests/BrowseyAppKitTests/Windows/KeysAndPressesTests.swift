@@ -90,7 +90,7 @@ extension ExplorerWindowlessTests {
             #expect(alias.kind == .symlinkDirectory)
             let target = try #require(
                 (try? NativeFileSystem().realpath(DiskPath(harness.folder.appending("Beta").path)))?.string)
-            tab.content.select(paths: [DiskPath(alias.path.string)])
+            tab.content.select(paths: [alias.path])
             tab.content.focusList()
             let group = try #require(tab.group)
             tab.perform(.openSelectionInNewTab)

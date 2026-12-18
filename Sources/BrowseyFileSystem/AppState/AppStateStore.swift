@@ -37,11 +37,11 @@ public final class AppStateStore: @unchecked Sendable {
     /// Held by a save from before its texts are made until its files are written, so saves go one at a time, in the
     /// order they began: an older text is never written over a newer one. Taken before `lock`, never while it is held.
     private let writeLock = NSLock()
-    public let filePath: String
-    private let visitsFilePath: String
-    private let destinationsFilePath: String
-    private let recentCommandsFilePath: String
-    private let folderViewsFilePath: String
+    public let filePath: DiskPath
+    private let visitsFilePath: DiskPath
+    private let destinationsFilePath: DiskPath
+    private let recentCommandsFilePath: DiskPath
+    private let folderViewsFilePath: DiskPath
     private let defaults: AppPreferences
     private let fileSystem: any StateFileSystem
     private let timer: any StateTimer
@@ -71,7 +71,7 @@ public final class AppStateStore: @unchecked Sendable {
     private static let log = Logger(subsystem: AppStatePaths.bundleID, category: "app-state")
 
     public init(
-        filePath: String, defaultTheme: ThemePreference = .auto, fileSystem: any StateFileSystem = DiskFileSystem(),
+        filePath: DiskPath, defaultTheme: ThemePreference = .auto, fileSystem: any StateFileSystem = DiskFileSystem(),
         timer: any StateTimer = DispatchStateTimer(),
         clock: @escaping @Sendable () -> Double = { ProcessInfo.processInfo.systemUptime * 1000 },
         onReadError: (@Sendable (any Error) -> Void)? = nil, onPersistError: (@Sendable (any Error) -> Void)? = nil
@@ -91,8 +91,8 @@ public final class AppStateStore: @unchecked Sendable {
             }
         defaults = AppPreferences.defaults(theme: defaultTheme)
         // The files beside the state file, where `AppStatePaths` puts them: each by its URL's own bytes.
-        let appState = DiskPath(filePath).url(isDirectory: false)
-        let path = { (file: URL) in DiskPath(urlSpelling: file)?.string ?? filePath }
+        let appState = filePath.url(isDirectory: false)
+        let path = { (file: URL) in DiskPath(urlSpelling: file) ?? filePath }
         visitsFilePath = path(AppStatePaths.visitedFolders(besideAppState: appState))
         destinationsFilePath = path(AppStatePaths.destinationFolders(besideAppState: appState))
         recentCommandsFilePath = path(AppStatePaths.recentCommands(besideAppState: appState))
@@ -497,19 +497,19 @@ public final class AppStateStore: @unchecked Sendable {
     /// The text of each file not saved, as the state is now, and how many changes it holds. `lock` is held. When one is
     /// to be written, the write counts from now: a change made while it is written waits for the next write as one made
     /// just after it does (and from the write before, if this one writes nothing).
-    private func texts() -> [(file: StoreFile, path: String, text: String, changes: Int)] {
+    private func texts() -> [(file: StoreFile, path: DiskPath, text: String, changes: Int)] {
         cancelPromptSave?()
         cancelPromptSave = nil
         cancelDeferredSave?()
         cancelDeferredSave = nil
-        let files: [(StoreFile, String, () throws -> String)] = [
+        let files: [(StoreFile, DiskPath, () throws -> String)] = [
             (.visits, visitsFilePath, { VisitedFolders.serialize(self.visitedFolders) }),
             (.destinations, destinationsFilePath, { VisitedFolders.serialize(self.destinationFolders) }),
             (.recentCommands, recentCommandsFilePath, { Self.serializeRecentCommands(self.commands) }),
             (.folderViews, folderViewsFilePath, { try self.views.serialize() }),
             (.state, filePath, { try AppStateJSON.serialize(self.state) }),
         ]
-        var texts: [(file: StoreFile, path: String, text: String, changes: Int)] = []
+        var texts: [(file: StoreFile, path: DiskPath, text: String, changes: Int)] = []
         for (file, path, serialize) in files where unsavedFiles.contains(file) {
             do {
                 texts.append((file, path, try serialize(), changeCounts[file, default: 0]))
@@ -527,10 +527,10 @@ public final class AppStateStore: @unchecked Sendable {
     /// A file that couldn't be read gave nothing, and the write to come holds only what was saved since: the file is
     /// renamed first (over one set aside before), so what is in it can still be mended by hand. Where it can't be
     /// renamed that is reported, and the write goes ahead. A file that read, or wasn't there, costs nothing here.
-    private func setAside(_ file: StoreFile, _ path: String) {
+    private func setAside(_ file: StoreFile, _ path: DiskPath) {
         guard unreadableFiles.remove(file) != nil, fileSystem.exists(path) else { return }
         do {
-            try fileSystem.rename(path, path + Self.unreadableSuffix)
+            try fileSystem.rename(path, DiskPath(path.string + Self.unreadableSuffix))
         } catch {
             onPersistError(error)
         }
@@ -538,7 +538,7 @@ public final class AppStateStore: @unchecked Sendable {
 
     /// Writes `file` unless its text is what was written last, setting aside first what was there if it couldn't be
     /// read. Whether it is on disk as `text`.
-    private func write(_ file: StoreFile, _ path: String, _ text: String) -> Bool {
+    private func write(_ file: StoreFile, _ path: DiskPath, _ text: String) -> Bool {
         if writtenText[file] == text { return true }
         setAside(file, path)
         guard writeAtomically(path, text) else { return false }
@@ -549,10 +549,10 @@ public final class AppStateStore: @unchecked Sendable {
     // Write a sibling temp file and rename it over the target so a crash mid-write leaves the previous state intact
     // instead of a truncated file.
     /// Whether it was written.
-    private func writeAtomically(_ path: String, _ contents: String) -> Bool {
-        let temporary = path + ".tmp"
+    private func writeAtomically(_ path: DiskPath, _ contents: String) -> Bool {
+        let temporary = DiskPath(path.string + ".tmp")
         do {
-            try fileSystem.createDirectory((path as NSString).deletingLastPathComponent)
+            try fileSystem.createDirectory(path.parent)
             try fileSystem.write(temporary, contents)
             try fileSystem.rename(temporary, path)
             return true
@@ -564,7 +564,7 @@ public final class AppStateStore: @unchecked Sendable {
 
     // Loading is best-effort. Corrupt state should never block startup.
     private static func readState(
-        _ path: String, _ fileSystem: any StateFileSystem, _ defaults: AppPreferences,
+        _ path: DiskPath, _ fileSystem: any StateFileSystem, _ defaults: AppPreferences,
         _ onReadError: @Sendable (any Error) -> Void
     ) -> (state: AppState, unreadable: Bool) {
         guard fileSystem.exists(path) else { return (AppState(), false) }
@@ -577,7 +577,7 @@ public final class AppStateStore: @unchecked Sendable {
     }
 
     private static func readFolderViews(
-        _ path: String, _ fileSystem: any StateFileSystem, _ onReadError: @Sendable (any Error) -> Void
+        _ path: DiskPath, _ fileSystem: any StateFileSystem, _ onReadError: @Sendable (any Error) -> Void
     ) -> (views: FolderViews, unreadable: Bool) {
         guard fileSystem.exists(path) else { return (FolderViews(), false) }
         do {
@@ -589,7 +589,7 @@ public final class AppStateStore: @unchecked Sendable {
     }
 
     private static func readRecentCommands(
-        _ path: String, _ fileSystem: any StateFileSystem, _ onReadError: @Sendable (any Error) -> Void
+        _ path: DiskPath, _ fileSystem: any StateFileSystem, _ onReadError: @Sendable (any Error) -> Void
     ) -> [String] {
         guard fileSystem.exists(path) else { return [] }
         do {
@@ -611,7 +611,7 @@ public final class AppStateStore: @unchecked Sendable {
     }
 
     private static func readVisitedFolders(
-        _ path: String, _ fileSystem: any StateFileSystem, _ onReadError: @Sendable (any Error) -> Void
+        _ path: DiskPath, _ fileSystem: any StateFileSystem, _ onReadError: @Sendable (any Error) -> Void
     ) -> [VisitedFolder] {
         guard fileSystem.exists(path) else { return [] }
         do {

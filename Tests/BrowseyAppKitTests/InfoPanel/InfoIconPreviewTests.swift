@@ -10,11 +10,11 @@ import Testing
 /// A provider that answers every ask at once with a picture, and keeps the paths asked.
 private final class PathsProvider: ThumbnailProviding, @unchecked Sendable {
     private let lock = NSLock()
-    private var paths: [String] = []
+    private var paths: [DiskPath] = []
 
-    var asked: [[UInt8]] { lock.withLock { paths.map { Array($0.utf8) } } }
+    var asked: [[UInt8]] { lock.withLock { paths.map { Array($0.string.utf8) } } }
 
-    func response(path: String, size: Int, knownVersion: String?) async -> ThumbnailResponse {
+    func response(path: DiskPath, size: Int, knownVersion: String?) async -> ThumbnailResponse {
         lock.withLock { paths.append(path) }
         let picture = ThumbnailPicture(image: NSImage(size: NSSize(width: 40, height: 30)), isOpaque: true)
         return ThumbnailResponse(version: "1", unchanged: false, picture: picture)

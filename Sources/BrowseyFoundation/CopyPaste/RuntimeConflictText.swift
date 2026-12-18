@@ -91,7 +91,7 @@ public struct RuntimeConflictText: Equatable, Sendable {
 
     public init(_ conflict: RuntimeConflictInput, verb: CopyLikeVerb, now: Double, dates: ReviewDateText = .shared) {
         let name = CopyPasteReview.leafName(conflict.destinationPath)
-        let folder = CopyPasteReview.leafName(CopyPasteReview.dirname(conflict.destinationPath.string))
+        let folder = CopyPasteReview.leafName(conflict.destinationPath.parent)
         let destinationExists = conflict.currentDestinationFingerprint.exists
         let trashUnavailable = conflict.reason == .trashUnavailable
         let verbing = verb.verbing

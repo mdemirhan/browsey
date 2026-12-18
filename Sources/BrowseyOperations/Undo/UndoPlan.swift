@@ -648,7 +648,7 @@ public enum UndoPlan {
         }
         let now: [FinderTag]
         do {
-            now = try FinderTags.read(item.path.string)  // path-border
+            now = try FinderTags.read(item.path)
         } catch {
             return Refusal(
                 reason: "\u{201C}\(name)\u{201D} couldn\u{2019}t be checked: \(describeCopyPasteError(error))",

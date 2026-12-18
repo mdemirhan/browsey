@@ -15,9 +15,12 @@ private final class Held: @unchecked Sendable {
     private var gate: DispatchSemaphore?
     private var holds: (@Sendable (DiskPath) -> Bool)?
     private var askedCount = 0
+    private var answeredCount = 0
     private var waitingCount = 0
 
     var asked: Int { lock.withLock { askedCount } }
+    /// The calls that have returned.
+    var answered: Int { lock.withLock { answeredCount } }
 
     /// From now, each call (or each for a path `only` takes) waits for `release`.
     func hold(only: (@Sendable (DiskPath) -> Bool)? = nil) {
@@ -45,6 +48,7 @@ private final class Held: @unchecked Sendable {
             return gate
         }
         gate?.wait()
+        defer { lock.withLock { answeredCount += 1 } }
         return try call()
     }
 }
@@ -78,10 +82,16 @@ extension ExplorerWindowlessTests {
 
         private func bytes(_ paths: [DiskPath]) -> [[UInt8]] { paths.map { Array($0.string.utf8) } }
 
+        /// Holds the main thread until `done`, and a little after: what the disk answered meanwhile waits for it.
+        private func blockingTheMainThread(until done: () -> Bool) {
+            while !done() { Thread.sleep(forTimeInterval: 0.001) }
+            Thread.sleep(forTimeInterval: 0.05)
+        }
+
         /// A tab on a folder holding "café.txt", its "é" one scalar, and "other.txt", in List.
         private func opened() async throws -> Opened {
             let harness = try ExplorerHarness.windowless()
-            let folder = DiskPath(FolderIdentity.realPath(harness.folder.path))
+            let folder = FolderIdentity.realPath(DiskPath(harness.folder.path))
             // open(2) keeps the name as given; Foundation would decompose it.
             for name in ["caf\u{E9}.txt", "other.txt"] {
                 let file = Darwin.open(folder.appending(name).string, O_CREAT | O_WRONLY, 0o644)
@@ -250,6 +260,126 @@ extension ExplorerWindowlessTests {
                 await waitUntil {
                     bytes(tab.savedViewer(of: pane)?.path.map { [$0] } ?? []) == bytes([opened.composed])
                 })
+            await opened.harness.close()
+        }
+
+        // The folder on screen asked for again as the disk answers, before its navigation is under way, is waited for:
+        // the file is selected once the pane has arrived, which would otherwise empty the selection after it.
+        @Test func theFolderAskedForAgainAsTheDiskAnswersKeepsTheFile() async throws {
+            let opened = try await opened()
+            let (tab, disk) = (opened.tab, opened.disk)
+            let pane = tab.activePane
+
+            let look = try await restoreAsking(opened, in: pane)
+            tab.services.directoryService.cache.clear()
+            disk.listings.hold()
+            let listed = disk.listings.asked
+            let answered = disk.realPaths.answered
+            disk.realPaths.release()
+            // The disk's answer waits for the main thread before the navigation is asked for, so it comes first.
+            blockingTheMainThread(until: { disk.realPaths.answered > answered })
+            pane.go(to: opened.composed.parent, cause: .command)
+            #expect(pane.navigationsAsked == 1 && !pane.isNavigating)
+            #expect(await waitUntil { disk.listings.asked > listed })
+            disk.listings.release()
+            #expect(await look.value == true)
+            #expect(bytes(pane.content.selection.paths) == bytes([opened.composed]))
+            await opened.harness.close()
+        }
+
+        // The folder on screen opened again by another spelling while the disk is asked (a link to it) is the folder
+        // once its listing says so: the file is selected.
+        @Test func theFolderOpenedAgainByAnotherSpellingKeepsTheFile() async throws {
+            let opened = try await opened()
+            let (tab, disk) = (opened.tab, opened.disk)
+            let pane = tab.activePane
+            let link = opened.composed.parent.appending("Here")
+            #expect(symlink(".", link.string) == 0)
+            tab.perform(.refreshOrApplySearchSort)
+            #expect(await waitUntil { pane.content.listedEntry(at: link) != nil })
+
+            let look = try await restoreAsking(opened, in: pane)
+            tab.services.directoryService.cache.clear()
+            disk.listings.hold()
+            let listed = disk.listings.asked
+            let navigation = Task { await tab.navigate(to: link) }
+            #expect(await waitUntil { pane.isNavigating })
+            #expect(pane.opensAnotherFolder)
+            disk.realPaths.release()
+            #expect(await waitUntil { disk.listings.asked > listed })
+            disk.listings.release()
+            _ = await navigation.value
+            #expect(await look.value == true)
+            #expect(bytes(pane.shownFolderPath.map { [$0] } ?? []) == bytes([opened.composed.parent]))
+            #expect(bytes(pane.content.selection.paths) == bytes([opened.composed]))
+            await opened.harness.close()
+        }
+
+        // A look called off while it waits for the pane's navigation ends at once, and leaves the file the pane came
+        // back with to the look after it.
+        @Test func aLookCalledOffEndsAtOnceAndLeavesTheNextLooksFile() async throws {
+            let opened = try await opened()
+            let (tab, disk) = (opened.tab, opened.disk)
+            let pane = tab.activePane
+
+            let look = try await restoreAsking(opened, in: pane)
+            tab.services.directoryService.cache.clear()
+            disk.listings.hold()
+            let navigation = Task { await tab.navigate(to: opened.composed.parent) }
+            #expect(await waitUntil { pane.isNavigating })
+            let answered = disk.realPaths.answered
+            disk.realPaths.release()
+            #expect(await waitUntil { disk.realPaths.answered > answered })
+            look.cancel()
+            // The next look's, saved alike.
+            let next = ViewerPreference(path: opened.decomposed)
+            pane.viewerComingBack = next
+            #expect(await look.value == false)
+            #expect(pane.isNavigating)
+            #expect(pane.viewerComingBack == next)
+            disk.listings.release()
+            _ = await navigation.value
+            await opened.harness.close()
+        }
+
+        // A tab in the background whose folder was moved, or whose disk went, takes its new place: what it came back
+        // on is let go of, and the disk is no longer asked.
+        @Test func aPaneTakingAnotherPlaceLetsGoOfTheFile() async throws {
+            let opened = try await opened()
+            let (tab, disk) = (opened.tab, opened.disk)
+            let pane = tab.activePane
+            let elsewhere = opened.composed.parent.appending("Elsewhere")
+            #expect(mkdir(elsewhere.string, 0o755) == 0)
+
+            let look = try await restoreAsking(opened, in: pane)
+            #expect(pane.viewerComingBack != nil)
+            #expect(pane.takePlace(path: elsewhere, historyPaths: [elsewhere], historyIndex: 0))
+            #expect(pane.viewerComingBack == nil)
+            #expect(tab.savedViewer(of: pane)?.path == nil)
+            disk.realPaths.release()
+            #expect(await look.value == false)
+            await opened.harness.close()
+        }
+
+        // Search results opened in the Viewer view while the disk is asked: the folder's file is no longer what the
+        // pane shows.
+        @Test func searchResultsOpenedWhileTheDiskIsAskedLetGoOfTheFile() async throws {
+            let opened = try await opened()
+            let (tab, disk) = (opened.tab, opened.disk)
+            let pane = tab.activePane
+            pane.searchViewMode = .viewer
+
+            let look = try await restoreAsking(opened, in: pane)
+            tab.search.session.engine = FakeSearchEngine()
+            tab.search.session.timers = TestTimers()
+            let field = try #require(tab.searchField)
+            field.stringValue = "other"
+            tab.search.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification, object: field))
+            _ = tab.search.session.submit("other")
+            #expect(await waitUntil { tab.search.showsResults })
+            #expect(pane.viewerComingBack == nil)
+            disk.realPaths.release()
+            #expect(await look.value == false)
             await opened.harness.close()
         }
 

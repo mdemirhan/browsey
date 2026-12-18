@@ -129,7 +129,7 @@ import Testing
             try names.map { name in
                 let url = folder.appending(path: name)
                 try TestPictures.writeJPEG(width: 96, height: 64, color: .blue, exif: nil, to: url)
-                return FilmstripItem(path: DiskPath(url.path), icon: IconEntry(path: url.path), tagColors: [])
+                return FilmstripItem(path: DiskPath(url.path), icon: IconEntry(path: DiskPath(url.path)), tagColors: [])
             }
         }
         let items = try pictures((0..<40).map { String(format: "%02d.jpg", $0) }, in: folder.url)
@@ -170,7 +170,8 @@ import Testing
         for index in 0..<4 {
             let url = folder.url.appending(path: "\(index).jpg")
             try TestPictures.writeJPEG(width: 96, height: 64, color: .blue, exif: nil, to: url)
-            items.append(FilmstripItem(path: DiskPath(url.path), icon: IconEntry(path: url.path), tagColors: []))
+            items.append(
+                FilmstripItem(path: DiskPath(url.path), icon: IconEntry(path: DiskPath(url.path)), tagColors: []))
         }
         let strip = FilmstripView(frame: NSRect(x: 0, y: 0, width: 600, height: FilmstripView.thickness))
         strip.layoutSubtreeIfNeeded()
@@ -201,7 +202,8 @@ import Testing
         for index in 0..<4 {
             let url = folder.url.appending(path: "\(index).jpg")
             try TestPictures.writeJPEG(width: 96, height: 64, color: .blue, exif: nil, to: url)
-            items.append(FilmstripItem(path: DiskPath(url.path), icon: IconEntry(path: url.path), tagColors: []))
+            items.append(
+                FilmstripItem(path: DiskPath(url.path), icon: IconEntry(path: DiskPath(url.path)), tagColors: []))
         }
         let strip = FilmstripView(frame: NSRect(x: 0, y: 0, width: 600, height: FilmstripView.thickness))
         strip.layoutSubtreeIfNeeded()
@@ -237,7 +239,8 @@ import Testing
         for index in 0..<3 {
             let url = folder.url.appending(path: "r\(index).jpg")
             try TestPictures.writeJPEG(width: 96, height: 64, color: .blue, exif: nil, to: url)
-            items.append(FilmstripItem(path: DiskPath(url.path), icon: IconEntry(path: url.path), tagColors: []))
+            items.append(
+                FilmstripItem(path: DiskPath(url.path), icon: IconEntry(path: DiskPath(url.path)), tagColors: []))
         }
         let strip = FilmstripView(frame: NSRect(x: 0, y: 0, width: 600, height: FilmstripView.thickness))
         strip.layoutSubtreeIfNeeded()
@@ -269,7 +272,8 @@ import Testing
         for index in 0..<3 {
             let url = folder.url.appending(path: "n\(index).jpg")
             try TestPictures.writeJPEG(width: 96, height: 64, color: .blue, exif: nil, to: url)
-            items.append(FilmstripItem(path: DiskPath(url.path), icon: IconEntry(path: url.path), tagColors: []))
+            items.append(
+                FilmstripItem(path: DiskPath(url.path), icon: IconEntry(path: DiskPath(url.path)), tagColors: []))
         }
         let strip = FilmstripView(frame: NSRect(x: 0, y: 0, width: 600, height: FilmstripView.thickness))
         strip.layoutSubtreeIfNeeded()
@@ -299,7 +303,8 @@ import Testing
         for index in 0..<4 {
             let url = folder.url.appending(path: "h\(index).jpg")
             try TestPictures.writeJPEG(width: 96, height: 64, color: .green, exif: nil, to: url)
-            items.append(FilmstripItem(path: DiskPath(url.path), icon: IconEntry(path: url.path), tagColors: []))
+            items.append(
+                FilmstripItem(path: DiskPath(url.path), icon: IconEntry(path: DiskPath(url.path)), tagColors: []))
         }
         let strip = FilmstripView(frame: NSRect(x: 0, y: 0, width: 600, height: FilmstripView.thickness))
         strip.isHidden = true
@@ -308,7 +313,7 @@ import Testing
         #expect(await waitUntil { !IconThumbnails.store.hasPendingLoads })
         await drainMainQueue()
         #expect(strip.previewPaths.isEmpty)
-        #expect(items.allSatisfy { !IconThumbnails.store.wasAsked(path: $0.path.string) })
+        #expect(items.allSatisfy { !IconThumbnails.store.wasAsked(path: $0.path) })
         // Shown again, as the Viewer shows it: it lays itself out anew, and asks.
         strip.isHidden = false
         #expect(strip.needsLayout)
@@ -325,7 +330,8 @@ import Testing
         for index in 0..<80 {
             let url = folder.url.appending(path: String(format: "%02d.jpg", index))
             try TestPictures.writeJPEG(width: 96, height: 64, color: .blue, exif: nil, to: url)
-            items.append(FilmstripItem(path: DiskPath(url.path), icon: IconEntry(path: url.path), tagColors: []))
+            items.append(
+                FilmstripItem(path: DiskPath(url.path), icon: IconEntry(path: DiskPath(url.path)), tagColors: []))
         }
         let step = FilmstripView.place + FilmstripView.gap
         let strip = FilmstripView(frame: NSRect(x: 0, y: 0, width: 6 * step, height: FilmstripView.thickness))
@@ -376,7 +382,8 @@ import Testing
         let path = url.path
         let strip = FilmstripView(frame: NSRect(x: 0, y: 0, width: 400, height: FilmstripView.thickness))
         strip.layoutSubtreeIfNeeded()
-        strip.show([FilmstripItem(path: DiskPath(path), icon: IconEntry(path: path), tagColors: [])], current: 0)
+        strip.show(
+            [FilmstripItem(path: DiskPath(path), icon: IconEntry(path: DiskPath(path)), tagColors: [])], current: 0)
         // Its last answer: one shown meanwhile (another test marking the shared store's files changed as this one is
         // made) is checked again, and may come once the sidecar below is there.
         #expect(await waitUntil(timeout: .seconds(60)) { strip.finalPreviewPaths.contains(DiskPath(path)) })
@@ -405,7 +412,7 @@ import Testing
     // store: the app's own, not the icon every app shares.
     @Test func anAppShowsItsOwnIcon() async throws {
         let path = "/System/Applications/Calculator.app"
-        let entry = IconEntry(path: path, name: "Calculator.app", extension: "app", kind: .bundle)
+        let entry = IconEntry(path: DiskPath(path), name: "Calculator.app", extension: "app", kind: .bundle)
         let store = FileIconStore()
         let strip = FilmstripView(frame: NSRect(x: 0, y: 0, width: 400, height: FilmstripView.thickness))
         strip.iconStore = store

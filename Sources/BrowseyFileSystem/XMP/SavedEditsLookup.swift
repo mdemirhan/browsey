@@ -6,11 +6,11 @@ import Foundation
 public struct FoundEdits: Equatable, Sendable {
     public var edits: SavedEdits
     /// The file they were read from: a sidecar, the picture itself (a DNG), or a Capture One settings file.
-    public var source: String
+    public var source: DiskPath
     /// That file's modification date.
     public var modified: Date
 
-    public init(edits: SavedEdits, source: String, modified: Date) {
+    public init(edits: SavedEdits, source: DiskPath, modified: Date) {
         self.edits = edits
         self.source = source
         self.modified = modified
@@ -32,14 +32,14 @@ public enum SavedEditsLookup {
     /// Its sidecars and Capture One's file are read each time it is asked (a few small files, for the RAW rendered),
     /// and nothing of them is read before, so the views that read sidecars for their stars read no develop settings.
     /// `sidecars`: the picture's as its folder's listing pairs them, where the caller has them (`XMPLookup.sidecars`).
-    public static func edits(ofPicture path: String, sidecars: [DirectoryEntry]? = nil) -> FoundEdits? {
+    public static func edits(ofPicture path: DiskPath, sidecars: [DirectoryEntry]? = nil) -> FoundEdits? {
         if let settings = captureOneSettings(ofPicture: path), let date = modified(settings),
             let edits = captureOneEdits(at: settings)
         {
             return FoundEdits(edits: edits, source: settings, modified: date)
         }
         var found: [FoundEdits] = []
-        let ownExtension = NodePath.extname(path).dropFirst().lowercased()
+        let ownExtension = path.ext.dropFirst().lowercased()
         for sidecar in XMPLookup.sidecars(ofPicture: path, listed: sidecars) {
             guard let date = modified(sidecar), let packet = XMPReader.sidecarDevelopment(at: sidecar),
                 // One that says it is another picture's (a JPEG's beside a RAW of its name) is that picture's, as its
@@ -50,7 +50,7 @@ public enum SavedEditsLookup {
             found.append(FoundEdits(edits: edits, source: sidecar, modified: date))
         }
         // Lightroom writes a DNG's edits into the DNG itself; another RAW's it keeps beside it.
-        if NodePath.extname(path).lowercased() == ".dng", let date = modified(path),
+        if path.ext.lowercased() == ".dng", let date = modified(path),
             let packet = OwnXMPReads.shared.development(ofPicture: path),
             let edits = SavedEdits.adobe(packet.properties, savedBy: packet.savedBy)
         {
@@ -77,9 +77,9 @@ public enum SavedEditsLookup {
 
     /// The date of the file the edits applied were read from, now: one that differs from `FoundEdits.modified` says
     /// they changed since. Nil where it is gone.
-    public static func modified(_ path: String) -> Date? {
+    public static func modified(_ path: DiskPath) -> Date? {
         var info = stat()
-        guard stat(path, &info) == 0, (info.st_mode & S_IFMT) == S_IFREG else { return nil }
+        guard stat(path.string, &info) == 0, (info.st_mode & S_IFMT) == S_IFREG else { return nil }
         return Date(
             timeIntervalSince1970: TimeInterval(info.st_mtimespec.tv_sec)
                 + TimeInterval(info.st_mtimespec.tv_nsec) / 1_000_000_000)
@@ -91,16 +91,17 @@ public enum SavedEditsLookup {
     /// it, from the folder of the latest version of Capture One that has one. Each version writes into a folder of its
     /// own (`Settings1680` for 16.8, `Settings1690` for 16.9) and carries the settings of the one before over, so the
     /// latest version's is the one Capture One shows. Nil where none is found.
-    public static func captureOneSettings(ofPicture path: String) -> String? {
-        let picture = DiskPath(path)
+    public static func captureOneSettings(ofPicture path: DiskPath) -> DiskPath? {
+        let picture = path
         let session = picture.parent.appending("CaptureOne")
         guard let folders = try? FileManager.default.contentsOfDirectory(atPath: session.string) else { return nil }
         let name = picture.name + ".cos"
-        let candidates = folders.compactMap { folder -> (version: CaptureOneVersion, path: String, date: Date)? in
+        let candidates = folders.compactMap { folder -> (version: CaptureOneVersion, path: DiskPath, date: Date)? in
             guard let version = CaptureOneVersion(folderName: folder) else { return nil }
-            let settings = session.appending(folder).appending(name).string
+            let settings = session.appending(folder).appending(name)
             var info = stat()
-            guard lstat(settings, &info) == 0, (info.st_mode & S_IFMT) == S_IFREG, let date = modified(settings) else {
+            guard lstat(settings.string, &info) == 0, (info.st_mode & S_IFMT) == S_IFREG, let date = modified(settings)
+            else {
                 return nil
             }
             return (version, settings, date)
@@ -110,10 +111,10 @@ public enum SavedEditsLookup {
 
     /// The edits in the Capture One settings file at `path`; nil where it can't be read (in iCloud only, too large, not
     /// a settings file) or gives the picture no adjustments.
-    static func captureOneEdits(at path: String) -> SavedEdits? {
+    static func captureOneEdits(at path: DiskPath) -> SavedEdits? {
         var info = stat()
-        guard stat(path, &info) == 0, info.st_flags & UInt32(SF_DATALESS) == 0, info.st_size > 0,
-            info.st_size <= largestSettings, let data = FileManager.default.contents(atPath: path)
+        guard stat(path.string, &info) == 0, info.st_flags & UInt32(SF_DATALESS) == 0, info.st_size > 0,
+            info.st_size <= largestSettings, let data = FileManager.default.contents(atPath: path.string)
         else { return nil }
         return SavedEdits.captureOne(data)
     }

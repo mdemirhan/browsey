@@ -30,8 +30,8 @@ extension ExplorerWindowlessTests {
 
         private func rename(_ name: String, _ tab: MainWindowController) throws -> InlineRenameField {
             let entry = try #require(tab.content.entries.first { $0.name == name })
-            tab.content.select(paths: [DiskPath(entry.path.string)])
-            #expect(tab.content.beginRename(path: DiskPath(entry.path.string)))
+            tab.content.select(paths: [entry.path])
+            #expect(tab.content.beginRename(path: entry.path))
             return try #require(identified("rename.field", in: tab.window?.contentView).first as? InlineRenameField)
         }
 

@@ -156,7 +156,7 @@ enum AccentDisk {
     static func names(in folder: String) -> [[UInt8]] {
         listedNames(in: folder).map { listed in
             let name = String(decoding: listed, as: UTF8.self)
-            return DiskPath.nameOnDisk(folder + "/" + name).map { Array($0.utf8) } ?? listed
+            return DiskPath.nameOnDisk(DiskPath(folder + "/" + name)).map { Array($0.utf8) } ?? listed
         }
     }
 
@@ -429,7 +429,10 @@ enum AccentParity {
 }
 
 /// `samePath` where one side is a path the app holds as a `DiskPath` now: by the same bytes.
+/// Two paths are the same path only spelled the same: NFC and NFD are two names (compared byte for byte).
+func samePath(_ left: String, _ right: String) -> Bool { left.utf8.elementsEqual(right.utf8) }
 func samePath(_ left: DiskPath, _ right: String) -> Bool { samePath(left.string, right) }
 func samePath(_ left: String, _ right: DiskPath) -> Bool { samePath(left, right.string) }
+func samePath(_ left: String, _ right: DiskPath?) -> Bool { right.map { samePath(left, $0) } ?? false }
 /// A pane's folder, nil while it shows none, is no path.
 func samePath(_ left: DiskPath?, _ right: String) -> Bool { left.map { samePath($0, right) } ?? false }

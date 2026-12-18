@@ -1,4 +1,5 @@
 // Helpers for the native tests: fillDisk, waitUntil, and files made byte by byte
+import BrowseyFoundation
 import Darwin
 import Foundation
 
@@ -179,7 +180,7 @@ final class Background<T: Sendable>: @unchecked Sendable {
 /// `devNull` first, so the /dev case is always the process's first Trash call, whatever order the tests run in.
 enum TrashProbe {
     /// nil when running as root, who could move /dev/null (the case is skipped then).
-    static let devNull: Result<String?, any Error>? =
+    static let devNull: Result<DiskPath?, any Error>? =
         getuid() == 0 ? nil : Result { try NativeFS.trashItem("/dev/null") }
 
     static func touch() {

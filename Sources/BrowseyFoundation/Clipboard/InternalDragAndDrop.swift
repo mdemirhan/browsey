@@ -56,32 +56,31 @@ public final class DragSession: Sendable {
 
 public struct DragFacts: Sendable {
     public let sourcePaths: [DiskPath]
-    let paths: Set<ExactKey>
+    let paths: Set<DiskPath>
     /// The folders whose disks decide a move.
     public let folderPaths: [DiskPath]
     /// The folder each item is in; a NUL character stands for none (an item that is "/" itself).
-    let parentPaths: Set<ExactKey>
+    let parentPaths: Set<DiskPath>
     let parentCount: Int
     /// The folders, apps and packages among the items, which can't go into themselves.
-    let containerPaths: Set<ExactKey>
+    let containerPaths: Set<DiskPath>
     /// The disks the items are on, by their paths.
-    let volumeRoots: Set<ExactKey>
+    let volumeRoots: Set<DiskPath>
 
     init(_ items: [DragItem]) {
         sourcePaths = items.map(\.path)
-        let texts = sourcePaths.map(\.string)
-        paths = Set(texts.map(ExactKey.init))
+        paths = Set(sourcePaths)
         folderPaths = DragRules.sourceFolderPaths(items)
-        let parents = Set(texts.map { ExactKey(DragRules.parentDirectoryPath($0) ?? "\u{0}") })
+        let parents = Set(sourcePaths.map { Paths.parentDirectoryPath($0) ?? "\u{0}" })
         parentPaths = parents
         parentCount = parents.count
         containerPaths = Set(
-            items.filter { $0.kind == .directory || $0.kind == .bundle }.map { ExactKey($0.path.string) })
-        volumeRoots = Set(texts.map { ExactKey(DragRules.volumeRootPath($0)) })
+            items.filter { $0.kind == .directory || $0.kind == .bundle }.map(\.path))
+        volumeRoots = Set(sourcePaths.map(VolumePaths.volumeRootPath))
     }
 
-    func holdsParent(_ path: DiskPath) -> Bool { parentPaths.contains(ExactKey(path.string)) }
-    func holds(_ path: DiskPath) -> Bool { paths.contains(ExactKey(path.string)) }
+    func holdsParent(_ path: DiskPath) -> Bool { parentPaths.contains(path) }
+    func holds(_ path: DiskPath) -> Bool { paths.contains(path) }
 }
 
 /// Finder's rules for a drag of files.
@@ -108,8 +107,8 @@ public enum DragRules {
         if option { return .copy }
         if command { return .move }
         if let onSameDisk { return onSameDisk ? .move : .copy }
-        let target = DragRules.volumeRootPath(targetPath.string)
-        return facts.volumeRoots.allSatisfy { $0 == ExactKey(target) } ? .move : .copy
+        let target = VolumePaths.volumeRootPath(targetPath)
+        return facts.volumeRoots.allSatisfy { $0 == target } ? .move : .copy
     }
 
     /// `allowedBySource`: another app's drag that offers no move gets a copy, without a question.
@@ -165,37 +164,21 @@ public enum DragRules {
         if facts.holds(targetPath) { return .samePath }
         // Moving items into their own folder does nothing; copying them there makes "name copy" duplicates.
         if operation == .move, facts.parentCount == 1, facts.holdsParent(targetPath) { return .alreadyInTarget }
-        if isInsideAny(targetPath.string, facts.containerPaths) { return .parentIntoChild }
+        if isInsideAny(targetPath, facts.containerPaths) { return .parentIntoChild }
         return nil
     }
 
     /// Whether `path` is one of the folders or inside one, looked up along its own path.
-    static func isInsideAny(_ path: String, _ folders: Set<ExactKey>) -> Bool {
+    static func isInsideAny(_ path: DiskPath, _ folders: Set<DiskPath>) -> Bool {
         guard !folders.isEmpty else { return false }
-        if folders.contains(ExactKey(path)) { return true }
-        let units = Array(path.utf16)
-        var index = 1
-        while index < units.count {
-            if units[index] == 0x2F, folders.contains(ExactKey(JSString.string(units[..<index]))) { return true }
-            index += 1
+        if folders.contains(path) { return true }
+        var text = path.string
+        return text.withUTF8 { bytes in
+            // A cut before a slash is a whole character's end, so each folder up the way is whole text.
+            for index in bytes.indices.dropFirst() where bytes[index] == UInt8(ascii: "/") {
+                if folders.contains(DiskPath(String(decoding: bytes[..<index], as: UTF8.self))) { return true }
+            }
+            return false
         }
-        return false
-    }
-
-    /// By code units: `/Volumes/<name>` for a path on another disk, else `/`.
-    public static func volumeRootPath(_ path: String) -> String {
-        let prefix = Array("/Volumes/".utf16)
-        let units = Array(path.utf16)
-        guard units.starts(with: prefix) else { return "/" }
-        let name = units[prefix.count...].prefix { $0 != 0x2F }
-        return name.isEmpty ? "/" : JSString.string(prefix + name)
-    }
-
-    /// `parentDirectoryPath`: nil for "/", "/" for a top folder.
-    public static func parentDirectoryPath(_ path: String) -> String? {
-        if JSString.equals(path, "/") { return nil }
-        let parts = JSString.components(path, separator: 0x2F).filter { !$0.isEmpty }
-        if parts.count <= 1 { return "/" }
-        return "/" + parts.dropLast().joined(separator: "/")
     }
 }

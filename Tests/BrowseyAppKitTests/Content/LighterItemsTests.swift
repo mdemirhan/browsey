@@ -536,17 +536,17 @@ struct LighterItemsTests {
                 guard let item = compact.visibleItem(at: 0) as? CompactListItem else { return false }
                 return item.tagDots.isHidden && item.tagDots.colors.isEmpty
             })
-        #expect(refreshedBatches == [[DiskPath(tagged.path.string)]])
+        #expect(refreshedBatches == [[tagged.path]])
 
         // 3. Now a tag appears on `plain.txt` and `tagsChanged` re-reads it: only `plain.txt` refreshes.
-        answer.withLock { $0[DiskPath(plain.path.string)] = [FinderTag(name: "Blue", color: .blue)] }
+        answer.withLock { $0[plain.path] = [FinderTag(name: "Blue", color: .blue)] }
         content.tagsChanged([plain.path])
         #expect(
             await waitUntil {
                 guard let item = compact.visibleItem(at: 1) as? CompactListItem else { return false }
                 return !item.tagDots.isHidden && item.tagDots.colors == [.blue]
             })
-        #expect(refreshedBatches == [[DiskPath(tagged.path.string)], [DiskPath(plain.path.string)]])
+        #expect(refreshedBatches == [[tagged.path], [plain.path]])
     }
 }
 

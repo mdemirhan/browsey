@@ -553,4 +553,15 @@ private struct Triple: Equatable {
         #expect(dates.format(now + 2 * 3_600_000, now: now) == "Sep 29, 2026, 4:00 PM")
         #expect(dates.format(local(2027, 2, 1, 9, 5), now: now) == "Mar 1, 2027, 9:05 AM")
     }
+
+    /// Two folders whose names differ only in how an accent is spelled are two folders on a disk that keeps both: the
+    /// items come from several, so the column says what is done rather than naming one.
+    @Test func itemsFromTwoSpellingsOfAFolderComeFromTwoFolders() {
+        let composed = node("item-1", "/src/Caf\u{E9}/a.txt")
+        let decomposed = node("item-2", "/src/Cafe\u{301}/b.txt")
+        #expect(CopyPasteReview.columnTitles(report([composed, decomposed]), action: .paste).from.hasPrefix("Being "))
+        let one = CopyPasteReview.columnTitles(
+            report([composed, node("item-3", "/src/Caf\u{E9}/c.txt")]), action: .paste)
+        #expect(Array(one.from.utf8) == Array("From \u{201C}Caf\u{E9}\u{201D}".utf8))
+    }
 }

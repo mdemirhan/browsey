@@ -11,31 +11,33 @@ extension MainWindowController {
         }
 
     /// Whether a folder takes the new images (`lookAtConvertDestination`); tests swap it.
-    static var checkConvertDestination: @Sendable (String, String) async -> ConvertImagesSheet.DestinationProblem? =
+    static var checkConvertDestination: @Sendable (DiskPath, DiskPath) async -> ConvertImagesSheet.DestinationProblem? =
         lookAtConvertDestination
 
     /// Whether a folder takes the new images: there, writable, and not in the Trash, nor a link into it. Read off the
     /// main thread, as a share or a slow disk may take a while to answer.
-    static let lookAtConvertDestination: @Sendable (String, String) async -> ConvertImagesSheet.DestinationProblem? = {
-        folder, home in
-        if Paths.isInsideTrash(folder, homePath: home) { return .inTrash }
-        return await BlockingWork.run(qos: .userInitiated) {
-            let resolved = FolderIdentity.realPath(folder)
-            let resolvedHome = FolderIdentity.realPath(home)
-            if resolved != folder, Paths.isInsideTrash(resolved, homePath: resolvedHome) { return .inTrash }
-            var isFolder: ObjCBool = false
-            guard FileManager.default.fileExists(atPath: folder, isDirectory: &isFolder), isFolder.boolValue else {
-                return .gone
+    static let lookAtConvertDestination:
+        @Sendable (DiskPath, DiskPath) async -> ConvertImagesSheet.DestinationProblem? = {
+            folder, home in
+            if Paths.isInsideTrash(folder, homePath: home) { return .inTrash }
+            return await BlockingWork.run(qos: .userInitiated) {
+                let resolved = FolderIdentity.realPath(folder)
+                let resolvedHome = FolderIdentity.realPath(home)
+                if resolved != folder, Paths.isInsideTrash(resolved, homePath: resolvedHome) { return .inTrash }
+                var isFolder: ObjCBool = false
+                guard FileManager.default.fileExists(atPath: folder.string, isDirectory: &isFolder), isFolder.boolValue
+                else {
+                    return .gone
+                }
+                return FileManager.default.isWritableFile(atPath: folder.string) ? nil : .notWritable
             }
-            return FileManager.default.isWritableFile(atPath: folder) ? nil : .notWritable
         }
-    }
 
     /// The formats the sheet offers: those this Mac can write. Tests swap it.
     static var writableImageFormats: @MainActor () -> [ImageFormat] = { ImageFormat.writableHere }
 
     /// Reads what the sheet needs of the pictures; tests swap it.
-    static var readImageInfos: @Sendable ([String]) async -> [ImageInfo?] = { await ImageConverter.infos($0) }
+    static var readImageInfos: @Sendable ([DiskPath]) async -> [ImageInfo?] = { await ImageConverter.infos($0) }
 
     var convertImagesSheet: ConvertImagesSheetView? {
         dialogs.lazy.compactMap { $0.panel as? ConvertImagesSheetView }.first
@@ -68,22 +70,21 @@ extension MainWindowController {
             // destinations are: what it made is then selected where that folder is on screen.
             Task { [weak self] in
                 var folder: DiskPath?
-                // path-border
-                if let destination { folder = await BlockingWork.run { DiskPath(destination).asOnDisk() } }
+                if let destination { folder = await BlockingWork.run { destination.asOnDisk() } }
                 self?.startConvertImages(paths, options: settings.options, destination: folder)
             }
         }
         // The folder panel opens at the other pane's folder, where one shows, else the first picture's.
-        let start = otherPaneFolderForConvert ?? paths.first.map { $0.parent.string }  // path-border
+        let start = otherPaneFolderForConvert ?? paths.first.map(\.parent)
         sheetView.chooseFolder = { [weak window] in await Self.pickDirectory(start, window) }
         let home = trashHomePath
         let check = Self.checkConvertDestination
-        sheetView.checkFolder = { folder in await check(folder, home.string) }  // path-border
+        sheetView.checkFolder = { folder in await check(folder, home) }
         scrim.present(in: window)
         sheetView.takeKeyboard()
         let read = Self.readImageInfos
         Task { [weak sheetView] in
-            let infos = await read(paths.map(\.string))  // path-border
+            let infos = await read(paths)
             sheetView?.read(infos)
         }
     }
@@ -97,9 +98,9 @@ extension MainWindowController {
     }
 
     /// The folder the other pane shows, where there are two and it shows one (not search results).
-    private var otherPaneFolderForConvert: String? {
+    private var otherPaneFolderForConvert: DiskPath? {
         guard showsTwoPanes, let other = panes.first(where: { $0 !== activePane }), other.searchRootPath == nil
         else { return nil }
-        return other.shownFolderPath?.string  // path-border
+        return other.shownFolderPath
     }
 }

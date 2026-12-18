@@ -1,5 +1,6 @@
 // The list of templates File ▸ New File shows, following a Templates folder in a temporary place as files come and
 // go, and as the folder itself is made, renamed or deleted
+import BrowseyFoundation
 import BrowseyTestSupport
 import Foundation
 import Testing
@@ -22,7 +23,7 @@ import Testing
             folder = home.path + "/Templates"
             watch = TemplatesFolderWatch(path: "/nonexistent-\(UUID().uuidString)")
             if let files { try make(files) }
-            watch = TemplatesFolderWatch(path: folder)
+            watch = TemplatesFolderWatch(path: DiskPath(folder))
             watch.onChange = { [weak self] in self?.changes += 1 }
         }
 

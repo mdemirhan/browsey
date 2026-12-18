@@ -14,7 +14,7 @@ final class ContextMenuCoordinator: ContextMenuResponder {
     var opener: SystemOpener = .workspace
     /// Makes an app what a kind of file opens in; tests give their own, so they leave this Mac's defaults alone.
     var setDefaultApplication: @MainActor (_ appPath: DiskPath, _ contentType: String) async -> OperationResult = {
-        await SystemActions.setDefaultApplication(applicationPath: $0.string, contentType: $1)  // path-border
+        await SystemActions.setDefaultApplication(applicationPath: $0, contentType: $1)
     }
     /// Where Copy Path puts the paths; tests give it a private pasteboard.
     var pasteboard: NSPasteboard = SystemClipboard.appPasteboard
@@ -81,14 +81,14 @@ final class ContextMenuCoordinator: ContextMenuResponder {
         let surface: ContextMenuSurface = request.kind == .favorite ? .favorite : .treeFolder
         // Eject “Backup”, naming the disk as Finder does; only for a disk that can be ejected. A disk is known by its
         // folder as the mount table spells it, which may encode an accent otherwise than the favorite: matched as
-        // Eject's own planning matches it, by the text, or the favorite would lose Eject. /Volumes can't hold two
-        // spellings of one folder.
+        // Eject's own planning matches it (`Volume.isMounted(at:)`), or the favorite would lose Eject. /Volumes can't
+        // hold two spellings of one folder.
         let volumes = SidebarVolumes.shared.volumes
-        let disk = surface == .favorite && EjectPlanning.isEjectablePath(volumes, path: path.string)  // path-border
+        let disk = surface == .favorite && EjectPlanning.isEjectablePath(volumes, path: path)
         let subject = ContextMenuSubject(
             surface: surface, scope: .selection, paths: [path], targetPath: path,
             entries: [CommandEntry(path: path, kind: .directory)],
-            ejectableDiskName: disk ? (volumes.first { $0.path == path.string }?.name ?? "") : nil,  // path-border
+            ejectableDiskName: disk ? (volumes.first { $0.isMounted(at: path) }?.name ?? "") : nil,
             isLocation: request.item.kind == .location)
         return menu(for: subject)
     }
@@ -215,7 +215,7 @@ final class ContextMenuCoordinator: ContextMenuResponder {
             if world.isSearchMode { request.resultsSortBy = resultsSortItems(request.shortcuts) }
         }
         if subject.surface == .background, let folder = MainWindowController.templatesFolderPath {
-            request.templates = NewFileTemplates.names(in: folder.string)  // path-border
+            request.templates = NewFileTemplates.names(in: folder)
         }
         request.hidden = hidden
         request.keyShown = keyShown
@@ -408,7 +408,7 @@ final class ContextMenuCoordinator: ContextMenuResponder {
             case .removeAll: .removeAll
             }
         await writeTags(tagsChange, paths: paths, visit: visit)
-        return await BlockingWork.run(qos: .userInitiated) { FinderTags.onItems(paths.map(\.string)) }  // path-border
+        return await BlockingWork.run(qos: .userInitiated) { FinderTags.onItems(paths) }
     }
 
     /// A tag key pressed (its tag goes on the items, or comes off when they all have it) or Remove All Tags, as one
@@ -463,8 +463,7 @@ final class ContextMenuCoordinator: ContextMenuResponder {
                 title: Self.permissionsFailureTitle,
                 message: message.contains(WriteServiceMessages.writeOperationBusy) ? WriteDialogs.busyMessage : message,
                 in: window)
-            // path-border
-            return await BlockingWork.run(qos: .userInitiated) { PermissionsReader.read(paths.map(\.string)) }
+            return await BlockingWork.run(qos: .userInitiated) { PermissionsReader.read(paths) }
         }
         if !run.items.isEmpty { liveTab?.permissionsChanged(run.items.map(\.path)) }
         if let first = run.failures.first {
@@ -475,8 +474,7 @@ final class ContextMenuCoordinator: ContextMenuResponder {
                         ? " \(FormatLocale.count(run.failures.count - 1)) more couldn’t be changed." : ""),
                 in: window)
         }
-        // path-border
-        return await BlockingWork.run(qos: .userInitiated) { PermissionsReader.read(paths.map(\.string)) }
+        return await BlockingWork.run(qos: .userInitiated) { PermissionsReader.read(paths) }
     }
 
     static let permissionsFailureTitle = "Couldn’t Change the Permissions"
@@ -754,7 +752,7 @@ final class ContextMenuCoordinator: ContextMenuResponder {
     /// The system opens it, whatever its name. A failure is only logged.
     private func handToSystem(_ path: DiskPath) async {
         tab.onFolderUsed?()
-        ActionNoticeText.logOpenFailure(await SystemActions.openPath(path.string, opener: opener))  // path-border
+        ActionNoticeText.logOpenFailure(await SystemActions.openPath(path, opener: opener))
     }
 
     /// A failure is only logged.
@@ -764,7 +762,7 @@ final class ContextMenuCoordinator: ContextMenuResponder {
             tab.extractToOpen([path])
             return
         }
-        ActionNoticeText.logOpenFailure(await SystemActions.openPath(path.string, opener: opener))  // path-border
+        ActionNoticeText.logOpenFailure(await SystemActions.openPath(path, opener: opener))
     }
 
     private func edit(_ subject: ContextMenuSubject) async {
@@ -789,12 +787,12 @@ final class ContextMenuCoordinator: ContextMenuResponder {
         let always: Bool
         switch choice {
         case .application(_, _, let appPath, let appName, let isAlways):
-            selection = (DiskPath(appPath), appName)  // path-border
+            selection = (appPath, appName)
             always = isAlways
         case .other(_, _, _, let isAlways):
             let picked = await SystemPickers.pickApplication(window: tab.window)
             guard !picked.canceled, let path = picked.appPath, let name = picked.appName else { return }
-            selection = (DiskPath(path), name)  // path-border
+            selection = (path, name)
             always = isAlways
         }
         if always, let kind, !kind.isFolder {
@@ -816,8 +814,7 @@ final class ContextMenuCoordinator: ContextMenuResponder {
 
     private func openPaths(_ paths: [DiskPath], with appPath: DiskPath, name: String) async {
         tab.onFolderUsed?()
-        // path-border
-        let result = await SystemActions.openPaths(paths.map(\.string), withApplication: appPath.string, opener: opener)
+        let result = await SystemActions.openPaths(paths, withApplication: appPath, opener: opener)
         guard !result.ok else { return }
         notices.show(
             title: ActionNoticeText.openFailureTitle(name),
@@ -837,7 +834,7 @@ final class ContextMenuCoordinator: ContextMenuResponder {
     private func openTerminal(_ path: DiskPath) async {
         tab.onFolderUsed?()
         let result = await SystemActions.openInTerminal(
-            path: path.string, terminalApp: tab.preferences.terminalApp, opener: opener)  // path-border
+            path: path, terminalApp: tab.preferences.terminalApp, opener: opener)
         guard !result.ok else { return }
         notices.show(
             title: ActionNoticeText.terminalFailureTitle, message: ActionNoticeText.terminalFailureMessage,
@@ -846,7 +843,7 @@ final class ContextMenuCoordinator: ContextMenuResponder {
 
     private func showInFinder(_ paths: [DiskPath]) async {
         let result = await SystemActions.openPaths(
-            paths.map(\.string), withApplication: ApplicationPaths.finderAppPath, opener: opener)  // path-border
+            paths, withApplication: ApplicationPaths.finderAppPath, opener: opener)
         guard !result.ok else { return }
         notices.show(
             title: ActionNoticeText.finderFailureTitle,

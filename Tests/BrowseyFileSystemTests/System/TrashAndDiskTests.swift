@@ -1,3 +1,4 @@
+import BrowseyFoundation
 import BrowseyTestSupport
 import Foundation
 import Testing
@@ -15,10 +16,11 @@ private let mounts: [Mount] = [
 ]
 
 /// Every path is where it says, except the links listed.
-private func linksAt(_ links: [String: String]) -> @Sendable (String) throws -> String {
+private func linksAt(_ links: [String: String]) -> @Sendable (DiskPath) throws -> DiskPath {
     { path in
-        for (link, target) in links where path == link || path.hasPrefix(link + "/") {
-            return target + path.dropFirst(link.count)
+        let text = path.string
+        for (link, target) in links where text == link || text.hasPrefix(link + "/") {
+            return DiskPath(target + text.dropFirst(link.count))
         }
         return path
     }
@@ -39,7 +41,7 @@ private struct NoSuchFile: Error {}
     }
 
     @Test func thisMacsOwnDisksAreLocal() {
-        #expect(VolumeTokens.isLocal(NSHomeDirectory()))
+        #expect(VolumeTokens.isLocal(DiskPath(NSHomeDirectory())))
         #expect(VolumeTokens.isLocal("/"))
     }
 }
@@ -92,7 +94,7 @@ private struct NoSuchFile: Error {}
             listMounts: { mounts },
             realPath: { path in
                 if path == "/Users/demo/NAS" { return "/Volumes/Share" }
-                if path.hasPrefix("/Users/demo/NAS/") { throw NoSuchFile() }
+                if path.string.hasPrefix("/Users/demo/NAS/") { throw NoSuchFile() }
                 return path
             })
         #expect(!hasTrash("/Users/demo/NAS/New/Deeper"))
@@ -118,7 +120,7 @@ private struct NoSuchFile: Error {}
             let hasTrash = makeDiskHasTrash(
                 listMounts: { [Mount(path: "/", isLocal: true), Mount(path: "/System/Volumes/Data", isLocal: false)] },
                 realPath: MountTable.realPath)
-            #expect(!hasTrash(root.appending("Share").appendingPathComponent("New Folder").path))
+            #expect(!hasTrash(DiskPath(root.appending("Share").appendingPathComponent("New Folder").path)))
         }
     }
 }
@@ -128,9 +130,10 @@ private struct NoSuchFile: Error {}
         try withTemporaryDirectory { root in
             try FileManager.default.createDirectory(at: root.appending("a"), withIntermediateDirectories: false)
             try FileManager.default.createDirectory(at: root.appending("b"), withIntermediateDirectories: false)
-            let ids = SystemActions.diskIds(paths: [
-                root.appending("a").path, root.appending("b").path, root.appending("missing").path,
-            ])
+            let ids = SystemActions.diskIds(
+                paths: [
+                    root.appending("a").path, root.appending("b").path, root.appending("missing").path,
+                ].map(DiskPath.init))
             #expect(ids[0] != nil)
             #expect(ids[1] == ids[0])
             #expect(ids[2] == nil)
@@ -143,7 +146,8 @@ private struct NoSuchFile: Error {}
             try withTemporaryDirectory { root in
                 try FileManager.default.createSymbolicLink(
                     atPath: root.appending("link to disk").path, withDestinationPath: volume.path)
-                let ids = SystemActions.diskIds(paths: [root.path, volume.path, root.appending("link to disk").path])
+                let ids = SystemActions.diskIds(
+                    paths: ([root.path, volume.path, root.appending("link to disk").path]).map(DiskPath.init))
                 #expect(ids[1] != ids[0])
                 #expect(ids[2] == ids[1])
             }
@@ -152,7 +156,7 @@ private struct NoSuchFile: Error {}
 }
 
 @Suite struct TrashStateTests {
-    private static func reader(_ folders: [String: Result<[String], POSIXError>]) -> TrashState.Reader {
+    private static func reader(_ folders: [DiskPath: Result<[String], POSIXError>]) -> TrashState.Reader {
         { path, matches in
             guard let found = folders[path] else { throw POSIXError(.ENOENT) }
             return try found.get().first(where: matches)
@@ -194,7 +198,7 @@ private struct NoSuchFile: Error {}
         let asked = ScriptLog()
         let looked = ScriptLog()
         let read: TrashState.Reader = { path, matches in
-            asked.add(path)
+            asked.add(path.string)
             for name in [".DS_Store", "a.txt", "b.txt"] {
                 looked.add(name)
                 if matches(name) { return name }
@@ -207,7 +211,7 @@ private struct NoSuchFile: Error {}
 
         let askedOfEmpty = ScriptLog()
         let none: TrashState.Reader = { path, _ in
-            askedOfEmpty.add(path)
+            askedOfEmpty.add(path.string)
             return nil
         }
         #expect(Self.isEmpty(none) == true)
@@ -220,10 +224,10 @@ private struct NoSuchFile: Error {}
     @Test func readsTheRealDirectoryListingUpToTheFirstMatch() throws {
         try withTemporaryDirectory { root in
             try Data().write(to: root.appending("a.txt"))
-            #expect(try TrashState.readDirectory(root.path) { _ in true } == "a.txt")
-            #expect(try TrashState.readDirectory(root.path) { $0 != "a.txt" } == nil)
+            #expect(try TrashState.readDirectory(DiskPath(root.path)) { _ in true } == "a.txt")
+            #expect(try TrashState.readDirectory(DiskPath(root.path)) { $0 != "a.txt" } == nil)
             #expect(throws: POSIXError.self) {
-                try TrashState.readDirectory(root.appending("missing").path) { _ in true }
+                try TrashState.readDirectory(DiskPath(root.appending("missing").path)) { _ in true }
             }
         }
     }

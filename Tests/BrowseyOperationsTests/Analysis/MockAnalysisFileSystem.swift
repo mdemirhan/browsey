@@ -14,11 +14,11 @@ final class MockAnalysisFileSystem: AnalysisFileSystem, @unchecked Sendable {
     private let calls = OSAllocatedUnfairLock(initialState: 0)
 
     var realpathOverrides: [DiskPath: DiskPath] = [:]
-    var lstatImpl: ((String) throws -> WriteServiceStats)?
-    var readdirImpl: ((String) throws -> [String])?
-    var realpathImpl: ((String) throws -> String)?
+    var lstatImpl: ((DiskPath) throws -> WriteServiceStats)?
+    var readdirImpl: ((DiskPath) throws -> [String])?
+    var realpathImpl: ((DiskPath) throws -> DiskPath)?
     /// Replaces the volume's case answer.
-    var isCaseSensitiveImpl: ((String) throws -> Bool?)?
+    var isCaseSensitiveImpl: ((DiskPath) throws -> Bool?)?
     /// false: the file system has no case answer at all, so the review looks for itself.
     var answersCase = true
 
@@ -55,7 +55,7 @@ final class MockAnalysisFileSystem: AnalysisFileSystem, @unchecked Sendable {
     func lstat(_ path: DiskPath) throws -> WriteServiceStats {
         calls.withLock { $0 += 1 }
         if let lstatImpl {
-            return try lstatImpl(path.string)
+            return try lstatImpl(path)
         }
         return try base.lstat(path)
     }
@@ -64,14 +64,14 @@ final class MockAnalysisFileSystem: AnalysisFileSystem, @unchecked Sendable {
 
     func realpath(_ path: DiskPath) throws -> DiskPath {
         if let realpathImpl {
-            return try DiskPath(realpathImpl(path.string))
+            return try realpathImpl(path)
         }
         return try realpathOverrides[path] ?? base.realpath(path)
     }
 
     func readdir(_ path: DiskPath) throws -> [String] {
         if let readdirImpl {
-            return try readdirImpl(path.string)
+            return try readdirImpl(path)
         }
         return try base.readdir(path)
     }
@@ -80,7 +80,7 @@ final class MockAnalysisFileSystem: AnalysisFileSystem, @unchecked Sendable {
 
     func isCaseSensitive(_ path: DiskPath) throws -> Bool? {
         if let isCaseSensitiveImpl {
-            return try isCaseSensitiveImpl(path.string)
+            return try isCaseSensitiveImpl(path)
         }
         return answersCase ? caseSensitive : nil
     }

@@ -300,8 +300,8 @@ public final class ThumbnailStore {
 
     /// The average color of the file's preview, kept from the last time it was made; nil when none was, or it has
     /// none.
-    public func averageColor(forPath path: String) -> PictureColor? {
-        colors.peek(DiskPath(path))
+    public func averageColor(forPath path: DiskPath) -> PictureColor? {
+        colors.peek(path)
     }
 
     /// Only files have previews of their content; folders, apps and other bundles keep the icons macOS
@@ -317,8 +317,8 @@ public final class ThumbnailStore {
     }
 
     /// The preview already loaded for the file, if any; a drag shows it instead of the icon.
-    public func loadedPicture(forPath path: String) -> ThumbnailPicture? {
-        peekAny(DiskPath(path))?.picture
+    public func loadedPicture(forPath path: DiskPath) -> ThumbnailPicture? {
+        peekAny(path)?.picture
     }
 
     /// The preview kept of the file at `key`, for a pane to lay its place out by before asking for it: looked up by
@@ -409,7 +409,7 @@ public final class ThumbnailStore {
     /// but off screen; the handle's `setAhead` moves it as the item comes on screen or leaves it.
     @discardableResult
     public func load(
-        path: String, kind: IconEntryKind, size: Int = ThumbnailStore.pixelSize,
+        path: DiskPath, kind: IconEntryKind, size: Int = ThumbnailStore.pixelSize,
         shownIn screen: ScreenColorSpace? = nil,
         listing: AnyObject, standInAtLeast: Int = 0, ahead: Bool = false,
         completion: @escaping @MainActor (ThumbnailPicture?) -> Void
@@ -426,7 +426,7 @@ public final class ThumbnailStore {
     /// answers with what it read, not final, then with the file checked again.
     @discardableResult
     public func load(
-        path: String, kind: IconEntryKind, size: Int = ThumbnailStore.pixelSize,
+        path: DiskPath, kind: IconEntryKind, size: Int = ThumbnailStore.pixelSize,
         shownIn screen: ScreenColorSpace? = nil,
         listing: AnyObject, standInAtLeast: Int = 0, ahead: Bool = false,
         answer: @escaping @MainActor (_ picture: ThumbnailPicture?, _ final: Bool) -> Void
@@ -440,25 +440,25 @@ public final class ThumbnailStore {
     /// behind every preview wanted now. The handle takes it back if it has not started.
     @discardableResult
     public func prefetch(
-        path: String, kind: IconEntryKind, size: Int, shownIn screen: ScreenColorSpace? = nil, listing: AnyObject
+        path: DiskPath, kind: IconEntryKind, size: Int, shownIn screen: ScreenColorSpace? = nil, listing: AnyObject
     ) -> LoadHandle {
         load(path: path, kind: kind, size: size, space: screen, listing: listing, ahead: true) { _, _ in }
     }
 
     /// Whether a preview of the file, or the answer that it has none, is kept: one not kept yet is being loaded or
     /// will be.
-    public func isKept(path: String) -> Bool {
-        peekAny(DiskPath(path)) != nil
+    public func isKept(path: DiskPath) -> Bool {
+        peekAny(path) != nil
     }
 
     /// Whether the file's preview was asked for: it is being loaded, or kept.
-    public func wasAsked(path: String) -> Bool {
-        let key = DiskPath(path)
+    public func wasAsked(path: DiskPath) -> Bool {
+        let key = path
         return pending[key] != nil || peekAny(key) != nil
     }
 
     private func load(
-        path: String, kind: IconEntryKind, size: Int, space: ScreenColorSpace?, listing: AnyObject, ahead: Bool,
+        path: DiskPath, kind: IconEntryKind, size: Int, space: ScreenColorSpace?, listing: AnyObject, ahead: Bool,
         standInAtLeast: Int = 0, completion: @escaping @MainActor (ThumbnailPicture?, Bool) -> Void
     ) -> LoadHandle {
         guard mayHaveThumbnail(kind) else {
@@ -467,7 +467,7 @@ public final class ThumbnailStore {
         }
         let followsAlias = kind == .alias
         // The file's key, made once for the request: what is kept and what is under way are both looked up by it.
-        let key = DiskPath(path)
+        let key = path
         let cached = cache.read(key) ?? takeKept(key)
         // Kept, checked for this listing and large enough: the answer, and the last.
         let answered = cached.map { $0.checkedFor === listing && $0.covers(size, in: space) } ?? false

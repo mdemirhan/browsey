@@ -88,13 +88,12 @@ public enum TagsWrite {
     public static func change(_ change: TagsChange, paths: [DiskPath], fileSystem: some IdentityFileSystem)
         -> TagsWriteRun
     {
-        let tagged = paths.map(\.string)  // path-border
         let written =
             switch change {
-            case .color(let color, let name): FinderTags.toggle(color, name: name, on: tagged)
-            case .tag(let tag): FinderTags.toggle(tag, on: tagged)
-            case .add(let tag): FinderTags.add(tag, to: tagged)
-            case .removeAll: FinderTags.removeAll(from: tagged)
+            case .color(let color, let name): FinderTags.toggle(color, name: name, on: paths)
+            case .tag(let tag): FinderTags.toggle(tag, on: paths)
+            case .add(let tag): FinderTags.add(tag, to: paths)
+            case .removeAll: FinderTags.removeAll(from: paths)
             }
         // A link and its original, both chosen, are one item with one set of tags: kept once, by the first path, or
         // Undo would find it changed once it put the tags back through the other.
@@ -102,7 +101,7 @@ public enum TagsWrite {
         var items: [TagsUndoItem] = []
         for changed in written.changed {
             // Its id and its kind from one look, its link followed, as its tags are.
-            let path = DiskPath(changed.path)  // path-border
+            let path = changed.path
             let (id, kind) = readItemRef({ try fileSystem.stat($0) }, path)
             if let id, !seen.insert(id).inserted { continue }
             items.append(
@@ -127,7 +126,7 @@ extension WriteCoordinator {
             let (run, besideFiles) = await LocalOperations.onDisk {
                 let run = TagsWrite.change(change, paths: paths, fileSystem: fileSystem)
                 let folders = Set(run.items.map(\.path.parent))
-                return (run, folders.contains { (try? NativeFS.usesAppleDouble($0.string)) != false })
+                return (run, folders.contains { (try? NativeFS.usesAppleDouble($0)) != false })
             }
             let changed = run.items.map(\.path)
             options.caches.writeEnded()

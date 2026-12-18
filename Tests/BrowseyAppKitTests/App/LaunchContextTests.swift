@@ -7,7 +7,7 @@ import Testing
 
 @Suite struct LaunchContextTests {
     private func resolve(
-        _ argv: [String], cwd: String, home: String = "/Users/demo", appPath: String? = nil,
+        _ argv: [String], cwd: String, home: DiskPath = "/Users/demo", appPath: String? = nil,
         isDirectory: @escaping (String) -> Bool = { _ in true }
     ) -> String? {
         LaunchContext.resolveStartupFolderPath(

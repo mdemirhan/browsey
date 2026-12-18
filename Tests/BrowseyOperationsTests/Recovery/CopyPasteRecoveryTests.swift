@@ -13,7 +13,7 @@ final class Hang: Sendable {
 
     func under(_ fileSystem: MockWriteServiceFileSystem, _ folder: String) {
         fileSystem.lstatImpl = { [gate] path in
-            if path == folder || path.hasPrefix(folder + "/") {
+            if path == DiskPath(folder) || path.string.hasPrefix(folder + "/") {
                 gate.wait()
                 gate.signal()
             }

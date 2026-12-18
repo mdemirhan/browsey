@@ -72,8 +72,7 @@ struct ViewerFile: @unchecked Sendable {
     /// A symbolic link or an alias is read as its original, which its `path` is then: what is saved goes there, not
     /// over the link.
     static func readNow(_ shownPath: DiskPath) -> ViewerFile {
-        // path-border
-        guard let path = Links.original(of: shownPath.string).map(DiskPath.init) else {
+        guard let path = Links.original(of: shownPath) else {
             var missing = ViewerFile(
                 path: shownPath,
                 content: .unreadable(
@@ -113,7 +112,7 @@ struct ViewerFile: @unchecked Sendable {
         // A link or an alias whose original isn't shown is a card of its own, which shows the original.
         let isLink =
             (try? shownPath.url(isDirectory: false).resourceValues(forKeys: [.isSymbolicLinkKey]))?
-            .isSymbolicLink == true || Links.isFinderAlias(shownPath.string)  // path-border
+            .isSymbolicLink == true || Links.isFinderAlias(shownPath)
         let verdict = ViewerContent.of(name: path.name, isPackage: isPackage)
         if case .card(let kind) = verdict { return card(isLink ? .link : kind) }
         if isPackage { return file(.other) }
@@ -303,13 +302,12 @@ struct ViewerCardFacts: @unchecked Sendable {
             lstat(shownPath.string, &linkInfo) == 0 && linkInfo.st_mode & S_IFMT == S_IFLNK && original != shownPath
         let icon =
             isSymlink
-            // path-border
-            ? WorkspaceIconSource().icon(atPath: original.string).map(LinkBadge.badged)
-            : WorkspaceIconSource().icon(atPath: shownPath.string)  // path-border
+            ? WorkspaceIconSource().icon(atPath: original).map(LinkBadge.badged)
+            : WorkspaceIconSource().icon(atPath: shownPath)
         var facts = ViewerCardFacts(
             card: card, icon: icon,
             // As the Kind column names it.
-            kind: FileKind.kind(forPath: shownPath.string),  // path-border
+            kind: FileKind.kind(forPath: shownPath),
             size: values?.isPackage == true ? nil : Int64(values?.fileSize ?? size ?? 0),
             modified: values?.contentModificationDate)
         let originalURL = original.url(isDirectory: false)
@@ -331,7 +329,7 @@ struct ViewerCardFacts: @unchecked Sendable {
             // folder's Desktop, Documents and Downloads aren't read for it: macOS would ask for permission first, though
             // nothing was opened.
             facts.size = nil
-            if !FinderTags.asksPermission(original.string) {  // path-border
+            if !FinderTags.asksPermission(original) {
                 let items = try? FileManager.default.contentsOfDirectory(
                     at: original.url(isDirectory: true), includingPropertiesForKeys: [],
                     options: .skipsHiddenFiles)

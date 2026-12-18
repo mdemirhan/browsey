@@ -1,3 +1,4 @@
+import BrowseyFoundation
 import BrowseyTestSupport
 import Foundation
 import Testing
@@ -124,8 +125,8 @@ extension RealWalks {
 
                 let heldSpelling = try await measure(
                     NativeFolderSize(), root, background: true,
-                    known: [KnownFolderSize(path: held, totals: planted, dev: dev)])
-                #expect(heldSpelling.result.taken == [held])
+                    known: [KnownFolderSize(path: DiskPath(held), totals: planted, dev: dev)])
+                #expect(heldSpelling.result.taken == [DiskPath(held)])
             }
         }
     }

@@ -24,11 +24,15 @@ import Testing
     @Test func countsAnItemThatIsAlreadyGoneAsDoneAndNamesTheItemWhenTheTrashRefuses() async throws {
         let fileSystem = TestLocalFileSystem.stub()
         fileSystem.trashImpl = { path in
-            if path.hasSuffix("locked.txt") { throw errorWithCode("EPERM: operation not permitted", .errno(EPERM)) }
+            if path.string.hasSuffix("locked.txt") {
+                throw errorWithCode("EPERM: operation not permitted", .errno(EPERM))
+            }
             return inTrash(path)
         }
         fileSystem.lstatImpl = { path in
-            if path.hasSuffix("gone.txt") { throw errorWithCode("ENOENT: no such file or directory", .errno(ENOENT)) }
+            if path.string.hasSuffix("gone.txt") {
+                throw errorWithCode("ENOENT: no such file or directory", .errno(ENOENT))
+            }
             return Stats.file()
         }
         let coordinator = WriteCoordinator.local(fileSystem)
@@ -55,7 +59,7 @@ import Testing
         let held = HeldCall()
         let fileSystem = TestLocalFileSystem.stub()
         fileSystem.trashImpl = { path in
-            if path.hasSuffix("a.txt") { held.hold() }
+            if path.string.hasSuffix("a.txt") { held.hold() }
             return inTrash(path)
         }
         let coordinator = WriteCoordinator.local(fileSystem)
@@ -152,7 +156,7 @@ import Testing
         let homeTrash = NodePath.join(NSHomeDirectory(), ".Trash")
         let fileSystem = TestLocalFileSystem.stub()
         // A link in the Trash that leads to another disk's Trash.
-        fileSystem.realpathImpl = { path in path == homeTrash + "/link" ? "/Volumes/Backup/.Trashes" : path }
+        fileSystem.realpathImpl = { path in path == DiskPath(homeTrash + "/link") ? "/Volumes/Backup/.Trashes" : path }
         let coordinator = WriteCoordinator.local(fileSystem)
 
         await #expect(throws: WriteCoordinatorError(WriteGuards.trashFolderRefusal)) {
@@ -356,11 +360,11 @@ import Testing
     @Test func deletesForGoodWhatJustCouldntGoToTheTrashBecauseItsDiskHasNone() async throws {
         let fileSystem = TestLocalFileSystem.stub()
         fileSystem.trashImpl = { path in
-            if path.hasPrefix("/Volumes/Share/") { throw errorWithCode("no Trash", .noTrash) }
+            if path.string.hasPrefix("/Volumes/Share/") { throw errorWithCode("no Trash", .noTrash) }
             return inTrash(path)
         }
         // Each item with its own id, so the one asked about is told from any other.
-        let ids = Locked<[String: UInt64]>([:])
+        let ids = Locked<[DiskPath: UInt64]>([:])
         fileSystem.lstatImpl = { path in
             var ino: UInt64 = 0
             ids.mutate { ids in
@@ -398,8 +402,8 @@ import Testing
     @Test func anItemOnADiskThatCanOnlyBeReadSaysSo() async throws {
         let trashItem = TrashItem(
             trash: { _ in throw NativeError(message: "It can't go to the Trash.", code: .errno(ENOTSUP)) },
-            lstat: { path in WriteServiceStats(type: .file, dev: path == home ? 1 : 50) },
-            getFlags: { _ in 0 }, homePath: home, diskHasTrash: { _ in false }, isReadOnly: { _ in true })
+            lstat: { path in WriteServiceStats(type: .file, dev: path == DiskPath(home) ? 1 : 50) },
+            getFlags: { _ in 0 }, homePath: DiskPath(home), diskHasTrash: { _ in false }, isReadOnly: { _ in true })
         let fileSystem = TestLocalFileSystem.stub()
         fileSystem.trashImpl = { try trashItem($0) }
         let coordinator = WriteCoordinator.local(fileSystem, homePath: home)
@@ -420,31 +424,31 @@ import Testing
     // says so, and any other reason is the Trash's own.
     @Test func offersToDeleteOnlyWhatTheTrashItemMarksAsOnADiskWithNoTrash() async throws {
         let startupDev: Int64 = 16_777_231
-        let devices: [String: Int64] = [
-            home: startupDev, "/Users/demo/locked.txt": startupDev, "/Users/demo/busy.txt": startupDev,
+        let devices: [DiskPath: Int64] = [
+            DiskPath(home): startupDev, "/Users/demo/locked.txt": startupDev, "/Users/demo/busy.txt": startupDev,
             "/Users/demo/ok.txt": startupDev, "/Volumes/USB/a.txt": 50, "/Volumes/USB/full.txt": 50,
             "/Volumes/Share/b.txt": 60,
         ]
         let trashItem = TrashItem(
             trash: { path in
-                switch NodePath.basename(path) {
+                switch path.name {
                 case "ok.txt": return inTrash(path)
                 case "full.txt": throw NativeError(message: "The disk is full.", code: .errno(ENOSPC))
                 case "b.txt": throw NativeError(message: "“b.txt” couldn’t be moved to the trash.")
                 default:
                     throw NativeError(
-                        message: "“\(NodePath.basename(path))” couldn’t be moved to the trash.", code: .errno(ENOTSUP))
+                        message: "“\(path.name)” couldn’t be moved to the trash.", code: .errno(ENOTSUP))
                 }
             },
             lstat: { path in
                 guard let dev = devices[path] else { throw OperationError("ENOENT: \(path)", code: .errno(ENOENT)) }
                 return WriteServiceStats(type: .file, dev: dev)
             },
-            getFlags: { $0.hasSuffix("locked.txt") ? 0x2 : 0 }, homePath: home,
-            diskHasTrash: { !$0.hasPrefix("/Volumes/Share/") })
+            getFlags: { $0.name == "locked.txt" ? 0x2 : 0 }, homePath: DiskPath(home),
+            diskHasTrash: { !$0.isInside("/Volumes/Share") })
         let fileSystem = TestLocalFileSystem.stub()
         fileSystem.trashImpl = { try trashItem($0) }
-        let ids = Locked<[String: UInt64]>([:])
+        let ids = Locked<[DiskPath: UInt64]>([:])
         fileSystem.lstatImpl = { path in
             var ino: UInt64 = 0
             ids.mutate { ids in

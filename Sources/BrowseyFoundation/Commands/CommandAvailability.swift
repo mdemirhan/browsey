@@ -252,18 +252,6 @@ public enum CommandAvailability {
         return paths.compactMap { index[$0] }
     }
 
-    /// `parentDirectoryPath`: nil for the top of the disk.
-    static func parentDirectoryPath(_ path: String) -> String? {
-        if path == "/" {
-            return nil
-        }
-        let parts = JSString.components(path, separator: 0x2F)
-        if parts.count <= 1 {
-            return "/"
-        }
-        return "/" + parts.dropLast().joined(separator: "/")
-    }
-
     /// Where New Folder from the keyboard or the menu bar makes a folder, and Paste as File a file: the folder on
     /// screen, whatever is selected; none in search results or in the Trash. The menu bar dims them when there is none.
     static func newFolderTargetPath(
@@ -288,16 +276,14 @@ public enum CommandAvailability {
     public static func newFolderWithSelectionTarget(
         currentPath: DiskPath?, selectedPaths: [DiskPath], isSearchMode: Bool, homePath: DiskPath
     ) -> DiskPath? {
-        guard let first = selectedPaths.first, let parent = parentDirectoryPath(first.string),
+        guard let first = selectedPaths.first, let parent = Paths.parentDirectoryPath(first),
             let target = newFolderTargetPath(
                 currentPath: currentPath, selectedPaths: selectedPaths, isSearchMode: isSearchMode,
                 homePath: homePath),
-            parent.utf8.elementsEqual(target.string.utf8)
+            parent == target
         else { return nil }
-        let together = selectedPaths.allSatisfy { path in
-            parentDirectoryPath(path.string).map { $0.utf8.elementsEqual(parent.utf8) } ?? false
-        }
-        return together ? DiskPath(parent) : nil
+        let together = selectedPaths.allSatisfy { Paths.parentDirectoryPath($0) == parent }
+        return together ? parent : nil
     }
 
     // MARK: Targets
@@ -407,8 +393,7 @@ public enum CommandAvailability {
 
     private static func selectionIsInOneFolder(_ context: CommandAvailabilityContext) -> Bool {
         !context.isSearchMode
-            || Set(context.selectedPathsInViewOrder.map { parentDirectoryPath($0.string).map { Array($0.utf8) } }).count
-                == 1
+            || Set(context.selectedPathsInViewOrder.map(Paths.parentDirectoryPath)).count == 1
     }
 
     private static func selectionIsInTrash(_ context: CommandAvailabilityContext) -> Bool {
@@ -496,10 +481,7 @@ public enum CommandAvailability {
             // theirs. Nothing is made in the Trash.
             return selectedCount > 0 && !selectionIsInTrash(context)
                 && (!context.isSearchMode
-                    || Set(
-                        context.selectedPathsInViewOrder.map { parentDirectoryPath($0.string).map { Array($0.utf8) } }
-                    )
-                    .count == 1)
+                    || Set(context.selectedPathsInViewOrder.map(Paths.parentDirectoryPath)).count == 1)
         case .makeAlias, .makeSymbolicLink:
             // Beside each item, where Duplicate puts its copies.
             return focusedPane != .tree && canRun(.duplicateSelection, context)
@@ -659,7 +641,7 @@ public enum CommandAvailability {
         case .goForward:
             return context.canGoForward != false
         case .goEnclosingFolder:
-            return context.currentPath.map { parentDirectoryPath($0.string) != nil } ?? false
+            return context.currentPath.map { Paths.parentDirectoryPath($0) != nil } ?? false
         case .selectNextTab, .selectPreviousTab, .moveTabToNewWindow:
             return context.tabCount.map { $0 > 1 } ?? true
         case .switchToOtherPane, .swapPanes, .closeOtherPane, .equalizePanes:

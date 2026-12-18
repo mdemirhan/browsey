@@ -69,12 +69,12 @@ enum NativeArchive {
     /// never waited on, as opening a pipe to read waits for something to write to it, and Stop can't end that wait.
     static func open(_ archivePath: DiskPath) throws -> Int32 {
         let fd = Darwin.open(archivePath.string, O_RDONLY | O_NONBLOCK | O_CLOEXEC)
-        guard fd >= 0 else { throw NativeError.errno(errno, syscall: "open", path: archivePath.string) }
+        guard fd >= 0 else { throw NativeError.errno(errno, syscall: "open", path: archivePath) }
         var info = Darwin.stat()
         if fstat(fd, &info) != 0 {
             let failure = errno
             Darwin.close(fd)
-            throw NativeError.errno(failure, syscall: "fstat", path: archivePath.string)
+            throw NativeError.errno(failure, syscall: "fstat", path: archivePath)
         }
         guard info.st_mode & S_IFMT == S_IFREG else {
             Darwin.close(fd)
@@ -85,7 +85,7 @@ enum NativeArchive {
         if flags < 0 || fcntl(fd, F_SETFL, flags & ~O_NONBLOCK) != 0 {
             let failure = errno
             Darwin.close(fd)
-            throw NativeError.errno(failure, syscall: "fcntl", path: archivePath.string)
+            throw NativeError.errno(failure, syscall: "fcntl", path: archivePath)
         }
         return fd
     }
@@ -123,8 +123,8 @@ enum NativeArchive {
             browsey_archive_compress_zip(folder.string, buffer.baseAddress, buffer.count, zipPath.string, control.raw)
         }
         // The item it failed on is the one to name, not the zip that was being made.
-        let failed = browsey_archive_control_failed_path(control.raw).map { String(cString: $0) }
-        try throwIfFailed(code, path: failed.map(DiskPath.init) ?? zipPath, syscall: "compress")  // path-border
+        let failed = browsey_archive_control_failed_path(control.raw).map { DiskPath(String(cString: $0)) }
+        try throwIfFailed(code, path: failed ?? zipPath, syscall: "compress")
     }
 
     private static func throwIfFailed(_ code: Int32, path: DiskPath, syscall: String) throws {
@@ -135,7 +135,7 @@ enum NativeArchive {
         case Int32(BROWSEY_ARCHIVE_NEEDS_PASSWORD): throw ArchiveError(.needsPassword, archivePath: path)
         case Int32(BROWSEY_ARCHIVE_EMPTY): throw ArchiveError(.empty, archivePath: path)
         case Int32(BROWSEY_ARCHIVE_NOT_QUARANTINED): throw ArchiveError(.notQuarantined, archivePath: path)
-        default: throw NativeError.errno(code, syscall: syscall, path: path.string)
+        default: throw NativeError.errno(code, syscall: syscall, path: path)
         }
     }
 }

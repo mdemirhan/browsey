@@ -42,11 +42,11 @@ public enum FinderTagColorState: Sendable, Equatable {
 
 /// An item whose tags a change wrote: what they were, and what they are now.
 public struct FinderTagsChanged: Sendable, Equatable {
-    public var path: String
+    public var path: DiskPath
     public var before: [FinderTag]
     public var after: [FinderTag]
 
-    public init(path: String, before: [FinderTag], after: [FinderTag]) {
+    public init(path: DiskPath, before: [FinderTag], after: [FinderTag]) {
         self.path = path
         self.before = before
         self.after = after
@@ -65,10 +65,10 @@ public struct FinderTagsWritten: Sendable, Equatable {
 }
 
 public struct FinderTagFailure: Sendable, Equatable {
-    public var path: String
+    public var path: DiskPath
     public var message: String
 
-    public init(path: String, message: String) {
+    public init(path: DiskPath, message: String) {
         self.path = path
         self.message = message
     }
@@ -85,7 +85,7 @@ public enum FinderTags {
         Array("Desktop".utf8), Array("Documents".utf8), Array("Downloads".utf8),
     ]
 
-    public static func read(_ path: String) throws -> [FinderTag] {
+    public static func read(_ path: DiskPath) throws -> [FinderTag] {
         // Asking for one attribute costs over ten times what listing an item's attributes does (getxattr 15 µs,
         // listxattr 1.7 µs, an lstat 1.3 µs on an M-series Mac), and most items have no tags: the list is looked at
         // first, and the tags read only when it names them.
@@ -94,10 +94,10 @@ public enum FinderTags {
     }
 
     /// The tags of an item whose list of attributes names them, or wasn't read (`mayHaveTags`).
-    static func readListed(_ path: String) throws -> [FinderTag] {
+    static func readListed(_ path: DiskPath) throws -> [FinderTag] {
         // The tags in one call, as the usual few fit `firstRead`; a longer list is sized first.
         let data: Data? = try withUnsafeTemporaryAllocation(byteCount: firstRead, alignment: 1) { buffer in
-            let length = getxattr(path, attribute, buffer.baseAddress, firstRead, 0, 0)
+            let length = getxattr(path.string, attribute, buffer.baseAddress, firstRead, 0, 0)
             if length >= 0 { return Data(bytes: buffer.baseAddress!, count: length) }
             if errno == ENOATTR { return Data() }
             if errno == ERANGE { return nil }
@@ -116,26 +116,26 @@ public enum FinderTags {
 
     /// Whether the item's attributes include its tags: false only when its list of attributes was read and doesn't name
     /// them; a list too long to read at once, or one that can't be read, leaves the tags to be asked for.
-    static func mayHaveTags(_ path: String) -> Bool {
+    static func mayHaveTags(_ path: DiskPath) -> Bool {
         ExtendedAttributes.contains(attributeBytes, in: path) ?? true
     }
 
     /// A list longer than `firstRead`: its size, then the list.
-    private static func readLong(_ path: String) throws -> Data {
-        let length = getxattr(path, attribute, nil, 0, 0, 0)
+    private static func readLong(_ path: DiskPath) throws -> Data {
+        let length = getxattr(path.string, attribute, nil, 0, 0, 0)
         if length < 0 {
             if errno == ENOATTR { return Data() }
             throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
         }
         var data = Data(count: length)
-        let read = data.withUnsafeMutableBytes { getxattr(path, attribute, $0.baseAddress, length, 0, 0) }
+        let read = data.withUnsafeMutableBytes { getxattr(path.string, attribute, $0.baseAddress, length, 0, 0) }
         guard read >= 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
         return data.prefix(read)
     }
 
     /// The colors of an item's tags in their order, each once; none for an item that can't be read. The home folder's
     /// Desktop, Documents and Downloads aren't read (`asksPermission`): their colors show as none.
-    public static func colors(_ path: String) -> [FinderTagColor] {
+    public static func colors(_ path: DiskPath) -> [FinderTagColor] {
         colors(of: shown(path))
     }
 
@@ -147,7 +147,7 @@ public enum FinderTags {
 
     /// An item's tags as the views show them: none for an item that can't be read, nor for the home folder's Desktop,
     /// Documents and Downloads (`asksPermission`).
-    public static func shown(_ path: String) -> [FinderTag] {
+    public static func shown(_ path: DiskPath) -> [FinderTag] {
         guard !asksPermission(path) else { return [] }
         return ((try? read(path)) ?? []).filter { !$0.name.isEmpty }
     }
@@ -155,10 +155,10 @@ public enum FinderTags {
     /// The folders macOS asks the person about before an app reads them: the home folder's Desktop, Documents and
     /// Downloads. Reading even a folder's own tags counts, so drawing their tag colors in the home folder asked for
     /// permission at every start of an app not yet allowed, though nothing was opened.
-    public static func asksPermission(_ path: String, homePath: String = DiskPath.home.string) -> Bool {
-        var pathSlice = path.utf8[...]
+    public static func asksPermission(_ path: DiskPath, homePath: DiskPath = .home) -> Bool {
+        var pathSlice = path.string.utf8[...]
         while pathSlice.count > 1, pathSlice.last == UInt8(ascii: "/") { pathSlice = pathSlice.dropLast() }
-        var homeSlice = homePath.utf8[...]
+        var homeSlice = homePath.string.utf8[...]
         while homeSlice.count > 1, homeSlice.last == UInt8(ascii: "/") { homeSlice = homeSlice.dropLast() }
         let homeCount = homeSlice.count
         guard pathSlice.count > homeCount + 1 else { return false }
@@ -172,27 +172,27 @@ public enum FinderTags {
 
     /// Writes an item's tags. The item's label, which `labelNumber` and older apps read, goes with them: the last
     /// color, as macOS makes it.
-    public static func write(_ tags: [FinderTag], to path: String) throws {
+    public static func write(_ tags: [FinderTag], to path: DiskPath) throws {
         if tags.isEmpty {
-            if removexattr(path, attribute, 0) != 0, errno != ENOATTR {
+            if removexattr(path.string, attribute, 0) != 0, errno != ENOATTR {
                 throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
             }
         } else {
             let data = try PropertyListSerialization.data(
                 fromPropertyList: tags.map(\.stored), format: .binary, options: 0)
-            let result = data.withUnsafeBytes { setxattr(path, attribute, $0.baseAddress, data.count, 0, 0) }
+            let result = data.withUnsafeBytes { setxattr(path.string, attribute, $0.baseAddress, data.count, 0, 0) }
             guard result == 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
         }
         // Best effort: the tags are what Finder and this app read, and are written already; a label refused (a disk
         // that keeps no Finder information) doesn't make them unwritten.
         var values = URLResourceValues()
         values.labelNumber = tags.last { $0.color != nil }?.color?.rawValue ?? 0
-        var url = DiskPath(path).fileURL()
+        var url = path.fileURL()
         try? url.setResourceValues(values)
     }
 
     /// Which colors are on the items, for the menu's row.
-    public static func states(of paths: [String]) -> [FinderTagColor: FinderTagColorState] {
+    public static func states(of paths: [DiskPath]) -> [FinderTagColor: FinderTagColorState] {
         var counts: [FinderTagColor: Int] = [:]
         for path in paths {
             for color in colors(path) { counts[color, default: 0] += 1 }
@@ -204,7 +204,7 @@ public enum FinderTags {
     /// `name`. A color is one choice whatever its tags are called, so a tag named in another language or a custom one
     /// of that color counts as it, and comes off with it. Other tags stay as they are.
     @discardableResult
-    public static func toggle(_ color: FinderTagColor, name: String, on paths: [String]) -> FinderTagsWritten {
+    public static func toggle(_ color: FinderTagColor, name: String, on paths: [DiskPath]) -> FinderTagsWritten {
         toggle(on: paths, has: { $0.color == color }, adding: FinderTag(name: name, color: color))
     }
 
@@ -212,7 +212,7 @@ public enum FinderTags {
     /// without it, with its color. A tag is its name, case aside (`key`), whatever its color on each item: "Work" in
     /// blue on one and in none on another is one tag. Other tags stay as they are.
     @discardableResult
-    public static func toggle(_ tag: FinderTag, on paths: [String]) -> FinderTagsWritten {
+    public static func toggle(_ tag: FinderTag, on paths: [DiskPath]) -> FinderTagsWritten {
         let key = tag.key
         return toggle(on: paths, has: { $0.key == key }, adding: tag)
     }
@@ -221,7 +221,7 @@ public enum FinderTags {
     /// second press never takes off (a key that took the tag off an item that had it was
     /// unpredictable).
     @discardableResult
-    public static func add(_ tag: FinderTag, to paths: [String]) -> FinderTagsWritten {
+    public static func add(_ tag: FinderTag, to paths: [DiskPath]) -> FinderTagsWritten {
         let key = tag.key
         return change(paths) { current in
             current.map { item in item.tags.contains { $0.key == key } ? nil : item.tags + [tag] }
@@ -230,7 +230,7 @@ public enum FinderTags {
 
     /// Takes every tag off the items. One whose attribute can't be understood keeps it, and is reported.
     @discardableResult
-    public static func removeAll(from paths: [String]) -> FinderTagsWritten {
+    public static func removeAll(from paths: [DiskPath]) -> FinderTagsWritten {
         change(paths) { current in current.map { item in item.tags.isEmpty ? nil : [] } }
     }
 
@@ -238,7 +238,7 @@ public enum FinderTags {
     /// how many of the items have it. An item whose tags can't be read is in `failures` and counted in none.
     /// `sparingAsked`: the home folder's Desktop, Documents and Downloads count as having none (`asksPermission`), for
     /// what is only shown.
-    public static func onItems(_ paths: [String], sparingAsked: Bool = false) -> FinderTagsOnItems {
+    public static func onItems(_ paths: [DiskPath], sparingAsked: Bool = false) -> FinderTagsOnItems {
         var result = FinderTagsOnItems(itemCount: paths.count, tags: [], counts: [:], failures: [])
         for path in paths {
             if sparingAsked, asksPermission(path) { continue }
@@ -257,7 +257,7 @@ public enum FinderTags {
 
     /// The rule of the color row and the popover: when every item readable `has` the tag, it comes off them all;
     /// otherwise `adding` goes on those without it.
-    private static func toggle(on paths: [String], has: @escaping (FinderTag) -> Bool, adding: FinderTag)
+    private static func toggle(on paths: [DiskPath], has: @escaping (FinderTag) -> Bool, adding: FinderTag)
         -> FinderTagsWritten
     {
         change(paths) { current in
@@ -274,10 +274,10 @@ public enum FinderTags {
     /// attribute that can't be understood isn't written over, and an item whose tags would stay as they are isn't
     /// written.
     private static func change(
-        _ paths: [String], newTags: ([(path: String, tags: [FinderTag])]) -> [[FinderTag]?]
+        _ paths: [DiskPath], newTags: ([(path: DiskPath, tags: [FinderTag])]) -> [[FinderTag]?]
     ) -> FinderTagsWritten {
         var written = FinderTagsWritten()
-        var current: [(path: String, tags: [FinderTag])] = []
+        var current: [(path: DiskPath, tags: [FinderTag])] = []
         for path in paths {
             do { current.append((path, try read(path))) } catch {
                 written.failures.append(FinderTagFailure(path: path, message: error.localizedDescription))

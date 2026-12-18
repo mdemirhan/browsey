@@ -410,7 +410,7 @@ extension ExplorerWindowlessTests {
             let pane = tab.activePane
             try await searching(window, finding: ["note.txt", "Alpha/"])
             let note = path(window, "note.txt")
-            defer { try? FinderTags.write([], to: note) }
+            defer { try? FinderTags.write([], to: DiskPath(note)) }
             func colors() -> [FinderTagColor]? {
                 pane.content.listedEntry(at: DiskPath(note)).map(pane.content.tagColors(for:))
             }
@@ -420,11 +420,11 @@ extension ExplorerWindowlessTests {
             await idle(window)
             tab.content.focusList()
             tab.perform(.undo)
-            #expect(await waitUntil { FinderTags.colors(note) == [] })
+            #expect(await waitUntil { FinderTags.colors(DiskPath(note)) == [] })
             #expect(await waitUntil { colors() == [] })
             await idle(window)
             tab.perform(.redo)
-            #expect(await waitUntil { FinderTags.colors(note) == [.red] })
+            #expect(await waitUntil { FinderTags.colors(DiskPath(note)) == [.red] })
             #expect(await waitUntil { colors() == [.red] })
             pane.search.session.hideResults()
             await window.close()

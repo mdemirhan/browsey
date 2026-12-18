@@ -44,7 +44,7 @@ extension MockWriteServiceFileSystem: UndoFileSystem {
         let count = Locked(0)
         fileSystem.trashImpl = { [unowned fileSystem] path in
             count.mutate { $0 += 1 }
-            let there = "/.Trash/\(count.value)-\(NodePath.basename(path))"
+            let there = DiskPath("/.Trash/\(count.value)-\(path.name)")
             try fileSystem.renameDirectly(path, there)
             return there
         }

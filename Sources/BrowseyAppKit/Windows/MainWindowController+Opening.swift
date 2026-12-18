@@ -71,8 +71,7 @@ extension MainWindowController {
 
     /// `whenTheViewerShows`, of the item at `path`, a link followed to its original: may wait on its disk.
     nonisolated static func viewerShows(_ path: DiskPath) -> Bool {
-        // path-border
-        guard let original = Links.original(of: path.string).map(DiskPath.init) else { return false }
+        guard let original = Links.original(of: path) else { return false }
         let url = original.url(isDirectory: false)
         let values = try? url.resourceValues(forKeys: [.isDirectoryKey, .isPackageKey])
         if values?.isDirectory == true, values?.isPackage != true { return false }

@@ -54,7 +54,8 @@ public struct TabSnapshot: Equatable, Sendable {
     public var searchViewMode: ExplorerViewMode
     public var sortBy: SortByPreference
     public var sortDirection: SortDirectionPreference
-    public var treeRootPath: DiskPath
+    /// The tree's top; nil while it has none.
+    public var treeRootPath: DiskPath?
     /// The tree's selected row; nil with none selected.
     public var selectedTreeItemID: TreeItemID?
     public var leftPaneSubview: LeftPaneSubview
@@ -92,7 +93,7 @@ public struct TabSnapshot: Equatable, Sendable {
     public init(
         currentPath: DiskPath?, historyPaths: [DiskPath], historyIndex: Int, viewMode: ExplorerViewMode = .icons,
         searchViewMode: ExplorerViewMode = .details, sortBy: SortByPreference = .name,
-        sortDirection: SortDirectionPreference = .asc, treeRootPath: DiskPath, selectedTreeItemID: TreeItemID? = nil,
+        sortDirection: SortDirectionPreference = .asc, treeRootPath: DiskPath?, selectedTreeItemID: TreeItemID? = nil,
         leftPaneSubview: LeftPaneSubview = .tree, focusedPane: FocusedPane = .content, includeHidden: Bool = false,
         foldersFirst: Bool = true, favoritesExpanded: Bool = true, locationsExpanded: Bool = true,
         view: TabViewState? = nil
@@ -196,17 +197,10 @@ public enum ExplorerTabs {
 
     // MARK: Paths
 
-    /// `parentDirectoryPath`: nil above `/`. A path is taken from the top of the disk even when it doesn't start
-    /// with a slash: "" goes up to `/`, and the walk up from a path ends there.
-    public static func parentDirectoryPath(_ path: DiskPath) -> DiskPath? {
-        if path.isRoot { return nil }
-        return path.string.utf8.first == UInt8(ascii: "/") ? path.parent : DiskPath("/" + path.string).parent
-    }
-
     /// The folder Enclosing Folder opens from `folder`: with no folder on screen, the top of the disk.
     public static func enclosingFolder(of folder: DiskPath?) -> DiskPath? {
         guard let folder else { return DiskPath("/") }
-        return parentDirectoryPath(folder)
+        return Paths.parentDirectoryPath(folder)
     }
 
     /// `/Volumes/<name>` for a path on another disk, else `/`.
@@ -227,7 +221,7 @@ public enum ExplorerTabs {
         var current: DiskPath? = path
         while let candidate = current, !candidate.string.isEmpty {
             paths.append(candidate)
-            current = parentDirectoryPath(candidate)
+            current = Paths.parentDirectoryPath(candidate)
         }
         return paths
     }
@@ -256,7 +250,7 @@ public enum ExplorerTabs {
                 otherIndex != index && other.kind == .folder && other.label == item.label && other.path != item.path
             }
             // A tab on no folder is told apart by the startup disk.
-            guard clashes, let parent = item.path.map(parentDirectoryPath) ?? "/" else { return item }
+            guard clashes, let parent = item.path.map(Paths.parentDirectoryPath) ?? "/" else { return item }
             var labelled = item
             let parentName = folderDisplayName(parent, homePath: homePath, startupDiskName: startupDiskName)
             labelled.label = "\(item.label) — \(parentName)"
@@ -427,7 +421,7 @@ public enum ExplorerTabs {
     public static func followMovedItems(_ snapshot: TabSnapshot, _ moves: [PathMove]) -> TabSnapshot {
         let currentPath = snapshot.currentPath.map { followMovedPath($0, moves) }
         let historyPaths = snapshot.historyPaths.map { followMovedPath($0, moves) }
-        let treeRootPath = followMovedPath(snapshot.treeRootPath, moves)
+        let treeRootPath = snapshot.treeRootPath.map { followMovedPath($0, moves) }
         var selected = snapshot.selectedTreeItemID
         if case .filesystem(let path) = selected {
             selected = .filesystem(followMovedPath(path, moves))

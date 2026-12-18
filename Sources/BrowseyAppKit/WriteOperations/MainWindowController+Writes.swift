@@ -585,7 +585,7 @@ extension MainWindowController {
     )] {
         var groups: [(folder: DiskPath, paths: [DiskPath], folders: Int)] = []
         for (path, folder) in zip(made, isFolder) {
-            guard let parent = ExplorerTabs.parentDirectoryPath(path), !shown.contains(parent)
+            guard let parent = Paths.parentDirectoryPath(path), !shown.contains(parent)
             else { continue }
             if let index = groups.firstIndex(where: { $0.folder == parent }) {
                 groups[index].paths.append(path)
@@ -608,8 +608,8 @@ extension SidebarModel {
     func refreshWriteBranches(_ paths: [DiskPath]) async {
         var visited = Set<DiskPath>()
         func refresh(_ path: DiskPath) async {
-            guard visited.insert(path).inserted, !path.string.isEmpty, TreePaths.isWithinRoot(path, rootPath),
-                nodes[path] != nil
+            guard visited.insert(path).inserted, !path.string.isEmpty,
+                rootPath.map({ TreePaths.isWithinRoot(path, $0) }) ?? true, nodes[path] != nil
             else { return }
             await loadChildren(path, activePath: currentPath, forceReload: true)
             guard let reloaded = nodes[path], reloaded.expanded else { return }

@@ -22,14 +22,14 @@ public struct ConvertImagesSettings: Hashable, Sendable, Codable {
     public var removeLocation: Bool
     /// The folder chosen last to save into, offered again by "In another folder"; the sheet itself starts beside the
     /// originals each time it opens, so files never go to a folder chosen long ago without its being seen.
-    public var destinationFolder: String?
+    public var destinationFolder: DiskPath?
 
     public init(
         format: ImageFormat = .jpeg, quality: Double = ImageConversion.defaultQuality,
         sizeMode: ImageSizeMode = .actual,
         fitWithin: Int = 1920, scale: Int = 50, customWidth: Int = 1920, customHeight: Int = 1080,
         customUnit: ImageSizeUnit = .pixels, proportional: Bool = true, keepMetadata: Bool = true,
-        removeLocation: Bool = false, destinationFolder: String? = nil
+        removeLocation: Bool = false, destinationFolder: DiskPath? = nil
     ) {
         self.format = format
         self.quality = quality
@@ -97,7 +97,7 @@ public struct ConvertImagesSettings: Hashable, Sendable, Codable {
             keepMetadata: record["keepMetadata"]?.bool ?? d.keepMetadata,
             removeLocation: record["removeLocation"]?.bool ?? d.removeLocation,
             destinationFolder: record["destinationFolder"]?.string.flatMap {
-                $0.utf8.first == UInt8(ascii: "/") ? $0 : nil
+                $0.utf8.first == UInt8(ascii: "/") ? DiskPath($0) : nil
             })
     }
 }

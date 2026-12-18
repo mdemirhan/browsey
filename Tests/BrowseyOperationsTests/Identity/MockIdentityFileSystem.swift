@@ -45,7 +45,8 @@ final class MockIdentityFileSystem: IdentityFileSystem, @unchecked Sendable {
         }
     }
 
-    // In the order they were made.
+    // In the order they were made. Keyed by folded text, not by the path's bytes: this disk takes two spellings of a
+    // name for one item, as APFS does.
     private var keys: [String] = []
     private var nodes: [NameKeys.Exact: Node] = [:]
     private var nextIno: UInt64 = 10
@@ -160,7 +161,8 @@ final class MockIdentityFileSystem: IdentityFileSystem, @unchecked Sendable {
 
     private func nodeOrThrow(_ path: String) throws -> Node {
         guard let node = node(at: path) else {
-            throw NativeError(message: "ENOENT: \(existingKey(path))", code: .errno(ENOENT), path: existingKey(path))
+            throw NativeError(
+                message: "ENOENT: \(existingKey(path))", code: .errno(ENOENT), path: DiskPath(existingKey(path)))
         }
         return node
     }
@@ -187,7 +189,7 @@ final class MockIdentityFileSystem: IdentityFileSystem, @unchecked Sendable {
         let node = try nodeOrThrow(path)
         if node.kind == .symlink {
             guard let target = node.target else {
-                throw NativeError(message: "ENOENT: \(path)", code: .errno(ENOENT), path: path)
+                throw NativeError(message: "ENOENT: \(path)", code: .errno(ENOENT), path: DiskPath(path))
             }
             return Self.stats(try nodeOrThrow(target))
         }
@@ -204,7 +206,7 @@ final class MockIdentityFileSystem: IdentityFileSystem, @unchecked Sendable {
         let path = path.string
         let node = try nodeOrThrow(path)
         guard node.kind == .directory else {
-            throw NativeError(message: "ENOTDIR: \(path)", code: .errno(ENOTDIR), path: path)
+            throw NativeError(message: "ENOTDIR: \(path)", code: .errno(ENOTDIR), path: DiskPath(path))
         }
         let key = existingKey(path)
         let prefix = key == "/" ? "/" : key + "/"
@@ -227,7 +229,7 @@ final class MockIdentityFileSystem: IdentityFileSystem, @unchecked Sendable {
         }
         let node = try nodeOrThrow(path)
         guard node.kind == .symlink, let target = node.target else {
-            throw NativeError(message: "EINVAL: \(path)", code: .errno(EINVAL), path: path)
+            throw NativeError(message: "EINVAL: \(path)", code: .errno(EINVAL), path: DiskPath(path))
         }
         return target
     }

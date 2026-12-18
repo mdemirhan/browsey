@@ -10,20 +10,20 @@ import os
 /// Gives every path an image of its own and remembers what it was asked for.
 private final class RecordingSource: IconSource, @unchecked Sendable {
     private let lock = NSLock()
-    private var recorded: [String] = []
-    private let answer: @Sendable (String) -> NSImage?
+    private var recorded: [DiskPath] = []
+    private let answer: @Sendable (DiskPath) -> NSImage?
 
-    init(answer: @escaping @Sendable (String) -> NSImage? = { _ in NSImage(size: NSSize(width: 2, height: 2)) }) {
+    init(answer: @escaping @Sendable (DiskPath) -> NSImage? = { _ in NSImage(size: NSSize(width: 2, height: 2)) }) {
         self.answer = answer
     }
 
-    var paths: [String] {
+    var paths: [DiskPath] {
         lock.lock()
         defer { lock.unlock() }
         return recorded
     }
 
-    func icon(atPath path: String) -> NSImage? {
+    func icon(atPath path: DiskPath) -> NSImage? {
         lock.lock()
         recorded.append(path)
         lock.unlock()
@@ -45,7 +45,7 @@ private final class HeldSource: IconSource, @unchecked Sendable {
 
     func letFirstAnswer() { gate.signal() }
 
-    func icon(atPath path: String) -> NSImage? {
+    func icon(atPath path: DiskPath) -> NSImage? {
         let image = NSImage(size: NSSize(width: 2, height: 2))
         lock.lock()
         drawn.append(image)
@@ -59,18 +59,18 @@ private final class HeldSource: IconSource, @unchecked Sendable {
 /// Tells a folder drawn as Quick Look draws it from an item drawn as the workspace does.
 private final class FolderRecordingSource: IconSource, @unchecked Sendable {
     private let lock = NSLock()
-    private var recordedItems: [String] = []
-    private var recordedFolders: [String] = []
+    private var recordedItems: [DiskPath] = []
+    private var recordedFolders: [DiskPath] = []
 
-    var items: [String] { lock.withLock { recordedItems } }
-    var folders: [String] { lock.withLock { recordedFolders } }
+    var items: [DiskPath] { lock.withLock { recordedItems } }
+    var folders: [DiskPath] { lock.withLock { recordedFolders } }
 
-    func icon(atPath path: String) -> NSImage? {
+    func icon(atPath path: DiskPath) -> NSImage? {
         lock.withLock { recordedItems.append(path) }
         return NSImage(size: NSSize(width: 32, height: 32))
     }
 
-    func folderIcon(atPath path: String) async -> NSImage? {
+    func folderIcon(atPath path: DiskPath) async -> NSImage? {
         lock.withLock { recordedFolders.append(path) }
         return NSImage(size: NSSize(width: 32, height: 32))
     }
@@ -80,12 +80,12 @@ private final class FolderRecordingSource: IconSource, @unchecked Sendable {
 private final class TypeIconSource: IconSource, @unchecked Sendable {
     private let lock = NSLock()
     private var recordedTypes: [String] = []
-    private var recordedPaths: [String] = []
+    private var recordedPaths: [DiskPath] = []
 
     var types: [String] { lock.withLock { recordedTypes } }
-    var paths: [String] { lock.withLock { recordedPaths } }
+    var paths: [DiskPath] { lock.withLock { recordedPaths } }
 
-    func icon(atPath path: String) -> NSImage? {
+    func icon(atPath path: DiskPath) -> NSImage? {
         lock.withLock { recordedPaths.append(path) }
         return NSImage(size: NSSize(width: 2, height: 2))
     }
@@ -114,7 +114,7 @@ private func entry(
     -> IconEntry
 {
     IconEntry(
-        path: path, name: (path as NSString).lastPathComponent, extension: fileExtension, kind: kind,
+        path: DiskPath(path), name: (path as NSString).lastPathComponent, extension: fileExtension, kind: kind,
         isExecutable: executable)
 }
 
@@ -263,7 +263,7 @@ private func entry(
             await pollUntil { store.cachedCount == preloaded }
 
             // Each once: the plain folders, the document, and a folder of each tag color, holding something or not.
-            var expected: Set<String> = [
+            var expected: Set<DiskPath> = [
                 try samples.path(for: .folder), try samples.path(for: .emptyFolder), try samples.path(for: .file),
             ]
             for color in FinderTagColor.allCases {
@@ -334,12 +334,12 @@ private func entry(
             try FileManager.default.createDirectory(
                 at: directory.appending("Folder"), withIntermediateDirectories: true)
             try "x".write(to: directory.appending("note.txt"), atomically: true, encoding: .utf8)
-            let folder = try #require(Links.original(of: directory.appending("Folder").path))
-            let file = try #require(Links.original(of: directory.appending("note.txt").path))
+            let folder = try #require(Links.original(of: DiskPath(directory.appending("Folder").path)))
+            let file = try #require(Links.original(of: DiskPath(directory.appending("note.txt").path)))
             let folderLink = directory.appending("Folder link").path
             let fileLink = directory.appending("note link.txt").path
-            try FileManager.default.createSymbolicLink(atPath: folderLink, withDestinationPath: folder)
-            try FileManager.default.createSymbolicLink(atPath: fileLink, withDestinationPath: file)
+            try FileManager.default.createSymbolicLink(atPath: folderLink, withDestinationPath: folder.string)
+            try FileManager.default.createSymbolicLink(atPath: fileLink, withDestinationPath: file.string)
 
             let folderIcon = try #require(
                 await fetch(store, IconRequest(entry: entry(folderLink, kind: .symlinkDirectory))))
@@ -368,7 +368,7 @@ private func entry(
                 atPath: link, withDestinationPath: directory.appending("gone").path)
             let image = await fetch(store, IconRequest(entry: entry(link, kind: .symlinkFile)))
             #expect(image === drawn)
-            #expect(source.paths == [link])
+            #expect(source.paths == [DiskPath(link)])
         }
     }
 
@@ -376,14 +376,14 @@ private func entry(
     // disk being woken: on the startup disk, outside the home folder's Desktop, Documents, Downloads and Library.
     @Test func quickLookDrawsOnlyAnOriginalItMayLookInside() {
         let home = "/Users/someone"
-        #expect(LinkBadge.quickLooksAt("/Users/someone/Projects/App", homePath: home))
-        #expect(LinkBadge.quickLooksAt("/opt/work", homePath: home))
-        #expect(LinkBadge.quickLooksAt("/Users/someone/Documentary", homePath: home))
+        #expect(LinkBadge.quickLooksAt("/Users/someone/Projects/App", homePath: DiskPath(home)))
+        #expect(LinkBadge.quickLooksAt("/opt/work", homePath: DiskPath(home)))
+        #expect(LinkBadge.quickLooksAt("/Users/someone/Documentary", homePath: DiskPath(home)))
         for path in [
             "/Users/someone/Documents/Work", "/Users/someone/Desktop", "/Users/someone/Downloads/Inbox",
             "/Users/someone/Library/Group Containers/x", "/Volumes/NAS/Projects", "/Volumes/USB", "/Applications",
         ] {
-            #expect(!LinkBadge.quickLooksAt(path, homePath: home), "\(path)")
+            #expect(!LinkBadge.quickLooksAt(DiskPath(path), homePath: DiskPath(home)), "\(path)")
         }
     }
 
@@ -478,21 +478,21 @@ private func entry(
             let document = try samples.path(for: .file)
             let executable = try samples.path(for: .executable)
             #expect(Set([folder, emptyFolder, document, executable]).count == 4)
-            #expect(folder.contains("browsey-icon-samples"))
+            #expect(folder.string.contains("browsey-icon-samples"))
 
             var isFolder: ObjCBool = false
-            #expect(FileManager.default.fileExists(atPath: folder, isDirectory: &isFolder) && isFolder.boolValue)
-            #expect(try FileManager.default.contentsOfDirectory(atPath: folder) == ["item"])
-            #expect(try FileManager.default.contentsOfDirectory(atPath: emptyFolder).isEmpty)
+            #expect(FileManager.default.fileExists(atPath: folder.string, isDirectory: &isFolder) && isFolder.boolValue)
+            #expect(try FileManager.default.contentsOfDirectory(atPath: folder.string) == ["item"])
+            #expect(try FileManager.default.contentsOfDirectory(atPath: emptyFolder.string).isEmpty)
             let red = try samples.path(forTint: .red)
             let redEmpty = try samples.path(forTint: .red, isEmpty: true)
-            #expect(try FileManager.default.contentsOfDirectory(atPath: red) == ["item"])
-            #expect(try FileManager.default.contentsOfDirectory(atPath: redEmpty).isEmpty)
+            #expect(try FileManager.default.contentsOfDirectory(atPath: red.string) == ["item"])
+            #expect(try FileManager.default.contentsOfDirectory(atPath: redEmpty.string).isEmpty)
             for (path, mode) in [(document, 0o644), (executable, 0o755)] {
-                let attributes = try FileManager.default.attributesOfItem(atPath: path)
+                let attributes = try FileManager.default.attributesOfItem(atPath: path.string)
                 #expect(attributes[.size] as? Int == 0)
                 #expect(attributes[.posixPermissions] as? Int == mode)
-                #expect((path as NSString).pathExtension.isEmpty)
+                #expect((path.string as NSString).pathExtension.isEmpty)
             }
             // The same items every time.
             #expect(try samples.path(for: .folder) == folder)
@@ -519,7 +519,7 @@ private func entry(
         try withTemporaryDirectory { directory in
             let file = directory.appending("a.txt")
             try Data("hi".utf8).write(to: file)
-            let icon = WorkspaceIconSource().icon(atPath: file.path)
+            let icon = WorkspaceIconSource().icon(atPath: DiskPath(file.path))
             #expect(icon != nil)
             #expect(icon.map { $0.size.width > 0 && $0.size.height > 0 } == true)
         }

@@ -27,7 +27,7 @@ enum PreviewThumbnails {
 
     /// A picture's version: its file's and the turn it is made with. A sidecar rewritten with the same turn, as
     /// Lightroom does every few seconds while a picture is edited, makes nothing again; a new turn does.
-    nonisolated static func previewVersion(ofPath path: String, turns: SidecarTurns) -> String? {
+    nonisolated static func previewVersion(ofPath path: DiskPath, turns: SidecarTurns) -> String? {
         FileThumbnailService.fileVersion(ofPath: path).map { version in
             turns.turn(ofPath: path).map { "\(version):turn\($0)" } ?? version
         }
@@ -326,7 +326,7 @@ final class PreviewsViewController: IconViewController {
                         aspect = facts?.aspect
                         size = pixelSize(of: entry, facts)
                         if kind == .picture {
-                            takeTurn(of: facts, path: entry.path.string, key: key, stamp: read.stamp)
+                            takeTurn(of: facts, path: entry.path, key: key, stamp: read.stamp)
                         }
                     case .forNow(let facts):
                         // In iCloud only, it has no shape to come for now, or its own without a sidecar in iCloud
@@ -334,7 +334,7 @@ final class PreviewsViewController: IconViewController {
                         aspect = facts?.aspect
                         size = pixelSize(of: entry, facts)
                         if kind == .picture, let facts {
-                            takeTurn(of: facts, path: entry.path.string, key: key, stamp: read.stamp)  // path-border
+                            takeTurn(of: facts, path: entry.path, key: key, stamp: read.stamp)
                         }
                         wanted.append((index, read))
                     case .unknown:
@@ -870,7 +870,7 @@ final class PreviewsViewController: IconViewController {
     /// makes that picture's preview again; a RAW with sidecars that waited for its facts has its preview asked for now.
     /// The turn facts known already give a picture (read by the Rating filter in another view, or before): its preview
     /// is made turned as its shape is.
-    private func takeTurn(of facts: PreviewFacts?, path: String, key: DiskPath, stamp: PreviewFactsCache.Stamp) {
+    private func takeTurn(of facts: PreviewFacts?, path: DiskPath, key: DiskPath, stamp: PreviewFactsCache.Stamp) {
         let turns = PreviewThumbnails.sidecarTurns
         let turn = facts?.sidecarTurn
         if turns.turn(ofPath: path) != turn { _ = turns.set(turn, forPath: path) }
@@ -902,15 +902,14 @@ final class PreviewsViewController: IconViewController {
             guard isPicture(entry) else { continue }
             guard !sidecars.isEmpty else {
                 // No sidecar now: a turn one gave before goes.
-                // path-border
-                if PreviewThumbnails.sidecarTurns.set(nil, forPath: entry.path.string) { turned.insert(key) }
+                if PreviewThumbnails.sidecarTurns.set(nil, forPath: entry.path) { turned.insert(key) }
                 continue
             }
             let stamp = PreviewFactsCache.Stamp(entry, sidecars: sidecars)
             guard let known = cache.facts(of: key, stamp) else { continue }
             turnsTaken[key] = stamp
             let facts = known
-            if PreviewThumbnails.sidecarTurns.set(facts?.sidecarTurn, forPath: entry.path.string) {  // path-border
+            if PreviewThumbnails.sidecarTurns.set(facts?.sidecarTurn, forPath: entry.path) {
                 turned.insert(key)
             } else {
                 waited.insert(key)
@@ -968,7 +967,7 @@ final class PreviewsViewController: IconViewController {
         }
     }
     /// What reads a file's facts in place of its header, for a test, which holds some to see the rows wait for them.
-    static var readFactsForTests: (@Sendable (String) -> PreviewFacts.Found)?
+    static var readFactsForTests: (@Sendable (DiskPath) -> PreviewFacts.Found)?
 
     /// The file's facts as they are now: its stamp, with its sidecars' for a picture.
     private func factsStamp(_ entry: DirectoryEntry, key: DiskPath) -> PreviewFactsCache.Stamp {
@@ -1464,7 +1463,7 @@ final class PreviewsViewController: IconViewController {
     private var lastTop = 0.0
 
     /// The paths whose previews are asked for ahead of need, for a test.
-    var prefetchedPaths: Set<String> { Set(prefetched.keys.lazy.map(\.string)) }
+    var prefetchedPaths: Set<DiskPath> { Set(prefetched.keys) }
 
     /// Asks for the page past the one on screen once the items on screen have asked for theirs, so that it shows its
     /// previews as soon as it comes into view.
@@ -1518,8 +1517,7 @@ final class PreviewsViewController: IconViewController {
                 continue
             }
             prefetched[key] = thumbnailStore.prefetch(
-                // path-border
-                path: entry.path.string, kind: entry.iconEntry.kind, size: size, shownIn: space, listing: listing)
+                path: entry.path, kind: entry.iconEntry.kind, size: size, shownIn: space, listing: listing)
         }
         for handle in outdated.values { handle.cancel() }
         outdated = [:]
@@ -1699,13 +1697,13 @@ final class PreviewsViewController: IconViewController {
                         aspect = facts?.aspect ?? aspect
                         size = pixelSize(of: entry, facts)
                         if isPicture(entry) {
-                            takeTurn(of: facts, path: entry.path.string, key: key, stamp: read.stamp)
+                            takeTurn(of: facts, path: entry.path, key: key, stamp: read.stamp)
                         }
                     case .forNow(let facts):
                         aspect = facts?.aspect ?? aspect
                         size = pixelSize(of: entry, facts)
                         if isPicture(entry), let facts {
-                            takeTurn(of: facts, path: entry.path.string, key: key, stamp: read.stamp)  // path-border
+                            takeTurn(of: facts, path: entry.path, key: key, stamp: read.stamp)
                         }
                         wanted.append(read)
                     case .unknown:

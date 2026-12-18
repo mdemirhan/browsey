@@ -163,8 +163,7 @@ public enum VisitedFolders {
         for item in items {
             guard let record = item as? [String: Any],
                 let text = record["path"] as? String,
-                JSString.hasPrefix(text, "/"),
-                case let path = DiskPath(text),
+                case let path = DiskPath(text), path.isAbsolute,
                 !seen.contains(path),
                 let rawVisits = record["visits"] as? [Any]
             else { continue }

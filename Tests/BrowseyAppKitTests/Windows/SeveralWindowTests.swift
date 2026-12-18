@@ -31,7 +31,7 @@ extension ExplorerWindowlessTests {
             for index in 1...count {
                 let url = harness.folder.appending(String(format: "%02d.jpg", index))
                 try TestPictures.writeJPEG(width: width, height: height, color: colors[(index - 1) % 4], to: url)
-                if let tagged { try FinderTags.write([tagged], to: url.path) }
+                if let tagged { try FinderTags.write([tagged], to: DiskPath(url.path)) }
             }
             for name in others {
                 if name.hasSuffix("/") {
@@ -283,8 +283,8 @@ extension ExplorerWindowlessTests {
             let viewer = try await show(chosen, in: tab)
             #expect(tab.pressTagKey(.tagKey1))
             #expect(await waitUntil { tab.tagKeyWriting == nil && !tab.isWriteLocked })
-            #expect(chosen.allSatisfy { FinderTags.colors($0.string).contains(.red) }, "every one tagged")
-            #expect(!FinderTags.colors(pictures[3].string).contains(.red))
+            #expect(chosen.allSatisfy { FinderTags.colors($0).contains(.red) }, "every one tagged")
+            #expect(!FinderTags.colors(pictures[3]).contains(.red))
             #expect(selected(tab) == chosen && viewer.showsSeveral, "no step on")
 
             #expect(tab.canPerform(.trashSelection))
@@ -410,7 +410,7 @@ extension ExplorerWindowlessTests {
             defer { Task { await harness.close() } }
             let red = FinderTag(name: "Red", color: .red)
             let (tab, pictures) = try await folder(harness, count: 3, tagged: red)
-            defer { for path in pictures { try? FinderTags.write([], to: path.string) } }
+            defer { for path in pictures { try? FinderTags.write([], to: path) } }
             let viewer = try await show(pictures, in: tab)
             for path in pictures {
                 let overlay = try #require(viewer.pictures.overlay(of: path))

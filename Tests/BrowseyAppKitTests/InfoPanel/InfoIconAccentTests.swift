@@ -14,8 +14,8 @@ private final class CountingIcons: IconSource, @unchecked Sendable {
 
     func count(of path: String) -> Int { lock.withLock { asked.filter { $0 == path }.count } }
 
-    func icon(atPath path: String) -> NSImage? {
-        lock.withLock { asked.append(path) }
+    func icon(atPath path: DiskPath) -> NSImage? {
+        lock.withLock { asked.append(path.string) }
         return NSImage(size: NSSize(width: 2, height: 2))
     }
 }
@@ -50,13 +50,13 @@ private final class CountingIcons: IconSource, @unchecked Sendable {
             let tagged = IconEntry(path: "/a/Photos", name: "Photos", kind: .directory, tagColor: .green)
             view.show(tagged, store: store, deferLoad: false)
             let sample = try samples.path(forTint: .green)
-            #expect(await waitUntil { source.count(of: sample) == 1 })
+            #expect(await waitUntil { source.count(of: sample.string) == 1 })
 
             store.dropAccentDrawnIcons()
             FileIconStore(source: source, samples: samples, pressure: MemoryPressure()).dropAccentDrawnIcons()
             #expect(await waitUntil { !store.hasPendingLoads })
             await drainMainQueue()
-            #expect(source.count(of: sample) == 1)
+            #expect(source.count(of: sample.string) == 1)
 
             let users = IconEntry(path: "/Users", name: "Users", kind: .directory)
             view.show(users, store: store, deferLoad: false)

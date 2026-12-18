@@ -73,21 +73,21 @@ final class MockWriteServiceFileSystem: WriteServiceFileSystem, @unchecked Senda
     private var nextIno: UInt64 = 10
     private var nextMtimeMs: Double = 1_000
 
-    var copyFileImpl: ((String, String, StopSignal?, (@Sendable (Int64) -> Void)?) throws -> Void)?
-    var utimesImpl: ((String, Double, Double) throws -> Void)?
-    var chmodImpl: ((String, UInt32) throws -> Void)?
+    var copyFileImpl: ((DiskPath, DiskPath, StopSignal?, (@Sendable (Int64) -> Void)?) throws -> Void)?
+    var utimesImpl: ((DiskPath, Double, Double) throws -> Void)?
+    var chmodImpl: ((DiskPath, UInt32) throws -> Void)?
     /// Every rename goes through it, the exclusive ones included (see renameExclusive).
-    var renameImpl: ((String, String) throws -> Void)?
-    var rmImpl: ((String, Bool, Bool) throws -> Void)?
-    var rmdirImpl: ((String) throws -> Void)?
-    var lstatImpl: ((String) throws -> WriteServiceStats)?
-    var readdirImpl: ((String) throws -> [String])?
-    var trashImpl: ((String) throws -> String?)?
-    var getFlagsImpl: ((String) throws -> UInt32)?
-    var setFlagsImpl: ((String, UInt32) throws -> Void)?
+    var renameImpl: ((DiskPath, DiskPath) throws -> Void)?
+    var rmImpl: ((DiskPath, Bool, Bool) throws -> Void)?
+    var rmdirImpl: ((DiskPath) throws -> Void)?
+    var lstatImpl: ((DiskPath) throws -> WriteServiceStats)?
+    var readdirImpl: ((DiskPath) throws -> [String])?
+    var trashImpl: ((DiskPath) throws -> DiskPath?)?
+    var getFlagsImpl: ((DiskPath) throws -> UInt32)?
+    var setFlagsImpl: ((DiskPath, UInt32) throws -> Void)?
     /// The calls tests add to the mock as they need them.
-    var copyMetadataImpl: ((String, String) throws -> Void)?
-    var copyMetadataToRunInPlaceImpl: ((String, String) throws -> Void)?
+    var copyMetadataImpl: ((DiskPath, DiskPath) throws -> Void)?
+    var copyMetadataToRunInPlaceImpl: ((DiskPath, DiskPath) throws -> Void)?
     /// The macOS default; tests of case-sensitive volumes set this to true.
     var caseSensitive = false
     /// How the volume takes two names for one, when not as APFS does.
@@ -142,12 +142,14 @@ final class MockWriteServiceFileSystem: WriteServiceFileSystem, @unchecked Senda
     // MARK: The calls
 
     func lstat(_ path: DiskPath) throws -> WriteServiceStats {
-        let path = path.string
         if let lstatImpl { return try lstatImpl(path) }
+        let path = path.string
         return try lstatDirectly(path)
     }
 
     /// `lstat` as the mock does it, for an `lstatImpl` that changes only some looks.
+    func lstatDirectly(_ path: DiskPath) throws -> WriteServiceStats { try lstatDirectly(path.string) }
+
     func lstatDirectly(_ path: String) throws -> WriteServiceStats {
         try locked { Self.stats(try nodeOrThrow(path)) }
     }
@@ -174,12 +176,14 @@ final class MockWriteServiceFileSystem: WriteServiceFileSystem, @unchecked Senda
     }
 
     func readdir(_ path: DiskPath) throws -> [String] {
-        let path = path.string
         if let readdirImpl { return try readdirImpl(path) }
+        let path = path.string
         return try readdirDirectly(path)
     }
 
     /// `readdir` as the mock does it, for a `readdirImpl` that notes which folders are listed.
+    func readdirDirectly(_ path: DiskPath) throws -> [String] { try readdirDirectly(path.string) }
+
     func readdirDirectly(_ path: String) throws -> [String] {
         try locked {
             let node = try nodeOrThrow(path)
@@ -210,8 +214,8 @@ final class MockWriteServiceFileSystem: WriteServiceFileSystem, @unchecked Senda
     }
 
     func chmod(_ path: DiskPath, _ mode: UInt32) throws {
-        let path = path.string
         if let chmodImpl { return try chmodImpl(path, mode) }
+        let path = path.string
         try locked {
             let node = try nodeOrThrow(path)
             node.mode = mode
@@ -228,10 +232,10 @@ final class MockWriteServiceFileSystem: WriteServiceFileSystem, @unchecked Senda
     /// What a move had written out to the disk before deleting an original, in order, with what was there then.
     private(set) var flushes: [(path: String, wholeDisk: Bool, paths: [String])] = []
     /// A test's own flush, to fail it.
-    var flushToDiskImpl: ((String, Bool) throws -> Void)?
+    var flushToDiskImpl: ((DiskPath, Bool) throws -> Void)?
     func flushToDisk(_ path: DiskPath, wholeDisk: Bool) throws {
-        let path = path.string
         try flushToDiskImpl?(path, wholeDisk)
+        let path = path.string
         let there = paths
         locked { flushes.append((path, wholeDisk, there)) }
     }
@@ -242,12 +246,16 @@ final class MockWriteServiceFileSystem: WriteServiceFileSystem, @unchecked Senda
     }
 
     func rm(_ path: DiskPath, recursive: Bool, force: Bool) throws {
-        let path = path.string
         if let rmImpl { return try rmImpl(path, recursive, force) }
+        let path = path.string
         try removeDirectly(path, recursive: recursive, force: force)
     }
 
     /// `rm` as the mock does it, for an `rmImpl` that changes only some removals.
+    func removeDirectly(_ path: DiskPath, recursive: Bool, force: Bool) throws {
+        try removeDirectly(path.string, recursive: recursive, force: force)
+    }
+
     func removeDirectly(_ path: String, recursive: Bool, force: Bool) throws {
         try locked {
             let key = existingKey(path)
@@ -268,8 +276,8 @@ final class MockWriteServiceFileSystem: WriteServiceFileSystem, @unchecked Senda
     }
 
     func rmdir(_ path: DiskPath) throws {
-        let path = path.string
         if let rmdirImpl { return try rmdirImpl(path) }
+        let path = path.string
         try locked {
             let node = try nodeOrThrow(path)
             guard node.kind == .directory else { throw Self.error(ENOTDIR, path) }
@@ -287,9 +295,9 @@ final class MockWriteServiceFileSystem: WriteServiceFileSystem, @unchecked Senda
     }
 
     func trash(_ path: DiskPath) throws -> DiskPath? {
-        let path = path.string
         guard trashEnabled else { throw noTrashHere() }
-        if let trashImpl { return try trashImpl(path).map(DiskPath.init) }
+        if let trashImpl { return try trashImpl(path) }
+        let path = path.string
         return try locked {
             _ = try nodeOrThrow(path)
             let key = existingKey(path)
@@ -301,10 +309,8 @@ final class MockWriteServiceFileSystem: WriteServiceFileSystem, @unchecked Senda
 
     /// rename(2): replaces what is at `newPath`. Through `renameImpl` when set.
     func rename(_ oldPath: DiskPath, _ newPath: DiskPath) throws {
-        let oldPath = oldPath.string
-        let newPath = newPath.string
         if let renameImpl { return try renameImpl(oldPath, newPath) }
-        try renameDirectly(oldPath, newPath)
+        try renameDirectly(oldPath.string, newPath.string)
     }
 
     /// Fails with EEXIST when another item is at `newPath`, else renames (see `rename`).
@@ -318,21 +324,21 @@ final class MockWriteServiceFileSystem: WriteServiceFileSystem, @unchecked Senda
     }
 
     func getFlags(_ path: DiskPath) throws -> UInt32 {
-        let path = path.string
         if let getFlagsImpl { return try getFlagsImpl(path) }
+        let path = path.string
         return try locked { try nodeOrThrow(path).flags }
     }
 
     func setFlags(_ path: DiskPath, _ flags: UInt32) throws {
-        let path = path.string
         if let setFlagsImpl { return try setFlagsImpl(path, flags) }
+        let path = path.string
         try locked { try nodeOrThrow(path).flags = flags }
     }
 
     /// Through `copyMetadataImpl` when set. Otherwise only the folder's mode and date go over (the date once `utimes`
     /// is enabled), as on a disk that keeps nothing else.
     func copyMetadata(_ source: DiskPath, _ destination: DiskPath) throws {
-        if let copyMetadataImpl { return try copyMetadataImpl(source.string, destination.string) }
+        if let copyMetadataImpl { return try copyMetadataImpl(source, destination) }
         let stats = try lstatDirectly(source.string)
         try FolderMetadata.preserveMode(destination, stats.mode, chmod)
         try FolderMetadata.preserveTimestamps(destination, stats.mtimeMs, utimes)
@@ -341,12 +347,16 @@ final class MockWriteServiceFileSystem: WriteServiceFileSystem, @unchecked Senda
     /// Through `copyMetadataToRunInPlaceImpl` when set, otherwise as `copyMetadata`.
     func copyMetadataToRunInPlace(_ source: DiskPath, _ destination: DiskPath) throws {
         if let copyMetadataToRunInPlaceImpl {
-            return try copyMetadataToRunInPlaceImpl(source.string, destination.string)
+            return try copyMetadataToRunInPlaceImpl(source, destination)
         }
         try copyMetadata(source, destination)
     }
 
     /// rename(2) as the mock does it, for a `renameImpl` that changes only some renames.
+    func renameDirectly(_ oldPath: DiskPath, _ newPath: DiskPath) throws {
+        try renameDirectly(oldPath.string, newPath.string)
+    }
+
     func renameDirectly(_ oldPath: String, _ newPath: String) throws {
         try locked {
             let normalizedOld = existingKey(oldPath)
@@ -380,13 +390,15 @@ final class MockWriteServiceFileSystem: WriteServiceFileSystem, @unchecked Senda
     func copyFile(
         _ source: DiskPath, _ destination: DiskPath, stop: StopSignal?, onProgress: (@Sendable (Int64) -> Void)?
     ) throws {
-        let source = source.string
-        let destination = destination.string
         if let copyFileImpl { return try copyFileImpl(source, destination, stop, onProgress) }
-        try copyDirectly(source, destination, stop: stop)
+        try copyDirectly(source.string, destination.string, stop: stop)
     }
 
     /// `copyFile` as the mock does it.
+    func copyDirectly(_ sourcePath: DiskPath, _ destinationPath: DiskPath, stop: StopSignal? = nil) throws {
+        try copyDirectly(sourcePath.string, destinationPath.string, stop: stop)
+    }
+
     func copyDirectly(_ sourcePath: String, _ destinationPath: String, stop: StopSignal? = nil) throws {
         try stop?.throwIfStopped()
         try locked {
@@ -412,9 +424,9 @@ final class MockWriteServiceFileSystem: WriteServiceFileSystem, @unchecked Senda
     }
 
     func utimes(_ path: DiskPath, _ atimeMs: Double, _ mtimeMs: Double) throws {
-        let path = path.string
         guard utimesEnabled else { return }
         if let utimesImpl { return try utimesImpl(path, atimeMs, mtimeMs) }
+        let path = path.string
         try locked { try nodeOrThrow(path).mtimeMs = mtimeMs }
     }
 
@@ -475,6 +487,15 @@ final class MockWriteServiceFileSystem: WriteServiceFileSystem, @unchecked Senda
             return true
         }
     }
+
+    // The same, for the paths the hooks are given.
+    func addDirectory(_ path: DiskPath, _ options: Seed = .directory()) { addDirectory(path.string, options) }
+    func addFile(_ path: DiskPath, _ options: Seed = .file()) { addFile(path.string, options) }
+    func mutateNode(_ path: DiskPath, _ update: (Node) -> Void) { mutateNode(path.string, update) }
+    func exists(_ path: DiskPath) -> Bool { exists(path.string) }
+    func readNode(_ path: DiskPath) -> Node? { readNode(path.string) }
+    @discardableResult
+    func deleteNode(_ path: DiskPath) -> Bool { deleteNode(path.string) }
 
     /// Hidden names a Replace or a folder copy builds the new item under.
     func temporaryLeftovers() -> [String] {
@@ -619,8 +640,10 @@ final class MockWriteServiceFileSystem: WriteServiceFileSystem, @unchecked Senda
         return scalars.isEmpty ? "/" : String(String.UnicodeScalarView(scalars))
     }
 
+    static func error(_ errnum: Int32, _ path: DiskPath) -> NativeError { error(errnum, path.string) }
+
     static func error(_ errnum: Int32, _ path: String) -> NativeError {
-        NativeError(message: "\(Errno.nameOrUnknown(of: errnum)): \(path)", code: .errno(errnum), path: path)
+        NativeError(message: "\(Errno.nameOrUnknown(of: errnum)): \(path)", code: .errno(errnum), path: DiskPath(path))
     }
 
     private static func stats(_ node: Node) -> WriteServiceStats {

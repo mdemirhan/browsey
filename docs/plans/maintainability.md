@@ -709,6 +709,7 @@ The 9 loose matches and the 6 Character-based helpers are unchanged.
   - Left as text, at a FileSystem call step 7 converts: Eject's plan, the preview facts' reader, the thumbnail store, `IconEntry`, the templates watch.
     The sidebar's "no folder" (`SidebarModel.currentPath == ""`) goes to step 7's AppKit half, as it meets `TreePaths.same`, which step 7 deletes.
   - 212 lines are marked `// path-border` (726 before): Foundation 1, FileSystem 19, Operations 27, AppKit 165, nearly all AppKit's at a FileSystem call.
+- As done, step 7, the cleanup (2026-12-18): every whole path in `Sources/` is a `DiskPath`, but for the text kept on purpose with its reason (typed or shown text, relative paths, leaves, the app's own files); no `// path-border` line, alias or byte-compare helper is left (one-path-type.md, step 7).
 The 9 loose matches are where its "reverse hazard" (a forgiving comparison made strict) is most likely to show.
 `JSString.equals` (83 uses) becomes `DiskPath ==` only where it compares paths.
 About 10 compare other things and stay: timestamps (`ExplorerWriteSession.swift:331`, `:339`; `CopyPasteClipboard.swift:48`; `ClipboardMarks.swift:94`, `:107`), window ids (`AppState.swift:159`), names (`Places.swift:258`) and shortcuts (`ShortcutCommands.swift:303–308`).

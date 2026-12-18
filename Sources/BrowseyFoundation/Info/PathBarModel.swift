@@ -88,7 +88,7 @@ public enum PathBarModel {
     public static func label(
         _ path: DiskPath, homePath: DiskPath? = nil, startupDiskName: String = VolumePaths.defaultStartupDiskName
     ) -> String {
-        TabText.folderDisplayName(path.string, homePath: homePath?.string ?? "", startupDiskName: startupDiskName)
+        TabText.folderDisplayName(path, homePath: homePath ?? "", startupDiskName: startupDiskName)
     }
 
     /// The folder a segment is in ("/" for the folders at the top of the disk).
@@ -105,24 +105,23 @@ public enum PathBarModel {
         _ path: DiskPath?, homePath: DiskPath? = nil, startupDiskName: String = VolumePaths.defaultStartupDiskName
     ) -> [PathbarSegment] {
         // Cut by the text's bytes (below); each segment's path is made from them.
-        guard let path = path?.string, !path.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+        guard let path, !path.string.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             return [PathbarSegment(label: "No folder selected", path: nil)]
         }
-        if path == "/" { return [PathbarSegment(label: startupDiskName, path: "/")] }
-        let homeTrash = homePath.map { FavoriteLabel.trashPath(homePath: $0).string } ?? ""
-        if !homeTrash.isEmpty, isOrIsIn(path, homeTrash) {
+        if path.isRoot { return [PathbarSegment(label: startupDiskName, path: "/")] }
+        // None for no home (or an empty one).
+        let homeTrash = homePath.map { FavoriteLabel.trashPath(homePath: $0) }.flatMap { $0.string.isEmpty ? nil : $0 }
+        if let homeTrash, path.isAtOrInside(homeTrash) {
             return inTrash(start: homeTrash, rest: folders(dropBytes(path, homeTrash)), trashPath: homeTrash)
         }
         let root = VolumePaths.volumeRootPath(path)
-        let rest = root == "/" ? path[...] : dropBytes(path, root)
-        var result = [
-            PathbarSegment(label: label(DiskPath(root), startupDiskName: startupDiskName), path: DiskPath(root))
-        ]
-        var current = root == "/" ? "" : root
+        let rest = root.isRoot ? path.string[...] : dropBytes(path, root)
+        var result = [PathbarSegment(label: label(root, startupDiskName: startupDiskName), path: root)]
+        var current = root.isRoot ? "" : root.string
         let parts = folders(rest)
-        if root != "/" && parts.count > 1 && parts[0] == ".Trashes" {
-            let own = "\(root)/.Trashes/\(parts[1])"
-            return inTrash(start: own, rest: parts.dropFirst(2), trashPath: homeTrash.isEmpty ? own : homeTrash)
+        if !root.isRoot && parts.count > 1 && parts[0] == ".Trashes" {
+            let own = DiskPath("\(root.string)/.Trashes/\(parts[1])")
+            return inTrash(start: own, rest: parts.dropFirst(2), trashPath: homeTrash ?? own)
         }
         for part in parts {
             current += "/" + part
@@ -133,10 +132,10 @@ public enum PathBarModel {
 
     /// What is in a Trash folder at `start` (the names after it, `rest`), after the segment of the Trash.
     private static func inTrash(
-        start: String, rest: some Sequence<Substring>, trashPath: String
+        start: DiskPath, rest: some Sequence<Substring>, trashPath: DiskPath
     ) -> [PathbarSegment] {
-        var result = [PathbarSegment(label: "Trash", path: DiskPath(trashPath))]
-        var current = start
+        var result = [PathbarSegment(label: "Trash", path: trashPath)]
+        var current = start.string
         for part in rest {
             current += "/" + part
             result.append(PathbarSegment(label: String(part), path: DiskPath(current)))
@@ -148,15 +147,9 @@ public enum PathBarModel {
     // ("\u{301}x") joins the slash before it into one Character, which a comparison of Characters doesn't take for a
     // slash.
 
-    private static func isOrIsIn(_ path: String, _ folder: String) -> Bool {
-        path.utf8.starts(with: folder.utf8)
-            && (path.utf8.count == folder.utf8.count
-                || path.utf8[path.utf8.index(path.utf8.startIndex, offsetBy: folder.utf8.count)] == UInt8(ascii: "/"))
-    }
-
-    /// What follows `prefix` in `path`, which starts with it.
-    private static func dropBytes(_ path: String, _ prefix: String) -> Substring {
-        path[path.utf8.index(path.utf8.startIndex, offsetBy: prefix.utf8.count)...]
+    /// What follows `folder` in `path`, which is at or inside it.
+    private static func dropBytes(_ path: DiskPath, _ folder: DiskPath) -> Substring {
+        path.string[path.string.utf8.index(path.string.utf8.startIndex, offsetBy: folder.string.utf8.count)...]
     }
 
     private static func folders(_ path: Substring) -> [Substring] {
@@ -327,10 +320,13 @@ public struct PathSuggestionState: Equatable, Sendable {
         highlighted = -1
     }
 
-    public static func slashed(_ path: String) -> String { path.hasSuffix("/") ? path : path + "/" }
+    /// The field's text for a folder: its path with a slash after it.
+    public static func slashed(_ path: DiskPath) -> String {
+        path.string.utf8.last == UInt8(ascii: "/") ? path.string : path.string + "/"
+    }
 
     /// What the editor opens on for a folder: its path with a slash after it; nothing for no folder.
-    public static func opening(_ path: String) -> String { path.isEmpty ? path : slashed(path) }
+    public static func opening(_ path: DiskPath?) -> String { path.map(slashed) ?? "" }
 
     /// The field's text after a key: as `setDraft`, except a "/" typed after a preview that already ends in one (a
     /// row under the pointer) isn't doubled. Returns the draft, for the field to show.
@@ -385,34 +381,39 @@ public struct PathSuggestionState: Equatable, Sendable {
     public var submittedTarget: PathBarSubmission? {
         if highlighted >= 0, suggestions.indices.contains(highlighted) {
             let path = suggestions[highlighted].path
-            return path.isEmpty ? nil : .row(path)
+            return path.string.isEmpty ? nil : .row(path)
         }
         let typed = PathText2.trimTypedPath(draft)
         return typed.isEmpty ? nil : .typed(typed)
     }
 
-    /// Return: the highlighted suggestion's path, else the trimmed text; nil for an empty text.
+    /// Return: the highlighted suggestion's path, else the trimmed text; nil for an empty text. Text: what the field
+    /// would hold.
     public var submission: String? {
-        submittedTarget?.path
+        submittedTarget?.text
     }
 }
 
 public enum PathBarSubmission: Equatable, Sendable {
-    case row(String)
+    /// A suggestion's folder, as its listing spells it.
+    case row(DiskPath)
+    /// Text typed, to be parsed.
     case typed(String)
 
-    public var path: String {
+    /// The submission as the field would hold it.
+    public var text: String {
         switch self {
-        case .row(let path), .typed(let path): return path
+        case .row(let path): return path.string
+        case .typed(let typed): return typed
         }
     }
 }
 
 public struct PathSuggestionRow: Equatable, Sendable {
-    public var path: String
+    public var path: DiskPath
     public var name: String
 
-    public init(path: String, name: String) {
+    public init(path: DiskPath, name: String) {
         self.path = path
         self.name = name
     }

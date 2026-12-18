@@ -20,10 +20,10 @@ public enum FolderSizeAdjust {
     public static func adjustForRemovals(
         _ cache: FolderSizeCache, _ removals: [RemovedItem], _ homeTrash: HomeTrash
     ) {
-        var removedFolders: [String] = []
+        var removedFolders: [DiskPath] = []
         for removal in removals {
             adjustForRemoval(cache, removal, homeTrash)
-            removedFolders.append(removal.path.string)
+            removedFolders.append(removal.path)
         }
         cache.forgetAtOrInside(removedFolders)
     }
@@ -36,10 +36,10 @@ public enum FolderSizeAdjust {
     /// way. What was stored at and inside an item's path before (of an item that had the name) is forgotten first.
     public static func adjustForAdditions(_ cache: FolderSizeCache, _ additions: [AddedItem]) {
         for addition in additions {
-            let path = addition.path.string
+            let path = addition.path
             let item = addition.item
             cache.forgetAtOrInside([path])
-            let parent = NodePath.dirname(path)
+            let parent = path.parent
             if item.kind == .folder, let holder = cache.get(parent), holder.dev == item.dev {
                 cache.set(
                     path,
@@ -48,7 +48,7 @@ public enum FolderSizeAdjust {
                         measurement: holder.measurement))
             }
             // Decided against the sizes as they were, then applied.
-            var changes: [(folder: String, change: Contribution?)] = []
+            var changes: [(folder: DiskPath, change: Contribution?)] = []
             for folder in ancestorsOf(path) where cache.has(folder) {
                 switch countedIn(cache, parent, folder) {
                 case .no: continue
@@ -70,14 +70,14 @@ public enum FolderSizeAdjust {
     /// forgotten.
     @discardableResult
     public static func adjustForRemeasure(
-        _ cache: FolderSizeCache, _ path: String, old: FolderSizeStats?, new: FolderSizeStats
-    ) -> [String] {
-        var forgotten: [String] = []
+        _ cache: FolderSizeCache, _ path: DiskPath, old: FolderSizeStats?, new: FolderSizeStats
+    ) -> [DiskPath] {
+        var forgotten: [DiskPath] = []
         for folder in ancestorsOf(path) {
             guard let holder = cache.get(folder) else { continue }
             if let holderDev = holder.dev, let newDev = new.dev, holderDev != newDev { continue }
             guard let old, old.dev != nil, old.dev == holder.dev, old.measurement == holder.measurement,
-                countedIn(cache, NodePath.dirname(path), folder) == .yes
+                countedIn(cache, path.parent, folder) == .yes
             else {
                 cache.delete(folder)
                 forgotten.append(folder)
@@ -100,21 +100,21 @@ public enum FolderSizeAdjust {
     }
 
     private static func adjustForRemoval(_ cache: FolderSizeCache, _ removal: RemovedItem, _ homeTrash: HomeTrash) {
-        let path = removal.path.string
+        let path = removal.path
         let item = removal.item
         // Every measured folder whose total can change: those that held the item, and, for an item moved to
         // the home folder's Trash, the Trash and those that hold it.
-        var holders: [String] = []
-        var seen = Set<PathKey>()
-        func addHolder(_ folder: String) {
-            if cache.has(folder), seen.insert(PathKey(folder)).inserted {
+        var holders: [DiskPath] = []
+        var seen = Set<DiskPath>()
+        func addHolder(_ folder: DiskPath) {
+            if cache.has(folder), seen.insert(folder).inserted {
                 holders.append(folder)
             }
         }
         for folder in ancestorsOf(path) {
             addHolder(folder)
         }
-        let trashPath: String? = removal.intoHomeTrash == false ? nil : homeTrash.path.string
+        let trashPath: DiskPath? = removal.intoHomeTrash == false ? nil : homeTrash.path
         if let trashPath {
             for folder in [trashPath] + ancestorsOf(trashPath) {
                 addHolder(folder)
@@ -122,11 +122,11 @@ public enum FolderSizeAdjust {
         }
 
         // Decided against the sizes as they were, then applied.
-        var changes: [(folder: String, change: Contribution?)] = []
+        var changes: [(folder: DiskPath, change: Contribution?)] = []
         for folder in holders {
             let left: Counted
             if isInside(path, folder) {
-                left = item != nil ? countedIn(cache, NodePath.dirname(path), folder) : .unknown
+                left = item != nil ? countedIn(cache, path.parent, folder) : .unknown
             } else {
                 left = .no
             }
@@ -136,12 +136,12 @@ public enum FolderSizeAdjust {
                 landed = .no
             } else if removal.intoHomeTrash == nil {
                 landed = .unknown
-            } else if let trashPath, same(folder, trashPath) {
+            } else if folder == trashPath {
                 landed = .yes
             } else if homeTrash.counted == nil {
                 landed = .unknown
             } else if homeTrash.counted == true, let trashPath {
-                landed = countedIn(cache, NodePath.dirname(trashPath), folder)
+                landed = countedIn(cache, trashPath.parent, folder)
             } else {
                 landed = .no
             }
@@ -164,7 +164,7 @@ public enum FolderSizeAdjust {
 
     /// The changes decided against the sizes as they were: each folder takes its change, or is forgotten where it has
     /// none (not known) or would go below zero.
-    private static func apply(_ cache: FolderSizeCache, _ changes: [(folder: String, change: Contribution?)]) {
+    private static func apply(_ cache: FolderSizeCache, _ changes: [(folder: DiskPath, change: Contribution?)]) {
         for (folder, change) in changes {
             guard let stats = cache.get(folder) else { continue }
             if let change, let next = add(stats, change) {
@@ -179,7 +179,7 @@ public enum FolderSizeAdjust {
     /// `from` when every folder on the way has a size it stored, from the same disk. A folder on the way
     /// without one may not have been readable (or had a volume mounted on it, or was a link to a folder), or
     /// was forgotten since; one stored by another measurement may hold more or less than this one counted of it.
-    private static func countedIn(_ cache: FolderSizeCache, _ from: String, _ folder: String) -> Counted {
+    private static func countedIn(_ cache: FolderSizeCache, _ from: DiskPath, _ folder: DiskPath) -> Counted {
         guard let folderStats = cache.get(folder), let folderDev = folderStats.dev else { return .unknown }
         var current = from
         while true {
@@ -190,11 +190,11 @@ public enum FolderSizeAdjust {
             if stats.measurement != folderStats.measurement {
                 return .unknown
             }
-            if same(current, folder) {
+            if current == folder {
                 return .yes
             }
-            let parent = NodePath.dirname(current)
-            if same(parent, current) {
+            let parent = current.parent
+            if parent == current {
                 return .unknown
             }
             current = parent
@@ -204,7 +204,7 @@ public enum FolderSizeAdjust {
     /// What the item added to the measurement of `folder`, which counted its parent folder. A folder's
     /// contents count as its own size, which with `sameMeasurement` must be the one `folder`'s measurement stored.
     private static func contributionTo(
-        _ cache: FolderSizeCache, _ path: String, _ item: ItemSize, _ folder: String, sameMeasurement: Bool
+        _ cache: FolderSizeCache, _ path: DiskPath, _ item: ItemSize, _ folder: DiskPath, sameMeasurement: Bool
     ) -> Contribution? {
         switch item.kind {
         case .file:
@@ -245,12 +245,12 @@ public enum FolderSizeAdjust {
         return next.sizeBytes < 0 || next.diskBytes < 0 || next.fileCount < 0 || next.folderCount < 0 ? nil : next
     }
 
-    private static func ancestorsOf(_ path: String) -> [String] {
-        var ancestors: [String] = []
+    private static func ancestorsOf(_ path: DiskPath) -> [DiskPath] {
+        var ancestors: [DiskPath] = []
         var current = path
         while true {
-            let parent = NodePath.dirname(current)
-            if same(parent, current) {
+            let parent = current.parent
+            if parent == current {
                 return ancestors
             }
             ancestors.append(parent)
@@ -258,17 +258,27 @@ public enum FolderSizeAdjust {
         }
     }
 
-    private static func same(_ first: String, _ second: String) -> Bool {
-        first.utf8.elementsEqual(second.utf8)
+    /// Inside by bytes, as `DiskPath.isInside` is, but a folder may end in "/" and "/a//b" is inside "/a": a removed
+    /// item's path is as the write named it, not always as a listing spells it.
+    private static func isInside(_ path: DiskPath, _ folder: DiskPath) -> Bool {
+        var path = path.string
+        var folder = folder.string
+        return path.withUTF8 { path in
+            folder.withUTF8 { folder in
+                let slash = UInt8(ascii: "/")
+                let length = folder.count
+                let endsInSlash = length > 0 && folder[length - 1] == slash
+                guard path.count > length || (endsInSlash && path.count == length) else { return false }
+                guard endsInSlash || path[length] == slash else { return false }
+                guard length > 0, let pathStart = path.baseAddress, let folderStart = folder.baseAddress else {
+                    return true
+                }
+                return memcmp(pathStart, folderStart, length) == 0
+            }
+        }
     }
 
-    private static func isInside(_ path: String, _ folder: String) -> Bool {
-        let prefix =
-            folder.utf8.last == UInt8(ascii: "/") ? Array(folder.utf8) : Array(folder.utf8) + [UInt8(ascii: "/")]
-        return path.utf8.starts(with: prefix)
-    }
-
-    private static func isSameOrInside(_ path: String, _ folder: String) -> Bool {
-        same(path, folder) || isInside(path, folder)
+    private static func isSameOrInside(_ path: DiskPath, _ folder: DiskPath) -> Bool {
+        path == folder || isInside(path, folder)
     }
 }

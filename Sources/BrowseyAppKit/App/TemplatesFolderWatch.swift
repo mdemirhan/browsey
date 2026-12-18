@@ -1,4 +1,5 @@
 import BrowseyFileSystem
+import BrowseyFoundation
 import Darwin
 import Foundation
 
@@ -7,12 +8,12 @@ import Foundation
 /// (`folderMayExist`, after Open Templates Folder or when the app comes to the front).
 @MainActor
 final class TemplatesFolderWatch {
-    let path: String
+    let path: DiskPath
     private(set) var names: [String]
     var onChange: (() -> Void)?
     private var source: (any DispatchSourceFileSystemObject)?
 
-    init(path: String) {
+    init(path: DiskPath) {
         self.path = path
         names = NewFileTemplates.names(in: path)
         watch()
@@ -26,7 +27,7 @@ final class TemplatesFolderWatch {
 
     private func watch() {
         guard source == nil else { return }
-        let descriptor = open(path, O_EVTONLY)
+        let descriptor = open(path.string, O_EVTONLY)
         guard descriptor >= 0 else { return }
         let source = DispatchSource.makeFileSystemObjectSource(
             fileDescriptor: descriptor, eventMask: [.write, .rename, .delete], queue: .main)

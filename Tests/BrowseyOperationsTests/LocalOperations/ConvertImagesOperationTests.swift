@@ -14,11 +14,11 @@ import UniformTypeIdentifiers
 /// Paths noted from any thread.
 private final class Encoded: @unchecked Sendable {
     private let lock = NSLock()
-    private var noted: [String] = []
+    private var noted: [DiskPath] = []
 
-    var paths: [String] { lock.withLock { noted } }
+    var paths: [DiskPath] { lock.withLock { noted } }
 
-    func add(_ path: String) {
+    func add(_ path: DiskPath) {
         lock.withLock { noted.append(path) }
     }
 }
@@ -224,7 +224,7 @@ private final class Encoded: @unchecked Sendable {
                 paths: ["/Users/demo/a.png"], options: ImageConversionOptions(), destination: "/Volumes/Card/out",
                 window: window,
                 encode: { path, _ in
-                    encoded.add(path.string)
+                    encoded.add(path)
                     return Data([1, 2, 3])
                 })
         }
@@ -248,7 +248,9 @@ private final class Encoded: @unchecked Sendable {
 
     @Test func aFileThatCantBeGivenItsNameIsRemoved() async throws {
         let fileSystem = TestLocalFileSystem.stub()
-        fileSystem.renameExclusiveImpl = { from, _ in throw NativeError.errno(EEXIST, syscall: "rename", path: from) }
+        fileSystem.renameExclusiveImpl = { from, _ in
+            throw NativeError.errno(EEXIST, syscall: "rename", path: from)
+        }
         let coordinator = WriteCoordinator.local(fileSystem)
         let window = TestWindow()
         _ = try await coordinator.convertImages(
@@ -276,7 +278,7 @@ private final class Encoded: @unchecked Sendable {
             paths: ["/Users/demo/locked/a.png", "/Users/demo/open/b.png"], options: ImageConversionOptions(),
             window: window,
             encode: { path, _ in
-                encoded.add(path.string)
+                encoded.add(path)
                 return Data([1, 2, 3])
             })
         let end = await window.ended("write-op-1")
@@ -508,9 +510,9 @@ private final class Encoded: @unchecked Sendable {
                         // The first is encoded last, once the three after it are.
                         if path == DiskPath(first) {
                             try NativeTestFiles.waitUntil { othersEncoded.most >= names.count - 1 }
-                            return try ImageConverter.convert(path.string, options)
+                            return try ImageConverter.convert(path, options)
                         }
-                        let data = try ImageConverter.convert(path.string, options)
+                        let data = try ImageConverter.convert(path, options)
                         othersEncoded.enter()
                         return data
                     }))
@@ -564,7 +566,7 @@ private final class Encoded: @unchecked Sendable {
         let handle = try await coordinator.convertImages(
             paths: paths.map(DiskPath.init), options: ImageConversionOptions(format: .jpeg), window: window,
             encode: { path, _ in
-                begun.add(path.string)
+                begun.add(path)
                 // The first two are made at once; the next four wait for the gate.
                 guard !quick.contains(path.string) else { return Data([1]) }
                 started.signal()
@@ -583,7 +585,7 @@ private final class Encoded: @unchecked Sendable {
         let items = try #require(end.result?.items)
         #expect(items.map(\.sourcePath?.string) == paths.map(Optional.some))
         #expect(items.map(\.status) == [.completed, .completed] + Array(repeating: .cancelled, count: 6))
-        #expect(Set(begun.paths) == Set(paths.prefix(6)))
+        #expect(Set(begun.paths) == Set(paths.prefix(6).map(DiskPath.init)))
         #expect(fileSystem.calls.writeNewFile.count == 2)
         #expect(end.result?.error == LocalWriteResults.stoppedMessage(2, ConvertImagesText.stoppedDone))
         await coordinator.shutDown(maxWaitMs: 0)

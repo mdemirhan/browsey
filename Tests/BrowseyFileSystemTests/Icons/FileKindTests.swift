@@ -27,7 +27,7 @@ private let hasFixtures = ["names", "lighthouse"].allSatisfy {
                 let path = folder.path + "/sample." + fileExtension
                 #expect(FileManager.default.createFile(atPath: path, contents: Data("x".utf8)))
                 let word = try #require(FileKind.firstKindWord(forExtension: fileExtension), "\(fileExtension)")
-                let label = try #require(FileKind.kind(forPath: path), "\(fileExtension)")
+                let label = try #require(FileKind.kind(forPath: DiskPath(path)), "\(fileExtension)")
                 #expect(SearchKindLabels.matches(label, word), "\(fileExtension): \(word) in \(label)")
             }
         }
@@ -40,7 +40,7 @@ private let hasFixtures = ["names", "lighthouse"].allSatisfy {
         let cases: [GoldenCase<KindInput, String?>] = try Golden.load(suite: "kind-strings")
         #expect(!cases.isEmpty)
         Golden.expectMatches(cases) { input in
-            FileKind.kind(forPath: input.path.hasPrefix("/") ? input.path : fixtures.path + "/" + input.path)
+            FileKind.kind(forPath: DiskPath(input.path.hasPrefix("/") ? input.path : fixtures.path + "/" + input.path))
         }
     }
 
@@ -48,8 +48,8 @@ private let hasFixtures = ["names", "lighthouse"].allSatisfy {
         try withTemporaryDirectory { directory in
             let file = directory.appending("notes.txt")
             try Data("hi".utf8).write(to: file)
-            #expect(FileKind.kind(forPath: file.path) == "Plain Text Document")
-            #expect(FileKind.kind(forPath: directory.path) == "Folder")
+            #expect(FileKind.kind(forPath: DiskPath(file.path)) == "Plain Text Document")
+            #expect(FileKind.kind(forPath: DiskPath(directory.path)) == "Folder")
         }
     }
 
@@ -83,10 +83,11 @@ private let hasFixtures = ["names", "lighthouse"].allSatisfy {
             ]
             let byContentType = FileKind.ByContentType()
             for path in paths + paths {
-                #expect(byContentType.kind(forPath: path) == FileKind.kind(forPath: path), "\(path)")
+                #expect(
+                    byContentType.kind(forPath: DiskPath(path)) == FileKind.kind(forPath: DiskPath(path)), "\(path)")
             }
-            #expect(byContentType.kind(forPath: paths[0]) == "Document")
-            #expect(byContentType.kind(forPath: paths[2]) == "Unix Executable File")
+            #expect(byContentType.kind(forPath: DiskPath(paths[0])) == "Document")
+            #expect(byContentType.kind(forPath: DiskPath(paths[2])) == "Unix Executable File")
         }
     }
 }

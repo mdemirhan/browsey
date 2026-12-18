@@ -455,7 +455,7 @@ final class OpensWithPopupView: NSView {
         handle?.cancel()
         icon = nil
         if let app, let iconStore {
-            handle = iconStore.load(.app(path: app.path.string)) { [weak self] image in  // path-border
+            handle = iconStore.load(.app(path: app.path)) { [weak self] image in
                 self?.icon = image.map(NativeIconPixels.image)
                 self?.needsDisplay = true
             }

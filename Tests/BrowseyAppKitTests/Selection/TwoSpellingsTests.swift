@@ -96,7 +96,7 @@ private struct TwoSpellingsWindow {
 
     /// Where the entry spelled exactly so stands among the entries shown.
     func index(_ path: String) throws -> Int {
-        try #require(content.entries.firstIndex { DiskPath($0.path.string) == DiskPath(path) })
+        try #require(content.entries.firstIndex { $0.path == DiskPath(path) })
     }
 
     /// The spelling shown second, and the one shown first: the second is the one a lookup that takes them for one
@@ -221,7 +221,7 @@ extension ExplorerWindowlessTests {
             // Each is found where it stands, and by its own entry.
             for path in [window.composed, window.decomposed, window.plain] {
                 #expect(content.position(of: DiskPath(path)) == (try window.index(path)))
-                #expect(content.listedEntry(at: DiskPath(path)).map { DiskPath($0.path.string) } == DiskPath(path))
+                #expect(content.listedEntry(at: DiskPath(path)).map { $0.path } == DiskPath(path))
             }
             #expect(window.drawnSelected.isEmpty)
             await window.harness.close()
@@ -507,7 +507,7 @@ struct TwoSpellingsRowsTests {
         #expect(bytes(content.selectedEntries.map(\.path.string)) == bytes([decomposed]))
         // The one selected leaves the listing: the other is not selected in its place.
         content.show(
-            folder: "/f", entries: entries.filter { DiskPath($0.path.string) != DiskPath(decomposed) }, selecting: nil,
+            folder: "/f", entries: entries.filter { $0.path != DiskPath(decomposed) }, selecting: nil,
             keepingScroll: true)
         #expect(content.selection.isEmpty)
         #expect(content.selectedEntries.isEmpty)
@@ -537,11 +537,11 @@ struct TwoSpellingsRowsTests {
         // The other spelling's row leaving is not this one's.
         let entries = content.listed
         content.show(
-            folder: "/f", entries: entries.filter { DiskPath($0.path.string) != DiskPath(composed) }, selecting: nil,
+            folder: "/f", entries: entries.filter { $0.path != DiskPath(composed) }, selecting: nil,
             keepingScroll: true)
         #expect(content.inlineRename != nil)
         content.show(
-            folder: "/f", entries: entries.filter { DiskPath($0.path.string) != DiskPath(decomposed) }, selecting: nil,
+            folder: "/f", entries: entries.filter { $0.path != DiskPath(decomposed) }, selecting: nil,
             keepingScroll: true)
         #expect(content.inlineRename == nil)
         #expect(bytes(lost) == bytes([decomposed]))

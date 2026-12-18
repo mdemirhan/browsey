@@ -100,7 +100,7 @@ import Testing
             width: 600, height: 400, raw: TestPictures.Color(0.2, 0.2, 0.2), embedded: .red, embeddedWidth: 300,
             xmp: packet, to: url)
         let found = try #require(RawDevelop.savedEdits(ofPicture: DiskPath(url.path), for: Self.edits))
-        #expect(found.edits.exposure == 1.25 && found.source == url.path && found.edits.app == .cameraRaw)
+        #expect(found.edits.exposure == 1.25 && found.source == DiskPath(url.path) && found.edits.app == .cameraRaw)
         #expect(RawDevelop.savedEdits(ofPicture: DiskPath(url.path), for: .none) == nil)
     }
 

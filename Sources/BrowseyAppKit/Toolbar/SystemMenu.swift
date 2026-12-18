@@ -18,7 +18,7 @@ struct AppMenuItem {
     var enabled = true
     var tooltip: String?
     /// The app whose icon the row shows before its label.
-    var appPath: String?
+    var appPath: DiskPath?
     var action: () -> Void = {}
     /// The rows of the submenu the row opens (Folder View's); nil for a row that acts.
     var submenu: [AppMenuItem]?

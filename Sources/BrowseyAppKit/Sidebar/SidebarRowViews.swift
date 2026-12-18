@@ -18,8 +18,7 @@ final class SidebarFolderIcons {
 
     /// The icon for a folder row, if it is known; asks for it otherwise and calls `arrived` with it when it comes.
     func icon(path: DiskPath, alias: Bool, arrived: @escaping @MainActor (NSImage?) -> Void) -> NSImage? {
-        // path-border
-        let request = IconRequest(entry: IconEntry(path: path.string, kind: alias ? .symlinkDirectory : .directory))
+        let request = IconRequest(entry: IconEntry(path: path, kind: alias ? .symlinkDirectory : .directory))
         switch store.lookup(request) {
         case .image(let image): return image
         case .none: return nil
@@ -39,7 +38,7 @@ final class SidebarFolderIcons {
     func forgetLinks(_ paths: [DiskPath]) {
         var forgotten = false
         for path in paths {
-            let request = IconRequest(entry: IconEntry(path: path.string, kind: .symlinkDirectory))  // path-border
+            let request = IconRequest(entry: IconEntry(path: path, kind: .symlinkDirectory))
             guard case .image = store.lookup(request) else { continue }
             store.forget(request)
             forgotten = true

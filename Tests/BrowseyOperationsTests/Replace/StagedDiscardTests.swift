@@ -10,10 +10,10 @@ struct StagedDiscardTests {
     /// Removing a hidden copy takes one item in it away, then the disk errs: what is left is only part of the copy.
     private func failRemovingHiddenCopiesPartWay(_ fileSystem: MockWriteServiceFileSystem) {
         fileSystem.rmImpl = { path, _, _ in
-            if !path.contains(".browsey-") {
+            if !path.string.contains(".browsey-") {
                 throw codedError(.errno(EPERM))
             }
-            if let inside = fileSystem.paths.first(where: { $0.hasPrefix(path + "/") }) {
+            if let inside = fileSystem.paths.first(where: { $0.hasPrefix(path.string + "/") }) {
                 fileSystem.deleteNode(inside)
             }
             throw codedError(.errno(EIO))

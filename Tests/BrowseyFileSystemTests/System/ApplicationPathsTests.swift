@@ -38,6 +38,10 @@ import Testing
     @Test func rejectsPathsWithParentDirectoryParts() {
         #expect(!ApplicationPaths.isValidBundlePath("/Applications/../tmp/Evil.app"))
         #expect(!ApplicationPaths.isValidBundlePath("/Applications/Safari.app/../../usr/bin/say"))
+        // By bytes: a name starting with a combining mark joins the slash before it into one `Character`, which a
+        // test of Characters takes for no slash.
+        #expect(!ApplicationPaths.isValidBundlePath("/\u{301}a/../tmp/Evil.app"))
+        #expect(ApplicationPaths.isValidBundlePath("/\u{301}a/Zed.app"))
     }
 
     @Test func rejectsAbsolutePathsThatAreNotAppBundles() {
@@ -60,13 +64,21 @@ import Testing
 
     // "/" has no name and is its own folder. A mark after the slash is the name's first scalar, not part of the slash.
     @Test func splitsAPathAtItsLastSlash() {
-        #expect(ApplicationPaths.basename("/") == "")
-        #expect(ApplicationPaths.dirname("/") == "/")
-        #expect(ApplicationPaths.basename("/Applications/Zed.app/") == "Zed.app")
-        #expect(ApplicationPaths.dirname("/Applications/Zed.app/") == "/Applications")
-        #expect(ApplicationPaths.dirname("Zed.app") == ".")
-        #expect(Array(ApplicationPaths.basename("/Applications/\u{301}Zed.app").utf8) == Array("\u{301}Zed.app".utf8))
-        #expect(ApplicationPaths.dirname("/Applications/\u{301}Zed.app") == "/Applications")
-        #expect(ApplicationPaths.dirname("/\u{301}") == "/")
+        #expect(DiskPath("/").name == "")
+        #expect(DiskPath("/").parent.string == "/")
+        #expect(DiskPath("/Applications/Zed.app/").name == "Zed.app")
+        #expect(DiskPath("/Applications/Zed.app/").parent.string == "/Applications")
+        #expect(DiskPath("Zed.app").parent.string == ".")
+        #expect(Array(DiskPath("/Applications/\u{301}Zed.app").name.utf8) == Array("\u{301}Zed.app".utf8))
+        #expect(DiskPath("/Applications/\u{301}Zed.app").parent.string == "/Applications")
+        #expect(DiskPath("/\u{301}").parent.string == "/")
+    }
+
+    // An app's path whose first name starts with a combining mark is still a path from the top: by bytes, the mark
+    // is the name's, not the slash's.
+    @Test func anAppPathWhoseFirstNameStartsWithACombiningMarkIsValid() {
+        #expect(ApplicationPaths.isValidBundlePath("/\u{301}Apps/Zed.app"))
+        #expect(!ApplicationPaths.isValidBundlePath("/\u{301}Apps/../Zed.app"))
+        #expect(ApplicationPaths.isFinder("//System/Library/CoreServices/./Finder.app"))
     }
 }

@@ -82,7 +82,7 @@ final class SharePicker: NSObject, @preconcurrency NSSharingServicePickerDelegat
         _ sharingService: NSSharingService, transitionImageForShareItem item: Any,
         contentRect: UnsafeMutablePointer<NSRect>
     ) -> NSImage? {
-        firstPath.map { NSWorkspace.shared.icon(forFile: $0.string) }  // path-border
+        firstPath.map { NSWorkspace.shared.icon(forFile: $0.string) }
     }
 
     func sharingService(

@@ -5,10 +5,10 @@ import Foundation
 /// asked each time, and the system's describer asks Spotlight once per content type. Without a describer, files are
 /// called "MD File" and the like.
 public final class KindLabeler: @unchecked Sendable {
-    public typealias Describer = @Sendable (String) -> String?
+    public typealias Describer = @Sendable (DiskPath) -> String?
     /// A describer that says too whether its answer stands for every file of the extension (`settled`): one that is
     /// only the type's own words, given because the system's own kind couldn't be read just then, isn't kept.
-    typealias SettledDescriber = @Sendable (String) -> (kind: String, settled: Bool)?
+    typealias SettledDescriber = @Sendable (DiskPath) -> (kind: String, settled: Bool)?
 
     private let describer: SettledDescriber?
     private let lock = NSLock()
@@ -40,7 +40,7 @@ public final class KindLabeler: @unchecked Sendable {
     /// What the system calls a file's kind, or nil.
     func describe(path: @autoclosure () -> DiskPath, fileExtension: String) -> String? {
         guard let describer else { return nil }
-        if fileExtension.isEmpty { return describer(path().string)?.kind }
+        if fileExtension.isEmpty { return describer(path())?.kind }
         lock.lock()
         if let known = byExtension[fileExtension] {
             lock.unlock()
@@ -51,7 +51,7 @@ public final class KindLabeler: @unchecked Sendable {
         // because Spotlight didn't answer just then (a busy Mac), says nothing of the others with its extension: only
         // a kind settled is kept for them, or one such file would name every file of its kind for the app's life
         // ("text" for every .txt in place of "Plain Text Document").
-        guard let (described, settled) = describer(path().string) else { return nil }
+        guard let (described, settled) = describer(path()) else { return nil }
         guard settled else { return described }
         lock.lock()
         byExtension[fileExtension] = described
@@ -90,28 +90,13 @@ public final class KindLabeler: @unchecked Sendable {
 enum ExplorerListing {
     // MARK: Paths
 
-    /// The path made absolute (from the current folder when it is relative), normalized, without a trailing slash.
-    static func resolve(_ path: String) -> String {
-        if path.utf8.first == UInt8(ascii: "/") { return NodePath.resolve(path) }
-        return NodePath.resolve(FileManager.default.currentDirectoryPath + "/" + path)
-    }
-
-    static func join(_ directory: String, _ name: String) -> String {
-        directory == "/" ? "/" + name : directory + "/" + name
-    }
-
     /// The path of `name` in `directory`, as a folder read gives its items: the two joined by a slash.
     static func join(_ directory: DiskPath, _ name: String) -> DiskPath {
         DiskPath(directory.isRoot ? "/" + name : directory.string + "/" + name)
     }
 
-    /// The extension of the path's last name, without its dot, lowercased.
-    static func extensionName(_ path: String) -> String {
-        extensionName(ofName: NodePath.basename(path))
-    }
-
-    /// The same for a name without folders: from the last dot, unless the name starts with it (".bashrc")
-    /// or is "..". (BrowseyFoundation's `NodePath.extname` answers "" for any name starting "..".)
+    /// The extension of a name, without its dot, lowercased: from the last dot, unless the name starts with it
+    /// (".bashrc") or is "..". (BrowseyFoundation's `NodePath.extname` answers "" for any name starting "..".)
     static func extensionName(ofName name: String) -> String {
         var name = name
         return name.withUTF8 { bytes in
@@ -152,9 +137,12 @@ enum ExplorerListing {
         return (try? fileSystem.realpath(candidate)) ?? resolve(candidate)
     }
 
-    /// `resolve` of a path: only its text is worked on, so its bytes are kept.
+    /// The path made absolute (from the current folder when it is relative), normalized, without a trailing slash:
+    /// only its text is worked on, so its bytes are kept.
     static func resolve(_ path: DiskPath) -> DiskPath {
-        DiskPath(resolve(path.string))
+        let text = path.string
+        if text.utf8.first == UInt8(ascii: "/") { return DiskPath(NodePath.resolve(text)) }
+        return DiskPath(NodePath.resolve(FileManager.default.currentDirectoryPath + "/" + text))
     }
 
     static func tryResolveDirectoryPath(_ path: DiskPath, _ fileSystem: any ExplorerFileSystem) -> DiskPath? {
@@ -329,11 +317,11 @@ enum ExplorerListing {
         let takenDates: [Int64?]
         let takenTimeZoneID: String?
         if readsDateTaken {
-            var visiblePaths: [String] = []
+            var visiblePaths: [DiskPath] = []
             visiblePaths.reserveCapacity(recordCount)
             for folder in folders {
                 for record in folder.records where isVisible(record, in: folder.path) {
-                    visiblePaths.append(join(folder.path.string, record.name))  // path-border
+                    visiblePaths.append(join(folder.path, record.name))
                 }
             }
             takenTimeZoneID = timeZone.identifier
@@ -753,7 +741,7 @@ enum ExplorerListing {
             modifiedAt: details.modifiedAt, sizeBytes: details.sizeBytes, sizeStatus: details.sizeStatus,
             permissionMode: details.permissionMode, addedAt: details.addedAt, lastOpenedAt: details.lastOpenedAt,
             originalPath: details.isSymlink || details.kind.isAlias
-                ? Links.original(of: resolvedPath.string).map(DiskPath.init) : nil)  // path-border
+                ? Links.original(of: resolvedPath) : nil)
     }
 
     // MARK: Suggestions
@@ -809,7 +797,10 @@ enum ExplorerListing {
         let trimmed = preserveWhitespace ? inputPath : SearchResults.jsTrimmed(inputPath)
         let slash = UInt8(ascii: "/")
         let rawInput = trimmed.isEmpty ? "/" : trimmed
-        let source = rawInput.utf8.first == slash ? rawInput : resolve(rawInput)
+        // Typed text, not yet a path: one not from the top is made whole from the current folder, as text.
+        let source =
+            rawInput.utf8.first == slash
+            ? rawInput : NodePath.resolve(FileManager.default.currentDirectoryPath + "/" + rawInput)
         // Split on the slash byte so a component starting with a combining mark never glues to the slash before it,
         // and keep "."/".." intact so symlinks before ".." resolve on disk rather than collapsing lexically.
         let parts = source.utf8.split(separator: slash, omittingEmptySubsequences: true)

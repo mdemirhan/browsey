@@ -24,7 +24,7 @@ public protocol LocalWriteFileSystem: WriteServiceFileSystem {
 extension NativeWriteFileSystem: LocalWriteFileSystem {
     public func rename(_ from: DiskPath, _ to: DiskPath) throws {
         if Darwin.rename(from.string, to.string) != 0 {
-            throw NativeError.errno(errno, syscall: "rename", path: from.string, dest: to.string)
+            throw NativeError.errno(errno, syscall: "rename", path: from, dest: to)
         }
     }
 
@@ -36,7 +36,7 @@ extension NativeWriteFileSystem: LocalWriteFileSystem {
         let path = item.string
         let descriptor = Darwin.open(path, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0o666)
         if descriptor < 0 {
-            throw NativeError.errno(errno, syscall: "open", path: path)
+            throw NativeError.errno(errno, syscall: "open", path: item)
         }
         var failure: Int32 = 0
         contents.withUnsafeBytes { bytes in
@@ -56,7 +56,7 @@ extension NativeWriteFileSystem: LocalWriteFileSystem {
         if Darwin.close(descriptor) != 0, failure == 0 { failure = errno }
         if failure != 0 {
             Darwin.unlink(path)
-            throw NativeError.errno(failure, syscall: "write", path: path)
+            throw NativeError.errno(failure, syscall: "write", path: item)
         }
     }
 }
@@ -67,7 +67,7 @@ public enum NativeItemSize {
         var item = browsey_item_size()
         let errnum = browsey_item_size_of(path.string, &item)
         if errnum != 0 {
-            throw NativeError.errno(errnum, syscall: "item size", path: path.string)
+            throw NativeError.errno(errnum, syscall: "item size", path: path)
         }
         let kind: ItemSize.Kind =
             switch item.kind {

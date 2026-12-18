@@ -195,7 +195,8 @@ extension CopyPasteReview {
 
     /// The columns' titles: where the items come from (when they all come from one folder) and the folder pasted into.
     public static func columnTitles(_ report: ReviewReport, action: CopyLikeAction) -> ReviewColumnTitles {
-        let folders = Set(report.nodes.map { dirname($0.sourcePath.string) })
+        // By bytes: two folders spelled otherwise on a disk that keeps both are two.
+        let folders = Set(report.nodes.map { $0.sourcePath.parent })
         let from: String
         if folders.count == 1, let folder = folders.first {
             from = "From \u{201C}\(leafName(folder))\u{201D}"
@@ -423,7 +424,7 @@ struct RowWords {
     private var hasTrash: Bool { report.destinationHasTrash ?? true }
 
     func row(
-        _ node: ReviewNode, _ depth: Int, _ choice: CopyPasteChoice?, _ mode: ReviewMode, _ basePath: String,
+        _ node: ReviewNode, _ depth: Int, _ choice: CopyPasteChoice?, _ mode: ReviewMode, _ basePath: DiskPath,
         leftByReplaceOlder: ReplaceOlderSkip? = nil
     ) -> ReviewRow {
         let verb = CopyPasteReview.rowVerb(action, mode: mode)
@@ -442,14 +443,9 @@ struct RowWords {
             let blocked = "Can\u{2019}t replace: \(reason)"
             outcome.detail = outcome.detail.map { "\($0) \(blocked)" } ?? blocked
         }
-        let relativePath: String
-        if !basePath.isEmpty, JSString.hasPrefix(node.sourcePath.string, basePath + "/") {
-            relativePath = JSString.string(Array(node.sourcePath.string.utf16).dropFirst(basePath.utf16.count + 1))
-        } else if basePath == "/", JSString.hasPrefix(node.sourcePath.string, "/") {
-            relativePath = JSString.string(Array(node.sourcePath.string.utf16).dropFirst())
-        } else {
-            relativePath = CopyPasteReview.leafName(node.sourcePath)
-        }
+        let relativePath =
+            node.sourcePath.isInside(basePath)
+            ? Self.below(basePath, node.sourcePath) : CopyPasteReview.leafName(node.sourcePath)
         return ReviewRow(
             id: node.id, node: node, depth: depth, kind: node.sourceKind == .directory ? .folder : .file,
             name: CopyPasteReview.leafName(node.sourcePath), relativePath: relativePath, choice: choice,
@@ -512,19 +508,23 @@ struct RowWords {
     // MARK: Outcomes
 
     /// A folder as the line says it: "Photos/Trip" below the folder pasted into, else its own name.
-    private func place(_ path: String) -> String {
-        let root = report.destinationDirectoryPath.string
+    private func place(_ path: DiskPath) -> String {
+        let root = report.destinationDirectoryPath
         let rootName = CopyPasteReview.leafName(root)
         if path == root { return rootName }
-        if JSString.hasPrefix(path, root + "/") {
-            return rootName + "/" + JSString.string(Array(path.utf16).dropFirst(root.utf16.count + 1))
-        }
+        if !root.isRoot, path.isInside(root) { return rootName + "/" + Self.below(root, path) }
         return CopyPasteReview.leafName(path)
+    }
+
+    /// The text of `path` below `folder`, which holds it: cut after the folder's slash, so at a whole character.
+    private static func below(_ folder: DiskPath, _ path: DiskPath) -> String {
+        let cut = folder.isRoot ? 1 : folder.string.utf8.count + 1
+        return String(decoding: path.string.utf8.dropFirst(cut), as: UTF8.self)
     }
 
     /// "It stays in “Downloads”.": where a moved item left out stays.
     private func whereItStays(_ node: ReviewNode) -> String {
-        "It stays in \u{201C}\(CopyPasteReview.leafName(CopyPasteReview.dirname(node.sourcePath.string)))\u{201D}."
+        "It stays in \u{201C}\(CopyPasteReview.leafName(node.sourcePath.parent))\u{201D}."
     }
 
     /// Why Replace if Newer leaves an item; a move adds where it stays.
@@ -541,7 +541,7 @@ struct RowWords {
         case .skip:
             let newInside = folders ? node.totalNodeCount - node.conflictNodeCount : 0
             if mode == .cut {
-                let stays = CopyPasteReview.leafName(CopyPasteReview.dirname(node.sourcePath.string))
+                let stays = CopyPasteReview.leafName(node.sourcePath.parent)
                 let with = newInside > 0 ? ", with the \(ReviewCount.pluralize(newInside, "new item")) in it" : ""
                 return ("Skipping", "It stays in \u{201C}\(stays)\u{201D}\(with).", .muted)
             }
@@ -587,7 +587,7 @@ struct RowWords {
             }
         }
         let others = max(0, (node.destinationOnly?.count ?? 0) - nestedOnly)
-        let target = "\u{201C}\(place(node.destinationPath.string))\u{201D}"
+        let target = "\u{201C}\(place(node.destinationPath))\u{201D}"
         var added: [String] = []
         if files > 0 { added.append(ReviewCount.pluralize(files, "file")) }
         if newFolders.count == 1, let name = newFolders.first {
@@ -613,7 +613,7 @@ struct RowWords {
 
     /// What Replace takes: "The one in “Photos” goes to the Trash."
     private func describeReplacement(_ node: ReviewNode, verb: String) -> String {
-        let folder = "\u{201C}\(place(CopyPasteReview.dirname(node.destinationPath.string)))\u{201D}"
+        let folder = "\u{201C}\(place(node.destinationPath.parent))\u{201D}"
         /// The sentence for the item there, whose subject and what goes with it are `there` and `with`: "The folder
         /// in “Photos” goes to the Trash with its 5 items." `compared` follows it.
         func told(_ there: String, with: String = "", _ compared: String = "") -> String {

@@ -777,7 +777,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { names(tab).count == 2 }, "\(names(tab))")
             #expect(tab.search.session.sidecarFolders.isEmpty)
             for entry in tab.content.entries {
-                #expect(tab.content.sidecarMark(for: DiskPath(entry.path.string)) == nil, "\(entry.name)")
+                #expect(tab.content.sidecarMark(for: entry.path) == nil, "\(entry.name)")
                 #expect(tab.sidecarsCarried(with: [entry.path], onlyWhenAllGo: false).isEmpty, "\(entry.name)")
             }
             // Searched to its end, the same folder pairs its sidecars.
@@ -828,7 +828,7 @@ extension ExplorerWindowlessTests {
             let raw = path(window, "IMG_0003.ARW")
             let reads = OSAllocatedUnfairLock(initialState: 0)
             PreviewsViewController.readFactsForTests = { read in
-                if read == raw { reads.withLock { $0 += 1 } }
+                if read == DiskPath(raw) { reads.withLock { $0 += 1 } }
                 return .facts(PreviewFacts(width: 3, height: 2))
             }
             let engine = ScriptedEngine()
@@ -1330,7 +1330,7 @@ extension ExplorerWindowlessTests {
         @Test func aCaseOnlyRenameOfOneOfAPairCopiesNothing() async throws {
             let window = try await open()
             let tab = window.tab
-            guard try NativeFS.isCaseSensitive(window.folder.path) != true else { return }
+            guard try NativeFS.isCaseSensitive(DiskPath(window.folder.path)) != true else { return }
             await fold(window)
             let outcome = await tab.writeActions?.rename(DiskPath(path(window, "IMG_0003.ARW")), to: "img_0003.ARW")
             #expect(

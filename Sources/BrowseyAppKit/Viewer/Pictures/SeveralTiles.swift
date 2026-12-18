@@ -112,8 +112,7 @@ final class ItemTileView: NSView {
         asked = pixelSize
         load?.cancel()
         let handle = source.store.load(
-            // path-border
-            path: path.string, kind: source.kind, size: pixelSize, shownIn: source.screen, listing: listing
+            path: path, kind: source.kind, size: pixelSize, shownIn: source.screen, listing: listing
         ) {
             [weak self] picture, final in
             guard let self else { return }

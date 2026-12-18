@@ -4,7 +4,7 @@ import Foundation
 /// A disk mounted besides the startup disk: a drive, a disk image or a network share.
 public struct Volume: Sendable, Equatable {
     /// Where it is mounted: /Volumes/<name>.
-    public var path: String
+    public var path: DiskPath
     public var name: String
     /// False for a network share.
     public var isLocal: Bool
@@ -17,7 +17,7 @@ public struct Volume: Sendable, Equatable {
     public var disk: String?
 
     public init(
-        path: String, name: String, isLocal: Bool, isReadOnly: Bool, fileSystem: String, canEject: Bool,
+        path: DiskPath, name: String, isLocal: Bool, isReadOnly: Bool, fileSystem: String, canEject: Bool,
         disk: String?
     ) {
         self.path = path
@@ -27,6 +27,15 @@ public struct Volume: Sendable, Equatable {
         self.fileSystem = fileSystem
         self.canEject = canEject
         self.disk = disk
+    }
+}
+
+extension Volume {
+    /// Whether the volume is mounted at `path`, however its accents are encoded. Loose on purpose: /Volumes can't
+    /// hold two spellings of one folder's name, a path asked about may come through a `URL`, and a miss would lose
+    /// Eject or say a disk was ejected that wasn't.
+    public func isMounted(at path: DiskPath) -> Bool {
+        BrowseyFoundation.NameKeys.pathsMatchIgnoringEncoding(self.path, path)
     }
 }
 

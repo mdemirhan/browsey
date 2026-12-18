@@ -1,3 +1,4 @@
+import BrowseyFoundation
 import BrowseyTestSupport
 import Darwin
 import Foundation
@@ -13,7 +14,7 @@ private func mount(
     if local { flags |= UInt32(MNT_LOCAL) }
     if readOnly { flags |= UInt32(MNT_RDONLY) }
     if dontBrowse { flags |= UInt32(MNT_DONTBROWSE) }
-    return MountRecord(path: path, source: source, fileSystem: fileSystem, flags: flags)
+    return MountRecord(path: DiskPath(path), source: source, fileSystem: fileSystem, flags: flags)
 }
 
 @Suite struct VolumeListingTests {
@@ -58,6 +59,14 @@ private func mount(
                 ])
     }
 
+    /// A disk whose name starts with a combining mark is under /Volumes as any other: cut by bytes, as a cut by
+    /// `Character` would join the mark to the slash before it and miss the prefix.
+    @Test func aDiskNamedWithALeadingCombiningMarkIsListed() {
+        let volumes = VolumeListing.volumes(from: [mount("/Volumes/\u{301}x")], physicalDisk: lookup)
+        #expect(volumes.map { Array($0.path.string.utf8) } == [Array("/Volumes/\u{301}x".utf8)])
+        #expect(volumes.map { Array($0.name.utf8) } == [Array("\u{301}x".utf8)])
+    }
+
     @Test func aDeviceTheRegistryDoesNotKnowIsEjectedLikeAShare() {
         let volumes = VolumeListing.volumes(from: [mount("/Volumes/X", source: "/dev/disk99s1")], physicalDisk: lookup)
         #expect(volumes.first?.canEject == true)
@@ -75,7 +84,7 @@ private func mount(
     // listed, since a -nobrowse mount is marked MNT_DONTBROWSE.
     @Test(.tags(.diskImage), .diskImages) func theRegistryFindsThePhysicalDiskOfAMountedImage() async throws {
         try await DiskImage.withVolume(.apfs) { folder in
-            let record = try #require(VolumeListing.mounts().first { $0.path == folder.path })
+            let record = try #require(VolumeListing.mounts().first { $0.path == DiskPath(folder.path) })
             #expect(record.isDontBrowse)
             #expect(VolumeListing.volumes(from: [record], physicalDisk: PhysicalDisk.lookup(bsdName:)).isEmpty)
             let disk = try #require(VolumeListing.deviceDisk(of: record, PhysicalDisk.lookup(bsdName:)))

@@ -3,15 +3,22 @@ import Foundation
 /// Path rules shared by every operation. Paths are compared by their exact Unicode scalars; Swift's
 /// `==` on `String` would treat NFC and NFD as equal.
 public enum Paths {
+    /// The folder `path` is in, by its bytes; nil above `/`. A path is taken from the top of the disk even when it
+    /// doesn't start with a slash: "" goes up to `/`, and the walk up from a path ends there.
+    public static func parentDirectoryPath(_ path: DiskPath) -> DiskPath? {
+        if path.isRoot { return nil }
+        return path.isAbsolute ? path.parent : DiskPath("/" + path.string).parent
+    }
+
     /// The paths picked, without any that sit inside another one picked (or repeat one): a folder and
     /// an item inside it picked together (Select All in search results) are acted on as the folder,
     /// which takes the item with it.
-    public static func withoutNestedPaths(_ paths: [String]) -> [String] {
-        let picked = Set(paths.map { Array($0.utf8) })
+    public static func withoutNestedPaths(_ paths: [DiskPath]) -> [DiskPath] {
+        let picked = Set(paths.map { Array($0.string.utf8) })
         var seen = Set<[UInt8]>()
-        var kept: [String] = []
+        var kept: [DiskPath] = []
         for path in paths {
-            let bytes = Array(path.utf8)
+            let bytes = Array(path.string.utf8)
             if seen.contains(bytes) || hasPickedAncestor(bytes, picked) {
                 continue
             }
@@ -37,7 +44,8 @@ public enum Paths {
     /// Where the Trash is: the home folder's ".Trash", and on every other disk its ".Trashes" folder
     /// (which holds one Trash per user). Nothing is pasted, dropped or made there, and only what is in
     /// it may be deleted for good. The disks ignore letter case by default, so case is ignored here too.
-    public static func isInsideTrash(_ path: String, homePath: String) -> Bool {
+    public static func isInsideTrash(_ path: DiskPath, homePath: DiskPath) -> Bool {
+        let (path, homePath) = (path.string, homePath.string)
         // Only a path with "/.trash" in it, in any case, can be in a Trash (".Trash", ".Trashes"): a letter that
         // decomposes to one of these leaves a combining mark after it, which no Trash's name has. Looked at first, as
         // ⌘A in a big folder asks this of every item for several commands.
@@ -58,7 +66,8 @@ public enum Paths {
     /// A Trash folder itself, not something in it: the home folder's ".Trash", and on another disk its
     /// ".Trashes" and each user's Trash in that. It is never deleted, renamed, moved or put in the
     /// Trash; only what is in it may be deleted for good.
-    public static func isTrashFolder(_ path: String, homePath: String) -> Bool {
+    public static func isTrashFolder(_ path: DiskPath, homePath: DiskPath) -> Bool {
+        let (path, homePath) = (path.string, homePath.string)
         let key = trimmingTrailingSlashesAfterCharacter(comparable(path))
         let home = trimmingAllTrailingSlashes(comparable(homePath))
         if !home.isEmpty && key == home + scalars("/.trash") {
@@ -89,15 +98,16 @@ public enum Paths {
     ]
 
     /// Every path protected by name: the system locations, then the home folder and its own folders.
-    public static func protectedPaths(homePath: String) -> [String] {
-        let home = NodePath.resolve(homePath)
-        return systemLocations + homeFolderNames.map { NodePath.join(home, $0) }
+    public static func protectedPaths(homePath: DiskPath) -> [DiskPath] {
+        let home = NodePath.resolve(homePath.string)
+        return (systemLocations + homeFolderNames.map { NodePath.join(home, $0) }).map(DiskPath.init)
     }
 
     /// The message for refusing to delete, trash, move or rename `path` (`verb` is "moved", "deleted"…)
     /// judging by its name alone, or nil. The disk is asked too, by the caller: what is at the path
     /// (the same folder can be reached by other paths), and whether it is where a disk is mounted.
-    public static func systemLocationRefusal(path: String, verb: String, homePath: String) -> String? {
+    public static func systemLocationRefusal(path: DiskPath, verb: String, homePath: DiskPath) -> String? {
+        let path = path.string
         guard path.unicodeScalars.first == "/" else { return "Expected an absolute path." }
         let resolved = NodePath.resolve(path)
         // The disk ignores case, so "/users" is "/Users".
@@ -106,7 +116,7 @@ public enum Paths {
             return "The startup disk can\u{2019}t be \(verb)."
         }
         let refusal = "\u{201C}\(NodePath.basename(resolved))\u{201D} can\u{2019}t be \(verb)."
-        let protected = protectedPaths(homePath: homePath).map { Array(JSText.lowercased($0).unicodeScalars) }
+        let protected = protectedPaths(homePath: homePath).map { Array(JSText.lowercased($0.string).unicodeScalars) }
         if protected.contains(normalized) {
             return refusal
         }
@@ -187,29 +197,5 @@ public enum Paths {
         let afterName = key[nameEnd...]
         guard afterName.starts(with: trashes) else { return nil }
         return afterName.dropFirst(trashes.count)
-    }
-}
-
-// The same rules for the write engine's paths, which are `DiskPath`s; the rules themselves are by scalars and bytes
-// on the paths' text.
-extension Paths {
-    public static func withoutNestedPaths(_ paths: [DiskPath]) -> [DiskPath] {
-        withoutNestedPaths(paths.map(\.string)).map(DiskPath.init)
-    }
-
-    public static func isInsideTrash(_ path: DiskPath, homePath: DiskPath) -> Bool {
-        isInsideTrash(path.string, homePath: homePath.string)
-    }
-
-    public static func isTrashFolder(_ path: DiskPath, homePath: DiskPath) -> Bool {
-        isTrashFolder(path.string, homePath: homePath.string)
-    }
-
-    public static func protectedPaths(homePath: DiskPath) -> [DiskPath] {
-        protectedPaths(homePath: homePath.string).map(DiskPath.init)
-    }
-
-    public static func systemLocationRefusal(path: DiskPath, verb: String, homePath: DiskPath) -> String? {
-        systemLocationRefusal(path: path.string, verb: verb, homePath: homePath.string)
     }
 }

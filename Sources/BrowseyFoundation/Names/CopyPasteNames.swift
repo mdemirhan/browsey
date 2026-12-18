@@ -35,14 +35,14 @@ public enum CopyPasteNames {
     /// Whether something is at a path: false only when lstat says it is missing (ENOENT). Any other
     /// failure counts as "exists", so a name is never reused by mistake. `BrowseyOperations` supplies the
     /// real one.
-    public typealias Exists = (String) -> Bool
+    public typealias Exists = (DiskPath) -> Bool
 
     /// "name copy.ext", "name copy 2.ext", … that is free on disk and not already claimed by another item
     /// of the same paste (`reserved`, keyed by `NameKeys.destinationPathKey`).
     public static func resolveDuplicateName(
-        sourceName: String, in directory: String, reserved: Set<NameKeys.Exact>? = nil,
+        sourceName: String, in directory: DiskPath, reserved: Set<NameKeys.Exact>? = nil,
         options: Options = Options(), exists: Exists
-    ) throws -> String {
+    ) throws -> DiskPath {
         let (fullBaseName, ext) = splitNameExtension(
             sourceName, isDirectory: options.isDirectory, isPackage: options.isPackage)
         var baseName = fullBaseName
@@ -58,10 +58,10 @@ public enum CopyPasteNames {
         while index < firstIndex + Double(maxDuplicateNameAttempts) && attempts < maxDuplicateNameAttempts {
             attempts += 1
             let suffix = index == 1 ? " copy" : " copy \(JSText.integerText(index))"
-            let candidate = NodePath.join(directory, fitName(baseName, suffix: suffix, extension: ext))
+            let candidate = directory.appending(fitName(baseName, suffix: suffix, extension: ext))
             index += 1
             if let reserved,
-                reserved.contains(NameKeys.exactDestinationKey(candidate, caseSensitive: options.caseSensitive))
+                reserved.contains(NameKeys.exactDestinationKey(candidate.string, caseSensitive: options.caseSensitive))
             {
                 continue
             }
@@ -126,8 +126,8 @@ public enum CopyPasteNames {
     }
 
     /// Whether a folder is a package: what macOS says when it can be asked, otherwise the extension.
-    public static func isPackage(folderAt path: String, asked: (String) -> Bool?) -> Bool {
-        asked(path) ?? isPackageName(NodePath.basename(path))
+    public static func isPackage(folderAt path: DiskPath, asked: (DiskPath) -> Bool?) -> Bool {
+        asked(path) ?? isPackageName(path.name)
     }
 
     /// "._name" beside "name": AppleDouble metadata kept for "name" on disks without extended
@@ -221,34 +221,34 @@ public enum CopyPasteNames {
     /// What `detectCaseSensitivity` asks of the file system.
     public protocol CaseProbingFileSystem {
         /// The volume's own answer for a folder, or nil when it can't say.
-        func isCaseSensitive(_ directory: String) -> Bool?
+        func isCaseSensitive(_ directory: DiskPath) -> Bool?
         /// The names in a folder; empty when it can't be read.
-        func entries(_ directory: String) -> [String]
-        func lookup(_ path: String) -> Lookup
+        func entries(_ directory: DiskPath) -> [String]
+        func lookup(_ path: DiskPath) -> Lookup
     }
 
     /// Whether the volume holding `directory` tells names apart by letter case. Asks the volume when the
     /// file system can; otherwise looks up an existing name with its letter case swapped: finding the same
     /// item means case is ignored. Without anything to try, assumes the macOS default (case-insensitive). Some disks
     /// can't say whether they tell "A" from "a", and a wrong answer means a missed clash or a needless "copy" name.
-    public static func detectCaseSensitivity(_ fileSystem: some CaseProbingFileSystem, in directory: String)
+    public static func detectCaseSensitivity(_ fileSystem: some CaseProbingFileSystem, in directory: DiskPath)
         -> Bool
     {
         if let answer = fileSystem.isCaseSensitive(directory) {
             return answer
         }
-        var candidates = fileSystem.entries(directory).map { NodePath.join(directory, $0) }
-        if NodePath.dirname(directory) != directory {
+        var candidates = fileSystem.entries(directory).map { directory.appending($0) }
+        if directory.parent != directory {
             candidates.append(directory)
         }
         for candidate in candidates {
-            let name = NodePath.basename(candidate)
+            let name = candidate.name
             let swapped = swapLetterCase(name)
             if swapped.unicodeScalars.elementsEqual(name.unicodeScalars) {
                 continue
             }
             if let answer = probeCaseSensitivity(
-                fileSystem, path: candidate, swappedPath: NodePath.join(NodePath.dirname(candidate), swapped))
+                fileSystem, path: candidate, swappedPath: candidate.parent.appending(swapped))
             {
                 return answer
             }
@@ -262,7 +262,7 @@ public enum CopyPasteNames {
     }
 
     private static func probeCaseSensitivity(
-        _ fileSystem: some CaseProbingFileSystem, path: String, swappedPath: String
+        _ fileSystem: some CaseProbingFileSystem, path: DiskPath, swappedPath: DiskPath
     ) -> Bool? {
         guard case .found(let dev, let ino) = fileSystem.lookup(path) else { return nil }
         switch fileSystem.lookup(swappedPath) {

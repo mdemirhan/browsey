@@ -161,22 +161,24 @@ public enum ClipboardTexts {
 public enum PasteDestination {
     /// The items with no other listed item above them, in their order; items without a path
     /// are kept.
-    public static func topLevelItems<T>(_ items: [T], path: (T) -> String?) -> [T] {
-        let paths = Set(items.compactMap(path).map(ExactKey.init))
+    public static func topLevelItems<T>(_ items: [T], path: (T) -> DiskPath?) -> [T] {
+        let paths = Set(items.compactMap(path))
         return items.filter { item in
             guard let source = path(item) else { return true }
             return !hasAncestor(source, paths)
         }
     }
 
-    private static func hasAncestor(_ path: String, _ candidates: Set<ExactKey>) -> Bool {
-        let units = Array(path.utf16)
-        var index = units.count - 1
-        while index > 0 {
-            if units[index] == 0x2F, candidates.contains(ExactKey(JSString.string(units[..<index]))) { return true }
-            index -= 1
+    /// Whether a folder above `path` is among `candidates`, by bytes.
+    private static func hasAncestor(_ path: DiskPath, _ candidates: Set<DiskPath>) -> Bool {
+        var text = path.string
+        return text.withUTF8 { bytes in
+            // A cut before a slash is a whole character's end, so each folder up the way is whole text.
+            for index in bytes.indices.dropFirst().reversed() where bytes[index] == UInt8(ascii: "/") {
+                if candidates.contains(DiskPath(String(decoding: bytes[..<index], as: UTF8.self))) { return true }
+            }
+            return false
         }
-        return false
     }
 
     /// The menu a paste is asked from, if any.

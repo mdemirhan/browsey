@@ -71,22 +71,22 @@ struct SavedEditsLookupTests {
         let raw = root.appending("IMG_1.ARW")
         try Data("raw".utf8).write(to: raw)
         let session = root.appending("CaptureOne")
-        #expect(SavedEditsLookup.captureOneSettings(ofPicture: raw.path) == nil)
+        #expect(SavedEditsLookup.captureOneSettings(ofPicture: DiskPath(raw.path)) == nil)
         try captureOne(session.appending(path: "Settings1680/IMG_1.ARW.cos"), exposure: "1")
         try captureOne(session.appending(path: "Settings1690/IMG_1.ARW.cos"), exposure: "2")
         try captureOne(session.appending(path: "Settings153/IMG_1.ARW.cos"), exposure: "3")
         // Newer on disk, but an earlier version's: the latest version's wins.
         try date(session.appending(path: "Settings153/IMG_1.ARW.cos"), 2_000_000_000)
         #expect(
-            SavedEditsLookup.captureOneSettings(ofPicture: raw.path).map { NodePath.basename(NodePath.dirname($0)) }
+            SavedEditsLookup.captureOneSettings(ofPicture: DiskPath(raw.path)).map(\.parent.name)
                 == "Settings1690")
         let other = root.appending("IMG_2.ARW")
         try Data("raw".utf8).write(to: other)
         try captureOne(session.appending(path: "Settings1680/IMG_2.ARW.cos"), exposure: "1")
         #expect(
-            SavedEditsLookup.captureOneSettings(ofPicture: other.path).map { NodePath.basename(NodePath.dirname($0)) }
+            SavedEditsLookup.captureOneSettings(ofPicture: DiskPath(other.path)).map(\.parent.name)
                 == "Settings1680")
-        #expect(SavedEditsLookup.edits(ofPicture: raw.path)?.edits.exposure == 2)
+        #expect(SavedEditsLookup.edits(ofPicture: DiskPath(raw.path))?.edits.exposure == 2)
     }
 
     // Capture One's file for a picture it was given no adjustments has no edits, and Lightroom's beside it is used.
@@ -96,11 +96,11 @@ struct SavedEditsLookupTests {
         let raw = root.appending("IMG_1.NEF")
         try Data("raw".utf8).write(to: raw)
         try captureOne(root.appending("CaptureOne/Settings1690/IMG_1.NEF.cos"), exposure: nil)
-        #expect(SavedEditsLookup.edits(ofPicture: raw.path) == nil)
+        #expect(SavedEditsLookup.edits(ofPicture: DiskPath(raw.path)) == nil)
         try lightroom(root.appending("IMG_1.xmp"), exposure: "-1.00")
-        let found = try #require(SavedEditsLookup.edits(ofPicture: raw.path))
+        let found = try #require(SavedEditsLookup.edits(ofPicture: DiskPath(raw.path)))
         #expect(found.edits.app == .lightroom && found.edits.exposure == -1)
-        #expect(NodePath.basename(found.source) == "IMG_1.xmp")
+        #expect(found.source.name == "IMG_1.xmp")
         #expect(found.modified == SavedEditsLookup.modified(found.source))
     }
 
@@ -118,12 +118,14 @@ struct SavedEditsLookupTests {
         for (sidecarDate, settingsDate) in [(1_800_000_000.0, 1_700_000_000.0), (1_700_000_000, 1_900_000_000)] {
             try date(sidecar, sidecarDate)
             try date(settings, settingsDate)
-            let found = try #require(SavedEditsLookup.edits(ofPicture: raw.path))
+            let found = try #require(SavedEditsLookup.edits(ofPicture: DiskPath(raw.path)))
             #expect(found.edits.app == .captureOne && found.edits.exposure == -2)
-            #expect(found.source == settings.path && found.modified == SavedEditsLookup.modified(settings.path))
+            #expect(
+                found.source == DiskPath(settings.path)
+                    && found.modified == SavedEditsLookup.modified(DiskPath(settings.path)))
         }
         try captureOne(settings, exposure: nil)
-        #expect(SavedEditsLookup.edits(ofPicture: raw.path)?.edits.app == .lightroom)
+        #expect(SavedEditsLookup.edits(ofPicture: DiskPath(raw.path))?.edits.app == .lightroom)
     }
 
     // A sidecar that says it is another picture's (`photoshop:SidecarForExtension`, a JPEG's beside a RAW of its name)
@@ -136,20 +138,20 @@ struct SavedEditsLookupTests {
         try Data("raw".utf8).write(to: raw)
         let stem = root.appending("IMG_1.xmp")
         try lightroom(stem, exposure: "-1.00", sidecarFor: "JPG")
-        #expect(SavedEditsLookup.edits(ofPicture: raw.path) == nil)
+        #expect(SavedEditsLookup.edits(ofPicture: DiskPath(raw.path)) == nil)
         let whole = root.appending("IMG_1.NEF.xmp")
         try lightroom(whole, exposure: "+1.00")
         try date(whole, 1_700_000_000)
         try date(stem, 1_900_000_000)
-        #expect(SavedEditsLookup.edits(ofPicture: raw.path)?.edits.exposure == 1)
+        #expect(SavedEditsLookup.edits(ofPicture: DiskPath(raw.path))?.edits.exposure == 1)
         try lightroom(stem, exposure: "-1.00", sidecarFor: "nef")
         try date(stem, 1_900_000_000)
-        #expect(SavedEditsLookup.edits(ofPicture: raw.path)?.edits.exposure == -1)
+        #expect(SavedEditsLookup.edits(ofPicture: DiskPath(raw.path))?.edits.exposure == -1)
         // Read as the stars read it: spaces around it aside, and one that says nothing is every picture's.
         for named in [" NEF ", " ", ""] {
             try lightroom(stem, exposure: "-1.00", sidecarFor: named)
             try date(stem, 1_900_000_000)
-            #expect(SavedEditsLookup.edits(ofPicture: raw.path)?.edits.exposure == -1, "\(named)")
+            #expect(SavedEditsLookup.edits(ofPicture: DiskPath(raw.path))?.edits.exposure == -1, "\(named)")
         }
     }
 
@@ -166,9 +168,9 @@ struct SavedEditsLookupTests {
         try lightroom(stem, exposure: "-1.00")
         try date(whole, 1_800_000_000)
         try date(stem, 1_700_000_000)
-        #expect(SavedEditsLookup.edits(ofPicture: raw.path)?.edits.exposure == 1)
+        #expect(SavedEditsLookup.edits(ofPicture: DiskPath(raw.path))?.edits.exposure == 1)
         try date(stem, 1_900_000_000)
-        #expect(SavedEditsLookup.edits(ofPicture: raw.path)?.edits.exposure == -1)
+        #expect(SavedEditsLookup.edits(ofPicture: DiskPath(raw.path))?.edits.exposure == -1)
     }
 
     // A sidecar's develop settings are of the last of Adobe's apps its history says saved it: Lightroom's, or Camera
@@ -194,7 +196,8 @@ struct SavedEditsLookupTests {
         for (creatorTool, savedBy, app) in cases {
             try self.lightroom(sidecar, exposure: "+1.00", creatorTool: creatorTool, savedBy: savedBy)
             #expect(
-                SavedEditsLookup.edits(ofPicture: raw.path)?.edits.app == app, "\(creatorTool ?? "none"), \(savedBy)")
+                SavedEditsLookup.edits(ofPicture: DiskPath(raw.path))?.edits.app == app,
+                "\(creatorTool ?? "none"), \(savedBy)")
         }
     }
 }

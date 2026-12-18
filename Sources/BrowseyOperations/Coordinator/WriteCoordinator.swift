@@ -319,7 +319,7 @@ public final class WriteCoordinator {
     /// Not knowing (the mount table couldn't be read) counts as no.
     public func canBeTrashed(in folder: DiskPath) -> Bool {
         do {
-            return try options.diskHasTrash?(folder.string) ?? true  // path-border
+            return try options.diskHasTrash?(folder) ?? true
         } catch {
             options.logError("[browsey] couldn't tell whether a disk has a Trash", error)
             return false
@@ -327,9 +327,10 @@ public final class WriteCoordinator {
     }
 
     /// `canBeTrashed(in:)` away from the coordinator, for the review: not knowing counts as no, unlogged.
-    nonisolated static func canBeTrashed(in folder: DiskPath, _ hasTrash: (@Sendable (String) throws -> Bool)?) -> Bool
+    nonisolated static func canBeTrashed(in folder: DiskPath, _ hasTrash: (@Sendable (DiskPath) throws -> Bool)?)
+        -> Bool
     {
-        (try? hasTrash?(folder.string) ?? true) ?? false  // path-border
+        (try? hasTrash?(folder) ?? true) ?? false
     }
 
     // MARK: The write service's events

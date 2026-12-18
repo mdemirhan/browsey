@@ -91,7 +91,8 @@ struct CopyPasteErrorsGoldenTests {
             switch input.kind {
             case "native":
                 let error = NativeError.errno(
-                    input.errno ?? 0, syscall: input.syscall ?? "", path: input.path ?? "", dest: input.dest)
+                    input.errno ?? 0, syscall: input.syscall ?? "", path: DiskPath(input.path ?? ""),
+                    dest: input.dest.map(DiskPath.init))
                 return Output(code: error.code?.name, message: error.message, described: describeCopyPasteError(error))
             case "error":
                 let code: ErrorCode? =

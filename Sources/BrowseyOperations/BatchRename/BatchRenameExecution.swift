@@ -576,7 +576,7 @@ public enum BatchRenameExecution {
     /// (`folderIsOnAnotherDisk`).
     public static func recover(
         _ entry: BatchRenameJournalEntry, _ fileSystem: some BatchRenameFileSystem,
-        diskId: (String) -> String? = { NativeFS.diskId(of: $0) }
+        diskId: (DiskPath) -> String? = { NativeFS.diskId(of: $0) }
     ) -> BatchRenameRecovery {
         var recovery = BatchRenameRecovery()
         // The entry's disk is the one its first item's folder was on, and a rename of several is of one disk

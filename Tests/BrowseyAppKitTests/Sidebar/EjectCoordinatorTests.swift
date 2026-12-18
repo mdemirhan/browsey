@@ -65,6 +65,17 @@ struct EjectCoordinatorTests {
         #expect(harness.coordinator.ejectingPaths.isEmpty)
     }
 
+    // A favorite may spell a disk's accent otherwise than the mount table: the eject is of the table's spelling, so
+    // the Locations row shows it ejecting and the same disk asked by its other spelling isn't ejected twice.
+    @Test @MainActor func aDiskAskedByEitherSpellingIsEjectedOnceByTheMountTablesSpelling() async {
+        let harness = Harness(volumes: [volume("Caf\u{E9}", "disk4")])
+        harness.coordinator.requestEject(path: "/Volumes/Cafe\u{301}")
+        harness.coordinator.requestEject(path: "/Volumes/Caf\u{E9}")
+        await settleTasks()
+        #expect(harness.requests == [EjectRequest(path: "/Volumes/Caf\u{E9}", wholeDisk: true, force: false)])
+        #expect(harness.coordinator.ejectingPaths.isEmpty)
+    }
+
     @Test @MainActor func doesNothingForAPathThatIsNotAListedVolume() async {
         let harness = Harness(volumes: [volume("USB", "disk4")])
         harness.coordinator.requestEject(path: "/Volumes/Missing")

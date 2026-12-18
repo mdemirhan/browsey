@@ -225,6 +225,8 @@ final class TabSearch: NSObject, SearchSessionHost, NSSearchFieldDelegate {
             content.contentShell.searchHeader = header
             // Results are no folder: the folder view's symbol goes while they show.
             pane.folderViewChanged()
+            // Nor the folder the Viewer view came back in.
+            pane.letGoOfViewerComingBack()
         }
         let rootPath = session.rootPath
         let disk = tab.services.startupDisk.name

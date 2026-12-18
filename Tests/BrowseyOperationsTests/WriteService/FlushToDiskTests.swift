@@ -71,7 +71,7 @@ struct FlushToDiskTests {
             }
 
             #expect(error?.code == .errno(errnum))
-            #expect(error?.path == root.path)
+            #expect(error?.path == DiskPath(root.path))
             #expect(asked.value == ["disk"])
         }
     }
@@ -178,7 +178,7 @@ struct FlushToDiskTests {
             }
 
             #expect(error?.code == .errno(ENOENT))
-            #expect(error?.path == missing)
+            #expect(error?.path == DiskPath(missing))
             #expect(asked.value.isEmpty)
         }
     }
@@ -197,7 +197,7 @@ struct FlushToDiskTests {
             }
 
             #expect(error?.code == .errno(errnum))
-            #expect(error?.path == file)
+            #expect(error?.path == DiskPath(file))
             #expect(error?.message.contains(", fcntl '") == true)
             #expect(asked.value == ["full sync"])
         }
@@ -214,7 +214,7 @@ struct FlushToDiskTests {
             }
 
             #expect(error?.code == .errno(errnum))
-            #expect(error?.path == root.path)
+            #expect(error?.path == DiskPath(root.path))
             #expect(asked.value == ["disk", "every disk", "full sync"])
         }
     }

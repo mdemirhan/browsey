@@ -121,7 +121,7 @@ import Testing
             #expect(ArchiveOperationsTests.attribute(item, "com.apple.acl.text") == nil, "\(item)")
         }
         #expect(try String(contentsOfFile: "\(folders.out)/Evil/bin/tool", encoding: .utf8) == "#!/bin/sh\n")
-        try NativeRemoval.rm(folders.out, recursive: true, force: true, unlockingFolders: true)
+        try NativeRemoval.rm(DiskPath(folders.out), recursive: true, force: true, unlockingFolders: true)
         #expect(!FileManager.default.fileExists(atPath: folders.out))
     }
 
@@ -597,7 +597,7 @@ import Testing
         let extracting = DispatchGroup()
         DispatchQueue.global().async(group: extracting) {
             let result = Result {
-                let fd = try ArchivePipe.openToRead(pipe)
+                let fd = try ArchivePipe.openToRead(DiskPath(pipe))
                 defer { close(fd) }
                 try NativeArchive.extract(
                     fd, named: DiskPath(pipe), into: DiskPath(folders.out), rawName: nil, quarantine: true,
@@ -909,9 +909,9 @@ import Testing
         try FileManager.default.createDirectory(atPath: "\(folders.out)/locked", withIntermediateDirectories: false)
         try Data("x".utf8).write(to: URL(fileURLWithPath: "\(folders.out)/locked/x.txt"))
         #expect(chmod("\(folders.out)/locked", 0o555) == 0)
-        #expect(throws: (any Error).self) { try NativeRemoval.rm(folders.out, recursive: true, force: true) }
+        #expect(throws: (any Error).self) { try NativeRemoval.rm(DiskPath(folders.out), recursive: true, force: true) }
         #expect(FileManager.default.fileExists(atPath: "\(folders.out)/locked/x.txt"))
-        try NativeRemoval.rm(folders.out, recursive: true, force: true, unlockingFolders: true)
+        try NativeRemoval.rm(DiskPath(folders.out), recursive: true, force: true, unlockingFolders: true)
         #expect(!FileManager.default.fileExists(atPath: folders.out))
     }
 }

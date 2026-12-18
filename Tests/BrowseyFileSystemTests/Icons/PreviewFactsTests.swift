@@ -30,7 +30,7 @@ import UniformTypeIdentifiers
 
     /// The facts read of the file at `path`; nil without them.
     private func readFacts(_ path: String) -> PreviewFacts? {
-        if case .facts(let facts) = PreviewFacts.find(path) { return facts }
+        if case .facts(let facts) = PreviewFacts.find(DiskPath(path)) { return facts }
         return nil
     }
 
@@ -120,16 +120,16 @@ import UniformTypeIdentifiers
         try Data("not a movie".utf8).write(to: root.appending("broken.mov"))
         try Data("not a movie".utf8).write(to: root.appending("clip.mkv"))
         try FileManager.default.createDirectory(at: root.appending("package.mov"), withIntermediateDirectories: true)
-        #expect(PreviewFacts.find(root.appending("broken.mov").path) == .none)
-        #expect(PreviewFacts.find(root.appending("clip.mkv").path) == .none)
-        #expect(PreviewFacts.find(root.appending("package.mov").path) == .none)
+        #expect(PreviewFacts.find(DiskPath(root.appending("broken.mov").path)) == .none)
+        #expect(PreviewFacts.find(DiskPath(root.appending("clip.mkv").path)) == .none)
+        #expect(PreviewFacts.find(DiskPath(root.appending("package.mov").path)) == .none)
         // Gone as it is read (a share that stopped, a file moved away a moment): read again, never kept as none.
-        #expect(PreviewFacts.find(root.appending("gone.mov").path) == .unanswered)
+        #expect(PreviewFacts.find(DiskPath(root.appending("gone.mov").path)) == .unanswered)
         #expect(!PreviewFacts.Found.unanswered.mayBeKept && PreviewFacts.Found.none.mayBeKept)
         let movie = root.appending("clip.mov")
         try await TestMovies.write(movie)
-        #expect(PreviewFacts.find(movie.path, isCancelled: { true }) == .unanswered)
-        #expect(PreviewFacts.find(movie.path, moviePatience: 0) == .unanswered)
+        #expect(PreviewFacts.find(DiskPath(movie.path), isCancelled: { true }) == .unanswered)
+        #expect(PreviewFacts.find(DiskPath(movie.path), moviePatience: 0) == .unanswered)
         #expect(PreviewFacts.Found.unanswered.facts == nil)
     }
 
@@ -141,9 +141,9 @@ import UniformTypeIdentifiers
         #expect(PreviewFacts.kind(ofExtension: "txt") == nil && PreviewFacts.kind(ofExtension: "") == nil)
         #expect(PreviewFacts.kind(ofExtension: "JPG") == .picture && PreviewFacts.kind(ofExtension: "pdf") == .pdf)
         #expect(PreviewFacts.kind(ofExtension: "cr3") == .picture)
-        #expect(PreviewFacts.find(root.appending("notes.txt").path) == .none)
-        #expect(PreviewFacts.find(root.appending("broken.jpg").path) == .none)
-        #expect(PreviewFacts.find(root.appending("missing.jpg").path) == .none)
+        #expect(PreviewFacts.find(DiskPath(root.appending("notes.txt").path)) == .none)
+        #expect(PreviewFacts.find(DiskPath(root.appending("broken.jpg").path)) == .none)
+        #expect(PreviewFacts.find(DiskPath(root.appending("missing.jpg").path)) == .none)
     }
 
     // An opaque picture's average color is three bytes worked out from a small copy; one with transparency has none.
@@ -160,7 +160,9 @@ import UniformTypeIdentifiers
     }
 
     private func readFacts(_ path: String, sidecars: [URL]) -> PreviewFacts? {
-        if case .facts(let facts) = PreviewFacts.find(path, sidecars: sidecars.map(\.path)) { return facts }
+        if case .facts(let facts) = PreviewFacts.find(DiskPath(path), sidecars: sidecars.map { DiskPath($0.path) }) {
+            return facts
+        }
         return nil
     }
 
@@ -201,14 +203,16 @@ import UniformTypeIdentifiers
         try jpeg(raw, width: 600, height: 400, properties: [kCGImagePropertyOrientation: 1])
         let xmp = root.appending("IMG_0141.xmp")
         try sidecar(xmp, #"xmp:Rating="4" tiff:Orientation="6""#)
-        let cloud = PreviewFacts.find(raw.path, sidecars: [xmp.path], inCloudOnly: { $0.hasSuffix(".xmp") })
+        let cloud = PreviewFacts.find(
+            DiskPath(raw.path), sidecars: [xmp.path].map(DiskPath.init), inCloudOnly: { $0.string.hasSuffix(".xmp") })
         guard case .forNow(let now) = cloud else {
             Issue.record("\(cloud)")
             return
         }
         #expect(now.width == 600 && now.height == 400 && now.rating == nil && now.sidecarTurn == nil)
         #expect(cloud.facts == now)
-        let here = PreviewFacts.find(raw.path, sidecars: [xmp.path], inCloudOnly: { _ in false })
+        let here = PreviewFacts.find(
+            DiskPath(raw.path), sidecars: [xmp.path].map(DiskPath.init), inCloudOnly: { _ in false })
         guard case .facts(let whole) = here else {
             Issue.record("\(here)")
             return
@@ -229,7 +233,8 @@ import UniformTypeIdentifiers
             .map { root.appending($0) }
         for file in named { try Data("x".utf8).write(to: file) }
         let sidecars = [xmp.path] + named.map(\.path)
-        let found = PreviewFacts.find(raw.path, sidecars: sidecars, inCloudOnly: { !$0.hasSuffix(".xmp") })
+        let found = PreviewFacts.find(
+            DiskPath(raw.path), sidecars: sidecars.map(DiskPath.init), inCloudOnly: { !$0.string.hasSuffix(".xmp") })
         guard case .facts(let whole) = found else {
             Issue.record("\(found)")
             return
@@ -238,7 +243,8 @@ import UniformTypeIdentifiers
         let profile = root.appending("IMG_0142.ARW.pp3")
         try Data("[General]\nRank=2\n".utf8).write(to: profile)
         let held = PreviewFacts.find(
-            raw.path, sidecars: sidecars + [profile.path], inCloudOnly: { $0.hasSuffix(".pp3") })
+            DiskPath(raw.path), sidecars: (sidecars + [profile.path]).map(DiskPath.init),
+            inCloudOnly: { $0.string.hasSuffix(".pp3") })
         guard case .forNow = held else {
             Issue.record("\(held)")
             return

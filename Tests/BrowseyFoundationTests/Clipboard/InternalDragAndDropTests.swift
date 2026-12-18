@@ -239,7 +239,7 @@ struct InternalDragAndDropTests {
         #expect(facts.folderPaths == ["/Users/demo", "/Users/demo/Folder", "/Applications", "/"])
         #expect(facts.parentCount == 3)
         #expect(facts.holdsParent("/Users/demo") && facts.holdsParent("/Applications") && facts.holdsParent("/"))
-        #expect(facts.containerPaths == [ExactKey("/Users/demo/Folder"), ExactKey("/Applications/Tool.app")])
+        #expect(facts.containerPaths == [DiskPath("/Users/demo/Folder"), DiskPath("/Applications/Tool.app")])
     }
 
     @Test func refusesAFolderIntoItselfOrBelowItNotAFolderWhoseNameOnlyStartsTheSame() {

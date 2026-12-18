@@ -17,11 +17,6 @@ public enum SlowDiskForTrying {
     #endif
 
     /// Waits before `path` is read or written, as the slow disk would.
-    public static func wait(before path: String) {
-        wait(before: DiskPath(path))
-    }
-
-    /// Waits before `path` is read or written, as the slow disk would.
     public static func wait(before path: DiskPath) {
         #if DEBUG
             if !stuck.isEmpty, stuck.contains(path.name) { Thread.sleep(forTimeInterval: 3) }

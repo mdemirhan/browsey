@@ -63,7 +63,7 @@ struct PartialFileTests {
     ) {
         fileSystem.copyFileImpl = { _, destination, stop, _ in
             fileSystem.addFile(destination, .file(size: 1024))
-            try then(destination, stop)
+            try then(destination.string, stop)
         }
     }
 
@@ -133,7 +133,7 @@ struct PartialFileTests {
     func failsTheItemWhenItCantTakeItsNameAndClearsItsOwnAway(mode: CopyPasteMode) async throws {
         let fileSystem = largeFileOnAnotherDisk()
         fileSystem.renameImpl = { from, to in
-            if to == Self.final && from.contains(".browsey-") {
+            if to == DiskPath(Self.final) && from.string.contains(".browsey-") {
                 throw MockWriteServiceFileSystem.error(EIO, to)
             }
             try fileSystem.renameDirectly(from, to)
@@ -153,7 +153,7 @@ struct PartialFileTests {
         let fileSystem = largeFileOnAnotherDisk()
         // rm of the hidden part fails (a disk error).
         fileSystem.rmImpl = { path, recursive, force in
-            if path.firstMatch(of: /\.browsey-[0-9a-f]{8}$/) != nil {
+            if path.string.firstMatch(of: /\.browsey-[0-9a-f]{8}$/) != nil {
                 throw MockWriteServiceFileSystem.error(EIO, path)
             }
             try fileSystem.removeDirectly(path, recursive: recursive, force: force)
@@ -188,8 +188,8 @@ struct FailedFileInsideAFolderTests {
         ])
         let written = Recorded<String>()
         fileSystem.copyFileImpl = { source, destination, _, _ in
-            written.append(destination)
-            let fails = source.hasSuffix("/a.txt")
+            written.append(destination.string)
+            let fails = source.string.hasSuffix("/a.txt")
             fileSystem.addFile(destination, .file(size: fails ? 4 : 10))
             if fails {
                 throw MockWriteServiceFileSystem.error(EIO, destination)
@@ -197,7 +197,7 @@ struct FailedFileInsideAFolderTests {
         }
         if !partRemovable {
             fileSystem.rmImpl = { path, recursive, force in
-                if path.hasSuffix("/a.txt") {
+                if path.string.hasSuffix("/a.txt") {
                     throw MockWriteServiceFileSystem.error(EIO, path)
                 }
                 try fileSystem.removeDirectly(path, recursive: recursive, force: force)

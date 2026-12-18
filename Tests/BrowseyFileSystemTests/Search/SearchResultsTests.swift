@@ -403,7 +403,7 @@ private enum SortOutput: Codable, Equatable {
                 return .ids(order.map { entries[$0].id })
             }
             if let folder = input.folder {
-                return .text(SearchResults.folderText(path: folder.path, rootPath: folder.rootPath))
+                return .text(SearchResults.folderText(path: DiskPath(folder.path), rootPath: DiskPath(folder.rootPath)))
             }
             if let highlight = input.highlight,
                 let pattern = SearchResults.highlightPattern(

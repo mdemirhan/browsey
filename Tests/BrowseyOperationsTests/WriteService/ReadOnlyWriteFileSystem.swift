@@ -11,7 +11,7 @@ protocol ReadOnlyWriteFileSystem: WriteServiceFileSystem {}
 
 extension ReadOnlyWriteFileSystem {
     private func refused(_ path: DiskPath) -> NativeError {
-        NativeError.errno(EROFS, syscall: "write", path: path.string)
+        NativeError.errno(EROFS, syscall: "write", path: path)
     }
 
     func renameExclusive(_ from: DiskPath, _ to: DiskPath) throws { throw refused(from) }

@@ -14,21 +14,21 @@ final class UndoTestFileSystem: UndoFileSystem, @unchecked Sendable {
     let base: NativeWriteFileSystem
     private let lock = NSRecursiveLock()
 
-    var lstatImpl: ((String) throws -> WriteServiceStats)?
-    var statImpl: ((String) throws -> WriteServiceStats)?
-    var renameImpl: ((String, String) throws -> Void)?
-    var renameExclusiveImpl: ((String, String) throws -> Void)?
-    var trashImpl: ((String) throws -> String?)?
-    var getFlagsImpl: ((String) throws -> UInt32)?
-    var setFlagsImpl: ((String, UInt32) throws -> Void)?
-    var isPackageImpl: ((String) throws -> Bool?)?
-    var rmImpl: ((String, Bool, Bool) throws -> Void)?
-    var mkdirImpl: ((String) throws -> Void)?
-    var itemSizeImpl: ((String) throws -> ItemSize)?
-    var chmodImpl: ((String, UInt32) throws -> Void)?
-    var openArchiveImpl: ((String) throws -> Int32)?
-    var copyFileImpl: ((String, String, StopSignal?) throws -> Void)?
-    var assertItemsCanLeaveImpl: ((String) throws -> Void)?
+    var lstatImpl: ((DiskPath) throws -> WriteServiceStats)?
+    var statImpl: ((DiskPath) throws -> WriteServiceStats)?
+    var renameImpl: ((DiskPath, DiskPath) throws -> Void)?
+    var renameExclusiveImpl: ((DiskPath, DiskPath) throws -> Void)?
+    var trashImpl: ((DiskPath) throws -> DiskPath?)?
+    var getFlagsImpl: ((DiskPath) throws -> UInt32)?
+    var setFlagsImpl: ((DiskPath, UInt32) throws -> Void)?
+    var isPackageImpl: ((DiskPath) throws -> Bool?)?
+    var rmImpl: ((DiskPath, Bool, Bool) throws -> Void)?
+    var mkdirImpl: ((DiskPath) throws -> Void)?
+    var itemSizeImpl: ((DiskPath) throws -> ItemSize)?
+    var chmodImpl: ((DiskPath, UInt32) throws -> Void)?
+    var openArchiveImpl: ((DiskPath) throws -> Int32)?
+    var copyFileImpl: ((DiskPath, DiskPath, StopSignal?) throws -> Void)?
+    var assertItemsCanLeaveImpl: ((DiskPath) throws -> Void)?
 
     /// The disk, with a Trash that is the folder `trashDir`.
     init(trashDir: String) {
@@ -36,15 +36,15 @@ final class UndoTestFileSystem: UndoFileSystem, @unchecked Sendable {
     }
 
     /// `folderTrash`: a Trash that is a plain folder: each item gets a number in front of its name there.
-    static func folderTrash(_ trashDir: String) -> @Sendable (String) throws -> String? {
+    static func folderTrash(_ trashDir: String) -> @Sendable (DiskPath) throws -> DiskPath? {
         let count = OSAllocatedUnfairLock(initialState: 0)
         return { path in
             let number = count.withLock { value -> Int in
                 value += 1
                 return value
             }
-            let destination = "\(trashDir)/\(number)-\(NodePath.basename(path))"
-            if Darwin.rename(path, destination) != 0 {
+            let destination = DiskPath("\(trashDir)/\(number)-\(path.name)")
+            if Darwin.rename(path.string, destination.string) != 0 {
                 throw NativeError.errno(errno, syscall: "rename", path: path, dest: destination)
             }
             return destination
@@ -55,51 +55,51 @@ final class UndoTestFileSystem: UndoFileSystem, @unchecked Sendable {
         lock.withLock { self[keyPath: keyPath] }
     }
 
-    func lstat(_ path: DiskPath) throws -> WriteServiceStats { try impl(\.lstatImpl)?(path.string) ?? base.lstat(path) }
-    func stat(_ path: DiskPath) throws -> WriteServiceStats { try impl(\.statImpl)?(path.string) ?? base.stat(path) }
+    func lstat(_ path: DiskPath) throws -> WriteServiceStats { try impl(\.lstatImpl)?(path) ?? base.lstat(path) }
+    func stat(_ path: DiskPath) throws -> WriteServiceStats { try impl(\.statImpl)?(path) ?? base.stat(path) }
     func realpath(_ path: DiskPath) throws -> DiskPath { try base.realpath(path) }
     func readdir(_ path: DiskPath) throws -> [String] { try base.readdir(path) }
     func readlink(_ path: DiskPath) throws -> String { try base.readlink(path) }
     func isCaseSensitive(_ path: DiskPath) throws -> Bool? { try base.isCaseSensitive(path) }
     func isPackage(_ path: DiskPath) throws -> Bool? {
-        if let isPackageImpl = impl(\.isPackageImpl) { return try isPackageImpl(path.string) }
+        if let isPackageImpl = impl(\.isPackageImpl) { return try isPackageImpl(path) }
         return try base.isPackage(path)
     }
     func isAppleDouble(_ path: DiskPath) -> Bool { base.isAppleDouble(path) }
     func isQuarantined(_ path: DiskPath) -> Bool { base.isQuarantined(path) }
     func fileSystemType(_ path: DiskPath) -> String? { base.fileSystemType(path) }
     func rename(_ from: DiskPath, _ to: DiskPath) throws {
-        if let renameImpl = impl(\.renameImpl) { return try renameImpl(from.string, to.string) }
+        if let renameImpl = impl(\.renameImpl) { return try renameImpl(from, to) }
         try base.rename(from, to)
     }
     func renameExclusive(_ from: DiskPath, _ to: DiskPath) throws {
         if let renameExclusiveImpl = impl(\.renameExclusiveImpl) {
-            return try renameExclusiveImpl(from.string, to.string)
+            return try renameExclusiveImpl(from, to)
         }
         try base.renameExclusive(from, to)
     }
     func mkdir(_ path: DiskPath) throws {
-        if let mkdirImpl = impl(\.mkdirImpl) { return try mkdirImpl(path.string) }
+        if let mkdirImpl = impl(\.mkdirImpl) { return try mkdirImpl(path) }
         try base.mkdir(path)
     }
     func rm(_ path: DiskPath, recursive: Bool, force: Bool) throws {
-        if let rmImpl = impl(\.rmImpl) { return try rmImpl(path.string, recursive, force) }
+        if let rmImpl = impl(\.rmImpl) { return try rmImpl(path, recursive, force) }
         try base.rm(path, recursive: recursive, force: force)
     }
     func rmdir(_ path: DiskPath) throws { try base.rmdir(path) }
     func copyFile(
         _ source: DiskPath, _ destination: DiskPath, stop: StopSignal?, onProgress: (@Sendable (Int64) -> Void)?
     ) throws {
-        if let copy = impl(\.copyFileImpl) { return try copy(source.string, destination.string, stop) }
+        if let copy = impl(\.copyFileImpl) { return try copy(source, destination, stop) }
         try base.copyFile(source, destination, stop: stop, onProgress: onProgress)
     }
-    func getFlags(_ path: DiskPath) throws -> UInt32 { try impl(\.getFlagsImpl)?(path.string) ?? base.getFlags(path) }
+    func getFlags(_ path: DiskPath) throws -> UInt32 { try impl(\.getFlagsImpl)?(path) ?? base.getFlags(path) }
     func setFlags(_ path: DiskPath, _ flags: UInt32) throws {
-        if let setFlagsImpl = impl(\.setFlagsImpl) { return try setFlagsImpl(path.string, flags) }
+        if let setFlagsImpl = impl(\.setFlagsImpl) { return try setFlagsImpl(path, flags) }
         try base.setFlags(path, flags)
     }
     func chmod(_ path: DiskPath, _ mode: UInt32) throws {
-        if let chmodImpl = impl(\.chmodImpl) { return try chmodImpl(path.string, mode) }
+        if let chmodImpl = impl(\.chmodImpl) { return try chmodImpl(path, mode) }
         try base.chmod(path, mode)
     }
     func utimes(_ path: DiskPath, _ atimeMs: Double, _ mtimeMs: Double) throws {
@@ -112,24 +112,24 @@ final class UndoTestFileSystem: UndoFileSystem, @unchecked Sendable {
     func setAcl(_ path: DiskPath, _ acl: String?) throws { try base.setAcl(path, acl) }
     func getAcl(_ path: DiskPath) throws -> String? { try base.getAcl(path) }
     func trash(_ path: DiskPath) throws -> DiskPath? {
-        if let trashImpl = impl(\.trashImpl) { return try trashImpl(path.string).map(DiskPath.init) }
+        if let trashImpl = impl(\.trashImpl) { return try trashImpl(path) }
         return try base.trash(path)
     }
     func canModifyFolder(_ path: DiskPath) throws { try base.canModifyFolder(path) }
     func assertItemsCanLeave(_ folder: DiskPath) throws {
         if let assertItemsCanLeaveImpl = impl(\.assertItemsCanLeaveImpl) {
-            return try assertItemsCanLeaveImpl(folder.string)
+            return try assertItemsCanLeaveImpl(folder)
         }
         try base.assertItemsCanLeave(folder)
     }
     func flushToDisk(_ path: DiskPath, wholeDisk: Bool) throws { try base.flushToDisk(path, wholeDisk: wholeDisk) }
     func writeNewFile(_ path: DiskPath, _ contents: Data) throws { try base.writeNewFile(path, contents) }
     func itemSize(_ path: DiskPath) throws -> ItemSize {
-        if let itemSizeImpl = impl(\.itemSizeImpl) { return try itemSizeImpl(path.string) }
+        if let itemSizeImpl = impl(\.itemSizeImpl) { return try itemSizeImpl(path) }
         return try base.itemSize(path)
     }
     func openArchive(_ path: DiskPath) throws -> Int32 {
-        if let openArchiveImpl = impl(\.openArchiveImpl) { return try openArchiveImpl(path.string) }
+        if let openArchiveImpl = impl(\.openArchiveImpl) { return try openArchiveImpl(path) }
         return try base.openArchive(path)
     }
 }
@@ -147,7 +147,7 @@ final class UndoTest {
 
     init(
         root: String, trashDir: String, configure: (UndoTestFileSystem) -> Void = { _ in },
-        diskHasTrash: (@Sendable (String) throws -> Bool)? = nil,
+        diskHasTrash: (@Sendable (DiskPath) throws -> Bool)? = nil,
         undoCheckWithinMs: Double = WriteCoordinator.undoCheckWithinMs, caches: WriteCaches = WriteCaches()
     ) {
         self.root = root
@@ -313,7 +313,7 @@ enum UndoDisk {
 
     static func move(_ from: String, _ to: String) throws {
         if Darwin.rename(from, to) != 0 {
-            throw NativeError.errno(errno, syscall: "rename", path: from, dest: to)
+            throw NativeError.errno(errno, syscall: "rename", path: DiskPath(from), dest: DiskPath(to))
         }
     }
 

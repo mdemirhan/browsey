@@ -56,7 +56,7 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
             let tab = try await harness.open()
-            let root = tab.sidebarController.treeRootPath.string
+            let root = tab.sidebarController.treeRootPath?.string ?? ""
             await tab.activePane.navigate(to: DiskPath(real(harness, "Alpha")), cause: .command)
             await arrived(tab.activePane)
             await tab.activePane.navigate(to: DiskPath(root), cause: .command)
@@ -79,7 +79,7 @@ extension ExplorerWindowlessTests {
             defer { Task { await harness.close() } }
             let tab = try await harness.open()
             let left = tab.activePane
-            let start = tab.sidebarController.treeRootPath.string
+            let start = tab.sidebarController.treeRootPath?.string ?? ""
             let right = tab.openSecondPane(at: DiskPath(real(harness, "Alpha")))
             await arrived(right)
             tab.focusPane(right)

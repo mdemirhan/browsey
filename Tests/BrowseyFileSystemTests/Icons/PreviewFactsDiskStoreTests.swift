@@ -12,9 +12,9 @@ import os
 @Suite struct PreviewFactsDiskStoreTests {
     private func store(
         _ directory: TemporaryDirectory, limit: Int = 100, byteLimit: Int = 100 << 20,
-        encrypted: (@Sendable (String) -> Bool)? = { _ in false },
+        encrypted: (@Sendable (DiskPath) -> Bool)? = { _ in false },
         ownVolume: String? = "own", now: @escaping @Sendable () -> TimeInterval = { Date().timeIntervalSince1970 },
-        onLocalDisk: @escaping @Sendable (String) -> Bool? = { _ in true }
+        onLocalDisk: @escaping @Sendable (DiskPath) -> Bool? = { _ in true }
     ) -> PreviewFactsDiskStore {
         PreviewFactsDiskStore(
             directory: DiskPath(directory.url.appending(path: "facts").path), limit: limit, byteLimit: byteLimit,
@@ -34,22 +34,22 @@ import os
         defer { directory.remove() }
         let folder = "/Users/me/Pictures/Trip"
         let first = store(directory)
-        first.record(folder: folder, name: "a.jpg", .init(stamp: stamp, found: .facts(facts)))
-        first.record(folder: folder, name: "b.txt", .init(stamp: stamp, found: .none))
-        first.record(folder: folder, name: "c.heic", .init(stamp: stamp, found: .inCloudOnly))
-        first.record(folder: folder, name: "d.arw", .init(stamp: stamp, found: .forNow(facts)))
+        first.record(folder: DiskPath(folder), name: "a.jpg", .init(stamp: stamp, found: .facts(facts)))
+        first.record(folder: DiskPath(folder), name: "b.txt", .init(stamp: stamp, found: .none))
+        first.record(folder: DiskPath(folder), name: "c.heic", .init(stamp: stamp, found: .inCloudOnly))
+        first.record(folder: DiskPath(folder), name: "d.arw", .init(stamp: stamp, found: .forNow(facts)))
         first.flush()
         let later = store(directory)
-        let kept = later.load(folder: folder)
+        let kept = later.load(folder: DiskPath(folder))
         #expect(kept["a.jpg"] == .init(stamp: stamp, found: .facts(facts)))
         #expect(kept["b.txt"] == .init(stamp: stamp, found: .none))
         #expect(kept["c.heic"] == nil && kept["d.arw"] == nil && kept.count == 2)
         #expect(later.load(folder: "/Users/me/Pictures/Other").isEmpty)
         // A second write keeps what the first wrote and replaces a file's entry.
         let newer = PreviewFactsDiskStore.Stamp(modifiedMs: 1_800_000_000_000, sizeBytes: 10)
-        later.record(folder: folder, name: "a.jpg", .init(stamp: newer, found: .none))
+        later.record(folder: DiskPath(folder), name: "a.jpg", .init(stamp: newer, found: .none))
         later.flush()
-        let again = store(directory).load(folder: folder)
+        let again = store(directory).load(folder: DiskPath(folder))
         #expect(again["a.jpg"]?.stamp == newer && again["b.txt"] != nil)
     }
 
@@ -66,24 +66,24 @@ import os
         }
         let first = store(directory)
         for name in ["a.jpg", "b.jpg", "Café.jpg"] {
-            first.record(folder: folder, name: name, .init(stamp: stamp, found: .facts(facts)))
+            first.record(folder: DiskPath(folder), name: name, .init(stamp: stamp, found: .facts(facts)))
         }
         first.flush()
-        #expect(store(directory).load(folder: folder).keys.sorted() == ["Café.jpg", "a.jpg", "b.jpg"])
+        #expect(store(directory).load(folder: DiskPath(folder)).keys.sorted() == ["Café.jpg", "a.jpg", "b.jpg"])
         try FileManager.default.removeItem(atPath: folder + "/b.jpg")
         // Nothing goes until something is written.
-        #expect(store(directory).load(folder: folder).count == 3)
+        #expect(store(directory).load(folder: DiskPath(folder)).count == 3)
         #expect(FileManager.default.createFile(atPath: folder + "/c.jpg", contents: Data([1])))
         let later = store(directory)
-        later.record(folder: folder, name: "c.jpg", .init(stamp: stamp, found: .none))
+        later.record(folder: DiskPath(folder), name: "c.jpg", .init(stamp: stamp, found: .none))
         later.flush()
-        #expect(store(directory).load(folder: folder).keys.sorted() == ["Café.jpg", "a.jpg", "c.jpg"])
+        #expect(store(directory).load(folder: DiskPath(folder)).keys.sorted() == ["Café.jpg", "a.jpg", "c.jpg"])
     }
 
     // A folder on a share isn't listed to let go of files gone from it (the listing would hold quit while a share that
     // stopped answering times out): it keeps them, as the store's limit bounds. A real folder is on this Mac's disk.
     @Test func aSharesFolderIsNotListedToLetGoOfFilesGone() throws {
-        #expect(VolumeTokens.isLocal(NSTemporaryDirectory()))
+        #expect(VolumeTokens.isLocal(DiskPath(NSTemporaryDirectory())))
         let directory = try TemporaryDirectory()
         defer { directory.remove() }
         let pictures = try TemporaryDirectory()
@@ -94,14 +94,14 @@ import os
         }
         let onShare = store(directory, onLocalDisk: { _ in false })
         for name in ["a.jpg", "b.jpg"] {
-            onShare.record(folder: folder, name: name, .init(stamp: stamp, found: .facts(facts)))
+            onShare.record(folder: DiskPath(folder), name: name, .init(stamp: stamp, found: .facts(facts)))
         }
         onShare.flush()
         try FileManager.default.removeItem(atPath: folder + "/b.jpg")
         let later = store(directory, onLocalDisk: { _ in false })
-        later.record(folder: folder, name: "a.jpg", .init(stamp: stamp, found: .none))
+        later.record(folder: DiskPath(folder), name: "a.jpg", .init(stamp: stamp, found: .none))
         later.flush()
-        #expect(store(directory).load(folder: folder).keys.sorted() == ["a.jpg", "b.jpg"])
+        #expect(store(directory).load(folder: DiskPath(folder)).keys.sorted() == ["a.jpg", "b.jpg"])
     }
 
     // A picture's rating and the turn its sidecar gives it are kept, with its sidecars' stamp: read back as written, and
@@ -118,10 +118,10 @@ import os
         var rejected = facts
         rejected.rating = .rejected
         let first = store(directory)
-        first.record(folder: folder, name: "IMG_1.ARW", .init(stamp: withSidecar, found: .facts(turned)))
-        first.record(folder: folder, name: "IMG_2.ARW", .init(stamp: stamp, found: .facts(rejected)))
+        first.record(folder: DiskPath(folder), name: "IMG_1.ARW", .init(stamp: withSidecar, found: .facts(turned)))
+        first.record(folder: DiskPath(folder), name: "IMG_2.ARW", .init(stamp: stamp, found: .facts(rejected)))
         first.flush()
-        let kept = store(directory).load(folder: folder)
+        let kept = store(directory).load(folder: DiskPath(folder))
         #expect(kept["IMG_1.ARW"] == .init(stamp: withSidecar, found: .facts(turned)))
         #expect(kept["IMG_2.ARW"] == .init(stamp: stamp, found: .facts(rejected)))
         #expect(kept["IMG_1.ARW"]?.stamp != PreviewFactsDiskStore.Stamp(modifiedMs: 1_700_000_000_000, sizeBytes: 4096))
@@ -135,7 +135,7 @@ import os
             PropertyListSerialization.propertyList(from: Data(contentsOf: url), format: nil) as? [String: Any])
         plist["version"] = 1
         try PropertyListSerialization.data(fromPropertyList: plist, format: .binary, options: 0).write(to: url)
-        #expect(store(directory).load(folder: folder).isEmpty)
+        #expect(store(directory).load(folder: DiskPath(folder)).isEmpty)
     }
 
     // Facts recorded and not yet written are read too: a folder left and entered again within the moment the write
@@ -153,7 +153,7 @@ import os
     @Test func anotherEncryptedVolumesFoldersKeepNothing() throws {
         let directory = try TemporaryDirectory()
         defer { directory.remove() }
-        let store = store(directory, encrypted: { $0.hasPrefix("/Volumes/Secret") })
+        let store = store(directory, encrypted: { $0.string.hasPrefix("/Volumes/Secret") })
         store.record(folder: "/Volumes/Secret/Photos", name: "a.jpg", .init(stamp: stamp, found: .facts(facts)))
         store.record(folder: "/Volumes/Plain/Photos", name: "a.jpg", .init(stamp: stamp, found: .facts(facts)))
         store.flush()
@@ -171,10 +171,12 @@ import os
         let onShare = store(
             directory,
             encrypted: { folder in
-                asked.withLock { $0.append(folder) }
+                asked.withLock { $0.append(folder.string) }
                 return true
             },
-            onLocalDisk: { $0.hasPrefix("/Volumes/Share") ? false : $0.hasPrefix("/Volumes/Unknown") ? nil : true })
+            onLocalDisk: {
+                $0.string.hasPrefix("/Volumes/Share") ? false : $0.string.hasPrefix("/Volumes/Unknown") ? nil : true
+            })
         onShare.record(folder: "/Volumes/Share/Photos", name: "a.jpg", .init(stamp: stamp, found: .facts(facts)))
         onShare.flush()
         #expect(onShare.load(folder: "/Volumes/Share/Photos")["a.jpg"]?.found == .facts(facts))
@@ -195,19 +197,19 @@ import os
         defer { directory.remove() }
         let store = store(directory)
         let folder = "/p/Trip"
-        let url = store.fileURL(folder: folder)
+        let url = store.fileURL(folder: DiskPath(folder))
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         try Data("not a plist".utf8).write(to: url)
-        #expect(store.load(folder: folder).isEmpty)
+        #expect(store.load(folder: DiskPath(folder)).isEmpty)
         // Another folder's facts under this folder's name (a hash both share).
         store.record(folder: "/p/Other", name: "a.jpg", .init(stamp: stamp, found: .facts(facts)))
         store.flush()
         try FileManager.default.removeItem(at: url)
         try FileManager.default.copyItem(at: store.fileURL(folder: "/p/Other"), to: url)
-        #expect(store.load(folder: folder).isEmpty)
-        store.record(folder: folder, name: "b.jpg", .init(stamp: stamp, found: .none))
+        #expect(store.load(folder: DiskPath(folder)).isEmpty)
+        store.record(folder: DiskPath(folder), name: "b.jpg", .init(stamp: stamp, found: .none))
         store.flush()
-        #expect(store.load(folder: folder).keys.sorted() == ["b.jpg"])
+        #expect(store.load(folder: DiskPath(folder)).keys.sorted() == ["b.jpg"])
     }
 
     // Two files whose names differ only in how an accent is written (a disk that keeps both, a share's) each have their
@@ -220,11 +222,11 @@ import os
         let other = PreviewFactsDiskStore.Stamp(modifiedMs: 1, sizeBytes: 2)
         let folder = "/p/Trip"
         let first = store(directory)
-        first.record(folder: folder, name: composed, .init(stamp: stamp, found: .facts(facts)))
-        first.record(folder: folder, name: decomposed, .init(stamp: other, found: .none))
-        #expect(first.load(folder: folder).count == 2)
+        first.record(folder: DiskPath(folder), name: composed, .init(stamp: stamp, found: .facts(facts)))
+        first.record(folder: DiskPath(folder), name: decomposed, .init(stamp: other, found: .none))
+        #expect(first.load(folder: DiskPath(folder)).count == 2)
         first.flush()
-        let kept = store(directory).load(folder: folder)
+        let kept = store(directory).load(folder: DiskPath(folder))
         #expect(kept.count == 2)
         #expect(kept[DiskPath(composed)] == .init(stamp: stamp, found: .facts(facts)))
         #expect(kept[DiskPath(decomposed)] == .init(stamp: other, found: .none))
@@ -242,16 +244,16 @@ import os
         defer { directory.remove() }
         let store = store(directory)
         let folder = "/p/Trip"
-        let url = store.fileURL(folder: folder)
+        let url = store.fileURL(folder: DiskPath(folder))
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         let older: [String: Any] = [
             "version": 4, "path": folder, "files": ["a.jpg": ["modified": 1_700_000_000_000, "size": 4096]],
         ]
         try PropertyListSerialization.data(fromPropertyList: older, format: .binary, options: 0).write(to: url)
-        #expect(store.load(folder: folder).isEmpty)
-        store.record(folder: folder, name: "b.jpg", .init(stamp: stamp, found: .none))
+        #expect(store.load(folder: DiskPath(folder)).isEmpty)
+        store.record(folder: DiskPath(folder), name: "b.jpg", .init(stamp: stamp, found: .none))
         store.flush()
-        #expect(store.load(folder: folder).keys.sorted() == ["b.jpg"])
+        #expect(store.load(folder: DiskPath(folder)).keys.sorted() == ["b.jpg"])
     }
 
     // Past its limit of disk, counted in the blocks the files take, the least recently written or read go first, down

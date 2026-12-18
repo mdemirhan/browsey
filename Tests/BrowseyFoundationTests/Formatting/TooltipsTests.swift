@@ -165,15 +165,15 @@ struct TooltipsTests {
     /// The Trash is "Trash", as the path bar and the sidebar call it, not ".Trash"; what is in it keeps its name.
     @Test func theTrashIsCalledTrash() {
         let home = "/Users/demo"
-        #expect(TabText.folderDisplayName("/Users/demo/.Trash", homePath: home) == "Trash")
-        #expect(TabText.folderDisplayName("/Users/demo/.Trash/", homePath: home) == "Trash")
-        #expect(TabText.folderDisplayName("/Users/demo/.Trash/old", homePath: home) == "old")
-        #expect(TabText.folderDisplayName("/Volumes/Photos/.Trashes/501", homePath: home) == "Trash")
+        #expect(TabText.folderDisplayName("/Users/demo/.Trash", homePath: DiskPath(home)) == "Trash")
+        #expect(TabText.folderDisplayName("/Users/demo/.Trash/", homePath: DiskPath(home)) == "Trash")
+        #expect(TabText.folderDisplayName("/Users/demo/.Trash/old", homePath: DiskPath(home)) == "old")
+        #expect(TabText.folderDisplayName("/Volumes/Photos/.Trashes/501", homePath: DiskPath(home)) == "Trash")
         // Another user's Trash is a folder like any other.
-        #expect(TabText.folderDisplayName("/Users/other/.Trash", homePath: home) == ".Trash")
+        #expect(TabText.folderDisplayName("/Users/other/.Trash", homePath: DiskPath(home)) == ".Trash")
         let search = TabText.describe(
             currentPath: "/Users/demo/.Trash", searchVisible: true, searchQuery: "x", searchRootPath: "",
-            searchRunning: false, homePath: home)
+            searchRunning: false, homePath: DiskPath(home))
         #expect(search.label == "“x” in Trash")
         let scopes = SearchBarText.scopeOptions(currentPath: "/Users/demo/.Trash", homePath: DiskPath(home))
         #expect(scopes.first?.label == "Trash")

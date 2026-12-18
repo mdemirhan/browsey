@@ -21,7 +21,7 @@ public enum VolumeEjector {
     public static let defaultTimeoutSeconds = 120
 
     public static func eject(
-        path: String, force: Bool = false, wholeDisk: Bool = false, timeoutSeconds: Int = defaultTimeoutSeconds
+        path: DiskPath, force: Bool = false, wholeDisk: Bool = false, timeoutSeconds: Int = defaultTimeoutSeconds
     ) async throws {
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in
             DispatchQueue.global(qos: .userInitiated).async {
@@ -78,12 +78,12 @@ private let daCallback: @convention(c) (DADisk, DADissenter?, UnsafeMutableRawPo
 }
 
 private final class EjectJob {
-    let path: String
+    let path: DiskPath
     let force: Bool
     let wholeDisk: Bool
     let timeout: Int
 
-    init(path: String, force: Bool, wholeDisk: Bool, timeout: Int) {
+    init(path: DiskPath, force: Bool, wholeDisk: Bool, timeout: Int) {
         self.path = path
         self.force = force
         self.wholeDisk = wholeDisk
@@ -102,7 +102,8 @@ private final class EjectJob {
 
     private func eject(_ session: DASession) throws {
         var mount = statfs()
-        guard statfs(path, &mount) == 0, MountRecord(mount).path == path else {
+        // The volume still mounted there: the request names it as the mount table does (`EjectPlanning.planEject`).
+        guard statfs(path.string, &mount) == 0, MountRecord(mount).path == path else {
             throw EjectError(errnum: ENOENT, path: path)
         }
         let record = MountRecord(mount)
@@ -124,7 +125,7 @@ private final class EjectJob {
     }
 
     /// Waits for a request's callback, at most `timeout` seconds.
-    private func wait(for result: DAResult, path: String) throws {
+    private func wait(for result: DAResult, path: DiskPath) throws {
         if result.done.wait(timeout: .now() + .seconds(timeout)) == .timedOut {
             throw EjectError(errnum: ETIMEDOUT, path: path)
         }
@@ -135,11 +136,11 @@ private final class EjectJob {
         }
     }
 
-    private func unmountVolume(_ session: DASession, _ path: String) throws {
-        let url = DiskPath(path).url(isDirectory: true)
+    private func unmountVolume(_ session: DASession, _ path: DiskPath) throws {
+        let url = path.url(isDirectory: true)
         guard let disk = DADiskCreateFromVolumePath(kCFAllocatorDefault, session, url as CFURL) else {
             // A mount Disk Arbitration doesn't know of.
-            if unmount(path, force ? MNT_FORCE : 0) != 0 {
+            if unmount(path.string, force ? MNT_FORCE : 0) != 0 {
                 throw EjectError(errnum: errno, path: path)
             }
             return
@@ -159,7 +160,7 @@ private final class EjectJob {
         let context = Unmanaged.passRetained(result).toOpaque()
         DADiskEject(disk, DADiskEjectOptions(kDADiskEjectOptionDefault), daCallback, context)
         do {
-            try wait(for: result, path: "/dev/\(bsdName)")
+            try wait(for: result, path: DiskPath("/dev/\(bsdName)"))
         } catch let error as EjectError where error.errnum == ENOTSUP {
             // A drive that can't be ejected is let go of once its volumes are unmounted, as Finder leaves it.
             return

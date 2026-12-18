@@ -357,6 +357,6 @@ struct Staging {
     /// stopped extraction had written so far. An archive's read-only folders can be among that (when its result
     /// couldn't be put in place), so folders are made their owner's to change on the way down.
     func remove() {
-        try? NativeRemoval.rm(root.string, recursive: true, force: true, unlockingFolders: true)
+        try? NativeRemoval.rm(root, recursive: true, force: true, unlockingFolders: true)
     }
 }

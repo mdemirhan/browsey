@@ -178,7 +178,7 @@ extension ExplorerWindowlessTests {
             defer { restore() }
             let files = FileManager.default
             try files.createSymbolicLink(atPath: path(window, "Link"), withDestinationPath: path(window, "Alpha"))
-            try Links.writeAlias(of: path(window, "Beta"), at: path(window, "Beta alias"))
+            try Links.writeAlias(of: DiskPath(path(window, "Beta")), at: DiskPath(path(window, "Beta alias")))
             let cases = [
                 (try folderEntry(path(window, "Link"), kind: "symlink_directory"), "Alpha", 120),
                 (try folderEntry(path(window, "Beta alias"), kind: "alias_directory"), "Beta", 121),
@@ -195,7 +195,7 @@ extension ExplorerWindowlessTests {
                 #expect(await waitUntil { !tab.isWriteLocked })
             }
             #expect((try? files.destinationOfSymbolicLink(atPath: path(window, "Link"))) == path(window, "Alpha"))
-            #expect(Links.isFinderAlias(path(window, "Beta alias")))
+            #expect(Links.isFinderAlias(DiskPath(path(window, "Beta alias"))))
             await window.close()
         }
 

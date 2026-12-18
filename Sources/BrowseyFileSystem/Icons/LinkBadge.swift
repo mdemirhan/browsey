@@ -28,13 +28,12 @@ public enum LinkBadge {
     /// disk outside the home folder's Desktop, Documents, Downloads and Library. Quick Look looks inside a folder, which
     /// in those makes macOS ask for permission, and on another disk or a server wakes it or waits on it; a real folder
     /// is drawn from a sample of ours and never asks either. Special folders are drawn as macOS draws them.
-    public static func quickLooksAt(_ path: String, homePath: String = DiskPath.home.string) -> Bool {
-        guard VolumePaths.volumeRootPath(path) == "/", !IconCacheKey.isDrawnBySystem(path: path) else { return false }
-        var home = homePath
-        while home.count > 1, home.hasSuffix("/") { home.removeLast() }
-        return !["Desktop", "Documents", "Downloads", "Library"].contains { name in
-            let folder = home + "/" + name
-            return path.utf8.elementsEqual(folder.utf8) || path.utf8.starts(with: (folder + "/").utf8)
+    public static func quickLooksAt(_ path: DiskPath, homePath: DiskPath = .home) -> Bool {
+        guard VolumePaths.volumeRootPath(path).isRoot, !IconCacheKey.isDrawnBySystem(path: path) else { return false }
+        var home = homePath.string
+        while home.utf8.count > 1, home.utf8.last == UInt8(ascii: "/") { home.removeLast() }
+        return !["Desktop", "Documents", "Downloads", "Library"].contains {
+            path.isAtOrInside(DiskPath(home).appending($0))
         }
     }
 

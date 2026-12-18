@@ -115,9 +115,9 @@ public enum FileDrag {
     /// The URLs a drag carries to other apps: each item's path by its own bytes, so the other app is given the name
     /// as the disk spells it. Whether an item is a folder is what its row says; the disk is asked only for an item
     /// with no row.
-    static func itemURLs(_ paths: [String], directories: [Bool]) -> [URL] {
+    static func itemURLs(_ paths: [DiskPath], directories: [Bool]) -> [URL] {
         paths.enumerated().map { index, path in
-            index < directories.count ? DiskPath(path).url(isDirectory: directories[index]) : DiskPath(path).fileURL()
+            index < directories.count ? path.url(isDirectory: directories[index]) : path.fileURL()
         }
     }
 
@@ -128,7 +128,7 @@ public enum FileDrag {
     @MainActor
     @discardableResult
     public static func start(
-        from view: NSView, event: NSEvent, paths: [String], directories: [Bool], images: [FileDragImage],
+        from view: NSView, event: NSEvent, paths: [DiskPath], directories: [Bool], images: [FileDragImage],
         thumbnails: [Int: NSImage] = [:], buttonDown: Bool = NSEvent.pressedMouseButtons & 1 != 0,
         onEnded: @escaping (FileDragEnd, FileDragEndedOver) -> Void
     ) -> Bool {
@@ -142,8 +142,8 @@ public enum FileDrag {
         var pictures: [Picture] = []
         for image in images where image.index < paths.count && pictures.count < FileDragImages.maxImages {
             let path = paths[image.index]
-            let icon = thumbnails[image.index] ?? NSWorkspace.shared.icon(forFile: path)
-            let label = labelImage(FileManager.default.displayName(atPath: path), fontSize: image.nameFontSize)
+            let icon = thumbnails[image.index] ?? NSWorkspace.shared.icon(forFile: path.string)
+            let label = labelImage(FileManager.default.displayName(atPath: path.string), fontSize: image.nameFontSize)
             let name = view.convert(image.nameRect, to: anchor)
             let labelX = image.nameCentered ? name.midX - label.size.width / 2 : name.minX - labelPaddingX
             pictures.append(
@@ -221,11 +221,11 @@ public enum FileDrag {
 
     /// An item with no place on screen, its icon over its name.
     @MainActor
-    static func pictureOfPath(_ path: String) -> Picture {
-        let label = labelImage(FileManager.default.displayName(atPath: path), fontSize: labelFontSize)
+    static func pictureOfPath(_ path: DiskPath) -> Picture {
+        let label = labelImage(FileManager.default.displayName(atPath: path.string), fontSize: labelFontSize)
         let iconRect = NSRect(x: 0, y: 0, width: iconSize, height: iconSize)
         return Picture(
-            icon: NSWorkspace.shared.icon(forFile: path), iconRect: iconRect, label: label,
+            icon: NSWorkspace.shared.icon(forFile: path.string), iconRect: iconRect, label: label,
             labelRect: NSRect(
                 x: iconRect.midX - label.size.width / 2, y: iconRect.minY - labelGap - label.size.height,
                 width: label.size.width, height: label.size.height))
@@ -251,21 +251,21 @@ public enum FileDrag {
     // MARK: After the drag
 
     /// `lstat`'s error, 0 when the path is there.
-    public static let lstatError: @Sendable (String) -> Int32 = { path in
+    public static let lstatError: @Sendable (DiskPath) -> Int32 = { path in
         var info = Darwin.stat()
-        return Darwin.lstat(path, &info) == 0 ? 0 : errno
+        return Darwin.lstat(path.string, &info) == 0 ? 0 : errno
     }
 
     /// `findDraggedAway`: the dragged items no longer where they were. A link counts as itself, and an item that
     /// can't be looked at for another reason (a disk gone to sleep) is not taken for gone. `cleared`: what was left,
     /// read again (and the Trash, when the Dock's Trash took them).
     public static func findDraggedAway(
-        _ paths: [String], intoTrash: Bool = false, homePath: String = DiskPath.home.string,
-        lstatError: @Sendable (String) -> Int32 = FileDrag.lstatError
-    ) -> (gone: [String], cleared: [String]) {
+        _ paths: [DiskPath], intoTrash: Bool = false, homePath: DiskPath = .home,
+        lstatError: @Sendable (DiskPath) -> Int32 = FileDrag.lstatError
+    ) -> (gone: [DiskPath], cleared: [DiskPath]) {
         let gone = paths.filter { lstatError($0) == ENOENT }
         guard !gone.isEmpty else { return ([], []) }
-        return (gone, intoTrash ? gone + [(homePath as NSString).appendingPathComponent(".Trash")] : gone)
+        return (gone, intoTrash ? gone + [homePath.appending(".Trash")] : gone)
     }
 
     /// Brings the app and `window` forward for a question about a drop made while another app

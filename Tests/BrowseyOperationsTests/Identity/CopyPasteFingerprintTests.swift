@@ -217,7 +217,7 @@ struct PastedItemsTests {
             if path == "/d/sub/x.txt" {
                 throw MockWriteServiceFileSystem.error(EIO, path)
             }
-            return try disk.lstat(DiskPath(path))
+            return try disk.lstat(path)
         }
 
         #expect(holdsAnyOf(fileSystem, "/d/sub", items))
@@ -233,7 +233,7 @@ struct PastedItemsTests {
             if path == "/d/a.txt" {
                 throw MockWriteServiceFileSystem.error(EIO, path)
             }
-            return try disk.lstat(DiskPath(path))
+            return try disk.lstat(path)
         }
 
         #expect(isAnyOf(fileSystem, "/d/a.txt", items))

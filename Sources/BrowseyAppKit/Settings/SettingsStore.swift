@@ -10,16 +10,15 @@ struct SettingsServices {
     var pickApplication: (NSWindow?) async throws -> ApplicationSelection? = { window in
         let choice = await SystemPickers.pickApplication(window: window)
         guard !choice.canceled, let path = choice.appPath, let name = choice.appName else { return nil }
-        return ApplicationSelection(appPath: DiskPath(path), appName: name)  // path-border
+        return ApplicationSelection(appPath: path, appName: name)
     }
     /// New windows and tabs open in ▸ Other…: a folder, starting where the one chosen last is; nil when cancelled.
-    var pickFolder: (_ start: String?, NSWindow?) async -> String? = { start, window in
+    var pickFolder: (_ start: DiskPath?, NSWindow?) async -> DiskPath? = { start, window in
         await SystemPickers.pickDirectory(defaultPath: start, window: window).path
     }
     /// The pinned apps that are not where they were.
     var missingApps: ([DiskPath]) async -> Set<DiskPath> = { paths in
-        // path-border
-        let lookup = await SystemActions.openWithApplications(paths: [], pinnedAppPaths: paths.map(\.string))
+        let lookup = await SystemActions.openWithApplications(paths: [], pinnedAppPaths: paths)
         return Set(
             paths.enumerated().filter {
                 !lookup.pinnedApps.indices.contains($0.offset) || lookup.pinnedApps[$0.offset] == nil

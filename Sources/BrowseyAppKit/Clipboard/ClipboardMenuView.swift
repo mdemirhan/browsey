@@ -987,7 +987,7 @@ enum ClipboardIcons {
             case .other: .other
             }
         return IconEntry(
-            path: entry.path.string, name: entry.name, extension: entry.fileExtension, kind: kind,  // path-border
+            path: entry.path, name: entry.name, extension: entry.fileExtension, kind: kind,
             isExecutable: entry.isExecutable, isSymlink: entry.isSymlink)
     }
 }

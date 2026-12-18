@@ -78,8 +78,8 @@ struct UndoNamesLockedTests {
                 let base = fileSystem.base
                 // The ids FAT and exFAT give empty files, too large to go by.
                 fileSystem.lstatImpl = { path in
-                    var stats = try base.lstat(DiskPath(path))
-                    if NodePath.basename(path).lowercased() == "notes.txt" { stats.ino = UInt64.max }
+                    var stats = try base.lstat(path)
+                    if path.name.lowercased() == "notes.txt" { stats.ino = UInt64.max }
                     return stats
                 }
             }
@@ -194,11 +194,11 @@ struct UndoNamesLockedTests {
     nonisolated static let userImmutable = UInt32(UF_IMMUTABLE)
 
     private func isLockedOnDisk(_ path: String) throws -> Bool {
-        try NativeFS.getFlags(path) & Self.userImmutable != 0
+        try NativeFS.getFlags(DiskPath(path)) & Self.userImmutable != 0
     }
 
     private func lock(_ path: String) throws {
-        try NativeFS.setFlags(path, try NativeFS.getFlags(path) | Self.userImmutable)
+        try NativeFS.setFlags(DiskPath(path), try NativeFS.getFlags(DiskPath(path)) | Self.userImmutable)
     }
 
     private func duplicateLocked(_ t: UndoTest, _ root: String) async throws {
@@ -262,7 +262,7 @@ struct UndoNamesLockedTests {
         try await withUndoFolder { root, trashDir in
             let t = UndoTest(root: root, trashDir: trashDir) { fileSystem in
                 fileSystem.trashImpl = { path in
-                    guard Darwin.rename(path, trashDir + "/" + NodePath.basename(path)) == 0 else {
+                    guard Darwin.rename(path.string, trashDir + "/" + path.name) == 0 else {
                         throw codedError(.errno(EIO), "EIO: the Trash refused it")
                     }
                     return nil
@@ -341,9 +341,9 @@ struct UndoNamesLockedTests {
     /// Flags kept in memory for the test, not on the disk.
     final class FlagStore: @unchecked Sendable {
         private let lock = NSLock()
-        private var flags: [String: UInt32] = [:]
+        private var flags: [DiskPath: UInt32] = [:]
 
-        subscript(path: String) -> UInt32 {
+        subscript(path: DiskPath) -> UInt32 {
             get { lock.withLock { flags[path] ?? 0 } }
             set { lock.withLock { flags[path] = newValue } }
         }
@@ -363,7 +363,7 @@ struct UndoNamesLockedTests {
                 fileSystem.trashImpl = { _ in throw codedError(.errno(EPERM), "EPERM: operation not permitted") }
             }
             try await t.newFolder(root, "F")
-            flags["\(root)/F"] = Self.userImmutable
+            flags[DiskPath("\(root)/F")] = Self.userImmutable
             let undone = try await t.undo()
             #expect(items(undone).map(\.status) == [.failed])
             #expect(
@@ -376,17 +376,17 @@ struct UndoNamesLockedTests {
     @Test func putsTheLockBackWhenTheTrashRefusesTheCopyForAnotherReason() async throws {
         try await withUndoFolder { root, trashDir in
             let flags = FlagStore()
-            flags["\(root)/a.txt"] = Self.userImmutable
+            flags[DiskPath("\(root)/a.txt")] = Self.userImmutable
             let t = UndoTest(root: root, trashDir: trashDir) { fileSystem in
                 fileSystem.getFlagsImpl = { flags[$0] }
                 fileSystem.setFlagsImpl = { path, value in flags[path] = value }
                 fileSystem.trashImpl = { _ in throw codedError(.errno(EPERM), "EPERM: operation not permitted") }
             }
             try await t.newFolder(root, "F")
-            flags["\(root)/F"] = Self.userImmutable
+            flags[DiskPath("\(root)/F")] = Self.userImmutable
             let undone = try await t.undo()
             #expect(undone.status == .failed)
-            #expect(flags["\(root)/F"] == Self.userImmutable)
+            #expect(flags[DiskPath("\(root)/F")] == Self.userImmutable)
             await t.shutDown()
         }
     }

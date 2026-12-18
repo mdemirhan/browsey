@@ -57,7 +57,7 @@ final class SharedSidecarReads {
             // A sidecar in iCloud only says nothing for now, which isn't kept: downloaded, it keeps its time and size.
             let read = await BlockingWork.run(qos: .utility) {
                 stamps.map { stamp in
-                    let path = stamp.path.string
+                    let path = stamp.path
                     return (
                         stamp, XMPLookup.cachedSidecar(path)?.sidecarForExtension,
                         !QuickLookThumbnailRenderer.isInCloudOnly(path)

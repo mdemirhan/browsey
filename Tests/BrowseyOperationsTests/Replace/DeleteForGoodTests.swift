@@ -63,11 +63,11 @@ struct DeleteForGoodTests {
             try Disk.write(dst + "/F/two.txt", "two")
             let fileSystem = noTrash()
             fileSystem.rmImpl = { path, recursive, force in
-                guard path == dst + "/F" else {
-                    return try NativeWriteFileSystem().rm(DiskPath(path), recursive: recursive, force: force)
+                guard path == DiskPath(dst + "/F") else {
+                    return try NativeWriteFileSystem().rm(path, recursive: recursive, force: force)
                 }
-                try NativeWriteFileSystem().rm(DiskPath(path + "/one.txt"), recursive: false, force: false)
-                throw NativeError.errno(EIO, syscall: "rm", path: path + "/two.txt")
+                try NativeWriteFileSystem().rm(path.appending("one.txt"), recursive: false, force: false)
+                throw NativeError.errno(EIO, syscall: "rm", path: path.appending("two.txt"))
             }
 
             let run = try await runPaste(

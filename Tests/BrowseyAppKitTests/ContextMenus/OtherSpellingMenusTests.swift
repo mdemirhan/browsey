@@ -27,7 +27,7 @@ extension ExplorerWindowlessTests {
         /// A tab in List on the harness's folder, which holds "café" made with mkdir(2): Foundation would decompose it.
         private func opened() async throws -> Opened {
             let harness = try ExplorerHarness.windowless()
-            let parent = FolderIdentity.realPath(harness.folder.path)
+            let parent = FolderIdentity.realPath(DiskPath(harness.folder.path)).string
             let composed = parent + "/caf\u{E9}"
             #expect(mkdir(composed, 0o755) == 0)
             let window = try await WritingWindow.open(parent, in: harness)

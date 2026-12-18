@@ -30,8 +30,8 @@ private final class ScriptedProvider: ThumbnailProviding, @unchecked Sendable {
         return recorded
     }
 
-    func response(path: String, size: Int, knownVersion: String?) async -> ThumbnailResponse {
-        let call = Call(path: path, size: size, knownVersion: knownVersion)
+    func response(path: DiskPath, size: Int, knownVersion: String?) async -> ThumbnailResponse {
+        let call = Call(path: path.string, size: size, knownVersion: knownVersion)
         if let respond {
             lock.withLock { recorded.append(call) }
             return respond(call)
@@ -62,7 +62,7 @@ private final class SizedProvider: ThumbnailProviding, @unchecked Sendable {
 
     var waitingSizes: Set<Int> { lock.withLock { Set(waiting.keys) } }
 
-    func response(path: String, size: Int, knownVersion: String?) async -> ThumbnailResponse {
+    func response(path: DiskPath, size: Int, knownVersion: String?) async -> ThumbnailResponse {
         await withCheckedContinuation { continuation in
             lock.withLock { waiting[size] = continuation }
         }
@@ -99,14 +99,14 @@ private final class SpacedProvider: ThumbnailProviding, @unchecked Sendable {
     private var recorded: [Call] = []
     var calls: [Call] { lock.withLock { recorded } }
 
-    func response(path: String, size: Int, knownVersion: String?) async -> ThumbnailResponse {
+    func response(path: DiskPath, size: Int, knownVersion: String?) async -> ThumbnailResponse {
         await response(path: path, size: size, knownVersion: knownVersion, shownIn: nil)
     }
 
-    func response(path: String, size: Int, knownVersion: String?, shownIn screen: ScreenColorSpace?) async
+    func response(path: DiskPath, size: Int, knownVersion: String?, shownIn screen: ScreenColorSpace?) async
         -> ThumbnailResponse
     {
-        lock.withLock { recorded.append(Call(path: path, space: screen, knownVersion: knownVersion)) }
+        lock.withLock { recorded.append(Call(path: path.string, space: screen, knownVersion: knownVersion)) }
         let unchanged = knownVersion == "1"
         return ThumbnailResponse(version: "1", unchanged: unchanged, picture: unchanged ? nil : picture())
     }
@@ -127,7 +127,7 @@ private final class Receiver {
 private func request(
     _ store: ThumbnailStore, _ path: String, kind: IconEntryKind = .file, listing: Listing, into receiver: Receiver
 ) -> LoadHandle {
-    store.load(path: path, kind: kind, listing: listing) { receiver.answers.append($0) }
+    store.load(path: DiskPath(path), kind: kind, listing: listing) { receiver.answers.append($0) }
 }
 
 @MainActor @Suite struct ThumbnailStoreTests {
@@ -138,7 +138,7 @@ private func request(
         defer { folder.remove() }
         let original = folder.path + "/photo.png"
         try Data([1]).write(to: URL(fileURLWithPath: original))
-        try Links.writeAlias(of: original, at: folder.path + "/photo.png alias")
+        try Links.writeAlias(of: DiskPath(original), at: DiskPath(folder.path + "/photo.png alias"))
         let provider = ScriptedProvider { _ in ThumbnailResponse(version: "1", unchanged: false, picture: nil) }
         let previews = ThumbnailStore(provider: provider, previewsAliasesOriginals: true, pressure: MemoryPressure())
         let icons = ThumbnailStore(provider: provider, pressure: MemoryPressure())
@@ -185,7 +185,7 @@ private func request(
         let listing = Listing()
         let receiver = Receiver()
         func ask(_ path: String, _ space: ScreenColorSpace) async {
-            _ = store.load(path: path, kind: .file, size: 256, shownIn: space, listing: listing) {
+            _ = store.load(path: DiskPath(path), kind: .file, size: 256, shownIn: space, listing: listing) {
                 receiver.answers.append($0)
             }
             await idle(queue)
@@ -607,10 +607,10 @@ private func request(
         let store = ThumbnailStore(provider: provider, queue: queue, pressure: MemoryPressure())
         let listing = Listing()
         let path = "/Users/demo/photo.jpeg"
-        _ = store.load(path: path, kind: .file, size: 128, listing: listing) { _ in }
+        _ = store.load(path: DiskPath(path), kind: .file, size: 128, listing: listing) { _ in }
         await idle(queue)
         let larger = Receiver()
-        _ = store.load(path: path, kind: .file, size: 256, listing: listing) { larger.answers.append($0) }
+        _ = store.load(path: DiskPath(path), kind: .file, size: 256, listing: listing) { larger.answers.append($0) }
         #expect(larger.answers.count == 1 && larger.last != nil)
         await idle(queue)
         #expect(
@@ -618,7 +618,7 @@ private func request(
                 ScriptedProvider.Call(path: path, size: 128, knownVersion: nil),
                 ScriptedProvider.Call(path: path, size: 256, knownVersion: nil),
             ])
-        _ = store.load(path: path, kind: .file, size: 128, listing: listing) { _ in }
+        _ = store.load(path: DiskPath(path), kind: .file, size: 128, listing: listing) { _ in }
         await idle(queue)
         #expect(provider.calls.count == 2)
     }
@@ -633,14 +633,14 @@ private func request(
         let store = ThumbnailStore(provider: provider, queue: queue, pressure: MemoryPressure())
         let listing = Listing()
         let path = "/Users/demo/photo.jpeg"
-        _ = store.load(path: path, kind: .file, size: 128, listing: listing) { _ in }
+        _ = store.load(path: DiskPath(path), kind: .file, size: 128, listing: listing) { _ in }
         await idle(queue)
         let larger = Receiver()
-        _ = store.load(path: path, kind: .file, size: 4096, listing: listing) { larger.answers.append($0) }
+        _ = store.load(path: DiskPath(path), kind: .file, size: 4096, listing: listing) { larger.answers.append($0) }
         await idle(queue)
         #expect(larger.answers.count == 2 && larger.last != nil)
-        #expect(store.loadedPicture(forPath: path) != nil)
-        _ = store.load(path: path, kind: .file, size: 4096, listing: listing) { _ in }
+        #expect(store.loadedPicture(forPath: DiskPath(path)) != nil)
+        _ = store.load(path: DiskPath(path), kind: .file, size: 4096, listing: listing) { _ in }
         await idle(queue)
         #expect(provider.calls.count == 2)
     }
@@ -655,20 +655,20 @@ private func request(
         let store = ThumbnailStore(provider: provider, queue: queue, pressure: MemoryPressure())
         let listing = Listing()
         let path = "/Users/demo/clip.mov"
-        _ = store.load(path: path, kind: .file, size: 4096, listing: listing) { _ in }
+        _ = store.load(path: DiskPath(path), kind: .file, size: 4096, listing: listing) { _ in }
         await idle(queue)
-        #expect(store.loadedPicture(forPath: path) == nil)
+        #expect(store.loadedPicture(forPath: DiskPath(path)) == nil)
         let smaller = Receiver()
-        _ = store.load(path: path, kind: .file, size: 768, listing: listing) { smaller.answers.append($0) }
+        _ = store.load(path: DiskPath(path), kind: .file, size: 768, listing: listing) { smaller.answers.append($0) }
         await idle(queue)
         #expect(smaller.answers.count == 2 && smaller.last != nil)
         #expect(provider.calls.map(\.size) == [4096, 768])
 
         let none = ScriptedProvider { _ in ThumbnailResponse(version: "10:20", unchanged: false, picture: nil) }
         let other = ThumbnailStore(provider: none, queue: queue, pressure: MemoryPressure())
-        _ = other.load(path: path, kind: .file, size: 256, listing: listing) { _ in }
+        _ = other.load(path: DiskPath(path), kind: .file, size: 256, listing: listing) { _ in }
         await idle(queue)
-        _ = other.load(path: path, kind: .file, size: 4096, listing: listing) { _ in }
+        _ = other.load(path: DiskPath(path), kind: .file, size: 4096, listing: listing) { _ in }
         await idle(queue)
         #expect(none.calls.map(\.size) == [256])
     }
@@ -682,19 +682,19 @@ private func request(
         let listing = Listing()
         let path = "/Users/demo/photo.jpeg"
         let small = Receiver()
-        _ = store.load(path: path, kind: .file, size: 128, listing: listing) { small.answers.append($0) }
-        _ = store.load(path: path, kind: .file, size: 256, listing: listing) { _ in }
+        _ = store.load(path: DiskPath(path), kind: .file, size: 128, listing: listing) { small.answers.append($0) }
+        _ = store.load(path: DiskPath(path), kind: .file, size: 256, listing: listing) { _ in }
         await pollUntil { provider.waitingSizes == [128, 256] }
         let large = picture()
         provider.release(size: 256, ThumbnailResponse(version: "10:20", unchanged: false, picture: large))
-        await pollUntil { provider.waitingSizes == [128] && store.loadedPicture(forPath: path) != nil }
+        await pollUntil { provider.waitingSizes == [128] && store.loadedPicture(forPath: DiskPath(path)) != nil }
         provider.release(size: 128, ThumbnailResponse(version: "10:20", unchanged: false, picture: picture()))
         await idle(queue)
-        #expect(store.loadedPicture(forPath: path)?.image === large.image)
+        #expect(store.loadedPicture(forPath: DiskPath(path))?.image === large.image)
         // The smaller load is given the larger picture, and nothing is asked again at 256.
         #expect(small.last?.image === large.image)
         let again = Receiver()
-        _ = store.load(path: path, kind: .file, size: 256, listing: listing) { again.answers.append($0) }
+        _ = store.load(path: DiskPath(path), kind: .file, size: 256, listing: listing) { again.answers.append($0) }
         #expect(again.answers.count == 1 && again.last?.image === large.image)
         #expect(provider.waitingSizes.isEmpty)
     }
@@ -1340,10 +1340,10 @@ private func request(
             await idle(queue)
         }
         let paths = (0...50).map { "/p/\($0).png" }
-        #expect(paths.filter { store.loadedPicture(forPath: $0) != nil }.count == 50)
+        #expect(paths.filter { store.loadedPicture(forPath: DiskPath($0)) != nil }.count == 50)
         #expect(store.loadedPicture(forPath: "/p/0.png") == nil)
         store.reset()
-        #expect(paths.allSatisfy { store.loadedPicture(forPath: $0) == nil })
+        #expect(paths.allSatisfy { store.loadedPicture(forPath: DiskPath($0)) == nil })
     }
 
     // Thousands of previews asked for at once, as the pages above and below a screen of the Icons view at 32 points
@@ -1357,10 +1357,10 @@ private func request(
         let listing = Listing()
         let paths = (0..<3000).map { "/many/\($0).png" }
         let (handles, seconds) = CPUTime.measureThread {
-            paths.map { store.prefetch(path: $0, kind: .file, size: 64, listing: listing) }
+            paths.map { store.prefetch(path: DiskPath($0), kind: .file, size: 64, listing: listing) }
         }
         #expect(seconds < 0.1, "3,000 previews asked for took \(seconds) s of the main thread")
-        #expect(paths.allSatisfy { store.wasAsked(path: $0) })
+        #expect(paths.allSatisfy { store.wasAsked(path: DiskPath($0)) })
         for handle in handles { handle.cancel() }
         await pollUntil { provider.calls.count == ThumbnailLoadQueue.iconLoads - 1 }
         provider.release(ThumbnailResponse(version: "1", unchanged: false, picture: nil))
@@ -1378,7 +1378,7 @@ private func request(
         let ahead = (0..<100).map { store.prefetch(path: "/ahead/\($0).png", kind: .file, size: 64, listing: listing) }
         let paths = (0..<3000).map { "/now/\($0).png" }
         let (handles, seconds) = CPUTime.measureThread {
-            paths.map { store.load(path: $0, kind: .file, size: 64, listing: listing) { _ in } }
+            paths.map { store.load(path: DiskPath($0), kind: .file, size: 64, listing: listing) { _ in } }
         }
         #expect(seconds < 0.1, "3,000 previews wanted now took \(seconds) s of the main thread")
         // Those ahead that hadn't started still wait behind every one wanted now.
@@ -1446,14 +1446,14 @@ private final class SteppedRenderer: ThumbnailRendering, @unchecked Sendable {
     var started: [String] { lock.withLock { startedPaths } }
     var stopped: [String] { lock.withLock { stoppedPaths } }
 
-    func renderThumbnail(path: String, size: Int) async -> ThumbnailPicture? {
-        lock.withLock { startedPaths.append(path) }
+    func renderThumbnail(path: DiskPath, size: Int) async -> ThumbnailPicture? {
+        lock.withLock { startedPaths.append(path.string) }
         for _ in 0..<steps {
             await withCheckedContinuation { continuation in
                 lock.withLock { continuations.append(continuation) }
             }
             if Task.isCancelled {
-                lock.withLock { stoppedPaths.append(path) }
+                lock.withLock { stoppedPaths.append(path.string) }
                 return nil
             }
         }
@@ -1478,7 +1478,7 @@ private final class CountingRenderer: ThumbnailRendering, @unchecked Sendable {
 
     var count: Int { lock.withLock { calls } }
 
-    func renderThumbnail(path: String, size: Int) async -> ThumbnailPicture? {
+    func renderThumbnail(path: DiskPath, size: Int) async -> ThumbnailPicture? {
         lock.withLock { calls += 1 }
         return picture()
     }
@@ -1492,7 +1492,7 @@ private final class OrderedProvider: ThumbnailProviding, @unchecked Sendable {
 
     var waitingCount: Int { lock.withLock { waiting.count } }
 
-    func response(path: String, size: Int, knownVersion: String?) async -> ThumbnailResponse {
+    func response(path: DiskPath, size: Int, knownVersion: String?) async -> ThumbnailResponse {
         await withCheckedContinuation { continuation in
             lock.withLock {
                 waiting[made] = continuation
@@ -1516,7 +1516,7 @@ private final class AnsweringRenderer: ThumbnailRendering, @unchecked Sendable {
         self.answer = answer
     }
 
-    func renderThumbnail(path: String, size: Int) async -> ThumbnailPicture? {
+    func renderThumbnail(path: DiskPath, size: Int) async -> ThumbnailPicture? {
         onRender()
         return answer()
     }

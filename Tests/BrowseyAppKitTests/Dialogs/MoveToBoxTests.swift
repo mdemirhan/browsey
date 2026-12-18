@@ -67,8 +67,8 @@ extension ExplorerWindowlessTests {
             var pickedFrom: [String?] = []
             let alpha = window.folder.appendingPathComponent("Alpha").path
             MainWindowController.pickDirectory = { path, _ in
-                pickedFrom.append(path)
-                return alpha
+                pickedFrom.append(path?.string)
+                return DiskPath(alpha)
             }
             let box = try openMove(window, ["note.txt"])
             #expect(box.titleLabel?.stringValue == "Move \u{201C}note.txt\u{201D} To")
@@ -410,8 +410,8 @@ extension ExplorerWindowlessTests {
             try FileManager.default.createDirectory(at: spaced, withIntermediateDirectories: true)
             var pickedFrom: [String?] = []
             MainWindowController.pickDirectory = { path, _ in
-                pickedFrom.append(path)
-                return pickedFrom.count == 1 ? spaced.path : nil
+                pickedFrom.append(path?.string)
+                return pickedFrom.count == 1 ? DiskPath(spaced.path) : nil
             }
             let box = try openMove(window, ["note.txt"])
             try #require(box.browseButton).perform()

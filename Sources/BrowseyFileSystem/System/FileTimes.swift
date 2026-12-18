@@ -8,10 +8,10 @@ public enum FileTimes {
     /// When the item at `path` (a link itself, not what it points to) was put in its folder: Finder's Date Added, in
     /// milliseconds since 1970. Nil on a disk that doesn't keep it (FAT, exFAT, most shares) or for an item that can't
     /// be read.
-    public static func addedMs(_ path: String) -> Int64? {
+    public static func addedMs(_ path: DiskPath) -> Int64? {
         var seconds: Int64 = 0
         var nanoseconds: Int32 = 0
-        guard browsey_added_time(path, &seconds, &nanoseconds) == 0 else { return nil }
+        guard browsey_added_time(path.string, &seconds, &nanoseconds) == 0 else { return nil }
         return NativeFileSystem.milliseconds(seconds, nanoseconds)
     }
 
@@ -23,12 +23,12 @@ public enum FileTimes {
     /// read: macOS would ask for permission first (`FinderTags.asksPermission`). `homePath` is the home folder's: a
     /// read of a whole folder's items takes it once and gives it for each (`lastOpenedReader`), as asking the system
     /// for it item by item was a seventh of the time a folder of 100,000 took to sort by this date.
-    public static func lastOpenedMs(_ path: String, homePath: String = DiskPath.home.string) -> Int64? {
+    public static func lastOpenedMs(_ path: DiskPath, homePath: DiskPath = .home) -> Int64? {
         guard !FinderTags.asksPermission(path, homePath: homePath) else { return nil }
         var value = (Int64(0), Int64(0))
         let size = MemoryLayout.size(ofValue: value)
         let read = withUnsafeMutableBytes(of: &value) {
-            getxattr(path, lastUsedAttribute, $0.baseAddress, size, 0, XATTR_NOFOLLOW)
+            getxattr(path.string, lastUsedAttribute, $0.baseAddress, size, 0, XATTR_NOFOLLOW)
         }
         guard read == size else { return nil }
         return NativeFileSystem.milliseconds(
@@ -37,7 +37,7 @@ public enum FileTimes {
 
     /// `lastOpenedMs` for the items of one folder read: the home folder's path is taken here, once, and the same
     /// folders are left unread as when each item asks for it.
-    public static func lastOpenedReader(homePath: String = DiskPath.home.string) -> @Sendable (String) -> Int64? {
+    public static func lastOpenedReader(homePath: DiskPath = .home) -> @Sendable (DiskPath) -> Int64? {
         { lastOpenedMs($0, homePath: homePath) }
     }
 }

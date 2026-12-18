@@ -245,7 +245,7 @@ extension ExplorerWindowlessTests {
             tab.search.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification, object: field))
             #expect(await waitUntil { pane.content.searchDisplay?.isRunning == false })
             let found = try #require(pane.content.entries.first { $0.name == "a.swift" })
-            pane.content.select(paths: [DiskPath(found.path.string)])
+            pane.content.select(paths: [found.path])
             tab.perform(.viewFile)
             let viewer = try #require(pane.viewer)
             #expect(await waitUntil { viewer.isText })

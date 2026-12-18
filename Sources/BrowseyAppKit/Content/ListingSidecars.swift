@@ -109,7 +109,7 @@ struct ListingSidecars: Sendable {
     /// pictures (`XMPLookup.listingAnswers`: the mount table, then the disk, a few calls whatever the folder holds),
     /// only where every sidecar of its pictures is among `entries` (`holdsEverySidecar`).
     static func make(
-        _ entries: [DirectoryEntry], hidden: [DirectoryEntry] = [], folder: String, holdsEverySidecar: Bool = false
+        _ entries: [DirectoryEntry], hidden: [DirectoryEntry] = [], folder: DiskPath, holdsEverySidecar: Bool = false
     ) async -> ListingSidecars {
         await Task.detached(priority: .userInitiated) {
             let answers = holdsEverySidecar && XMPLookup.listingAnswers(forFolder: folder)

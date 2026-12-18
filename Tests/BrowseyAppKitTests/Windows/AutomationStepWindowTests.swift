@@ -210,7 +210,7 @@
                 let sidebar = tab.sidebarController
                 let folder = URL(fileURLWithPath: tab.folderPath.string)
                 tab.perform(.rootTreeAtSelection)
-                #expect(await waitUntil { TreePaths.same(sidebar.model.rootPath, DiskPath(folder.path)) })
+                #expect(await waitUntil { sidebar.model.rootPath == DiskPath(folder.path) })
                 #expect(tab.group?.tabs.count == 1)
                 sidebar.model.clearSelection()
                 #expect(tab.content.container(for: .empty(text: ContentStateText.noFolder)))

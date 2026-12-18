@@ -153,7 +153,8 @@ struct FileDragTests {
         drag.endTheProcessIfItNeverEnds()
         #expect(
             FileDrag.start(
-                from: view, event: mouseDown(in: window), paths: paths, directories: paths.map { _ in false },
+                from: view, event: mouseDown(in: window), paths: paths.map(DiskPath.init),
+                directories: paths.map { _ in false },
                 images: (0..<9).map(image(index:)), buttonDown: true
             ) { _, _ in drag.end() })
         let dragged = NSPasteboard(name: .drag).readObjects(forClasses: [NSURL.self], options: nil) as? [URL] ?? []
@@ -254,22 +255,22 @@ struct FileDragTests {
         defer { folder.remove() }
         let file = folder.appending("a.txt")
         try "a".write(to: file, atomically: true, encoding: .utf8)
-        let answer = FileDrag.findDraggedAway([file.path])
+        let answer = FileDrag.findDraggedAway([DiskPath(file.path)])
         #expect(answer.gone.isEmpty && answer.cleared.isEmpty)
         try FileManager.default.removeItem(at: file)
-        #expect(FileDrag.findDraggedAway([file.path]).gone == [file.path])
+        #expect(FileDrag.findDraggedAway([DiskPath(file.path)]).gone == [DiskPath(file.path)])
     }
 
     @Test func givesEachDraggedItemsKindAsItIsOnDiskAndLeavesOutWhatIsntThere() {
         typealias Stat = DragPasteboard.Stat
-        let onDisk: [String: Stat] = [
+        let onDisk: [DiskPath: Stat] = [
             "/Users/demo/a.txt": Stat(isDirectory: false, isSymbolicLink: false),
             "/Users/demo/Folder": Stat(isDirectory: true, isSymbolicLink: false),
             "/Users/demo/to-folder": Stat(isDirectory: false, isSymbolicLink: true),
             "/Users/demo/to-file": Stat(isDirectory: false, isSymbolicLink: true),
             "/Users/demo/broken": Stat(isDirectory: false, isSymbolicLink: true),
         ]
-        let targets: [String: Stat] = [
+        let targets: [DiskPath: Stat] = [
             "/Users/demo/to-folder": Stat(isDirectory: true, isSymbolicLink: false),
             "/Users/demo/to-file": Stat(isDirectory: false, isSymbolicLink: false),
         ]
@@ -279,7 +280,8 @@ struct FileDragTests {
             "/Users/demo/gone.txt", "relative/path",
         ]
         let answer = DragPasteboard.draggedIn(
-            DragPasteboardContents(changeCount: 7, paths: paths), lstat: { onDisk[$0] }, stat: { targets[$0] })
+            DragPasteboardContents(changeCount: 7, paths: paths.map(DiskPath.init)), lstat: { onDisk[$0] },
+            stat: { targets[$0] })
         #expect(answer.changeCount == 7)
         #expect(
             answer.items == [
@@ -301,7 +303,7 @@ struct FileDragTests {
         let paths = (0...FileDragImages.maxPaths).map { "/f/\($0)" }
         let looked = Counter()
         let answer = DragPasteboard.draggedIn(
-            DragPasteboardContents(changeCount: 1, paths: paths),
+            DragPasteboardContents(changeCount: 1, paths: paths.map(DiskPath.init)),
             lstat: { _ in
                 looked.add()
                 return nil
@@ -328,7 +330,7 @@ struct FileDragTests {
         // A reference names the file where it really is (/var is /private/var).
         let real = try #require(realpath(file.path, nil))
         defer { free(real) }
-        #expect(contents.paths == [String(cString: real), inner.path])
+        #expect(contents.paths == [DiskPath(String(cString: real)), DiskPath(inner.path)])
         #expect(contents.changeCount == pasteboard.changeCount)
     }
 

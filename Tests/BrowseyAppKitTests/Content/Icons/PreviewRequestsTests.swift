@@ -52,8 +52,8 @@ final class GatedPreviewProvider: ThumbnailProviding, @unchecked Sendable {
         for waiter in resumed { waiter.resume() }
     }
 
-    func response(path: String, size: Int, knownVersion: String?) async -> ThumbnailResponse {
-        let name = (path as NSString).lastPathComponent
+    func response(path: DiskPath, size: Int, knownVersion: String?) async -> ThumbnailResponse {
+        let name = (path.string as NSString).lastPathComponent
         let waits = lock.withLock {
             asked.append(Asked(name: name, isCheck: knownVersion != nil))
             return !isOpen
@@ -462,7 +462,7 @@ extension ExplorerWindowlessTests {
             await drainMainQueue()
             let before = previews.lateSettles
             for entry in tab.content.entries.prefix(6) {
-                previews.pictureShapeKnown(of: DiskPath(entry.path.string), size: NSSize(width: 100, height: 200))
+                previews.pictureShapeKnown(of: entry.path, size: NSSize(width: 100, height: 200))
             }
             #expect(await waitUntil { previews.lateSettles > before && !previews.hasPendingLateShapes })
             await drainMainQueue()

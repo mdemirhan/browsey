@@ -20,7 +20,7 @@ extension ExplorerWindowlessTests {
 
         private func leadIsInView(_ tab: MainWindowController) throws -> Bool {
             let lead = try #require(tab.content.selection.leadPath)
-            let index = try #require(tab.content.entries.firstIndex { $0.path == DiskPath(lead.string) })
+            let index = try #require(tab.content.entries.firstIndex { $0.path == lead })
             return try scroller(tab).isInView(index: index)
         }
 

@@ -206,7 +206,7 @@ extension WriteCoordinator {
             if case .size(let home) = LocalOperations.readItemSize(fileSystem, homePath) { return home.dev }
             return nil
         }
-        var runDiskHasTrash: (@Sendable (String) -> Bool)?
+        var runDiskHasTrash: (@Sendable (DiskPath) -> Bool)?
         if let hasTrash = options.diskHasTrash {
             runDiskHasTrash = { path in (try? hasTrash(path)) ?? true }
         }

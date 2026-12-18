@@ -5,7 +5,7 @@ import Testing
 struct ConvertImagesSheetDestinationTests {
     private func sheet(folder: String? = nil) -> ConvertImagesSheet {
         var settings = ConvertImagesSettings()
-        settings.destinationFolder = folder
+        settings.destinationFolder = folder.map(DiskPath.init)
         return ConvertImagesSheet(
             settings: settings, count: 2, infos: [ImageInfo(size: PixelSize(width: 100, height: 80)), nil])
     }
@@ -64,7 +64,7 @@ struct ConvertImagesSheetDestinationTests {
     // The folder is read back from the preferences only as an absolute path.
     @Test func theFolderIsReadBackOnlyAsAPath() {
         func read(_ value: JSONNode) -> String? {
-            ConvertImagesSettings.sanitize(.object(["destinationFolder": value])).destinationFolder
+            ConvertImagesSettings.sanitize(.object(["destinationFolder": value])).destinationFolder?.string
         }
         #expect(read(.string("/Users/demo/Out")) == "/Users/demo/Out")
         #expect(read(.string("relative/Out")) == nil)

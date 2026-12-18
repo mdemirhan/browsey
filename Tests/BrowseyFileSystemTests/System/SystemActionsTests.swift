@@ -41,15 +41,15 @@ private final class FakeSystem: @unchecked Sendable {
     var opener: SystemOpener {
         SystemOpener(
             openPath: { [self] path in
-                record(.openPath(path))
+                record(.openPath(path.string))
                 return openPathError
             },
             openWithApplication: { [self] app, paths in
-                record(.openWith(app, paths))
+                record(.openWith(app.string, paths.map(\.string)))
                 if let failure { throw Refusal(message: failure) }
             },
             reveal: { [self] paths in
-                record(.reveal(paths))
+                record(.reveal(paths.map(\.string)))
                 if let failure { throw Refusal(message: failure) }
             },
             openURL: { [self] url in
@@ -91,14 +91,14 @@ private final class FakeSystem: @unchecked Sendable {
     }
 
     @Test func givesTheSizeAndFreeSpaceOfTheDiskHoldingAFolder() {
-        let info = VolumeInfo.sizes(atPath: NSTemporaryDirectory())
+        let info = VolumeInfo.sizes(atPath: DiskPath(NSTemporaryDirectory()))
         #expect((info.totalBytes ?? 0) > 0)
         #expect((info.availableBytes ?? -1) >= 0)
         #expect((info.availableBytes ?? 0) <= (info.totalBytes ?? 0))
     }
 
     @Test func givesNothingForAPathThatIsntThere() {
-        let info = VolumeInfo.sizes(atPath: NSTemporaryDirectory() + "/missing/folder")
+        let info = VolumeInfo.sizes(atPath: DiskPath(NSTemporaryDirectory() + "/missing/folder"))
         #expect(info == VolumeInfo.Sizes(availableBytes: nil, totalBytes: nil))
     }
 
@@ -169,7 +169,8 @@ private final class FakeSystem: @unchecked Sendable {
     @Test func revealingAnItemThatIsGoneFailsNamingIt() async {
         let name = "browsey-gone-\(UUID().uuidString)"
         let result = await SystemActions.openPaths(
-            ["/tmp", "/nonexistent/" + name], withApplication: ApplicationPaths.finderAppPath, opener: .workspace)
+            (["/tmp", "/nonexistent/" + name]).map(DiskPath.init), withApplication: ApplicationPaths.finderAppPath,
+            opener: .workspace)
         #expect(!result.ok)
         #expect(result.error == "\u{201C}\(name)\u{201D} is no longer there.")
     }
@@ -179,8 +180,10 @@ private final class FakeSystem: @unchecked Sendable {
         try withTemporaryDirectory(prefix: "browsey-reveal-link") { root in
             let link = root.path + "/link"
             try FileManager.default.createSymbolicLink(atPath: link, withDestinationPath: root.path + "/gone")
-            #expect(SystemOpener.revealFailure([link]) == nil)
-            #expect(SystemOpener.revealFailure([root.path + "/gone"]) == "\u{201C}gone\u{201D} is no longer there.")
+            #expect(SystemOpener.revealFailure([link].map(DiskPath.init)) == nil)
+            #expect(
+                SystemOpener.revealFailure(([root.path + "/gone"]).map(DiskPath.init))
+                    == "\u{201C}gone\u{201D} is no longer there.")
         }
     }
 
@@ -195,8 +198,8 @@ private final class FakeSystem: @unchecked Sendable {
     @Test func refusesAnApplicationPathThatIsNotABundleWithoutOpeningAnything() async {
         let system = FakeSystem()
         for path in ["/bin/sh", "Zed.app", "/Applications/../bin/x.app", "  "] {
-            let result = await SystemActions.openPaths(["/a"], withApplication: path, opener: system.opener)
-            #expect(result == .failure(ApplicationPaths.invalidPathMessage(path)))
+            let result = await SystemActions.openPaths(["/a"], withApplication: DiskPath(path), opener: system.opener)
+            #expect(result == .failure(ApplicationPaths.invalidPathMessage(DiskPath(path))))
         }
         #expect(system.calls.isEmpty)
     }
@@ -208,11 +211,12 @@ private final class FakeSystem: @unchecked Sendable {
     @Test func opensAFolderItselfInTerminalWhenNoOtherTerminalIsChosen() async throws {
         try await withTemporaryDirectory { folder in
             let system = FakeSystem()
-            let result = await SystemActions.openInTerminal(path: folder.path, terminalApp: nil, opener: system.opener)
+            let result = await SystemActions.openInTerminal(
+                path: DiskPath(folder.path), terminalApp: nil, opener: system.opener)
             #expect(
                 result
                     == SystemActions.TerminalResult(
-                        ok: true, error: nil, targetPath: folder.path, terminalName: "Terminal"))
+                        ok: true, error: nil, targetPath: DiskPath(folder.path), terminalName: "Terminal"))
             #expect(
                 system.calls == [.openWith("/System/Applications/Utilities/Terminal.app", [folder.path])])
         }
@@ -223,9 +227,9 @@ private final class FakeSystem: @unchecked Sendable {
             try Data().write(to: folder.appending("notes.txt"))
             let system = FakeSystem()
             let result = await SystemActions.openInTerminal(
-                path: folder.appending("notes.txt").path, terminalApp: terminal, opener: system.opener)
+                path: DiskPath(folder.appending("notes.txt").path), terminalApp: terminal, opener: system.opener)
             #expect(result.ok)
-            #expect(result.targetPath == folder.path)
+            #expect(result.targetPath == DiskPath(folder.path))
             #expect(result.terminalName == "iTerm")
             #expect(system.calls == [.openWith("/Applications/iTerm.app", [folder.path])])
         }
@@ -329,7 +333,7 @@ private final class FakeSystem: @unchecked Sendable {
         #expect(ApplicationPaths.displayName("/bin/sh") == "sh")
         #expect(ApplicationPaths.isValidBundlePath(" /Applications/Zed.app "))
         #expect(!ApplicationPaths.isValidBundlePath("/Applications/../Zed.app"))
-        #expect(ApplicationPaths.dirname("/Users/demo/gone/notes.txt") == "/Users/demo/gone")
-        #expect(ApplicationPaths.dirname("/notes.txt") == "/")
+        #expect(DiskPath("/Users/demo/gone/notes.txt").parent.string == "/Users/demo/gone")
+        #expect(DiskPath("/notes.txt").parent.string == "/")
     }
 }

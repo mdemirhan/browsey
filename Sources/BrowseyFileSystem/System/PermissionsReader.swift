@@ -18,7 +18,7 @@ public enum PermissionsReader {
     /// The items at `paths`, each itself and not where a link leads. A link is left out: its own mode isn't what
     /// opening it checks, and the popover doesn't change it. An item that can't be read is left out too.
     /// `inTrash`: the items are in the Trash, which is said before anything else.
-    public static func read(_ paths: [String], inTrash: Bool = false) -> PermissionsRead {
+    public static func read(_ paths: [DiskPath], inTrash: Bool = false) -> PermissionsRead {
         var items: [PermissionsItem] = []
         var readOnly = false
         var readable = true
@@ -26,17 +26,17 @@ public enum PermissionsReader {
         var names = Names()
         for path in paths {
             var info = stat()
-            guard lstat(path, &info) == 0, info.st_mode & S_IFMT != S_IFLNK else { continue }
+            guard lstat(path.string, &info) == 0, info.st_mode & S_IFMT != S_IFLNK else { continue }
             let isYours = info.st_uid == getuid()
             items.append(
                 PermissionsItem(
-                    path: DiskPath(path), mode: Int(info.st_mode & 0o7777),  // path-border
+                    path: path, mode: Int(info.st_mode & 0o7777),
                     locked: info.st_flags & UInt32(UF_IMMUTABLE) != 0,
                     hidden: info.st_flags & UInt32(UF_HIDDEN) != 0, isFolder: info.st_mode & S_IFMT == S_IFDIR,
                     owner: names.user(info.st_uid), group: names.group(info.st_gid), isYours: isYours))
             if !isYours {
-                readable = readable && access(path, R_OK) == 0
-                writable = writable && access(path, W_OK) == 0
+                readable = readable && access(path.string, R_OK) == 0
+                writable = writable && access(path.string, W_OK) == 0
             }
             if !readOnly { readOnly = isOnReadOnlyDisk(path) }
         }
@@ -59,9 +59,9 @@ public enum PermissionsReader {
         return PermissionsRead(checklist: checklist, refusal: refusal)
     }
 
-    private static func isOnReadOnlyDisk(_ path: String) -> Bool {
+    private static func isOnReadOnlyDisk(_ path: DiskPath) -> Bool {
         var disk = statfs()
-        return statfs(path, &disk) == 0 && disk.f_flags & UInt32(MNT_RDONLY) != 0
+        return statfs(path.string, &disk) == 0 && disk.f_flags & UInt32(MNT_RDONLY) != 0
     }
 
     /// Users' and groups' names, each looked up once.

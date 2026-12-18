@@ -65,8 +65,8 @@ private func measureTree(_ root: String) async throws -> TreeOutput {
     let prefix = root.hasSuffix("/") ? root : root + "/"
     var dirs: [String: [Int64]] = [:]
     for (path, totals) in walk.dirs {
-        #expect(path.hasPrefix(prefix))
-        dirs[String(path.dropFirst(prefix.count))] = [
+        #expect(path.string.hasPrefix(prefix))
+        dirs[String(path.string.dropFirst(prefix.count))] = [
             totals.sizeBytes, totals.diskBytes, Int64(totals.fileCount), Int64(totals.folderCount),
         ]
     }

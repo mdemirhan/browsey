@@ -200,7 +200,7 @@ extension ExplorerWindowlessTests {
             let (tab, probe, _) = try await openPictures(harness, names, width: 300, height: 200, layout: .grid)
             let paths = try names.map { try path(tab, $0) }
             let store = PreviewThumbnails.store
-            #expect(paths.allSatisfy { store.loadedPicture(forPath: $0) != nil })
+            #expect(paths.allSatisfy { store.loadedPicture(forPath: DiskPath($0)) != nil })
             let used = store.memoryUsed
             #expect(used > 0)
 
@@ -213,7 +213,7 @@ extension ExplorerWindowlessTests {
                 #expect(tab.stepFile(by: 1))
                 #expect(await waitUntil { tab.viewerInView?.path == DiskPath(paths[step]) })
             }
-            #expect(paths.allSatisfy { store.loadedPicture(forPath: $0) != nil })
+            #expect(paths.allSatisfy { store.loadedPicture(forPath: DiskPath($0)) != nil })
             #expect(await tab.closeViewer(in: pane))
             #expect(tab.shownViewMode == .previewGrid)
             #expect(await waitUntil { probe.pane is PreviewsViewController })
@@ -227,7 +227,7 @@ extension ExplorerWindowlessTests {
 
             tab.perform(.viewAsDetails)
             #expect(await waitUntil { !(probe.pane is PreviewsViewController) })
-            #expect(paths.allSatisfy { store.loadedPicture(forPath: $0) != nil })
+            #expect(paths.allSatisfy { store.loadedPicture(forPath: DiskPath($0)) != nil })
             #expect(store.memoryUsed == used)
             await harness.close()
         }
@@ -248,13 +248,13 @@ extension ExplorerWindowlessTests {
             let store = PreviewThumbnails.store
             #expect(await waitUntil { !previews.prefetchedPaths.isEmpty })
             let ahead = previews.prefetchedPaths
-            #expect(ahead.allSatisfy { path in !shown.contains(paths.firstIndex(of: path) ?? -1) })
-            #expect(ahead.allSatisfy { path in (paths.firstIndex(of: path) ?? 0) >= shown.upperBound })
+            #expect(ahead.allSatisfy { path in !shown.contains(paths.firstIndex(of: path.string) ?? -1) })
+            #expect(ahead.allSatisfy { path in (paths.firstIndex(of: path.string) ?? 0) >= shown.upperBound })
             #expect(await waitUntil { ahead.allSatisfy { store.loadedPicture(forPath: $0) != nil } })
 
             previews.scrollClamped(to: NSPoint(x: 0, y: clip.maxY))
             probe.layout()
-            for (name, item) in probe.previewItems where ahead.contains(try path(tab, name)) {
+            for (name, item) in probe.previewItems where ahead.contains(DiskPath(try path(tab, name))) {
                 #expect(item.picture.image != nil && !item.isWaitingForPicture)
             }
             await harness.close()
@@ -309,7 +309,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { item.picture.image != nil })
             #expect(!item.isWaitingForPicture && item.iconView.isHidden && !item.picture.isHidden)
             // Its color is kept, and a place that waits for the picture again shows it.
-            let color = try #require(PreviewThumbnails.store.averageColor(forPath: tab.content.entries[0].path.string))
+            let color = try #require(PreviewThumbnails.store.averageColor(forPath: tab.content.entries[0].path))
             #expect(color.red > 190 && color.green < 40)
             #expect(item.placeholderColor?.usingColorSpace(.sRGB).map { $0.redComponent > 0.7 } == true)
             await harness.close()
@@ -329,7 +329,10 @@ extension ExplorerWindowlessTests {
                 store.markChanged(nil)
                 previews.filesChanged(paths: nil)
                 tab.perform(.refreshOrApplySearchSort)
-                #expect(await waitUntil { store.isKept(path: path) && store.loadedPicture(forPath: path) != nil })
+                #expect(
+                    await waitUntil {
+                        store.isKept(path: DiskPath(path)) && store.loadedPicture(forPath: DiskPath(path)) != nil
+                    })
                 await tab.settled()
                 probe.layout()
             }
@@ -378,7 +381,7 @@ extension ExplorerWindowlessTests {
             let folder = URL(fileURLWithPath: (tab.content.folderPath?.string ?? ""))
             let picture = folder.appendingPathComponent("b.png")
             let old = try path(tab, "b.png")
-            #expect(await waitUntil { PreviewThumbnails.store.averageColor(forPath: old) != nil })
+            #expect(await waitUntil { PreviewThumbnails.store.averageColor(forPath: DiskPath(old)) != nil })
             let redraws = tab.content.wholeRedraws
             try FileManager.default.removeItem(at: picture)
             tab.perform(.refreshOrApplySearchSort)
@@ -391,7 +394,7 @@ extension ExplorerWindowlessTests {
             #expect(
                 await waitUntil {
                     probe.layout()
-                    return PreviewThumbnails.store.averageColor(forPath: old).map { $0.red > 190 } == true
+                    return PreviewThumbnails.store.averageColor(forPath: DiskPath(old)).map { $0.red > 190 } == true
                 })
             await harness.close()
         }
@@ -638,7 +641,7 @@ extension ExplorerWindowlessTests {
             let (tab, probe, previews) = try await openPictures(harness, names, width: 300, height: 200)
             let paths = tab.content.entries.map(\.path.string)
             func spaceKept(_ path: String) -> ScreenColorSpace? {
-                PreviewThumbnails.store.loadedPicture(forPath: path)?.image
+                PreviewThumbnails.store.loadedPicture(forPath: DiskPath(path))?.image
                     .cgImage(forProposedRect: nil, context: nil, hints: nil)?.colorSpace.map(ScreenColorSpace.init)
             }
             // The window is now on a screen of another space: no screen's is Adobe RGB.
@@ -725,7 +728,8 @@ extension ExplorerWindowlessTests {
                 })
             #expect(probe.previewItems.values.allSatisfy { $0.badge.isHidden })
             try writePicture(folder.appendingPathComponent("c.jpg"), width: 300, height: 200)
-            try FinderTags.write([FinderTag(name: "Red", color: .red)], to: folder.appendingPathComponent("a.png").path)
+            try FinderTags.write(
+                [FinderTag(name: "Red", color: .red)], to: DiskPath(folder.appendingPathComponent("a.png").path))
             tab.perform(.refreshOrApplySearchSort)
             #expect(
                 await waitUntil {
@@ -811,7 +815,7 @@ extension ExplorerWindowlessTests {
             try FileManager.default.createDirectory(
                 at: folder.appendingPathComponent("Album"), withIntermediateDirectories: false)
             try FinderTags.write(
-                [FinderTag(name: "Red", color: .red)], to: folder.appendingPathComponent("Album").path)
+                [FinderTag(name: "Red", color: .red)], to: DiskPath(folder.appendingPathComponent("Album").path))
             tab.perform(.refreshOrApplySearchSort)
             #expect(
                 await waitUntil {

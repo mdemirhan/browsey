@@ -11,10 +11,10 @@ public enum TreeFilter {
     /// (`isFilterContext`), and the ways to `alsoKept` as well. Headings stay over the rows kept under them; a "N more" never does. A row kept is drawn
     /// open while rows are kept under it, closed otherwise. Empty with no text, and when no row matches.
     public static func presentation(
-        _ shaped: TreePresentation, query: String, mode: NameMatchMode, onScreen: DiskPath, alsoKept: [DiskPath] = []
+        _ shaped: TreePresentation, query: String, mode: NameMatchMode, onScreen: DiskPath?, alsoKept: [DiskPath] = []
     ) -> TreePresentation {
         guard let matcher = NameMatcher(query, mode: mode) else { return TreePresentation() }
-        let ways = ([onScreen] + alsoKept).filter { !$0.string.isEmpty }
+        let ways = [onScreen].compactMap { $0 } + alsoKept
         // By the rows' places in the list, each row's id looked up once: a tree of thousands of folders is filtered
         // at every key.
         let ids = shaped.visibleItemIDs

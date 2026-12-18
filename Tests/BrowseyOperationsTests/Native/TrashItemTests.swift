@@ -1,24 +1,25 @@
+import BrowseyFoundation
 import Foundation
 import Testing
 
 @testable import BrowseyOperations
 
-private let home = "/Users/demo"
+private let home: DiskPath = "/Users/demo"
 private let startupDev: Int64 = 16_777_231
 
 private let refusal = OperationError("“a.txt” couldn’t be moved to the trash because it’s in use.")
 
 private final class Recorder: @unchecked Sendable {
     private let lock = NSLock()
-    private var paths: [String] = []
+    private var paths: [DiskPath] = []
 
-    func record(_ path: String) { lock.withLock { paths.append(path) } }
-    var all: [String] { lock.withLock { paths } }
+    func record(_ path: DiskPath) { lock.withLock { paths.append(path) } }
+    var all: [DiskPath] { lock.withLock { paths } }
 }
 
 private func makeTrashItem(
-    devices: [String: Int64], flags: [String: UInt32] = [:], diskHasTrash: (@Sendable (String) -> Bool)? = nil,
-    isReadOnly: (@Sendable (String) -> Bool)? = nil, trash: @escaping TrashItem.Trash
+    devices: [DiskPath: Int64], flags: [DiskPath: UInt32] = [:], diskHasTrash: (@Sendable (DiskPath) -> Bool)? = nil,
+    isReadOnly: (@Sendable (DiskPath) -> Bool)? = nil, trash: @escaping TrashItem.Trash
 ) -> TrashItem {
     TrashItem(
         trash: trash,
@@ -31,7 +32,7 @@ private func makeTrashItem(
         getFlags: { flags[$0] ?? 0 }, homePath: home, diskHasTrash: diskHasTrash, isReadOnly: isReadOnly)
 }
 
-private func failure(_ body: () throws -> String?) -> OperationError? {
+private func failure(_ body: () throws -> DiskPath?) -> OperationError? {
     do {
         _ = try body()
         return nil
@@ -94,8 +95,8 @@ struct TrashItemTests {
     }
 
     @Test func tellsADiskThatCanBeWrittenTo() {
-        #expect(!TrashItem.isOnReadOnlyDisk(NSTemporaryDirectory()))
-        #expect(!TrashItem.isOnReadOnlyDisk(NSTemporaryDirectory() + "/gone-\(UUID().uuidString)"))
+        #expect(!TrashItem.isOnReadOnlyDisk(DiskPath(NSTemporaryDirectory())))
+        #expect(!TrashItem.isOnReadOnlyDisk(DiskPath(NSTemporaryDirectory() + "/gone-\(UUID().uuidString)")))
     }
 
     @Test func marksADiskTheTrashSaysHasNoneAsOneThatMayHaveNoTrash() {
@@ -129,7 +130,7 @@ struct TrashItemTests {
         let reason = NativeError(message: "“a.txt” couldn’t be moved to the trash.")
         let trashItem = makeTrashItem(
             devices: [home: startupDev, "/Volumes/Share/a.txt": 50],
-            diskHasTrash: { !$0.hasPrefix("/Volumes/Share/") }, trash: { _ in throw reason })
+            diskHasTrash: { !$0.isInside("/Volumes/Share") }, trash: { _ in throw reason })
 
         let error = failure { try trashItem("/Volumes/Share/a.txt") }
 

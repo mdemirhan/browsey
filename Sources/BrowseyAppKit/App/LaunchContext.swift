@@ -7,7 +7,7 @@ public enum LaunchContext {
     /// `--folder <p>`, `--folder=<p>`, or the first positional argument that is not the app's own path; `~` is expanded
     /// and the path must be a directory.
     public static func resolveStartupFolderPath(
-        argv: [String], cwd: String, homePath: String = DiskPath.home.string, appPath: String? = nil,
+        argv: [String], cwd: String, homePath: DiskPath = .home, appPath: String? = nil,
         isDirectory: (String) -> Bool = LaunchContext.isDirectoryOnDisk
     ) -> String? {
         guard
@@ -30,13 +30,12 @@ public enum LaunchContext {
         _ path: DiskPath, isDirectory: (DiskPath) -> Bool? = LaunchContext.isDirectoryIfThere
     ) -> OpenRequest? {
         // Before the folder test: a sparse bundle is a folder.
-        if DiskImageNames.isDiskImagePath(path.string) { return OpenRequest(path: path, kind: .diskImage) }
+        if DiskImageNames.isDiskImagePath(path) { return OpenRequest(path: path, kind: .diskImage) }
         return isDirectory(path).map { OpenRequest(path: path, kind: $0 ? .folder : .reveal) }
     }
 
     public static func isDirectoryIfThere(_ path: DiskPath) -> Bool? {
         var isDirectory: ObjCBool = false
-        // path-border
         return FileManager.default.fileExists(atPath: path.string, isDirectory: &isDirectory)
             ? isDirectory.boolValue : nil
     }
@@ -78,7 +77,7 @@ public enum LaunchContext {
         return nil
     }
 
-    private static func positionalFolderArgument(_ argv: [String], cwd: String, homePath: String, appPath: String?)
+    private static func positionalFolderArgument(_ argv: [String], cwd: String, homePath: DiskPath, appPath: String?)
         -> String?
     {
         for value in argv {
@@ -89,11 +88,12 @@ public enum LaunchContext {
         return nil
     }
 
-    private static func resolveLaunchPath(_ rawPath: String, cwd: String, homePath: String) -> String {
-        if rawPath == "~" { return homePath }
+    /// The typed path, whole; what follows "~/" is taken from home, as typed.
+    private static func resolveLaunchPath(_ rawPath: String, cwd: String, homePath: DiskPath) -> String {
+        if rawPath == "~" { return homePath.string }
         if rawPath.utf8.starts(with: "~/".utf8) {
             let rest = String(decoding: rawPath.utf8.dropFirst(2), as: UTF8.self)
-            return NodePath.resolve(NodePath.join(homePath, rest))
+            return NodePath.resolve(NodePath.join(homePath.string, rest))
         }
         return rawPath.utf8.first == UInt8(ascii: "/") ? rawPath : NodePath.resolve(NodePath.join(cwd, rawPath))
     }

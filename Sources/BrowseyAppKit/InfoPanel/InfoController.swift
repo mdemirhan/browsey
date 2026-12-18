@@ -108,14 +108,12 @@ final class InfoController {
     /// Reads an item's details, with a picture's sidecars as the pane's listing pairs them where it can say
     /// (`ContentPaneController.listedSidecars`), and an app's signing (tests put their own).
     var detailsReader: @Sendable (DiskPath, [DirectoryEntry]?, ReadCancel) -> InfoDetails? = {
-        InfoDetailsReader.read($0.string, sidecars: $1, cancel: $2)  // path-border
+        InfoDetailsReader.read($0, sidecars: $1, cancel: $2)
     }
-    // path-border
-    var signingReader: @Sendable (DiskPath) -> InfoDetails.Signing? = { InfoDetailsReader.signing($0.string) }
+    var signingReader: @Sendable (DiskPath) -> InfoDetails.Signing? = { InfoDetailsReader.signing($0) }
     /// Reads the tags of the items (tests put their own).
-    // path-border
     var tagsReader: @Sendable ([DiskPath]) -> FinderTagsOnItems = {
-        FinderTags.onItems($0.map(\.string), sparingAsked: true)
+        FinderTags.onItems($0, sparingAsked: true)
     }
     /// The items the Tags row describes, for its popover.
     private var tagPaths: [DiskPath] = []
@@ -509,8 +507,7 @@ final class InfoController {
     // MARK: Volume
 
     /// A seam of the tests.
-    // path-border
-    static var volumeSizes: @Sendable (DiskPath) -> VolumeInfo.Sizes = { VolumeInfo.sizes(atPath: $0.string) }
+    static var volumeSizes: @Sendable (DiskPath) -> VolumeInfo.Sizes = { VolumeInfo.sizes(atPath: $0) }
 
     private func requestVolume(_ path: DiskPath) {
         guard volumeRequested != path else { return }
@@ -547,9 +544,7 @@ final class InfoController {
         lookupRead.askAsync(
             path, after: 0,
             read: { _ in
-                // path-border
-                await SystemActions.openWithApplications(
-                    paths: [path.string], pinnedAppPaths: pinned.map(\.appPath.string))
+                await SystemActions.openWithApplications(paths: [path], pinnedAppPaths: pinned.map(\.appPath))
             },
             answered: { [weak self] answer in
                 guard let self else { return }
@@ -817,7 +812,9 @@ final class InfoController {
         if content.section(.image)?.allMetadata == true { metadataPath = item.path }
         let app =
             isFile
-            ? lookup.answer(for: item.path)?.defaultApp.map { InfoOpenApp(path: DiskPath($0.path), name: $0.name) }
+            ? lookup.answer(for: item.path)?.defaultApp.map {
+                InfoOpenApp(path: $0.path, name: $0.name)
+            }
             : nil
         return InfoPanelDisplay(
             body: .item(

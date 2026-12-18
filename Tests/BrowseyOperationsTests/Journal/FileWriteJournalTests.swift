@@ -138,7 +138,7 @@ struct FileWriteJournalTests {
     @Test func saysTheStartupDiskIsFullWhenItCantBeWrittenForLackOfSpace() async throws {
         try await withTemporaryDirectory { directory in
             let journal = FileWriteJournal.open(directory.path + "/replace-journal.json") { path, _ in
-                throw NativeError.errno(ENOSPC, syscall: "open", path: path + ".tmp")
+                throw NativeError.errno(ENOSPC, syscall: "open", path: DiskPath(path + ".tmp"))
             }
             let source = directory.path + "/source"
             let destination = directory.path + "/destination"
@@ -168,7 +168,7 @@ struct FileWriteJournalTests {
             let failing = OSAllocatedUnfairLock(initialState: false)
             let journal = FileWriteJournal.open(filePath) { path, contents in
                 if failing.withLock({ $0 }) {
-                    throw NativeError.errno(EIO, syscall: "write", path: path + ".tmp")
+                    throw NativeError.errno(EIO, syscall: "write", path: DiskPath(path + ".tmp"))
                 }
                 try FileWriteJournal.writeWhole(path, contents, flush: false)
             }
@@ -212,7 +212,7 @@ struct FileWriteJournalTests {
         try withTemporaryDirectory { directory in
             let filePath = directory.path + "/replace-journal.json"
             let journal = FileWriteJournal.open(filePath) { path, _ in
-                throw NativeError.errno(EIO, syscall: "open", path: path + ".tmp")
+                throw NativeError.errno(EIO, syscall: "open", path: DiskPath(path + ".tmp"))
             }
             #expect(
                 throws: OperationError.self,

@@ -19,11 +19,11 @@ private final class HeldProvider: ThumbnailProviding, @unchecked Sendable {
 
     var paths: [DiskPath] { lock.withLock { asked.map(DiskPath.init) } }
 
-    func response(path: String, size: Int, knownVersion: String?) async -> ThumbnailResponse {
+    func response(path: DiskPath, size: Int, knownVersion: String?) async -> ThumbnailResponse {
         await withCheckedContinuation { continuation in
             lock.withLock {
-                asked.append(path)
-                waiting.append((DiskPath(path), continuation))
+                asked.append(path.string)
+                waiting.append((path, continuation))
             }
         }
     }
@@ -67,11 +67,11 @@ private final class HeldIcons: IconSource, @unchecked Sendable {
 
     func letFirstAnswer() { gate.signal() }
 
-    func icon(atPath path: String) -> NSImage? {
+    func icon(atPath path: DiskPath) -> NSImage? {
         let image = NSImage(size: NSSize(width: 2, height: 2))
         let first = lock.withLock {
-            asked.append(path)
-            images[DiskPath(path)] = image
+            asked.append(path.string)
+            images[path] = image
             return asked.count == 1
         }
         if first { gate.wait() }
@@ -88,13 +88,13 @@ private final class HeldIcons: IconSource, @unchecked Sendable {
         let listing = Listing()
         let first = Receiver()
         let second = Receiver()
-        store.load(path: composed, kind: .file, listing: listing) { first.answers.append($0) }
-        store.load(path: decomposed, kind: .file, listing: listing) { second.answers.append($0) }
+        store.load(path: DiskPath(composed), kind: .file, listing: listing) { first.answers.append($0) }
+        store.load(path: DiskPath(decomposed), kind: .file, listing: listing) { second.answers.append($0) }
         // Two loads, one for each: the second didn't join the first.
         await pollUntil { provider.paths.count == 2 }
         // Asked for in no fixed order: the two loads run side by side.
         #expect(Set(provider.paths) == [DiskPath(composed), DiskPath(decomposed)])
-        #expect(!store.isKept(path: composed) && !store.isKept(path: decomposed))
+        #expect(!store.isKept(path: DiskPath(composed)) && !store.isKept(path: DiskPath(decomposed)))
 
         // One answers: its file has its picture, and the other is still waiting for its own.
         let one = picture()
@@ -102,23 +102,23 @@ private final class HeldIcons: IconSource, @unchecked Sendable {
         await pollUntil { first.last != nil }
         #expect(first.last?.image === one.image)
         #expect(second.last == nil)
-        #expect(store.isKept(path: composed) && !store.isKept(path: decomposed))
-        #expect(store.loadedPicture(forPath: composed)?.image === one.image)
-        #expect(store.loadedPicture(forPath: decomposed) == nil)
+        #expect(store.isKept(path: DiskPath(composed)) && !store.isKept(path: DiskPath(decomposed)))
+        #expect(store.loadedPicture(forPath: DiskPath(composed))?.image === one.image)
+        #expect(store.loadedPicture(forPath: DiskPath(decomposed)) == nil)
 
         let other = picture()
         provider.answer(decomposed, other)
         await pollUntil { second.last != nil }
         #expect(second.last?.image === other.image)
-        #expect(store.loadedPicture(forPath: composed)?.image === one.image)
-        #expect(store.loadedPicture(forPath: decomposed)?.image === other.image)
+        #expect(store.loadedPicture(forPath: DiskPath(composed))?.image === one.image)
+        #expect(store.loadedPicture(forPath: DiskPath(decomposed))?.image === other.image)
         #expect(store.count == 2)
 
         // One file changed: its preview is checked against the file again, and the other's is not.
         await pollUntil { queue.activeCount == 0 && queue.queuedCount == 0 }
         store.markChanged(["/x/caf\u{E9}.jpeg"])
-        store.load(path: decomposed, kind: .file, listing: listing) { _ in }
-        store.load(path: composed, kind: .file, listing: listing) { _ in }
+        store.load(path: DiskPath(decomposed), kind: .file, listing: listing) { _ in }
+        store.load(path: DiskPath(composed), kind: .file, listing: listing) { _ in }
         await pollUntil { provider.paths.count == 3 }
         #expect(provider.paths.last == DiskPath(composed))
         provider.answer(composed, one)

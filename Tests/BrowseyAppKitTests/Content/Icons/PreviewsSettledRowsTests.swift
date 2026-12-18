@@ -47,7 +47,7 @@ private final class FactsGate: @unchecked Sendable {
             while !all && !open.contains(name) { condition.wait() }
         }
         if let answer = condition.withLock({ answers[name] }) { return answer }
-        return PreviewFacts.find(path)
+        return PreviewFacts.find(DiskPath(path))
     }
 }
 
@@ -86,7 +86,7 @@ extension ExplorerWindowlessTests {
                     try writePicture(url, width: width, height: height)
                 }
             }
-            PreviewsViewController.readFactsForTests = { gate.read($0) }
+            PreviewsViewController.readFactsForTests = { gate.read($0.string) }
             let tab = try await harness.open(folder.path)
             tab.perform(layout == .rows ? .viewAsPreviewRows : .viewAsPreviewGrid)
             let probe = GridProbe(tab: tab)
@@ -239,7 +239,7 @@ extension ExplorerWindowlessTests {
             PreviewThumbnails.factsDisk.flush()
             PreviewFactsCache.shared.removeAll()
             let held = FactsGate()
-            PreviewsViewController.readFactsForTests = { held.read($0) }
+            PreviewsViewController.readFactsForTests = { held.read($0.string) }
             defer { held.releaseAll() }
             // A new pane on the folder, reading through `held`, which lets nothing go.
             tab.perform(.viewAsIcons)

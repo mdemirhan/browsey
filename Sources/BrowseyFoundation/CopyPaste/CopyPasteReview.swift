@@ -363,13 +363,13 @@ public enum CopyPasteReview {
         let words = RowWords(
             report: report, policy: policy, overrides: overrides, action: action, now: now, dates: dates)
         // What is inside a picked item goes as it does.
-        func visit(_ nodes: [ReviewNode], _ depth: Int, _ basePath: String, _ inherited: ReviewMode) {
+        func visit(_ nodes: [ReviewNode], _ depth: Int, _ basePath: DiskPath, _ inherited: ReviewMode) {
             for node in nodes {
                 let mode = depth == 0 ? node.mode ?? report.mode : inherited
                 let choice = effectiveChoice(node, policy, overrides)
                 if choice == nil, !(showNewItems && depth == 0) { continue }
                 // Nested paths are shown below the folder the top-level item was copied from.
-                let base = depth == 0 ? dirname(node.sourcePath.string) : basePath
+                let base = depth == 0 ? node.sourcePath.parent : basePath
                 let leftByReplaceOlder = node.conflictClass.flatMap {
                     CopyPasteChoices.replaceOlderSkip(
                         conflictClass: $0, policy: policy, override: overrides[node.id], dates: modifiedDates(node),
@@ -381,7 +381,7 @@ public enum CopyPasteReview {
                 if choice == .merge { visit(node.children, depth + 1, base, mode) }
             }
         }
-        visit(report.nodes, 0, "", report.mode)
+        visit(report.nodes, 0, "/", report.mode)
         return rows
     }
 

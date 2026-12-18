@@ -18,8 +18,8 @@ struct MeasuredWalk {
     var batches: [FinishedFolders]
 
     /// Every folder reported, by path.
-    var dirs: [String: FolderTotals] {
-        var all: [String: FolderTotals] = [:]
+    var dirs: [DiskPath: FolderTotals] {
+        var all: [DiskPath: FolderTotals] = [:]
         for batch in batches {
             for folder in batch.dirs {
                 all[folder.path] = folder.totals
@@ -44,7 +44,7 @@ func measure(
     known: [KnownFolderSize] = []
 ) async throws -> MeasuredWalk {
     var batches: [FinishedFolders] = []
-    let result = try await native.getFolderSize(path, background: background, known: known) {
+    let result = try await native.getFolderSize(DiskPath(path), background: background, known: known) {
         batches.append($0)
     }.value
     return MeasuredWalk(result: result, batches: batches)
@@ -94,7 +94,7 @@ private func makeTree(_ root: String) throws {
 }
 
 private func totals(_ walk: MeasuredWalk, _ path: String) -> FolderTotals? {
-    walk.dirs[path]
+    walk.dirs[DiskPath(path)]
 }
 
 extension RealWalks {
@@ -118,7 +118,7 @@ extension RealWalks {
                 #expect(dirs["\(root)/sub"] != nil)
                 #expect(dirs["\(root)/sub/deep"] != nil)
                 #expect(dirs["\(root)/empty"] != nil)
-                #expect(dirs[root] == nil)  // root itself excluded
+                #expect(dirs[DiskPath(root)] == nil)  // root itself excluded
 
                 // sub/deep has d.txt = [100, diskBytes, 1]
                 let deep = try #require(dirs["\(root)/sub/deep"])
@@ -156,7 +156,7 @@ extension RealWalks {
                 try makeTree(directory.path)
                 // Start a calculation and immediately cancel
                 let native = NativeFolderSize()
-                let walk = native.getFolderSize(directory.path, background: false) { _ in }
+                let walk = native.getFolderSize(DiskPath(directory.path), background: false) { _ in }
                 native.cancelFolderSize()
 
                 let error = await #expect(throws: FolderSizeError.self) { try await walk.value }
@@ -175,10 +175,10 @@ extension RealWalks {
                     for file in 0..<40 { try write(directory.path + "/f\(folder)/inner/\(file).txt", 10) }
                 }
                 let native = NativeFolderSize()
-                let whole = try await native.getFolderSize(directory.path, background: false) { _ in }.value
+                let whole = try await native.getFolderSize(DiskPath(directory.path), background: false) { _ in }.value
                 var cancelled = 0
                 for round in 0..<200 {
-                    let walk = native.getFolderSize(directory.path, background: false) { _ in }
+                    let walk = native.getFolderSize(DiskPath(directory.path), background: false) { _ in }
                     // Cancelled at once, or after a few turns of the walk.
                     for _ in 0..<(round % 9) { await Task.yield() }
                     walk.cancel()
@@ -191,7 +191,7 @@ extension RealWalks {
                     }
                 }
                 #expect(cancelled > 0)
-                let after = try await native.getFolderSize(directory.path, background: false) { _ in }.value
+                let after = try await native.getFolderSize(DiskPath(directory.path), background: false) { _ in }.value
                 #expect(after.fileCount == whole.fileCount)
             }
         }
@@ -214,7 +214,7 @@ extension RealWalks {
 
                 #expect(walk.result.fileCount == 6)  // the 5 above + to-sub
                 #expect(walk.result.folderCount == 3)
-                #expect(!walk.dirs.keys.contains { $0.hasPrefix("\(root)/to-sub") })
+                #expect(!walk.dirs.keys.contains { $0.isAtOrInside(DiskPath("\(root)/to-sub")) })
             }
         }
 
@@ -244,7 +244,7 @@ extension RealWalks {
 
                 #expect(walk.result.folderCount == 4)  // sub, sub/deep, empty, sub/locked
                 #expect(walk.result.fileCount == 5)
-                #expect(walk.dirs[locked] == nil)
+                #expect(walk.dirs[DiskPath(locked)] == nil)
                 let sub = try #require(walk.dirs["\(root)/sub"])
                 #expect(sub.sizeBytes == 105 && sub.fileCount == 2 && sub.folderCount == 2)
                 // The size knows it left the folder out, and so does every folder holding it; one beside it doesn't.
@@ -382,7 +382,7 @@ extension RealWalks {
         func leavesOutAFolderAnotherVolumeIsMountedOnThoughItHasTheSameDevice() async throws {
             let walk = try await measure(NativeFolderSize(), "/System/Volumes")
 
-            #expect(!walk.dirs.keys.contains { $0.hasPrefix("/System/Volumes/Data") })
+            #expect(!walk.dirs.keys.contains { $0.isAtOrInside("/System/Volumes/Data") })
         }
 
         @Test func measuresInTheBackgroundAsItDoesInFront() async throws {
@@ -437,7 +437,7 @@ extension RealWalks {
                 #expect(deepest.utf8.count > 1024)
                 #expect(walk.result.folderCount == levels - 1)
                 #expect(walk.result.total == 33)
-                #expect(walk.dirs[deepest]?.sizeBytes == 33)
+                #expect(walk.dirs[DiskPath(deepest)]?.sizeBytes == 33)
             }
         }
 
@@ -479,9 +479,9 @@ extension RealWalks {
 
                 let walk = try await measure(NativeFolderSize(), folder)
 
-                let reported = walk.dirs.keys.map { Array($0.utf8) }
-                #expect(reported.contains(Array(outerPath.utf8)))
-                #expect(reported.contains(Array((outerPath + "/" + inner.name).utf8)))
+                let reported = Set(walk.dirs.keys)
+                #expect(reported.contains(DiskPath(outerPath)))
+                #expect(reported.contains(DiskPath(outerPath).appending(inner.name)))
             }
         }
 
@@ -578,10 +578,11 @@ private func expectReportedOnce(_ batches: [FinishedFolders], _ expected: [Strin
     var seen = Set<String>()
     for batch in batches {
         for folder in batch.dirs {
-            #expect(!seen.contains(folder.path), "\(folder.path) reported twice")
-            seen.insert(folder.path)
+            #expect(!seen.contains(folder.path.string), "\(folder.path) reported twice")
+            seen.insert(folder.path.string)
             let totals = folder.totals
-            #expect([totals.sizeBytes, Int64(totals.fileCount), Int64(totals.folderCount)] == expected[folder.path])
+            #expect(
+                [totals.sizeBytes, Int64(totals.fileCount), Int64(totals.folderCount)] == expected[folder.path.string])
         }
     }
     return seen
@@ -611,15 +612,15 @@ extension RealWalks {
                     #expect(batch.dev == result.dev)
                 }
                 // A folder is finished only once everything inside it is: never in a batch before one of its sub-folders.
-                var batchOf: [String: Int] = [:]
+                var batchOf: [DiskPath: Int] = [:]
                 for (index, batch) in walk.allBatches.enumerated() {
                     for folder in batch.dirs {
                         batchOf[folder.path] = index
                     }
                 }
                 for (path, index) in batchOf {
-                    let parent = (path as NSString).deletingLastPathComponent
-                    if parent != root {
+                    let parent = path.parent
+                    if parent != DiskPath(root) {
                         let parentBatch = try #require(batchOf[parent])
                         #expect(parentBatch >= index)
                     }
@@ -633,9 +634,9 @@ extension RealWalks {
             try await withTree { root, _ in
                 let native = NativeFolderSize()
                 var delivered = 0
-                _ = try await native.getFolderSize(root, background: false) { _ in delivered += 1 }.value
+                _ = try await native.getFolderSize(DiskPath(root), background: false) { _ in delivered += 1 }.value
 
-                let cancelled = native.getFolderSize(root, background: false) { _ in delivered += 1 }
+                let cancelled = native.getFolderSize(DiskPath(root), background: false) { _ in delivered += 1 }
                 native.cancelFolderSize()
                 let error = await #expect(throws: FolderSizeError.self) { try await cancelled.value }
                 #expect(error?.errnum == ECANCELED)
@@ -649,7 +650,7 @@ extension RealWalks {
             try await withTree { root, expected in
                 let native = NativeFolderSize()
                 var batches: [FinishedFolders] = []
-                let walk = native.getFolderSize(root, background: false) { batch in
+                let walk = native.getFolderSize(DiskPath(root), background: false) { batch in
                     batches.append(batch)
                     native.cancelFolderSize()
                 }
@@ -682,7 +683,7 @@ extension RealWalks {
             try await withTree { root, expected in
                 let native = NativeFolderSize()
                 var batches: [FinishedFolders] = []
-                let walk = native.getFolderSize(root, background: false) { batches.append($0) }
+                let walk = native.getFolderSize(DiskPath(root), background: false) { batches.append($0) }
                 native.cancelFolderSize()
                 let error = await #expect(throws: FolderSizeError.self) { try await walk.value }
                 #expect(error?.errnum == ECANCELED)

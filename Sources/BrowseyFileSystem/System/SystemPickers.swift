@@ -10,13 +10,13 @@ public typealias PanelPresenter = @MainActor (NSOpenPanel, NSWindow?) async -> [
 public enum SystemPickers {
     public struct ApplicationChoice: Equatable, Sendable {
         public var canceled: Bool
-        public var appPath: String?
+        public var appPath: DiskPath?
         public var appName: String?
     }
 
     public struct DirectoryChoice: Equatable, Sendable {
         public var canceled: Bool
-        public var path: String?
+        public var path: DiskPath?
     }
 
     /// Runs the panel as a sheet on the window, or on its own without one.
@@ -44,7 +44,7 @@ public enum SystemPickers {
         return panel
     }
 
-    static func directoryPanel(defaultPath: String?) -> NSOpenPanel {
+    static func directoryPanel(defaultPath: DiskPath?) -> NSOpenPanel {
         let panel = NSOpenPanel()
         panel.title = "Choose Folder"
         panel.prompt = "Choose Folder"
@@ -52,7 +52,7 @@ public enum SystemPickers {
         panel.canChooseDirectories = true
         panel.canCreateDirectories = true
         panel.allowsMultipleSelection = false
-        if let defaultPath, !defaultPath.isEmpty { panel.directoryURL = DiskPath(defaultPath).url(isDirectory: true) }
+        if let defaultPath, !defaultPath.string.isEmpty { panel.directoryURL = defaultPath.url(isDirectory: true) }
         return panel
     }
 
@@ -71,13 +71,13 @@ public enum SystemPickers {
     /// own way and the path is kept beside paths from listings (a destination, a favorite, an app in Settings). A
     /// folder is a place to go to, so a link is followed; an app is the item chosen, link or not. The disk is asked
     /// off the main thread.
-    static func chosenPath(_ url: URL?, isPlace: Bool) async -> String? {
+    static func chosenPath(_ url: URL?, isPlace: Bool) async -> DiskPath? {
         guard let url, let spelled = DiskPath(urlSpelling: url) else { return nil }
-        return await BlockingWork.run { (isPlace ? spelled.asOnDisk() : spelled.itemAsOnDisk()).string }
+        return await BlockingWork.run { isPlace ? spelled.asOnDisk() : spelled.itemAsOnDisk() }
     }
 
     public static func pickDirectory(
-        defaultPath: String?, window: NSWindow?, present: PanelPresenter = SystemPickers.present
+        defaultPath: DiskPath?, window: NSWindow?, present: PanelPresenter = SystemPickers.present
     ) async -> DirectoryChoice {
         let urls = await present(directoryPanel(defaultPath: defaultPath), window)
         guard let urls else { return DirectoryChoice(canceled: true, path: nil) }
@@ -92,9 +92,9 @@ public enum VolumeInfo {
     }
 
     /// The capacity of the volume holding `path` and its free space, as `statfs` says (`bavail * bsize`).
-    public static func sizes(atPath path: String) -> Sizes {
+    public static func sizes(atPath path: DiskPath) -> Sizes {
         // Foundation answers from `statfs` too: NSFileSystemFreeSize is f_bavail * f_bsize.
-        guard let attributes = try? FileManager.default.attributesOfFileSystem(forPath: path),
+        guard let attributes = try? FileManager.default.attributesOfFileSystem(forPath: path.string),
             let free = (attributes[.systemFreeSize] as? NSNumber)?.int64Value,
             let total = (attributes[.systemSize] as? NSNumber)?.int64Value
         else { return Sizes(availableBytes: nil, totalBytes: nil) }

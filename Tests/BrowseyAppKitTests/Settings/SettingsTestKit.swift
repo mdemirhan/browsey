@@ -59,8 +59,8 @@ enum SettingsTestKit {
             return recorder.pickedApplication
         }
         services.pickFolder = { start, _ in
-            recorder.folderPickerStarts.append(start)
-            return recorder.pickedFolder
+            recorder.folderPickerStarts.append(start?.string)
+            return recorder.pickedFolder.map(DiskPath.init)
         }
         services.missingApps = { _ in recorder.missing }
         // No tag is known before Spotlight answers, as at the app's first start.

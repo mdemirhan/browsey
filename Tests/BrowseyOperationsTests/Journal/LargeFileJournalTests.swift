@@ -13,7 +13,7 @@ struct LargeFileJournalTests {
         let journal = MemoryJournal()
         let seen = Recorded<(destination: String, entries: [WriteJournalEntry])>()
         fileSystem.copyFileImpl = { _, destination, _, _ in
-            seen.append((destination, journal.entries))
+            seen.append((destination.string, journal.entries))
             fileSystem.addFile(destination, .file(size: journaledFileBytes))
         }
         let report = try buildCopyPasteAnalysisReport(

@@ -18,8 +18,8 @@ import UniformTypeIdentifiers
         private var asked: [String] = []
         var paths: [String] { lock.withLock { asked } }
 
-        func renderThumbnail(path: String, size: Int) async -> ThumbnailPicture? {
-            lock.withLock { asked.append(path) }
+        func renderThumbnail(path: DiskPath, size: Int) async -> ThumbnailPicture? {
+            lock.withLock { asked.append(path.string) }
             return nil
         }
     }
@@ -151,10 +151,10 @@ import UniformTypeIdentifiers
             previewHeight: 375)
         let quickLook = Asked()
         let renderer = PicturePreviewRenderer(quickLook: quickLook)
-        let small = try #require(await renderer.renderThumbnail(path: path.path, size: 400))
+        let small = try #require(await renderer.renderThumbnail(path: DiskPath(path.path), size: 400))
         #expect(small.image.size == CGSize(width: 500, height: 375))
         #expect(small.isOpaque && small.averageColor != nil)
-        let large = try #require(await renderer.renderThumbnail(path: path.path, size: 1000))
+        let large = try #require(await renderer.renderThumbnail(path: DiskPath(path.path), size: 1000))
         #expect(large.image.size == CGSize(width: 1000, height: 750))
         #expect(quickLook.paths.isEmpty)
     }
@@ -229,17 +229,17 @@ import UniformTypeIdentifiers
         let quickLook = Asked()
         let counted = Counted()
         let renderer = PicturePreviewRenderer(quickLook: quickLook, reader: counted.reader)
-        let jpeg = try #require(await renderer.renderThumbnail(path: photo.path, size: 256))
+        let jpeg = try #require(await renderer.renderThumbnail(path: DiskPath(photo.path), size: 256))
         #expect(jpeg.image.size == CGSize(width: 256, height: 171))
-        let heicPicture = try #require(await renderer.renderThumbnail(path: heic.path, size: 256))
+        let heicPicture = try #require(await renderer.renderThumbnail(path: DiskPath(heic.path), size: 256))
         #expect(max(heicPicture.image.size.width, heicPicture.image.size.height) >= 230)
-        #expect(await renderer.renderThumbnail(path: raw.path, size: 256) != nil)
+        #expect(await renderer.renderThumbnail(path: DiskPath(raw.path), size: 256) != nil)
         #expect(counted.decoded == ["photo.jpg"])
         #expect(counted.embedded == ["photo.jpg", "photo.heic", "DSC_0004.dng"])
         // Each file opened once, the JPEG read for what it holds of itself and decoded from the one opening.
         #expect(counted.opened == ["photo.jpg", "photo.heic", "DSC_0004.dng"])
         for path in [pdf, notes, broken] {
-            #expect(await renderer.renderThumbnail(path: path.path, size: 256) == nil)
+            #expect(await renderer.renderThumbnail(path: DiskPath(path.path), size: 256) == nil)
         }
         #expect(quickLook.paths == [pdf.path, notes.path, broken.path])
         // A file ImageIO can't open is opened once, and neither read nor decoded: Quick Look is asked.
@@ -267,7 +267,7 @@ import UniformTypeIdentifiers
         let counted = Counted()
         let renderer = PicturePreviewRenderer(
             quickLook: quickLook, diskCache: cache, reader: counted.reader, inCloudOnly: { _ in true })
-        #expect(await renderer.renderThumbnail(path: photo.path, size: 256) == nil)
+        #expect(await renderer.renderThumbnail(path: DiskPath(photo.path), size: 256) == nil)
         cache.waitForWork()
         #expect(quickLook.paths == [photo.path])
         #expect(counted.total == 0)
@@ -284,11 +284,11 @@ import UniformTypeIdentifiers
         let cache = PreviewDiskCache(directory: DiskPath(root.appending("cache").path), limit: 1 << 30)
         let counted = Counted()
         let renderer = PicturePreviewRenderer(quickLook: Asked(), diskCache: cache, reader: counted.reader)
-        let made = try #require(await renderer.renderThumbnail(path: photo.path, size: 700))
+        let made = try #require(await renderer.renderThumbnail(path: DiskPath(photo.path), size: 700))
         #expect(made.image.size == CGSize(width: 768, height: 512))
         cache.waitForWork()
         #expect(counted.total == 2)
-        let kept = try #require(await renderer.renderThumbnail(path: photo.path, size: 700))
+        let kept = try #require(await renderer.renderThumbnail(path: DiskPath(photo.path), size: 700))
         #expect(counted.total == 2)
         #expect(kept.image.size == made.image.size)
         #expect(kept.isOpaque && kept.averageColor == made.averageColor)
@@ -308,23 +308,23 @@ import UniformTypeIdentifiers
         let turns = SidecarTurns()
         let renderer = PicturePreviewRenderer(
             quickLook: Asked(), diskCache: cache, reader: counted.reader, turn: { turns.turn(ofPath: $0) })
-        let upright = try #require(await renderer.renderThumbnail(path: raw.path, size: 700))
+        let upright = try #require(await renderer.renderThumbnail(path: DiskPath(raw.path), size: 700))
         #expect(upright.image.size == CGSize(width: 768, height: 512))
         cache.waitForWork()
         let madeUpright = counted.total
 
-        turns.set(6, forPath: raw.path)
-        let turned = try #require(await renderer.renderThumbnail(path: raw.path, size: 700))
+        turns.set(6, forPath: DiskPath(raw.path))
+        let turned = try #require(await renderer.renderThumbnail(path: DiskPath(raw.path), size: 700))
         #expect(turned.image.size == CGSize(width: 512, height: 768))
         #expect(counted.total > madeUpright, "a new turn is made again")
         cache.waitForWork()
         let madeTurned = counted.total
-        let keptTurned = try #require(await renderer.renderThumbnail(path: raw.path, size: 700))
+        let keptTurned = try #require(await renderer.renderThumbnail(path: DiskPath(raw.path), size: 700))
         #expect(keptTurned.image.size == CGSize(width: 512, height: 768))
         #expect(counted.total == madeTurned, "the same turn is read back from disk")
 
-        turns.set(nil, forPath: raw.path)
-        let back = try #require(await renderer.renderThumbnail(path: raw.path, size: 700))
+        turns.set(nil, forPath: DiskPath(raw.path))
+        let back = try #require(await renderer.renderThumbnail(path: DiskPath(raw.path), size: 700))
         #expect(back.image.size == CGSize(width: 768, height: 512))
         #expect(counted.total > madeTurned)
     }
@@ -381,7 +381,7 @@ import UniformTypeIdentifiers
         try writeColor(p3File, type: .png, space: p3, p3Color)
         for (file, space, color) in [(adobeFile, adobe, adobeColor), (p3File, p3, p3Color)] {
             let renderer = PicturePreviewRenderer(quickLook: Asked(), colorSpace: { srgb })
-            let picture = try #require(await renderer.renderThumbnail(path: file.path, size: 256))
+            let picture = try #require(await renderer.renderThumbnail(path: DiskPath(file.path), size: 256))
             let image = try #require(picture.image.cgImage(forProposedRect: nil, context: nil, hints: nil))
             #expect(image.colorSpace.map { CFEqual($0, srgb) } == true)
             #expect(image.bitmapInfo.contains(.byteOrder32Little) && image.alphaInfo == .noneSkipFirst)
@@ -391,7 +391,7 @@ import UniformTypeIdentifiers
             #expect(near([Int(average.red), Int(average.green), Int(average.blue)], expected))
         }
         let onP3 = PicturePreviewRenderer(quickLook: Asked(), colorSpace: { p3 })
-        let picture = try #require(await onP3.renderThumbnail(path: p3File.path, size: 256))
+        let picture = try #require(await onP3.renderThumbnail(path: DiskPath(p3File.path), size: 256))
         let image = try #require(picture.image.cgImage(forProposedRect: nil, context: nil, hints: nil))
         #expect(image.colorSpace.map { CFEqual($0, p3) } == true)
         #expect(near(try middle(image), p3Color.map { Int(($0 * 255).rounded()) }, within: 1))
@@ -413,7 +413,8 @@ import UniformTypeIdentifiers
             quickLook: Asked(), diskCache: cache, reader: counted.reader, colorSpace: { adobe })
         func space(_ screen: CGColorSpace?) async throws -> CGColorSpace? {
             let picture = try #require(
-                await renderer.renderThumbnail(path: file.path, size: 256, shownIn: screen.map(ScreenColorSpace.init)))
+                await renderer.renderThumbnail(
+                    path: DiskPath(file.path), size: 256, shownIn: screen.map(ScreenColorSpace.init)))
             cache.waitForWork()
             return picture.image.cgImage(forProposedRect: nil, context: nil, hints: nil)?.colorSpace
         }
@@ -446,7 +447,7 @@ import UniformTypeIdentifiers
         let onP3 = PicturePreviewRenderer(
             quickLook: Asked(), diskCache: cache, reader: counted.reader, colorSpace: { p3 })
         for file in [green, plain, wide] {
-            let made = try #require(await onSRGB.renderThumbnail(path: file.path, size: 256))
+            let made = try #require(await onSRGB.renderThumbnail(path: DiskPath(file.path), size: 256))
             let image = try #require(made.image.cgImage(forProposedRect: nil, context: nil, hints: nil))
             #expect(image.colorSpace.map { CFEqual($0, srgb) } == true, "shown in the screen's space")
         }
@@ -454,19 +455,19 @@ import UniformTypeIdentifiers
         let madeCount = counted.decoded.count
 
         // Kept in Display P3, the pure P3 green made for sRGB comes back as itself on P3, within the JPEG's levels.
-        let greenSource = try #require(PreviewDiskCache.source(ofPath: green.path))
+        let greenSource = try #require(PreviewDiskCache.source(ofPath: DiskPath(green.path)))
         let keptGreen = try #require(cache.read(greenSource, bucket: 256))
         #expect(keptGreen.image.colorSpace?.name == CGColorSpace.displayP3)
-        let plainSource = try #require(PreviewDiskCache.source(ofPath: plain.path))
+        let plainSource = try #require(PreviewDiskCache.source(ofPath: DiskPath(plain.path)))
         #expect(try #require(cache.read(plainSource, bucket: 256)).image.colorSpace?.name == CGColorSpace.sRGB)
 
-        let shownGreen = try #require(await onP3.renderThumbnail(path: green.path, size: 256))
+        let shownGreen = try #require(await onP3.renderThumbnail(path: DiskPath(green.path), size: 256))
         let greenImage = try #require(shownGreen.image.cgImage(forProposedRect: nil, context: nil, hints: nil))
         #expect(greenImage.colorSpace.map { CFEqual($0, p3) } == true)
         let greenShown = try middle(greenImage)
         #expect(greenShown[1] >= 250 && greenShown[0] <= 6 && greenShown[2] <= 6, "\(greenShown)")
         // An Adobe RGB colour comes back as ColorSync gives it in P3, not as it was clipped for sRGB.
-        let shownWide = try #require(await onP3.renderThumbnail(path: wide.path, size: 256))
+        let shownWide = try #require(await onP3.renderThumbnail(path: DiskPath(wide.path), size: 256))
         let wideImage = try #require(shownWide.image.cgImage(forProposedRect: nil, context: nil, hints: nil))
         let expected = try matched([0.25, 0.6, 0.35], from: adobe, to: p3)
         let wideShown = try middle(wideImage)
@@ -484,9 +485,9 @@ import UniformTypeIdentifiers
         let cache = PreviewDiskCache(directory: DiskPath(root.appending("cache").path), limit: 1 << 30)
         let counted = Counted()
         let renderer = PicturePreviewRenderer(quickLook: Asked(), diskCache: cache, reader: counted.reader)
-        _ = try #require(await renderer.renderThumbnail(path: file.path, size: 256))
+        _ = try #require(await renderer.renderThumbnail(path: DiskPath(file.path), size: 256))
         cache.waitForWork()
-        let source = try #require(PreviewDiskCache.source(ofPath: file.path))
+        let source = try #require(PreviewDiskCache.source(ofPath: DiskPath(file.path)))
         let entry = cache.entryPath(source, bucket: 256)
         var bytes = try Data(contentsOf: URL(fileURLWithPath: entry))
         // The format, a little-endian UInt16 after the magic.
@@ -495,7 +496,7 @@ import UniformTypeIdentifiers
         try bytes.write(to: URL(fileURLWithPath: entry))
         #expect(cache.read(source, bucket: 256) == nil)
         let total = counted.total
-        _ = try #require(await renderer.renderThumbnail(path: file.path, size: 256))
+        _ = try #require(await renderer.renderThumbnail(path: DiskPath(file.path), size: 256))
         #expect(counted.total > total)
         cache.waitForWork()
         #expect(cache.read(source, bucket: 256) != nil)

@@ -51,7 +51,7 @@ import Testing
         ]
         for (name, list) in tags {
             try file(top + "/tags/" + name)
-            if !list.isEmpty { try FinderTags.write(list, to: top + "/tags/" + name) }
+            if !list.isEmpty { try FinderTags.write(list, to: DiskPath(top + "/tags/" + name)) }
         }
         // Opened now, as macOS notes it; the rest never were.
         var opened = (Int64(time(nil)), Int64(0))

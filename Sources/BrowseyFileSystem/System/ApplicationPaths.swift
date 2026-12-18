@@ -3,24 +3,29 @@ import Foundation
 
 public enum ApplicationPaths {
     /// Finder's application bundle. "Open With" passing this path means "Show in Finder".
-    public static let finderAppPath = "/System/Library/CoreServices/Finder.app"
+    public static let finderAppPath: DiskPath = "/System/Library/CoreServices/Finder.app"
 
-    /// An absolute path to a `.app` with no `..` part.
-    public static func isValidBundlePath(_ applicationPath: String) -> Bool {
-        let trimmed = trimmed(applicationPath)
-        guard !trimmed.isEmpty, trimmed.hasPrefix("/") else { return false }
-        if trimmed.split(separator: "/", omittingEmptySubsequences: false).contains("..") { return false }
+    /// An absolute path to a `.app` with no `..` part. Cut at each slash by bytes: a name that starts with a
+    /// combining mark is a name of its own, where cut by `Character` it would join the slash before it.
+    public static func isValidBundlePath(_ application: DiskPath) -> Bool {
+        let trimmed = trimmed(application.string)
+        guard trimmed.utf8.first == UInt8(ascii: "/") else { return false }
+        if trimmed.utf8.split(separator: UInt8(ascii: "/"), omittingEmptySubsequences: false)
+            .contains(where: { $0.elementsEqual("..".utf8) })
+        {
+            return false
+        }
         return normalize(trimmed).lowercased().hasSuffix(".app")
     }
 
-    public static func invalidPathMessage(_ applicationPath: String) -> String {
-        "Invalid application path: \(applicationPath). Expected an absolute path to a .app bundle."
+    public static func invalidPathMessage(_ application: DiskPath) -> String {
+        "Invalid application path: \(application.string). Expected an absolute path to a .app bundle."
     }
 
     /// The app's file name without `.app`.
-    public static func displayName(_ applicationPath: String) -> String {
-        let trimmed = trimmed(applicationPath)
-        let bundleName = basename(trimmed)
+    public static func displayName(_ application: DiskPath) -> String {
+        let trimmed = trimmed(application.string)
+        let bundleName = DiskPath(trimmed).name
         if bundleName.lowercased().hasSuffix(".app") {
             let name = String(bundleName.dropLast(4))
             return name.isEmpty ? trimmed : name
@@ -28,23 +33,24 @@ public enum ApplicationPaths {
         return bundleName.isEmpty ? trimmed : bundleName
     }
 
-    /// Normalizes an absolute path: collapses repeated slashes and `.` parts; a trailing slash is kept.
+    /// Whether the app is Finder, however its path is written (`normalize`).
+    static func isFinder(_ application: DiskPath) -> Bool {
+        DiskPath(normalize(trimmed(application.string))) == finderAppPath
+    }
+
+    /// Normalizes an absolute path: collapses repeated slashes and `.` parts; a trailing slash is kept. Cut at each
+    /// slash by bytes, as `isValidBundlePath` is.
     static func normalize(_ path: String) -> String {
-        let parts = path.split(separator: "/", omittingEmptySubsequences: true).filter { $0 != "." }
+        let slash = UInt8(ascii: "/")
+        let parts = path.utf8.split(separator: slash, omittingEmptySubsequences: true)
+            .filter { !$0.elementsEqual(".".utf8) }.map { String(decoding: $0, as: UTF8.self) }
         var result = "/" + parts.joined(separator: "/")
-        if path.hasSuffix("/") && result != "/" { result += "/" }
+        if path.utf8.last == slash && result != "/" { result += "/" }
         return result
     }
 
-    /// The last part of a path, trailing slashes ignored: "" for `/`.
-    static func basename(_ path: String) -> String {
-        DiskPath(path).name
-    }
-
-    /// The path without its last part: `/` for a top-level item or `/` itself, `.` for a bare name.
-    static func dirname(_ path: String) -> String {
-        DiskPath(path).parent.string
-    }
+    /// The app's path without the whitespace and line terminators at either end.
+    static func trimmed(_ application: DiskPath) -> DiskPath { DiskPath(trimmed(application.string)) }
 
     /// The text without the whitespace and line terminators at either end.
     static func trimmed(_ text: String) -> String {

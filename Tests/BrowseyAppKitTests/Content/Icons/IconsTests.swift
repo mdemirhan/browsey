@@ -54,7 +54,7 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             let (tab, probe) = try await harness.openGrid(.viewAsIcons)
             let beta = try #require(tab.content.entries.first { $0.name == "Beta" })
-            tab.content.select(paths: [DiskPath(beta.path.string)])
+            tab.content.select(paths: [beta.path])
             let item = try #require(probe.iconItems["Beta"])
             let theme = tab.content.theme
             #expect(item.tile.backdrop == NSColor(theme.palette.textPrimary.withAlpha(0.1)))
@@ -149,8 +149,8 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             let (tab, probe) = try await harness.openGrid(.viewAsIcons)
             let note = try #require(tab.content.entries.first { $0.name == "note.txt" })
-            tab.content.select(paths: [DiskPath(note.path.string)])
-            #expect(tab.content.beginRename(path: DiskPath(note.path.string)))
+            tab.content.select(paths: [note.path])
+            #expect(tab.content.beginRename(path: note.path))
             let icons = try #require(probe.icons)
             let field = try #require(icons.renameField)
             let item = try #require(probe.iconItems["note.txt"])
@@ -194,7 +194,7 @@ extension ExplorerWindowlessTests {
             let (tab, probe) = try await harness.openGrid(.viewAsIcons)
             let note = try #require(tab.content.entries.first { $0.name == "note.txt" })
             tab.content.clipboardMarksChanged(
-                ClipboardMarks(ClipboardRules.set(.cut, [DiskPath(note.path.string)], capturedAt: "t"), enabled: true),
+                ClipboardMarks(ClipboardRules.set(.cut, [note.path], capturedAt: "t"), enabled: true),
                 flash: false)
             let item = try #require(probe.iconItems["note.txt"])
             #expect(!item.badge.isHidden && item.badge.mark == .cut)

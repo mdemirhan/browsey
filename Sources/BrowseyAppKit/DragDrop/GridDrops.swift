@@ -29,8 +29,8 @@ extension ItemGridPane {
     var dragView: NSView { collection }
 
     /// Each item in sight among `paths`: its icon and its name, in the collection's coordinates.
-    func dragPlacements(for paths: [DiskPath]) -> [PathBox: FileDragPlacement] {
-        var placements: [PathBox: FileDragPlacement] = [:]
+    func dragPlacements(for paths: [DiskPath]) -> [DiskPath: FileDragPlacement] {
+        var placements: [DiskPath: FileDragPlacement] = [:]
         let wanted = Set(paths)
         let visible = collection.visibleRect
         forEachVisibleItem { item, entry in

@@ -18,8 +18,8 @@ enum ArchivePipe {
 
     /// The pipe `path` opened to be read, as Extract opens a file: it waits for the writer `feed` starts. Extract
     /// itself refuses a pipe, which is why a test hands it this one.
-    static func openToRead(_ path: String) throws -> Int32 {
-        let fd = open(path, O_RDONLY | O_CLOEXEC)
+    static func openToRead(_ path: DiskPath) throws -> Int32 {
+        let fd = open(path.string, O_RDONLY | O_CLOEXEC)
         guard fd >= 0 else { throw OperationError("open \(path): \(errno)") }
         return fd
     }

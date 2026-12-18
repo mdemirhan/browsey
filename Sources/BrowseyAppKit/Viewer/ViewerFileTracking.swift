@@ -72,8 +72,7 @@ final class ViewerFileTracking {
 
     /// Watches a folder for file changes; tests inject a deterministic fake instead of real FSEvents.
     var watchFolder: WatchFolder = { path, onChange, onFail, onStart in
-        // path-border
-        FSEventsFolderWatcher.watchFolder(path: path.string, onChange: onChange, onFail: onFail, onStart: onStart)
+        FSEventsFolderWatcher.watchFolder(path: path, onChange: onChange, onFail: onFail, onStart: onStart)
     }
 
     isolated deinit {
@@ -207,7 +206,7 @@ final class ViewerFileTracking {
             exists = access(path.string, F_OK) == 0
             guard exists else {
                 found = identity?.currentPath
-                foundInTrash = found.map { trash.holds($0.string) } == true  // path-border
+                foundInTrash = found.map { trash.holds($0) } == true
                 return
             }
             if wasGone {

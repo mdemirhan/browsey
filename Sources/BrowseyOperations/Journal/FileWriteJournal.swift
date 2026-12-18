@@ -21,7 +21,7 @@ public final class FileWriteJournal: WriteJournal, @unchecked Sendable {
     private let filePath: String
     /// What tells the disk holding a path from every other, written into each entry (`WriteJournalEntry.disk`);
     /// nil for a journal that doesn't keep it (the tests', whose files must read the same on every Mac).
-    private let diskId: (@Sendable (String) -> String?)?
+    private let diskId: (@Sendable (DiskPath) -> String?)?
     /// `(path, contents, flush)`.
     private let writeFile: (String, String, Bool) throws -> Void
     // Held while the file is written, so one write happens at a time and an older list never lands over a newer
@@ -29,7 +29,7 @@ public final class FileWriteJournal: WriteJournal, @unchecked Sendable {
     private let state: OSAllocatedUnfairLock<State>
 
     private init(
-        filePath: String, read: ReadEntries, diskId: (@Sendable (String) -> String?)? = nil,
+        filePath: String, read: ReadEntries, diskId: (@Sendable (DiskPath) -> String?)? = nil,
         writeFile: @escaping (String, String, Bool) throws -> Void
     ) {
         self.diskId = diskId
@@ -54,7 +54,7 @@ public final class FileWriteJournal: WriteJournal, @unchecked Sendable {
 
     /// The app's journal: each entry also says which disk its hidden item is on (`diskId`: `NativeFS.diskId`), so
     /// recovery tells a folder gone from a disk that is connected from a disk that is away.
-    public static func open(_ filePath: String, diskId: @escaping @Sendable (String) -> String?) -> FileWriteJournal {
+    public static func open(_ filePath: String, diskId: @escaping @Sendable (DiskPath) -> String?) -> FileWriteJournal {
         FileWriteJournal(
             filePath: filePath, read: readEntries(filePath), diskId: diskId, writeFile: writeWhole)
     }
@@ -105,7 +105,7 @@ public final class FileWriteJournal: WriteJournal, @unchecked Sendable {
         var known = entry
         known.disk =
             state.withLock { $0.entries[entry.id]?.disk }
-            ?? entry.hiddenPath.flatMap { diskId($0.parent.string) }  // path-border
+            ?? entry.hiddenPath.flatMap { diskId($0.parent) }
         return known
     }
 
@@ -211,15 +211,17 @@ public final class FileWriteJournal: WriteJournal, @unchecked Sendable {
     /// A folder that is gone (the data folder deleted while the app runs) is made again: the journal is written before
     /// every folder copy, and each would otherwise fail. It costs nothing while the folder is there.
     static func writeWhole(_ filePath: String, _ contents: String, flush: Bool) throws {
-        let temporaryPath = "\(filePath).tmp"
+        // The app's own file, in its data folder: named as the app names it, never compared with a listing.
+        let file = DiskPath(filePath)
+        let temporary = DiskPath("\(filePath).tmp")
+        let temporaryPath = temporary.string
         var descriptor = Darwin.open(temporaryPath, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0o666)
         if descriptor < 0, errno == ENOENT {
-            let folder = DiskPath(filePath).parent.string
-            try? FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+            try? FileManager.default.createDirectory(atPath: file.parent.string, withIntermediateDirectories: true)
             descriptor = Darwin.open(temporaryPath, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0o666)
         }
         guard descriptor >= 0 else {
-            throw NativeError.errno(errno, syscall: "open", path: temporaryPath)
+            throw NativeError.errno(errno, syscall: "open", path: temporary)
         }
         let bytes = Array(contents.utf8)
         var written = 0
@@ -229,25 +231,25 @@ public final class FileWriteJournal: WriteJournal, @unchecked Sendable {
                 let errnum = errno
                 if errnum == EINTR { continue }
                 close(descriptor)
-                throw NativeError.errno(errnum, syscall: "write", path: temporaryPath)
+                throw NativeError.errno(errnum, syscall: "write", path: temporary)
             }
             written += count
         }
         if flush && !FlushCalls.toDrive(descriptor) {
             let errnum = errno
             close(descriptor)
-            throw NativeError.errno(errnum, syscall: "fsync", path: temporaryPath)
+            throw NativeError.errno(errnum, syscall: "fsync", path: temporary)
         }
         if close(descriptor) != 0 {
-            throw NativeError.errno(errno, syscall: "close", path: temporaryPath)
+            throw NativeError.errno(errno, syscall: "close", path: temporary)
         }
         if Darwin.rename(temporaryPath, filePath) != 0 {
-            throw NativeError.errno(errno, syscall: "rename", path: temporaryPath, dest: filePath)
+            throw NativeError.errno(errno, syscall: "rename", path: temporary, dest: file)
         }
         if flush {
             // The rename is in the folder: it goes to the drive too.
-            let folder = DiskPath(filePath).parent.string
-            let folderDescriptor = Darwin.open(folder, O_RDONLY | O_CLOEXEC)
+            let folder = file.parent
+            let folderDescriptor = Darwin.open(folder.string, O_RDONLY | O_CLOEXEC)
             guard folderDescriptor >= 0 else {
                 throw NativeError.errno(errno, syscall: "open", path: folder)
             }

@@ -27,7 +27,7 @@ enum ShellActions {
     /// while quitting.
     static func openFromOtherApp(
         _ request: OpenRequest, shutdownInProgress: Bool, host: any ExplorerWindowHost,
-        mount: (String) async -> DiskImageOpenResponse, showFailure: (_ title: String, _ message: String) -> Void
+        mount: (DiskPath) async -> DiskImageOpenResponse, showFailure: (_ title: String, _ message: String) -> Void
     ) async {
         guard !shutdownInProgress, !host.openFromOtherApp(request) else { return }
         let path = request.path
@@ -41,11 +41,11 @@ enum ShellActions {
         case .diskImage:
             break
         }
-        let response = await mount(path.string)  // path-border
+        let response = await mount(path)
         if response.status == .opened, let volumePath = response.volumePath {
             host.openWindowOnFolder(volumePath, selecting: nil)
         } else if response.status == .failed {
-            let notice = DiskImageNames.describeFailure(path: path.string, reason: response.reason)  // path-border
+            let notice = DiskImageNames.describeFailure(path: path, reason: response.reason)
             showFailure(notice.title, notice.message)
         }
     }

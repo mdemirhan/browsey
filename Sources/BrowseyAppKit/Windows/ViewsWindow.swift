@@ -268,8 +268,7 @@ final class ViewsWindowController: NSWindowController, NSWindowDelegate, NSOutli
         remove.isEnabled = !selected.isEmpty
         removeTree.isEnabled = !Self.insideAny(selected.map(\.view.path), of: views.views).isEmpty
         removeAll.isEnabled = !roots.isEmpty
-        // path-border
-        openButton.isEnabled = selected.count == 1 && FolderIdentity.isFolder(selected[0].view.path.string)
+        openButton.isEnabled = selected.count == 1 && FolderIdentity.isFolder(selected[0].view.path)
     }
 
     // MARK: Toolbar
@@ -338,7 +337,7 @@ final class ViewsWindowController: NSWindowController, NSWindowDelegate, NSOutli
 
     static func summary(_ view: FolderView) -> Summary {
         let missing =
-            FolderIdentity.isFolder(view.path.string)  // path-border
+            FolderIdentity.isFolder(view.path)
             ? nil : (view.path.isInside("/Volumes") ? "Disk Not Connected" : "Not Found")
         return Summary(
             name: FolderViewText.name(view.path), path: shortPath(view.path),
@@ -405,7 +404,7 @@ final class ViewsWindowController: NSWindowController, NSWindowDelegate, NSOutli
 
     @objc private func openSelected() {
         let row = table.clickedRow >= 0 ? table.clickedRow : table.selectedRow
-        guard let node = table.item(atRow: row) as? FolderViewNode, FolderIdentity.isFolder(node.view.path.string)
+        guard let node = table.item(atRow: row) as? FolderViewNode, FolderIdentity.isFolder(node.view.path)
         else {
             return
         }

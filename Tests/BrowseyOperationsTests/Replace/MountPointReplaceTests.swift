@@ -211,7 +211,7 @@ struct MountPointReplaceTests {
     private func notingListings(_ fileSystem: MockWriteServiceFileSystem) -> Locked<[String]> {
         let listed = Locked<[String]>([])
         fileSystem.readdirImpl = { path in
-            listed.mutate { $0.append(path) }
+            listed.mutate { $0.append(path.string) }
             return try fileSystem.readdirDirectly(path)
         }
         return listed

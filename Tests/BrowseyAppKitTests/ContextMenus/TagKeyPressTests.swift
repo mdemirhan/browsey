@@ -71,7 +71,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { tab.tagKeyWriting == nil && !tab.isWriteLocked })
         }
 
-        func read(_ path: String) -> [FinderTag] { (try? FinderTags.read(path)) ?? [] }
+        func read(_ path: String) -> [FinderTag] { (try? FinderTags.read(DiskPath(path))) ?? [] }
 
         func undoTitle() -> String? { AppWriteOperations.current?.undoHistory.menu().undo }
 
@@ -82,10 +82,10 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             let tab = try await opened(harness)
             let paths = Array(files(tab).prefix(2))
-            defer { for path in paths { try? FinderTags.write([], to: path) } }
+            defer { for path in paths { try? FinderTags.write([], to: DiskPath(path)) } }
             let work = FinderTag(name: "Work", color: nil)
             let green = FinderTag(name: "Green", color: .green)
-            try FinderTags.write([work, green], to: paths[0])
+            try FinderTags.write([work, green], to: DiskPath(paths[0]))
             setKeys(tab)
             tab.content.select(paths: paths.map(DiskPath.init))
 
@@ -93,10 +93,10 @@ extension ExplorerWindowlessTests {
             let icons = try #require(tab.content.pane as? ItemGridPane)
             #expect(icons.handleKeyDown(try option(1, tab)))
             await written(tab)
-            #expect(read(paths[0]) == [work, green])
-            #expect(read(paths[1]) == [green])
+            #expect(read(DiskPath(paths[0]).string) == [work, green])
+            #expect(read(DiskPath(paths[1]).string) == [green])
             // Only the item that didn't have it changed.
-            let added = "Tags of \u{201C}\(NodePath.basename(paths[1]))\u{201D}"
+            let added = "Tags of \u{201C}\(DiskPath(paths[1]).name)\u{201D}"
             #expect(undoTitle() == added)
             // Selected as before: moving on is off at first.
             #expect(tab.content.selection.paths == paths.map(DiskPath.init))
@@ -104,17 +104,17 @@ extension ExplorerWindowlessTests {
             // Again, every item having it: it stays on every one, and nothing is written.
             #expect(tab.windowKeyDown(try option(1, tab)))
             await written(tab)
-            #expect(read(paths[0]) == [work, green])
-            #expect(read(paths[1]) == [green])
+            #expect(read(DiskPath(paths[0]).string) == [work, green])
+            #expect(read(DiskPath(paths[1]).string) == [green])
             #expect(undoTitle() == added)
             // A key held down tags once a press.
             #expect(tab.windowKeyDown(try option(1, tab, repeating: true)))
             await written(tab)
-            #expect(read(paths[1]) == [green])
+            #expect(read(DiskPath(paths[1]).string) == [green])
 
             tab.perform(.undo)
-            #expect(await waitUntil { self.read(paths[1]).isEmpty })
-            #expect(read(paths[0]) == [work, green])
+            #expect(await waitUntil { self.read(DiskPath(paths[1]).string).isEmpty })
+            #expect(read(DiskPath(paths[0]).string) == [work, green])
             await written(tab)
 
             tab.perform(.viewAsDetails)
@@ -123,8 +123,8 @@ extension ExplorerWindowlessTests {
             tab.content.select(paths: paths.map(DiskPath.init))
             #expect(list.handleKeyDown(try option(1, tab)))
             await written(tab)
-            #expect(read(paths[1]) == [green])
-            #expect(read(paths[0]) == [work, green])
+            #expect(read(DiskPath(paths[1]).string) == [green])
+            #expect(read(DiskPath(paths[0]).string) == [work, green])
             await harness.close()
         }
 
@@ -134,7 +134,7 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             let tab = try await opened(harness)
             let path = try #require(files(tab).first)
-            defer { try? FinderTags.write([], to: path) }
+            defer { try? FinderTags.write([], to: DiskPath(path)) }
             setKeys(tab)
             tab.content.select(paths: [DiskPath(path)])
             #expect(tab.windowKeyDown(try option(2, tab)))
@@ -161,10 +161,10 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             let tab = try await opened(harness)
             let path = try #require(files(tab).first)
-            defer { try? FinderTags.write([], to: path) }
+            defer { try? FinderTags.write([], to: DiskPath(path)) }
             tab.tagColorNames = { TestTagColorNames.german }
             #expect(tab.preferences.tagKeys.isEmpty && tab.preferences.tagKeysCleared.isEmpty)
-            try FinderTags.write([FinderTag(name: "Rot", color: .red)], to: path)
+            try FinderTags.write([FinderTag(name: "Rot", color: .red)], to: DiskPath(path))
             tab.content.select(paths: [DiskPath(path)])
             #expect(tab.windowKeyDown(try control(1, tab)))
             #expect(tab.windowKeyDown(try control(3, tab)))
@@ -189,7 +189,7 @@ extension ExplorerWindowlessTests {
 
             #expect(tab.windowKeyDown(try control(0, tab)))
             await written(tab)
-            #expect(try FinderTags.read(path).isEmpty)
+            #expect(try FinderTags.read(DiskPath(path)).isEmpty)
             await harness.close()
         }
 
@@ -200,7 +200,7 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             let tab = try await opened(harness)
             let path = try #require(files(tab).first)
-            defer { try? FinderTags.write([], to: path) }
+            defer { try? FinderTags.write([], to: DiskPath(path)) }
             tab.tagColorNames = { TestTagColorNames.english }
             let frenchFour = try #require(
                 NSEvent.keyEvent(
@@ -217,7 +217,7 @@ extension ExplorerWindowlessTests {
             let icons = try #require(tab.content.pane as? ItemGridPane)
             #expect(icons.handleKeyDown(frenchFour))
             await written(tab)
-            #expect(try FinderTags.read(path) == [FinderTag(name: "Green", color: .green)])
+            #expect(try FinderTags.read(DiskPath(path)) == [FinderTag(name: "Green", color: .green)])
 
             let pane = tab.activePane
             tab.perform(.viewFile)
@@ -228,7 +228,7 @@ extension ExplorerWindowlessTests {
             #expect(tab.viewerPagesKey(frenchPCSix))
             await written(tab)
             #expect(
-                try FinderTags.read(path) == [
+                try FinderTags.read(DiskPath(path)) == [
                     FinderTag(name: "Green", color: .green), FinderTag(name: "Purple", color: .purple),
                 ])
             await harness.close()
@@ -240,14 +240,14 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             let tab = try await opened(harness)
             let paths = files(tab)
-            defer { for path in paths { try? FinderTags.write([], to: path) } }
+            defer { for path in paths { try? FinderTags.write([], to: DiskPath(path)) } }
             setKeys(tab, selectNext: true)
             tab.content.select(paths: [DiskPath(paths[0])])
             #expect(tab.windowKeyDown(try option(1, tab)))
             #expect(tab.content.selection.paths == [DiskPath(paths[0])])
             await written(tab)
-            #expect(read(paths[0]) == [FinderTag(name: "Green", color: .green)])
-            #expect(read(paths[1]).isEmpty)
+            #expect(read(DiskPath(paths[0]).string) == [FinderTag(name: "Green", color: .green)])
+            #expect(read(DiskPath(paths[1]).string).isEmpty)
             await harness.close()
         }
 
@@ -256,7 +256,7 @@ extension ExplorerWindowlessTests {
         @Test func anItemTheFiltersComeToHideIsLeftForTheNext() async throws {
             let harness = try ExplorerHarness.windowless()
             let tab = try await opened(harness)
-            defer { for path in files(tab) { try? FinderTags.write([], to: path) } }
+            defer { for path in files(tab) { try? FinderTags.write([], to: DiskPath(path)) } }
             setKeys(tab)
             tab.perform(.toggleFilterBar)
             tab.content.tagsMenuOpening()
@@ -267,7 +267,7 @@ extension ExplorerWindowlessTests {
             tab.content.select(paths: [DiskPath(paths[1])])
             #expect(tab.windowKeyDown(try option(1, tab)))
             await written(tab)
-            #expect(read(paths[1]) == [FinderTag(name: "Green", color: .green)])
+            #expect(read(DiskPath(paths[1]).string) == [FinderTag(name: "Green", color: .green)])
             #expect(tab.content.selection.paths == [DiskPath(paths[2])])
             // The last item shown: the one before it.
             let last = try #require(tab.content.entries.last?.path.string)
@@ -326,10 +326,10 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { tab.content.listed.allSatisfy { $0.tagNames != nil } })
             tab.content.toggleFilterValue(FilterValue.noTags.id, in: .tags)
             let paths = tab.content.entries.map(\.path.string)
-            defer { for path in paths { try? FinderTags.write([], to: path) } }
+            defer { for path in paths { try? FinderTags.write([], to: DiskPath(path)) } }
             let tagged = Array(paths.prefix(2))
             tab.content.select(paths: tagged.map(DiskPath.init))
-            for path in tagged { try FinderTags.write([FinderTag(name: "Green", color: .green)], to: path) }
+            for path in tagged { try FinderTags.write([FinderTag(name: "Green", color: .green)], to: DiskPath(path)) }
             tab.content.tagsChanged(tagged.map(DiskPath.init))
             #expect(await waitUntil { tab.content.entries.map(\.path.string) == [paths[2]] })
             #expect(tab.content.selection.paths.allSatisfy { !tagged.contains($0.string) })
@@ -368,7 +368,7 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             let tab = try await opened(harness)
             let path = try #require(files(tab).first)
-            defer { try? FinderTags.write([], to: path) }
+            defer { try? FinderTags.write([], to: DiskPath(path)) }
             setKeys(tab)
             // On where the key would act: with nothing selected, nothing to tag.
             tab.content.select(paths: [])
@@ -387,7 +387,7 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             let tab = try await opened(harness)
             let paths = files(tab)
-            defer { for path in paths { try? FinderTags.write([], to: path) } }
+            defer { for path in paths { try? FinderTags.write([], to: DiskPath(path)) } }
             setKeys(tab, selectNext: true)
             let pane = tab.activePane
             tab.content.select(paths: [DiskPath(paths[0])])
@@ -401,12 +401,12 @@ extension ExplorerWindowlessTests {
             #expect(tab.viewerPagesKey(try option(1, tab)))
             #expect(await waitUntil { viewer.path == DiskPath(paths[1]) })
             await written(tab)
-            #expect(read(paths[0]) == [FinderTag(name: "Green", color: .green)])
-            #expect(read(paths[1]).isEmpty)
+            #expect(read(DiskPath(paths[0]).string) == [FinderTag(name: "Green", color: .green)])
+            #expect(read(DiskPath(paths[1]).string).isEmpty)
             // Tag Key 3 has no tag: its key is still its own, and nothing is written.
             #expect(tab.viewerPagesKey(try option(3, tab)))
             await written(tab)
-            #expect(read(paths[1]).isEmpty)
+            #expect(read(DiskPath(paths[1]).string).isEmpty)
             await harness.close()
         }
 
@@ -418,7 +418,7 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             let tab = try await opened(harness)
             let paths = files(tab)
-            defer { for path in paths { try? FinderTags.write([], to: path) } }
+            defer { for path in paths { try? FinderTags.write([], to: DiskPath(path)) } }
             setKeys(tab, selectNext: true)
             tab.updatePreferences {
                 $0.shortcutOverrides["viewerTagKey1"] = ["G", "F7"]
@@ -450,24 +450,24 @@ extension ExplorerWindowlessTests {
             #expect(tab.viewerPagesKey(g))
             #expect(await waitUntil { viewer.path == DiskPath(paths[1]) })
             await written(tab)
-            #expect(read(paths[0]) == [FinderTag(name: "Green", color: .green)])
-            #expect(read(paths[1]).isEmpty)
-            #expect(undoTitle() == "Tags of \u{201C}\(NodePath.basename(paths[0]))\u{201D}")
+            #expect(read(DiskPath(paths[0]).string) == [FinderTag(name: "Green", color: .green)])
+            #expect(read(DiskPath(paths[1]).string).isEmpty)
+            #expect(undoTitle() == "Tags of \u{201C}\(DiskPath(paths[0]).name)\u{201D}")
             // Held down, it tags once a press.
             #expect(tab.viewerPagesKey(SettingsTestKit.key("g", code: 5, repeat: true, window: tab.window)))
             await written(tab)
-            #expect(read(paths[1]).isEmpty)
+            #expect(read(DiskPath(paths[1]).string).isEmpty)
             #expect(viewer.path == DiskPath(paths[1]))
 
             // Remove All Tags in Viewer, with moving on off: every tag comes off the file shown, which stays.
             tab.updatePreferences { $0.selectNextAfterTagKey = false }
             try FinderTags.write(
-                [FinderTag(name: "Work", color: nil), FinderTag(name: "Red", color: .red)], to: paths[1])
+                [FinderTag(name: "Work", color: nil), FinderTag(name: "Red", color: .red)], to: DiskPath(paths[1]))
             #expect(tab.viewerPagesKey(x))
             await written(tab)
-            #expect(read(paths[1]).isEmpty)
+            #expect(read(DiskPath(paths[1]).string).isEmpty)
             #expect(viewer.path == DiskPath(paths[1]))
-            #expect(undoTitle() == "Tags of \u{201C}\(NodePath.basename(paths[1]))\u{201D}")
+            #expect(undoTitle() == "Tags of \u{201C}\(DiskPath(paths[1]).name)\u{201D}")
 
             // Text being edited types the letter: the key isn't the viewer's there.
             viewer.setEditing(true)
@@ -475,7 +475,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { viewer.textView.isEditable && viewer.hasKeyboard })
             #expect(!tab.viewerPagesKey(g))
             await written(tab)
-            #expect(read(paths[1]).isEmpty)
+            #expect(read(DiskPath(paths[1]).string).isEmpty)
             // A function key types nothing there: it tags, and Remove All Tags' takes them off.
             func functionKey(_ number: Int, _ code: UInt16) -> NSEvent {
                 SettingsTestKit.key(
@@ -485,10 +485,10 @@ extension ExplorerWindowlessTests {
             let text = viewer.textView.string
             #expect(tab.viewerPagesKey(functionKey(7, 98)))
             await written(tab)
-            #expect(read(paths[1]) == [FinderTag(name: "Green", color: .green)])
+            #expect(read(DiskPath(paths[1]).string) == [FinderTag(name: "Green", color: .green)])
             #expect(tab.viewerPagesKey(functionKey(8, 100)))
             await written(tab)
-            #expect(read(paths[1]).isEmpty)
+            #expect(read(DiskPath(paths[1]).string).isEmpty)
             #expect(viewer.textView.string == text && viewer.path == DiskPath(paths[1]))
             viewer.setEditing(false)
             await harness.close()
@@ -500,7 +500,7 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             let tab = try await opened(harness)
             let paths = files(tab)
-            defer { for path in paths { try? FinderTags.write([], to: path) } }
+            defer { for path in paths { try? FinderTags.write([], to: DiskPath(path)) } }
             setKeys(tab)
             tab.updatePreferences { $0.shortcutOverrides["viewerTagKey1"] = ["+"] }
             let pane = tab.activePane
@@ -514,15 +514,15 @@ extension ExplorerWindowlessTests {
             let shiftEquals = SettingsTestKit.key("+", code: 24, modifiers: [.shift], ignoring: "=", window: tab.window)
             #expect(tab.viewerPagesKey(shiftEquals))
             await written(tab)
-            #expect(read(paths[0]) == [FinderTag(name: "Green", color: .green)])
+            #expect(read(DiskPath(paths[0]).string) == [FinderTag(name: "Green", color: .green)])
             #expect(await waitUntil { viewer.tagsShown == "Green" })
             // Pressed again, the tag stays: a tag key never takes it off. Remove All Tags does, and the bar says none.
             #expect(tab.viewerPagesKey(shiftEquals))
             await written(tab)
-            #expect(read(paths[0]) == [FinderTag(name: "Green", color: .green)])
+            #expect(read(DiskPath(paths[0]).string) == [FinderTag(name: "Green", color: .green)])
             tab.removeAllTagsByKey()
             await written(tab)
-            #expect(read(paths[0]).isEmpty)
+            #expect(read(DiskPath(paths[0]).string).isEmpty)
             #expect(await waitUntil { viewer.tagsShown.isEmpty })
             await harness.close()
         }
@@ -533,7 +533,7 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             let tab = try await opened(harness)
             let paths = files(tab)
-            defer { for path in paths { try? FinderTags.write([], to: path) } }
+            defer { for path in paths { try? FinderTags.write([], to: DiskPath(path)) } }
             setKeys(tab)
             tab.updatePreferences {
                 $0.shortcutOverrides["viewerTagKey3"] = ["N"]
@@ -544,7 +544,7 @@ extension ExplorerWindowlessTests {
             // In the list the window keeps ⌥P, as any command's key, and tags nothing.
             #expect(tab.windowKeyDown(optionP))
             await written(tab)
-            #expect(read(paths[0]).isEmpty)
+            #expect(read(DiskPath(paths[0]).string).isEmpty)
 
             let pane = tab.activePane
             tab.perform(.viewFile)
@@ -554,10 +554,10 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { viewer.hasKeyboard })
             #expect(tab.viewerPagesKey(SettingsTestKit.letter("n", window: tab.window)))
             await written(tab)
-            #expect(read(paths[0]).isEmpty)
+            #expect(read(DiskPath(paths[0]).string).isEmpty)
             #expect(tab.viewerPagesKey(optionP))
             await written(tab)
-            #expect(read(paths[0]) == [FinderTag(name: Self.gone.name, color: .purple)])
+            #expect(read(DiskPath(paths[0]).string) == [FinderTag(name: Self.gone.name, color: .purple)])
             await harness.close()
         }
 

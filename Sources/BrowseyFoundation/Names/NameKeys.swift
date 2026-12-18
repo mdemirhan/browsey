@@ -59,12 +59,12 @@ public enum NameKeys {
         JSText.lowercased(nfd(path))
     }
 
-    /// The folder on screen against the folder its rows, or what a write made, are in: NFD, case as it is. True when
-    /// the paths differ at most in how accents are encoded, which the Mac's disks take for one name. A pane knows its
-    /// folder as its listing spells it, which is the rows' spelling; a path that came through a `URL` is decomposed
-    /// whatever the disk keeps, and a folder not listed yet is known by the spelling it was given.
-    public static func pathsMatchIgnoringEncoding(_ left: String, _ right: String) -> Bool {
-        left.utf8.elementsEqual(right.utf8) || nfd(left).utf8.elementsEqual(nfd(right).utf8)
+    /// Two paths that differ at most in how accents are encoded: NFD, case as it is. Loose on purpose, and only where
+    /// one side can't be spelled as the disk has it and two spellings can't both be there: the tree's kept root
+    /// against the disk's own answer for it, and a disk's /Volumes folder against the mount table's
+    /// (`Volume.isMounted(at:)`, `ExplorerWindows.mountedSpelling`, Eject). Never to tell two items apart.
+    public static func pathsMatchIgnoringEncoding(_ left: DiskPath, _ right: DiskPath) -> Bool {
+        left == right || nfd(left.string).utf8.elementsEqual(nfd(right.string).utf8)
     }
 
     /// Rename's self-check: NFC and lowercase. True when the names differ at most in case or encoding.

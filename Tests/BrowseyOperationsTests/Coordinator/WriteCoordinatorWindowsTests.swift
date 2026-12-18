@@ -17,13 +17,13 @@ private struct StuckFileSystem: ReadOnlyWriteFileSystem {
     func lstat(_ path: DiskPath) throws -> WriteServiceStats {
         release.wait()
         release.signal()
-        throw NativeError.errno(ENOENT, syscall: "lstat", path: path.string)
+        throw NativeError.errno(ENOENT, syscall: "lstat", path: path)
     }
     func stat(_ path: DiskPath) throws -> WriteServiceStats { try lstat(path) }
     func realpath(_ path: DiskPath) throws -> DiskPath { path }
     func readdir(_ path: DiskPath) throws -> [String] { [] }
     func readlink(_ path: DiskPath) throws -> String {
-        throw NativeError.errno(EINVAL, syscall: "readlink", path: path.string)
+        throw NativeError.errno(EINVAL, syscall: "readlink", path: path)
     }
 }
 
@@ -506,7 +506,7 @@ private struct StuckFileSystem: ReadOnlyWriteFileSystem {
             let t = UndoTest(root: root, trashDir: trashDir) { fileSystem in
                 fileSystem.renameExclusiveImpl = { from, to in
                     if to == "\(root)/a.txt" { held.hold() }
-                    try UndoDisk.move(from, to)
+                    try UndoDisk.move(from.string, to.string)
                 }
             }
             try await t.rename("\(root)/a.txt", "b.txt")
@@ -541,8 +541,8 @@ private struct StuckFileSystem: ReadOnlyWriteFileSystem {
                 configure: { fileSystem in
                     let base = fileSystem.base
                     fileSystem.lstatImpl = { path in
-                        if hanging.isSet && path.hasSuffix("b.txt") { gate.wait() }
-                        return try base.lstat(DiskPath(path))
+                        if hanging.isSet && path.string.hasSuffix("b.txt") { gate.wait() }
+                        return try base.lstat(path)
                     }
                 }, undoCheckWithinMs: 50)
             try await t.rename("\(root)/a.txt", "b.txt")

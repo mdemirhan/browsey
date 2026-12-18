@@ -72,7 +72,7 @@ final class AccentScenario: SidebarTesting, ListTesting {
             default: AccentDisk.write(Data(repeating: UInt8(ascii: "a"), count: role.size), to: path)
             }
         }
-        try FinderTags.write([FinderTag(name: "Red", color: .red)], to: names.path(.tagged))
+        try FinderTags.write([FinderTag(name: "Red", color: .red)], to: DiskPath(names.path(.tagged)))
     }
 
     // MARK: What the steps share
@@ -304,6 +304,9 @@ final class AccentScenario: SidebarTesting, ListTesting {
 
     func spelledAsOnDisk(_ path: DiskPath) -> Bool { spelledAsOnDisk(path.string) }
 
+    /// None is no spelling at all.
+    func spelledAsOnDisk(_ path: DiskPath?) -> Bool { path.map { spelledAsOnDisk($0) } ?? false }
+
     /// The files' Undo, and whether it ran.
     @discardableResult
     func undo() async -> Bool {
@@ -394,12 +397,14 @@ final class AccentScenario: SidebarTesting, ListTesting {
             trash: TrashItem(
                 trash: { path in
                     mkdir(trash, 0o755)
-                    let target = trash + "/" + NodePath.basename(path)
-                    guard rename(path, target) == 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
-                    return target
+                    let target = trash + "/" + path.name
+                    guard rename(path.string, target) == 0 else {
+                        throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+                    }
+                    return DiskPath(target)
                 },
-                lstat: { try fileSystem.lstat(DiskPath($0)) }, getFlags: NativeFS.getFlags,
-                homePath: FileManager.default.homeDirectoryForCurrentUser.path),
+                lstat: { try fileSystem.lstat($0) }, getFlags: NativeFS.getFlags,
+                homePath: DiskPath(FileManager.default.homeDirectoryForCurrentUser.path)),
             emptyTrash: { (true, nil) }, log: { _ in })
         let recorder = DialogRecorder()
         operations.dialogs = recorder.dialogs
@@ -485,7 +490,7 @@ final class AccentScenario: SidebarTesting, ListTesting {
         note(
             "icons",
             names.toldSorted(
-                entries.map { "\($0.path): \(icons[DiskPath($0.path.string)].map(String.init) ?? "pending")" }))
+                entries.map { "\($0.path): \(icons[$0.path].map(String.init) ?? "pending")" }))
 
         // The sub-folder's size, by Calculate Size on its row.
         if let sub = row(.sub) {
@@ -516,7 +521,7 @@ final class AccentScenario: SidebarTesting, ListTesting {
         harness.layout(tab)
         grid.layout()
         if let picture = row(.picture) {
-            let loaded = await arrives { IconThumbnails.store.loadedPicture(forPath: picture.path.string) != nil }
+            let loaded = await arrives { IconThumbnails.store.loadedPicture(forPath: picture.path) != nil }
             note("the picture's preview is read", loaded)
             grid.layout()
             let shown = await arrives { grid.iconItems[picture.name]?.thumbnail.image != nil }

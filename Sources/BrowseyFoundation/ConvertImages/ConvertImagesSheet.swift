@@ -379,11 +379,11 @@ public struct ConvertImagesSheet: Equatable, Sendable {
     }
 
     /// The folder chosen last, offered by In another folder.
-    public var destination: String? { settings.destinationFolder }
+    public var destination: DiskPath? { settings.destinationFolder }
 
     /// Where the new images go when Convert is pressed: the folder chosen while In another folder is, else beside their
     /// originals (nil).
-    public var destinationForConversion: String? { savesElsewhere ? destination : nil }
+    public var destinationForConversion: DiskPath? { savesElsewhere ? destination : nil }
 
     /// In another folder or beside the originals. In another folder with none chosen yet stays beside them: the sheet
     /// asks for one first.
@@ -395,7 +395,7 @@ public struct ConvertImagesSheet: Equatable, Sendable {
     }
 
     /// A folder chosen in the panel: it is remembered, saved into, and waits to be looked at.
-    public mutating func choose(destination path: String) {
+    public mutating func choose(destination path: DiskPath) {
         settings.destinationFolder = path
         savesElsewhere = true
         destinationChecked = false
@@ -404,13 +404,13 @@ public struct ConvertImagesSheet: Equatable, Sendable {
 
     /// The folder at `path` was looked at: `problem` keeps it from taking the new images, or nil. A look at a folder
     /// chosen before another is passed over.
-    public mutating func destinationLooked(_ problem: DestinationProblem?, at path: String) {
+    public mutating func destinationLooked(_ problem: DestinationProblem?, at path: DiskPath) {
         guard savesElsewhere, destination == path else { return }
         destinationChecked = true
         destinationProblem = problem
     }
 
     public var destinationName: String? {
-        destination.map { ($0 as NSString).lastPathComponent.isEmpty ? $0 : ($0 as NSString).lastPathComponent }
+        destination.map { $0.name.isEmpty ? $0.string : $0.name }
     }
 }

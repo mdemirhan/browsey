@@ -12,10 +12,10 @@ func noTrashHere() -> NativeError {
 }
 
 /// A Trash that keeps what was moved into it, under its own name, for checking what a Replace removed.
-func trashInto(_ trashDir: String) -> @Sendable (String) throws -> String? {
+func trashInto(_ trashDir: String) -> @Sendable (DiskPath) throws -> DiskPath? {
     { path in
-        let inTrash = trashDir + "/" + NodePath.basename(path)
-        if Darwin.rename(path, inTrash) != 0 {
+        let inTrash = DiskPath(trashDir + "/" + path.name)
+        if Darwin.rename(path.string, inTrash.string) != 0 {
             throw NativeError.errno(errno, syscall: "rename", path: path, dest: inTrash)
         }
         return inTrash
@@ -379,12 +379,12 @@ struct ConflictSafetyTests {
             let fileSystem = TestFileSystem(withTrash(trashDir))
             fileSystem.copyFileImpl = { _, destination, _, _ in
                 // A write fails half way through.
-                try Disk.write(destination, "new no")
+                try Disk.write(destination.string, "new no")
                 throw NativeError(message: "EIO: input/output error", code: .errno(EIO))
             }
             let trash = trashInto(trashDir)
             fileSystem.trashImpl = { path in
-                trashed.mutate { $0.append(path) }
+                trashed.mutate { $0.append(path.string) }
                 return try trash(path)
             }
 
@@ -438,9 +438,11 @@ struct ConflictSafetyTests {
             let asked = Locked<[String]>([])
             let fileSystem = NativePaste.asOnAnotherDisk(source, withTrash(trashDir))
             fileSystem.copyFileImpl = { from, to, stop, onProgress in
-                asked.mutate { $0.append(NodePath.basename(from)) }
-                if from == source + "/docs/b.txt" { throw NativeError.errno(EIO, syscall: "copyfile", path: from) }
-                try NativeWriteFileSystem().copyFile(DiskPath(from), DiskPath(to), stop: stop, onProgress: onProgress)
+                asked.mutate { $0.append(from.name) }
+                if from == DiskPath(source + "/docs/b.txt") {
+                    throw NativeError.errno(EIO, syscall: "copyfile", path: from)
+                }
+                try NativeWriteFileSystem().copyFile(from, to, stop: stop, onProgress: onProgress)
             }
 
             let run = try await SafetyPaste(mode: mode, sources: [source + "/docs"], destination: target)
@@ -523,14 +525,14 @@ struct ConflictSafetyTests {
             let fileSystem = TestFileSystem(withTrash(trashDir))
             // Behaves like another disk: nothing under "source" can be renamed away.
             fileSystem.renameExclusiveImpl = { from, to in
-                if from.hasPrefix(source + "/") {
+                if from.string.hasPrefix(source + "/") {
                     throw NativeError(message: "EXDEV", code: .errno(EXDEV))
                 }
                 // The swap itself; each copied file is also renamed into place on the way.
-                if to == target + "/docs" {
+                if to == DiskPath(target + "/docs") {
                     seenAtSwap.mutate { $0 += Disk.list(source + "/docs") }
                 }
-                if Darwin.rename(from, to) != 0 {
+                if Darwin.rename(from.string, to.string) != 0 {
                     throw NativeError.errno(errno, syscall: "rename", path: from, dest: to)
                 }
             }
@@ -577,7 +579,7 @@ struct ConflictSafetyTests {
             let fileSystem = TestFileSystem(withTrash(trashDir))
             // Someone saves "x.txt" right before the move.
             fileSystem.renameExclusiveImpl = { from, to in
-                if to == target + "/x.txt" && !Disk.exists(to) {
+                if to == DiskPath(target + "/x.txt") && !Disk.exists(to) {
                     try Disk.write(to, "someone else's")
                 }
                 try NativeFS.renameExclusive(from, to)
@@ -606,7 +608,7 @@ struct ConflictSafetyTests {
                 beforeExecute: {
                     try Disk.write(target + "/docs/.DS_Store", "finder")
                     let later = (Date().timeIntervalSince1970 + 60) * 1000
-                    try NativeFS.utimes(target + "/docs", atimeMs: later, mtimeMs: later)
+                    try NativeFS.utimes(DiskPath(target + "/docs"), atimeMs: later, mtimeMs: later)
                 }
             ).run(withTrash(trashDir))
 

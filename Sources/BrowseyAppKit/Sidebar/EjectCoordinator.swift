@@ -51,7 +51,7 @@ final class EjectCoordinator {
 
     /// Ejects the disk at `path`: at once, or after the question when other volumes share its physical disk. Nothing
     /// for a path that is not a listed volume or cannot be ejected.
-    func requestEject(path: String) {
+    func requestEject(path: DiskPath) {
         guard let plan = EjectPlanning.planEject(volumes(), path: path) else { return }
         switch plan {
         case .eject(let path):
@@ -64,24 +64,24 @@ final class EjectCoordinator {
     }
 
     /// Eject All, Eject (this volume only) or Cancel.
-    func answerWhichVolumes(path: String, _ answer: EjectWhichVolumesAnswer) {
+    func answerWhichVolumes(path: DiskPath, _ answer: EjectWhichVolumesAnswer) {
         guard answer != .cancel else { return }
         Task { await run(path: path, wholeDisk: answer == .all, force: false) }
     }
 
     /// Force Eject, Try Again or Cancel. Both go on from the volume in use: volumes of the same disk unmounted before it
     /// was refused are gone already.
-    func answerBusy(busyPath: String, wholeDisk: Bool, _ answer: EjectBusyAnswer) {
+    func answerBusy(busyPath: DiskPath, wholeDisk: Bool, _ answer: EjectBusyAnswer) {
         guard answer != .cancel else { return }
         Task { await run(path: busyPath, wholeDisk: wholeDisk, force: answer == .force) }
     }
 
     /// Runs one eject and reports how it went. Awaiting it is for tests.
-    func run(path: String, wholeDisk: Bool, force: Bool) async {
-        guard ejectingPaths.insert(DiskPath(path)).inserted else { return }
+    func run(path: DiskPath, wholeDisk: Bool, force: Bool) async {
+        guard ejectingPaths.insert(path).inserted else { return }
         onChange()
         let response = await eject(EjectRequest(path: path, wholeDisk: wholeDisk, force: force))
-        ejectingPaths.remove(DiskPath(path))
+        ejectingPaths.remove(path)
         onChange()
         switch response.status {
         case .ejected:

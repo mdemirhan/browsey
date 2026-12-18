@@ -32,10 +32,10 @@ private func failingCopy(
             value += 1
             return value
         }
-        if when(from, count) {
+        if when(from.string, count) {
             throw codedError(code, "\(code.name): \(from)")
         }
-        try base.copyFile(DiskPath(from), DiskPath(to), stop: stop, onProgress: progress)
+        try base.copyFile(from, to, stop: stop, onProgress: progress)
     }
 }
 
@@ -60,10 +60,10 @@ struct WholeFolderTests {
             #expect(rename(f.src + "/Talk.key", f.src + "/F/Talk.key") == 0)
             let base = fileSystem.base
             fileSystem.rmImpl = { path, recursive, force in
-                if NodePath.basename(path) == "Talk.key" {
+                if path.name == "Talk.key" {
                     throw codedError(.errno(EACCES), "EACCES: permission denied")
                 }
-                try base.rm(DiskPath(path), recursive: recursive, force: force)
+                try base.rm(path, recursive: recursive, force: force)
             }
 
             let run = try await runPaste(mode: .copy, sources: [f.src + "/F"], into: f.dst, fileSystem: fileSystem)
@@ -243,7 +243,7 @@ struct WholeFolderTests {
             let fileSystem = f.withoutRenameAtAll()
             let base = fileSystem.base
             fileSystem.copyFileImpl = { from, to, stop, progress in
-                try base.copyFile(DiskPath(from), DiskPath(to), stop: stop, onProgress: progress)
+                try base.copyFile(from, to, stop: stop, onProgress: progress)
                 signal.stop()
             }
 
@@ -266,10 +266,10 @@ struct WholeFolderTests {
                 throw codedError(.errno(EIO), "EIO: input/output error")
             }
             fileSystem.rmImpl = { path, recursive, force in
-                if path.contains(".F.browsey-") {
+                if path.string.contains(".F.browsey-") {
                     throw codedError(.errno(EIO), "EIO: i/o error")
                 }
-                try base.rm(DiskPath(path), recursive: recursive, force: force)
+                try base.rm(path, recursive: recursive, force: force)
             }
             let journal = MemoryJournal()
 
@@ -295,8 +295,8 @@ struct WholeFolderTests {
             let fileSystem = f.withoutRenameAtAll()
             let base = fileSystem.base
             fileSystem.copyFileImpl = { from, to, stop, progress in
-                try base.copyFile(DiskPath(from), DiskPath(to), stop: stop, onProgress: progress)
-                if from.hasSuffix("b.txt") {
+                try base.copyFile(from, to, stop: stop, onProgress: progress)
+                if from.string.hasSuffix("b.txt") {
                     signal.stop()
                 }
             }
@@ -345,8 +345,8 @@ struct WholeFolderTests {
             // What the journal held as the first original was about to go: all that a process killed then leaves.
             let left = Locked<[WriteJournalEntry]?>(nil)
             fileSystem.rmImpl = { path, recursive, force in
-                guard path.hasPrefix(f.src + "/") else {
-                    return try base.rm(DiskPath(path), recursive: recursive, force: force)
+                guard path.string.hasPrefix(f.src + "/") else {
+                    return try base.rm(path, recursive: recursive, force: force)
                 }
                 if left.value == nil {
                     left.mutate { $0 = journal.entries }
@@ -386,8 +386,8 @@ extension WholeFolderTests {
             let journal = MemoryJournal()
             let left = Locked<[WriteJournalEntry]?>(nil)
             fileSystem.rmImpl = { path, recursive, force in
-                guard path.hasPrefix(f.src + "/") else {
-                    return try base.rm(DiskPath(path), recursive: recursive, force: force)
+                guard path.string.hasPrefix(f.src + "/") else {
+                    return try base.rm(path, recursive: recursive, force: force)
                 }
                 if left.value == nil {
                     left.mutate { $0 = journal.entries }
@@ -660,9 +660,9 @@ struct SmallerCasesTests {
             let fileSystem = TestFileSystem()
             let base = fileSystem.base
             fileSystem.copyFileImpl = { from, to, stop, progress in
-                writtenAs.append(to)
+                writtenAs.append(to.string)
                 #expect(!Disk.list(f.dst).contains("report.pdf"))
-                try base.copyFile(DiskPath(from), DiskPath(to), stop: stop, onProgress: progress)
+                try base.copyFile(from, to, stop: stop, onProgress: progress)
             }
 
             let run = try await runPaste(

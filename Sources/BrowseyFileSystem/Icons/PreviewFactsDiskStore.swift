@@ -51,7 +51,7 @@ public final class PreviewFactsDiskStore: Sendable {
     /// names that differ only in how an accent is written for one.
     private struct Folder: Codable {
         var version: Int
-        var path: String
+        var path: DiskPath
         var files: [File]
 
         /// The files by name, compared byte by byte.
@@ -146,8 +146,8 @@ public final class PreviewFactsDiskStore: Sendable {
     private let queue: DispatchQueue
     private let now: @Sendable () -> TimeInterval
     private let givenVolume: String?
-    private let encrypted: (@Sendable (String) -> Bool)?
-    private let onLocalDisk: @Sendable (String) -> Bool?
+    private let encrypted: (@Sendable (DiskPath) -> Bool)?
+    private let onLocalDisk: @Sendable (DiskPath) -> Bool?
     private let firstWalkAfter: TimeInterval
 
     /// A store in `directory` of `limit` folders at most, taking `byteLimit` bytes of disk at most. `now` is the clock its dates are read by; `ownVolume` the
@@ -157,8 +157,8 @@ public final class PreviewFactsDiskStore: Sendable {
     public init(
         directory: DiskPath, limit: Int = 20_000, byteLimit: Int = 100 << 20,
         now: @escaping @Sendable () -> TimeInterval = { Date().timeIntervalSince1970 }, ownVolume: String? = nil,
-        encrypted: (@Sendable (String) -> Bool)? = nil,
-        onLocalDisk: (@Sendable (String) -> Bool?)? = nil, firstWalkAfter: TimeInterval = 30,
+        encrypted: (@Sendable (DiskPath) -> Bool)? = nil,
+        onLocalDisk: (@Sendable (DiskPath) -> Bool?)? = nil, firstWalkAfter: TimeInterval = 30,
         writeAfter: TimeInterval = 1, writeWithin: TimeInterval = 30
     ) {
         self.writeAfter = writeAfter
@@ -184,9 +184,9 @@ public final class PreviewFactsDiskStore: Sendable {
 
     /// What is kept of the folder's files, by name (a `DiskPath` of the name alone, told apart byte by byte); nothing
     /// for a folder not kept or not seen. Reads a file: off the main thread.
-    public func load(folder: String) -> [DiskPath: Kept] {
+    public func load(folder: DiskPath) -> [DiskPath: Kept] {
         guard keeps(folder: folder) else { return [:] }
-        let key = DiskPath(folder)
+        let key = folder
         let file = filePath(folder: folder)
         var kept: [DiskPath: Kept] = [:]
         if let stored = read(file, folder: key) {
@@ -205,11 +205,11 @@ public final class PreviewFactsDiskStore: Sendable {
 
     /// Keeps what was found of a file of `folder`, a moment later with the rest of what was found then. A file in
     /// iCloud only is passed over, and so are facts for now, read while a sidecar was.
-    public func record(folder: String, name: String, _ kept: Kept) {
+    public func record(folder: DiskPath, name: String, _ kept: Kept) {
         guard kept.found.mayBeKept else { return }
         let uptime = ProcessInfo.processInfo.systemUptime
         let start = state.withLock { state -> Bool in
-            state.pending[DiskPath(folder), default: [:]][DiskPath(name)] = kept
+            state.pending[folder, default: [:]][DiskPath(name)] = kept
             state.lastPending = uptime
             guard !state.writeWaits else { return false }
             state.writeWaits = true
@@ -248,7 +248,7 @@ public final class PreviewFactsDiskStore: Sendable {
         }
         guard !pending.isEmpty else { return }
         var written = 0
-        for (folder, files) in pending where keeps(folder: folder.string) {
+        for (folder, files) in pending where keeps(folder: folder) {
             written += write(folder: folder, files: files)
         }
         let bytes = written
@@ -269,7 +269,7 @@ public final class PreviewFactsDiskStore: Sendable {
     private func read(_ file: DiskPath, folder: DiskPath) -> Folder? {
         guard let data = try? Data(contentsOf: file.url(isDirectory: false)),
             let stored = try? PropertyListDecoder().decode(Folder.self, from: data),
-            stored.version == Self.formatVersion, DiskPath(stored.path) == folder
+            stored.version == Self.formatVersion, stored.path == folder
         else { return nil }
         return stored
     }
@@ -277,16 +277,16 @@ public final class PreviewFactsDiskStore: Sendable {
     /// Writes the facts of `folder`'s `files` into its file, with what it kept of the others; the bytes written.
     @discardableResult
     private func write(folder: DiskPath, files: [DiskPath: Kept]) -> Int {
-        let file = filePath(folder: folder.string)
+        let file = filePath(folder: folder)
         var byName = read(file, folder: folder)?.byName ?? [:]
         // Files gone from the folder since go, so a folder whose files come and go doesn't keep every one it ever held.
         // Only on a disk of this Mac's: the folder is listed on the queue quit waits on, and a share that stopped
         // answering would hold quit there; a share's folder keeps what it had, within the store's limit.
-        if !byName.isEmpty, onLocalDisk(folder.string) == true, let names = Self.names(inFolder: folder.string) {
+        if !byName.isEmpty, onLocalDisk(folder) == true, let names = Self.names(inFolder: folder) {
             byName = byName.filter { names.contains($0.key.string) }
         }
         for (name, kept) in files { byName[name] = File(name: name.string, kept) }
-        let stored = Folder(version: Self.formatVersion, path: folder.string, files: Array(byName.values))
+        let stored = Folder(version: Self.formatVersion, path: folder, files: Array(byName.values))
         let encoder = PropertyListEncoder()
         encoder.outputFormat = .binary
         guard let data = try? encoder.encode(stored) else { return 0 }
@@ -304,8 +304,8 @@ public final class PreviewFactsDiskStore: Sendable {
     /// The names in `folder` now, as its listing gives them; nil when it can't be listed to its end (gone, or a disk
     /// that stopped answering), so nothing kept is let go on a guess. Compared as `String`s, a name written with its
     /// accents another way is the same: a file is let go only once nothing in its folder may be it.
-    static func names(inFolder folder: String) -> Set<String>? {
-        guard let listing = opendir(folder) else { return nil }
+    static func names(inFolder folder: DiskPath) -> Set<String>? {
+        guard let listing = opendir(folder.string) else { return nil }
         defer { closedir(listing) }
         var names = Set<String>()
         while true {
@@ -328,20 +328,20 @@ public final class PreviewFactsDiskStore: Sendable {
     /// folder is kept without a look at its volume: a share is no encrypted volume of this Mac's, and a `statfs` of
     /// one that stopped answering waits for it, on the queue quit waits on (`onLocalDisk` asks the mount table). A
     /// folder the mount table can't place is looked at, as any disk of this Mac's.
-    func keeps(folder: String) -> Bool {
+    func keeps(folder: DiskPath) -> Bool {
         if onLocalDisk(folder) == false { return true }
         if let encrypted { return !encrypted(folder) || folderVolume(folder) == ownVolume }
         guard let volume = VolumeTokens.volume(ofPath: folder) else { return false }
         return !volume.encrypted || volume.token == ownVolume
     }
 
-    private func folderVolume(_ folder: String) -> String? { VolumeTokens.token(ofPath: folder) }
+    private func folderVolume(_ folder: DiskPath) -> String? { VolumeTokens.token(ofPath: folder) }
 
     private var ownVolume: String? {
         if let givenVolume { return givenVolume }
         var folder = directory
         while true {
-            if let token = VolumeTokens.token(ofPath: folder.string) { return token }
+            if let token = VolumeTokens.token(ofPath: folder) { return token }
             let parent = folder.parent
             guard parent != folder else { return nil }
             folder = parent
@@ -370,13 +370,13 @@ public final class PreviewFactsDiskStore: Sendable {
         /\.([0-9a-f]{16})\.facts\.[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}/
 
     /// The folder's file: in one of 256 folders by its hash, so none holds tens of thousands.
-    func filePath(folder: String) -> DiskPath {
-        let hash = Self.hash(folder)
+    func filePath(folder: DiskPath) -> DiskPath {
+        let hash = Self.hash(folder.string)
         return directory.appending(String(format: "%02x", hash & 0xff))
             .appending(String(format: "%016llx", hash) + ".facts")
     }
 
-    func fileURL(folder: String) -> URL { filePath(folder: folder).url(isDirectory: false) }
+    func fileURL(folder: DiskPath) -> URL { filePath(folder: folder).url(isDirectory: false) }
 
     static func hash(_ text: String) -> UInt64 {
         var hash: UInt64 = 0xcbf2_9ce4_8422_2325

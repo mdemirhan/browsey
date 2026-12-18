@@ -50,7 +50,7 @@ final class MenuBarTagColors {
         row.isEnabled = !paths.isEmpty
         guard !paths.isEmpty, paths.count <= TagColorsMenuRow.stateLimit else { return }
         Task { @MainActor [weak self, weak row] in
-            let states = await BlockingWork.run { FinderTags.states(of: paths.map(\.string)) }  // path-border
+            let states = await BlockingWork.run { FinderTags.states(of: paths) }
             // A read of an earlier opening that ends late would put that selection's checks back.
             guard self?.shows == show else { return }
             row?.show(states)

@@ -91,10 +91,10 @@ struct WriteServiceAnalysisTests {
         // No name for "Keep Both" can be checked, so none can be offered.
         let base = fileSystem.base
         fileSystem.lstatImpl = { path in
-            if path.hasPrefix("/target/file copy") {
+            if path.string.hasPrefix("/target/file copy") {
                 throw codedError(.errno(EACCES), "EACCES: permission denied")
             }
-            return try base.stat(DiskPath(path))
+            return try base.stat(path)
         }
         let service = WriteService(.init(fileSystem: fileSystem))
 

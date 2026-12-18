@@ -25,7 +25,7 @@ struct UndoRecordingCoordinatorTests {
     /// `setUp`: a coordinator on the disk, with a folder Trash, whose history is a list.
     private func setUp(
         _ root: String, _ trashDir: String, writeService: any CoordinatorWriteService = StubWriteService(),
-        configure: (UndoTestFileSystem) -> Void = { _ in }, diskHasTrash: (@Sendable (String) throws -> Bool)? = nil
+        configure: (UndoTestFileSystem) -> Void = { _ in }, diskHasTrash: (@Sendable (DiskPath) throws -> Bool)? = nil
     ) -> (coordinator: WriteCoordinator, finished: FinishedWrites, window: TestWindow) {
         let finished = FinishedWrites()
         let fileSystem = UndoTestFileSystem(trashDir: trashDir)
@@ -114,7 +114,7 @@ struct UndoRecordingCoordinatorTests {
             let (coordinator, finished, window) = setUp(
                 root, trashDir,
                 diskHasTrash: { path in
-                    asked.add(path)
+                    asked.add(path.string)
                     return false
                 })
             _ = try await end(
@@ -213,11 +213,11 @@ struct UndoRecordingCoordinatorTests {
                 let base = fileSystem.base
                 fileSystem.lstatImpl = { path in
                     looks.add("lstat \(path)")
-                    return try base.lstat(DiskPath(path))
+                    return try base.lstat(path)
                 }
                 fileSystem.statImpl = { path in
                     looks.add("stat \(path)")
-                    return try base.stat(DiskPath(path))
+                    return try base.stat(path)
                 }
             }
             _ = try await end(coordinator.trash(paths: paths.map(DiskPath.init), window: window), window)
@@ -274,8 +274,8 @@ struct UndoRecordingCoordinatorTests {
                 fileSystem.trashImpl = { _ in throw codedError(.noTrash, "no Trash") }
                 // Measured just before deleting: something else is put in its place then.
                 fileSystem.itemSizeImpl = { target in
-                    let size = try NativeItemSize.of(DiskPath(target))
-                    if target == path, swapWhenMeasured.take() {
+                    let size = try NativeItemSize.of(target)
+                    if target == DiskPath(path), swapWhenMeasured.take() {
                         try UndoDisk.move(path, "\(root)/moved.txt")
                         try UndoDisk.write(path, "never asked about")
                     }
@@ -402,7 +402,7 @@ struct UndoRecordingCoordinatorTests {
     ])
 
     /// A Copy To that ends with `undoLog`, through a write service whose events the test sends.
-    private func paste(_ undoLog: UndoLog?, diskHasTrash: @escaping @Sendable (String) throws -> Bool = { _ in true })
+    private func paste(_ undoLog: UndoLog?, diskHasTrash: @escaping @Sendable (DiskPath) throws -> Bool = { _ in true })
         async throws -> [FinishedWrite]
     {
         var all: [FinishedWrite] = []
@@ -438,7 +438,7 @@ struct UndoRecordingCoordinatorTests {
     @Test func cantUndoCopiesMadeOnADiskWithoutATrash() async throws {
         let asked = AskedPaths()
         let finished = try await paste(Self.copied) { path in
-            asked.add(path)
+            asked.add(path.string)
             return false
         }
         #expect(finished.map(\.log) == [.notUndoable(reason: .noTrash)])
@@ -457,7 +457,7 @@ struct UndoRecordingCoordinatorTests {
         ])
         let asked = AskedPaths()
         let finished = try await paste(log) { path in
-            asked.add(path)
+            asked.add(path.string)
             return true
         }
         #expect(finished.map(\.log) == [log])
@@ -474,7 +474,7 @@ struct UndoRecordingCoordinatorTests {
         let log = UndoLog.undoable(units: [UndoUnit(steps: [merged])])
         let asked = AskedPaths()
         let finished = try await paste(log) { path in
-            asked.add(path)
+            asked.add(path.string)
             return false
         }
         #expect(finished.map(\.log) == [.notUndoable(reason: .noTrash)])

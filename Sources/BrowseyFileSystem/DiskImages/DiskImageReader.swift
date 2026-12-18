@@ -22,16 +22,16 @@ public enum DiskImageReader {
 
     /// The image at `path`, a file or a sparse bundle's folder, or the one a link at `path` leads to; nil when it
     /// can't be read at all, or is kept only in the cloud, which reading would download.
-    public static func read(_ path: String) -> InfoDetails.DiskImage? {
+    public static func read(_ path: DiskPath) -> InfoDetails.DiskImage? {
         var info = stat()
-        guard stat(path, &info) == 0, info.st_flags & UInt32(SF_DATALESS) == 0 else { return nil }
+        guard stat(path.string, &info) == 0, info.st_flags & UInt32(SF_DATALESS) == 0 else { return nil }
         switch info.st_mode & S_IFMT {
         case S_IFDIR: return bundle(path)
         case S_IFREG: break
         default: return nil
         }
         // A segment of a split image holds part of a disk: nothing in it is read.
-        if NodePath.extname(path).lowercased() == ".dmgpart" { return InfoDetails.DiskImage() }
+        if path.ext.lowercased() == ".dmgpart" { return InfoDetails.DiskImage() }
         guard let file = ImageFile(path) else { return nil }
         let size = Int64(info.st_size)
         guard let head = file.read(0, 8), head.count == 8 else { return InfoDetails.DiskImage() }
@@ -44,7 +44,7 @@ public enum DiskImageReader {
         // (an encrypted image of a kind not read, say).
         let systems = DiskImageVolumes.fileSystems(file)
         guard let systems else { return InfoDetails.DiskImage() }
-        let master = ["iso", "cdr", "toast", "dvdr"].contains(NodePath.extname(path).dropFirst().lowercased())
+        let master = ["iso", "cdr", "toast", "dvdr"].contains(path.ext.dropFirst().lowercased())
         return InfoDetails.DiskImage(
             format: master ? .cdMaster : .readWrite, fileSystems: systems, capacity: size, encrypted: false)
     }
@@ -90,13 +90,13 @@ public enum DiskImageReader {
 
     /// A sparse bundle: Info.plist (the band size and the disk's size), and the bands, each a file in bands/ named in
     /// hexadecimal. Encrypted, its token file starts as an encrypted image does.
-    private static func bundle(_ path: String) -> InfoDetails.DiskImage? {
-        let plist = path + "/Info.plist"
+    private static func bundle(_ path: DiskPath) -> InfoDetails.DiskImage? {
+        let plist = path.appending("Info.plist")
         guard let data = ImageFile(plist)?.read(0, limit),
             let info = try? PropertyListSerialization.propertyList(from: Data(data), format: nil) as? [String: Any],
             info["diskimage-bundle-type"] as? String == "com.apple.diskimage.sparsebundle"
         else { return InfoDetails.DiskImage() }
-        if let token = ImageFile(path + "/token")?.read(0, 8), token.starts(with: Array("encrcdsa".utf8)) {
+        if let token = ImageFile(path.appending("token"))?.read(0, 8), token.starts(with: Array("encrcdsa".utf8)) {
             return InfoDetails.DiskImage(format: .sparseBundle, encrypted: true)
         }
         var image = InfoDetails.DiskImage(format: .sparseBundle, encrypted: false)
@@ -127,10 +127,10 @@ protocol DiskBytes {
 /// An image file, read with pread: the file stays closed between reads, so nothing is left open. Only a plain file is
 /// read: a pipe under an image's name, or under a sparse bundle's band's, would keep the read waiting for good.
 struct ImageFile: DiskBytes {
-    let path: String
+    let path: DiskPath
 
-    init?(_ path: String) {
-        guard access(path, R_OK) == 0 else { return nil }
+    init?(_ path: DiskPath) {
+        guard access(path.string, R_OK) == 0 else { return nil }
         self.path = path
     }
 
@@ -139,7 +139,7 @@ struct ImageFile: DiskBytes {
             return nil
         }
         // Opening a pipe waits for its other end unless told not to; a plain file opens the same either way.
-        let fd = open(path, O_RDONLY | O_CLOEXEC | O_NONBLOCK)
+        let fd = open(path.string, O_RDONLY | O_CLOEXEC | O_NONBLOCK)
         guard fd >= 0 else { return nil }
         defer { close(fd) }
         var info = stat()
@@ -247,7 +247,7 @@ struct SparseImage: DiskBytes {
 
 /// A sparse bundle's disk: band `n` is the file bands/<n in hexadecimal>; a band with no file was never written.
 struct SparseBundle: DiskBytes {
-    let path: String
+    let path: DiskPath
     let bandSize: Int64
     let size: Int64
 
@@ -260,9 +260,9 @@ struct SparseBundle: DiskBytes {
             let band = at / bandSize
             let inner = at % bandSize
             let take = Int(min(Int64(count - out.count), bandSize - inner))
-            let bandPath = path + "/bands/" + String(band, radix: 16)
+            let bandPath = path.appending("bands").appending(String(band, radix: 16))
             var info = stat()
-            if lstat(bandPath, &info) != 0 {
+            if lstat(bandPath.string, &info) != 0 {
                 out += [UInt8](repeating: 0, count: take)
             } else {
                 // A band kept only in the cloud would be downloaded by reading it.

@@ -36,7 +36,7 @@ final class GoToRowView: NSView, TextStyleSource, ThemeApplying {
         setAccessibilityRole(.button)
         setAccessibilityLabel(row.name)
         setAccessibilityIdentifier(identifier)
-        toolTip = row.path.string  // path-border
+        toolTip = row.path.string
         glyph.isFavorite = row.isFavorite
         glyph.isDirectory = row.isDirectory
         glyph.setAccessibilityIdentifier("goToFolder.suggestion.glyph")

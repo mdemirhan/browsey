@@ -52,7 +52,7 @@ struct SearchConditionCheck: Sendable {
     /// Lowercased: an address the item was downloaded from holds one of each group, and none of `excludedPlaces`.
     private let placeGroups: [[String]]
     private let excludedPlaces: [String]
-    private let lastOpened: @Sendable (String) -> Int64?
+    private let lastOpened: @Sendable (DiskPath) -> Int64?
 
     /// Folders not gone into, by name: each name whole, compared as Plain Text compares (`NameMatcher`), so
     /// `skip:Node_Modules` leaves out `node_modules`, and a name typed with its accents the folder that has them,
@@ -276,13 +276,13 @@ struct SearchConditionCheck: Sendable {
 
     /// Whether the kind the system calls the item has a word of each group asked and none of those asked for not.
     /// Asked of the system once for each extension, so most items cost a look in what was asked before.
-    private func keepsByKind(path: String, name: String, isFolder: Bool, isLink: Bool) -> Bool {
+    private func keepsByKind(path: DiskPath, name: String, isFolder: Bool, isLink: Bool) -> Bool {
         let fileExtension = SearchResults.extensionOf(name)
         let kind: EntryKind =
             isLink
             ? (isFolder ? .symlinkDirectory : .symlinkFile)
             : isFolder ? (Self.isPackage(name) ? .bundle : .directory) : .file
-        let label = kindLabels.label(for: kind, fileExtension: fileExtension, path: DiskPath(path))
+        let label = kindLabels.label(for: kind, fileExtension: fileExtension, path: path)
         if !kindGroups.allSatisfy({ SearchKindLabels.matches(label, any: $0) }) { return false }
         return !SearchKindLabels.matches(label, any: excludedKindWords)
     }
@@ -314,18 +314,19 @@ struct SearchConditionCheck: Sendable {
     /// (downloaded), then the reads of the tags, the date last opened and where from, each only of an item that has it;
     /// `access` to run, then to write; a folder opened (empty). Nothing opens a file to read what is in it.
     func keepsByItem(
-        path: String, name: String? = nil, isFolder: Bool, isHidden: Bool, isLink: Bool = false, info given: stat? = nil
+        path: DiskPath, name: String? = nil, isFolder: Bool, isHidden: Bool, isLink: Bool = false,
+        info given: stat? = nil
     ) -> Bool {
         if let hidden, hidden != isHidden { return false }
         if !kindGroups.isEmpty || !excludedKindWords.isEmpty,
             !keepsByKind(
-                path: path, name: name ?? (path as NSString).lastPathComponent, isFolder: isFolder, isLink: isLink)
+                path: path, name: name ?? path.name, isFolder: isFolder, isLink: isLink)
         {
             return false
         }
         // The choices the entry doesn't settle alone: those it says yes to are met, and what is left of the others is
         // asked as it comes, the cheapest first.
-        let name = eitherGroups.isEmpty ? "" : name ?? (path as NSString).lastPathComponent
+        let name = eitherGroups.isEmpty ? "" : name ?? path.name
         var open: [[SearchAttribute]] = []
         for group in eitherGroups {
             let free = group.filter { Self.cost($0) == Self.entryCost }
@@ -342,7 +343,7 @@ struct SearchConditionCheck: Sendable {
         var info = given
         if needsStat, info == nil {
             var read = stat()
-            guard lstat(path, &read) == 0 else { return false }
+            guard lstat(path.string, &read) == 0 else { return false }
             info = read
         }
         // The walk passes files, folders and links alone: what isn't a folder or a link is a file.
@@ -415,9 +416,9 @@ struct SearchConditionCheck: Sendable {
             case .downloaded:
                 listed().map { $0.contains(DownloadMarks.quarantine) } ?? DownloadMarks.isQuarantined(path)
             case .alias: Links.isFinderAlias(path)
-            case .executable: isFile && access(path, X_OK) == 0
+            case .executable: isFile && access(path.string, X_OK) == 0
             // A locked item can't be changed, whatever its permissions say.
-            case .readOnly: locked || access(path, W_OK) != 0
+            case .readOnly: locked || access(path.string, W_OK) != 0
             case .broken: !isFolder && Links.isBroken(path, isLink: isLink)
             case .empty: isFolder ? Self.isEmptyFolder(path) : (info?.st_size ?? 0) == 0
             }
@@ -530,8 +531,8 @@ struct SearchConditionCheck: Sendable {
     }
 
     /// A folder with nothing in it but Finder's own `.DS_Store`.
-    private static func isEmptyFolder(_ path: String) -> Bool {
-        guard let folder = opendir(path) else { return false }
+    private static func isEmptyFolder(_ path: DiskPath) -> Bool {
+        guard let folder = opendir(path.string) else { return false }
         defer { closedir(folder) }
         while let entry = readdir(folder) {
             let name = withUnsafeBytes(of: entry.pointee.d_name) { bytes in

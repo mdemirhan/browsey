@@ -59,17 +59,17 @@ private let severalDisks = "These items are on more than one disk. Rename them o
 private func realDisk(sayingIsOnAnotherDisk other: String) -> TestLocalFileSystem {
     let disk = NativeWriteFileSystem()
     return TestLocalFileSystem(
-        lstat: { try disk.lstat(DiskPath($0)) },
+        lstat: { try disk.lstat($0) },
         stat: { path in
-            var stats = try disk.stat(DiskPath(path))
-            if path == other { stats.dev = (stats.dev ?? 0) + 1 }
+            var stats = try disk.stat(path)
+            if path == DiskPath(other) { stats.dev = (stats.dev ?? 0) + 1 }
             return stats
-        }, mkdir: { try disk.mkdir(DiskPath($0)) }, rename: { try disk.rename(DiskPath($0), DiskPath($1)) },
-        renameExclusive: { try disk.renameExclusive(DiskPath($0), DiskPath($1)) },
-        rm: { try disk.rm(DiskPath($0), recursive: $1, force: $2) },
-        trash: { inTrash($0) }, readdir: { try disk.readdir(DiskPath($0)) },
-        realpath: { try disk.realpath(DiskPath($0)).string },
-        getFlags: { try disk.getFlags(DiskPath($0)) })
+        }, mkdir: { try disk.mkdir($0) }, rename: { try disk.rename($0, $1) },
+        renameExclusive: { try disk.renameExclusive($0, $1) },
+        rm: { try disk.rm($0, recursive: $1, force: $2) },
+        trash: { inTrash($0) }, readdir: { try disk.readdir($0) },
+        realpath: { DiskPath(try disk.realpath($0).string) },
+        getFlags: { try disk.getFlags($0) })
 }
 
 private func write(_ path: String, _ text: String) throws {
@@ -224,10 +224,10 @@ private func rename(
             let heldOnce = RenameOnceFlag()
             // The first rename to a new name waits, with both items under hidden names.
             fileSystem.renameExclusiveImpl = { from, to in
-                if !to.contains(".browsey-rename-") && heldOnce.setOnce() {
+                if !to.string.contains(".browsey-rename-") && heldOnce.setOnce() {
                     gate.wait()
                 }
-                try disk.renameExclusive(DiskPath(from), DiskPath(to))
+                try disk.renameExclusive(from, to)
             }
             let coordinator = WriteCoordinator.local(fileSystem, homePath: nobodyHome)
             let window = TestWindow()
@@ -549,7 +549,7 @@ private func rename(
             let disk = NativeWriteFileSystem()
             fileSystem.renameExclusiveImpl = { from, to in
                 gate.wait()
-                try disk.renameExclusive(DiskPath(from), DiskPath(to))
+                try disk.renameExclusive(from, to)
             }
             let coordinator = WriteCoordinator.local(fileSystem, homePath: nobodyHome)
             let window = TestWindow()
@@ -595,7 +595,7 @@ private func rename(
             let disk = NativeWriteFileSystem()
             fileSystem.renameExclusiveImpl = { from, to in
                 gate.wait()
-                try disk.renameExclusive(DiskPath(from), DiskPath(to))
+                try disk.renameExclusive(from, to)
             }
             let coordinator = WriteCoordinator.local(fileSystem, homePath: nobodyHome)
             let window = TestWindow()

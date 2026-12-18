@@ -60,7 +60,7 @@ struct UndoStepStopTests {
             let paths = (0..<4).map { "\(root.path)/\($0).txt" }
             for path in paths {
                 try Data("x".utf8).write(to: URL(fileURLWithPath: path))
-                try FinderTags.write([work], to: path)
+                try FinderTags.write([work], to: DiskPath(path))
             }
             let items = paths.map {
                 TagsUndoItem(path: DiskPath($0), id: nil, before: [], after: TagsWrite.undoTags([work]))
@@ -69,7 +69,7 @@ struct UndoStepStopTests {
             let (run, told) = undoStopped(.tags(items: items), at: 2)
 
             #expect(run.cancelled)
-            #expect(paths.map { try? FinderTags.read($0) } == [[], [work], [work], [work]])
+            #expect(paths.map { try? FinderTags.read(DiskPath($0)) } == [[], [work], [work], [work]])
             #expect(run.leftover == [UndoUnit(steps: [.tags(items: Array(items.suffix(3)))])])
             #expect(told.map(\.1) == [0, 1])
         }

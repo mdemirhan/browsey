@@ -48,7 +48,7 @@ extension ExplorerWindowlessTests {
 
             let note = try entry(tab, "note.txt")
             let alpha = try entry(tab, "Alpha")
-            tab.content.select(paths: [DiskPath(note.path.string)])
+            tab.content.select(paths: [note.path])
 
             list.prepareForSelectionContextMenu()
             let menu = try #require(list.menuForSelection())
@@ -56,10 +56,10 @@ extension ExplorerWindowlessTests {
             #expect(items.contains("Open"))
             #expect(items.contains("Rename"))
             #expect(!items.contains("New File"))
-            #expect(tab.content.selection.paths == [DiskPath(note.path.string)])
+            #expect(tab.content.selection.paths == [note.path])
 
             // Anchor sits on note.txt's row in the Name column, not in the middle of the pane.
-            let row = try #require(list.rowByPath[DiskPath(note.path.string)])
+            let row = try #require(list.rowByPath[note.path])
             let rowRect = list.table.rect(ofRow: row)
             let anchor = list.table.selectionAnchorRect
             #expect(!anchor.isNull && !anchor.isEmpty)
@@ -72,29 +72,29 @@ extension ExplorerWindowlessTests {
             // Multi-selection (non-contiguous): keeps all selected paths and anchors at the lead row.
             tab.content.selectionChanged(
                 ContentSelection(
-                    paths: [DiskPath(alpha.path.string), DiskPath(note.path.string)],
-                    anchorPath: DiskPath(alpha.path.string),
-                    leadPath: DiskPath(note.path.string)))
+                    paths: [alpha.path, note.path],
+                    anchorPath: alpha.path,
+                    leadPath: note.path))
             let multi = try #require(list.menuForSelection())
             #expect(titles(multi).contains("Open"))
             #expect(titles(multi).contains("Rename 2 Items…"))
             #expect(titles(multi).contains("Compress 2 Items"))
-            #expect(tab.content.selection.paths == [DiskPath(alpha.path.string), DiskPath(note.path.string)])
+            #expect(tab.content.selection.paths == [alpha.path, note.path])
             let multiAnchor = list.table.selectionAnchorRect
             #expect(multiAnchor.minY >= rowRect.minY && multiAnchor.maxY <= rowRect.maxY)
 
             // Mouse right-click on an already-selected row keeps the multi-selection; on an unselected row selects
             // that row alone; on empty space clears selection.
-            let alphaRow = try #require(list.rowByPath[DiskPath(alpha.path.string)])
+            let alphaRow = try #require(list.rowByPath[alpha.path])
             let alphaRect = list.table.rect(ofRow: alphaRow)
             _ = list.table.menu(for: try rightClick(at: NSPoint(x: alphaRect.midX, y: alphaRect.midY), in: list.table))
-            #expect(tab.content.selection.paths == [DiskPath(alpha.path.string), DiskPath(note.path.string)])
+            #expect(tab.content.selection.paths == [alpha.path, note.path])
 
             let gamma = try entry(tab, "Gamma")
-            let gammaRow = try #require(list.rowByPath[DiskPath(gamma.path.string)])
+            let gammaRow = try #require(list.rowByPath[gamma.path])
             let gammaRect = list.table.rect(ofRow: gammaRow)
             _ = list.table.menu(for: try rightClick(at: NSPoint(x: gammaRect.midX, y: gammaRect.midY), in: list.table))
-            #expect(tab.content.selection.paths == [DiskPath(gamma.path.string)])
+            #expect(tab.content.selection.paths == [gamma.path])
 
             let belowRows = NSPoint(x: 40, y: list.table.bounds.maxY - 4)
             let emptyEvent = try rightClick(at: belowRows, in: list.table)
@@ -147,10 +147,10 @@ extension ExplorerWindowlessTests {
             tab.window?.contentView?.layoutSubtreeIfNeeded()
 
             let last = try entry(tab, "item-080.txt")
-            tab.content.select(paths: [DiskPath(last.path.string)])
+            tab.content.select(paths: [last.path])
             // Scroll back to the top so the selected row is off-screen.
             list.scrollPosition = (top: 0, left: 0)
-            let row = try #require(list.rowByPath[DiskPath(last.path.string)])
+            let row = try #require(list.rowByPath[last.path])
             #expect(!list.isInView(index: row))
 
             list.prepareForSelectionContextMenu()
@@ -173,8 +173,8 @@ extension ExplorerWindowlessTests {
             tab.window?.contentView?.layoutSubtreeIfNeeded()
 
             let note = try entry(tab, "note.txt")
-            tab.content.select(paths: [DiskPath(note.path.string)])
-            let tableRow = try #require(list.rowByPath[DiskPath(note.path.string)])
+            tab.content.select(paths: [note.path])
+            let tableRow = try #require(list.rowByPath[note.path])
             let entryPos = try #require(tab.content.entries.firstIndex { $0.path == note.path })
             // Group headers push the entry's table row past its entry index.
             #expect(tableRow > entryPos)
@@ -201,16 +201,16 @@ extension ExplorerWindowlessTests {
 
             let note = try entry(tab, "note.txt")
             let alpha = try entry(tab, "Alpha")
-            tab.content.select(paths: [DiskPath(note.path.string)])
+            tab.content.select(paths: [note.path])
 
             icons.prepareForSelectionContextMenu()
             let menu = try #require(icons.menuForSelection())
             #expect(titles(menu).contains("Open"))
             #expect(titles(menu).contains("Rename"))
             #expect(!titles(menu).contains("New File"))
-            #expect(tab.content.selection.paths == [DiskPath(note.path.string)])
+            #expect(tab.content.selection.paths == [note.path])
 
-            let index = try #require(icons.indexByPath[DiskPath(note.path.string)])
+            let index = try #require(icons.indexByPath[note.path])
             let frame = icons.itemFrame(at: index, viewport: icons.viewport)
             let anchor = icons.collection.selectionAnchorRect
             #expect(!anchor.isNull && !anchor.isEmpty)
@@ -219,13 +219,13 @@ extension ExplorerWindowlessTests {
             // Multi-selection anchors at the lead item and preserves all selected paths.
             tab.content.selectionChanged(
                 ContentSelection(
-                    paths: [DiskPath(alpha.path.string), DiskPath(note.path.string)],
-                    anchorPath: DiskPath(alpha.path.string),
-                    leadPath: DiskPath(note.path.string)))
+                    paths: [alpha.path, note.path],
+                    anchorPath: alpha.path,
+                    leadPath: note.path))
             let multi = try #require(icons.menuForSelection())
             #expect(titles(multi).contains("Rename 2 Items…"))
             #expect(titles(multi).contains("Compress 2 Items"))
-            #expect(tab.content.selection.paths == [DiskPath(alpha.path.string), DiskPath(note.path.string)])
+            #expect(tab.content.selection.paths == [alpha.path, note.path])
             let multiAnchor = icons.collection.selectionAnchorRect
             #expect(frame.contains(NSPoint(x: multiAnchor.midX, y: multiAnchor.midY)))
 
@@ -255,9 +255,9 @@ extension ExplorerWindowlessTests {
             icons.placeItems()
 
             let last = try entry(tab, "pic-080.txt")
-            tab.content.select(paths: [DiskPath(last.path.string)])
+            tab.content.select(paths: [last.path])
             icons.scrollPosition = (top: 0, left: 0)
-            let index = try #require(icons.indexByPath[DiskPath(last.path.string)])
+            let index = try #require(icons.indexByPath[last.path])
             #expect(!icons.isInView(index: index))
 
             icons.prepareForSelectionContextMenu()
@@ -278,12 +278,12 @@ extension ExplorerWindowlessTests {
             let compact = try #require(tab.content.pane as? CompactListViewController)
             tab.window?.contentView?.layoutSubtreeIfNeeded()
             compact.placeItems()
-            tab.content.select(paths: [DiskPath(note.path.string)])
+            tab.content.select(paths: [note.path])
 
             compact.prepareForSelectionContextMenu()
             let compactMenu = try #require(compact.menuForSelection())
             #expect(titles(compactMenu).contains("Rename"))
-            let compactIndex = try #require(compact.indexByPath[DiskPath(note.path.string)])
+            let compactIndex = try #require(compact.indexByPath[note.path])
             let compactFrame = compact.itemFrame(at: compactIndex, viewport: compact.viewport)
             let compactAnchor = compact.collection.selectionAnchorRect
             #expect(compactFrame.contains(NSPoint(x: compactAnchor.midX, y: compactAnchor.midY)))
@@ -293,12 +293,12 @@ extension ExplorerWindowlessTests {
             let previews = try #require(tab.content.pane as? PreviewsViewController)
             tab.window?.contentView?.layoutSubtreeIfNeeded()
             previews.placeItems()
-            tab.content.select(paths: [DiskPath(note.path.string)])
+            tab.content.select(paths: [note.path])
 
             previews.prepareForSelectionContextMenu()
             let previewMenu = try #require(previews.menuForSelection())
             #expect(titles(previewMenu).contains("Rename"))
-            let previewIndex = try #require(previews.indexByPath[DiskPath(note.path.string)])
+            let previewIndex = try #require(previews.indexByPath[note.path])
             let previewFrame = previews.itemFrame(at: previewIndex, viewport: previews.viewport)
             let previewAnchor = previews.collection.selectionAnchorRect
             #expect(previewFrame.contains(NSPoint(x: previewAnchor.midX, y: previewAnchor.midY)))
@@ -313,12 +313,12 @@ extension ExplorerWindowlessTests {
             let rows = try #require(tab.content.pane as? PreviewsViewController)
             tab.window?.contentView?.layoutSubtreeIfNeeded()
             rows.placeItems()
-            tab.content.select(paths: [DiskPath(note.path.string)])
+            tab.content.select(paths: [note.path])
 
             rows.prepareForSelectionContextMenu()
             let rowsMenu = try #require(rows.menuForSelection())
             #expect(titles(rowsMenu).contains("Rename"))
-            let rowsIndex = try #require(rows.indexByPath[DiskPath(note.path.string)])
+            let rowsIndex = try #require(rows.indexByPath[note.path])
             let rowsFrame = rows.itemFrame(at: rowsIndex, viewport: rows.viewport)
             let rowsAnchor = rows.collection.selectionAnchorRect
             #expect(rowsFrame.contains(NSPoint(x: rowsAnchor.midX, y: rowsAnchor.midY)))
@@ -367,7 +367,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { tab.content.entries.contains { $0.name == "photo.jpg" } })
 
             let photo = try entry(tab, "photo.jpg")
-            tab.activePane.content.select(paths: [DiskPath(photo.path.string)])
+            tab.activePane.content.select(paths: [photo.path])
             tab.perform(.viewFile)
             let viewer = try #require(tab.activePane.viewer)
             #expect(await waitUntil { viewer.pictures.main.drawn != nil })
@@ -401,7 +401,7 @@ extension ExplorerWindowlessTests {
             let tab = try await opened(harness)
             tab.perform(.viewAsDetails)
             let note = try entry(tab, "note.txt")
-            tab.content.select(paths: [DiskPath(note.path.string)])
+            tab.content.select(paths: [note.path])
 
             let list = try #require(tab.content.pane as? ListViewController)
             let menu = try #require(list.menuForSelection())

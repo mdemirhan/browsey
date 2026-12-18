@@ -115,7 +115,7 @@ public struct BatchRenameInspectDeps: Sendable {
             lstat: { try disk.lstat($0) }, readdir: { try disk.readdir($0) },
             isCaseSensitive: { try disk.isCaseSensitive($0) }, folderDisk: { try disk.stat($0).dev },
             getFlags: { try disk.getFlags($0) }, canWriteFolder: { access($0.string, W_OK) == 0 },
-            readDatesTaken: { await DatesTaken.read($0.map(\.string)) },  // path-border
+            readDatesTaken: { await DatesTaken.read($0) },
             assertRenamable: assertRenamable, homePath: homePath)
     }
 

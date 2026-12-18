@@ -34,7 +34,7 @@ private final class MockNative: FolderSizeNative {
         }
     }
 
-    var calls: [(path: String, background: Bool)] = []
+    var calls: [(path: DiskPath, background: Bool)] = []
     /// The known sizes each walk was given, in the order of `calls`.
     var knownGiven: [[KnownFolderSize]] = []
     var cancelCount = 0
@@ -42,7 +42,7 @@ private final class MockNative: FolderSizeNative {
     private var finishedActive: (@MainActor (FinishedFolders) -> Void)?
 
     func getFolderSize(
-        _ path: String, background: Bool, known: [KnownFolderSize],
+        _ path: DiskPath, background: Bool, known: [KnownFolderSize],
         onFinished: @escaping @MainActor (FinishedFolders) -> Void
     ) -> Task<FolderSizeResult, any Error> {
         calls.append((path, background))
@@ -79,7 +79,7 @@ private final class MockNative: FolderSizeNative {
 private func folders(_ dirs: [String: [Int64]]) -> [FinishedFolders.Folder] {
     dirs.map { path, totals in
         FinishedFolders.Folder(
-            path: path,
+            path: DiskPath(path),
             totals: FolderTotals(
                 sizeBytes: totals[0], diskBytes: totals[1], fileCount: Int(totals[2]), folderCount: Int(totals[3])))
     }

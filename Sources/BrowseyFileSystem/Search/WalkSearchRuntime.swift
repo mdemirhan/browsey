@@ -242,7 +242,7 @@ public final class WalkSearchRuntime: @unchecked Sendable {
             _ path: UnsafeRawBufferPointer, nameOffset: Int, isFolder: Bool, isHidden: Bool, isLink: Bool,
             info: UnsafePointer<stat>? = nil, folder: Int32 = -1, worker: Int = 0
         ) -> Bool {
-            let fullPath = String(decoding: path, as: UTF8.self)
+            let fullPath = DiskPath(String(decoding: path, as: UTF8.self))
             let name = String(decoding: path[nameOffset...], as: UTF8.self)
             if conditions.readsEachItem {
                 read.withLock { $0 += 1 }
@@ -254,7 +254,8 @@ public final class WalkSearchRuntime: @unchecked Sendable {
                     ? Self.pathByNumber(path, nameOffset: nameOffset, folder: folder, info: &read) : nil
                 guard
                     conditions.keepsByItem(
-                        path: readPath ?? fullPath, name: name, isFolder: isFolder, isHidden: isHidden, isLink: isLink,
+                        path: readPath.map(DiskPath.init) ?? fullPath, name: name, isFolder: isFolder,
+                        isHidden: isHidden, isLink: isLink,
                         info: read)
                 else { return false }
             } else if !conditions.keepsByItem(
@@ -266,7 +267,7 @@ public final class WalkSearchRuntime: @unchecked Sendable {
             let parentPath: DiskPath =
                 nameOffset <= 1 ? "/" : DiskPath(String(decoding: path[..<(nameOffset - 1)], as: UTF8.self))
             var item = SearchResults.item(
-                rootPath: rootPath, path: DiskPath(fullPath), name: name, parentPath: parentPath, isFolder: isFolder,
+                rootPath: rootPath, path: fullPath, name: name, parentPath: parentPath, isFolder: isFolder,
                 isHidden: isHidden)
             if isLink {
                 item.isSymlink = true

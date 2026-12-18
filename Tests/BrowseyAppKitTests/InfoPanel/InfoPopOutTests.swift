@@ -113,7 +113,7 @@ extension ExplorerWindowlessTests {
             let reads = Reads()
             info.detailsReader = { path, sidecars, cancel in
                 reads.add()
-                return InfoDetailsReader.read(path.string, sidecars: sidecars, cancel: cancel)
+                return InfoDetailsReader.read(path, sidecars: sidecars, cancel: cancel)
             }
             tab.perform(.toggleInfoPanel)
             tab.content.select(paths: [harness.folder.appending("note.txt").path].map(DiskPath.init))

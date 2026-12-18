@@ -10,7 +10,8 @@ import Testing
         executable: Bool? = nil
     ) -> String {
         IconCacheKey.key(
-            for: IconEntry(path: path, name: name, extension: fileExtension, kind: kind, isExecutable: executable))
+            for: IconEntry(
+                path: DiskPath(path), name: name, extension: fileExtension, kind: kind, isExecutable: executable))
     }
 
     @Test func filesShareOneIconPerExtensionIgnoringCase() {
@@ -111,7 +112,7 @@ import Testing
         // A special folder keeps the system's picture.
         let special = IconRequest(
             entry: IconEntry(
-                path: NSHomeDirectory() + "/Documents", name: "Documents", kind: .directory, tagColor: .red))
+                path: DiskPath(NSHomeDirectory() + "/Documents"), name: "Documents", kind: .directory, tagColor: .red))
         #expect(special.tint == nil)
     }
 
@@ -155,12 +156,14 @@ import Testing
         defer { try? FileManager.default.removeItem(at: root) }
         let samples = IconSamples(root: root)
         let source = WorkspaceIconSource()
-        func picture(_ path: String) async -> Data? { await source.folderIcon(atPath: path)?.tiffRepresentation }
-        let plain = await picture(try samples.path(for: .folder))
-        let empty = await picture(try samples.path(for: .emptyFolder))
-        let red = await picture(try samples.path(forTint: .red))
-        let redEmpty = await picture(try samples.path(forTint: .red, isEmpty: true))
-        let blue = await picture(try samples.path(forTint: .blue))
+        func picture(_ path: String) async -> Data? {
+            await source.folderIcon(atPath: DiskPath(path))?.tiffRepresentation
+        }
+        let plain = await picture((try samples.path(for: .folder)).string)
+        let empty = await picture((try samples.path(for: .emptyFolder)).string)
+        let red = await picture((try samples.path(forTint: .red)).string)
+        let redEmpty = await picture((try samples.path(forTint: .red, isEmpty: true)).string)
+        let blue = await picture((try samples.path(forTint: .blue)).string)
         #expect(plain != nil)
         #expect(plain != empty)
         #expect(red != plain)
@@ -179,12 +182,12 @@ import Testing
             try FileManager.default.destinationOfSymbolicLink(atPath: link)
         }
         let folder = try samples.aliasLink(to: "/Users/someone/Projects", isFolder: true)
-        #expect(try target(folder) == (try samples.path(for: .folder)))
+        #expect(try target(folder.string) == (try samples.path(for: .folder).string))
         let picture = try samples.aliasLink(to: "/Users/someone/Photo.PNG", isFolder: false)
-        #expect(NodePath.basename(try target(picture)) == "sample.png")
+        #expect(NodePath.basename(try target(picture.string)) == "sample.png")
         #expect(try samples.aliasLink(to: "/elsewhere/Other.png", isFolder: false) == picture)
         let app = try samples.aliasLink(to: "/Applications/Safari.app", isFolder: false)
-        #expect(try target(app) == "/Applications/Safari.app")
+        #expect(try target(app.string) == "/Applications/Safari.app")
         #expect(IconRequest(entry: IconEntry(path: "/a/Projects alias", name: "", kind: .aliasDirectory)).isAlias)
     }
 
@@ -216,7 +219,8 @@ import Testing
         let folder = root.appendingPathComponent("tagged")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         try FinderTags.write(
-            [FinderTag(name: "Blue", color: .blue), FinderTag(name: "Yellow", color: .yellow)], to: folder.path)
+            [FinderTag(name: "Blue", color: .blue), FinderTag(name: "Yellow", color: .yellow)],
+            to: DiskPath(folder.path))
         #expect(try NativeFileSystem().readDirectory(DiskPath(root.path)).first?.tagColor == .yellow)
     }
 

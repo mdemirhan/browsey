@@ -6,7 +6,7 @@ import Foundation
 public enum DiskImageNames {
     public static let extensions = DiskImageTypes.extensions
 
-    public static func isDiskImagePath(_ path: String) -> Bool {
+    public static func isDiskImagePath(_ path: DiskPath) -> Bool {
         let name = lastComponent(path)
         guard let dot = name.lastIndex(of: "."), dot != name.startIndex else { return false }
         return extensions.contains(String(name[name.index(after: dot)...]).lowercased())
@@ -14,9 +14,9 @@ public enum DiskImageNames {
 
     /// The alert for a disk image that couldn't be opened, with hdiutil's reason as Finder's alert gives
     /// DiskImageMounter's ("no mountable file systems").
-    public static func describeFailure(path: String, reason: String?) -> (title: String, message: String) {
+    public static func describeFailure(path: DiskPath, reason: String?) -> (title: String, message: String) {
         let last = lastComponent(path)
-        let name = last.isEmpty ? path : last
+        let name = last.isEmpty ? path.string : last
         let title = "The disk image \u{201C}\(name)\u{201D} couldn\u{2019}t be opened."
         var trimmed = jsTrimmed(reason ?? "")
         if trimmed.hasSuffix(".") { trimmed.removeLast() }
@@ -27,8 +27,8 @@ public enum DiskImageNames {
     }
 
     /// What follows the last slash: the whole path when there is none, "" for "/" and for a path that ends in one.
-    private static func lastComponent(_ path: String) -> String {
-        path.utf8.last == UInt8(ascii: "/") ? "" : DiskPath(path).name
+    private static func lastComponent(_ path: DiskPath) -> String {
+        path.string.utf8.last == UInt8(ascii: "/") ? "" : path.name
     }
 
     /// The text without white space at either end: tab to carriage return, the space and no-break space, the other

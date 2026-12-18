@@ -133,7 +133,7 @@ final class DatesTakenReads {
         Task { @MainActor [weak self] in
             await Task.yield()
             guard let asked = self?.moviesAsked(generation: generation, cancel: cancel) else { return }
-            let paths = asked.map(\.0.string)
+            let paths = asked.map(\.0)
             let read = await BlockingWork.runUnlessCancelled(qos: .utility) {
                 DatesTaken.readMillisecondsIfNotCancelled(paths, timeZone: zone, qos: .utility, cancel: cancel)
             }

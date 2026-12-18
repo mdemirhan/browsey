@@ -156,7 +156,7 @@ protocol ExplorerWindowContext: AnyObject {
 
     var selectedPaths: [DiskPath] { get }
     var focusedPane: ExplorerPane? { get }
-    var treeRootPath: DiskPath { get }
+    var treeRootPath: DiskPath? { get }
 
     // MARK: View, panels, preferences
 

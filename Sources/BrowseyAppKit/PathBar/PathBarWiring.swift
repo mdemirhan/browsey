@@ -28,13 +28,13 @@ extension MainWindowController {
         }
         bar.onNavigate = navigate
         // Highlighted suggestions carry their exact disk path and open strictly as folders.
-        bar.onTypedRow = { navigateFolder(DiskPath($0)) }  // path-border
+        bar.onTypedRow = { navigateFolder($0) }
         // A path typed in the bar comes from no listing: surrounding quotes are unwrapped, "~" is the home folder, a
         // path that doesn't start at the top starts where the app was started, and the folder is gone to by its path as
         // the disk spells it (with unquoted shell backslash-escape fallback only when the literal path is absent).
         // Typed path-bar submissions stay folder-only even when a search result is selected.
         bar.onTyped = { [weak bar] typed in
-            let home = bar?.editor.homePath ?? ""
+            let home = bar?.editor.homePath.string ?? ""
             let parsed = PathText2.parseTypedPath(typed)
             let cwd = FileManager.default.currentDirectoryPath
             func resolvePath(_ raw: String) -> String {
@@ -76,10 +76,9 @@ extension MainWindowController {
             let hidden = pane.includeHidden
             let answer = try? await self.services.directoryService.pathSuggestions(
                 inputPath: input, includeHidden: hidden, preserveWhitespace: true, limit: InfoMetrics.suggestionLimit)
-            // path-border
-            return (answer?.suggestions ?? []).map { PathSuggestionRow(path: $0.path.string, name: $0.name) }
+            return (answer?.suggestions ?? []).map { PathSuggestionRow(path: $0.path, name: $0.name) }
         }
-        bar.editor.homePath = DiskPath.home.string
+        bar.editor.homePath = DiskPath.home
     }
 
     /// The selected search result while results show: the selection's lead, or else the first selected.

@@ -179,7 +179,7 @@ struct SidebarModelTests {
         let rig = Rig()
         await rig.model.folderOpened("/Users/demo", .other)
         rig.model.clearSelection()
-        #expect(rig.model.currentPath.string.isEmpty)
+        #expect(rig.model.currentPath == nil)
         #expect(rig.model.rootPath == "/Users/demo")
         rig.model.includeHidden = true
         rig.model.hiddenFilesChanged()

@@ -53,8 +53,7 @@ struct RawDevelop: @unchecked Sendable {
     static func savedEdits(
         ofPicture path: DiskPath, for adjustments: RawAdjustments, sidecars: [DirectoryEntry]? = nil
     ) -> FoundEdits? {
-        // path-border
-        adjustments.savedEdits ? SavedEditsLookup.edits(ofPicture: path.string, sidecars: sidecars) : nil
+        adjustments.savedEdits ? SavedEditsLookup.edits(ofPicture: path, sidecars: sidecars) : nil
     }
 
     /// What the RAW at `path` rendered for `adjustments` applies, worked out where no rendering of it says so: its

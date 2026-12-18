@@ -179,7 +179,7 @@ extension ExplorerWindowlessTests {
             #expect(list.selectedNames == ["note.txt"])
             // The selected item left the list: the arrow keys carry on from where it stood.
             let removed = try #require(tab.content.entries.first { $0.name == "Beta" })
-            tab.content.select(paths: [DiskPath(removed.path.string)])
+            tab.content.select(paths: [removed.path])
             try FileManager.default.removeItem(atPath: removed.path.string)
             tab.refresh()
             #expect(await waitUntil { tab.content.selection.paths.isEmpty && tab.content.entries.count == 3 })

@@ -36,9 +36,10 @@ import UniformTypeIdentifiers
         #expect(symlink(top + "/docs", top + "/link-to-docs") == 0)
         try makePicture(top + "/wide.png", width: 300, height: 20)
         try makePicture(top + "/tiny.png", width: 10, height: 10)
-        try FinderTags.write([FinderTag(name: "Work", color: nil)], to: top + "/docs/notes.txt")
+        try FinderTags.write([FinderTag(name: "Work", color: nil)], to: DiskPath(top + "/docs/notes.txt"))
         try FinderTags.write(
-            [FinderTag(name: "Work", color: nil), FinderTag(name: "Red", color: .red)], to: top + "/src/main.swift")
+            [FinderTag(name: "Work", color: nil), FinderTag(name: "Red", color: .red)],
+            to: DiskPath(top + "/src/main.swift"))
         // Modified two years ago.
         var times = [timeval(tv_sec: time(nil) - 2 * 366 * 86_400, tv_usec: 0)]
         times.append(times[0])
@@ -115,7 +116,7 @@ import UniformTypeIdentifiers
         try withTemporaryDirectory { folder in
             let top = folder.path
             try makeTree(top)
-            try Links.writeAlias(of: top + "/run.sh", at: top + "/run alias")
+            try Links.writeAlias(of: DiskPath(top + "/run.sh"), at: DiskPath(top + "/run alias"))
             let found = { (conditions: [SearchCondition]) in try names(runtime, top, conditions) }
             let folders: Set<String> = ["docs", "x.pdf", "empty", "node_modules", "pkg", "src"]
             #expect(try found([.attribute(.folder, is: true)]) == folders)
@@ -164,11 +165,11 @@ import UniformTypeIdentifiers
             }
             try download("page.html", ["https://GitHub.com/x/page.html", "https://github.com/x"])
             try download("tool.zip", ["https://example.com/tool.zip"])
-            try FinderTags.write([FinderTag(name: "Urgent", color: .red)], to: top + "/Urgent.txt")
-            try FinderTags.write([FinderTag(name: "Red", color: .blue)], to: top + "/Red.txt")
+            try FinderTags.write([FinderTag(name: "Urgent", color: .red)], to: DiskPath(top + "/Urgent.txt"))
+            try FinderTags.write([FinderTag(name: "Red", color: .blue)], to: DiskPath(top + "/Red.txt"))
             try makeSearchFile(top + "/gone.txt")
-            try Links.writeAlias(of: top + "/a.txt", at: top + "/a alias")
-            try Links.writeAlias(of: top + "/gone.txt", at: top + "/gone alias")
+            try Links.writeAlias(of: DiskPath(top + "/a.txt"), at: DiskPath(top + "/a alias"))
+            try Links.writeAlias(of: DiskPath(top + "/gone.txt"), at: DiskPath(top + "/gone alias"))
             #expect(symlink(top + "/a.txt", top + "/a link") == 0)
             #expect(symlink(top + "/gone.txt", top + "/gone link") == 0)
             #expect(unlink(top + "/gone.txt") == 0)
@@ -205,11 +206,11 @@ import UniformTypeIdentifiers
             let cloud = SearchConditionCheck(SearchQuery("is:cloud").conditions)
             let local = SearchConditionCheck(SearchQuery("not:cloud").conditions)
             #expect(cloud.needsStat)
-            #expect(!cloud.keepsByItem(path: path, isFolder: false, isHidden: false, info: info))
-            #expect(local.keepsByItem(path: path, isFolder: false, isHidden: false, info: info))
+            #expect(!cloud.keepsByItem(path: DiskPath(path), isFolder: false, isHidden: false, info: info))
+            #expect(local.keepsByItem(path: DiskPath(path), isFolder: false, isHidden: false, info: info))
             info.st_flags |= UInt32(SF_DATALESS)
-            #expect(cloud.keepsByItem(path: path, isFolder: false, isHidden: false, info: info))
-            #expect(!local.keepsByItem(path: path, isFolder: false, isHidden: false, info: info))
+            #expect(cloud.keepsByItem(path: DiskPath(path), isFolder: false, isHidden: false, info: info))
+            #expect(!local.keepsByItem(path: DiskPath(path), isFolder: false, isHidden: false, info: info))
         }
     }
 
@@ -253,8 +254,8 @@ import UniformTypeIdentifiers
     @Test func aKindIsTheOneTheKindColumnShows() {
         let asked = AskedPaths()
         let labels = KindLabeler { path in
-            asked.add(path)
-            switch (path as NSString).pathExtension {
+            asked.add(path.string)
+            switch (path.string as NSString).pathExtension {
             case "png": return "PNG image"
             case "jpg": return "JPEG image"
             case "txt": return "Plain Text Document"
@@ -266,7 +267,7 @@ import UniformTypeIdentifiers
             let check = SearchConditionCheck(conditions, kindLabels: labels)
             let name = (path as NSString).lastPathComponent
             return check.keepsByEntry(name: name, isFolder: folder, isLink: link)
-                && check.keepsByItem(path: path, isFolder: folder, isHidden: false, isLink: link)
+                && check.keepsByItem(path: DiskPath(path), isFolder: folder, isHidden: false, isLink: link)
         }
         #expect(keeps([.kind(["image"])], "/a/b.png"))
         #expect(keeps([.kind(["IMAGE"])], "/a/c.jpg"))
@@ -331,8 +332,9 @@ import UniformTypeIdentifiers
                     let isFolder = (info.st_mode & S_IFMT) == S_IFDIR
                     let isLink = (info.st_mode & S_IFMT) == S_IFLNK
                     let given = check.keepsByItem(
-                        path: path, isFolder: isFolder, isHidden: false, isLink: isLink, info: info)
-                    let own = check.keepsByItem(path: path, isFolder: isFolder, isHidden: false, isLink: isLink)
+                        path: DiskPath(path), isFolder: isFolder, isHidden: false, isLink: isLink, info: info)
+                    let own = check.keepsByItem(
+                        path: DiskPath(path), isFolder: isFolder, isHidden: false, isLink: isLink)
                     #expect(given == own, "\(condition) \(path)")
                 }
             }

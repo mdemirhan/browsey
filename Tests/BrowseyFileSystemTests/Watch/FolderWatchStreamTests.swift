@@ -50,7 +50,7 @@ struct FolderWatchStreamTests {
                     told.changes.contains { $0.changedPaths?.contains(DiskPath(root + "/probe")) == true }
                 })
             told.changes = []
-            try FinderTags.write([FinderTag(name: "Tag", color: .red)], to: item)
+            try FinderTags.write([FinderTag(name: "Tag", color: .red)], to: DiskPath(item))
             #expect(
                 await wait {
                     told.changes.contains {
@@ -192,14 +192,15 @@ struct FolderWatchStreamTests {
             let toldEarly = Told()
             var toldRunning: [String?] = []
             let stopEarly = FSEventsFolderWatcher.watchFolder(
-                path: directory.path,
+                path: DiskPath(directory.path),
                 onChange: { _ in toldEarly.changes.append(FolderChange(path: "", changedPaths: nil)) }, onFail: {})
             stopEarly()
             let stop = FSEventsFolderWatcher.watchFolder(
-                path: directory.path, onChange: { _ in told.changes.append(FolderChange(path: "", changedPaths: nil)) },
+                path: DiskPath(directory.path),
+                onChange: { _ in told.changes.append(FolderChange(path: "", changedPaths: nil)) },
                 onFail: {})
             let stopRunning = FSEventsFolderWatcher.watchFolder(
-                path: directory.path, onChange: { toldRunning.append($0) }, onFail: {})
+                path: DiskPath(directory.path), onChange: { toldRunning.append($0) }, onFail: {})
             defer { stopRunning() }
             // Both streams run, as the first's would have had it not been stopped.
             #expect(

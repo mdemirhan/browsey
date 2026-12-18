@@ -159,7 +159,7 @@ public final class PreviewDiskCache: Sendable {
         if let givenVolume { return givenVolume }
         var folder = directory
         while true {
-            if let token = VolumeTokens.token(ofPath: folder.string) { return token }
+            if let token = VolumeTokens.token(ofPath: folder) { return token }
             let parent = folder.parent
             guard parent != folder else { return nil }
             folder = parent
@@ -194,9 +194,10 @@ public final class PreviewDiskCache: Sendable {
     // MARK: The file's identity
 
     /// The file at `path` (its links followed) as the cache knows it; nil when it can't be read.
-    public static func source(ofPath path: String) -> Source? {
+    public static func source(ofPath path: DiskPath) -> Source? {
         var info = stat()
-        guard stat(path, &info) == 0, info.st_mode & S_IFMT == S_IFREG, let volume = VolumeTokens.volume(ofPath: path)
+        guard stat(path.string, &info) == 0, info.st_mode & S_IFMT == S_IFREG,
+            let volume = VolumeTokens.volume(ofPath: path)
         else { return nil }
         return Source(
             volume: volume.token, fileID: UInt64(info.st_ino), modifiedSeconds: Int64(info.st_mtimespec.tv_sec),
@@ -288,7 +289,7 @@ public final class PreviewDiskCache: Sendable {
     /// Keeps `picture` of `source` (the file at `path`, as it was before it was read) at `bucket`, on the cache's own
     /// queue behind everything on screen. Not kept when the file changed since, when too many wait to be written, or
     /// for a while after a write failed.
-    public func write(_ picture: Picture, of source: Source, path: String, bucket: Int) {
+    public func write(_ picture: Picture, of source: Source, path: DiskPath, bucket: Int) {
         guard keeps(source) else { return }
         let bytes = picture.image.bytesPerRow * picture.image.height
         let uptime = ProcessInfo.processInfo.systemUptime
@@ -304,7 +305,7 @@ public final class PreviewDiskCache: Sendable {
         }
     }
 
-    private func store(_ picture: Picture, of source: Source, path: String, bucket: Int) {
+    private func store(_ picture: Picture, of source: Source, path: DiskPath, bucket: Int) {
         // Changed while it was read, the picture may be of either version: it isn't kept. The turn is the sidecar's,
         // not the file's, so the file is checked as it is with the turn it was made with.
         guard var current = Self.source(ofPath: path), current.volume == source.volume else { return }
@@ -540,22 +541,22 @@ enum VolumeTokens {
     private static let known = OSAllocatedUnfairLock(initialState: [String: Known]())
     private static let freshFor: TimeInterval = 60
 
-    static func token(ofPath path: String) -> String? { volume(ofPath: path)?.token }
+    static func token(ofPath path: DiskPath) -> String? { volume(ofPath: path)?.token }
 
     /// Whether the volume `path` is on is a disk of this Mac's, not a share on the network; false when it can't be told.
     /// From the mount table the system keeps (`MountTable`), never from the disk: a `statfs` of a path on a share that
     /// stopped answering waits for the share, and this is asked on the queue quit waits on.
-    static func isLocal(_ path: String) -> Bool { localness(path) ?? false }
+    static func isLocal(_ path: DiskPath) -> Bool { localness(path) ?? false }
 
     /// Whether the volume `path` is on is a disk of this Mac's (true) or a share (false), as `isLocal` tells it; nil
     /// when the mount table doesn't say.
-    static func localness(_ path: String) -> Bool? {
+    static func localness(_ path: DiskPath) -> Bool? {
         MountTable.mount(holding: path, in: MountTable.list())?.isLocal
     }
 
-    static func volume(ofPath path: String) -> Volume? {
+    static func volume(ofPath path: DiskPath) -> Volume? {
         var info = statfs()
-        guard statfs(path, &info) == 0 else { return nil }
+        guard statfs(path.string, &info) == 0 else { return nil }
         let from = withUnsafeBytes(of: info.f_mntfromname) {
             String(cString: $0.bindMemory(to: CChar.self).baseAddress!)
         }

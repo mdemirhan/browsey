@@ -24,9 +24,9 @@ final class AvailableSpace {
     static let shared = AvailableSpace()
 
     /// How the room left on a disk is read, by its mount point (tests put their own).
-    var read: @Sendable (String) -> Int64? = { VolumeInfo.sizes(atPath: $0).availableBytes }
+    var read: @Sendable (DiskPath) -> Int64? = { VolumeInfo.sizes(atPath: $0).availableBytes }
     /// Where the disks are mounted (tests put their own).
-    var mountPoints: () -> [String] = { MountTable.list().map(\.path) }
+    var mountPoints: () -> [DiskPath] = { MountTable.list().map(\.path) }
     /// The least time between two reads for a folder read again.
     var readAgainGap = 2.0
     /// The clock of the `readAgainGap` wait, and what it is measured by.
@@ -78,7 +78,7 @@ final class AvailableSpace {
     /// The mount point of the disk `path` is on: the deepest mount the path is in.
     func disk(of path: DiskPath) -> DiskPath {
         var deepest: DiskPath?
-        for mount in mountPoints().map(DiskPath.init) where path.isAtOrInside(mount) {
+        for mount in mountPoints() where path.isAtOrInside(mount) {
             if deepest.map({ mount.isInside($0) }) ?? true { deepest = mount }
         }
         return deepest ?? DiskPath("/")
@@ -158,7 +158,7 @@ final class AvailableSpace {
         reading.insert(disk)
         let read = read
         Task { [weak self] in
-            let bytes = await BlockingWork.run(qos: .utility) { read(disk.string) }
+            let bytes = await BlockingWork.run(qos: .utility) { read(disk) }
             self?.answered(disk, bytes)
         }
     }

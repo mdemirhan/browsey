@@ -601,7 +601,7 @@ extension ExplorerWindowlessTests {
             #expect(tab.batchRenameSheet == nil)
             opened.harness.store.flush()
             let reread = AppStateStore(
-                filePath: opened.harness.folder.appending("app-state.json").path, defaultTheme: .light,
+                filePath: DiskPath(opened.harness.folder.appending("app-state.json").path), defaultTheme: .light,
                 timer: HeldStateTimer())
             let preferences = reread.preferences()
             #expect(preferences.batchRenameSettings.addText == "-old")

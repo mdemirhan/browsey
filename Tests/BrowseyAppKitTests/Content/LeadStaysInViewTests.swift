@@ -92,7 +92,7 @@ extension ExplorerWindowlessTests {
             tab.focusPane(right)
             func inView(_ pane: BrowserPane) throws -> Bool {
                 let lead = try #require(pane.content.selection.leadPath)
-                let index = try #require(pane.content.entries.firstIndex { $0.path == DiskPath(lead.string) })
+                let index = try #require(pane.content.entries.firstIndex { $0.path == lead })
                 return try #require(pane.content.pane as? any RevealScroller).isInView(index: index)
             }
             #expect(try inView(left) && inView(right))
@@ -515,9 +515,9 @@ struct LeadStaysOnThePaneTests {
     private func leadIsInView(_ content: ContentPaneController, _ scroller: any RevealScroller) throws -> Bool {
         let lead = try #require(content.selection.leadPath)
         if let list = content.pane as? ListViewController {
-            return scroller.isInView(index: try #require(list.row(of: DiskPath(lead.string))))
+            return scroller.isInView(index: try #require(list.row(of: lead)))
         }
-        return scroller.isInView(index: try #require(content.entries.firstIndex { $0.path == DiskPath(lead.string) }))
+        return scroller.isInView(index: try #require(content.entries.firstIndex { $0.path == lead }))
     }
 
     /// The folder read again in place with `added` in it, in name order, as a refresh shows it.

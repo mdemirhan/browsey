@@ -4,7 +4,7 @@ import Testing
 @testable import BrowseyFileSystem
 
 private func app(_ name: String, _ version: String? = "1.0", path: String? = nil) -> ApplicationInfo {
-    ApplicationInfo(path: path ?? "/Applications/\(name).app", name: name, bundleId: nil, version: version)
+    ApplicationInfo(path: DiskPath(path ?? "/Applications/\(name).app"), name: name, bundleId: nil, version: version)
 }
 
 private func pin(_ name: String, path: String? = nil) -> OpenWithApplication {
@@ -89,7 +89,7 @@ private func rows(_ items: [OpenWithMenuItem]) -> [String] {
         var pinnedZed = zed
         pinnedZed.path = "/Users/demo/Applications/Zed.app"
         let items = OpenWithMenu.menuItems(
-            lookup: lookup(apps: [zed], pinnedApps: [pinnedZed]), pinned: [pin("Zed", path: pinnedZed.path)])
+            lookup: lookup(apps: [zed], pinnedApps: [pinnedZed]), pinned: [pin("Zed", path: pinnedZed.path.string)])
         #expect(rows(items) == ["Zed", "---", "Other…"])
         guard case .action(.application(_, _, let appPath, _, _)) = items[0] else {
             Issue.record("the first row is not an app")
@@ -106,7 +106,7 @@ private func rows(_ items: [OpenWithMenuItem]) -> [String] {
 
     @Test func listsTwoCopiesOfOneVersionOfAnAppOnceTheOneMacOSPutsFirst() {
         func browsey(_ path: String, _ version: String) -> ApplicationInfo {
-            ApplicationInfo(path: path, name: "Browsey", bundleId: "app.browsey.mac", version: version)
+            ApplicationInfo(path: DiskPath(path), name: "Browsey", bundleId: "app.browsey.mac", version: version)
         }
         let items = OpenWithMenu.menuItems(
             lookup: lookup(apps: [

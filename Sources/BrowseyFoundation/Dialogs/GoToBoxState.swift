@@ -50,7 +50,7 @@ public enum GoToSubmission: Equatable, Sendable {
     public var path: String {
         switch self {
         case .typed(let path): return path
-        case .row(let path, _): return path.string  // path-border
+        case .row(let path, _): return path.string
         }
     }
 }

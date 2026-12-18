@@ -17,16 +17,6 @@ public enum TabText {
     /// a Trash folder (the home folder's ".Trash", a disk's ".Trashes" and each user's Trash in that), as the path bar
     /// and the sidebar call it.
     public static func folderDisplayName(
-        _ path: String, homePath: String, startupDiskName: String = VolumePaths.defaultStartupDiskName
-    ) -> String {
-        if JSString.equals(path, "/") {
-            return startupDiskName
-        }
-        if path.isEmpty { return "" }
-        return Paths.isTrashFolder(path, homePath: homePath) ? "Trash" : PathText.leafName(path)
-    }
-
-    public static func folderDisplayName(
         _ path: DiskPath, homePath: DiskPath, startupDiskName: String = VolumePaths.defaultStartupDiskName
     ) -> String {
         if path.isRoot { return startupDiskName }
@@ -39,31 +29,23 @@ public enum TabText {
         currentPath: DiskPath?, searchVisible: Bool, searchQuery: String, searchRootPath: DiskPath?,
         searchRunning: Bool, homePath: DiskPath, startupDiskName: String = VolumePaths.defaultStartupDiskName
     ) -> TabDescription {
-        describe(
-            currentPath: currentPath?.string ?? "", searchVisible: searchVisible, searchQuery: searchQuery,
-            searchRootPath: searchRootPath?.string ?? "", searchRunning: searchRunning, homePath: homePath.string,
-            startupDiskName: startupDiskName)
-    }
-
-    /// What a tab is called in the strip: its folder, or its search while results are showing.
-    public static func describe(
-        currentPath: String, searchVisible: Bool, searchQuery: String, searchRootPath: String, searchRunning: Bool,
-        homePath: String, startupDiskName: String = VolumePaths.defaultStartupDiskName
-    ) -> TabDescription {
-        func name(_ path: String) -> String {
+        // An empty path is no folder, as a tab saved by an earlier version may hold one.
+        let currentPath = currentPath.flatMap { $0.string.isEmpty ? nil : $0 }
+        let searchRootPath = searchRootPath.flatMap { $0.string.isEmpty ? nil : $0 }
+        func name(_ path: DiskPath) -> String {
             folderDisplayName(path, homePath: homePath, startupDiskName: startupDiskName)
         }
         if searchVisible, !JSString.trimmed(searchQuery).isEmpty {
-            let root = searchRootPath.isEmpty ? currentPath : searchRootPath
+            let root = searchRootPath ?? currentPath
             return TabDescription(
-                label: "“\(searchQuery)” in \(name(root))",
-                tooltip: "Searching \(root)",
+                label: "“\(searchQuery)” in \(root.map(name) ?? "")",
+                tooltip: "Searching \(root?.string ?? "")",
                 kind: .search,
                 searching: searchRunning)
         }
         return TabDescription(
-            label: currentPath.isEmpty ? "Favorites" : name(currentPath),
-            tooltip: currentPath,
+            label: currentPath.map(name) ?? "Favorites",
+            tooltip: currentPath?.string ?? "",
             kind: .folder,
             searching: false)
     }

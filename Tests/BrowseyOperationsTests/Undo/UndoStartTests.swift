@@ -145,8 +145,8 @@ struct UndoStartTests {
             let t = UndoTest(root: root, trashDir: trashDir) { fileSystem in
                 let base = fileSystem.base
                 fileSystem.lstatImpl = { path in
-                    if holding.isSet && path.hasSuffix("/b.txt") { held.hold() }
-                    return try base.lstat(DiskPath(path))
+                    if holding.isSet && path.string.hasSuffix("/b.txt") { held.hold() }
+                    return try base.lstat(path)
                 }
             }
             try await t.rename("\(root)/a.txt", "b.txt")
@@ -176,8 +176,8 @@ struct UndoStartTests {
                 configure: { fileSystem in
                     let base = fileSystem.base
                     fileSystem.lstatImpl = { path in
-                        if hanging.isSet && path.hasSuffix("b.txt") { gate.wait() }
-                        return try base.lstat(DiskPath(path))
+                        if hanging.isSet && path.string.hasSuffix("b.txt") { gate.wait() }
+                        return try base.lstat(path)
                     }
                 }, undoCheckWithinMs: 50)
             defer { gate.open() }
@@ -290,7 +290,7 @@ struct UndoStartTests {
             let t = UndoTest(root: root, trashDir: trashDir) { fileSystem in
                 fileSystem.renameExclusiveImpl = { from, to in
                     if to == "\(root)/a.txt" { held.hold() }
-                    try UndoDisk.move(from, to)
+                    try UndoDisk.move(from.string, to.string)
                 }
             }
             try await t.rename("\(root)/a.txt", "b.txt")

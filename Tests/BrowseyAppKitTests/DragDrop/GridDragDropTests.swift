@@ -61,7 +61,7 @@ extension ExplorerWindowlessTests {
             let note = try #require(tab.content.entries.first { $0.name == "note.txt" })
             let placed = try #require(
                 tab.content.dragPlacements(for: [note.path.string, "/nowhere"].map(DiskPath.init)))
-            let placement = try #require(placed.placements[DiskPath(note.path.string)])
+            let placement = try #require(placed.placements[note.path])
             #expect(placed.view === probe.grid)
             #expect(placement.inSight && placement.nameCentered)
             #expect(placement.nameRect.minY >= placement.iconRect.maxY)
@@ -75,7 +75,7 @@ extension ExplorerWindowlessTests {
             let (tab, probe) = try await harness.openGrid(.viewAsList)
             let note = try #require(tab.content.entries.first { $0.name == "note.txt" })
             let placed = try #require(tab.content.dragPlacements(for: [note.path]))
-            let placement = try #require(placed.placements[DiskPath(note.path.string)])
+            let placement = try #require(placed.placements[note.path])
             #expect(placed.view === probe.grid)
             #expect(placement.inSight && !placement.nameCentered)
             #expect(placement.nameRect.minX > placement.iconRect.maxX)

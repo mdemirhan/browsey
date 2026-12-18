@@ -26,32 +26,33 @@ final class TestLocalFileSystem: UndoFileSystem, @unchecked Sendable {
     private let lock = NSRecursiveLock()
     private var recorded = Calls()
 
-    var lstatImpl: @Sendable (String) throws -> WriteServiceStats
-    private let statImpl: @Sendable (String) throws -> WriteServiceStats
-    private let mkdirImpl: @Sendable (String) throws -> Void
-    var renameImpl: @Sendable (String, String) throws -> Void
-    var renameExclusiveImpl: @Sendable (String, String) throws -> Void
-    var rmImpl: @Sendable (String, Bool, Bool) throws -> Void
-    var trashImpl: @Sendable (String) throws -> String?
-    var readdirImpl: @Sendable (String) throws -> [String]
-    var realpathImpl: @Sendable (String) throws -> String
-    private let getFlagsImpl: @Sendable (String) throws -> UInt32
-    var itemSizeImpl: (@Sendable (String) throws -> ItemSize)?
+    var lstatImpl: @Sendable (DiskPath) throws -> WriteServiceStats
+    private let statImpl: @Sendable (DiskPath) throws -> WriteServiceStats
+    private let mkdirImpl: @Sendable (DiskPath) throws -> Void
+    var renameImpl: @Sendable (DiskPath, DiskPath) throws -> Void
+    var renameExclusiveImpl: @Sendable (DiskPath, DiskPath) throws -> Void
+    var rmImpl: @Sendable (DiskPath, Bool, Bool) throws -> Void
+    var trashImpl: @Sendable (DiskPath) throws -> DiskPath?
+    var readdirImpl: @Sendable (DiskPath) throws -> [String]
+    var realpathImpl: @Sendable (DiskPath) throws -> DiskPath
+    private let getFlagsImpl: @Sendable (DiskPath) throws -> UInt32
+    var itemSizeImpl: (@Sendable (DiskPath) throws -> ItemSize)?
     /// Every folder takes new items, unless the test says otherwise.
-    var canModifyFolderImpl: @Sendable (String) throws -> Void = { _ in }
+    var canModifyFolderImpl: @Sendable (DiskPath) throws -> Void = { _ in }
     /// Every file written works, holding nothing, unless the test says otherwise.
-    var writeNewFileImpl: @Sendable (String, Data) throws -> Void = { _, _ in }
+    var writeNewFileImpl: @Sendable (DiskPath, Data) throws -> Void = { _, _ in }
 
     init(
-        lstat: @escaping @Sendable (String) throws -> WriteServiceStats,
-        stat: @escaping @Sendable (String) throws -> WriteServiceStats,
-        mkdir: @escaping @Sendable (String) throws -> Void, rename: @escaping @Sendable (String, String) throws -> Void,
-        renameExclusive: @escaping @Sendable (String, String) throws -> Void,
-        rm: @escaping @Sendable (String, Bool, Bool) throws -> Void,
-        trash: @escaping @Sendable (String) throws -> String?,
-        readdir: @escaping @Sendable (String) throws -> [String],
-        realpath: @escaping @Sendable (String) throws -> String,
-        getFlags: @escaping @Sendable (String) throws -> UInt32
+        lstat: @escaping @Sendable (DiskPath) throws -> WriteServiceStats,
+        stat: @escaping @Sendable (DiskPath) throws -> WriteServiceStats,
+        mkdir: @escaping @Sendable (DiskPath) throws -> Void,
+        rename: @escaping @Sendable (DiskPath, DiskPath) throws -> Void,
+        renameExclusive: @escaping @Sendable (DiskPath, DiskPath) throws -> Void,
+        rm: @escaping @Sendable (DiskPath, Bool, Bool) throws -> Void,
+        trash: @escaping @Sendable (DiskPath) throws -> DiskPath?,
+        readdir: @escaping @Sendable (DiskPath) throws -> [String],
+        realpath: @escaping @Sendable (DiskPath) throws -> DiskPath,
+        getFlags: @escaping @Sendable (DiskPath) throws -> UInt32
     ) {
         lstatImpl = lstat
         statImpl = stat
@@ -79,14 +80,12 @@ final class TestLocalFileSystem: UndoFileSystem, @unchecked Sendable {
     static func real() -> TestLocalFileSystem {
         let disk = NativeWriteFileSystem()
         let fileSystem = TestLocalFileSystem(
-            lstat: { try disk.lstat(DiskPath($0)) }, stat: { try disk.stat(DiskPath($0)) },
-            mkdir: { try disk.mkdir(DiskPath($0)) }, rename: { try disk.rename(DiskPath($0), DiskPath($1)) },
-            renameExclusive: { try disk.renameExclusive(DiskPath($0), DiskPath($1)) },
-            rm: { try disk.rm(DiskPath($0), recursive: $1, force: $2) }, trash: { inTrash($0) },
-            readdir: { try disk.readdir(DiskPath($0)) }, realpath: { try disk.realpath(DiskPath($0)).string },
-            getFlags: { try disk.getFlags(DiskPath($0)) })
-        fileSystem.itemSizeImpl = { try NativeItemSize.of(DiskPath($0)) }
-        fileSystem.writeNewFileImpl = { try disk.writeNewFile(DiskPath($0), $1) }
+            lstat: { try disk.lstat($0) }, stat: { try disk.stat($0) }, mkdir: { try disk.mkdir($0) },
+            rename: { try disk.rename($0, $1) }, renameExclusive: { try disk.renameExclusive($0, $1) },
+            rm: { try disk.rm($0, recursive: $1, force: $2) }, trash: { inTrash($0) },
+            readdir: { try disk.readdir($0) }, realpath: { try disk.realpath($0) }, getFlags: { try disk.getFlags($0) })
+        fileSystem.itemSizeImpl = { try NativeItemSize.of($0) }
+        fileSystem.writeNewFileImpl = { try disk.writeNewFile($0, $1) }
         return fileSystem
     }
 
@@ -98,41 +97,41 @@ final class TestLocalFileSystem: UndoFileSystem, @unchecked Sendable {
 
     func lstat(_ path: DiskPath) throws -> WriteServiceStats {
         record { $0.lstat.append(path.string) }
-        return try lstatImpl(path.string)
+        return try lstatImpl(path)
     }
 
     func stat(_ path: DiskPath) throws -> WriteServiceStats {
         record { $0.stat.append(path.string) }
-        return try statImpl(path.string)
+        return try statImpl(path)
     }
 
-    func realpath(_ path: DiskPath) throws -> DiskPath { DiskPath(try realpathImpl(path.string)) }
+    func realpath(_ path: DiskPath) throws -> DiskPath { try realpathImpl(path) }
 
     func readdir(_ path: DiskPath) throws -> [String] {
         record { $0.readdir.append(path.string) }
-        return try readdirImpl(path.string)
+        return try readdirImpl(path)
     }
 
     func readlink(_ path: DiskPath) throws -> String { try PosixFileSystem().readlink(path) }
 
     func rename(_ from: DiskPath, _ to: DiskPath) throws {
         record { $0.rename.append((from.string, to.string)) }
-        try renameImpl(from.string, to.string)
+        try renameImpl(from, to)
     }
 
     func renameExclusive(_ from: DiskPath, _ to: DiskPath) throws {
         record { $0.renameExclusive.append((from.string, to.string)) }
-        try renameExclusiveImpl(from.string, to.string)
+        try renameExclusiveImpl(from, to)
     }
 
     func mkdir(_ path: DiskPath) throws {
         record { $0.mkdir.append(path.string) }
-        try mkdirImpl(path.string)
+        try mkdirImpl(path)
     }
 
     func writeNewFile(_ path: DiskPath, _ contents: Data) throws {
         record { $0.writeNewFile.append(path.string) }
-        try writeNewFileImpl(path.string, contents)
+        try writeNewFileImpl(path, contents)
     }
 
     /// The archive as the disk opens it: no test of these doubles extracts one.
@@ -140,7 +139,7 @@ final class TestLocalFileSystem: UndoFileSystem, @unchecked Sendable {
 
     func rm(_ path: DiskPath, recursive: Bool, force: Bool) throws {
         record { $0.rm.append((path.string, recursive, force)) }
-        try rmImpl(path.string, recursive, force)
+        try rmImpl(path, recursive, force)
     }
 
     func rmdir(_ path: DiskPath) throws { throw OperationError("rmdir isn't used by these operations") }
@@ -151,7 +150,7 @@ final class TestLocalFileSystem: UndoFileSystem, @unchecked Sendable {
         throw OperationError("copyFile isn't used by these operations")
     }
 
-    func getFlags(_ path: DiskPath) throws -> UInt32 { try getFlagsImpl(path.string) }
+    func getFlags(_ path: DiskPath) throws -> UInt32 { try getFlagsImpl(path) }
     func setFlags(_ path: DiskPath, _ flags: UInt32) throws {}
 
     func chmod(_ path: DiskPath, _ mode: UInt32) throws { throw OperationError("chmod isn't used by these operations") }
@@ -168,24 +167,24 @@ final class TestLocalFileSystem: UndoFileSystem, @unchecked Sendable {
         throw OperationError("setAcl isn't used by these operations")
     }
     func getAcl(_ path: DiskPath) throws -> String? { throw OperationError("getAcl isn't used by these operations") }
-    func canModifyFolder(_ path: DiskPath) throws { try canModifyFolderImpl(path.string) }
+    func canModifyFolder(_ path: DiskPath) throws { try canModifyFolderImpl(path) }
     func flushToDisk(_ path: DiskPath, wholeDisk: Bool) throws {}
 
     func trash(_ path: DiskPath) throws -> DiskPath? {
         record { $0.trash.append(path.string) }
-        return try trashImpl(path.string).map(DiskPath.init)
+        return try trashImpl(path)
     }
 
     /// Through `itemSizeImpl`; without it no size can be read, so the folders that held the item are measured again.
     func itemSize(_ path: DiskPath) throws -> ItemSize {
         guard let itemSizeImpl else { throw OperationError("No item size here.") }
-        return try itemSizeImpl(path.string)
+        return try itemSizeImpl(path)
     }
 }
 
 /// `inTrash`: where a stand-in Trash says an item went.
-func inTrash(_ path: String) -> String {
-    "/Users/demo/.Trash/\(NodePath.basename(path))"
+func inTrash(_ path: DiskPath) -> DiskPath {
+    DiskPath("/Users/demo/.Trash/\(path.name)")
 }
 
 enum Stats {

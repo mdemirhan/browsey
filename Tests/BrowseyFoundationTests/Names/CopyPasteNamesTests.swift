@@ -7,15 +7,15 @@ import Testing
 struct CopyPasteNamesTests {
     /// A folder "/target" holding the given paths.
     struct Disk {
-        var taken: Set<String>
-        var failing: Set<String> = []
+        var taken: Set<DiskPath>
+        var failing: Set<DiskPath> = []
 
         init(_ taken: String...) {
             self.taken = Set(taken.map { "/target/\($0)" })
         }
 
         /// What lstat answers: a path found or failing for another reason than ENOENT is "there".
-        func exists(_ path: String) -> Bool {
+        func exists(_ path: DiskPath) -> Bool {
             taken.contains(path) || failing.contains(path)
         }
     }
@@ -25,7 +25,8 @@ struct CopyPasteNamesTests {
     ) throws -> String {
         try CopyPasteNames.resolveDuplicateName(
             sourceName: name, in: "/target",
-            options: .init(isDirectory: isDirectory, isPackage: isPackage), exists: disk.exists)
+            options: .init(isDirectory: isDirectory, isPackage: isPackage), exists: disk.exists
+        ).string
     }
 
     // Copy numbers too big for Int count on as doubles instead of trapping.
@@ -181,15 +182,16 @@ struct CopyPasteNamesTests {
         var caseSensitive: Bool
         var files: [String]
 
-        func isCaseSensitive(_ directory: String) -> Bool? { answer }
+        func isCaseSensitive(_ directory: DiskPath) -> Bool? { answer }
 
-        func entries(_ directory: String) -> [String] {
-            files.filter { NodePath.dirname($0) == directory }.map { NodePath.basename($0) }
+        func entries(_ directory: DiskPath) -> [String] {
+            files.map(DiskPath.init).filter { $0.parent == directory }.map(\.name)
         }
 
-        func lookup(_ path: String) -> CopyPasteNames.Lookup {
+        /// Ignoring case, as such a disk folds it (letters only: the names here are ASCII).
+        func lookup(_ path: DiskPath) -> CopyPasteNames.Lookup {
             let found = files.firstIndex {
-                caseSensitive ? $0 == path : $0.lowercased() == path.lowercased()
+                caseSensitive ? DiskPath($0) == path : $0.lowercased() == path.string.lowercased()
             }
             return found.map { .found(dev: 1, ino: UInt64($0 + 10)) } ?? .missing
         }
@@ -218,9 +220,9 @@ struct CopyPasteNamesTests {
 
     @Test func caseProbeIgnoresIdsADoubleCannotHoldExactly() {
         struct EmptyFiles: CopyPasteNames.CaseProbingFileSystem {
-            func isCaseSensitive(_ directory: String) -> Bool? { nil }
-            func entries(_ directory: String) -> [String] { ["Readme"] }
-            func lookup(_ path: String) -> CopyPasteNames.Lookup { .found(dev: 1, ino: UInt64.max - 1) }
+            func isCaseSensitive(_ directory: DiskPath) -> Bool? { nil }
+            func entries(_ directory: DiskPath) -> [String] { ["Readme"] }
+            func lookup(_ path: DiskPath) -> CopyPasteNames.Lookup { .found(dev: 1, ino: UInt64.max - 1) }
         }
         #expect(!CopyPasteNames.detectCaseSensitivity(EmptyFiles(), in: "/target"))
     }
@@ -262,7 +264,7 @@ struct CopyPasteNamesTests {
         #expect(cases.count == 402)
         Golden.expectMatches(cases) { input in
             // Paths are compared scalar for scalar, as lstat's names are.
-            let taken = Set(input.taken.map { NameKeys.Exact("/target/\($0)") })
+            let taken = Set(input.taken.map { DiskPath("/target/\($0)") })
             let reserved = Set(
                 input.reserved.map { NameKeys.exactDestinationKey("/target/\($0)", caseSensitive: input.caseSensitive) }
             )
@@ -271,8 +273,8 @@ struct CopyPasteNamesTests {
                     sourceName: input.name, in: "/target", reserved: reserved,
                     options: .init(
                         isDirectory: input.isFolder, isPackage: input.isPackage, caseSensitive: input.caseSensitive),
-                    exists: { input.allTaken || taken.contains(NameKeys.Exact($0)) })
-                return KeepBothOutput(path: path)
+                    exists: { input.allTaken || taken.contains($0) })
+                return KeepBothOutput(path: path.string)
             } catch {
                 return KeepBothOutput(error: "\(error)")
             }

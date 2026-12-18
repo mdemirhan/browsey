@@ -27,7 +27,7 @@ struct RuntimeSafetyReplaceTests {
 
     private func rename(_ from: String, _ to: String) throws {
         if Darwin.rename(from, to) != 0 {
-            throw NativeError.errno(errno, syscall: "rename", path: from, dest: to)
+            throw NativeError.errno(errno, syscall: "rename", path: DiskPath(from), dest: DiskPath(to))
         }
     }
 
@@ -40,7 +40,7 @@ struct RuntimeSafetyReplaceTests {
             try Disk.write(dst + "/f.txt", "old")
             let fileSystem = TestFileSystem(NativePaste.withTrash(trash))
             fileSystem.renameExclusiveImpl = { from, to in
-                if to == dst + "/f.txt" {
+                if to == DiskPath(dst + "/f.txt") {
                     throw NativeError(message: "EIO: i/o error", code: .errno(EIO))
                 }
                 try NativeFS.renameExclusive(from, to)
@@ -97,7 +97,7 @@ struct RuntimeSafetyReplaceTests {
             let withTrash = NativePaste.withTrash(trash)
             let fileSystem = TestFileSystem(withTrash)
             fileSystem.copyFileImpl = { [self] from, to, stop, progress in
-                try withTrash.copyFile(DiskPath(from), DiskPath(to), stop: stop, onProgress: progress)
+                try withTrash.copyFile(from, to, stop: stop, onProgress: progress)
                 try Disk.write(root + "/saved.tmp", "saved meanwhile")
                 try rename(root + "/saved.tmp", dst + "/a.txt")
             }
@@ -125,7 +125,7 @@ struct RuntimeSafetyReplaceTests {
             try Disk.write(dst + "/F/old.txt", "old")
             let fileSystem = noTrash()
             fileSystem.copyFileImpl = { from, to, stop, progress in
-                try NativeWriteFileSystem().copyFile(DiskPath(from), DiskPath(to), stop: stop, onProgress: progress)
+                try NativeWriteFileSystem().copyFile(from, to, stop: stop, onProgress: progress)
                 try Disk.write(dst + "/F/new work.txt", "unsaved elsewhere")
             }
 
@@ -153,7 +153,7 @@ struct RuntimeSafetyReplaceTests {
             let swapped = Locked(false)
             let fileSystem = noTrash()
             fileSystem.getFlagsImpl = { [self] path in
-                if !swapped.value && path == dst + "/F/old.txt" {
+                if !swapped.value && path == DiskPath(dst + "/F/old.txt") {
                     swapped.mutate { $0 = true }
                     try rename(dst + "/F", root + "/F asked about")
                     try Disk.write(dst + "/F/old.txt", "never asked about")

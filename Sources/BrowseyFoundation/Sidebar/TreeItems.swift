@@ -18,7 +18,7 @@ public enum TreeItemID: Hashable, Sendable {
 
     public init?(rawValue: String) {
         /// What follows `prefix`, byte for byte: a path keeps every scalar it has, whatever it starts with.
-        func path(after prefix: String) -> String? {
+        func rest(after prefix: String) -> String? {
             guard rawValue.utf8.starts(with: prefix.utf8) else { return nil }
             return String(decoding: rawValue.utf8.dropFirst(prefix.utf8.count), as: UTF8.self)
         }
@@ -26,13 +26,13 @@ public enum TreeItemID: Hashable, Sendable {
             self = .favoritesRoot
         } else if rawValue == "locations-root" {
             self = .locationsRoot
-        } else if let path = path(after: Self.favoritePrefix) {
+        } else if let path = rest(after: Self.favoritePrefix) {
             self = .favorite(DiskPath(path))
-        } else if let path = path(after: Self.locationPrefix) {
+        } else if let path = rest(after: Self.locationPrefix) {
             self = .location(DiskPath(path))
-        } else if let path = path(after: Self.filesystemPrefix) {
+        } else if let path = rest(after: Self.filesystemPrefix) {
             self = .filesystem(DiskPath(path))
-        } else if let rest = path(after: Self.morePrefix), let colon = rest.firstIndex(of: ":"),
+        } else if let rest = rest(after: Self.morePrefix), let colon = rest.firstIndex(of: ":"),
             let first = Int(rest[..<colon])
         {
             self = .more(parent: DiskPath(String(rest[rest.index(after: colon)...])), first: first)

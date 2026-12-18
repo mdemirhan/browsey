@@ -17,8 +17,8 @@ private final class PathSetWriteFileSystem: WriteServiceFileSystem, @unchecked S
     private let state: OSAllocatedUnfairLock<State>
     private let fileSizes: [DiskPath: Int64]
     private let childrenByDirectory: [DiskPath: [String]]
-    var copyFileImpl: ((String, String, StopSignal?) throws -> Void)?
-    var chmodImpl: ((String, UInt32) throws -> Void)?
+    var copyFileImpl: ((DiskPath, DiskPath, StopSignal?) throws -> Void)?
+    var chmodImpl: ((DiskPath, UInt32) throws -> Void)?
 
     init(existingPaths: [String], directoryPaths: [String] = [], fileSizes: [String: Int64] = [:]) {
         state = OSAllocatedUnfairLock(
@@ -53,7 +53,7 @@ private final class PathSetWriteFileSystem: WriteServiceFileSystem, @unchecked S
     func readlink(_ path: DiskPath) throws -> String { throw codedError(.errno(EINVAL), "EINVAL: \(path)") }
 
     func chmod(_ path: DiskPath, _ mode: UInt32) throws {
-        try chmodImpl?(path.string, mode)
+        try chmodImpl?(path, mode)
     }
     func utimes(_ path: DiskPath, _ atimeMs: Double, _ mtimeMs: Double) throws {}
     /// Only the mode goes over, as on a disk that keeps nothing else.
@@ -113,7 +113,7 @@ private final class PathSetWriteFileSystem: WriteServiceFileSystem, @unchecked S
         _ source: DiskPath, _ destination: DiskPath, stop: StopSignal?, onProgress: (@Sendable (Int64) -> Void)?
     ) throws {
         if let copyFileImpl {
-            return try copyFileImpl(source.string, destination.string, stop)
+            return try copyFileImpl(source, destination, stop)
         }
         _ = state.withLock { $0.existingPaths.insert(destination) }
     }
@@ -191,7 +191,7 @@ struct WriteServicePasteTests {
             existingPaths: ["/target", "/source/one.txt", "/source/two.txt"], directoryPaths: ["/target"],
             fileSizes: ["/source/one.txt": 5, "/source/two.txt": 7])
         fileSystem.copyFileImpl = { source, _, stop in
-            if source.hasSuffix("one.txt") {
+            if source.name == "one.txt" {
                 return
             }
             waitUntilStopped(stop)
@@ -217,7 +217,7 @@ struct WriteServicePasteTests {
             fileSizes: ["/source/one.txt": 5, "/source/two.txt": 7])
         // The first paste is still copying when the second is asked for.
         fileSystem.copyFileImpl = { source, _, stop in
-            if source.hasSuffix("one.txt") {
+            if source.name == "one.txt" {
                 waitUntilStopped(stop)
                 try stop?.throwIfStopped()
             }

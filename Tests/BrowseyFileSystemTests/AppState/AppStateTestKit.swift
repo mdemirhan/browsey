@@ -60,13 +60,13 @@ final class RecordingFileSystem: StateFileSystem, @unchecked Sendable {
         return names
     }
 
-    func exists(_ path: String) -> Bool { disk.exists(path) }
-    func createDirectory(_ path: String) throws { try disk.createDirectory(path) }
-    func read(_ path: String) throws -> Data { try disk.read(path) }
+    func exists(_ path: DiskPath) -> Bool { disk.exists(path) }
+    func createDirectory(_ path: DiskPath) throws { try disk.createDirectory(path) }
+    func read(_ path: DiskPath) throws -> Data { try disk.read(path) }
 
-    func write(_ path: String, _ contents: String) throws {
+    func write(_ path: DiskPath, _ contents: String) throws {
         if let failWrites { throw failWrites }
-        var name = (path as NSString).lastPathComponent
+        var name = (path.string as NSString).lastPathComponent
         if name.hasSuffix(".tmp") { name.removeLast(4) }
         lock.lock()
         names.append(name)
@@ -74,7 +74,7 @@ final class RecordingFileSystem: StateFileSystem, @unchecked Sendable {
         try disk.write(path, contents)
     }
 
-    func rename(_ from: String, _ to: String) throws {
+    func rename(_ from: DiskPath, _ to: DiskPath) throws {
         lock.lock()
         renamed += 1
         lock.unlock()
@@ -98,11 +98,11 @@ final class HeldFileSystem: StateFileSystem, @unchecked Sendable {
         lock.unlock()
     }
 
-    func exists(_ path: String) -> Bool { disk.exists(path) }
-    func createDirectory(_ path: String) throws { try disk.createDirectory(path) }
-    func read(_ path: String) throws -> Data { try disk.read(path) }
+    func exists(_ path: DiskPath) -> Bool { disk.exists(path) }
+    func createDirectory(_ path: DiskPath) throws { try disk.createDirectory(path) }
+    func read(_ path: DiskPath) throws -> Data { try disk.read(path) }
 
-    func write(_ path: String, _ contents: String) throws {
+    func write(_ path: DiskPath, _ contents: String) throws {
         lock.lock()
         let held = holds > 0
         if held { holds -= 1 }
@@ -114,7 +114,7 @@ final class HeldFileSystem: StateFileSystem, @unchecked Sendable {
         try disk.write(path, contents)
     }
 
-    func rename(_ from: String, _ to: String) throws { try disk.rename(from, to) }
+    func rename(_ from: DiskPath, _ to: DiskPath) throws { try disk.rename(from, to) }
 }
 
 enum StateTestKit {
@@ -165,7 +165,7 @@ enum StateTestKit {
         onPersistError: (@Sendable (any Error) -> Void)? = nil
     ) -> AppStateStore {
         AppStateStore(
-            filePath: path, defaultTheme: theme, fileSystem: fileSystem, timer: timer, clock: clock,
+            filePath: DiskPath(path), defaultTheme: theme, fileSystem: fileSystem, timer: timer, clock: clock,
             onReadError: { _ in }, onPersistError: onPersistError)
     }
 }

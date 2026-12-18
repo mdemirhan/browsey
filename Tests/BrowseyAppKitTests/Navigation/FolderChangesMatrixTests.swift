@@ -153,7 +153,7 @@ extension ExplorerWindowlessTests {
             let (harness, tab, probe) = try await opened()
             let folder = tab.folderPath.string
             let note = try #require(tab.content.listed.first { $0.name == "note.txt" })
-            tab.content.select(paths: [DiskPath(note.path.string)])
+            tab.content.select(paths: [note.path])
             tab.renameSelected()
             #expect(tab.content.inlineRename?.key.string == note.path.string)
             let made = try write("Made Outside.txt", in: tab)
@@ -176,7 +176,7 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             let (tab, _) = try await harness.openList()
             let note = try #require(tab.content.listed.first { $0.name == "note.txt" })
-            tab.content.select(paths: [DiskPath(note.path.string)])
+            tab.content.select(paths: [note.path])
             let status = tab.content.contentShell.pathBarRow.status
             let before = SizeText.size(1)
             #expect(await waitUntil { status.stringValue.hasSuffix(before) })
@@ -185,7 +185,7 @@ extension ExplorerWindowlessTests {
             changed(harness, tab, [note.path.string])
             let after = SizeText.size(5000)
             #expect(await waitUntil { status.stringValue.hasSuffix(after) })
-            #expect(tab.content.selection.paths == [DiskPath(note.path.string)])
+            #expect(tab.content.selection.paths == [note.path])
             await harness.close()
         }
     }

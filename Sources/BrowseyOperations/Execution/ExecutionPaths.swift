@@ -7,7 +7,7 @@ import Foundation
 /// records an item's place by, so it puts the item back under its own name.
 func pathAsOnDisk(_ path: DiskPath) -> DiskPath {
     let name = path.name
-    guard let onDisk = NativeFS.nameOnDisk(path.string), !sameText(onDisk, name),
+    guard let onDisk = NativeFS.nameOnDisk(path), !sameText(onDisk, name),
         onDisk.compare(name, options: .caseInsensitive) == .orderedSame
     else { return path }
     return path.parent.appending(onDisk)

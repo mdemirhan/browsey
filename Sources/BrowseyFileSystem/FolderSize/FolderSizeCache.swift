@@ -153,13 +153,13 @@ public final class FolderSizeCache {
 
     // MARK: Public API
 
-    public func has(_ path: String) -> Bool {
+    public func has(_ path: DiskPath) -> Bool {
         let id = findNode(path)
         guard id >= 0 else { return false }
         return (nodePtr(id).pointee.flags & Self.flagHasSize) != 0
     }
 
-    public func get(_ path: String) -> FolderSizeStats? {
+    public func get(_ path: DiskPath) -> FolderSizeStats? {
         let id = findNode(path)
         guard id >= 0 else { return nil }
         return readStats(id)
@@ -217,8 +217,8 @@ public final class FolderSizeCache {
         }
     }
 
-    public func entries() -> [(path: String, stats: FolderSizeStats)] {
-        var result: [(path: String, stats: FolderSizeStats)] = []
+    public func entries() -> [(path: DiskPath, stats: FolderSizeStats)] {
+        var result: [(path: DiskPath, stats: FolderSizeStats)] = []
         result.reserveCapacity(size)
         for index in 0..<nodeCount {
             let id = Int32(index)
@@ -229,13 +229,13 @@ public final class FolderSizeCache {
     }
 
     /// A size measured.
-    public func store(_ path: String, _ stats: FolderSizeStats) {
+    public func store(_ path: DiskPath, _ stats: FolderSizeStats) {
         let id = ensureNode(path)
         writeStats(id, stats, markRecorded: true)
     }
 
     /// A size changed where it is kept (something taken off it), not as one measured.
-    public func set(_ path: String, _ stats: FolderSizeStats) {
+    public func set(_ path: DiskPath, _ stats: FolderSizeStats) {
         let id = findNode(path)
         if id >= 0 && (nodePtr(id).pointee.flags & Self.flagHasSize) != 0 {
             writeStats(id, stats, markRecorded: false)
@@ -245,7 +245,7 @@ public final class FolderSizeCache {
     }
 
     @discardableResult
-    public func delete(_ path: String) -> Bool {
+    public func delete(_ path: DiskPath) -> Bool {
         let id = findNode(path)
         guard id >= 0 else { return false }
         return deleteNode(id)
@@ -256,9 +256,9 @@ public final class FolderSizeCache {
     /// once, and only the sizes inside a change are walked. Returns the folders holding a change, and the changes,
     /// whose sizes were forgotten.
     @discardableResult
-    public func forgetAffected(_ changedPaths: [String]) -> [String] {
-        var looked = Set<PathKey>()
-        var forgotten: [String] = []
+    public func forgetAffected(_ changedPaths: [DiskPath]) -> [DiskPath] {
+        var looked = Set<DiskPath>()
+        var forgotten: [DiskPath] = []
         for changed in changedPaths {
             Self.forEachHolder(of: changed, looked: &looked) { holder in
                 if delete(holder) { forgotten.append(holder) }
@@ -280,7 +280,7 @@ public final class FolderSizeCache {
     }
 
     /// The sizes of `paths` and of everything inside them.
-    public func forgetAtOrInside(_ paths: [String]) {
+    public func forgetAtOrInside(_ paths: [DiskPath]) {
         for path in paths {
             forgetAtOrInsideOne(path)
         }
@@ -292,9 +292,8 @@ public final class FolderSizeCache {
     /// where it is kept. Several are moved through names no item can have (they hold a NUL), so names swapped among
     /// them, or going round, move each size once. Renames the sizes can't keep (`WriteEffects.areRenamesWithinFolders`)
     /// are forgotten at every path instead.
-    public func rename(_ moves: [(from: String, to: String)]) {
-        // path-border
-        guard WriteEffects.areRenamesWithinFolders(moves.map { (DiskPath($0.from), DiskPath($0.to)) }) else {
+    public func rename(_ moves: [(from: DiskPath, to: DiskPath)]) {
+        guard WriteEffects.areRenamesWithinFolders(moves) else {
             forgetAtOrInside(moves.flatMap { [$0.from, $0.to] })
             return
         }
@@ -304,8 +303,8 @@ public final class FolderSizeCache {
         }
         // Each aside in the folder of its item: "<folder>/\0<n>".
         let aside = moves.enumerated().map { index, move in
-            let folder = move.from.utf8[...move.from.utf8.lastIndex(of: Self.slash)!]
-            return String(decoding: folder, as: UTF8.self) + "\u{0}\(index)"
+            let folder = move.from.string.utf8[...move.from.string.utf8.lastIndex(of: Self.slash)!]
+            return DiskPath(String(decoding: folder, as: UTF8.self) + "\u{0}\(index)")
         }
         for (move, path) in zip(moves, aside) {
             relabel(move.from, to: path)
@@ -317,11 +316,11 @@ public final class FolderSizeCache {
 
     /// The node at `from` given the last name of `to`, in the same folder, after what is at and inside `to` is
     /// forgotten. Nothing stored at or inside `from` leaves `to` with nothing.
-    private func relabel(_ from: String, to: String) {
+    private func relabel(_ from: DiskPath, to: DiskPath) {
         forgetAtOrInsideOne(to)
         let id = findNode(from)
         guard id > Self.relativeRoot else { return }
-        let name = Array(to.utf8[to.utf8.index(after: to.utf8.lastIndex(of: Self.slash)!)...])
+        let name = Array(to.string.utf8[to.string.utf8.index(after: to.string.utf8.lastIndex(of: Self.slash)!)...])
         unlinkFromHashTable(id)
         let np = nodePtr(id)
         if (np.pointee.flags & Self.flagHasOversizedName) != 0 {
@@ -368,9 +367,9 @@ public final class FolderSizeCache {
 
     /// Of the sizes stored since `startRecording`, those of the folders holding one of `paths` (and of
     /// `paths` themselves, with `atToo`), forgotten.
-    public func forgetRecordedHolding(_ paths: [String], atToo: Bool) {
+    public func forgetRecordedHolding(_ paths: [DiskPath], atToo: Bool) {
         guard recordingActive, recordedCount > 0 else { return }
-        var looked = Set<PathKey>()
+        var looked = Set<DiskPath>()
         for path in paths {
             Self.forEachHolder(of: path, looked: &looked) { candidate in
                 let id = findNode(candidate)
@@ -388,7 +387,7 @@ public final class FolderSizeCache {
     }
 
     /// Of the sizes stored since `startRecording`, those at and inside `paths`, forgotten.
-    public func forgetRecordedAtOrInside(_ paths: [String]) {
+    public func forgetRecordedAtOrInside(_ paths: [DiskPath]) {
         guard recordingActive, recordedCount > 0 else { return }
         for path in paths {
             let top = findNode(path)
@@ -409,11 +408,11 @@ public final class FolderSizeCache {
     /// The stored sizes a walk of `path` can take instead of walking them: those inside it whose folder holding them
     /// has none, found by going down only through folders without a size. A size with no disk is left out, as a walk
     /// takes only sizes of its own disk. None for `/`, which no measurement made by itself walks.
-    func frontier(inside path: String) -> [KnownFolderSize] {
-        var folder = path
+    func frontier(inside path: DiskPath) -> [KnownFolderSize] {
+        var folder = path.string
         while folder.utf8.count > 1 && folder.utf8.last == Self.slash { folder.removeLast() }
         guard !folder.isEmpty, folder != "/" else { return [] }
-        let root = findNode(folder)
+        let root = findNode(DiskPath(folder))
         guard root >= 0 else { return [] }
         var found: [KnownFolderSize] = []
         var stack: [Int32] = []
@@ -448,7 +447,7 @@ public final class FolderSizeCache {
     /// inside it stored under the same measurement as it, going down only through those, take `measurement`. The walk
     /// counted them whole, so a delete under one can be taken off the walk's total. Changed in place, not noted as
     /// stored during a write (they were stored before it).
-    func joinMeasurement(_ paths: [String], _ measurement: Int) {
+    func joinMeasurement(_ paths: [DiskPath], _ measurement: Int) {
         var stack: [Int32] = []
         let inline = measurement >= Int(Int32.min) && measurement <= Int(Int32.max)
         for path in paths {
@@ -711,8 +710,8 @@ public final class FolderSizeCache {
         return id
     }
 
-    private func findNode(_ path: String) -> Int32 {
-        var copy = path
+    private func findNode(_ path: DiskPath) -> Int32 {
+        var copy = path.string
         return copy.withUTF8 { buf in
             guard let base = buf.baseAddress else { return Self.absoluteRoot }
             return findNode(utf8: base, count: buf.count)
@@ -744,8 +743,8 @@ public final class FolderSizeCache {
         return cur
     }
 
-    private func ensureNode(_ path: String) -> Int32 {
-        var copy = path
+    private func ensureNode(_ path: DiskPath) -> Int32 {
+        var copy = path.string
         return copy.withUTF8 { buf in
             guard let base = buf.baseAddress else { return Self.absoluteRoot }
             let count = buf.count
@@ -867,12 +866,12 @@ public final class FolderSizeCache {
         }
     }
 
-    private func forgetAtOrInsideOne(_ path: String) {
+    private func forgetAtOrInsideOne(_ path: DiskPath) {
         _ = delete(path)
         // What is inside "/a/" is what is inside "/a"; what is inside "/" is every non-empty absolute path (under "").
-        let folder: String
-        if path.utf8.last == Self.slash {
-            folder = String(path[..<path.utf8.index(before: path.utf8.endIndex)])
+        let folder: DiskPath
+        if path.string.utf8.last == Self.slash {
+            folder = DiskPath(String(path.string[..<path.string.utf8.index(before: path.string.utf8.endIndex)]))
         } else {
             folder = path
         }
@@ -970,7 +969,7 @@ public final class FolderSizeCache {
         slabCompactionCount += 1
     }
 
-    private func reconstructPath(of id: Int32) -> String {
+    private func reconstructPath(of id: Int32) -> DiskPath {
         if id == Self.absoluteRoot { return "" }
         var chain: [Int32] = []
         var cur = id
@@ -1005,26 +1004,25 @@ public final class FolderSizeCache {
                 }
             }
         }
-        return String(decoding: bytes, as: UTF8.self)
+        return DiskPath(String(decoding: bytes, as: UTF8.self))
     }
 
     /// Calls `visit` with the folders holding `path` by `isSameOrInside`, nearest first (as
     /// `ChangeMatcher.holdsChange`: each part before a "/", with and without it), leaving out those in
     /// `looked` and what holds them, which were visited already. Adds those it visits to `looked`.
-    static func forEachHolder(of path: String, looked: inout Set<PathKey>, visit: (String) -> Void) {
-        let bytes = Array(path.utf8)
+    static func forEachHolder(of path: DiskPath, looked: inout Set<DiskPath>, visit: (DiskPath) -> Void) {
+        let bytes = Array(path.string.utf8)
         var index = bytes.lastIndex(of: slash)
         while let current = index {
             // Not the path itself, when it ends in "/".
             if current + 1 < bytes.count {
-                visit(String(decoding: bytes[...current], as: UTF8.self))
+                visit(DiskPath(String(decoding: bytes[...current], as: UTF8.self)))
             }
-            let folder = String(decoding: bytes[..<current], as: UTF8.self)
-            let key = PathKey(folder)
-            if looked.contains(key) {
+            let folder = DiskPath(String(decoding: bytes[..<current], as: UTF8.self))
+            if looked.contains(folder) {
                 return
             }
-            looked.insert(key)
+            looked.insert(folder)
             visit(folder)
             index = current == 0 ? nil : bytes[..<current].lastIndex(of: slash)
         }

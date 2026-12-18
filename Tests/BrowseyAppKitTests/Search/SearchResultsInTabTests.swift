@@ -163,7 +163,7 @@ extension ExplorerWindowlessTests {
             #expect(bar.path == DiskPath(homePath))
             let result = try #require(tab.content.entryKeys.first)
             tab.content.applySelection(.single(result))
-            #expect(bar.path == DiskPath(result.string))
+            #expect(bar.path == result)
             tab.content.applySelection(.of(tab.content.entryKeys))
             #expect(bar.path == DiskPath(homePath))
             tab.search.session.hideResults()
@@ -186,7 +186,7 @@ extension ExplorerWindowlessTests {
             let root = tab.searchRootPath
             for result in tab.content.entryKeys {
                 tab.content.applySelection(.single(result))
-                #expect(bar.path == DiskPath(result.string))
+                #expect(bar.path == result)
                 opened = []
                 bar.onNavigate(result)
                 #expect(opened == [NodePath.basename(result.string)])
@@ -210,7 +210,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { tab.content.entryKeys.count == 1 })
             let filePath = try #require(tab.content.entryKeys.first)
             tab.content.applySelection(.single(filePath))
-            #expect(bar.path == DiskPath(filePath.string))
+            #expect(bar.path == filePath)
 
             bar.beginEditing()
             bar.editor.field.stringValue = "'\(filePath)'"

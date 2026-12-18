@@ -29,7 +29,8 @@ extension ExplorerWindowlessTests {
             _ = NSApplication.shared
             TestServices.install()
             let store = AppStateStore(
-                filePath: folder.appending("app-state.json").path, defaultTheme: .light, timer: HeldStateTimer())
+                filePath: DiskPath(folder.appending("app-state.json").path), defaultTheme: .light,
+                timer: HeldStateTimer())
             store.update { $0.restoreSessionOnStartup = true }
             let sub = folder.appending("Sub").path
             for index in 0..<3 {
@@ -77,7 +78,8 @@ extension ExplorerWindowlessTests {
             _ = NSApplication.shared
             TestServices.install()
             let store = AppStateStore(
-                filePath: folder.appending("app-state.json").path, defaultTheme: .light, timer: HeldStateTimer())
+                filePath: DiskPath(folder.appending("app-state.json").path), defaultTheme: .light,
+                timer: HeldStateTimer())
             store.update { $0.restoreSessionOnStartup = true }
             let shared = folder.appending("Shared").path
             for index in 0..<2 {

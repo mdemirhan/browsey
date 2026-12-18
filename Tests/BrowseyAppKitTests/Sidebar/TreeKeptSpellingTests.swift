@@ -54,7 +54,7 @@ extension ExplorerWindowlessTests {
                 await waitUntil {
                     model.selected == .filesystem(DiskPath(sub)) && model.nodes[DiskPath(made.folder)]?.loaded == true
                 })
-            #expect(bytes([tab.treeRootPath].map(\.string)) == bytes([made.folder]))
+            #expect(bytes([tab.treeRootPath?.string ?? ""]) == bytes([made.folder]))
             #expect(bytes(treeRows(tab)) == bytes([made.folder, sub]))
             tab.window?.close()
             await made.harness.close()
@@ -72,7 +72,7 @@ extension ExplorerWindowlessTests {
                     model.selected == .filesystem(DiskPath(made.folder))
                         && model.nodes[DiskPath(made.folder)]?.loaded == true
                 })
-            #expect(bytes([tab.treeRootPath].map(\.string)) == bytes([made.folder]))
+            #expect(bytes([tab.treeRootPath?.string ?? ""]) == bytes([made.folder]))
             #expect(bytes(treeRows(tab)) == bytes([made.folder, made.folder + "/sub"]))
             tab.window?.close()
             await made.harness.close()

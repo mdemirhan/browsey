@@ -159,8 +159,6 @@ public final class FolderSizeJobs {
     private let native: any FolderSizeNative
     private let homePath: DiskPath
     private let homeTrashPath: DiskPath
-    private let homeKey: PathKey
-    private let homeTrashKey: PathKey
     // Told when a measurement ends (measured, failed or stopped), with the window that asked: it learns at
     // once, rather than at its next look.
     private let onSettled: ((Int?, String) -> Void)?
@@ -242,8 +240,6 @@ public final class FolderSizeJobs {
         self.native = native
         self.homePath = homePath
         homeTrashPath = homePath.appending(".Trash")
-        homeKey = homePath
-        homeTrashKey = homeTrashPath
         self.onSettled = onSettled
         self.onStored = onStored
         self.onForgotten = onForgotten
@@ -269,9 +265,8 @@ public final class FolderSizeJobs {
 
     fileprivate func forget(changedPaths: [DiskPath], removedItems: [RemovedItem]) {
         // A write the windows aren't told of (a tag) leaves no size a window shows that the store forgot.
-        // The cache keeps its sizes by the text of their paths, by bytes (`FolderSizeCache`).
-        let forgotten = cache.forgetAffected(changedPaths.map(\.string))
-        if !forgotten.isEmpty { onForgotten?(forgotten.map(DiskPath.init)) }
+        let forgotten = cache.forgetAffected(changedPaths)
+        if !forgotten.isEmpty { onForgotten?(forgotten) }
         forgetStoredDuringWrite(removedItems)
         FolderSizeAdjust.adjustForRemovals(
             cache, removedItems, HomeTrash(path: homeTrashPath, counted: homeTrashCounted))
@@ -298,11 +293,10 @@ public final class FolderSizeJobs {
     /// was between them (part of it missed, or the names already swapped): it is forgotten, not moved.
     fileprivate func renamed(_ moves: [(from: DiskPath, to: DiskPath)]) {
         let paths = moves.flatMap { [$0.from, $0.to] }
-        let texts = paths.map(\.string)
-        cache.forgetRecordedHolding(texts, atToo: false)
-        cache.forgetRecordedAtOrInside(texts)
+        cache.forgetRecordedHolding(paths, atToo: false)
+        cache.forgetRecordedAtOrInside(paths)
         forgetSizesBefore(paths)
-        cache.rename(moves.map { ($0.from.string, $0.to.string) })
+        cache.rename(moves)
         noteChangedUnderActiveWalk(paths)
     }
 
@@ -310,7 +304,7 @@ public final class FolderSizeJobs {
     /// forgotten rather than take it in twice.
     fileprivate func added(_ items: [AddedItem]) {
         let paths = items.map(\.path)
-        cache.forgetRecordedHolding(paths.map(\.string), atToo: false)
+        cache.forgetRecordedHolding(paths, atToo: false)
         forgetSizesBefore(paths)
         FolderSizeAdjust.adjustForAdditions(cache, items)
         noteChangedUnderActiveWalk(paths)
@@ -334,9 +328,9 @@ public final class FolderSizeJobs {
     /// the item out, so they are measured again instead.
     private func forgetStoredDuringWrite(_ removedItems: [RemovedItem]) {
         if removedItems.isEmpty { return }
-        cache.forgetRecordedHolding(removedItems.map(\.path.string), atToo: false)
+        cache.forgetRecordedHolding(removedItems.map(\.path), atToo: false)
         if removedItems.contains(where: { $0.intoHomeTrash != false }) {
-            cache.forgetRecordedHolding([homeTrashPath.string], atToo: true)
+            cache.forgetRecordedHolding([homeTrashPath], atToo: true)
         }
     }
 
@@ -477,9 +471,9 @@ public final class FolderSizeJobs {
                 && (!reusing || backgroundJobIds.contains(jobId))
         }
         guard !waiting.isEmpty else { return }
-        let stored = Set(dirs.map { PathKey($0.path) })
+        let stored = Set(dirs.map(\.path))
         for jobId in waiting {
-            guard let path = jobs[jobId]?.path, stored.contains(path), let stats = cache.get(path.string) else {
+            guard let path = jobs[jobId]?.path, stored.contains(path), let stats = cache.get(path) else {
                 continue
             }
             queuedJobIds.removeAll { $0 == jobId }
@@ -510,11 +504,10 @@ public final class FolderSizeJobs {
 
     private func noteWalked(_ run: Run, _ dirs: [FinishedFolders.Folder]) {
         for folder in dirs {
-            let key = PathKey(folder.path)
-            if key == homeTrashKey {
+            if folder.path == homeTrashPath {
                 run.homeTrashWalked = true
             }
-            if key == homeKey {
+            if folder.path == homePath {
                 homeTrashCounted = run.homeTrashWalked
             }
         }
@@ -549,7 +542,7 @@ public final class FolderSizeJobs {
         // A measurement the app started itself takes the sizes stored inside the folder instead of walking them; one
         // asked for walks everything.
         let automatic = backgroundJobIds.contains(jobId)
-        let known = automatic ? cache.frontier(inside: path.string) : []
+        let known = automatic ? cache.frontier(inside: path) : []
         let run = Run(jobId: jobId, reusing: !known.isEmpty)
         activeRun = run
         // The folders inside `path` are stored as each is finished, even once the measurement is cancelled or
@@ -565,7 +558,7 @@ public final class FolderSizeJobs {
             answerWaiting(from: kept, reusing: run.reusing)
             onStored?()
         }
-        let walk = native.getFolderSize(path.string, background: automatic, known: known, onFinished: onFinished)
+        let walk = native.getFolderSize(path, background: automatic, known: known, onFinished: onFinished)
         Task { @MainActor [self] in
             let outcome = await walk.result
             // The walk is over: a measurement asked for while its end is told (a window measuring several folders
@@ -589,12 +582,11 @@ public final class FolderSizeJobs {
             notAnAnswer(result, jobId: jobId, measurement: measurement)
             return
         }
-        let key = path
-        if key == homeTrashKey {
+        if path == homeTrashPath {
             homeTrashCounted = true
-        } else if key == homeKey {
+        } else if path == homePath {
             // A Trash size the walk took was stored by a walk that could read it.
-            homeTrashCounted = run.homeTrashWalked || result.taken.contains { PathKey($0) == homeTrashKey }
+            homeTrashCounted = run.homeTrashWalked || result.taken.contains(homeTrashPath)
         }
         // A write landed under it while it was walked: the size is given to who asked, as one measured while
         // something outside the app changed the folder is, but not kept, as it may have seen part of the change. The
@@ -604,22 +596,22 @@ public final class FolderSizeJobs {
         if changed {
             partial.insert(.changed)
             previousSizes[jobId] = nil
-            cache.delete(path.string)
+            cache.delete(path)
         } else {
             let measuredStats = FolderSizeStats(
                 sizeBytes: result.total, diskBytes: result.diskTotal, fileCount: result.fileCount,
                 folderCount: result.folderCount, dev: result.dev, measurement: measurement, partial: result.partial)
-            let old = previousSizes.removeValue(forKey: jobId) ?? cache.get(path.string)
+            let old = previousSizes.removeValue(forKey: jobId) ?? cache.get(path)
             // The folders holding it take the difference, or are forgotten, before its new size is stored.
-            let forgotten = FolderSizeAdjust.adjustForRemeasure(cache, path.string, old: old, new: measuredStats)
-            cache.store(path.string, measuredStats)
+            let forgotten = FolderSizeAdjust.adjustForRemeasure(cache, path, old: old, new: measuredStats)
+            cache.store(path, measuredStats)
             // What it took instead of walking it counted whole: those sizes join this measurement, so a delete
             // under one is taken off this total as after a walk of everything.
             if run.reusing {
                 cache.joinMeasurement(result.taken, measurement)
             }
             if !forgotten.isEmpty {
-                onForgotten?(forgotten.map(DiskPath.init))
+                onForgotten?(forgotten)
             }
         }
         keepFinished(result, jobId: jobId, measurement: measurement, reusing: run.reusing)
@@ -661,13 +653,13 @@ public final class FolderSizeJobs {
 
     private func failed(_ error: any Error, jobId: String, path: DiskPath, run: Run) {
         let walkError = error as? FolderSizeError
-        if path == homeTrashKey && (walkError?.errnum == EPERM || walkError?.errnum == EACCES) {
+        if path == homeTrashPath && (walkError?.errnum == EPERM || walkError?.errnum == EACCES) {
             homeTrashCounted = false
         }
         if walkError?.rootChanged == true {
             // Another folder is at the path now, or none: the sizes stored of the folders inside, by this walk as
             // it went or by an earlier one, are not theirs.
-            cache.forgetAtOrInside([path.string])
+            cache.forgetAtOrInside([path])
             onStored?()
         }
         let current = jobs[jobId]
@@ -714,12 +706,12 @@ public final class FolderSizeJobs {
         if !stopped, let joined = join(request, owner: owner) {
             return joined
         }
-        let previous = cache.get(request.path.string)
+        let previous = cache.get(request.path)
         if request.recalculate {
-            cache.delete(request.path.string)
+            cache.delete(request.path)
         }
 
-        if let cached = cache.get(request.path.string) {
+        if let cached = cache.get(request.path) {
             let jobId = makeJobId()
             var ready = job(jobId, request.path, .ready)
             ready.sizeBytes = cached.sizeBytes
@@ -886,6 +878,6 @@ public final class FolderSizeJobs {
     }
 
     public func cachedSize(_ path: DiskPath) -> Int64? {
-        cache.get(path.string)?.sizeBytes
+        cache.get(path)?.sizeBytes
     }
 }

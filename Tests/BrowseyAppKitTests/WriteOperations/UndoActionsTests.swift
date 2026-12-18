@@ -71,9 +71,9 @@ private final class UndoFixture {
         try FileManager.default.createDirectory(atPath: home + "/.Trash", withIntermediateDirectories: false)
         let count = Counted()
         let fileSystem = NativeWriteFileSystem(trash: { path in
-            let destination = home + "/.Trash/\(count.next())-" + NodePath.basename(path)
-            try NativeFS.renameExclusive(path, destination)
-            return destination
+            let destination = home + "/.Trash/\(count.next())-" + path.name
+            try NativeFS.renameExclusive(path, DiskPath(destination))
+            return DiskPath(destination)
         })
         let history = history
         coordinator = WriteCoordinator(

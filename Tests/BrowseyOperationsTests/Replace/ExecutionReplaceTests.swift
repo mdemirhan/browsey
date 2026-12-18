@@ -10,7 +10,7 @@ import Testing
 private func recordRmCalls(_ fileSystem: MockWriteServiceFileSystem) -> Locked<[[String]]> {
     let calls = Locked<[[String]]>([])
     fileSystem.rmImpl = { path, recursive, _ in
-        calls.mutate { $0.append([path, String(recursive)]) }
+        calls.mutate { $0.append([path.string, String(recursive)]) }
         try fileSystem.removeDirectly(path, recursive: true, force: true)
     }
     return calls
@@ -401,8 +401,8 @@ struct ExecutionReplaceRealFSTests {
             let rmPaths = Locked<[String]>([])
             let fileSystem = TestFileSystem(NativeWriteFileSystem(trash: trashInto(trashDir)))
             fileSystem.rmImpl = { path, recursive, force in
-                rmPaths.mutate { $0.append(path) }
-                try NativeWriteFileSystem().rm(DiskPath(path), recursive: recursive, force: force)
+                rmPaths.mutate { $0.append(path.string) }
+                try NativeWriteFileSystem().rm(path, recursive: recursive, force: force)
             }
             let report = try buildCopyPasteAnalysisReport(
                 analysisId: "analysis-realfs",

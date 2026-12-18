@@ -88,18 +88,18 @@ struct XMPReaderTests {
         let cases: [GoldenCase<String, Reading>] = try Golden.load(suite: "xmp-sidecars")
         let good = folder.url.appendingPathComponent("IMG_0001.xmp")
         try Data(cases[0].input.utf8).write(to: good)
-        #expect(XMPReader.sidecar(at: good.path).map(Reading.init) == cases[0].output)
+        #expect(XMPReader.sidecar(at: DiskPath(good.path)).map(Reading.init) == cases[0].output)
 
         let garbage = folder.url.appendingPathComponent("IMG_0002.xmp")
         try Data("not xmp at all \u{0} \u{1}".utf8).write(to: garbage)
-        #expect(XMPReader.sidecar(at: garbage.path)?.isEmpty ?? true)
+        #expect(XMPReader.sidecar(at: DiskPath(garbage.path))?.isEmpty ?? true)
         let empty = folder.url.appendingPathComponent("IMG_0003.xmp")
         try Data().write(to: empty)
-        #expect(XMPReader.sidecar(at: empty.path) == nil)
+        #expect(XMPReader.sidecar(at: DiskPath(empty.path)) == nil)
         let directory = folder.url.appendingPathComponent("IMG_0004.xmp")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
-        #expect(XMPReader.sidecar(at: directory.path) == nil)
-        #expect(XMPReader.sidecar(at: folder.url.appendingPathComponent("missing.xmp").path) == nil)
+        #expect(XMPReader.sidecar(at: DiskPath(directory.path)) == nil)
+        #expect(XMPReader.sidecar(at: DiskPath(folder.url.appendingPathComponent("missing.xmp").path)) == nil)
     }
 
     // A picture's own XMP is read from the source opened for its header; a picture with none reads as nil.

@@ -15,13 +15,13 @@ struct UndoTagsTests {
     private let work = FinderTag(name: "Work", color: .blue)
     private let red = FinderTag(name: "Red", color: .red)
 
-    private func tags(_ path: String) -> [FinderTag]? { try? FinderTags.read(path) }
+    private func tags(_ path: String) -> [FinderTag]? { try? FinderTags.read(DiskPath(path)) }
 
     @Test func aColorChosenIsOneUndoAndRedoChoosesItAgain() async throws {
         try await withUndoFolder { root, trashDir in
             let a = "\(root)/a.txt"
             try UndoDisk.write(a, "a")
-            try FinderTags.write([work], to: a)
+            try FinderTags.write([work], to: DiskPath(a))
             let t = UndoTest(root: root, trashDir: trashDir)
             let run = try await t.coordinator.changeTags(
                 .color(.red, name: "Red"), paths: [a].map(DiskPath.init), visit: TagsVisit())
@@ -66,7 +66,7 @@ struct UndoTagsTests {
             let (a, b) = ("\(root)/a.txt", "\(root)/b.txt")
             try UndoDisk.write(a, "a")
             try UndoDisk.write(b, "b")
-            try FinderTags.write([red], to: a)
+            try FinderTags.write([red], to: DiskPath(a))
             let t = UndoTest(root: root, trashDir: trashDir)
             let visit = TagsVisit()
             _ = try await t.coordinator.changeTags(.tag(work), paths: [a, b].map(DiskPath.init), visit: visit)
@@ -192,7 +192,7 @@ struct UndoTagsTests {
             let t = UndoTest(root: root, trashDir: trashDir)
             _ = try await t.coordinator.changeTags(
                 .color(.red, name: "Red"), paths: [a, b].map(DiskPath.init), visit: TagsVisit())
-            try FinderTags.write([red, work], to: b)
+            try FinderTags.write([red, work], to: DiskPath(b))
 
             let undone = try await t.undo()
             #expect(undone.status == .partial)
@@ -215,7 +215,7 @@ struct UndoTagsTests {
             _ = try await t.coordinator.changeTags(.tag(work), paths: [a].map(DiskPath.init), visit: TagsVisit())
             try UndoDisk.remove(a)
             try FileManager.default.createDirectory(atPath: a, withIntermediateDirectories: false)
-            try FinderTags.write([work], to: a)
+            try FinderTags.write([work], to: DiskPath(a))
 
             let undone = try await t.undo()
 
@@ -261,7 +261,7 @@ struct UndoTagsTests {
             let a = "\(root)/a.txt"
             try UndoDisk.write(a, "a")
             let before = [FinderTag(name: "Project", color: .purple), red, FinderTag(name: "Plain", color: nil)]
-            try FinderTags.write(before, to: a)
+            try FinderTags.write(before, to: DiskPath(a))
             let t = UndoTest(root: root, trashDir: trashDir)
             _ = try await t.coordinator.changeTags(.removeAll, paths: [a].map(DiskPath.init), visit: TagsVisit())
             #expect(tags(a) == [])
@@ -301,7 +301,7 @@ struct UndoTagsTests {
         try await withUndoFolder { root, trashDir in
             let a = "\(root)/a.txt"
             try UndoDisk.write(a, "a")
-            try FinderTags.write([work], to: a)
+            try FinderTags.write([work], to: DiskPath(a))
             let t = UndoTest(root: root, trashDir: trashDir)
             _ = try await t.coordinator.changeTags(
                 .color(.red, name: "Red"), paths: [a].map(DiskPath.init), visit: TagsVisit())

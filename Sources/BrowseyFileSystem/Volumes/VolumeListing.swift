@@ -1,14 +1,15 @@
+import BrowseyFoundation
 import Darwin
 import Foundation
 
 /// One row of the kernel's mount table.
 public struct MountRecord: Sendable, Equatable {
-    public var path: String
+    public var path: DiskPath
     public var source: String
     public var fileSystem: String
     public var flags: UInt32
 
-    public init(path: String, source: String, fileSystem: String, flags: UInt32) {
+    public init(path: DiskPath, source: String, fileSystem: String, flags: UInt32) {
         self.path = path
         self.source = source
         self.fileSystem = fileSystem
@@ -46,10 +47,15 @@ public enum VolumeListing {
     public static func volumes(from mounts: [MountRecord], physicalDisk: (String) -> PhysicalDisk?) -> [Volume] {
         var volumes: [Volume] = []
         for mount in mounts {
-            guard mount.path.hasPrefix(volumesPrefix) else { continue }
-            let name = String(mount.path.dropFirst(volumesPrefix.count))
+            // By bytes: a name that starts with a combining mark joins the slash before it into one `Character`.
+            let bytes = mount.path.string.utf8
+            guard bytes.starts(with: volumesPrefix.utf8) else { continue }
+            let nameBytes = bytes.dropFirst(volumesPrefix.utf8.count)
+            let name = String(decoding: nameBytes, as: UTF8.self)
             // A disk mounted deeper than /Volumes/<name>, or with a hidden name.
-            if name.isEmpty || name.hasPrefix(".") || name.contains("/") { continue }
+            if nameBytes.isEmpty || nameBytes.first == UInt8(ascii: ".") || nameBytes.contains(UInt8(ascii: "/")) {
+                continue
+            }
             // Time Machine's snapshots and the system's own volumes, which Finder doesn't show either.
             if mount.isDontBrowse { continue }
             let disk = deviceDisk(of: mount, physicalDisk)
@@ -74,7 +80,8 @@ extension MountRecord {
     init(_ entry: statfs) {
         var entry = entry
         self.init(
-            path: Self.string(&entry.f_mntonname), source: Self.string(&entry.f_mntfromname),
+            // The table's text is where the disk is: the path, by the table's own spelling.
+            path: DiskPath(Self.string(&entry.f_mntonname)), source: Self.string(&entry.f_mntfromname),
             fileSystem: Self.string(&entry.f_fstypename), flags: entry.f_flags)
     }
 

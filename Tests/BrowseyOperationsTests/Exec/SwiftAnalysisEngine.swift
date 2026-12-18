@@ -227,7 +227,7 @@ struct RecordedFileSystem: AnalysisFileSystem {
     func realpath(_ path: DiskPath) throws -> DiskPath {
         let descriptor = open(path.string, O_RDONLY | O_CLOEXEC)
         guard descriptor >= 0 else {
-            throw NativeError.errno(errno, syscall: "realpath", path: path.string)
+            throw NativeError.errno(errno, syscall: "realpath", path: path)
         }
         close(descriptor)
         return try disk.realpath(path)

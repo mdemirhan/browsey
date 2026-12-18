@@ -176,7 +176,7 @@ struct NativeFileSystemTests {
             FileManager.default.createFile(atPath: file, contents: Data("a".utf8))
             let listed = try #require(try native.readDirectory(DiskPath(directory.path)).first { $0.name == "a.txt" })
             let added = try #require(listed.addedMs)
-            #expect(FileTimes.addedMs(file) == added)
+            #expect(FileTimes.addedMs(DiskPath(file)) == added)
             #expect(native.addedMs(DiskPath(file)) == added)
             // The disk's clock moves on, so the date the move gives is a later one, in milliseconds.
             Thread.sleep(forTimeInterval: 0.02)
@@ -184,8 +184,8 @@ struct NativeFileSystemTests {
             try FileManager.default.createDirectory(at: other, withIntermediateDirectories: false)
             let moved = other.appendingPathComponent("a.txt").path
             try FileManager.default.moveItem(atPath: file, toPath: moved)
-            #expect(try #require(FileTimes.addedMs(moved)) > added)
-            #expect(FileTimes.addedMs(directory.url.appendingPathComponent("missing").path) == nil)
+            #expect(try #require(FileTimes.addedMs(DiskPath(moved))) > added)
+            #expect(FileTimes.addedMs(DiskPath(directory.url.appendingPathComponent("missing").path)) == nil)
         }
     }
 
@@ -195,15 +195,15 @@ struct NativeFileSystemTests {
         try withTemporaryDirectory { directory in
             let file = directory.url.appendingPathComponent("a.txt").path
             FileManager.default.createFile(atPath: file, contents: Data("a".utf8))
-            #expect(FileTimes.lastOpenedMs(file) == nil)
+            #expect(FileTimes.lastOpenedMs(DiskPath(file)) == nil)
             var stamp = (Int64(1_700_000_000).littleEndian, Int64(250_000_000).littleEndian)
             let written = withUnsafeBytes(of: &stamp) {
                 setxattr(file, FileTimes.lastUsedAttribute, $0.baseAddress, $0.count, 0, 0)
             }
             #expect(written == 0)
-            #expect(FileTimes.lastOpenedMs(file) == 1_700_000_000_250)
+            #expect(FileTimes.lastOpenedMs(DiskPath(file)) == 1_700_000_000_250)
             #expect(native.lastOpenedMs(DiskPath(file)) == 1_700_000_000_250)
-            #expect(FileTimes.lastOpenedMs(NSHomeDirectory() + "/Downloads") == nil)
+            #expect(FileTimes.lastOpenedMs(DiskPath(NSHomeDirectory() + "/Downloads")) == nil)
         }
     }
 
@@ -227,16 +227,20 @@ struct NativeFileSystemTests {
             }
             // Asked with the home folder's path ending in a slash, as with none.
             for reader in [
-                FileTimes.lastOpenedReader(homePath: home), FileTimes.lastOpenedReader(homePath: home + "/"),
+                FileTimes.lastOpenedReader(homePath: DiskPath(home)),
+                FileTimes.lastOpenedReader(homePath: DiskPath(home + "/")),
             ] {
                 for name in guarded {
-                    #expect(reader(home + "/" + name) == nil, "\(name)")
-                    #expect(reader(home + "/" + name + "/") == nil, "\(name)")
-                    #expect(FileTimes.lastOpenedMs(home + "/" + name, homePath: home) == nil, "\(name)")
+                    #expect(reader(DiskPath(home + "/" + name)) == nil, "\(name)")
+                    #expect(reader(DiskPath(home + "/" + name + "/")) == nil, "\(name)")
+                    #expect(
+                        FileTimes.lastOpenedMs(DiskPath(home + "/" + name), homePath: DiskPath(home)) == nil, "\(name)")
                 }
                 for name in read {
-                    #expect(reader(home + "/" + name) == 1_700_000_000_250, "\(name)")
-                    #expect(FileTimes.lastOpenedMs(home + "/" + name, homePath: home) == 1_700_000_000_250, "\(name)")
+                    #expect(reader(DiskPath(home + "/" + name)) == 1_700_000_000_250, "\(name)")
+                    #expect(
+                        FileTimes.lastOpenedMs(DiskPath(home + "/" + name), homePath: DiskPath(home))
+                            == 1_700_000_000_250, "\(name)")
                 }
             }
             // With the real home folder, which is what the app's reads take: its three folders are refused, and
@@ -245,7 +249,7 @@ struct NativeFileSystemTests {
             for name in guarded {
                 #expect(real(DiskPath(NSHomeDirectory() + "/" + name)) == nil, "\(name)")
                 #expect(real(DiskPath(home + "/" + name)) == 1_700_000_000_250, "\(name)")
-                #expect(FileTimes.lastOpenedMs(home + "/" + name) == 1_700_000_000_250, "\(name)")
+                #expect(FileTimes.lastOpenedMs(DiskPath(home + "/" + name)) == 1_700_000_000_250, "\(name)")
             }
         }
     }
@@ -427,8 +431,8 @@ struct NativeFileSystemTests {
             #expect(SearchResults.item(rootPath: root, outputPath: root.string + "/Script.scptd/").kind == .bundle)
             #expect(SearchResults.item(rootPath: root, outputPath: root.string + "/Plain.utm/").kind == .directory)
             // An alias's original is not a folder to open in place when it is such a package.
-            #expect(Links.originalItem(of: root.string + "/Link.utm")?.isFolder == false)
-            #expect(Links.originalItem(of: root.string + "/Plain.utm")?.isFolder == true)
+            #expect(Links.originalItem(of: DiskPath(root.string + "/Link.utm"))?.isFolder == false)
+            #expect(Links.originalItem(of: DiskPath(root.string + "/Plain.utm"))?.isFolder == true)
         }
     }
 

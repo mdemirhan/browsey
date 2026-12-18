@@ -16,7 +16,7 @@ import os
 @Suite struct PreviewDiskCacheTests {
     /// Stands for Quick Look: has no picture.
     private struct NoQuickLook: ThumbnailRendering {
-        func renderThumbnail(path: String, size: Int) async -> ThumbnailPicture? { nil }
+        func renderThumbnail(path: DiskPath, size: Int) async -> ThumbnailPicture? { nil }
     }
 
     /// Counts the pictures ImageIO is asked to read.
@@ -80,9 +80,9 @@ import os
         defer { setup.root.remove() }
         let photo = setup.root.appending("photo.jpg")
         try writePhoto(photo, .red)
-        let source = try #require(PreviewDiskCache.source(ofPath: photo.path))
+        let source = try #require(PreviewDiskCache.source(ofPath: DiskPath(photo.path)))
         #expect(setup.cache.read(source, bucket: 512) == nil)
-        let made = try #require(await setup.renderer.renderThumbnail(path: photo.path, size: 400))
+        let made = try #require(await setup.renderer.renderThumbnail(path: DiskPath(photo.path), size: 400))
         #expect(made.image.size == CGSize(width: 512, height: 341))
         setup.cache.waitForWork()
         #expect(setup.reads.count == 1)
@@ -91,12 +91,12 @@ import os
         let folder = NodePath.basename(NodePath.dirname(entry))
         #expect(folder.count == 2 && folder.allSatisfy(\.isHexDigit))
         #expect(NodePath.basename(entry) == "\(source.volume)-\(String(source.fileID, radix: 16))-512")
-        let kept = try #require(await setup.renderer.renderThumbnail(path: photo.path, size: 400))
+        let kept = try #require(await setup.renderer.renderThumbnail(path: DiskPath(photo.path), size: 400))
         #expect(setup.reads.count == 1)
         let keptColor = try middle(kept)
         #expect(kept.image.size == made.image.size && isRed(keptColor))
         // A size that shares the step shares the entry.
-        _ = await setup.renderer.renderThumbnail(path: photo.path, size: 500)
+        _ = await setup.renderer.renderThumbnail(path: DiskPath(photo.path), size: 500)
         #expect(setup.reads.count == 1)
     }
 
@@ -107,9 +107,9 @@ import os
         defer { setup.root.remove() }
         let photo = setup.root.appending("photo.jpg")
         try writePhoto(photo, .red)
-        _ = await setup.renderer.renderThumbnail(path: photo.path, size: 256)
+        _ = await setup.renderer.renderThumbnail(path: DiskPath(photo.path), size: 256)
         setup.cache.waitForWork()
-        let before = try #require(PreviewDiskCache.source(ofPath: photo.path))
+        let before = try #require(PreviewDiskCache.source(ofPath: DiskPath(photo.path)))
 
         // Written again in place, another color.
         let blueImage = try #require(TestPictures.image(width: 600, height: 400, color: .blue))
@@ -118,10 +118,10 @@ import os
         try handle.truncate(atOffset: 0)
         try handle.write(contentsOf: blue)
         try handle.close()
-        let after = try #require(PreviewDiskCache.source(ofPath: photo.path))
+        let after = try #require(PreviewDiskCache.source(ofPath: DiskPath(photo.path)))
         #expect(after.fileID == before.fileID)
         #expect(setup.cache.read(after, bucket: 256) == nil)
-        let changed = try #require(await setup.renderer.renderThumbnail(path: photo.path, size: 256))
+        let changed = try #require(await setup.renderer.renderThumbnail(path: DiskPath(photo.path), size: 256))
         let changedColor = try middle(changed)
         #expect(setup.reads.count == 2 && isBlue(changedColor))
         setup.cache.waitForWork()
@@ -138,9 +138,9 @@ import os
             times[1] = timespec(tv_sec: Int(after.modifiedSeconds), tv_nsec: 0)
         }
         #expect(utimensat(AT_FDCWD, photo.path, &times, 0) == 0)
-        let touched = try #require(PreviewDiskCache.source(ofPath: photo.path))
+        let touched = try #require(PreviewDiskCache.source(ofPath: DiskPath(photo.path)))
         #expect(!touched.sameVersion(as: after))
-        _ = await setup.renderer.renderThumbnail(path: photo.path, size: 256)
+        _ = await setup.renderer.renderThumbnail(path: DiskPath(photo.path), size: 256)
         #expect(setup.reads.count == 3)
         setup.cache.waitForWork()
         #expect(setup.cache.read(touched, bucket: 256) != nil)
@@ -156,23 +156,23 @@ import os
         defer { setup.root.remove() }
         let photo = setup.root.appending("photo.jpg")
         try writePhoto(photo, .red)
-        _ = await setup.renderer.renderThumbnail(path: photo.path, size: 256)
+        _ = await setup.renderer.renderThumbnail(path: DiskPath(photo.path), size: 256)
         setup.cache.waitForWork()
         let renamed = setup.root.appending("renamed.jpg")
         try FileManager.default.moveItem(at: photo, to: renamed)
         let folder = setup.root.appending("Elsewhere")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
         let moved = folder.appendingPathComponent("moved.jpg")
-        let first = try #require(await setup.renderer.renderThumbnail(path: renamed.path, size: 256))
+        let first = try #require(await setup.renderer.renderThumbnail(path: DiskPath(renamed.path), size: 256))
         try FileManager.default.moveItem(at: renamed, to: moved)
-        let second = try #require(await setup.renderer.renderThumbnail(path: moved.path, size: 256))
+        let second = try #require(await setup.renderer.renderThumbnail(path: DiskPath(moved.path), size: 256))
         #expect(setup.reads.count == 1)
         let colors = (try middle(first), try middle(second))
         #expect(isRed(colors.0) && isRed(colors.1))
         // A copy is another file: made again.
         let copy = setup.root.appending("copy.jpg")
         try FileManager.default.copyItem(at: moved, to: copy)
-        _ = await setup.renderer.renderThumbnail(path: copy.path, size: 256)
+        _ = await setup.renderer.renderThumbnail(path: DiskPath(copy.path), size: 256)
         #expect(setup.reads.count == 2)
     }
 
@@ -183,9 +183,9 @@ import os
         defer { setup.root.remove() }
         let photo = setup.root.appending("photo.jpg")
         try writePhoto(photo, .red)
-        _ = await setup.renderer.renderThumbnail(path: photo.path, size: 256)
+        _ = await setup.renderer.renderThumbnail(path: DiskPath(photo.path), size: 256)
         setup.cache.waitForWork()
-        let source = try #require(PreviewDiskCache.source(ofPath: photo.path))
+        let source = try #require(PreviewDiskCache.source(ofPath: DiskPath(photo.path)))
         let entry = setup.cache.entryPath(source, bucket: 256)
         let whole = try Data(contentsOf: URL(fileURLWithPath: entry))
         var damaged = whole
@@ -198,7 +198,7 @@ import os
         for (index, bytes) in ways.enumerated() {
             try Data(bytes).write(to: URL(fileURLWithPath: entry))
             #expect(setup.cache.read(source, bucket: 256) == nil, "\(index)")
-            let made = try #require(await setup.renderer.renderThumbnail(path: photo.path, size: 256))
+            let made = try #require(await setup.renderer.renderThumbnail(path: DiskPath(photo.path), size: 256))
             let madeColor = try middle(made)
             #expect(isRed(madeColor))
             #expect(setup.reads.count == 2 + index)
@@ -219,7 +219,7 @@ import os
         let photo = root.appending("photo.jpg")
         try writePhoto(photo, .red)
         for _ in 0..<2 {
-            #expect(await renderer.renderThumbnail(path: photo.path, size: 256) != nil)
+            #expect(await renderer.renderThumbnail(path: DiskPath(photo.path), size: 256) != nil)
             cache.waitForWork()
         }
         #expect(reads.count == 2)
@@ -232,8 +232,8 @@ import os
         for index in 0..<count {
             let photo = setup.root.appending("photo-\(index).jpg")
             try writePhoto(photo, index % 2 == 0 ? .red : .blue)
-            _ = await setup.renderer.renderThumbnail(path: photo.path, size: 256)
-            sources.append(try #require(PreviewDiskCache.source(ofPath: photo.path)))
+            _ = await setup.renderer.renderThumbnail(path: DiskPath(photo.path), size: 256)
+            sources.append(try #require(PreviewDiskCache.source(ofPath: DiskPath(photo.path))))
         }
         setup.cache.waitForWork()
         let now = Date().timeIntervalSince1970
@@ -276,7 +276,7 @@ import os
         #expect(keptCount >= 3)
         // Read back, an entry not read for a day has its date set again, and so is the last to go.
         _ = await setup.renderer.renderThumbnail(
-            path: setup.root.appending("photo-\(10 - keptCount).jpg").path, size: 256)
+            path: DiskPath(setup.root.appending("photo-\(10 - keptCount).jpg").path), size: 256)
         cache.waitForWork()
         #expect(stat(entries[10 - keptCount], &info) == 0)
         #expect(Date().timeIntervalSince1970 - TimeInterval(info.st_mtimespec.tv_sec) < 60 * 60)
@@ -329,7 +329,7 @@ import os
         defer { root.remove() }
         let photo = root.appending("photo.jpg")
         try writePhoto(photo, .red)
-        let source = try #require(PreviewDiskCache.source(ofPath: photo.path))
+        let source = try #require(PreviewDiskCache.source(ofPath: DiskPath(photo.path)))
         for (own, encrypted, kept) in [
             ("another volume", true, false), ("another volume", false, true), (nil, true, true),
         ] as [(String?, Bool, Bool)] {
@@ -339,7 +339,7 @@ import os
             let reads = Reads()
             let renderer = PicturePreviewRenderer(quickLook: NoQuickLook(), diskCache: cache, reader: reads.reader)
             for _ in 0..<2 {
-                #expect(await renderer.renderThumbnail(path: photo.path, size: 256) != nil)
+                #expect(await renderer.renderThumbnail(path: DiskPath(photo.path), size: 256) != nil)
                 cache.waitForWork()
             }
             #expect(reads.count == (kept ? 1 : 2), "\(own ?? "own") \(encrypted)")

@@ -46,7 +46,7 @@ final class MenuBarOpenWith: NSObject, NSMenuDelegate {
         let pinnedPaths = pinned.map(\.appPath)
         Task { [weak self, weak menu] in
             let answer = await SystemActions.openWithApplications(
-                paths: asked.map(\.string), pinnedAppPaths: pinnedPaths.map(\.string))  // path-border
+                paths: asked, pinnedAppPaths: pinnedPaths)
             guard let self, self.paths == asked else { return }
             self.lookup = answer
             if let menu { self.fill(menu, pinned: pinned) }

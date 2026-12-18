@@ -196,7 +196,7 @@ extension ExplorerWindowlessTests {
             tab.openFile = { handedToMacOS.append($0.path) }
             var mounted: [String] = []
             harness.windows.mountDiskImage = {
-                mounted.append($0)
+                mounted.append($0.string)
                 return DiskImageOpenResponse(status: .handedOff)
             }
             for name in ["Tool.app", "c.pkg", "f.command", "e.webloc"] {
@@ -233,7 +233,7 @@ extension ExplorerWindowlessTests {
             tab.openFile = { handed.paths.append($0.path) }
             let spy = SystemOpener(
                 openPath: { path in
-                    await MainActor.run { handed.paths.append(path) }
+                    await MainActor.run { handed.paths.append(path.string) }
                     return ""
                 }, openWithApplication: { _, _ in }, reveal: { _ in }, openURL: { _ in })
             tab.opener = spy

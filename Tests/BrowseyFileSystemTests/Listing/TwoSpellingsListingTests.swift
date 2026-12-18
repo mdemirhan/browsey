@@ -117,7 +117,7 @@ struct TwoSpellingsListingTests {
         func details(_ paths: [String]) async -> [EntryMetadata] {
             await cache.metadata(for: paths.map(DiskPath.init)) { missing in
                 asked.withLock { $0.append(missing.map(\.string)) }
-                return missing.map { detail($0.string, size: DiskPath($0.string) == DiskPath(inComposed) ? 1 : 2) }
+                return missing.map { detail($0.string, size: $0 == DiskPath(inComposed) ? 1 : 2) }
             }
         }
         let both = await details([inComposed, inDecomposed])
@@ -187,6 +187,6 @@ struct TwoSpellingsListingTests {
         #expect(trash.isAlwaysHidden(".Trash", in: "/Users/jos\u{E9}"))
         #expect(!trash.isAlwaysHidden(".Trash", in: "/Users/jose\u{301}"))
         #expect(trash.listedFolder(for: "/Users/jose\u{301}/.Trash") == DiskPath("/Users/jose\u{301}/.Trash"))
-        #expect(trash.listedFolder(for: "/Users/jos\u{E9}/.Trash") == DiskPath(trash.home))
+        #expect(trash.listedFolder(for: "/Users/jos\u{E9}/.Trash") == trash.home)
     }
 }

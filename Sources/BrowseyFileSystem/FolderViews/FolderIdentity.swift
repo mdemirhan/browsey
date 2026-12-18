@@ -1,3 +1,4 @@
+import BrowseyFoundation
 import Darwin
 import Foundation
 
@@ -7,15 +8,15 @@ import Foundation
 public enum FolderIdentity {
     /// The path with its links resolved (`/tmp` is `/private/tmp`), as a folder's listing gives it; the path as it is
     /// when nothing is there to resolve.
-    public static func realPath(_ path: String) -> String {
-        guard let resolved = Darwin.realpath(path, nil) else { return path }
+    public static func realPath(_ path: DiskPath) -> DiskPath {
+        guard let resolved = Darwin.realpath(path.string, nil) else { return path }
         defer { free(resolved) }
-        return String(cString: resolved)
+        return DiskPath(String(cString: resolved))
     }
 
-    public static func isFolder(_ path: String) -> Bool {
+    public static func isFolder(_ path: DiskPath) -> Bool {
         var info = stat()
-        guard stat(path, &info) == 0 else { return false }
+        guard stat(path.string, &info) == 0 else { return false }
         return (info.st_mode & S_IFMT) == S_IFDIR
     }
 }

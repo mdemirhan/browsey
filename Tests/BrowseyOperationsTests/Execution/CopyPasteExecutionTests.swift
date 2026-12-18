@@ -215,7 +215,7 @@ struct CopyPasteExecutionTests {
             ("/target", .directory()),
         ])
         partial.copyFileImpl = { source, destination, _, _ in
-            if source.hasSuffix("two.txt") {
+            if source.string.hasSuffix("two.txt") {
                 throw OperationError("Disk full")
             }
             partial.addFile(destination, .file(size: 1))

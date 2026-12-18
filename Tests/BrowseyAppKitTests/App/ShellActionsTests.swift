@@ -78,7 +78,7 @@ import Testing
         await ShellActions.openFromOtherApp(
             OpenRequest(path: "/tmp/a.dmg", kind: .diskImage), shutdownInProgress: false, host: host,
             mount: { path in
-                mounted.append(path)
+                mounted.append(path.string)
                 return DiskImageOpenResponse(status: .failed)
             }, showFailure: { _, _ in })
 

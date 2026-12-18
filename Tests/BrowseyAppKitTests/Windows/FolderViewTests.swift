@@ -1821,7 +1821,7 @@ extension ExplorerWindowlessTests {
         @Test func aFolderMovedIntoAFolderNamedThroughALinkKeepsItsView() throws {
             let folder = try TemporaryDirectory(prefix: "browsey-folder-views")
             defer { folder.remove() }
-            let root = FolderIdentity.realPath(folder.path)
+            let root = FolderIdentity.realPath(DiskPath(folder.path)).string
             let files = FileManager.default
             try files.createDirectory(atPath: root + "/Alpha/Inner", withIntermediateDirectories: true)
             try files.createDirectory(atPath: root + "/Beta", withIntermediateDirectories: true)
@@ -1843,7 +1843,7 @@ extension ExplorerWindowlessTests {
         @Test func onlyAMoveThatCarriesAViewAsksTheDiskWhereItWent() {
             var asked: [String] = []
             let shared = SharedFolderViews(realPath: {
-                asked.append($0)
+                asked.append($0.string)
                 return $0 == "/b/Pictures" ? "/real/Pictures" : $0
             })
             shared.update(from: nil) {

@@ -33,7 +33,7 @@ final class TabViewOptionsSheet: SavedViewSheet {
 
     var onSave: (TabViewDraft) -> Void = { _ in }
     /// Choose Folder…, for a pane group: the folder chosen, or nil.
-    var chooseFolder: (@escaping (String?) -> Void) -> Void = { $0(nil) }
+    var chooseFolder: (@escaping (DiskPath?) -> Void) -> Void = { $0(nil) }
 
     /// What the pop-ups whose items change offer now, in their order.
     private var dividerChoices: [TabViewDraft.Divider] = []
@@ -774,7 +774,7 @@ final class TabViewOptionsSheet: SavedViewSheet {
                 return
             }
             change {
-                $0[group].folder = DiskPath(chosen)  // path-border
+                $0[group].folder = chosen
                 $0[group].keepsFolder = true
             }
         }

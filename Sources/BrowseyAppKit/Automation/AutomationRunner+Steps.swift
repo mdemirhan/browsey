@@ -65,7 +65,7 @@
                         parent.string, part: part, count: 1, more: first, still: still, sidebar: sidebar, window: window
                     )
                 }
-                path = id.filesystemPath?.string ?? path  // path-border
+                path = id.filesystemPath?.string ?? path
             }
             if let at = path.range(of: "@") {
                 let parent = String(path[..<at.lowerBound])

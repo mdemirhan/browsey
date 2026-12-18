@@ -24,7 +24,7 @@ extension MainWindowController {
     /// The timers of the boxes' completion requests; a test moves them by hand.
     static var dialogTimers: any TimerScheduling = TaskTimerScheduler()
     /// The system's folder picker, from a path; nil when it was cancelled.
-    static var pickDirectory: @MainActor (_ defaultPath: String?, _ window: NSWindow?) async -> String? = {
+    static var pickDirectory: @MainActor (_ defaultPath: DiskPath?, _ window: NSWindow?) async -> DiskPath? = {
         path, window in
         let choice = await SystemPickers.pickDirectory(defaultPath: path, window: window)
         return choice.canceled ? nil : choice.path
@@ -174,7 +174,7 @@ extension MainWindowController {
             }
             let item = DiskPath(path).itemAsOnDisk()
             let isPackage = ItemNames.isPackageFolder(named: item.name) {
-                SystemPackages.answer(real.string)  // path-border
+                SystemPackages.answer(real)
             }
             if isPackage, !item.hasDotSegments {
                 let parent = item.parent
@@ -269,7 +269,7 @@ extension MainWindowController {
         let current = shownFolderPath
         let parsed = PathText2.parseTypedPath(input)
         let path = PathCompletionRequests.requestPathExact(
-            parsed.literal, homePath: home, currentPath: (current?.string ?? ""))  // path-border
+            parsed.literal, homePath: home, currentPath: (current?.string ?? ""))
         let hidden = includeHidden
         guard
             let answer = try? await services.directoryService.pathSuggestions(
@@ -280,7 +280,7 @@ extension MainWindowController {
             await BlockingWork.run({ Self.shouldTryUnescapedCompletions(for: path) })
         {
             let fallbackPath = PathCompletionRequests.requestPathExact(
-                unescaped, homePath: home, currentPath: (current?.string ?? ""))  // path-border
+                unescaped, homePath: home, currentPath: (current?.string ?? ""))
             if let fallback = try? await services.directoryService.pathSuggestions(
                 inputPath: fallbackPath, includeHidden: hidden, includeFiles: includeFiles, preserveWhitespace: true,
                 limit: InfoMetrics.suggestionLimit),
@@ -381,7 +381,7 @@ extension MainWindowController {
 
     /// What Go To says when nothing is at `path`, it isn't a folder, or it can't be opened; nil when it opens.
     nonisolated static func unopenableFolderMessage(_ folder: DiskPath) -> String? {
-        let path = folder.string  // path-border
+        let path = folder.string
         guard folder.isAbsolute else { return ExplorerError.system(code: ENOENT, path: path).message }
         var info = stat()
         guard stat(path, &info) == 0 else { return ExplorerError.system(code: errno, path: path, call: "stat").message }
@@ -519,18 +519,19 @@ extension MainWindowController {
     }
 
     /// Choose…: the system's folder picker, starting at the path typed or the exact folder last picked.
-    private func browseFolder(_ window: NSWindow) -> @MainActor (GoToSubmission) async -> String? {
+    private func browseFolder(_ window: NSWindow) -> @MainActor (GoToSubmission) async -> DiskPath? {
         let current = shownFolderPath
         let home = DiskPath.home.string
         return { [weak window] start in
-            let defaultPath: String?
+            let defaultPath: DiskPath?
             switch start {
             case .row(let path, _):
-                defaultPath = path.string.isEmpty ? nil : path.string
+                defaultPath = path.string.isEmpty ? nil : path
             case .typed(let text):
+                // Typed text, only where the picker starts: the disk finds a folder by either spelling of an accent.
                 defaultPath =
                     text.isEmpty
-                    ? nil : GoToBoxState.folderPath(text, homePath: home, currentPath: current?.string ?? "")
+                    ? nil : DiskPath(GoToBoxState.folderPath(text, homePath: home, currentPath: current?.string ?? ""))
             }
             return await Self.pickDirectory(defaultPath, window)
         }

@@ -14,7 +14,7 @@ private final class AnsweringProvider: ThumbnailProviding, @unchecked Sendable {
 
     var asked: [Int] { lock.withLock { sizes } }
 
-    func response(path: String, size: Int, knownVersion: String?) async -> ThumbnailResponse {
+    func response(path: DiskPath, size: Int, knownVersion: String?) async -> ThumbnailResponse {
         lock.withLock { sizes.append(size) }
         let picture = ThumbnailPicture(image: NSImage(size: NSSize(width: size, height: size * 3 / 4)), isOpaque: true)
         return ThumbnailResponse(version: "1", unchanged: false, picture: picture)

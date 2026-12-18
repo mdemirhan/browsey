@@ -31,7 +31,7 @@ extension ExplorerWindowlessTests {
             let volume = harness.folder.appending("Beta").path
             var mounted: [String] = []
             harness.windows.mountDiskImage = {
-                mounted.append($0)
+                mounted.append($0.string)
                 return DiskImageOpenResponse(status: .opened, volumePath: DiskPath(volume))
             }
             let groups = harness.windows.allTabs.count
@@ -66,7 +66,7 @@ extension ExplorerWindowlessTests {
             }
             tab.open([image])
             #expect(await waitUntil { tab.frontAlert != nil })
-            let notice = DiskImageNames.describeFailure(path: image.path.string, reason: "no mountable file systems")
+            let notice = DiskImageNames.describeFailure(path: image.path, reason: "no mountable file systems")
             #expect(tab.frontAlert?.titleLabel.stringValue == notice.title)
             #expect(handedToMacOS.urls.isEmpty)
             await harness.close()
@@ -83,7 +83,7 @@ extension ExplorerWindowlessTests {
             let link = try #require(tab.content.listed.first { $0.name == "Link" })
             var mounted: [String] = []
             harness.windows.mountDiskImage = {
-                mounted.append($0)
+                mounted.append($0.string)
                 return DiskImageOpenResponse(status: .handedOff)
             }
             tab.open([link])
@@ -99,7 +99,7 @@ extension ExplorerWindowlessTests {
             tab.perform(.viewAsDetails)
             tab.perform(.toggleInfoPanel)
             harness.layout(tab)
-            tab.content.select(paths: [DiskPath(image.path.string)])
+            tab.content.select(paths: [image.path])
             let content = try #require(tab.window?.contentView)
             let group = try #require(findViews("infoPanel.openGroup", in: content).first as? SplitOpenButton)
             // Pressed once the panel shows the image: until its answers are in, it shows the item before.
@@ -123,7 +123,7 @@ extension ExplorerWindowlessTests {
             let volume = harness.folder.appending("Beta").path
             var mounted: [String] = []
             harness.windows.mountDiskImage = {
-                mounted.append($0)
+                mounted.append($0.string)
                 return DiskImageOpenResponse(status: .opened, volumePath: DiskPath(volume))
             }
             let groups = harness.windows.allTabs.count
@@ -160,7 +160,7 @@ extension ExplorerWindowlessTests {
             }
             try await pressOpenInTheInfoPanel(tab, harness, on: image)
             #expect(await waitUntil { tab.frontAlert != nil })
-            let notice = DiskImageNames.describeFailure(path: image.path.string, reason: "no mountable file systems")
+            let notice = DiskImageNames.describeFailure(path: image.path, reason: "no mountable file systems")
             #expect(tab.frontAlert?.titleLabel.stringValue == notice.title)
             #expect(spy.all.isEmpty)
             await harness.close()
@@ -174,7 +174,7 @@ extension ExplorerWindowlessTests {
             let elsewhere = "/Elsewhere/other.dmg"
             var mounted: [String] = []
             harness.windows.mountDiskImage = {
-                mounted.append($0)
+                mounted.append($0.string)
                 return DiskImageOpenResponse(status: .handedOff)
             }
             tab.contextMenus.contextMenu(

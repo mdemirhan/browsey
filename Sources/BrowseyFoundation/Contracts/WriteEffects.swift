@@ -34,8 +34,27 @@ public struct WriteEffectItem: WrittenItem, Equatable, Sendable {
 /// What a finished file operation changed, for whatever was worked out from the folders it touched
 /// (folder sizes). Paths are compared by their exact bytes; Swift's `==` on `String` would take NFC and NFD as equal.
 public enum WriteEffects {
-    typealias Bytes = [UInt8]
     private static let slash = UInt8(ascii: "/")
+
+    /// The path's bytes up to `end`, not including it: a folder holding it, as the walks up below cut it at a slash.
+    fileprivate static func path(_ bytes: [UInt8], upTo end: Int) -> DiskPath {
+        DiskPath(String(decoding: bytes[..<end], as: UTF8.self))
+    }
+
+    /// Whether `folder` is the path's bytes up to `end`, compared in place: nothing is made for the path.
+    fileprivate static func isFolder(_ folder: DiskPath, of bytes: [UInt8], end: Int) -> Bool {
+        var text = folder.string
+        return text.withUTF8 { known in
+            guard known.count == end else { return false }
+            guard end > 0, let knownStart = known.baseAddress else { return true }
+            return bytes.withUnsafeBufferPointer { memcmp($0.baseAddress!, knownStart, end) == 0 }
+        }
+    }
+
+    /// The path's bytes through `end`: the folder written with its "/" ("/a/" holds "/a/b" as "/a" does).
+    fileprivate static func path(_ bytes: [UInt8], through end: Int) -> DiskPath {
+        DiskPath(String(decoding: bytes[...end], as: UTF8.self))
+    }
 
     /// What a finished operation changed: the items it moved, made, renamed or removed, the folder it
     /// wrote into, and where in the Trash the items it replaced went. Anything at, inside or around
@@ -44,13 +63,12 @@ public enum WriteEffects {
         targetPath: DiskPath? = nil, destinationDirectoryPath: DiskPath? = nil,
         items: [(sourcePath: DiskPath?, destinationPath: DiskPath?)], trashedPaths: [DiskPath] = []
     ) -> [DiskPath] {
-        var seen = Set<Bytes>()
-        var ordered: [Bytes] = []
+        var seen = Set<DiskPath>()
+        var ordered: [DiskPath] = []
         func add(_ path: DiskPath?) {
             guard let path, !path.string.isEmpty else { return }
-            let bytes = Array(path.string.utf8)
-            if seen.insert(bytes).inserted {
-                ordered.append(bytes)
+            if seen.insert(path).inserted {
+                ordered.append(path)
             }
         }
         add(targetPath)
@@ -62,7 +80,7 @@ public enum WriteEffects {
         for path in trashedPaths {
             add(path)
         }
-        return outermostPaths(ordered, set: seen).map { DiskPath(String(decoding: $0, as: UTF8.self)) }
+        return outermostPaths(ordered, set: seen)
     }
 
     /// Whether a write names every item it puts in a folder (`targetPath`, or the paste's folder), so the folder sizes
@@ -133,36 +151,37 @@ public enum WriteEffects {
     /// folder, spelled the same in both, neither ending in "/"; no two from one path or to one path; and no path of one
     /// inside a path of another, as where the inner one went would then depend on the order they were renamed in.
     public static func areRenamesWithinFolders(_ moves: [(from: DiskPath, to: DiskPath)]) -> Bool {
-        var sources = Set<Bytes>()
-        var destinations = Set<Bytes>()
+        var sources = Set<DiskPath>()
+        var destinations = Set<DiskPath>()
         for move in moves {
             let from = Array(move.from.string.utf8)
             let to = Array(move.to.string.utf8)
             guard let fromEnd = from.lastIndex(of: slash), let toEnd = to.lastIndex(of: slash),
-                from.last != slash, to.last != slash, from != to, from[..<fromEnd] == to[..<toEnd],
-                sources.insert(from).inserted, destinations.insert(to).inserted
+                from.last != slash, to.last != slash, move.from != move.to, from[..<fromEnd] == to[..<toEnd],
+                sources.insert(move.from).inserted, destinations.insert(move.to).inserted
             else { return false }
         }
         let named = sources.union(destinations)
-        return !named.contains { path in foldersHolding(path) { named.contains($0) } }
+        return !named.contains { path in foldersHolding(Array(path.string.utf8)) { named.contains($0) } }
     }
 
     /// The paths not inside another of them. Each folder holding one is looked at once, so the files of
     /// one folder stop at the folder.
-    private static func outermostPaths(_ ordered: [Bytes], set paths: Set<Bytes>) -> [Bytes] {
+    private static func outermostPaths(_ ordered: [DiskPath], set paths: Set<DiskPath>) -> [DiskPath] {
         // Whether each folder looked at is one of the paths, or inside one.
-        var insideOne: [Bytes: Bool] = [:]
-        func isInsideOne(_ path: Bytes) -> Bool {
-            var visited: [Bytes] = []
+        var insideOne: [DiskPath: Bool] = [:]
+        func isInsideOne(_ whole: DiskPath) -> Bool {
+            let path = Array(whole.string.utf8)
+            var visited: [DiskPath] = []
             var inside = false
             var index = path.lastIndex(of: slash)
             while let end = index {
                 // "/a/" holds "/a/b" as "/a" does, but not itself.
-                if end + 1 < path.count && paths.contains(Array(path[...end])) {
+                if end + 1 < path.count && paths.contains(Self.path(path, through: end)) {
                     inside = true
                     break
                 }
-                let folder = Array(path[..<end])
+                let folder = Self.path(path, upTo: end)
                 if let known = insideOne[folder] {
                     inside = known
                     break
@@ -256,36 +275,37 @@ public enum WriteEffects {
         // As ChangeMatcher tells what is at or inside a change ("/a/" holds "/a/b" too).
         let changed = PathSet(withTrailingSlash: true)
         // Every folder holding a kept path (written without a trailing "/").
-        var holders = Set<Bytes>()
+        var holders = Set<DiskPath>()
         // As a tab follows a move: the path moved, or what starts with it and a "/".
         let movedFrom = PathSet(withTrailingSlash: false)
         // The last folder whose every item was found covered, for sources and for destinations.
-        var coveredFolders: [Bytes?] = [nil, nil]
+        var coveredFolders: [DiskPath?] = [nil, nil]
 
         func isCovered(_ path: DiskPath?, side: Int) -> Bool {
             guard let path, !path.string.isEmpty else { return true }
             let bytes = Array(path.string.utf8)
-            let end = bytes.lastIndex(of: slash)
-            if let known = coveredFolders[side], end == known.count, bytes.starts(with: known) {
+            guard let end = bytes.lastIndex(of: slash) else { return changed.isAtOrInside(path) }
+            // The folder of the item before, by bytes: most of a large write's items are in one folder, and nothing
+            // is made for them.
+            if let known = coveredFolders[side], Self.isFolder(known, of: bytes, end: end) {
                 return true
             }
-            guard let end else { return changed.isAtOrInside(bytes) }
-            let folder = Array(bytes[..<end])
+            let folder = Self.path(bytes, upTo: end)
             // Both only ever become true as more items are kept.
             if holders.contains(folder) && changed.isFolderAtOrInside(folder) {
                 coveredFolders[side] = folder
                 return true
             }
-            return changed.isAtOrInside(bytes) && holders.contains(folder)
+            return changed.isAtOrInside(path) && holders.contains(folder)
         }
         func addChanged(_ path: DiskPath?) {
             guard let path, !path.string.isEmpty else { return }
             let bytes = Array(path.string.utf8)
-            changed.add(bytes)
+            changed.add(path)
             // Up from its folder, until a folder already there: the ones above it are too.
             var index = bytes.lastIndex(of: slash)
             while let end = index {
-                let folder = Array(bytes[..<end])
+                let folder = Self.path(bytes, upTo: end)
                 if holders.contains(folder) {
                     break
                 }
@@ -302,7 +322,7 @@ public enum WriteEffects {
         for item in items {
             let movedFromPath = isFollowedMove(item, action: action) ? item.sourcePath : nil
             if isCovered(item.sourcePath, side: 0) && isCovered(item.destinationPath, side: 1)
-                && (movedFromPath.map { movedFrom.isAtOrInside(Array($0.string.utf8)) } ?? true)
+                && (movedFromPath.map { movedFrom.isAtOrInside($0) } ?? true)
             {
                 continue
             }
@@ -310,7 +330,7 @@ public enum WriteEffects {
             addChanged(item.sourcePath)
             addChanged(item.destinationPath)
             if let movedFromPath {
-                movedFrom.add(Array(movedFromPath.string.utf8))
+                movedFrom.add(movedFromPath)
             }
         }
         return kept
@@ -320,65 +340,78 @@ public enum WriteEffects {
     /// once for another path in a folder already known to be inside one.
     private final class PathSet {
         let withTrailingSlash: Bool
-        private var paths = Set<Bytes>()
+        private var paths = Set<DiskPath>()
         // Folders found to be at or inside one of the paths; with more paths, they still are.
-        private var foldersInside = Set<Bytes>()
+        private var foldersInside = Set<DiskPath>()
 
         init(withTrailingSlash: Bool) {
             self.withTrailingSlash = withTrailingSlash
         }
 
-        func add(_ path: Bytes) {
+        func add(_ path: DiskPath) {
             paths.insert(path)
         }
 
-        func isFolderAtOrInside(_ folder: Bytes) -> Bool {
+        func isFolderAtOrInside(_ folder: DiskPath) -> Bool {
             if foldersInside.contains(folder) || paths.contains(folder)
-                || (withTrailingSlash && paths.contains(folder + [WriteEffects.slash]))
+                || (withTrailingSlash && paths.contains(DiskPath(folder.string + "/")))
             {
                 foldersInside.insert(folder)
                 return true
             }
-            guard let end = folder.lastIndex(of: WriteEffects.slash),
-                isFolderAtOrInside(Array(folder[..<end]))
+            let bytes = Array(folder.string.utf8)
+            guard let end = bytes.lastIndex(of: WriteEffects.slash),
+                isFolderAtOrInside(WriteEffects.path(bytes, upTo: end))
             else { return false }
             foldersInside.insert(folder)
             return true
         }
 
-        func isAtOrInside(_ path: Bytes) -> Bool {
+        func isAtOrInside(_ path: DiskPath) -> Bool {
             if paths.contains(path) { return true }
-            guard let end = path.lastIndex(of: WriteEffects.slash) else { return false }
-            return isFolderAtOrInside(Array(path[..<end]))
+            let bytes = Array(path.string.utf8)
+            guard let end = bytes.lastIndex(of: WriteEffects.slash) else { return false }
+            return isFolderAtOrInside(WriteEffects.path(bytes, upTo: end))
         }
     }
 
     /// Whether `path` is one of `changedPaths`, holds one (so what it holds changed), or is inside one
     /// (so it was moved, removed or replaced).
     public static func isAffectedByChange(_ path: DiskPath, changedPaths: [DiskPath]) -> Bool {
-        let bytes = Array(path.string.utf8)
-        return changedPaths.contains {
-            let other = Array($0.string.utf8)
-            return isSameOrInside(bytes, folder: other) || isSameOrInside(other, folder: bytes)
-        }
+        changedPaths.contains { isSameOrInside(path, folder: $0) || isSameOrInside($0, folder: path) }
     }
 
-    fileprivate static func isSameOrInside(_ path: Bytes, folder: Bytes) -> Bool {
+    /// Inside by bytes, as `DiskPath.isInside` is, but a folder may end in "/" and "/a//b" is inside "/a": a write
+    /// names its items as it was asked, not always as a listing spells them.
+    fileprivate static func isSameOrInside(_ path: DiskPath, folder: DiskPath) -> Bool {
         if path == folder { return true }
-        let prefix = folder.last == slash ? folder : folder + [slash]
-        return path.starts(with: prefix)
+        var path = path.string
+        var folder = folder.string
+        return path.withUTF8 { path in
+            folder.withUTF8 { folder in
+                let slash = UInt8(ascii: "/")
+                let length = folder.count
+                let endsInSlash = length > 0 && folder[length - 1] == slash
+                guard path.count > length || (endsInSlash && path.count == length) else { return false }
+                guard endsInSlash || path[length] == slash else { return false }
+                guard length > 0, let pathStart = path.baseAddress, let folderStart = folder.baseAddress else {
+                    return true
+                }
+                return memcmp(pathStart, folderStart, length) == 0
+            }
+        }
     }
 
     /// Calls `visit` with every folder that holds `path` by `isSameOrInside`, until it answers true: each
     /// part of the path before a "/", with and without that "/" ("/a" and "/a/" hold "/a/b"), and "" before
     /// a leading "/". Not the path itself, when it ends in "/": nothing holds itself.
-    fileprivate static func foldersHolding(_ path: Bytes, _ visit: (Bytes) -> Bool) -> Bool {
+    fileprivate static func foldersHolding(_ path: [UInt8], _ visit: (DiskPath) -> Bool) -> Bool {
         var from = 0
         while let index = path[from...].firstIndex(of: slash) {
-            if visit(Array(path[..<index])) {
+            if visit(Self.path(path, upTo: index)) {
                 return true
             }
-            if index + 1 < path.count && visit(Array(path[...index])) {
+            if index + 1 < path.count && visit(Self.path(path, through: index)) {
                 return true
             }
             from = index + 1
@@ -391,19 +424,15 @@ public enum WriteEffects {
 /// a write): each answer takes time in the length of the path asked about, not in the number of
 /// changes, which can be tens of thousands.
 public struct ChangeMatcher: Sendable {
-    private let changed: Set<[UInt8]>
+    private let changed: Set<DiskPath>
     // Every folder holding a change, as the paths are written.
-    private let holders: Set<[UInt8]>
+    private let holders: Set<DiskPath>
 
     public init(changedPaths: [DiskPath]) {
-        var changed = Set<[UInt8]>()
-        var holders = Set<[UInt8]>()
-        for path in changedPaths {
-            let bytes = Array(path.string.utf8)
-            changed.insert(bytes)
-        }
+        let changed = Set(changedPaths)
+        var holders = Set<DiskPath>()
         for path in changed {
-            _ = WriteEffects.foldersHolding(path) { folder in
+            _ = WriteEffects.foldersHolding(Array(path.string.utf8)) { folder in
                 holders.insert(folder)
                 return false
             }
@@ -413,12 +442,11 @@ public struct ChangeMatcher: Sendable {
     }
 
     public func holdsChange(_ path: DiskPath) -> Bool {
-        holders.contains(Array(path.string.utf8))
+        holders.contains(path)
     }
 
     public func isAtOrInsideChange(_ path: DiskPath) -> Bool {
-        let bytes = Array(path.string.utf8)
-        return changed.contains(bytes) || WriteEffects.foldersHolding(bytes) { changed.contains($0) }
+        changed.contains(path) || WriteEffects.foldersHolding(Array(path.string.utf8)) { changed.contains($0) }
     }
 
     /// Either: as `WriteEffects.isAffectedByChange`.

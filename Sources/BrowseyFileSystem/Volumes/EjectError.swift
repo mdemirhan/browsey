@@ -1,3 +1,4 @@
+import BrowseyFoundation
 import Darwin
 import Foundation
 
@@ -5,10 +6,10 @@ import Foundation
 /// may be another volume of the disk, and Disk Arbitration's own sentence when it gave one.
 public struct EjectError: Error, Equatable, Sendable {
     public var errnum: Int32
-    public var path: String
+    public var path: DiskPath
     public var reason: String?
 
-    public init(errnum: Int32, path: String, reason: String? = nil) {
+    public init(errnum: Int32, path: DiskPath, reason: String? = nil) {
         self.errnum = errnum
         self.path = path
         self.reason = reason

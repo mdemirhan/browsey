@@ -91,7 +91,7 @@ public struct PosixFileSystem: IdentityFileSystem {
     public func lstat(_ path: DiskPath) throws -> WriteServiceStats {
         var info = Darwin.stat()
         if Darwin.lstat(path.string, &info) != 0 {
-            throw NativeError.errno(errno, syscall: "lstat", path: path.string)
+            throw NativeError.errno(errno, syscall: "lstat", path: path)
         }
         return WriteServiceStats(info)
     }
@@ -99,14 +99,14 @@ public struct PosixFileSystem: IdentityFileSystem {
     public func stat(_ path: DiskPath) throws -> WriteServiceStats {
         var info = Darwin.stat()
         if statFollowingLinks(path, &info) != 0 {
-            throw NativeError.errno(errno, syscall: "stat", path: path.string)
+            throw NativeError.errno(errno, syscall: "stat", path: path)
         }
         return WriteServiceStats(info)
     }
 
     public func realpath(_ path: DiskPath) throws -> DiskPath {
         guard let resolved = Darwin.realpath(path.string, nil) else {
-            throw NativeError.errno(errno, syscall: "realpath", path: path.string)
+            throw NativeError.errno(errno, syscall: "realpath", path: path)
         }
         defer { free(resolved) }
         return DiskPath(String(cString: resolved))
@@ -115,7 +115,7 @@ public struct PosixFileSystem: IdentityFileSystem {
     /// The names in the folder, as the disk holds them, without "." and "..".
     public func readdir(_ path: DiskPath) throws -> [String] {
         guard let directory = opendir(path.string) else {
-            throw NativeError.errno(errno, syscall: "scandir", path: path.string)
+            throw NativeError.errno(errno, syscall: "scandir", path: path)
         }
         defer { closedir(directory) }
         return try Self.names(in: directory, path: path)
@@ -134,7 +134,7 @@ public struct PosixFileSystem: IdentityFileSystem {
             errno = 0
             guard let entry = Darwin.readdir(directory) else {
                 if errno != 0 {
-                    throw NativeError.errno(errno, syscall: "scandir", path: path.string)
+                    throw NativeError.errno(errno, syscall: "scandir", path: path)
                 }
                 return names
             }
@@ -165,7 +165,7 @@ public struct PosixFileSystem: IdentityFileSystem {
         var buffer = [CChar](repeating: 0, count: Int(PATH_MAX) + 1)
         let length = Darwin.readlink(path.string, &buffer, buffer.count - 1)
         if length < 0 {
-            throw NativeError.errno(errno, syscall: "readlink", path: path.string)
+            throw NativeError.errno(errno, syscall: "readlink", path: path)
         }
         return String(decoding: buffer.prefix(length).map { UInt8(bitPattern: $0) }, as: UTF8.self)
     }

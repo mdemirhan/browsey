@@ -256,7 +256,7 @@ private func pixel(_ image: CGImage, x: Int, y: Int) -> [UInt8] {
 private func converted(_ path: String, _ options: ImageConversionOptions) async throws -> Data {
     try await withCheckedThrowingContinuation { continuation in
         DispatchQueue.global(qos: .userInitiated).async {
-            continuation.resume(with: Result { try ImageConverter.convert(path, options) })
+            continuation.resume(with: Result { try ImageConverter.convert(DiskPath(path), options) })
         }
     }
 }
@@ -287,8 +287,9 @@ private func converted(_ path: String, _ options: ImageConversionOptions) async 
         let folder = try TemporaryDirectory()
         defer { folder.remove() }
         #expect(
-            ImageConverter.info(ofImageAt: try photo(folder)) == ImageInfo(size: PixelSize(width: 300, height: 400)))
-        #expect(ImageConverter.info(ofImageAt: folder.appending("missing.jpg").path) == nil)
+            ImageConverter.info(ofImageAt: DiskPath(try photo(folder)))
+                == ImageInfo(size: PixelSize(width: 300, height: 400)))
+        #expect(ImageConverter.info(ofImageAt: DiskPath(folder.appending("missing.jpg").path)) == nil)
     }
 
     @Test func avifIsWrittenUprightAsItKeepsNoOrientation() async throws {
@@ -817,7 +818,7 @@ private func converted(_ path: String, _ options: ImageConversionOptions) async 
         defer { folder.remove() }
         let url = folder.appending("clear.png")
         try Pictures.write([Pictures.image(width: 40, height: 20, alpha: true)], as: .png, to: url)
-        #expect(ImageConverter.info(ofImageAt: url.path)?.hasAlpha == true)
+        #expect(ImageConverter.info(ofImageAt: DiskPath(url.path))?.hasAlpha == true)
         let exact = ImageSize.custom(width: 20, height: 20, unit: .pixels, proportional: false)
         // At its size, made smaller, drawn to another shape, and written without its metadata.
         for (size, keepMetadata) in [(ImageSize.actual, true), (.scale(50), true), (exact, true), (.actual, false)] {
@@ -863,7 +864,7 @@ private func converted(_ path: String, _ options: ImageConversionOptions) async 
         let url = folder.appending("moving.gif")
         try Pictures.write(
             [Pictures.image(width: 30, height: 20), Pictures.image(width: 30, height: 20)], as: .gif, to: url)
-        #expect(ImageConverter.info(ofImageAt: url.path)?.frameCount == 2)
+        #expect(ImageConverter.info(ofImageAt: DiskPath(url.path))?.frameCount == 2)
         let written = try await Written(converted(url.path, ImageConversionOptions(format: .png)))
         #expect(written.count == 1)
         #expect(written.size == PixelSize(width: 30, height: 20))
@@ -878,7 +879,7 @@ private func converted(_ path: String, _ options: ImageConversionOptions) async 
             [hdr], as: .heic, to: url,
             properties: [kCGImageDestinationEncodeRequest: kCGImageDestinationEncodeToISOGainmap])
         try #require(try Written(Data(contentsOf: url)).hasGainMap)
-        #expect(ImageConverter.info(ofImageAt: url.path)?.hasGainMap == true)
+        #expect(ImageConverter.info(ofImageAt: DiskPath(url.path))?.hasGainMap == true)
         for (format, size) in [(ImageFormat.jpeg, ImageSize.actual), (.heic, .fitWithin(200)), (.avif, .actual)] {
             let written = try await Written(
                 converted(url.path, ImageConversionOptions(format: format, size: size)))
@@ -899,7 +900,7 @@ private func converted(_ path: String, _ options: ImageConversionOptions) async 
         defer { folder.remove() }
         let dng = folder.appending("photo.dng")
         try TestPictures.writeDNG(width: 600, height: 400, raw: .red, embedded: .blue, embeddedWidth: 160, to: dng)
-        #expect(ImageConverter.info(ofImageAt: dng.path)?.size == PixelSize(width: 600, height: 400))
+        #expect(ImageConverter.info(ofImageAt: DiskPath(dng.path))?.size == PixelSize(width: 600, height: 400))
         for format in ImageFormat.allCases {
             for size in [ImageSize.actual, .fitWithin(200)] {
                 for keepMetadata in [true, false] {
@@ -919,7 +920,7 @@ private func converted(_ path: String, _ options: ImageConversionOptions) async 
         let unknown = folder.appending("photo.arw")
         try TestPictures.writeDNG(
             width: 600, height: 400, raw: .red, embedded: .blue, embeddedWidth: 160, make: "Unknown", to: unknown)
-        #expect(ImageConverter.info(ofImageAt: unknown.path) == nil)
+        #expect(ImageConverter.info(ofImageAt: DiskPath(unknown.path)) == nil)
         await #expect(throws: ImageConverter.Failure.notAnImage) {
             try await converted(unknown.path, ImageConversionOptions())
         }
@@ -932,7 +933,7 @@ private func converted(_ path: String, _ options: ImageConversionOptions) async 
         defer { folder.remove() }
         let dng = folder.appending("bare.dng")
         try TestPictures.writeDNG(width: 600, height: 400, raw: .red, embedded: nil, embeddedWidth: 0, to: dng)
-        #expect(ImageConverter.info(ofImageAt: dng.path)?.size == PixelSize(width: 600, height: 400))
+        #expect(ImageConverter.info(ofImageAt: DiskPath(dng.path))?.size == PixelSize(width: 600, height: 400))
         for format in ImageFormat.allCases {
             for size in [ImageSize.actual, .fitWithin(200)] {
                 let label = "\(format) \(size)"
@@ -984,7 +985,7 @@ private func converted(_ path: String, _ options: ImageConversionOptions) async 
             width: 600, height: 400, raw: .red, embedded: .blue, embeddedWidth: 160, rawLeft: .green, to: dng)
         let sidecar = folder.appending("photo.xmp")
         try Self.turningSidecar(sidecar, orientation: 6)
-        #expect(ImageConverter.info(ofImageAt: dng.path)?.size == PixelSize(width: 400, height: 600))
+        #expect(ImageConverter.info(ofImageAt: DiskPath(dng.path))?.size == PixelSize(width: 400, height: 600))
         for format in ImageFormat.allCases {
             for size in [ImageSize.actual, .fitWithin(200)] {
                 for keepMetadata in [true, false] {
@@ -1001,12 +1002,12 @@ private func converted(_ path: String, _ options: ImageConversionOptions) async 
         }
         // Turned left instead since: the green half at the foot.
         try Self.turningSidecar(sidecar, orientation: 8)
-        #expect(ImageConverter.info(ofImageAt: dng.path)?.size == PixelSize(width: 400, height: 600))
+        #expect(ImageConverter.info(ofImageAt: DiskPath(dng.path))?.size == PixelSize(width: 400, height: 600))
         let left = try await Written(converted(dng.path, ImageConversionOptions(format: .jpeg)))
         #expect(Self.greenSide(try left.upright) == "bottom")
         // The sidecar gone: as the file has it, green on the left.
         try FileManager.default.removeItem(at: sidecar)
-        #expect(ImageConverter.info(ofImageAt: dng.path)?.size == PixelSize(width: 600, height: 400))
+        #expect(ImageConverter.info(ofImageAt: DiskPath(dng.path))?.size == PixelSize(width: 600, height: 400))
         let asStored = try await Written(converted(dng.path, ImageConversionOptions(format: .jpeg)))
         #expect(asStored.size == PixelSize(width: 600, height: 400))
         #expect(Self.greenSide(try asStored.upright) == "left")
@@ -1019,14 +1020,14 @@ private func converted(_ path: String, _ options: ImageConversionOptions) async 
             to: own)
         let ownSidecar = folder.appending("own.xmp")
         try Self.turningSidecar(ownSidecar, orientation: 1)
-        #expect(ImageConverter.info(ofImageAt: own.path)?.size == PixelSize(width: 600, height: 400))
+        #expect(ImageConverter.info(ofImageAt: DiskPath(own.path))?.size == PixelSize(width: 600, height: 400))
         for size in [ImageSize.actual, .fitWithin(200)] {
             let upright = try await Written(converted(own.path, ImageConversionOptions(format: .png, size: size)))
             #expect(upright.size.width > upright.size.height, "\(size)")
             #expect(Self.greenSide(try upright.upright) == "left", "\(size)")
         }
         try FileManager.default.removeItem(at: ownSidecar)
-        #expect(ImageConverter.info(ofImageAt: own.path)?.size == PixelSize(width: 400, height: 600))
+        #expect(ImageConverter.info(ofImageAt: DiskPath(own.path))?.size == PixelSize(width: 400, height: 600))
         let turned = try await Written(converted(own.path, ImageConversionOptions(format: .png, size: .fitWithin(200))))
         #expect(Self.greenSide(try turned.upright) == "top")
     }
@@ -1038,7 +1039,7 @@ private func converted(_ path: String, _ options: ImageConversionOptions) async 
         let jpeg = folder.appending("photo.jpg")
         try TestPictures.writeJPEG(width: 60, height: 40, color: .red, to: jpeg)
         try Self.turningSidecar(folder.appending("photo.xmp"), orientation: 6)
-        #expect(ImageConverter.info(ofImageAt: jpeg.path)?.size == PixelSize(width: 60, height: 40))
+        #expect(ImageConverter.info(ofImageAt: DiskPath(jpeg.path))?.size == PixelSize(width: 60, height: 40))
         let written = try await Written(converted(jpeg.path, ImageConversionOptions(format: .png)))
         #expect(written.size == PixelSize(width: 60, height: 40) && written.orientation == 1)
     }
@@ -1063,7 +1064,7 @@ private func converted(_ path: String, _ options: ImageConversionOptions) async 
         for (name, data) in refused {
             let url = folder.appending(name)
             try data.write(to: url)
-            #expect(ImageConverter.info(ofImageAt: url.path) == nil, "\(name)")
+            #expect(ImageConverter.info(ofImageAt: DiskPath(url.path)) == nil, "\(name)")
             for format in ImageFormat.allCases {
                 for size in [ImageSize.actual, .fitWithin(200)] {
                     await #expect(throws: ImageConverter.Failure.notAnImage, "\(name) \(format) \(size)") {
@@ -1074,7 +1075,7 @@ private func converted(_ path: String, _ options: ImageConversionOptions) async 
         }
         let cut = folder.appending("half.jpg")
         try jpeg.prefix(jpeg.count / 2).write(to: cut)
-        #expect(ImageConverter.info(ofImageAt: cut.path)?.size == PixelSize(width: 600, height: 400))
+        #expect(ImageConverter.info(ofImageAt: DiskPath(cut.path))?.size == PixelSize(width: 600, height: 400))
         for format in ImageFormat.allCases {
             let written = try await Written(converted(cut.path, ImageConversionOptions(format: format)))
             #expect(written.size == PixelSize(width: 600, height: 400), "\(format)")
@@ -1094,7 +1095,7 @@ private func converted(_ path: String, _ options: ImageConversionOptions) async 
         for share in [0.5, 0.9] {
             let url = folder.appending("cut-\(share).png")
             try png.prefix(Int(Double(png.count) * share)).write(to: url)
-            #expect(ImageConverter.info(ofImageAt: url.path)?.size == PixelSize(width: 600, height: 400))
+            #expect(ImageConverter.info(ofImageAt: DiskPath(url.path))?.size == PixelSize(width: 600, height: 400))
             for format in ImageFormat.allCases {
                 for keepMetadata in [true, false] {
                     await #expect(throws: ImageConverter.Failure.notAnImage, "\(share) \(format) \(keepMetadata)") {

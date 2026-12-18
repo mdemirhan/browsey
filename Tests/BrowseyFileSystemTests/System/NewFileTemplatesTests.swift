@@ -1,3 +1,4 @@
+import BrowseyFoundation
 import Foundation
 import Testing
 
@@ -17,7 +18,9 @@ import Testing
         try FileManager.default.createSymbolicLink(atPath: "\(folder)/Link.txt", withDestinationPath: "Letter.txt")
         try FileManager.default.createSymbolicLink(atPath: "\(folder)/Folder link", withDestinationPath: "Project")
         #expect(
-            NewFileTemplates.names(in: folder) == ["budget.csv", "Letter.txt", "Link.txt", "Notes 2.md", "Notes 10.md"])
+            NewFileTemplates.names(in: DiskPath(folder)) == [
+                "budget.csv", "Letter.txt", "Link.txt", "Notes 2.md", "Notes 10.md",
+            ])
     }
 
     @Test func listsNothingWhenThereIsNoFolder() {

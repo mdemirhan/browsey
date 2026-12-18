@@ -33,7 +33,7 @@ extension WriteCoordinator {
     public func makeAliases(
         paths requested: [DiskPath], window: any WriteOperationWindow,
         write: @escaping AliasWriter = { original, aliasPath in
-            try Links.writeAlias(of: original.string, at: aliasPath.string)  // path-border
+            try Links.writeAlias(of: original, at: aliasPath)
         }
     ) async throws -> WriteOperationHandle {
         try await makeLinks(.alias, paths: requested, window: window, write: write)
@@ -46,7 +46,7 @@ extension WriteCoordinator {
     public func makeSymbolicLinks(
         paths requested: [DiskPath], window: any WriteOperationWindow,
         write: @escaping AliasWriter = { original, linkPath in
-            try Links.writeSymbolicLink(to: original.string, at: linkPath.string)  // path-border
+            try Links.writeSymbolicLink(to: original, at: linkPath)
         }
     ) async throws -> WriteOperationHandle {
         try await makeLinks(.symbolicLink, paths: requested, window: window, write: write)

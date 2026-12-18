@@ -19,15 +19,17 @@ import Testing
         #expect(utf8Bytes(DiskPath.home.string) == utf8Bytes(String(cString: real)))
         #expect(DiskPath.home == DiskPath(NSHomeDirectory()).asOnDisk())
         // What reads the home folder for itself reads this one.
-        #expect(FinderTags.asksPermission(DiskPath.home.string + "/Documents"))
-        #expect(!FinderTags.asksPermission(DiskPath.home.string + "/Other"))
+        #expect(FinderTags.asksPermission(DiskPath(DiskPath.home.string + "/Documents")))
+        #expect(!FinderTags.asksPermission(DiskPath(DiskPath.home.string + "/Other")))
     }
 
     // The Trash is the system's, which is told the home folder as the system spells it; the one Trash is known by
     // its real path all the same.
     @Test func theTrashKeepsTheHomeFolderAsTheSystemSpellsIt() {
         let trash = TrashFolders(listMounts: { [] })
-        let real = (try? MountTable.realPath(NSHomeDirectory() + "/.Trash")) ?? NSHomeDirectory() + "/.Trash"
+        let real =
+            (try? MountTable.realPath(DiskPath(NSHomeDirectory() + "/.Trash")))
+            ?? DiskPath(NSHomeDirectory() + "/.Trash")
         #expect(trash.home == real)
     }
 }

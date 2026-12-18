@@ -117,16 +117,16 @@ struct JournalFailureTests {
             try folders(src, dst)
             let fileSystem = TestFileSystem(NativePaste.withTrash(trash))
             fileSystem.renameExclusiveImpl = { from, to in
-                if from == src + "/F" {
+                if from == DiskPath(src + "/F") {
                     throw NativeError(message: "EXDEV: \(from)", code: .errno(EXDEV), path: from)
                 }
-                try fileSystem.base.renameExclusive(DiskPath(from), DiskPath(to))
+                try fileSystem.base.renameExclusive(from, to)
             }
             fileSystem.mkdirImpl = { path in
-                if NodePath.dirname(path) == dst, NodePath.basename(path).hasPrefix(".") {
+                if NodePath.dirname(path.string) == dst, path.name.hasPrefix(".") {
                     throw NativeError(message: "EACCES: \(path)", code: .errno(EACCES), path: path)
                 }
-                try fileSystem.base.mkdir(DiskPath(path))
+                try fileSystem.base.mkdir(path)
             }
             let journal = MemoryJournal()
 

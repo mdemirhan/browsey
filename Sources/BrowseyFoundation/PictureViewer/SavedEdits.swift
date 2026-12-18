@@ -478,29 +478,30 @@ struct CaptureOneSettings {
         var defaults: [String: String] = [:]
         var adjusted: [String: String] = [:]
         var sawImage = false
-        private var path: [String] = []
+        /// The elements open, outermost first.
+        private var open: [String] = []
         private var variants = 0
 
         func parser(
             _ parser: XMLParser, didStartElement name: String, namespaceURI: String?, qualifiedName: String?,
             attributes: [String: String]
         ) {
-            if name == "IMG", path.isEmpty { sawImage = true }
-            if name == "VAR", path == ["IMG"] { variants += 1 }
-            if name == "E", variants == 1, path.count == 3, path[0] == "IMG", path[1] == "VAR",
+            if name == "IMG", open.isEmpty { sawImage = true }
+            if name == "VAR", open == ["IMG"] { variants += 1 }
+            if name == "E", variants == 1, open.count == 3, open[0] == "IMG", open[1] == "VAR",
                 let key = attributes["K"], let value = attributes["V"]
             {
-                switch path[2] {
+                switch open[2] {
                 case "DL": defaults[key] = value
                 case "AL": adjusted[key] = value
                 default: break
                 }
             }
-            path.append(name)
+            open.append(name)
         }
 
         func parser(_ parser: XMLParser, didEndElement name: String, namespaceURI: String?, qualifiedName: String?) {
-            if !path.isEmpty { path.removeLast() }
+            if !open.isEmpty { open.removeLast() }
         }
     }
 }

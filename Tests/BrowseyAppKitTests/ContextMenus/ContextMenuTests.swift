@@ -30,8 +30,10 @@ final class OpenSpy: @unchecked Sendable {
                 record("open \(path)")
                 return ""
             },
-            openWithApplication: { [self] app, paths in record("open -a \(app) \(paths.joined(separator: ","))") },
-            reveal: { [self] paths in record("reveal \(paths.joined(separator: ","))") },
+            openWithApplication: { [self] app, paths in
+                record("open -a \(app) \(paths.map(\.string).joined(separator: ","))")
+            },
+            reveal: { [self] paths in record("reveal \(paths.map(\.string).joined(separator: ","))") },
             openURL: { [self] url in record("url \(url.absoluteString)") })
     }
 }
@@ -157,14 +159,14 @@ extension ExplorerWindowlessTests {
             let tab = try await opened(harness)
             try harness.keepWriteOperations()
             let target = try entry(tab, "Alpha")
-            defer { try? FinderTags.write([], to: target.path.string) }
+            defer { try? FinderTags.write([], to: target.path) }
             #expect(tab.contextMenus.contentMenu(for: nil)?.items.contains { $0.view is TagColorsMenuRow } == false)
             let menu = try #require(tab.contextMenus.contentMenu(for: [target]))
             let row = try #require(menu.items.compactMap { $0.view as? TagColorsMenuRow }.first)
             #expect(row.buttons.map(\.color) == FinderTagColor.menuOrder)
             let red = try #require(row.buttons.first { $0.color == .red })
             #expect(red.accessibilityPerformPress())
-            #expect(await waitUntil { FinderTags.colors(target.path.string) == [.red] })
+            #expect(await waitUntil { FinderTags.colors(target.path) == [.red] })
             #expect(await waitUntil { listedTags(tab, target.path.string) == [.red] })
             // A menu opened now marks the color the item has.
             let again = try #require(tab.contextMenus.contentMenu(for: [target]))
@@ -190,7 +192,7 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             let tab = try await opened(harness)
             let path = try entry(tab, "Gamma").path.string
-            defer { try? FinderTags.write([], to: path) }
+            defer { try? FinderTags.write([], to: DiskPath(path)) }
             let real = tab.content.loaders.tags
             var held: CheckedContinuation<Void, Never>?
             tab.content.loaders.tags = { paths in
@@ -202,7 +204,7 @@ extension ExplorerWindowlessTests {
             }
             tab.content.tagsChanged([DiskPath(path)])
             #expect(await waitUntil { held != nil })
-            try FinderTags.write([FinderTag(name: "Red", color: .red)], to: path)
+            try FinderTags.write([FinderTag(name: "Red", color: .red)], to: DiskPath(path))
             tab.content.tagsChanged([DiskPath(path)])
             held?.resume()
             #expect(await waitUntil { listedTags(tab, path) == [.red] })
@@ -213,8 +215,8 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             let tab = try await opened(harness)
             let target = try entry(tab, "Alpha")
-            defer { try? FinderTags.write([], to: target.path.string) }
-            try FinderTags.write([FinderTag(name: "Red", color: .red)], to: target.path.string)
+            defer { try? FinderTags.write([], to: target.path) }
+            try FinderTags.write([FinderTag(name: "Red", color: .red)], to: target.path)
             tab.content.tagsChanged([target.path])
             #expect(await waitUntil { listedTags(tab, target.path.string) == [.red] })
             // As Finder or another app would write it.
@@ -228,7 +230,7 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             let tab = try await opened(harness)
             let target = try entry(tab, "Alpha")
-            defer { try? FinderTags.write([], to: target.path.string) }
+            defer { try? FinderTags.write([], to: target.path) }
             #expect(await waitUntil { listedTags(tab, target.path.string) == [] })
             // The read of the rows on screen never answers: what shows is what the listing read.
             tab.content.loaders.tags = { _ in await withCheckedContinuation { _ in } }
@@ -575,7 +577,7 @@ extension ExplorerWindowlessTests {
             #expect(spy.all == ["open /elsewhere/folder"])
             let folder = try #require(tab.content.entries.first { $0.kind == .directory })
             tab.contextMenus.contextMenu(perform: .open, subject: openSubject([folder.path.string], entries: [folder]))
-            #expect(await waitUntil { tab.shownFolderPath == DiskPath(folder.path.string) })
+            #expect(await waitUntil { tab.shownFolderPath == folder.path })
             #expect(spy.all.count == 1)
             await harness.close()
         }
@@ -619,7 +621,7 @@ extension ExplorerWindowlessTests {
             let note = try entry(tab, "note.txt")
             let second = try entry(tab, "second.txt")
 
-            tab.content.select(paths: [DiskPath(note.path.string)])
+            tab.content.select(paths: [note.path])
             tab.perform(.editSelection)
             #expect(await waitUntil { tab.frontAlert != nil })
             #expect(tab.frontAlert?.titleLabel.stringValue == "Couldn’t Open in \(editor.appName)")
@@ -646,8 +648,8 @@ extension ExplorerWindowlessTests {
             tab.contextMenus.opener = spy.opener
             let note = try entry(tab, "note.txt")
             let subject = ContextMenuSubject(
-                surface: .content, paths: [DiskPath(note.path.string)], targetPath: note.path,
-                entries: [CommandEntry(path: DiskPath(note.path.string), kind: .file)])
+                surface: .content, paths: [note.path], targetPath: note.path,
+                entries: [CommandEntry(path: note.path, kind: .file)])
             tab.contextMenus.contextMenu(perform: .showInFinder, subject: subject)
             tab.contextMenus.contextMenu(perform: .terminal, subject: subject)
             #expect(await waitUntil { spy.all.count == 2 })

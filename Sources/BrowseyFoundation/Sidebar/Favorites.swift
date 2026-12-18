@@ -155,7 +155,7 @@ public enum Favorites {
         public var favorites: [FavoritePreference]
         public var favoritesExpanded: Bool
         public var homePath: DiskPath
-        public var rootPath: DiskPath
+        public var rootPath: DiskPath?
         public var nodes: TreeNodes
         public var includeFavorites = true
         /// Shown as a Locations row after Favorites when `includeFavorites` is set.
@@ -167,7 +167,7 @@ public enum Favorites {
         public var shape: TreeShape?
 
         public init(
-            favorites: [FavoritePreference], favoritesExpanded: Bool, homePath: DiskPath, rootPath: DiskPath,
+            favorites: [FavoritePreference], favoritesExpanded: Bool, homePath: DiskPath, rootPath: DiskPath?,
             nodes: TreeNodes, includeFavorites: Bool = true, locations: [SidebarLocation] = [],
             locationsExpanded: Bool = true, startupDiskName: String = VolumePaths.defaultStartupDiskName
         ) {
@@ -256,7 +256,7 @@ public enum Favorites {
                 }
             }
         }
-        if !input.rootPath.string.isEmpty { addNode(input.rootPath, depth: 0, parent: nil) }
+        if let rootPath = input.rootPath { addNode(rootPath, depth: 0, parent: nil) }
         return result
     }
 }

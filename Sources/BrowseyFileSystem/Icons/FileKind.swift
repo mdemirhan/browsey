@@ -9,22 +9,22 @@ public enum FileKind {
     /// The longest path read, in bytes; longer paths are cut there.
     static let maxPathBytes = 4095
 
-    public static func kind(forPath path: String) -> String? {
+    public static func kind(forPath path: DiskPath) -> String? {
         guard let path = clipped(path) else { return nil }
         return spotlightKind(ofPath: path) ?? fallbackKind(ofPath: path)
     }
 
-    static func clipped(_ path: String) -> String? {
-        guard !path.isEmpty else { return nil }
-        return path.utf8.count > maxPathBytes
-            ? String(decoding: Array(path.utf8.prefix(maxPathBytes)), as: UTF8.self) : path
+    static func clipped(_ path: DiskPath) -> DiskPath? {
+        guard !path.string.isEmpty else { return nil }
+        return path.string.utf8.count > maxPathBytes
+            ? DiskPath(String(decoding: Array(path.string.utf8.prefix(maxPathBytes)), as: UTF8.self)) : path
     }
 
     /// Spotlight's kind (kMDItemKind) is the one Finder's Kind column shows: "Markdown Document", "Plain Text
     /// Document", where the type's own description is "Markdown" or "text". It is worked out from the file when
     /// asked, indexed or not. nil for a file Spotlight cannot read.
-    static func spotlightKind(ofPath path: String) -> String? {
-        guard let item = MDItemCreate(kCFAllocatorDefault, path as CFString),
+    static func spotlightKind(ofPath path: DiskPath) -> String? {
+        guard let item = MDItemCreate(kCFAllocatorDefault, path.string as CFString),
             let value = MDItemCopyAttribute(item, kMDItemKind) as? String, !value.isEmpty
         else { return nil }
         return value
@@ -32,8 +32,8 @@ public enum FileKind {
 
     /// Launch Services' kind string, deprecated but without a replacement in the same words, then the type's own
     /// description.
-    private static func fallbackKind(ofPath path: String) -> String? {
-        let url = DiskPath(path).fileURL()
+    private static func fallbackKind(ofPath path: DiskPath) -> String? {
+        let url = path.fileURL()
         if let kind = launchServicesKind(of: url), !kind.isEmpty {
             return kind
         }
@@ -101,16 +101,16 @@ public enum FileKind {
         private let lock = NSLock()
         private var kinds: [String: String] = [:]
 
-        func kind(forPath path: String) -> String? {
+        func kind(forPath path: DiskPath) -> String? {
             answer(forPath: path)?.kind
         }
 
         /// The kind, and whether it is Spotlight's own (`settled`), which every file of the type is called; one in other
         /// words (Spotlight couldn't read the file, or didn't answer just then) is for this file alone.
-        func answer(forPath path: String) -> (kind: String, settled: Bool)? {
+        func answer(forPath path: DiskPath) -> (kind: String, settled: Bool)? {
             guard let path = clipped(path) else { return nil }
-            guard access(path, R_OK) == 0,
-                let type = try? DiskPath(path).url(isDirectory: false)
+            guard access(path.string, R_OK) == 0,
+                let type = try? path.url(isDirectory: false)
                     .resourceValues(forKeys: [.contentTypeKey]).contentType?.identifier
             else {
                 // A file it can't type: Spotlight's word for it stands as before; the type's own words don't.

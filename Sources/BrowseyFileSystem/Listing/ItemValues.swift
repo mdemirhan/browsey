@@ -47,7 +47,7 @@ extension ExplorerListing {
         case .dateTaken:
             guard
                 let taken = DatesTaken.readMillisecondsIfNotCancelled(
-                    paths.map(\.string), timeZone: timeZone, qos: .utility, cancel: cancel)  // path-border
+                    paths, timeZone: timeZone, qos: .utility, cancel: cancel)
             else { return nil }
             // Only when the picture or movie was taken: anything else, and a file without the date, has none.
             return cancel.isCancelled ? nil : taken
@@ -100,7 +100,7 @@ extension ExplorerListing {
             return paths.map { .number(reader($0)) }
         case .dateTaken:
             // Only when the picture or movie was taken: anything else, and a file without the date, has none.
-            return DatesTaken.readMilliseconds(paths.map(\.string), qos: .utility).map { .number($0) }  // path-border
+            return DatesTaken.readMilliseconds(paths, qos: .utility).map { .number($0) }
         case .tags:
             return paths.map { .text(TagNameList.sorted(fileSystem.tagNames($0), order: .current)) }
         case .kind:

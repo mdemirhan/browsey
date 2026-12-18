@@ -38,12 +38,23 @@ struct TrashFoldersTests {
 
     @Test func theTrashOfEachLocalDiskIsPartOfTheOneTrash() {
         #expect(trash.onOtherDisks == ["/Volumes/Backup/.Trashes/501", "/Volumes/Photos/.Trashes/501"])
-        #expect(trash.listedWith("/Users/me/.Trash") == trash.onOtherDisks.map(DiskPath.init))
+        #expect(trash.listedWith("/Users/me/.Trash") == trash.onOtherDisks)
         #expect(trash.listedWith("/Users/me") == [])
         #expect(trash.isOnOtherDisk("/Volumes/Photos/.Trashes/501"))
         #expect(!trash.isOnOtherDisk("/Volumes/Photos/.Trashes/502"))
         #expect(!trash.isOnOtherDisk("/Volumes/Photos/.Trashes/501/a"))
         #expect(TrashFolders.disk(of: "/Volumes/Photos/.Trashes/501") == "/Volumes/Photos")
+    }
+
+    // A disk whose name starts with a combining mark: cut by `Character`, the mark would join the slash before it, and
+    // its Trash folders would be taken for no one's.
+    @Test func aDiskNamedWithALeadingCombiningMarkHasItsTrashFoldersToo() {
+        let disk = "/Volumes/\u{301}Photos"
+        #expect(trash.isTrashesOfDisk(DiskPath(disk + "/.Trashes")))
+        #expect(trash.isOnOtherDisk(DiskPath(disk + "/.Trashes/501")))
+        #expect(trash.holds(DiskPath(disk + "/.Trashes/501/a.txt")))
+        #expect(!trash.isTrashesOfDisk(DiskPath(disk + "/.Trashes/501")))
+        #expect(trash.isAlwaysHidden(".Trashes", in: DiskPath(disk)))
     }
 
     @Test func theTrashListsWhatIsOnEveryDiskUnderItsOwnPath() async throws {
@@ -146,8 +157,8 @@ struct TrashFoldersTests {
             try FileManager.default.createDirectory(atPath: real + "/.Trash", withIntermediateDirectories: true)
             try FileManager.default.createSymbolicLink(atPath: link, withDestinationPath: real)
             let trash = TrashFolders(
-                homePath: link, uid: 501, listMounts: { [Mount(path: "/Volumes/Photos", isLocal: true)] })
-            #expect(trash.home == real + "/.Trash")
+                homePath: DiskPath(link), uid: 501, listMounts: { [Mount(path: "/Volumes/Photos", isLocal: true)] })
+            #expect(trash.home == DiskPath(real + "/.Trash"))
             #expect(trash.listedWith(DiskPath(real + "/.Trash")) == ["/Volumes/Photos/.Trashes/501"])
             #expect(trash.listedWith(DiskPath(link + "/.Trash")) == ["/Volumes/Photos/.Trashes/501"])
             #expect(trash.listedFolder(for: DiskPath(link + "/.Trash")) == DiskPath(real + "/.Trash"))
@@ -190,7 +201,7 @@ struct TrashFoldersWatchTests {
             try FileManager.default.createDirectory(atPath: home + "/.Trash", withIntermediateDirectories: true)
             var told: [FolderChange] = []
             let stop = FSEventsFolderWatcher.watchFolder(
-                path: other, onDisk: disk,
+                path: DiskPath(other), onDisk: DiskPath(disk),
                 onChange: { name in
                     told.append(FolderChange(path: DiskPath(other), changedPaths: name.map { [DiskPath($0)] }))
                 },

@@ -438,7 +438,7 @@ extension MainWindowController {
         adjustMetadataReadsInFlight(1)
         Task { @MainActor [weak self] in
             let metadata = await BlockingWork.run(qos: .userInitiated) {
-                ImageMetadataReader.read(path.string, sidecars: sidecars)  // path-border
+                ImageMetadataReader.read(path, sidecars: sidecars)
             }
             guard let self else { return }
             self.adjustMetadataReadsInFlight(-1)

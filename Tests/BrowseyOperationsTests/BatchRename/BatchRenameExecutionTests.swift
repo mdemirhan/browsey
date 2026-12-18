@@ -631,7 +631,7 @@ private func completed(_ from: String, _ to: String) -> WriteOperationItem {
         let entry = BatchRenameJournalEntry(id: "1", items: [first, elsewhere], disk: "disk-1")
 
         let recovery = BatchRenameExecution.recover(
-            entry, disk, diskId: { $0.hasPrefix("/other") ? "disk-2" : "disk-1" })
+            entry, disk, diskId: { $0.isAtOrInside("/other") ? "disk-2" : "disk-1" })
 
         #expect(
             recovery

@@ -21,7 +21,7 @@ public enum FSEventsFolderWatcher {
     /// on is told of.
     @MainActor
     public static func watchFolder(
-        path: String, onDisk disk: String? = nil, onChange: @escaping @MainActor (String?) -> Void,
+        path: DiskPath, onDisk disk: DiskPath? = nil, onChange: @escaping @MainActor (String?) -> Void,
         onFail: @escaping @MainActor () -> Void, onStart: (@MainActor () -> Void)? = nil
     ) -> @Sendable () -> Void {
         let start = DeferredStart()
@@ -86,17 +86,18 @@ public enum FSEventsFolderWatcher {
 
     /// Starts the stream on the calling thread; nil when the folder can't be watched.
     static func openStream(
-        path: String, onDisk disk: String? = nil, onChange: @escaping @MainActor (String?) -> Void,
+        path: DiskPath, onDisk disk: DiskPath? = nil, onChange: @escaping @MainActor (String?) -> Void,
         onFail: @escaping @MainActor () -> Void
     ) -> (@Sendable () -> Void)? {
         // The events carry real paths.
-        guard let resolved = realpath(disk ?? path, nil) else { return nil }
+        guard let resolved = realpath((disk ?? path).string, nil) else { return nil }
         let streamRoot = String(cString: resolved)
         free(resolved)
-        let root = disk.map { resolvedRoot(path: path, onDisk: $0, resolvedDisk: streamRoot) } ?? streamRoot
+        let root =
+            disk.map { resolvedRoot(path: path, onDisk: $0, resolvedDisk: DiskPath(streamRoot)).string } ?? streamRoot
         // Use the caller-visible folder name so `FolderWatches` recognizes events on a symlinked root whose
         // displayed basename differs from its resolved target's basename.
-        let context = Context(root: root, rootName: DiskPath(path).name, onChange: onChange, onFail: onFail)
+        let context = Context(root: root, rootName: path.name, onChange: onChange, onFail: onFail)
         var streamContext = FSEventStreamContext(
             version: 0, info: Unmanaged.passRetained(context).toOpaque(), retain: nil,
             release: releaseContext, copyDescription: nil)
@@ -123,9 +124,9 @@ public enum FSEventsFolderWatcher {
     }
 
     /// Rewrites `path` onto `resolvedDisk` when `disk` is a component-delimited byte prefix of `path`.
-    static func resolvedRoot(path: String, onDisk disk: String, resolvedDisk: String) -> String {
-        let pathBytes = Array(path.utf8)
-        let diskBytes = Array(disk.utf8)
+    static func resolvedRoot(path: DiskPath, onDisk disk: DiskPath, resolvedDisk: DiskPath) -> DiskPath {
+        let pathBytes = Array(path.string.utf8)
+        let diskBytes = Array(disk.string.utf8)
         let slash = UInt8(ascii: "/")
         guard !diskBytes.isEmpty, pathBytes.count >= diskBytes.count,
             pathBytes[..<diskBytes.count].elementsEqual(diskBytes)
@@ -134,7 +135,7 @@ public enum FSEventsFolderWatcher {
         let diskEndsWithSlash = diskBytes.last == slash
         guard diskEndsWithSlash || pathBytes[diskBytes.count] == slash else { return path }
         let suffixStart = diskBytes.count
-        var combined = Array(resolvedDisk.utf8)
+        var combined = Array(resolvedDisk.string.utf8)
         if combined.last == slash && pathBytes[suffixStart] == slash {
             combined.append(contentsOf: pathBytes[(suffixStart + 1)...])
         } else if combined.last != slash && pathBytes[suffixStart] != slash {
@@ -143,7 +144,7 @@ public enum FSEventsFolderWatcher {
         } else {
             combined.append(contentsOf: pathBytes[suffixStart...])
         }
-        return String(decoding: combined, as: UTF8.self)
+        return DiskPath(String(decoding: combined, as: UTF8.self))
     }
 
     /// The outcome of classifying one raw NUL-terminated FSEvents path against a watched folder.

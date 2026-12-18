@@ -15,7 +15,7 @@ final class Flag: Sendable {
 
 /// A copy as the mock does it, with the source's size, noting that it happened.
 func copyingSize(_ fileSystem: MockWriteServiceFileSystem, _ called: Flag? = nil)
-    -> (String, String, StopSignal?, (@Sendable (Int64) -> Void)?) throws -> Void
+    -> (DiskPath, DiskPath, StopSignal?, (@Sendable (Int64) -> Void)?) throws -> Void
 {
     { source, destination, stop, _ in
         try stop?.throwIfStopped()
@@ -103,7 +103,7 @@ struct CopyPasteExecutionRenameTests {
     /// Another disk: renames out of /source fail; a file put in place at /target doesn't.
     private func renamesOutOfSourceFail(_ fileSystem: MockWriteServiceFileSystem) {
         fileSystem.renameImpl = { from, to in
-            if from.hasPrefix("/source/") {
+            if from.string.hasPrefix("/source/") {
                 throw NativeError(message: "EXDEV", code: .errno(EXDEV), path: "/source/a.txt")
             }
             try fileSystem.renameDirectly(from, to)
@@ -237,7 +237,7 @@ struct CopyPasteExecutionRenameTests {
         ])
         let removals = OSAllocatedUnfairLock(initialState: [String]())
         fileSystem.rmImpl = { path, recursive, force in
-            removals.withLock { $0.append(path) }
+            removals.withLock { $0.append(path.string) }
             try fileSystem.removeDirectly(path, recursive: recursive, force: force)
         }
         let policy = CopyPastePolicy(file: .overwrite, directory: .merge, mismatch: .overwrite)

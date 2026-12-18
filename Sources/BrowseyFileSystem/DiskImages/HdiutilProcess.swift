@@ -148,10 +148,10 @@ public enum HdiutilProcess {
     }
 
     /// Opens the image with DiskImageMounter.app, which asks for a password or a licence in its own windows.
-    @Sendable public static func openWithDiskImageMounter(_ imagePath: String) async throws {
+    @Sendable public static func openWithDiskImageMounter(_ imagePath: DiskPath) async throws {
         let configuration = NSWorkspace.OpenConfiguration()
         // An image can be a folder (a sparse bundle): the disk says which this one is.
-        let image = await BlockingWork.run { DiskPath(imagePath).fileURL() }
+        let image = await BlockingWork.run { imagePath.fileURL() }
         _ = try await NSWorkspace.shared.open(
             [image], withApplicationAt: DiskPath(diskImageMounterPath).url(isDirectory: true),
             configuration: configuration)

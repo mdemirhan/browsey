@@ -15,7 +15,7 @@ struct NativeWindowsGUITests {
     private func launch(_ statePath: String) -> NativeApp {
         _ = NSApplication.shared
         TestServices.install()
-        let store = AppStateStore(filePath: statePath, defaultTheme: .light, timer: HeldStateTimer())
+        let store = AppStateStore(filePath: DiskPath(statePath), defaultTheme: .light, timer: HeldStateTimer())
         let quit = QuitCoordinator()
         let windows = ExplorerWindows(store: store, quit: quit)
         quit.hooks.recordAllBounds = { windows.controller.recordAllBounds() }

@@ -18,7 +18,7 @@ struct MadeNames: Sendable {
     /// What the disk names the item at a path (`getattrlist`), nil when it can't say; tests give their own.
     private let nameOnDisk: @Sendable (DiskPath) -> String?
 
-    init(nameOnDisk: @escaping @Sendable (DiskPath) -> String? = { DiskPath.nameOnDisk($0.string) }) {
+    init(nameOnDisk: @escaping @Sendable (DiskPath) -> String? = { DiskPath.nameOnDisk($0) }) {
         self.nameOnDisk = nameOnDisk
     }
 

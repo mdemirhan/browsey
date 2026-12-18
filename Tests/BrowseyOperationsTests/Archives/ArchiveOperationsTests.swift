@@ -590,7 +590,7 @@ import Testing
             let trash = UndoTestFileSystem.folderTrash(trashDir)
             let t = UndoTest(root: root, trashDir: trashDir) { fileSystem in
                 fileSystem.trashImpl = { path in
-                    guard NodePath.basename(path) != "B" else { throw OperationError("The Trash refused it.") }
+                    guard path.name != "B" else { throw OperationError("The Trash refused it.") }
                     return try trash(path)
                 }
             }
@@ -611,7 +611,7 @@ import Testing
             try FileManager.default.createDirectory(atPath: "\(root)/share", withIntermediateDirectories: false)
             let zips = [try Self.folderZip("A", in: root), try Self.folderZip("B", in: "\(root)/share")]
             let share = "\(root)/share"
-            let t = UndoTest(root: root, trashDir: trashDir, diskHasTrash: { !$0.hasPrefix(share) })
+            let t = UndoTest(root: root, trashDir: trashDir, diskHasTrash: { !$0.isAtOrInside(DiskPath(share)) })
             let end = try await Self.extract(t, zips)
             #expect(end.status == .completed)
             #expect(try Self.names(root) == ["A", "A.zip", "share"])

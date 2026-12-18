@@ -86,8 +86,8 @@ extension MainWindowController {
     /// The Viewer view's pane went: another view shows the folder, after its edits were asked about.
     func viewerPaneGone(_ folderPane: ViewerFolderPane, of pane: BrowserPane) {
         guard pane.viewer === folderPane.viewer else { return }
-        pane.letGoOfViewerComingBack()
         pane.viewer = nil
+        pane.letGoOfViewerComingBack()
         // Kept for the pane's next Viewer view, holding nothing of what it showed meanwhile.
         folderPane.viewer.putAway()
         // A file it followed to a new name is the Viewer view's no longer, nor the order of what it showed together.
@@ -641,17 +641,15 @@ extension MainWindowController {
         let content = pane.content
         let entries = content.entries
         guard entries.indices.contains(index) else { return }
-        let chosen = entries[index].path.string  // path-border
+        let chosen = entries[index].path
         defer { if pane === activePane { window?.makeFirstResponder(viewer.keyboardView) } }
         let paths = content.entryKeys
         let selection = content.selection
         switch click {
         case .toggle:
-            // path-border
-            changeViewerSelection(in: pane, to: selection.toggled(entryPaths: paths, path: DiskPath(chosen)))
-        // path-border
-        case .extend: changeViewerSelection(in: pane, to: selection.extended(entryPaths: paths, to: DiskPath(chosen)))
-        case .plain: changeViewerSelection(in: pane, to: .single(DiskPath(chosen)))  // path-border
+            changeViewerSelection(in: pane, to: selection.toggled(entryPaths: paths, path: chosen))
+        case .extend: changeViewerSelection(in: pane, to: selection.extended(entryPaths: paths, to: chosen))
+        case .plain: changeViewerSelection(in: pane, to: .single(chosen))
         }
     }
 

@@ -19,7 +19,7 @@ struct FolderGoneRecoveryTests {
     private let hidden = "/Volumes/Stick/Photos/Trip/.a.txt.browsey-0123abcd"
 
     @Test func aFolderGoneFromItsOwnDiskIsGoneForGood() {
-        let disk: (String) -> String? = { $0.hasPrefix("/Volumes/Stick") ? "stick-1" : "startup" }
+        let disk: (DiskPath) -> String? = { $0.isAtOrInside("/Volumes/Stick") ? "stick-1" : "startup" }
         // "Trip" is gone, "Photos" is there, on the disk the entry was written for.
         let there = lstat(["/", "/Volumes", "/Volumes/Stick", "/Volumes/Stick/Photos"])
         #expect(folderIsGoneForGood(there, DiskPath(hidden), disk: "stick-1", disk))
@@ -29,7 +29,7 @@ struct FolderGoneRecoveryTests {
     }
 
     @Test func aDiskThatIsAwayOrAnotherOfItsNameOrUnknownIsNot() {
-        let disk: (String) -> String? = { $0.hasPrefix("/Volumes/Stick") ? "stick-2" : "startup" }
+        let disk: (DiskPath) -> String? = { $0.isAtOrInside("/Volumes/Stick") ? "stick-2" : "startup" }
         // The disk isn't connected: the nearest folder still there is on the startup disk.
         #expect(!folderIsGoneForGood(lstat(["/", "/Volumes"]), DiskPath(hidden), disk: "stick-1", disk))
         // Another disk of the same name is in its place.
@@ -51,8 +51,8 @@ struct FolderGoneRecoveryTests {
             let path = root.path + "/journal.json"
             let asked = Locked<[String]>([])
             let journal = FileWriteJournal.open(path) { folder in
-                asked.mutate { $0.append(folder) }
-                return "disk-of-\(NodePath.basename(folder))"
+                asked.mutate { $0.append(folder.string) }
+                return "disk-of-\(folder.name)"
             }
             var replace = ReplaceJournalEntry(
                 id: "r", stagingPath: "/a/dst/.x.browsey-00000000", finalPath: "/a/dst/x", sourcePath: "/a/src/x",
@@ -91,7 +91,7 @@ struct FolderGoneRecoveryTests {
     @Test func letsGoOfEntriesWhoseFolderIsGoneFromADiskThatIsConnected() throws {
         try withTemporaryDirectory(prefix: "folder-gone") { root in
             let journal = FileWriteJournal.open(root.path + "/journal.json")
-            let disk = try #require(NativeFS.diskId(of: root.path))
+            let disk = try #require(NativeFS.diskId(of: DiskPath(root.path)))
             let gone = root.path + "/removed-folder"
             let hidden = gone + "/.a.txt.browsey-0123abcd"
             try journal.add(

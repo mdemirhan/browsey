@@ -32,7 +32,7 @@ extension ExplorerWindowlessTests {
 
         /// An alias of `original` named `name`, as Finder's Make Alias writes one, listed.
         private func alias(_ window: WritingWindow, of original: String, named name: String) async throws {
-            try Links.writeAlias(of: path(window, original), at: path(window, name))
+            try Links.writeAlias(of: DiskPath(path(window, original)), at: DiskPath(path(window, name)))
             #expect(await listed(window, name)?.kind.isAlias == true)
         }
 
@@ -49,8 +49,8 @@ extension ExplorerWindowlessTests {
             tab.perform(.makeAlias)
             #expect(await waitUntil { window.exists("a.txt alias") && !tab.isWriteLocked })
             let made = path(window, "a.txt alias")
-            #expect(Links.isFinderAlias(made))
-            #expect(Links.original(of: made) == path(window, "a.txt"))
+            #expect(Links.isFinderAlias(DiskPath(made)))
+            #expect(Links.original(of: DiskPath(made)) == DiskPath(path(window, "a.txt")))
             #expect(await listed(window, "a.txt alias")?.kind == .alias)
             #expect(await waitUntil { tab.content.selection.paths == [DiskPath(made)] })
             // Written under a hidden name and then named, it still knows where the item is from itself: copied
@@ -59,7 +59,9 @@ extension ExplorerWindowlessTests {
             for name in ["a.txt", "a.txt alias"] {
                 try FileManager.default.copyItem(atPath: path(window, name), toPath: path(window, "Copied/" + name))
             }
-            #expect(Links.original(of: path(window, "Copied/a.txt alias")) == path(window, "Copied/a.txt"))
+            #expect(
+                Links.original(of: DiskPath(path(window, "Copied/a.txt alias")))
+                    == DiskPath(path(window, "Copied/a.txt")))
 
             window.select(["a.txt"])
             tab.perform(.makeAlias)
@@ -89,7 +91,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { window.exists("Folder symlink") && !tab.isWriteLocked })
             let made = path(window, "Folder symlink")
             #expect((try? FileManager.default.destinationOfSymbolicLink(atPath: made)) == path(window, "Folder"))
-            #expect(!Links.isFinderAlias(made))
+            #expect(!Links.isFinderAlias(DiskPath(made)))
             #expect(await listed(window, "Folder symlink")?.kind == .symlinkDirectory)
             #expect(await waitUntil { tab.content.selection.paths == [DiskPath(made)] })
 
@@ -241,7 +243,7 @@ extension ExplorerWindowlessTests {
             viewer.textView.string = "second\n"
             #expect(await viewer.saveAndWait())
             #expect(try String(contentsOfFile: path(window, "a.txt"), encoding: .utf8) == "second\n")
-            #expect(Links.isFinderAlias(path(window, "a.txt alias")))
+            #expect(Links.isFinderAlias(DiskPath(path(window, "a.txt alias"))))
             await window.close()
         }
     }

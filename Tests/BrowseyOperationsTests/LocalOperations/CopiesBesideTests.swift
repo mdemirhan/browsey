@@ -105,7 +105,7 @@ struct CopiesBesideTests {
             #expect(made.item.status == .completed)
             #expect(made.step != nil)
             #expect(Files.read(destination) == Array("sidecar".utf8))
-            #expect(try NativeFS.getAcl(destination)?.contains("deny") == true)
+            #expect(try NativeFS.getAcl(DiskPath(destination))?.contains("deny") == true)
             #expect(hiddenLeft(root.path) == [])
         }
     }
@@ -145,7 +145,7 @@ struct CopiesBesideTests {
             try FileManager.default.createDirectory(atPath: root.path + "/other", withIntermediateDirectories: true)
             let disk = UndoTestFileSystem(trashDir: root.path)
             let asked = Locked<[String]>([])
-            disk.assertItemsCanLeaveImpl = { folder in asked.mutate { $0.append(NodePath.basename(folder)) } }
+            disk.assertItemsCanLeaveImpl = { folder in asked.mutate { $0.append(folder.name) } }
 
             let made = LocalOperations.copyFiles(
                 [
@@ -202,7 +202,7 @@ struct CopiesBesideTests {
             let disk = UndoTestFileSystem(trashDir: root.path)
             disk.copyFileImpl = { source, hidden, stop in
                 try Files.write(destination, "theirs")
-                try disk.base.copyFile(DiskPath(source), DiskPath(hidden), stop: stop, onProgress: nil)
+                try disk.base.copyFile(source, hidden, stop: stop, onProgress: nil)
             }
 
             let made = LocalOperations.copyFile(DiskPath(source), to: DiskPath(destination), disk, stop: signal)
@@ -225,13 +225,13 @@ struct CopiesBesideTests {
             let disk = UndoTestFileSystem(trashDir: root.path)
             if atTheRename {
                 disk.renameExclusiveImpl = { from, to in
-                    try Files.write(to, "theirs")
-                    try disk.base.renameExclusive(DiskPath(from), DiskPath(to))
+                    try Files.write(to.string, "theirs")
+                    try disk.base.renameExclusive(from, to)
                 }
             } else {
                 disk.copyFileImpl = { source, hidden, stop in
                     try Files.write(destination, "theirs")
-                    try disk.base.copyFile(DiskPath(source), DiskPath(hidden), stop: stop, onProgress: nil)
+                    try disk.base.copyFile(source, hidden, stop: stop, onProgress: nil)
                 }
             }
 
@@ -274,8 +274,8 @@ struct CopiesBesideTests {
             let destination = root.path + "/locked.xmp"
             let disk = UndoTestFileSystem(trashDir: root.path)
             disk.copyFileImpl = { source, hidden, stop in
-                try disk.base.copyFile(DiskPath(source), DiskPath(hidden), stop: stop, onProgress: nil)
-                try disk.base.setFlags(DiskPath(hidden), UInt32(UF_IMMUTABLE))
+                try disk.base.copyFile(source, hidden, stop: stop, onProgress: nil)
+                try disk.base.setFlags(hidden, UInt32(UF_IMMUTABLE))
                 throw NativeError.errno(EIO, syscall: "copyfile", path: source, dest: hidden)
             }
 
@@ -298,7 +298,7 @@ struct CopiesBesideTests {
             let copies = Locked(0)
             disk.copyFileImpl = { source, hidden, stop in
                 copies.mutate { $0 += 1 }
-                try disk.base.copyFile(DiskPath(source), DiskPath(hidden), stop: stop, onProgress: nil)
+                try disk.base.copyFile(source, hidden, stop: stop, onProgress: nil)
             }
 
             let made = LocalOperations.copyFile(DiskPath(source), to: DiskPath(destination), disk, stop: StopSignal())
@@ -472,7 +472,7 @@ struct CopiesBesideTests {
             #expect(kept.item.status == .completed)
             #expect(Files.read(destination) == Array("sidecar".utf8))
             #expect((try disk.getFlags(DiskPath(destination)) & UInt32(UF_IMMUTABLE) != 0) == guarded.locked)
-            #expect((try NativeFS.getAcl(destination)?.contains("deny") == true) == guarded.rule)
+            #expect((try NativeFS.getAcl(DiskPath(destination))?.contains("deny") == true) == guarded.rule)
         }
     }
 
@@ -516,10 +516,10 @@ struct CopiesBesideTests {
             disk.renameExclusiveImpl = { from, to in
                 let entries = self.partialEntries(journal)
                 seen.mutate { $0 = entries }
-                #expect(entries.map(\.partialPath.string) == [from])
+                #expect(entries.map(\.partialPath) == [from])
                 #expect(entries.map(\.finalPath.string) == [destination])
-                #expect(isStagingName(NodePath.basename(from)))
-                try disk.base.renameExclusive(DiskPath(from), DiskPath(to))
+                #expect(isStagingName(from.name))
+                try disk.base.renameExclusive(from, to)
             }
 
             let made = LocalOperations.copyFile(
@@ -551,7 +551,7 @@ struct CopiesBesideTests {
                 }
             } else {
                 disk.copyFileImpl = { source, hidden, stop in
-                    try disk.base.copyFile(DiskPath(source), DiskPath(hidden), stop: stop, onProgress: nil)
+                    try disk.base.copyFile(source, hidden, stop: stop, onProgress: nil)
                     throw NativeError.errno(EIO, syscall: "copyfile", path: source, dest: hidden)
                 }
             }
@@ -585,7 +585,7 @@ struct CopiesBesideTests {
                 if !removalWorks.value {
                     throw NativeError.errno(EIO, syscall: "unlink", path: path)
                 }
-                try disk.base.rm(DiskPath(path), recursive: recursive, force: force)
+                try disk.base.rm(path, recursive: recursive, force: force)
             }
 
             let made = LocalOperations.copyFile(
@@ -616,12 +616,12 @@ struct CopiesBesideTests {
             let recovered = Locked<[PartialFileRecoveryOutcome]>([])
             disk.renameExclusiveImpl = { from, to in
                 // The disk as a crash in this moment leaves it, as the next start finds it.
-                #expect(Files.exists(from))
+                #expect(Files.exists(from.string))
                 let outcomes = recoverPartialFiles(self.partialEntries(journal), NativeWriteFileSystem())
                 recovered.mutate { $0 = outcomes.map(\.outcome) }
-                #expect(!Files.exists(from))
-                #expect(!Files.exists(to))
-                try disk.base.renameExclusive(DiskPath(from), DiskPath(to))
+                #expect(!Files.exists(from.string))
+                #expect(!Files.exists(to.string))
+                try disk.base.renameExclusive(from, to)
             }
 
             let made = LocalOperations.copyFile(

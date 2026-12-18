@@ -106,7 +106,7 @@ extension ExplorerWindowlessTests {
             let panel = FolderPanelStandIn()
             MainWindowController.pickDirectory = { start, _ in panel.ask(from: start) }
             let gate = ConvertCheckGate()
-            MainWindowController.checkConvertDestination = { folder, _ in await gate.answer(for: folder) }
+            MainWindowController.checkConvertDestination = { folder, _ in await gate.answer(for: folder.string) }
             select(opened, ["a.jpg"])
             opened.tab.perform(.convertImages)
             let view = try await sheet(opened.tab)
@@ -152,7 +152,7 @@ extension ExplorerWindowlessTests {
             let panel = FolderPanelStandIn()
             MainWindowController.pickDirectory = { start, _ in panel.ask(from: start) }
             let gate = ConvertCheckGate()
-            MainWindowController.checkConvertDestination = { folder, _ in await gate.answer(for: folder) }
+            MainWindowController.checkConvertDestination = { folder, _ in await gate.answer(for: folder.string) }
             select(opened, ["a.jpg", "b.png"])
             opened.tab.perform(.convertImages)
             let first = try await sheet(opened.tab)
@@ -186,7 +186,7 @@ extension ExplorerWindowlessTests {
             #expect(first.noteTexts.last == ConvertImagesSheet.whereTheyGo)
             first.convertButton.perform()
             #expect(await waitUntil { opened.requests.destinations == [target] })
-            #expect(opened.tab.preferences.convertImagesSettings.destinationFolder == target)
+            #expect(opened.tab.preferences.convertImagesSettings.destinationFolder == DiskPath(target))
 
             // Opened again: the folder remembered, beside the originals; In another folder looks at it again.
             opened.tab.perform(.convertImages)
@@ -219,7 +219,7 @@ extension ExplorerWindowlessTests {
             again.besideRadio.pick()
             again.convertButton.perform()
             #expect(await waitUntil { opened.requests.destinations == [target, nil] })
-            #expect(opened.tab.preferences.convertImagesSettings.destinationFolder == other)
+            #expect(opened.tab.preferences.convertImagesSettings.destinationFolder == DiskPath(other))
             await close(opened)
         }
 
@@ -228,10 +228,10 @@ extension ExplorerWindowlessTests {
         // screen; one remembered as the disk spells it goes as it is.
         @Test func aRememberedFolderSpelledOtherwiseIsTheDisksOnceConvertStarts() async throws {
             let opened = try await open()
-            let composed = FolderIdentity.realPath(opened.folder) + "/caf\u{E9}"
+            let composed = FolderIdentity.realPath(DiskPath(opened.folder)).appending("caf\u{E9}")
             // mkdir(2) keeps the name as given; Foundation would decompose it.
-            #expect(mkdir(composed, 0o755) == 0)
-            let decomposed = FolderIdentity.realPath(opened.folder) + "/cafe\u{301}"
+            #expect(mkdir(composed.string, 0o755) == 0)
+            let decomposed = FolderIdentity.realPath(DiskPath(opened.folder)).appending("cafe\u{301}")
             MainWindowController.checkConvertDestination = { _, _ in nil }
             for remembered in [composed, decomposed] {
                 opened.tab.updatePreferences { $0.convertImagesSettings.destinationFolder = remembered }
@@ -243,7 +243,7 @@ extension ExplorerWindowlessTests {
                 sheet.convertButton.perform()
                 #expect(
                     await waitUntil { opened.tab.convertImagesSheet == nil && opened.requests.destinations.count == 1 })
-                #expect(opened.requests.destinations.map { $0.map { Array($0.utf8) } } == [Array(composed.utf8)])
+                #expect(opened.requests.destinations.map { $0.map { Array($0.utf8) } } == [Array(composed.string.utf8)])
                 opened.requests.destinations = []
             }
             await close(opened)
@@ -261,10 +261,10 @@ extension ExplorerWindowlessTests {
             let plain = harness.folder.url.appendingPathComponent("Plain").path
             try FileManager.default.createDirectory(atPath: plain, withIntermediateDirectories: true)
             let look = MainWindowController.lookAtConvertDestination
-            #expect(await look(inTrash, home) == .inTrash)
-            #expect(await look(link, home) == .inTrash)
-            #expect(await look(plain, home) == nil)
-            #expect(await look(plain + "/Gone", home) == .gone)
+            #expect(await look(DiskPath(inTrash), DiskPath(home)) == .inTrash)
+            #expect(await look(DiskPath(link), DiskPath(home)) == .inTrash)
+            #expect(await look(DiskPath(plain), DiskPath(home)) == nil)
+            #expect(await look(DiskPath(plain + "/Gone"), DiskPath(home)) == .gone)
         }
 
         @Test func onlyTheFormatsTheMacCanWriteAreOffered() async throws {
@@ -367,9 +367,9 @@ final class FolderPanelStandIn {
     private(set) var asked: [String?] = []
     var answer: String?
 
-    func ask(from start: String?) -> String? {
-        asked.append(start)
-        return answer
+    func ask(from start: DiskPath?) -> DiskPath? {
+        asked.append(start?.string)
+        return answer.map(DiskPath.init)
     }
 }
 

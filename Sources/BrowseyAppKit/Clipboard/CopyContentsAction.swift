@@ -25,8 +25,7 @@ final class CopyContentsAction {
     }
     /// An alias's original, or the path itself when it isn't an alias; nil for an alias whose original can't be found.
     var aliasOriginal: (_ path: DiskPath) async -> DiskPath? = { path in
-        // path-border
-        await Links.originalsOfAliases([path.string]).first.map { $0.map(DiskPath.init) } ?? path
+        await Links.originalsOfAliases([path]).first.map { $0 } ?? path
     }
     /// How long a read runs before "Copying…" is shown.
     var slowDelay: Duration = .milliseconds(500)
@@ -94,8 +93,9 @@ final class CopyContentsAction {
         if !concealed, guess != .image {
             let target = await resolve(path)
             guard isLatest() else { return false }
-            // By the text, loose on purpose: a link to the same file under the other spelling needs no second look.
-            concealed = target.string != path.string && CopyContents.looksSecret(path: target)
+            // A link to the same file under the other spelling of its name is looked at once more: its name gives the
+            // same answer.
+            concealed = target != path && CopyContents.looksSecret(path: target)
         }
         let slow = Task { @MainActor [weak self, slowDelay] in
             try? await Task.sleep(for: slowDelay)

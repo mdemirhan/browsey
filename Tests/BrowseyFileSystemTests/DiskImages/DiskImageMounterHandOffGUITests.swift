@@ -1,4 +1,5 @@
 import AppKit
+import BrowseyFoundation
 import Foundation
 import Testing
 
@@ -24,7 +25,7 @@ import Testing
         defer { try? FileManager.default.removeItem(at: directory) }
         let image = directory.appendingPathComponent("blank.dmg")
         try Data().write(to: image)
-        try await HdiutilProcess.openWithDiskImageMounter(image.path)
+        try await HdiutilProcess.openWithDiskImageMounter(DiskPath(image.path))
         var running = false
         for _ in 0..<100 where !running {
             running = !NSRunningApplication.runningApplications(withBundleIdentifier: Self.mounterBundleID).isEmpty

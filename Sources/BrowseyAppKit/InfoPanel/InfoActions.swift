@@ -20,13 +20,13 @@ final class InfoActions {
     var opener: SystemOpener = .workspace
     /// Makes an app what a kind of file opens in; tests give their own, so they leave this Mac's defaults alone.
     var setDefaultApplication: @MainActor (_ appPath: DiskPath, _ contentType: String) async -> OperationResult = {
-        await SystemActions.setDefaultApplication(applicationPath: $0.string, contentType: $1)  // path-border
+        await SystemActions.setDefaultApplication(applicationPath: $0, contentType: $1)
     }
     /// The Other… picker, nil when nothing was chosen; tests give their own, so no panel opens.
     var pickApplication: @MainActor (NSWindow?) async -> (path: DiskPath, name: String)? = { window in
         let choice = await SystemPickers.pickApplication(window: window)
         guard !choice.canceled, let path = choice.appPath, let name = choice.appName else { return nil }
-        return (DiskPath(path), name)  // path-border
+        return (path, name)
     }
     /// Where Copy Path and Copy Name put the text; tests give it a private pasteboard.
     var pasteboard: NSPasteboard = .general
@@ -63,7 +63,7 @@ final class InfoActions {
         if host.noteUseAndOpenDiskImage(path) { return }
         let opener = opener
         Task { @MainActor in
-            ActionNoticeText.logOpenFailure(await SystemActions.openPath(path.string, opener: opener))  // path-border
+            ActionNoticeText.logOpenFailure(await SystemActions.openPath(path, opener: opener))
         }
     }
 
@@ -71,9 +71,8 @@ final class InfoActions {
 
     private func openPaths(_ paths: [DiskPath], app: (path: DiskPath, name: String)) async {
         liveHost?.onFolderUsed?()
-        // path-border
         let result = await SystemActions.openPaths(
-            paths.map(\.string), withApplication: app.path.string, opener: opener)
+            paths, withApplication: app.path, opener: opener)
         if !result.ok {
             notice(
                 ActionNoticeText.openFailureTitle(app.name),
@@ -85,7 +84,7 @@ final class InfoActions {
 
     private func chosenApp(_ action: OpenWithAction) async -> (path: DiskPath, name: String)? {
         switch action {
-        case .application(_, _, let appPath, let appName, _): return (DiskPath(appPath), appName)  // path-border
+        case .application(_, _, let appPath, let appName, _): return (appPath, appName)
         case .other: return await pickApplication(liveHost?.window)
         }
     }

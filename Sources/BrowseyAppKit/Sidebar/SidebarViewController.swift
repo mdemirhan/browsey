@@ -95,7 +95,7 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
     private var revealSignature = NameKeys.Exact("")
     /// A tab that has just come back keeps the scroll it left.
     var holdsScrollPosition = false
-    private var loadingTimers: [SidebarModel.ExactKeyBox: () -> Void] = [:]
+    private var loadingTimers: [DiskPath: () -> Void] = [:]
     /// The "Folders" label's height when a click in the tree began to hold its shape (separate layout), with the
     /// sidebar's height then: the label narrows as the tree grows, which would move every row, so it keeps this height
     /// until the tree tidies, or the sidebar's height changes.
@@ -109,7 +109,7 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
     var whenPointerIsFree: (@escaping @MainActor () -> Void) -> Void = { work in
         RunLoop.main.perform(inModes: [.default]) { MainActor.assumeIsolated { work() } }
     }
-    private var loadingShown: Set<SidebarModel.ExactKeyBox> = []
+    private var loadingShown: Set<DiskPath> = []
 
     // MARK: Favorites being put in order
 
@@ -524,8 +524,9 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
     /// The row of the folder on screen: the selected one, or with Favorites or Locations selected, the folder's own row.
     private var currentFolderRow: TreeItemID? {
         if let path = model.currentItemID?.filesystemPath { return .filesystem(path) }
-        let current = model.currentPath
-        guard !current.string.isEmpty, TreePaths.isWithinTreeRoot(current, model.rootPath) else { return nil }
+        // With no top yet, the tree has no rows to be off the way of.
+        guard let current = model.currentPath, model.rootPath.map({ TreePaths.isWithinTreeRoot(current, $0) }) ?? true
+        else { return nil }
         return .filesystem(current)
     }
 
@@ -577,7 +578,7 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
 
     /// "Loading folder…" shows when a read has lasted 400 ms.
     private func trackLoading() {
-        var loadingNow = Set<SidebarModel.ExactKeyBox>()
+        var loadingNow = Set<DiskPath>()
         for node in model.nodes.all where node.loading {
             let key = node.path
             loadingNow.insert(key)
@@ -718,20 +719,20 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
     /// options it turns on and off.
     private var optionsBarState: SidebarOptionsBar.State {
         let root = shownPlace
-        let place = model.locations.first { TreePaths.same($0.path, root) }
+        let place = model.locations.first { $0.path == root }
         return SidebarOptionsBar.State(
-            rootTitle: place?.label ?? (root.string.isEmpty ? "" : rootName(root)),
-            // path-border
-            rootSymbol: place.map { SidebarIcons.locationSymbolName(for: $0.icon, path: $0.path.string) } ?? "folder",
+            rootTitle: place?.label ?? (root.map(rootName) ?? ""),
+
+            rootSymbol: place.map { SidebarIcons.locationSymbolName(for: $0.icon, path: $0.path) } ?? "folder",
             folds: model.options.foldsLeftFolders, shortens: model.options.shortensLongFolders,
-            inTrash: !TreePaths.same(root, model.rootPath))
+            inTrash: root != model.rootPath)
     }
 
     /// What the bar names: the tree's top, or the Trash while the folder on screen is in it, as the tree, which
     /// doesn't show the Trash, stays where it was.
-    private var shownPlace: DiskPath {
+    private var shownPlace: DiskPath? {
         let home = model.homePath
-        if !home.string.isEmpty, Paths.isInsideTrash(model.currentPath, homePath: home) {
+        if let current = model.currentPath, Paths.isInsideTrash(current, homePath: home) {
             return FavoriteLabel.trashPath(homePath: home)
         }
         return model.rootPath
@@ -763,9 +764,9 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
             return item
         }
         let places = model.locations
-        if !root.string.isEmpty, !places.contains(where: { TreePaths.same($0.path, root) }) {
+        if let root, !places.contains(where: { $0.path == root }) {
             menu.addItem(
-                item(rootName(root), symbol: "folder", on: TreePaths.same(root, shownPlace)) { [weak self] in
+                item(rootName(root), symbol: "folder", on: root == shownPlace) { [weak self] in
                     self?.model.selectItem(.filesystem(root))
                 })
             menu.addItem(.separator())
@@ -773,24 +774,23 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
         for place in places {
             menu.addItem(
                 item(
-                    // path-border
-                    place.label, symbol: SidebarIcons.locationSymbolName(for: place.icon, path: place.path.string),
-                    on: TreePaths.same(place.path, shownPlace)
+
+                    place.label, symbol: SidebarIcons.locationSymbolName(for: place.icon, path: place.path),
+                    on: place.path == shownPlace
                 ) { [weak self] in self?.model.selectItem(.location(place.path)) })
         }
         // The folder on screen as the top, dimmed where it would change nothing: the folder that is the top already,
         // and the Trash, which the tree doesn't show. None with no folder on screen.
-        let current = model.currentPath
-        if !current.string.isEmpty {
+        if let current = model.currentPath {
             let inTrash = Paths.isInsideTrash(current, homePath: model.homePath)
             let name =
-                inTrash && TreePaths.same(current, FavoriteLabel.trashPath(homePath: model.homePath))
-                ? (places.first { TreePaths.same($0.path, current) }?.label ?? "Trash") : rootName(current)
+                inTrash && current == FavoriteLabel.trashPath(homePath: model.homePath)
+                ? (places.first { $0.path == current }?.label ?? "Trash") : rootName(current)
             menu.addItem(.separator())
             let useHere = item("Use \u{201C}\(name)\u{201D} as Tree Root", symbol: nil, on: false) {
                 [weak self] in self?.rootTree(at: current)
             }
-            useHere.isEnabled = !inTrash && !TreePaths.same(current, root)
+            useHere.isEnabled = !inTrash && current != root
             menu.addItem(useHere)
         }
         return menu

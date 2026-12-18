@@ -27,9 +27,11 @@ struct MoveToAnotherDiskTests {
             try Disk.write(src + "/F/sub/c.txt", "c")
             let fileSystem = NativePaste.asOnAnotherDisk(src)
             fileSystem.copyFileImpl = { source, destination, stop, onProgress in
-                if source == src + "/F/b.txt" { throw NativeError.errno(EIO, syscall: "copyfile", path: source) }
+                if source == DiskPath(src + "/F/b.txt") {
+                    throw NativeError.errno(EIO, syscall: "copyfile", path: source)
+                }
                 try NativeWriteFileSystem().copyFile(
-                    DiskPath(source), DiskPath(destination), stop: stop, onProgress: onProgress)
+                    source, destination, stop: stop, onProgress: onProgress)
             }
 
             let run = try await runPaste(mode: .cut, sources: [src + "/F"], into: dst, fileSystem: fileSystem)
@@ -52,10 +54,10 @@ struct MoveToAnotherDiskTests {
         let asked = Locked<[String]>([])
         let fileSystem = NativePaste.asOnAnotherDisk(src)
         fileSystem.copyFileImpl = { source, destination, stop, onProgress in
-            asked.mutate { $0.append(String(source.dropFirst(src.count + 1))) }
-            if source == failing { throw NativeError.errno(EIO, syscall: "copyfile", path: source) }
+            asked.mutate { $0.append(String(source.string.dropFirst(src.count + 1))) }
+            if source == DiskPath(failing) { throw NativeError.errno(EIO, syscall: "copyfile", path: source) }
             try NativeWriteFileSystem().copyFile(
-                DiskPath(source), DiskPath(destination), stop: stop, onProgress: onProgress)
+                source, destination, stop: stop, onProgress: onProgress)
         }
         return (fileSystem, asked)
     }
@@ -129,7 +131,7 @@ struct MoveToAnotherDiskTests {
             let fileSystem = NativePaste.asOnAnotherDisk(src)
             fileSystem.copyFileImpl = { source, destination, stop, onProgress in
                 try NativeWriteFileSystem().copyFile(
-                    DiskPath(source), DiskPath(destination), stop: stop, onProgress: onProgress)
+                    source, destination, stop: stop, onProgress: onProgress)
                 signal.stop()
             }
 

@@ -24,7 +24,7 @@ struct StagedPlacementTests {
         let written = Locked<[String]>([])
         let copy = copyingSize(fileSystem)
         fileSystem.copyFileImpl = { source, destination, stop, onProgress in
-            written.mutate { $0.append(destination) }
+            written.mutate { $0.append(destination.string) }
             try copy(source, destination, stop, onProgress)
         }
         return (fileSystem, written, MemoryJournal())
@@ -64,7 +64,7 @@ struct StagedPlacementTests {
     @Test func aNewFileCutShortThatCantBeClearedAwayIsClearedAtTheNextStart() async throws {
         let (fileSystem, written, journal) = largeFileReplace()
         fileSystem.copyFileImpl = { _, destination, _, _ in
-            written.mutate { $0.append(destination) }
+            written.mutate { $0.append(destination.string) }
             fileSystem.addFile(destination, .file(size: 1))
             throw MockWriteServiceFileSystem.error(EIO, destination)
         }

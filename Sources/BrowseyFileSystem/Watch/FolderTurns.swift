@@ -16,10 +16,6 @@ final class FolderTurns: Sendable {
     /// `work`'s answer, once the work asked for before it on `folder` has ended. Cancelling the caller cancels `work`,
     /// which still waits for its turn: work that checks for it there (`runForWatchesUnlessCancelled`) answers at once
     /// and takes no place.
-    func run<T: Sendable>(_ folder: String, _ work: @escaping @Sendable () async -> T) async -> T {
-        await run(DiskPath(folder), work)
-    }
-
     func run<T: Sendable>(_ folder: DiskPath, _ work: @escaping @Sendable () async -> T) async -> T {
         // A caller cancelled already: its work is too from the start, as the task it runs in doesn't take that on.
         let cancelled = Task.isCancelled

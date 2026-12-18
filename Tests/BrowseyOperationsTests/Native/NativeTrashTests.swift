@@ -38,13 +38,13 @@ struct NativeTrashTests {
             // reference at all (see TrashProbe.volumeReference).
             let fileMoved: String?
             do {
-                fileMoved = try NativeFS.trashItem(file)
+                fileMoved = try NativeFS.trashItem(DiskPath(file))?.string
             } catch {
                 Issue.record("the Trash refused \(file): \(TrashProbe.volumeReferenceReport(of: volume.path))")
                 throw error
             }
             let fileInTrash = try #require(fileMoved)
-            let folderInTrash = try #require(try NativeFS.trashItem(folder))
+            let folderInTrash = try #require(try NativeFS.trashItem(DiskPath(folder))?.string)
 
             #expect(fileInTrash.hasPrefix(volume.path + "/.Trashes"))
             #expect(!Files.exists(file))
@@ -54,7 +54,7 @@ struct NativeTrashTests {
 
             // A second "a.txt" can't take the first one's name in the Trash.
             try Files.write(file, "second")
-            let secondInTrash = try #require(try NativeFS.trashItem(file))
+            let secondInTrash = try #require(try NativeFS.trashItem(DiskPath(file))?.string)
             #expect(secondInTrash != fileInTrash)
             #expect(Files.read(secondInTrash) == Array("second".utf8))
             #expect(Files.read(fileInTrash) == Array("first".utf8))
@@ -75,7 +75,8 @@ struct NativeTrashTests {
             let files = FileManager.default
             for (link, target) in [("to-file", original), ("to-folder", folder)] {
                 try files.createSymbolicLink(atPath: volume.path + "/" + link, withDestinationPath: target)
-                let inTrash = try #require(try NativeFS.trashItem(volume.path + "/" + link), "\(link) trashed")
+                let inTrash = try #require(
+                    try NativeFS.trashItem(DiskPath(volume.path + "/" + link))?.string, "\(link) trashed")
                 #expect(inTrash.hasPrefix(volume.path + "/.Trashes"), "\(link)")
                 #expect(try files.destinationOfSymbolicLink(atPath: inTrash) == target, "\(link) is still a link")
                 #expect(!Files.exists(volume.path + "/" + link), "\(link) left its folder")
@@ -102,9 +103,9 @@ struct NativeTrashTests {
                 let folder = volume.path + "/" + name + stored
                 try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: false)
                 // The folder's name as the disk has it: Foundation made the folder, and spells accents its own way.
-                let folderName = NativeFS.nameOnDisk(folder)
-                let fileInTrash = try NativeFS.trashItem(volume.path + "/" + name + asked + ".txt")
-                let folderInTrash = try NativeFS.trashItem(volume.path + "/" + name + asked)
+                let folderName = NativeFS.nameOnDisk(DiskPath(folder))
+                let fileInTrash = try NativeFS.trashItem(DiskPath(volume.path + "/" + name + asked + ".txt"))?.string
+                let folderInTrash = try NativeFS.trashItem(DiskPath(volume.path + "/" + name + asked))?.string
                 #expect(fileInTrash?.hasPrefix(volume.path + "/.Trashes") == true)
                 #expect(folderInTrash?.hasPrefix(volume.path + "/.Trashes") == true)
                 // Where each went is said as the Trash holds it: the name as it was stored, byte for byte, by which
@@ -116,7 +117,7 @@ struct NativeTrashTests {
                 #expect(fileInTrash.map(Files.exists) == true)
                 #expect(folderInTrash.map(Files.exists) == true)
                 #expect(
-                    fileInTrash.flatMap(NativeFS.nameOnDisk).map { Array($0.utf8) }
+                    fileInTrash.flatMap { NativeFS.nameOnDisk(DiskPath($0)) }.map { Array($0.utf8) }
                         == Array((name + stored + ".txt").utf8))
                 #expect(!Files.exists(volume.path + "/" + name + stored + ".txt"))
                 #expect(!Files.exists(folder))
@@ -128,9 +129,9 @@ struct NativeTrashTests {
         TrashProbe.touch()
         try withTemporaryDirectory(prefix: "native-fs-trash") { root in
             let missing = root.appending("missing.txt").path
-            let error = #expect(throws: NativeError.self) { try NativeFS.trashItem(missing) }
+            let error = #expect(throws: NativeError.self) { try NativeFS.trashItem(DiskPath(missing))?.string }
             #expect(error?.code == .errno(ENOENT))
-            #expect(error?.path == missing)
+            #expect(error?.path == DiskPath(missing))
             #expect(error?.message.contains("missing.txt") == true)
         }
     }

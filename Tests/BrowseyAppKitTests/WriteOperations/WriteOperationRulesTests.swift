@@ -207,6 +207,7 @@ private final class Shown {
     // open branch of the tree.
     @Test func aWriteReadsOnlyTheBranchesItTouched() async {
         let model = SidebarModel()
+        model.homePath = "/Users/demo"
         var children: [String: [TreePaths.Child]] = [:]
         func folder(_ path: String, _ names: [String]) {
             children[path] = names.map {
@@ -238,6 +239,7 @@ private final class Shown {
     // A move remaps the folder on screen: its old branch is read again all the way down its open folders.
     @Test func aWriteReadsTheOpenFoldersBelowABranchItTouched() async {
         let model = SidebarModel()
+        model.homePath = "/Users/demo"
         func child(_ path: String) -> TreePaths.Child {
             TreePaths.Child(path: DiskPath(path), name: NodePath.basename(path), isHidden: false, isSymlink: false)
         }

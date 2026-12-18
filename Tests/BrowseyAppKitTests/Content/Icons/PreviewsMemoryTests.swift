@@ -113,7 +113,7 @@ extension ExplorerWindowlessTests {
             tab.updatePreferences { $0.memoryForSpeed = .more }
             tab.perform(.viewAsPreviewGrid)
             _ = try await previews(harness, tab, count: 6)
-            let paths = tab.content.entries.map { DiskPath($0.path.string) }
+            let paths = tab.content.entries.map { $0.path }
             await tab.navigate(to: DiskPath(second.path))
             #expect(await waitUntil { tab.folderPath.name == "Second" })
             let kept = PreviewThumbnails.store.keptFolderPaths
@@ -141,7 +141,7 @@ extension ExplorerWindowlessTests {
             let bucket = try #require(PreviewDiskCache.bucket(for: pane.thumbnailPixelSize))
             let cache = PreviewThumbnails.diskCache
             cache.waitForWork()
-            let before = try #require(PreviewDiskCache.source(ofPath: file.path))
+            let before = try #require(PreviewDiskCache.source(ofPath: DiskPath(file.path)))
             #expect(cache.read(before, bucket: bucket) != nil)
 
             try TestPictures.writeJPEG(width: 300, height: 200, color: .blue, exif: nil, to: file)
@@ -161,7 +161,7 @@ extension ExplorerWindowlessTests {
             }
             #expect(await waitUntil { isBlue() })
             cache.waitForWork()
-            let after = try #require(PreviewDiskCache.source(ofPath: file.path))
+            let after = try #require(PreviewDiskCache.source(ofPath: DiskPath(file.path)))
             #expect(!after.sameVersion(as: before))
             let kept = try #require(cache.read(after, bucket: bucket))
             let color = try #require(TestPictures.middleColor(of: kept.image))

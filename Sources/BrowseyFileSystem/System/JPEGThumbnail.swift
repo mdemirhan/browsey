@@ -8,8 +8,8 @@ enum JPEGThumbnail {
     static let headLimit = 256 * 1024
 
     /// The size of the thumbnail EXIF keeps in the JPEG at `path`, or nil where it keeps none.
-    static func size(_ path: String) -> InfoDetails.Image.Size? {
-        guard let handle = FileHandle(forReadingAtPath: path) else { return nil }
+    static func size(_ path: DiskPath) -> InfoDetails.Image.Size? {
+        guard let handle = FileHandle(forReadingAtPath: path.string) else { return nil }
         defer { try? handle.close() }
         guard let head = try? handle.read(upToCount: headLimit) else { return nil }
         return size(inJPEG: head)

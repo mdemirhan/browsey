@@ -57,7 +57,7 @@ import Testing
         let fileSystem = TestLocalFileSystem.stub()
         fileSystem.trashImpl = { path in
             // What TrashItem reports on a disk that may have no Trash.
-            if path.hasSuffix("b.txt") { throw errorWithCode("no Trash", .noTrash) }
+            if path.string.hasSuffix("b.txt") { throw errorWithCode("no Trash", .noTrash) }
             return inTrash(path)
         }
         let coordinator = WriteCoordinator.local(fileSystem)
@@ -82,7 +82,7 @@ import Testing
     @Test func takesWhatWentToTheTrashOffMeasuredFoldersAndForgetsThoseItCantTell() async throws {
         let fileSystem = TestLocalFileSystem.stub()
         fileSystem.itemSizeImpl = { path in
-            if path.hasSuffix("b.bin") { throw errorWithCode("denied", .errno(EACCES)) }
+            if path.string.hasSuffix("b.bin") { throw errorWithCode("denied", .errno(EACCES)) }
             return path == "/Users/demo"
                 ? ItemSize(kind: .folder, sizeBytes: 0, diskBytes: 0, dev: 16)
                 : ItemSize(kind: .file, sizeBytes: 200, diskBytes: 400, dev: 16)
@@ -115,7 +115,7 @@ import Testing
     @Test func deleteImmediatelyReportsPartialCompletionWhileContinuingAfterFailedItems() async throws {
         let fileSystem = TestLocalFileSystem.stub()
         fileSystem.rmImpl = { path, _, _ in
-            if path.hasSuffix("b.txt") { throw OperationError("delete denied") }
+            if path.string.hasSuffix("b.txt") { throw OperationError("delete denied") }
         }
         let coordinator = WriteCoordinator.local(fileSystem, homePath: "/Users/demo")
         let window = TestWindow()
@@ -156,7 +156,7 @@ import Testing
         let held = HeldCall()
         let fileSystem = TestLocalFileSystem.stub()
         fileSystem.trashImpl = { path in
-            if path.hasSuffix("a.txt") { held.hold() }
+            if path.string.hasSuffix("a.txt") { held.hold() }
             return inTrash(path)
         }
         let coordinator = WriteCoordinator.local(fileSystem)
@@ -182,10 +182,10 @@ import Testing
     /// The disk of the no-Trash window cases: one id per path, and /Volumes/Share without a Trash.
     private func noTrashDisk() -> TestLocalFileSystem {
         let fileSystem = TestLocalFileSystem.stub()
-        fileSystem.lstatImpl = { path in Stats.file(dev: 1, ino: UInt64(path.utf8.count)) }
+        fileSystem.lstatImpl = { path in Stats.file(dev: 1, ino: UInt64(path.string.utf8.count)) }
         fileSystem.trashImpl = { path in
-            if path.hasPrefix("/Volumes/Share/") { throw errorWithCode("no Trash", .noTrash) }
-            return "/Users/demo/.Trash/\(NodePath.basename(path))"
+            if path.string.hasPrefix("/Volumes/Share/") { throw errorWithCode("no Trash", .noTrash) }
+            return "/Users/demo/.Trash/\(path.name)"
         }
         return fileSystem
     }
@@ -229,7 +229,7 @@ import Testing
         let held = HeldCall()
         let fileSystem = noTrashDisk()
         fileSystem.trashImpl = { path in
-            if path.hasSuffix("b.txt") { held.hold() }
+            if path.string.hasSuffix("b.txt") { held.hold() }
             throw errorWithCode("no Trash", .noTrash)
         }
         let first = TestWindow()

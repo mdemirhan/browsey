@@ -55,15 +55,16 @@ final class PathSuggestionsView: NSView, GoToRowOwner {
     }
 
     /// A folder's row: its name, and the folder it is in with the home folder as "~".
-    static func row(_ suggestion: PathSuggestionRow, homePath: String) -> GoToRow {
-        let shown = Places.abbreviate(DiskPath(suggestion.path), homePath: DiskPath(homePath))  // path-border
+    static func row(_ suggestion: PathSuggestionRow, homePath: DiskPath) -> GoToRow {
+        // The home folder as the field expands "~" in it: the real home.
+        let shown = Places.abbreviate(suggestion.path, homePath: homePath)
         return GoToRow(
-            path: DiskPath(suggestion.path), name: suggestion.name,  // path-border
+            path: suggestion.path, name: suggestion.name,
             detail: Places.describeLocation(name: suggestion.name, displayPath: shown), nameRanges: [],
             isFavorite: false, canForget: false)
     }
 
-    func show(_ suggestions: [PathSuggestionRow], highlighted: Int, homePath: String) {
+    func show(_ suggestions: [PathSuggestionRow], highlighted: Int, homePath: DiskPath) {
         for row in rows { row.removeFromSuperview() }
         let theme = infoTheme
         rows = suggestions.enumerated().map { index, suggestion in
@@ -154,11 +155,11 @@ final class PathEditorView: NSView, NSTextFieldDelegate, TextStyleSource {
     var onSubmit: (String) -> Void = { _ in }
     /// Submits a highlighted suggestion row's exact path on disk without trimming or reparsing. Falls back to
     /// `onSubmit` when unset.
-    var onSubmitRow: ((String) -> Void)?
+    var onSubmitRow: ((DiskPath) -> Void)?
     var onClose: () -> Void = {}
     /// The suggestions for a typed path (`~` already expanded).
     var requestSuggestions: @MainActor (String) async -> [PathSuggestionRow] = { _ in [] }
-    var homePath = DiskPath.home.string
+    var homePath = DiskPath.home
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -188,8 +189,8 @@ final class PathEditorView: NSView, NSTextFieldDelegate, TextStyleSource {
 
     /// The field opens on the folder with a slash after it, as a suggestion accepted fills it, so the folders inside
     /// are listed; one Backspace lists the folders beside it.
-    func open(currentPath path: String) {
-        currentPath = path
+    func open(currentPath path: DiskPath?) {
+        currentPath = path?.string ?? ""
         editing = true
         let draft = PathSuggestionState.opening(path)
         state = PathSuggestionState(draft: draft)
@@ -244,9 +245,9 @@ final class PathEditorView: NSView, NSTextFieldDelegate, TextStyleSource {
         requestToken += 1
         let token = requestToken
         let parsed = PathText2.parseTypedPath(input)
-        let expanded = PathText2.expandHome(parsed.literal, homePath: homePath)
+        let expanded = PathText2.expandHome(parsed.literal, homePath: homePath.string)
         let fallbackExpanded = parsed.unescapedFallback.map {
-            PathText2.expandHome($0, homePath: homePath)
+            PathText2.expandHome($0, homePath: homePath.string)
         }
         let requestSuggestions = self.requestSuggestions
         suggestionTask = Task { @MainActor [weak self] in
@@ -423,7 +424,7 @@ final class PathEditorView: NSView, NSTextFieldDelegate, TextStyleSource {
         close()
         switch target {
         case .row(let path):
-            (onSubmitRow ?? onSubmit)(path)
+            if let onSubmitRow { onSubmitRow(path) } else { onSubmit(path.string) }
         case .typed(let typed):
             onSubmit(typed)
         }

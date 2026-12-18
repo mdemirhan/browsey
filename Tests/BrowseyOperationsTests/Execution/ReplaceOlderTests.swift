@@ -192,7 +192,7 @@ struct ReplaceOlderTests {
         var info = [UInt8](repeating: 0, count: 32)
         info[8] = 0x20
         guard setxattr(path, "com.apple.FinderInfo", &info, info.count, 0, 0) == 0 else {
-            throw NativeError.errno(errno, syscall: "setxattr", path: path)
+            throw NativeError.errno(errno, syscall: "setxattr", path: DiskPath(path))
         }
     }
 

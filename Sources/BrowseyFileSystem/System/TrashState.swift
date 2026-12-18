@@ -5,10 +5,10 @@ import Foundation
 public enum TrashState {
     /// The first name in a folder that `matches`, nil when none does; throws a `POSIXError` as `readdir` does. It stops
     /// at that name: a Trash with thousands of items is not read in full to tell it has one.
-    public typealias Reader = @Sendable (_ folder: String, _ matches: (String) -> Bool) throws -> String?
+    public typealias Reader = @Sendable (_ folder: DiskPath, _ matches: (String) -> Bool) throws -> String?
 
     public static let readDirectory: Reader = { path, matches in
-        guard let directory = opendir(path) else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+        guard let directory = opendir(path.string) else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
         defer { closedir(directory) }
         while let entry = readdir(directory) {
             let name = withUnsafePointer(to: &entry.pointee.d_name) {
@@ -24,11 +24,11 @@ public enum TrashState {
     /// own .DS_Store doesn't count. `nil` when a Trash can't be read (without Full Disk Access, macOS refuses to list
     /// it): Empty Trash then stays available, as nothing says it has nothing to do. Returns `empty`.
     public static func isEmpty(
-        home: String, uid: UInt32, listMounts: @escaping @Sendable () -> [Mount] = MountTable.list,
+        home: DiskPath, uid: UInt32, listMounts: @escaping @Sendable () -> [Mount] = MountTable.list,
         read: Reader = readDirectory
     ) -> Bool? {
         let folders = TrashFolders(homePath: home, uid: uid, listMounts: listMounts)
-        let trashes = [folders.home] + folders.onOtherDisks
+        let trashes = [folders.homeTrash] + folders.onOtherDisks
         var unknown = false
         for (index, trash) in trashes.enumerated() {
             let found: String?

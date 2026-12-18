@@ -25,7 +25,7 @@ enum AfterWrite {
             || result.action == .extract
             || isUndoOrRedo(result.action)
         {
-            return ExplorerTabs.parentDirectoryPath(first)
+            return Paths.parentDirectoryPath(first)
         }
         return result.targetPath
     }
@@ -46,11 +46,11 @@ enum AfterWrite {
             guard let impacted = deepestMatchingPath(sourcePaths(result.items), currentPath) else {
                 return (currentPath, false)
             }
-            return (ExplorerTabs.parentDirectoryPath(impacted) ?? currentPath, false)
+            return (Paths.parentDirectoryPath(impacted) ?? currentPath, false)
         }
         // An Undo may have moved the folder on screen to the Trash (a New Folder undone).
         if isUndoOrRedo(result.action), let removed = deepestMatchingPath(trashedByUndo(result), currentPath) {
-            return (ExplorerTabs.parentDirectoryPath(removed) ?? currentPath, false)
+            return (Paths.parentDirectoryPath(removed) ?? currentPath, false)
         }
         // A folder renamed or moved (by Move To, a drag, or Cut and Paste) is followed.
         if movedItems(result) {
@@ -66,10 +66,10 @@ enum AfterWrite {
     static func treeSelectionPath(_ result: WriteOperationResult, selectedTreePath: DiskPath?) -> DiskPath? {
         guard let selected = selectedTreePath, !selected.string.isEmpty else { return nil }
         if result.action == .trash || result.action == .deleteImmediately {
-            return deepestMatchingPath(sourcePaths(result.items), selected).flatMap(ExplorerTabs.parentDirectoryPath)
+            return deepestMatchingPath(sourcePaths(result.items), selected).flatMap(Paths.parentDirectoryPath)
         }
         if isUndoOrRedo(result.action), let removed = deepestMatchingPath(trashedByUndo(result), selected) {
-            return ExplorerTabs.parentDirectoryPath(removed)
+            return Paths.parentDirectoryPath(removed)
         }
         if movedItems(result) {
             guard let impacted = deepestMatchingSourceItem(result.items, selected) else { return nil }
@@ -86,7 +86,7 @@ enum AfterWrite {
         var inLeft = Set(left)
         if movedItems(result) {
             for move in WriteEffects.followedMoves(result.action, items: result.items.map(\.effect))
-            where ExplorerTabs.parentDirectoryPath(move.from) != ExplorerTabs.parentDirectoryPath(move.to)
+            where Paths.parentDirectoryPath(move.from) != Paths.parentDirectoryPath(move.to)
                 && inLeft.insert(move.from).inserted
             {
                 left.append(move.from)
@@ -105,7 +105,7 @@ enum AfterWrite {
         let completed = result.items.filter { $0.status == .completed }
         let sourceRoots = collapseNestedPaths(completed.compactMap { nonEmpty($0.sourcePath) })
         let destinationRoots = collapseNestedPaths(completed.compactMap { nonEmpty($0.destinationPath) })
-        let parents = uniqued((sourceRoots + destinationRoots).compactMap(ExplorerTabs.parentDirectoryPath))
+        let parents = uniqued((sourceRoots + destinationRoots).compactMap(Paths.parentDirectoryPath))
         return uniqued(parents + destinationRoots).sorted(by: shorterFirst)
     }
 
@@ -146,7 +146,7 @@ enum AfterWrite {
         func mayShow(in folder: DiskPath) -> Bool {
             func touches(_ path: DiskPath?) -> Bool {
                 guard let path, !path.string.isEmpty else { return false }
-                return ExplorerTabs.parentDirectoryPath(path) == folder || AfterWrite.isAtOrInside(folder, path)
+                return Paths.parentDirectoryPath(path) == folder || AfterWrite.isAtOrInside(folder, path)
             }
             if let targetPath, targetPath == folder { return true }
             return items.contains { touches($0.sourcePath) || touches($0.destinationPath) }
@@ -177,7 +177,7 @@ enum AfterWrite {
         if result.action == .newFolderWithSelection {
             guard !isSearching, !selectionChanged, result.status == .completed || result.status == .partial,
                 let folder = nonEmpty(result.targetPath),
-                ExplorerTabs.parentDirectoryPath(folder) == currentPath
+                Paths.parentDirectoryPath(folder) == currentPath
             else { return nil }
             return [folder]
         }

@@ -39,7 +39,7 @@ func hasAppExtension(_ path: DiskPath) -> Bool {
 /// The disk itself, asked as the app's native file system asks it.
 extension PosixFileSystem: AnalysisFileSystem {
     public func isCaseSensitive(_ path: DiskPath) throws -> Bool? {
-        try NativeFS.isCaseSensitive(path.string)
+        try NativeFS.isCaseSensitive(path)
     }
 
     /// `NSURLIsPackageKey`: true for folders Finder shows as one item, by their type or
@@ -50,7 +50,7 @@ extension PosixFileSystem: AnalysisFileSystem {
     }
 
     public func isAppleDouble(_ path: DiskPath) -> Bool {
-        NativeFS.isAppleDoubleOnItsVolume(path.string)
+        NativeFS.isAppleDoubleOnItsVolume(path)
     }
 
     public func isQuarantined(_ path: DiskPath) -> Bool {
@@ -61,7 +61,7 @@ extension PosixFileSystem: AnalysisFileSystem {
     /// pasted to and from the disk it is on.
     public func fileSystemType(_ path: DiskPath) -> String? {
         var info = statfs()
-        guard NativeFS.statfsOfItem(path.string, &info) else { return nil }
+        guard NativeFS.statfsOfItem(path, &info) else { return nil }
         return withUnsafeBytes(of: &info.f_fstypename) { bytes in
             String(decoding: bytes.prefix { $0 != 0 }, as: UTF8.self)
         }
@@ -71,8 +71,7 @@ extension PosixFileSystem: AnalysisFileSystem {
 /// Whether a folder is a package, which is pasted whole: never merged with another, as mixing
 /// two versions of an app or a document breaks it. macOS is asked when it can be; otherwise the extension tells.
 public func isPackageFolder(_ fileSystem: some AnalysisFileSystem, _ path: DiskPath) -> Bool {
-    // path-border
-    CopyPasteNames.isPackage(folderAt: path.string) { (try? fileSystem.isPackage(DiskPath($0))) ?? nil }
+    CopyPasteNames.isPackage(folderAt: path) { (try? fileSystem.isPackage($0)) ?? nil }
 }
 
 /// Free only when lstat says nothing is there (ENOENT); any other failure counts as taken, so
@@ -92,16 +91,14 @@ public func resolveDuplicateName(
     _ sourceName: String, in directory: DiskPath, _ fileSystem: some IdentityFileSystem,
     reserved: Set<NameKeys.Exact>? = nil, options: CopyPasteNames.Options = .init()
 ) throws -> DiskPath {
-    // path-border
-    let name = try CopyPasteNames.resolveDuplicateName(
-        sourceName: sourceName, in: directory.string, reserved: reserved, options: options,
-        exists: { isPathTaken(fileSystem, DiskPath($0)) })
-    return DiskPath(name)
+    try CopyPasteNames.resolveDuplicateName(
+        sourceName: sourceName, in: directory, reserved: reserved, options: options,
+        exists: { isPathTaken(fileSystem, $0) })
 }
 
 /// `detectCaseSensitivity` on a disk: whether the volume holding `directory` tells names apart by letter case.
 public func detectCaseSensitivity(_ fileSystem: some AnalysisFileSystem, in directory: DiskPath) -> Bool {
-    CopyPasteNames.detectCaseSensitivity(CaseProbe(fileSystem: fileSystem), in: directory.string)  // path-border
+    CopyPasteNames.detectCaseSensitivity(CaseProbe(fileSystem: fileSystem), in: directory)
 }
 
 /// What the case probe sees of the disk. A lookup without ids (or devices) gives values that no probe takes for
@@ -109,17 +106,17 @@ public func detectCaseSensitivity(_ fileSystem: some AnalysisFileSystem, in dire
 private struct CaseProbe<FileSystem: AnalysisFileSystem>: CopyPasteNames.CaseProbingFileSystem {
     let fileSystem: FileSystem
 
-    func isCaseSensitive(_ directory: String) -> Bool? {
-        (try? fileSystem.isCaseSensitive(DiskPath(directory))) ?? nil  // path-border
+    func isCaseSensitive(_ directory: DiskPath) -> Bool? {
+        (try? fileSystem.isCaseSensitive(directory)) ?? nil
     }
 
-    func entries(_ directory: String) -> [String] {
-        (try? fileSystem.readdir(DiskPath(directory))) ?? []  // path-border
+    func entries(_ directory: DiskPath) -> [String] {
+        (try? fileSystem.readdir(directory)) ?? []
     }
 
-    func lookup(_ path: String) -> CopyPasteNames.Lookup {
+    func lookup(_ path: DiskPath) -> CopyPasteNames.Lookup {
         do {
-            let stats = try fileSystem.lstat(DiskPath(path))  // path-border
+            let stats = try fileSystem.lstat(path)
             return .found(dev: stats.dev.map { UInt64(bitPattern: $0) } ?? .max, ino: stats.ino ?? .max)
         } catch {
             return errorCode(error) == .errno(ENOENT) ? .missing : .failed

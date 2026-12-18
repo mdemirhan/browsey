@@ -64,11 +64,11 @@ private final class CountingFileSystem: Sendable {
         let counts = counts
         fileSystem.lstatImpl = { path in
             counts.withLock { $0.lstat += 1 }
-            return try base.lstat(DiskPath(path))
+            return try base.lstat(path)
         }
         fileSystem.statImpl = { path in
             counts.withLock { $0.stat += 1 }
-            return try base.stat(DiskPath(path))
+            return try base.stat(path)
         }
     }
 
@@ -182,7 +182,7 @@ struct CopyUndoRecordingTests {
                 if call == 2 {
                     throw codedError(.errno(EIO), "EIO: i/o error")
                 }
-                try native.copyFile(DiskPath(from), DiskPath(to), stop: stop, onProgress: progress)
+                try native.copyFile(from, to, stop: stop, onProgress: progress)
             }
 
             let run = try await runPaste(mode: .copy, sources: [src + "/Folder"], into: dst, fileSystem: fileSystem)
@@ -474,11 +474,11 @@ struct MoveUndoRecordingTests {
             try Disk.write(src + "/Folder/a.txt", "a")
             try Disk.makeDirectories(dst + "/Folder")
             let tags = Data([1, 2, 3])
-            try NativeFS.setExtendedAttribute(src + "/Folder", "com.apple.metadata:_kMDItemUserTags", tags)
+            try NativeFS.setExtendedAttribute(DiskPath(src + "/Folder"), "com.apple.metadata:_kMDItemUserTags", tags)
             #expect(chflags(src + "/Folder", UInt32(UF_HIDDEN)) == 0)
             Disk.chmod(src + "/Folder", 0o750)
             try addAccessRule(src + "/Folder", "everyone allow list")
-            let acl = try NativeFS.getAcl(src + "/Folder")
+            let acl = try NativeFS.getAcl(DiskPath(src + "/Folder"))
 
             let run = try await runPaste(mode: .cut, sources: [src + "/Folder"], into: dst)
 
@@ -528,8 +528,8 @@ struct MoveUndoRecordingTests {
             let folderId = idOf(src + "/Folder")
             let fileSystem = TestFileSystem()
             fileSystem.rmdirImpl = { path in
-                if path == src + "/Folder" { unlink(src + "/Folder/a.txt") }
-                try NativeWriteFileSystem().rmdir(DiskPath(path))
+                if path == DiskPath(src + "/Folder") { unlink(src + "/Folder/a.txt") }
+                try NativeWriteFileSystem().rmdir(path)
             }
 
             let run = try await runPaste(mode: .cut, sources: [src + "/Folder"], into: dst, fileSystem: fileSystem)
@@ -681,8 +681,8 @@ struct OtherDiskUndoRecordingTests {
             let native = NativeWriteFileSystem()
             let fileSystem = TestFileSystem(native)
             fileSystem.mkdirImpl = { path in
-                try native.mkdir(DiskPath(path))
-                if path.hasPrefix(dst + "/") {
+                try native.mkdir(path)
+                if path.string.hasPrefix(dst + "/") {
                     signal.stop()
                 }
             }

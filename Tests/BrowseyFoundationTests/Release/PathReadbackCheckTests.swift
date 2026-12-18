@@ -86,7 +86,7 @@ import Testing
                     "// never `folder.path`, nor URL(fileURLWithPath: x).path",
                     "    /// `url.path` gives an accent decomposed", "let name = url.lastPathComponent",
                 ],
-                "BrowseyFoundation/Places.swift": ["let key = ExactKey(folder.path)"],
+                "BrowseyFoundation/Places.swift": ["let key = DiskPath(folder.path)"],
             ], allowed: [])
         #expect(result.passed, "\(result.output)")
         #expect(result.output.isEmpty)

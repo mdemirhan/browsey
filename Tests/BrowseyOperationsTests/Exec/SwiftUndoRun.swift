@@ -20,7 +20,7 @@ final class SwiftUndoRun {
             options: WriteCoordinatorOptions(
                 homePath: DiskPath(NSHomeDirectory()), recordUndo: { history.record($0) },
                 // A disk without a Trash has none for Undo too, nor has any without the scenario's Trash.
-                diskHasTrash: { hasTrash && places.hasTrash($0) }, undoHistory: history))
+                diskHasTrash: { hasTrash && places.hasTrash($0.string) }, undoHistory: history))
     }
 
     nonisolated static func make(

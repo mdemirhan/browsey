@@ -227,7 +227,7 @@ public struct WriteCoordinatorOptions {
     public var recordUndo: ((FinishedWrite) -> Void)?
     /// Whether the disk holding `path` has a Trash. Copies onto one that hasn't can't be undone. Undo also asks it
     /// from its disk thread.
-    public var diskHasTrash: (@Sendable (String) throws -> Bool)?
+    public var diskHasTrash: (@Sendable (DiskPath) throws -> Bool)?
     /// What Undo and Redo work from. Without it there is nothing to undo.
     public var undoHistory: UndoHistory?
     /// How long an Undo's looks at its items may take, in milliseconds (tests use their own).
@@ -251,7 +251,7 @@ public struct WriteCoordinatorOptions {
 
     public init(
         homePath: DiskPath = DiskPath.home, recordUndo: ((FinishedWrite) -> Void)? = nil,
-        diskHasTrash: (@Sendable (String) throws -> Bool)? = nil, undoHistory: UndoHistory? = nil,
+        diskHasTrash: (@Sendable (DiskPath) throws -> Bool)? = nil, undoHistory: UndoHistory? = nil,
         undoCheckWithinMs: Double = WriteCoordinator.undoCheckWithinMs,
         undoBatchRename: @escaping UndoBatchRenamer = UndoBatchRename.runBatchRename,
         writeJournal: (any WriteJournal)? = nil,

@@ -28,11 +28,11 @@ struct XMPFactsSpeedTests {
             zip(pictures, sidecars).map { PreviewFactsCache.Stamp($0, sidecars: $1) }
         }
         for (picture, stamp) in zip(pictures, stamps) {
-            cache.keep(.facts(facts), of: DiskPath(picture.path.string), stamp: stamp)
+            cache.keep(.facts(facts), of: picture.path, stamp: stamp)
         }
         let (found, lookedUp) = CPUTime.measureThread {
             zip(pictures, stamps).reduce(0) { count, pair in
-                count + ((cache.facts(of: DiskPath(pair.0.path.string), pair.1) ?? nil)?.rating == .stars(3) ? 1 : 0)
+                count + ((cache.facts(of: pair.0.path, pair.1) ?? nil)?.rating == .stars(3) ? 1 : 0)
             }
         }
         #expect(found == 5000)
@@ -66,12 +66,12 @@ struct XMPFactsSpeedTests {
         let raw = root.appending("IMG_0001.ARW")
         try Data(count: 64).write(to: raw)
         let turns = SidecarTurns()
-        turns.set(6, forPath: raw.path)
-        let first = try #require(PreviewThumbnails.previewVersion(ofPath: raw.path, turns: turns))
+        turns.set(6, forPath: DiskPath(raw.path))
+        let first = try #require(PreviewThumbnails.previewVersion(ofPath: DiskPath(raw.path), turns: turns))
         // The facts read again after the sidecar changed, with the same turn: nothing changes.
-        #expect(!turns.set(6, forPath: raw.path))
-        #expect(PreviewThumbnails.previewVersion(ofPath: raw.path, turns: turns) == first)
-        #expect(turns.set(3, forPath: raw.path))
-        #expect(PreviewThumbnails.previewVersion(ofPath: raw.path, turns: turns) != first)
+        #expect(!turns.set(6, forPath: DiskPath(raw.path)))
+        #expect(PreviewThumbnails.previewVersion(ofPath: DiskPath(raw.path), turns: turns) == first)
+        #expect(turns.set(3, forPath: DiskPath(raw.path)))
+        #expect(PreviewThumbnails.previewVersion(ofPath: DiskPath(raw.path), turns: turns) != first)
     }
 }

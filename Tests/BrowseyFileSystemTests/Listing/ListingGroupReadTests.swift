@@ -143,7 +143,7 @@ struct ListingKindAndCategoryTests {
 
     @Test func groupsByKindHaveEachItemsKind() async throws {
         let labels: KindLabeler.Describer = { path in
-            switch (path as NSString).pathExtension {
+            switch (path.string as NSString).pathExtension {
             case "swift": "Swift Source"
             case "png": "PNG image"
             default: nil
@@ -165,7 +165,7 @@ struct ListingKindAndCategoryTests {
     @Test func anOrderByCategoryIsToldFromTheNames() async throws {
         let asked = AskedKinds()
         let snapshot = try await service(workspace()) {
-            asked.add($0)
+            asked.add($0.string)
             return nil
         }
         .snapshot(path: "/workspace", sortBy: .category, foldersFirst: false)

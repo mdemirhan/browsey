@@ -131,17 +131,19 @@ final class PreviewFactsCache {
 final class PreviewFactsReading {
     struct Wanted: Sendable {
         var key: DiskPath
-        var path: String
+        var path: DiskPath
         var stamp: PreviewFactsCache.Stamp
         /// Its sidecars' paths, read with it for its rating and turn.
-        var sidecars: [String] = []
+        var sidecars: [DiskPath] = []
         /// A link, or a picture with a sidecar that is one, read through to the file it leads to: its facts aren't
         /// kept on disk nor looked up there, as that file may be on an encrypted disk other than the one the link is
         /// on, which the folder's look at its own disk wouldn't see.
         var isLink = false
 
-        init(key: DiskPath, path: String, stamp: PreviewFactsCache.Stamp, sidecars: [String] = [], isLink: Bool = false)
-        {
+        init(
+            key: DiskPath, path: DiskPath, stamp: PreviewFactsCache.Stamp, sidecars: [DiskPath] = [],
+            isLink: Bool = false
+        ) {
             self.key = key
             self.path = path
             self.stamp = stamp
@@ -152,10 +154,8 @@ final class PreviewFactsReading {
         /// The file `entry` of a folder's listing, with its sidecars, as every view asks for it.
         init(_ entry: DirectoryEntry, key: DiskPath, sidecars: [DirectoryEntry]) {
             self.init(
-                // path-border
-                key: key, path: entry.path.string, stamp: PreviewFactsCache.Stamp(entry, sidecars: sidecars),
-                // path-border
-                sidecars: sidecars.map(\.path.string), isLink: entry.isSymlink || sidecars.contains(where: \.isSymlink))
+                key: key, path: entry.path, stamp: PreviewFactsCache.Stamp(entry, sidecars: sidecars),
+                sidecars: sidecars.map(\.path), isLink: entry.isSymlink || sidecars.contains(where: \.isSymlink))
         }
 
         /// The file as the folder read gave it: one asked for again with another stamp (changed in place, or still
@@ -373,7 +373,7 @@ final class PreviewFactsReading {
     private let cache: PreviewFactsCache
     /// Reads a file's facts, given its sidecars and whether its read is still wanted (a movie's waits on AVFoundation,
     /// and lets go once the list is replaced or stopped).
-    typealias ReadFacts = @Sendable (String, [String], @escaping @Sendable () -> Bool) -> PreviewFacts.Found
+    typealias ReadFacts = @Sendable (DiskPath, [DiskPath], @escaping @Sendable () -> Bool) -> PreviewFacts.Found
     private let read: ReadFacts
     /// Where the facts read are kept between launches, looked up before any file is read; nil keeps none.
     private let disk: PreviewFactsDiskStore?
@@ -605,15 +605,15 @@ final class PreviewFactsReading {
         var byFolder: [DiskPath: [Wanted]] = [:]
         // A link's facts aren't looked up: kept by an earlier version, they may be of a file on an encrypted disk.
         for wanted in list where !wanted.isLink {
-            byFolder[DiskPath(NodePath.dirname(wanted.path)), default: []].append(wanted)
+            byFolder[wanted.path.parent, default: []].append(wanted)
         }
         var found: [(Wanted, PreviewFacts.Found)] = []
         for (folder, files) in byFolder {
             guard queue.generation == generation else { return [] }
-            let kept = disk.load(folder: folder.string)
+            let kept = disk.load(folder: folder)
             guard !kept.isEmpty else { continue }
             for wanted in files {
-                guard let entry = kept[DiskPath(NodePath.basename(wanted.path))],
+                guard let entry = kept[DiskPath(wanted.path.name)],
                     entry.stamp == PreviewFactsDiskStore.Stamp(wanted.stamp)
                 else { continue }
                 found.append((wanted, entry.found))
@@ -653,9 +653,9 @@ final class PreviewFactsReading {
     }
 
     /// Whether the item at `path` itself is a link.
-    private nonisolated static func isLink(_ path: String) -> Bool {
+    private nonisolated static func isLink(_ path: DiskPath) -> Bool {
         var info = stat()
-        return lstat(path, &info) == 0 && info.st_mode & S_IFMT == S_IFLNK
+        return lstat(path.string, &info) == 0 && info.st_mode & S_IFMT == S_IFLNK
     }
 
     /// Keeps what was found, in memory and, read from the files (`record`), on disk too, and tells the pane.
@@ -668,7 +668,7 @@ final class PreviewFactsReading {
             // Nor a link's: what it leads to may be on an encrypted disk (`Wanted.isLink`).
             if record, let disk, !item.isLink, item.stamp.modifiedMs != nil || item.stamp.sizeBytes != nil {
                 disk.record(
-                    folder: NodePath.dirname(item.path), name: NodePath.basename(item.path),
+                    folder: item.path.parent, name: item.path.name,
                     .init(stamp: PreviewFactsDiskStore.Stamp(item.stamp), found: found))
             }
         }

@@ -139,6 +139,19 @@ struct WriteEffectsTests {
         }
     }
 
+    // A change written with a "/" at its end holds what is in it, "/a//b" is inside "/a", a name that starts with a
+    // combining mark is a name of its own, and "" holds every path from the top.
+    @Test func aChangeHoldsWhatIsInsideItByItsBytes() {
+        #expect(WriteEffects.isAffectedByChange("/a/b", changedPaths: ["/a/"]))
+        #expect(WriteEffects.isAffectedByChange("/a//b", changedPaths: ["/a"]))
+        #expect(!WriteEffects.isAffectedByChange("/ab", changedPaths: ["/a"]))
+        #expect(WriteEffects.isAffectedByChange("/a/\u{301}b", changedPaths: ["/a"]))
+        #expect(!WriteEffects.isAffectedByChange("/a\u{301}/b", changedPaths: ["/a"]))
+        #expect(WriteEffects.isAffectedByChange("/a", changedPaths: [""]))
+        #expect(WriteEffects.isAffectedByChange("/", changedPaths: ["/a"]))
+        #expect(!WriteEffects.isAffectedByChange("/b", changedPaths: ["/a"]))
+    }
+
     @Test func coversTheChangeWhatHoldsItAndWhatIsInsideItAndNothingBesideIt() {
         let matcher = ChangeMatcher(changedPaths: ["/Users/demo/Projects/app"])
         #expect(matcher.holdsChange("/Users/demo/Projects"))
@@ -191,6 +204,35 @@ struct WriteEffectsTests {
         #expect(WriteEffects.itemsForOtherWindows(action: .moveTo, items: items) == items)
         #expect(WriteEffects.isFollowedMove(items[0], action: .batchRename))
         #expect(!WriteEffects.isFollowedMove(Self.item("/a", "/a"), action: .rename))
+    }
+
+    // A write of 100,000 items in one folder hands the other windows one of them, in time for the number of items:
+    // each item's folder is told from the one before it by its bytes, with nothing made for it.
+    @Test func leavesOutTheItemsOfALargeWriteQuickly() {
+        let items = (0..<100_000).map { Self.item("/Users/demo/Big/file-\($0)", nil) }
+        // CPU time of this thread, not wall time, so a busy machine does not fail it.
+        let (kept, seconds) = CPUTime.measureThread {
+            WriteEffects.itemsForOtherWindows(action: .trash, targetPath: "/Users/demo/Big", items: items)
+        }
+        #expect(kept.count == 1, "\(kept.count)")
+        // About 0.07 s of an unoptimized build (0.2 s when each folder was an array of bytes of its own).
+        #expect(seconds < 0.4, "\(seconds)")
+    }
+
+    // A move of 100,000 items from one folder into another changed 200,000 paths, none inside another: each folder
+    // above them is looked at once, in time for the number of paths.
+    @Test func findsWhatAWriteOfManyItemsChangedQuickly() {
+        let items = (0..<100_000).map {
+            (
+                sourcePath: DiskPath?("/Users/demo/Big/file-\($0)"),
+                destinationPath: DiskPath?("/Users/demo/Other/file-\($0)")
+            )
+        }
+        // CPU time of this thread, not wall time, so a busy machine does not fail it.
+        let (changed, seconds) = CPUTime.measureThread { WriteEffects.pathsChangedByWrite(items: items) }
+        #expect(changed.count == 200_000)
+        // About 0.33 s of an unoptimized build (0.5 s when each folder was an array of bytes of its own).
+        #expect(seconds < 1, "\(seconds)")
     }
 
     @Test func goesByTheNamesAloneForPathsThatArentAbsolute() {

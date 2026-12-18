@@ -83,7 +83,7 @@ final class ContentSearchContext {
     func folderLabel(_ path: DiskPath) -> String {
         if let known = folderLabels[path] { return known }
         let made = SearchResults.folderText(
-            path: path.string, rootPath: rootPath?.string ?? "", startupDiskName: startupDiskName)  // path-border
+            path: path, rootPath: rootPath, startupDiskName: startupDiskName)
         folderLabels[path] = made
         return made
     }

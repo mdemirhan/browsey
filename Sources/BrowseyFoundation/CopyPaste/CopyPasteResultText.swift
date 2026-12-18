@@ -97,7 +97,7 @@ public struct CopyPasteResultText: Equatable, Sendable {
         let linking = action == .makeAlias || action == .makeSymbolicLink
         // An Undo's items are each on their own, each with what was found about it.
         let undoing = action == .undo || action == .redo
-        let destinationName = CopyPasteReview.leafName(targetPath?.string ?? "")
+        let destinationName = targetPath.map { CopyPasteReview.leafName($0) } ?? ""
         let pastTense = Self.pastTense(action)
         let pasteMoves = action == .paste && moves
         let presentVerb =
@@ -313,7 +313,7 @@ public struct CopyPasteResultText: Equatable, Sendable {
     public static func retrySourcePaths(_ items: [ResultItem]) -> [DiskPath] {
         var seen = Set<DiskPath>()
         var paths: [DiskPath] = []
-        for item in PasteDestination.topLevelItems(items, path: \.sourceText) {
+        for item in PasteDestination.topLevelItems(items, path: \.sourcePath) {
             guard let path = item.sourcePath, item.status == .failed || item.status == .cancelled else { continue }
             if seen.insert(path).inserted { paths.append(path) }
         }
@@ -341,23 +341,23 @@ private struct Outcome {
     /// Items done, with something to know about them.
     var notes: [Int] = []
     var retryCount = 0
-    private var paths: [String] = []
+    /// Each item's row text: its name, or its path below the folder the operation started from.
+    private var rowTexts: [String] = []
 
     init(_ items: [ResultItem], eachOnItsOwn: Bool, namedByDestination: Bool) {
         self.items = items
         let indexed = items.enumerated().map { (index: $0.offset, item: $0.element) }
-        let topLevel = eachOnItsOwn ? indexed : PasteDestination.topLevelItems(indexed, path: \.item.sourceText)
+        let topLevel = eachOnItsOwn ? indexed : PasteDestination.topLevelItems(indexed, path: \.item.sourcePath)
         let topLevelIndexes = Set(topLevel.map(\.index))
-        let topLevelPaths = Set(topLevel.compactMap { $0.item.sourceText.map { Array($0.utf16) } })
-        let partialPaths = Set(
-            items.filter(\.isFolderWithFailuresInside).compactMap { $0.sourceText.map { Array($0.utf16) } })
+        let topLevelPaths = Set(topLevel.compactMap(\.item.sourcePath))
+        let partialPaths = Set(items.filter(\.isFolderWithFailuresInside).compactMap(\.sourcePath))
         topLevelCount = topLevel.count
         retryCount = CopyPasteResultText.retrySourcePaths(items).count
         // Top-level folders with something done inside them (by the items listed from inside).
-        var startedFolders = Set<[UInt16]>()
+        var startedFolders = Set<DiskPath>()
         if !eachOnItsOwn {
             for item in items where item.status == .completed {
-                if let path = item.sourceText, let folder = Self.ancestor(of: path, in: topLevelPaths) {
+                if let path = item.sourcePath, let folder = Self.ancestor(of: path, in: topLevelPaths) {
                     startedFolders.insert(folder)
                 }
             }
@@ -368,20 +368,19 @@ private struct Outcome {
                 completedTopLevel += 1
             } else if item.isFolderWithFailuresInside {
                 partialTopLevel.append(item)
-            } else if item.status == .cancelled, let path = item.sourceText,
-                startedFolders.contains(Array(path.utf16))
-            {
+            } else if item.status == .cancelled, let path = item.sourcePath, startedFolders.contains(path) {
                 stopped.insert(index)
                 stoppedPartWay.append(index)
             }
         }
         for (index, item) in indexed {
-            let path = item.sourceText
+            let path = item.sourcePath
             if eachOnItsOwn {
-                let named = (namedByDestination ? item.destinationText : nil) ?? path ?? item.destinationText ?? ""
-                paths.append(CopyPasteReview.leafName(named))
+                let named =
+                    (namedByDestination ? item.destinationText : nil) ?? item.sourceText ?? item.destinationText ?? ""
+                rowTexts.append(CopyPasteReview.leafName(named))
             } else {
-                paths.append(Self.displayPath(item, isTopLevel: topLevelIndexes.contains(index), topLevelPaths))
+                rowTexts.append(Self.displayPath(item, isTopLevel: topLevelIndexes.contains(index), topLevelPaths))
             }
             if item.status == .completed && item.note {
                 notes.append(index)
@@ -406,27 +405,28 @@ private struct Outcome {
         }
     }
 
-    func displayPath(_ index: Int) -> String { paths[index] }
+    func displayPath(_ index: Int) -> String { rowTexts[index] }
 
     /// `displayPath`: "photos/raw/IMG_2041.dng", the path below the folder the operation started from.
-    private static func displayPath(_ item: ResultItem, isTopLevel: Bool, _ topLevelPaths: Set<[UInt16]>) -> String {
-        guard let path = item.sourceText else { return CopyPasteReview.leafName(item.destinationText ?? "") }
+    private static func displayPath(_ item: ResultItem, isTopLevel: Bool, _ topLevelPaths: Set<DiskPath>) -> String {
+        guard let path = item.sourcePath else { return CopyPasteReview.leafName(item.destinationText ?? "") }
         guard !isTopLevel, let ancestor = ancestor(of: path, in: topLevelPaths) else {
             return CopyPasteReview.leafName(path)
         }
-        var base = Array(CopyPasteReview.dirname(JSString.string(ancestor)).utf16)
-        if base.last == 0x2F { base.removeLast() }
-        return JSString.string(Array(path.utf16).dropFirst(base.count + 1))
+        // The path below the folder the top-level item is in: cut after a slash, so at a whole character.
+        let parent = ancestor.parent
+        let base = parent.isRoot ? 0 : parent.string.utf8.count
+        return String(decoding: path.string.utf8.dropFirst(base + 1), as: UTF8.self)
     }
 
-    private static func ancestor(of path: String, in candidates: Set<[UInt16]>) -> [UInt16]? {
+    /// The nearest folder above `path` among `candidates`, by bytes.
+    private static func ancestor(of path: DiskPath, in candidates: Set<DiskPath>) -> DiskPath? {
         var current = path
-        var parent = CopyPasteReview.dirname(current)
-        while !JSString.equals(parent, current) {
-            let units = Array(parent.utf16)
-            if candidates.contains(units) { return units }
+        var parent = current.parent
+        while parent != current {
+            if candidates.contains(parent) { return parent }
             current = parent
-            parent = CopyPasteReview.dirname(current)
+            parent = current.parent
         }
         return nil
     }

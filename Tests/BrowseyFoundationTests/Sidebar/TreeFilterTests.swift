@@ -38,10 +38,10 @@ struct TreeFilterTests {
             let documents = path("Documents")
             let src = path("src")
             input.shape = TreeShape(
-                isFolded: { folded && TreePaths.same($0, documents) },
-                trail: { TreePaths.same($0, documents) ? ["Taxes", "2025"] : nil },
+                isFolded: { folded && $0 == documents },
+                trail: { $0 == documents ? ["Taxes", "2025"] : nil },
                 rows: { parent, children in
-                    guard more, TreePaths.same(parent, src) else { return children.map { .folder($0) } }
+                    guard more, parent == src else { return children.map { .folder($0) } }
                     return [.folder(children[0]), .more(count: 2, first: 1)]
                 })
         }
@@ -57,7 +57,7 @@ struct TreeFilterTests {
     // MARK: What is kept
 
     @Test func fuzzyKeepsTheNamesWithTheLettersInOrderAndTheRowsAboveThem() {
-        let shown = TreeFilter.presentation(Self.tree(), query: "tx", mode: .fuzzy, onScreen: "")
+        let shown = TreeFilter.presentation(Self.tree(), query: "tx", mode: .fuzzy, onScreen: nil)
         #expect(Self.labels(shown) == ["·demo", " ·Documents", "  Taxes"])
         // The rows above a match are drawn open; the match, with nothing kept under it, closed.
         #expect(shown.items[Self.id("Documents")]?.expanded == true)
@@ -66,14 +66,14 @@ struct TreeFilterTests {
     }
 
     @Test func containsKeepsTheLettersSideBySideOnly() {
-        #expect(Self.labels(TreeFilter.presentation(Self.tree(), query: "tx", mode: .contains, onScreen: "")).isEmpty)
-        let shown = TreeFilter.presentation(Self.tree(), query: "ax", mode: .contains, onScreen: "")
+        #expect(Self.labels(TreeFilter.presentation(Self.tree(), query: "tx", mode: .contains, onScreen: nil)).isEmpty)
+        let shown = TreeFilter.presentation(Self.tree(), query: "ax", mode: .contains, onScreen: nil)
         #expect(Self.labels(shown) == ["·demo", " ·Documents", "  Taxes"])
         #expect(shown.items[Self.id("Documents/Taxes")]?.marks == [.init(start: 1, end: 3)])
     }
 
     @Test func aRowThatMatchesIsNotDimmedThoughRowsUnderItMatchToo() {
-        let shown = TreeFilter.presentation(Self.tree(), query: "doc", mode: .contains, onScreen: "")
+        let shown = TreeFilter.presentation(Self.tree(), query: "doc", mode: .contains, onScreen: nil)
         #expect(Self.labels(shown) == ["·demo", " Documents", " docs"])
         #expect(shown.items[Self.id("Documents")]?.isFilterContext == false)
     }
@@ -88,14 +88,14 @@ struct TreeFilterTests {
         #expect(
             TreeFilter.presentation(Self.tree(), query: "zzz", mode: .fuzzy, onScreen: Self.path("src/lib"))
                 .visibleItemIDs.isEmpty)
-        #expect(TreeFilter.presentation(Self.tree(), query: "", mode: .fuzzy, onScreen: "").visibleItemIDs.isEmpty)
+        #expect(TreeFilter.presentation(Self.tree(), query: "", mode: .fuzzy, onScreen: nil).visibleItemIDs.isEmpty)
     }
 
     @Test func aFoldedRowMatchesByItsNameAloneAndNothingInItIsLookedIn() {
         let folded = Self.tree(folded: true)
-        #expect(TreeFilter.presentation(folded, query: "2025", mode: .contains, onScreen: "").visibleItemIDs.isEmpty)
-        #expect(TreeFilter.presentation(folded, query: "taxes", mode: .contains, onScreen: "").visibleItemIDs.isEmpty)
-        let shown = TreeFilter.presentation(folded, query: "docu", mode: .contains, onScreen: "")
+        #expect(TreeFilter.presentation(folded, query: "2025", mode: .contains, onScreen: nil).visibleItemIDs.isEmpty)
+        #expect(TreeFilter.presentation(folded, query: "taxes", mode: .contains, onScreen: nil).visibleItemIDs.isEmpty)
+        let shown = TreeFilter.presentation(folded, query: "docu", mode: .contains, onScreen: nil)
         #expect(Self.labels(shown) == ["·demo", " Documents"])
         // Still folded, drawn closed, and without its trail: the filter opens nothing a trail would go to.
         let item = shown.items[Self.id("Documents")]
@@ -106,31 +106,31 @@ struct TreeFilterTests {
 
     @Test func aMoreRowIsNeverKeptAndWhatItStandsForIsLookedInOnlyWhenListed() {
         // The model lists long folders whole while filtering; a "N more" left in the rows is passed by.
-        let short = TreeFilter.presentation(Self.tree(more: true), query: "lib", mode: .contains, onScreen: "")
+        let short = TreeFilter.presentation(Self.tree(more: true), query: "lib", mode: .contains, onScreen: nil)
         #expect(short.visibleItemIDs.isEmpty)
-        let more = TreeFilter.presentation(Self.tree(more: true), query: "a", mode: .contains, onScreen: "")
+        let more = TreeFilter.presentation(Self.tree(more: true), query: "a", mode: .contains, onScreen: nil)
         #expect(!more.visibleItemIDs.contains { $0.isMore })
-        let whole = TreeFilter.presentation(Self.tree(), query: "lib", mode: .contains, onScreen: "")
+        let whole = TreeFilter.presentation(Self.tree(), query: "lib", mode: .contains, onScreen: nil)
         #expect(Self.labels(whole) == ["·demo", " ·src", "  lib"])
     }
 
     @Test func favoritesAndPlacesMatchByTheirLabelsUnderTheirHeadings() {
         let tree = Self.tree(favorites: [Self.path("Desktop"), Self.path("src")], integrated: true)
-        let shown = TreeFilter.presentation(tree, query: "desk", mode: .contains, onScreen: "")
+        let shown = TreeFilter.presentation(tree, query: "desk", mode: .contains, onScreen: nil)
         #expect(Self.labels(shown) == ["Favorites", " Desktop", "·demo", " Desktop"])
         // A heading is no match, and is not dimmed: it only stands over its rows.
         #expect(shown.items[.favoritesRoot]?.isFilterContext == false)
-        #expect(TreeFilter.presentation(tree, query: "favor", mode: .contains, onScreen: "").visibleItemIDs.isEmpty)
-        #expect(TreeFilter.presentation(tree, query: "locat", mode: .contains, onScreen: "").visibleItemIDs.isEmpty)
-        let place = TreeFilter.presentation(tree, query: "dem", mode: .contains, onScreen: "")
+        #expect(TreeFilter.presentation(tree, query: "favor", mode: .contains, onScreen: nil).visibleItemIDs.isEmpty)
+        #expect(TreeFilter.presentation(tree, query: "locat", mode: .contains, onScreen: nil).visibleItemIDs.isEmpty)
+        let place = TreeFilter.presentation(tree, query: "dem", mode: .contains, onScreen: nil)
         #expect(place.visibleItemIDs.contains(.location(Self.home)))
         #expect(TreeFilter.steps(in: place).allSatisfy { !$0.isHeading })
     }
 
     @Test func aPlainLetterFindsItsAccentedFormsHoweverTheNameStoresThem() {
-        let shown = TreeFilter.presentation(Self.tree(), query: "cafe", mode: .contains, onScreen: "")
+        let shown = TreeFilter.presentation(Self.tree(), query: "cafe", mode: .contains, onScreen: nil)
         #expect(shown.visibleItemIDs.contains(Self.id("Cafe\u{301}")))
-        let accented = TreeFilter.presentation(Self.tree(), query: "caf\u{E9}", mode: .contains, onScreen: "")
+        let accented = TreeFilter.presentation(Self.tree(), query: "caf\u{E9}", mode: .contains, onScreen: nil)
         #expect(accented.visibleItemIDs.contains(Self.id("Cafe\u{301}")))
     }
 
@@ -145,7 +145,7 @@ struct TreeFilterTests {
     private static func select(
         _ query: String, _ mode: NameMatchMode = .fuzzy, from: String?, in tree: TreePresentation = tree()
     ) -> TreeItemID? {
-        let shown = TreeFilter.presentation(tree, query: query, mode: mode, onScreen: "")
+        let shown = TreeFilter.presentation(tree, query: query, mode: mode, onScreen: nil)
         return TreeFilter.selection(
             in: shown, query: query, mode: mode, from: from.map(id), order: tree.visibleItemIDs)
     }

@@ -110,8 +110,7 @@ extension MainWindowController {
         let pane = BrowserPane(tab: start, history: history, folderSizes: folderSizes, startsTheWindow: false)
         pane.tab = self
         // A pane starts with the tree where the tab has it, until it is active and moves it.
-        let root = treeRootPath
-        pane.treeRootPath = root.string.isEmpty ? nil : root
+        pane.treeRootPath = treeRootPath
         pane.watchID = Self.makeWatchID()
         panes.append(pane)
         install(pane)
@@ -362,7 +361,7 @@ extension MainWindowController {
         for pane in panes where isGone(pane.shownFolderPath) { pane.go(to: homePath, cause: .followingDisk) }
         if !activeLeaves, isGone(treeRootPath) {
             sidebarController.model.initializeTree(homePath)
-            sidebarController.activePaneChanged(to: active.shownFolderPath ?? "")
+            sidebarController.activePaneChanged(to: active.shownFolderPath)
         }
     }
 
@@ -404,7 +403,7 @@ extension MainWindowController {
         // The pane left keeps where the tree started for it; the pane now active gets back where it had it.
         let root = sidebarController.treeRootPath
         for other in panes where other !== pane { other.treeRootPath = root }
-        sidebarController.activePaneChanged(to: pane.shownFolderPath ?? "", root: pane.treeRootPath)
+        sidebarController.activePaneChanged(to: pane.shownFolderPath, root: pane.treeRootPath)
         updateTitle()
         notify([.folder, .history, .view, .search, .selection, .focusedPane])
         if saving { group?.tabChanged(self) }

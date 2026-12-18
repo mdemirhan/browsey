@@ -49,7 +49,7 @@ struct CopyPasteReviewEdgesTests {
         let noIds = withoutNativeAnswer(MockAnalysisFileSystem([("/target/Readme", .file())]))
         let noIdsBase = noIds.base
         noIds.lstatImpl = { path in
-            var stats = try noIdsBase.lstat(DiskPath(path))
+            var stats = try noIdsBase.lstat(path)
             stats.ino = nil
             return stats
         }
@@ -58,10 +58,10 @@ struct CopyPasteReviewEdgesTests {
         let failing = withoutNativeAnswer(MockAnalysisFileSystem([("/target/Readme", .file())]))
         let failingBase = failing.base
         failing.lstatImpl = { path in
-            if path.hasSuffix("rEADME") {
+            if path.string.hasSuffix("rEADME") {
                 throw codedError(.errno(EIO))
             }
-            return try failingBase.lstat(DiskPath(path))
+            return try failingBase.lstat(path)
         }
         #expect(detectCaseSensitivity(failing, in: "/target") == false)
     }
@@ -78,7 +78,7 @@ struct CopyPasteReviewEdgesTests {
             if path == "/target/Docs/Private" {
                 throw codedError(.errno(EACCES))
             }
-            return try base.readdir(DiskPath(path))
+            return try base.readdir(path)
         }
 
         let report = try analyze(fileSystem, ["/source/Docs"])

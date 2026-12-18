@@ -1,3 +1,4 @@
+import BrowseyFoundation
 import Dispatch
 import Foundation
 import os
@@ -51,7 +52,7 @@ public struct DispatchProgressTicker: ProgressTicker {
 public struct StoppableCopy: Sendable {
     /// The native copy: `NativeFS.copyFile`, given a control when the copy can be stopped or reports progress.
     public typealias NativeCopy =
-        @Sendable (_ source: String, _ destination: String, _ control: CopyControl?) throws
+        @Sendable (_ source: DiskPath, _ destination: DiskPath, _ control: CopyControl?) throws
         -> Void
 
     /// How often the bytes copied so far are read while a file is being copied.
@@ -72,7 +73,7 @@ public struct StoppableCopy: Sendable {
     /// A stopped copy throws `StopError` and leaves no partial file. `onProgress` is told the bytes of the file
     /// copied so far, at most every `progressInterval` and only when it grew, and never after this returns.
     public func copyFile(
-        _ source: String, to destination: String, stop: StopSignal? = nil,
+        _ source: DiskPath, to destination: DiskPath, stop: StopSignal? = nil,
         onProgress: (@Sendable (Int64) -> Void)? = nil
     ) throws {
         if stop == nil && onProgress == nil {

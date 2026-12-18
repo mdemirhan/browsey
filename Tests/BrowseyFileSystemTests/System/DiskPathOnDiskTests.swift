@@ -36,7 +36,7 @@ struct DiskPathOnDiskTests {
     /// A fresh folder by its real path, which is what every answer starts with: the system spells its temporary
     /// folder through a link (/var for /private/var).
     private func withRealFolder(_ body: (String) throws -> Void) throws {
-        try withTemporaryDirectory(prefix: "disk-path") { try body(FolderIdentity.realPath($0.path)) }
+        try withTemporaryDirectory(prefix: "disk-path") { try body(FolderIdentity.realPath(DiskPath($0.path)).string) }
     }
 
     // An item, as against a place to go to: its own name as the folder holds it, and a link stays the link.
@@ -157,6 +157,6 @@ struct DiskPathOnDiskTests {
         #expect(home.string.hasPrefix("/"))
         #expect(home == DiskPath(NSHomeDirectory()).asOnDisk())
         #expect(home.asOnDisk() == home)
-        #expect(home == DiskPath(FolderIdentity.realPath(NSHomeDirectory())))
+        #expect(home == FolderIdentity.realPath(DiskPath(NSHomeDirectory())))
     }
 }

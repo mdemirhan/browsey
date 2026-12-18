@@ -110,7 +110,7 @@ extension MainWindowController {
         }
         sheet.chooseFolder = { [weak self, weak window] done in
             let start = self?.shownFolderPath
-            Task { @MainActor in done(await Self.pickDirectory(start?.string, window)) }  // path-border
+            Task { @MainActor in done(await Self.pickDirectory(start, window)) }
         }
         sheet.onSave = { [weak self, weak scrim] draft in
             guard let self else { return }
@@ -207,7 +207,7 @@ extension MainWindowController {
         sheet.onCancel = { [weak scrim] in scrim?.dismiss() }
         sheet.chooseFolder = { [weak tab, weak window] choose in
             let start = tab?.shownFolderPath
-            Task { @MainActor in choose(await Self.pickDirectory(start?.string, window)) }  // path-border
+            Task { @MainActor in choose(await Self.pickDirectory(start, window)) }
         }
         sheet.onSave = { [weak scrim] draft in
             scrim?.dismiss()

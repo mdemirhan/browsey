@@ -38,8 +38,7 @@ struct ContentLoaders {
     /// Items' Finder tags, names and colors.
     var tags: @MainActor (_ paths: [DiskPath]) async -> [DiskPath: [FinderTag]] = { paths in
         await BlockingWork.runUnlessCancelled(qos: .utility) {
-            // path-border
-            Dictionary(paths.map { ($0, FinderTags.shown($0.string)) }, uniquingKeysWith: { first, _ in first })
+            Dictionary(paths.map { ($0, FinderTags.shown($0)) }, uniquingKeysWith: { first, _ in first })
         } ?? [:]
     }
 }

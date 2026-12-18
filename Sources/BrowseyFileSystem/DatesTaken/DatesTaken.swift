@@ -11,7 +11,7 @@ public enum DatesTaken {
     /// such date (it isn't a picture or a movie, has no metadata, or can't be read). Reading many files takes a while,
     /// and a disk may stop answering, so it runs as `BlockingWork`. The files are read a few at a time, and a date read
     /// before for the same version of a file (a folder sorted by Date Taken) is not read again.
-    public static func read(_ paths: [String]) async -> [String?] {
+    public static func read(_ paths: [DiskPath]) async -> [String?] {
         await BlockingWork.run { readLocals(paths) }
     }
 
@@ -24,13 +24,13 @@ public enum DatesTaken {
     /// When the picture or movie at `path` was taken, in milliseconds since 1970; nil for anything else. A file's
     /// header is read once for each version of it (`Version`): a folder sorted or grouped by Date Taken is listed again
     /// at every change in it, as each tag a cull puts on, and its dates are then known without opening the files again.
-    public static func takenMilliseconds(_ path: String) -> Int64? {
+    public static func takenMilliseconds(_ path: DiskPath) -> Int64? {
         var calendar: Calendar?
         return takenMilliseconds(path, timeZone: .current, calendar: &calendar, cancel: nil) ?? nil
     }
 
     /// `takenMilliseconds` interpreted in `timeZone`, reusing `calendar` across a batch when a conversion is needed.
-    static func takenMilliseconds(_ path: String, timeZone: TimeZone) -> Int64? {
+    static func takenMilliseconds(_ path: DiskPath, timeZone: TimeZone) -> Int64? {
         var calendar: Calendar?
         return takenMilliseconds(path, timeZone: timeZone, calendar: &calendar, cancel: nil) ?? nil
     }
@@ -52,11 +52,11 @@ public enum DatesTaken {
         }
     }
 
-    private static func readKind(ofPath path: String) -> ReadKind? {
-        readKind(fileExtension: String(NodePath.extname(path).dropFirst()))
+    private static func readKind(ofPath path: DiskPath) -> ReadKind? {
+        readKind(fileExtension: String(path.ext.dropFirst()))
     }
 
-    private static func mayHaveDateTaken(_ path: String) -> Bool { readKind(ofPath: path) != nil }
+    private static func mayHaveDateTaken(_ path: DiskPath) -> Bool { readKind(ofPath: path) != nil }
 
     private static func calendar(for timeZone: TimeZone, cached: inout Calendar?) -> Calendar {
         if let cached { return cached }
@@ -105,8 +105,8 @@ public enum DatesTaken {
     /// The date taken of the file at `path`, read from it; `.some(nil)` when it has none, nil when the read was stopped
     /// by `cancel` (a movie's, which AVFoundation answers in its own time) and nothing is known. A file whose data is in
     /// iCloud only is never handed here.
-    private static func readTaken(_ path: String, _ kind: ReadKind, cancel: ReadCancel?) -> Taken?? {
-        let url = DiskPath(path).url(isDirectory: false)
+    private static func readTaken(_ path: DiskPath, _ kind: ReadKind, cancel: ReadCancel?) -> Taken?? {
+        let url = path.url(isDirectory: false)
         switch kind {
         case .picture:
             return .some(taken(fromExif: exif(url)).map { .clock($0.local) })
@@ -120,15 +120,15 @@ public enum DatesTaken {
     /// the kept date outside the lock and updates the entry only if the same file version is still kept. A file whose
     /// data is in iCloud only is not read: reading its header would download it.
     private static func takenMilliseconds(
-        _ path: String, timeZone: TimeZone, calendar cached: inout Calendar?, cancel: ReadCancel?
+        _ path: DiskPath, timeZone: TimeZone, calendar cached: inout Calendar?, cancel: ReadCancel?
     ) -> Int64?? {
         guard let kind = readKind(ofPath: path) else { return .some(nil) }
         var info = stat()
         // A folder or a link to one named like a picture has none, and isn't handed to ImageIO or AVFoundation.
-        guard stat(path, &info) == 0, info.st_mode & S_IFMT == S_IFREG, info.st_flags & UInt32(SF_DATALESS) == 0
+        guard stat(path.string, &info) == 0, info.st_mode & S_IFMT == S_IFREG, info.st_flags & UInt32(SF_DATALESS) == 0
         else { return .some(nil) }
         let version = Version(info)
-        let key = DiskPath(path)
+        let key = path
         if let known = knownDates.withLock({ $0.read(key) }), known.version == version {
             guard let taken = known.taken else { return .some(nil) }
             if known.timeZone == timeZone { return .some(known.milliseconds) }
@@ -153,13 +153,13 @@ public enum DatesTaken {
     /// The date the file at `path` was taken on this Mac's clock (`Taken.local`), read once for each version of the
     /// file; nil when it can't have one or can't be looked at, and nil inside when it has none. A file whose data is in
     /// iCloud only is not read: reading its header would download it.
-    private static func knownLocal(_ path: String, calendar cached: inout Calendar?) -> String?? {
+    private static func knownLocal(_ path: DiskPath, calendar cached: inout Calendar?) -> String?? {
         guard let kind = readKind(ofPath: path) else { return nil }
         var info = stat()
-        guard stat(path, &info) == 0, info.st_mode & S_IFMT == S_IFREG, info.st_flags & UInt32(SF_DATALESS) == 0
+        guard stat(path.string, &info) == 0, info.st_mode & S_IFMT == S_IFREG, info.st_flags & UInt32(SF_DATALESS) == 0
         else { return nil }
         let version = Version(info)
-        let key = DiskPath(path)
+        let key = path
         let calendar = calendar(for: .current, cached: &cached)
         if let known = knownDates.withLock({ $0.read(key) }), known.version == version {
             return .some(known.taken?.local(calendar))
@@ -177,7 +177,7 @@ public enum DatesTaken {
     }
 
     /// Reads the local dates taken of `paths` (the pictures and movies among them) in one widened pass.
-    private static func readLocals(_ paths: [String]) -> [String?] {
+    private static func readLocals(_ paths: [DiskPath]) -> [String?] {
         let dated = paths.indices.filter { mayHaveDateTaken(paths[$0]) }
         var results = [String?](repeating: nil, count: paths.count)
         guard !dated.isEmpty else { return results }
@@ -209,7 +209,7 @@ public enum DatesTaken {
     /// milliseconds per path in the same order: a listing or search value pass uses the answers directly without a
     /// second stat or cache hit.
     static func readMilliseconds(
-        _ paths: [String], timeZone: TimeZone = .current, qos: DispatchQoS.QoSClass = .userInitiated
+        _ paths: [DiskPath], timeZone: TimeZone = .current, qos: DispatchQoS.QoSClass = .userInitiated
     ) -> [Int64?] {
         readMillisecondsIfNotCancelled(paths, timeZone: timeZone, qos: qos, cancel: nil) ?? []
     }
@@ -218,7 +218,7 @@ public enum DatesTaken {
     /// returning nil when `cancel` is tripped so unvisited slots are never published as known nils. A movie's read
     /// under way when it is tripped is let go at once (`MovieDates`).
     public static func readMillisecondsIfNotCancelled(
-        _ paths: [String], timeZone: TimeZone = .current, qos: DispatchQoS.QoSClass = .userInitiated,
+        _ paths: [DiskPath], timeZone: TimeZone = .current, qos: DispatchQoS.QoSClass = .userInitiated,
         cancel: ReadCancel?
     ) -> [Int64?]? {
         if cancel?.isCancelled == true { return nil }
@@ -262,7 +262,7 @@ public enum DatesTaken {
     /// about 8 s before the list came; the disk answers several reads at once nearly as fast as one. Called from work
     /// that runs as `BlockingWork`, whose places the threads beyond the caller's are counted against (`widened`), so a
     /// disk that stops answering holds no more threads than the lane allows.
-    public static func readAhead(_ paths: [String]) {
+    public static func readAhead(_ paths: [DiskPath]) {
         let dated = paths.filter(mayHaveDateTaken)
         guard dated.count > 1 else { return }
         _ = readMilliseconds(dated)
@@ -301,10 +301,10 @@ public enum DatesTaken {
     private static let knownDates = OSAllocatedUnfairLock(uncheckedState: LRUCache<DiskPath, Known>(capacity: 100_000))
 
     /// Whether a date is kept for `path`, for a test.
-    static func isKnown(_ path: String) -> Bool { knownDates.withLock { $0.contains(DiskPath(path)) } }
+    static func isKnown(_ path: DiskPath) -> Bool { knownDates.withLock { $0.contains(path) } }
 
     /// The cached entry for `path`, for a test.
-    static func knownEntry(_ path: String) -> Known? { knownDates.withLock { $0.read(DiskPath(path)) } }
+    static func knownEntry(_ path: DiskPath) -> Known? { knownDates.withLock { $0.read(path) } }
 
     /// Lets go of the oldest half of the dates kept, however short memory is: they are no pictures, and each one gone
     /// costs only a header read when its folder is sorted by Date Taken again.

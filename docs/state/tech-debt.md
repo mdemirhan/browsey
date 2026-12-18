@@ -14,11 +14,10 @@ Measured on 2026-12-16; the work for each is planned in [plans/maintainability.m
   - `ContentPaneController.swift` is about 4,900 lines in one file, with `show` 324 lines long (Phase 3).
   - `ViewerController.swift` is about 3,800 lines, and about 2,700 more lines of Viewer code are in `MainWindowController+Viewer*.swift` (Phase 4).
   - `MainWindowController` is about 12,000 lines across 28 files, whose extensions share its state, so they are not seams (Phase 5).
-- **The path type is half adopted.**
-  `DiskPath` is used widely, but about 2,229 `String` path declarations remain, 491 of them in Operations ([plans/one-path-type.md](../plans/one-path-type.md), Phase 6).
-  Two faults come with it:
-  9 loose `pathsMatchIgnoringEncoding` matches, which can take an accent twin for the same item;
-  6 name helpers that split a path by `Character` (`ProgressCardText.leafName`, `InfoPanelModel.parentPath`, `DiskImageNames.lastComponent`, `ApplicationPaths.basename` and `dirname`, `ExplorerTabs.parentDirectoryPath`), wrong for a name that starts with a combining mark.
+- **A few test kits still cut paths as text.**
+  Every whole path in `Sources/` is a `DiskPath`, but for about 110 `String` declarations kept on purpose: typed or shown text, relative paths, leaves at a system call, the app's own files ([plans/one-path-type.md](../plans/one-path-type.md)).
+  Three comparisons stay loose by design, each with its comment (`NameKeys.pathsMatchIgnoringEncoding`: the tree's kept root, `ExplorerWindows.mountedSpelling`, `Volume.isMounted(at:)`).
+  The stand-ins of `BrowseyOperationsTests` give their hooks `DiskPath`; the path-set disks still split and join names as text, and many recorders keep a path's text to compare with a literal.
 - **Six timer abstractions, and eight test clocks.**
   One each in Foundation, FileSystem, Operations and AppKit, and more;
   the three test clocks of `TimerScheduling` are one `TestTimers` in `BrowseyTestSupport`, and the seven others (for `StateTimer`, `FolderWatchScheduler`, the coordinator's clock and others) are to sit on it when their files are next touched (Phase 2).

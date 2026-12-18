@@ -114,21 +114,21 @@ public struct PreviewFacts: Sendable, Hashable {
     /// movie's header is read with AVFoundation, awaited here (`AwaitedRead`) until `isCancelled` says it is no longer
     /// wanted, or for `moviePatience` at most: either way it is unanswered.
     public static func find(
-        _ path: String, sidecars: [String] = [],
-        inCloudOnly: (String) -> Bool = { QuickLookThumbnailRenderer.isInCloudOnly($0) },
+        _ path: DiskPath, sidecars: [DiskPath] = [],
+        inCloudOnly: (DiskPath) -> Bool = { QuickLookThumbnailRenderer.isInCloudOnly($0) },
         isCancelled: @escaping @Sendable () -> Bool = { false }, moviePatience: Double = AwaitedRead.moviePatience
     ) -> Found {
-        guard let kind = kind(ofExtension: String(NodePath.extname(path).dropFirst())) else { return .none }
+        guard let kind = kind(ofExtension: String(path.ext.dropFirst())) else { return .none }
         var info = stat()
         // A movie the disk doesn't answer for (a share that stopped, a file moved away a moment) is read again rather
         // than kept as having none: one really gone leaves the next listing anyway.
-        guard stat(path, &info) == 0 else { return kind == .movie ? .unanswered : .none }
+        guard stat(path.string, &info) == 0 else { return kind == .movie ? .unanswered : .none }
         guard info.st_flags & UInt32(SF_DATALESS) == 0 else { return .inCloudOnly }
-        let url = DiskPath(path).url(isDirectory: false)
+        let url = path.url(isDirectory: false)
         switch kind {
         case .picture:
             let here = sidecars.filter { !(readsContents(ofSidecar: $0) && inCloudOnly($0)) }
-            guard let facts = picture(url, name: NodePath.basename(path), sidecars: here) else { return .none }
+            guard let facts = picture(url, name: path.name, sidecars: here) else { return .none }
             return here.count == sidecars.count ? .facts(facts) : .forNow(facts)
         case .pdf:
             return pdf(url).map(Found.facts) ?? .none
@@ -168,7 +168,7 @@ public struct PreviewFacts: Sendable, Hashable {
         var height: Double
     }
 
-    private static func picture(_ url: URL, name: String, sidecars: [String]) -> PreviewFacts? {
+    private static func picture(_ url: URL, name: String, sidecars: [DiskPath]) -> PreviewFacts? {
         let options = [kCGImageSourceShouldCache: false] as CFDictionary
         guard let source = CGImageSourceCreateWithURL(url as CFURL, options),
             let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, options) as? [CFString: Any],
@@ -193,18 +193,18 @@ public struct PreviewFacts: Sendable, Hashable {
     }
 
     /// Whether the sidecar at `path` is read for what it says: an XMP, or another app's that is (`OtherSidecars`).
-    static func readsContents(ofSidecar path: String) -> Bool {
-        let fileExtension = (NodePath.basename(path) as NSString).pathExtension
+    static func readsContents(ofSidecar path: DiskPath) -> Bool {
+        let fileExtension = (path.name as NSString).pathExtension
         return fileExtension.lowercased() == "xmp" || OtherSidecars.readsText(extension: fileExtension)
     }
 
     /// What the picture's sidecars and its own XMP say, put together; nil where neither says anything.
-    static func xmpSummary(of source: CGImageSource, name: String, sidecars: [String]) -> XMPSummary? {
-        var packets: [XMPPacket] = sidecars.compactMap { path in
-            let name = NodePath.basename(path)
+    static func xmpSummary(of source: CGImageSource, name: String, sidecars: [DiskPath]) -> XMPSummary? {
+        var packets: [XMPPacket] = sidecars.compactMap { sidecar in
+            let name = sidecar.name
             let fields =
                 (name as NSString).pathExtension.lowercased() == "xmp"
-                ? XMPReader.sidecar(at: path) : XMPLookup.otherSidecar(at: path)
+                ? XMPReader.sidecar(at: sidecar) : XMPLookup.otherSidecar(at: sidecar)
             return fields.map { XMPPacket(origin: .sidecar(name), fields: $0) }
         }
         if let own = XMPReader.embedded(in: source) { packets.append(XMPPacket(origin: .file, fields: own)) }

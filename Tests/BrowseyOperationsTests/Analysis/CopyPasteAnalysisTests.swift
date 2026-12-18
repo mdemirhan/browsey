@@ -173,8 +173,8 @@ struct CopyPasteAnalysisTests {
         let read = ReadLog()
         let base = fileSystem.base
         fileSystem.readdirImpl = { path in
-            read.paths.append(path)
-            return try base.readdir(DiskPath(path))
+            read.paths.append(path.string)
+            return try base.readdir(path)
         }
         return (fileSystem, read)
     }
@@ -320,7 +320,7 @@ struct CopyPasteAnalysisTests {
             if path == "/target/folder" {
                 throw codedError(.errno(EACCES), "EACCES: permission denied")
             }
-            return try base.readdir(DiskPath(path))
+            return try base.readdir(path)
         }
 
         let report = try analyze(fileSystem, ["/source/folder"], into: "/target")
@@ -365,10 +365,10 @@ struct CopyPasteAnalysisTests {
         let reads = ReadLog()
         let base = fileSystem.base
         fileSystem.readdirImpl = { path in
-            if path.hasPrefix("/target/") {
-                reads.paths.append(path)
+            if path.string.hasPrefix("/target/") {
+                reads.paths.append(path.string)
             }
-            return try base.readdir(DiskPath(path))
+            return try base.readdir(path)
         }
 
         let report = try analyze(fileSystem, ["/source/root"], into: "/target")
@@ -450,7 +450,7 @@ struct CopyPasteAnalysisTests {
         ])
         let asked = ReadLog()
         fileSystem.isCaseSensitiveImpl = { path in
-            asked.paths.append(path)
+            asked.paths.append(path.string)
             return true
         }
 

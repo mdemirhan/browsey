@@ -40,13 +40,8 @@ extension ContentPaneController {
     }
 
     /// Where the rows of `paths` are drawn, for the drag's images, and the view the drag starts from.
-    func dragPlacements(for paths: [DiskPath]) -> (view: NSView, placements: [PathBox: FileDragPlacement])? {
+    func dragPlacements(for paths: [DiskPath]) -> (view: NSView, placements: [DiskPath: FileDragPlacement])? {
         guard let pane else { return nil }
         return (pane.dragView, pane.dragPlacements(for: paths))
     }
-}
-
-/// Two paths are the same path only spelled the same: NFC and NFD are two names (compared byte for byte).
-func samePath(_ left: String, _ right: String) -> Bool {
-    left.utf8.elementsEqual(right.utf8)
 }

@@ -73,7 +73,7 @@ func makeStore(_ contents: String = #"{"preferences":{},"windows":[]}"#) throws 
     let folder = try TemporaryDirectory.shallow(prefix: "browsey-windows")
     let path = folder.appending("app-state.json").path
     try contents.write(toFile: path, atomically: true, encoding: .utf8)
-    return AppStateStore(filePath: path, defaultTheme: .dark, timer: HeldStateTimer())
+    return AppStateStore(filePath: DiskPath(path), defaultTheme: .dark, timer: HeldStateTimer())
 }
 
 func storedWindow(

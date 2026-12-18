@@ -61,7 +61,7 @@ extension ExplorerWindowlessTests {
             let content = place.tab.content
             #expect(await waitUntil { content.entries.contains { $0.name == name } })
             let entry = try #require(content.entries.first { $0.name == name })
-            content.applySelection(.single(DiskPath(entry.path.string)))
+            content.applySelection(.single(entry.path))
             place.tab.open([entry])
             #expect(await settled(place, on: path ?? place.found))
             #expect(place.tab.searchRootPath == nil)
@@ -167,7 +167,7 @@ extension ExplorerWindowlessTests {
             place.harness.layout(place.tab)
             // The last result, Inner, selected and in view at the foot of the list.
             let inner = try #require(content.entries.first { $0.name == "Inner" })
-            content.applySelection(.single(DiskPath(inner.path.string)))
+            content.applySelection(.single(inner.path))
             content.pane?.scrollPosition = (top: 100_000, left: 0)
             place.harness.layout(place.tab)
             let scrolled = try #require(content.pane?.scrollPosition.top)
@@ -418,7 +418,7 @@ extension ExplorerWindowlessTests {
             let content = place.tab.content
             #expect(await waitUntil { content.entries.contains { $0.name == "Inner" } })
             let entry = try #require(content.entries.first { $0.name == "Inner" })
-            content.applySelection(.single(DiskPath(entry.path.string)))
+            content.applySelection(.single(entry.path))
             try FileManager.default.removeItem(atPath: place.found)
             place.tab.open([entry])
             #expect(await waitUntil { content.readError != nil && !place.tab.isNavigating })
@@ -452,7 +452,7 @@ extension ExplorerWindowlessTests {
             let content = place.tab.content
             #expect(await waitUntil { content.entries.contains { $0.name == "Inner" } })
             let entry = try #require(content.entries.first { $0.name == "Inner" })
-            content.applySelection(.single(DiskPath(entry.path.string)))
+            content.applySelection(.single(entry.path))
             let held = HeldFolder(held: place.found)
             place.tab.servicesOverride = ExplorerServices(
                 directoryService: DirectoryService(fileSystem: held), iconStore: TestServices.icons,

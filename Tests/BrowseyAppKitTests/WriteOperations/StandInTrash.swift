@@ -14,16 +14,16 @@ extension TrashItem {
                 let manager = FileManager.default
                 let folder = StandInTrash.folder
                 try manager.createDirectory(at: folder, withIntermediateDirectories: true)
-                let name = (path as NSString).lastPathComponent
+                let name = (path.string as NSString).lastPathComponent
                 var target = folder.appendingPathComponent(name)
                 if manager.fileExists(atPath: target.path) {
                     target = folder.appendingPathComponent(UUID().uuidString + " " + name)
                 }
-                try manager.moveItem(atPath: path, toPath: target.path)
-                return target.path
+                try manager.moveItem(atPath: path.string, toPath: target.path)
+                return DiskPath(target.path)
             },
-            lstat: { try fileSystem.lstat(DiskPath($0)) }, getFlags: NativeFS.getFlags,
-            homePath: FileManager.default.homeDirectoryForCurrentUser.path)
+            lstat: { try fileSystem.lstat($0) }, getFlags: NativeFS.getFlags,
+            homePath: DiskPath(FileManager.default.homeDirectoryForCurrentUser.path))
     }
 }
 

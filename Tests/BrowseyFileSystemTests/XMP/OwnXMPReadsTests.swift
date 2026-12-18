@@ -29,7 +29,7 @@ struct OwnXMPReadsTests {
     /// Reads of the files themselves, by ImageIO, counted.
     private func counted(_ counter: Counter, limit: Int = 10_000) -> OwnXMPReads {
         OwnXMPReads(limit: limit) { path in
-            counter.begin(path)
+            counter.begin(path.string)
             defer { counter.end() }
             return OwnXMPReads.header(path)
         }
@@ -38,10 +38,10 @@ struct OwnXMPReadsTests {
     /// Reads that take `time` and find what `found` says, counted: no file is read.
     private func standIn(
         _ counter: Counter, limit: Int = 10_000, time: TimeInterval = 0,
-        found: @escaping @Sendable (String) -> OwnXMPReads.Read = { _ in .fields(OwnXMPReadsTests.fields(rating: 3)) }
+        found: @escaping @Sendable (DiskPath) -> OwnXMPReads.Read = { _ in .fields(OwnXMPReadsTests.fields(rating: 3)) }
     ) -> OwnXMPReads {
         OwnXMPReads(limit: limit) { path in
-            counter.begin(path)
+            counter.begin(path.string)
             defer { counter.end() }
             if time > 0 { Thread.sleep(forTimeInterval: time) }
             return found(path)
@@ -101,7 +101,7 @@ struct OwnXMPReadsTests {
         try picture(URL(fileURLWithPath: path), xmp: ["xmp:Rating": "4"])
         let counter = Counter()
         let reads = counted(counter)
-        for _ in 0..<3 { #expect(reads.fields(ofPicture: path)?.rating == .stars(4)) }
+        for _ in 0..<3 { #expect(reads.fields(ofPicture: DiskPath(path))?.rating == .stars(4)) }
         #expect(counter.reads == [path])
     }
 
@@ -113,9 +113,9 @@ struct OwnXMPReadsTests {
         try picture(URL(fileURLWithPath: path))
         let counter = Counter()
         let reads = counted(counter)
-        #expect(reads.fields(ofPicture: path) == nil)
-        #expect(reads.fields(ofPicture: path) == nil)
-        #expect(counter.reads.count == 1 && reads.isKept(path))
+        #expect(reads.fields(ofPicture: DiskPath(path)) == nil)
+        #expect(reads.fields(ofPicture: DiskPath(path)) == nil)
+        #expect(counter.reads.count == 1 && reads.isKept(DiskPath(path)))
     }
 
     // A picture written again is read again, and so is one whose time alone changed; another picture moved into its
@@ -127,13 +127,13 @@ struct OwnXMPReadsTests {
         try picture(url, xmp: ["xmp:Rating": "4"])
         let counter = Counter()
         let reads = counted(counter)
-        #expect(reads.fields(ofPicture: url.path)?.rating == .stars(4))
+        #expect(reads.fields(ofPicture: DiskPath(url.path))?.rating == .stars(4))
         try picture(url, xmp: ["xmp:Rating": "2"])
-        #expect(reads.fields(ofPicture: url.path)?.rating == .stars(2))
+        #expect(reads.fields(ofPicture: DiskPath(url.path))?.rating == .stars(2))
         #expect(counter.reads.count == 2)
         try FileManager.default.setAttributes(
             [.modificationDate: Date(timeIntervalSince1970: 1_000_000)], ofItemAtPath: url.path)
-        #expect(reads.fields(ofPicture: url.path)?.rating == .stars(2))
+        #expect(reads.fields(ofPicture: DiskPath(url.path))?.rating == .stars(2))
         #expect(counter.reads.count == 3)
         let other = root.appending("other.DNG")
         try picture(other, xmp: ["xmp:Rating": "5"])
@@ -143,7 +143,7 @@ struct OwnXMPReadsTests {
         let sizes = try [url, other].map { try FileManager.default.attributesOfItem(atPath: $0.path)[.size] as? Int }
         #expect(sizes[0] != nil && sizes[0] == sizes[1])
         #expect(rename(other.path, url.path) == 0)
-        #expect(reads.fields(ofPicture: url.path)?.rating == .stars(5))
+        #expect(reads.fields(ofPicture: DiskPath(url.path))?.rating == .stars(5))
         #expect(counter.reads.count == 4)
     }
 
@@ -152,8 +152,8 @@ struct OwnXMPReadsTests {
         let counter = Counter()
         let reads = counted(counter)
         let path = "/nonexistent-\(UUID().uuidString)/IMG_0203.ARW"
-        #expect(reads.fields(ofPicture: path) == nil)
-        #expect(counter.reads.isEmpty && !reads.isKept(path))
+        #expect(reads.fields(ofPicture: DiskPath(path)) == nil)
+        #expect(counter.reads.isEmpty && !reads.isKept(DiskPath(path)))
     }
 
     // A picture that can't be read now (no permission to read it) isn't kept: it is read again when next asked, and
@@ -170,11 +170,11 @@ struct OwnXMPReadsTests {
         defer { chmod(locked.path, 0o644) }
         let counter = Counter()
         let reads = counted(counter)
-        #expect(reads.fields(ofPicture: locked.path) == nil && !reads.isKept(locked.path))
-        #expect(reads.fields(ofPicture: notAPicture.path) == nil && reads.isKept(notAPicture.path))
-        #expect(reads.fields(ofPicture: notAPicture.path) == nil)
+        #expect(reads.fields(ofPicture: DiskPath(locked.path)) == nil && !reads.isKept(DiskPath(locked.path)))
+        #expect(reads.fields(ofPicture: DiskPath(notAPicture.path)) == nil && reads.isKept(DiskPath(notAPicture.path)))
+        #expect(reads.fields(ofPicture: DiskPath(notAPicture.path)) == nil)
         #expect(chmod(locked.path, 0o644) == 0)
-        #expect(reads.fields(ofPicture: locked.path)?.rating == .stars(4))
+        #expect(reads.fields(ofPicture: DiskPath(locked.path))?.rating == .stars(4))
         #expect(counter.reads == [locked.path, notAPicture.path, locked.path])
     }
 
@@ -189,7 +189,7 @@ struct OwnXMPReadsTests {
         let counter = Counter()
         let reads = counted(counter)
         for path in [composed, decomposed, composed, decomposed] {
-            #expect(reads.fields(ofPicture: path)?.rating == .stars(3))
+            #expect(reads.fields(ofPicture: DiskPath(path))?.rating == .stars(3))
         }
         // Swift's strings compare the two spellings equal: their bytes don't.
         #expect(counter.reads.map { Array($0.utf8) } == [Array(composed.utf8), Array(decomposed.utf8)])
@@ -279,7 +279,7 @@ struct OwnXMPReadsTests {
         let started = DispatchSemaphore(value: 0)
         let answer = DispatchSemaphore(value: 0)
         let reads = standIn(counter) { path in
-            if path.hasSuffix(".ARW") {
+            if path.ext == ".ARW" {
                 started.signal()
                 _ = answer.wait(timeout: .now() + 20)
             }
@@ -315,20 +315,20 @@ struct OwnXMPReadsTests {
         let path = "/disk/IMG_0208.ARW"
         let (before, after) = (OwnXMPReads.Stamp(device: 1, inode: 9), OwnXMPReads.Stamp(device: 1, inode: 9, size: 10))
         let first = DispatchGroup()
-        inBackground(first) { #expect(reads.fields(path, stamp: before)?.rating == .stars(1)) }
+        inBackground(first) { #expect(reads.fields(DiskPath(path), stamp: before)?.rating == .stars(1)) }
         #expect(started.wait(timeout: .now() + 10) == .success)
         let second = DispatchGroup()
         let asking = DispatchSemaphore(value: 0)
         inBackground(second) {
             asking.signal()
-            #expect(reads.fields(path, stamp: after)?.rating == .stars(5))
+            #expect(reads.fields(DiskPath(path), stamp: after)?.rating == .stars(5))
         }
         #expect(asking.wait(timeout: .now() + 10) == .success)
         answer.signal()
         #expect(first.wait(timeout: .now() + 10) == .success)
         #expect(second.wait(timeout: .now() + 10) == .success)
         #expect(counter.reads == [path, path])
-        #expect(reads.fields(path, stamp: after)?.rating == .stars(5))
+        #expect(reads.fields(DiskPath(path), stamp: after)?.rating == .stars(5))
         #expect(counter.reads.count == 2)
     }
 
@@ -353,10 +353,10 @@ struct OwnXMPReadsTests {
         }
         let paths = (0..<5).map { "/disk/IMG_\($0).ARW" }
         for (index, path) in paths.enumerated().dropFirst() {
-            _ = reads.fields(path, stamp: OwnXMPReads.Stamp(device: 1, inode: UInt64(index)))
+            _ = reads.fields(DiskPath(path), stamp: OwnXMPReads.Stamp(device: 1, inode: UInt64(index)))
         }
         // Five past four: the least recently asked for goes.
-        #expect(paths.map(reads.isKept) == [false, true, true, true, true])
+        #expect(paths.map { reads.isKept(DiskPath($0)) } == [false, true, true, true, true])
         #expect(counter.reads.count == 7)
     }
 
@@ -367,15 +367,15 @@ struct OwnXMPReadsTests {
         let reads = standIn(counter, limit: 8)
         let paths = (0..<9).map { "/disk/IMG_\($0).ARW" }
         let stamp = { (index: Int) in OwnXMPReads.Stamp(device: 1, inode: UInt64(index)) }
-        for (index, path) in paths.enumerated().prefix(8) { _ = reads.fields(path, stamp: stamp(index)) }
+        for (index, path) in paths.enumerated().prefix(8) { _ = reads.fields(DiskPath(path), stamp: stamp(index)) }
         // The first kept is asked for again before the ninth comes: the second goes in its place.
-        _ = reads.fields(paths[0], stamp: stamp(0))
-        _ = reads.fields(paths[8], stamp: stamp(8))
-        #expect(paths.map(reads.isKept) == [true, false, true, true, true, true, true, true, true])
+        _ = reads.fields(DiskPath(paths[0]), stamp: stamp(0))
+        _ = reads.fields(DiskPath(paths[8]), stamp: stamp(8))
+        #expect(paths.map { reads.isKept(DiskPath($0)) } == [true, false, true, true, true, true, true, true, true])
         #expect(counter.reads.count == 9)
-        _ = reads.fields(paths[1], stamp: stamp(1))
+        _ = reads.fields(DiskPath(paths[1]), stamp: stamp(1))
         #expect(counter.reads.count == 10 && counter.reads.last == paths[1])
-        #expect(!reads.isKept(paths[2]))
+        #expect(!reads.isKept(DiskPath(paths[2])))
     }
 
     // The turn of a RAW a sidecar turns reads the RAW's own XMP once, however often it is asked (the Icons view asks
@@ -395,12 +395,12 @@ struct OwnXMPReadsTests {
 
         let counter = Counter()
         let reads = counted(counter)
-        for _ in 0..<3 { #expect(XMPLookup.turn(ofPicture: turned.path, ownReads: reads) == 6) }
-        #expect(XMPLookup.summary(ofPicture: turned.path, ownReads: reads)?.orientation == 6)
+        for _ in 0..<3 { #expect(XMPLookup.turn(ofPicture: DiskPath(turned.path), ownReads: reads) == 6) }
+        #expect(XMPLookup.summary(ofPicture: DiskPath(turned.path), ownReads: reads)?.orientation == 6)
         #expect(counter.reads == [turned.path])
 
-        #expect(XMPLookup.turn(ofPicture: rated.path, ownReads: reads) == nil)
-        #expect(XMPLookup.turn(ofPicture: alone.path, ownReads: reads) == nil)
+        #expect(XMPLookup.turn(ofPicture: DiskPath(rated.path), ownReads: reads) == nil)
+        #expect(XMPLookup.turn(ofPicture: DiskPath(alone.path), ownReads: reads) == nil)
         #expect(counter.reads == [turned.path])
     }
 
@@ -414,12 +414,12 @@ struct OwnXMPReadsTests {
         try picture(dng, xmp: ["xmp:MetadataDate": "2025-01-01T10:00:00Z"])
         let counter = Counter()
         let reads = counted(counter)
-        #expect(XMPLookup.turn(ofPicture: dng.path, ownReads: reads) == 8)
+        #expect(XMPLookup.turn(ofPicture: DiskPath(dng.path), ownReads: reads) == 8)
         try picture(dng, xmp: ["xmp:MetadataDate": "2026-12-01T10:00:00Z"])
-        #expect(XMPLookup.turn(ofPicture: dng.path, ownReads: reads) == nil)
-        #expect(XMPLookup.turn(ofPicture: dng.path, ownReads: reads) == nil)
+        #expect(XMPLookup.turn(ofPicture: DiskPath(dng.path), ownReads: reads) == nil)
+        #expect(XMPLookup.turn(ofPicture: DiskPath(dng.path), ownReads: reads) == nil)
         try picture(dng, xmp: ["xmp:MetadataDate": "2025-06-01T10:00:00Z"])
-        #expect(XMPLookup.turn(ofPicture: dng.path, ownReads: reads) == 8)
+        #expect(XMPLookup.turn(ofPicture: DiskPath(dng.path), ownReads: reads) == 8)
         #expect(counter.reads.count == 3)
     }
 
@@ -442,7 +442,7 @@ struct OwnXMPReadsTests {
         let turns = OSAllocatedUnfairLock(initialState: [Int: Set<UInt8?>]())
         DispatchQueue.concurrentPerform(iterations: count * 4) { step in
             let index = step % count
-            let turn = XMPLookup.turn(ofPicture: root.appending("IMG_\(index).DNG").path, ownReads: reads)
+            let turn = XMPLookup.turn(ofPicture: DiskPath(root.appending("IMG_\(index).DNG").path), ownReads: reads)
             turns.withLock { _ = $0[index, default: []].insert(turn) }
         }
         #expect(counter.reads.count == count && Set(counter.reads).count == count)
@@ -451,7 +451,8 @@ struct OwnXMPReadsTests {
         #expect((0..<count).allSatisfy { index in found[index] == [index % 2 == 0 ? 6 : 8] })
         #expect(
             (0..<count).allSatisfy { index in
-                reads.fields(ofPicture: root.appending("IMG_\(index).DNG").path)?.rating == .stars(index % 5 + 1)
+                reads.fields(ofPicture: DiskPath(root.appending("IMG_\(index).DNG").path))?.rating
+                    == .stars(index % 5 + 1)
             })
         #expect(counter.reads.count == count)
     }

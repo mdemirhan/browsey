@@ -73,7 +73,7 @@ enum FileContents: Equatable, Sendable {
         _ path: DiskPath, guess: CopyContentsGuess, physicalMemory: UInt64 = ProcessInfo.processInfo.physicalMemory
     ) -> Read {
         var info = stat()
-        // path-border
+
         guard stat(path.string, &info) == 0 else { return .done(.failure(.unreadable(Errno.readReason(of: errno)))) }
         // A package (a Keynote document, an app) or a folder named as a file, or a pipe, holds no image or text.
         guard info.st_mode & S_IFMT == S_IFREG else { return .done(.failure(.notImageOrText)) }
@@ -101,7 +101,7 @@ enum FileContents: Equatable, Sendable {
             return .done(.failure(.unreadable(readReason(error))))
         }
         if data.isEmpty { return .done(.failure(.empty)) }
-        let hint = imageType(ofExtension: (path.string as NSString).pathExtension)  // path-border
+        let hint = imageType(ofExtension: (path.string as NSString).pathExtension)
         switch guess {
         case .image:
             return image(data, typeHint: hint, physicalMemory: physicalMemory) ?? .done(.failure(.notAnImage))
@@ -144,7 +144,7 @@ enum FileContents: Equatable, Sendable {
     /// Whether the file's first bytes say it isn't text that is copied: a zero byte among them, or the mark of an
     /// encoding that isn't read.
     private nonisolated static func isBinary(_ path: DiskPath) -> Bool {
-        guard let handle = FileHandle(forReadingAtPath: path.string) else { return false }  // path-border
+        guard let handle = FileHandle(forReadingAtPath: path.string) else { return false }
         defer { try? handle.close() }
         guard let head = try? handle.read(upToCount: 4096), !head.isEmpty else { return false }
         if head.starts(with: [0xFF, 0xFE, 0x00, 0x00]) || head.starts(with: [0x00, 0x00, 0xFE, 0xFF]) { return true }
@@ -153,7 +153,7 @@ enum FileContents: Equatable, Sendable {
     }
 
     private nonisolated static func isRTF(_ path: DiskPath) -> Bool {
-        let ext = (path.string as NSString).pathExtension  // path-border
+        let ext = (path.string as NSString).pathExtension
         return UTType(filenameExtension: ext)?.conforms(to: .rtf) ?? false
     }
 

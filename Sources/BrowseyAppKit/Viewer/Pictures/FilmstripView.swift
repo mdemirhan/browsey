@@ -697,7 +697,8 @@ private final class FilmstripStrip: NSView, NSViewToolTipOwner {
     private var icons: [String: NSImage] = [:]
     private var loads: [DiskPath: LoadHandle] = [:]
     /// The icons asked of the window's store, by their key in it.
-    private var iconLoads: [String: LoadHandle] = [:]
+    /// By the icon's cache key, byte for byte (as `FileIconStore` keys it): an item's own icon holds its path.
+    private var iconLoads: [NameKeys.Exact: LoadHandle] = [:]
     /// Stands for this list of files in the previews' cache, which checks a preview against its file once for it.
     private(set) var listing = NSObject()
     private var store: ThumbnailStore { IconThumbnails.store }
@@ -779,7 +780,7 @@ private final class FilmstripStrip: NSView, NSViewToolTipOwner {
             let item = items[index]
             let answered = AnsweredAtOnce()
             loads[item.path] = store.load(
-                path: item.path.string, kind: item.kind, size: size, shownIn: space, listing: listing  // path-border
+                path: item.path, kind: item.kind, size: size, shownIn: space, listing: listing
             ) {
                 [weak self] picture, final in
                 if final { answered.value = true }
@@ -790,8 +791,8 @@ private final class FilmstripStrip: NSView, NSViewToolTipOwner {
             // kind's icon: coming from Preview Grid or Rows, the strip's first frame has the pictures. Only while the
             // strip's own is being made: a file the store makes none of keeps its icon, and so does one it said at
             // once it has none of.
-            if previews[item.path] == nil, !answered.value, store.wasAsked(path: item.path.string),  // path-border
-                let kept = PreviewThumbnails.store.loadedPicture(forPath: item.path.string)  // path-border
+            if previews[item.path] == nil, !answered.value, store.wasAsked(path: item.path),
+                let kept = PreviewThumbnails.store.loadedPicture(forPath: item.path)
             {
                 previews[item.path] = kept.image
                 standIns.insert(item.path)
@@ -860,7 +861,7 @@ private final class FilmstripStrip: NSView, NSViewToolTipOwner {
             if previews[item.path] != nil { outdated.insert(item.path) }
             guard asks else { continue }
             loads[item.path] = store.load(
-                path: item.path.string, kind: item.kind, size: size, shownIn: space, listing: listing  // path-border
+                path: item.path, kind: item.kind, size: size, shownIn: space, listing: listing
             ) {
                 [weak self] picture, final in
                 guard let self, self.items.indices.contains(index), self.items[index].path == item.path else { return }
@@ -1133,8 +1134,8 @@ private final class FilmstripStrip: NSView, NSViewToolTipOwner {
             let request = IconRequest(entry: item.icon)
             switch iconStore.lookup(request) {
             case .image(let image): return image
-            case .missing where iconLoads[request.cacheKey] == nil:
-                let key = request.cacheKey
+            case .missing where iconLoads[NameKeys.Exact(request.cacheKey)] == nil:
+                let key = NameKeys.Exact(request.cacheKey)
                 let handle = iconStore.load(request) { [weak self] _ in
                     guard let self else { return }
                     self.iconLoads[key] = nil

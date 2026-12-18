@@ -66,8 +66,8 @@ private final class FlushRecordingJournal: WriteJournal {
 }
 
 /// A Trash that keeps nothing: only where things went matters, not what they were.
-let trashThatKeepsNothing: @Sendable (String) throws -> String? = { path in
-    try NativeWriteFileSystem().rm(DiskPath(path), recursive: true, force: true)
+let trashThatKeepsNothing: @Sendable (DiskPath) throws -> DiskPath? = { path in
+    try NativeWriteFileSystem().rm(path, recursive: true, force: true)
     return path
 }
 
@@ -210,12 +210,12 @@ struct FolderSafetyReplaceTests {
                 throw codedError(.errno(EIO), "EIO: i/o error")
             }
             fileSystem.lstatImpl = { path in
-                if gone(path) { throw codedError(.errno(ENOENT), "ENOENT: \(path)") }
-                return try NativeWriteFileSystem().lstat(DiskPath(path))
+                if gone(path.string) { throw codedError(.errno(ENOENT), "ENOENT: \(path)") }
+                return try NativeWriteFileSystem().lstat(path)
             }
             fileSystem.renameExclusiveImpl = { from, to in
-                if gone(from) || gone(to) { throw codedError(.errno(ENOENT), "ENOENT: \(from)") }
-                try NativeWriteFileSystem().renameExclusive(DiskPath(from), DiskPath(to))
+                if gone(from.string) || gone(to.string) { throw codedError(.errno(ENOENT), "ENOENT: \(from)") }
+                try NativeWriteFileSystem().renameExclusive(from, to)
             }
 
             let result = try await paste(

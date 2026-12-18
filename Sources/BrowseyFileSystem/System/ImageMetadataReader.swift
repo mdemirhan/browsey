@@ -8,29 +8,29 @@ public enum ImageMetadataReader {
     /// for, for the one picture, off the main thread. `sidecars`: its sidecars as its folder's listing pairs them,
     /// where the caller has them (`XMPLookup.sidecars`).
     public static func read(
-        _ path: String, sidecars: [DirectoryEntry]? = nil, dates: DateText = .shared
+        _ path: DiskPath, sidecars: [DirectoryEntry]? = nil, dates: DateText = .shared
     ) -> ImageMetadata? {
         guard let (properties, source) = header(path) else { return nil }
         // Its XMP, its own then its sidecars', by namespace. A sidecar that says it is for another extension
         // (`photoshop:SidecarForExtension`, the RAW's beside its JPEG) is that picture's, as everywhere else.
         var xmp: [(origin: XMPOrigin, properties: [XMPProperty])] = []
         if let own = XMPReader.embeddedProperties(in: source) { xmp.append((.file, own)) }
-        let ownExtension = NodePath.extname(path).dropFirst().lowercased()
+        let ownExtension = path.ext.dropFirst().lowercased()
         for sidecar in XMPLookup.sidecars(ofPicture: path, listed: sidecars) {
             guard let read = XMPReader.sidecarProperties(at: sidecar) else { continue }
             if let named = XMPFields(read).sidecarForExtension, !named.isEmpty, named != ownExtension { continue }
-            xmp.append((.sidecar(NodePath.basename(sidecar)), read))
+            xmp.append((.sidecar(sidecar.name), read))
         }
         return ImageMetadata(properties: properties, xmp: xmp, dates: dates)
     }
 
     /// ImageIO's properties of the picture's first image, as plain values, and its source, open; nil for a file whose
     /// data is in iCloud only, which reading would download.
-    private static func header(_ path: String) -> (properties: [String: MetadataValue], source: CGImageSource)? {
+    private static func header(_ path: DiskPath) -> (properties: [String: MetadataValue], source: CGImageSource)? {
         var info = stat()
-        guard stat(path, &info) == 0, info.st_flags & UInt32(SF_DATALESS) == 0 else { return nil }
+        guard stat(path.string, &info) == 0, info.st_flags & UInt32(SF_DATALESS) == 0 else { return nil }
         let options = [kCGImageSourceShouldCache: false] as CFDictionary
-        guard let source = CGImageSourceCreateWithURL(DiskPath(path).url(isDirectory: false) as CFURL, options),
+        guard let source = CGImageSourceCreateWithURL(path.url(isDirectory: false) as CFURL, options),
             CGImageSourceGetCount(source) > 0,
             let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, options) as? [String: Any]
         else { return nil }

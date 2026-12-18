@@ -12,14 +12,14 @@ public enum XMPLookup {
     /// The XMP sidecars of the picture at `path`: one named after its whole name, then one after its name without its
     /// extension, each by the name it has on its disk. `listed` is what its folder's listing pairs with it
     /// (`ListingSidecars`), where the caller has it, and nothing is looked for but those; nil looks for each beside it.
-    public static func sidecars(ofPicture path: String, listed: [DirectoryEntry]? = nil) -> [String] {
+    public static func sidecars(ofPicture path: DiskPath, listed: [DirectoryEntry]? = nil) -> [DiskPath] {
         found(ofPicture: path, extensions: ["xmp"], listed: listed)
     }
 
     /// The sidecars of other apps of the picture at `path` (`OtherSidecars.pictureExtensions`), each under the names
     /// its app gives it (`OtherSidecars.namings`), in that order, by the name it has on its disk; from `listed` as
     /// `sidecars(ofPicture:listed:)` takes them.
-    public static func otherSidecars(ofPicture path: String, listed: [DirectoryEntry]? = nil) -> [String] {
+    public static func otherSidecars(ofPicture path: DiskPath, listed: [DirectoryEntry]? = nil) -> [DiskPath] {
         found(ofPicture: path, extensions: OtherSidecars.pictureExtensions, listed: listed)
     }
 
@@ -28,9 +28,9 @@ public enum XMPLookup {
     /// `listed` where it can say (`listingSays`), else looked for beside it by name: in capitals too only where the
     /// folder's disk tells case apart, or doesn't say (`tellsCaseApart`, asked of the system where nil).
     static func found(
-        ofPicture path: String, extensions: [String], listed: [DirectoryEntry]?, tellsCaseApart: Bool? = nil
-    ) -> [String] {
-        let picture = DiskPath(path)
+        ofPicture path: DiskPath, extensions: [String], listed: [DirectoryEntry]?, tellsCaseApart: Bool? = nil
+    ) -> [DiskPath] {
+        let picture = path
         let name = picture.name
         guard !(name as NSString).pathExtension.isEmpty else { return [] }
         let stem = (name as NSString).deletingPathExtension
@@ -41,17 +41,17 @@ public enum XMPLookup {
         // A disk that ignores case finds `IMG.XMP` asked for as `IMG.xmp`: one look a name. Asked at each look, one
         // call that asks nothing of the disk's files, so a disk mounted in place of another is never taken for it.
         let bothSpellings = tellsCaseApart ?? (pathconf(folder.string, _PC_CASE_SENSITIVE) != 0)
-        var found: [String] = []
+        var found: [DiskPath] = []
         var seen = Set<UInt64>()
         for sidecarExtension in extensions {
             for naming in OtherSidecars.namings(ofExtension: sidecarExtension) {
                 let base = naming == .wholeName ? name : stem
                 let spellings = bothSpellings ? [sidecarExtension, sidecarExtension.uppercased()] : [sidecarExtension]
                 for spelled in spellings {
-                    let candidate = folder.appending("\(base).\(spelled)").string
+                    let candidate = folder.appending("\(base).\(spelled)")
                     guard let inode = regularFile(candidate), seen.insert(inode).inserted else { continue }
                     // By the name it has on its disk: one that ignores case finds `IMG.XMP` asked for as `IMG.xmp`.
-                    found.append(DiskPath.nameOnDisk(candidate).map { folder.appending($0).string } ?? candidate)
+                    found.append(DiskPath.nameOnDisk(candidate).map { folder.appending($0) } ?? candidate)
                 }
             }
         }
@@ -72,9 +72,9 @@ public enum XMPLookup {
     /// Its extension in any case, as the listing pairs it.
     static func fromListing(
         _ listed: [DirectoryEntry], folder: DiskPath, name: String, extensions: [String]
-    ) -> [String] {
+    ) -> [DiskPath] {
         let wholeKey = BrowseyFoundation.NameKeys.nameKey(name, caseSensitive: false)
-        var ranked: [(rank: Int, path: String)] = []
+        var ranked: [(rank: Int, path: DiskPath)] = []
         var seen = Set<UInt64>()
         for entry in listed {
             let spelled = (entry.name as NSString).pathExtension
@@ -88,10 +88,9 @@ public enum XMPLookup {
                 BrowseyFoundation.NameKeys.nameKey(base, caseSensitive: false) == wholeKey ? .wholeName : .stem
             // One file by two names (a hard link) once, as a look by name finds it.
             guard let namingRank = OtherSidecars.namings(ofExtension: lowered).firstIndex(of: naming),
-                let inode = regularFile(entry.path.string), seen.insert(inode).inserted
+                let inode = regularFile(entry.path), seen.insert(inode).inserted
             else { continue }
-            // path-border
-            ranked.append(((extensionRank * 2 + namingRank) * 2 + (spelled == lowered ? 0 : 1), entry.path.string))
+            ranked.append(((extensionRank * 2 + namingRank) * 2 + (spelled == lowered ? 0 : 1), entry.path))
         }
         return ranked.enumerated()
             .sorted { ($0.element.rank, $0.offset) < ($1.element.rank, $1.offset) }
@@ -99,9 +98,9 @@ public enum XMPLookup {
     }
 
     /// The file number of the regular file at `path`, not followed if a link; nil for anything else, or nothing.
-    private static func regularFile(_ path: String) -> UInt64? {
+    private static func regularFile(_ path: DiskPath) -> UInt64? {
         var info = stat()
-        guard lstat(path, &info) == 0, info.st_mode & S_IFMT == S_IFREG else { return nil }
+        guard lstat(path.string, &info) == 0, info.st_mode & S_IFMT == S_IFREG else { return nil }
         return UInt64(info.st_ino)
     }
 
@@ -111,14 +110,14 @@ public enum XMPLookup {
     /// Not a share, whose changes from another Mac its watch may not hear and whose listing can be one kept from
     /// before; nor FAT or exFAT, which keep two spellings of an accent as two names. Asks the mount table, which no
     /// disk holds up, then the disk itself: as the folder is read, off the main thread.
-    public static func listingAnswers(forFolder folder: String) -> Bool {
+    public static func listingAnswers(forFolder folder: DiskPath) -> Bool {
         guard VolumeTokens.isLocal(folder) else { return false }
         var info = statfs()
-        guard statfs(folder, &info) == 0, info.f_flags & UInt32(MNT_LOCAL) != 0 else { return false }
+        guard statfs(folder.string, &info) == 0, info.f_flags & UInt32(MNT_LOCAL) != 0 else { return false }
         let kind = withUnsafeBytes(of: info.f_fstypename) {
             String(cString: $0.bindMemory(to: CChar.self).baseAddress!)
         }
-        return (kind == "apfs" || kind == "hfs") && pathconf(folder, _PC_CASE_SENSITIVE) >= 0
+        return (kind == "apfs" || kind == "hfs") && pathconf(folder.string, _PC_CASE_SENSITIVE) >= 0
     }
 
     /// The largest `.pp3` read: a processing profile is a few kilobytes.
@@ -126,14 +125,14 @@ public enum XMPLookup {
 
     /// What the sidecar of another app at `path` says (`OtherSidecars.fields`): a `.pp3` is read, the editing apps'
     /// files only named. Reads a file: off the main thread.
-    public static func otherSidecar(at path: String) -> XMPFields? {
-        let name = NodePath.basename(path)
+    public static func otherSidecar(at path: DiskPath) -> XMPFields? {
+        let name = path.name
         var text: String?
         if OtherSidecars.readsText(extension: (name as NSString).pathExtension) {
             var info = stat()
-            guard stat(path, &info) == 0, info.st_size <= otherSidecarLimit,
+            guard stat(path.string, &info) == 0, info.st_size <= otherSidecarLimit,
                 info.st_flags & UInt32(SF_DATALESS) == 0,
-                let data = FileManager.default.contents(atPath: path)
+                let data = FileManager.default.contents(atPath: path.string)
             else { return nil }
             text = String(decoding: data, as: UTF8.self)
         }
@@ -143,22 +142,23 @@ public enum XMPLookup {
     /// What the picture at `path` says, its sidecars' and its own XMP put together; nil where neither says anything, or
     /// it can't be read (a file in iCloud only isn't). Reads files: off the main thread.
     /// `listed`: the sidecars its folder's listing pairs with it, where the caller has them (`sidecars(ofPicture:listed:)`).
-    public static func summary(ofPicture path: String, listed: [DirectoryEntry]? = nil) -> XMPSummary? {
+    public static func summary(ofPicture path: DiskPath, listed: [DirectoryEntry]? = nil) -> XMPSummary? {
         summary(ofPicture: path, listed: listed, ownReads: .shared)
     }
 
-    static func summary(ofPicture path: String, listed: [DirectoryEntry]? = nil, ownReads: OwnXMPReads) -> XMPSummary? {
+    static func summary(ofPicture path: DiskPath, listed: [DirectoryEntry]? = nil, ownReads: OwnXMPReads) -> XMPSummary?
+    {
         var info = stat()
-        guard stat(path, &info) == 0, info.st_flags & UInt32(SF_DATALESS) == 0 else { return nil }
+        guard stat(path.string, &info) == 0, info.st_flags & UInt32(SF_DATALESS) == 0 else { return nil }
         var packets = sidecars(ofPicture: path, listed: listed).compactMap { sidecar in
-            cachedSidecar(sidecar).map { XMPPacket(origin: .sidecar(NodePath.basename(sidecar)), fields: $0) }
+            cachedSidecar(sidecar).map { XMPPacket(origin: .sidecar(sidecar.name), fields: $0) }
         }
         packets += otherSidecars(ofPicture: path, listed: listed).compactMap { sidecar in
-            otherSidecar(at: sidecar).map { XMPPacket(origin: .sidecar(NodePath.basename(sidecar)), fields: $0) }
+            otherSidecar(at: sidecar).map { XMPPacket(origin: .sidecar(sidecar.name), fields: $0) }
         }
         if let own = ownReads.fields(ofPicture: path) { packets.append(XMPPacket(origin: .file, fields: own)) }
         guard !packets.isEmpty else { return nil }
-        let name = NodePath.basename(path)
+        let name = path.name
         let summary = XMPSummary(
             packets: packets, pictureName: name,
             isRaw: PicturePreviewRenderer.isRaw(extension: String(NodePath.extname(name).dropFirst())))
@@ -170,15 +170,15 @@ public enum XMPLookup {
     /// has it. Its sidecars are read, each once while it is unchanged, and its own XMP only where a sidecar turns it,
     /// once while it is unchanged too (`OwnXMPReads`).
     /// `listed` as `summary(ofPicture:listed:)` takes it.
-    public static func turn(ofPicture path: String, listed: [DirectoryEntry]? = nil) -> UInt8? {
+    public static func turn(ofPicture path: DiskPath, listed: [DirectoryEntry]? = nil) -> UInt8? {
         turn(ofPicture: path, listed: listed, ownReads: .shared)
     }
 
-    static func turn(ofPicture path: String, listed: [DirectoryEntry]? = nil, ownReads: OwnXMPReads) -> UInt8? {
-        let name = NodePath.basename(path)
+    static func turn(ofPicture path: DiskPath, listed: [DirectoryEntry]? = nil, ownReads: OwnXMPReads) -> UInt8? {
+        let name = path.name
         guard PicturePreviewRenderer.isRaw(extension: String(NodePath.extname(name).dropFirst())) else { return nil }
         var packets = sidecars(ofPicture: path, listed: listed).compactMap { sidecar in
-            cachedSidecar(sidecar).map { XMPPacket(origin: .sidecar(NodePath.basename(sidecar)), fields: $0) }
+            cachedSidecar(sidecar).map { XMPPacket(origin: .sidecar(sidecar.name), fields: $0) }
         }
         guard packets.contains(where: { $0.fields.orientation != nil }) else { return nil }
         if let own = ownReads.fields(ofPicture: path) { packets.append(XMPPacket(origin: .file, fields: own)) }
@@ -199,16 +199,16 @@ public enum XMPLookup {
     static let keptLimit = 1000
 
     /// Whether what the sidecar at `path` says is kept, for a test.
-    static func isSidecarKept(_ path: String) -> Bool { kept.withLock { $0.contains(DiskPath(path)) } }
+    static func isSidecarKept(_ path: DiskPath) -> Bool { kept.withLock { $0.contains(path) } }
 
     /// What the sidecar at `path` says, read again only when its time or size changed. One in iCloud only says nothing
     /// for now, which isn't kept: downloaded, it keeps its time and size.
-    public static func cachedSidecar(_ path: String) -> XMPFields? {
+    public static func cachedSidecar(_ path: DiskPath) -> XMPFields? {
         var info = stat()
-        guard stat(path, &info) == 0, info.st_flags & UInt32(SF_DATALESS) == 0 else { return nil }
+        guard stat(path.string, &info) == 0, info.st_flags & UInt32(SF_DATALESS) == 0 else { return nil }
         let (seconds, nanoseconds, size) = (info.st_mtimespec.tv_sec, info.st_mtimespec.tv_nsec, Int64(info.st_size))
         // By the path's bytes: two spellings of one name are two sidecars on a disk that keeps both.
-        let key = DiskPath(path)
+        let key = path
         if let known = kept.withLock({ $0.read(key) }), known.modifiedSeconds == seconds,
             known.modifiedNanoseconds == nanoseconds, known.size == size
         {

@@ -1,3 +1,4 @@
+import BrowseyFoundation
 import BrowseyTestSupport
 import Darwin
 import Foundation
@@ -59,13 +60,13 @@ private func attached(_ image: AttachedImage) throws -> AttachedImage? {
 }
 
 private func isMounted(_ path: String) -> Bool {
-    VolumeListing.mounts().contains { $0.path == path }
+    VolumeListing.mounts().contains { $0.path == DiskPath(path) }
 }
 
 /// The device node (`/dev/disk5s1`) mounted at `path`. It names this volume only while its image is
 /// attached.
 private func source(of path: String) throws -> String {
-    try #require(VolumeListing.mounts().first { $0.path == path }).source
+    try #require(VolumeListing.mounts().first { $0.path == DiskPath(path) }).source
 }
 
 private func isMounted(source: String) -> Bool {
@@ -73,7 +74,7 @@ private func isMounted(source: String) -> Bool {
 }
 
 private func wholeDevice(of path: String) throws -> String {
-    let record = try #require(VolumeListing.mounts().first { $0.path == path })
+    let record = try #require(VolumeListing.mounts().first { $0.path == DiskPath(path) })
     let disk = try #require(VolumeListing.deviceDisk(of: record, PhysicalDisk.lookup(bsdName:)))
     return "/dev/\(disk.whole)"
 }
@@ -86,7 +87,7 @@ private func wholeDevice(of path: String) throws -> String {
             #expect(isMounted(folder.path))
             // The disk the eject is to take away is this image's.
             #expect(try image.devices.contains(wholeDevice(of: folder.path)))
-            try await VolumeEjector.eject(path: folder.path, wholeDisk: true)
+            try await VolumeEjector.eject(path: DiskPath(folder.path), wholeDisk: true)
             // Detached, so none of its volumes is mounted either.
             #expect(try attached(image) == nil)
         }
@@ -98,10 +99,10 @@ private func wholeDevice(of path: String) throws -> String {
     func givesUpWhenTheDiskDoesntAnswerInTime() async throws {
         try await DiskImage.withVolume(.apfs) { folder in
             let error = await #expect(throws: EjectError.self) {
-                try await VolumeEjector.eject(path: folder.path, timeoutSeconds: 0)
+                try await VolumeEjector.eject(path: DiskPath(folder.path), timeoutSeconds: 0)
             }
             #expect(error?.errnum == ETIMEDOUT)
-            #expect(error?.path == folder.path)
+            #expect(error?.path == DiskPath(folder.path))
         }
     }
 
@@ -112,7 +113,7 @@ private func wholeDevice(of path: String) throws -> String {
             let image = try image(mountedAt: folder.path)
             let device = try wholeDevice(of: folder.path)
             let source = try source(of: folder.path)
-            try await VolumeEjector.eject(path: folder.path)
+            try await VolumeEjector.eject(path: DiskPath(folder.path))
             // Still attached, the image keeps its devices, so what is mounted from them would be its own.
             let still = try #require(try attached(image))
             #expect(still.devices.contains(device) && still.devices.contains(source))
@@ -131,14 +132,14 @@ private func wholeDevice(of path: String) throws -> String {
             let handle = try FileHandle(forReadingFrom: file)
             defer { try? handle.close() }
             do {
-                try await VolumeEjector.eject(path: folder.path, wholeDisk: true)
+                try await VolumeEjector.eject(path: DiskPath(folder.path), wholeDisk: true)
                 Issue.record("the eject should have been refused")
             } catch let error as EjectError {
                 #expect(error.errnum == EBUSY)
-                #expect(error.path == folder.path)
+                #expect(error.path == DiskPath(folder.path))
             }
             #expect(try attached(image)?.mountPoints.contains(folder.path) == true)
-            try await VolumeEjector.eject(path: folder.path, force: true, wholeDisk: true)
+            try await VolumeEjector.eject(path: DiskPath(folder.path), force: true, wholeDisk: true)
             #expect(try attached(image) == nil)
         }
     }
@@ -147,14 +148,14 @@ private func wholeDevice(of path: String) throws -> String {
         let folder = try TemporaryDirectory(prefix: "native-eject")
         defer { folder.remove() }
         do {
-            try await VolumeEjector.eject(path: folder.path)
+            try await VolumeEjector.eject(path: DiskPath(folder.path))
             Issue.record("nothing is mounted there")
         } catch let error as EjectError {
             #expect(error.errnum == ENOENT)
-            #expect(error.path == folder.path)
+            #expect(error.path == DiskPath(folder.path))
         }
         let response = await EjectOutcome.ejectVolume(
-            EjectRequest(path: folder.path, wholeDisk: false, force: false))
+            EjectRequest(path: DiskPath(folder.path), wholeDisk: false, force: false))
         #expect(response.status == .ejected)
     }
 }

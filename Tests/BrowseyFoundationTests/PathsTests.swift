@@ -70,7 +70,7 @@ struct PathsTests {
     // MARK: System locations
 
     static func refusal(_ path: String, verb: String = "moved") -> String? {
-        Paths.systemLocationRefusal(path: path, verb: verb, homePath: "/Users/demo")
+        Paths.systemLocationRefusal(path: DiskPath(path), verb: verb, homePath: "/Users/demo")
     }
 
     @Test func refusesTheStartupDiskAndTheFoldersThatHoldTheSystem() {

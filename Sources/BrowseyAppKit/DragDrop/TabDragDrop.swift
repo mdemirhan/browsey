@@ -39,8 +39,7 @@ final class TabDragDrop {
     /// Drops from another app waiting in the review: they join `externalDropOperations` when they start.
     static var externalDropAnalyses: Set<String> = []
     /// What the drop asks the disks (injectable for tests).
-    // path-border
-    static var readDiskIds: @Sendable ([DiskPath]) -> [Int64?] = { SystemActions.diskIds(paths: $0.map(\.string)) }
+    static var readDiskIds: @Sendable ([DiskPath]) -> [Int64?] = { SystemActions.diskIds(paths: $0) }
     /// Brings the window forward for a question or a result about a drop from another app or another window, when it
     /// isn't in front (injectable for tests).
     static var bringForward: (NSWindow?) -> Void = { window in
@@ -98,9 +97,8 @@ final class TabDragDrop {
     /// The folder a link or an alias leads to, as its disk spells it, or nil: one that leads nowhere, to a file or to
     /// a package (injectable for tests).
     static var lookUpOriginal: @Sendable (DiskPath) -> DiskPath? = { path in
-        // path-border
-        guard let original = Links.originalItem(of: path.string), original.isFolder else { return nil }
-        return DiskPath(original.path)  // path-border
+        guard let original = Links.originalItem(of: path), original.isFolder else { return nil }
+        return original.path
     }
 
     init(tab: MainWindowController) {
@@ -140,7 +138,7 @@ final class TabDragDrop {
         // The pictures the view on screen holds: the Icons view's or the Previews view's.
         let store = (tab.activePane.content.pane as? IconViewController)?.thumbnailStore ?? IconThumbnails.store
         var thumbnails = Self.dragThumbnails(paths, images: images) {
-            store.loadedPicture(forPath: $0.string)?.image  // path-border
+            store.loadedPicture(forPath: $0)?.image
         }
         // A symbolic link is drawn with the chain the lists show (`LinkBadge`), from the icon they already have; macOS
         // would draw it with the arrow an alias has.
@@ -161,8 +159,7 @@ final class TabDragDrop {
         // The sidecars go along unseen, after the items, as the items past the first few do.
         let carried = paths + sidecars
         let started = FileDrag.start(
-            // path-border
-            from: source, event: event, paths: carried.map(\.string), directories: directories, images: images,
+            from: source, event: event, paths: carried, directories: directories, images: images,
             thumbnails: thumbnails
         ) { [weak self] operation, over in
             self?.ownDragEnded(paths: carried, operation: operation, over: over)
@@ -195,7 +192,7 @@ final class TabDragDrop {
     /// The session of a drag of `entries` from the list: the search results' own surface, or the folder's.
     private func makeSession(_ entries: [DirectoryEntry]) -> DragSession? {
         guard let tab, let lead = entries.first else { return nil }
-        var kinds: [PathBox: BrowseyFoundation.EntryKind] = [:]
+        var kinds: [DiskPath: BrowseyFoundation.EntryKind] = [:]
         for entry in entries { kinds[entry.path] = entry.kind.rules }
         return DragRules.session(
             sourceSurface: tab.searchRootPath != nil ? .search : .content, draggedPath: lead.path,
@@ -230,10 +227,10 @@ final class TabDragDrop {
         guard let wait = waits.first, !paths.isEmpty else { return }
         _ = timers.schedule(after: wait / 1000) { [weak self] in
             guard let self else { return }
-            let found = FileDrag.findDraggedAway(paths.map(\.string), intoTrash: intoTrash)  // path-border
-            let gone = found.gone.map(DiskPath.init)  // path-border
+            let found = FileDrag.findDraggedAway(paths, intoTrash: intoTrash)
+            let gone = found.gone
             if !gone.isEmpty {
-                self.draggedAway(gone, cleared: found.cleared.map(DiskPath.init), intoTrash: intoTrash)  // path-border
+                self.draggedAway(gone, cleared: found.cleared, intoTrash: intoTrash)
             }
             let goneSet = Set(gone)
             let remaining = paths.filter { !goneSet.contains($0) }
@@ -282,8 +279,7 @@ final class TabDragDrop {
         let sequence = info.draggingSequenceNumber
         if let external, external.sequence == sequence { return external.session }
         let read = DragPasteboard.draggedIn(DragPasteboard.read(info.draggingPasteboard))
-        // path-border
-        let made = externalSession(read.items.map { DragItem(path: DiskPath($0.path), kind: $0.kind.rules) })
+        let made = externalSession(read.items.map { DragItem(path: $0.path, kind: $0.kind.rules) })
         external = (sequence, made)
         return made
     }
@@ -863,8 +859,8 @@ final class TabDragDrop {
     /// What the disks have said about one drag's folders: `.some(nil)` for a path that can't be read.
     @MainActor
     final class DiskAnswers {
-        fileprivate var ids: [PathBox: Int64?] = [:]
-        fileprivate var asking: Set<PathBox> = []
+        fileprivate var ids: [DiskPath: Int64?] = [:]
+        fileprivate var asking: Set<DiskPath> = []
     }
 
     /// The answers of `session`'s drag: a new drag starts with none, so each one asks the disks again.

@@ -1,3 +1,4 @@
+import BrowseyFoundation
 import CBrowsey
 import Foundation
 import os
@@ -10,7 +11,7 @@ public protocol FolderSizeNative: AnyObject {
     /// finished before, ahead of the error). A `background` walk runs at a lower priority. A folder of `known` met
     /// inside it is counted with its known size instead of walked; the result says which were (`taken`).
     func getFolderSize(
-        _ path: String, background: Bool, known: [KnownFolderSize],
+        _ path: DiskPath, background: Bool, known: [KnownFolderSize],
         onFinished: @escaping @MainActor (FinishedFolders) -> Void
     ) -> Task<FolderSizeResult, any Error>
 
@@ -19,7 +20,7 @@ public protocol FolderSizeNative: AnyObject {
 
 extension FolderSizeNative {
     func getFolderSize(
-        _ path: String, background: Bool, onFinished: @escaping @MainActor (FinishedFolders) -> Void
+        _ path: DiskPath, background: Bool, onFinished: @escaping @MainActor (FinishedFolders) -> Void
     ) -> Task<FolderSizeResult, any Error> {
         getFolderSize(path, background: background, known: [], onFinished: onFinished)
     }
@@ -35,7 +36,7 @@ public final class NativeFolderSize: FolderSizeNative {
     public init() {}
 
     public func getFolderSize(
-        _ path: String, background: Bool, known: [KnownFolderSize],
+        _ path: DiskPath, background: Bool, known: [KnownFolderSize],
         onFinished: @escaping @MainActor (FinishedFolders) -> Void
     ) -> Task<FolderSizeResult, any Error> {
         assert(active == nil, "a folder size walk started while another was under way")
@@ -58,7 +59,7 @@ public final class NativeFolderSize: FolderSizeNative {
     }
 
     /// The error of a walk that failed: the sentence people see, and the system's text for the log.
-    nonisolated static func error(_ errnum: Int32, _ syscall: String, _ path: String) -> FolderSizeError {
+    nonisolated static func error(_ errnum: Int32, _ syscall: String, _ path: DiskPath) -> FolderSizeError {
         let code = Errno.nameOrUnknown(of: errnum)
         let description = Errno.description(of: errnum)
         return FolderSizeError(
@@ -115,16 +116,16 @@ private final class FolderWalkHandle: @unchecked Sendable {
     private let notifier: Unmanaged<FolderWalkNotifier>
 
     init?(
-        path: String, background: Bool, known: [KnownFolderSize], continuation: AsyncStream<Void>.Continuation
+        path: DiskPath, background: Bool, known: [KnownFolderSize], continuation: AsyncStream<Void>.Continuation
     ) {
         let notifier = Unmanaged.passRetained(FolderWalkNotifier(continuation))
-        let created = browsey_folder_walk_create(path, background ? 1 : 0, notifyFolderWalk, notifier.toOpaque())
+        let created = browsey_folder_walk_create(path.string, background ? 1 : 0, notifyFolderWalk, notifier.toOpaque())
         guard let created else {
             notifier.release()
             return nil
         }
         // The walk keeps copies of the paths: these live only for the call.
-        let paths = known.map { strdup($0.path) }
+        let paths = known.map { strdup($0.path.string) }
         defer {
             for path in paths { free(path) }
         }
@@ -171,13 +172,13 @@ private final class FolderWalkEnd: Sendable {
 @MainActor
 private final class FolderWalk {
     private let handle: FolderWalkHandle
-    private let path: String
+    private let path: DiskPath
     private let background: Bool
     private let known: [KnownFolderSize]
     private let signals: AsyncStream<Void>
     private let signalContinuation: AsyncStream<Void>.Continuation
 
-    init?(path: String, background: Bool, known: [KnownFolderSize]) {
+    init?(path: DiskPath, background: Bool, known: [KnownFolderSize]) {
         self.path = path
         self.background = background
         self.known = known
@@ -209,7 +210,7 @@ private final class FolderWalk {
             let stats = current.pointee.stats
             folders.append(
                 FinishedFolders.Folder(
-                    path: String(cString: current.pointee.path),
+                    path: DiskPath(String(cString: current.pointee.path)),
                     totals: FolderTotals(
                         sizeBytes: stats.size_bytes, diskBytes: stats.disk_bytes, fileCount: Int(stats.file_count),
                         folderCount: Int(stats.folder_count), partial: FolderSizePartial(rawValue: stats.partial))))

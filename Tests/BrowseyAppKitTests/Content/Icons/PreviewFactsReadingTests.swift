@@ -70,7 +70,7 @@ import Testing
         names.map { name in
             let entry = stamped(name)
             return .init(
-                key: DiskPath(entry.path.string), path: entry.path.string, stamp: PreviewFactsCache.Stamp(entry))
+                key: entry.path, path: entry.path, stamp: PreviewFactsCache.Stamp(entry))
         }
     }
 
@@ -81,7 +81,7 @@ import Testing
 
     /// A reading by one reader, whose order a test can see, or by `readers` as the app's two.
     private func reading(_ reads: Reads, cache: PreviewFactsCache, readers: Int = 1) -> (PreviewFactsReading, Told) {
-        let reading = PreviewFactsReading(cache: cache) { path, _, _ in reads(path) }
+        let reading = PreviewFactsReading(cache: cache) { path, _, _ in reads(path.string) }
         reading.readersAtOnce = readers
         // A file held here stays one reader's, however long a busy run takes: no other goes on past it, but where a
         // test says so.
@@ -114,7 +114,7 @@ import Testing
         #expect(told.batches.count > 1 && told.batches.allSatisfy { !$0.isEmpty })
         #expect(reads.most.all == 1)
         let entry = stamped("0599.arw")
-        #expect(cache.facts(of: DiskPath(entry.path.string), PreviewFactsCache.Stamp(entry))??.aspect == 1.5)
+        #expect(cache.facts(of: entry.path, PreviewFactsCache.Stamp(entry))??.aspect == 1.5)
     }
 
     // The files to read first are read before the rest of the list and told as soon as they are, without waiting for
@@ -159,7 +159,7 @@ import Testing
         #expect(told.all == ["d.arw", "e.arw"])
         #expect(!reads.read.contains("/f/b.arw"))
         let a = stamped("a.arw")
-        #expect(cache.facts(of: DiskPath(a.path.string), PreviewFactsCache.Stamp(a)) == nil)
+        #expect(cache.facts(of: a.path, PreviewFactsCache.Stamp(a)) == nil)
 
         reads.hold("/f/f.arw")
         reading.read(wanted(["f.arw", "g.arw"]))
@@ -198,7 +198,7 @@ import Testing
         let cache = PreviewFactsCache()
         let (reading, _) = reading(reads, cache: cache)
         let entry = stamped("cloud.jpg")
-        let key = DiskPath(entry.path.string)
+        let key = entry.path
         reading.read(wanted(["cloud.jpg"]))
         #expect(await waitUntil { !reading.isReading })
         guard case .forNow = cache.known(key, PreviewFactsCache.Stamp(entry)) else {
@@ -219,15 +219,15 @@ import Testing
         let link = ContentModelTests.entry("link.jpg")
         let stamp = PreviewFactsCache.Stamp(link)
         #expect(stamp.modifiedMs == nil && stamp.sizeBytes == nil)
-        cache.keep(.facts(PreviewFacts(width: 4, height: 3)), of: DiskPath(link.path.string), stamp: stamp)
-        guard case .forNow(let now) = cache.known(DiskPath(link.path.string), stamp) else {
+        cache.keep(.facts(PreviewFacts(width: 4, height: 3)), of: link.path, stamp: stamp)
+        guard case .forNow(let now) = cache.known(link.path, stamp) else {
             Issue.record("kept as final")
             return
         }
         #expect(now?.width == 4)
         let file = stamped("file.jpg")
-        cache.keep(.facts(PreviewFacts(width: 4, height: 3)), of: DiskPath(file.path.string), stamp: .init(file))
-        guard case .read = cache.known(DiskPath(file.path.string), .init(file)) else {
+        cache.keep(.facts(PreviewFacts(width: 4, height: 3)), of: file.path, stamp: .init(file))
+        guard case .read = cache.known(file.path, .init(file)) else {
             Issue.record("not kept as read")
             return
         }
@@ -241,7 +241,7 @@ import Testing
         let cache = PreviewFactsCache()
         let (reading, _) = reading(reads, cache: cache)
         let entry = stamped("raw.jpg")
-        let key = DiskPath(entry.path.string)
+        let key = entry.path
         reading.read(wanted(["raw.jpg"]))
         #expect(await waitUntil { !reading.isReading })
         guard case .forNow(let now) = cache.known(key, PreviewFactsCache.Stamp(entry)) else {
@@ -274,7 +274,7 @@ import Testing
             var entry = stamped(name)
             entry.modifiedMs = (entry.modifiedMs ?? 0) + 1000
             return .init(
-                key: DiskPath(entry.path.string), path: entry.path.string, stamp: PreviewFactsCache.Stamp(entry))
+                key: entry.path, path: entry.path, stamp: PreviewFactsCache.Stamp(entry))
         }
         reads.found = { _ in .facts(PreviewFacts(width: 2, height: 3)) }
         reading.add([changed("a.arw")])
@@ -285,7 +285,7 @@ import Testing
         #expect(told.all == ["a.arw", "b.arw", "a.arw", "b.arw"])
         var entry = stamped("a.arw")
         entry.modifiedMs = (entry.modifiedMs ?? 0) + 1000
-        #expect(cache.facts(of: DiskPath(entry.path.string), PreviewFactsCache.Stamp(entry))??.height == 3)
+        #expect(cache.facts(of: entry.path, PreviewFactsCache.Stamp(entry))??.height == 3)
     }
 
     private func diskStore(_ directory: TemporaryDirectory) -> PreviewFactsDiskStore {
@@ -301,7 +301,8 @@ import Testing
         defer { directory.remove() }
         let first = diskStore(directory)
         let reads = Reads()
-        let earlier = PreviewFactsReading(cache: PreviewFactsCache(), read: { path, _, _ in reads(path) }, disk: first)
+        let earlier = PreviewFactsReading(
+            cache: PreviewFactsCache(), read: { path, _, _ in reads(path.string) }, disk: first)
         earlier.read(wanted(["a.jpg", "b.jpg", "c.jpg"]))
         #expect(await waitUntil { !earlier.isReading })
         #expect(reads.read.count == 3)
@@ -310,7 +311,7 @@ import Testing
         let laterReads = Reads()
         let cache = PreviewFactsCache()
         let later = PreviewFactsReading(
-            cache: cache, read: { path, _, _ in laterReads(path) }, disk: diskStore(directory))
+            cache: cache, read: { path, _, _ in laterReads(path.string) }, disk: diskStore(directory))
         let told = Told()
         later.onRead = { told.batches.append($0.map(\.key.name)) }
         var changed = stamped("c.jpg")
@@ -319,7 +320,7 @@ import Testing
             wanted(["a.jpg", "b.jpg"])
             + [
                 .init(
-                    key: DiskPath(changed.path.string), path: changed.path.string,
+                    key: changed.path, path: changed.path,
                     stamp: PreviewFactsCache.Stamp(changed))
             ]
         later.read(list)
@@ -328,7 +329,7 @@ import Testing
         #expect(told.batches.first.map(Set.init) == ["a.jpg", "b.jpg"])
         #expect(Set(told.all) == ["a.jpg", "b.jpg", "c.jpg"])
         let a = stamped("a.jpg")
-        #expect(cache.facts(of: DiskPath(a.path.string), PreviewFactsCache.Stamp(a))??.aspect == 1.5)
+        #expect(cache.facts(of: a.path, PreviewFactsCache.Stamp(a))??.aspect == 1.5)
     }
 
     // A file with no time and no size, which nothing would tell changed, isn't kept on disk: a later launch reads it
@@ -338,14 +339,15 @@ import Testing
         defer { directory.remove() }
         let first = diskStore(directory)
         let reads = Reads()
-        let earlier = PreviewFactsReading(cache: PreviewFactsCache(), read: { path, _, _ in reads(path) }, disk: first)
+        let earlier = PreviewFactsReading(
+            cache: PreviewFactsCache(), read: { path, _, _ in reads(path.string) }, disk: first)
         earlier.read(wanted(["a.jpg"]))
         #expect(await waitUntil { !earlier.isReading })
         var bare = stamped("a.jpg")
         bare.modifiedMs = nil
         bare.sizeBytes = nil
         earlier.read([
-            .init(key: DiskPath(bare.path.string), path: bare.path.string, stamp: PreviewFactsCache.Stamp(bare))
+            .init(key: bare.path, path: bare.path, stamp: PreviewFactsCache.Stamp(bare))
         ])
         #expect(await waitUntil { !earlier.isReading })
         #expect(reads.read.count == 2)
@@ -367,16 +369,17 @@ import Testing
         var sidecar = stamped("b.xmp")
         sidecar.isSymlink = true
         let plain = stamped("a.jpg")
-        let earlier = PreviewFactsReading.Wanted(link, key: DiskPath(link.path.string), sidecars: [])
+        let earlier = PreviewFactsReading.Wanted(link, key: link.path, sidecars: [])
         store.record(
             folder: "/f", name: "link.jpg",
             .init(stamp: PreviewFactsDiskStore.Stamp(earlier.stamp), found: .facts(PreviewFacts(width: 3, height: 2))))
         store.flush()
         let reads = Reads()
-        let reading = PreviewFactsReading(cache: PreviewFactsCache(), read: { path, _, _ in reads(path) }, disk: store)
+        let reading = PreviewFactsReading(
+            cache: PreviewFactsCache(), read: { path, _, _ in reads(path.string) }, disk: store)
         reading.read([
-            .init(plain, key: DiskPath(plain.path.string), sidecars: []), earlier,
-            .init(turned, key: DiskPath(turned.path.string), sidecars: [sidecar]),
+            .init(plain, key: plain.path, sidecars: []), earlier,
+            .init(turned, key: turned.path, sidecars: [sidecar]),
         ])
         #expect(await waitUntil { !reading.isReading })
         #expect(Set(reads.read) == ["/f/a.jpg", "/f/link.jpg", "/f/b.jpg"], "the link read, not looked up")
@@ -396,16 +399,18 @@ import Testing
         try FileManager.default.createSymbolicLink(atPath: folder + "/b.jpg", withDestinationPath: folder + "/a.jpg")
         let store = diskStore(directory)
         let reads = Reads()
-        let reading = PreviewFactsReading(cache: PreviewFactsCache(), read: { path, _, _ in reads(path) }, disk: store)
+        let reading = PreviewFactsReading(
+            cache: PreviewFactsCache(), read: { path, _, _ in reads(path.string) }, disk: store)
         let listed = wanted(["a.jpg", "b.jpg"]).map { item in
             PreviewFactsReading.Wanted(
-                key: DiskPath(folder + "/" + item.key.name), path: folder + "/" + item.key.name, stamp: item.stamp)
+                key: DiskPath(folder + "/" + item.key.name), path: DiskPath(folder + "/" + item.key.name),
+                stamp: item.stamp)
         }
         #expect(listed.allSatisfy { !$0.isLink })
         reading.read(listed)
         #expect(await waitUntil { !reading.isReading })
         store.flush()
-        let kept = diskStore(directory).load(folder: folder)
+        let kept = diskStore(directory).load(folder: DiskPath(folder))
         #expect(Set(kept.keys) == ["a.jpg"])
     }
 
@@ -417,14 +422,15 @@ import Testing
         defer { directory.remove() }
         let first = diskStore(directory)
         let reads = Reads()
-        let earlier = PreviewFactsReading(cache: PreviewFactsCache(), read: { path, _, _ in reads(path) }, disk: first)
+        let earlier = PreviewFactsReading(
+            cache: PreviewFactsCache(), read: { path, _, _ in reads(path.string) }, disk: first)
         earlier.read(wanted(["a.jpg", "b.jpg", "c.jpg"]))
         #expect(await waitUntil { !earlier.isReading })
         first.flush()
 
         let laterReads = Reads()
         let later = PreviewFactsReading(
-            cache: PreviewFactsCache(), read: { path, _, _ in laterReads(path) }, disk: diskStore(directory))
+            cache: PreviewFactsCache(), read: { path, _, _ in laterReads(path.string) }, disk: diskStore(directory))
         let told = Told()
         later.onRead = { told.batches.append($0.map(\.key.name)) }
         later.add(wanted(["a.jpg", "b.jpg"]), lookingUp: true)
@@ -449,7 +455,7 @@ import Testing
         // one is the file whose read is slow.
         #expect(await waitUntil { Set(told.all) == ["a.arw", "c.arw", "d.arw"] })
         let b = stamped("b.arw")
-        #expect(reading.stuckFiles(longerThan: .milliseconds(100)) == [DiskPath(b.path.string)])
+        #expect(reading.stuckFiles(longerThan: .milliseconds(100)) == [b.path])
         #expect(!reads.read.isEmpty && reading.isReading)
         reads.letGo()
         #expect(await waitUntil { !reading.isReading })
@@ -486,7 +492,7 @@ import Testing
         var changed = stamped("a.arw")
         changed.modifiedMs = (changed.modifiedMs ?? 0) + 1000
         let newer = PreviewFactsReading.Wanted(
-            key: DiskPath(changed.path.string), path: changed.path.string, stamp: PreviewFactsCache.Stamp(changed))
+            key: changed.path, path: changed.path, stamp: PreviewFactsCache.Stamp(changed))
         reads.found = { _ in .facts(PreviewFacts(width: 4, height: 2)) }
         reading.add([newer])
         #expect(await waitUntil { cache.facts(of: newer.key, newer.stamp)??.aspect == 2 })
@@ -569,7 +575,7 @@ import Testing
         let entries = (0..<60_000).map { stamped(String(format: "%06d.jpg", $0)) }
         for entry in entries {
             cache.keep(
-                .facts(PreviewFacts(width: 3, height: 2)), of: DiskPath(entry.path.string),
+                .facts(PreviewFacts(width: 3, height: 2)), of: entry.path,
                 stamp: PreviewFactsCache.Stamp(entry))
         }
         #expect(cache.count == 60_000)

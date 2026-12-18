@@ -275,7 +275,7 @@ extension MainWindowController {
         _ path: DiskPath, of pane: BrowserPane, following: Bool = false, along: [DiskPath] = [],
         leadsWithFirst: Bool = false, missing: (() -> Void)? = nil, then: (() -> Void)? = nil
     ) {
-        let folder = ExplorerTabs.parentDirectoryPath(path) ?? pane.shownFolderPath
+        let folder = Paths.parentDirectoryPath(path) ?? pane.shownFolderPath
         var followsThere = false
         if let folder, folder != pane.shownFolderPath || pane.searchRootPath != nil {
             var history = HistoryMove.push
@@ -1055,7 +1055,7 @@ extension MainWindowController {
         }
         // A file an earlier version showed beside the other pane, in another folder than the pane's own: the pane goes
         // to it once it has read its own folder, the Viewer view staying over the other folder's own view.
-        if let path = saved.path, let folder = ExplorerTabs.parentDirectoryPath(path),
+        if let path = saved.path, let folder = Paths.parentDirectoryPath(path),
             folder != pane.folderPath
         {
             pane.whenFirstReadFinished { [weak self, weak pane] _ in
@@ -1094,7 +1094,7 @@ extension MainWindowController {
         let itemPath = services.directoryService.itemPath
         // A file in another folder is gone to once the pane has read its own (`restoreViewer`): its own folder's rows
         // aren't looked through for it.
-        let inOwnFolder = ExplorerTabs.parentDirectoryPath(path) == pane.folderPath
+        let inOwnFolder = Paths.parentDirectoryPath(path) == pane.folderPath
         pane.whenFirstReadFinished { [weak self, weak pane] read in
             guard read, let self, let pane else { return }
             // The file by its bytes, at once, as the read finishes; the disk is asked only for one spelled otherwise.
@@ -1123,15 +1123,27 @@ extension MainWindowController {
             pane.restoredFileLook?.cancel()
             pane.restoredFileLook = Task { [weak self, weak pane] in
                 let found = await Self.restoredFile(saved: path, in: pane?.content, itemPath: itemPath)
-                // The folder opened again meanwhile: decided once it is shown, whatever its arrival selects.
-                if let pane, pane.isNavigating, !pane.opensAnotherFolder { await Self.settled(pane) }
+                // A navigation asked for meanwhile (the folder opened again, perhaps by another spelling: a link, a
+                // favorite spelled otherwise) is waited for, from the moment it is asked, before it is under way:
+                // decided once the pane has arrived, whatever its arrival selects, and once any asked for as it settled
+                // has too. `unchanged` says whether it is still the folder.
+                while !Task.isCancelled, let navigating = pane.map({ $0.navigationsAsked > 0 || $0.isNavigating }),
+                    navigating
+                {
+                    await Self.settled { [weak pane] settle in
+                        guard let pane else { return settle() }
+                        pane.whenNavigationSettles(settle)
+                    }
+                }
                 var selected = false
-                if let found, unchanged(), let self, let pane {
+                // The row may have gone with the folder read again.
+                if let found, unchanged(), let self, let pane, pane.content.listedEntry(at: found) != nil {
                     self.selectRestored(found, saved, in: pane)
                     selected = true
                 }
-                // A session saved meanwhile is saved again, without the file when none was selected.
-                if let pane, pane.viewerComingBack == saved {
+                // A session saved meanwhile is saved again, without the file when none was selected; a look called off
+                // leaves what the pane came back with to the look after it.
+                if !Task.isCancelled, let pane, pane.viewerComingBack == saved {
                     pane.viewerComingBack = nil
                     self?.viewersChanged()
                 }
@@ -1140,20 +1152,51 @@ extension MainWindowController {
         }
     }
 
-    /// Once `pane`'s navigations are over (`whenNavigationSettles`); at once if the pane lets go of the wait unrun.
-    private static func settled(_ pane: BrowserPane) async {
-        final class Resume {
-            var waiting: CheckedContinuation<Void, Never>?
+    /// Once the action `register` is given runs (a pane's `whenNavigationSettles`, holding the pane weakly); at once
+    /// if the wait is let go of unrun (the pane gone: only the action holds it) or the task is cancelled.
+    private static func settled(registering register: (@escaping () -> Void) -> Void) async {
+        final class Resume: @unchecked Sendable {
+            private let lock = NSLock()
+            private var waiting: CheckedContinuation<Void, Never>?
+            init(_ continuation: CheckedContinuation<Void, Never>) { waiting = continuation }
             func now() {
+                let waiting = lock.withLock {
+                    defer { self.waiting = nil }
+                    return self.waiting
+                }
                 waiting?.resume()
-                waiting = nil
             }
             deinit { waiting?.resume() }
         }
-        await withCheckedContinuation { continuation in
-            let resume = Resume()
-            resume.waiting = continuation
-            pane.whenNavigationSettles { resume.now() }
+        /// The wait, for a cancel to end it, without keeping it.
+        final class Cancel: @unchecked Sendable {
+            private let lock = NSLock()
+            private weak var resume: Resume?
+            private var cancelled = false
+            func hold(_ resume: Resume) -> Bool {
+                lock.withLock {
+                    if cancelled { return false }
+                    self.resume = resume
+                    return true
+                }
+            }
+            func now() {
+                let resume = lock.withLock {
+                    cancelled = true
+                    return self.resume
+                }
+                resume?.now()
+            }
+        }
+        let cancel = Cancel()
+        await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                let resume = Resume(continuation)
+                guard cancel.hold(resume) else { return resume.now() }
+                register { resume.now() }
+            }
+        } onCancel: {
+            cancel.now()
         }
     }
 

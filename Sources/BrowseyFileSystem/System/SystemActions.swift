@@ -5,17 +5,17 @@ import Foundation
 /// The system calls behind the open actions, injectable so tests never open anything.
 public struct SystemOpener: Sendable {
     /// Opens the item with its default app; returns the reason it could not, "" when it did.
-    public var openPath: @Sendable (String) async -> String
+    public var openPath: @Sendable (DiskPath) async -> String
     /// Opens the items with the app (`open -a`).
-    public var openWithApplication: @Sendable (_ applicationPath: String, _ paths: [String]) async throws -> Void
+    public var openWithApplication: @Sendable (_ application: DiskPath, _ paths: [DiskPath]) async throws -> Void
     /// Shows the items selected in their folders (`open -R`).
-    public var reveal: @Sendable ([String]) async throws -> Void
+    public var reveal: @Sendable ([DiskPath]) async throws -> Void
     public var openURL: @Sendable (URL) async throws -> Void
 
     public init(
-        openPath: @escaping @Sendable (String) async -> String,
-        openWithApplication: @escaping @Sendable (String, [String]) async throws -> Void,
-        reveal: @escaping @Sendable ([String]) async throws -> Void,
+        openPath: @escaping @Sendable (DiskPath) async -> String,
+        openWithApplication: @escaping @Sendable (DiskPath, [DiskPath]) async throws -> Void,
+        reveal: @escaping @Sendable ([DiskPath]) async throws -> Void,
         openURL: @escaping @Sendable (URL) async throws -> Void
     ) {
         self.openPath = openPath
@@ -32,16 +32,16 @@ public struct SystemOpener: Sendable {
     /// An item that is gone is not shown, and the reveal fails naming it, as `open -R` does:
     /// `NSWorkspace.activateFileViewerSelecting` says nothing of it. Nil when all are there. A link is there when the
     /// link is, whatever it points to: a broken one is listed, and Finder shows it.
-    static func revealFailure(_ paths: [String]) -> String? {
-        let isThere = { (path: String) in (try? FileManager.default.attributesOfItem(atPath: path)) != nil }
+    static func revealFailure(_ paths: [DiskPath]) -> String? {
+        let isThere = { (path: DiskPath) in (try? FileManager.default.attributesOfItem(atPath: path.string)) != nil }
         guard let gone = paths.first(where: { !isThere($0) }) else { return nil }
-        return "\u{201C}\((gone as NSString).lastPathComponent)\u{201D} is no longer there."
+        return "\u{201C}\(gone.name)\u{201D} is no longer there."
     }
 
     /// The items, or an app, as the system is handed them to open or show: each path's own bytes, so an accent
     /// reaches the system as the disk spells it, and the disk asked which of them are folders.
-    static func itemURLs(_ paths: [String]) -> [URL] {
-        paths.map { DiskPath($0).fileURL() }
+    static func itemURLs(_ paths: [DiskPath]) -> [URL] {
+        paths.map { $0.fileURL() }
     }
 
     /// `NSWorkspace`, with the same results as `open`, `open -a` and `open -R`.
@@ -56,7 +56,7 @@ public struct SystemOpener: Sendable {
             }
         },
         openWithApplication: { applicationPath, paths in
-            guard await BlockingWork.run({ FileManager.default.fileExists(atPath: applicationPath) }) else {
+            guard await BlockingWork.run({ FileManager.default.fileExists(atPath: applicationPath.string) }) else {
                 throw Failure(
                     message:
                         "\u{201C}\(ApplicationPaths.displayName(applicationPath))\u{201D} can\u{2019}t be found. It may have been moved or deleted."
@@ -78,7 +78,7 @@ public struct SystemOpener: Sendable {
 
 public enum SystemActions {
     /// Opens the item as a double-click in Finder would: a file in its app, a folder or an app as itself.
-    public static func openPath(_ path: String, opener: SystemOpener = .workspace) async -> OperationResult {
+    public static func openPath(_ path: DiskPath, opener: SystemOpener = .workspace) async -> OperationResult {
         let error = await opener.openPath(path)
         return error.isEmpty ? .success : .failure(error)
     }
@@ -99,7 +99,7 @@ public enum SystemActions {
 
     /// Opens the paths with an application.
     public static func openPaths(
-        _ paths: [String], withApplication applicationPath: String, opener: SystemOpener = .workspace
+        _ paths: [DiskPath], withApplication applicationPath: DiskPath, opener: SystemOpener = .workspace
     ) async -> OperationResult {
         guard ApplicationPaths.isValidBundlePath(applicationPath) else {
             return .failure(ApplicationPaths.invalidPathMessage(applicationPath))
@@ -107,7 +107,7 @@ public enum SystemActions {
         do {
             // Finder refuses to open a document handed to it, so choosing Finder shows the items selected in their
             // folder instead: files, folders and packages alike.
-            if ApplicationPaths.normalize(ApplicationPaths.trimmed(applicationPath)) == ApplicationPaths.finderAppPath {
+            if ApplicationPaths.isFinder(applicationPath) {
                 try await opener.reveal(paths)
             } else {
                 // An alias is opened as its original, which the app is given: an app given the alias itself would
@@ -115,7 +115,7 @@ public enum SystemActions {
                 let originals = await Links.originalsOfAliases(paths)
                 if let missing = zip(paths, originals).first(where: { $0.1 == nil })?.0 {
                     return .failure(
-                        "The original of \u{201C}\(NodePath.basename(missing))\u{201D} can\u{2019}t be found.")
+                        "The original of \u{201C}\(missing.name)\u{201D} can\u{2019}t be found.")
                 }
                 try await opener.openWithApplication(applicationPath, originals.compactMap { $0 })
             }
@@ -128,15 +128,15 @@ public enum SystemActions {
     /// The apps Launch Services offers for the items, and the pinned apps that are
     /// still there. When it can't be asked, the menu still lists the pinned apps found on disk, and Other….
     public static func openWithApplications(
-        paths: [String], pinnedAppPaths: [String],
-        lookUp: @Sendable ([String], [String]) async throws -> LaunchServicesAnswer = { paths, appPaths in
+        paths: [DiskPath], pinnedAppPaths: [DiskPath],
+        lookUp: @Sendable ([DiskPath], [DiskPath]) async throws -> LaunchServicesAnswer = { paths, appPaths in
             // The apps that open an alias's original, as that is what they are given.
             await BlockingWork.run {
                 let originals = paths.map { Links.isFinderAlias($0) ? Links.original(of: $0) ?? $0 : $0 }
                 return OpenWithCatalog.shared.lookup(paths: originals, appPaths: appPaths)
             }
         },
-        exists: @escaping @Sendable (String) -> Bool = { FileManager.default.fileExists(atPath: $0) }
+        exists: @escaping @Sendable (DiskPath) -> Bool = { FileManager.default.fileExists(atPath: $0.string) }
     ) async -> OpenWithLookup {
         do {
             let result = try await lookUp(paths, pinnedAppPaths)
@@ -155,8 +155,8 @@ public enum SystemActions {
 
     /// Always Open With: every file of the kind opens in the app from now on, in Finder too.
     public static func setDefaultApplication(
-        applicationPath: String, contentType: String,
-        setDefault: @Sendable (String, String) async throws -> Void = { appPath, type in
+        applicationPath: DiskPath, contentType: String,
+        setDefault: @Sendable (DiskPath, String) async throws -> Void = { appPath, type in
             try await OpenWithCatalog.shared.setDefaultApplication(appPath: appPath, contentType: type)
         }
     ) async -> OperationResult {
@@ -176,7 +176,7 @@ public enum SystemActions {
     public struct TerminalResult: Equatable, Sendable {
         public var ok: Bool
         public var error: String?
-        public var targetPath: String
+        public var targetPath: DiskPath
         public var terminalName: String
     }
 
@@ -184,20 +184,19 @@ public enum SystemActions {
 
     /// Open in Terminal: a file opens Terminal in its folder, a folder in itself.
     public static func openInTerminal(
-        path: String, terminalApp: ApplicationSelection?, opener: SystemOpener = .workspace
+        path: DiskPath, terminalApp: ApplicationSelection?, opener: SystemOpener = .workspace
     ) async -> TerminalResult {
         let terminalName = terminalApplicationName(terminalApp)
-        // path-border
-        let launchApplicationPath = terminalApp.map { ApplicationPaths.trimmed($0.appPath.string) } ?? ""
+        let launchApplicationPath = terminalApp.map { ApplicationPaths.trimmed($0.appPath) } ?? ""
         let targetPath = await BlockingWork.run { terminalTargetPath(path) }
-        if !launchApplicationPath.isEmpty && !ApplicationPaths.isValidBundlePath(launchApplicationPath) {
+        if !launchApplicationPath.string.isEmpty && !ApplicationPaths.isValidBundlePath(launchApplicationPath) {
             return TerminalResult(
                 ok: false, error: ApplicationPaths.invalidPathMessage(launchApplicationPath), targetPath: targetPath,
                 terminalName: terminalName)
         }
         // The chosen app's bundle path, or the Terminal app's when none is chosen.
         let application =
-            launchApplicationPath.isEmpty
+            launchApplicationPath.string.isEmpty
             ? ApplicationFallback.terminalPath : launchApplicationPath
         do {
             try await opener.openWithApplication(application, [targetPath])
@@ -212,20 +211,20 @@ public enum SystemActions {
         guard let terminalApp else { return defaultTerminalName }
         let appName = ApplicationPaths.trimmed(terminalApp.appName)
         if !appName.isEmpty { return appName }
-        let appPath = ApplicationPaths.trimmed(terminalApp.appPath.string)  // path-border
-        return appPath.isEmpty ? defaultTerminalName : ApplicationPaths.displayName(appPath)
+        let appPath = ApplicationPaths.trimmed(terminalApp.appPath)
+        return appPath.string.isEmpty ? defaultTerminalName : ApplicationPaths.displayName(appPath)
     }
 
-    private static func terminalTargetPath(_ path: String) -> String {
+    private static func terminalTargetPath(_ path: DiskPath) -> DiskPath {
         var isDirectory: ObjCBool = false
-        if FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory), isDirectory.boolValue {
+        if FileManager.default.fileExists(atPath: path.string, isDirectory: &isDirectory), isDirectory.boolValue {
             return path
         }
         // An alias of a folder opens there, as a symbolic link to one does.
         if Links.isFinderAlias(path), let original = Links.originalItem(of: path), original.isFolder {
             return original.path
         }
-        return ApplicationPaths.dirname(path)
+        return path.parent
     }
 
     // MARK: Disks
@@ -233,10 +232,10 @@ public enum SystemActions {
     /// Which disk each path is on: the device number of what it names, followed through
     /// symlinks (a drop on a link to a folder lands in that folder). Nil where the path can't be read.
     public static func diskIds(
-        paths: [String],
-        stat statPath: @Sendable (String) -> Int64? = { path in
+        paths: [DiskPath],
+        stat statPath: @Sendable (DiskPath) -> Int64? = { path in
             var info = Darwin.stat()
-            return fstatat(AT_FDCWD, path, &info, 0) == 0 ? Int64(info.st_dev) : nil
+            return fstatat(AT_FDCWD, path.string, &info, 0) == 0 ? Int64(info.st_dev) : nil
         }
     ) -> [Int64?] {
         paths.map { statPath($0) }
@@ -245,5 +244,5 @@ public enum SystemActions {
 
 enum ApplicationFallback {
     /// The app `open -a Terminal` finds by name.
-    static let terminalPath = AppPreferenceLimits.defaultTerminalApplication.appPath.string
+    static let terminalPath = AppPreferenceLimits.defaultTerminalApplication.appPath
 }

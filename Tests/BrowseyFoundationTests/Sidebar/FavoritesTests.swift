@@ -63,12 +63,12 @@ struct FavoritesTests {
         // Folded, only its row is left; with favorites in their own list, it is not in the tree.
         let folded = Favorites.presentation(
             .init(
-                favorites: [], favoritesExpanded: true, homePath: Self.home, rootPath: "", nodes: TreeNodes(),
+                favorites: [], favoritesExpanded: true, homePath: Self.home, rootPath: nil, nodes: TreeNodes(),
                 locations: Favorites.locations(volumes: [], homePath: Self.home), locationsExpanded: false))
         #expect(folded.visibleItemIDs.map(\.rawValue) == ["favorites-root", "locations-root"])
         let separate = Favorites.presentation(
             .init(
-                favorites: [], favoritesExpanded: true, homePath: Self.home, rootPath: "", nodes: TreeNodes(),
+                favorites: [], favoritesExpanded: true, homePath: Self.home, rootPath: nil, nodes: TreeNodes(),
                 includeFavorites: false, locations: Favorites.locations(volumes: [], homePath: Self.home)))
         #expect(separate.visibleItemIDs.isEmpty)
     }

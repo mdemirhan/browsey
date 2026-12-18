@@ -46,7 +46,7 @@ extension DiskPath {
     /// another spelling of the same name.
     public func namedAsOnDisk() -> DiskPath {
         let name = name
-        guard !name.isEmpty, let onDisk = Self.nameOnDisk(string),
+        guard !name.isEmpty, let onDisk = Self.nameOnDisk(self),
             onDisk.precomposedStringWithCanonicalMapping.lowercased()
                 == name.precomposedStringWithCanonicalMapping.lowercased()
         else { return self }
@@ -64,7 +64,7 @@ extension DiskPath {
 
     /// The name the item at `path` has on its disk, a symlink not followed (`getattrlist` `ATTR_CMN_NAME`): on a disk
     /// that ignores case, `path` may spell it otherwise. nil when it can't be read.
-    public static func nameOnDisk(_ path: String) -> String? {
+    public static func nameOnDisk(_ path: DiskPath) -> String? {
         var request = attrlist()
         request.bitmapcount = u_short(ATTR_BIT_MAP_COUNT)
         request.commonattr = attrgroup_t(ATTR_CMN_NAME)
@@ -72,7 +72,7 @@ extension DiskPath {
         let headerSize = 4 + MemoryLayout<attrreference_t>.size
         var buffer = [UInt8](repeating: 0, count: headerSize + 4 * Int(NAME_MAX) + 1)
         let status = buffer.withUnsafeMutableBytes { bytes in
-            getattrlist(path, &request, bytes.baseAddress, bytes.count, UInt32(FSOPT_NOFOLLOW))
+            getattrlist(path.string, &request, bytes.baseAddress, bytes.count, UInt32(FSOPT_NOFOLLOW))
         }
         guard status == 0 else { return nil }
         return buffer.withUnsafeBytes { bytes in

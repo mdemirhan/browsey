@@ -218,8 +218,9 @@ public struct FoldedFolder: Sendable {
     /// all of them for Fuzzy).
     let tail: [FoldedLetter]
 
-    public init(_ path: String, for matcher: NameMatcher) {
-        let letters = FoldedText(path).letters
+    /// `folderText`: the folder's path as text, folded to be matched as the text typed is, once per folder of a walk.
+    public init(_ folderText: String, for matcher: NameMatcher) {
+        let letters = FoldedText(folderText).letters
         holdsText = matcher.matches(letters)
         tail = matcher.mode == .contains ? Array(letters.suffix(max(0, matcher.letterCount - 1))) : letters
     }

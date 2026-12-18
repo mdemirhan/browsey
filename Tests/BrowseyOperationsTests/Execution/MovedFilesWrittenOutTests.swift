@@ -324,7 +324,7 @@ struct MovedFilesWrittenOutTests {
         }
         fileSystem.rmImpl = { path, recursive, force in
             // Nothing of the hidden copy can be removed.
-            if path.contains(".browsey-") { throw MockWriteServiceFileSystem.error(EIO, path) }
+            if path.string.contains(".browsey-") { throw MockWriteServiceFileSystem.error(EIO, path) }
             try fileSystem.removeDirectly(path, recursive: recursive, force: force)
         }
 
@@ -388,10 +388,10 @@ struct MovedFilesWrittenOutTests {
             }
             let native = NativeWriteFileSystem()
             fileSystem.copyFileImpl = { from, to, stop, onProgress in
-                try native.copyFile(DiskPath(from), DiskPath(to), stop: stop, onProgress: onProgress)
+                try native.copyFile(from, to, stop: stop, onProgress: onProgress)
                 // Once the last is copied, the first copy is replaced the way a program saves: written aside, then
                 // renamed over it.
-                if from == source + "/d.txt" {
+                if from == DiskPath(source + "/d.txt") {
                     try Disk.write(destination + "/.a.txt.saving", "A.TXT")
                     guard Darwin.rename(destination + "/.a.txt.saving", destination + "/a.txt") == 0 else {
                         throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
@@ -499,8 +499,8 @@ struct MovedFilesWrittenOutTests {
         // only others may read, which keeps that mode.
         let base = fileSystem.base
         fileSystem.renameExclusiveImpl = { from, to in
-            try base.renameExclusive(DiskPath(from), DiskPath(to))
-            if to == destination + "/a.txt" { Disk.chmod(to, 0o000) }
+            try base.renameExclusive(from, to)
+            if to == DiskPath(destination + "/a.txt") { Disk.chmod(to, 0o000) }
         }
 
         let run = try await runPaste(

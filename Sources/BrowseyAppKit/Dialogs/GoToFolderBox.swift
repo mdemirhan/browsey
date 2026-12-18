@@ -11,7 +11,7 @@ struct GoToBoxOptions {
     var fieldLabel = "Folder name or path"
     var submitLabel = "Open"
     /// Choose…: the system's folder picker, from an exact folder path or typed text; nil when there is no such button.
-    var browse: (@MainActor (GoToSubmission) async -> String?)?
+    var browse: (@MainActor (GoToSubmission) async -> DiskPath?)?
     /// The folder shown when the box opened: where Choose… starts with no path typed, and what "./" and "../" start
     /// from. Nil with none.
     var currentPath: DiskPath?
@@ -25,7 +25,7 @@ struct GoToBoxOptions {
     /// are listed and Return sends the items there.
     static func chooseFolder(
         title: String, submitLabel: String, currentPath: DiskPath?,
-        browse: @escaping @MainActor (GoToSubmission) async -> String?
+        browse: @escaping @MainActor (GoToSubmission) async -> DiskPath?
     ) -> GoToBoxOptions {
         var options = GoToBoxOptions(
             purpose: .chooseFolder, title: title, fieldLabel: "Destination folder", submitLabel: submitLabel,
@@ -38,14 +38,14 @@ struct GoToBoxOptions {
     }
 
     static func moveTo(
-        _ paths: [DiskPath], currentPath: DiskPath?, browse: @escaping @MainActor (GoToSubmission) async -> String?
+        _ paths: [DiskPath], currentPath: DiskPath?, browse: @escaping @MainActor (GoToSubmission) async -> DiskPath?
     ) -> GoToBoxOptions {
         chooseFolder(
             title: title("Move", paths, items: "Items"), submitLabel: "Move", currentPath: currentPath, browse: browse)
     }
 
     static func extractTo(
-        _ paths: [DiskPath], currentPath: DiskPath?, browse: @escaping @MainActor (GoToSubmission) async -> String?
+        _ paths: [DiskPath], currentPath: DiskPath?, browse: @escaping @MainActor (GoToSubmission) async -> DiskPath?
     ) -> GoToBoxOptions {
         chooseFolder(
             title: title("Extract", paths, items: "Archives"), submitLabel: "Extract", currentPath: currentPath,
@@ -460,10 +460,10 @@ final class GoToFolderBox: DialogPanelView, NSTextFieldDelegate, GoToRowOwner {
             let picked = await browse(start)
             guard let self else { return }
             self.browsing = false
-            if let picked, !picked.isEmpty {
-                _ = self.state.setPickedFolder(DiskPath(picked))  // path-border
-                self.setField(picked)
-                self.requests.setValue(picked, requests: true)
+            if let picked, !picked.string.isEmpty {
+                _ = self.state.setPickedFolder(picked)
+                self.setField(picked.string)
+                self.requests.setValue(picked.string, requests: true)
                 self.focusField()
             }
             self.render()

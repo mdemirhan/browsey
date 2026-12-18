@@ -18,7 +18,7 @@ extension ExplorerWindowlessTests.TagKeyPressTests {
         let tab = try await opened(harness)
         let pictures = tab.content.entries.map(\.path.string).filter { $0.hasSuffix(".jpg") }
         try #require(pictures.count == 3)
-        defer { for path in pictures { try? FinderTags.write([], to: path) } }
+        defer { for path in pictures { try? FinderTags.write([], to: DiskPath(path)) } }
         setKeys(tab, selectNext: true)
         let pane = tab.activePane
         tab.content.select(paths: [DiskPath(pictures[0])])

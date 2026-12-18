@@ -50,6 +50,7 @@ struct ComposedPlace {
 }
 
 func utf8Bytes(_ text: String) -> [UInt8] { Array(text.utf8) }
+func utf8Bytes(_ path: DiskPath) -> [UInt8] { Array(path.string.utf8) }
 
 /// How many times the disk was asked.
 final class DiskCalls: @unchecked Sendable {
@@ -72,7 +73,7 @@ func systemBytes(of url: URL) -> [UInt8]? {
             let file = try place.file("na\u{EF}ve.txt")
             let link = place.folder + "/link"
             try #require(symlink(place.folder, link) == 0)
-            let urls = SystemOpener.itemURLs([place.folder, file, link, place.folder + "/gone"])
+            let urls = SystemOpener.itemURLs(([place.folder, file, link, place.folder + "/gone"]).map(DiskPath.init))
             #expect(urls.map(systemBytes) == [place.folder, file, link, place.folder + "/gone"].map(utf8Bytes))
             // A folder is said to be one; a link to a folder is the link, so Finder shows the link itself.
             #expect(urls.map(\.hasDirectoryPath) == [true, false, false, false])
@@ -96,14 +97,14 @@ func systemBytes(of url: URL) -> [UInt8]? {
             let place = try ComposedPlace(root)
             let file = try place.file("na\u{EF}ve.txt")
             let tags = [FinderTag(name: "Red", color: .red), FinderTag(name: "Project", color: nil)]
-            try FinderTags.write(tags, to: file)
-            #expect(try FinderTags.read(file) == tags)
-            #expect(FinderTags.colors(file) == [.red])
+            try FinderTags.write(tags, to: DiskPath(file))
+            #expect(try FinderTags.read(DiskPath(file)) == tags)
+            #expect(FinderTags.colors(DiskPath(file)) == [.red])
             // The label went on the same file: the system reads it by the path's own bytes.
             let label = try DiskPath(file).url(isDirectory: false).resourceValues(forKeys: [.labelNumberKey])
             #expect(label.labelNumber == FinderTagColor.red.rawValue)
-            try FinderTags.write([], to: file)
-            #expect(try FinderTags.read(file).isEmpty)
+            try FinderTags.write([], to: DiskPath(file))
+            #expect(try FinderTags.read(DiskPath(file)).isEmpty)
         }
     }
 
@@ -112,19 +113,19 @@ func systemBytes(of url: URL) -> [UInt8]? {
             let place = try ComposedPlace(root)
             let text = try place.file("na\u{EF}ve.txt")
             let picture = try place.file("im\u{E5}ge.png", try ComposedPlace.png())
-            #expect(FileKind.kind(forPath: text)?.isEmpty == false)
-            #expect(FileKind.ByContentType().kind(forPath: text)?.isEmpty == false)
+            #expect(FileKind.kind(forPath: DiskPath(text))?.isEmpty == false)
+            #expect(FileKind.ByContentType().kind(forPath: DiskPath(text))?.isEmpty == false)
             let url = DiskPath(picture).url(isDirectory: false)
             #expect(systemBytes(of: url) == utf8Bytes(picture))
             #expect(QuickLookThumbnailRenderer.imagePixels(url, side: 64) == 32)
             #expect(QuickLookThumbnailRenderer.decodedImage(url, side: 64)?.width == 8)
             // The app's own files are read and written by the same URLs.
             let state = place.folder + "/st\u{E5}te.json"
-            try DiskFileSystem().write(state, "{}")
-            #expect(try DiskFileSystem().read(state) == Data("{}".utf8))
-            #expect(DiskPath.nameOnDisk(state).map(utf8Bytes) == utf8Bytes("st\u{E5}te.json"))
+            try DiskFileSystem().write(DiskPath(state), "{}")
+            #expect(try DiskFileSystem().read(DiskPath(state)) == Data("{}".utf8))
+            #expect(DiskPath.nameOnDisk(DiskPath(state)).map(utf8Bytes) == utf8Bytes("st\u{E5}te.json"))
             // A photo's date is looked for in a file with an image's extension, whatever its folder is called.
-            #expect(await DatesTaken.read([picture, text]) == [nil, nil])
+            #expect(await DatesTaken.read([picture, text].map(DiskPath.init)) == [nil, nil])
         }
     }
 
@@ -145,7 +146,8 @@ func systemBytes(of url: URL) -> [UInt8]? {
             let place = try ComposedPlace(root)
             let file = try place.file("na\u{EF}ve.txt")
             // The first two have rows that say what they are; the last has none, and the disk is asked.
-            let urls = FileDrag.itemURLs([place.folder, file, place.folder], directories: [true, false])
+            let urls = FileDrag.itemURLs(
+                ([place.folder, file, place.folder]).map(DiskPath.init), directories: [true, false])
             #expect(urls.map(systemBytes) == [place.folder, file, place.folder].map(utf8Bytes))
             #expect(urls.map(\.hasDirectoryPath) == [true, false, true])
         }
@@ -160,8 +162,8 @@ func systemBytes(of url: URL) -> [UInt8]? {
             let place = try ComposedPlace(root)
             let samples = IconSamples(root: DiskPath(place.folder + "/samples").url(isDirectory: true))
             let folder = try samples.path(for: .folder)
-            #expect(utf8Bytes(folder) == utf8Bytes(place.folder + "/samples/folder"))
-            #expect(FileManager.default.fileExists(atPath: folder + "/item"))
+            #expect(utf8Bytes(folder.string) == utf8Bytes(place.folder + "/samples/folder"))
+            #expect(FileManager.default.fileExists(atPath: folder.string + "/item"))
             #expect(utf8Bytes(try samples.path(forTint: .red)) == utf8Bytes(place.folder + "/samples/tag-6"))
         }
     }
@@ -177,13 +179,13 @@ func systemBytes(of url: URL) -> [UInt8]? {
             let descriptor = open(file, O_CREAT | O_WRONLY, 0o644)
             try #require(descriptor >= 0)
             close(descriptor)
-            try FinderTags.write([FinderTag(name: "Red", color: .red)], to: file)
-            #expect(try FinderTags.read(file) == [FinderTag(name: "Red", color: .red)])
+            try FinderTags.write([FinderTag(name: "Red", color: .red)], to: DiskPath(file))
+            #expect(try FinderTags.read(DiskPath(file)) == [FinderTag(name: "Red", color: .red)])
             let url = DiskPath(file).fileURL()
             #expect(systemBytes(of: url) == utf8Bytes(file))
             #expect(try url.resourceValues(forKeys: [.labelNumberKey]).labelNumber == FinderTagColor.red.rawValue)
             #expect(try Data(contentsOf: DiskPath(file).url(isDirectory: false)).isEmpty)
-            #expect(FileKind.kind(forPath: file)?.isEmpty == false)
+            #expect(FileKind.kind(forPath: DiskPath(file))?.isEmpty == false)
             // The same calls by a URL that spells the accents decomposed, as `URL(fileURLWithPath:)` makes it: on
             // this macOS they find the file too. Only the Trash is known to refuse such a URL on FAT.
             let respelled = URL(fileURLWithPath: file)

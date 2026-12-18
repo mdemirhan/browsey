@@ -47,10 +47,8 @@ final class AliasOriginals {
         Task {
             let found = await BlockingWork.run {
                 paths.map { path -> (DiskPath, Known) in
-                    // path-border
-                    guard Links.isFinderAlias(path.string) else { return (path, .notAlias) }
-                    // path-border
-                    guard let original = Links.originalItem(of: path.string) else { return (path, .missing) }
+                    guard Links.isFinderAlias(path) else { return (path, .notAlias) }
+                    guard let original = Links.originalItem(of: path) else { return (path, .missing) }
                     return (path, original.isFolder ? .folder : .file)
                 }
             }

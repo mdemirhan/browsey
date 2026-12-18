@@ -10,7 +10,7 @@ import os
 struct CopyPasteExecutionCutTests {
     /// Copies as the mock does, with the source's size.
     private func copyingSize(_ fileSystem: MockWriteServiceFileSystem)
-        -> (String, String, StopSignal?, (@Sendable (Int64) -> Void)?) throws -> Void
+        -> (DiskPath, DiskPath, StopSignal?, (@Sendable (Int64) -> Void)?) throws -> Void
     {
         { source, destination, stop, _ in
             try stop?.throwIfStopped()
@@ -19,8 +19,8 @@ struct CopyPasteExecutionCutTests {
     }
 
     /// Removes as the mock does, but `path` fails with EPERM.
-    private func failingRemoval(_ fileSystem: MockWriteServiceFileSystem, _ failing: String)
-        -> (String, Bool, Bool) throws -> Void
+    private func failingRemoval(_ fileSystem: MockWriteServiceFileSystem, _ failing: DiskPath)
+        -> (DiskPath, Bool, Bool) throws -> Void
     {
         { path, recursive, force in
             if path == failing {
@@ -171,7 +171,8 @@ struct CopyPasteExecutionCutTests {
             ("/source", .directory(dev: 2)), ("/source/dir", .directory()), ("/source/dir/a.txt", .file(size: 1)),
             ("/target", .directory()),
         ])
-        fileSystem.rmdirImpl = { path in throw NativeError(message: "EPERM", code: .errno(EPERM), path: path) }
+        fileSystem.rmdirImpl = { path in throw NativeError(message: "EPERM", code: .errno(EPERM), path: path)
+        }
         let operation = try createResolvedOperation(fileSystem, mode: .cut, sources: ["/source/dir"], into: "/target")
 
         let events = await execute(fileSystem, operation, operationId: "cut-rmdir-fail-1")
@@ -234,7 +235,7 @@ struct CopyPasteExecutionCutTests {
         ])
         let removals = OSAllocatedUnfairLock(initialState: [String]())
         fileSystem.rmImpl = { path, recursive, force in
-            removals.withLock { $0.append(path) }
+            removals.withLock { $0.append(path.string) }
             try fileSystem.removeDirectly(path, recursive: recursive, force: force)
         }
         let operation = try createResolvedOperation(fileSystem, mode: .cut, sources: ["/source/a.txt"], into: "/target")

@@ -3,11 +3,6 @@ import Foundation
 /// Which folders the sidebar's tree holds, where it is rooted, and which hidden folders and packages stay on the way
 /// to the folder on screen.
 public enum TreePaths {
-    /// Two paths are the same when their bytes are: the NFC and NFD spellings of a name differ.
-    public static func same(_ first: DiskPath, _ second: DiskPath) -> Bool {
-        first == second
-    }
-
     // MARK: Tree root
 
     /// Whether `path` is `rootPath` or inside it, by code units; everything is within "/".
@@ -49,7 +44,7 @@ public enum TreePaths {
     /// its own top.
     public static func isWithinTreeRoot(_ path: DiskPath, _ rootPath: DiskPath) -> Bool {
         if rootPath.isRoot {
-            return VolumePaths.volumeRootPath(path.string) == "/"
+            return VolumePaths.volumeRootPath(path) == "/"
         }
         return isWithinRoot(path, rootPath)
     }
@@ -58,7 +53,7 @@ public enum TreePaths {
     /// Home for what is in Home, the disk for what is on another disk, otherwise the startup disk.
     public static func resolveRootPath(for path: DiskPath, homePath: DiskPath) -> DiskPath {
         if !homePath.string.isEmpty, isWithinRoot(path, homePath) { return homePath }
-        return DiskPath(VolumePaths.volumeRootPath(path.string))
+        return VolumePaths.volumeRootPath(path)
     }
 
     // MARK: Paths in the tree

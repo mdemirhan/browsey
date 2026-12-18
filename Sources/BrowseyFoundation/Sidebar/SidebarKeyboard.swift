@@ -16,12 +16,12 @@ public struct SidebarKeyContext: Sendable {
     /// The tree's rows: the filesystem alone in the separate layout.
     public var presentation: TreePresentation
     public var nodes: TreeNodes
-    public var rootPath: DiskPath
+    public var rootPath: DiskPath?
 
     public init(
         separate: Bool, subview: SidebarSubview, selected: TreeItemID?,
         favoriteList: [(id: TreeItemID, label: String)], presentation: TreePresentation, nodes: TreeNodes,
-        rootPath: DiskPath
+        rootPath: DiskPath?
     ) {
         self.separate = separate
         self.subview = subview
@@ -189,7 +189,7 @@ public enum SidebarKeyboard {
 
     /// Whether `path` is the top of a disk: "/" or /Volumes/<name>.
     static func isVolumeRoot(_ path: DiskPath) -> Bool {
-        DiskPath(VolumePaths.volumeRootPath(path.string)) == path
+        VolumePaths.volumeRootPath(path) == path
     }
 
     // MARK: Type to select

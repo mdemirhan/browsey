@@ -25,13 +25,13 @@ import Testing
         let folder = try TemporaryDirectory(prefix: "browsey-links")
         defer { folder.remove() }
         let original = try file(folder, "a.txt")
-        try Links.writeAlias(of: original, at: folder.path + "/a.txt alias")
+        try Links.writeAlias(of: DiskPath(original), at: DiskPath(folder.path + "/a.txt alias"))
         try FileManager.default.createSymbolicLink(atPath: folder.path + "/a link", withDestinationPath: "a.txt")
 
-        #expect(Links.isFinderAlias(folder.path + "/a.txt alias"))
-        #expect(!Links.isFinderAlias(folder.path + "/a link"))
-        #expect(!Links.isFinderAlias(original))
-        #expect(!Links.isFinderAlias(folder.path + "/nothing here"))
+        #expect(Links.isFinderAlias(DiskPath(folder.path + "/a.txt alias")))
+        #expect(!Links.isFinderAlias(DiskPath(folder.path + "/a link")))
+        #expect(!Links.isFinderAlias(DiskPath(original)))
+        #expect(!Links.isFinderAlias(DiskPath(folder.path + "/nothing here")))
     }
 
     /// An alias, a link, and a link to an alias all lead to the original; anything else is its own.
@@ -39,15 +39,15 @@ import Testing
         let folder = try TemporaryDirectory(prefix: "browsey-links")
         defer { folder.remove() }
         let original = try file(folder, "a.txt")
-        try Links.writeAlias(of: original, at: folder.path + "/a.txt alias")
+        try Links.writeAlias(of: DiskPath(original), at: DiskPath(folder.path + "/a.txt alias"))
         try FileManager.default.createSymbolicLink(atPath: folder.path + "/a link", withDestinationPath: "a.txt")
         try FileManager.default.createSymbolicLink(
             atPath: folder.path + "/link to alias", withDestinationPath: "a.txt alias")
 
-        #expect(Links.original(of: folder.path + "/a.txt alias") == original)
-        #expect(Links.original(of: folder.path + "/a link") == original)
-        #expect(Links.original(of: folder.path + "/link to alias") == original)
-        #expect(Links.original(of: original) == original)
+        #expect(Links.original(of: DiskPath(folder.path + "/a.txt alias")) == DiskPath(original))
+        #expect(Links.original(of: DiskPath(folder.path + "/a link")) == DiskPath(original))
+        #expect(Links.original(of: DiskPath(folder.path + "/link to alias")) == DiskPath(original))
+        #expect(Links.original(of: DiskPath(original)) == DiskPath(original))
     }
 
     /// An alias finds its original after the original is renamed, as Finder's does.
@@ -55,10 +55,10 @@ import Testing
         let folder = try TemporaryDirectory(prefix: "browsey-links")
         defer { folder.remove() }
         let original = try file(folder, "a.txt")
-        try Links.writeAlias(of: original, at: folder.path + "/a.txt alias")
+        try Links.writeAlias(of: DiskPath(original), at: DiskPath(folder.path + "/a.txt alias"))
         try FileManager.default.moveItem(atPath: original, toPath: folder.path + "/b.txt")
 
-        #expect(Links.original(of: folder.path + "/a.txt alias") == real(folder) + "/b.txt")
+        #expect(Links.original(of: DiskPath(folder.path + "/a.txt alias")) == DiskPath(real(folder) + "/b.txt"))
     }
 
     /// An alias copied with its original leads to the copy beside it, as Finder's does, for a file and a folder; once
@@ -69,8 +69,8 @@ import Testing
         let base = real(folder)
         let original = try file(folder, "a.txt")
         try FileManager.default.createDirectory(atPath: base + "/Inner", withIntermediateDirectories: true)
-        try Links.writeAlias(of: original, at: base + "/a.txt alias")
-        try Links.writeAlias(of: base + "/Inner", at: base + "/Inner alias")
+        try Links.writeAlias(of: DiskPath(original), at: DiskPath(base + "/a.txt alias"))
+        try Links.writeAlias(of: DiskPath(base + "/Inner"), at: DiskPath(base + "/Inner alias"))
         try FileManager.default.createDirectory(atPath: base + "/Copied", withIntermediateDirectories: true)
         for name in ["a.txt", "a.txt alias", "Inner", "Inner alias"] {
             try FileManager.default.copyItem(atPath: base + "/" + name, toPath: base + "/Copied/" + name)
@@ -78,10 +78,11 @@ import Testing
         let copiedAlias = base + "/Copied/a.txt alias"
         let written = try Data(contentsOf: URL(fileURLWithPath: copiedAlias))
 
-        #expect(Links.original(of: copiedAlias) == base + "/Copied/a.txt")
-        #expect(Links.originalItem(of: base + "/Copied/Inner alias")?.path == base + "/Copied/Inner")
+        #expect(Links.original(of: DiskPath(copiedAlias)) == DiskPath(base + "/Copied/a.txt"))
+        #expect(
+            Links.originalItem(of: DiskPath(base + "/Copied/Inner alias"))?.path == DiskPath(base + "/Copied/Inner"))
         try FileManager.default.removeItem(atPath: base + "/Copied/a.txt")
-        #expect(Links.original(of: copiedAlias) == original)
+        #expect(Links.original(of: DiskPath(copiedAlias)) == DiskPath(original))
         #expect(try Data(contentsOf: URL(fileURLWithPath: copiedAlias)) == written)
     }
 
@@ -91,11 +92,11 @@ import Testing
         defer { folder.remove() }
         let base = real(folder)
         let original = try file(folder, "a.txt")
-        try Links.writeAlias(of: original, at: base + "/a.txt alias")
+        try Links.writeAlias(of: DiskPath(original), at: DiskPath(base + "/a.txt alias"))
         try FileManager.default.createDirectory(atPath: base + "/Copied", withIntermediateDirectories: true)
         try FileManager.default.copyItem(atPath: base + "/a.txt alias", toPath: base + "/Copied/a.txt alias")
 
-        #expect(Links.original(of: base + "/Copied/a.txt alias") == original)
+        #expect(Links.original(of: DiskPath(base + "/Copied/a.txt alias")) == DiskPath(original))
     }
 
     /// An alias is never written over an item already there, which is left as it was.
@@ -106,9 +107,9 @@ import Testing
         let there = try file(folder, "a.txt alias")
         try "kept".write(toFile: there, atomically: true, encoding: .utf8)
 
-        #expect(throws: (any Error).self) { try Links.writeAlias(of: original, at: there) }
+        #expect(throws: (any Error).self) { try Links.writeAlias(of: DiskPath(original), at: DiskPath(there)) }
         #expect(try String(contentsOfFile: there, encoding: .utf8) == "kept")
-        #expect(!Links.isFinderAlias(there))
+        #expect(!Links.isFinderAlias(DiskPath(there)))
     }
 
     /// An alias whose original isn't there isn't written, and leaves nothing behind.
@@ -117,7 +118,9 @@ import Testing
         defer { folder.remove() }
         let aliasPath = real(folder) + "/gone alias"
 
-        #expect(throws: (any Error).self) { try Links.writeAlias(of: real(folder) + "/gone.txt", at: aliasPath) }
+        #expect(throws: (any Error).self) {
+            try Links.writeAlias(of: DiskPath(real(folder) + "/gone.txt"), at: DiskPath(aliasPath))
+        }
         #expect(!FileManager.default.fileExists(atPath: aliasPath))
     }
 
@@ -133,30 +136,30 @@ import Testing
         let descriptor = open(original, O_CREAT | O_WRONLY, 0o644)
         #expect(descriptor >= 0)
         close(descriptor)
-        try Links.writeAlias(of: original, at: accented + "/alias")
-        try Links.writeAlias(of: accented, at: real(folder) + "/folder alias")
+        try Links.writeAlias(of: DiskPath(original), at: DiskPath(accented + "/alias"))
+        try Links.writeAlias(of: DiskPath(accented), at: DiskPath(real(folder) + "/folder alias"))
 
-        let found = try #require(Links.original(of: accented + "/alias"))
-        #expect(found.utf8.elementsEqual(original.utf8))
-        let folderFound = try #require(Links.originalItem(of: real(folder) + "/folder alias"))
-        #expect(folderFound.path.utf8.elementsEqual(accented.utf8))
+        let found = try #require(Links.original(of: DiskPath(accented + "/alias")))
+        #expect(found.string.utf8.elementsEqual(original.utf8))
+        let folderFound = try #require(Links.originalItem(of: DiskPath(real(folder) + "/folder alias")))
+        #expect(folderFound.path.string.utf8.elementsEqual(accented.utf8))
     }
 
     @Test func aFolderIsOneToOpenInPlaceAndAMissingOriginalIsNothing() throws {
         let folder = try TemporaryDirectory(prefix: "browsey-links")
         defer { folder.remove() }
         try FileManager.default.createDirectory(atPath: folder.path + "/Inner", withIntermediateDirectories: true)
-        try Links.writeAlias(of: folder.path + "/Inner", at: folder.path + "/Inner alias")
+        try Links.writeAlias(of: DiskPath(folder.path + "/Inner"), at: DiskPath(folder.path + "/Inner alias"))
         let gone = try file(folder, "gone.txt")
-        try Links.writeAlias(of: gone, at: folder.path + "/gone alias")
+        try Links.writeAlias(of: DiskPath(gone), at: DiskPath(folder.path + "/gone alias"))
         try FileManager.default.removeItem(atPath: gone)
         try FileManager.default.createSymbolicLink(atPath: folder.path + "/broken", withDestinationPath: "nowhere")
 
-        let inner = Links.originalItem(of: folder.path + "/Inner alias")
-        #expect(inner?.path == real(folder) + "/Inner")
+        let inner = Links.originalItem(of: DiskPath(folder.path + "/Inner alias"))
+        #expect(inner?.path == DiskPath(real(folder) + "/Inner"))
         #expect(inner?.isFolder == true)
-        #expect(Links.originalItem(of: folder.path + "/gone alias") == nil)
-        #expect(Links.original(of: folder.path + "/broken") == nil)
+        #expect(Links.originalItem(of: DiskPath(folder.path + "/gone alias")) == nil)
+        #expect(Links.original(of: DiskPath(folder.path + "/broken")) == nil)
     }
 
     /// A folder's listing marks its aliases, and lists an alias of a folder with the folders, as Finder does with
@@ -167,8 +170,8 @@ import Testing
         let base = real(folder)
         try FileManager.default.createDirectory(atPath: base + "/Zeta", withIntermediateDirectories: true)
         _ = try file(folder, "a.txt")
-        try Links.writeAlias(of: base + "/Zeta", at: base + "/Zeta alias")
-        try Links.writeAlias(of: base + "/a.txt", at: base + "/a.txt alias")
+        try Links.writeAlias(of: DiskPath(base + "/Zeta"), at: DiskPath(base + "/Zeta alias"))
+        try Links.writeAlias(of: DiskPath(base + "/a.txt"), at: DiskPath(base + "/a.txt alias"))
 
         let snapshot = try await DirectoryService().snapshot(path: DiskPath(base), foldersFirst: true)
         #expect(snapshot.entries.map(\.name) == ["Zeta", "Zeta alias", "a.txt", "a.txt alias"])
@@ -183,17 +186,16 @@ import Testing
         let original = try file(folder, "a.txt")
         try FileManager.default.createDirectory(atPath: folder.path + "/Inner", withIntermediateDirectories: true)
         try FileManager.default.createDirectory(atPath: folder.path + "/Tool.app", withIntermediateDirectories: true)
-        try Links.writeAlias(of: original, at: folder.path + "/a alias")
-        try Links.writeAlias(of: folder.path + "/Inner", at: folder.path + "/Inner alias")
+        try Links.writeAlias(of: DiskPath(original), at: DiskPath(folder.path + "/a alias"))
+        try Links.writeAlias(of: DiskPath(folder.path + "/Inner"), at: DiskPath(folder.path + "/Inner alias"))
         try FileManager.default.createSymbolicLink(atPath: folder.path + "/link", withDestinationPath: "a alias")
         let paths = ["a.txt", "Inner", "Tool.app", "a alias", "Inner alias", "link", "missing"].map {
-            folder.path + "/" + $0
+            DiskPath(folder.path + "/" + $0)
         }
         for path in paths {
             #expect(Links.isFinderAlias(path) == Links.isFinderAliasByURL(path), "\(path)")
         }
-        #expect(
-            paths.filter(Links.isFinderAlias).map { ($0 as NSString).lastPathComponent } == ["a alias", "Inner alias"])
+        #expect(paths.filter { Links.isFinderAlias($0) }.map(\.name) == ["a alias", "Inner alias"])
     }
 
     /// A search may ask each file it passes whether it is an alias: Finder's flag, read with one call, costs well under
@@ -201,7 +203,7 @@ import Testing
     @Test func anAliasIsToldWithOneCall() throws {
         let folder = try TemporaryDirectory(prefix: "browsey-links")
         defer { folder.remove() }
-        let paths = try (0..<2_000).map { try file(folder, "file \($0).txt") }
+        let paths = try (0..<2_000).map { DiskPath(try file(folder, "file \($0).txt")) }
         var flag = Double.infinity
         var url = Double.infinity
         for _ in 0..<3 {
@@ -211,6 +213,21 @@ import Testing
         #expect(flag * 2 < url, "flag \(flag), URL \(url)")
     }
 
+    /// A link to a disk not connected whose name starts with a combining mark isn't broken, written whole or through
+    /// a folder whose name starts with one: its target is cut by bytes, where by `Character` the mark would join the
+    /// slash before it and the disk's folder wouldn't be found.
+    @Test func aLinkToADiskWhoseNameStartsWithACombiningMarkIsNotBroken() throws {
+        let folder = try TemporaryDirectory(prefix: "browsey-links")
+        defer { folder.remove() }
+        #expect(mkdir(folder.path + "/\u{301}inner", 0o755) == 0)
+        #expect(symlink("/Volumes/\u{301}No Such Disk 7f72e9/a.txt", folder.path + "/whole link") == 0)
+        let up = String(repeating: "../", count: real(folder).split(separator: "/").count + 1)
+        #expect(
+            symlink(up + "Volumes/\u{301}No Such Disk 7f72e9/a.txt", folder.path + "/\u{301}inner/relative link") == 0)
+        #expect(!Links.isBroken(DiskPath(folder.path + "/whole link"), isLink: true))
+        #expect(!Links.isBroken(DiskPath(folder.path + "/\u{301}inner/relative link"), isLink: true))
+    }
+
     /// A link or an alias whose original is gone is broken; one whose original is there, on a disk not connected,
     /// or anything else isn't.
     @Test func brokenIsALinkOrAnAliasLeadingNowhere() throws {
@@ -218,15 +235,15 @@ import Testing
         defer { folder.remove() }
         let original = try file(folder, "a.txt")
         let gone = try file(folder, "gone.txt")
-        try Links.writeAlias(of: original, at: folder.path + "/a alias")
-        try Links.writeAlias(of: gone, at: folder.path + "/gone alias")
+        try Links.writeAlias(of: DiskPath(original), at: DiskPath(folder.path + "/a alias"))
+        try Links.writeAlias(of: DiskPath(gone), at: DiskPath(folder.path + "/gone alias"))
         try FileManager.default.createSymbolicLink(atPath: folder.path + "/a link", withDestinationPath: "a.txt")
         try FileManager.default.createSymbolicLink(atPath: folder.path + "/gone link", withDestinationPath: "gone.txt")
         try FileManager.default.createSymbolicLink(
             atPath: folder.path + "/unplugged link", withDestinationPath: "/Volumes/No Such Disk 7f72e9/a.txt")
         try FileManager.default.removeItem(atPath: gone)
         func broken(_ name: String, link: Bool = false) -> Bool {
-            Links.isBroken(folder.path + "/" + name, isLink: link)
+            Links.isBroken(DiskPath(folder.path + "/" + name), isLink: link)
         }
         #expect(broken("gone link", link: true))
         #expect(broken("gone alias"))

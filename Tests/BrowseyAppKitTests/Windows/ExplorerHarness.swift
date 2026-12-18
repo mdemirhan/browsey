@@ -52,7 +52,7 @@ final class ExplorerHarness {
         }
         try "x".write(to: folder.appending("note.txt"), atomically: true, encoding: .utf8)
         store = AppStateStore(
-            filePath: folder.appending("app-state.json").path, defaultTheme: .light, timer: HeldStateTimer())
+            filePath: DiskPath(folder.appending("app-state.json").path), defaultTheme: .light, timer: HeldStateTimer())
         let windows = ExplorerWindows(store: store, quit: quit)
         windows.presentsWindows = onScreen
         windows.defersWindows = !onScreen
@@ -139,7 +139,7 @@ final class ExplorerHarness {
         let model = tab.sidebarController.model
         #expect(
             await waitUntil {
-                let root = model.nodes[model.rootPath]
+                let root = model.rootPath.flatMap { model.nodes[$0] }
                 return root?.loaded == true || root?.error != nil
             }, "the tree's first read ended")
         leaveTheMacAlone(tab)

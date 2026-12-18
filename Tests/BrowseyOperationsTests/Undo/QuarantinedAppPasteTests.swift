@@ -161,10 +161,10 @@ struct QuarantinedAppPasteTests {
             let fileSystem = TestFileSystem()
             let base = fileSystem.base
             fileSystem.lstatImpl = { path in
-                if path.hasSuffix("/Downloads/Foo.app") && Disk.exists(applications + "/Foo.app") {
+                if path.string.hasSuffix("/Downloads/Foo.app") && Disk.exists(applications + "/Foo.app") {
                     throw NativeError(message: "EIO: \(path)", code: .errno(EIO), path: path)
                 }
-                return try base.lstat(DiskPath(path))
+                return try base.lstat(path)
             }
 
             let run = try await runPaste(

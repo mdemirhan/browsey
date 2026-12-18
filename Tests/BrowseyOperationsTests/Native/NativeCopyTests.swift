@@ -20,7 +20,7 @@ struct NativeCopyFileErrorTests {
     @Test func neverWritesOverAnExistingDestination() throws {
         try withFiles { root in
             let error = #expect(throws: NativeError.self) {
-                try NativeFS.copyFile(root.appending("a.txt").path, root.appending("b.txt").path)
+                try NativeFS.copyFile(DiskPath(root.appending("a.txt").path), DiskPath(root.appending("b.txt").path))
             }
             #expect(error?.code == .errno(EEXIST))
             #expect(Files.read(root.appending("b.txt").path) == Array("existing".utf8))
@@ -33,7 +33,7 @@ struct NativeCopyFileErrorTests {
                 root.path + "/missing-folder/" + String(repeating: "x", count: 200) + "/"
                 + String(repeating: "y", count: 200)
             let error = #expect(throws: NativeError.self) {
-                try NativeFS.copyFile(root.appending("a.txt").path, longDestination)
+                try NativeFS.copyFile(DiskPath(root.appending("a.txt").path), DiskPath(longDestination))
             }
             #expect(error?.code == .errno(ENOENT))
             #expect(error?.message.contains(longDestination) == true)
@@ -48,7 +48,8 @@ struct NativeCopyFileErrorTests {
         try withFiles { root in
             // A file used as a folder in the destination path.
             let error = #expect(throws: NativeError.self) {
-                try NativeFS.copyFile(root.appending("a.txt").path, root.appending("b.txt").path + "/c.txt")
+                try NativeFS.copyFile(
+                    DiskPath(root.appending("a.txt").path), DiskPath(root.appending("b.txt").path + "/c.txt"))
             }
             #expect(error?.code == .errno(ENOTDIR))
         }
@@ -65,10 +66,10 @@ struct NativeCopyMetadataTests {
             try Files.write(source + "/inside.txt", "x")
             #expect(Files.setXattr(source, "com.apple.metadata:_kMDItemUserTags", "(\"Red\n6\")") == 0)
             let date = 1_577_934_245.0  // 2020-01-02T03:04:05Z
-            try NativeFS.utimes(source, atimeMs: date * 1000, mtimeMs: date * 1000)
-            try NativeFS.chmod(source, 0o555)
+            try NativeFS.utimes(DiskPath(source), atimeMs: date * 1000, mtimeMs: date * 1000)
+            try NativeFS.chmod(DiskPath(source), 0o555)
 
-            try NativeFS.copyMetadata(source, destination)
+            try NativeFS.copyMetadata(DiskPath(source), DiskPath(destination))
 
             #expect(Files.xattrNames(destination).contains("com.apple.metadata:_kMDItemUserTags"))
             let stats = try PosixFileSystem().stat(DiskPath(destination))
@@ -88,12 +89,12 @@ struct NativeCopyMetadataTests {
             for path in [source, inPlace, plain, notQuarantined] {
                 try FileManager.default.createDirectory(atPath: path, withIntermediateDirectories: false)
             }
-            try NativeFS.copyMetadataToRunInPlace(source, notQuarantined)
+            try NativeFS.copyMetadataToRunInPlace(DiskPath(source), DiskPath(notQuarantined))
             #expect(!Files.xattrNames(notQuarantined).contains(quarantine))
 
             #expect(Files.setXattr(source, quarantine, "0083;00000000;Safari;") == 0)
-            try NativeFS.copyMetadataToRunInPlace(source, inPlace)
-            try NativeFS.copyMetadata(source, plain)
+            try NativeFS.copyMetadataToRunInPlace(DiskPath(source), DiskPath(inPlace))
+            try NativeFS.copyMetadata(DiskPath(source), DiskPath(plain))
 
             func flags(_ path: String) -> UInt32? {
                 var value = [UInt8](repeating: 0, count: 128)
@@ -111,7 +112,8 @@ struct NativeCopyMetadataTests {
             try FileManager.default.createDirectory(
                 at: root.appending("destination"), withIntermediateDirectories: false)
             let error = #expect(throws: NativeError.self) {
-                try NativeFS.copyMetadata(root.appending("missing").path, root.appending("destination").path)
+                try NativeFS.copyMetadata(
+                    DiskPath(root.appending("missing").path), DiskPath(root.appending("destination").path))
             }
             #expect(error?.code == .errno(ENOENT))
         }
@@ -129,7 +131,8 @@ struct NativeCopyStopFlagTests {
 
     @Test func copiesNormallyWhileTheFlagIsClear() throws {
         try withSource { root in
-            try NativeFS.copyFile(root.appending("a.txt").path, root.appending("b.txt").path, control: CopyControl())
+            try NativeFS.copyFile(
+                DiskPath(root.appending("a.txt").path), DiskPath(root.appending("b.txt").path), control: CopyControl())
             #expect(Files.read(root.appending("b.txt").path) == Array("content".utf8))
         }
     }
@@ -139,7 +142,8 @@ struct NativeCopyStopFlagTests {
             let control = CopyControl()
             control.stop()
             let error = #expect(throws: NativeError.self) {
-                try NativeFS.copyFile(root.appending("a.txt").path, root.appending("b.txt").path, control: control)
+                try NativeFS.copyFile(
+                    DiskPath(root.appending("a.txt").path), DiskPath(root.appending("b.txt").path), control: control)
             }
             #expect(error?.code == .errno(ECANCELED))
             #expect(!Files.exists(root.appending("b.txt").path))
@@ -154,7 +158,8 @@ struct NativeCopyStopFlagTests {
             let control = CopyControl()
             control.stopAsCopyBegins()
             let error = #expect(throws: NativeError.self) {
-                try NativeFS.copyFile(root.appending("a.txt").path, root.appending("b.txt").path, control: control)
+                try NativeFS.copyFile(
+                    DiskPath(root.appending("a.txt").path), DiskPath(root.appending("b.txt").path), control: control)
             }
             #expect(control.isStopped)
             #expect(error?.code == .errno(EEXIST))
@@ -173,7 +178,9 @@ struct NativeCopyStopFlagTests {
                 try Files.makeFile(source, megabytes: 150)
                 let destination = volume.path + "/big.bin"
                 let control = CopyControl()
-                let copy = Background { try NativeFS.copyFile(source, destination, control: control) }
+                let copy = Background {
+                    try NativeFS.copyFile(DiskPath(source), DiskPath(destination), control: control)
+                }
                 try Files.waitUntil { Files.exists(destination) }
                 control.stop()
                 let error = #expect(throws: NativeError.self) { try copy.wait() }
@@ -191,7 +198,7 @@ struct NativeCopyStopFlagTests {
                 let source = root.appending("big.bin").path
                 try Files.makeFile(source, megabytes: 20)
                 let control = CopyControl()
-                try NativeFS.copyFile(source, volume.path + "/big.bin", control: control)
+                try NativeFS.copyFile(DiskPath(source), DiskPath(volume.path + "/big.bin"), control: control)
                 #expect(control.copiedBytes == 20 * 1024 * 1024)
             }
         }
@@ -211,7 +218,7 @@ struct NativeCopyStopFlagTests {
                 let destination = volume.path + "/big.bin"
                 let started = Date()
                 let error = #expect(throws: NativeError.self) {
-                    try NativeFS.copyFile(source, destination, control: CopyControl())
+                    try NativeFS.copyFile(DiskPath(source), DiskPath(destination), control: CopyControl())
                 }
                 #expect(error?.code == .errno(ENOSPC))
                 #expect(Date().timeIntervalSince(started) < 10)
@@ -239,7 +246,7 @@ struct NativeCopyStopFlagTests {
                 let destination = volume.path + "/old.rsrc"
                 let control = CopyControl()
                 let error = #expect(throws: NativeError.self) {
-                    try NativeFS.copyFile(source, destination, control: control)
+                    try NativeFS.copyFile(DiskPath(source), DiskPath(destination), control: control)
                 }
                 #expect(
                     error?.code == .errno(ENOSPC),
@@ -271,7 +278,7 @@ struct NativeCopyStopFlagTests {
 
                 let control = CopyControl()
                 let error = #expect(throws: NativeError.self) {
-                    try NativeFS.copyFile(source, destination, control: control)
+                    try NativeFS.copyFile(DiskPath(source), DiskPath(destination), control: control)
                 }
                 #expect(error?.code == .errno(fullCode), "\(control.trace)")
                 // The copy got as far as the fork: the file it made is gone with it, as after any copy that failed.
@@ -299,7 +306,7 @@ struct NativeCopyStopFlagTests {
 
                 let control = CopyControl()
                 let error = #expect(throws: NativeError.self) {
-                    try NativeFS.copyFile(source, destination, control: control)
+                    try NativeFS.copyFile(DiskPath(source), DiskPath(destination), control: control)
                 }
                 #expect(error?.code == .errno(fullCode), "\(control.trace)")
                 // The copy got as far as the tag: the file it made is gone with it, as after any copy that failed.
@@ -316,7 +323,7 @@ struct NativeCopyStopFlagTests {
                 try Files.write(source, "start")
                 #expect(truncate(source, 1024 * 1024 * 1024) == 0)
                 let destination = volume.path + "/sparse.img"
-                try NativeFS.copyFile(source, destination, control: CopyControl())
+                try NativeFS.copyFile(DiskPath(source), DiskPath(destination), control: CopyControl())
                 #expect(try PosixFileSystem().stat(DiskPath(destination)).size == 1024 * 1024 * 1024)
                 let handle = try FileHandle(forReadingFrom: URL(fileURLWithPath: destination))
                 defer { try? handle.close() }

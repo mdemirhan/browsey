@@ -12,45 +12,45 @@ import os
 /// A file system with any call replaced; the rest go to `base`.
 final class TestFileSystem: WriteServiceFileSystem, @unchecked Sendable {
     let base: any WriteServiceFileSystem
-    var lstatImpl: ((String) throws -> WriteServiceStats)?
-    var statImpl: ((String) throws -> WriteServiceStats)?
-    var renameExclusiveImpl: ((String, String) throws -> Void)?
-    var mkdirImpl: ((String) throws -> Void)?
-    var rmdirImpl: ((String) throws -> Void)?
-    var rmImpl: ((String, Bool, Bool) throws -> Void)?
+    var lstatImpl: ((DiskPath) throws -> WriteServiceStats)?
+    var statImpl: ((DiskPath) throws -> WriteServiceStats)?
+    var renameExclusiveImpl: ((DiskPath, DiskPath) throws -> Void)?
+    var mkdirImpl: ((DiskPath) throws -> Void)?
+    var rmdirImpl: ((DiskPath) throws -> Void)?
+    var rmImpl: ((DiskPath, Bool, Bool) throws -> Void)?
     /// `rm(_:recursive:force:stop:)`, the removal that can be stopped part way.
-    var rmStoppingImpl: ((String, StopSignal?) throws -> Void)?
-    var copyFileImpl: ((String, String, StopSignal?, (@Sendable (Int64) -> Void)?) throws -> Void)?
-    var getFlagsImpl: ((String) throws -> UInt32)?
-    var isPackageImpl: ((String) throws -> Bool?)?
-    var chmodImpl: ((String, UInt32) throws -> Void)?
-    var utimesImpl: ((String, Double, Double) throws -> Void)?
-    var trashImpl: ((String) throws -> String?)?
-    var setAclImpl: ((String, String?) throws -> Void)?
+    var rmStoppingImpl: ((DiskPath, StopSignal?) throws -> Void)?
+    var copyFileImpl: ((DiskPath, DiskPath, StopSignal?, (@Sendable (Int64) -> Void)?) throws -> Void)?
+    var getFlagsImpl: ((DiskPath) throws -> UInt32)?
+    var isPackageImpl: ((DiskPath) throws -> Bool?)?
+    var chmodImpl: ((DiskPath, UInt32) throws -> Void)?
+    var utimesImpl: ((DiskPath, Double, Double) throws -> Void)?
+    var trashImpl: ((DiskPath) throws -> DiskPath?)?
+    var setAclImpl: ((DiskPath, String?) throws -> Void)?
 
     init(_ base: any WriteServiceFileSystem = NativeWriteFileSystem()) {
         self.base = base
     }
 
-    func lstat(_ path: DiskPath) throws -> WriteServiceStats { try lstatImpl?(path.string) ?? base.lstat(path) }
-    func stat(_ path: DiskPath) throws -> WriteServiceStats { try statImpl?(path.string) ?? base.stat(path) }
+    func lstat(_ path: DiskPath) throws -> WriteServiceStats { try lstatImpl?(path) ?? base.lstat(path) }
+    func stat(_ path: DiskPath) throws -> WriteServiceStats { try statImpl?(path) ?? base.stat(path) }
     func realpath(_ path: DiskPath) throws -> DiskPath { try base.realpath(path) }
     func readdir(_ path: DiskPath) throws -> [String] { try base.readdir(path) }
     func readlink(_ path: DiskPath) throws -> String { try base.readlink(path) }
     func isCaseSensitive(_ path: DiskPath) throws -> Bool? { try base.isCaseSensitive(path) }
     func isPackage(_ path: DiskPath) throws -> Bool? {
-        if let isPackageImpl { return try isPackageImpl(path.string) }
+        if let isPackageImpl { return try isPackageImpl(path) }
         return try base.isPackage(path)
     }
     func isAppleDouble(_ path: DiskPath) -> Bool { base.isAppleDouble(path) }
     func isQuarantined(_ path: DiskPath) -> Bool { base.isQuarantined(path) }
     func fileSystemType(_ path: DiskPath) -> String? { base.fileSystemType(path) }
     func chmod(_ path: DiskPath, _ mode: UInt32) throws {
-        if let chmodImpl { return try chmodImpl(path.string, mode) }
+        if let chmodImpl { return try chmodImpl(path, mode) }
         try base.chmod(path, mode)
     }
     func utimes(_ path: DiskPath, _ atimeMs: Double, _ mtimeMs: Double) throws {
-        if let utimesImpl { return try utimesImpl(path.string, atimeMs, mtimeMs) }
+        if let utimesImpl { return try utimesImpl(path, atimeMs, mtimeMs) }
         try base.utimes(path, atimeMs, mtimeMs)
     }
     func copyMetadata(_ source: DiskPath, _ destination: DiskPath) throws { try base.copyMetadata(source, destination) }
@@ -58,46 +58,46 @@ final class TestFileSystem: WriteServiceFileSystem, @unchecked Sendable {
         try base.copyMetadataToRunInPlace(source, destination)
     }
     func setAcl(_ path: DiskPath, _ acl: String?) throws {
-        if let setAclImpl { return try setAclImpl(path.string, acl) }
+        if let setAclImpl { return try setAclImpl(path, acl) }
         try base.setAcl(path, acl)
     }
     func trash(_ path: DiskPath) throws -> DiskPath? {
-        if let trashImpl { return try trashImpl(path.string).map(DiskPath.init) }
+        if let trashImpl { return try trashImpl(path) }
         return try base.trash(path)
     }
     func canModifyFolder(_ path: DiskPath) throws { try base.canModifyFolder(path) }
     func flushToDisk(_ path: DiskPath, wholeDisk: Bool) throws { try base.flushToDisk(path, wholeDisk: wholeDisk) }
     func renameExclusive(_ from: DiskPath, _ to: DiskPath) throws {
-        if let renameExclusiveImpl { return try renameExclusiveImpl(from.string, to.string) }
+        if let renameExclusiveImpl { return try renameExclusiveImpl(from, to) }
         try base.renameExclusive(from, to)
     }
     func mkdir(_ path: DiskPath) throws {
-        if let mkdirImpl { return try mkdirImpl(path.string) }
+        if let mkdirImpl { return try mkdirImpl(path) }
         try base.mkdir(path)
     }
     func rm(_ path: DiskPath, recursive: Bool, force: Bool) throws {
-        if let rmImpl { return try rmImpl(path.string, recursive, force) }
+        if let rmImpl { return try rmImpl(path, recursive, force) }
         try base.rm(path, recursive: recursive, force: force)
     }
     func rm(_ path: DiskPath, recursive: Bool, force: Bool, stop: StopSignal?) throws {
-        if let rmStoppingImpl { return try rmStoppingImpl(path.string, stop) }
+        if let rmStoppingImpl { return try rmStoppingImpl(path, stop) }
         if let rmImpl {
             try stop?.throwIfStopped()
-            return try rmImpl(path.string, recursive, force)
+            return try rmImpl(path, recursive, force)
         }
         try base.rm(path, recursive: recursive, force: force, stop: stop)
     }
     func rmdir(_ path: DiskPath) throws {
-        if let rmdirImpl { return try rmdirImpl(path.string) }
+        if let rmdirImpl { return try rmdirImpl(path) }
         try base.rmdir(path)
     }
     func copyFile(
         _ source: DiskPath, _ destination: DiskPath, stop: StopSignal?, onProgress: (@Sendable (Int64) -> Void)?
     ) throws {
-        if let copyFileImpl { return try copyFileImpl(source.string, destination.string, stop, onProgress) }
+        if let copyFileImpl { return try copyFileImpl(source, destination, stop, onProgress) }
         try base.copyFile(source, destination, stop: stop, onProgress: onProgress)
     }
-    func getFlags(_ path: DiskPath) throws -> UInt32 { try getFlagsImpl?(path.string) ?? base.getFlags(path) }
+    func getFlags(_ path: DiskPath) throws -> UInt32 { try getFlagsImpl?(path) ?? base.getFlags(path) }
     func setFlags(_ path: DiskPath, _ flags: UInt32) throws { try base.setFlags(path, flags) }
 }
 
@@ -115,8 +115,8 @@ enum NativePaste {
                     value += 1
                     return value
                 }
-                let inTrash = trashDir + "/\(number)-\(NodePath.basename(path))"
-                if Darwin.rename(path, inTrash) != 0 {
+                let inTrash = DiskPath(trashDir).appending("\(number)-\(path.name)")
+                if Darwin.rename(path.string, inTrash.string) != 0 {
                     throw NativeError.errno(errno, syscall: "rename", path: path, dest: inTrash)
                 }
                 return inTrash
@@ -129,21 +129,22 @@ enum NativePaste {
         -> TestFileSystem
     {
         let fileSystem = TestFileSystem(base)
-        let isOnIt = { (path: String) in sameText(path, sourceFolder) || path.hasPrefix(sourceFolder + "/") }
-        let onItsDisk = { (path: String, stats: WriteServiceStats) -> WriteServiceStats in
+        let folder = DiskPath(sourceFolder)
+        let isOnIt = { (path: DiskPath) in path.isAtOrInside(folder) }
+        let onItsDisk = { (path: DiskPath, stats: WriteServiceStats) -> WriteServiceStats in
             var stats = stats
             if isOnIt(path), let dev = stats.dev {
                 stats.dev = dev + 1
             }
             return stats
         }
-        fileSystem.lstatImpl = { path in onItsDisk(path, try base.lstat(DiskPath(path))) }
-        fileSystem.statImpl = { path in onItsDisk(path, try base.stat(DiskPath(path))) }
+        fileSystem.lstatImpl = { path in onItsDisk(path, try base.lstat(path)) }
+        fileSystem.statImpl = { path in onItsDisk(path, try base.stat(path)) }
         fileSystem.renameExclusiveImpl = { from, to in
             if isOnIt(from) != isOnIt(to) {
                 throw NativeError(message: "EXDEV: \(from)", code: .errno(EXDEV), path: from)
             }
-            try base.renameExclusive(DiskPath(from), DiskPath(to))
+            try base.renameExclusive(from, to)
         }
         return fileSystem
     }
@@ -342,7 +343,7 @@ enum Disk {
         let parent = NodePath.dirname(path)
         try makeDirectories(parent)
         guard ExecScenarioFiles.writeFile(path, content) else {
-            throw NativeError.errno(errno, syscall: "open", path: path)
+            throw NativeError.errno(errno, syscall: "open", path: DiskPath(path))
         }
     }
 
@@ -351,7 +352,7 @@ enum Disk {
         for part in path.split(separator: "/", omittingEmptySubsequences: true) {
             made += "/" + part
             if Darwin.mkdir(made, 0o777) != 0 && errno != EEXIST {
-                throw NativeError.errno(errno, syscall: "mkdir", path: made)
+                throw NativeError.errno(errno, syscall: "mkdir", path: DiskPath(made))
             }
         }
     }
@@ -372,7 +373,7 @@ enum Disk {
 
     static func symlink(_ target: String, _ path: String) throws {
         if Darwin.symlink(target, path) != 0 {
-            throw NativeError.errno(errno, syscall: "symlink", path: path)
+            throw NativeError.errno(errno, syscall: "symlink", path: DiskPath(path))
         }
     }
 
@@ -385,7 +386,7 @@ enum Disk {
     }
 
     static func flags(_ path: String) -> UInt32 {
-        (try? NativeFS.getFlags(path)) ?? 0
+        (try? NativeFS.getFlags(DiskPath(path))) ?? 0
     }
 
     static func lstat(_ path: String) -> WriteServiceStats? {

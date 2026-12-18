@@ -73,12 +73,12 @@ extension WriteServiceFileSystem {
         try stop?.throwIfStopped()
         try rm(path, recursive: recursive, force: force)
     }
-    public func getAcl(_ path: DiskPath) throws -> String? { try NativeFS.getAcl(path.string) }
+    public func getAcl(_ path: DiskPath) throws -> String? { try NativeFS.getAcl(path) }
     public func extendedAttributes(_ path: DiskPath) throws -> [String: Data] {
-        try NativeFS.extendedAttributes(path.string)
+        try NativeFS.extendedAttributes(path)
     }
     public func setExtendedAttribute(_ path: DiskPath, _ name: String, _ value: Data) throws {
-        try NativeFS.setExtendedAttribute(path.string, name, value)
+        try NativeFS.setExtendedAttribute(path, name, value)
     }
 }
 
@@ -91,7 +91,7 @@ public func removeEmptyFolder(
 ) throws {
     if try !readFolder(path).isEmpty {
         throw NativeError(
-            message: "ENOTEMPTY: directory not empty, rmdir '\(path)'", code: .errno(ENOTEMPTY), path: path.string)
+            message: "ENOTEMPTY: directory not empty, rmdir '\(path)'", code: .errno(ENOTEMPTY), path: path)
     }
     try removeFolder(path)
 }
@@ -101,15 +101,15 @@ public func removeEmptyFolder(
 public struct NativeWriteFileSystem: WriteServiceFileSystem {
     private let disk = PosixFileSystem()
     private let copier: StoppableCopy
-    private let trashItem: (@Sendable (String) throws -> String?)?
+    private let trashItem: (@Sendable (DiskPath) throws -> DiskPath?)?
     private let flushCalls: FlushCalls
 
-    public init(trash: (@Sendable (String) throws -> String?)? = nil, copier: StoppableCopy = StoppableCopy()) {
+    public init(trash: (@Sendable (DiskPath) throws -> DiskPath?)? = nil, copier: StoppableCopy = StoppableCopy()) {
         self.init(trash: trash, copier: copier, flushCalls: FlushCalls())
     }
 
     init(
-        trash: (@Sendable (String) throws -> String?)? = nil, copier: StoppableCopy = StoppableCopy(),
+        trash: (@Sendable (DiskPath) throws -> DiskPath?)? = nil, copier: StoppableCopy = StoppableCopy(),
         flushCalls: FlushCalls
     ) {
         trashItem = trash
@@ -129,47 +129,47 @@ public struct NativeWriteFileSystem: WriteServiceFileSystem {
     public func fileSystemType(_ path: DiskPath) -> String? { disk.fileSystemType(path) }
 
     public func renameExclusive(_ from: DiskPath, _ to: DiskPath) throws {
-        try NativeFS.renameExclusive(from.string, to.string)
+        try NativeFS.renameExclusive(from, to)
     }
 
     public func mkdir(_ path: DiskPath) throws {
         if Darwin.mkdir(path.string, 0o777) != 0 {
-            throw NativeError.errno(errno, syscall: "mkdir", path: path.string)
+            throw NativeError.errno(errno, syscall: "mkdir", path: path)
         }
     }
 
     public func rm(_ path: DiskPath, recursive: Bool, force: Bool) throws {
-        try NativeRemoval.rm(path.string, recursive: recursive, force: force)
+        try NativeRemoval.rm(path, recursive: recursive, force: force)
     }
 
     public func rm(_ path: DiskPath, recursive: Bool, force: Bool, stop: StopSignal?) throws {
-        try NativeRemoval.rm(path.string, recursive: recursive, force: force, stop: stop)
+        try NativeRemoval.rm(path, recursive: recursive, force: force, stop: stop)
     }
 
     public func rmdir(_ path: DiskPath) throws {
-        try removeEmptyFolder(readFolder: disk.readdir, removeFolder: { try NativeRemoval.rmdir($0.string) }, path)
+        try removeEmptyFolder(readFolder: disk.readdir, removeFolder: { try NativeRemoval.rmdir($0) }, path)
     }
 
     public func copyFile(
         _ source: DiskPath, _ destination: DiskPath, stop: StopSignal?, onProgress: (@Sendable (Int64) -> Void)?
     ) throws {
-        try copier.copyFile(source.string, to: destination.string, stop: stop, onProgress: onProgress)
+        try copier.copyFile(source, to: destination, stop: stop, onProgress: onProgress)
     }
 
-    public func getFlags(_ path: DiskPath) throws -> UInt32 { try NativeFS.getFlags(path.string) }
-    public func setFlags(_ path: DiskPath, _ flags: UInt32) throws { try NativeFS.setFlags(path.string, flags) }
+    public func getFlags(_ path: DiskPath) throws -> UInt32 { try NativeFS.getFlags(path) }
+    public func setFlags(_ path: DiskPath, _ flags: UInt32) throws { try NativeFS.setFlags(path, flags) }
 
-    public func chmod(_ path: DiskPath, _ mode: UInt32) throws { try NativeFS.chmod(path.string, mode) }
+    public func chmod(_ path: DiskPath, _ mode: UInt32) throws { try NativeFS.chmod(path, mode) }
     public func utimes(_ path: DiskPath, _ atimeMs: Double, _ mtimeMs: Double) throws {
-        try NativeFS.utimes(path.string, atimeMs: atimeMs, mtimeMs: mtimeMs)
+        try NativeFS.utimes(path, atimeMs: atimeMs, mtimeMs: mtimeMs)
     }
     public func copyMetadata(_ source: DiskPath, _ destination: DiskPath) throws {
-        try NativeFS.copyMetadata(source.string, destination.string)
+        try NativeFS.copyMetadata(source, destination)
     }
     public func copyMetadataToRunInPlace(_ source: DiskPath, _ destination: DiskPath) throws {
-        try NativeFS.copyMetadataToRunInPlace(source.string, destination.string)
+        try NativeFS.copyMetadataToRunInPlace(source, destination)
     }
-    public func setAcl(_ path: DiskPath, _ acl: String?) throws { try NativeFS.setAcl(path.string, acl) }
+    public func setAcl(_ path: DiskPath, _ acl: String?) throws { try NativeFS.setAcl(path, acl) }
 
     /// Fails as on a disk without a Trash when it was given none.
     public func trash(_ path: DiskPath) throws -> DiskPath? {
@@ -178,7 +178,7 @@ public struct NativeWriteFileSystem: WriteServiceFileSystem {
                 "\u{201C}\(path.name)\u{201D} couldn\u{2019}t be moved to the Trash. This disk may not have a Trash.",
                 code: .noTrash)
         }
-        return try trashItem(path.string).map(DiskPath.init)  // path-border
+        return try trashItem(path)
     }
 
     public func assertItemsCanLeave(_ item: DiskPath) throws {
@@ -190,42 +190,41 @@ public struct NativeWriteFileSystem: WriteServiceFileSystem {
         throw NativeError(
             message:
                 "Items can be added to \u{201C}\(item.name)\u{201D} but not renamed or removed there, so nothing was put in it.",
-            path: folder)
+            path: item)
     }
 
     public func canModifyFolder(_ path: DiskPath) throws {
         if access(path.string, W_OK) != 0 {
-            throw NativeError.errno(errno, syscall: "access", path: path.string)
+            throw NativeError.errno(errno, syscall: "access", path: path)
         }
     }
 
     public func flushToDisk(_ item: DiskPath, wholeDisk: Bool) throws {
-        let path = item.string
-        if wholeDisk, try writeOutWholeDisk(path) { return }
+        if wholeDisk, try writeOutWholeDisk(item) { return }
         // A link has nothing of its own to write out: the folder it is in is flushed. (A pipe or a device is opened as
         // it is, and answers for itself.)
-        var descriptor = open(path, O_RDONLY | O_NONBLOCK | O_NOFOLLOW | O_CLOEXEC)
+        var descriptor = open(item.string, O_RDONLY | O_NONBLOCK | O_NOFOLLOW | O_CLOEXEC)
         if descriptor < 0 {
             let failed = errno
             switch failed {
             case ELOOP:
                 // A link: nothing of its own to write out.
                 break
-            case ENXIO where Self.isSocket(path), EOPNOTSUPP where Self.isSocket(path):
+            case ENXIO where Self.isSocket(item), EOPNOTSUPP where Self.isSocket(item):
                 // A socket, which can't be opened: nothing of its own to write out either.
                 break
             case EACCES, EPERM:
                 // An item that can't be opened (a file its owner may not read) is written out with the whole of its
                 // disk, then its folder as a link's is. The disk is named by the folder: `sync_volume_np` refuses an
                 // item it may not read too.
-                if !wholeDisk, try writeOutWholeDisk(NodePath.dirname(path)) { return }
+                if !wholeDisk, try writeOutWholeDisk(item.parent) { return }
             default:
                 // Anything else (the item gone, the disk going away) is told: the copy may not be on the disk.
-                throw NativeError.errno(failed, syscall: "open", path: path)
+                throw NativeError.errno(failed, syscall: "open", path: item)
             }
-            descriptor = open(NodePath.dirname(path), O_RDONLY | O_CLOEXEC)
+            descriptor = open(item.parent.string, O_RDONLY | O_CLOEXEC)
         }
-        guard descriptor >= 0 else { throw NativeError.errno(errno, syscall: "open", path: NodePath.dirname(path)) }
+        guard descriptor >= 0 else { throw NativeError.errno(errno, syscall: "open", path: item.parent) }
         defer { close(descriptor) }
         let fullSync = flushCalls.fullSync(descriptor)
         if fullSync == 0 { return }
@@ -233,26 +232,26 @@ public struct NativeWriteFileSystem: WriteServiceFileSystem {
         // doesn't ask it to write out its own cache. Any other failure (the drive failed to write out its cache, the
         // disk went away) is told, though the lesser flush would then work: the copy may not be on the disk.
         guard FlushCalls.noFullSync.contains(fullSync) else {
-            throw NativeError.errno(fullSync, syscall: "fcntl", path: path)
+            throw NativeError.errno(fullSync, syscall: "fcntl", path: item)
         }
         let errnum = flushCalls.fsync(descriptor)
         // Not something this disk does: it keeps what it was given as it sees fit.
         if errnum == 0 || FlushCalls.noSuchCall.contains(errnum) { return }
-        throw NativeError.errno(errnum, syscall: "fsync", path: path)
+        throw NativeError.errno(errnum, syscall: "fsync", path: item)
     }
 
     /// Whether the item at `path` itself is a socket.
-    private static func isSocket(_ path: String) -> Bool {
+    private static func isSocket(_ path: DiskPath) -> Bool {
         var info = Darwin.stat()
-        return Darwin.lstat(path, &info) == 0 && info.st_mode & S_IFMT == S_IFSOCK
+        return Darwin.lstat(path.string, &info) == 0 && info.st_mode & S_IFMT == S_IFSOCK
     }
 
     /// Everything waiting for the disk `path` is on, written out, the drive's own cache too: true. False for a disk
     /// with no call for the whole of it, where every disk is asked to write out what waits, and the item's folder is to
     /// be flushed after it, which is as much as such a disk can be told. Any other failure (a disk error, a disk going
     /// away) is told: what the disk was given may not be on it.
-    private func writeOutWholeDisk(_ path: String) throws -> Bool {
-        let errnum = flushCalls.syncVolume(path)
+    private func writeOutWholeDisk(_ path: DiskPath) throws -> Bool {
+        let errnum = flushCalls.syncVolume(path.string)
         if errnum == 0 { return true }
         guard FlushCalls.noSuchCall.contains(errnum) else {
             throw NativeError.errno(errnum, syscall: "sync_volume_np", path: path)
@@ -269,12 +268,12 @@ enum NativeRemoval {
     /// it could be removed. Never for a delete someone asked for, which stops at such a folder. `stop` is looked at
     /// before each item: once it is stopped, what is left stays and `StopError` is thrown.
     static func rm(
-        _ path: String, recursive: Bool, force: Bool, unlockingFolders: Bool = false, stop: StopSignal? = nil,
+        _ path: DiskPath, recursive: Bool, force: Bool, unlockingFolders: Bool = false, stop: StopSignal? = nil,
         calls: RemovalCalls = RemovalCalls()
     ) throws {
         try stop?.throwIfStopped()
         var info = Darwin.stat()
-        if lstat(path, &info) != 0 {
+        if lstat(path.string, &info) != 0 {
             let errnum = errno
             if force && errnum == ENOENT {
                 return
@@ -282,7 +281,7 @@ enum NativeRemoval {
             throw NativeError.errno(errnum, syscall: "rm", path: path)
         }
         guard info.st_mode & S_IFMT == S_IFDIR else {
-            if unlink(path) != 0 {
+            if unlink(path.string) != 0 {
                 let errnum = errno
                 if force && errnum == ENOENT {
                     return
@@ -302,7 +301,7 @@ enum NativeRemoval {
 
     /// A folder the removal is inside of: what tells it from every other folder, and what is still to go from it.
     private struct Level {
-        let path: String
+        let path: DiskPath
         /// Its name in the folder it is in.
         let name: String
         let dev: dev_t
@@ -332,12 +331,12 @@ enum NativeRemoval {
     /// ".." once the inner one is empty, and checked to be the folder the removal came from.
     /// `mode`: the folder's permissions when folders are to be unlocked, nil when not. `stop` is looked at before
     /// each item.
-    private static func emptyTree(_ path: String, mode: mode_t?, _ stop: StopSignal?, _ calls: RemovalCalls) throws {
-        let top = try openFolder(path, in: AT_FDCWD, path: path, dev: nil, mode: mode, calls)
+    private static func emptyTree(_ path: DiskPath, mode: mode_t?, _ stop: StopSignal?, _ calls: RemovalCalls) throws {
+        let top = try openFolder(path.string, in: AT_FDCWD, path: path, dev: nil, mode: mode, calls)
         var folder = top.descriptor
         defer { close(folder) }
         let dev = top.info.st_dev
-        var levels = [Level(path: path, name: path, dev: dev, ino: top.info.st_ino, names: top.names.reversed())]
+        var levels = [Level(path: path, name: path.string, dev: dev, ino: top.info.st_ino, names: top.names.reversed())]
         while true {
             try stop?.throwIfStopped()
             let innermost = levels.count - 1
@@ -361,7 +360,7 @@ enum NativeRemoval {
                 try removeFolder(emptied.name, in: folder, path: emptied.path)
                 continue
             }
-            let child = levels[innermost].path + "/" + name
+            let child = levels[innermost].path.appending(name)
             var info = Darwin.stat()
             if fstatat(folder, name, &info, AT_SYMLINK_NOFOLLOW) != 0 {
                 if errno == ENOENT { continue }
@@ -396,7 +395,7 @@ enum NativeRemoval {
     /// Opens the folder `name` in the open folder `parent` (`AT_FDCWD` for a path) and lists it. A link there is
     /// not followed, and a folder on another disk than `dev` is not listed: the delete stops at it.
     private static func openFolder(
-        _ name: String, in parent: Int32, path: String, dev: dev_t?, mode: mode_t?, _ calls: RemovalCalls
+        _ name: String, in parent: Int32, path: DiskPath, dev: dev_t?, mode: mode_t?, _ calls: RemovalCalls
     ) throws -> OpenFolder {
         if let mode, mode & S_IRWXU != S_IRWXU {
             // When this fails, what follows fails with the reason.
@@ -417,16 +416,15 @@ enum NativeRemoval {
                 throw NativeError.errno(errnum, syscall: "scandir", path: path)
             }
             defer { closedir(listing) }
-            // path-border
             return OpenFolder(
-                descriptor: descriptor, info: info, names: try PosixFileSystem.names(in: listing, path: DiskPath(path)))
+                descriptor: descriptor, info: info, names: try PosixFileSystem.names(in: listing, path: path))
         } catch {
             close(descriptor)
             throw error
         }
     }
 
-    private static func anotherDisk(_ name: String, _ path: String) -> NativeError {
+    private static func anotherDisk(_ name: String, _ path: DiskPath) -> NativeError {
         NativeError(
             message:
                 "\u{201C}\(name)\u{201D} is another disk, mounted inside the folder being deleted, so the delete stopped there. Eject it and try again.",
@@ -434,14 +432,14 @@ enum NativeRemoval {
     }
 
     /// Removes the empty folder `name` from the open folder `parent`.
-    private static func removeFolder(_ name: String, in parent: Int32, path: String) throws {
+    private static func removeFolder(_ name: String, in parent: Int32, path: DiskPath) throws {
         if unlinkat(parent, name, AT_REMOVEDIR) != 0 {
             throw NativeError.errno(errno, syscall: "rmdir", path: path)
         }
     }
 
-    static func rmdir(_ path: String) throws {
-        if Darwin.rmdir(path) != 0 {
+    static func rmdir(_ path: DiskPath) throws {
+        if Darwin.rmdir(path.string) != 0 {
             throw NativeError.errno(errno, syscall: "rmdir", path: path)
         }
     }

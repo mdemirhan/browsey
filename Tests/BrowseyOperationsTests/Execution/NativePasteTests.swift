@@ -12,7 +12,7 @@ enum Attributes {
     static func write(_ path: String, _ name: String, _ value: String) throws {
         let bytes = Array(value.utf8)
         if setxattr(path, name, bytes, bytes.count, 0, XATTR_NOFOLLOW) != 0 {
-            throw NativeError.errno(errno, syscall: "setxattr", path: path)
+            throw NativeError.errno(errno, syscall: "setxattr", path: DiskPath(path))
         }
     }
 

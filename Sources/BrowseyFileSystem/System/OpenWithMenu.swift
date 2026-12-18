@@ -4,7 +4,7 @@ import UniformTypeIdentifiers
 
 /// What a row of the Open With submenu does when chosen.
 public enum OpenWithAction: Equatable, Sendable {
-    case application(id: String, label: String, appPath: String, appName: String, always: Bool)
+    case application(id: String, label: String, appPath: DiskPath, appName: String, always: Bool)
     case other(id: String, label: String, appName: String, always: Bool)
 
     public var label: String {
@@ -26,10 +26,11 @@ public enum OpenWithMenu {
         public var others: [ApplicationInfo]
     }
 
-    /// The same app however its path was written.
-    static func appKey(_ path: String) -> String {
-        guard path.count > 1 else { return path }
-        var key = path
+    /// The same app however its path was written: its text, without a trailing slash. Loose on purpose: an app's key
+    /// meets only other apps' keys, and two spellings of one app's path are one app to Open With.
+    static func appKey(_ path: DiskPath) -> String {
+        guard path.string.count > 1 else { return path.string }
+        var key = path.string
         while key.hasSuffix("/") { key.removeLast() }
         return key
     }
@@ -43,8 +44,8 @@ public enum OpenWithMenu {
 
     /// What `canAlwaysOpenWith` will most likely say, from the names alone, so it can be known before a menu opens:
     /// nothing here reads the disk or waits for Launch Services.
-    public static func looksLikeOneKind(paths: [String]) -> Bool {
-        let extensions = Set(paths.map { ($0 as NSString).pathExtension.lowercased() })
+    public static func looksLikeOneKind(paths: [DiskPath]) -> Bool {
+        let extensions = Set(paths.map { ($0.name as NSString).pathExtension.lowercased() })
         let types = Set(extensions.map { UTType(filenameExtension: $0)?.identifier ?? $0 })
         return types.count == 1
     }
@@ -76,7 +77,7 @@ public enum OpenWithMenu {
             pinnedInfo = lookup.pinnedApps
         } else {
             pinnedInfo = pinned.map {
-                ApplicationInfo(path: $0.appPath.string, name: $0.appName, bundleId: nil, version: nil)  // path-border
+                ApplicationInfo(path: $0.appPath, name: $0.appName, bundleId: nil, version: nil)
             }
         }
         // A pinned app is listed only for items macOS says it can open: by its path, or by its bundle id when

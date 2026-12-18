@@ -441,8 +441,7 @@ extension MainWindowController {
         guard let host = anchor.window?.contentView else { return }
         let rect = anchor.convert(anchor.bounds, to: host)
         Task { @MainActor [weak self] in
-            let texts = paths.map(\.string)  // path-border
-            let read = await BlockingWork.run(qos: .userInitiated) { PermissionsReader.read(texts, inTrash: inTrash) }
+            let read = await BlockingWork.run(qos: .userInitiated) { PermissionsReader.read(paths, inTrash: inTrash) }
             guard let self else { return }
             let popover = PermissionsPopover(
                 paths: paths, read: read, title: title,
@@ -450,9 +449,8 @@ extension MainWindowController {
                     await coordinator.changePermissions(change, paths: paths, visit: visit)
                 },
                 readAgain: { paths in
-                    let texts = paths.map(\.string)  // path-border
-                    return await BlockingWork.run(qos: .userInitiated) {
-                        PermissionsReader.read(texts, inTrash: inTrash)
+                    await BlockingWork.run(qos: .userInitiated) {
+                        PermissionsReader.read(paths, inTrash: inTrash)
                     }
                 })
             // Asked in the window the popover hangs from, where it is looked at.

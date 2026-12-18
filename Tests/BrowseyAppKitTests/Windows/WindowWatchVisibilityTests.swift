@@ -139,7 +139,7 @@ private final class WatchIntegrationRig {
         try "world".write(to: folder.appending("Beta/item.txt"), atomically: true, encoding: .utf8)
 
         store = AppStateStore(
-            filePath: folder.appending("app-state.json").path, defaultTheme: .light, timer: HeldStateTimer())
+            filePath: DiskPath(folder.appending("app-state.json").path), defaultTheme: .light, timer: HeldStateTimer())
         let windows = ExplorerWindows(store: store, quit: QuitCoordinator(), watchScheduler: scheduler)
         windows.presentsWindows = false
         windows.defersWindows = true
@@ -419,7 +419,7 @@ extension ExplorerWindowlessTests {
 
             // Now stream confirms it is live -> cache is evicted and pane reloads with the new in-place file size!
             #expect(rig.fireNextStart(for: (tab.shownFolderPath?.string ?? "")))
-            #expect(rig.forgotten.contains { DiskPath($0.path.string) == alphaKey && $0.changed == [] })
+            #expect(rig.forgotten.contains { $0.path == alphaKey && $0.changed == [] })
             let updated = await waitUntil {
                 tab.activePane.content.listedEntry(at: DiskPath(notePath))?.sizeBytes == (initialSize ?? 0) + 512
             }
@@ -513,8 +513,8 @@ extension ExplorerWindowlessTests {
             // Releasing both streams' `onStart` reconciles both panes and picks up Edit #2.
             #expect(rig.fireNextStart(for: (tab.activePane.shownFolderPath?.string ?? "")))
             #expect(rig.fireNextStart(for: (secondPane.shownFolderPath?.string ?? "")))
-            #expect(rig.forgotten.contains { DiskPath($0.path.string) == alphaKey && $0.changed == [] })
-            #expect(rig.forgotten.contains { DiskPath($0.path.string) == betaKey && $0.changed == [] })
+            #expect(rig.forgotten.contains { $0.path == alphaKey && $0.changed == [] })
+            #expect(rig.forgotten.contains { $0.path == betaKey && $0.changed == [] })
             let updated = await waitUntil {
                 tab.activePane.content.listedEntry(at: DiskPath(notePath))?.sizeBytes == initialSize + 384
             }
@@ -641,7 +641,7 @@ extension ExplorerWindowlessTests {
             group.select(tabA)
             rig.windows.syncWatches(for: group)
             #expect(rig.fireNextStart(for: (tabA.shownFolderPath?.string ?? "")))
-            #expect(rig.forgotten.contains { DiskPath($0.path.string) == alphaKey && $0.changed == [] })
+            #expect(rig.forgotten.contains { $0.path == alphaKey && $0.changed == [] })
             #expect(!rig.windows.watchVisibility.pendingReconciliationWatchIDs.contains(tabA.activePane.watchID))
             let updated = await waitUntil {
                 tabA.activePane.content.listedEntry(at: DiskPath(notePath))?.sizeBytes == initialSize + 128
@@ -780,7 +780,7 @@ extension ExplorerWindowlessTests {
             visible = true
             rig.windows.groupVisibilityChanged(group)
             #expect(rig.activeWatches[betaKey] == 1)
-            #expect(rig.forgotten.contains { DiskPath($0.path.string) == betaKey && $0.changed == [] })
+            #expect(rig.forgotten.contains { $0.path == betaKey && $0.changed == [] })
             #expect(rig.windows.watchVisibility.pendingReconciliationWatchIDs.contains(tabA.activePane.watchID))
 
             // Later switching back to Tab A consumes Tab A's owed reconciliation on /Alpha.
@@ -788,7 +788,7 @@ extension ExplorerWindowlessTests {
             group.select(tabA)
             rig.windows.syncWatches(for: group)
             #expect(rig.activeWatches[alphaKey] == 1)
-            #expect(rig.forgotten.contains { DiskPath($0.path.string) == alphaKey && $0.changed == [] })
+            #expect(rig.forgotten.contains { $0.path == alphaKey && $0.changed == [] })
         }
 
         @Test func infoPopOutOwnerRetargetingReevaluatesBothWindowGroups() async throws {
@@ -868,7 +868,7 @@ extension ExplorerWindowlessTests {
             let adopted = try #require(rig.windows.adopt([tabB]))
             #expect(adopted.selected === tabB)
             #expect(rig.activeWatches[betaKey] == 1)
-            #expect(rig.forgotten.contains { DiskPath($0.path.string) == betaKey && $0.changed == [] })
+            #expect(rig.forgotten.contains { $0.path == betaKey && $0.changed == [] })
             #expect(!rig.windows.watchVisibility.pendingReconciliationWatchIDs.contains(tabB.activePane.watchID))
 
             // Merging a group back into a paused group pauses its watch and cancels/cleans up the absorbed group.
@@ -1274,7 +1274,7 @@ extension ExplorerWindowlessTests {
             rig.windows.groupVisibilityChanged(groupA)
             rig.scheduler.advance(by: WindowWatchVisibility.pauseDelayMilliseconds)
             #expect(rig.activeWatches[alphaKey] == nil)
-            #expect(rig.forgotten.contains { DiskPath($0.path.string) == alphaKey && $0.changed == nil })
+            #expect(rig.forgotten.contains { $0.path == alphaKey && $0.changed == nil })
 
             // Edit `note.txt` in-place (parent directory mtime unchanged) within the 3 s cache TTL.
             let mtimeBefore = FolderModifiedTime.read(DiskPath(alphaPath), alsoListing: [], NativeFileSystem())

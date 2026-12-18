@@ -27,8 +27,8 @@ enum SidebarIcons {
 
     /// The symbol of a row under Locations: the startup disk has its own, and a share, which the list marks as a
     /// server, is a network place as in Finder.
-    static func locationSymbolName(for icon: FavoriteIconID, path: String?) -> String {
-        if path == "/" { return "internaldrive" }
+    static func locationSymbolName(for icon: FavoriteIconID, path: DiskPath?) -> String {
+        if path?.isRoot == true { return "internaldrive" }
         return icon == .server ? "network" : icon.symbolName
     }
 

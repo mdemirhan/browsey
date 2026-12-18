@@ -231,7 +231,7 @@ struct UndoExecutionTests {
             let t = UndoTest(root: root, trashDir: trashDir) { fileSystem in
                 // The first copy is made, and the Stop comes before the second begins.
                 fileSystem.copyFileImpl = { source, destination, stop in
-                    try fileSystem.base.copyFile(DiskPath(source), DiskPath(destination), stop: stop, onProgress: nil)
+                    try fileSystem.base.copyFile(source, destination, stop: stop, onProgress: nil)
                     stop?.stop()
                 }
             }
@@ -266,8 +266,10 @@ struct UndoExecutionTests {
             let disk = NativeWriteFileSystem()
             let t = UndoTest(root: root, trashDir: trashDir) { fileSystem in
                 fileSystem.renameExclusiveImpl = { from, to in
-                    if from.hasSuffix("/IMG_1.JPG") { throw codedError(.errno(EACCES), "EACCES: permission denied") }
-                    try disk.renameExclusive(DiskPath(from), DiskPath(to))
+                    if from.string.hasSuffix("/IMG_1.JPG") {
+                        throw codedError(.errno(EACCES), "EACCES: permission denied")
+                    }
+                    try disk.renameExclusive(from, to)
                 }
             }
             let before = t.snapshot()
@@ -364,8 +366,8 @@ struct UndoExecutionTests {
             try UndoDisk.write("\(root)/b.txt", "b")
             let t = UndoTest(root: root, trashDir: trashDir) { fileSystem in
                 fileSystem.renameExclusiveImpl = { from, to in
-                    if from.hasSuffix("/b.txt") { throw codedError(.errno(EACCES), "EACCES: permission denied") }
-                    try fileSystem.base.renameExclusive(DiskPath(from), DiskPath(to))
+                    if from.string.hasSuffix("/b.txt") { throw codedError(.errno(EACCES), "EACCES: permission denied") }
+                    try fileSystem.base.renameExclusive(from, to)
                 }
             }
             let before = t.snapshot()
@@ -841,8 +843,10 @@ struct UndoExecutionTests {
             let disk = NativeWriteFileSystem()
             let t = UndoTest(root: root, trashDir: trashDir) { fileSystem in
                 fileSystem.renameExclusiveImpl = { from, to in
-                    if from.hasSuffix("/IMG_1.ARW") { throw codedError(.errno(EACCES), "EACCES: permission denied") }
-                    try disk.renameExclusive(DiskPath(from), DiskPath(to))
+                    if from.string.hasSuffix("/IMG_1.ARW") {
+                        throw codedError(.errno(EACCES), "EACCES: permission denied")
+                    }
+                    try disk.renameExclusive(from, to)
                 }
             }
             let renamed = try await t.batchRename(
@@ -886,8 +890,10 @@ struct UndoExecutionTests {
             let disk = NativeWriteFileSystem()
             let t = UndoTest(root: root, trashDir: trashDir) { fileSystem in
                 fileSystem.renameExclusiveImpl = { from, to in
-                    if from.hasSuffix("/IMG.JPG") { throw codedError(.errno(EACCES), "EACCES: permission denied") }
-                    try disk.renameExclusive(DiskPath(from), DiskPath(to))
+                    if from.string.hasSuffix("/IMG.JPG") {
+                        throw codedError(.errno(EACCES), "EACCES: permission denied")
+                    }
+                    try disk.renameExclusive(from, to)
                 }
             }
             let renamed = try await t.batchRename(
@@ -1030,7 +1036,7 @@ struct UndoExecutionTests {
             let t = UndoTest(root: root, trashDir: trashDir) { fileSystem in
                 fileSystem.renameExclusiveImpl = { from, to in
                     if renames.next() == 1 { held.hold() }
-                    try UndoDisk.move(from, to)
+                    try UndoDisk.move(from.string, to.string)
                 }
             }
             let before = t.snapshot()
@@ -1063,10 +1069,10 @@ struct UndoExecutionTests {
                 fileSystem.renameExclusiveImpl = { from, to in
                     // Another app takes the name between the check and the move, once.
                     if to == "\(root)/a.txt", raced.next() == 1 {
-                        try UndoDisk.write(to, "someone else's")
+                        try UndoDisk.write(to.string, "someone else's")
                         throw codedError(.errno(EEXIST), "EEXIST: file exists")
                     }
-                    try UndoDisk.move(from, to)
+                    try UndoDisk.move(from.string, to.string)
                 }
             }
             try await t.trash("\(root)/a.txt")
@@ -1084,10 +1090,10 @@ struct UndoExecutionTests {
             let t = UndoTest(root: root, trashDir: trashDir) { fileSystem in
                 fileSystem.renameExclusiveImpl = { from, to in
                     if to == "\(root)/a.txt" {
-                        try UndoDisk.remove(from)
+                        try UndoDisk.remove(from.string)
                         throw codedError(.errno(ENOENT), "ENOENT: no such file or directory")
                     }
-                    try UndoDisk.move(from, to)
+                    try UndoDisk.move(from.string, to.string)
                 }
             }
             try await t.trash("\(root)/a.txt")
@@ -1110,7 +1116,7 @@ struct UndoExecutionTests {
                         try UndoDisk.remove("\(root)/dst")
                         throw codedError(.errno(ENOENT), "ENOENT: no such file or directory")
                     }
-                    try UndoDisk.move(from, to)
+                    try UndoDisk.move(from.string, to.string)
                 }
             }
             try await t.trash("\(root)/dst/a.txt")
@@ -1127,11 +1133,11 @@ struct UndoExecutionTests {
             try UndoDisk.write("\(root)/a.txt", "a")
             let t = UndoTest(root: root, trashDir: trashDir) { fileSystem in
                 fileSystem.renameExclusiveImpl = { from, to in
-                    if to.hasPrefix("\(root)/a") {
-                        try UndoDisk.write(to, "someone else's")
+                    if to.string.hasPrefix("\(root)/a") {
+                        try UndoDisk.write(to.string, "someone else's")
                         throw codedError(.errno(EEXIST), "EEXIST: file exists")
                     }
-                    try UndoDisk.move(from, to)
+                    try UndoDisk.move(from.string, to.string)
                 }
             }
             try await t.trash("\(root)/a.txt")
@@ -1206,7 +1212,7 @@ struct UndoExecutionTests {
             let stopping = UndoTest(root: root, trashDir: trashDir) { fileSystem in
                 fileSystem.renameExclusiveImpl = { from, to in
                     let count = renames.next()
-                    try UndoDisk.move(from, to)
+                    try UndoDisk.move(from.string, to.string)
                     if count == 1 { stop.press() }
                 }
             }

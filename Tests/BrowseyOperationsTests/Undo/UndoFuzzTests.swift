@@ -126,18 +126,19 @@ final class UndoFuzzCase {
         let base = fileSystem.base
         let failOrStop = makeFailOrStop()
         fileSystem.renameExclusiveImpl = { from, to in
-            _ = try failOrStop(from) {
-                try base.renameExclusive(DiskPath(from), DiskPath(to))
+            _ = try failOrStop(from.string) {
+                try base.renameExclusive(from, to)
                 return nil
             }
         }
         fileSystem.renameImpl = { from, to in
-            _ = try failOrStop(from) {
-                try base.rename(DiskPath(from), DiskPath(to))
+            _ = try failOrStop(from.string) {
+                try base.rename(from, to)
                 return nil
             }
         }
-        fileSystem.trashImpl = { path in try failOrStop(path) { try base.trash(DiskPath(path))?.string } }
+        fileSystem.trashImpl = { path in try failOrStop(path.string) { try base.trash(path)?.string }.map(DiskPath.init)
+        }
         coordinator = WriteCoordinator(
             writeService: StubWriteService(), fileSystem: fileSystem,
             options: WriteCoordinatorOptions(
@@ -207,7 +208,7 @@ final class UndoFuzzCase {
         var info = Darwin.stat()
         guard Darwin.lstat(path, &info) == 0 else { return "-" }
         let flags = info.st_flags & UInt32(UF_IMMUTABLE | UF_HIDDEN)
-        let tags = ((try? FinderTags.read(path)) ?? []).map { "\($0.name):\($0.color?.rawValue ?? 0)" }
+        let tags = ((try? FinderTags.read(DiskPath(path))) ?? []).map { "\($0.name):\($0.color?.rawValue ?? 0)" }
         return "\(String(info.st_mode & 0o7777, radix: 8)) \(String(flags, radix: 16)) [\(tags.joined(separator: ","))]"
     }
 

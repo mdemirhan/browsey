@@ -6,7 +6,7 @@ import Testing
 
 @Suite struct KindLabelTests {
     private let labeler = KindLabeler(describer: { path in
-        path.hasSuffix(".key") ? "Keynote Presentation" : path.hasSuffix(".app") ? "Something else" : nil
+        path.string.hasSuffix(".key") ? "Keynote Presentation" : path.string.hasSuffix(".app") ? "Something else" : nil
     })
 
     @Test func aPackageIsCalledWhatTheSystemCallsIt() {
@@ -24,7 +24,7 @@ import Testing
         let asked = LockedCount()
         let labeler = KindLabeler(describer: { path in
             asked.add()
-            return path.hasSuffix("/gone.pdf") ? nil : "PDF document"
+            return path.string.hasSuffix("/gone.pdf") ? nil : "PDF document"
         })
         #expect(labeler.label(for: .file, path: "/Users/demo/gone.pdf") == "PDF File")
         #expect(labeler.label(for: .file, path: "/Users/demo/Paper.pdf") == "PDF document")

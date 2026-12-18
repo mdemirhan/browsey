@@ -238,7 +238,8 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
             try Links.writeAlias(
-                of: harness.folder.appending("Beta").path, at: harness.folder.appending("Beta alias").path)
+                of: DiskPath(harness.folder.appending("Beta").path),
+                at: DiskPath(harness.folder.appending("Beta alias").path))
             try FileManager.default.createSymbolicLink(
                 atPath: harness.folder.appending("Link").path,
                 withDestinationPath: harness.folder.appending("Alpha").path)
@@ -1111,7 +1112,7 @@ extension ExplorerWindowlessTests {
             tab.search.session.submit("t.txt")
             #expect(await waitUntil { pane.searchStore?.showsResults == true })
             let text = try #require(pane.content.entries.first { $0.name == "t.txt" })
-            pane.content.select(paths: [DiskPath(text.path.string)])
+            pane.content.select(paths: [text.path])
             #expect(tab.viewFile())
             let viewer = try viewer(tab)
             #expect(await waitUntil { viewer.isText })

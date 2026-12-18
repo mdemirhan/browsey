@@ -36,8 +36,8 @@ struct TreePathsTests {
         let bridged = NSString(string: Self.decomposed + "/x") as String
         #expect(TreePaths.isWithinRoot(DiskPath(bridged), DiskPath(Self.decomposed)))
         #expect(!TreePaths.isWithinRoot(DiskPath(bridged), DiskPath(Self.composed)))
-        #expect(TreePaths.same(DiskPath(bridged), DiskPath(Self.decomposed + "/x")))
-        #expect(!TreePaths.same(DiskPath(Self.composed), DiskPath(Self.decomposed)))
+        #expect(DiskPath(bridged) == DiskPath(Self.decomposed + "/x"))
+        #expect(DiskPath(Self.composed) != DiskPath(Self.decomposed))
     }
 
     /// The folders holding a few paths are those each path is within, the paths themselves too: one lookup tells

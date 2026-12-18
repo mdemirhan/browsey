@@ -31,11 +31,11 @@ import Testing
             let disk = NativeWriteFileSystem()
             fileSystem.renameImpl = { from, to in
                 try "someone else's file".write(toFile: destination, atomically: false, encoding: .utf8)
-                try disk.rename(DiskPath(from), DiskPath(to))
+                try disk.rename(from, to)
             }
             fileSystem.renameExclusiveImpl = { from, to in
                 try "someone else's file".write(toFile: destination, atomically: false, encoding: .utf8)
-                try disk.renameExclusive(DiskPath(from), DiskPath(to))
+                try disk.renameExclusive(from, to)
             }
             let coordinator = WriteCoordinator.local(fileSystem)
             let window = TestWindow()
@@ -97,7 +97,7 @@ import Testing
     // On a disk that minds case, "Notes.txt" next to "notes.txt" is another file.
     @Test func stillRefusesANameTakenByADifferentItemThatDiffersOnlyInCase() async throws {
         let fileSystem = TestLocalFileSystem.stub()
-        fileSystem.lstatImpl = { path in Stats.file(dev: 1, ino: path.hasSuffix("notes.txt") ? 10 : 11) }
+        fileSystem.lstatImpl = { path in Stats.file(dev: 1, ino: path.string.hasSuffix("notes.txt") ? 10 : 11) }
         let coordinator = WriteCoordinator.local(fileSystem)
 
         await #expect(throws: WriteCoordinatorError("An item named “Notes.txt” already exists.")) {

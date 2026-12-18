@@ -44,7 +44,7 @@ public struct UndoRunOptions: Sendable {
     public var homeDev: Int64?
     /// Whether the disk holding a path has a Trash (`makeDiskHasTrash`), to tell a Trash that failed without saying
     /// why from a disk that has none.
-    public var diskHasTrash: (@Sendable (String) -> Bool)?
+    public var diskHasTrash: (@Sendable (DiskPath) -> Bool)?
     /// The items the person agreed to move to the Trash though they changed since, by their paths. Another that
     /// changed once the Undo started is left, and the next Undo asks about it.
     public var changedAgreed: Set<DiskPath>
@@ -60,7 +60,7 @@ public struct UndoRunOptions: Sendable {
 
     public init(
         direction: UndoDirection, fileSystem: any UndoFileSystem, signal: StopSignal = StopSignal(),
-        homeDev: Int64? = nil, diskHasTrash: (@Sendable (String) -> Bool)? = nil, changedAgreed: Set<DiskPath> = [],
+        homeDev: Int64? = nil, diskHasTrash: (@Sendable (DiskPath) -> Bool)? = nil, changedAgreed: Set<DiskPath> = [],
         journal: (any WriteJournal)? = nil, batchRename: @escaping UndoBatchRenamer = UndoBatchRename.runBatchRename,
         onStepStart: (@Sendable (DiskPath, Int) -> Void)? = nil, exactItems: Bool = false
     ) {
@@ -377,7 +377,7 @@ public enum UndoExecution {
             let said = cause.flatMap(errorCode)
             let noTrash =
                 said == .errno(ENOTSUP) || said == .errno(EOPNOTSUPP)
-                || context.options.diskHasTrash?(path.string) == false  // path-border
+                || context.options.diskHasTrash?(path) == false
             return noTrash ? code : nil
         }
         return code
@@ -1170,7 +1170,7 @@ public enum UndoExecution {
             }
             allMissing = false
             do {
-                try FinderTags.write(TagsWrite.finderTags(item.after), to: item.path.string)  // path-border
+                try FinderTags.write(TagsWrite.finderTags(item.after), to: item.path)
                 done.append(item)
                 items.append(doneItem(item.path, item.path, nil))
             } catch {

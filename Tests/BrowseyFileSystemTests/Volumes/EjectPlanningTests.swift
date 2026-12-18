@@ -118,4 +118,28 @@ private func volume(_ name: String, isLocal: Bool = true, canEject: Bool = true,
         #expect(message(EIO) == "macOS couldn\u{2019}t eject it. Input/output error.")
         #expect(message(nil) == "An unexpected error occurred.")
     }
+
+    // A disk's name that starts with a combining mark: the failed volume is still told apart from the disk by bytes,
+    // and named. By `Character`, the mark joins the slash and "/Volumes/" isn't the path's start.
+    @Test func aFailedVolumeWhoseNameStartsWithACombiningMarkIsNamed() {
+        let marked = testVolume("\u{301}Disk", isLocal: true, canEject: true, disk: "disk9")
+        let failed = EjectPlanning.describeEjectFailure(
+            [marked], path: "/Volumes/USB", failedPath: "/Volumes/\u{301}Disk", errnum: EBUSY, reason: nil)
+        #expect(
+            failed.title.unicodeScalars.elementsEqual(
+                "The disk \u{201C}\u{301}Disk\u{201D} couldn\u{2019}t be ejected.".unicodeScalars))
+    }
+
+    // The mount table spells a disk's /Volumes folder as macOS made it; a favorite may hold the other spelling of its
+    // accent. Eject takes them for one, on purpose (`Volume.isMounted(at:)`), and plans for the table's spelling.
+    @Test func aDiskIsEjectedByEitherSpellingOfItsAccent() {
+        let composed = testVolume("Caf\u{E9}", isLocal: true, canEject: true, disk: "disk8")
+        #expect(EjectPlanning.isEjectablePath([composed], path: "/Volumes/Cafe\u{301}"))
+        #expect(
+            EjectPlanning.resolveEjectTargetPath(
+                focusedPane: .tree, selectedTreeItemId: "fs:/Volumes/Cafe\u{301}", volumes: [composed])
+                == "/Volumes/Caf\u{E9}")
+        #expect(
+            EjectPlanning.planEject([composed], path: "/Volumes/Cafe\u{301}") == .eject(path: "/Volumes/Caf\u{E9}"))
+    }
 }

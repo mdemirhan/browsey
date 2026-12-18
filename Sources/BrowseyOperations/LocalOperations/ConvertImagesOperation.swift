@@ -27,7 +27,7 @@ extension WriteCoordinator {
         paths requested: [DiskPath], options: ImageConversionOptions, destination requestedDestination: DiskPath? = nil,
         window: any WriteOperationWindow,
         encode: @escaping ImageEncoder = { path, options in
-            try ImageConverter.convert(path.string, options)  // path-border
+            try ImageConverter.convert(path, options)
         }
     ) async throws -> WriteOperationHandle {
         let paths = requested.map(\.resolved)

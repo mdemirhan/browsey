@@ -128,12 +128,13 @@ final class BrowserPane {
     var restoredFileLook: Task<Bool, Never>?
 
     /// The pane left the folder its Viewer view came back in, or the Viewer view: what came back is no longer what it
-    /// shows, and the disk is no longer asked for its file's row.
-    func letGoOfViewerComingBack() {
+    /// shows, and the disk is no longer asked for its file's row. Saved at once unless `saving` is false, for a caller
+    /// that saves once it has changed the rest.
+    func letGoOfViewerComingBack(saving: Bool = true) {
         restoredFileLook?.cancel()
         guard firstReadFinished, viewerComingBack != nil else { return }
         viewerComingBack = nil
-        tab.viewersChanged()
+        if saving { tab.viewersChanged() }
     }
     /// The Viewer view, left with nothing selected, selects a file once the change that left nothing is over: not nil
     /// while it waits to, the items a write let go of meanwhile, still listed until the folder is read again.
@@ -312,7 +313,7 @@ final class BrowserPane {
         self.startsTheWindow = startsTheWindow
         content = ContentPaneController(mode: startup.viewMode, folderSizes: folderSizes, loaders: .placeholder)
         folderLetGo = startup.path == nil
-        folderPath = startup.path ?? startup.rootPath
+        folderPath = startup.path ?? startup.rootPath ?? ""
         viewMode = startup.viewMode
         searchViewMode = startup.searchViewMode
         sortBy = startup.sortBy
@@ -550,9 +551,10 @@ final class BrowserPane {
     private func openKeepingFavoriteRow() -> SidebarOpen? {
         // The tab's favorite is the folder it starts on, as it was saved: one value, by its bytes (`StartupTabs`).
         guard drivesSidebar, let favorite = tab.favoritePath, favorite == folderPath else { return nil }
-        let root = tab.treeRootPath
-        let model = sidebar.model
-        Task { await model.loadChildren(root) }
+        if let root = tab.treeRootPath {
+            let model = sidebar.model
+            Task { await model.loadChildren(root) }
+        }
         return SidebarOpen(origin: .alias)
     }
 
@@ -560,9 +562,10 @@ final class BrowserPane {
     private func openKeepingCarriedTree() -> SidebarOpen? {
         guard carriedView != nil else { return nil }
         if drivesSidebar {
-            let root = tab.treeRootPath
-            let model = sidebar.model
-            Task { await model.loadChildren(root) }
+            if let root = tab.treeRootPath {
+                let model = sidebar.model
+                Task { await model.loadChildren(root) }
+            }
         }
         return SidebarOpen(origin: .alias)
     }
@@ -631,6 +634,11 @@ final class BrowserPane {
         if moved, loaded {
             stale = true
             placeTaken = true
+        }
+        // The file the Viewer view came back on is in the folder left, read yet or not; the tab saves next.
+        if moved {
+            restoredFileLook?.cancel()
+            viewerComingBack = nil
         }
         return moved
     }
@@ -1135,7 +1143,7 @@ final class BrowserPane {
         // Which items are sidecars of which pictures, worked out with the listing and away from the main thread.
         if case .success(let snapshot) = read {
             let found = await ListingSidecars.make(
-                snapshot.entries, hidden: snapshot.hiddenSidecars ?? [], folder: snapshot.path.string,  // path-border
+                snapshot.entries, hidden: snapshot.hiddenSidecars ?? [], folder: snapshot.path,
                 holdsEverySidecar: snapshot.holdsEverySidecar)
             readSidecars.append((snapshot.entries, found))
             if readSidecars.count > 4 { readSidecars.removeFirst() }
@@ -1524,7 +1532,7 @@ final class BrowserPane {
         // A file shown in its folder keeps the Viewer view there, whatever the folder's view keeps.
         let showsFileHere = showingFileIn.map { $0 == shownPath || $0 == path } ?? false
         if opensAnotherFolder {
-            letGoOfViewerComingBack()
+            letGoOfViewerComingBack(saving: false)
             settingsOnArrival = PaneSettingsOnArrival(self)
             // The folder renamed or moved is the one on screen still: its own Viewer closed for now stays closed.
             if cause != .followingMove { forgetViewerClosed() }
@@ -1673,8 +1681,8 @@ final class BrowserPane {
 
     /// The folder on screen is let go of: the file list shows nothing.
     func showNoFolder() {
-        letGoOfViewerComingBack()
         folderLetGo = true
+        letGoOfViewerComingBack(saving: false)
         pendingWatchReconciliation = nil
         reconciliationPreservedReadError = nil
         folderChanges.letGo()

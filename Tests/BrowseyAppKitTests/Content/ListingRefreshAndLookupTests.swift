@@ -371,7 +371,7 @@ extension ExplorerWindowlessTests {
             #expect(
                 await waitUntil {
                     !previews.previewWaitsForTurn(rawEntry, key: rawKey)
-                        && previews.prefetchedPaths.contains(rawEntry.path.string)
+                        && previews.prefetchedPaths.contains(rawEntry.path)
                 })
 
             // Pause facts reading, then modify the RAW's sidecar to a new byte size (new stamp, same unchanged turn).
@@ -389,14 +389,14 @@ extension ExplorerWindowlessTests {
             #expect(
                 await waitUntil {
                     tab.content.sidecarFiles(for: rawKey).first?.sizeBytes == updatedXMPSize
-                        && !previews.prefetchedPaths.contains(rawEntry.path.string)
+                        && !previews.prefetchedPaths.contains(rawEntry.path)
                 })
             let updatedRaw = try #require(tab.content.entries.first { $0.name == "z-photo.dng" })
             #expect(previews.previewWaitsForTurn(updatedRaw, key: rawKey))
             // Run the prefetch pass while facts are paused: the RAW is skipped and recorded in
             // `prefetchesWaitingForTurn`, and its outdated handle is cancelled.
             previews.prefetchNextPages()
-            #expect(!previews.prefetchedPaths.contains(rawEntry.path.string))
+            #expect(!previews.prefetchedPaths.contains(rawEntry.path))
 
             // Resume facts reading without scrolling or manually calling prefetch: once the unchanged-turn facts
             // settle, `takeTurns` must schedule the coalesced prefetch renewal on its own.
@@ -404,7 +404,7 @@ extension ExplorerWindowlessTests {
             #expect(
                 await waitUntil {
                     !previews.previewWaitsForTurn(updatedRaw, key: rawKey)
-                        && previews.prefetchedPaths.contains(rawEntry.path.string)
+                        && previews.prefetchedPaths.contains(rawEntry.path)
                 })
             await harness.close()
         }

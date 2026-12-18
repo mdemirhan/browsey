@@ -48,7 +48,7 @@ struct CopyPasteMoveCleanupTests {
     ) {
         fileSystem.renameImpl = { from, to in
             if to == "/target/dir" {
-                change(from)
+                change(from.string)
             }
             try fileSystem.renameDirectly(from, to)
         }

@@ -88,8 +88,8 @@ public struct TreeTidy: Equatable, Sendable {
     /// The run of `parent` as indices into `children`; nil for none, or one whose folders are gone.
     private func run(of parent: DiskPath, children: [DiskPath]) -> ClosedRange<Int>? {
         guard let run = runs[parent],
-            let first = children.firstIndex(where: { TreePaths.same($0, run.first) }),
-            let last = children.firstIndex(where: { TreePaths.same($0, run.last) }), first <= last
+            let first = children.firstIndex(where: { $0 == run.first }),
+            let last = children.firstIndex(where: { $0 == run.last }), first <= last
         else { return nil }
         return first...last
     }
@@ -152,10 +152,10 @@ public struct TreeTidy: Equatable, Sendable {
     /// one not drawn at all (`drawn` false: its row folded, which shows none of its subfolders), so unfolding it lists
     /// everything.
     public mutating func opening(
-        _ path: DiskPath, drawn: Bool, children: [DiskPath], onScreen: DiskPath, otherPane: DiskPath?, home: DiskPath,
+        _ path: DiskPath, drawn: Bool, children: [DiskPath], onScreen: DiskPath?, otherPane: DiskPath?, home: DiskPath?,
         showing: [DiskPath] = [], isOpen: (DiskPath) -> Bool
     ) {
-        guard !TreePaths.same(path, onScreen) else { return }
+        guard path != onScreen else { return }
         let shown = rows(
             of: path, children: children, onScreen: onScreen, otherPane: otherPane, home: home, showing: showing,
             isOpen: isOpen)
@@ -193,9 +193,10 @@ public struct TreeTidy: Equatable, Sendable {
     /// counts as used when the tab began. One with no trail and nothing open inside folds too, into a row drawn as a
     /// closed one: there is nothing in it to lose. Nor does a folder above one of `showing`, whose ways are drawn as
     /// the way to the folder on screen is.
-    public func isFolded(_ path: DiskPath, onScreen: DiskPath, otherPane: DiskPath?, showing: [DiskPath] = []) -> Bool {
+    public func isFolded(_ path: DiskPath, onScreen: DiskPath?, otherPane: DiskPath?, showing: [DiskPath] = []) -> Bool
+    {
         for kept in [onScreen, otherPane] + showing {
-            if let kept, !kept.string.isEmpty, TreePaths.isWithinRoot(kept, path), path != kept { return false }
+            if let kept, TreePaths.isWithinRoot(kept, path), path != kept { return false }
         }
         return moves - (lastUsed[path] ?? 0) >= Self.foldAfterMoves
     }
@@ -204,7 +205,7 @@ public struct TreeTidy: Equatable, Sendable {
     public func trail(of path: DiskPath) -> [String]? {
         guard let inside = lastInside[path] else { return nil }
         let chain = Self.ancestors(of: inside) + [inside]
-        guard let start = chain.firstIndex(where: { TreePaths.same($0, path) }), start + 1 < chain.count else {
+        guard let start = chain.firstIndex(where: { $0 == path }), start + 1 < chain.count else {
             return nil
         }
         return chain[(start + 1)...].map(TreePaths.segmentName)
@@ -231,16 +232,15 @@ public struct TreeTidy: Equatable, Sendable {
     /// folder doesn't change how its subfolders are listed. The home folder (`home`) and a folder never been in list
     /// everything. The folders of `showing` are listed as the folder on screen is, and the ways to them taken in.
     public func rows(
-        of parent: DiskPath, children: [DiskPath], onScreen: DiskPath, otherPane: DiskPath?, home: DiskPath = "",
+        of parent: DiskPath, children: [DiskPath], onScreen: DiskPath?, otherPane: DiskPath?, home: DiskPath? = nil,
         showing: [DiskPath] = [], isOpen: (DiskPath) -> Bool = { _ in false }
     ) -> [Row] {
         let all = children.map { Row.folder($0) }
-        let isOnScreen = ([onScreen] + showing).contains { TreePaths.same(parent, $0) }
-        guard children.count > Self.longFolderLimit, !isOnScreen || keptShort.contains(parent),
-            home.string.isEmpty || parent != home
+        let isOnScreen = parent == onScreen || showing.contains { parent == $0 }
+        guard children.count > Self.longFolderLimit, !isOnScreen || keptShort.contains(parent), parent != home
         else { return all }
         let through =
-            TreePaths.isWithinRoot(onScreen, parent) && !isOnScreen ? onScreen : lastInside[parent]
+            onScreen.flatMap { TreePaths.isWithinRoot($0, parent) && !isOnScreen ? $0 : nil } ?? lastInside[parent]
         let center = through.flatMap { through in children.firstIndex(where: { TreePaths.isWithinRoot(through, $0) }) }
         // Its run, or, with none kept, two on each side of the way through it.
         guard
@@ -299,7 +299,8 @@ extension TreeTidy {
     /// click on its name doesn't lose the way back in. `showing`: folders drawn as the folder on screen is, their ways
     /// and their own subfolders, as those opened are while the tree keeps its shape for the folder before them.
     public func shape(
-        folds: Bool, shortens: Bool, onScreen: DiskPath, otherPane: DiskPath?, home: DiskPath, showing: [DiskPath] = [],
+        folds: Bool, shortens: Bool, onScreen: DiskPath?, otherPane: DiskPath?, home: DiskPath?,
+        showing: [DiskPath] = [],
         isOpen: @escaping (DiskPath) -> Bool
     ) -> TreeShape {
         let tidy = self

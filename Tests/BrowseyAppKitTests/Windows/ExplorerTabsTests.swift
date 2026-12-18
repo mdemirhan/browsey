@@ -178,14 +178,14 @@ import Testing
     // Nothing is above "/"; "" (no folder on screen) and a path that doesn't start with a slash are taken from the
     // top of the disk. A mark after the slash is the name's first scalar, not part of the slash.
     @Test func theFolderAboveIsWhatComesBeforeTheLastSlash() {
-        #expect(ExplorerTabs.parentDirectoryPath("/") == nil)
-        #expect(ExplorerTabs.parentDirectoryPath("") == "/")
-        #expect(ExplorerTabs.parentDirectoryPath("/Users") == "/")
-        #expect(ExplorerTabs.parentDirectoryPath("/Users/demo/") == "/Users")
-        #expect(ExplorerTabs.parentDirectoryPath("a") == "/")
-        #expect(ExplorerTabs.parentDirectoryPath("a/b") == "/a")
-        #expect(ExplorerTabs.parentDirectoryPath("/a/\u{301}b") == "/a")
-        #expect(ExplorerTabs.parentDirectoryPath("/\u{301}") == "/")
+        #expect(Paths.parentDirectoryPath("/") == nil)
+        #expect(Paths.parentDirectoryPath("") == "/")
+        #expect(Paths.parentDirectoryPath("/Users") == "/")
+        #expect(Paths.parentDirectoryPath("/Users/demo/") == "/Users")
+        #expect(Paths.parentDirectoryPath("a") == "/")
+        #expect(Paths.parentDirectoryPath("a/b") == "/a")
+        #expect(Paths.parentDirectoryPath("/a/\u{301}b") == "/a")
+        #expect(Paths.parentDirectoryPath("/\u{301}") == "/")
     }
 
     // MARK: followMovedItems

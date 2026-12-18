@@ -10,11 +10,11 @@ final class ConvertImagesSheetView: DialogPanelView {
     var onCancel: () -> Void = {}
     /// Convert was pressed: the settings to convert with, those to remember for the next time, and the folder the new
     /// images go into (nil: beside their originals).
-    var onConvert: (ConvertImagesSettings, ConvertImagesSettings, String?) -> Void = { _, _, _ in }
+    var onConvert: (ConvertImagesSettings, ConvertImagesSettings, DiskPath?) -> Void = { _, _, _ in }
     /// Asks for the folder to save into; nil for Cancel.
-    var chooseFolder: @MainActor () async -> String? = { nil }
+    var chooseFolder: @MainActor () async -> DiskPath? = { nil }
     /// Looks at a folder chosen: what keeps it from taking the new images, or nil.
-    var checkFolder: @Sendable (String) async -> ConvertImagesSheet.DestinationProblem? = { _ in nil }
+    var checkFolder: @Sendable (DiskPath) async -> ConvertImagesSheet.DestinationProblem? = { _ in nil }
 
     let titleLabel: ThemedText
     let formatPopUp = ConvertImagesPopUp(label: "Format", identifier: "convertImages.format")
@@ -181,7 +181,7 @@ final class ConvertImagesSheetView: DialogPanelView {
 
     /// Looks at the folder off the main thread; Convert waits for the answer. Only the last look's answer is taken: an
     /// earlier look at the same folder, chosen again since, may answer after it.
-    private func look(at folder: String) {
+    private func look(at folder: DiskPath) {
         let check = checkFolder
         lookNumber += 1
         let number = lookNumber
@@ -277,7 +277,7 @@ final class ConvertImagesSheetView: DialogPanelView {
         let name = sheet.destinationName
         folderName.isHidden = name == nil
         folderName.content = { theme in Self.folderNameText(name ?? "", dimmed: !elsewhere, theme) }
-        folderName.toolTip = sheet.destination
+        folderName.toolTip = sheet.destination?.string
         setWarnings(sheet.warnings)
         setNotes(sheet.notes)
         convertButton.isEnabled = sheet.canConvert

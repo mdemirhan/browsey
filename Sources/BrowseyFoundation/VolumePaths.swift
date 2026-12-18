@@ -12,28 +12,20 @@ public enum VolumePaths {
     ///
     /// By UTF-8 bytes, not Characters: a name that starts with a combining mark ("\u{301}x") joins the slash before it
     /// into one Character, which a comparison of Characters doesn't take for a slash.
-    public static func volumeRootPath(_ path: String) -> String {
+    public static func volumeRootPath(_ path: DiskPath) -> DiskPath {
         // /^\/Volumes\/([^/]+)/
-        let bytes = path.utf8
+        let text = path.string
+        let bytes = text.utf8
         guard bytes.starts(with: prefix.utf8) else { return "/" }
         let nameStart = bytes.index(bytes.startIndex, offsetBy: prefix.utf8.count)
         let nameEnd = bytes[nameStart...].firstIndex(of: UInt8(ascii: "/")) ?? bytes.endIndex
-        return nameStart == nameEnd ? "/" : String(path[..<nameEnd])
+        if nameStart == nameEnd { return "/" }
+        // The root is the start of the path: as long, it is the path itself.
+        return nameEnd == bytes.endIndex ? path : DiskPath(String(text[..<nameEnd]))
     }
 
     /// The root of a volume: the startup disk ("/") or a disk mounted at /Volumes/<name>.
-    public static func isVolumeRootPath(_ path: String) -> Bool {
-        volumeRootPath(path) == path
-    }
-
-    public static func volumeRootPath(_ path: DiskPath) -> DiskPath {
-        let root = volumeRootPath(path.string)
-        // The root is the start of an absolute path: as long, it is the path itself.
-        let isWhole = path.string.utf8.first == UInt8(ascii: "/") && root.utf8.count == path.string.utf8.count
-        return isWhole ? path : DiskPath(root)
-    }
-
     public static func isVolumeRootPath(_ path: DiskPath) -> Bool {
-        isVolumeRootPath(path.string)
+        volumeRootPath(path) == path
     }
 }

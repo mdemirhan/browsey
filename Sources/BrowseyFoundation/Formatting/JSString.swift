@@ -205,9 +205,6 @@ public enum JSString {
     }
 }
 
-/// A path used as a key by its exact bytes, so the NFC and NFD spellings of a name are two keys.
-typealias ExactKey = DiskPath
-
 extension Date {
     /// Milliseconds since 1970, rounded to the nearest whole one.
     public var epochMilliseconds: Double {

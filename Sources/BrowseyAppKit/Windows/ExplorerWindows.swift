@@ -42,7 +42,7 @@ enum ScreenGeometry {
 
     nonisolated static func isFolder(_ path: DiskPath) -> Bool {
         var isDirectory: ObjCBool = false
-        // path-border
+
         return FileManager.default.fileExists(atPath: path.string, isDirectory: &isDirectory) && isDirectory.boolValue
     }
 
@@ -143,7 +143,7 @@ final class ExplorerWindows: ExplorerWindowHost, ExplorerWindowListing {
     /// What a tab says the menu should show.
     var onMenuState: (_ windowID: Int, ApplicationMenuState) -> Void = { _, _ in }
     /// Mounts a disk image, opened in the app or from another one.
-    var mountDiskImage: (String) async -> DiskImageOpenResponse = { _ in DiskImageOpenResponse(status: .failed) }
+    var mountDiskImage: (DiskPath) async -> DiskImageOpenResponse = { _ in DiskImageOpenResponse(status: .failed) }
     /// Shows a notice in a window: by default a notification, or a beep when none can show.
     var showNotice: (WindowNotice, NSWindow?) -> Void = { notice, window in
         if !NotificationOverlay.push(.info, title: notice.title, message: notice.message, in: window) {
@@ -194,10 +194,9 @@ final class ExplorerWindows: ExplorerWindowHost, ExplorerWindowListing {
         let generation = trashResolveGeneration
         trashResolveInFlightGeneration = generation
         Task { [weak self] in
-            // path-border
-            let real = await BlockingWork.run(qos: .utility) { TrashFolders(homePath: homePath.string).home }
+            let real = await BlockingWork.run(qos: .utility) { TrashFolders(homePath: homePath).home }
             guard let self, self.trashResolveGeneration == generation else { return }
-            self.cachedTrashHome = (real: DiskPath(real), spelled: homePath.appending(".Trash"))  // path-border
+            self.cachedTrashHome = (real: real, spelled: homePath.appending(".Trash"))
             self.trashResolveInFlightGeneration = nil
             for group in self.liveGroups where self.watchVisibility.isPaused(ObjectIdentifier(group)) {
                 self.syncWatches(for: group)
@@ -327,14 +326,13 @@ final class ExplorerWindows: ExplorerWindowHost, ExplorerWindowListing {
     /// The disks listed changed: one listed before and not now is gone from where it was, unmounted or renamed (a
     /// rename is /Volumes/Old going and /Volumes/New coming).
     private func volumesChanged(_ volumes: [Volume]) {
-        let mounted = Set(volumes.map { DiskPath($0.path) })  // path-border
+        let mounted = Set(volumes.map(\.path))
         let unmounted = mountedDiskPaths.subtracting(mounted)
         let changed = mounted != mountedDiskPaths
         mountedDiskPaths = mounted
         disksUnmounted(unmounted)
         // Each disk has its part of the Trash.
-        // path-border
-        if changed { folderWatches?.restartWatches(of: DiskPath(TrashFolders(homePath: home.string).home)) }
+        if changed { folderWatches?.restartWatches(of: TrashFolders(homePath: home).home) }
     }
 
     /// The system says the disk mounted at `volume` went. Its notice spells the folder the disk was mounted at as a
@@ -358,7 +356,7 @@ final class ExplorerWindows: ExplorerWindowHost, ExplorerWindowListing {
     static func mountedSpelling(of told: DiskPath, among mounted: Set<DiskPath>) -> DiskPath? {
         guard told.isInside("/Volumes") else { return nil }
         if mounted.contains(told) { return told }
-        return mounted.first { NameKeys.pathsMatchIgnoringEncoding($0.string, told.string) }
+        return mounted.first { NameKeys.pathsMatchIgnoringEncoding($0, told) }
     }
 
     /// Disks just unmounted, by the folders they were mounted at: every window lets go of them, and the
@@ -599,7 +597,7 @@ final class ExplorerWindows: ExplorerWindowHost, ExplorerWindowListing {
                 group.openTab(path: path, from: tab, openedItem: .folder)
                 continue
             }
-            guard let folder = ExplorerTabs.parentDirectoryPath(path) else { continue }
+            guard let folder = Paths.parentDirectoryPath(path) else { continue }
             if request.kind == .reveal {
                 group.openTab(path: folder, from: tab, openedItem: .selecting([path]))
             } else if tab.shownFolderPath == folder {
@@ -621,7 +619,7 @@ final class ExplorerWindows: ExplorerWindowHost, ExplorerWindowListing {
     /// the window's dialog; one that asks for a password or a licence went to DiskImageMounter, which asks.
     func openDiskImage(_ path: DiskPath, in group: ExplorerTabGroup) {
         Task {
-            let response = await mountDiskImage(path.string)  // path-border
+            let response = await mountDiskImage(path)
             guard let tab = group.selected else { return }
             if response.status == .opened, let volumePath = response.volumePath {
                 if store.preferences().diskImageOpensIn == .tab {
@@ -631,7 +629,7 @@ final class ExplorerWindows: ExplorerWindowHost, ExplorerWindowListing {
                 }
             } else if response.status == .failed {
                 // The window's alert.
-                let notice = DiskImageNames.describeFailure(path: path.string, reason: response.reason)  // path-border
+                let notice = DiskImageNames.describeFailure(path: path, reason: response.reason)
                 tab.showNotice(title: notice.title, message: notice.message)
             }
         }

@@ -5,11 +5,11 @@ import os
 
 /// The file operations the store needs, so a test can make one fail or count the writes.
 public protocol StateFileSystem: Sendable {
-    func exists(_ path: String) -> Bool
-    func createDirectory(_ path: String) throws
-    func read(_ path: String) throws -> Data
-    func write(_ path: String, _ contents: String) throws
-    func rename(_ from: String, _ to: String) throws
+    func exists(_ path: DiskPath) -> Bool
+    func createDirectory(_ path: DiskPath) throws
+    func read(_ path: DiskPath) throws -> Data
+    func write(_ path: DiskPath, _ contents: String) throws
+    func rename(_ from: DiskPath, _ to: DiskPath) throws
 }
 
 public struct DiskFileSystem: StateFileSystem {
@@ -18,22 +18,22 @@ public struct DiskFileSystem: StateFileSystem {
 
     public init() {}
 
-    public func exists(_ path: String) -> Bool {
-        FileManager.default.fileExists(atPath: path)
+    public func exists(_ path: DiskPath) -> Bool {
+        FileManager.default.fileExists(atPath: path.string)
     }
 
-    public func createDirectory(_ path: String) throws {
-        try FileManager.default.createDirectory(atPath: path, withIntermediateDirectories: true)
+    public func createDirectory(_ path: DiskPath) throws {
+        try FileManager.default.createDirectory(atPath: path.string, withIntermediateDirectories: true)
     }
 
-    public func read(_ path: String) throws -> Data {
-        try Data(contentsOf: DiskPath(path).url(isDirectory: false))
+    public func read(_ path: DiskPath) throws -> Data {
+        try Data(contentsOf: path.url(isDirectory: false))
     }
 
     /// Writes `contents` to `path`, and out to its drive before it returns (`FlushCalls.toDrive`): a file then renamed
     /// into place is there whole after a power cut, or the one it replaced is.
-    public func write(_ path: String, _ contents: String) throws {
-        let descriptor = Darwin.open(path, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0o666)
+    public func write(_ path: DiskPath, _ contents: String) throws {
+        let descriptor = Darwin.open(path.string, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0o666)
         guard descriptor >= 0 else { throw Self.error(errno) }
         var failure: Int32?
         let bytes = Array(contents.utf8)
@@ -57,8 +57,8 @@ public struct DiskFileSystem: StateFileSystem {
     private static func error(_ errnum: Int32) -> POSIXError { POSIXError(POSIXErrorCode(rawValue: errnum) ?? .EIO) }
 
     /// POSIX `rename`: replaces the target in one step.
-    public func rename(_ from: String, _ to: String) throws {
-        if Darwin.rename(from, to) != 0 { throw Self.error(errno) }
+    public func rename(_ from: DiskPath, _ to: DiskPath) throws {
+        if Darwin.rename(from.string, to.string) != 0 { throw Self.error(errno) }
     }
 }
 

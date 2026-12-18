@@ -43,10 +43,10 @@ private func adjust(
 ) -> [String: FolderSizeStats] {
     let cache = FolderSizeCache()
     for (path, entry) in entries {
-        cache.store(path, entry)
+        cache.store(DiskPath(path), entry)
     }
     FolderSizeAdjust.adjustForRemovals(cache, removals, HomeTrash(path: DiskPath(trash), counted: counted))
-    return Dictionary(uniqueKeysWithValues: cache.entries().map { ($0.path, $0.stats) })
+    return Dictionary(uniqueKeysWithValues: cache.entries().map { ($0.path.string, $0.stats) })
 }
 
 @Suite struct FolderSizeAdjustTests {
@@ -332,10 +332,10 @@ private func adjust(
 private func add(_ entries: [String: FolderSizeStats], _ additions: [AddedItem]) -> [String: FolderSizeStats] {
     let cache = FolderSizeCache()
     for (path, entry) in entries {
-        cache.store(path, entry)
+        cache.store(DiskPath(path), entry)
     }
     FolderSizeAdjust.adjustForAdditions(cache, additions)
-    return Dictionary(uniqueKeysWithValues: cache.entries().map { ($0.path, $0.stats) })
+    return Dictionary(uniqueKeysWithValues: cache.entries().map { ($0.path.string, $0.stats) })
 }
 
 private func made(_ path: String, _ item: ItemSize) -> AddedItem {

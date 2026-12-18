@@ -279,12 +279,12 @@ public enum SearchResults {
     /// The folder a result is in, from where the search started, with › between folders ("Taxes › 2025"); a result
     /// right in that folder shows the folder's name (the startup disk's for `/`).
     public static func folderText(
-        path: String, rootPath: String, startupDiskName: String = VolumePaths.defaultStartupDiskName
+        path: DiskPath, rootPath: DiskPath?, startupDiskName: String = VolumePaths.defaultStartupDiskName
     ) -> String {
-        let pathUnits = Array(path.utf16)
+        let pathUnits = Array(path.string.utf16)
         let lastSlash = pathUnits.lastIndex(of: slash) ?? -1
         let parentPath = Array(pathUnits[..<max(1, lastSlash)])
-        var rootUnits = Array(rootPath.utf16)
+        var rootUnits = Array((rootPath?.string ?? "").utf16)
         if rootUnits.count > 1 {
             while rootUnits.last == slash { rootUnits.removeLast() }
         }

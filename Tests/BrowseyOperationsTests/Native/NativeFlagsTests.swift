@@ -1,3 +1,4 @@
+import BrowseyFoundation
 import BrowseyTestSupport
 import Darwin
 import Foundation
@@ -14,27 +15,27 @@ struct NativeFlagsTests {
         try withTemporaryDirectory(prefix: "native-fs-flags") { root in
             let path = root.appending("a.txt").path
             try Files.write(path, "content")
-            defer { try? NativeFS.setFlags(path, 0) }
+            defer { try? NativeFS.setFlags(DiskPath(path), 0) }
             try body(root, path)
         }
     }
 
     @Test func locksAndUnlocksAnItemTheWayFindersLockedCheckboxDoes() throws {
         try withFile { root, path in
-            #expect(try NativeFS.getFlags(path) == 0)
-            try NativeFS.setFlags(path, immutable)
-            #expect(try NativeFS.getFlags(path) == immutable)
+            #expect(try NativeFS.getFlags(DiskPath(path)) == 0)
+            try NativeFS.setFlags(DiskPath(path), immutable)
+            #expect(try NativeFS.getFlags(DiskPath(path)) == immutable)
             #expect(rename(path, root.appending("b.txt").path) != 0)
-            try NativeFS.setFlags(path, 0)
-            #expect(try NativeFS.getFlags(path) == 0)
+            try NativeFS.setFlags(DiskPath(path), 0)
+            #expect(try NativeFS.getFlags(DiskPath(path)) == 0)
         }
     }
 
     @Test func readsASymlinksOwnFlagsNotItsTargets() throws {
         try withFile { root, path in
             try FileManager.default.createSymbolicLink(atPath: root.appending("link").path, withDestinationPath: path)
-            try NativeFS.setFlags(path, immutable)
-            #expect(try NativeFS.getFlags(root.appending("link").path) == 0)
+            try NativeFS.setFlags(DiskPath(path), immutable)
+            #expect(try NativeFS.getFlags(DiskPath(root.appending("link").path)) == 0)
         }
     }
 
@@ -47,9 +48,9 @@ struct NativeFlagsTests {
                 "com.example.a": Data("a".utf8), "com.example.🙂x": Data([0, 1, 2]),
             ]
             for (name, value) in written {
-                try NativeFS.setExtendedAttribute(path, name, value)
+                try NativeFS.setExtendedAttribute(DiskPath(path), name, value)
             }
-            let read = try NativeFS.extendedAttributes(path)
+            let read = try NativeFS.extendedAttributes(DiskPath(path))
             #expect(read.filter { $0.key.hasPrefix("com.example.") } == written)
         }
     }
@@ -57,9 +58,9 @@ struct NativeFlagsTests {
     @Test func namesTheErrnoForAMissingItem() throws {
         try withFile { root, _ in
             let missing = root.appending("missing").path
-            let read = #expect(throws: NativeError.self) { try NativeFS.getFlags(missing) }
+            let read = #expect(throws: NativeError.self) { try NativeFS.getFlags(DiskPath(missing)) }
             #expect(read?.code == .errno(ENOENT))
-            let set = #expect(throws: NativeError.self) { try NativeFS.setFlags(missing, 0) }
+            let set = #expect(throws: NativeError.self) { try NativeFS.setFlags(DiskPath(missing), 0) }
             #expect(set?.code == .errno(ENOENT))
         }
     }
@@ -71,7 +72,7 @@ struct NativeAclTests {
         try withTemporaryDirectory(prefix: "native-fs-acl") { root in
             let path = root.appending("a.txt").path
             try Files.write(path, "a")
-            #expect(try NativeFS.getAcl(path) == nil)
+            #expect(try NativeFS.getAcl(DiskPath(path)) == nil)
 
             let chmod = Process()
             chmod.executableURL = URL(fileURLWithPath: "/bin/chmod")
@@ -80,24 +81,24 @@ struct NativeAclTests {
             chmod.waitUntilExit()
             #expect(chmod.terminationStatus == 0)
 
-            let text = try #require(try NativeFS.getAcl(path))
+            let text = try #require(try NativeFS.getAcl(DiskPath(path)))
             #expect(text.contains("everyone") && text.contains("deny") && text.contains("delete"))
-            try NativeFS.setAcl(path, nil)
-            #expect(try NativeFS.getAcl(path) == nil)
-            try NativeFS.setAcl(path, text)
-            #expect(try NativeFS.getAcl(path) == text)
-            try NativeFS.setAcl(path, nil)
+            try NativeFS.setAcl(DiskPath(path), nil)
+            #expect(try NativeFS.getAcl(DiskPath(path)) == nil)
+            try NativeFS.setAcl(DiskPath(path), text)
+            #expect(try NativeFS.getAcl(DiskPath(path)) == text)
+            try NativeFS.setAcl(DiskPath(path), nil)
         }
     }
 
     @Test func tellsAMissingItemFromOneWithoutAnAcl() throws {
         try withTemporaryDirectory(prefix: "native-fs-acl") { root in
             let missing = root.appending("missing").path
-            let read = #expect(throws: NativeError.self) { try NativeFS.getAcl(missing) }
+            let read = #expect(throws: NativeError.self) { try NativeFS.getAcl(DiskPath(missing)) }
             #expect(read?.code == .errno(ENOENT))
-            let set = #expect(throws: NativeError.self) { try NativeFS.setAcl(missing, nil) }
+            let set = #expect(throws: NativeError.self) { try NativeFS.setAcl(DiskPath(missing), nil) }
             #expect(set?.code == .errno(ENOENT))
-            #expect(throws: NativeError.self) { try NativeFS.setAcl(root.path, "not an acl") }
+            #expect(throws: NativeError.self) { try NativeFS.setAcl(DiskPath(root.path), "not an acl") }
         }
     }
 }

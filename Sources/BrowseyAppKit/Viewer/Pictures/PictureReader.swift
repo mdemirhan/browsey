@@ -78,7 +78,7 @@ enum PictureReader {
             let height = properties[kCGImagePropertyPixelHeight] as? Int, width > 0, height > 0
         else { return nil }
         // Its sidecars beside it and its own XMP: a few small files, read once for the picture shown.
-        let xmp = XMPLookup.summary(ofPicture: path.string, listed: sidecars)  // path-border
+        let xmp = XMPLookup.summary(ofPicture: path, listed: sidecars)
         let orientation = xmp?.orientation.map(Int.init) ?? properties[kCGImagePropertyOrientation] as? Int ?? 1
         let upright =
             (5...8).contains(orientation)
@@ -110,7 +110,7 @@ enum PictureReader {
             let width = properties[kCGImagePropertyPixelWidth] as? Int,
             let height = properties[kCGImagePropertyPixelHeight] as? Int, width > 0, height > 0
         else { return nil }
-        let xmp = XMPLookup.summary(ofPicture: path.string, listed: sidecars)  // path-border
+        let xmp = XMPLookup.summary(ofPicture: path, listed: sidecars)
         let orientation = xmp?.orientation.map(Int.init) ?? properties[kCGImagePropertyOrientation] as? Int ?? 1
         var header = PictureHeader(
             pixelSize: (5...8).contains(orientation)

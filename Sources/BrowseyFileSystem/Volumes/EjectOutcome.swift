@@ -1,11 +1,12 @@
+import BrowseyFoundation
 import Foundation
 
 public struct EjectRequest: Sendable, Equatable {
-    public var path: String
+    public var path: DiskPath
     public var wholeDisk: Bool
     public var force: Bool
 
-    public init(path: String, wholeDisk: Bool, force: Bool) {
+    public init(path: DiskPath, wholeDisk: Bool, force: Bool) {
         self.path = path
         self.wholeDisk = wholeDisk
         self.force = force
@@ -20,11 +21,11 @@ public struct EjectResponse: Sendable, Equatable {
     }
 
     public var status: Status
-    public var failedPath: String?
+    public var failedPath: DiskPath?
     public var errnum: Int32?
     public var reason: String?
 
-    public init(status: Status, failedPath: String? = nil, errnum: Int32? = nil, reason: String? = nil) {
+    public init(status: Status, failedPath: DiskPath? = nil, errnum: Int32? = nil, reason: String? = nil) {
         self.status = status
         self.failedPath = failedPath
         self.errnum = errnum
@@ -37,7 +38,7 @@ public enum EjectOutcome {
     /// been ejected elsewhere while the button was pressed.
     public static func ejectVolume(
         _ request: EjectRequest,
-        using eject: (String, _ force: Bool, _ wholeDisk: Bool) async throws -> Void = {
+        using eject: (DiskPath, _ force: Bool, _ wholeDisk: Bool) async throws -> Void = {
             try await VolumeEjector.eject(path: $0, force: $1, wholeDisk: $2)
         }
     ) async -> EjectResponse {
@@ -47,6 +48,7 @@ public enum EjectOutcome {
             let failure = error as? EjectError
             let errnum = failure?.errnum
             let failedPath = failure?.path ?? request.path
+            // The request's own volume gone counts as ejected. Both are the mount table's spelling (`planEject`).
             if errnum == ENOENT, failedPath == request.path {
                 return EjectResponse(status: .ejected)
             }

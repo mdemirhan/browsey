@@ -16,7 +16,7 @@ struct UndoRealDiskTests {
     {
         try await withUndoFolder { home, trashDir in
             try await DiskImage.withVolume(kind) { volume in
-                let trashItem = TrashItem.live(homePath: home)
+                let trashItem = TrashItem.live(homePath: DiskPath(home))
                 let t = UndoTest(root: home, trashDir: trashDir) { fileSystem in
                     fileSystem.trashImpl = { try trashItem($0) }
                 }

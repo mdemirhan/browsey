@@ -57,7 +57,7 @@ extension ExplorerWindowlessTests {
             let picture = tab.content.entries.first { $0.name == "picture.png" }?.path.string ?? ""
             #expect(tab.content.previewKindsOff == [.pictures])
             #expect(await waitUntil { showsIcon(probe, "picture.png") })
-            #expect(!IconThumbnails.store.wasAsked(path: picture), "asked of Quick Look")
+            #expect(!IconThumbnails.store.wasAsked(path: DiskPath(picture)), "asked of Quick Look")
             let entry = try #require(tab.content.entries.first { $0.name == "picture.png" })
             #expect(probe.icons?.showsPreview(of: entry) == false)
             #expect(probe.icons?.showsPreview(of: tab.content.entries.first { $0.name == "note.txt" }!) == true)

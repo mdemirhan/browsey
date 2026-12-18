@@ -55,7 +55,7 @@ extension ExplorerWindowlessTests {
             timers.advance(0.4)
             #expect(engine.starts.first?.rootPath == DiskPath(harness.folder.path))
             #expect(tab.searchRootPath == DiskPath(harness.folder.path))
-            let folderName = TabText.folderDisplayName(harness.folder.path, homePath: tab.trashHomePath.string)
+            let folderName = TabText.folderDisplayName(DiskPath(harness.folder.path), homePath: tab.trashHomePath)
             #expect(ExplorerToolbar.title(of: tab) == "Searching “\(folderName)”")
             #expect(Set(names(tab)) == ["note.txt", "notes.md"])
             #expect(tab.content.contentShell.searchHeader === tab.search.header)

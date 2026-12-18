@@ -12,7 +12,7 @@ import os
         try withTemporaryDirectory { root in
             let file = root.appending("notes.txt")
             try Data("hello".utf8).write(to: file)
-            let result = OpenWithCatalog().lookup(paths: [file.path], appPaths: [])
+            let result = OpenWithCatalog().lookup(paths: [file.path].map(DiskPath.init), appPaths: [])
 
             #expect(result.kinds.count == 1)
             #expect(result.kinds.first?.contentType == "public.plain-text")
@@ -22,14 +22,14 @@ import os
             #expect(result.apps.map(\.bundleId).contains("com.apple.TextEdit"))
             let defaultApp = try #require(result.defaultApp)
             #expect(result.apps.map(\.path).contains(defaultApp.path))
-            #expect(!defaultApp.path.hasSuffix("/"))
+            #expect(!defaultApp.path.string.hasSuffix("/"))
             #expect(!defaultApp.name.hasSuffix(".app"))
         }
     }
 
     @Test func namesAFoldersKindAsAFolder() throws {
         try withTemporaryDirectory { root in
-            let result = OpenWithCatalog().lookup(paths: [root.path], appPaths: [])
+            let result = OpenWithCatalog().lookup(paths: [root.path].map(DiskPath.init), appPaths: [])
             #expect(result.kinds.count == 1)
             #expect(result.kinds.first?.contentType == "public.folder")
             #expect(result.kinds.first?.isFolder == true)
@@ -42,7 +42,8 @@ import os
             try Data("b".utf8).write(to: root.appending("b.txt"))
             try FileManager.default.createDirectory(at: root.appending("folder"), withIntermediateDirectories: false)
             let result = OpenWithCatalog().lookup(
-                paths: [root.appending("a.txt").path, root.appending("b.txt").path, root.appending("folder").path],
+                paths: ([root.appending("a.txt").path, root.appending("b.txt").path, root.appending("folder").path])
+                    .map(DiskPath.init),
                 appPaths: [])
             #expect(result.kinds.map(\.contentType) == ["public.plain-text", "public.folder"])
         }
@@ -51,7 +52,9 @@ import os
     @Test func describesTheAppsAtThePathsGivenAndNilWhereThereIsNone() throws {
         try withTemporaryDirectory { root in
             let result = OpenWithCatalog().lookup(
-                paths: [], appPaths: ["/System/Applications/TextEdit.app", root.appending("Missing.app").path])
+                paths: [],
+                appPaths: (["/System/Applications/TextEdit.app", root.appending("Missing.app").path]).map(DiskPath.init)
+            )
             #expect(result.defaultApp == nil)
             #expect(result.apps.isEmpty)
             #expect(result.kinds.isEmpty)
@@ -71,14 +74,15 @@ import os
         try withTemporaryDirectory { root in
             let catalog = OpenWithCatalog()
             let appPath = root.appending("Later.app").path
-            #expect(catalog.lookup(paths: [], appPaths: [appPath]).appInfo == [nil])
+            #expect(catalog.lookup(paths: [], appPaths: [appPath].map(DiskPath.init)).appInfo == [nil])
 
             try FileManager.default.createDirectory(atPath: appPath, withIntermediateDirectories: false)
-            #expect(catalog.lookup(paths: [], appPaths: [appPath]).appInfo == [nil])
+            #expect(catalog.lookup(paths: [], appPaths: [appPath].map(DiskPath.init)).appInfo == [nil])
 
             catalog.forget()
-            let info = try #require(catalog.lookup(paths: [], appPaths: [appPath]).appInfo.first ?? nil)
-            #expect(info.path == appPath)
+            let info = try #require(
+                catalog.lookup(paths: [], appPaths: [appPath].map(DiskPath.init)).appInfo.first ?? nil)
+            #expect(info.path == DiskPath(appPath))
             #expect(info.name == "Later")
         }
     }
@@ -99,18 +103,21 @@ import os
             }
             try install(version: "1.0", id: "app.example.updated")
             let catalog = OpenWithCatalog()
-            let first = try #require(catalog.lookup(paths: [], appPaths: [appPath]).appInfo.first ?? nil)
+            let first = try #require(
+                catalog.lookup(paths: [], appPaths: [appPath].map(DiskPath.init)).appInfo.first ?? nil)
             #expect(first.version == "1.0" && first.bundleId == "app.example.updated")
             // Rewritten in place.
             try install(version: "2.0", id: "app.example.updated")
             catalog.forget()
-            let second = try #require(catalog.lookup(paths: [], appPaths: [appPath]).appInfo.first ?? nil)
+            let second = try #require(
+                catalog.lookup(paths: [], appPaths: [appPath].map(DiskPath.init)).appInfo.first ?? nil)
             #expect(second.version == "2.0")
             // The whole bundle replaced, as an installer does.
             try FileManager.default.removeItem(atPath: appPath)
             try install(version: "3.1", id: "app.example.renamed")
             catalog.forget()
-            let third = try #require(catalog.lookup(paths: [], appPaths: [appPath]).appInfo.first ?? nil)
+            let third = try #require(
+                catalog.lookup(paths: [], appPaths: [appPath].map(DiskPath.init)).appInfo.first ?? nil)
             #expect(third.version == "3.1" && third.bundleId == "app.example.renamed")
         }
     }
@@ -124,12 +131,13 @@ import os
             let catalog = OpenWithCatalog()
             catalog.forgetsWhenAWindowComesForward(center: center)
             let appPath = root.appending("Later.app").path
-            #expect(catalog.lookup(paths: [], appPaths: [appPath]).appInfo == [nil])
+            #expect(catalog.lookup(paths: [], appPaths: [appPath].map(DiskPath.init)).appInfo == [nil])
             try FileManager.default.createDirectory(atPath: appPath, withIntermediateDirectories: false)
-            #expect(catalog.lookup(paths: [], appPaths: [appPath]).appInfo == [nil])
+            #expect(catalog.lookup(paths: [], appPaths: [appPath].map(DiskPath.init)).appInfo == [nil])
 
             center.post(name: NSWindow.didBecomeKeyNotification, object: nil)
-            let info = try #require(catalog.lookup(paths: [], appPaths: [appPath]).appInfo.first ?? nil)
+            let info = try #require(
+                catalog.lookup(paths: [], appPaths: [appPath].map(DiskPath.init)).appInfo.first ?? nil)
             #expect(info.name == "Later")
         }
     }
@@ -139,10 +147,10 @@ import os
             try Data("a".utf8).write(to: root.appending("a.txt"))
             try Data("b".utf8).write(to: root.appending("b.txt"))
             let catalog = OpenWithCatalog()
-            let first = catalog.lookup(paths: [root.appending("a.txt").path], appPaths: [])
-            let remembered = catalog.lookup(paths: [root.appending("b.txt").path], appPaths: [])
+            let first = catalog.lookup(paths: [root.appending("a.txt").path].map(DiskPath.init), appPaths: [])
+            let remembered = catalog.lookup(paths: [root.appending("b.txt").path].map(DiskPath.init), appPaths: [])
             catalog.forget()
-            let askedAgain = catalog.lookup(paths: [root.appending("b.txt").path], appPaths: [])
+            let askedAgain = catalog.lookup(paths: [root.appending("b.txt").path].map(DiskPath.init), appPaths: [])
             #expect(remembered == first)
             #expect(askedAgain == first)
         }
@@ -154,14 +162,15 @@ import os
 
     @Test func refusesToChangeWhatOpensFolders() async {
         let error = await #expect(throws: OpenWithCatalog.SetDefaultFailure.self) {
-            try await OpenWithCatalog().setDefaultApplication(appPath: missingApp, contentType: "public.folder")
+            try await OpenWithCatalog().setDefaultApplication(
+                appPath: DiskPath(missingApp), contentType: "public.folder")
         }
         #expect(error?.message == "Folders, apps and packages keep the app they open in.")
     }
 
     @Test func refusesAKindMacOSDoesntKnow() async {
         let error = await #expect(throws: OpenWithCatalog.SetDefaultFailure.self) {
-            try await OpenWithCatalog().setDefaultApplication(appPath: missingApp, contentType: "")
+            try await OpenWithCatalog().setDefaultApplication(appPath: DiskPath(missingApp), contentType: "")
         }
         #expect(error?.message == "That kind of file isn’t known to macOS.")
     }

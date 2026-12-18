@@ -29,20 +29,20 @@ import Testing
             try (URL(fileURLWithPath: path) as NSURL).setResourceValue(
                 ["Red", "Project", "Blue"], forKey: .tagNamesKey)
             #expect(
-                try FinderTags.read(path) == [
+                try FinderTags.read(DiskPath(path)) == [
                     FinderTag(name: "Red", color: .red), FinderTag(name: "Project", color: nil),
                     FinderTag(name: "Blue", color: .blue),
                 ])
-            #expect(FinderTags.colors(path) == [.red, .blue])
+            #expect(FinderTags.colors(DiskPath(path)) == [.red, .blue])
         }
     }
 
     // The views show an item's tags in the order they were put on in; an item without tags has none.
     @Test func anItemsTagsShowInTheirOrder() throws {
         try withFile { path in
-            #expect(FinderTags.shown(path).isEmpty)
+            #expect(FinderTags.shown(DiskPath(path)).isEmpty)
             try (URL(fileURLWithPath: path) as NSURL).setResourceValue(["Project", "Red"], forKey: .tagNamesKey)
-            #expect(FinderTags.shown(path).map(\.name) == ["Project", "Red"])
+            #expect(FinderTags.shown(DiskPath(path)).map(\.name) == ["Project", "Red"])
         }
         #expect(FinderTags.shown("/no/such/file").isEmpty)
     }
@@ -52,21 +52,21 @@ import Testing
     @Test func leavesTheFoldersMacOSAsksAboutUnread() {
         let home = "/Users/demo"
         for name in ["Desktop", "Documents", "Downloads"] {
-            #expect(FinderTags.asksPermission("\(home)/\(name)", homePath: home), "\(name)")
-            #expect(FinderTags.asksPermission("\(home)/\(name)/", homePath: home + "/"), "\(name)")
-            #expect(!FinderTags.asksPermission("\(home)/\(name)/inner", homePath: home), "\(name)")
+            #expect(FinderTags.asksPermission("\(home)/\(name)", homePath: DiskPath(home)), "\(name)")
+            #expect(FinderTags.asksPermission("\(home)/\(name)/", homePath: DiskPath(home + "/")), "\(name)")
+            #expect(!FinderTags.asksPermission("\(home)/\(name)/inner", homePath: DiskPath(home)), "\(name)")
         }
-        #expect(!FinderTags.asksPermission(home, homePath: home))
-        #expect(!FinderTags.asksPermission("\(home)/Pictures", homePath: home))
-        #expect(!FinderTags.asksPermission("\(home)/Desktops", homePath: home))
-        #expect(!FinderTags.asksPermission("/Users/other/Desktop", homePath: home))
-        #expect(FinderTags.colors(NSHomeDirectory() + "/Desktop") == [])
+        #expect(!FinderTags.asksPermission(DiskPath(home), homePath: DiskPath(home)))
+        #expect(!FinderTags.asksPermission("\(home)/Pictures", homePath: DiskPath(home)))
+        #expect(!FinderTags.asksPermission("\(home)/Desktops", homePath: DiskPath(home)))
+        #expect(!FinderTags.asksPermission("/Users/other/Desktop", homePath: DiskPath(home)))
+        #expect(FinderTags.colors(DiskPath(NSHomeDirectory() + "/Desktop")) == [])
     }
 
     @Test func macOSReadsWhatIsWrittenWithTheLastColorAsTheLabel() throws {
         try withFile { path in
             try FinderTags.write(
-                [FinderTag(name: "Red", color: .red), FinderTag(name: "Blue", color: .blue)], to: path)
+                [FinderTag(name: "Red", color: .red), FinderTag(name: "Blue", color: .blue)], to: DiskPath(path))
             let names = try systemTagNames(path)
             #expect(names == ["Red", "Blue"])
             let label = try labelNumber(path)
@@ -77,10 +77,10 @@ import Testing
     @Test func aCustomTagKeepsItsColorAndNameWhenAnotherColorIsAdded() throws {
         try withFile { path in
             try FinderTags.write(
-                [FinderTag(name: "Work", color: .blue), FinderTag(name: "Note", color: nil)], to: path)
-            FinderTags.toggle(.red, name: "Red", on: [path])
+                [FinderTag(name: "Work", color: .blue), FinderTag(name: "Note", color: nil)], to: DiskPath(path))
+            FinderTags.toggle(.red, name: "Red", on: [path].map(DiskPath.init))
             #expect(
-                try FinderTags.read(path) == [
+                try FinderTags.read(DiskPath(path)) == [
                     FinderTag(name: "Work", color: .blue), FinderTag(name: "Note", color: nil),
                     FinderTag(name: "Red", color: .red),
                 ])
@@ -91,15 +91,15 @@ import Testing
         try withFile { first in
             let second = first + ".2"
             FileManager.default.createFile(atPath: second, contents: Data())
-            FinderTags.toggle(.green, name: "Green", on: [first])
-            #expect(FinderTags.states(of: [first, second]) == [.green: .some])
-            FinderTags.toggle(.green, name: "Green", on: [first, second])
-            #expect(FinderTags.colors(first) == [.green])
-            #expect(FinderTags.colors(second) == [.green])
-            #expect(FinderTags.states(of: [first, second]) == [.green: .all])
-            FinderTags.toggle(.green, name: "Green", on: [first, second])
-            #expect(FinderTags.colors(first).isEmpty)
-            #expect(FinderTags.colors(second).isEmpty)
+            FinderTags.toggle(.green, name: "Green", on: [first].map(DiskPath.init))
+            #expect(FinderTags.states(of: ([first, second]).map(DiskPath.init)) == [.green: .some])
+            FinderTags.toggle(.green, name: "Green", on: [first, second].map(DiskPath.init))
+            #expect(FinderTags.colors(DiskPath(first)) == [.green])
+            #expect(FinderTags.colors(DiskPath(second)) == [.green])
+            #expect(FinderTags.states(of: ([first, second]).map(DiskPath.init)) == [.green: .all])
+            FinderTags.toggle(.green, name: "Green", on: [first, second].map(DiskPath.init))
+            #expect(FinderTags.colors(DiskPath(first)).isEmpty)
+            #expect(FinderTags.colors(DiskPath(second)).isEmpty)
         }
     }
 
@@ -110,21 +110,21 @@ import Testing
             let second = first + ".2"
             FileManager.default.createFile(atPath: second, contents: Data())
             let work = FinderTag(name: "Work", color: nil)
-            try FinderTags.write([work, FinderTag(name: "green", color: .green)], to: first)
+            try FinderTags.write([work, FinderTag(name: "green", color: .green)], to: DiskPath(first))
             let green = FinderTag(name: "Green", color: .green)
-            let added = FinderTags.add(green, to: [first, second])
-            #expect(added.changed.map(\.path) == [second])
-            #expect(try FinderTags.read(first) == [work, FinderTag(name: "green", color: .green)])
-            #expect(try FinderTags.read(second) == [green])
-            #expect(FinderTags.add(green, to: [first, second]).changed.isEmpty)
-            #expect(try FinderTags.read(second) == [green])
+            let added = FinderTags.add(green, to: [first, second].map(DiskPath.init))
+            #expect(added.changed.map(\.path) == [DiskPath(second)])
+            #expect(try FinderTags.read(DiskPath(first)) == [work, FinderTag(name: "green", color: .green)])
+            #expect(try FinderTags.read(DiskPath(second)) == [green])
+            #expect(FinderTags.add(green, to: [first, second].map(DiskPath.init)).changed.isEmpty)
+            #expect(try FinderTags.read(DiskPath(second)) == [green])
         }
     }
 
     @Test func theLastTagGoneLeavesNoAttributeAndNoLabel() throws {
         try withFile { path in
-            FinderTags.toggle(.red, name: "Red", on: [path])
-            FinderTags.toggle(.red, name: "Red", on: [path])
+            FinderTags.toggle(.red, name: "Red", on: [path].map(DiskPath.init))
+            FinderTags.toggle(.red, name: "Red", on: [path].map(DiskPath.init))
             #expect(getxattr(path, FinderTags.attribute, nil, 0, 0, 0) < 0)
             let label = try labelNumber(path)
             #expect(label == 0)
@@ -136,7 +136,7 @@ import Testing
         try withFile { path in
             let junk = Data("not a list".utf8)
             _ = junk.withUnsafeBytes { setxattr(path, FinderTags.attribute, $0.baseAddress, junk.count, 0, 0) }
-            let failures = FinderTags.toggle(.red, name: "Red", on: [path]).failures
+            let failures = FinderTags.toggle(.red, name: "Red", on: [path].map(DiskPath.init)).failures
             #expect(failures.count == 1)
             var stored = Data(count: junk.count)
             _ = stored.withUnsafeMutableBytes { getxattr(path, FinderTags.attribute, $0.baseAddress, junk.count, 0, 0) }
@@ -148,29 +148,29 @@ import Testing
         try withFile { path in
             try FileManager.default.setAttributes([.immutable: true], ofItemAtPath: path)
             defer { try? FileManager.default.setAttributes([.immutable: false], ofItemAtPath: path) }
-            #expect(FinderTags.toggle(.red, name: "Red", on: [path]).failures.count == 1)
-            #expect(FinderTags.colors(path).isEmpty)
+            #expect(FinderTags.toggle(.red, name: "Red", on: [path].map(DiskPath.init)).failures.count == 1)
+            #expect(FinderTags.colors(DiskPath(path)).isEmpty)
         }
     }
     // The list of attributes is read first, and the tags only when it names them: whatever the item holds, the tags
     // read are those stored.
     @Test func readsTheTagsWhateverElseTheItemHolds() throws {
         try withFile { path in
-            #expect(try FinderTags.read(path).isEmpty)
-            #expect(!FinderTags.mayHaveTags(path))
+            #expect(try FinderTags.read(DiskPath(path)).isEmpty)
+            #expect(!FinderTags.mayHaveTags(DiskPath(path)))
             // Other attributes, but no tags.
             let other = Data("x".utf8)
             _ = other.withUnsafeBytes { setxattr(path, "com.example.other", $0.baseAddress, other.count, 0, 0) }
-            #expect(try FinderTags.read(path).isEmpty)
-            #expect(!FinderTags.mayHaveTags(path))
+            #expect(try FinderTags.read(DiskPath(path)).isEmpty)
+            #expect(!FinderTags.mayHaveTags(DiskPath(path)))
             // An attribute whose name holds the tags' name isn't them.
             _ = other.withUnsafeBytes {
                 setxattr(path, FinderTags.attribute + ".copy", $0.baseAddress, other.count, 0, 0)
             }
-            #expect(!FinderTags.mayHaveTags(path))
-            try FinderTags.write([FinderTag(name: "Work", color: nil)], to: path)
-            #expect(FinderTags.mayHaveTags(path))
-            #expect(try FinderTags.read(path) == [FinderTag(name: "Work", color: nil)])
+            #expect(!FinderTags.mayHaveTags(DiskPath(path)))
+            try FinderTags.write([FinderTag(name: "Work", color: nil)], to: DiskPath(path))
+            #expect(FinderTags.mayHaveTags(DiskPath(path)))
+            #expect(try FinderTags.read(DiskPath(path)) == [FinderTag(name: "Work", color: nil)])
         }
     }
 
@@ -183,9 +183,9 @@ import Testing
                 _ = value.withUnsafeBytes { setxattr(path, name, $0.baseAddress, value.count, 0, 0) }
             }
             #expect(listxattr(path, nil, 0, 0) > 1024)
-            #expect(ExtendedAttributes.contains(Array(FinderTags.attribute.utf8), in: path) == nil)
-            try FinderTags.write([FinderTag(name: "Red", color: .red)], to: path)
-            #expect(try FinderTags.read(path) == [FinderTag(name: "Red", color: .red)])
+            #expect(ExtendedAttributes.contains(Array(FinderTags.attribute.utf8), in: DiskPath(path)) == nil)
+            try FinderTags.write([FinderTag(name: "Red", color: .red)], to: DiskPath(path))
+            #expect(try FinderTags.read(DiskPath(path)) == [FinderTag(name: "Red", color: .red)])
         }
     }
 
@@ -194,7 +194,7 @@ import Testing
         try withFile { path in
             let folder = (path as NSString).deletingLastPathComponent
             try FinderTags.write(
-                [FinderTag(name: "Zeta", color: .blue), FinderTag(name: "Alpha", color: .red)], to: path)
+                [FinderTag(name: "Zeta", color: .blue), FinderTag(name: "Alpha", color: .red)], to: DiskPath(path))
             let both = NativeFileSystem().tags(DiskPath(path))
             #expect(both.colors == [.blue, .red])
             #expect(both.names == ["Zeta", "Alpha"])
@@ -215,9 +215,9 @@ import Testing
     @Test func aLongListOfTagsIsReadWhole() throws {
         try withFile { path in
             let tags = (0..<40).map { FinderTag(name: "A tag with a fairly long name \($0)", color: nil) }
-            try FinderTags.write(tags, to: path)
+            try FinderTags.write(tags, to: DiskPath(path))
             #expect(getxattr(path, FinderTags.attribute, nil, 0, 0, 0) > FinderTags.firstRead)
-            #expect(try FinderTags.read(path) == tags)
+            #expect(try FinderTags.read(DiskPath(path)) == tags)
         }
     }
 
@@ -226,8 +226,8 @@ import Testing
         try withFile { path in
             let folder = (path as NSString).deletingLastPathComponent + "/folder"
             try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: false)
-            try FinderTags.write([FinderTag(name: "Blue", color: .blue)], to: folder)
-            #expect(try FinderTags.read(folder) == [FinderTag(name: "Blue", color: .blue)])
+            try FinderTags.write([FinderTag(name: "Blue", color: .blue)], to: DiskPath(folder))
+            #expect(try FinderTags.read(DiskPath(folder)) == [FinderTag(name: "Blue", color: .blue)])
         }
     }
 
@@ -238,22 +238,22 @@ import Testing
             let second = first + ".2"
             FileManager.default.createFile(atPath: second, contents: Data())
             try FinderTags.write(
-                [FinderTag(name: "work", color: .blue), FinderTag(name: "Red", color: .red)], to: first)
+                [FinderTag(name: "work", color: .blue), FinderTag(name: "Red", color: .red)], to: DiskPath(first))
             let work = FinderTag(name: "Work", color: nil)
-            #expect(FinderTags.toggle(work, on: [first, second]).failures.isEmpty)
+            #expect(FinderTags.toggle(work, on: [first, second].map(DiskPath.init)).failures.isEmpty)
             #expect(
-                try FinderTags.read(first) == [
+                try FinderTags.read(DiskPath(first)) == [
                     FinderTag(name: "work", color: .blue), FinderTag(name: "Red", color: .red),
                 ])
-            #expect(try FinderTags.read(second) == [work])
-            let both = FinderTags.onItems([first, second])
+            #expect(try FinderTags.read(DiskPath(second)) == [work])
+            let both = FinderTags.onItems(([first, second]).map(DiskPath.init))
             #expect(both.itemCount == 2)
             #expect(both.count(of: work) == 2)
             #expect(both.count(of: FinderTag(name: "red", color: nil)) == 1)
             #expect(both.tags.map(\.name) == ["work", "Red"])
-            FinderTags.toggle(work, on: [first, second])
-            #expect(try FinderTags.read(first) == [FinderTag(name: "Red", color: .red)])
-            #expect(try FinderTags.read(second).isEmpty)
+            FinderTags.toggle(work, on: [first, second].map(DiskPath.init))
+            #expect(try FinderTags.read(DiskPath(first)) == [FinderTag(name: "Red", color: .red)])
+            #expect(try FinderTags.read(DiskPath(second)).isEmpty)
         }
     }
 
@@ -263,11 +263,11 @@ import Testing
             let second = first + ".2"
             FileManager.default.createFile(atPath: second, contents: Data())
             try FinderTags.write(
-                [FinderTag(name: "Work", color: nil), FinderTag(name: "Blue", color: .blue)], to: first)
-            #expect(FinderTags.removeAll(from: [first, second]).failures.isEmpty)
-            #expect(try FinderTags.read(first).isEmpty)
+                [FinderTag(name: "Work", color: nil), FinderTag(name: "Blue", color: .blue)], to: DiskPath(first))
+            #expect(FinderTags.removeAll(from: [first, second].map(DiskPath.init)).failures.isEmpty)
+            #expect(try FinderTags.read(DiskPath(first)).isEmpty)
             #expect(try labelNumber(first) == 0)
-            #expect(FinderTags.onItems([first, second]).tags.isEmpty)
+            #expect(FinderTags.onItems(([first, second]).map(DiskPath.init)).tags.isEmpty)
         }
     }
 
@@ -276,10 +276,10 @@ import Testing
         try withFile { path in
             let junk = Data("not a list".utf8)
             _ = junk.withUnsafeBytes { setxattr(path, FinderTags.attribute, $0.baseAddress, junk.count, 0, 0) }
-            let read = FinderTags.onItems([path])
-            #expect(read.failures.map(\.path) == [path])
+            let read = FinderTags.onItems([path].map(DiskPath.init))
+            #expect(read.failures.map(\.path) == [DiskPath(path)])
             #expect(read.tags.isEmpty)
-            #expect(FinderTags.removeAll(from: [path]).failures.count == 1)
+            #expect(FinderTags.removeAll(from: [path].map(DiskPath.init)).failures.count == 1)
         }
     }
 }

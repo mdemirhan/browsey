@@ -817,7 +817,8 @@ final class SidebarListView: NSView, NSOutlineViewDataSource, NSOutlineViewDeleg
     fileprivate func performDrop(_ info: any NSDraggingInfo, in view: NSView) -> Bool {
         let point = view.convert(info.draggingLocation, from: nil)
         if let dragged = info.draggingPasteboard.string(forType: SidebarPasteboard.favoriteType) {
-            delegate?.sidebarList(self, favoriteDropped: DiskPath(dragged))  // path-border
+            // A favorite's own row, dragged within the list: its path as the row wrote it.
+            delegate?.sidebarList(self, favoriteDropped: DiskPath(dragged))
             return true
         }
         return fileDrop?(self, info, point) ?? false
@@ -867,7 +868,7 @@ enum SidebarPasteboard {
     /// What a favorite's drag carries.
     static func item(favorite path: DiskPath) -> NSPasteboardItem {
         let item = NSPasteboardItem()
-        item.setString(path.string, forType: favoriteType)  // path-border
+        item.setString(path.string, forType: favoriteType)
         return item
     }
 }

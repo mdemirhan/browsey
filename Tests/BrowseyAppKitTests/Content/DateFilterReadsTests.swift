@@ -359,7 +359,7 @@ extension ExplorerWindowlessTests {
             defer { Task { await harness.close() } }
             let dir = try folder(harness, "Tagged", ["a.txt", "b.txt"])
             let a = dir.appendingPathComponent("a.txt").path
-            try FinderTags.write([FinderTag(name: "Draft", color: .red)], to: a)
+            try FinderTags.write([FinderTag(name: "Draft", color: .red)], to: DiskPath(a))
             let tab = try await harness.open(dir.path)
             tab.perform(.viewAsDetails)
             tab.perform(.showTagsColumn)
@@ -371,7 +371,7 @@ extension ExplorerWindowlessTests {
                     harness.layout(tab)
                     return tagNames() == ["Draft"]
                 })
-            try FinderTags.write([FinderTag(name: "Final", color: .red)], to: a)
+            try FinderTags.write([FinderTag(name: "Final", color: .red)], to: DiskPath(a))
             tab.activePane.cameBack(refreshingTree: false)
             #expect(
                 await waitUntil {

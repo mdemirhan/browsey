@@ -25,15 +25,15 @@ struct XMPLookupTests {
         defer { root.remove() }
         let raw = root.appending("IMG_0138.ARW")
         #expect(TestPictures.write(raw.path, type: UTType.jpeg.identifier, width: 60, height: 40))
-        #expect(XMPLookup.sidecars(ofPicture: raw.path).isEmpty)
+        #expect(XMPLookup.sidecars(ofPicture: DiskPath(raw.path)).isEmpty)
         try sidecar(root.appending("IMG_0138.xmp"), #"xmp:Rating="2""#)
         try sidecar(root.appending("IMG_0138.ARW.xmp"), #"xmp:Rating="4""#)
         try sidecar(root.appending("IMG_0139.xmp"), #"xmp:Rating="5""#)
         #expect(
-            XMPLookup.sidecars(ofPicture: raw.path).map { NodePath.basename($0) } == [
+            XMPLookup.sidecars(ofPicture: DiskPath(raw.path)).map(\.name) == [
                 "IMG_0138.ARW.xmp", "IMG_0138.xmp",
             ])
-        #expect(XMPLookup.sidecars(ofPicture: root.appending("noextension").path).isEmpty)
+        #expect(XMPLookup.sidecars(ofPicture: DiskPath(root.appending("noextension").path)).isEmpty)
     }
 
     // The summary puts the sidecars and the picture's own XMP together; the turn is a RAW's alone.
@@ -44,15 +44,17 @@ struct XMPLookupTests {
         let jpeg = root.appending("IMG_0140.jpg")
         #expect(TestPictures.write(raw.path, type: UTType.jpeg.identifier, width: 60, height: 40))
         #expect(TestPictures.write(jpeg.path, type: UTType.jpeg.identifier, width: 60, height: 40))
-        #expect(XMPLookup.summary(ofPicture: raw.path) == nil && XMPLookup.turn(ofPicture: raw.path) == nil)
+        #expect(
+            XMPLookup.summary(ofPicture: DiskPath(raw.path)) == nil
+                && XMPLookup.turn(ofPicture: DiskPath(raw.path)) == nil)
         try sidecar(root.appending("IMG_0140.xmp"), #"xmp:Rating="3" xmp:Label="Green" tiff:Orientation="8""#)
-        let summary = try #require(XMPLookup.summary(ofPicture: raw.path))
+        let summary = try #require(XMPLookup.summary(ofPicture: DiskPath(raw.path)))
         #expect(summary.rating == .stars(3) && summary.labels.map(\.color) == [.green] && summary.orientation == 8)
         #expect(summary.origins[.rating] == .sidecar("IMG_0140.xmp"))
-        #expect(XMPLookup.turn(ofPicture: raw.path) == 8)
+        #expect(XMPLookup.turn(ofPicture: DiskPath(raw.path)) == 8)
         // The JPEG of the same name shares the sidecar's rating, but not its turn.
-        #expect(XMPLookup.summary(ofPicture: jpeg.path)?.rating == .stars(3))
-        #expect(XMPLookup.turn(ofPicture: jpeg.path) == nil)
+        #expect(XMPLookup.summary(ofPicture: DiskPath(jpeg.path))?.rating == .stars(3))
+        #expect(XMPLookup.turn(ofPicture: DiskPath(jpeg.path)) == nil)
     }
 
     // A DNG turned since in itself, its own XMP newer than its sidecar's, isn't turned by the sidecar: the turn the
@@ -77,11 +79,11 @@ struct XMPLookupTests {
         }
         try write(date: "2026-12-01T10:00:00Z")
         try sidecar(root.appending("IMG_0160.xmp"), #"tiff:Orientation="6" xmp:MetadataDate="2026-01-01T10:00:00Z""#)
-        #expect(XMPLookup.summary(ofPicture: dng.path)?.orientation == nil)
-        #expect(XMPLookup.turn(ofPicture: dng.path) == nil)
+        #expect(XMPLookup.summary(ofPicture: DiskPath(dng.path))?.orientation == nil)
+        #expect(XMPLookup.turn(ofPicture: DiskPath(dng.path)) == nil)
         try write(date: "2025-01-01T10:00:00Z")
-        #expect(XMPLookup.summary(ofPicture: dng.path)?.orientation == 6)
-        #expect(XMPLookup.turn(ofPicture: dng.path) == 6)
+        #expect(XMPLookup.summary(ofPicture: DiskPath(dng.path))?.orientation == 6)
+        #expect(XMPLookup.turn(ofPicture: DiskPath(dng.path)) == 6)
     }
 
     // The sidecars kept let go of the one least recently asked for, not the one read first: a sidecar the viewer keeps
@@ -91,16 +93,16 @@ struct XMPLookupTests {
         defer { root.remove() }
         let often = root.appending("often.xmp").path
         try sidecar(URL(fileURLWithPath: often), #"xmp:Rating="3""#)
-        #expect(XMPLookup.cachedSidecar(often)?.rating == .stars(3))
+        #expect(XMPLookup.cachedSidecar(DiskPath(often))?.rating == .stars(3))
         for index in 0..<XMPLookup.keptLimit {
             let other = root.appending("other-\(index).xmp")
             try sidecar(other, #"xmp:Rating="1""#)
-            _ = XMPLookup.cachedSidecar(other.path)
+            _ = XMPLookup.cachedSidecar(DiskPath(other.path))
             // Asked for again now and then, as a picture stepped back to.
-            if index % 100 == 0 { _ = XMPLookup.cachedSidecar(often) }
+            if index % 100 == 0 { _ = XMPLookup.cachedSidecar(DiskPath(often)) }
         }
-        #expect(XMPLookup.isSidecarKept(often))
-        #expect(!XMPLookup.isSidecarKept(root.appending("other-0.xmp").path))
+        #expect(XMPLookup.isSidecarKept(DiskPath(often)))
+        #expect(!XMPLookup.isSidecarKept(DiskPath(root.appending("other-0.xmp").path)))
     }
 
     // A sidecar is read again once it changed, and not before: the Icons view's version of a RAW's picture carries the
@@ -112,16 +114,18 @@ struct XMPLookupTests {
         #expect(TestPictures.write(raw.path, type: UTType.jpeg.identifier, width: 60, height: 40))
         let xmp = root.appending("IMG_0141.xmp")
         try sidecar(xmp, #"tiff:Orientation="6" xmp:Rating="1""#)
-        let first = try #require(SidecarTurnedRenderer.version(ofPath: raw.path))
+        let first = try #require(SidecarTurnedRenderer.version(ofPath: DiskPath(raw.path)))
         #expect(first.hasSuffix(":turn6"))
         // Rewritten with another rating and the same turn, as Lightroom does: the same version.
         try sidecar(xmp, #"tiff:Orientation="6" xmp:Rating="2""#)
-        #expect(SidecarTurnedRenderer.version(ofPath: raw.path) == first)
-        #expect(XMPLookup.summary(ofPicture: raw.path)?.rating == .stars(2))
+        #expect(SidecarTurnedRenderer.version(ofPath: DiskPath(raw.path)) == first)
+        #expect(XMPLookup.summary(ofPicture: DiskPath(raw.path))?.rating == .stars(2))
         try sidecar(xmp, #"tiff:Orientation="3""#)
-        #expect(SidecarTurnedRenderer.version(ofPath: raw.path)?.hasSuffix(":turn3") == true)
+        #expect(SidecarTurnedRenderer.version(ofPath: DiskPath(raw.path))?.hasSuffix(":turn3") == true)
         try FileManager.default.removeItem(at: xmp)
-        #expect(SidecarTurnedRenderer.version(ofPath: raw.path) == FileThumbnailService.fileVersion(ofPath: raw.path))
+        #expect(
+            SidecarTurnedRenderer.version(ofPath: DiskPath(raw.path))
+                == FileThumbnailService.fileVersion(ofPath: DiskPath(raw.path)))
     }
 
     // What a sidecar read said is kept by its path's bytes: asked for by another spelling of its name, which a disk
@@ -136,13 +140,13 @@ struct XMPLookupTests {
         try sidecar(file, #"xmp:Rating="1""#)
         var info = stat()
         #expect(stat(composed, &info) == 0)
-        #expect(XMPLookup.cachedSidecar(composed)?.rating == .stars(1))
+        #expect(XMPLookup.cachedSidecar(DiskPath(composed))?.rating == .stars(1))
         // Rewritten under the same time and size: only a spelling never read before reads what it says now.
         try sidecar(file, #"xmp:Rating="2""#)
         var times = [info.st_atimespec, info.st_mtimespec]
         #expect(utimensat(AT_FDCWD, composed, &times, 0) == 0)
-        #expect(XMPLookup.cachedSidecar(decomposed)?.rating == .stars(2))
-        #expect(XMPLookup.cachedSidecar(composed)?.rating == .stars(1))
+        #expect(XMPLookup.cachedSidecar(DiskPath(decomposed))?.rating == .stars(2))
+        #expect(XMPLookup.cachedSidecar(DiskPath(composed))?.rating == .stars(1))
     }
 
     // The sidecars of other apps beside a picture: a RawTherapee profile's rank and label below an XMP's, and the app a
@@ -157,17 +161,17 @@ struct XMPLookupTests {
         try Data("<plist/>".utf8).write(to: root.appending("IMG_0150.AAE"))
         try Data("[General]\nRank=5\n".utf8).write(to: root.appending("IMG_0151.pp3"))
         #expect(
-            XMPLookup.otherSidecars(ofPicture: raw.path).map { NodePath.basename($0) } == [
+            XMPLookup.otherSidecars(ofPicture: DiskPath(raw.path)).map(\.name) == [
                 "IMG_0150.CR2.pp3", "IMG_0150.AAE",
             ])
-        let alone = try #require(XMPLookup.summary(ofPicture: raw.path))
+        let alone = try #require(XMPLookup.summary(ofPicture: DiskPath(raw.path)))
         #expect(alone.rating == .stars(2) && alone.labels.map(\.color) == [.red] && alone.editedWith == "Photos")
         try sidecar(root.appending("IMG_0150.xmp"), #"xmp:Rating="4""#)
-        let both = try #require(XMPLookup.summary(ofPicture: raw.path))
+        let both = try #require(XMPLookup.summary(ofPicture: DiskPath(raw.path)))
         #expect(both.rating == .stars(4) && both.labels.map(\.color) == [.red])
         // A profile too large to be one isn't read.
         try Data(count: XMPLookup.otherSidecarLimit + 1).write(to: profile)
-        #expect(XMPLookup.otherSidecar(at: profile.path) == nil)
+        #expect(XMPLookup.otherSidecar(at: DiskPath(profile.path)) == nil)
     }
 
     // MARK: The looks, and the listing
@@ -194,10 +198,10 @@ struct XMPLookupTests {
             try Data("x".utf8).write(to: root.appending(name))
         }
         #expect(
-            XMPLookup.otherSidecars(ofPicture: raw.path).map { NodePath.basename($0) } == [
+            XMPLookup.otherSidecars(ofPicture: DiskPath(raw.path)).map(\.name) == [
                 "IMG_0170.pp3", "IMG_0170.AAE", "IMG_0170.NEF.dop", "IMG_0170.NEF.on1",
             ])
-        #expect(XMPLookup.summary(ofPicture: raw.path)?.editedWith == "Photos")
+        #expect(XMPLookup.summary(ofPicture: DiskPath(raw.path))?.editedWith == "Photos")
     }
 
     // On a disk that ignores case one look finds a sidecar in either spelling, by the name it has on its disk; asked in
@@ -210,8 +214,10 @@ struct XMPLookupTests {
         try sidecar(root.appending("IMG_0171.XMP"), #"xmp:Rating="2""#)
         for tellsCaseApart in [false, true] {
             #expect(
-                XMPLookup.found(ofPicture: raw.path, extensions: ["xmp"], listed: nil, tellsCaseApart: tellsCaseApart)
-                    .map { NodePath.basename($0) } == ["IMG_0171.XMP"])
+                XMPLookup.found(
+                    ofPicture: DiskPath(raw.path), extensions: ["xmp"], listed: nil, tellsCaseApart: tellsCaseApart
+                )
+                .map(\.name) == ["IMG_0171.XMP"])
         }
     }
 
@@ -238,18 +244,18 @@ struct XMPLookupTests {
         try FileManager.default.createSymbolicLink(at: link, withDestinationURL: aae)
         let listed = [stem, aae, wrongName, gone, link, elsewhere, whole].map(entry)
         #expect(
-            XMPLookup.sidecars(ofPicture: raw.path, listed: listed).map { NodePath.basename($0) } == [
+            XMPLookup.sidecars(ofPicture: DiskPath(raw.path), listed: listed).map(\.name) == [
                 "IMG_0172.ARW.xmp", "IMG_0172.xmp",
             ])
         // `beside` is on disk but not listed: not looked for.
         #expect(
-            XMPLookup.otherSidecars(ofPicture: raw.path, listed: listed).map { NodePath.basename($0) } == [
+            XMPLookup.otherSidecars(ofPicture: DiskPath(raw.path), listed: listed).map(\.name) == [
                 "IMG_0172.AAE"
             ])
-        #expect(XMPLookup.summary(ofPicture: raw.path, listed: listed)?.rating == .stars(4))
+        #expect(XMPLookup.summary(ofPicture: DiskPath(raw.path), listed: listed)?.rating == .stars(4))
         // None listed: none, though one is beside it.
-        #expect(XMPLookup.summary(ofPicture: raw.path, listed: []) == nil)
-        #expect(XMPLookup.otherSidecars(ofPicture: raw.path).map { NodePath.basename($0) }.contains("IMG_0172.pp3"))
+        #expect(XMPLookup.summary(ofPicture: DiskPath(raw.path), listed: []) == nil)
+        #expect(XMPLookup.otherSidecars(ofPicture: DiskPath(raw.path)).map(\.name).contains("IMG_0172.pp3"))
     }
 
     // A picture whose name without its extension is a picture's (`IMG_0173.ARW.JPG`, exported) is looked for beside it,
@@ -260,7 +266,7 @@ struct XMPLookupTests {
         let exported = root.appending("IMG_0173.ARW.JPG")
         try sidecar(root.appending("IMG_0173.ARW.xmp"), #"xmp:Rating="5""#)
         #expect(
-            XMPLookup.sidecars(ofPicture: exported.path, listed: []).map { NodePath.basename($0) } == [
+            XMPLookup.sidecars(ofPicture: DiskPath(exported.path), listed: []).map(\.name) == [
                 "IMG_0173.ARW.xmp"
             ])
     }
@@ -269,7 +275,7 @@ struct XMPLookupTests {
     @Test func aFolderOfThisMacsDiskCanStandForTheLooks() throws {
         let root = try TemporaryDirectory()
         defer { root.remove() }
-        #expect(XMPLookup.listingAnswers(forFolder: root.path))
-        #expect(!XMPLookup.listingAnswers(forFolder: root.appending("missing").path))
+        #expect(XMPLookup.listingAnswers(forFolder: DiskPath(root.path)))
+        #expect(!XMPLookup.listingAnswers(forFolder: DiskPath(root.appending("missing").path)))
     }
 }

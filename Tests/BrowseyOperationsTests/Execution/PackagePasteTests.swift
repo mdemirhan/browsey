@@ -110,7 +110,7 @@ struct PackageCopyNameTests {
             try Disk.makeDirectories(dst + "/Model.custompkg")
             // A package by its package bit or an app's document type, not by a known extension.
             let fileSystem = TestFileSystem()
-            fileSystem.isPackageImpl = { $0.hasSuffix(".custompkg") }
+            fileSystem.isPackageImpl = { $0.string.hasSuffix(".custompkg") }
 
             let run = try await runPaste(
                 mode: .copy, sources: [src + "/Model.custompkg"], into: dst, policy: keepAll, fileSystem: fileSystem)

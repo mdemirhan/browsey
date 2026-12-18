@@ -151,7 +151,7 @@ import Testing
         let coordinator = EjectCoordinator(
             volumes: { [] },
             eject: { request in
-                await MainActor.run { asked.append(request.path) }
+                await MainActor.run { asked.append(request.path.string) }
                 await gate.wait()
                 return EjectResponse(status: .ejected)
             })
@@ -222,7 +222,7 @@ import Testing
     @Test func aTopSpelledOtherwiseStartsAgainFromItsListingsSpelling() async {
         let made = model(root: kept)
         await made.model.folderOpened(DiskPath(listed + "/sub"), .other)
-        #expect(bytes([made.model.rootPath]) == bytes([listed]))
+        #expect(bytes([made.model.rootPath ?? ""]) == bytes([listed]))
         #expect(made.model.selected == .filesystem(DiskPath(listed + "/sub")))
         #expect(bytes(rows(made.model)) == bytes([listed, listed + "/sub"]))
         #expect(bytes(made.asked()) == bytes([kept]))
@@ -237,7 +237,7 @@ import Testing
     @Test func aTopSpelledAsListedIsNotAskedAbout() async {
         let made = model(root: listed)
         await made.model.folderOpened(DiskPath(listed + "/sub"), .other)
-        #expect(bytes([made.model.rootPath]) == bytes([listed]))
+        #expect(bytes([made.model.rootPath ?? ""]) == bytes([listed]))
         #expect(made.asked().isEmpty)
         await made.model.folderOpened("/Volumes/Twins", .other)
         #expect(made.asked().isEmpty)
@@ -266,7 +266,7 @@ import Testing
     @Test func theOtherPanesFolderIsFoundInATopSpelledOtherwise() async {
         let made = model(root: kept)
         await made.model.activePaneChanged(to: DiskPath(listed + "/sub"))
-        #expect(bytes([made.model.rootPath]) == bytes([listed]))
+        #expect(bytes([made.model.rootPath ?? ""]) == bytes([listed]))
         #expect(made.model.selected == .filesystem(DiskPath(listed + "/sub")))
     }
 }

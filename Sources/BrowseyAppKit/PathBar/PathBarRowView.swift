@@ -377,7 +377,7 @@ final class PathBarRowView: NSView {
     /// `onNavigate` as a path of the bar's own does.
     var onTyped: ((String) -> Void)?
     /// Opens a suggestion row submitted from the editor by its exact disk path without trimming or reparsing.
-    var onTypedRow: ((String) -> Void)?
+    var onTypedRow: ((DiskPath) -> Void)?
     var onOpenInNewTab: (DiskPath) -> Void = { _ in }
     var onFocusContent: () -> Void = {}
     var requestFolders: (@MainActor (DiskPath) async throws -> [PathbarFolder])? {
@@ -496,7 +496,7 @@ final class PathBarRowView: NSView {
         editor.onSubmitRow = { [weak self] path in
             guard let self else { return }
             self.endEditing(restoreFocus: true)
-            if let onTypedRow = self.onTypedRow { onTypedRow(path) } else { self.onNavigate(DiskPath(path)) }
+            if let onTypedRow = self.onTypedRow { onTypedRow(path) } else { self.onNavigate(path) }
         }
         editor.onClose = { [weak self] in self?.endEditing(restoreFocus: true) }
     }
@@ -551,7 +551,7 @@ final class PathBarRowView: NSView {
         editor.isHidden = false
         needsLayout = true
         layoutSubtreeIfNeeded()
-        editor.open(currentPath: path?.string ?? "")
+        editor.open(currentPath: path)
     }
 
     private func endEditing(restoreFocus: Bool) {

@@ -38,7 +38,7 @@ struct TrashURLTests {
 
                 // Nothing there: the path as it was given, which Foundation's own initializer would respell.
                 let missing = "\(root.path)/missing-\(stored)"
-                #expect(representation(NativeFS.trashURL(missing)) == Array(missing.utf8))
+                #expect(representation(NativeFS.trashURL(DiskPath(missing))) == Array(missing.utf8))
             }
         }
     }
@@ -51,7 +51,7 @@ struct TrashURLTests {
             let answer = path.withCString {
                 URL(fileURLWithFileSystemRepresentation: $0, isDirectory: false, relativeTo: nil)
             }
-            #expect(NativeFS.trashedPath(answer).map { Array($0.utf8) } == Array(path.utf8))
+            #expect(NativeFS.trashedPath(answer) == DiskPath(path))
         }
         #expect(NativeFS.trashedPath(try #require(URL(string: "https://example.com/a.txt"))) == nil)
     }
@@ -66,9 +66,9 @@ struct TrashURLTests {
             #expect(mkdir(folder, 0o755) == 0)
             #expect(mkdir(app, 0o755) == 0)
             #expect(close(open(file, O_CREAT | O_WRONLY, 0o644)) == 0)
-            #expect(NativeFS.diskId(of: file) != nil)
-            #expect(NativeFS.diskId(of: file) == NativeFS.diskId(of: root.path))
-            #expect(NativeFS.diskId(of: folder + "/gone") == nil)
+            #expect(NativeFS.diskId(of: DiskPath(file)) != nil)
+            #expect(NativeFS.diskId(of: DiskPath(file)) == NativeFS.diskId(of: DiskPath(root.path)))
+            #expect(NativeFS.diskId(of: DiskPath(folder + "/gone")) == nil)
             #expect(try PosixFileSystem().isPackage(DiskPath(app)) == true)
             #expect(try PosixFileSystem().isPackage(DiskPath(folder)) == false)
             #expect(try PosixFileSystem().isPackage(DiskPath(file)) == false)

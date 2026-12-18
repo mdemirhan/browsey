@@ -29,7 +29,7 @@ private func planAndRename(_ disk: MemoryDisk, _ paths: [String], _ settings: Ba
     var folders: [DiskPath: BatchRenameFolder] = [:]
     for path in paths {
         let folder = BatchRename.parentPath(of: DiskPath(path))
-        folders[DiskPath(folder.string)] = BatchRenameFolder(
+        folders[folder] = BatchRenameFolder(
             names: disk.names(folder.string), caseSensitive: disk.caseSensitive)
     }
     let plan = BatchRename.planBatchRename(

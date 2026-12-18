@@ -17,7 +17,7 @@ struct PathsGoldenTests {
     @Test func withoutNestedPathsMatchesTheGoldenFile() throws {
         let cases: [GoldenCase<[String], [String]>] = try Golden.load(suite: "paths-nested")
         #expect(cases.count == 36)
-        Golden.expectMatches(cases) { Paths.withoutNestedPaths($0) }
+        Golden.expectMatches(cases) { Paths.withoutNestedPaths($0.map(DiskPath.init)).map(\.string) }
     }
 
     @Test func trashChecksMatchTheGoldenFile() throws {
@@ -25,8 +25,8 @@ struct PathsGoldenTests {
         #expect(cases.count == 68)
         Golden.expectMatches(cases) {
             TrashOutput(
-                insideTrash: Paths.isInsideTrash($0.path, homePath: $0.homePath),
-                trashFolder: Paths.isTrashFolder($0.path, homePath: $0.homePath))
+                insideTrash: Paths.isInsideTrash(DiskPath($0.path), homePath: DiskPath($0.homePath)),
+                trashFolder: Paths.isTrashFolder(DiskPath($0.path), homePath: DiskPath($0.homePath)))
         }
     }
 
@@ -46,16 +46,18 @@ struct PathsGoldenTests {
                 guard depth > 0 else { return "/" }
                 return "/" + (0..<depth).map { _ in names.randomElement(using: &random)! }.joined(separator: "/")
             }
-            let kept = Paths.withoutNestedPaths(paths)
+            let kept = Paths.withoutNestedPaths(paths.map(DiskPath.init))
             // In their order, each once.
             var rest = paths.map(bytes)[...]
             #expect(
-                kept.allSatisfy { path in rest.firstIndex(of: bytes(path)).map { rest = rest[($0 + 1)...] } != nil })
-            #expect(Set(kept.map(bytes)).count == kept.count, "\(paths)")
+                kept.allSatisfy { path in
+                    rest.firstIndex(of: bytes(path.string)).map { rest = rest[($0 + 1)...] } != nil
+                })
+            #expect(Set(kept.map { bytes($0.string) }).count == kept.count, "\(paths)")
             for path in kept {
-                #expect(!paths.contains { inside(path, $0) }, "\(path) is inside another of \(paths)")
+                #expect(!paths.contains { inside(path.string, $0) }, "\(path) is inside another of \(paths)")
             }
-            for path in paths where !kept.contains(where: { bytes($0) == bytes(path) }) {
+            for path in paths where !kept.contains(where: { bytes($0.string) == bytes(path) }) {
                 #expect(paths.contains { inside(path, $0) }, "\(path) left out of \(paths)")
             }
         }

@@ -50,7 +50,7 @@ final class OwnXMPReads: Sendable {
 
     /// The most pictures kept, the least recently asked for let go first. A picture's XMP is a few hundred bytes.
     let limit: Int
-    private let read: @Sendable (String) -> Read
+    private let read: @Sendable (DiskPath) -> Read
 
     private struct Kept {
         var stamp: Stamp
@@ -61,7 +61,7 @@ final class OwnXMPReads: Sendable {
     /// A lock for each disk read from, by its device number, held while one of its RAWs is read.
     private let disks = OSAllocatedUnfairLock(initialState: [UInt64: NSLock]())
 
-    init(limit: Int = 10_000, read: @escaping @Sendable (String) -> Read = OwnXMPReads.header) {
+    init(limit: Int = 10_000, read: @escaping @Sendable (DiskPath) -> Read = OwnXMPReads.header) {
         self.limit = max(limit, 1)
         self.read = read
         kept = OSAllocatedUnfairLock(uncheckedState: LRUCache(capacity: self.limit))
@@ -69,19 +69,19 @@ final class OwnXMPReads: Sendable {
 
     /// The own XMP of the picture at `path`; nil where it has none, can't be read, or is in iCloud only (reading it
     /// would download it). Reads the file the first time, and again once it changes: off the main thread.
-    func fields(ofPicture path: String) -> XMPFields? {
+    func fields(ofPicture path: DiskPath) -> XMPFields? {
         var info = stat()
-        guard stat(path, &info) == 0, info.st_flags & UInt32(SF_DATALESS) == 0 else { return nil }
+        guard stat(path.string, &info) == 0, info.st_flags & UInt32(SF_DATALESS) == 0 else { return nil }
         return fields(path, stamp: Stamp(info))
     }
 
     /// The own XMP of the picture at `path`, whose file is as `stamp` says: kept, or read, a RAW on its disk's lock.
-    func fields(_ path: String, stamp: Stamp) -> XMPFields? {
+    func fields(_ path: DiskPath, stamp: Stamp) -> XMPFields? {
         // By the path's bytes: two spellings of one name are two pictures on a disk that keeps both.
-        let key = DiskPath(path)
+        let key = path
         if let known = known(key, stamp: stamp) { return known }
         // Another picture is read at once: two asking for one at the same moment may both read it, which is harmless.
-        guard PicturePreviewRenderer.isRaw(extension: String(NodePath.extname(path).dropFirst())) else {
+        guard PicturePreviewRenderer.isRaw(extension: String(path.ext.dropFirst())) else {
             return readAndKeep(path, key: key, stamp: stamp)
         }
         let disk = lock(forDisk: stamp.device)
@@ -95,22 +95,22 @@ final class OwnXMPReads: Sendable {
     /// Every property of the picture's own XMP and the apps its history says saved it, read now, not kept: for the
     /// develop settings in a DNG, which only Use Saved Edits asks for, as its RAW is rendered. A RAW is read on its
     /// disk's lock, as `fields` reads it; nil where it has none, can't be read, or is in iCloud only.
-    func development(ofPicture path: String) -> (properties: [XMPProperty], savedBy: [String])? {
+    func development(ofPicture path: DiskPath) -> (properties: [XMPProperty], savedBy: [String])? {
         var info = stat()
-        guard stat(path, &info) == 0, info.st_flags & UInt32(SF_DATALESS) == 0 else { return nil }
+        guard stat(path.string, &info) == 0, info.st_flags & UInt32(SF_DATALESS) == 0 else { return nil }
         let read = {
             CGImageSourceCreateWithURL(
-                DiskPath(path).fileURL() as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary
+                path.fileURL() as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary
             ).flatMap(XMPReader.embeddedDevelopment(in:))
         }
-        guard PicturePreviewRenderer.isRaw(extension: String(NodePath.extname(path).dropFirst())) else { return read() }
+        guard PicturePreviewRenderer.isRaw(extension: String(path.ext.dropFirst())) else { return read() }
         let disk = lock(forDisk: Stamp(info).device)
         disk.lock()
         defer { disk.unlock() }
         return read()
     }
 
-    private func readAndKeep(_ path: String, key: DiskPath, stamp: Stamp) -> XMPFields? {
+    private func readAndKeep(_ path: DiskPath, key: DiskPath, stamp: Stamp) -> XMPFields? {
         guard case .fields(let fields) = read(path) else { return nil }
         keep(fields, key: key, stamp: stamp)
         return fields
@@ -139,16 +139,16 @@ final class OwnXMPReads: Sendable {
     }
 
     /// Whether a picture is kept for `path`, whatever its file is now: for a test.
-    func isKept(_ path: String) -> Bool {
-        kept.withLock { $0.contains(DiskPath(path)) }
+    func isKept(_ path: DiskPath) -> Bool {
+        kept.withLock { $0.contains(path) }
     }
 
     /// The picture's own XMP from its header, by ImageIO; unreadable where it can't be opened (no permission to read
     /// it). One ImageIO opens with no picture in it is kept as having none: a RAW newer than macOS's RAW support says
     /// so on every read, and a read cut short says the same (complete, with no picture), so the two can't be told apart.
-    static func header(_ path: String) -> Read {
+    static func header(_ path: DiskPath) -> Read {
         let options = [kCGImageSourceShouldCache: false] as CFDictionary
-        guard let source = CGImageSourceCreateWithURL(DiskPath(path).fileURL() as CFURL, options) else {
+        guard let source = CGImageSourceCreateWithURL(path.fileURL() as CFURL, options) else {
             return .unreadable
         }
         return .fields(XMPReader.embedded(in: source))

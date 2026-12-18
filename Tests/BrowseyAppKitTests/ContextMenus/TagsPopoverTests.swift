@@ -46,11 +46,11 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             let tab = try await opened(harness)
             let paths = Array(files(tab).prefix(2))
-            defer { for path in paths { try? FinderTags.write([], to: path) } }
+            defer { for path in paths { try? FinderTags.write([], to: DiskPath(path)) } }
             // The color's own tag goes by the name macOS gives it here.
             let red = FinderTagColor.red.systemName
             try FinderTags.write(
-                [FinderTag(name: "Work", color: .blue), FinderTag(name: red, color: .red)], to: paths[0])
+                [FinderTag(name: "Work", color: .blue), FinderTag(name: red, color: .red)], to: DiskPath(paths[0]))
             let popover = try await popover(tab, paths)
             #expect(try row(popover, "Work").count == 1)
             #expect(try row(popover, "Work").isColor == false)
@@ -60,17 +60,17 @@ extension ExplorerWindowlessTests {
             // Shown at once, before it is written.
             #expect(try row(popover, "Work").count == 2)
             await popover.waitForWrites()
-            #expect(try FinderTags.read(paths[1]) == [FinderTag(name: "Work", color: .blue)])
+            #expect(try FinderTags.read(DiskPath(paths[1])) == [FinderTag(name: "Work", color: .blue)])
             #expect(try row(popover, "Work").count == 2)
             popover.choose(try row(popover, "Work"))
             await popover.waitForWrites()
-            #expect(try FinderTags.read(paths[0]) == [FinderTag(name: red, color: .red)])
-            #expect(try FinderTags.read(paths[1]).isEmpty)
+            #expect(try FinderTags.read(DiskPath(paths[0])) == [FinderTag(name: red, color: .red)])
+            #expect(try FinderTags.read(DiskPath(paths[1])).isEmpty)
             // Off every item, it stays in the list, to be put back.
             #expect(try row(popover, "Work").count == 0)
             popover.choose(try row(popover, "Work"))
             await popover.waitForWrites()
-            #expect(try FinderTags.read(paths[1]) == [FinderTag(name: "Work", color: .blue)])
+            #expect(try FinderTags.read(DiskPath(paths[1])) == [FinderTag(name: "Work", color: .blue)])
             popover.close()
             await harness.close()
         }
@@ -92,15 +92,15 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             let tab = try await opened(harness)
             let paths = Array(files(tab).prefix(2))
-            defer { for path in paths { try? FinderTags.write([], to: path) } }
-            try FinderTags.write([FinderTag(name: "Work", color: nil)], to: paths[0])
-            try FinderTags.write([FinderTag(name: "Green", color: .green)], to: paths[1])
+            defer { for path in paths { try? FinderTags.write([], to: DiskPath(path)) } }
+            try FinderTags.write([FinderTag(name: "Work", color: nil)], to: DiskPath(paths[0]))
+            try FinderTags.write([FinderTag(name: "Green", color: .green)], to: DiskPath(paths[1]))
             let popover = try await popover(tab, paths)
             #expect(popover.view.removeAllButton.isEnabled)
             popover.removeAll()
             await popover.waitForWrites()
-            #expect(try FinderTags.read(paths[0]).isEmpty)
-            #expect(try FinderTags.read(paths[1]).isEmpty)
+            #expect(try FinderTags.read(DiskPath(paths[0])).isEmpty)
+            #expect(try FinderTags.read(DiskPath(paths[1])).isEmpty)
             #expect(popover.allRows.allSatisfy { $0.count == 0 })
             #expect(!popover.view.removeAllButton.isEnabled)
             // The rows on screen are read again: their dots go.
@@ -125,8 +125,8 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             let tab = try await opened(harness)
             let paths = Array(files(tab).prefix(2))
-            defer { for path in paths { try? FinderTags.write([], to: path) } }
-            try FinderTags.write([FinderTag(name: "Work", color: nil)], to: paths[0])
+            defer { for path in paths { try? FinderTags.write([], to: DiskPath(path)) } }
+            try FinderTags.write([FinderTag(name: "Work", color: nil)], to: DiskPath(paths[0]))
             tab.perform(.toggleInfoPanel)
             harness.layout(tab)
             tab.content.select(paths: [DiskPath(paths[0])])
@@ -152,7 +152,8 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { !tab.isWriteLocked })
             tab.content.focusList()
             tab.perform(.undo)
-            #expect(await waitUntil { (try? FinderTags.read(paths[0])) == [FinderTag(name: "Work", color: nil)] })
+            #expect(
+                await waitUntil { (try? FinderTags.read(DiskPath(paths[0]))) == [FinderTag(name: "Work", color: nil)] })
             #expect(tab.content.selection.paths == [DiskPath(paths[0])])
             #expect(await waitUntil { infoTags(tab) == "Work" })
             await harness.close()
@@ -297,8 +298,8 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             let tab = try await opened(harness)
             let path = files(tab)[0]
-            defer { try? FinderTags.write([], to: path) }
-            try FinderTags.write([FinderTag(name: "Café", color: nil)], to: path)
+            defer { try? FinderTags.write([], to: DiskPath(path)) }
+            try FinderTags.write([FinderTag(name: "Café", color: nil)], to: DiskPath(path))
             let popover = try await popover(tab, [path])
             popover.view.filter.stringValue = "cafe"
             popover.filterChanged()
@@ -336,11 +337,11 @@ extension ExplorerWindowlessTests {
             let tab = try await opened(harness)
             let paths = files(tab)
             #expect(paths.count >= 3)
-            defer { for path in paths { try? FinderTags.write([], to: path) } }
-            try FinderTags.write([FinderTag(name: "Zebra", color: nil)], to: paths[0])
+            defer { for path in paths { try? FinderTags.write([], to: DiskPath(path)) } }
+            try FinderTags.write([FinderTag(name: "Zebra", color: nil)], to: DiskPath(paths[0]))
             try FinderTags.write(
-                [FinderTag(name: "Pear", color: nil), FinderTag(name: "Apple", color: nil)], to: paths[1])
-            try FinderTags.write([FinderTag(name: "Apple", color: nil)], to: paths[2])
+                [FinderTag(name: "Pear", color: nil), FinderTag(name: "Apple", color: nil)], to: DiskPath(paths[1]))
+            try FinderTags.write([FinderTag(name: "Apple", color: nil)], to: DiskPath(paths[2]))
             tab.perform(.sortByTags)
             #expect(await waitUntil { Array(files(tab).prefix(3)) == [paths[2], paths[1], paths[0]] })
             tab.perform(.sortByTags)

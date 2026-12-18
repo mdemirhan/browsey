@@ -26,7 +26,7 @@ struct CopyPasteExecutionMetadataTests {
             ("/source", .directory()), ("/source/a.txt", .file(size: 5, mode: 0o755)), ("/target", .directory()),
         ])
         let chmods = Recorded<String>()
-        fileSystem.chmodImpl = { path, _ in chmods.append(path) }
+        fileSystem.chmodImpl = { path, _ in chmods.append(path.string) }
         let operation = try createResolvedOperation(fileSystem, sources: ["/source/a.txt"], into: "/target")
 
         await execute(fileSystem, operation, operationId: "native-copy-1")
@@ -155,7 +155,7 @@ struct CopyPasteExecutionMetadataTests {
         ])
         let destinations = Recorded<String>()
         fileSystem.copyFileImpl = { source, destination, _, _ in
-            destinations.append(destination)
+            destinations.append(destination.string)
             fileSystem.addFile(destination, .file(size: fileSystem.readNode(source)?.size ?? 0))
         }
         let policy = CopyPastePolicy(file: .keepBoth, directory: .merge, mismatch: .keepBoth)
@@ -178,7 +178,9 @@ struct CopyPasteExecutionMetadataTests {
         let fileSystem = folderWithAFile(mtimeMs: 1_234_567_890)
         fileSystem.enableUtimes()
         let calls = Recorded<[String]>()
-        fileSystem.utimesImpl = { path, atimeMs, mtimeMs in calls.append([path, String(atimeMs), String(mtimeMs)]) }
+        fileSystem.utimesImpl = { path, atimeMs, mtimeMs in
+            calls.append([path.string, String(atimeMs), String(mtimeMs)])
+        }
         let operation = try createResolvedOperation(fileSystem, sources: ["/source/dir"], into: "/target")
 
         await execute(fileSystem, operation, operationId: "utimes-args-1")

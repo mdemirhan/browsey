@@ -237,7 +237,7 @@ struct AppStateRoundTripTests {
             try "{ not json".write(toFile: path, atomically: true, encoding: .utf8)
             let failures = Failures()
             let store = AppStateStore(
-                filePath: path, defaultTheme: .dark, timer: ManualTimer(), onReadError: { failures.add($0) })
+                filePath: DiskPath(path), defaultTheme: .dark, timer: ManualTimer(), onReadError: { failures.add($0) })
             #expect(failures.all.count == 1)
             #expect(store.preferences() == .defaults(theme: .dark))
             store.update { $0.foldersFirst = false }

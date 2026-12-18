@@ -25,7 +25,7 @@ struct UndoLooksTests {
             // Every look takes 20 ms, and answers: well over 400 ms for all of them.
             t.fileSystem.lstatImpl = { [base = t.fileSystem.base] path in
                 usleep(20_000)
-                return try base.lstat(DiskPath(path))
+                return try base.lstat(path)
             }
             let prepared = try await t.prepare()
             #expect(prepared.ticket != nil)
@@ -52,11 +52,11 @@ struct UndoLooksTests {
                 configure: { fileSystem in
                     let base = fileSystem.base
                     fileSystem.lstatImpl = { path in
-                        if hanging.isSet && path.hasSuffix("b.txt") {
+                        if hanging.isSet && path.string.hasSuffix("b.txt") {
                             looks.withLock { $0 += 1 }
                             gate.wait()
                         }
-                        return try base.lstat(DiskPath(path))
+                        return try base.lstat(path)
                     }
                 }, undoCheckWithinMs: 50)
             try await t.rename("\(root)/a.txt", "b.txt")
@@ -109,8 +109,8 @@ struct UndoLooksTests {
                 configure: { fileSystem in
                     let base = fileSystem.base
                     fileSystem.lstatImpl = { path in
-                        if hanging.isSet && path.hasSuffix("b.txt") { gate.wait() }
-                        return try base.lstat(DiskPath(path))
+                        if hanging.isSet && path.string.hasSuffix("b.txt") { gate.wait() }
+                        return try base.lstat(path)
                     }
                 })
             try await t.rename("\(root)/a.txt", "b.txt")

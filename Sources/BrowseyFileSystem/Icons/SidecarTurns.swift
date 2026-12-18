@@ -15,14 +15,14 @@ public final class SidecarTurns: Sendable {
     public init() {}
 
     /// The turn of the picture at `path`, an EXIF orientation 1 to 8; nil where no sidecar turns it.
-    public func turn(ofPath path: String) -> UInt8? {
-        turns.withLock { $0[DiskPath(path)] }
+    public func turn(ofPath path: DiskPath) -> UInt8? {
+        turns.withLock { $0[path] }
     }
 
     /// Takes in the turn of the picture at `path` (nil for none), and says whether it differs from the one known.
     @discardableResult
-    public func set(_ turn: UInt8?, forPath path: String) -> Bool {
-        let key = DiskPath(path)
+    public func set(_ turn: UInt8?, forPath path: DiskPath) -> Bool {
+        let key = path
         let usable = turn.flatMap { (1...8).contains($0) ? $0 : nil }
         return turns.withLock {
             guard $0[key] != usable else { return false }
@@ -43,24 +43,26 @@ public final class SidecarTurns: Sendable {
 public struct SidecarTurnedRenderer: PreprobedThumbnailRendering {
     private let base: any ThumbnailRendering
     private let turned: PicturePreviewRenderer
-    private let turn: @Sendable (String) -> UInt8?
+    private let turn: @Sendable (DiskPath) -> UInt8?
 
     public init(
         base: any ThumbnailRendering = QuickLookThumbnailRenderer(),
-        turn: @escaping @Sendable (String) -> UInt8? = { XMPLookup.turn(ofPicture: $0) }
+
+        turn: @escaping @Sendable (DiskPath) -> UInt8? = { XMPLookup.turn(ofPicture: $0) }
     ) {
         self.base = base
         self.turn = turn
         turned = PicturePreviewRenderer(quickLook: base, turn: turn)
     }
 
-    public func renderThumbnail(path: String, size: Int) async -> ThumbnailPicture? {
+    public func renderThumbnail(path: DiskPath, size: Int) async -> ThumbnailPicture? {
         await renderThumbnail(path: path, size: size, shownIn: nil)
     }
 
-    public func renderThumbnail(path: String, size: Int, shownIn screen: ScreenColorSpace?) async -> ThumbnailPicture? {
+    public func renderThumbnail(path: DiskPath, size: Int, shownIn screen: ScreenColorSpace?) async -> ThumbnailPicture?
+    {
         let turn = self.turn
-        guard PicturePreviewRenderer.isRaw(extension: String(NodePath.extname(path).dropFirst())) else {
+        guard PicturePreviewRenderer.isRaw(extension: String(path.ext.dropFirst())) else {
             return await base.renderThumbnail(path: path, size: size, shownIn: screen)
         }
         // No longer wanted by the time its sidecars' turn would be read: nothing is read or drawn.
@@ -71,10 +73,10 @@ public struct SidecarTurnedRenderer: PreprobedThumbnailRendering {
     }
 
     func renderThumbnail(
-        path: String, size: Int, shownIn screen: ScreenColorSpace?, probe: ThumbnailFileProbe
+        path: DiskPath, size: Int, shownIn screen: ScreenColorSpace?, probe: ThumbnailFileProbe
     ) async -> ThumbnailPicture? {
         let turn = self.turn
-        if !PicturePreviewRenderer.isRaw(extension: String(NodePath.extname(path).dropFirst())) {
+        if !PicturePreviewRenderer.isRaw(extension: String(path.ext.dropFirst())) {
             if let preprobed = base as? any PreprobedThumbnailRendering {
                 return await preprobed.renderThumbnail(path: path, size: size, shownIn: screen, probe: probe)
             }
@@ -99,24 +101,24 @@ public struct SidecarTurnedRenderer: PreprobedThumbnailRendering {
 
     /// The version of a file's picture: its own, and for a RAW a sidecar turns, the turn, so a new turn makes its
     /// picture again and a sidecar rewritten with the same turn doesn't.
-    public static func version(ofPath path: String) -> String? {
+    public static func version(ofPath path: DiskPath) -> String? {
         guard let version = FileThumbnailService.fileVersion(ofPath: path) else { return nil }
         return appendingTurn(to: version, path: path)
     }
 
     /// Same as `version(ofPath:)`, reusing an already-completed `stat` to avoid a second syscall, with the turn found
     /// for it, which its picture is then made with rather than looked for again (a look a share answers slowly).
-    public static func version(ofPath path: String, stat info: stat) -> ThumbnailVersion {
+    public static func version(ofPath path: DiskPath, stat info: stat) -> ThumbnailVersion {
         let version = FileThumbnailService.fileVersion(of: info)
-        guard PicturePreviewRenderer.isRaw(extension: String(NodePath.extname(path).dropFirst())) else {
+        guard PicturePreviewRenderer.isRaw(extension: String(path.ext.dropFirst())) else {
             return ThumbnailVersion(version)
         }
         let turn = XMPLookup.turn(ofPicture: path)
         return ThumbnailVersion(turn.map { "\(version):turn\($0)" } ?? version, sidecarTurn: .some(turn))
     }
 
-    private static func appendingTurn(to version: String, path: String) -> String {
-        guard PicturePreviewRenderer.isRaw(extension: String(NodePath.extname(path).dropFirst())),
+    private static func appendingTurn(to version: String, path: DiskPath) -> String {
+        guard PicturePreviewRenderer.isRaw(extension: String(path.ext.dropFirst())),
             let turn = XMPLookup.turn(ofPicture: path)
         else { return version }
         return "\(version):turn\(turn)"

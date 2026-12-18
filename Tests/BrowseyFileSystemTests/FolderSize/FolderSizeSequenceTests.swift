@@ -103,9 +103,9 @@ extension RealWalks {
                             random.next(4) == 0 && upper != NodePath.basename(from)
                                 ? upper : freeName(NodePath.dirname(from), &random))
                         try checked(Darwin.rename(from, to))
-                        cache.rename([(from: from, to: to)])
-                        if let had = before[from] {
-                            #expect(cache.get(to) == had, "\(place): \(from) → \(to)")
+                        cache.rename([(from: DiskPath(from), to: DiskPath(to))])
+                        if let had = before[DiskPath(from)] {
+                            #expect(cache.get(DiskPath(to)) == had, "\(place): \(from) → \(to)")
                             kept += 1
                         }
                         expectHoldersKept(from, before, cache, place)
@@ -118,9 +118,11 @@ extension RealWalks {
                         for (item, hidden) in zip(items, aside) { try checked(Darwin.rename(item, hidden)) }
                         let moves = items.indices.map { (from: items[$0], to: items[($0 + 1) % items.count]) }
                         for (index, move) in moves.enumerated() { try checked(Darwin.rename(aside[index], move.to)) }
-                        cache.rename(moves)
+                        cache.rename(moves.map { (from: DiskPath($0.from), to: DiskPath($0.to)) })
                         for move in moves {
-                            if let had = before[move.from] { #expect(cache.get(move.to) == had, "\(place)") }
+                            if let had = before[DiskPath(move.from)] {
+                                #expect(cache.get(DiskPath(move.to)) == had, "\(place)")
+                            }
                         }
                         expectHoldersKept(items[0], before, cache, place)
                     case 3, 4:
@@ -134,8 +136,8 @@ extension RealWalks {
                         }
                         FolderSizeAdjust.adjustForAdditions(
                             cache, [AddedItem(path: DiskPath(path), item: try itemSize(path))])
-                        if before[parent] != nil {
-                            #expect(cache.has(parent), "\(place): \(parent) forgotten for \(path)")
+                        if before[DiskPath(parent)] != nil {
+                            #expect(cache.has(DiskPath(parent)), "\(place): \(parent) forgotten for \(path)")
                             kept += 1
                         }
                         if !remeasured { expectHoldersKept(path, before, cache, place) }
@@ -188,7 +190,7 @@ extension RealWalks {
             _ folder: String, _ cache: FolderSizeCache, _ measurement: inout Int, reusing: Bool = false
         ) async throws {
             measurement += 1
-            let known = reusing ? cache.frontier(inside: folder) : []
+            let known = reusing ? cache.frontier(inside: DiskPath(folder)) : []
             let walk = try await measure(NativeFolderSize(), folder, background: reusing, known: known)
             for batch in walk.allBatches {
                 for dir in batch.dirs {
@@ -204,8 +206,8 @@ extension RealWalks {
             let stats = FolderSizeStats(
                 sizeBytes: result.total, diskBytes: result.diskTotal, fileCount: result.fileCount,
                 folderCount: result.folderCount, dev: result.dev, measurement: measurement, partial: result.partial)
-            FolderSizeAdjust.adjustForRemeasure(cache, folder, old: cache.get(folder), new: stats)
-            cache.store(folder, stats)
+            FolderSizeAdjust.adjustForRemeasure(cache, DiskPath(folder), old: cache.get(DiskPath(folder)), new: stats)
+            cache.store(DiskPath(folder), stats)
             if !known.isEmpty {
                 cache.joinMeasurement(result.taken, measurement)
             }
@@ -217,7 +219,9 @@ extension RealWalks {
                 [$0.sizeBytes, $0.diskBytes, Int64($0.fileCount), Int64($0.folderCount)]
             }
             let result = walk.result
-            truth[root] = [result.total, result.diskTotal, Int64(result.fileCount), Int64(result.folderCount)]
+            truth[DiskPath(root)] = [
+                result.total, result.diskTotal, Int64(result.fileCount), Int64(result.folderCount),
+            ]
             for (path, stats) in cache.entries() {
                 let kept = [stats.sizeBytes, stats.diskBytes, Int64(stats.fileCount), Int64(stats.folderCount)]
                 #expect(
@@ -228,12 +232,12 @@ extension RealWalks {
 
         /// The folders above `path` that had a size have one still.
         private func expectHoldersKept(
-            _ path: String, _ before: [String: FolderSizeStats], _ cache: FolderSizeCache, _ place: String
+            _ path: String, _ before: [DiskPath: FolderSizeStats], _ cache: FolderSizeCache, _ place: String
         ) {
-            var folder = NodePath.dirname(path)
+            var folder = DiskPath(path).parent
             while before[folder] != nil {
                 #expect(cache.has(folder), "\(place): \(folder) forgotten")
-                folder = NodePath.dirname(folder)
+                folder = folder.parent
             }
         }
     }

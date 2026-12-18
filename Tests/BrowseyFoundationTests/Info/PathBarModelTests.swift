@@ -46,6 +46,21 @@ struct PathBarModelTests {
         #expect(PathBarModel.segments("/Users/demo/.Trash2", homePath: DiskPath(home)).last?.label == ".Trash2")
     }
 
+    // Home's Trash is the folder home spells by its bytes: the same name spelled otherwise is another folder, a disk
+    // can keep both, and its segments are its own.
+    @Test func homesTrashIsHomeAsItsBytesSpellIt() {
+        let home = DiskPath("/Users/caf\u{E9}")
+        let composed = PathBarModel.segments("/Users/caf\u{E9}/.Trash/x", homePath: home)
+        #expect(composed.map(\.label) == ["Trash", "x"])
+        let decomposed = PathBarModel.segments("/Users/cafe\u{301}/.Trash/x", homePath: home)
+        #expect(decomposed.map(\.label).first == "Macintosh HD")
+        #expect(
+            decomposed.map { Array(($0.path?.string ?? "").utf8) }.last == Array("/Users/cafe\u{301}/.Trash/x".utf8))
+        // With no home, a disk's Trash goes to its own.
+        let onDisk = PathBarModel.segments("/Volumes/Photos/.Trashes/501/a", homePath: "")
+        #expect(onDisk.map(\.path) == ["/Volumes/Photos/.Trashes/501", "/Volumes/Photos/.Trashes/501/a"])
+    }
+
     // A name that starts with a combining mark joins the slash before it into one Character: the path is still
     // compared and split at its slashes, in the Trash and anywhere else.
     @Test func aNameStartingWithACombiningMarkIsItsOwnSegment() {
@@ -219,7 +234,7 @@ struct PathBarModelTests {
         #expect(PathSuggestionState.opening("/Users/demo/Desktop") == "/Users/demo/Desktop/")
         #expect(PathSuggestionState.opening("/") == "/")
         #expect(PathSuggestionState.opening("/Volumes/Disk/") == "/Volumes/Disk/")
-        #expect(PathSuggestionState.opening("") == "")
+        #expect(PathSuggestionState.opening(nil) == "")
     }
 
     @Test func aSlashTypedAfterAPreviewEndingInOneIsNotDoubled() {

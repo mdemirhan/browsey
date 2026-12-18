@@ -226,8 +226,8 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
             let path = try desk(harness)
-            try FinderTags.write([FinderTag(name: "Red", color: .red)], to: path + "/notes.md")
-            try FinderTags.write([FinderTag(name: "Work", color: nil)], to: path + "/Screenshot 09.12.png")
+            try FinderTags.write([FinderTag(name: "Red", color: .red)], to: DiskPath(path + "/notes.md"))
+            try FinderTags.write([FinderTag(name: "Work", color: nil)], to: DiskPath(path + "/Screenshot 09.12.png"))
             let tab = try await harness.open(path)
             #expect(await waitUntil { tab.content.entries.count == 4 })
             #expect(tab.content.listed.allSatisfy { $0.tagNames == nil })
@@ -353,7 +353,7 @@ extension ExplorerWindowlessTests {
             defer { Task { await harness.close() } }
             let path = try desk(harness)
             let notesPath = path + "/notes.md"
-            try FinderTags.write([FinderTag(name: "Red", color: .red)], to: notesPath)
+            try FinderTags.write([FinderTag(name: "Red", color: .red)], to: DiskPath(notesPath))
             let tab = try await harness.open(path)
             #expect(await waitUntil { tab.content.entries.count == 4 })
 
@@ -391,7 +391,7 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
             let path = try desk(harness)
-            try FinderTags.write([FinderTag(name: "Red", color: .red)], to: path + "/notes.md")
+            try FinderTags.write([FinderTag(name: "Red", color: .red)], to: DiskPath(path + "/notes.md"))
             let tab = try await harness.open(path)
             #expect(await waitUntil { tab.content.entries.count == 4 })
 
@@ -435,7 +435,7 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
             let path = try desk(harness)
-            try FinderTags.write([FinderTag(name: "Red", color: .red)], to: path + "/notes.md")
+            try FinderTags.write([FinderTag(name: "Red", color: .red)], to: DiskPath(path + "/notes.md"))
             let tab = try await harness.open(path)
             #expect(await waitUntil { tab.content.entries.count == 4 })
 
@@ -683,7 +683,7 @@ extension ExplorerWindowlessTests {
             defer { Task { await harness.close() } }
             let path = try desk(harness)
             let notesPath = path + "/notes.md"
-            try FinderTags.write([FinderTag(name: "Before", color: .none)], to: notesPath)
+            try FinderTags.write([FinderTag(name: "Before", color: .none)], to: DiskPath(notesPath))
 
             let tab = try await harness.open(path)
             #expect(await waitUntil { tab.content.entries.count == 4 })
@@ -704,7 +704,7 @@ extension ExplorerWindowlessTests {
 
             // Externally change only a colorless tag on `notes.md`, then deliver a relist where `tagNames` drops to
             // nil while every other DirectoryEntry field stays identical.
-            try FinderTags.write([FinderTag(name: "After", color: .none)], to: notesPath)
+            try FinderTags.write([FinderTag(name: "After", color: .none)], to: DiskPath(notesPath))
             var refreshed = tab.content.listed
             for index in refreshed.indices { refreshed[index].tagNames = nil }
             tab.content.show(
@@ -724,7 +724,7 @@ extension ExplorerWindowlessTests {
             defer { Task { await harness.close() } }
             let path = try desk(harness)
             let notesPath = path + "/notes.md"
-            try FinderTags.write([FinderTag(name: "Red", color: .red)], to: notesPath)
+            try FinderTags.write([FinderTag(name: "Red", color: .red)], to: DiskPath(notesPath))
 
             let tab = try await harness.open(path)
             #expect(await waitUntil { tab.content.entries.count == 4 })
@@ -769,7 +769,7 @@ extension ExplorerWindowlessTests {
             defer { Task { await harness.close() } }
             let path = try desk(harness)
             let shotPath = path + "/Screenshot 09.12.png"
-            try FinderTags.write([FinderTag(name: "Red", color: .red)], to: shotPath)
+            try FinderTags.write([FinderTag(name: "Red", color: .red)], to: DiskPath(shotPath))
 
             let tab = try await harness.open(path)
             #expect(await waitUntil { tab.content.entries.count == 4 })

@@ -1,3 +1,4 @@
+import BrowseyFoundation
 import Foundation
 import Testing
 
@@ -153,7 +154,7 @@ private func setUp(_ answers: Answers) -> (opener: DiskImageOpener, recorder: Re
                 return await answers.attach(recorder.attachCount())
             }
         },
-        openWithDiskImageMounter: { path in recorder.handOff(path) },
+        openWithDiskImageMounter: { path in recorder.handOff(path.string) },
         onMounted: { recorder.didMount() })
     return (opener, recorder)
 }
@@ -254,16 +255,16 @@ private func setUp(_ answers: Answers) -> (opener: DiskImageOpener, recorder: Re
                     return failed("hdiutil: attach failed - never stopped\n")
                 }
             },
-            openWithDiskImageMounter: { path in recorder.handOff(path) }, onMounted: { recorder.didMount() },
-            onOpening: { path, ended in events.add(path, ended) })
-        let image = "/Users/demo/Install.dmg"
+            openWithDiskImageMounter: { path in recorder.handOff(path.string) }, onMounted: { recorder.didMount() },
+            onOpening: { path, ended in events.add(path.string, ended) })
+        let image: DiskPath = "/Users/demo/Install.dmg"
         let first = Task { await opener.open(image) }
         try await waitFor { recorder.firstWords.contains("attach") }
         #expect(await opener.open(image).status == .busy)
         await opener.stop(image)
         #expect(await first.value == DiskImageOpenResponse(status: .stopped))
         #expect(recorder.handOffs.isEmpty && recorder.mountedCount == 0)
-        #expect(events.all == [.init(path: image, ended: nil), .init(path: image, ended: .stopped)])
+        #expect(events.all == [.init(path: image.string, ended: nil), .init(path: image.string, ended: .stopped)])
         hangs.isOn = false
         #expect(await opener.open(image).status == .opened)
         #expect(recorder.mountedCount == 1)
@@ -286,7 +287,7 @@ private func setUp(_ answers: Answers) -> (opener: DiskImageOpener, recorder: Re
                 }
                 return failed("hdiutil: attach canceled\n")
             },
-            openWithDiskImageMounter: { path in recorder.handOff(path) }, onMounted: { recorder.didMount() })
+            openWithDiskImageMounter: { path in recorder.handOff(path.string) }, onMounted: { recorder.didMount() })
         let open = Task { await opener.open("/Users/demo/Slow.dmg") }
         try await waitFor { started.isOn }
         await opener.stop("/Users/demo/Slow.dmg")

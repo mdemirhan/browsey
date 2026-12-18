@@ -1,3 +1,4 @@
+import BrowseyFoundation
 import Foundation
 import Testing
 
@@ -5,7 +6,7 @@ import Testing
 
 /// Records what the eject was asked.
 private final class Calls: @unchecked Sendable {
-    var all: [(path: String, force: Bool, wholeDisk: Bool)] = []
+    var all: [(path: DiskPath, force: Bool, wholeDisk: Bool)] = []
 }
 
 @Suite struct EjectOutcomeTests {
@@ -44,6 +45,21 @@ private final class Calls: @unchecked Sendable {
             throw EjectError(errnum: ENOENT, path: "/Volumes/Backup 2")
         }
         #expect(response.status == .failed)
+    }
+
+    /// The volume gone is matched by its bytes: both sides are the mount table's spelling (`planEject`), so another
+    /// spelling of the name is another volume, and its being gone is no eject of this one.
+    @Test func aVolumeGoneUnderAnotherSpellingIsNotThisOne() async {
+        let composed = EjectRequest(path: "/Volumes/Caf\u{E9}", wholeDisk: false, force: false)
+        let same = await EjectOutcome.ejectVolume(composed) { _, _, _ in
+            throw EjectError(errnum: ENOENT, path: "/Volumes/Caf\u{E9}")
+        }
+        #expect(same.status == .ejected)
+        let other = await EjectOutcome.ejectVolume(composed) { _, _, _ in
+            throw EjectError(errnum: ENOENT, path: "/Volumes/Cafe\u{301}")
+        }
+        #expect(other.status == .failed)
+        #expect(other.failedPath.map { Array($0.string.utf8) } == Array("/Volumes/Cafe\u{301}".utf8))
     }
 
     @Test func givesAnyOtherFailureWithDiskArbitrationsSentence() async {

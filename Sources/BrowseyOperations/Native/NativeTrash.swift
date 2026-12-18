@@ -11,22 +11,21 @@ extension NativeFS {
     /// The item's URL for the Trash, its name spelled byte for byte as its disk has it. `URL(fileURLWithPath:)`
     /// spells accents its own way (decomposed), and on a FAT disk the Trash then says a name stored composed
     /// ("café", as Windows and cameras write it) doesn't exist, though the disk finds it under either spelling.
-    static func trashURL(_ path: String) -> URL {
+    static func trashURL(_ path: DiskPath) -> URL {
         var info = stat()
-        let isFolder = lstat(path, &info) == 0 && info.st_mode & S_IFMT == S_IFDIR
+        let isFolder = lstat(path.string, &info) == 0 && info.st_mode & S_IFMT == S_IFDIR
         var spelled = path
         // Only another spelling of the same name: a disk's own folder is named after the disk.
-        let name = NodePath.basename(path)
         if let onDisk = nameOnDisk(path),
             onDisk.precomposedStringWithCanonicalMapping.lowercased()
-                == name.precomposedStringWithCanonicalMapping.lowercased()
+                == path.name.precomposedStringWithCanonicalMapping.lowercased()
         {
-            spelled = NodePath.dirname(path) == "/" ? "/" + onDisk : NodePath.dirname(path) + "/" + onDisk
+            spelled = path.parent.appending(onDisk)
         }
-        return DiskPath(spelled).url(isDirectory: isFolder)
+        return spelled.url(isDirectory: isFolder)
     }
 
-    public static func trashItem(_ path: String) throws -> String? {
+    public static func trashItem(_ path: DiskPath) throws -> DiskPath? {
         var resulting: NSURL?
         do {
             try FileManager.default.trashItem(at: trashURL(path), resultingItemURL: &resulting)
@@ -40,12 +39,12 @@ extension NativeFS {
 
     /// The path an item has in the Trash, from the URL the Trash answered with: the URL's own bytes, which name the
     /// item as the Trash's folder holds it. Undo finds the item again by this path.
-    static func trashedPath(_ resulting: URL) -> String? {
-        DiskPath(urlSpelling: resulting)?.string
+    static func trashedPath(_ resulting: URL) -> DiskPath? {
+        DiskPath(urlSpelling: resulting)
     }
 
     /// The error a failed Trash call gives: the Trash's sentence, or the errno's wording without one.
-    static func trashError(_ error: NSError?, path: String) -> NativeError {
+    static func trashError(_ error: NSError?, path: DiskPath) -> NativeError {
         var errnum = error.map(trashErrno(of:)) ?? 0
         let message = error?.localizedDescription
         guard let message else {

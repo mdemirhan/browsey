@@ -75,7 +75,7 @@ extension ExplorerWindowlessTests {
             let (tab, probe) = try await harness.openGrid(.viewAsList, files: 4)
             let compact = try #require(probe.compact)
             let entry = tab.content.entries[1]
-            defer { try? FinderTags.write([], to: entry.path.string) }
+            defer { try? FinderTags.write([], to: entry.path) }
             // The name as its label draws it, in whole points.
             let nameWidth = MarkedName.nameWidth(entry.name, marks: [], font: compact.nameFont)
             let plainWidth = nameWidth + 50
@@ -84,7 +84,7 @@ extension ExplorerWindowlessTests {
                 [
                     FinderTag(name: "Red", color: .red), FinderTag(name: "Blue", color: .blue),
                     FinderTag(name: "Green", color: .green), FinderTag(name: "Gray", color: .gray),
-                ], to: entry.path.string)
+                ], to: entry.path)
             tab.content.tagsChanged([entry.path])
             // Three of the four dots show: 10 wide, each next one 4 further, 5 after the name.
             let dots = TagDotsView.gap + TagDotsView.diameter + 2 * TagDotsView.step
@@ -97,7 +97,7 @@ extension ExplorerWindowlessTests {
             #expect(abs(item.tagDots.frame.minX - (item.label.frame.maxX + TagDotsView.gap)) < 0.01)
             #expect(abs(item.tagDots.frame.maxX - (item.view.bounds.width - 12)) < 0.01)
 
-            try FinderTags.write([], to: entry.path.string)
+            try FinderTags.write([], to: entry.path)
             tab.content.tagsChanged([entry.path])
             #expect(await waitUntil { abs(width() - plainWidth) < 0.01 })
             await harness.close()
@@ -204,8 +204,8 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             let (tab, probe) = try await harness.openGrid(.viewAsList)
             let note = try #require(tab.content.entries.first { $0.name == "note.txt" })
-            tab.content.select(paths: [DiskPath(note.path.string)])
-            #expect(tab.content.beginRename(path: DiskPath(note.path.string)))
+            tab.content.select(paths: [note.path])
+            #expect(tab.content.beginRename(path: note.path))
             probe.layout()
             let compact = try #require(probe.compact)
             let field = try #require(compact.renameField)

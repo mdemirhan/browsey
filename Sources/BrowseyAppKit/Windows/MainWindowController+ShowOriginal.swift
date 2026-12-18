@@ -12,8 +12,7 @@ extension MainWindowController {
         // The pane the command came from, before the link is looked up: another made active meanwhile isn't sent.
         let pane = activePane
         Task {
-            // path-border
-            guard let original = await BlockingWork.run({ Links.original(of: linkPath.string).map(DiskPath.init) })
+            guard let original = await BlockingWork.run({ Links.original(of: linkPath) })
             else {
                 return showOriginalMissing(linkPath)
             }

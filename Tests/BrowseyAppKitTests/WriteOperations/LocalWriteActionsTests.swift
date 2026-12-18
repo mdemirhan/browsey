@@ -92,14 +92,14 @@ private final class Fixture {
         try FileManager.default.createDirectory(atPath: home + "/.Trash", withIntermediateDirectories: false)
         try FileManager.default.createDirectory(atPath: home + "/Share", withIntermediateDirectories: false)
         let fileSystem = NativeWriteFileSystem(trash: { path in
-            if path.hasPrefix(home + "/Share/") {
+            if path.string.hasPrefix(home + "/Share/") {
                 throw OperationError(
-                    "“\(NodePath.basename(path))” couldn’t be moved to the Trash. This disk may not have a Trash.",
+                    "“\(path.name)” couldn’t be moved to the Trash. This disk may not have a Trash.",
                     code: .noTrash)
             }
-            let destination = home + "/.Trash/" + NodePath.basename(path)
-            try NativeFS.renameExclusive(path, destination)
-            return destination
+            let destination = home + "/.Trash/" + path.name
+            try NativeFS.renameExclusive(path, DiskPath(destination))
+            return DiskPath(destination)
         })
         coordinator = WriteCoordinator(
             writeService: IdleWriteService(), fileSystem: fileSystem,

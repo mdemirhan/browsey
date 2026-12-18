@@ -5,7 +5,8 @@ import Foundation
 public struct StartupTab: Equatable, Sendable {
     /// Nil for a pane that shows no folder: it starts where its tree does.
     public var path: DiskPath?
-    public var rootPath: DiskPath
+    /// The tree's top; nil while it has none.
+    public var rootPath: DiskPath?
     public var favoritePath: DiskPath?
     public var viewMode: ExplorerViewMode
     public var searchViewMode: ExplorerViewMode
@@ -42,7 +43,7 @@ public struct StartupTab: Equatable, Sendable {
     public var openTab: OpenTabPreference {
         OpenTabPreference(
 
-            path: path.flatMap { $0.string.isEmpty ? nil : $0 }, treeRootPath: rootPath.string.isEmpty ? nil : rootPath,
+            path: path.flatMap { $0.string.isEmpty ? nil : $0 }, treeRootPath: rootPath,
             favoritePath: favoritePath,
             viewMode: viewMode, searchViewMode: searchViewMode, sortBy: sortBy,
             sortDirection: sortDirection, includeHidden: includeHidden, foldersFirst: foldersFirst,

@@ -230,9 +230,9 @@ extension ExplorerWindowlessTests {
 
             let listedNames = AccentDisk.listedNames(in: folder).map { String(decoding: $0, as: UTF8.self) }
             said["readdir names it"] = spellings(listedNames.filter { $0 == fileName })
-            said["getattrlist names it"] = spellings(DiskPath.nameOnDisk(file).map { [$0] } ?? [])
+            said["getattrlist names it"] = spellings(DiskPath.nameOnDisk(DiskPath(file)).map { [$0] } ?? [])
             said["getattrlist names it, asked the other way"] = spellings(
-                DiskPath.nameOnDisk(otherFile).map { [$0] } ?? [])
+                DiskPath.nameOnDisk(DiskPath(otherFile)).map { [$0] } ?? [])
             said["realpath of the file, asked the other way"] = spelled(real(otherFile), below: top)
             let second = mkdir(otherFolder, 0o755)
             said["the other spelling beside it"] = second == 0 ? "a second item" : "the same item"
@@ -269,7 +269,7 @@ extension ExplorerWindowlessTests {
             var heard: [String] = []
             var started = false
             let stop = FSEventsFolderWatcher.watchFolder(
-                path: listing.path.string, onChange: { if let name = $0 { heard.append(name) } }, onFail: {},
+                path: listing.path, onChange: { if let name = $0 { heard.append(name) } }, onFail: {},
                 onStart: { started = true })
             _ = await waitUntil(timeout: .seconds(5)) { started }
             // The system's stream runs, but a change made in its first moment can still go untold.

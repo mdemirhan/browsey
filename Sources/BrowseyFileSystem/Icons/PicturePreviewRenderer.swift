@@ -66,9 +66,9 @@ public struct PicturePreviewRenderer: ThumbnailRendering {
     private let quickLook: any ThumbnailRendering
     private let diskCache: PreviewDiskCache?
     private let reader: Reader
-    private let inCloudOnly: @Sendable (String) -> Bool
+    private let inCloudOnly: @Sendable (DiskPath) -> Bool
     private let colorSpace: @Sendable () -> CGColorSpace
-    private let turn: (@Sendable (String) -> UInt8?)?
+    private let turn: (@Sendable (DiskPath) -> UInt8?)?
 
     /// `inCloudOnly` tells a file whose data is in iCloud only: a test's stands for one, which can't be made.
     /// `colorSpace` is the one the pictures are made in when no screen's is asked with: sRGB, or a test's. `turn` says
@@ -76,9 +76,9 @@ public struct PicturePreviewRenderer: ThumbnailRendering {
     public init(
         quickLook: any ThumbnailRendering = QuickLookThumbnailRenderer(), diskCache: PreviewDiskCache? = nil,
         reader: Reader = .imageIO,
-        inCloudOnly: @escaping @Sendable (String) -> Bool = { QuickLookThumbnailRenderer.isInCloudOnly($0) },
+        inCloudOnly: @escaping @Sendable (DiskPath) -> Bool = { QuickLookThumbnailRenderer.isInCloudOnly($0) },
         colorSpace: @escaping @Sendable () -> CGColorSpace = { ScreenColorSpace.sRGB.space },
-        turn: (@Sendable (String) -> UInt8?)? = nil
+        turn: (@Sendable (DiskPath) -> UInt8?)? = nil
     ) {
         self.turn = turn
         self.quickLook = quickLook
@@ -103,13 +103,13 @@ public struct PicturePreviewRenderer: ThumbnailRendering {
     /// What is found of the file at `path`, turned by `turn`: its picture in the disk cache, else where to read it, or
     /// Quick Look's to make. Blocks: run outside Swift's shared pool.
     private static func found(
-        _ path: String, inCloudOnly: @Sendable (String) -> Bool, cache: PreviewDiskCache?, bucket: Int?, turn: UInt8?,
+        _ path: DiskPath, inCloudOnly: @Sendable (DiskPath) -> Bool, cache: PreviewDiskCache?, bucket: Int?,
+        turn: UInt8?,
         space: Space
     ) -> Found {
         guard let url = readable(path, inCloudOnly: inCloudOnly) else { return .quickLook }
         guard let cache, let bucket,
-            var source = url.withUnsafeFileSystemRepresentation({ $0.map { String(cString: $0) } })
-                .flatMap(PreviewDiskCache.source(ofPath:))
+            var source = fileSystemPath(url).flatMap(PreviewDiskCache.source(ofPath:))
         else { return .read(url, nil) }
         source.turn = turn ?? 0
         if let kept = cache.read(source, bucket: bucket),
@@ -121,19 +121,20 @@ public struct PicturePreviewRenderer: ThumbnailRendering {
         return .read(url, source)
     }
 
-    public func renderThumbnail(path: String, size: Int) async -> ThumbnailPicture? {
+    public func renderThumbnail(path: DiskPath, size: Int) async -> ThumbnailPicture? {
         await renderThumbnail(path: path, size: size, shownIn: nil)
     }
 
     /// The picture made for a screen of `screen`'s colour space, which each pane asks with: one made for a screen of
     /// another space would be converted by Core Animation on the main thread. None asked with: `colorSpace`'s.
-    public func renderThumbnail(path: String, size: Int, shownIn screen: ScreenColorSpace?) async -> ThumbnailPicture? {
+    public func renderThumbnail(path: DiskPath, size: Int, shownIn screen: ScreenColorSpace?) async -> ThumbnailPicture?
+    {
         await renderThumbnail(path: path, size: size, shownIn: screen, knownTurn: nil)
     }
 
     /// The same, made with the turn `knownTurn` where one was found already (`.some(nil)`: none), not looked for again.
     func renderThumbnail(
-        path: String, size: Int, shownIn screen: ScreenColorSpace?, knownTurn: UInt8??
+        path: DiskPath, size: Int, shownIn screen: ScreenColorSpace?, knownTurn: UInt8??
     ) async -> ThumbnailPicture? {
         let asked = min(max(size, 16), 8192)
         // Made at the disk cache's step, so a picture read back and one made are the same.
@@ -210,8 +211,9 @@ public struct PicturePreviewRenderer: ThumbnailRendering {
         return CGColorSpace(name: CGColorSpace.displayP3) ?? CGColorSpaceCreateDeviceRGB()
     }
 
-    private static func fileSystemPath(_ url: URL) -> String? {
-        url.withUnsafeFileSystemRepresentation { $0.map { String(cString: $0) } }
+    /// The path of a URL made of a path's bytes, as it holds them.
+    private static func fileSystemPath(_ url: URL) -> DiskPath? {
+        url.withUnsafeFileSystemRepresentation { $0.map { DiskPath(String(cString: $0)) } }
     }
 
     /// The picture kept of `image`: drawn in `space`, with its average color where it is opaque.
@@ -248,11 +250,11 @@ public struct PicturePreviewRenderer: ThumbnailRendering {
     /// The file's URL, its links followed, when it is a picture ImageIO reads whose data is on this Mac; nil for
     /// anything else.
     static func readable(
-        _ path: String,
-        inCloudOnly: (String) -> Bool = { QuickLookThumbnailRenderer.isInCloudOnly($0) }
+        _ path: DiskPath,
+        inCloudOnly: (DiskPath) -> Bool = { QuickLookThumbnailRenderer.isInCloudOnly($0) }
     ) -> URL? {
-        guard isPicture(extension: String(NodePath.extname(path).dropFirst())), !inCloudOnly(path) else { return nil }
-        return QuickLookThumbnailRenderer.linkTarget(of: DiskPath(path).fileURL())
+        guard isPicture(extension: String(path.ext.dropFirst())), !inCloudOnly(path) else { return nil }
+        return QuickLookThumbnailRenderer.linkTarget(of: path.fileURL())
     }
 
     /// The picture the file holds of itself (a RAW's own JPEG, a HEIC's or a TIFF's thumbnail), upright, its longer

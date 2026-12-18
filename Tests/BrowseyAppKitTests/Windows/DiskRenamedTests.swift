@@ -13,7 +13,7 @@ extension ExplorerWindowlessTests {
     @Suite struct DiskRenamedTests {
         private func disk(_ path: String) -> Volume {
             Volume(
-                path: path, name: (path as NSString).lastPathComponent, isLocal: true, isReadOnly: false,
+                path: DiskPath(path), name: (path as NSString).lastPathComponent, isLocal: true, isReadOnly: false,
                 fileSystem: "apfs", canEject: true, disk: "disk5")
         }
 

@@ -42,7 +42,7 @@ struct AvailableSpaceTests {
     private func space(_ reads: Reads) -> AvailableSpace {
         // The app coming to the front, which a test process does while its tests run, would read again.
         let space = AvailableSpace(readsOnActivation: false)
-        space.read = { reads.read($0) }
+        space.read = { reads.read($0.string) }
         space.mountPoints = { ["/", "/a", "/b", "/a/inner"] }
         return space
     }

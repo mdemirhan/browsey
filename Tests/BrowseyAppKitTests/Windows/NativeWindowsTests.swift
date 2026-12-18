@@ -17,7 +17,8 @@ extension ExplorerWindowlessTests {
             _ = NSApplication.shared
             TestServices.install()
             let store = AppStateStore(
-                filePath: folder.appending("app-state.json").path, defaultTheme: .light, timer: HeldStateTimer())
+                filePath: DiskPath(folder.appending("app-state.json").path), defaultTheme: .light,
+                timer: HeldStateTimer())
             let quit = QuitCoordinator()
             let windows = ExplorerWindows(store: store, quit: quit)
             windows.presentsWindows = false

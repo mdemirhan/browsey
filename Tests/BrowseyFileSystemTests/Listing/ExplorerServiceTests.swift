@@ -187,7 +187,7 @@ struct ExplorerServiceTests {
             let service = DirectoryService(
                 kinds: KindLabeler(describer: { path in
                     calls.add()
-                    return path.hasSuffix(".md") ? "Markdown Document" : nil
+                    return path.string.hasSuffix(".md") ? "Markdown Document" : nil
                 }))
             var kinds: [String] = []
             for name in ["a.md", "b.md", "c.xyz"] {
@@ -317,7 +317,7 @@ struct ExplorerServiceTests {
         let labels = ["zz": "Zebra file", "aa": "Åsna file", "oo": "Apa file"]
         let service = DirectoryService(
             fileSystem: fake, cache: ResponseCache(),
-            kinds: KindLabeler(describer: { path in labels[String(path.split(separator: ".").last ?? "")] }),
+            kinds: KindLabeler(describer: { path in labels[String(path.string.split(separator: ".").last ?? "")] }),
             order: NameOrder(localeIdentifier: "sv_SE"))
         let snapshot = try await service.snapshot(path: "/workspace", sortBy: .kind)
         #expect(snapshot.entries.map(\.name) == ["c.oo", "a.zz", "b.aa"])
@@ -396,7 +396,7 @@ struct ExplorerServiceTests {
         #expect(listing.entries.map(\.addedMs) == [jan2 + 5_000, jan2 + 9_000, nil])
 
         var listedAdded: [DiskPath: Int64?] = [:]
-        for entry in listing.entries { listedAdded.updateValue(entry.addedMs, forKey: DiskPath(entry.path.string)) }
+        for entry in listing.entries { listedAdded.updateValue(entry.addedMs, forKey: entry.path) }
         let listed = try await service.metadata(
             directoryPath: "/workspace", paths: listing.entries.map(\.path), listedAdded: listedAdded)
         #expect(
@@ -904,8 +904,8 @@ struct ExplorerServiceFixtureTests {
             let root = try NativeFileSystem().realpath(DiskPath(directory.path)).string
             try makeFolder(root + "/Folder")
             try write("hello", to: root + "/notes.txt")
-            try Links.writeAlias(of: root + "/Folder", at: root + "/Folder alias")
-            try Links.writeAlias(of: root + "/notes.txt", at: root + "/notes.txt alias")
+            try Links.writeAlias(of: DiskPath(root + "/Folder"), at: DiskPath(root + "/Folder alias"))
+            try Links.writeAlias(of: DiskPath(root + "/notes.txt"), at: DiskPath(root + "/notes.txt alias"))
             let service = DirectoryService(kinds: KindLabeler(describer: nil))
             let folderAlias = await service.itemProperties(path: DiskPath(root + "/Folder alias"))
             let fileAlias = await service.itemProperties(path: DiskPath(root + "/notes.txt alias"))

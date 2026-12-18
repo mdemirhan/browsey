@@ -311,7 +311,7 @@
                 guard let sidebar = currentController?.sidebarController else {
                     return Outcome(.failed, "no folder tree")
                 }
-                sidebar.rootTree(at: DiskPath(path))  // path-border
+                sidebar.rootTree(at: DiskPath(path))
                 try? await Task.sleep(for: .milliseconds(300))
                 return Outcome(.ok)
             case .systemClipboard(let action, let paths, let text):
@@ -411,7 +411,7 @@
                 let model = sidebar.model
                 let presentation = model.shownPresentation
                 var lines = [
-                    "root \(model.rootPath)", "bar \(sidebar.optionsBar.rootButton.title)",
+                    "root \(model.rootPath?.string ?? "")", "bar \(sidebar.optionsBar.rootButton.title)",
                     String(
                         format: "%@; scrolled %.0f of %.0f, view %.0f; selected row at %.0f",
                         model.holdsTidy ? "waiting to tidy" : "tidy", sidebar.tree.scrollTop,

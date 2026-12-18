@@ -112,32 +112,30 @@ public protocol ExplorerFileSystem: Sendable {
 }
 
 extension ExplorerFileSystem {
-    public func tagColors(_ path: DiskPath) -> [FinderTagColor] { FinderTags.colors(path.string) }  // path-border
-    public func tagNames(_ path: DiskPath) -> [String] { FinderTags.shown(path.string).map(\.name) }  // path-border
+    public func tagColors(_ path: DiskPath) -> [FinderTagColor] { FinderTags.colors(path) }
+    public func tagNames(_ path: DiskPath) -> [String] { FinderTags.shown(path).map(\.name) }
     public func tags(_ path: DiskPath) -> (colors: [FinderTagColor], names: [String]) {
         (tagColors(path), tagNames(path))
     }
-    public func addedMs(_ path: DiskPath) -> Int64? { FileTimes.addedMs(path.string) }  // path-border
-    public func lastOpenedMs(_ path: DiskPath) -> Int64? { FileTimes.lastOpenedMs(path.string) }  // path-border
+    public func addedMs(_ path: DiskPath) -> Int64? { FileTimes.addedMs(path) }
+    public func lastOpenedMs(_ path: DiskPath) -> Int64? { FileTimes.lastOpenedMs(path) }
     /// Whatever `lastOpenedMs` is: a stand-in for the disk that answers it itself is asked item by item.
     public func lastOpenedReader() -> @Sendable (DiskPath) -> Int64? { { lastOpenedMs($0) } }
-    public func isFinderAlias(_ path: DiskPath) -> Bool { Links.isFinderAlias(path.string) }  // path-border
-    // path-border
-    public func aliasLeadsToFolder(_ path: DiskPath) -> Bool { Links.originalItem(of: path.string)?.isFolder ?? false }
+    public func isFinderAlias(_ path: DiskPath) -> Bool { Links.isFinderAlias(path) }
+    public func aliasLeadsToFolder(_ path: DiskPath) -> Bool { Links.originalItem(of: path)?.isFolder ?? false }
     public func isPackageType(_ fileExtension: String) -> Bool { SystemPackages.isPackageType(fileExtension) }
-    public func isPackage(_ path: DiskPath) -> Bool? { SystemPackages.answer(path.string) }  // path-border
+    public func isPackage(_ path: DiskPath) -> Bool? { SystemPackages.answer(path) }
 }
 
 public struct NativeFileSystem: ExplorerFileSystem {
     public init() {}
 
     public func lastOpenedReader() -> @Sendable (DiskPath) -> Int64? {
-        let read = FileTimes.lastOpenedReader()
-        return { read($0.string) }  // path-border
+        FileTimes.lastOpenedReader()
     }
 
     public func tags(_ path: DiskPath) -> (colors: [FinderTagColor], names: [String]) {
-        let shown = FinderTags.shown(path.string)  // path-border
+        let shown = FinderTags.shown(path)
         return (FinderTags.colors(of: shown), shown.map(\.name))
     }
 

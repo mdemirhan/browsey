@@ -57,7 +57,7 @@ extension LocalOperations {
         // a disk near full, the copy would fail first and say so in place of the name taken). The rename below still
         // refuses one taken meanwhile.
         if (try? fileSystem.lstat(destination)) != nil {
-            throw NativeError(message: "EEXIST: \(destination)", code: .errno(EEXIST), path: destination.string)
+            throw NativeError(message: "EEXIST: \(destination)", code: .errno(EEXIST), path: destination)
         }
         // A folder that takes items but lets none be renamed or removed (a drop box) would keep the hidden copy for
         // good: nothing is made there. Two lookups of the folder, once for a run's copies into it: each a trip on a

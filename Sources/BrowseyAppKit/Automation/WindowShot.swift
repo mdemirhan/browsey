@@ -169,9 +169,8 @@
         /// A shot goes in the README: an explorer window's tree must show the demo project, never the Mac's own
         /// folders.
         func rootedElsewhere(_ window: NSWindow) -> String? {
-            guard window.toolbar != nil, let root = currentController?.sidebarController.treeRootPath else {
-                return nil
-            }
+            guard window.toolbar != nil, let controller = currentController else { return nil }
+            guard let root = controller.sidebarController.treeRootPath else { return "the folder tree has no top" }
             let demo = scenario?.root.map(DiskPath.init)
             return root == demo ? nil : "the folder tree is rooted at \(root), not the demo project"
         }

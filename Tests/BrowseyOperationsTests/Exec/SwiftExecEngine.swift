@@ -210,7 +210,7 @@ struct SwiftExecEngine: ExecEngine {
     /// across them; on a disk without a Trash it fails as the Trash does there, with ENOTSUP. None at all when the
     /// scenario says so, and the file system then fails as on a disk without one.
     private static func trash(_ scenario: ExecScenario, _ places: ExecPlaces) throws
-        -> (@Sendable (String) throws -> String?)?
+        -> (@Sendable (DiskPath) throws -> DiskPath?)?
     {
         if scenario.trash == false {
             return nil
@@ -223,29 +223,30 @@ struct SwiftExecEngine: ExecEngine {
             }
         }
         let count = OSAllocatedUnfairLock(initialState: highest)
-        let folderTrash: @Sendable (String) throws -> String? = { path in
-            guard places.hasTrash(path) else {
+        let folderTrash: TrashItem.Trash = { path in
+            guard places.hasTrash(path.string) else {
                 throw NativeError(
                     message:
-                        "\u{201C}\(NodePath.basename(path))\u{201D} couldn\u{2019}t be moved to the trash because its volume doesn\u{2019}t have one.",
+                        "\u{201C}\(path.name)\u{201D} couldn\u{2019}t be moved to the trash because its volume doesn\u{2019}t have one.",
                     code: .errno(ENOTSUP))
             }
             let number = count.withLock { value in
                 value += 1
                 return value
             }
-            let inTrash = "\(places.trashFor(path))/\(number)-\(NodePath.basename(path))"
-            if Darwin.rename(path, inTrash) != 0 {
+            let inTrash = DiskPath("\(places.trashFor(path.string))/\(number)-\(path.name)")
+            if Darwin.rename(path.string, inTrash.string) != 0 {
                 throw NativeError.errno(errno, syscall: "rename", path: path, dest: inTrash)
             }
             return inTrash
         }
         // Every disk here is local (a disk image), as listMounts would say.
-        let mounts = [Mount(path: "/", isLocal: true)] + places.volumes.map { Mount(path: $0.mount, isLocal: true) }
+        let mounts =
+            [Mount(path: "/", isLocal: true)] + places.volumes.map { Mount(path: DiskPath($0.mount), isLocal: true) }
         let disk = PosixFileSystem()
         let trashItem = TrashItem(
-            trash: folderTrash, lstat: { try disk.lstat(DiskPath($0)) }, getFlags: NativeFS.getFlags,
-            homePath: NSHomeDirectory(), diskHasTrash: makeDiskHasTrash(listMounts: { mounts }))
+            trash: folderTrash, lstat: { try disk.lstat($0) }, getFlags: { try NativeFS.getFlags($0) },
+            homePath: DiskPath(NSHomeDirectory()), diskHasTrash: makeDiskHasTrash(listMounts: { mounts }))
         return { try trashItem($0) }
     }
 
@@ -379,7 +380,7 @@ struct RecordedWriteFileSystem: UndoFileSystem {
     private let reader = RecordedFileSystem()
     private let killed: @Sendable () -> Bool
 
-    init(trash: (@Sendable (String) throws -> String?)?, killed: @escaping @Sendable () -> Bool = { false }) {
+    init(trash: (@Sendable (DiskPath) throws -> DiskPath?)?, killed: @escaping @Sendable () -> Bool = { false }) {
         disk = NativeWriteFileSystem(trash: trash)
         self.killed = killed
     }

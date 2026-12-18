@@ -182,7 +182,7 @@ final class ContextMenuSession: NSObject, NSMenuDelegate, NSMenuItemValidation {
         tagColors = row
         guard paths.count <= TagColorsMenuRow.stateLimit else { return }
         Task { @MainActor [weak row] in
-            let states = await BlockingWork.run { FinderTags.states(of: paths.map(\.string)) }  // path-border
+            let states = await BlockingWork.run { FinderTags.states(of: paths) }
             row?.show(states)
         }
     }
@@ -195,7 +195,7 @@ final class ContextMenuSession: NSObject, NSMenuDelegate, NSMenuItemValidation {
     private var offersAlwaysOpenWith: Bool {
         let entries = request.subject.entries
         return !entries.isEmpty && entries.allSatisfy { !$0.kind.isDirectoryLike && $0.kind != .bundle }
-            && OpenWithMenu.looksLikeOneKind(paths: request.subject.paths.map(\.string))  // path-border
+            && OpenWithMenu.looksLikeOneKind(paths: request.subject.paths)
     }
 
     private func alwaysOpenWithAlternate(after parent: NSMenuItem) -> NSMenuItem {

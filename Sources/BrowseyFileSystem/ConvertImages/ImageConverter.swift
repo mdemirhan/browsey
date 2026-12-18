@@ -19,7 +19,7 @@ public enum ImageConverter {
 
     /// The picture's size turned upright (as its sidecar turns a RAW), and what the sheet notes of it, read from the
     /// file's header (and a gain map's description); nil when it isn't an image ImageIO opens.
-    public static func info(ofImageAt path: String) -> ImageInfo? {
+    public static func info(ofImageAt path: DiskPath) -> ImageInfo? {
         guard let source = openSource(path), let header = header(source, path: path) else { return nil }
         return ImageInfo(
             size: uprightSize(header), hasAlpha: header.properties[kCGImagePropertyHasAlpha] as? Bool ?? false,
@@ -28,7 +28,7 @@ public enum ImageConverter {
 
     /// The infos of many pictures, in order, read on a queue of their own: a slow disk then holds none of Swift's
     /// cooperative threads, which ImageIO's AV1 encoder needs for AVIF.
-    public static func infos(_ paths: [String]) async -> [ImageInfo?] {
+    public static func infos(_ paths: [DiskPath]) async -> [ImageInfo?] {
         await withCheckedContinuation { continuation in
             DispatchQueue.global(qos: .userInitiated).async {
                 continuation.resume(returning: paths.map(info(ofImageAt:)))
@@ -37,8 +37,8 @@ public enum ImageConverter {
     }
 
     /// The new file's bytes.
-    public static func convert(_ path: String, _ options: ImageConversionOptions) throws(Failure) -> Data {
-        guard access(path, R_OK) == 0 else { throw .unreadable(Errno.readReason(of: errno)) }
+    public static func convert(_ path: DiskPath, _ options: ImageConversionOptions) throws(Failure) -> Data {
+        guard access(path.string, R_OK) == 0 else { throw .unreadable(Errno.readReason(of: errno)) }
         guard let source = openSource(path), let header = header(source, path: path) else { throw .notAnImage }
         let upright = uprightSize(header)
         guard let target = ImageConversion.targetSize(upright, options.size) else { throw .tooSmall(upright) }
@@ -139,9 +139,9 @@ public enum ImageConverter {
         var isTurnedBySidecar: Bool { orientation != fileOrientation }
     }
 
-    private static func openSource(_ path: String) -> CGImageSource? {
+    private static func openSource(_ path: DiskPath) -> CGImageSource? {
         let options = [kCGImageSourceShouldCache: false] as CFDictionary
-        guard let source = CGImageSourceCreateWithURL(DiskPath(path).url(isDirectory: false) as CFURL, options),
+        guard let source = CGImageSourceCreateWithURL(path.url(isDirectory: false) as CFURL, options),
             CGImageSourceGetCount(source) > 0,
             let type = CGImageSourceGetType(source) as String?, CopyContents.isImageType(type)
         else { return nil }
@@ -151,7 +151,7 @@ public enum ImageConverter {
     /// The primary picture's header: the first frame of an animation or the first page of a TIFF. A RAW turned in
     /// Lightroom or Bridge, its turn kept in a sidecar beside it, is turned as the sidecar says in place of its own,
     /// as the app shows it everywhere (`XMPLookup.turn`, the sidecar read again once it changed).
-    private static func header(_ source: CGImageSource, path: String) -> Header? {
+    private static func header(_ source: CGImageSource, path: DiskPath) -> Header? {
         let index = CGImageSourceGetPrimaryImageIndex(source)
         let options = [kCGImageSourceShouldCache: false] as CFDictionary
         guard let properties = CGImageSourceCopyPropertiesAtIndex(source, index, options) as? [CFString: Any],

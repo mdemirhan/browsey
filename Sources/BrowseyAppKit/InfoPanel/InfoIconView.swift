@@ -107,8 +107,7 @@ final class InfoIconView: NSView {
         // A preview of the Icons view's smallest size (64 pixels) would show soft at this size while the large one
         // comes: the icon stays until then, as it did before that size existed.
         pictureHandle = store.load(
-            // path-border
-            path: path.string, kind: kind, size: ThumbnailStore.largePixelSize, shownIn: ScreenColorSpace.of(window),
+            path: path, kind: kind, size: ThumbnailStore.largePixelSize, shownIn: ScreenColorSpace.of(window),
             listing: pictureReading,
             standInAtLeast: ThumbnailStore.pixelSize
         ) { [weak self] loaded in
@@ -139,7 +138,8 @@ final class InfoIconView: NSView {
             return
         }
         let request = IconRequest(entry: entry)
-        guard request.cacheKey != shown else { return }
+        // Byte for byte, as `FileIconStore` keys it: an item's own icon holds its path.
+        guard shown.map({ NameKeys.Exact($0) }) != NameKeys.Exact(request.cacheKey) else { return }
         shown = request.cacheKey
         handle?.cancel()
         isFolder = entry.kind == .directory || entry.kind == .symlinkDirectory
@@ -148,7 +148,7 @@ final class InfoIconView: NSView {
         guard let store else { return }
         let key = request.cacheKey
         handle = store.load(request, deferLoad: deferLoad) { [weak self] loaded in
-            guard let self, self.shown == key else { return }
+            guard let self, self.shown.map({ NameKeys.Exact($0) }) == NameKeys.Exact(key) else { return }
             self.image = loaded.map { NativeIconPixels.image($0, side: self.pixelSide) }
             self.needsDisplay = true
         }

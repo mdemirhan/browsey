@@ -40,7 +40,7 @@ final class ActivityCenter {
     /// How many ends of disk images are kept: a row shows its end as the list hears of it, so only the latest matter.
     static let diskImageEndsKept = 16
     /// Stops opening a disk image; the app sets it to its opener's Stop.
-    var stopDiskImage: ((String) -> Void)?
+    var stopDiskImage: ((DiskPath) -> Void)?
     private var refreshQueued = false
 
     // MARK: What it hears
@@ -166,7 +166,7 @@ final class ActivityCenter {
         case .diskImage:
             let image = Self.diskImage(of: item)
             guard let path = diskImages.first(where: { $0 == image }) else { return }
-            stopDiskImage?(path.string)  // path-border
+            stopDiskImage?(path)
         }
         refresh()
     }

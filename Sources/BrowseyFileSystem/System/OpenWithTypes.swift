@@ -1,13 +1,14 @@
+import BrowseyFoundation
 import Foundation
 
 /// An app as Open With knows it.
 public struct ApplicationInfo: Equatable, Sendable, Codable {
-    public var path: String
+    public var path: DiskPath
     public var name: String
     public var bundleId: String?
     public var version: String?
 
-    public init(path: String, name: String, bundleId: String? = nil, version: String? = nil) {
+    public init(path: DiskPath, name: String, bundleId: String? = nil, version: String? = nil) {
         self.path = path
         self.name = name
         self.bundleId = bundleId

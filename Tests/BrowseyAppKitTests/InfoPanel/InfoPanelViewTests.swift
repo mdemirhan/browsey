@@ -488,7 +488,7 @@ struct InfoPanelViewTests {
         source.letGo(old)
         #expect(
             await waitUntil {
-                if case .missing = store.lookup(IconRequest.app(path: old)) { return false }
+                if case .missing = store.lookup(IconRequest.app(path: DiskPath(old))) { return false }
                 return true
             })
         await settle()
@@ -526,9 +526,9 @@ private final class HeldAppIcons: IconSource, @unchecked Sendable {
 
     func letGo(_ path: String) { gates[path]?.signal() }
 
-    func icon(atPath path: String) -> NSImage? {
-        guard let color = colors[path] else { return nil }
-        gates[path]?.wait()
+    func icon(atPath path: DiskPath) -> NSImage? {
+        guard let color = colors[path.string] else { return nil }
+        gates[path.string]?.wait()
         return NSImage(size: NSSize(width: 16, height: 16), flipped: false) { rect in
             color.setFill()
             rect.fill()

@@ -129,7 +129,7 @@ struct SavedPathsTests {
         let keeps = Self.tabView(Self.decomposed.string, Self.composed.string).keeps
         #expect(bytes(keeps.folders) == bytes([Self.decomposed, Self.composed]))
 
-        let replaced = TabViews.replacingGoneFolders(keeps, gone: [DiskPath(Self.composed.string)]) { _ in "/Users/demo"
+        let replaced = TabViews.replacingGoneFolders(keeps, gone: [Self.composed]) { _ in "/Users/demo"
         }
 
         #expect(replaced.replaced == 1)

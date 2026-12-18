@@ -62,16 +62,16 @@ private struct RandomCache {
             let path = paths[next.next(paths.count)]
             let action = next.next(10)
             if action < 7 {
-                cache.store(path, stats(Int64(step)))
+                cache.store(DiskPath(path), stats(Int64(step)))
             } else if action < 8 {
-                cache.set(path, stats(Int64(step)))
+                cache.set(DiskPath(path), stats(Int64(step)))
             } else {
-                cache.delete(path)
+                cache.delete(DiskPath(path))
             }
         }
     }
 
-    var kept: [String] { cache.entries().map(\.path).sorted() }
+    var kept: [String] { cache.entries().map(\.path.string).sorted() }
 }
 
 @Suite struct FolderSizeCacheTests {
@@ -83,7 +83,7 @@ private struct RandomCache {
                 !WriteEffects.isAffectedByChange(DiskPath($0), changedPaths: changed.map(DiskPath.init))
             }
 
-            random.cache.forgetAffected(changed)
+            random.cache.forgetAffected(changed.map(DiskPath.init))
 
             #expect(random.kept == expected, "seed \(seed), \(changed)")
         }
@@ -95,7 +95,7 @@ private struct RandomCache {
             let removed = randomPaths(&random.next, count: 1 + (seed % 4))
             let expected = random.kept.filter { path in !removed.contains { isAtOrInside(path, folder: $0) } }
 
-            random.cache.forgetAtOrInside(removed)
+            random.cache.forgetAtOrInside(removed.map(DiskPath.init))
 
             #expect(random.kept == expected, "seed \(seed), \(removed)")
         }
@@ -138,14 +138,14 @@ private struct RandomCache {
         let cache = FolderSizeCache()
         let composed = "/Users/demo/caf\u{E9}"
         let decomposed = "/Users/demo/cafe\u{301}"
-        cache.store(composed, stats(1))
-        cache.store(decomposed, stats(2))
+        cache.store(DiskPath(composed), stats(1))
+        cache.store(DiskPath(decomposed), stats(2))
 
         #expect(cache.size == 2)
-        #expect(cache.get(composed)?.sizeBytes == 1)
-        #expect(cache.get(decomposed)?.sizeBytes == 2)
-        cache.delete(composed)
-        #expect(cache.get(decomposed)?.sizeBytes == 2)
+        #expect(cache.get(DiskPath(composed))?.sizeBytes == 1)
+        #expect(cache.get(DiskPath(decomposed))?.sizeBytes == 2)
+        cache.delete(DiskPath(composed))
+        #expect(cache.get(DiskPath(decomposed))?.sizeBytes == 2)
     }
 
     // Every size let go: none is found, by itself or by walking from a folder that held one, and what is stored
@@ -174,7 +174,7 @@ private struct RandomCache {
             cache.store("/Users/demo/Work", stats(1))
             cache.startRecording()
             for path in ["/Users/demo/Projects", "/Users/demo/Projects/app", "/Users/demo/Music"] {
-                cache.store(path, stats(2))
+                cache.store(DiskPath(path), stats(2))
             }
 
             cache.forgetRecordedHolding(["/Users/demo/Projects/app/a.txt", "/Users/demo/Work/b"], atToo: false)
@@ -306,8 +306,8 @@ private struct RandomCache {
         func forgetAffected(_ changedPaths: [String]) {
             var looked = Set<DiskPath>()
             for changed in changedPaths {
-                FolderSizeCache.forEachHolder(of: changed, looked: &looked) { holder in
-                    _ = delete(holder)
+                FolderSizeCache.forEachHolder(of: DiskPath(changed), looked: &looked) { holder in
+                    _ = delete(holder.string)
                 }
                 forgetAtOrInside([changed])
             }
@@ -317,9 +317,9 @@ private struct RandomCache {
             guard let noted = recorded, !noted.isEmpty else { return }
             var looked = Set<DiskPath>()
             for path in paths {
-                FolderSizeCache.forEachHolder(of: path, looked: &looked) { candidate in
-                    if recorded?.contains(DiskPath(candidate)) == true {
-                        _ = delete(candidate)
+                FolderSizeCache.forEachHolder(of: DiskPath(path), looked: &looked) { candidate in
+                    if recorded?.contains(candidate) == true {
+                        _ = delete(candidate.string)
                     }
                 }
                 if atToo, recorded?.contains(DiskPath(path)) == true {
@@ -375,7 +375,7 @@ private struct RandomCache {
     @Test func aRenameItCantPlaceIsForgottenAtBothNames() {
         let cache = FolderSizeCache()
         for path in ["/h/a", "/h/a/b", "/h/c", "/i/d", "/h/z"] {
-            cache.store(path, stats(1))
+            cache.store(DiskPath(path), stats(1))
         }
         // Into another folder: not a rename it is told of.
         cache.rename([(from: "/i/d", to: "/h/d")])
@@ -436,13 +436,13 @@ private struct RandomCache {
 
                 switch op {
                 case 0...4:
-                    cache.store(path, entry)
+                    cache.store(DiskPath(path), entry)
                     oracle.store(path, entry)
                 case 5...6:
-                    cache.set(path, entry)
+                    cache.set(DiskPath(path), entry)
                     oracle.set(path, entry)
                 case 7:
-                    let r1 = cache.delete(path)
+                    let r1 = cache.delete(DiskPath(path))
                     let r2 = oracle.delete(path)
                     #expect(r1 == r2, "delete mismatch seed=\(seed) step=\(step) path=\(path.debugDescription)")
                 case 8:
@@ -455,15 +455,15 @@ private struct RandomCache {
                     let targets = [pool[rng.next(pool.count)], pool[rng.next(pool.count)]]
                     let atToo = rng.next(2) == 0
                     if atToo { atTooTrueCount += 1 } else { atTooFalseCount += 1 }
-                    cache.forgetRecordedHolding(targets, atToo: atToo)
+                    cache.forgetRecordedHolding(targets.map(DiskPath.init), atToo: atToo)
                     oracle.forgetRecordedHolding(targets, atToo: atToo)
                 case 11:
                     let targets = [pool[rng.next(pool.count)]]
-                    cache.forgetAtOrInside(targets)
+                    cache.forgetAtOrInside(targets.map(DiskPath.init))
                     oracle.forgetAtOrInside(targets)
                 case 12:
                     let targets = [pool[rng.next(pool.count)]]
-                    cache.forgetAffected(targets)
+                    cache.forgetAffected(targets.map(DiskPath.init))
                     oracle.forgetAffected(targets)
                 case 13:
                     // Mostly names in one folder, among the pool's and new ones, swapped or not; now and then a pair
@@ -477,7 +477,7 @@ private struct RandomCache {
                         return (from, String(from.utf8[...end])! + names[rng.next(names.count)])
                     }
                     renameCount += 1
-                    cache.rename(moves)
+                    cache.rename(moves.map { (DiskPath($0.from), DiskPath($0.to)) })
                     oracle.rename(moves)
                 default:
                     cache.removeAll()
@@ -488,11 +488,12 @@ private struct RandomCache {
                 #expect(cache.recordedCount == oracle.recordedCount, "recorded mismatch seed=\(seed) step=\(step)")
             }
 
-            let actualMap = Dictionary(uniqueKeysWithValues: cache.entries().map { (DiskPath($0.path), $0.stats) })
+            let actualMap = Dictionary(uniqueKeysWithValues: cache.entries().map { ($0.path, $0.stats) })
             #expect(actualMap == oracle.sizes, "final entries mismatch seed=\(seed)")
             for p in pool {
                 #expect(
-                    cache.get(p) == oracle.sizes[DiskPath(p)], "get mismatch seed=\(seed) path=\(p.debugDescription)")
+                    cache.get(DiskPath(p)) == oracle.sizes[DiskPath(p)],
+                    "get mismatch seed=\(seed) path=\(p.debugDescription)")
             }
         }
         #expect(atTooTrueCount > 100 && atTooFalseCount > 100)
@@ -587,13 +588,13 @@ private struct RandomCache {
             }
 
             func agrees(_ when: String) -> Bool {
-                let actual = Dictionary(uniqueKeysWithValues: cache.entries().map { (DiskPath($0.path), $0.stats) })
+                let actual = Dictionary(uniqueKeysWithValues: cache.entries().map { ($0.path, $0.stats) })
                 guard actual == oracle.sizes else {
                     Issue.record("seed \(seed) \(when): \(actual.count) entries against \(oracle.sizes.count)")
                     return false
                 }
                 for path in stride(from: 0, to: everything.count, by: 97).map({ everything[$0] }) + odd
-                where cache.get(path) != oracle.sizes[DiskPath(path)] {
+                where cache.get(DiskPath(path)) != oracle.sizes[DiskPath(path)] {
                     Issue.record("seed \(seed) \(when): get \(path.debugDescription)")
                     return false
                 }
@@ -623,20 +624,20 @@ private struct RandomCache {
                         }
                         let stats = entry()
                         ok = run("store") {
-                            cache.store(path, stats)
+                            cache.store(DiskPath(path), stats)
                             oracle.store(path, stats)
                         }
                     } else if roll < 830 {
                         let path = anyPath()
                         let stats = entry()
                         ok = run("set") {
-                            cache.set(path, stats)
+                            cache.set(DiskPath(path), stats)
                             oracle.set(path, stats)
                         }
                     } else if roll < 900 {
                         let path = pool[rng.next(max(1, cursor))]
                         ok = run("delete") {
-                            if cache.delete(path) != oracle.delete(path) {
+                            if cache.delete(DiskPath(path)) != oracle.delete(path) {
                                 Issue.record("seed \(seed) step \(step): delete \(path.debugDescription)")
                             }
                         }
@@ -656,7 +657,7 @@ private struct RandomCache {
                     let paths = [anyPath(), anyPath() + "/new"]
                     let atToo = rng.next(2) == 0
                     return run("forgetRecordedHolding") {
-                        cache.forgetRecordedHolding(paths, atToo: atToo)
+                        cache.forgetRecordedHolding(paths.map(DiskPath.init), atToo: atToo)
                         oracle.forgetRecordedHolding(paths, atToo: atToo)
                     }
                 }
@@ -675,12 +676,12 @@ private struct RandomCache {
                 let path = anyPath()
                 if roll < 96 {
                     return run("forgetAtOrInside") {
-                        cache.forgetAtOrInside([path])
+                        cache.forgetAtOrInside([path].map(DiskPath.init))
                         oracle.forgetAtOrInside([path])
                     }
                 }
                 return run("forgetAffected") {
-                    cache.forgetAffected([path + "/changed"])
+                    cache.forgetAffected([path + "/changed"].map(DiskPath.init))
                     oracle.forgetAffected([path + "/changed"])
                 }
             }
@@ -701,17 +702,17 @@ private struct RandomCache {
                         let changed = rng.next(2) == 0
                         ok = run(changed ? "forgetAffected" : "forgetAtOrInside") {
                             if changed {
-                                cache.forgetAffected([top])
+                                cache.forgetAffected([top].map(DiskPath.init))
                                 oracle.forgetAffected([top])
                             } else {
-                                cache.forgetAtOrInside([top + "/"])
+                                cache.forgetAtOrInside([top + "/"].map(DiskPath.init))
                                 oracle.forgetAtOrInside([top + "/"])
                             }
                         }
                     } else if roll < 550 {
                         let path = cache.size < 200 ? anyPath() : pool[rng.next(pool.count)]
                         ok = run("delete") {
-                            if cache.delete(path) != oracle.delete(path) {
+                            if cache.delete(DiskPath(path)) != oracle.delete(path) {
                                 Issue.record("seed \(seed) step \(step): delete \(path.debugDescription)")
                             }
                         }
@@ -719,21 +720,21 @@ private struct RandomCache {
                         let path = anyPath()
                         let stats = entry()
                         ok = run("store") {
-                            cache.store(path, stats)
+                            cache.store(DiskPath(path), stats)
                             oracle.store(path, stats)
                         }
                     } else if roll < 650 {
                         let path = anyPath()
                         let stats = entry()
                         ok = run("set") {
-                            cache.set(path, stats)
+                            cache.set(DiskPath(path), stats)
                             oracle.set(path, stats)
                         }
                     } else if roll < 700 && cache.size < 2_000 {
                         // What is left in the odd places, once most of the pool is gone.
                         let path = ["", "/", "rel", "/caf\u{E9}"][rng.next(4)]
                         ok = run("forgetAtOrInside") {
-                            cache.forgetAtOrInside([path])
+                            cache.forgetAtOrInside([path].map(DiskPath.init))
                             oracle.forgetAtOrInside([path])
                         }
                     } else {
@@ -773,7 +774,7 @@ private struct RandomCache {
         // 1. forgetAtOrInside(["/"]) removes all nonempty absolute paths, preserves "" and relative paths.
         do {
             let cache = FolderSizeCache()
-            for p in ["", "/", "/a", "/a/b", "//a", "rel", "rel/sub"] { cache.store(p, stats(1)) }
+            for p in ["", "/", "/a", "/a/b", "//a", "rel", "rel/sub"] { cache.store(DiskPath(p), stats(1)) }
             cache.forgetAtOrInside(["/"])
             #expect(cache.entries().map(\.path).sorted() == ["", "rel", "rel/sub"])
         }
@@ -781,7 +782,7 @@ private struct RandomCache {
         // 2. forgetAtOrInside([""]) also removes stored ""; relative paths survive.
         do {
             let cache = FolderSizeCache()
-            for p in ["", "/", "/a", "/a/b", "rel", "rel/sub"] { cache.store(p, stats(1)) }
+            for p in ["", "/", "/a", "/a/b", "rel", "rel/sub"] { cache.store(DiskPath(p), stats(1)) }
             cache.forgetAtOrInside([""])
             #expect(cache.entries().map(\.path).sorted() == ["rel", "rel/sub"])
         }
@@ -789,7 +790,7 @@ private struct RandomCache {
         // 3. forgetAtOrInside(["/a/"]) removes /a/, /a/b, /a//b; preserves /a.
         do {
             let cache = FolderSizeCache()
-            for p in ["/a", "/a/", "/a/b", "/a//b", "/ab"] { cache.store(p, stats(1)) }
+            for p in ["/a", "/a/", "/a/b", "/a//b", "/ab"] { cache.store(DiskPath(p), stats(1)) }
             cache.forgetAtOrInside(["/a/"])
             #expect(cache.entries().map(\.path).sorted() == ["/a", "/ab"])
         }
@@ -797,7 +798,7 @@ private struct RandomCache {
         // 4. forgetAffected(["/a/missing"]) invalidates stored holders /a/, /a, /, "" even when missing has no node.
         do {
             let cache = FolderSizeCache()
-            for p in ["", "/", "/a", "/a/", "/b"] { cache.store(p, stats(1)) }
+            for p in ["", "/", "/a", "/a/", "/b"] { cache.store(DiskPath(p), stats(1)) }
             cache.forgetAffected(["/a/missing"])
             #expect(cache.entries().map(\.path).sorted() == ["/b"])
         }
@@ -838,9 +839,9 @@ private struct RandomCache {
         let cache = FolderSizeCache()
         let depth = 3_000
         let deepPath = String(repeating: "/d", count: depth)
-        cache.store(deepPath, stats(42))
-        #expect(cache.get(deepPath) == stats(42))
-        #expect(cache.entries().map(\.path) == [deepPath])
+        cache.store(DiskPath(deepPath), stats(42))
+        #expect(cache.get(DiskPath(deepPath)) == stats(42))
+        #expect(cache.entries().map(\.path.string) == [deepPath])
         cache.forgetAtOrInside(["/d"])
         #expect(cache.size == 0)
     }
@@ -882,10 +883,10 @@ private struct RandomCache {
         let cache = FolderSizeCache()
         let hugeComponent = String(repeating: "x", count: 70_000)
         let hugePath = "/root/\(hugeComponent)/leaf"
-        cache.store(hugePath, stats(77))
+        cache.store(DiskPath(hugePath), stats(77))
         #expect(cache.oversizedNameCount == 1)
-        #expect(cache.get(hugePath) == stats(77))
-        #expect(cache.entries().map(\.path) == [hugePath])
+        #expect(cache.get(DiskPath(hugePath)) == stats(77))
+        #expect(cache.entries().map(\.path.string) == [hugePath])
 
         cache.forgetAtOrInside(["/root"])
         #expect(cache.size == 0)
@@ -959,7 +960,7 @@ private struct RandomCache {
             "/other/x", "rel", "rel/child",
         ]
         for (i, p) in stored.enumerated() {
-            cache.store(p, stats(Int64(i + 1)))
+            cache.store(DiskPath(p), stats(Int64(i + 1)))
         }
 
         let query = [
@@ -971,7 +972,7 @@ private struct RandomCache {
             batch.append((path, s))
         }
         let expected: [(DiskPath, FolderSizeStats)] = query.compactMap { p in
-            cache.get(p).map { (DiskPath(p), $0) }
+            cache.get(DiskPath(p)).map { (DiskPath(p), $0) }
         }
         #expect(batch.count == expected.count)
         for (lhs, rhs) in zip(batch, expected) {

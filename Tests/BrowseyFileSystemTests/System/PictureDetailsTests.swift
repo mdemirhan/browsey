@@ -16,7 +16,7 @@ struct PictureDetailsTests {
 
     /// The Image rows the panel gives the picture at `path`, as "Label: value" lines, what fits first.
     static func rows(_ path: String) throws -> [String] {
-        let details = try #require(InfoDetailsReader.read(path))
+        let details = try #require(InfoDetailsReader.read(DiskPath(path)))
         let name = (path as NSString).lastPathComponent
         let item = InfoItem(
             path: DiskPath(path), name: name, fileExtension: (name as NSString).pathExtension, kind: .file,
@@ -51,7 +51,7 @@ struct PictureDetailsTests {
                         "White balance: Manual (Daylight)", "Flash: Off", "Taken: Nov 24, 2026, 9:12 AM",
                         "Location: 38.7223° N, 9.1393° W", "Previews: Thumbnail 160 × 120",
                     ])
-            let image = try #require(InfoDetailsReader.read(path)?.image)
+            let image = try #require(InfoDetailsReader.read(DiskPath(path))?.image)
             #expect(!image.isRaw)
         }
     }
@@ -61,7 +61,7 @@ struct PictureDetailsTests {
         try withTemporaryDirectory { folder in
             let path = folder.appending("plain.jpg").path
             #expect(TestPictures.write(path, type: "public.jpeg", width: 64, height: 48))
-            let image = try #require(InfoDetailsReader.read(path)?.image)
+            let image = try #require(InfoDetailsReader.read(DiskPath(path))?.image)
             #expect(image.embedded == nil)
             #expect(try Self.rows(path) == ["Dimensions: 64 × 48 (0.0 MP)", "Color: sRGB IEC61966-2.1 · 8-bit"])
         }
@@ -79,7 +79,7 @@ struct PictureDetailsTests {
             #expect(Array(rows.dropFirst(2).prefix(Self.cameraRows.count)) == Self.cameraRows)
             #expect(rows.contains("Taken: Nov 24, 2026, 9:12 AM"))
             #expect(rows.last?.hasPrefix("Previews: Thumbnail ") == true)
-            let image = try #require(InfoDetailsReader.read(path)?.image)
+            let image = try #require(InfoDetailsReader.read(DiskPath(path))?.image)
             #expect(!image.isRaw)
             #expect((image.embedded?.width ?? 0) > 0)
         }
@@ -147,7 +147,7 @@ struct PictureDetailsTests {
         try withTemporaryDirectory { folder in
             let path = folder.appending("DSCF0001.DNG").path
             try TestPictures.writeDNG(path, preview: (480, 320))
-            let image = try #require(InfoDetailsReader.read(path)?.image)
+            let image = try #require(InfoDetailsReader.read(DiskPath(path))?.image)
             #expect(image.isRaw)
             #expect(image.embedded == InfoDetails.Image.Size(width: 480, height: 320))
             let rows = try Self.rows(path)
@@ -168,7 +168,7 @@ struct PictureDetailsTests {
             #expect(
                 TestPictures.write(
                     path, type: "public.jpeg", width: 64, height: 48, properties: TestPictures.cameraProperties))
-            let metadata = try #require(ImageMetadataReader.read(path, dates: Self.dates))
+            let metadata = try #require(ImageMetadataReader.read(DiskPath(path), dates: Self.dates))
             let names = metadata.groups.map(\.name)
             #expect(Array(names.prefix(6)) == ["Image", "EXIF", "TIFF", "GPS", "IPTC", "JFIF"])
             func value(_ group: String, _ key: String) -> String? {
@@ -183,9 +183,9 @@ struct PictureDetailsTests {
             // A RAW's too, its DNG fields among them.
             let raw = folder.appending("b.dng").path
             try TestPictures.writeDNG(raw)
-            let rawMetadata = try #require(ImageMetadataReader.read(raw, dates: Self.dates))
+            let rawMetadata = try #require(ImageMetadataReader.read(DiskPath(raw), dates: Self.dates))
             #expect(rawMetadata.groups.contains { $0.name == "DNG" })
-            #expect(ImageMetadataReader.read(folder.appending("missing.jpg").path) == nil)
+            #expect(ImageMetadataReader.read(DiskPath(folder.appending("missing.jpg").path)) == nil)
         }
     }
 
@@ -207,7 +207,7 @@ struct PictureDetailsTests {
                 </rdf:Description></rdf:RDF></x:xmpmeta>
                 """
             try Data(packet.utf8).write(to: folder.appending("a.xmp"))
-            let metadata = try #require(ImageMetadataReader.read(path, dates: Self.dates))
+            let metadata = try #require(ImageMetadataReader.read(DiskPath(path), dates: Self.dates))
             func value(_ group: String, _ key: String) -> String? {
                 metadata.groups.first { $0.name == group }?.fields.first { $0.key == key }?.value
             }
@@ -233,10 +233,10 @@ struct PictureDetailsTests {
                 try Data(named.utf8).write(to: folder.appending("a.xmp"))
             }
             try say("ARW")
-            let other = try #require(ImageMetadataReader.read(path, dates: Self.dates))
+            let other = try #require(ImageMetadataReader.read(DiskPath(path), dates: Self.dates))
             #expect(!other.groups.contains { $0.name.hasPrefix("a.xmp") })
             try say("JPG")
-            let own = try #require(ImageMetadataReader.read(path, dates: Self.dates))
+            let own = try #require(ImageMetadataReader.read(DiskPath(path), dates: Self.dates))
             #expect(own.groups.contains { $0.name == "a.xmp \u{00B7} Basic" })
         }
     }

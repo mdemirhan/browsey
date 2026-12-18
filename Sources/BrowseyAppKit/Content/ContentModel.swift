@@ -30,8 +30,7 @@ extension DirectoryEntry {
         case .other: iconKind = .other
         }
         return IconEntry(
-            // path-border
-            path: path.string, name: name, extension: fileExtension, kind: iconKind, isExecutable: isExecutable,
+            path: path, name: name, extension: fileExtension, kind: iconKind, isExecutable: isExecutable,
             hasCustomIcon: hasCustomIcon == true, tagColor: tagColor, isEmptyFolder: isEmptyFolder == true,
             isSymlink: isSymlink)
     }

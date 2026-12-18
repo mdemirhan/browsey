@@ -23,7 +23,7 @@ extension ExplorerWindowlessTests {
             tab.updatePreferences { $0.showAvailableSpace = true }
             #expect(await waitUntil { available(tab)?.hasSuffix(" available") == true })
             let note = try #require(tab.content.entries.first { $0.name == "note.txt" })
-            tab.content.select(paths: [DiskPath(note.path.string)])
+            tab.content.select(paths: [note.path])
             #expect(await waitUntil { tab.content.selection.paths.count == 1 })
             #expect(available(tab)?.hasSuffix(" available") == true)
             tab.updatePreferences { $0.showAvailableSpace = false }
@@ -50,7 +50,7 @@ extension ExplorerWindowlessTests {
             let reads = AvailableSpaceTests.Reads()
             reads.bytes = 5_000_000_000
             let space = AvailableSpace(readsOnActivation: false)
-            space.read = { reads.read($0) }
+            space.read = { reads.read($0.string) }
             tab.content.availableSpace = space
             tab.updatePreferences { $0.showAvailableSpace = true }
             #expect(await waitUntil { available(tab) != nil })
@@ -74,9 +74,9 @@ extension ExplorerWindowlessTests {
             let tab = try await harness.open()
             await tab.navigate(to: "/Volumes")
             #expect(await waitUntil { !tab.content.entries.isEmpty })
-            let disk = try #require(tab.content.entries.first { VolumePaths.isVolumeRootPath($0.path.string) })
+            let disk = try #require(tab.content.entries.first { VolumePaths.isVolumeRootPath($0.path) })
             #expect(available(tab) == nil)
-            tab.content.select(paths: [DiskPath(disk.path.string)])
+            tab.content.select(paths: [disk.path])
             #expect(await waitUntil { available(tab)?.hasSuffix(" available") == true })
             tab.content.select(paths: [])
             #expect(await waitUntil { available(tab) == nil })

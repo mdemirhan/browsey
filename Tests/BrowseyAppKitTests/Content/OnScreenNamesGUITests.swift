@@ -59,7 +59,7 @@ struct OnScreenNamesGUITests {
         _ = NSApplication.shared
         TestServices.install()
         let store = AppStateStore(
-            filePath: state.appending("app-state.json").path, defaultTheme: .light, timer: HeldStateTimer())
+            filePath: DiskPath(state.appending("app-state.json").path), defaultTheme: .light, timer: HeldStateTimer())
         let windows = ExplorerWindows(store: store, quit: QuitCoordinator())
         windows.openStartupWindows(folder: DiskPath(folder.path))
         let tab = try #require(windows.front as? MainWindowController)

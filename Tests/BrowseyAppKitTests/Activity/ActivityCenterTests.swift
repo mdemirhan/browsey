@@ -20,7 +20,7 @@ struct ActivityCenterTests {
     @Test func aDiskImageBeingOpenedIsListedAndItsStopReachesTheOpener() throws {
         let center = center()
         var stopped: [String] = []
-        center.stopDiskImage = { stopped.append($0) }
+        center.stopDiskImage = { stopped.append($0.string) }
         center.diskImageOpening("/Volumes/Share/Backup.dmg", ended: nil)
         center.diskImageOpening("/Users/demo/Install.dmg", ended: nil)
         center.refresh()
@@ -49,7 +49,7 @@ struct ActivityCenterTests {
     @Test func imagesSpelledApartAreApartAndOnlyTheLatestEndsAreKept() throws {
         let center = center()
         var stopped: [String] = []
-        center.stopDiskImage = { stopped.append($0) }
+        center.stopDiskImage = { stopped.append($0.string) }
         let composed = "/Volumes/X/caf\u{E9}.dmg"
         let decomposed = "/Volumes/X/cafe\u{301}.dmg"
         center.diskImageOpening(DiskPath(composed), ended: nil)

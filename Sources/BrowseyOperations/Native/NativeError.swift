@@ -1,4 +1,5 @@
 import BrowseyFileSystem
+import BrowseyFoundation
 import Darwin
 import Foundation
 
@@ -14,16 +15,16 @@ public protocol CodedError: Error {
 public struct NativeError: CodedError, Equatable, Sendable, CustomStringConvertible {
     public var message: String
     public var code: ErrorCode?
-    public var path: String?
+    public var path: DiskPath?
 
-    public init(message: String, code: ErrorCode? = nil, path: String? = nil) {
+    public init(message: String, code: ErrorCode? = nil, path: DiskPath? = nil) {
         self.message = message
         self.code = code
         self.path = path
     }
 
     /// The error of a failed system call: `errnum`'s name and description, the call, and the paths.
-    public static func errno(_ errnum: Int32, syscall: String, path: String, dest: String? = nil) -> NativeError {
+    public static func errno(_ errnum: Int32, syscall: String, path: DiskPath, dest: DiskPath? = nil) -> NativeError {
         let name = Errno.nameOrUnknown(of: errnum)
         let description = Errno.description(of: errnum)
         var message = "\(name): \(description), \(syscall) '\(path)'"

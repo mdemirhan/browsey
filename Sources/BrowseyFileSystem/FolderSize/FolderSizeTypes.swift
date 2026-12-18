@@ -22,33 +22,28 @@ public struct FolderSizePartial: OptionSet, Hashable, Sendable {
     public var isComplete: Bool { isEmpty }
 }
 
-/// A path as a dictionary key: compared and hashed by its exact UTF-8.
-/// Swift's `String` takes NFC and NFD spellings as equal, and a folder can have either as its name.
-typealias PathKey = DiskPath
-
 /// Where the app's writes landed under a folder while it was being walked, kept so that each folder the walk
 /// finishes is looked up without going through the changes: the folders holding a change, and the changes themselves.
 struct ChangesUnderWalk {
-    private var changed = Set<PathKey>()
-    private var holders = Set<PathKey>()
+    private var changed = Set<DiskPath>()
+    private var holders = Set<DiskPath>()
     // The folders whose holders are all in `holders` already.
-    private var looked = Set<PathKey>()
+    private var looked = Set<DiskPath>()
 
     mutating func add(_ paths: [DiskPath]) {
         for path in paths where changed.insert(path).inserted {
-            FolderSizeCache.forEachHolder(of: path.string, looked: &looked) { holders.insert(PathKey($0)) }
+            FolderSizeCache.forEachHolder(of: path, looked: &looked) { holders.insert($0) }
         }
     }
 
     /// Whether `folder` holds a change, is one, or is inside one (as `WriteEffects.isAffectedByChange`): its size
     /// may have seen part of the change.
-    func affect(_ folder: String) -> Bool {
-        let key = PathKey(folder)
-        if holders.contains(key) || changed.contains(key) { return true }
+    func affect(_ folder: DiskPath) -> Bool {
+        if holders.contains(folder) || changed.contains(folder) { return true }
         var inside = false
-        var none = Set<PathKey>()
+        var none = Set<DiskPath>()
         FolderSizeCache.forEachHolder(of: folder, looked: &none) { holder in
-            if !inside, changed.contains(PathKey(holder)) { inside = true }
+            if !inside, changed.contains(holder) { inside = true }
         }
         return inside
     }
@@ -167,10 +162,10 @@ public struct FinishedFolders: Equatable, Sendable {
     public var dirs: [Folder]
 
     public struct Folder: Equatable, Sendable {
-        public var path: String
+        public var path: DiskPath
         public var totals: FolderTotals
 
-        public init(path: String, totals: FolderTotals) {
+        public init(path: DiskPath, totals: FolderTotals) {
             self.path = path
             self.totals = totals
         }
@@ -185,11 +180,11 @@ public struct FinishedFolders: Equatable, Sendable {
 /// A folder whose size is stored, which a walk counts with that size instead of walking it: its path as the disk
 /// holds its name, its totals, and the disk it was measured on (a walk takes only its own disk's).
 public struct KnownFolderSize: Equatable, Sendable {
-    public var path: String
+    public var path: DiskPath
     public var totals: FolderTotals
     public var dev: Int64
 
-    public init(path: String, totals: FolderTotals, dev: Int64) {
+    public init(path: DiskPath, totals: FolderTotals, dev: Int64) {
         self.path = path
         self.totals = totals
         self.dev = dev
@@ -206,11 +201,11 @@ public struct FolderSizeResult: Equatable, Sendable {
     public var dirs: [FinishedFolders.Folder]
     public var partial: FolderSizePartial
     /// The known sizes (`KnownFolderSize`) the walk counted instead of walking those folders.
-    public var taken: [String]
+    public var taken: [DiskPath]
 
     public init(
         total: Int64, diskTotal: Int64, fileCount: Int, folderCount: Int, dev: Int64? = nil,
-        dirs: [FinishedFolders.Folder] = [], partial: FolderSizePartial = [], taken: [String] = []
+        dirs: [FinishedFolders.Folder] = [], partial: FolderSizePartial = [], taken: [DiskPath] = []
     ) {
         self.total = total
         self.diskTotal = diskTotal

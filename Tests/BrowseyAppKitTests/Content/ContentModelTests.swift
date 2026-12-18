@@ -576,7 +576,7 @@ struct ContentModelTests {
         let describerCalls = OSAllocatedUnfairLock(initialState: 0)
         let labeler = KindLabeler(describer: { path in
             describerCalls.withLock { $0 += 1 }
-            return path.hasSuffix(".pdf") ? "PDF Document" : nil
+            return path.string.hasSuffix(".pdf") ? "PDF Document" : nil
         })
 
         // Fixed kinds work immediately with zero describer calls.

@@ -1,4 +1,5 @@
 import AppKit
+import BrowseyFoundation
 import BrowseyTestSupport
 import Foundation
 import ImageIO
@@ -23,7 +24,7 @@ private final class FakeRenderer: ThumbnailRendering, @unchecked Sendable {
         return recorded
     }
 
-    func renderThumbnail(path: String, size: Int) async -> ThumbnailPicture? {
+    func renderThumbnail(path: DiskPath, size: Int) async -> ThumbnailPicture? {
         lock.withLock { recorded.append("\(path)@\(size)") }
         return result
     }
@@ -88,12 +89,12 @@ private let sample = ThumbnailPicture(image: NSImage(size: NSSize(width: 1, heig
             try Data("hello".utf8).write(to: file)
             try FileManager.default.setAttributes(
                 [.modificationDate: Date(timeIntervalSince1970: 1700)], ofItemAtPath: file.path)
-            #expect(FileThumbnailService.fileVersion(ofPath: file.path) == "1700000:5")
+            #expect(FileThumbnailService.fileVersion(ofPath: DiskPath(file.path)) == "1700000:5")
 
             try FileManager.default.setAttributes(
                 [.modificationDate: Date(timeIntervalSince1970: 1700.5)], ofItemAtPath: file.path)
-            #expect(FileThumbnailService.fileVersion(ofPath: file.path) == "1700500:5")
-            #expect(FileThumbnailService.fileVersion(ofPath: directory.appending("missing").path) == nil)
+            #expect(FileThumbnailService.fileVersion(ofPath: DiskPath(file.path)) == "1700500:5")
+            #expect(FileThumbnailService.fileVersion(ofPath: DiskPath(directory.appending("missing").path)) == nil)
         }
     }
 
@@ -129,7 +130,7 @@ private let sample = ThumbnailPicture(image: NSImage(size: NSSize(width: 1, heig
         try await withTemporaryDirectory { directory in
             let file = directory.appending("pixel.png")
             try png.write(to: file)
-            let picture = await QuickLookThumbnailRenderer().renderThumbnail(path: file.path, size: 128)
+            let picture = await QuickLookThumbnailRenderer().renderThumbnail(path: DiskPath(file.path), size: 128)
             let image = try #require(picture?.image)
             #expect(image.size.width > 0 && image.size.height > 0)
         }
@@ -154,7 +155,7 @@ private let sample = ThumbnailPicture(image: NSImage(size: NSSize(width: 1, heig
         try await withTemporaryDirectory { directory in
             let file = directory.appending("photo.jpg")
             try Self.writeJPEG(width: 6000, height: 3368, to: file)
-            let picture = await QuickLookThumbnailRenderer().renderThumbnail(path: file.path, size: 4096)
+            let picture = await QuickLookThumbnailRenderer().renderThumbnail(path: DiskPath(file.path), size: 4096)
             let image = try #require(picture?.image)
             #expect(Int(image.size.width) == 4096)
             #expect(picture?.isOpaque == true)
@@ -467,7 +468,8 @@ private let sample = ThumbnailPicture(image: NSImage(size: NSSize(width: 1, heig
                 #expect(kept.width == 256 && kept.height == 192)
                 // As the renderer gives it.
                 let picture = try #require(
-                    await QuickLookThumbnailRenderer().renderThumbnail(path: url.path, size: 256), "\(file.name)")
+                    await QuickLookThumbnailRenderer().renderThumbnail(path: DiskPath(url.path), size: 256),
+                    "\(file.name)")
                 let image = try #require(picture.image.cgImage(forProposedRect: nil, context: nil, hints: nil))
                 Self.isKept(image)
                 #expect(picture.bytes == image.bytesPerRow * image.height)
@@ -504,7 +506,8 @@ private let sample = ThumbnailPicture(image: NSImage(size: NSSize(width: 1, heig
             let renderer = QuickLookThumbnailRenderer()
             for target in [srgb, p3] {
                 let picture = try #require(
-                    await renderer.renderThumbnail(path: file.path, size: 128, shownIn: ScreenColorSpace(target)))
+                    await renderer.renderThumbnail(
+                        path: DiskPath(file.path), size: 128, shownIn: ScreenColorSpace(target)))
                 let cg = try #require(picture.image.cgImage(forProposedRect: nil, context: nil, hints: nil))
                 #expect(cg.bitsPerComponent == 8 && cg.bitsPerPixel == 32)
                 #expect(cg.bitmapInfo.contains(.byteOrder32Little))
@@ -516,13 +519,13 @@ private let sample = ThumbnailPicture(image: NSImage(size: NSSize(width: 1, heig
                 renderer: renderer,
                 versionFromStat: { _, info in ThumbnailVersion(FileThumbnailService.fileVersion(of: info)) })
             let first = await service.response(
-                path: file.path, size: 128, knownVersion: nil, shownIn: ScreenColorSpace(p3))
+                path: DiskPath(file.path), size: 128, knownVersion: nil, shownIn: ScreenColorSpace(p3))
             #expect(first.version != nil && !first.unchanged && first.picture != nil)
             let second = await service.response(
-                path: file.path, size: 128, knownVersion: first.version, shownIn: ScreenColorSpace(p3))
+                path: DiskPath(file.path), size: 128, knownVersion: first.version, shownIn: ScreenColorSpace(p3))
             #expect(second.version == first.version && second.unchanged && second.picture == nil)
             let folder = await service.response(
-                path: directory.path, size: 128, knownVersion: nil, shownIn: ScreenColorSpace(p3))
+                path: DiskPath(directory.path), size: 128, knownVersion: nil, shownIn: ScreenColorSpace(p3))
             #expect(folder.picture == nil)
         }
     }
@@ -587,10 +590,11 @@ private let sample = ThumbnailPicture(image: NSImage(size: NSSize(width: 1, heig
 
     @Test func givesNothingForAFolderAndForAFileThatDoesNotExist() async throws {
         try await withTemporaryDirectory { directory in
-            #expect(await QuickLookThumbnailRenderer().renderThumbnail(path: directory.path, size: 128) == nil)
+            #expect(
+                await QuickLookThumbnailRenderer().renderThumbnail(path: DiskPath(directory.path), size: 128) == nil)
             #expect(
                 await QuickLookThumbnailRenderer().renderThumbnail(
-                    path: directory.appending("missing.png").path, size: 128)
+                    path: DiskPath(directory.appending("missing.png").path), size: 128)
                     == nil)
         }
     }
@@ -834,7 +838,7 @@ private let sample = ThumbnailPicture(image: NSImage(size: NSSize(width: 1, heig
     /// Stands for Quick Look, counting what it is asked.
     private final class Quick: ThumbnailRendering, @unchecked Sendable {
         let asked = OSAllocatedUnfairLock(initialState: 0)
-        func renderThumbnail(path: String, size: Int) async -> ThumbnailPicture? {
+        func renderThumbnail(path: DiskPath, size: Int) async -> ThumbnailPicture? {
             asked.withLock { $0 += 1 }
             return nil
         }
@@ -857,7 +861,7 @@ private let sample = ThumbnailPicture(image: NSImage(size: NSSize(width: 1, heig
             })
         let service = FileThumbnailService(
             renderer: renderer, versionFromStat: { SidecarTurnedRenderer.version(ofPath: $0, stat: $1) })
-        let plain = await service.response(path: raw.path, size: 128, knownVersion: nil)
+        let plain = await service.response(path: DiskPath(raw.path), size: 128, knownVersion: nil)
         #expect(plain.version != nil && plain.version?.contains(":turn") == false)
         #expect(looks.withLock { $0 } == 0)
 
@@ -868,7 +872,7 @@ private let sample = ThumbnailPicture(image: NSImage(size: NSSize(width: 1, heig
             </rdf:RDF></x:xmpmeta>
             """.utf8
         ).write(to: root.appending("IMG_0001.xmp"))
-        let turned = await service.response(path: raw.path, size: 128, knownVersion: nil)
+        let turned = await service.response(path: DiskPath(raw.path), size: 128, knownVersion: nil)
         #expect(turned.version?.hasSuffix(":turn6") == true)
         #expect(looks.withLock { $0 } == 0)
         let picture = try #require(turned.picture)

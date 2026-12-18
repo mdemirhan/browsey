@@ -133,10 +133,10 @@ final class SettingsFolderPopup: NSPopUpButton, SettingsSized {
     }
 
     private(set) var choice: NewWindowsOpenIn
-    private(set) var folder: String?
+    private(set) var folder: DiskPath?
     var onPick: (Pick) -> Void = { _ in }
 
-    init(label: String, choice: NewWindowsOpenIn, folder: String?) {
+    init(label: String, choice: NewWindowsOpenIn, folder: DiskPath?) {
         self.choice = choice
         self.folder = folder
         super.init(frame: .zero, pullsDown: false)
@@ -156,8 +156,8 @@ final class SettingsFolderPopup: NSPopUpButton, SettingsSized {
     override var canBecomeKeyView: Bool { acceptsFirstResponder }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
-    func update(choice: NewWindowsOpenIn, folder: String?) {
-        guard choice != self.choice || folder.map(DiskPath.init) != self.folder.map(DiskPath.init) else { return }
+    func update(choice: NewWindowsOpenIn, folder: DiskPath?) {
+        guard choice != self.choice || folder != self.folder else { return }
         self.choice = choice
         self.folder = folder
         rebuild()
@@ -169,7 +169,7 @@ final class SettingsFolderPopup: NSPopUpButton, SettingsSized {
         // Named as the tab strip names it: the startup disk for "/", Trash for a Trash folder.
         if let folder {
             let name = TabText.folderDisplayName(
-                folder, homePath: DiskPath.home.string, startupDiskName: StartupDisk.shared.name)
+                folder, homePath: .home, startupDiskName: StartupDisk.shared.name)
             places.append((MenuName.shortened(name), .other))
         }
         return places
@@ -179,7 +179,7 @@ final class SettingsFolderPopup: NSPopUpButton, SettingsSized {
         removeAllItems()
         for place in places {
             let item = NSMenuItem(title: place.title, action: nil, keyEquivalent: "")
-            if place.pick == .other { item.toolTip = folder }
+            if place.pick == .other { item.toolTip = folder?.string }
             menu?.addItem(item)
         }
         menu?.addItem(.separator())

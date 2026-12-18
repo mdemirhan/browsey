@@ -474,10 +474,10 @@ struct WhatIsPickedTests {
             let fileSystem = TestFileSystem()
             let base = fileSystem.base
             fileSystem.lstatImpl = { path in
-                if NodePath.basename(path) == "dst" && !Disk.exists(f.dst) {
+                if path.name == "dst" && !Disk.exists(f.dst) {
                     throw NativeError(message: "EIO: \(path)", code: .errno(EIO), path: path)
                 }
-                return try base.lstat(DiskPath(path))
+                return try base.lstat(path)
             }
 
             let run = try await runPaste(

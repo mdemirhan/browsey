@@ -18,13 +18,13 @@ public enum SystemPackages {
 
     /// What the system says of the folder at `path` (`URLResourceKey.isPackageKey`), for one item that no folder read
     /// gave: it reads the folder's bundle bit. Nil when it can't be asked (the folder is gone).
-    public static func answer(_ path: String) -> Bool? {
-        (try? DiskPath(path).url(isDirectory: true).resourceValues(forKeys: [.isPackageKey]))?.isPackage
+    public static func answer(_ path: DiskPath) -> Bool? {
+        (try? path.url(isDirectory: true).resourceValues(forKeys: [.isPackageKey]))?.isPackage
     }
 
     /// Whether the folder at `path` is a package (`ItemNames.isPackageFolder`), for one item: by its extension when it
     /// is one of the list, otherwise as the system says, asked only when its name has another extension.
-    public static func isPackageFolder(at path: String) -> Bool {
-        ItemNames.isPackageFolder(named: NodePath.basename(path)) { answer(path) }
+    public static func isPackageFolder(at path: DiskPath) -> Bool {
+        ItemNames.isPackageFolder(named: path.name) { answer(path) }
     }
 }

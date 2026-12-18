@@ -159,15 +159,15 @@ public struct ThumbnailResponse: Sendable {
 }
 
 public protocol ThumbnailProviding: Sendable {
-    func response(path: String, size: Int, knownVersion: String?) async -> ThumbnailResponse
+    func response(path: DiskPath, size: Int, knownVersion: String?) async -> ThumbnailResponse
     /// The same, its picture made for a screen of `screen`'s colour space (nil: none in particular).
-    func response(path: String, size: Int, knownVersion: String?, shownIn screen: ScreenColorSpace?) async
+    func response(path: DiskPath, size: Int, knownVersion: String?, shownIn screen: ScreenColorSpace?) async
         -> ThumbnailResponse
 }
 
 extension ThumbnailProviding {
     /// A provider whose pictures don't depend on the screen gives them as for none.
-    public func response(path: String, size: Int, knownVersion: String?, shownIn screen: ScreenColorSpace?) async
+    public func response(path: DiskPath, size: Int, knownVersion: String?, shownIn screen: ScreenColorSpace?) async
         -> ThumbnailResponse
     {
         await response(path: path, size: size, knownVersion: knownVersion)
@@ -177,14 +177,15 @@ extension ThumbnailProviding {
 /// Makes the picture of a file that fits in a square of `size` pixels. A task cancelled stops after the step under way
 /// and gives nil.
 public protocol ThumbnailRendering: Sendable {
-    func renderThumbnail(path: String, size: Int) async -> ThumbnailPicture?
+    func renderThumbnail(path: DiskPath, size: Int) async -> ThumbnailPicture?
     /// The same, made for a screen of `screen`'s colour space (nil: none in particular).
-    func renderThumbnail(path: String, size: Int, shownIn screen: ScreenColorSpace?) async -> ThumbnailPicture?
+    func renderThumbnail(path: DiskPath, size: Int, shownIn screen: ScreenColorSpace?) async -> ThumbnailPicture?
 }
 
 extension ThumbnailRendering {
     /// A renderer whose pictures don't depend on the screen (Quick Look's) makes them as for none.
-    public func renderThumbnail(path: String, size: Int, shownIn screen: ScreenColorSpace?) async -> ThumbnailPicture? {
+    public func renderThumbnail(path: DiskPath, size: Int, shownIn screen: ScreenColorSpace?) async -> ThumbnailPicture?
+    {
         await renderThumbnail(path: path, size: size)
     }
 }
@@ -216,7 +217,7 @@ public struct ThumbnailVersion: Sendable, Equatable {
 /// second `BlockingWork` hop and duplicate `stat()` call when `FileThumbnailService` already probed the file.
 protocol PreprobedThumbnailRendering: ThumbnailRendering {
     func renderThumbnail(
-        path: String, size: Int, shownIn screen: ScreenColorSpace?, probe: ThumbnailFileProbe
+        path: DiskPath, size: Int, shownIn screen: ScreenColorSpace?, probe: ThumbnailFileProbe
     ) async -> ThumbnailPicture?
 }
 
@@ -224,12 +225,12 @@ protocol PreprobedThumbnailRendering: ThumbnailRendering {
 /// holds the preview for that version is told so instead of being sent it again.
 public struct FileThumbnailService: ThumbnailProviding {
     private let renderer: any ThumbnailRendering
-    private let version: @Sendable (String) -> String?
-    private let versionFromStat: (@Sendable (String, stat) -> ThumbnailVersion?)?
+    private let version: @Sendable (DiskPath) -> String?
+    private let versionFromStat: (@Sendable (DiskPath, stat) -> ThumbnailVersion?)?
 
     public init(
         renderer: any ThumbnailRendering = QuickLookThumbnailRenderer(),
-        version: @escaping @Sendable (String) -> String? = FileThumbnailService.fileVersion
+        version: @escaping @Sendable (DiskPath) -> String? = FileThumbnailService.fileVersion
     ) {
         self.renderer = renderer
         self.version = version
@@ -240,22 +241,22 @@ public struct FileThumbnailService: ThumbnailProviding {
     /// collapsing two `BlockingWork` hops and duplicate `stat()` syscalls into a single probe.
     public init(
         renderer: any ThumbnailRendering,
-        versionFromStat: @escaping @Sendable (String, stat) -> ThumbnailVersion?
+        versionFromStat: @escaping @Sendable (DiskPath, stat) -> ThumbnailVersion?
     ) {
         self.renderer = renderer
         self.version = { path in
             var info = stat()
-            guard stat(path, &info) == 0 else { return nil }
+            guard stat(path.string, &info) == 0 else { return nil }
             return versionFromStat(path, info)?.string
         }
         self.versionFromStat = versionFromStat
     }
 
-    public func response(path: String, size: Int, knownVersion: String?) async -> ThumbnailResponse {
+    public func response(path: DiskPath, size: Int, knownVersion: String?) async -> ThumbnailResponse {
         await response(path: path, size: size, knownVersion: knownVersion, shownIn: nil)
     }
 
-    public func response(path: String, size: Int, knownVersion: String?, shownIn screen: ScreenColorSpace?) async
+    public func response(path: DiskPath, size: Int, knownVersion: String?, shownIn screen: ScreenColorSpace?) async
         -> ThumbnailResponse
     {
         if let versionFromStat, let preprobed = renderer as? any PreprobedThumbnailRendering {
@@ -267,10 +268,10 @@ public struct FileThumbnailService: ThumbnailProviding {
             guard
                 let outcome = await BlockingWork.runUnlessCancelled({ () -> Outcome in
                     var linfo = stat()
-                    guard lstat(path, &linfo) == 0 else { return .missing }
+                    guard lstat(path.string, &linfo) == 0 else { return .missing }
                     let isSymlink = (linfo.st_mode & S_IFMT) == S_IFLNK
                     var info = linfo
-                    if isSymlink, stat(path, &info) != 0 { return .missing }
+                    if isSymlink, stat(path.string, &info) != 0 { return .missing }
                     guard let resolved = versionFromStat(path, info) else { return .missing }
                     if knownVersion == resolved.string { return .unchanged(resolved.string) }
                     var probe = QuickLookThumbnailRenderer.probe(path: path, info: info, isSymlink: isSymlink)
@@ -307,9 +308,9 @@ public struct FileThumbnailService: ThumbnailProviding {
     }
 
     /// `"<mtimeMs>:<size>"`, or nil when the file can't be read (see `fileVersion(of:)`).
-    public static func fileVersion(ofPath path: String) -> String? {
+    public static func fileVersion(ofPath path: DiskPath) -> String? {
         var info = stat()
-        guard stat(path, &info) == 0 else { return nil }
+        guard stat(path.string, &info) == 0 else { return nil }
         return fileVersion(of: info)
     }
 
@@ -398,11 +399,12 @@ public struct QuickLookThumbnailRenderer: PreprobedThumbnailRendering {
     private static let extensionKinds = OSAllocatedUnfairLock(
         initialState: [String: (showsPicture: Bool, isImage: Bool)?]())
 
-    public func renderThumbnail(path: String, size: Int) async -> ThumbnailPicture? {
+    public func renderThumbnail(path: DiskPath, size: Int) async -> ThumbnailPicture? {
         await renderThumbnail(path: path, size: size, shownIn: nil)
     }
 
-    public func renderThumbnail(path: String, size: Int, shownIn screen: ScreenColorSpace?) async -> ThumbnailPicture? {
+    public func renderThumbnail(path: DiskPath, size: Int, shownIn screen: ScreenColorSpace?) async -> ThumbnailPicture?
+    {
         // The file is read outside Swift's shared pool, as its disk may have stopped answering; Quick Look answers in
         // its own time. A file in iCloud only isn't read by ImageIO, which would download it: Quick Look has the
         // system's preview of it.
@@ -410,10 +412,10 @@ public struct QuickLookThumbnailRenderer: PreprobedThumbnailRendering {
         guard
             let probe = await BlockingWork.runUnlessCancelled({ () -> ThumbnailFileProbe? in
                 var linfo = stat()
-                guard lstat(path, &linfo) == 0 else { return nil }
+                guard lstat(path.string, &linfo) == 0 else { return nil }
                 let isSymlink = (linfo.st_mode & S_IFMT) == S_IFLNK
                 var info = linfo
-                if isSymlink, stat(path, &info) != 0 { return nil }
+                if isSymlink, stat(path.string, &info) != 0 { return nil }
                 return Self.probe(path: path, info: info, isSymlink: isSymlink)
             }) ?? nil
         else { return nil }
@@ -421,7 +423,7 @@ public struct QuickLookThumbnailRenderer: PreprobedThumbnailRendering {
     }
 
     func renderThumbnail(
-        path: String, size: Int, shownIn screen: ScreenColorSpace?, probe: ThumbnailFileProbe
+        path: DiskPath, size: Int, shownIn screen: ScreenColorSpace?, probe: ThumbnailFileProbe
     ) async -> ThumbnailPicture? {
         let side = min(max(size, 16), 8192)
         let url = probe.url
@@ -447,9 +449,9 @@ public struct QuickLookThumbnailRenderer: PreprobedThumbnailRendering {
 
     /// Probes `path` using an already-completed `stat` result, using the cached extension type table for non-symlink
     /// regular files and falling back to URL resource lookup for symlinks, extensionless files, or unknown extensions.
-    static func probe(path: String, info: stat, isSymlink: Bool) -> ThumbnailFileProbe? {
+    static func probe(path: DiskPath, info: stat, isSymlink: Bool) -> ThumbnailFileProbe? {
         guard (info.st_mode & S_IFMT) != S_IFDIR else { return nil }
-        let url = DiskPath(path).url(isDirectory: false)
+        let url = path.url(isDirectory: false)
         let inCloudOnly = info.st_flags & UInt32(SF_DATALESS) != 0
         let kind: (showsPicture: Bool, isImage: Bool)
         if !isSymlink, let cached = cachedPictureKind(forPath: path) {
@@ -460,8 +462,8 @@ public struct QuickLookThumbnailRenderer: PreprobedThumbnailRendering {
         return ThumbnailFileProbe(url: url, showsPicture: kind.showsPicture, readsImage: kind.isImage && !inCloudOnly)
     }
 
-    private static func cachedPictureKind(forPath path: String) -> (showsPicture: Bool, isImage: Bool)? {
-        let ext = String(NodePath.extname(path).dropFirst()).lowercased()
+    private static func cachedPictureKind(forPath path: DiskPath) -> (showsPicture: Bool, isImage: Bool)? {
+        let ext = String(path.ext.dropFirst()).lowercased()
         guard !ext.isEmpty else { return nil }
         if let cached = extensionKinds.withLock({ $0[ext] }) { return cached }
         let resolved: (showsPicture: Bool, isImage: Bool)?
@@ -619,9 +621,9 @@ public struct QuickLookThumbnailRenderer: PreprobedThumbnailRendering {
 
     /// Whether the file's data is in iCloud only (`SF_DATALESS`, its links followed): reading what is in it would
     /// download it.
-    public static func isInCloudOnly(_ path: String) -> Bool {
+    public static func isInCloudOnly(_ path: DiskPath) -> Bool {
         var info = stat()
-        return stat(path, &info) == 0 && info.st_flags & UInt32(SF_DATALESS) != 0
+        return stat(path.string, &info) == 0 && info.st_flags & UInt32(SF_DATALESS) != 0
     }
 
     /// The file a URL leads to, every link followed, spelled as its disk has it: what ImageIO is given to read.

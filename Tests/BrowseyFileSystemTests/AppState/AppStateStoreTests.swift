@@ -369,7 +369,7 @@ struct AppStateStoreTests {
             try "[1, 2]".write(toFile: folder + "/folder-views.json", atomically: true, encoding: .utf8)
             let failures = Failures()
             let unread = AppStateStore(
-                filePath: path, defaultTheme: .dark, timer: ManualTimer(), onReadError: { failures.add($0) })
+                filePath: DiskPath(path), defaultTheme: .dark, timer: ManualTimer(), onReadError: { failures.add($0) })
             #expect(unread.folderViews().isEmpty)
             #expect(failures.all.count == 1)
         }
@@ -436,7 +436,7 @@ struct AppStateStoreTests {
             let failures = Failures()
             let timer = ManualTimer()
             let store = Kit.store(
-                path, fileSystem: RefusingRename(to: viewsPath + ".unreadable"), timer: timer,
+                path, fileSystem: RefusingRename(to: DiskPath(viewsPath + ".unreadable")), timer: timer,
                 onPersistError: { failures.add($0) })
             let view = FolderView(path: "/Users/demo/Pictures", keeps: FolderViewKeeps(view: .previewGrid))
             store.updateFolderViews { $0.set(view) }
@@ -484,7 +484,7 @@ struct AppStateStoreTests {
             #expect(chmod(path, 0) == 0)
             let failures = Failures()
             let store = AppStateStore(
-                filePath: path, defaultTheme: .dark, timer: ManualTimer(), onReadError: { failures.add($0) })
+                filePath: DiskPath(path), defaultTheme: .dark, timer: ManualTimer(), onReadError: { failures.add($0) })
             #expect(failures.all.count == 1)
             store.update { $0.favoritesExpanded = false }
             store.flush()
@@ -518,7 +518,8 @@ struct AppStateStoreTests {
             try "not json".write(toFile: path, atomically: true, encoding: .utf8)
             let failures = Failures()
             let store = Kit.store(
-                path, fileSystem: RefusingRename(to: path + ".unreadable"), onPersistError: { failures.add($0) })
+                path, fileSystem: RefusingRename(to: DiskPath(path + ".unreadable")),
+                onPersistError: { failures.add($0) })
             store.update { $0.favoritesExpanded = false }
             store.flush()
             #expect(failures.all.count == 1)
@@ -1044,16 +1045,16 @@ final class RecordingTimer: StateTimer, @unchecked Sendable {
 /// The disk, with a rename to one path refused.
 struct RefusingRename: StateFileSystem {
     private let disk = DiskFileSystem()
-    private let refused: String
+    private let refused: DiskPath
 
-    init(to refused: String) { self.refused = refused }
+    init(to refused: DiskPath) { self.refused = refused }
 
-    func exists(_ path: String) -> Bool { disk.exists(path) }
-    func createDirectory(_ path: String) throws { try disk.createDirectory(path) }
-    func read(_ path: String) throws -> Data { try disk.read(path) }
-    func write(_ path: String, _ contents: String) throws { try disk.write(path, contents) }
+    func exists(_ path: DiskPath) -> Bool { disk.exists(path) }
+    func createDirectory(_ path: DiskPath) throws { try disk.createDirectory(path) }
+    func read(_ path: DiskPath) throws -> Data { try disk.read(path) }
+    func write(_ path: DiskPath, _ contents: String) throws { try disk.write(path, contents) }
 
-    func rename(_ from: String, _ to: String) throws {
+    func rename(_ from: DiskPath, _ to: DiskPath) throws {
         if to == refused { throw POSIXError(.EACCES) }
         try disk.rename(from, to)
     }

@@ -52,7 +52,8 @@ public struct ReviewSheetText: Equatable, Sendable {
                         ? "The other item will be \(addedVerb)."
                         : "The other \(ReviewCount.pluralize(summary.newTopLevelCount, "item")) will be \(addedVerb).")
             }
-            let folders = Set(report.nodes.map { CopyPasteReview.dirname($0.sourcePath.string) })
+            // By bytes: two folders spelled otherwise on a disk that keeps both are two.
+            let folders = Set(report.nodes.map { $0.sourcePath.parent })
             let from = folders.count == 1 ? folders.first.map(CopyPasteReview.leafName) : nil
             if let counted = CopyPasteReview.sameNameLine(
                 CopyPasteReview.sameNameCounts(report), from: from, into: destination)

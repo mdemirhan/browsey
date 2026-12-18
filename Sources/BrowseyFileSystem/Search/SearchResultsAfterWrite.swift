@@ -1,5 +1,6 @@
 // Search results kept as they are after a write, but for what it removed and what it renamed
 import BrowseyFoundation
+import Foundation
 
 /// A renamed item: where it was and where it is.
 public struct SearchResultRename: Equatable, Sendable {
@@ -14,7 +15,7 @@ public struct SearchResultRename: Equatable, Sendable {
 
 /// Renames to look a path up in: where a path is after them costs as much as the path is deep, however many they are.
 public struct SearchResultRenames: Sendable {
-    private var destinations: [DiskPath: String] = [:]
+    private var destinations: [DiskPath: DiskPath] = [:]
 
     public init(_ renamed: [SearchResultRename] = []) {
         for rename in renamed { add(rename) }
@@ -24,7 +25,7 @@ public struct SearchResultRenames: Sendable {
 
     /// Of two renames of one path the first is kept.
     public mutating func add(_ rename: SearchResultRename) {
-        if destinations[rename.from] == nil { destinations[rename.from] = rename.to.string }
+        if destinations[rename.from] == nil { destinations[rename.from] = rename.to }
     }
 
     /// Where `path` is after the renames, when it is a renamed item or inside one; nil when it didn't move. Only
@@ -35,14 +36,12 @@ public struct SearchResultRenames: Sendable {
         guard !destinations.isEmpty else { return nil }
         let units = Array(path.string.utf8)
         let slash = UInt8(ascii: "/")
-        var current = path.string
+        var current = path
         var moved = false
         var end = units.count
         while end > 0 {
-            let from = String(decoding: units[..<end], as: UTF8.self)
-            if let to = destinations[DiskPath(from)],
-                let next = SearchResults.replacingPrefix(current, from, to)
-            {
+            let from = DiskPath(String(decoding: units[..<end], as: UTF8.self))
+            if let to = destinations[from], let next = SearchResults.replacingPrefix(current, from, to) {
                 current = next
                 moved = true
             }
@@ -50,7 +49,7 @@ public struct SearchResultRenames: Sendable {
             guard let above = units[..<end].lastIndex(of: slash), above > 0 else { break }
             end = above
         }
-        return moved ? DiskPath(current) : nil
+        return moved ? current : nil
     }
 }
 
@@ -108,18 +107,30 @@ extension SearchResults {
     /// Whether `path` is `folder` or inside it, byte for byte. Unlike `DiskPath.isAtOrInside`, a folder spelled with a
     /// slash at its end holds what is in it.
     public static func isAtOrInside(_ path: DiskPath, _ folder: DiskPath) -> Bool {
-        let path = path.string
-        let folder = folder.string
-        if path.utf8.elementsEqual(folder.utf8) { return true }
-        let prefix = folder.hasSuffix("/") ? folder : folder + "/"
-        return path.utf8.starts(with: prefix.utf8)
+        if path == folder { return true }
+        // The folder's bytes then a "/" (its own when it ends in one), compared in place.
+        var path = path.string
+        var folder = folder.string
+        return path.withUTF8 { path in
+            folder.withUTF8 { folder in
+                let slash = UInt8(ascii: "/")
+                let length = folder.count
+                let endsInSlash = length > 0 && folder[length - 1] == slash
+                guard path.count > length || (endsInSlash && path.count == length) else { return false }
+                guard endsInSlash || path[length] == slash else { return false }
+                guard length > 0, let pathStart = path.baseAddress, let folderStart = folder.baseAddress else {
+                    return true
+                }
+                return memcmp(pathStart, folderStart, length) == 0
+            }
+        }
     }
 
     /// `path` with `from` replaced by `to` when it is `from` or inside it; nil otherwise.
-    static func replacingPrefix(_ path: String, _ from: String, _ to: String) -> String? {
-        if path.utf8.elementsEqual(from.utf8) { return to }
-        guard path.utf8.starts(with: (from + "/").utf8) else { return nil }
-        return to + String(decoding: path.utf8.dropFirst(from.utf8.count), as: UTF8.self)
+    static func replacingPrefix(_ path: DiskPath, _ from: DiskPath, _ to: DiskPath) -> DiskPath? {
+        if path == from { return to }
+        guard !from.isRoot, path.isInside(from) else { return nil }
+        return DiskPath(to.string + String(decoding: path.string.utf8.dropFirst(from.string.utf8.count), as: UTF8.self))
     }
 
     /// `item` at `path`: its name, extension, hidden mark and folders as the search would give them there; a folder

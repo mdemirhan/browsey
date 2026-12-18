@@ -9,12 +9,12 @@ public enum XMPReader {
 
     /// What the sidecar at `path` says; nil where it can't be read, isn't XMP, or is kept in iCloud only (reading it
     /// would download it). Read off the main thread.
-    public static func sidecar(at path: String) -> XMPFields? {
+    public static func sidecar(at path: DiskPath) -> XMPFields? {
         sidecarMetadata(at: path).map { XMPFields(properties(of: $0)) }
     }
 
     /// Every property the sidecar at `path` holds, for All Metadata…; nil where `sidecar(at:)` is.
-    public static func sidecarProperties(at path: String) -> [XMPProperty]? {
+    public static func sidecarProperties(at path: DiskPath) -> [XMPProperty]? {
         sidecarMetadata(at: path).map(properties(of:))
     }
 
@@ -28,7 +28,7 @@ public enum XMPReader {
 
     /// The sidecar at `path` as its develop settings are read: every property, and the apps its history says saved
     /// it, oldest first; nil where `sidecar(at:)` is.
-    public static func sidecarDevelopment(at path: String) -> (properties: [XMPProperty], savedBy: [String])? {
+    public static func sidecarDevelopment(at path: DiskPath) -> (properties: [XMPProperty], savedBy: [String])? {
         sidecarMetadata(at: path).map { (properties(of: $0), savedBy($0)) }
     }
 
@@ -69,12 +69,12 @@ public enum XMPReader {
         }
     }
 
-    private static func sidecarMetadata(at path: String) -> CGImageMetadata? {
+    private static func sidecarMetadata(at path: DiskPath) -> CGImageMetadata? {
         var info = stat()
-        guard stat(path, &info) == 0, info.st_flags & UInt32(SF_DATALESS) == 0,
+        guard stat(path.string, &info) == 0, info.st_flags & UInt32(SF_DATALESS) == 0,
             (info.st_mode & S_IFMT) == S_IFREG, info.st_size > 0, info.st_size <= largestSidecar
         else { return nil }
-        guard let data = FileManager.default.contents(atPath: path) else { return nil }
+        guard let data = FileManager.default.contents(atPath: path.string) else { return nil }
         return CGImageMetadataCreateFromXMPData(data as CFData)
     }
 

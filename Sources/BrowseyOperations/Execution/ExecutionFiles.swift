@@ -36,7 +36,7 @@ func copyFileContents(
     }
     if captureFingerprint(fileSystem, targetPath).exists {
         throw DestinationTakenError(
-            original: NativeError(message: "EEXIST: \(targetPath)", code: .errno(EEXIST), path: targetPath.string))
+            original: NativeError(message: "EEXIST: \(targetPath)", code: .errno(EEXIST), path: targetPath))
     }
     try assertItemsCanLeave(context, targetPath.parent)
     let partialPath = try temporarySiblingPath(fileSystem, targetPath)

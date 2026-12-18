@@ -159,7 +159,7 @@ extension ExplorerWindowlessTests {
         }
 
         /// The first row of the menu open for an app other than `app`.
-        private func anotherApp(than app: String?, in menu: AppMenu) -> Int? {
+        private func anotherApp(than app: DiskPath?, in menu: AppMenu) -> Int? {
             menu.items.firstIndex { $0.appPath != nil && $0.appPath != app }
         }
 
@@ -249,7 +249,7 @@ extension ExplorerWindowlessTests {
             group.onChevron()
             let menu = try #require(AppMenuPresenter.shared.menu)
             #expect(group.menuOpen)
-            let choice = try #require(anotherApp(than: lookup.defaultApp?.path, in: menu))
+            let choice = try #require(anotherApp(than: (lookup.defaultApp?.path), in: menu))
             let app = try #require(menu.items[choice].appPath)
             menu.onChoose(choice)
             #expect(await waitUntil { !spy.all.isEmpty })

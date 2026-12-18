@@ -233,6 +233,14 @@ private func paths(_ items: [SearchResultItem]?) -> [String]? {
         #expect(SearchResults.isAtOrInside("/r/a", "/"))
         #expect(!SearchResults.isAtOrInside("/rr/a", "/r"))
         #expect(!SearchResults.isAtOrInside("/r", "/r/a"))
+        // A folder written "" holds every path from the top; "/a//b" is inside "/a"; a name that starts with a
+        // combining mark is a name of its own, inside its folder and not another's.
+        #expect(SearchResults.isAtOrInside("/r", ""))
+        #expect(!SearchResults.isAtOrInside("r", ""))
+        #expect(SearchResults.isAtOrInside("/r//a", "/r"))
+        #expect(SearchResults.isAtOrInside("/r/", "/r/"))
+        #expect(SearchResults.isAtOrInside("/r/\u{301}a", "/r"))
+        #expect(!SearchResults.isAtOrInside("/r\u{301}/a", "/r"))
         let folders = Set(["/r/Docs", "/x"].map(DiskPath.init))
         #expect(SearchResults.isAtOrInsideAny("/r/Docs", folders))
         #expect(SearchResults.isAtOrInsideAny("/r/Docs/a/b", folders))

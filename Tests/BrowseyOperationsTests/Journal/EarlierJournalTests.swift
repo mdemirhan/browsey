@@ -29,7 +29,7 @@ struct EarlierJournalTests {
     @Test func recoveryActsOnAJournalAnEarlierBuildWrote() throws {
         try withTemporaryDirectory { directory in
             let root = directory.path
-            let disk = NativeFS.diskId(of: root).map { #","disk":"\#($0)""# } ?? ""
+            let disk = NativeFS.diskId(of: DiskPath(root)).map { #","disk":"\#($0)""# } ?? ""
             let entries = Self.frozenEntries.map {
                 $0.replacingOccurrences(of: "@ROOT@", with: root).replacingOccurrences(of: "@DISK@", with: disk)
             }
