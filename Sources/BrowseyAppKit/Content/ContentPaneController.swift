@@ -8,7 +8,7 @@ struct ContentLoaders {
     /// Until the window wires its own.
     static let placeholder = ContentLoaders(
         metadata: { _, _, _, _ in [] }, hiddenCount: { _ in 0 }, iconStore: { nil },
-        homePath: DiskPath.home.string, openPrivacySettings: {})
+        homePath: DiskPath.home, openPrivacySettings: {})
 
     /// The details of items in the folder. `listedAdded` has the Date Added the folder read gave each of them that came
     /// from a listing; the others are asked for theirs. `listedKinds` has what the folder read made of each.
@@ -18,9 +18,9 @@ struct ContentLoaders {
             _ listedKinds: [DiskPath: BrowseyFileSystem.EntryKind]
         ) async -> [EntryMetadata]
     /// How many items a folder has with hidden files shown.
-    var hiddenCount: @MainActor (_ folder: String) async -> Int
+    var hiddenCount: @MainActor (_ folder: DiskPath) async -> Int
     var iconStore: @MainActor () -> FileIconStore?
-    var homePath: String
+    var homePath: DiskPath
     var openPrivacySettings: @MainActor () -> Void
     /// The value of a field for each of the paths, in their order: what search results ordered or grouped by a date,
     /// the size or the tags read for every result.
@@ -154,11 +154,11 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     var onCommand: ((ShortcutCommandID) -> Bool)?
     /// A name was typed into the rename field: the window carries the rename out (and answers with `endRename` or
     /// `refuseRename`).
-    var onRenameSubmit: ((_ path: String, _ name: String) -> Void)?
+    var onRenameSubmit: ((_ path: DiskPath, _ name: String) -> Void)?
     /// A rename began or ended (the folder watch holds outside changes while one is under way).
     var onRenameStateChanged: (() -> Void)?
     /// The rename's item left the list while a refusal was showing: the refusal is said some other way.
-    var onRenameLost: ((_ path: String, _ refusal: String?) -> Void)?
+    var onRenameLost: ((_ path: DiskPath, _ refusal: String?) -> Void)?
     /// Who hears that the selection, its details or a folder size changed, and that this window changed the tags of
     /// some items (`tagsChanged`): each owner's own, so one listening doesn't take the place of another, and an owner
     /// that listens again takes the place of its own; an owner gone is heard no more.
@@ -188,7 +188,8 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
 
     let folderSizes: WindowFolderSizes
     private(set) var mode: ExplorerViewMode
-    private(set) var folderPath = ""
+    /// The folder listed; nil with none.
+    private(set) var folderPath: DiskPath?
     private(set) var listedVersion: UInt64 = 0
     private(set) var selectionItemsVersion: UInt64 = 0
     private var detailsVersion: UInt64 = 0
@@ -356,7 +357,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     }
 
     /// The pictures whose sidecars changed on disk (`picturesTouched`): a viewer showing one reads it again.
-    var onSidecarsChanged: (([String]) -> Void)?
+    var onSidecarsChanged: (([DiskPath]) -> Void)?
     /// The results' pairing by folder, kept from one poll to the next of the same results (`ListingSidecars.ofResults`).
     private var resultsPairing = ResultsPairing()
     /// The results with no time of their own the search's walk under way has brought so far (`showSearch`).
@@ -499,8 +500,9 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         filterDates.fillForTests(key: filterDateResolutionKey(field: .modified, timeZone: .current))
         _ = filterDateTree(for: listed, nowDate: nowDate, finder: filterDayFinder(nowDate: nowDate))
         _ = listedIndexByPath
-        datesTaken.markAskedThisListingForTests(DiskPath(folderPath + "/asked"))
-        ratings.markAskedThisListingForTests(DiskPath(folderPath + "/asked"))
+        let asked = (folderPath ?? "/").appending("asked")
+        datesTaken.markAskedThisListingForTests(asked)
+        ratings.markAskedThisListingForTests(asked)
     }
     private var linearListedLookupCount = 0
     /// Whether `entries` shares the exact same backing buffer as `listed`, proving `positionsCache` and
@@ -766,7 +768,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         // Into the Viewer: where the view left was scrolled, for it to come back there. Out of it: that place, taken.
         if newMode == .viewer, pane != nil, !(pane is ViewerFolderPane) {
             placeBeforeViewer = PlaceBeforeViewer(
-                view: mode, folder: DiskPath(folderPath), search: searchDisplay?.viewKey,
+                view: mode, folder: folderPath, search: searchDisplay?.viewKey,
                 scroll: pane?.scrollPosition ?? (0, 0))
         }
         let placeLeft = mode == .viewer ? placeBeforeViewer : nil
@@ -809,7 +811,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         // opened from, coming back on the same items, starts where it was scrolled instead, and moves from there only
         // as far as the lead needs, where the Viewer went to a file out of that view.
         reloadPane(scrollToTop: true)
-        if let placeLeft, placeLeft.view == newMode, placeLeft.folder == DiskPath(folderPath),
+        if let placeLeft, placeLeft.view == newMode, placeLeft.folder == folderPath,
             placeLeft.search == searchDisplay?.viewKey
         {
             view.layoutSubtreeIfNeeded()
@@ -840,7 +842,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     /// Where the view the Viewer was opened from was scrolled, over which folder or results.
     private struct PlaceBeforeViewer {
         var view: ExplorerViewMode
-        var folder: DiskPath
+        var folder: DiskPath?
         var search: String?
         var scroll: (top: Double, left: Double)
     }
@@ -946,7 +948,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     /// The folder on screen as it looks now: what is selected and where the list is scrolled, for Back and Forward to
     /// show it that way again.
     func captureFolderView() -> FolderViewMemory? {
-        guard !folderPath.isEmpty, loadState != .idle else { return nil }
+        guard folderPath != nil, loadState != .idle else { return nil }
         let position = pane?.scrollPosition ?? (top: 0.0, left: 0.0)
         return FolderViewMemory(selection: selection, scrollTop: position.top, scrollLeft: position.left)
     }
@@ -1043,14 +1045,14 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     /// folder read again; `reordered`: read again in another order (`newOrderShown`); `restoring` is how the folder
     /// looked when it was left (Back, Forward): its selection, trimmed to what is still there, and its scroll position.
     func show(
-        folder path: String, entries whole: [DirectoryEntry], sidecars found: ListingSidecars = .none,
+        folder path: DiskPath, entries whole: [DirectoryEntry], sidecars found: ListingSidecars = .none,
         selecting paths: [DiskPath]?, keepingScroll: Bool, reordered: Bool = false, changedPaths: [DiskPath]? = nil,
         restoring memory: FolderViewMemory? = nil, reads: ListingReads = ListingReads()
     ) {
         // A list left undrawn for a filter's keys is drawn whole, whatever changed.
         let redrawWaited = pendingFilterRedraw != nil
         readError = nil
-        let sameFolder = DiskPath(path) == DiskPath(folderPath)
+        let sameFolder = path == folderPath
         startTakingRead(of: path, sameFolder: sameFolder, changedPaths: changedPaths)
         // The folder read again under search results (hidden files, a change on disk) waits for them to close; the
         // results keep their own listing and sidecars meanwhile.
@@ -1100,7 +1102,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     }
 
     /// What is made of the folder's tags, and of its last read, as a read of it comes in.
-    private func startTakingRead(of path: String, sameFolder: Bool, changedPaths: [DiskPath]?) {
+    private func startTakingRead(of path: DiskPath, sameFolder: Bool, changedPaths: [DiskPath]?) {
         // The listing has the items' tags as they are now.
         tagNamesChangedHere = [:]
         if !sameFolder {
@@ -1120,7 +1122,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     /// Under search results, the folder they were begun from keeps what this read of it brought, for when they close.
     /// False when no folder is kept, and the read is shown.
     private func keepUnderSearch(
-        _ path: String, whole: [DirectoryEntry], sidecars found: ListingSidecars, changedPaths: [DiskPath]?,
+        _ path: DiskPath, whole: [DirectoryEntry], sidecars found: ListingSidecars, changedPaths: [DiskPath]?,
         reads: ListingReads
     ) -> Bool {
         guard var kept = keptFolder else { return false }
@@ -1159,7 +1161,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     /// The read becomes the listing: its sidecars, what changed and was found changed, what the listing lets go of
     /// (`listingChanged`), and the icons drawn again.
     private func takeListing(
-        _ path: String, whole: [DirectoryEntry], sidecars found: ListingSidecars, sameFolder: Bool,
+        _ path: DiskPath, whole: [DirectoryEntry], sidecars found: ListingSidecars, sameFolder: Bool,
         changedPaths: [DiskPath]?, reads: ListingReads, redrawWaited: Bool
     ) -> ReadTaken {
         let sidecarsBefore = sidecars
@@ -1237,8 +1239,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             } : []
         for entry in customIconsChanged { iconStore?.forget(IconRequest(entry: entry.iconEntry)) }
         // The folder tree keeps icons of its own: those of the links go as well.
-        // path-border
-        SidebarFolderIcons.shared.forgetLinks(customIconsChanged.lazy.filter(\.isSymlink).map(\.path.string))
+        SidebarFolderIcons.shared.forgetLinks(customIconsChanged.lazy.filter(\.isSymlink).map(\.path))
         let customIconPaths = Set(customIconsChanged.lazy.map { $0.path })
         return ReadTaken(
             sameFolder: sameFolder, redrawWaited: redrawWaited, changedPaths: changedPaths, changedSet: changedSet,
@@ -1427,7 +1428,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         }
         if !picturesTouched.isEmpty {
             pane?.reloadRows(paths: picturesTouched)
-            onSidecarsChanged?(picturesTouched.map(\.string))
+            onSidecarsChanged?(Array(picturesTouched))
         }
         // The Viewer view draws again the pictures whose files another app changed (saved, turned), not those whose
         // tags or details alone did, nor those a change on disk merely named (`filesChanged` above), which a re-read of
@@ -1442,7 +1443,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         if let memory { pane?.scrollPosition = (memory.scrollTop, memory.scrollLeft) }
         refreshState()
         updateStatus()
-        if listed.isEmpty, !includeHidden, !folderPath.isEmpty { loadHiddenCount() }
+        if listed.isEmpty, !includeHidden, folderPath != nil { loadHiddenCount() }
     }
 
     /// Whether two entries for the same path draw identically in list, icon and preview rows, ignoring availability
@@ -1488,8 +1489,8 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     }
 
     /// A folder that could not be read: its error shows, and nothing is selected.
-    func showError(folder path: String, error: FolderReadError) {
-        let sameFolder = DiskPath(path) == DiskPath(folderPath)
+    func showError(folder path: DiskPath, error: FolderReadError) {
+        let sameFolder = path == folderPath
         if ratings.holdsAny { ratings.forget() }
         dateMenuOpenedFolder = nil
         forgetFilterDates()
@@ -1535,7 +1536,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
 
     func showNoFolder() {
         setActivelyScrolling(false)
-        folderPath = ""
+        folderPath = nil
         readError = nil
         // Nothing of the folder stays, as for another folder: its tags, filter and hidden count, and its rows.
         cancelAllViewportTags()
@@ -1562,10 +1563,10 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     }
 
     private func loadHiddenCount() {
-        let path = folderPath
+        guard let path = folderPath else { return }
         Task { @MainActor [weak self] in
             guard let self, let count = Optional(await self.loaders.hiddenCount(path)),
-                DiskPath(path) == DiskPath(self.folderPath), self.listed.isEmpty
+                path == self.folderPath, self.listed.isEmpty
             else { return }
             self.hiddenItemCount = count
             self.refreshState()
@@ -1715,7 +1716,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     var onNeedsReadingAgain: (() -> Void)?
     /// The listing of the folder given was read for Date Taken in another time zone than this Mac's: it is to be read
     /// again, once the pane has opened what it was sent to, if it still shows that listing (`listingReadInAnotherZone`).
-    var onListingReadInAnotherZone: ((String) -> Void)?
+    var onListingReadInAnotherZone: ((DiskPath) -> Void)?
     /// Whether the folder's listing on screen, or the one kept under search results, read Date Taken in another time
     /// zone than this Mac's.
     var listingReadInAnotherZone: Bool {
@@ -1730,13 +1731,13 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
 
     /// Whether the folder at `path` needs its items' tag names read: whenever the bar is visible on screen with its
     /// Tags menu open for that folder, or while a tag filter is active and shown.
-    func wantsTagNames(forFolder path: String) -> Bool {
+    func wantsTagNames(forFolder path: DiskPath) -> Bool {
         guard searchDisplay == nil else { return false }
-        if tagsMenuOpenedFolder == DiskPath(path) && filterBarShows { return true }
+        if tagsMenuOpenedFolder == path && filterBarShows { return true }
         return paneFilters.isShown && !paneFilters.chosenIDs(.tags).isEmpty
     }
 
-    var wantsTagNames: Bool { wantsTagNames(forFolder: folderPath) }
+    var wantsTagNames: Bool { folderPath.map(wantsTagNames(forFolder:)) ?? false }
 
     /// Whether the current folder has items whose tag names have not yet been read.
     var tagsUnread: Bool {
@@ -1745,7 +1746,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
 
     /// The bar's Tags menu opens: the folder is read with its items' tags if it wasn't.
     func tagsMenuOpening() {
-        tagsMenuOpenedFolder = folderPath.isEmpty ? nil : DiskPath(folderPath)
+        tagsMenuOpenedFolder = folderPath
         askForTagNames()
     }
 
@@ -1772,7 +1773,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
 
     private func filterDateResolutionKey(field: DateFilterField, timeZone: TimeZone) -> FilterDates.Key {
         FilterDates.Key(
-            listingGeneration: filterListingGeneration, field: field, folder: DiskPath(folderPath), timeZone: timeZone)
+            listingGeneration: filterListingGeneration, field: field, folder: folderPath, timeZone: timeZone)
     }
 
     /// Explicit manual Refresh drops cached slow-date and symlink-date reads so fresh disk/xattr values are read again.
@@ -1786,7 +1787,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         guard searchDisplay == nil, paneFilters.unknownDateField == nil, paneFilters.dateField != .added else {
             return false
         }
-        let openHere = !folderPath.isEmpty && dateMenuOpenedFolder == DiskPath(folderPath)
+        let openHere = folderPath != nil && dateMenuOpenedFolder == folderPath
         let activeFilter = paneFilters.isFiltering && paneFilters.choosesDates
         return openHere || activeFilter
     }
@@ -1806,7 +1807,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
 
     /// The bar's Date menu opened: start slow-field or symlink-date demand if needed.
     func dateMenuOpening() {
-        dateMenuOpenedFolder = folderPath.isEmpty ? nil : DiskPath(folderPath)
+        dateMenuOpenedFolder = folderPath
         reconcileFilterDateDemand()
     }
 
@@ -1834,7 +1835,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         of entry: DirectoryEntry, field: DateFilterField, timeZone: TimeZone
     ) -> (known: Bool, ms: Int64?) {
         filterDates.resolved(
-            entry, field: field, timeZone: timeZone, folder: DiskPath(folderPath), listingReads: listingReads)
+            entry, field: field, timeZone: timeZone, folder: folderPath, listingReads: listingReads)
     }
 
     /// Cancels any in-flight filter-date read and clears per-folder cached dates.
@@ -1851,7 +1852,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             return
         }
         let field = paneFilters.dateField
-        let folder = DiskPath(folderPath)
+        let folder = folderPath
         let tz = currentTimeZone()
         let listingGen = filterListingGeneration
         let resolutionKey = filterDateResolutionKey(field: field, timeZone: tz)
@@ -1876,7 +1877,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             stillWanted: { [weak self] in
                 guard let self else { return false }
                 // The time zone counts for Date Taken only, which is read on the camera's clock in it.
-                return self.filterListingGeneration == listingGen && DiskPath(self.folderPath) == folder
+                return self.filterListingGeneration == listingGen && self.folderPath == folder
                     && self.paneFilters.dateField == field && (field != .dateTaken || self.currentTimeZone() == tz)
                     && self.searchDisplay == nil
             },
@@ -2124,9 +2125,8 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
 
     /// Whether the bar's filters hide the item at `path` once it has the tags `names`, as a tag key just left it. Search
     /// results aren't filtered by them.
-    func filtersHide(_ path: String, withTags names: [String]) -> Bool {
-        // path-border
-        guard searchDisplay == nil, paneFilters.isFiltering, let entry = listedEntry(at: DiskPath(path)) else {
+    func filtersHide(_ path: DiskPath, withTags names: [String]) -> Bool {
+        guard searchDisplay == nil, paneFilters.isFiltering, let entry = listedEntry(at: path) else {
             return false
         }
         let filters = effectiveBarFilters()
@@ -2339,7 +2339,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         announceOwedSelection()
         // A measured run (scripts/stalls.sh) looks for when the list is drawn whole: by the next turn of the run loop.
         if StallLog.isOn {
-            let fields: [String: any Sendable] = ["items": entries.count, "folder": DiskPath(folderPath).name]
+            let fields: [String: any Sendable] = ["items": entries.count, "folder": folderPath?.name ?? ""]
             RunLoop.main.perform(inModes: [.common]) { StallLog.mark("drawn", fields) }
         }
     }
@@ -2646,7 +2646,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             guard let search, let root = searchDisplay?.rootPath else {
                 return shown.map { _ in FolderGroups.key(label: "", parent: "", isSearchedFolder: true) }
             }
-            let rootKey = DiskPath(root)
+            let rootKey = root
             return shown.map {
                 let key = $0.path
                 return FolderGroups.key(
@@ -2837,7 +2837,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
                 kind = .noMatches(query: filter)
             } else if entries.isEmpty, paneFilters.isFiltering {
                 kind = .filtersMatchNothing(
-                    folder: DiskPath(folderPath).name, hidden: listed.count, hideKey: filterBarKey)
+                    folder: folderPath?.name ?? "", hidden: listed.count, hideKey: filterBarKey)
             } else {
                 kind = .none
             }
@@ -3102,7 +3102,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
 
     func renameSubmitted(_ name: String) {
         guard let rename = inlineRename else { return }
-        onRenameSubmit?(rename.key.string, name)  // path-border
+        onRenameSubmit?(rename.key, name)
     }
 
     func renameCancelled() { endRename() }
@@ -3135,7 +3135,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         guard let rename = inlineRename, listedIndex(of: rename.key) == nil else { return }
         let refusal = rename.error
         endRename()
-        onRenameLost?(rename.key.string, refusal)  // path-border
+        onRenameLost?(rename.key, refusal)
     }
 
     // MARK: Search results
@@ -3199,7 +3199,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             cancelAllViewportMetadata()
             details.markChanged(nil)
         }
-        if searchDisplay.map({ DiskPath($0.rootPath) }) != DiskPath(display.rootPath) || runAgain {
+        if searchDisplay?.rootPath != display.rootPath || searchDisplay == nil || runAgain {
             searchValues.reset()
         }
         // Each walk finds the files as they are now, another query's as much as the same search run again: a movie
@@ -3284,7 +3284,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             pane?.refreshLook()
             if !readAgain.isEmpty { pane?.reloadRows(paths: readAgain) }
         }
-        if !picturesTouched.isEmpty { onSidecarsChanged?(picturesTouched.map(\.string)) }
+        if !picturesTouched.isEmpty { onSidecarsChanged?(Array(picturesTouched)) }
         pane?.syncSelection()
         refreshState()
         updateStatus()
@@ -3410,7 +3410,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         return DetailsNow(read: read, changed: details.stale.contains(key))
     }
 
-    func folderSizeEntry(_ path: String) -> FolderSizeEntry { folderSizes.entry(path) }
+    func folderSizeEntry(_ path: DiskPath) -> FolderSizeEntry { folderSizes.entry(path) }
 
     /// Bars show only while the folder is sorted by size; the largest size among all of its entries, not
     /// only those on screen.
@@ -3989,7 +3989,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     // MARK: Finder tags
 
     /// What is listed: the search results shown, or the folder. An answer read for another list doesn't count.
-    private var listKey: String { searchDisplay?.viewKey ?? folderPath }
+    private var listKey: String { searchDisplay?.viewKey ?? folderPath?.string ?? "" }
 
     /// What was read for the item on screen, unless it changed since and its listing read it again; then what the
     /// listing read, which an item with a colored tag has from its first frame.
@@ -4000,8 +4000,8 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
 
     /// The tags of the item listed at `path` as the pane knows them now, colors and names, as `tagColors(for:)` says;
     /// nil for an item it doesn't list.
-    func tagsNow(at path: String) -> (colors: [FinderTagColor], names: [String])? {
-        guard let entry = listedEntry(at: DiskPath(path)) else { return nil }  // path-border
+    func tagsNow(at path: DiskPath) -> (colors: [FinderTagColor], names: [String])? {
+        guard let entry = listedEntry(at: path) else { return nil }
         if let read = tags.current(entry.path) { return (FinderTags.colors(of: read), read.map(\.name)) }
         let read = tags[entry.path]
         return (
@@ -4207,24 +4207,22 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     /// The folder on screen, when its size is the status bar's with nothing selected: not one that couldn't be read,
     /// of which nothing is known, and not a Trash that also lists what is on other disks, which a folder's size says
     /// nothing of.
-    var statusFolderPath: String? {
-        guard !folderPath.isEmpty else { return nil }
+    var statusFolderPath: DiskPath? {
+        guard let folder = folderPath else { return nil }
         if case .failed = settled { return nil }
-        let folder = DiskPath(folderPath)
         let listsOtherFolders =
-            Paths.isTrashFolder(folderPath, homePath: loaders.homePath)
+            Paths.isTrashFolder(folder, homePath: loaders.homePath)
             && listed.contains { $0.path.parent != folder }
-        return listsOtherFolders ? nil : folderPath
+        return listsOtherFolders ? nil : folder
     }
 
     /// Whose room left on the disk the status bar says: a disk that is the one item selected; else, with Show available
     /// space in every folder, the folder on screen's, or without it only a disk's top folder with nothing selected.
     /// None over search results, or in a Trash that also lists what is on other disks.
-    private var availableSpacePath: String? {
+    private var availableSpacePath: DiskPath? {
         guard searchDisplay == nil else { return nil }
-        // path-border
-        if selection.paths.count == 1, let one = selectedEntries.first, VolumePaths.isVolumeRootPath(one.path.string) {
-            return one.path.string  // path-border
+        if selection.paths.count == 1, let one = selectedEntries.first, VolumePaths.isVolumeRootPath(one.path) {
+            return one.path
         }
         guard let folder = statusFolderPath else { return nil }
         if showsAvailableSpace { return folder }
@@ -4251,8 +4249,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     /// selected file whose size no read gave yet, in another view or off screen, is read for the status text.
     private func selectionSize() -> SelectionSize {
         let selected = selectedEntries
-        // path-border
-        let items = selected.map { SelectionItem(path: $0.path.string, isFolderSizeEligible: $0.isFolderSizeEligible) }
+        let items = selected.map { SelectionItem(path: $0.path, isFolderSizeEligible: $0.isFolderSizeEligible) }
         var unread: [DiskPath] = []
         let summary = SelectionSizing.summarize(
             items,
@@ -4280,8 +4277,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     func askStatusSize(_ ask: WindowFolderSizes.Ask) {
         let paths =
             selection.isEmpty
-            // path-border
-            ? statusFolderPath.map { [$0] } ?? [] : selectedEntries.filter(\.isFolderSizeEligible).map(\.path.string)
+            ? statusFolderPath.map { [$0] } ?? [] : selectedEntries.filter(\.isFolderSizeEligible).map(\.path)
         if ask != .stop, paths.contains(where: VolumePaths.isVolumeRootPath) { return }
         folderSizes.ask(ask, of: paths)
     }
@@ -4348,7 +4344,7 @@ extension ContentPaneController {
 
     /// A folder's listing, read, with sidecars in it: what shows can be taken again from it with or without them.
     private var canRefold: Bool {
-        !sidecars.isEmpty && (searchDisplay != nil || (!folderPath.isEmpty && loadState == .loaded))
+        !sidecars.isEmpty && (searchDisplay != nil || (folderPath != nil && loadState == .loaded))
     }
 
     /// How many of the pictures shown have sidecars, for the status bar: the whole folder's count unless a filter shows
@@ -4368,7 +4364,7 @@ extension ContentPaneController {
     /// results, a picture the folder shown doesn't list, or a pairing that can't stand for the looks
     /// (`ListingSidecars.answersLookups`).
     func listedSidecars(of key: DiskPath) -> [DirectoryEntry]? {
-        guard searchDisplay == nil, sidecars.answersLookups, key.parent == DiskPath(folderPath),
+        guard searchDisplay == nil, sidecars.answersLookups, key.parent == folderPath,
             listedIndex(of: key) != nil
         else { return nil }
         return sidecars.byName[key] ?? []
@@ -4383,14 +4379,14 @@ extension ContentPaneController {
 
     /// The sidecars a write on `paths` carries with them while the pane folds them (`ListingSidecars.carried`), in a
     /// folder or search results; none while it shows them as files.
-    func sidecarsCarried(with paths: [String], onlyWhenAllGo: Bool) -> [DirectoryEntry] {
+    func sidecarsCarried(with paths: [DiskPath], onlyWhenAllGo: Bool) -> [DirectoryEntry] {
         guard foldsSidecars else { return [] }
         return sidecars.carried(with: paths, onlyWhenAllGo: onlyWhenAllGo)
     }
 
     /// The sidecars folded into the pictures among `paths`, each with every picture it belongs to
     /// (`ListingSidecars.sidecarsWithPictures`); none while they show as files.
-    func sidecarsWithPictures(of paths: [String]) -> [(sidecar: DirectoryEntry, pictures: [DiskPath])] {
+    func sidecarsWithPictures(of paths: [DiskPath]) -> [(sidecar: DirectoryEntry, pictures: [DiskPath])] {
         guard foldsSidecars else { return [] }
         return sidecars.sidecarsWithPictures(of: paths)
     }
@@ -4486,7 +4482,7 @@ extension ContentPaneController {
             // filter typed over them finds among them anew.
             lastFiltered = nil
             showSearch(display)
-        } else {
+        } else if let folderPath {
             show(
                 folder: folderPath, entries: listedWhole, sidecars: sidecars, selecting: nil, keepingScroll: true,
                 changedPaths: [], reads: listingReads)

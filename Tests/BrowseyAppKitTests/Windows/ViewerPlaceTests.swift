@@ -48,12 +48,12 @@ extension ExplorerWindowlessTests {
         }
 
         private func shown(_ viewer: ViewerController?) -> String {
-            viewer?.path.map(NodePath.basename) ?? "no viewer"
+            viewer?.path?.name ?? "no viewer"
         }
 
         /// Open in Other Pane on `path`: the other pane in the Viewer view on it, once its folder is read.
         private func openInOtherPane(_ path: String, in tab: MainWindowController) async throws -> BrowserPane {
-            tab.openFileInOtherPane(path)
+            tab.openFileInOtherPane(DiskPath(path))
             #expect(await waitUntil { tab.otherPane?.viewer?.path.map { samePath($0, path) } == true })
             return try #require(tab.otherPane)
         }
@@ -67,18 +67,19 @@ extension ExplorerWindowlessTests {
             let pane = try await openInOtherPane(real(harness, "Work/w.txt"), in: tab)
             let viewer = try #require(pane.viewer)
             await settled(pane)
-            #expect(pane.folderPath == real(harness, "Work"))
+            #expect(pane.folderPath == DiskPath(real(harness, "Work")))
 
             let renamed = harness.folder.appending("Work 2").path
             try FileManager.default.moveItem(atPath: harness.folder.appending("Work").path, toPath: renamed)
-            pane.followOnScreen([PathMove(from: real(harness, "Work"), to: real(harness, "Work 2"))])
-            #expect(await waitUntil { pane.folderPath == real(harness, "Work 2") && !pane.isNavigating })
+            pane.followOnScreen([PathMove(from: DiskPath(real(harness, "Work")), to: DiskPath(real(harness, "Work 2")))]
+            )
+            #expect(await waitUntil { pane.folderPath == DiskPath(real(harness, "Work 2")) && !pane.isNavigating })
             #expect(pane.viewer === viewer && pane.shownViewMode == .viewer, "the Viewer view stays")
 
             try FileManager.default.removeItem(atPath: renamed)
             readAgain(pane, in: tab)
             #expect(
-                await waitUntil { pane.folderPath == real(harness) && !pane.isNavigating },
+                await waitUntil { pane.folderPath == DiskPath(real(harness)) && !pane.isNavigating },
                 "in \(pane.folderPath), navigating \(pane.isNavigating)")
             #expect(pane.viewer === viewer && pane.shownViewMode == .viewer, "the Viewer view stays")
         }
@@ -91,11 +92,11 @@ extension ExplorerWindowlessTests {
             let tab = try await tabWithFiles(harness)
             try FileManager.default.createSymbolicLink(
                 atPath: harness.folder.appending("Link").path, withDestinationPath: real(harness, "Work"))
-            tab.openFileInOtherPane(real(harness) + "/Link/w.txt")
+            tab.openFileInOtherPane(DiskPath(real(harness) + "/Link/w.txt"))
             #expect(await waitUntil { tab.otherPane?.viewer?.path != nil })
             let pane = try #require(tab.otherPane)
             await settled(pane)
-            #expect(pane.folderPath == real(harness, "Work"))
+            #expect(pane.folderPath == DiskPath(real(harness, "Work")))
             #expect(pane.shownViewMode == .viewer)
         }
 
@@ -115,9 +116,11 @@ extension ExplorerWindowlessTests {
             tab.perform(.toggleTwoPanes)
             let pane = try #require(tab.otherPane)
             await settled(pane)
-            #expect(pane.folderPath == real(harness), "in \(pane.folderPath)")
+            #expect(pane.folderPath == DiskPath(real(harness)), "in \(pane.folderPath)")
             #expect(pane.viewer?.follows == true && pane.shownViewMode == .viewer)
-            #expect(await waitUntil { pane.viewer?.path == real(harness, "a.swift") }, "shows \(shown(pane.viewer))")
+            #expect(
+                await waitUntil { (pane.viewer?.path?.string ?? "") == real(harness, "a.swift") },
+                "shows \(shown(pane.viewer))")
         }
 
         // A command sending the other pane elsewhere keeps its Viewer view, a view of the folder gone to.
@@ -128,8 +131,8 @@ extension ExplorerWindowlessTests {
             let pane = try await openInOtherPane(real(harness, "a.swift"), in: tab)
             await settled(pane)
             tab.focusPane(pane)
-            tab.go(to: real(harness, "Alpha"))
-            #expect(await waitUntil { pane.folderPath == real(harness, "Alpha") && !pane.isNavigating })
+            tab.go(to: DiskPath(real(harness, "Alpha")))
+            #expect(await waitUntil { pane.folderPath == DiskPath(real(harness, "Alpha")) && !pane.isNavigating })
             #expect(pane.viewer != nil && pane.shownViewMode == .viewer)
         }
 
@@ -168,21 +171,21 @@ extension ExplorerWindowlessTests {
             try await answer("Cancel", about: "a.swift")
             #expect(await waitUntil { model.selected == rowOnScreen }, "the row of the folder on screen again")
             await settled(pane)
-            #expect(pane.folderPath == real(harness), "in \(pane.folderPath)")
+            #expect(pane.folderPath == DiskPath(real(harness)), "in \(pane.folderPath)")
             #expect(pane.viewer === viewer && viewer.isDirty)
 
             model.selectItem(.filesystem(DiskPath(alpha)), byClick: true)
             try await answer("Don\u{2019}t Save", about: "a.swift")
-            #expect(await waitUntil { pane.folderPath == alpha }, "in \(pane.folderPath)")
+            #expect(await waitUntil { pane.folderPath == DiskPath(alpha) }, "in \(pane.folderPath)")
             #expect(pane.content.mode == .viewer && pane.viewer === viewer && !viewer.isDirty)
             #expect(try String(contentsOfFile: real(harness, "a.swift"), encoding: .utf8) == "let a = 1\n")
 
-            tab.go(to: real(harness))
+            tab.go(to: DiskPath(real(harness)))
             #expect(await waitUntil { pane.content.listedEntry(at: DiskPath(real(harness, "b.json"))) != nil })
             _ = try await edit("b.json")
-            tab.go(to: real(harness, "Work"))
+            tab.go(to: DiskPath(real(harness, "Work")))
             try await answer("Save", about: "b.json")
-            #expect(await waitUntil { pane.folderPath == real(harness, "Work") })
+            #expect(await waitUntil { pane.folderPath == DiskPath(real(harness, "Work")) })
             #expect(pane.content.mode == .viewer && pane.viewer?.isDirty == false)
             #expect(try String(contentsOfFile: real(harness, "b.json"), encoding: .utf8) == "// new\n{\"b\": 2}\n")
         }
@@ -217,12 +220,12 @@ extension ExplorerWindowlessTests {
 
             for target in [real(harness) + "/Missing", harness.folder.path + "/Here"] {
                 _ = try await edit()
-                tab.go(to: target)
+                tab.go(to: DiskPath(target))
                 try await dontSave()
                 #expect(await waitUntil { pane.viewer?.isDirty == false }, "\(target)")
                 #expect(pane.content.mode == .viewer)
                 await settled(pane)
-                #expect(pane.folderPath == real(harness), "\(pane.folderPath)")
+                #expect(pane.folderPath == DiskPath(real(harness)), "\(pane.folderPath.string)")
                 #expect(try String(contentsOfFile: real(harness, "a.swift"), encoding: .utf8) == "let a = 1\n")
                 #expect(pane.navigationHistory.current.map { samePath($0, real(harness)) } == true)
             }
@@ -250,7 +253,7 @@ extension ExplorerWindowlessTests {
             viewer.textView.insertText("// new\n", replacementRange: NSRange(location: 0, length: 0))
             #expect(viewer.isDirty && samePath(pane.folderPath, real(harness)))
 
-            tab.go(to: real(harness))
+            tab.go(to: DiskPath(real(harness)))
             let asked = "Save changes to \u{201C}a.swift\u{201D}?"
             #expect(await waitUntil { tab.frontAlert?.titleLabel.stringValue == asked })
             let alert = try #require(tab.frontAlert)
@@ -299,23 +302,27 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { viewer.isText && viewer.position != nil })
 
             try FileManager.default.moveItem(atPath: real(harness, "a.swift"), toPath: real(harness) + "/c.swift")
-            #expect(await waitUntil { viewer.path == real(harness, "c.swift") }, "shows \(shown(viewer))")
+            #expect(
+                await waitUntil { (viewer.path?.string ?? "") == real(harness, "c.swift") }, "shows \(shown(viewer))")
             #expect(viewer.isText && viewer.textView.string == "let a = 1\n")
             #expect(viewer.gone == nil)
             // The list reads its folder again (the windowless harness watches no folder): the file selected anew.
             readAgain(pane, in: tab)
             #expect(await waitUntil { pane.content.selection.paths == [DiskPath(real(harness, "c.swift"))] })
             #expect(await waitUntil { viewer.position != nil }, "still one of its folder's files")
-            #expect(viewer.path == real(harness, "c.swift"))
+            #expect((viewer.path?.string ?? "") == real(harness, "c.swift"))
 
             try FileManager.default.moveItem(
                 atPath: real(harness, "c.swift"), toPath: real(harness, "Alpha") + "/c.swift")
-            #expect(await waitUntil { viewer.path == real(harness, "Alpha/c.swift") }, "shows \(shown(viewer))")
+            #expect(
+                await waitUntil { (viewer.path?.string ?? "") == real(harness, "Alpha/c.swift") },
+                "shows \(shown(viewer))")
             readAgain(pane, in: tab)
             // note.txt took c.swift's place in the list.
             #expect(await waitUntil { pane.content.selection.paths == [DiskPath(real(harness, "note.txt"))] })
-            #expect(await waitUntil { viewer.path == real(harness, "note.txt") }, "shows \(shown(viewer))")
-            #expect(pane.folderPath == real(harness) && tab.shownViewMode == .viewer)
+            #expect(
+                await waitUntil { (viewer.path?.string ?? "") == real(harness, "note.txt") }, "shows \(shown(viewer))")
+            #expect(pane.folderPath == DiskPath(real(harness)) && tab.shownViewMode == .viewer)
         }
 
         // A file changed by another app and renamed just as the viewer reads it again for the change: the read finds
@@ -341,7 +348,8 @@ extension ExplorerWindowlessTests {
             }
             try FileManager.default.setAttributes(
                 [.modificationDate: Date(timeIntervalSinceNow: -3600)], ofItemAtPath: old)
-            #expect(await waitUntil { viewer.path == real(harness, "c.swift") }, "shows \(shown(viewer))")
+            #expect(
+                await waitUntil { (viewer.path?.string ?? "") == real(harness, "c.swift") }, "shows \(shown(viewer))")
             #expect(viewer.gone == nil)
             #expect(await waitUntil { viewer.isText && viewer.textView.string == "let a = 1\n" })
         }
@@ -367,7 +375,8 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { viewer.isText && viewer.file?.identity != nil }, "its identity, taken again")
 
             try FileManager.default.moveItem(atPath: real(harness, "a.swift"), toPath: real(harness) + "/c.swift")
-            #expect(await waitUntil { viewer.path == real(harness, "c.swift") }, "shows \(shown(viewer))")
+            #expect(
+                await waitUntil { (viewer.path?.string ?? "") == real(harness, "c.swift") }, "shows \(shown(viewer))")
             #expect(viewer.gone == nil)
         }
 
@@ -393,7 +402,8 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { viewer.file?.identity != nil }, "its identity, taken again")
 
             try FileManager.default.moveItem(atPath: real(harness, "a.swift"), toPath: real(harness) + "/c.swift")
-            #expect(await waitUntil { viewer.path == real(harness, "c.swift") }, "shows \(shown(viewer))")
+            #expect(
+                await waitUntil { (viewer.path?.string ?? "") == real(harness, "c.swift") }, "shows \(shown(viewer))")
             #expect(viewer.gone == nil)
         }
 
@@ -444,7 +454,7 @@ extension ExplorerWindowlessTests {
 
             let renamed = real(harness) + "/A.swift"
             try FileManager.default.moveItem(atPath: real(harness, "a.swift"), toPath: renamed)
-            #expect(await waitUntil { viewer.path == renamed }, "shows \(shown(viewer))")
+            #expect(await waitUntil { (viewer.path?.string ?? "") == renamed }, "shows \(shown(viewer))")
             #expect(viewer.gone == nil && viewer.textView.string == "let a = 1\n")
             readAgain(pane, in: tab)
             #expect(
@@ -472,18 +482,19 @@ extension ExplorerWindowlessTests {
 
             let renamed = real(harness) + "/c.swift"
             try FileManager.default.moveItem(atPath: real(harness, "a.swift"), toPath: renamed)
-            tab.viewersFollow([PathMove(from: real(harness) + "/a.swift", to: renamed)])
-            #expect(viewer.path == renamed && viewer.gone == nil)
+            tab.viewersFollow([PathMove(from: DiskPath(real(harness) + "/a.swift"), to: DiskPath(renamed))])
+            #expect((viewer.path?.string ?? "") == renamed && viewer.gone == nil)
             // The Viewer view's selection goes along at once, under the new name.
             #expect(pane.content.selection.paths == [DiskPath(renamed)])
 
             // A folder it is in, moved: the file goes along.
             let inWork = real(harness, "Work") + "/c.swift"
             try FileManager.default.moveItem(atPath: renamed, toPath: inWork)
-            #expect(await waitUntil { viewer.path == inWork })
+            #expect(await waitUntil { (viewer.path?.string ?? "") == inWork })
             try FileManager.default.moveItem(atPath: real(harness, "Work"), toPath: real(harness) + "/Done")
-            tab.viewersFollow([PathMove(from: real(harness) + "/Work", to: real(harness) + "/Done")])
-            #expect(viewer.path == real(harness) + "/Done/c.swift")
+            tab.viewersFollow([PathMove(from: DiskPath(real(harness) + "/Work"), to: DiskPath(real(harness) + "/Done"))]
+            )
+            #expect(viewer.path == DiskPath(real(harness) + "/Done/c.swift"))
 
             // Taken for gone first: the file is put where the disk's own word can't find it (a new file elsewhere),
             // then the write says where it went.
@@ -492,8 +503,8 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { viewer.gone == .missing })
             let later = real(harness) + "/d.swift"
             try "let d = 4\n".write(toFile: later, atomically: true, encoding: .utf8)
-            tab.viewersFollow([PathMove(from: old, to: later)])
-            #expect(viewer.path == later && viewer.gone == nil)
+            tab.viewersFollow([PathMove(from: DiskPath(old), to: DiskPath(later))])
+            #expect((viewer.path?.string ?? "") == later && viewer.gone == nil)
             #expect(await waitUntil { viewer.textView.string == "let d = 4\n" })
         }
 
@@ -513,14 +524,14 @@ extension ExplorerWindowlessTests {
 
             let moved = real(harness, "Alpha") + "/a.swift"
             try FileManager.default.moveItem(atPath: real(harness, "a.swift"), toPath: moved)
-            #expect(await waitUntil { viewer.path == moved }, "shows \(shown(viewer))")
+            #expect(await waitUntil { (viewer.path?.string ?? "") == moved }, "shows \(shown(viewer))")
             // The list reads its folder again, which no longer has it (the windowless harness watches no folder): the
             // edited file stays on screen.
             readAgain(tab.panes[0], in: tab)
             #expect(
                 await waitUntil { tab.panes[0].content.listedEntry(at: DiskPath(real(harness) + "/a.swift")) == nil })
             await timers.advanceAndDrain(InfoMetrics.fetchDelay + 0.3)
-            #expect(viewer.path == moved && viewer.isDirty)
+            #expect(viewer.path == DiskPath(moved) && viewer.isDirty)
             #expect(await viewer.saveAndWait())
             #expect(try String(contentsOfFile: moved, encoding: .utf8) == "// top\nlet a = 1\n")
             #expect(!FileManager.default.fileExists(atPath: real(harness) + "/a.swift"))

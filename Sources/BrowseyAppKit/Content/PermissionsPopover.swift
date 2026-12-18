@@ -17,12 +17,12 @@ final class PermissionsPopover: NSObject, NSPopoverDelegate {
     private let popover = NSPopover()
     /// The window it hangs from, which has the keyboard back when it closes by Escape.
     private weak var parent: NSWindow?
-    let paths: [String]
+    let paths: [DiskPath]
     private(set) var read: PermissionsRead
     /// This time it is open, for Undo.
     let visit = PermissionsVisit()
-    private let change: @MainActor (PermissionsChange, [String], PermissionsVisit) async -> PermissionsRead?
-    private let readAgain: @MainActor ([String]) async -> PermissionsRead
+    private let change: @MainActor (PermissionsChange, [DiskPath], PermissionsVisit) async -> PermissionsRead?
+    private let readAgain: @MainActor ([DiskPath]) async -> PermissionsRead
     /// Asks before a change takes away your own Open of a folder, naming what you couldn't open; true to go ahead.
     var confirmLockOut: @MainActor (_ what: String) async -> Bool = { _ in true }
     /// Stops listening to the Undo history once it closes.
@@ -34,9 +34,9 @@ final class PermissionsPopover: NSObject, NSPopoverDelegate {
     /// `read`: the items as read before it opens. `change` writes a change and answers the items read again (nil when
     /// nothing could be written); `readAgain` reads them after something else changed them (an Undo).
     init(
-        paths: [String], read: PermissionsRead, title: String,
-        change: @escaping @MainActor (PermissionsChange, [String], PermissionsVisit) async -> PermissionsRead?,
-        readAgain: @escaping @MainActor ([String]) async -> PermissionsRead
+        paths: [DiskPath], read: PermissionsRead, title: String,
+        change: @escaping @MainActor (PermissionsChange, [DiskPath], PermissionsVisit) async -> PermissionsRead?,
+        readAgain: @escaping @MainActor ([DiskPath]) async -> PermissionsRead
     ) {
         self.paths = paths
         self.read = read
@@ -151,7 +151,7 @@ final class PermissionsPopover: NSObject, NSPopoverDelegate {
             item.isFolder && item.isYours && item.mode & 0o100 != 0 && change.applied(to: item.mode) & 0o100 == 0
         }
         guard folders.count == 1 else { return "these \(FormatLocale.count(folders.count)) folders" }
-        return "\u{201C}\(ClipboardSummary.leafName(folders[0].path))\u{201D}"
+        return "\u{201C}\(PathText.leafName(folders[0].path))\u{201D}"
     }
 
     private func apply(_ change: PermissionsChange) {
@@ -427,12 +427,11 @@ final class PermissionsPopoverView: NSView, NSTextFieldDelegate {
 extension MainWindowController {
     /// The permissions popover for `paths`, hung from `anchor` (the Info panel's Sharing & Permissions title). Items
     /// in the Trash are shown without being changeable.
-    func editPermissions(_ paths: [String], from anchor: NSView) {
+    func editPermissions(_ paths: [DiskPath], from anchor: NSView) {
         guard !paths.isEmpty else { return }
         let home = trashHomePath
         let inTrash = paths.contains {
-            // path-border
-            Paths.isInsideTrash($0, homePath: home) || $0 == FavoriteLabel.trashPath(homePath: DiskPath(home)).string
+            Paths.isInsideTrash($0, homePath: home) || $0 == FavoriteLabel.trashPath(homePath: home)
         }
         let title =
             paths.count == 1 ? ClipboardSummary.leafName(paths[0]) : "\(FormatLocale.count(paths.count)) Items"
@@ -442,7 +441,8 @@ extension MainWindowController {
         guard let host = anchor.window?.contentView else { return }
         let rect = anchor.convert(anchor.bounds, to: host)
         Task { @MainActor [weak self] in
-            let read = await BlockingWork.run(qos: .userInitiated) { PermissionsReader.read(paths, inTrash: inTrash) }
+            let texts = paths.map(\.string)  // path-border
+            let read = await BlockingWork.run(qos: .userInitiated) { PermissionsReader.read(texts, inTrash: inTrash) }
             guard let self else { return }
             let popover = PermissionsPopover(
                 paths: paths, read: read, title: title,
@@ -450,7 +450,10 @@ extension MainWindowController {
                     await coordinator.changePermissions(change, paths: paths, visit: visit)
                 },
                 readAgain: { paths in
-                    await BlockingWork.run(qos: .userInitiated) { PermissionsReader.read(paths, inTrash: inTrash) }
+                    let texts = paths.map(\.string)  // path-border
+                    return await BlockingWork.run(qos: .userInitiated) {
+                        PermissionsReader.read(texts, inTrash: inTrash)
+                    }
                 })
             // Asked in the window the popover hangs from, where it is looked at.
             weak let anchorWindow = host.window
@@ -465,11 +468,11 @@ extension MainWindowController {
 
     /// This window changed the permissions of the items at `paths`: the panes showing them read them again, and the
     /// Info panel too.
-    func permissionsChanged(_ paths: [String]) {
-        let written = paths.map(DiskPath.init)  // path-border
+    func permissionsChanged(_ paths: [DiskPath]) {
+        let written = paths
         let changed = Set(written)
-        for pane in panes where pane.loaded && !pane.folderPath.isEmpty {
-            let folder = DiskPath(pane.folderPath)
+        for pane in panes where pane.loaded && !pane.folderPath.string.isEmpty {
+            let folder = pane.folderPath
             if written.contains(where: { $0.parent == folder }) || changed.contains(folder) {
                 pane.reload(changedPaths: written)
             }

@@ -1,4 +1,6 @@
+import BrowseyFileSystem
 import BrowseyFoundation
+import Foundation
 import Testing
 
 @testable import BrowseyAppKit
@@ -13,7 +15,8 @@ import Testing
         preferences.favorites = [FavoritePreference(path: "/kept", icon: .home)]
         func tab(_ favorite: String) -> StartupTab {
             StartupTab(
-                path: favorite, rootPath: favorite, favoritePath: favorite, viewMode: preferences.viewMode,
+                path: DiskPath(favorite), rootPath: DiskPath(favorite), favoritePath: DiskPath(favorite),
+                viewMode: preferences.viewMode,
                 searchViewMode: preferences.searchViewMode, sortBy: preferences.sortBy,
                 sortDirection: preferences.sortDirection, includeHidden: preferences.includeHidden,
                 foldersFirst: preferences.foldersFirst, favoritesExpanded: preferences.favoritesExpanded,
@@ -31,7 +34,8 @@ import Testing
     @Test func aWaitingTabWhoseFirstPanesFolderIsGoneStaysOnItsSecondPane() throws {
         func tab(_ path: String, second: String? = nil) -> StartupTab {
             var tab = StartupTab(
-                path: path, rootPath: Self.home, favoritePath: path, viewMode: .list, searchViewMode: .details,
+                path: DiskPath(path), rootPath: DiskPath(Self.home), favoritePath: DiskPath(path), viewMode: .list,
+                searchViewMode: .details,
                 sortBy: .name, sortDirection: .asc, includeHidden: false, foldersFirst: true, favoritesExpanded: false,
                 locationsExpanded: true)
             if let second {
@@ -42,7 +46,8 @@ import Testing
                     sortDirection: .desc,
                     includeHidden: true, foldersFirst: false,
                     viewer: ViewerPreference(
-                        follows: true, path: second + "/notes.md", preview: false, editing: true, before: .list))
+                        follows: true, path: DiskPath(second + "/notes.md"), preview: false, editing: true,
+                        before: .list))
                 tab.activePane = 1
                 tab.paneSplit = 0.7
                 tab.treeFilterMode = .contains
@@ -56,8 +61,8 @@ import Testing
         ]
         var asked: [[String]] = []
 
-        let kept = StartupTabs.waitingTabs(waiting, homePath: Self.home) { paths in
-            asked.append(paths)
+        let kept = StartupTabs.waitingTabs(waiting, homePath: DiskPath(Self.home)) { paths in
+            asked.append(paths.map(\.string))
             return paths.map { $0 != "/Users/demo/gone" }
         }
 
@@ -73,7 +78,7 @@ import Testing
         #expect(survivor.activePane == nil)
         #expect(survivor.paneSplit == nil)
         #expect(survivor.favoritePath == nil)
-        #expect(survivor.rootPath == Self.home)
+        #expect(survivor.rootPath == DiskPath(Self.home))
         #expect(survivor.viewMode == .icons)
         #expect(survivor.searchViewMode == .list)
         #expect(survivor.sortBy == .modified)
@@ -101,7 +106,8 @@ import Testing
         preferences.treeRootPath = root.map(DiskPath.init)
         preferences.openTabs = []
         let resolved = StartupTabs.resolve(
-            preferences, homePath: Self.home, startupFolderPath: startupFolder, restoreTabs: false)
+            preferences, homePath: DiskPath(Self.home), startupFolderPath: startupFolder.map(DiskPath.init),
+            restoreTabs: false)
         #expect(resolved.tabs.count == 1)
         #expect(resolved.activeIndex == 0)
         return resolved.tabs.first
@@ -111,9 +117,9 @@ import Testing
         _ tab: StartupTab?, path: String, root: String, favorite: String?,
         sourceLocation: SourceLocation = #_sourceLocation
     ) {
-        #expect(tab?.path == path, sourceLocation: sourceLocation)
-        #expect(tab?.rootPath == root, sourceLocation: sourceLocation)
-        #expect(tab?.favoritePath == favorite, sourceLocation: sourceLocation)
+        #expect(tab?.path == DiskPath(path), sourceLocation: sourceLocation)
+        #expect(tab?.rootPath == DiskPath(root), sourceLocation: sourceLocation)
+        #expect(tab?.favoritePath == favorite.map(DiskPath.init), sourceLocation: sourceLocation)
     }
 
     @Test func keepsAHandPickedTreeRootWhenTheLastVisitedFolderIsInsideIt() {
@@ -164,6 +170,70 @@ import Testing
         expect(tab, path: "/Users/demo", root: "/Users/demo", favorite: nil)
     }
 
+    // The favorite's row is kept for a tab on the favorite's own spelling only: the row a pane keeps as it opens is
+    // the folder it opens on (`BrowserPane.openKeepingFavoriteRow`), byte for byte.
+    @Test func aFavoriteSavedInTheOtherSpellingIsNotTheTabsRow() {
+        let composed = "/Users/demo/Caf\u{E9}"
+        let decomposed = "/Users/demo/Cafe\u{301}"
+        expect(
+            single(restore: true, last: composed, favorite: composed, root: "/Users/demo"), path: composed,
+            root: "/Users/demo", favorite: composed)
+        expect(
+            single(restore: true, last: composed, favorite: decomposed, root: "/Users/demo"), path: composed,
+            root: "/Users/demo", favorite: nil)
+    }
+
+    // A tab saved by a launch that spelled home otherwise (as a `URL` does, the accent apart) outside home, its tree at
+    // home: the tree stays at home as the disk spells it, and so does a tab on the Trash, whose refusal is then known.
+    @Test func aTreeRootSavedAsHomeInAnotherSpellingStaysHome() {
+        let real = DiskPath("/Volumes/Donn\u{E9}es/demo")
+        let saved = SavedSpellings.Home(system: "/Users/demo", real: real)
+        func tab(_ path: DiskPath, root: DiskPath?) -> OpenTabPreference {
+            OpenTabPreference(
+                path: path, treeRootPath: root, favoritePath: nil, viewMode: .list, searchViewMode: .details,
+                sortBy: .name, sortDirection: .asc, includeHidden: false, foldersFirst: true, favoritesExpanded: true,
+                locationsExpanded: true)
+        }
+        let start = StartupTabs.startupTab(
+            tab("/tmp/x", root: "/Volumes/Donne\u{301}es/demo"), homePath: real, savedHome: saved)
+        #expect(start.rootPath == real)
+        let trash = StartupTabs.startupTab(
+            tab("/Volumes/Donne\u{301}es/demo/.Trash", root: nil), homePath: real, savedHome: saved)
+        #expect(trash.path == real.appending(".Trash"))
+        #expect(
+            FolderReadFailure.isTrashRefused(
+                path: trash.path,
+                error: FolderReadFailure.readError(ExplorerError.system(code: EPERM, path: "/x/.Trash")), homePath: real
+            ))
+    }
+
+    // A tab saved on a favorite under an earlier spelling of home keeps its favorite at launch: the favorite, still
+    // saved so until its folder is listed, comes back under home as the tab does.
+    @Test func aTabOnAFavoriteSavedUnderAnEarlierSpellingOfHomeKeepsIt() {
+        let real = DiskPath("/Volumes/Data/demo")
+        let saved = SavedSpellings.Home(system: "/Users/demo", real: real)
+        var preferences = AppPreferences.defaults()
+        preferences.favoritesInitialized = true
+        preferences.favorites = [FavoritePreference(path: "/Users/demo/Work", icon: .folder)]
+        let tab = OpenTabPreference(
+            path: "/Users/demo/Work", treeRootPath: "/Users/demo", favoritePath: "/Users/demo/Work", viewMode: .list,
+            searchViewMode: .details, sortBy: .name, sortDirection: .asc, includeHidden: false, foldersFirst: true,
+            favoritesExpanded: true, locationsExpanded: true)
+        let start = StartupTabs.startupTab(tab, homePath: real, savedHome: saved)
+        #expect(start.favoritePath == real.appending("Work"))
+        #expect(
+            StartupTabs.withoutRemovedFavorite(start, preferences, savedHome: saved).favoritePath == start.favoritePath)
+        #expect(StartupTabs.withoutRemovedFavorite(start, preferences).favoritePath == nil)
+        // A favorite taken out since is dropped, whichever spelling of home it was saved under.
+        preferences.favorites = [FavoritePreference(path: "/Users/demo/Other", icon: .folder)]
+        #expect(StartupTabs.withoutRemovedFavorite(start, preferences, savedHome: saved).favoritePath == nil)
+        preferences.favorites = []
+        #expect(StartupTabs.withoutRemovedFavorite(start, preferences, savedHome: saved).favoritePath == nil)
+        // A folder of another user whose name starts as home's does isn't home's.
+        preferences.favorites = [FavoritePreference(path: "/Users/demolition/Work", icon: .folder)]
+        #expect(StartupTabs.withoutRemovedFavorite(start, preferences, savedHome: saved).favoritePath == nil)
+    }
+
     @Test func restoresASelectedFavoritePathWhenTheRestoredFolderExactlyMatchesIt() {
         let tab = single(
             restore: true, last: "/Users/demo/Documents", favorite: "/Users/demo/Documents", root: "/Users/demo")
@@ -176,7 +246,8 @@ import Testing
         let home = "/Users/demo"
         func tab(_ path: String) -> StartupTab {
             StartupTab(
-                path: path, rootPath: home, favoritePath: nil, viewMode: .list, searchViewMode: .details,
+                path: DiskPath(path), rootPath: DiskPath(home), favoritePath: nil, viewMode: .list,
+                searchViewMode: .details,
                 sortBy: .name, sortDirection: .asc, includeHidden: false, foldersFirst: true, favoritesExpanded: false,
                 locationsExpanded: true)
         }
@@ -189,14 +260,34 @@ import Testing
             path: "", viewMode: .icons, searchViewMode: .list, sortBy: .name, sortDirection: .asc,
             includeHidden: false, foldersFirst: true)
         let tabs = [tab("/Users/demo/a"), twoPanes, emptySecond, tab("/Volumes/Backup/b")]
-        var asked: [String] = []
-        _ = StartupTabs.waitingTabs(tabs, homePath: home) { paths in
+        var asked: [DiskPath] = []
+        _ = StartupTabs.waitingTabs(tabs, homePath: DiskPath(home)) { paths in
             asked = paths
             return paths.map { _ in true }
         }
         #expect(
             asked == ["/Users/demo/a", "/Users/demo/one", "/Users/demo/two", "/Users/demo/three", "/Volumes/Backup/b"])
         #expect(StartupTabs.askedPaths(tabs) == asked)
+    }
+
+    // A tab on no folder has no folder asked about before the launch: it isn't kept on one, and the tabs after it are
+    // asked about in their order. Saved, an empty path is no folder.
+    @Test func aTabOnNoFolderIsNotAskedAboutAndIsSavedWithNone() {
+        let home = "/Users/demo"
+        func tab(_ path: DiskPath?) -> StartupTab {
+            StartupTab(
+                path: path, rootPath: DiskPath(home), favoritePath: nil, viewMode: .list, searchViewMode: .details,
+                sortBy: .name, sortDirection: .asc, includeHidden: false, foldersFirst: true, favoritesExpanded: false,
+                locationsExpanded: true)
+        }
+        let tabs = [tab(nil), tab("/Users/demo/a")]
+        #expect(StartupTabs.askedPaths(tabs) == ["/Users/demo/a"])
+        let kept = StartupTabs.waitingTabs(tabs, homePath: DiskPath(home)) { paths in paths.map { _ in true } }
+        #expect(kept[0] == nil)
+        #expect(kept[1]?.path == "/Users/demo/a")
+        #expect(tab(DiskPath("")).openTab.path == nil)
+        #expect(tab(nil).openTab.path == nil)
+        #expect(tab("/Users/demo/a").openTab.path == "/Users/demo/a")
     }
 
     // MARK: A window view's tab not shown yet
@@ -212,11 +303,13 @@ import Testing
                 path: "/Users/demo/Projects", viewMode: .icons, searchViewMode: .list, sortBy: .name,
                 sortDirection: .asc, includeHidden: false, foldersFirst: true)
         }
-        let start = StartupTabs.startupTab(saved, homePath: Self.home)
+        let start = StartupTabs.startupTab(saved, homePath: DiskPath(Self.home))
         #expect(start.keepsWaiting == Self.waitsFor)
         #expect(start.openTab.keepsWaiting == Self.waitsFor)
-        #expect(StartupTabs.onSecondPane(start, homePath: Self.home)?.keepsWaiting == Self.waitsFor)
-        #expect(StartupTabs.startupTab(Self.savedTab("/Users/demo/work"), homePath: Self.home).keepsWaiting == nil)
+        #expect(StartupTabs.onSecondPane(start, homePath: DiskPath(Self.home))?.keepsWaiting == Self.waitsFor)
+        #expect(
+            StartupTabs.startupTab(Self.savedTab("/Users/demo/work"), homePath: DiskPath(Self.home)).keepsWaiting == nil
+        )
     }
 
     // A tab not shown yet whose folder is gone by the next launch isn't on its folder: it waits at Home for the folders
@@ -236,23 +329,23 @@ import Testing
                             includeHidden: false, foldersFirst: true)
                         $0.activePane = 1
                     }
-                }, homePath: Self.home)
+                }, homePath: DiskPath(Self.home))
         }
         let tabs = [
             start(Self.waitsFor), start(TabViewKeeps(panes: 2)), start(nil),
             start(Self.waitsFor, second: "/Users/demo/gone"),
         ]
-        let kept = StartupTabs.waitingTabs(tabs, homePath: Self.home) { paths in
+        let kept = StartupTabs.waitingTabs(tabs, homePath: DiskPath(Self.home)) { paths in
             paths.map { $0 != "/Users/demo/gone" }
         }
         let home = try #require(kept[0])
-        #expect(home.path == Self.home && home.rootPath == Self.home && home.favoritePath == nil)
+        #expect(home.path == DiskPath(Self.home) && home.rootPath == DiskPath(Self.home) && home.favoritePath == nil)
         #expect(home.keepsWaiting == Self.waitsFor)
         // In the Viewer view on no file, going back to the view it went back to.
         #expect(home.viewMode == .viewer && home.viewer?.path == nil && home.viewer?.before == .details)
         #expect(kept[1] == nil && kept[2] == nil)
         let both = try #require(kept[3])
-        #expect(both.path == Self.home && both.secondPane == nil && both.activePane == nil)
+        #expect(both.path == DiskPath(Self.home) && both.secondPane == nil && both.activePane == nil)
     }
 
     // A folder the app is launched with is shown in a tab of its own, not by a tab not shown yet that started there: it
@@ -317,7 +410,8 @@ import Testing
         foldersFirst: Bool = true, favoritesExpanded: Bool = true, locationsExpanded: Bool = true
     ) -> StartupTab {
         StartupTab(
-            path: path, rootPath: root, favoritePath: favorite, viewMode: viewMode, searchViewMode: .details,
+            path: DiskPath(path), rootPath: DiskPath(root), favoritePath: favorite.map(DiskPath.init),
+            viewMode: viewMode, searchViewMode: .details,
             sortBy: sortBy, sortDirection: sortDirection, includeHidden: includeHidden, foldersFirst: foldersFirst,
             favoritesExpanded: favoritesExpanded, locationsExpanded: locationsExpanded)
     }
@@ -326,7 +420,8 @@ import Testing
         _ preferences: AppPreferences, startupFolder: String? = nil, restoreTabs: Bool = false
     ) -> (tabs: [StartupTab], activeIndex: Int) {
         StartupTabs.resolve(
-            preferences, homePath: Self.home, startupFolderPath: startupFolder, restoreTabs: restoreTabs)
+            preferences, homePath: DiskPath(Self.home), startupFolderPath: startupFolder.map(DiskPath.init),
+            restoreTabs: restoreTabs)
     }
 
     @Test func bringsEveryTabBackAtItsOwnFolderWithItsOwnView() {
@@ -389,7 +484,7 @@ import Testing
     // A tab keeps what its panes group folders and search results by: saved, read back, and on its second pane alone.
     @Test func aTabKeepsItsPanesGroupings() throws {
         var tab = StartupTab(
-            path: "/a", rootPath: Self.home, favoritePath: nil, viewMode: .list, searchViewMode: .details,
+            path: "/a", rootPath: DiskPath(Self.home), favoritePath: nil, viewMode: .list, searchViewMode: .details,
             sortBy: .name, sortDirection: .asc, includeHidden: false, foldersFirst: true, favoritesExpanded: true,
             locationsExpanded: true, groupBy: .modified, searchGroupBy: .folder, groupReversed: true)
         tab.secondPane = OpenPanePreference(
@@ -397,14 +492,14 @@ import Testing
             includeHidden: false, foldersFirst: true, groupBy: .tags, searchGroupBy: .kind, searchGroupReversed: true)
         let saved = tab.openTab
         #expect(saved.groupBy == .modified && saved.searchGroupBy == .folder)
-        let back = StartupTabs.startupTab(saved, homePath: Self.home)
+        let back = StartupTabs.startupTab(saved, homePath: DiskPath(Self.home))
         #expect(back.groupBy == .modified && back.searchGroupBy == .folder && back.groupReversed)
-        let second = try #require(StartupTabs.onSecondPane(back, homePath: Self.home))
+        let second = try #require(StartupTabs.onSecondPane(back, homePath: DiskPath(Self.home)))
         #expect(second.groupBy == .tags && second.searchGroupBy == .kind && second.searchGroupReversed)
         // A tab saved without groups starts without.
         var plain = saved
         plain.groupBy = nil
         plain.searchGroupBy = nil
-        #expect(StartupTabs.startupTab(plain, homePath: Self.home).groupBy == GroupByPreference.none)
+        #expect(StartupTabs.startupTab(plain, homePath: DiskPath(Self.home)).groupBy == GroupByPreference.none)
     }
 }

@@ -34,7 +34,7 @@ import Testing
     private func pane(_ folder: String, _ entries: [DirectoryEntry]) -> ContentPaneController {
         let content = ContentPaneController(mode: .details, folderSizes: sizes, loaders: .placeholder)
         content.view.frame = NSRect(x: 0, y: 0, width: 900, height: 400)
-        content.show(folder: folder, entries: entries, selecting: nil, keepingScroll: false)
+        content.show(folder: DiskPath(folder), entries: entries, selecting: nil, keepingScroll: false)
         content.view.layoutSubtreeIfNeeded()
         return content
     }
@@ -45,11 +45,11 @@ import Testing
     private func measured(_ path: String, size: Int64) {
         jobs.nextStart = FolderSizeStartResponse(jobId: "known-\(path)", status: .ready)
         jobs.finish("known-\(path)", path, size: size)
-        sizes.calculate(path)
+        sizes.calculate(DiskPath(path))
         jobs.nextStart = FolderSizeStartResponse(jobId: "job-1", status: .running)
     }
 
-    private var started: [String] { jobs.starts.map(\.path) }
+    private var started: [String] { jobs.starts.map(\.path.string) }
 
     // With nothing selected, Calculate size measures the folder on screen, and Stop stops that measurement.
     @Test func calculateSizeMeasuresTheFolderOnScreen() {
@@ -122,9 +122,9 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { bar.statusLine.available != nil })
             #expect(bar.statusLine.size != nil)
             let group = try #require(tab.group)
-            group.openTab(path: harness.folder.appending("Beta").path, from: tab)
+            group.openTab(path: DiskPath(harness.folder.appending("Beta").path), from: tab)
             let other = try #require(group.tabs.last)
-            #expect(await waitUntil { !other.isNavigating && other.shownFolderPath.hasSuffix("/Beta") })
+            #expect(await waitUntil { !other.isNavigating && other.shownFolderPath?.string.hasSuffix("/Beta") == true })
             try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: alpha)
             defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: alpha) }
             harness.services.directoryService.cache.clear()

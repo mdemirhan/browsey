@@ -96,17 +96,17 @@ final class WindowWriteUI {
         case .queued, .running, .awaitingResolution: return
         }
         let summary = WriteEndSummary(
-            action: event.action, status: status, targetPath: result.targetPath?.string,  // path-border
+            action: event.action, status: status, targetPath: result.targetPath,
             topLevelItemCount: result.summary.topLevelItemCount, completedItemCount: result.summary.completedItemCount,
             failedItemCount: result.summary.failedItemCount, skippedItemCount: result.summary.skippedItemCount,
             cancelledItemCount: result.summary.cancelledItemCount,
             items: result.items.map {
                 WriteEndSummary.Item(
-                    sourcePath: $0.sourcePath?.string, destinationPath: $0.destinationPath?.string,  // path-border
+                    sourcePath: $0.sourcePath, destinationPath: $0.destinationPath,
                     status: $0.status,
                     skipReason: $0.skipReason.map(WriteSkipReason.init), note: $0.note)
-            }, totalItemCount: event.totalItemCount, currentSourcePath: event.currentSourcePath?.string,  // path-border
-            currentDestinationPath: event.currentDestinationPath?.string,  // path-border
+            }, totalItemCount: event.totalItemCount, currentSourcePath: event.currentSourcePath,
+            currentDestinationPath: event.currentDestinationPath,
             movedItemCount: result.items.contains { $0.mode != nil }
                 ? result.items.filter { $0.mode == .cut && $0.status == .completed }.count : nil)
         if WriteEndNotices.needsResultSheet(summary) {

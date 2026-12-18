@@ -721,7 +721,7 @@ public enum UndoExecution {
             ],
             removed: [
                 RemovedItem(
-                    path: planned.path.string, item: before,  // path-border
+                    path: planned.path, item: before,
                     intoHomeTrash: before.flatMap { before in options.homeDev.map { before.dev == $0 } })
             ], unrecorded: trashPath == nil)
     }

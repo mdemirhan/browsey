@@ -46,7 +46,7 @@ extension ExplorerWindowlessTests {
         private func popover(_ tab: MainWindowController, _ paths: [String]) async throws -> PermissionsPopover {
             var made: PermissionsPopover?
             tab.shownPermissionsPopover = { made = $0 }
-            tab.editPermissions(paths, from: try #require(tab.window?.contentView))
+            tab.editPermissions(paths.map(DiskPath.init), from: try #require(tab.window?.contentView))
             #expect(await waitUntil { made != nil })
             return try #require(made)
         }
@@ -69,7 +69,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil(timeout: .seconds(10)) { gone == nil })
             // Whatever it answers (the harness's folder may be gone too): it must not reach for the tab.
             _ = await coordinator?.changePermissions(
-                .bit(who: 1, what: 1, on: true), paths: [file], visit: PermissionsVisit())
+                .bit(who: 1, what: 1, on: true), paths: [file].map(DiskPath.init), visit: PermissionsVisit())
             withExtendedLifetime(kept) {}
         }
 
@@ -234,7 +234,7 @@ extension ExplorerWindowlessTests {
             let edit = try #require(findViews("infoPanel.permissions.edit", in: root).first)
             #expect(edit.accessibilityPerformPress())
             #expect(await waitUntil { made != nil })
-            #expect(made?.paths == [file])
+            #expect(made?.paths == [DiskPath(file)])
             #expect(made?.view.title.stringValue == "a.txt")
             #expect(made?.view.modeField.stringValue == "644")
             // A change shows in the panel's Mode row.

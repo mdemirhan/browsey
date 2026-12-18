@@ -57,8 +57,8 @@ enum PictureReader {
     }
 
     /// Whether the file at `path` is a picture the viewer shows, by its extension.
-    static func isPicture(path: String) -> Bool {
-        isPicture(extension: String(NodePath.extname(path).dropFirst()))
+    static func isPicture(path: DiskPath) -> Bool {
+        isPicture(extension: String(path.ext.dropFirst()))
     }
 
     /// Whether a file of this extension is a camera's RAW file.
@@ -71,14 +71,14 @@ enum PictureReader {
     /// The file's header; nil for a file ImageIO can't read, which may still be a RAW with an embedded JPEG
     /// (`unsupportedRawHeader`). `sidecars`: its sidecars as its folder's listing pairs them, where known
     /// (`XMPLookup.summary`).
-    static func header(_ url: URL, path: String, sidecars: [DirectoryEntry]? = nil) -> PictureHeader? {
+    static func header(_ url: URL, path: DiskPath, sidecars: [DirectoryEntry]? = nil) -> PictureHeader? {
         guard let source = CGImageSourceCreateWithURL(url as CFURL, sourceOptions), CGImageSourceGetCount(source) > 0,
             let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, sourceOptions) as? [CFString: Any],
             let width = properties[kCGImagePropertyPixelWidth] as? Int,
             let height = properties[kCGImagePropertyPixelHeight] as? Int, width > 0, height > 0
         else { return nil }
         // Its sidecars beside it and its own XMP: a few small files, read once for the picture shown.
-        let xmp = XMPLookup.summary(ofPicture: path, listed: sidecars)
+        let xmp = XMPLookup.summary(ofPicture: path.string, listed: sidecars)  // path-border
         let orientation = xmp?.orientation.map(Int.init) ?? properties[kCGImagePropertyOrientation] as? Int ?? 1
         let upright =
             (5...8).contains(orientation)
@@ -102,7 +102,7 @@ enum PictureReader {
     /// The header of a RAW from a camera ImageIO doesn't know, and the JPEG in it found by the file's structure, which
     /// `embedded` takes rather than reading the file again: its size is that JPEG's, if it has one.
     static func unsupportedRaw(
-        _ url: URL, path: String, sidecars: [DirectoryEntry]? = nil
+        _ url: URL, path: DiskPath, sidecars: [DirectoryEntry]? = nil
     ) -> (header: PictureHeader, jpeg: Data)? {
         guard isRaw(extension: url.pathExtension), let jpeg = embeddedJPEGData(url),
             let source = CGImageSourceCreateWithData(jpeg as CFData, sourceOptions),
@@ -110,7 +110,7 @@ enum PictureReader {
             let width = properties[kCGImagePropertyPixelWidth] as? Int,
             let height = properties[kCGImagePropertyPixelHeight] as? Int, width > 0, height > 0
         else { return nil }
-        let xmp = XMPLookup.summary(ofPicture: path, listed: sidecars)
+        let xmp = XMPLookup.summary(ofPicture: path.string, listed: sidecars)  // path-border
         let orientation = xmp?.orientation.map(Int.init) ?? properties[kCGImagePropertyOrientation] as? Int ?? 1
         var header = PictureHeader(
             pixelSize: (5...8).contains(orientation)

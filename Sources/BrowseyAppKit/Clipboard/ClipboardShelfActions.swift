@@ -148,13 +148,12 @@ extension TabClipboard {
         carried: [DiskPath], kept: Set<DiskPath>
     ) {
         guard let tab else { return ([], []) }
-        let carried = tab.sidecarsCarried(with: paths.map(\.string), onlyWhenAllGo: false).map(\.path)  // path-border
+        let carried = tab.sidecarsCarried(with: paths, onlyWhenAllGo: false).map(\.path)
         guard !carried.isEmpty else { return ([], []) }
         let acted = Set(paths + carried)
         let others = staying.filter { !acted.contains($0) }
         guard !others.isEmpty else { return (carried, []) }
-        // path-border
-        return (carried, Set(tab.sidecarsCarried(with: others.map(\.string), onlyWhenAllGo: false).map(\.path)))
+        return (carried, Set(tab.sidecarsCarried(with: others, onlyWhenAllGo: false).map(\.path)))
     }
 
     /// `clipboard` with each sidecar folded into a picture among `paths` to be moved only while every picture of its
@@ -165,7 +164,7 @@ extension TabClipboard {
         -> CopyPasteClipboard
     {
         guard let tab, clipboard.hasItems else { return clipboard }
-        let found = tab.sidecarsWithPictures(of: paths.map(\.string))  // path-border
+        let found = tab.sidecarsWithPictures(of: paths)
         guard !found.isEmpty else { return clipboard }
         // Each item's intent, by its path, looked up once: a Cut of thousands of pictures asks for each twice.
         var intents: [DiskPath: ClipboardMode] = [:]

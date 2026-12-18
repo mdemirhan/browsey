@@ -17,8 +17,9 @@ struct SettingsServices {
         await SystemPickers.pickDirectory(defaultPath: start, window: window).path
     }
     /// The pinned apps that are not where they were.
-    var missingApps: ([String]) async -> Set<String> = { paths in
-        let lookup = await SystemActions.openWithApplications(paths: [], pinnedAppPaths: paths)
+    var missingApps: ([DiskPath]) async -> Set<DiskPath> = { paths in
+        // path-border
+        let lookup = await SystemActions.openWithApplications(paths: [], pinnedAppPaths: paths.map(\.string))
         return Set(
             paths.enumerated().filter {
                 !lookup.pinnedApps.indices.contains($0.offset) || lookup.pinnedApps[$0.offset] == nil
@@ -48,7 +49,7 @@ final class SettingsStore {
     private(set) var preferences: AppPreferences
     private let shared: SettingsPreferences
     /// Pinned apps that aren't where they were: flagged in the list.
-    private(set) var missingOpenWithAppPaths: Set<String> = []
+    private(set) var missingOpenWithAppPaths: Set<DiskPath> = []
     /// The views follow.
     var onChange: () -> Void = {}
 
@@ -79,7 +80,7 @@ final class SettingsStore {
         onChange()
     }
 
-    func setMissingApps(_ paths: Set<String>) {
+    func setMissingApps(_ paths: Set<DiskPath>) {
         guard paths != missingOpenWithAppPaths else { return }
         missingOpenWithAppPaths = paths
         onChange()

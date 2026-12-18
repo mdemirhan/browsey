@@ -72,7 +72,7 @@ extension ExplorerWindowlessTests {
 
         /// The name of the file a viewer shows, for a failure's message.
         private func shown(_ viewer: ViewerController) -> String {
-            viewer.path.map(NodePath.basename) ?? "nothing"
+            viewer.path?.name ?? "nothing"
         }
 
         // A Markdown file's Preview shows the pictures beside it from the first, and one added in Edit once it is

@@ -79,7 +79,9 @@ private struct RandomCache {
         for seed in 1...300 {
             var random = RandomCache(seed: seed)
             let changed = randomPaths(&random.next, count: 1 + (seed % 6))
-            let expected = random.kept.filter { !WriteEffects.isAffectedByChange($0, changedPaths: changed) }
+            let expected = random.kept.filter {
+                !WriteEffects.isAffectedByChange(DiskPath($0), changedPaths: changed.map(DiskPath.init))
+            }
 
             random.cache.forgetAffected(changed)
 
@@ -274,7 +276,7 @@ private struct RandomCache {
         /// is there is forgotten; every pair forgotten at both paths when they aren't renames the sizes can keep.
         func rename(_ moves: [(from: String, to: String)]) {
             let valid = moves
-            guard WriteEffects.areRenamesWithinFolders(moves) else {
+            guard WriteEffects.areRenamesWithinFolders(moves.map { (DiskPath($0.from), DiskPath($0.to)) }) else {
                 forgetAtOrInside(moves.flatMap { [$0.from, $0.to] })
                 return
             }
@@ -346,7 +348,7 @@ private struct RandomCache {
         #expect(cache.get("/h")?.sizeBytes == 100)
         #expect(cache.size == 4)
         var found: [String] = []
-        cache.forEachPresent(in: ["/h/a", "/h/b", "/h/b/x"]) { path, _ in found.append(path) }
+        cache.forEachPresent(in: ["/h/a", "/h/b", "/h/b/x"]) { path, _ in found.append(path.string) }
         #expect(found == ["/h/b", "/h/b/x"])
     }
 
@@ -573,7 +575,7 @@ private struct RandomCache {
                 let paths = [tops[rng.next(tops.count)]] + pool[first..<(first + 16)] + [anyPath(), anyPath()]
                 var visited: [(DiskPath, FolderSizeStats)] = []
                 var good = run("forEachPresent") {
-                    cache.forEachPresent(in: paths) { visited.append((DiskPath($0), $1)) }
+                    cache.forEachPresent(in: paths.map(DiskPath.init)) { visited.append(($0, $1)) }
                 }
                 let expected = paths.compactMap { path in oracle.sizes[DiskPath(path)].map { (DiskPath(path), $0) } }
                 if !visited.elementsEqual(expected, by: { $0.0 == $1.0 && $0.1 == $1.1 }) {
@@ -965,8 +967,8 @@ private struct RandomCache {
             "/unmeasured/a", "/unmeasured/b", "/other/x", "/", "", "rel", "rel/child", "/a",
         ]
         var batch: [(DiskPath, FolderSizeStats)] = []
-        cache.forEachPresent(in: query) { path, s in
-            batch.append((DiskPath(path), s))
+        cache.forEachPresent(in: query.map(DiskPath.init)) { path, s in
+            batch.append((path, s))
         }
         let expected: [(DiskPath, FolderSizeStats)] = query.compactMap { p in
             cache.get(p).map { (DiskPath(p), $0) }
@@ -1010,7 +1012,7 @@ private struct RandomCache {
         cache.store("/a/one", stats(1))
         cache.store("/a/two", stats(2))
 
-        var visited: [(String, FolderSizeStats)] = []
+        var visited: [(DiskPath, FolderSizeStats)] = []
         cache.forEachPresent(in: ["/a/one", "/a/two"]) { path, s in
             visited.append((path, s))
             if path == "/a/one" {

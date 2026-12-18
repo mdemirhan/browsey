@@ -17,8 +17,8 @@ public enum CompareMove: Sendable, Equatable {
     /// the last the select). Nil too where the candidate isn't among `pictures` (gone from the list), as there is
     /// nothing to step from.
     public func apply(
-        select: String, candidate: String, pictures: [String], same: (String, String) -> Bool
-    ) -> (select: String, candidate: String)? {
+        select: DiskPath, candidate: DiskPath, pictures: [DiskPath], same: (DiskPath, DiskPath) -> Bool = (==)
+    ) -> (select: DiskPath, candidate: DiskPath)? {
         switch self {
         case .swap:
             return (candidate, select)

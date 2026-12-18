@@ -23,7 +23,7 @@ public enum FolderSizeAdjust {
         var removedFolders: [String] = []
         for removal in removals {
             adjustForRemoval(cache, removal, homeTrash)
-            removedFolders.append(removal.path)
+            removedFolders.append(removal.path.string)
         }
         cache.forgetAtOrInside(removedFolders)
     }
@@ -36,7 +36,7 @@ public enum FolderSizeAdjust {
     /// way. What was stored at and inside an item's path before (of an item that had the name) is forgotten first.
     public static func adjustForAdditions(_ cache: FolderSizeCache, _ additions: [AddedItem]) {
         for addition in additions {
-            let path = addition.path
+            let path = addition.path.string
             let item = addition.item
             cache.forgetAtOrInside([path])
             let parent = NodePath.dirname(path)
@@ -100,7 +100,7 @@ public enum FolderSizeAdjust {
     }
 
     private static func adjustForRemoval(_ cache: FolderSizeCache, _ removal: RemovedItem, _ homeTrash: HomeTrash) {
-        let path = removal.path
+        let path = removal.path.string
         let item = removal.item
         // Every measured folder whose total can change: those that held the item, and, for an item moved to
         // the home folder's Trash, the Trash and those that hold it.
@@ -114,7 +114,7 @@ public enum FolderSizeAdjust {
         for folder in ancestorsOf(path) {
             addHolder(folder)
         }
-        let trashPath: String? = removal.intoHomeTrash == false ? nil : homeTrash.path
+        let trashPath: String? = removal.intoHomeTrash == false ? nil : homeTrash.path.string
         if let trashPath {
             for folder in [trashPath] + ancestorsOf(trashPath) {
                 addHolder(folder)

@@ -14,7 +14,8 @@ struct ReviewOfBothTests {
         _ id: String, _ source: String, mode: ReviewMode?, folder isFolder: Bool = false, children: [ReviewNode] = []
     ) -> ReviewNode {
         ReviewNode(
-            id: id, sourcePath: source, destinationPath: "/d/" + (source as NSString).lastPathComponent,
+            id: id, sourcePath: DiskPath(source),
+            destinationPath: DiskPath("/d/" + (source as NSString).lastPathComponent),
             sourceKind: isFolder ? .directory : .file, destinationKind: isFolder ? .directory : .file,
             conflictClass: isFolder ? .directoryConflict : .fileConflict, sourceFingerprint: isFolder ? folder : file,
             destinationFingerprint: isFolder ? folder : file, children: children,

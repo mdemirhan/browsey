@@ -59,12 +59,15 @@ struct WriteEffectsTests {
             let all = Self.randomPaths(seed: seed, count: 1 + seed % 9)
             let changed = Self.changed(all.map { ($0, nil) })
             for path in changed {
-                #expect(!changed.contains { $0 != path && WriteEffects.isAffectedByChange(path, changedPaths: [$0]) })
+                #expect(
+                    !changed.contains {
+                        $0 != path && WriteEffects.isAffectedByChange(DiskPath(path), changedPaths: [DiskPath($0)])
+                    })
             }
             for path in Self.randomPaths(seed: seed * 7_919, count: 40) {
                 #expect(
-                    WriteEffects.isAffectedByChange(path, changedPaths: changed)
-                        == WriteEffects.isAffectedByChange(path, changedPaths: all),
+                    WriteEffects.isAffectedByChange(DiskPath(path), changedPaths: changed.map(DiskPath.init))
+                        == WriteEffects.isAffectedByChange(DiskPath(path), changedPaths: all.map(DiskPath.init)),
                     "seed \(seed), \(path) against \(all)")
             }
         }
@@ -88,16 +91,19 @@ struct WriteEffectsTests {
 
     @Test func coversTheItemWhatHoldsItAndWhatIsInsideIt() {
         let changed = ["/Users/demo/Projects/app"]
-        #expect(WriteEffects.isAffectedByChange("/Users/demo/Projects/app", changedPaths: changed))
-        #expect(WriteEffects.isAffectedByChange("/Users/demo/Projects", changedPaths: changed))
-        #expect(WriteEffects.isAffectedByChange("/", changedPaths: changed))
-        #expect(WriteEffects.isAffectedByChange("/Users/demo/Projects/app/src", changedPaths: changed))
+        #expect(WriteEffects.isAffectedByChange("/Users/demo/Projects/app", changedPaths: changed.map(DiskPath.init)))
+        #expect(WriteEffects.isAffectedByChange("/Users/demo/Projects", changedPaths: changed.map(DiskPath.init)))
+        #expect(WriteEffects.isAffectedByChange("/", changedPaths: changed.map(DiskPath.init)))
+        #expect(
+            WriteEffects.isAffectedByChange("/Users/demo/Projects/app/src", changedPaths: changed.map(DiskPath.init)))
     }
 
     @Test func leavesFoldersBesideItAlone() {
         let changed = ["/Users/demo/Projects/app"]
-        #expect(!WriteEffects.isAffectedByChange("/Users/demo/Projects/application", changedPaths: changed))
-        #expect(!WriteEffects.isAffectedByChange("/Users/demo/Music", changedPaths: changed))
+        #expect(
+            !WriteEffects.isAffectedByChange(
+                "/Users/demo/Projects/application", changedPaths: changed.map(DiskPath.init)))
+        #expect(!WriteEffects.isAffectedByChange("/Users/demo/Music", changedPaths: changed.map(DiskPath.init)))
     }
 
     // MARK: ChangeMatcher
@@ -118,14 +124,16 @@ struct WriteEffectsTests {
     @Test func answersAsAskingAboutEachChangeInTurnDoes() {
         for seed in 1...200 {
             let changed = Self.randomPaths(seed: seed, count: 1 + seed % 7)
-            let matcher = ChangeMatcher(changedPaths: changed)
+            let matcher = ChangeMatcher(changedPaths: changed.map(DiskPath.init))
             for path in Self.randomPaths(seed: seed * 7_919, count: 40) {
-                #expect(matcher.holdsChange(path) == Self.holdsAny(path, changed), "seed \(seed), \(path) holds")
                 #expect(
-                    matcher.isAtOrInsideChange(path) == Self.isAtOrInsideAny(path, changed),
+                    matcher.holdsChange(DiskPath(path)) == Self.holdsAny(path, changed), "seed \(seed), \(path) holds")
+                #expect(
+                    matcher.isAtOrInsideChange(DiskPath(path)) == Self.isAtOrInsideAny(path, changed),
                     "seed \(seed), \(path) at or inside")
                 #expect(
-                    matcher.isAffected(path) == WriteEffects.isAffectedByChange(path, changedPaths: changed),
+                    matcher.isAffected(DiskPath(path))
+                        == WriteEffects.isAffectedByChange(DiskPath(path), changedPaths: changed.map(DiskPath.init)),
                     "seed \(seed), \(path) affected")
             }
         }
@@ -150,8 +158,8 @@ struct WriteEffectsTests {
         let cached = (0..<20_000).map { "/Users/demo/Library/Caches/c\($0 % 500)/d\($0)/e" }
         // CPU time of this thread, not wall time, so a busy machine does not fail it.
         let (affected, seconds) = CPUTime.measureThread {
-            let matcher = ChangeMatcher(changedPaths: changed)
-            return cached.filter { matcher.isAffected($0) }
+            let matcher = ChangeMatcher(changedPaths: changed.map(DiskPath.init))
+            return cached.filter { matcher.isAffected(DiskPath($0)) }
         }
         // About 0.2 s of an unoptimized build; the bound only catches going back to every pair.
         #expect(seconds < 0.8, "\(seconds)")
@@ -274,10 +282,11 @@ struct WriteEffectsTests {
                 trashedPaths: (input.trashedPaths ?? []).map(DiskPath.init)
             ).map(\.string)
         case "isAffectedByChange":
-            output.value = WriteEffects.isAffectedByChange(input.path ?? "", changedPaths: input.changed ?? [])
+            output.value = WriteEffects.isAffectedByChange(
+                DiskPath(input.path ?? ""), changedPaths: (input.changed ?? []).map(DiskPath.init))
         case "changeMatcher":
-            let matcher = ChangeMatcher(changedPaths: input.changed ?? [])
-            let path = input.path ?? ""
+            let matcher = ChangeMatcher(changedPaths: (input.changed ?? []).map(DiskPath.init))
+            let path = DiskPath(input.path ?? "")
             output.matcher = [matcher.holdsChange(path), matcher.isAtOrInsideChange(path), matcher.isAffected(path)]
         case "isFollowedMove":
             guard let action = action(input.action) else { break }

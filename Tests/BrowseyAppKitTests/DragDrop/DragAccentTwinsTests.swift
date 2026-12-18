@@ -15,8 +15,8 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             let tab = try await harness.open()
             let content = tab.content
-            let composed = tab.shownFolderPath + "/caf\u{E9}"
-            let decomposed = tab.shownFolderPath + "/cafe\u{301}"
+            let composed = (tab.shownFolderPath?.string ?? "") + "/caf\u{E9}"
+            let decomposed = (tab.shownFolderPath?.string ?? "") + "/cafe\u{301}"
 
             content.setDropTarget(DiskPath(composed), .valid, background: nil)
             #expect(content.dropState(for: DiskPath(composed)) == .valid)
@@ -35,14 +35,14 @@ extension ExplorerWindowlessTests {
         @Test func aDropOnOneTakesTheOtherAsAnItem() async throws {
             let harness = try ExplorerHarness.windowless()
             let tab = try await harness.open()
-            let composed = tab.shownFolderPath + "/caf\u{E9}"
-            let decomposed = tab.shownFolderPath + "/cafe\u{301}"
+            let composed = (tab.shownFolderPath?.string ?? "") + "/caf\u{E9}"
+            let decomposed = (tab.shownFolderPath?.string ?? "") + "/cafe\u{301}"
             let session = DragSession(
-                sourceSurface: .external, sourceItems: [DragItem(path: composed, kind: .directory)],
-                leadPath: composed, leadKind: .directory)
+                sourceSurface: .external, sourceItems: [DragItem(path: DiskPath(composed), kind: .directory)],
+                leadPath: DiskPath(composed), leadKind: .directory)
             func refusal(_ path: String) -> DropRefusal? {
                 tab.dragDrop.decide(
-                    session, target: TabDragDrop.Target(surface: .tree, path: path, supportsMove: true),
+                    session, target: TabDragDrop.Target(surface: .tree, path: DiskPath(path), supportsMove: true),
                     offersMove: true, modifiers: [.option]
                 ).refusal
             }

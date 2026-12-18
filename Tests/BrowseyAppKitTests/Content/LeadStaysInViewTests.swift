@@ -84,7 +84,7 @@ extension ExplorerWindowlessTests {
             left.content.select(paths: [DiskPath(lead), DiskPath(other)])
             #expect(left.content.selection.leadPath == DiskPath(other))
             #expect(try leadIsInView(tab))
-            let right = tab.openSecondPane(at: folder)
+            let right = tab.openSecondPane(at: DiskPath(folder))
             #expect(await waitUntil { right.loaded && right.hasShownFolder && !right.isNavigating })
             harness.layout(tab)
             right.content.select(paths: [DiskPath(right.content.entries[300].path.string)])
@@ -146,7 +146,7 @@ extension ExplorerWindowlessTests {
             func comeIn(_ path: String) {
                 jobs.nextStart = FolderSizeStartResponse(jobId: path, status: .ready)
                 jobs.finish(path, path, size: 1_000)
-                sizes.calculate(path)
+                sizes.calculate(DiskPath(path))
                 timers.advance(1)
             }
 
@@ -186,7 +186,7 @@ extension ExplorerWindowlessTests {
             for (index, folder) in folders.enumerated() {
                 jobs.nextStart = FolderSizeStartResponse(jobId: folder.path.string, status: .ready)
                 jobs.finish(folder.path.string, folder.path.string, size: Int64(1_000 - index))
-                sizes.calculate(folder.path.string)
+                sizes.calculate(folder.path)
                 timers.advance(1)
             }
             return (content, sizes, timers, folders)
@@ -203,7 +203,7 @@ extension ExplorerWindowlessTests {
 
             // As a write's end has it: the sizes are forgotten, then the selection lets go of what left.
             content.keepOrderBeforeRemoval()
-            sizes.forgetChangedSizes([gone].map(\.string), intoTrash: true)
+            sizes.forgetChangedSizes([gone], intoTrash: true)
             timers.advance(1)
             #expect(content.entries.last?.path == gone)
             content.dropFromSelection([gone])
@@ -224,7 +224,7 @@ extension ExplorerWindowlessTests {
             content.select(paths: [gone])
 
             content.keepOrderBeforeRemoval()
-            sizes.forgetChangedSizes([gone].map(\.string), intoTrash: true)
+            sizes.forgetChangedSizes([gone], intoTrash: true)
             timers.advance(1)
             #expect(content.entries.last?.path == gone)
             content.show(
@@ -405,7 +405,9 @@ extension ExplorerWindowlessTests {
             let (harness, tab, folder) = try await open(.viewAsDetails)
             let picked = [tab.content.entries[5].path.string, tab.content.entries[300].path.string]
             tab.applyWriteEnd(
-                WriteEndRefresh(path: folder, selecting: picked, treeSelectionPath: nil, treeReloadPaths: []))
+                WriteEndRefresh(
+                    path: DiskPath(folder), selecting: picked.map(DiskPath.init), treeSelectionPath: nil,
+                    treeReloadPaths: []))
             #expect(await waitUntil { tab.content.selection.leadPath == DiskPath(picked[1]) })
             #expect(try leadIsInView(tab))
             await harness.close()
@@ -453,7 +455,7 @@ extension ExplorerWindowlessTests {
             tab.applyWriteEnd(
                 WriteEndRefresh(
                     path: tab.folderPath, selecting: nil, treeSelectionPath: nil, treeReloadPaths: [],
-                    leftPaths: [gone]))
+                    leftPaths: [gone].map(DiskPath.init)))
             #expect(tab.content.selection.isEmpty)
             #expect(tab.content.selection.gapIndex == 3)
             #expect(await waitUntil { tab.content.entries.count == 9 })
@@ -478,7 +480,8 @@ extension ExplorerWindowlessTests {
             defer { withExtendedLifetime(token) {} }
             tab.reload()
             tab.applyWriteEnd(
-                WriteEndRefresh(path: tab.folderPath, selecting: [made], treeSelectionPath: nil, treeReloadPaths: []))
+                WriteEndRefresh(
+                    path: tab.folderPath, selecting: [DiskPath(made)], treeSelectionPath: nil, treeReloadPaths: []))
             #expect(await waitUntil { tab.content.selection.leadPath == DiskPath(made) })
             await harness.close()
         }

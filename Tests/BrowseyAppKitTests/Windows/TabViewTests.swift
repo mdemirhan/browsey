@@ -20,7 +20,7 @@ extension ExplorerWindowlessTests {
         }
 
         private func go(_ tab: MainWindowController, _ harness: ExplorerHarness, _ name: String) async {
-            await tab.navigate(to: real(harness, name))
+            await tab.navigate(to: DiskPath(real(harness, name)))
             #expect(await waitUntil { !tab.isNavigating })
         }
 
@@ -37,7 +37,7 @@ extension ExplorerWindowlessTests {
             for (index, paneKeeps) in keeps.paneKeeps(active: tab.activePaneIndex) {
                 guard let folder = paneKeeps.folder else { continue }
                 let from = before.indices.contains(index) ? before[index] : nil
-                guard from != folder.string else { continue }
+                guard from != folder else { continue }
                 #expect(
                     await waitUntil {
                         tab.panes.indices.contains(index) && tab.panes[index].folderPath != from
@@ -70,7 +70,7 @@ extension ExplorerWindowlessTests {
                         view: FolderViewKeeps(
                             view: .details, sort: FolderViewSort(by: .size, direction: .desc), foldersFirst: false))),
                 to: tab)
-            #expect(pane.folderPath == real(harness, "Alpha"))
+            #expect(pane.folderPath == DiskPath(real(harness, "Alpha")))
             #expect(pane.navigationHistory.paths == back)
             #expect(pane.viewMode == .details && pane.content.mode == .details)
             #expect(pane.sortBy == .size && pane.sortDirection == .desc && !pane.foldersFirst)
@@ -82,9 +82,9 @@ extension ExplorerWindowlessTests {
             await go(tab, harness, "Alpha")
             await apply(TabViewKeeps(pane: PaneKeeps(folder: DiskPath(real(harness, "Beta")))), to: tab)
             let pane = tab.activePane
-            #expect(pane.folderPath == real(harness, "Beta"))
+            #expect(pane.folderPath == DiskPath(real(harness, "Beta")))
             tab.perform(.goBack)
-            #expect(await waitUntil { pane.folderPath == real(harness, "Alpha") && !pane.isNavigating })
+            #expect(await waitUntil { pane.folderPath == DiskPath(real(harness, "Alpha")) && !pane.isNavigating })
         }
 
         // A folder kept with an order: the folder arrives listed in that order, not the one the pane had.
@@ -100,7 +100,7 @@ extension ExplorerWindowlessTests {
                         folder: DiskPath(real(harness, "Alpha")),
                         view: FolderViewKeeps(view: .details, sort: FolderViewSort(by: .name, direction: .asc)))),
                 to: tab)
-            #expect(await waitUntil { pane.folderPath == real(harness, "Alpha") && !pane.isNavigating })
+            #expect(await waitUntil { pane.folderPath == DiskPath(real(harness, "Alpha")) && !pane.isNavigating })
             #expect(pane.sortBy == .name && pane.sortDirection == .asc)
             #expect(pane.content.sortBy == .name && pane.content.sortDirection == .asc)
             await harness.close()
@@ -110,16 +110,16 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             let tab = try await harness.open()
             await go(tab, harness, "Alpha")
-            tab.openSecondPane(at: real(harness, "Gamma"))
+            tab.openSecondPane(at: DiskPath(real(harness, "Gamma")))
             await settled(tab)
             #expect(tab.showsTwoPanes)
             // One pane: the pane that isn't active closes, and ⌘\ brings it back where it was.
             await apply(TabViewKeeps(panes: 1), to: tab)
             #expect(!tab.showsTwoPanes)
-            #expect(tab.activePane.folderPath == real(harness, "Alpha"))
+            #expect(tab.activePane.folderPath == DiskPath(real(harness, "Alpha")))
             await apply(TabViewKeeps(panes: 2), to: tab)
             #expect(tab.showsTwoPanes)
-            #expect(tab.panes[1].folderPath == real(harness, "Gamma"))
+            #expect(tab.panes[1].folderPath == DiskPath(real(harness, "Gamma")))
             // The active pane stays the one it was.
             #expect(tab.activePaneIndex == 0)
         }
@@ -130,14 +130,14 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             let tab = try await harness.open()
             await go(tab, harness, "Alpha")
-            tab.openSecondPane(at: real(harness, "Gamma"))
+            tab.openSecondPane(at: DiskPath(real(harness, "Gamma")))
             await settled(tab)
             tab.workspace.setPaneSplit(0.3)
             await apply(TabViewKeeps(panes: 1, forgetsSecondPane: true), to: tab)
             #expect(!tab.showsTwoPanes && tab.closedSecondPane == nil)
             tab.perform(.toggleTwoPanes)
             await settled(tab)
-            #expect(tab.panes.count == 2 && tab.panes[1].folderPath == real(harness, "Alpha"))
+            #expect(tab.panes.count == 2 && tab.panes[1].folderPath == DiskPath(real(harness, "Alpha")))
             // The room shared evenly, not where the divider was.
             #expect(tab.workspace.paneSplit == PaneSplit.even)
 
@@ -160,7 +160,7 @@ extension ExplorerWindowlessTests {
                     right: PaneKeeps(folder: DiskPath(real(harness, "Beta")), view: FolderViewKeeps(view: .previewGrid))
                 ),
                 to: tab)
-            #expect(tab.panes.map(\.folderPath) == [real(harness, "Alpha"), real(harness, "Beta")])
+            #expect(tab.panes.map(\.folderPath) == [real(harness, "Alpha"), real(harness, "Beta")].map(DiskPath.init))
             #expect(tab.panes.map(\.viewMode) == [.details, .previewGrid])
             #expect(abs(tab.workspace.paneSplit - 0.3) < 0.0001)
         }
@@ -169,7 +169,7 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             let tab = try await harness.open()
             tab.setMode(.icons)
-            tab.openSecondPane(at: real(harness, "Gamma"))
+            tab.openSecondPane(at: DiskPath(real(harness, "Gamma")))
             await settled(tab)
             tab.activate(tab.panes[1])
             await apply(TabViewKeeps(pane: PaneKeeps(view: FolderViewKeeps(view: .details))), to: tab)
@@ -262,7 +262,7 @@ extension ExplorerWindowlessTests {
                             folder: DiskPath(real(harness, "Alpha")), view: FolderViewKeeps(view: .list),
                             opensViewer: true)),
                     to: tab)
-                #expect(await waitUntil { pane.folderPath == real(harness, "Alpha") && !pane.isNavigating })
+                #expect(await waitUntil { pane.folderPath == DiskPath(real(harness, "Alpha")) && !pane.isNavigating })
                 #expect(await waitUntil { pane.viewMode == .viewer }, "from \(opensFrom)")
                 #expect(pane.viewBeforeViewer == .list)
             }
@@ -292,7 +292,7 @@ extension ExplorerWindowlessTests {
             let tab = try await harness.open()
             await apply(
                 TabViewKeeps(pane: PaneKeeps(folder: DiskPath(real(harness, "Alpha") + "/Gone/Deeper"))), to: tab)
-            #expect(tab.activePane.folderPath == real(harness, "Alpha"))
+            #expect(tab.activePane.folderPath == DiskPath(real(harness, "Alpha")))
         }
 
         // MARK: Folder views
@@ -365,7 +365,7 @@ extension ExplorerWindowlessTests {
             opened.servicesOverride = harness.services
             opened.ensureLoaded()
             #expect(await waitUntil { opened.activePane.viewMode == .details })
-            group.openTab(path: real(harness, "Beta"), from: tab)
+            group.openTab(path: DiskPath(real(harness, "Beta")), from: tab)
             let forFolder = try #require(group.selected)
             forFolder.servicesOverride = harness.services
             forFolder.ensureLoaded()
@@ -425,7 +425,7 @@ extension ExplorerWindowlessTests {
             let fromWindow = try newest(2)
             #expect(await waitUntil { fromWindow.selected?.activePane.viewMode == .details })
 
-            first.openNewWindow(from: tab, path: real(harness, "Beta"))
+            first.openNewWindow(from: tab, path: DiskPath(real(harness, "Beta")))
             let forFolder = try newest(3)
             #expect(try await settled(forFolder).activePane.viewMode == .icons)
 
@@ -439,7 +439,7 @@ extension ExplorerWindowlessTests {
             // With no window open: the window closed last had two tabs, the second in front, in Icons.
             for group in [fromWindow, forFolder, fromDock] { group.close() }
             #expect(await waitUntil { harness.windows.count == 1 })
-            first.openTab(path: real(harness, "Beta"), from: tab)
+            first.openTab(path: DiskPath(real(harness, "Beta")), from: tab)
             let beta = try await settled(first)
             #expect(first.tabs.count == 2 && beta.activePane.viewMode == .icons)
             first.close()
@@ -447,7 +447,7 @@ extension ExplorerWindowlessTests {
             harness.windows.openNewWindowFromFront()
             let alone = try newest(1)
             #expect(alone !== first && alone.tabs.count == 1)
-            #expect(await waitUntil { alone.selected?.activePane.folderPath == real(harness, "Beta") })
+            #expect(await waitUntil { alone.selected?.activePane.folderPath == DiskPath(real(harness, "Beta")) })
             #expect(await waitUntil { alone.selected?.activePane.viewMode == .details })
 
             // A click on the Dock icon with no window open: the same. The tab closed was in Icons again.
@@ -457,7 +457,7 @@ extension ExplorerWindowlessTests {
             harness.windows.openDefaultWindow(initialCommand: nil)
             let fromIcon = try newest(1)
             #expect(fromIcon !== alone && fromIcon.tabs.count == 1)
-            #expect(await waitUntil { fromIcon.selected?.activePane.folderPath == real(harness, "Beta") })
+            #expect(await waitUntil { fromIcon.selected?.activePane.folderPath == DiskPath(real(harness, "Beta")) })
             #expect(await waitUntil { fromIcon.selected?.activePane.viewMode == .details })
         }
 
@@ -670,7 +670,7 @@ extension ExplorerWindowlessTests {
             let pane = tab.activePane
             #expect(await waitUntil { pane.searchStore?.showsResults == true })
             let note = try #require(pane.content.entries.first { $0.name == "note.txt" })
-            pane.content.select(paths: [DiskPath(note.path.string)])
+            pane.content.select(paths: [note.path])
             #expect(tab.viewFile())
             let viewer = try #require(tab.viewerInView)
             #expect(await waitUntil { viewer.isText })
@@ -696,7 +696,7 @@ extension ExplorerWindowlessTests {
             defer { Task { await harness.close() } }
             let tab = try await harness.open()
             let note = harness.folder.appending("note.txt").path
-            tab.openFileInOtherPane(note)
+            tab.openFileInOtherPane(DiskPath(note))
             #expect(await waitUntil { tab.panes.count == 2 && tab.panes[1].viewer != nil })
             let viewerPane = tab.panes[1]
             tab.focusPane(viewerPane)
@@ -758,7 +758,7 @@ extension ExplorerWindowlessTests {
             defer { Task { await harness.close() } }
             let tab = try await harness.open()
             let note = harness.folder.appending("note.txt").path
-            tab.openFileInOtherPane(note)
+            tab.openFileInOtherPane(DiskPath(note))
             #expect(await waitUntil { tab.panes.count == 2 && tab.panes[1].viewer != nil })
             tab.updatePreferences {
                 $0.tabViews = [viewerView("v", TabViewKeeps(panes: 2, left: PaneKeeps(opensViewer: true)))]

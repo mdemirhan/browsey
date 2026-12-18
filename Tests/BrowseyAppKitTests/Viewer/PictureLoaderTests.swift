@@ -137,17 +137,17 @@ private final class LightsAsked: @unchecked Sendable {
     private func loaded(
         _ loader: PictureLoader, _ path: String, _ done: @escaping (PictureVersions) -> Bool
     ) async -> PictureVersions? {
-        let found = await waitUntil(timeout: .seconds(60)) { loader.versions(of: path).map(done) == true }
+        let found = await waitUntil(timeout: .seconds(60)) { loader.versions(of: DiskPath(path)).map(done) == true }
         if !found {
             // What was made, and what still waits or runs, to tell a stall from work that never began.
-            let kept = loader.versions(of: path)
+            let kept = loader.versions(of: DiskPath(path))
             Issue.record(
                 """
                 not made: header \(kept?.headerTried == true), embedded \(kept?.embeddedTried == true), rendered \
                 \(kept?.renderTried == true); \(loader.workCount) at work, waiting \(loader.waitingPaths.count)
                 """)
         }
-        return found ? loader.versions(of: path) : nil
+        return found ? loader.versions(of: DiskPath(path)) : nil
     }
 
     private func color(_ picture: DecodedPicture?) -> TestPictures.Color? {
@@ -170,7 +170,7 @@ private final class LightsAsked: @unchecked Sendable {
             width: 600, height: 400, raw: .green, embedded: .red, embeddedWidth: 300, to: url)
         let loader = PictureLoader(pressure: MemoryPressure())
         var heard: [PictureVersions] = []
-        loader.load(url.path, wants: wants(), ahead: false) { heard.append($0) }
+        loader.load(DiskPath(url.path), wants: wants(), ahead: false) { heard.append($0) }
         let made = try #require(await loaded(loader, url.path) { $0.renderTried })
         let header = try #require(made.header)
         #expect(header.isRaw && header.readsInImageIO)
@@ -195,13 +195,13 @@ private final class LightsAsked: @unchecked Sendable {
             try TestPictures.writeDNG(width: 800, height: 600, raw: .green, embedded: .red, embeddedWidth: 400, to: url)
         }
         let loader = PictureLoader(pressure: MemoryPressure())
-        loader.load(one.path, wants: wants(rendered: false), ahead: false)
+        loader.load(DiskPath(one.path), wants: wants(rendered: false), ahead: false)
         let embedded = try #require(await loaded(loader, one.path) { $0.embeddedTried })
         // Nothing more to do, the rendering not asked for: a rendering begun would be counted here until it ended.
         #expect(await waitUntil { loader.workCount == 0 })
         await drainMainQueue()
-        #expect(embedded.embedded != nil && loader.versions(of: one.path)?.renderTried == false)
-        loader.load(two.path, wants: wants(embedded: false), ahead: false)
+        #expect(embedded.embedded != nil && loader.versions(of: DiskPath(one.path))?.renderTried == false)
+        loader.load(DiskPath(two.path), wants: wants(embedded: false), ahead: false)
         let raw = try #require(await loaded(loader, two.path) { $0.renderTried })
         #expect(raw.rendered != nil && raw.embedded == nil && !raw.embeddedTried)
     }
@@ -217,14 +217,14 @@ private final class LightsAsked: @unchecked Sendable {
         for url in [shown, far] {
             try TestPictures.writeDNG(width: 600, height: 400, raw: .green, embedded: nil, embeddedWidth: 0, to: url)
         }
-        let header = try #require(PictureReader.header(shown, path: shown.path))
+        let header = try #require(PictureReader.header(shown, path: DiskPath(shown.path)))
         #expect(header.isRaw && header.readsInImageIO)
         #expect(PictureReader.embedded(shown, header: header, longestSide: 1600) == nil)
         #expect(PictureReader.rendered(shown, header: header, longestSide: 1600, hdr: false, develop: .plain) != nil)
 
         let loader = PictureLoader(pressure: MemoryPressure())
         var heard: [PictureVersions] = []
-        loader.load(shown.path, wants: wants(rendered: false), ahead: false) { heard.append($0) }
+        loader.load(DiskPath(shown.path), wants: wants(rendered: false), ahead: false) { heard.append($0) }
         let made = try #require(await loaded(loader, shown.path) { $0.renderTried })
         #expect(made.embeddedTried && made.embedded == nil && made.lacksEmbedded)
         let rendered = try #require(made.rendered)
@@ -236,7 +236,7 @@ private final class LightsAsked: @unchecked Sendable {
 
         var farWants = wants()
         farWants.rendersRaw = false
-        loader.load(far.path, wants: farWants, ahead: true)
+        loader.load(DiskPath(far.path), wants: farWants, ahead: true)
         let farMade = try #require(await loaded(loader, far.path) { $0.renderTried })
         #expect(farMade.rendered != nil && farMade.embedded == nil)
     }
@@ -257,7 +257,7 @@ private final class LightsAsked: @unchecked Sendable {
                 made.longestSide = PictureLoader.longestSide(header, room: job.wants.room)
                 if job.wants.embedded { made.embeddedTried = true }
             case .render:
-                order.begin(job.path)
+                order.begin(job.path.string)
                 if job.path == "/shown.dng" { held.wait() } else { Thread.sleep(forTimeInterval: 0.05) }
                 order.end()
                 made.rendered = DecodedPicture(image: image, isHDR: false)
@@ -300,7 +300,7 @@ private final class LightsAsked: @unchecked Sendable {
                 made.longestSide = PictureLoader.longestSide(header, room: job.wants.room)
                 if job.wants.embedded { made.embeddedTried = true }
             case .render:
-                order.begin(job.path)
+                order.begin(job.path.string)
                 if job.path == "/share/stuck.dng" { held.wait() }
                 order.end()
                 made.rendered = DecodedPicture(image: image, isHDR: false)
@@ -345,20 +345,20 @@ private final class LightsAsked: @unchecked Sendable {
             var made = job.kept
             switch job.step {
             case .first:
-                let isRaw = job.path.hasSuffix(".dng")
+                let isRaw = job.path.string.hasSuffix(".dng")
                 let header = PictureHeader(pixelSize: CGSize(width: 8, height: 8), isRaw: isRaw)
                 made.header = header
                 made.headerTried = true
                 made.longestSide = PictureLoader.longestSide(header, room: job.wants.room)
                 if job.wants.embedded { made.embeddedTried = true }
                 if !isRaw {
-                    order.begin(job.path)
+                    order.begin(job.path.string)
                     order.end()
                     made.rendered = DecodedPicture(image: image, isHDR: false)
                     made.renderTried = true
                 }
             case .render:
-                order.begin(job.path)
+                order.begin(job.path.string)
                 held.wait()
                 order.end()
                 made.rendered = DecodedPicture(image: image, isHDR: false)
@@ -376,7 +376,7 @@ private final class LightsAsked: @unchecked Sendable {
         for path in ["/share/x.dng", "/share/y.dng"] {
             let viewer = ViewerPictures(loader: loader)
             viewer.settings = settings
-            viewer.show(path, modified: nil, fit: .opening, scale: 1)
+            viewer.show(DiskPath(path), modified: nil, fit: .opening, scale: 1)
             viewers.append(viewer)
         }
         #expect(await waitUntil { Set(order.begun) == ["/share/x.dng", "/share/y.dng"] })
@@ -400,12 +400,12 @@ private final class LightsAsked: @unchecked Sendable {
         try TestPictures.writeJPEG(width: 600, height: 400, color: .red, to: shown)
         try TestPictures.writeJPEG(width: 600, height: 400, color: .blue, to: ahead)
         let loader = PictureLoader(pressure: MemoryPressure())
-        loader.load(shown.path, wants: wants(rendered: false), ahead: false)
+        loader.load(DiskPath(shown.path), wants: wants(rendered: false), ahead: false)
         let made = try #require(await loaded(loader, shown.path) { $0.renderTried })
         #expect(near(color(made.rendered), .red) && made.embedded == nil)
         var far = wants(rendered: false)
         far.rendersRaw = false
-        loader.load(ahead.path, wants: far, ahead: true)
+        loader.load(DiskPath(ahead.path), wants: far, ahead: true)
         let madeAhead = try #require(await loaded(loader, ahead.path) { $0.renderTried })
         #expect(near(color(madeAhead.rendered), .blue))
     }
@@ -446,16 +446,16 @@ private final class LightsAsked: @unchecked Sendable {
             PictureVersions.stamp(of: try listed(1) + other) == PictureVersions.stamp(of: other + (try listed(1))))
         #expect(PictureVersions.stamp(of: try listed(1)) != PictureVersions.stamp(of: try listed(2)))
         let loader = PictureLoader(pressure: MemoryPressure())
-        loader.load(picture.path, wants: wants(), ahead: false, sidecars: try listed(1))
+        loader.load(DiskPath(picture.path), wants: wants(), ahead: false, sidecars: try listed(1))
         let made = try #require(await loaded(loader, picture.path) { $0.renderTried })
         #expect(made.header?.rating == .stars(4) && made.sidecarsStamp != nil)
         try rate(2)
         // The same listing, or none: kept as it is.
-        loader.load(picture.path, wants: wants(), ahead: false, sidecars: try listed(1))
-        loader.load(picture.path, wants: wants(), ahead: false)
-        #expect(loader.versions(of: picture.path)?.header?.rating == .stars(4))
+        loader.load(DiskPath(picture.path), wants: wants(), ahead: false, sidecars: try listed(1))
+        loader.load(DiskPath(picture.path), wants: wants(), ahead: false)
+        #expect(loader.versions(of: DiskPath(picture.path))?.header?.rating == .stars(4))
         // The listing read again, the sidecar's time another.
-        loader.load(picture.path, wants: wants(), ahead: false, sidecars: try listed(2))
+        loader.load(DiskPath(picture.path), wants: wants(), ahead: false, sidecars: try listed(2))
         let again = try #require(await loaded(loader, picture.path) { $0.renderTried })
         #expect(again.header?.rating == .stars(2), "\(String(describing: again.header?.rating))")
     }
@@ -464,11 +464,11 @@ private final class LightsAsked: @unchecked Sendable {
     @Test func workForFilesLeftBehindIsTakenBack() async throws {
         let folder = try TemporaryDirectory()
         defer { folder.remove() }
-        var paths: [String] = []
+        var paths: [DiskPath] = []
         for index in 0..<8 {
             let url = folder.url.appending(path: "\(index).jpg")
             try TestPictures.writeJPEG(width: 400, height: 300, color: .blue, to: url)
-            paths.append(url.path)
+            paths.append(DiskPath(url.path))
         }
         let loader = PictureLoader(pressure: MemoryPressure())
         for path in paths { loader.load(path, wants: wants(), ahead: true) }
@@ -478,7 +478,7 @@ private final class LightsAsked: @unchecked Sendable {
         // The file shown goes before those ahead.
         loader.keep(only: [paths[7], paths[6]], for: ObjectIdentifier(loader))
         #expect(Set(loader.waitingPaths).isSubset(of: [paths[7], paths[6]]))
-        #expect(await loaded(loader, paths[7]) { $0.renderTried } != nil)
+        #expect(await loaded(loader, paths[7].string) { $0.renderTried } != nil)
         #expect(await waitUntil { loader.workCount == 0 })
         // What began runs to its end and is kept; what was taken back was never made.
         #expect(loader.versions(of: paths[0])?.rendered != nil)
@@ -492,12 +492,12 @@ private final class LightsAsked: @unchecked Sendable {
         let pressure = MemoryPressure()
         // One 400 by 300 picture is 480,000 bytes: the budget holds two.
         let loader = PictureLoader(memoryLimit: 1_000_000, pressure: pressure)
-        var paths: [String] = []
+        var paths: [DiskPath] = []
         for index in 0..<3 {
             let url = folder.url.appending(path: "\(index).jpg")
             try TestPictures.writeJPEG(width: 400, height: 300, color: .grey, to: url)
-            paths.append(url.path)
-            loader.load(url.path, wants: wants(), ahead: false)
+            paths.append(DiskPath(url.path))
+            loader.load(DiskPath(url.path), wants: wants(), ahead: false)
             #expect(await loaded(loader, url.path) { $0.renderTried } != nil)
         }
         #expect(loader.memoryUsed <= 1_000_000)
@@ -506,7 +506,7 @@ private final class LightsAsked: @unchecked Sendable {
         #expect(loader.memoryUsed == 0)
         // A file changed on disk is read again.
         loader.load(paths[2], wants: wants(), ahead: false)
-        #expect(await loaded(loader, paths[2]) { $0.renderTried } != nil)
+        #expect(await loaded(loader, paths[2].string) { $0.renderTried } != nil)
         loader.forget(paths[2])
         #expect(loader.versions(of: paths[2]) == nil)
     }
@@ -522,7 +522,7 @@ private final class LightsAsked: @unchecked Sendable {
         data.append(Data(repeating: 0x5A, count: 4000))
         try data.write(to: url)
         let loader = PictureLoader(pressure: MemoryPressure())
-        loader.load(url.path, wants: wants(), ahead: false)
+        loader.load(DiskPath(url.path), wants: wants(), ahead: false)
         let made = try #require(await loaded(loader, url.path) { $0.embeddedTried && $0.renderTried })
         #expect(made.header?.isRaw == true && made.header?.readsInImageIO == false)
         #expect(made.header?.pixelSize == CGSize(width: 640, height: 480))
@@ -538,7 +538,7 @@ private final class LightsAsked: @unchecked Sendable {
         let url = folder.url.appending(path: "p.jpg")
         try TestPictures.writeJPEG(
             width: 1000, height: 600, color: .grey, exif: nil, blackColumns: 500, to: url)
-        let header = try #require(PictureReader.header(url, path: url.path))
+        let header = try #require(PictureReader.header(url, path: DiskPath(url.path)))
         // The right half, grey.
         let rect = CGRect(x: 600, y: 100, width: 300, height: 400)
         let full = try #require(PictureReader.part(url, header: header, rect: rect, hdr: false, develop: .plain))
@@ -558,7 +558,7 @@ private final class LightsAsked: @unchecked Sendable {
         let dng = folder.url.appending(path: "shot.dng")
         try TestPictures.writeDNG(
             width: 600, height: 400, raw: .green, embedded: .red, embeddedWidth: 300, to: dng)
-        let raw = try #require(PictureReader.header(dng, path: dng.path))
+        let raw = try #require(PictureReader.header(dng, path: DiskPath(dng.path)))
         let square = CGRect(x: 200, y: 100, width: 200, height: 200)
         let rawHalf = try #require(
             PictureReader.part(dng, header: raw, rect: square, hdr: false, resolution: 0.5, develop: .plain))
@@ -590,8 +590,8 @@ private final class LightsAsked: @unchecked Sendable {
         let loader = PictureLoader(memoryLimit: bytes * 8, pressure: MemoryPressure(), work: work)
         let paths = (0..<6).map { "/\($0).jpg" }
         // The files read ahead and behind: wanted, so their pictures never give way to parts kept for later.
-        loader.keep(only: paths, for: ObjectIdentifier(loader))
-        for path in paths { loader.load(path, wants: wants(), ahead: true) }
+        loader.keep(only: paths.map(DiskPath.init), for: ObjectIdentifier(loader))
+        for path in paths { loader.load(DiskPath(path), wants: wants(), ahead: true) }
         #expect(await waitUntil { loader.workCount == 0 })
         #expect(loader.memoryUsed == 6 * bytes)
         let slot = ObjectIdentifier(Started())
@@ -628,22 +628,23 @@ private final class LightsAsked: @unchecked Sendable {
             var made = job.kept
             made.headerTried = true
             made.header = PictureHeader(pixelSize: CGSize(width: 10, height: 10))
-            let image = job.path.unicodeScalars.contains("\u{301}") ? blue : red
+            let image = job.path.string.unicodeScalars.contains("\u{301}") ? blue : red
             made.rendered = DecodedPicture(image: image, isHDR: false)
             made.renderTried = true
             return PictureMade(made)
         }
         let loader = PictureLoader(memoryLimit: 10_000_000, pressure: MemoryPressure(), work: work)
         var heard: [String: CGImage] = [:]
-        loader.load(composed, wants: wants(), ahead: false) { heard["composed"] = $0.rendered?.image }
-        loader.load(decomposed, wants: wants(), ahead: false) { heard["decomposed"] = $0.rendered?.image }
+        loader.load(DiskPath(composed), wants: wants(), ahead: false) { heard["composed"] = $0.rendered?.image }
+        loader.load(DiskPath(decomposed), wants: wants(), ahead: false) { heard["decomposed"] = $0.rendered?.image }
         #expect(await waitUntil { loader.workCount == 0 && heard.count == 2 })
         #expect(heard["composed"] === red && heard["decomposed"] === blue)
-        #expect(loader.versions(of: composed)?.rendered?.image === red)
-        #expect(loader.versions(of: decomposed)?.rendered?.image === blue)
-        loader.forget(decomposed)
-        #expect(loader.versions(of: decomposed) == nil && loader.versions(of: composed) != nil)
-        #expect(loader.listenerCount(of: composed) == 1 && loader.listenerCount(of: decomposed) == 1)
+        #expect(loader.versions(of: DiskPath(composed))?.rendered?.image === red)
+        #expect(loader.versions(of: DiskPath(decomposed))?.rendered?.image === blue)
+        loader.forget(DiskPath(decomposed))
+        #expect(loader.versions(of: DiskPath(decomposed)) == nil && loader.versions(of: DiskPath(composed)) != nil)
+        #expect(
+            loader.listenerCount(of: DiskPath(composed)) == 1 && loader.listenerCount(of: DiskPath(decomposed)) == 1)
     }
 
     // A RAW ImageIO refuses is scanned for its JPEG once: the JPEG found for its header is the one shown, without
@@ -657,8 +658,8 @@ private final class LightsAsked: @unchecked Sendable {
         data.append(try #require(TestPictures.jpeg(preview)))
         data.append(Data(repeating: 0x5A, count: 4000))
         try data.write(to: url)
-        #expect(PictureReader.header(url, path: url.path) == nil)
-        let raw = try #require(PictureReader.unsupportedRaw(url, path: url.path))
+        #expect(PictureReader.header(url, path: DiskPath(url.path)) == nil)
+        let raw = try #require(PictureReader.unsupportedRaw(url, path: DiskPath(url.path)))
         #expect(raw.header.pixelSize == CGSize(width: 640, height: 480) && !raw.header.readsInImageIO)
         try FileManager.default.removeItem(at: url)
         let shown = PictureReader.embedded(url, header: raw.header, longestSide: 320, found: raw.jpeg)
@@ -700,14 +701,14 @@ private final class LightsAsked: @unchecked Sendable {
         let loader = PictureLoader(pressure: MemoryPressure(), work: work)
         let path = "/shot.dng"
         // RAW Only: the header, then the RAW rendered, which is held back.
-        loader.load(path, wants: wants(embedded: false), ahead: false)
-        #expect(await waitUntil { loader.versions(of: path)?.headerTried == true && loader.workCount == 1 })
+        loader.load(DiskPath(path), wants: wants(embedded: false), ahead: false)
+        #expect(await waitUntil { loader.versions(of: DiskPath(path))?.headerTried == true && loader.workCount == 1 })
         // J: the embedded JPEG, made while the RAW still renders.
-        loader.load(path, wants: wants(), ahead: false)
-        #expect(await waitUntil { loader.versions(of: path)?.embedded != nil })
+        loader.load(DiskPath(path), wants: wants(), ahead: false)
+        #expect(await waitUntil { loader.versions(of: DiskPath(path))?.embedded != nil })
         rendering.open()
-        #expect(await waitUntil { loader.versions(of: path)?.renderTried == true })
-        let kept = try #require(loader.versions(of: path))
+        #expect(await waitUntil { loader.versions(of: DiskPath(path))?.renderTried == true })
+        let kept = try #require(loader.versions(of: DiskPath(path)))
         #expect(kept.embedded != nil && kept.embeddedTried)
         #expect(kept.rendered != nil)
     }
@@ -720,7 +721,7 @@ private final class LightsAsked: @unchecked Sendable {
         let work: PictureLoader.Work = { job in
             let path = job.path
             let kept = job.kept
-            started.add(path)
+            started.add(path.string)
             if path != "/c.jpg" { held.wait() }
             var made = kept
             made.headerTried = true
@@ -729,9 +730,9 @@ private final class LightsAsked: @unchecked Sendable {
         let loader = PictureLoader(pressure: MemoryPressure(), work: work)
         #expect(loader.atOnce == 2)
         for path in ["/a.jpg", "/b.jpg"] {
-            let token = loader.load(path, wants: wants(), ahead: false) { _ in }
+            let token = loader.load(DiskPath(path), wants: wants(), ahead: false) { _ in }
             #expect(await waitUntil { started.has(path) })
-            loader.stopListening(path, token)
+            loader.stopListening(DiskPath(path), token)
         }
         loader.load("/c.jpg", wants: wants(), ahead: false) { _ in }
         #expect(await waitUntil { started.has("/c.jpg") }, "c waited behind a and b")
@@ -753,7 +754,7 @@ private final class LightsAsked: @unchecked Sendable {
         let work: PictureLoader.Work = { job in
             let path = job.path
             let kept = job.kept
-            calls.begin(path)
+            calls.begin(path.string)
             if calls.begun.count == 1 { held.wait() }
             calls.end()
             var made = kept
@@ -787,7 +788,7 @@ private final class LightsAsked: @unchecked Sendable {
         let small = try #require(TestPictures.image(width: 8, height: 6, color: .red))
         let large = try #require(TestPictures.image(width: 16, height: 12, color: .blue))
         let work: PictureLoader.Work = { job in
-            calls.begin(job.path)
+            calls.begin(job.path.string)
             // The second making, for the larger room, waits until the test has heard what stands in for it.
             if calls.begun.count == 2 { held.wait() }
             calls.end()
@@ -1049,7 +1050,7 @@ private final class LightsAsked: @unchecked Sendable {
     @Test func inCompareTheBadgeIsTheCandidates() async throws {
         let picture = TestPictures.image(width: 8, height: 6, color: .red)
         let work: PictureLoader.Work = { job in
-            let bright = job.path.hasSuffix(".heic")
+            let bright = job.path.string.hasSuffix(".heic")
             let header = PictureHeader(pixelSize: CGSize(width: 4000, height: 3000), hasGainMap: bright)
             var made = job.kept
             made.header = header
@@ -1127,7 +1128,7 @@ private final class LightsAsked: @unchecked Sendable {
         func on(hdr: Bool) -> PictureWants {
             PictureWants(embedded: true, rendered: true, room: Self.screen, hdr: hdr)
         }
-        loader.load(url.path, wants: on(hdr: false), ahead: false)
+        loader.load(DiskPath(url.path), wants: on(hdr: false), ahead: false)
         let sdr = try #require(await loaded(loader, url.path) { $0.renderTried })
         try #require(sdr.header?.hasGainMap == true)
         func decodedToHDR(_ versions: PictureVersions?) -> Bool? {
@@ -1135,15 +1136,15 @@ private final class LightsAsked: @unchecked Sendable {
         }
         #expect(sdr.madeHDR == false && decodedToHDR(sdr) == false)
 
-        loader.load(url.path, wants: on(hdr: true), ahead: false)
-        #expect(await waitUntil(timeout: .seconds(60)) { loader.versions(of: url.path)?.madeHDR == true })
-        #expect(decodedToHDR(loader.versions(of: url.path)) == true)
+        loader.load(DiskPath(url.path), wants: on(hdr: true), ahead: false)
+        #expect(await waitUntil(timeout: .seconds(60)) { loader.versions(of: DiskPath(url.path))?.madeHDR == true })
+        #expect(decodedToHDR(loader.versions(of: DiskPath(url.path))) == true)
 
         // Back on a display without it: kept as made, drawn within that display's range.
-        loader.load(url.path, wants: on(hdr: false), ahead: false)
+        loader.load(DiskPath(url.path), wants: on(hdr: false), ahead: false)
         #expect(await waitUntil { loader.workCount == 0 })
         await drainMainQueue()
-        #expect(loader.versions(of: url.path)?.madeHDR == true)
+        #expect(loader.versions(of: DiskPath(url.path))?.madeHDR == true)
     }
 
     // A photo with a gain map made with its light above white, its window moved to a display without it: the whole
@@ -1157,23 +1158,23 @@ private final class LightsAsked: @unchecked Sendable {
         // A small room, so the whole adds to the picture made for it.
         let room = CGSize(width: 100, height: 75)
         let token = loader.load(
-            url.path, wants: PictureWants(embedded: true, rendered: true, room: room, hdr: true), ahead: false
+            DiskPath(url.path), wants: PictureWants(embedded: true, rendered: true, room: room, hdr: true), ahead: false
         ) { _ in }
-        #expect(await waitUntil(timeout: .seconds(60)) { loader.versions(of: url.path)?.madeHDR == true })
+        #expect(await waitUntil(timeout: .seconds(60)) { loader.versions(of: DiskPath(url.path))?.madeHDR == true })
 
         loader.load(
-            url.path,
+            DiskPath(url.path),
             wants: PictureWants(
                 embedded: true, rendered: true, room: room, hdr: false, whole: true, wholeNow: true),
             ahead: false)
-        #expect(await waitUntil(timeout: .seconds(60)) { loader.keptWhole(of: url.path) != nil })
-        let whole = try #require(loader.keptWhole(of: url.path))
+        #expect(await waitUntil(timeout: .seconds(60)) { loader.keptWhole(of: DiskPath(url.path)) != nil })
+        let whole = try #require(loader.keptWhole(of: DiskPath(url.path)))
         // Made with the light: in extended linear Display P3, which holds it, marked to be drawn brighter than white.
         #expect(whole.picture.isHDR)
         #expect(whole.picture.image.colorSpace?.name == CGColorSpace.extendedLinearDisplayP3)
         #expect(whole.picture.image.width == 400)
-        #expect(loader.versions(of: url.path)?.madeHDR == true)
-        loader.stopListening(url.path, token)
+        #expect(loader.versions(of: DiskPath(url.path))?.madeHDR == true)
+        loader.stopListening(DiskPath(url.path), token)
     }
 
     // Two windows on displays of each kind, the one without the light in the larger room: the picture is made again for
@@ -1225,7 +1226,7 @@ private final class LightsAsked: @unchecked Sendable {
         let work: PictureLoader.Work = { job in
             let path = job.path
             let kept = job.kept
-            calls.begin(path)
+            calls.begin(path.string)
             held.wait()
             calls.end()
             var made = kept
@@ -1292,7 +1293,7 @@ private final class LightsAsked: @unchecked Sendable {
     @Test func steppingFastDoesntPileUpWorkForFilesSteppedPast() async throws {
         let held = HeldWork()
         let work: PictureLoader.Work = { job in
-            held.run(job.path)
+            held.run(job.path.string)
             var made = job.kept
             made.headerTried = true
             return PictureMade(made)
@@ -1316,11 +1317,11 @@ private final class LightsAsked: @unchecked Sendable {
         }
         // Each step takes back the work not begun for those left behind.
         for (step, path) in paths.enumerated() {
-            if let shown { loader.stopListening(shown, token) }
+            if let shown { loader.stopListening(DiskPath(shown), token) }
             let room = loader.workCount - loader.waitingPaths.count < loader.atOnce + 2
-            token = loader.load(path, wants: wants(), ahead: false) { _ in }
+            token = loader.load(DiskPath(path), wants: wants(), ahead: false) { _ in }
             shown = path
-            loader.keep(only: [path], for: ObjectIdentifier(loader))
+            loader.keep(only: [path].map(DiskPath.init), for: ObjectIdentifier(loader))
             #expect(await settled(), "step \(step)")
             let begun = begunSinceLastLook()
             #expect(begun == (room ? [path] : []), "step \(step): \(begun) begun, room \(room)")
@@ -1333,7 +1334,7 @@ private final class LightsAsked: @unchecked Sendable {
         }
         let last = try #require(paths.last)
         for path in paths { held.end(path) }
-        #expect(await waitUntil { loader.versions(of: last) != nil })
+        #expect(await waitUntil { loader.versions(of: DiskPath(last)) != nil })
         #expect(await waitUntil { loader.workCount == 0 })
         print(
             "Stepping 40 files, the oldest work ended every second step: \(held.mostAtOnce) at once at most, \(held.begun.count) begun"
@@ -1342,7 +1343,7 @@ private final class LightsAsked: @unchecked Sendable {
         #expect(held.begun.count < paths.count, "\(held.begun.count) begun")
         #expect(Set(held.begun).count == held.begun.count, "\(held.begun)")
         #expect(held.begun.last == last)
-        loader.stopListening(last, token)
+        loader.stopListening(DiskPath(last), token)
     }
 
     // A RAW whose rendering waits while another renders, and whose header and embedded JPEG are let go from the
@@ -1361,7 +1362,7 @@ private final class LightsAsked: @unchecked Sendable {
             switch step {
             case .first:
                 if !made.headerTried {
-                    let raw = path.hasSuffix(".arw")
+                    let raw = path.string.hasSuffix(".arw")
                     made.header = PictureHeader(pixelSize: CGSize(width: 100, height: 100), isRaw: raw)
                     made.headerTried = true
                     made.longestSide = PictureLoader.longestSide(made.header, room: wants.room)
@@ -1375,7 +1376,7 @@ private final class LightsAsked: @unchecked Sendable {
                     made.embeddedTried = true
                 }
             case .render:
-                renders.add(path)
+                renders.add(path.string)
                 if path == "/y.arw" { held.wait() }
                 guard made.header != nil else { return PictureMade(made) }
                 made.rendered = picture
@@ -1395,8 +1396,8 @@ private final class LightsAsked: @unchecked Sendable {
         // The files ahead, wanted as a viewer's are, fill the budget: x's header and embedded JPEG are let go before its
         // rendering begins.
         let ahead = (0..<4).map { "/\($0).jpg" }
-        loader.keep(only: ["/y.arw", "/x.arw"] + ahead, for: ObjectIdentifier(renders))
-        for path in ahead { loader.load(path, wants: wants(), ahead: true) }
+        loader.keep(only: (["/y.arw", "/x.arw"] + ahead).map(DiskPath.init), for: ObjectIdentifier(renders))
+        for path in ahead { loader.load(DiskPath(path), wants: wants(), ahead: true) }
         #expect(await waitUntil { loader.versions(of: "/x.arw") == nil })
         held.open()
         #expect(
@@ -1418,8 +1419,8 @@ private final class LightsAsked: @unchecked Sendable {
         let work: PictureLoader.Work = { job in
             let path = job.path
             let kept = job.kept
-            started.add(path)
-            if path.hasPrefix("/busy") { held.wait() }
+            started.add(path.string)
+            if path.string.hasPrefix("/busy") { held.wait() }
             var made = kept
             made.headerTried = true
             return PictureMade(made)
@@ -1429,7 +1430,7 @@ private final class LightsAsked: @unchecked Sendable {
         let second = Gate()
         let (one, two) = (ObjectIdentifier(first), ObjectIdentifier(second))
         // The room taken, so what follows waits.
-        for path in ["/busy1.jpg", "/busy2.jpg"] { loader.load(path, wants: wants(), ahead: true) }
+        for path in ["/busy1.jpg", "/busy2.jpg"] { loader.load(DiskPath(path), wants: wants(), ahead: true) }
         #expect(await waitUntil { started.has("/busy1.jpg") && started.has("/busy2.jpg") })
         loader.load("/one-next.jpg", wants: wants(), ahead: true)
         loader.keep(only: ["/one-next.jpg"], for: one)
@@ -1529,11 +1530,11 @@ private final class LightsAsked: @unchecked Sendable {
                 }
                 made.embeddedTried = true
             case .render:
-                order.begin(path)
+                order.begin(path.string)
                 Thread.sleep(forTimeInterval: 0.05)
                 order.end()
                 made.renderTried = true
-                renders.add(path)
+                renders.add(path.string)
             case .whole:
                 break
             }
@@ -1577,12 +1578,12 @@ private final class LightsAsked: @unchecked Sendable {
             loader.load("/x.jpg", wants: wants(), ahead: true)
             #expect(await waitUntil { loader.workCount == 1 })
             let wanted = ["/a.jpg", "/b.jpg", "/c.jpg"]
-            loader.keep(only: wanted, for: viewer)
-            for path in wanted { loader.load(path, wants: wants(), ahead: true) }
-            #expect(await waitUntil { wanted.allSatisfy { loader.versions(of: $0)?.rendered != nil } })
+            loader.keep(only: wanted.map(DiskPath.init), for: viewer)
+            for path in wanted { loader.load(DiskPath(path), wants: wants(), ahead: true) }
+            #expect(await waitUntil { wanted.allSatisfy { loader.versions(of: DiskPath($0))?.rendered != nil } })
             held.open()
             #expect(await waitUntil { loader.workCount == 0 })
-            #expect(wanted.allSatisfy { loader.versions(of: $0)?.rendered != nil }, "room for \(room)")
+            #expect(wanted.allSatisfy { loader.versions(of: DiskPath($0))?.rendered != nil }, "room for \(room)")
             #expect((loader.versions(of: "/x.jpg") != nil) == keepsStale, "room for \(room)")
             #expect(loader.memoryUsed <= room * bytes)
         }
@@ -1598,7 +1599,7 @@ private final class LightsAsked: @unchecked Sendable {
         let held = Gate()
         let work: PictureLoader.Work = { job in
             var made = job.kept
-            if job.path.hasSuffix(".arw") {
+            if job.path.string.hasSuffix(".arw") {
                 switch job.step {
                 case .first:
                     let header = PictureHeader(pixelSize: CGSize(width: 100, height: 100), isRaw: true)
@@ -1631,13 +1632,13 @@ private final class LightsAsked: @unchecked Sendable {
         loader.load("/x.arw", wants: wants(), ahead: true)
         #expect(await waitUntil { loader.versions(of: "/x.arw")?.embedded != nil && loader.workCount == 1 })
         let wanted = ["/a.jpg", "/b.jpg", "/c.jpg"]
-        loader.keep(only: wanted, for: viewer)
-        for path in wanted { loader.load(path, wants: wants(), ahead: true) }
-        #expect(await waitUntil { wanted.allSatisfy { loader.versions(of: $0)?.rendered != nil } })
+        loader.keep(only: wanted.map(DiskPath.init), for: viewer)
+        for path in wanted { loader.load(DiskPath(path), wants: wants(), ahead: true) }
+        #expect(await waitUntil { wanted.allSatisfy { loader.versions(of: DiskPath($0))?.rendered != nil } })
         #expect(loader.versions(of: "/x.arw")?.embedded != nil, "kept beside them before its rendering ends")
         held.open()
         #expect(await waitUntil { loader.workCount == 0 })
-        #expect(wanted.allSatisfy { loader.versions(of: $0)?.rendered != nil })
+        #expect(wanted.allSatisfy { loader.versions(of: DiskPath($0))?.rendered != nil })
         #expect(loader.versions(of: "/x.arw")?.embedded != nil, "the JPEG kept for a step back")
         #expect(loader.versions(of: "/x.arw")?.rendered == nil, "the rendering let go")
         #expect(loader.memoryUsed <= 3 * bigBytes + 2 * smallBytes)
@@ -1651,7 +1652,7 @@ private final class LightsAsked: @unchecked Sendable {
             var made = job.kept
             switch job.step {
             case .first:
-                qos.note("first", job.path)
+                qos.note("first", job.path.string)
                 let header = PictureHeader(pixelSize: CGSize(width: 8, height: 8), isRaw: true)
                 made.header = header
                 made.headerTried = true
@@ -1663,7 +1664,7 @@ private final class LightsAsked: @unchecked Sendable {
                 // Long enough that the files ahead's first steps run beside the renderings ahead.
                 Thread.sleep(forTimeInterval: 0.08)
             case .render:
-                qos.note("render", job.path)
+                qos.note("render", job.path.string)
                 Thread.sleep(forTimeInterval: 0.03)
                 made.renderTried = true
             case .whole:
@@ -1675,7 +1676,7 @@ private final class LightsAsked: @unchecked Sendable {
         loader.use(.more)
         loader.load("/shown.arw", wants: wants(), ahead: false) { _ in }
         let ahead = (1...6).map { "/ahead\($0).arw" }
-        for path in ahead { loader.load(path, wants: wants(), ahead: true) }
+        for path in ahead { loader.load(DiskPath(path), wants: wants(), ahead: true) }
         #expect(await waitUntil { loader.workCount == 0 })
         let renders = qos.seen.filter { $0.step == "render" }
         #expect(renders.count == 7)
@@ -1706,7 +1707,7 @@ private final class LightsAsked: @unchecked Sendable {
             case .render:
                 if job.path == "/busy.arw" { busy.wait() }
                 made.renderTried = true
-                renders.add(job.path)
+                renders.add(job.path.string)
             case .whole:
                 break
             }
@@ -1757,7 +1758,7 @@ private final class LightsAsked: @unchecked Sendable {
                 made.embeddedTried = true
             case .render:
                 made.renderTried = true
-                renders.add(path)
+                renders.add(path.string)
             case .whole:
                 break
             }
@@ -1769,7 +1770,8 @@ private final class LightsAsked: @unchecked Sendable {
         settings.rawFiles.show = .rawOnly
         pictures.settings = settings
         let ahead = ["/a1.arw", "/a2.arw", "/a3.arw"]
-        pictures.prepareAhead(ahead + ["/b1.arw"], aheadCount: MemoryForSpeed.standard.filesAhead, memory: .standard)
+        pictures.prepareAhead(
+            (ahead + ["/b1.arw"]).map(DiskPath.init), aheadCount: MemoryForSpeed.standard.filesAhead, memory: .standard)
         #expect(await waitUntil { loader.workCount == 0 && ahead.allSatisfy(renders.has) })
         #expect(!renders.has("/b1.arw") && loader.versions(of: "/b1.arw")?.embeddedTried == true)
     }
@@ -1854,8 +1856,8 @@ private final class LightsAsked: @unchecked Sendable {
         let (found, steps) = CPUTime.measureThread { () -> Int in
             var found = 0
             for step in 0..<1_000 where strip.isOf(list) {
-                if strip.item(from: step, by: 1) == list[step + 1].path.string { found += 1 }
-                if strip.picture(from: step * 3, by: 1) == list[step * 3 + 3].path.string { found += 1 }
+                if (strip.item(from: step, by: 1)?.string ?? "") == list[step + 1].path.string { found += 1 }
+                if (strip.picture(from: step * 3, by: 1)?.string ?? "") == list[step * 3 + 3].path.string { found += 1 }
             }
             return found
         }
@@ -1959,8 +1961,8 @@ private final class LightsAsked: @unchecked Sendable {
         let held = Gate()
         let seen = OSAllocatedUnfairLock(initialState: [String: [[String]?]]())
         let work: PictureLoader.Work = { job in
-            seen.withLock { $0[job.path, default: []].append(job.sidecars?.map(\.name)) }
-            if job.path.hasPrefix("/held") { held.wait() }
+            seen.withLock { $0[job.path.string, default: []].append(job.sidecars?.map(\.name)) }
+            if job.path.string.hasPrefix("/held") { held.wait() }
             var made = job.kept
             let header = PictureHeader(pixelSize: CGSize(width: 8, height: 8), isRaw: false)
             made.header = header

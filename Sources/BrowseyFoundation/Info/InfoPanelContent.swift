@@ -69,7 +69,8 @@ extension InfoPanelModel {
     public static func itemContent(
         item: InfoItem, pending isPending: Bool, volume: InfoVolume?, isVolumeRoot: Bool, hasFolderSize: Bool,
         folderSize measuring: FolderSizeEntry?, measuredBefore: FolderSizeEntry? = nil, opensWith: OpensWithState,
-        dates: DateText = .shared, homePath: String = "", startupDiskName: String = VolumePaths.defaultStartupDiskName,
+        dates: DateText = .shared, homePath: DiskPath = "",
+        startupDiskName: String = VolumePaths.defaultStartupDiskName,
         tags: InfoTagsState = .hidden, details detailsState: InfoDetailsState = .pending,
         signing: InfoSigningState = .none
     ) -> ItemContent {
@@ -125,7 +126,7 @@ extension InfoPanelModel {
                 general.append(
                     InfoRow(
                         label: "Where", value: .place(label), muted: false,
-                        copyText: item.path))
+                        copyText: item.path.string))
             } else {
                 general.append(InfoRow(label: "Where", value: .text(pending), muted: true))
             }
@@ -199,14 +200,15 @@ extension InfoPanelModel {
     }
 
     /// Where a symbolic link or an alias leads: a link to it, "Can't be found", or a dash until it is resolved.
-    private static func originalRow(_ item: InfoItem, homePath: String, startupDiskName: String) -> InfoRow {
+    private static func originalRow(_ item: InfoItem, homePath: DiskPath, startupDiskName: String) -> InfoRow {
         switch item.original {
         case .found(let path):
             InfoRow(
                 label: "Original",
                 value: .originalLink(
-                    label: PathBarModel.label(path, homePath: homePath, startupDiskName: startupDiskName), path: path),
-                muted: false, copyText: path)
+                    label: PathBarModel.label(path, homePath: homePath, startupDiskName: startupDiskName),
+                    path: path),
+                muted: false, copyText: path.string)
         case .missing: InfoRow(label: "Original", value: .text("Can\u{2019}t be found"), muted: true)
         case nil: row("Original", nil)
         }
@@ -574,7 +576,7 @@ extension InfoPanelModel {
     /// many have each).
     public static func selectionContent(
         _ selection: InfoSelection, facts: InfoSelectionFacts, hasFolderSize: Bool, folderSize: FolderSizeEntry?,
-        dates: DateText = .shared, homePath: String = "",
+        dates: DateText = .shared, homePath: DiskPath = "",
         startupDiskName: String = VolumePaths.defaultStartupDiskName, tags: InfoTagsState = .hidden
     ) -> [InfoSection] {
         var general: [InfoRow] = []
@@ -599,7 +601,7 @@ extension InfoPanelModel {
             let label = PathBarModel.segments(parent, homePath: homePath, startupDiskName: startupDiskName)
                 .map(\.label).joined(separator: " › ")
             general.append(
-                InfoRow(label: "Where", value: .place(label), muted: false, copyText: parent))
+                InfoRow(label: "Where", value: .place(label), muted: false, copyText: parent.string))
         } else {
             general.append(InfoRow(label: "Where", value: .text("Several folders"), muted: true))
         }

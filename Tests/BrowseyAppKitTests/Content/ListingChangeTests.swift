@@ -119,7 +119,7 @@ import Testing
     @Test(arguments: ["/f", "/g"])
     func aFolderThatCouldntBeReadLetsGoOfAll(folder: String) {
         let (content, before) = filled()
-        content.showError(folder: folder, error: FolderReadError(message: "gone", errnum: ENOENT))
+        content.showError(folder: DiskPath(folder), error: FolderReadError(message: "gone", errnum: ENOENT))
         var expected = filterDatesGone(before)
         expected.listedIndex = false
         expected.datesTakenAsked = false

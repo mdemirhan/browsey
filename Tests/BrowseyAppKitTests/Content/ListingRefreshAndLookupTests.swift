@@ -53,7 +53,7 @@ extension ExplorerWindowlessTests {
 
             tab.perform(.toggleInfoPanel)
             let resolved = try #require(tab.infoController?.resolved)
-            #expect(DiskPath(resolved.item.path) == DiskPath(folder.path))
+            #expect(resolved.item.path == DiskPath(folder.path))
             #expect(!tab.content.hasListedIndexCacheForTests)
             await harness.close()
         }
@@ -82,7 +82,7 @@ extension ExplorerWindowlessTests {
 
             tab.perform(.toggleInfoPanel)
             let resolved = try #require(tab.infoController?.resolved)
-            #expect(DiskPath(resolved.item.path) == DiskPath(child.path))
+            #expect(resolved.item.path == DiskPath(child.path))
             #expect(resolved.item.name == ".SubFolder")
             // A synthesized folderEntry sets isHidden = false; the listed search entry preserves isHidden = true.
             #expect(resolved.item.isHidden)
@@ -142,7 +142,8 @@ extension ExplorerWindowlessTests {
                 sortBy: tab.content.sortBy, direction: tab.content.sortDirection,
                 foldersFirst: tab.content.foldersFirst, includeHidden: tab.content.includeHidden, groupBy: .name)
             tab.content.show(
-                folder: tab.folderPath, entries: identical, selecting: nil, keepingScroll: true, changedPaths: [])
+                folder: tab.folderPath, entries: identical, selecting: nil, keepingScroll: true, changedPaths: []
+            )
             #expect(!tab.content.groups.isEmpty)
             #expect(!list.groups.isEmpty)
 
@@ -151,7 +152,8 @@ extension ExplorerWindowlessTests {
                 sortBy: tab.content.sortBy, direction: tab.content.sortDirection,
                 foldersFirst: tab.content.foldersFirst, includeHidden: tab.content.includeHidden, groupBy: .none)
             tab.content.show(
-                folder: tab.folderPath, entries: identical, selecting: nil, keepingScroll: true, changedPaths: [])
+                folder: tab.folderPath, entries: identical, selecting: nil, keepingScroll: true, changedPaths: []
+            )
 
             #expect(tab.content.groups.isEmpty)
             #expect(list.groups.isEmpty)
@@ -187,14 +189,14 @@ extension ExplorerWindowlessTests {
             let dayRows = tab.content.filterMenuRows(.date)
             #expect(dayRows.contains { $0.value.title.hasPrefix("Yesterday") })
             tab.content.toggleFilterValue(DateChoice.recent(.yesterday).id, in: .date)
-            #expect(tab.content.entryKeys == [DiskPath(snapshot[0].path.string)])
+            #expect(tab.content.entryKeys == [snapshot[0].path])
             #expect(list.keys == tab.content.entryKeys)
 
             // Cross midnight and deliver the exact same raw snapshot: Yesterday now matches snapshot[1] instead.
             currentNow = day3
             tab.content.show(
                 folder: tab.folderPath, entries: snapshot, selecting: nil, keepingScroll: true, changedPaths: [])
-            #expect(tab.content.entryKeys == [DiskPath(snapshot[1].path.string)])
+            #expect(tab.content.entryKeys == [snapshot[1].path])
             #expect(list.keys == tab.content.entryKeys)
             await harness.close()
         }
@@ -278,8 +280,8 @@ extension ExplorerWindowlessTests {
             let listingBefore = grid.listing
 
             // Deliver a folder size for Inner without changing the order.
-            tab.content.folderSizes.ask(.calculate, of: [sub.path])
-            #expect(await waitUntil { tab.content.folderSizes.readySize(sub.path) != nil })
+            tab.content.folderSizes.ask(.calculate, of: [DiskPath(sub.path)])
+            #expect(await waitUntil { tab.content.folderSizes.readySize(DiskPath(sub.path)) != nil })
             #expect(tab.content.keysVersion == versionBefore)
 
             // Edit one file's modification time in place (same size-sort order): keysVersion must still match the
@@ -326,7 +328,7 @@ extension ExplorerWindowlessTests {
             let alphaPath = try #require(tab.content.entries.first { $0.name == "alpha.png" }?.path.string)
             harness.windows.folderChanged(
                 windowID: tab.windowID,
-                FolderChange(path: DiskPath(tab.folderPath), changedPaths: [alphaPath].map(DiskPath.init)))
+                FolderChange(path: tab.folderPath, changedPaths: [alphaPath].map(DiskPath.init)))
 
             #expect(await waitUntil { isBlue(picture(named: "alpha.png")) })
             #expect(picture(named: "alpha.png") !== alphaBefore)
@@ -360,7 +362,7 @@ extension ExplorerWindowlessTests {
             probe.layout()
             let previews = try #require(probe.pane as? PreviewsViewController)
             let rawEntry = try #require(tab.content.entries.first { $0.name == "z-photo.dng" })
-            let rawKey = DiskPath(rawEntry.path.string)
+            let rawKey = rawEntry.path
             let sidecars = tab.content.sidecarFiles(for: rawKey)
             #expect(!sidecars.isEmpty)
 
@@ -380,7 +382,7 @@ extension ExplorerWindowlessTests {
             tab.services.directoryService.cache.clear()
             harness.windows.folderChanged(
                 windowID: tab.windowID,
-                FolderChange(path: DiskPath(tab.folderPath), changedPaths: [xmpURL.path].map(DiskPath.init)))
+                FolderChange(path: tab.folderPath, changedPaths: [xmpURL.path].map(DiskPath.init)))
 
             // Wait until the pane sees the new sidecar stamp and its deferred prefetch pass runs while facts are
             // paused: the RAW must be waiting for its turn and absent from `prefetchedPaths`.

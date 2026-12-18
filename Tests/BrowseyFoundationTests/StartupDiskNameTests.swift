@@ -92,5 +92,7 @@ struct StartupDiskNameTests {
         let inHome = SearchBarText.scopeOptions(
             currentPath: "/Users/demo/Projects", homePath: "/Users/demo", startupDiskName: Self.name)
         #expect(inHome.map(\.label) == ["Projects", "Home", "Data"])
+        let noFolder = SearchBarText.scopeOptions(currentPath: nil, homePath: "/Users/demo", startupDiskName: Self.name)
+        #expect(noFolder.map(\.label) == ["Home", "Data"])
     }
 }

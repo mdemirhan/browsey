@@ -62,7 +62,7 @@ extension ExplorerWindowlessTests {
             let path = tab.content.entries[0].path.string
             harness.windows.folderChanged(
                 windowID: tab.windowID,
-                FolderChange(path: DiskPath(tab.folderPath), changedPaths: [path].map(DiskPath.init)))
+                FolderChange(path: tab.folderPath, changedPaths: [path].map(DiskPath.init)))
             #expect(await waitUntil { isBlue(picture()) })
             #expect(picture() !== before)
             await harness.close()

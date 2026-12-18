@@ -79,10 +79,10 @@ public enum Places {
     /// items, the folders chosen before (`destinationFolders`) join them, each scored by its visits and its choices
     /// together, and the other pane's folder comes first.
     public static func build(
-        visitedFolders: [VisitedFolder], favoritePaths: [DiskPath], currentPath: String, homePath: DiskPath,
+        visitedFolders: [VisitedFolder], favoritePaths: [DiskPath], currentPath: DiskPath?, homePath: DiskPath,
         now: Double,
         startupDiskName: String = VolumePaths.defaultStartupDiskName, destinationFolders: [VisitedFolder] = [],
-        otherPanePath: String? = nil
+        otherPanePath: DiskPath? = nil
     ) -> [Place] {
         let favorites = Set(favoritePaths)
         // Insertion order is kept, as a Map keeps it; setting a path again replaces its value in place.
@@ -119,8 +119,7 @@ public enum Places {
             chosen.score += VisitedFolders.score(folder, now: now)
             set(key, chosen)
         }
-        if let otherPanePath, !otherPanePath.isEmpty {
-            let key = DiskPath(otherPanePath)  // path-border
+        if let key = otherPanePath, !key.string.isEmpty {
             var shown = places[key] ?? place(key, isVisited: false, score: 0)
             shown.isOtherPane = true
             // First in the list, ahead of the opened folders.
@@ -139,8 +138,7 @@ public enum Places {
                     isVisited: false,
                     score: 0))
         }
-        let current = DiskPath(currentPath)  // path-border
-        return order.filter { $0 != current }.compactMap { places[$0] }
+        return order.filter { $0 != currentPath }.compactMap { places[$0] }
     }
 
     /// Text that is a path rather than a name: starts with "/", "~", "." or "..", or is enclosed in matching quotes

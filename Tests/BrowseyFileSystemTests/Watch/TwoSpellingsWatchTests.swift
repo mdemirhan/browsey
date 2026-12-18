@@ -57,13 +57,13 @@ struct TwoSpellingsWatchTests {
     // A window that goes from one folder to the other watches the other: it isn't taken for the folder it had.
     @Test func aWindowGoingToTheOtherFolderWatchesThatOne() {
         let streams = Streams()
-        streams.watches.watch(windowID: 1, path: composed)
+        streams.watches.watch(windowID: 1, path: DiskPath(composed))
         #expect(streams.running == [DiskPath(composed)])
-        streams.watches.watch(windowID: 1, path: decomposed)
+        streams.watches.watch(windowID: 1, path: DiskPath(decomposed))
         #expect(streams.running == [DiskPath(decomposed)])
-        #expect(streams.watches.watchedPaths[1].map(DiskPath.init) == DiskPath(decomposed))
+        #expect(streams.watches.watchedPaths[1] == DiskPath(decomposed))
         // The same folder again keeps the watch it has.
-        streams.watches.watch(windowID: 1, path: decomposed)
+        streams.watches.watch(windowID: 1, path: DiskPath(decomposed))
         #expect(streams.streams.count == 2)
         streams.watches.stopAll()
     }
@@ -71,8 +71,8 @@ struct TwoSpellingsWatchTests {
     // A change in one folder is told to the window showing it, as that folder's, and its listings alone are let go.
     @Test func aChangeInOneFolderIsToldAsThatFolders() {
         let streams = Streams()
-        streams.watches.watch(windowID: 1, path: composed)
-        streams.watches.watch(windowID: 2, path: decomposed)
+        streams.watches.watch(windowID: 1, path: DiskPath(composed))
+        streams.watches.watch(windowID: 2, path: DiskPath(decomposed))
         streams.change(decomposed, "new.txt")
         streams.scheduler.advance(by: FolderWatches.settleMilliseconds)
         #expect(streams.changes.map(\.windowID) == [2])
@@ -85,9 +85,9 @@ struct TwoSpellingsWatchTests {
     // What watching one folder covers changed: its watches start again, and the other folder's are left alone.
     @Test func startingOneFoldersWatchesAgainLeavesTheOthers() {
         let streams = Streams()
-        streams.watches.watch(windowID: 1, path: composed)
-        streams.watches.watch(windowID: 2, path: decomposed)
-        streams.watches.restartWatches(of: composed)
+        streams.watches.watch(windowID: 1, path: DiskPath(composed))
+        streams.watches.watch(windowID: 2, path: DiskPath(decomposed))
+        streams.watches.restartWatches(of: DiskPath(composed))
         #expect(streams.streams.count == 3)
         #expect(streams.streams.map(\.isStopped) == [true, false, false])
         #expect(streams.streams.last?.path == DiskPath(composed))
@@ -138,7 +138,7 @@ struct AccentedFolderStreamTests {
             let item = composedAccents ? "\u{E9}t\u{E9}.txt" : "e\u{301}te\u{301}.txt"
             var told: [FolderChange] = []
             let watches = FolderWatches(.app(cache: ResponseCache()) { _, change in told.append(change) })
-            watches.watch(windowID: 1, path: folder.string)
+            watches.watch(windowID: 1, path: folder)
             defer { watches.stopAll() }
             // A stream is started in its own time, and a change made before it runs is never told: the file is
             // written until it is told of.

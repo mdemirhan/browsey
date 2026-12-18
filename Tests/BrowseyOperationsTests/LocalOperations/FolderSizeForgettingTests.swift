@@ -20,7 +20,7 @@ struct FolderSizeForgettingTests {
 
         var caches: WriteCaches {
             WriteCaches(
-                forget: { [weak self] changed, _ in self?.forgot.append(changed) },
+                forget: { [weak self] changed, _ in self?.forgot.append(changed.map(\.string)) },
                 forgetListings: { [weak self] _ in self?.listingsOnly += 1 },
                 renamed: { [weak self] moves in self?.renamed.append(moves.map { "\($0.from) > \($0.to)" }) },
                 added: { [weak self] items in self?.added.append(items) })
@@ -144,7 +144,8 @@ struct FolderSizeForgettingTests {
         var forgotten: [[String]] = []
         let coordinator = WriteCoordinator(
             writeService: StubWriteService(), fileSystem: TestLocalFileSystem.stub(),
-            options: WriteCoordinatorOptions(caches: WriteCaches(forget: { changed, _ in forgotten.append(changed) })))
+            options: WriteCoordinatorOptions(
+                caches: WriteCaches(forget: { changed, _ in forgotten.append(changed.map(\.string)) })))
         let now = Date()
         let back = WriteOperationItem(
             sourcePath: "/h/.Trash/report.pdf", destinationPath: "/h/Docs/report.pdf", status: .completed)

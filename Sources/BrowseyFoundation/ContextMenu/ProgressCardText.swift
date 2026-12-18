@@ -38,17 +38,17 @@ public enum WriteOperationStage: String, Sendable, Equatable {
 public struct WriteOperationCardState: Equatable, Sendable {
     public var action: WriteOperationAction
     public var stage: WriteOperationStage
-    public var targetPath: String?
+    public var targetPath: DiskPath?
     public var completedItemCount: Int
     public var totalItemCount: Int
     public var completedByteCount: Int64
     public var totalBytes: Int64?
-    public var currentSourcePath: String?
+    public var currentSourcePath: DiskPath?
 
     public init(
-        action: WriteOperationAction, stage: WriteOperationStage, targetPath: String? = nil,
+        action: WriteOperationAction, stage: WriteOperationStage, targetPath: DiskPath? = nil,
         completedItemCount: Int = 0, totalItemCount: Int = 0, completedByteCount: Int64 = 0, totalBytes: Int64? = nil,
-        currentSourcePath: String? = nil
+        currentSourcePath: DiskPath? = nil
     ) {
         self.action = action
         self.stage = stage
@@ -125,7 +125,7 @@ public struct ProgressCardText: Equatable, Sendable {
         }
     }
 
-    public init(_ state: WriteOperationCardState, currentPath: String) {
+    public init(_ state: WriteOperationCardState, currentPath: DiskPath?) {
         title = Self.title(state.action)
         percent = Self.percent(state)
         let total = ReviewCount.pluralize(max(state.totalItemCount, 0), "item")
@@ -134,12 +134,11 @@ public struct ProgressCardText: Equatable, Sendable {
         detailLabel =
             [.newFolder, .pasteAsFile, .newFile].contains(state.action) ? "Destination" : "Current item"
         let path = state.currentSourcePath ?? state.targetPath ?? currentPath
-        detailValue = Self.leafName(path)
+        detailValue = path.map(Self.leafName) ?? ""
     }
 
     /// `leafName`: the last part of the path, "/" for the top of the disk, which has no name of its own.
-    public static func leafName(_ path: String) -> String {
-        let path = DiskPath(path)
+    public static func leafName(_ path: DiskPath) -> String {
         return path.isRoot ? path.string : path.name
     }
 }

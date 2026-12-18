@@ -15,7 +15,7 @@ struct StatusLineShownTests {
     @Test func withNothingSelectedTheFoldersSizeIsSaid() {
         var asked: [String] = []
         let line = PathBarRowView.StatusLine.of(shown()) { path in
-            asked.append(path)
+            asked.append(path.string)
             return .idle
         }
         #expect(asked == ["/f"])

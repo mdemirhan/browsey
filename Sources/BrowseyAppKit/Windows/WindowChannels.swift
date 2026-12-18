@@ -380,9 +380,9 @@ public final class SharedFolderViews {
 
     /// The view the folder at `path` uses, found by the path alone: a look in memory, with no call to the disk, so
     /// opening a folder costs nothing more however many views are saved.
-    public func use(for path: String) -> FolderViewUse? {
-        guard !views.isEmpty, !path.isEmpty else { return nil }
-        return views.use(for: DiskPath(path))  // path-border
+    public func use(for path: DiskPath) -> FolderViewUse? {
+        guard !views.isEmpty, !path.string.isEmpty else { return nil }
+        return views.use(for: path)
     }
 
     /// Folders renamed or moved by the app (and by its Undo): their views, and the views inside them, go along, to
@@ -392,10 +392,9 @@ public final class SharedFolderViews {
     public func followMoves(_ moves: [PathMove]) {
         guard !moves.isEmpty else { return }
         update(from: nil) { views in
-            // path-border
             views.moved(
-                moves.map { (from: DiskPath($0.from), to: DiskPath($0.to)) },
-                destination: { DiskPath(realPath($0.string)) })
+                moves.map { (from: $0.from, to: $0.to) },
+                destination: { DiskPath(realPath($0.string)) })  // path-border
         }
     }
 }

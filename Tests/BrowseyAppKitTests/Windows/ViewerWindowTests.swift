@@ -39,7 +39,7 @@ extension ExplorerWindowlessTests {
 
         /// The name of the file a viewer shows, for a failure's message.
         private func shown(_ viewer: ViewerController) -> String {
-            viewer.path.map(NodePath.basename) ?? "nothing"
+            viewer.path?.name ?? "nothing"
         }
 
         // Open in Viewer shows the file in the Viewer view, the pane's view of its folder: no step of Back, and what
@@ -210,7 +210,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { tab.preferences.textViewerSettings.opensForEditing })
 
             tab.stepFile(by: 1)
-            #expect(await waitUntil { viewer.path == real(harness, "b.json") && viewer.isText })
+            #expect(await waitUntil { (viewer.path?.string ?? "") == real(harness, "b.json") && viewer.isText })
             #expect(viewer.isEditing)
             #expect(pane.content.selection.paths == [DiskPath(real(harness, "b.json"))])
         }
@@ -234,7 +234,7 @@ extension ExplorerWindowlessTests {
             #expect(viewer.position.map { [$0.index, $0.count] } == [0, 2])
 
             tab.stepFile(by: 1)
-            #expect(await waitUntil { viewer.path == c && viewer.isText }, "\(shown(viewer))")
+            #expect(await waitUntil { (viewer.path?.string ?? "") == c && viewer.isText }, "\(shown(viewer))")
             #expect(pane.content.filter == ".swift")
             #expect(viewer.position.map { [$0.index, $0.count] } == [1, 2])
 
@@ -242,13 +242,13 @@ extension ExplorerWindowlessTests {
             #expect(pane.content.paneFilters.isFiltering)
             // At the last file Next stops there; Previous goes back, and stops at the first.
             #expect(!tab.stepFile(by: 1))
-            #expect(viewer.path == c)
+            #expect(viewer.path == DiskPath(c))
             #expect(tab.stepFile(by: -1))
-            #expect(await waitUntil { viewer.path == a && viewer.isText }, "\(shown(viewer))")
+            #expect(await waitUntil { (viewer.path?.string ?? "") == a && viewer.isText }, "\(shown(viewer))")
             #expect(pane.content.paneFilters.names.first?.text == ".swift")
             #expect(pane.content.selection.paths == [DiskPath(a)])
             #expect(!tab.stepFile(by: -1))
-            #expect(viewer.path == a)
+            #expect(viewer.path == DiskPath(a))
         }
 
         // The bottom bar counts lines as Info does: a file ending with a line break has no empty line after it, and an
@@ -262,13 +262,13 @@ extension ExplorerWindowlessTests {
             select(real(harness, "a.swift"), in: tab)
             let (viewerPane, viewer) = try await openInOtherPane(tab)
             let bar = viewerPane.content.contentShell.pathBarRow
-            #expect(await waitUntil { viewer.path == real(harness, "a.swift") && viewer.isText })
+            #expect(await waitUntil { (viewer.path?.string ?? "") == real(harness, "a.swift") && viewer.isText })
             #expect(bar.fileStatus?.hasPrefix("1 line · ") == true, "\(bar.fileStatus ?? "none")")
             select(real(harness, "open.txt"), in: tab)
-            #expect(await waitUntil { viewer.path == real(harness, "open.txt") && viewer.isText })
+            #expect(await waitUntil { (viewer.path?.string ?? "") == real(harness, "open.txt") && viewer.isText })
             #expect(bar.fileStatus?.hasPrefix("2 lines · ") == true, "\(bar.fileStatus ?? "none")")
             select(real(harness, "empty.csv"), in: tab)
-            #expect(await waitUntil { viewer.path == real(harness, "empty.csv") && viewer.isText })
+            #expect(await waitUntil { (viewer.path?.string ?? "") == real(harness, "empty.csv") && viewer.isText })
             #expect(bar.fileStatus?.hasPrefix("0 lines · ") == true, "\(bar.fileStatus ?? "none")")
             #expect(bar.fileStatus?.hasSuffix(" · LF") == false)
         }
@@ -297,18 +297,20 @@ extension ExplorerWindowlessTests {
             #expect(tab.showsTwoPanes && viewer.follows)
             #expect(viewerPane.shownViewMode == .viewer && viewerPane.viewMode == .viewer)
             #expect(tab.activePane === list)
-            #expect(await waitUntil { viewer.path == real(harness, "a.swift") && viewer.isText })
+            #expect(await waitUntil { (viewer.path?.string ?? "") == real(harness, "a.swift") && viewer.isText })
             #expect(viewerPane.content.selection.paths == [DiskPath(real(harness, "a.swift"))])
             // The pane's bottom bar tells of the file.
             let bar = viewerPane.content.contentShell.pathBarRow
             #expect(await waitUntil { bar.fileStatus?.contains("Swift") == true })
 
             select(real(harness, "b.json"), in: tab)
-            #expect(await waitUntil { viewer.path == real(harness, "b.json") && viewer.isText })
+            #expect(await waitUntil { (viewer.path?.string ?? "") == real(harness, "b.json") && viewer.isText })
             #expect(viewerPane.content.selection.paths == [DiskPath(real(harness, "b.json"))])
             // A folder selected is selected there too: its card.
             select(real(harness, "Alpha"), in: tab)
-            #expect(await waitUntil { viewer.path == real(harness, "Alpha") && viewer.shownCard == .folder })
+            #expect(
+                await waitUntil { (viewer.path?.string ?? "") == real(harness, "Alpha") && viewer.shownCard == .folder }
+            )
             #expect(!viewer.isText)
             let two = [real(harness, "a.swift"), real(harness, "b.json")]
             list.content.selectionChanged(
@@ -319,14 +321,14 @@ extension ExplorerWindowlessTests {
                     viewer.showsSeveral && Set(viewerPane.content.selection.paths) == Set(two.map(DiskPath.init))
                         && viewerPane.content.selection.leadPath == DiskPath(two[1])
                 })
-            #expect(viewer.severalLead == two[1] && tab.activePane === list)
+            #expect((viewer.severalLead?.string ?? "") == two[1] && tab.activePane === list)
             list.content.select(paths: [])
             #expect(await waitUntil { viewer.showsNothing && viewerPane.content.selection.paths.isEmpty })
             // Saved so: it comes back saying nothing is selected, following.
             let saved = try #require(tab.savedViewer(of: viewerPane))
             #expect(saved.path == nil && saved.follows)
             select(real(harness, "Alpha"), in: tab)
-            #expect(await waitUntil { viewer.path == real(harness, "Alpha") })
+            #expect(await waitUntil { (viewer.path?.string ?? "") == real(harness, "Alpha") })
             #expect(tab.openTab.secondPane?.viewer?.follows == true)
 
             tab.perform(.toggleTwoPanes)
@@ -350,7 +352,7 @@ extension ExplorerWindowlessTests {
             let list = tab.activePane
             select(real(harness, "a.swift"), in: tab)
             let (viewerPane, viewer) = try await openInOtherPane(tab)
-            #expect(await waitUntil { viewer.path == real(harness, "a.swift") })
+            #expect(await waitUntil { (viewer.path?.string ?? "") == real(harness, "a.swift") })
             let all = list.content.entryKeys
             try #require(all.count > SeveralState.places)
             list.content.selectionChanged(ContentSelection(paths: all, anchorPath: all.first, leadPath: all.last))
@@ -371,7 +373,7 @@ extension ExplorerWindowlessTests {
             list.content.selectionChanged(
                 ContentSelection(paths: all, anchorPath: all.first, leadPath: DiskPath(moved)))
             await timers.advanceAndDrain(MainWindowController.followDelay)
-            #expect(await waitUntil { viewer.severalLead == moved }, "\(viewer.severalLead ?? "none")")
+            #expect(await waitUntil { (viewer.severalLead?.string ?? "") == moved }, "\(viewer.severalLead ?? "none")")
         }
 
         // A file the list selects in another folder takes the following pane there, a step of its Back; the next folder
@@ -385,19 +387,19 @@ extension ExplorerWindowlessTests {
             let list = tab.activePane
             select(real(harness, "a.swift"), in: tab)
             let (viewerPane, viewer) = try await openInOtherPane(tab)
-            #expect(await waitUntil { viewer.path == real(harness, "a.swift") })
-            #expect(await tab.navigate(to: real(harness, "Alpha")))
+            #expect(await waitUntil { (viewer.path?.string ?? "") == real(harness, "a.swift") })
+            #expect(await tab.navigate(to: DiskPath(real(harness, "Alpha"))))
             #expect(tab.activePane === list)
             select(real(harness, "Alpha/a.txt"), in: tab)
             #expect(await waitUntil { samePath(viewerPane.shownFolderPath, real(harness, "Alpha")) })
-            #expect(await waitUntil { viewer.path == real(harness, "Alpha/a.txt") && viewer.isText })
+            #expect(await waitUntil { (viewer.path?.string ?? "") == real(harness, "Alpha/a.txt") && viewer.isText })
             #expect(viewerPane.shownViewMode == .viewer && tab.viewerOfView(in: viewerPane) === viewer)
             #expect(viewerPane.navigationHistory.backTarget.map { samePath($0, real(harness, "")) } == true)
             // On to another folder: it takes the followed one's place in Back, which goes to where the pane was before
             // it followed.
-            #expect(await tab.navigate(to: real(harness, "Beta")))
+            #expect(await tab.navigate(to: DiskPath(real(harness, "Beta"))))
             select(real(harness, "Beta/b.txt"), in: tab)
-            #expect(await waitUntil { viewer.path == real(harness, "Beta/b.txt") })
+            #expect(await waitUntil { (viewer.path?.string ?? "") == real(harness, "Beta/b.txt") })
             #expect(viewerPane.navigationHistory.backTarget.map { samePath($0, real(harness, "")) } == true)
         }
 
@@ -409,7 +411,7 @@ extension ExplorerWindowlessTests {
             let tab = try await tabWithFiles(harness)
             select(real(harness, "a.swift"), in: tab)
             let (viewerPane, viewer) = try await openInOtherPane(tab)
-            #expect(await waitUntil { viewer.path == real(harness, "a.swift") })
+            #expect(await waitUntil { (viewer.path?.string ?? "") == real(harness, "a.swift") })
             func button() -> NSButton? { identified("textViewer.follow", in: viewer.view).first as? NSButton }
             viewer.refreshChrome()
             #expect(button()?.isHidden == false && button()?.state == .on)
@@ -419,11 +421,13 @@ extension ExplorerWindowlessTests {
             tab.useClock(timers)
             select(real(harness, "b.json"), in: tab)
             await timers.advanceAndDrain(MainWindowController.followDelay + 0.3)
-            #expect(viewer.path == real(harness, "a.swift") && viewerPane.content.selection.paths.count == 1)
+            #expect(
+                (viewer.path?.string ?? "") == real(harness, "a.swift") && viewerPane.content.selection.paths.count == 1
+            )
             #expect(viewer.runBarCommand(.viewerFollow))
             #expect(viewer.follows)
             await timers.advanceAndDrain(MainWindowController.followDelay)
-            #expect(await waitUntil { viewer.path == real(harness, "b.json") })
+            #expect(await waitUntil { (viewer.path?.string ?? "") == real(harness, "b.json") })
         }
 
         // The window closing as a selection waits to be followed: nothing is followed after it, as its viewers go.
@@ -433,14 +437,14 @@ extension ExplorerWindowlessTests {
             let tab = try await tabWithFiles(harness)
             select(real(harness, "a.swift"), in: tab)
             let (viewerPane, viewer) = try await openInOtherPane(tab)
-            #expect(await waitUntil { viewer.path == real(harness, "a.swift") })
+            #expect(await waitUntil { (viewer.path?.string ?? "") == real(harness, "a.swift") })
             #expect(viewer.follows)
             let timers = TestTimers()
             tab.useClock(timers)
             select(real(harness, "b.json"), in: tab)
             tab.windowWillClose(Notification(name: NSWindow.willCloseNotification))
             await timers.advanceAndDrain(MainWindowController.followDelay + 0.3)
-            #expect(viewer.path == real(harness, "a.swift"), "shows \(shown(viewer))")
+            #expect((viewer.path?.string ?? "") == real(harness, "a.swift"), "shows \(shown(viewer))")
             #expect(viewerPane.content.selection.paths == [DiskPath(real(harness, "a.swift"))])
         }
 
@@ -453,7 +457,7 @@ extension ExplorerWindowlessTests {
             let list = tab.activePane
             select(real(harness, "a.swift"), in: tab)
             let (_, viewer) = try await openInOtherPane(tab)
-            #expect(await waitUntil { viewer.path == real(harness, "a.swift") && viewer.isText })
+            #expect(await waitUntil { (viewer.path?.string ?? "") == real(harness, "a.swift") && viewer.isText })
             #expect(viewer.runBarCommand(.viewerFollow))
             #expect(!viewer.follows)
             viewer.setEditing(true)
@@ -464,7 +468,7 @@ extension ExplorerWindowlessTests {
             #expect(!viewer.follows, "not on while it asks")
             try #require(tab.frontAlert?.buttons.first { $0.title == "Cancel" }).performClick(nil)
             #expect(await waitUntil { tab.frontAlert == nil })
-            #expect(!viewer.follows && viewer.isDirty && viewer.path == real(harness, "a.swift"))
+            #expect(!viewer.follows && viewer.isDirty && (viewer.path?.string ?? "") == real(harness, "a.swift"))
             list.content.select(paths: [DiskPath(real(harness, "b.json"))])
             // By the bar's checkbox, which shows Follow as the viewer has it, not as it was pressed.
             let checkbox = try #require(identified("textViewer.follow", in: viewer.view).first as? NSButton)
@@ -474,12 +478,12 @@ extension ExplorerWindowlessTests {
             #expect(!viewer.follows && checkbox.state == .off, "not on while it asks")
             try #require(tab.frontAlert?.buttons.first { $0.title == "Cancel" }).performClick(nil)
             #expect(await waitUntil { tab.frontAlert == nil })
-            #expect(!viewer.follows && viewer.isDirty && viewer.path == real(harness, "a.swift"))
+            #expect(!viewer.follows && viewer.isDirty && (viewer.path?.string ?? "") == real(harness, "a.swift"))
             #expect(checkbox.state == .off)
             #expect(viewer.runBarCommand(.viewerFollow))
             #expect(await waitUntil { tab.frontAlert != nil })
             try #require(tab.frontAlert?.buttons.first { $0.title == "Don\u{2019}t Save" }).performClick(nil)
-            #expect(await waitUntil { viewer.follows && viewer.path == real(harness, "b.json") })
+            #expect(await waitUntil { viewer.follows && (viewer.path?.string ?? "") == real(harness, "b.json") })
             #expect(checkbox.state == .on)
         }
 
@@ -492,7 +496,7 @@ extension ExplorerWindowlessTests {
             let list = tab.activePane
             select(real(harness, "a.swift"), in: tab)
             let (viewerPane, viewer) = try await openInOtherPane(tab)
-            #expect(await waitUntil { viewer.path == real(harness, "a.swift") })
+            #expect(await waitUntil { (viewer.path?.string ?? "") == real(harness, "a.swift") })
             #expect(viewer.follows && !viewer.hasScreenToItself())
             tab.focusPane(list)
             tab.perform(.viewFile)
@@ -513,8 +517,8 @@ extension ExplorerWindowlessTests {
             let list = tab.activePane
             select(real(harness, "a.swift"), in: tab)
             let (viewerPane, viewer) = try await openInOtherPane(tab)
-            #expect(await waitUntil { viewer.path == real(harness, "a.swift") })
-            #expect(await tab.navigate(to: real(harness, "Alpha")))
+            #expect(await waitUntil { (viewer.path?.string ?? "") == real(harness, "a.swift") })
+            #expect(await tab.navigate(to: DiskPath(real(harness, "Alpha"))))
             tab.setMode(.details)
             list.rememberFolderView()
             #expect(list.folderView?.isOwnSaved == true)
@@ -522,7 +526,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { samePath(viewerPane.shownFolderPath, real(harness, "Alpha")) })
             #expect(
                 await waitUntil {
-                    tab.viewerOfView(in: viewerPane)?.path == real(harness, "Alpha/a.txt")
+                    (tab.viewerOfView(in: viewerPane)?.path?.string ?? "") == real(harness, "Alpha/a.txt")
                         && viewerPane.shownViewMode == .viewer
                 })
             #expect(tab.viewerOfView(in: viewerPane)?.follows == true && viewerPane.viewMode == .viewer)
@@ -538,12 +542,12 @@ extension ExplorerWindowlessTests {
             let tab = try await tabWithFiles(harness)
             select(real(harness, "a.swift"), in: tab)
             let (_, first) = try await openInOtherPane(tab)
-            #expect(await waitUntil { first.path == real(harness, "a.swift") })
+            #expect(await waitUntil { (first.path?.string ?? "") == real(harness, "a.swift") })
             tab.perform(.toggleTwoPanes)
-            #expect(await tab.navigate(to: real(harness, "Alpha")))
+            #expect(await tab.navigate(to: DiskPath(real(harness, "Alpha"))))
             select(real(harness, "Alpha/a.txt"), in: tab)
             tab.perform(.toggleTwoPanes)
-            #expect(await waitUntil { tab.otherPane?.viewer?.path == real(harness, "Alpha/a.txt") })
+            #expect(await waitUntil { (tab.otherPane?.viewer?.path?.string ?? "") == real(harness, "Alpha/a.txt") })
             let back = try #require(tab.otherPane)
             #expect(samePath(back.shownFolderPath, real(harness, "Alpha")) && back.viewer?.follows == true)
         }
@@ -558,7 +562,7 @@ extension ExplorerWindowlessTests {
             let a = real(harness, "a.swift")
             select(a, in: tab)
             let (_, viewer) = try await openInOtherPane(tab)
-            #expect(await waitUntil { viewer.isText && viewer.path == a })
+            #expect(await waitUntil { viewer.isText && (viewer.path?.string ?? "") == a })
             #expect(viewer.runBarCommand(.viewerFollow))
             #expect(!viewer.follows)
             viewer.setEditing(true)
@@ -572,7 +576,7 @@ extension ExplorerWindowlessTests {
             try #require(tab.frontAlert?.buttons.first { $0.title == "Cancel" }).performClick(nil)
             #expect(await waitUntil { tab.frontAlert == nil })
             await timers.advanceAndDrain(MainWindowController.followDelay + 0.3)
-            #expect(viewer.path == a && viewer.isDirty && !viewer.follows)
+            #expect(viewer.path == DiskPath(a) && viewer.isDirty && !viewer.follows)
         }
 
         // Read or Edit and Follow are the pane's: chosen by hand in a viewer, the next Viewer view Open in Other Pane
@@ -600,14 +604,14 @@ extension ExplorerWindowlessTests {
             select(real(harness, "b.json"), in: tab)
             let (_, again) = try await openInOtherPane(tab)
             #expect(!again.follows)
-            #expect(await waitUntil { again.path == real(harness, "b.json") && again.isText })
+            #expect(await waitUntil { (again.path?.string ?? "") == real(harness, "b.json") && again.isText })
             #expect(again.isEditing)
             // Not following, it stays on its file as the list's selection moves.
             let timers = TestTimers()
             tab.useClock(timers)
             select(real(harness, "a.swift"), in: tab)
             await timers.advanceAndDrain(MainWindowController.followDelay + 0.3)
-            #expect(again.path == real(harness, "b.json"))
+            #expect((again.path?.string ?? "") == real(harness, "b.json"))
         }
 
         // A following pane closed with Two Panes and opened again comes back following the list as it is now: it
@@ -619,7 +623,7 @@ extension ExplorerWindowlessTests {
             let list = tab.activePane
             select(real(harness, "a.swift"), in: tab)
             let (_, first) = try await openInOtherPane(tab)
-            #expect(await waitUntil { first.path == real(harness, "a.swift") })
+            #expect(await waitUntil { (first.path?.string ?? "") == real(harness, "a.swift") })
 
             tab.perform(.toggleTwoPanes)
             #expect(!tab.showsTwoPanes)
@@ -628,7 +632,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { tab.otherPane?.viewer != nil })
             let back = try #require(tab.otherPane?.viewer)
             #expect(back.follows)
-            #expect(await waitUntil { back.path == real(harness, "b.json") }, "shows \(shown(back))")
+            #expect(await waitUntil { (back.path?.string ?? "") == real(harness, "b.json") }, "shows \(shown(back))")
             #expect(tab.activePane === list)
 
             // The list reads its folder again: what it selects stays selected, and the pane shows it.
@@ -639,7 +643,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { list.content.listedEntry(at: DiskPath(real(harness, "c.txt"))) != nil })
             #expect(list.content.selection.paths == [DiskPath(real(harness, "b.json"))])
             await timers.advanceAndDrain(MainWindowController.followDelay + 0.3)
-            #expect(back.path == real(harness, "b.json") && back.isText, "shows \(shown(back))")
+            #expect((back.path?.string ?? "") == real(harness, "b.json") && back.isText, "shows \(shown(back))")
         }
 
         // A second pane closed with Two Panes before its first read ends finishes that read in a pane no longer the
@@ -700,11 +704,11 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { !viewer.isDirty })
             #expect(try String(contentsOfFile: a, encoding: .utf8) == "// top\nlet a = 1\n")
             let saved = try #require(tab.openTab.secondPane?.viewer)
-            #expect(saved.follows && saved.path == a && saved.editing)
+            #expect(saved.follows && saved.path == DiskPath(a) && saved.editing)
 
             tab.focusPane(tab.panes[0])
             select(real(harness, "b.json"), in: tab)
-            #expect(await waitUntil { viewer.path == real(harness, "b.json") && viewer.isText })
+            #expect(await waitUntil { (viewer.path?.string ?? "") == real(harness, "b.json") && viewer.isText })
             #expect(viewer.isEditing)
         }
 
@@ -718,7 +722,7 @@ extension ExplorerWindowlessTests {
             select(a, in: tab)
             let list = tab.activePane
             let (_, viewer) = try await openInOtherPane(tab)
-            #expect(await waitUntil { viewer.isText && viewer.path == a })
+            #expect(await waitUntil { viewer.isText && (viewer.path?.string ?? "") == a })
             viewer.setEditing(true)
             viewer.textView.insertText("// top\n", replacementRange: NSRange(location: 0, length: 0))
             // Chosen in the list, which has the keyboard again.
@@ -727,13 +731,13 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { tab.frontAlert != nil })
             try #require(tab.frontAlert?.buttons.first { $0.title == "Cancel" }).performClick(nil)
             #expect(await waitUntil { tab.frontAlert == nil })
-            #expect(viewer.path == a && viewer.isDirty)
+            #expect(viewer.path == DiskPath(a) && viewer.isDirty)
             #expect(list.content.selection.paths == [DiskPath(real(harness, "b.json"))])
             list.content.select(paths: [DiskPath(a)])
             list.content.select(paths: [DiskPath(real(harness, "b.json"))])
             #expect(await waitUntil { tab.frontAlert != nil })
             try #require(tab.frontAlert?.buttons.first { $0.title == "Don\u{2019}t Save" }).performClick(nil)
-            #expect(await waitUntil { viewer.path == real(harness, "b.json") })
+            #expect(await waitUntil { (viewer.path?.string ?? "") == real(harness, "b.json") })
             #expect(try String(contentsOfFile: a, encoding: .utf8) == "let a = 1\n")
         }
 
@@ -877,7 +881,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { viewerPane.viewer == nil })
             #expect(tab.showsTwoPanes)
             #expect(viewerPane.shownViewMode != .viewer && viewerPane.content.mode != .viewer)
-            #expect(viewerPane.shownFolderPath == real(harness, ""))
+            #expect(viewerPane.shownFolderPath == DiskPath(real(harness, "")))
             #expect(tab.activePane === viewerPane)
             let window = try #require(tab.window)
             let responder = try #require(window.firstResponder as? NSView)
@@ -905,7 +909,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { viewerPane.viewer == nil })
             #expect(tab.showsTwoPanes)
             #expect(viewerPane.content.mode != .viewer && viewerPane.content.selection.paths == [DiskPath(a)])
-            #expect(viewerPane.shownFolderPath == real(harness, ""))
+            #expect(viewerPane.shownFolderPath == DiskPath(real(harness, "")))
 
             tab.focusPane(pane)
             pane.content.select(paths: [DiskPath(a)])
@@ -1134,7 +1138,7 @@ extension ExplorerWindowlessTests {
                 select(path, in: tab)
                 tab.perform(.viewFile)
                 let viewer = try #require(pane.viewer)
-                #expect(await waitUntil { viewer.path == path && viewer.isText }, "\(shown(viewer))")
+                #expect(await waitUntil { (viewer.path?.string ?? "") == path && viewer.isText }, "\(shown(viewer))")
                 return viewer
             }
             func showsPreview(_ viewer: ViewerController) -> Bool {
@@ -1152,7 +1156,7 @@ extension ExplorerWindowlessTests {
             #expect(!showsPreview(viewer))
             #expect(tab.preferences.textViewerSettings.opensPreview)
             tab.stepFile(by: 1)
-            #expect(await waitUntil { viewer.path == second && viewer.isText })
+            #expect(await waitUntil { (viewer.path?.string ?? "") == second && viewer.isText })
             #expect(await waitUntil { showsPreview(viewer) })
             await close(viewer)
             viewer = try await open(second)
@@ -1167,7 +1171,7 @@ extension ExplorerWindowlessTests {
             #expect(!viewer.showsPreview && !showsPreview(viewer))
             #expect(viewer.textView.string.contains("The first file."))
             tab.stepFile(by: 1)
-            #expect(await waitUntil { viewer.path == second && viewer.isText })
+            #expect(await waitUntil { (viewer.path?.string ?? "") == second && viewer.isText })
             #expect(!showsPreview(viewer))
 
             viewer.setPreview(true, chosen: true)
@@ -1191,7 +1195,7 @@ extension ExplorerWindowlessTests {
                 select(path, in: tab)
                 tab.perform(.viewFile)
                 let viewer = try #require(pane.viewer)
-                #expect(await waitUntil { viewer.path == path && viewer.isText })
+                #expect(await waitUntil { (viewer.path?.string ?? "") == path && viewer.isText })
                 #expect(!viewer.isEditing, "\(shown(viewer))")
                 viewer.setEditing(true, chosen: true)
                 #expect(await waitUntil { tab.preferences.textViewerSettings.opensForEditing })
@@ -1204,7 +1208,7 @@ extension ExplorerWindowlessTests {
             select(notes, in: tab)
             tab.perform(.viewFile)
             let viewer = try #require(pane.viewer)
-            #expect(await waitUntil { viewer.path == notes && viewer.isText })
+            #expect(await waitUntil { (viewer.path?.string ?? "") == notes && viewer.isText })
             #expect(!viewer.isEditing)
         }
 
@@ -1531,7 +1535,7 @@ extension ExplorerWindowlessTests {
             tab.focusPane(pane)
             #expect(viewer.textHasKeyboard)
             tab.stepFile(by: 1)
-            #expect(await waitUntil { viewer.path == c && viewer.quickLook.preview != nil })
+            #expect(await waitUntil { (viewer.path?.string ?? "") == c && viewer.quickLook.preview != nil })
             #expect(
                 await waitUntil {
                     viewer.hasKeyboard
@@ -1657,9 +1661,9 @@ extension ExplorerWindowlessTests {
 
             // The key it had before is no longer Next Item; the one chosen is.
             _ = try press("]", 30, [.command, .option])
-            #expect(viewer.path == a)
+            #expect(viewer.path == DiskPath(a))
             #expect(try press("n", 45, [.command, .option]))
-            #expect(await waitUntil { viewer.path == real(harness, "b.json") && viewer.isText })
+            #expect(await waitUntil { (viewer.path?.string ?? "") == real(harness, "b.json") && viewer.isText })
 
             // Nor is ⌘S Save File any more; ⇧⌘S is.
             viewer.setEditing(true)
@@ -1739,16 +1743,18 @@ extension ExplorerWindowlessTests {
             #expect(identified("textViewer.previous", in: viewer.view).first?.toolTip == "Previous Item (←)")
 
             try arrow(right: true)
-            #expect(await waitUntil { viewer.path == b && viewer.isText }, "\(shown(viewer))")
+            #expect(await waitUntil { (viewer.path?.string ?? "") == b && viewer.isText }, "\(shown(viewer))")
             try arrow(right: true)
-            #expect(await waitUntil { viewer.path == c && viewer.quickLook.preview != nil }, "\(shown(viewer))")
+            #expect(
+                await waitUntil { (viewer.path?.string ?? "") == c && viewer.quickLook.preview != nil },
+                "\(shown(viewer))")
             #expect(await waitUntil { viewer.hasKeyboard })
             try arrow(right: false)
-            #expect(await waitUntil { viewer.path == b && viewer.isText }, "\(shown(viewer))")
+            #expect(await waitUntil { (viewer.path?.string ?? "") == b && viewer.isText }, "\(shown(viewer))")
             // ⌥→ no longer steps: it is the file's own sideways movement.
             try arrow(right: true, .option)
             await drainMainQueue()
-            #expect(viewer.path == b)
+            #expect(viewer.path == DiskPath(b))
 
             // In Edit the text keeps them: → moves the caret, ⌥→ by a word.
             viewer.setEditing(true)
@@ -1756,11 +1762,11 @@ extension ExplorerWindowlessTests {
             viewer.textView.setSelectedRange(NSRange(location: 0, length: 0))
             try arrow(right: true)
             await drainMainQueue()
-            #expect(viewer.path == b)
+            #expect(viewer.path == DiskPath(b))
             #expect(viewer.textView.selectedRange().location == 1)
             try arrow(right: true, .option)
             #expect(viewer.textView.selectedRange().location > 1)
-            #expect(viewer.path == b)
+            #expect(viewer.path == DiskPath(b))
         }
 
         /// A file in the Viewer view is kept for the next launch as soon as it shows, and a file closed is gone from what
@@ -1773,15 +1779,19 @@ extension ExplorerWindowlessTests {
             select(real(harness, "a.swift"), in: tab)
             tab.perform(.viewFile)
             let viewer = try #require(pane.viewer)
-            #expect(await waitUntil { viewer.path == real(harness, "a.swift") })
+            #expect(await waitUntil { (viewer.path?.string ?? "") == real(harness, "a.swift") })
             let record = try #require(tab.group?.recordID)
             func kept() -> ViewerPreference? {
                 harness.store.windowPreferences(record).openTabs.first?.viewer
             }
-            #expect(await waitUntil { kept()?.path == real(harness, "a.swift") }, "\(String(describing: kept()))")
+            #expect(
+                await waitUntil { (kept()?.path?.string ?? "") == real(harness, "a.swift") },
+                "\(String(describing: kept()))")
             // Another file shown is kept as it shows.
             tab.stepFile(by: 1)
-            #expect(await waitUntil { kept()?.path == real(harness, "b.json") }, "\(String(describing: kept()))")
+            #expect(
+                await waitUntil { (kept()?.path?.string ?? "") == real(harness, "b.json") },
+                "\(String(describing: kept()))")
             #expect(await tab.closeViewer(in: pane))
             #expect(pane.viewer == nil)
             #expect(kept() == nil)
@@ -1831,9 +1841,9 @@ extension ExplorerWindowlessTests {
             #expect(viewer.textView.isGliding)
             #expect(viewer.textView.selectedRange() == caret)
             tab.stepFile(by: 1)
-            #expect(await waitUntil { viewer.path != long && !viewer.textView.isGliding })
+            #expect(await waitUntil { (viewer.path?.string ?? "") != long && !viewer.textView.isGliding })
             tab.stepFile(by: -1)
-            #expect(await waitUntil { viewer.path == long && viewer.isText })
+            #expect(await waitUntil { (viewer.path?.string ?? "") == long && viewer.isText })
 
             viewer.setEditing(true)
             #expect(viewer.textHasKeyboard)
@@ -1882,7 +1892,7 @@ extension ExplorerWindowlessTests {
             select(a, in: tab)
             tab.perform(.viewFile)
             let viewer = try #require(pane.viewer)
-            #expect(await waitUntil { viewer.path == a && viewer.textView.string == "let a = 1\n" })
+            #expect(await waitUntil { (viewer.path?.string ?? "") == a && viewer.textView.string == "let a = 1\n" })
             window.makeFirstResponder(viewer.view)
             #expect(tab.viewerSelectAll(in: pane) == .text && tab.canPerform(.editSelectAll))
             tab.perform(.editSelectAll)
@@ -1907,7 +1917,10 @@ extension ExplorerWindowlessTests {
             // An empty text: nothing to select.
             let e = real(harness, "e.txt")
             select(e, in: tab)
-            #expect(await waitUntil { viewer.path == e && tab.viewerSelectAll(in: pane) == ViewerSelectAll.nothing })
+            #expect(
+                await waitUntil {
+                    (viewer.path?.string ?? "") == e && tab.viewerSelectAll(in: pane) == ViewerSelectAll.nothing
+                })
             #expect(!tab.canPerform(.editSelectAll))
             #expect(!tab.selectAllInViewer(of: pane))
             // Markdown read: all of its Preview, or of its source where it shows that.
@@ -1915,7 +1928,7 @@ extension ExplorerWindowlessTests {
             select(m, in: tab)
             #expect(
                 await waitUntil {
-                    viewer.path == m
+                    (viewer.path?.string ?? "") == m
                         && [viewer.previewView, viewer.textView].contains { $0.string.contains("Some words here.") }
                 })
             tab.perform(.editSelectAll)
@@ -1927,7 +1940,7 @@ extension ExplorerWindowlessTests {
             // A PDF: all of its text, every page.
             let d = real(harness, "d.pdf")
             select(d, in: tab)
-            #expect(await waitUntil { viewer.path == d && viewer.pdfView.document?.pageCount == 2 })
+            #expect(await waitUntil { (viewer.path?.string ?? "") == d && viewer.pdfView.document?.pageCount == 2 })
             tab.perform(.editSelectAll)
             let chosen = viewer.pdfView.currentSelection?.string ?? ""
             #expect(chosen.contains("Page 1") && chosen.contains("Page 2"), "\(chosen)")
@@ -1935,7 +1948,7 @@ extension ExplorerWindowlessTests {
             // A Word document Quick Look shows: once its page is there, Select All selects its text.
             let w = real(harness, "w.docx")
             select(w, in: tab)
-            #expect(await waitUntil { viewer.path == w })
+            #expect(await waitUntil { (viewer.path?.string ?? "") == w })
             func selected() async -> String {
                 guard let web = viewer.quickLook.webView else { return "" }
                 return (try? await web.evaluateJavaScript("window.getSelection().toString()") as? String) ?? ""
@@ -1958,20 +1971,20 @@ extension ExplorerWindowlessTests {
             // A Keynote document, which Quick Look shows as pictures: nothing to select, whether it shows or not.
             let k = real(harness, "k.key")
             select(k, in: tab)
-            #expect(await waitUntil { viewer.path == k })
+            #expect(await waitUntil { (viewer.path?.string ?? "") == k })
             #expect(tab.viewerSelectAll(in: pane) == ViewerSelectAll.nothing && !tab.canPerform(.editSelectAll))
             #expect(!tab.selectAllInViewer(of: pane) && pane.content.selection.paths == [DiskPath(k)])
             // A PDF with no text in it, as a scan has none: Select All selects nothing there, and says so.
             let b = real(harness, "b.pdf")
             select(b, in: tab)
-            #expect(await waitUntil { viewer.path == b && viewer.pdfView.document != nil })
+            #expect(await waitUntil { (viewer.path?.string ?? "") == b && viewer.pdfView.document != nil })
             #expect(tab.viewerSelectAll(in: pane) == .text)
             #expect(!tab.selectAllInViewer(of: pane) && pane.content.selection.paths == [DiskPath(b)])
             #expect(window.firstResponder === viewer.pdfView)
             // A sound: nothing to select.
             let s = real(harness, "s.wav")
             select(s, in: tab)
-            #expect(await waitUntil { viewer.path == s && viewer.mediaView.player != nil })
+            #expect(await waitUntil { (viewer.path?.string ?? "") == s && viewer.mediaView.player != nil })
             #expect(tab.viewerSelectAll(in: pane) == ViewerSelectAll.nothing && !tab.canPerform(.editSelectAll))
             tab.perform(.editSelectAll)
             #expect(pane.content.selection.paths == [DiskPath(s)])
@@ -1979,7 +1992,7 @@ extension ExplorerWindowlessTests {
             // page, nothing to select, before it comes and after.
             let f = real(harness, "f.ttf")
             select(f, in: tab)
-            #expect(await waitUntil { viewer.path == f && viewer.quickLook.preview != nil })
+            #expect(await waitUntil { (viewer.path?.string ?? "") == f && viewer.quickLook.preview != nil })
             let fontDeadline = ContinuousClock.now + .seconds(3)
             var fontSelects = false
             while ContinuousClock.now < fontDeadline, !fontSelects {
@@ -1990,7 +2003,10 @@ extension ExplorerWindowlessTests {
             // RTF, which Quick Look shows as text that can't be selected: nothing to select, though Find finds in it.
             let r = real(harness, "r.rtf")
             select(r, in: tab)
-            #expect(await waitUntil { viewer.path == r && viewer.quickLook.textView?.string.contains("Rich") == true })
+            #expect(
+                await waitUntil {
+                    (viewer.path?.string ?? "") == r && viewer.quickLook.textView?.string.contains("Rich") == true
+                })
             #expect(viewer.quickLook.textView?.isSelectable == false && viewer.canFind)
             #expect(tab.viewerSelectAll(in: pane) == ViewerSelectAll.nothing && !tab.canPerform(.editSelectAll))
         }

@@ -20,7 +20,7 @@ final class SettingsRecorder {
     /// The folder the folder picker was opened on, each time.
     var folderPickerStarts: [String?] = []
     var pickerFails = false
-    var missing: Set<String> = []
+    var missing: Set<DiskPath> = []
     var pickedColor: String?
     /// The color the color picker was opened on, each time.
     var colorPickerStarts: [String] = []

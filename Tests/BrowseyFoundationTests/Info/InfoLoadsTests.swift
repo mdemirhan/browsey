@@ -6,7 +6,7 @@ import Testing
 struct InfoPropertiesLoadTests {
     private func item(_ path: String, size: Int64 = 1) -> InfoItem {
         InfoItem(
-            path: path, name: String(path.split(separator: "/").last ?? ""), fileExtension: "", kind: .file,
+            path: DiskPath(path), name: String(path.split(separator: "/").last ?? ""), fileExtension: "", kind: .file,
             kindLabel: "Document", isHidden: false, isSymlink: false, createdAt: nil, modifiedAt: nil, sizeBytes: size,
             sizeStatus: .ready, permissionMode: nil)
     }
@@ -43,7 +43,7 @@ struct InfoPropertiesLoadTests {
     @Test func anItemSeenAgainShowsAtOnceWhileReadAgain() {
         var load = InfoPropertiesLoad(recentLimit: 2)
         for path in ["/a", "/b", "/c"] {
-            _ = load.answered(path, item(path), request: load.ask(path))
+            _ = load.answered(DiskPath(path), item(path), request: load.ask(DiskPath(path)))
         }
         let again = load.ask("/b")
         #expect(load.shown == item("/b") && !load.isLoading)

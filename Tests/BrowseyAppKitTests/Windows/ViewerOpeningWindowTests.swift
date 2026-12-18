@@ -103,7 +103,7 @@ extension ExplorerWindowlessTests {
             #expect(pane.viewer == nil)
             #expect(tab.viewFile())
             #expect(pane.viewer != nil && tab.shownViewMode == .viewer)
-            #expect(tab.viewerInView?.path == real(harness, "p3.jpg"))
+            #expect((tab.viewerInView?.path?.string ?? "") == real(harness, "p3.jpg"))
         }
 
         // ⌘6 comes up the same way: the view before stays while the file is made ready, a
@@ -119,7 +119,7 @@ extension ExplorerWindowlessTests {
             #expect(pane.viewer == nil && pane.viewerOpening != nil && pane.content.mode == .icons)
             tab.perform(.viewAsViewer)
             #expect(pane.viewer != nil && tab.shownViewMode == .viewer && pane.viewMode == .viewer)
-            #expect(tab.viewerInView?.path == real(harness, "p2.jpg"))
+            #expect((tab.viewerInView?.path?.string ?? "") == real(harness, "p2.jpg"))
             #expect(await tab.closeViewer(in: pane))
             tab.perform(.viewAsViewer)
             #expect(pane.viewerOpening != nil)
@@ -180,7 +180,7 @@ extension ExplorerWindowlessTests {
                     characters: "\u{1b}", charactersIgnoringModifiers: "\u{1b}", isARepeat: false, keyCode: 53))
             #expect(tab.escapeViewerOpening(escape))
             #expect(pane.viewerOpening == nil)
-            #expect(PictureLoader.shared.listenerCount(of: path) == 0)
+            #expect(PictureLoader.shared.listenerCount(of: DiskPath(path)) == 0)
             await timers.advanceAndDrain(MainWindowController.viewerOpeningLimit + .milliseconds(200))
             #expect(pane.viewer == nil && tab.shownViewMode == .icons)
             #expect(!tab.escapeViewerOpening(escape), "nothing left to take back")
@@ -221,7 +221,7 @@ extension ExplorerWindowlessTests {
             #expect(pane.viewer == nil)
             #expect(viewer.path == nil && !viewer.isComparing && !viewer.showsSeveral)
             #expect(viewer.pictures.main.path == nil && viewer.pictures.candidate.path == nil)
-            #expect(PictureLoader.shared.listenerCount(of: picture) == 0)
+            #expect(PictureLoader.shared.listenerCount(of: DiskPath(picture)) == 0)
             #expect(viewer.strip == nil && viewer.filmstrip.items.isEmpty)
 
             pane.content.select(paths: [real(harness, "t.txt")].map(DiskPath.init))
@@ -284,7 +284,7 @@ extension ExplorerWindowlessTests {
             let viewer = try #require(tab.viewerInView)
             #expect(await waitUntil { viewer.showsPicture })
             #expect(tab.stepFile(by: 1))
-            #expect(await waitUntil { viewer.path == real(harness, "p2.jpg") && viewer.showsPicture })
+            #expect(await waitUntil { (viewer.path?.string ?? "") == real(harness, "p2.jpg") && viewer.showsPicture })
             #expect(viewer.pdfViewIfMade == nil && viewer.mediaViewIfMade == nil && viewer.cardIfMade == nil)
             #expect(viewer.findBarIfMade == nil)
             #expect(Views.all(ViewerConflictBar.self, in: viewer.view).isEmpty, "no conflict bar either")
@@ -317,7 +317,7 @@ extension ExplorerWindowlessTests {
             pane.content.select(paths: [real(harness, "p1.jpg")].map(DiskPath.init))
             tab.compareSelection()
             #expect(await waitUntil { tab.viewerInView?.isComparing == true })
-            #expect(tab.viewerInView?.path == real(harness, "p1.jpg"))
+            #expect((tab.viewerInView?.path?.string ?? "") == real(harness, "p1.jpg"))
         }
 
         // Shown at once (a window not on screen): a picture file is begun from the list before it is read, and

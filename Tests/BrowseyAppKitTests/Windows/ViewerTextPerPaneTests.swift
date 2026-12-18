@@ -65,7 +65,7 @@ extension ExplorerWindowlessTests {
             defer { Task { await harness.close() } }
             let tab = try await tabWithTexts(harness)
             let left = tab.activePane
-            let right = tab.openSecondPane(at: real(harness))
+            let right = tab.openSecondPane(at: DiskPath(real(harness)))
             await arrived(right)
             let leftViewer = try await view("a.txt", in: left, of: tab, harness)
             let rightViewer = try await view("b.txt", in: right, of: tab, harness)
@@ -158,7 +158,7 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
             let tab = try await tabWithTexts(harness)
-            let right = tab.openSecondPane(at: real(harness))
+            let right = tab.openSecondPane(at: DiskPath(real(harness)))
             await arrived(right)
             let viewer = try await view("a.txt", in: right, of: tab, harness)
             #expect(viewer.zoom(.zoomIn))
@@ -177,7 +177,7 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             let tab = try await tabWithTexts(harness)
             let left = tab.activePane
-            let right = tab.openSecondPane(at: real(harness))
+            let right = tab.openSecondPane(at: DiskPath(real(harness)))
             await arrived(right)
             let viewer = try await view("a.txt", in: right, of: tab, harness)
             #expect(viewer.zoom(.zoomIn) && viewer.zoom(.zoomIn) && viewer.zoom(.zoomIn))

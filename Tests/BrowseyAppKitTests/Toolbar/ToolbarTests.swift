@@ -513,7 +513,8 @@ extension ExplorerWindowlessTests {
             tab.explorerToolbar.refreshStates()
             #expect(button(tab, .openSelection)?.isEnabled == false)
             _ = button(tab, .up)?.accessibilityPerformPress()
-            #expect(await waitUntil { NodePath.basename(tab.folderPath) == harness.folder.url.lastPathComponent })
+            #expect(
+                await waitUntil { NodePath.basename(tab.folderPath.string) == harness.folder.url.lastPathComponent })
             await harness.close()
         }
 
@@ -844,7 +845,7 @@ extension ExplorerWindowlessTests {
             let root = harness.folder.url
             let tab = try await harness.open(root.path)
             for name in ["Alpha", "Alpha/Inner"] {
-                await tab.navigate(to: root.appendingPathComponent(name).path)
+                await tab.navigate(to: DiskPath(root.appendingPathComponent(name).path))
             }
             harness.layout(tab)
             let timers = TestTimers()
@@ -860,7 +861,7 @@ extension ExplorerWindowlessTests {
             #expect(titles(menu) == ["Alpha", root.lastPathComponent])
             back.onRelease?(true)
             back.onClick?()
-            #expect(NodePath.basename(tab.folderPath) == "Inner")
+            #expect(NodePath.basename(tab.folderPath.string) == "Inner")
             AppMenuPresenter.shared.close()
 
             back.onPress?()
@@ -869,7 +870,7 @@ extension ExplorerWindowlessTests {
             timers.advance(1)
             #expect(menu == nil)
             back.onClick?()
-            #expect(await waitUntil { NodePath.basename(tab.folderPath) == "Alpha" })
+            #expect(await waitUntil { NodePath.basename(tab.folderPath.string) == "Alpha" })
             await harness.close()
         }
 
@@ -880,12 +881,12 @@ extension ExplorerWindowlessTests {
             let root = harness.folder.url
             let tab = try await harness.open(root.path)
             for name in ["Alpha", "Alpha/Inner"] {
-                await tab.navigate(to: root.appendingPathComponent(name).path)
+                await tab.navigate(to: DiskPath(root.appendingPathComponent(name).path))
             }
             tab.goBack(nil)
-            #expect(await waitUntil { NodePath.basename(tab.folderPath) == "Alpha" })
+            #expect(await waitUntil { NodePath.basename(tab.folderPath.string) == "Alpha" })
             tab.goBack(nil)
-            #expect(await waitUntil { NodePath.basename(tab.folderPath) == root.lastPathComponent })
+            #expect(await waitUntil { NodePath.basename(tab.folderPath.string) == root.lastPathComponent })
             harness.layout(tab)
             let window = try #require(tab.window)
             let forward = try #require(button(tab, .forward))

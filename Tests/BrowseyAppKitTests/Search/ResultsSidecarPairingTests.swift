@@ -40,20 +40,22 @@ import Testing
             companions: [composed + "/IMG.xmp", composed + "/IMG.ARW", decomposed + "/IMG.xmp"],
             listed: [composed, decomposed])
         #expect(
-            sidecars.carried(with: [decomposed + "/IMG.JPG"], onlyWhenAllGo: true).map(\.path.string) == [
-                decomposed + "/IMG.xmp"
-            ])
-        #expect(sidecars.carried(with: [composed + "/IMG.JPG"], onlyWhenAllGo: true).isEmpty)
+            sidecars.carried(with: [decomposed + "/IMG.JPG"].map(DiskPath.init), onlyWhenAllGo: true).map(\.path.string)
+                == [
+                    decomposed + "/IMG.xmp"
+                ])
+        #expect(sidecars.carried(with: [composed + "/IMG.JPG"].map(DiskPath.init), onlyWhenAllGo: true).isEmpty)
         #expect(
-            sidecars.carried(with: [composed + "/IMG.JPG"], onlyWhenAllGo: false).map(\.path.string) == [
-                composed + "/IMG.xmp"
-            ])
+            sidecars.carried(with: [composed + "/IMG.JPG"].map(DiskPath.init), onlyWhenAllGo: false).map(\.path.string)
+                == [
+                    composed + "/IMG.xmp"
+                ])
         // Only the one the walk listed whole pairs.
         let one = pair(
             shown: [composed + "/IMG.JPG", decomposed + "/IMG.JPG"],
             companions: [composed + "/IMG.xmp", decomposed + "/IMG.xmp"], listed: [composed])
-        #expect(one.carried(with: [decomposed + "/IMG.JPG"], onlyWhenAllGo: false).isEmpty)
-        #expect(one.carried(with: [composed + "/IMG.JPG"], onlyWhenAllGo: false).count == 1)
+        #expect(one.carried(with: [decomposed + "/IMG.JPG"].map(DiskPath.init), onlyWhenAllGo: false).isEmpty)
+        #expect(one.carried(with: [composed + "/IMG.JPG"].map(DiskPath.init), onlyWhenAllGo: false).count == 1)
     }
 
     // The results the typed text narrowed away are still beside those shown: the sidecar a RAW and its JPEG share is

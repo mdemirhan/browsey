@@ -361,20 +361,20 @@ struct GoToBoxStateTests {
         _ = state.setText(nfc)
         let revBeforeEdit = state.editRevision
         _ = state.setText(nfd)
-        state.offerToCreate(notice: "Create NFC", for: nfc, path: nfc, revision: revBeforeEdit)
+        state.offerToCreate(notice: "Create NFC", for: nfc, path: DiskPath(nfc), revision: revBeforeEdit)
         #expect(!state.createsFolder)
         // Even without a revision, byte-for-byte comparison refuses NFC vs NFD mismatch.
-        state.offerToCreate(notice: "Create NFC", for: nfc, path: nfc)
+        state.offerToCreate(notice: "Create NFC", for: nfc, path: DiskPath(nfc))
         #expect(!state.createsFolder)
         // Even if the field is edited away and back to the exact same bytes (A -> B -> A), an offer from the earlier
         // revision is still rejected by the revision guard.
         let revA = state.editRevision
         _ = state.setText("/share/other")
         _ = state.setText(nfd)
-        state.offerToCreate(notice: "Stale A", for: nfd, path: nfd, revision: revA)
+        state.offerToCreate(notice: "Stale A", for: nfd, path: DiskPath(nfd), revision: revA)
         #expect(!state.createsFolder)
         // Exact same bytes and revision accept the offer.
-        state.offerToCreate(notice: "Create NFD", for: nfd, path: nfd, revision: state.editRevision)
+        state.offerToCreate(notice: "Create NFD", for: nfd, path: DiskPath(nfd), revision: state.editRevision)
         #expect(state.createsFolder)
 
         // Pressing Down when already clamped to the last shown row is a no-op and leaves editRevision intact.

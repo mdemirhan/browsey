@@ -190,7 +190,7 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             let tab = try await harness.open()
             let info = try #require(tab.infoController)
-            info.showInfo(for: path("Beta", in: tab))
+            info.showInfo(for: DiskPath(path("Beta", in: tab)))
             harness.layout(tab)
             #expect(tab.panels.propertiesOpen)
             #expect(await waitUntil { texts("infoPanel.name", in: tab) == ["Beta"] })
@@ -266,14 +266,14 @@ extension ExplorerWindowlessTests {
             let tab = try await harness.open()
             let info = try #require(tab.infoController)
             let app = path("Tool.app", in: tab)
-            info.showInfo(for: app)
-            #expect(await waitUntil { (tab.folderSizes.cachedEntry(app) ?? .idle) != .idle })
+            info.showInfo(for: DiskPath(app))
+            #expect(await waitUntil { (tab.folderSizes.cachedEntry(DiskPath(app)) ?? .idle) != .idle })
             var read = false
             let watching = tab.observe { if $0 == .folder { read = true } }
             tab.reload()
             #expect(await waitUntil { read })
             withExtendedLifetime(watching) {}
-            #expect(info.targetOverride == app)
+            #expect(info.targetOverride == DiskPath(app))
             await harness.close()
         }
 
@@ -284,12 +284,12 @@ extension ExplorerWindowlessTests {
             let info = try #require(tab.infoController)
             let alpha = path("Alpha", in: tab)
             select(["note.txt"], in: tab, harness: harness)
-            info.showInfo(for: alpha)
+            info.showInfo(for: DiskPath(alpha))
             try FileManager.default.removeItem(at: harness.folder.appending("note.txt"))
             tab.services.directoryService.cache.clear()
             tab.reload()
             #expect(await waitUntil { tab.content.selection.paths.isEmpty })
-            #expect(info.targetOverride == alpha)
+            #expect(info.targetOverride == DiskPath(alpha))
             await harness.close()
         }
 
@@ -298,7 +298,7 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             let tab = try await harness.open()
             let info = try #require(tab.infoController)
-            info.showInfo(for: path("Alpha", in: tab))
+            info.showInfo(for: DiskPath(path("Alpha", in: tab)))
             tab.refresh()
             #expect(await waitUntil { info.targetOverride == nil })
             await harness.close()
@@ -314,14 +314,14 @@ extension ExplorerWindowlessTests {
             let tab = try await harness.open(app)
             tab.perform(.toggleInfoPanel)
             #expect(tab.content.selection.paths.isEmpty)
-            #expect(await waitUntil { (tab.folderSizes.cachedEntry(app) ?? .idle) != .idle })
-            tab.folderSizes.cancel(app)
-            tab.go(to: app + "/Contents")
-            #expect(await waitUntil { tab.shownFolderPath.hasSuffix("/Contents") })
+            #expect(await waitUntil { (tab.folderSizes.cachedEntry(DiskPath(app)) ?? .idle) != .idle })
+            tab.folderSizes.cancel(DiskPath(app))
+            tab.go(to: DiskPath(app + "/Contents"))
+            #expect(await waitUntil { tab.shownFolderPath?.string.hasSuffix("/Contents") == true })
             tab.goToParentFolder()
-            #expect(await waitUntil { tab.shownFolderPath == app })
+            #expect(await waitUntil { tab.shownFolderPath == DiskPath(app) })
             tab.content.select(paths: [])
-            #expect(await waitUntil { (tab.folderSizes.cachedEntry(app) ?? .idle) != .idle })
+            #expect(await waitUntil { (tab.folderSizes.cachedEntry(DiskPath(app)) ?? .idle) != .idle })
             await harness.close()
         }
 
@@ -348,7 +348,7 @@ extension ExplorerWindowlessTests {
                 InfoPanelModel.folderSizeLines(sizeBytes: size, diskBytes: size, fileCount: 2, folderCount: 1).top
             }
             jobs.nextStart = FolderSizeStartResponse(jobId: "job-1", status: .running)
-            tab.folderSizes.calculate(alpha)
+            tab.folderSizes.calculate(DiskPath(alpha))
             jobs.finish("job-1", alpha, size: 140_000)
             #expect(
                 await waitUntil {
@@ -356,14 +356,14 @@ extension ExplorerWindowlessTests {
                 }, "\(texts("infoPanel.subtitle", in: tab)) \(texts("infoPanel.folderSize.size", in: tab))")
             // Measured again: all of it stays while the new size is read.
             jobs.nextStart = FolderSizeStartResponse(jobId: "job-2", status: .running)
-            tab.folderSizes.recalculate(alpha)
-            #expect(tab.folderSizes.cachedEntry(alpha) == .calculating(jobID: "job-2"))
+            tab.folderSizes.recalculate(DiskPath(alpha))
+            #expect(tab.folderSizes.cachedEntry(DiskPath(alpha)) == .calculating(jobID: "job-2"))
             #expect(shows("Folder · 140 KB", contains: "2 files, 1 folder", size: line(140_000)))
             jobs.finish("job-2", alpha, size: 150_000)
             #expect(await waitUntil { shows("Folder · 150 KB", contains: "2 files, 1 folder", size: line(150_000)) })
             // Measured again, another item shown meanwhile, and back: none of the last measurement shows.
             jobs.nextStart = FolderSizeStartResponse(jobId: "job-3", status: .running)
-            tab.folderSizes.recalculate(alpha)
+            tab.folderSizes.recalculate(DiskPath(alpha))
             select(["note.txt"], in: tab, harness: harness)
             #expect(await waitUntil { texts("infoPanel.name", in: tab) == ["note.txt"] })
             select(["Alpha"], in: tab, harness: harness)
@@ -385,7 +385,10 @@ extension ExplorerWindowlessTests {
             tab.perform(.focusContentPane)
             tab.perform(.calculateSize)
             #expect(
-                await waitUntil { tab.folderSizes.readySize(alpha) != nil && tab.folderSizes.readySize(beta) != nil })
+                await waitUntil {
+                    tab.folderSizes.readySize(DiskPath(alpha)) != nil
+                        && tab.folderSizes.readySize(DiskPath(beta)) != nil
+                })
             #expect(tab.folderSizes.readySize(tab.folderPath) == nil)
             tab.content.select(paths: [])
             tab.perform(.calculateSize)
@@ -414,7 +417,7 @@ extension ExplorerWindowlessTests {
             #expect(menu.rows.filter { $0.checked == true }.map(\.title) == ["Alpha"])
             let beta = try #require(menu.items.firstIndex { $0.title == "Beta" })
             menu.onChoose(beta)
-            #expect(await waitUntil { NodePath.basename(tab.folderPath) == "Beta" })
+            #expect(await waitUntil { tab.folderPath.name == "Beta" })
             #expect(!AppMenuPresenter.shared.isOpen)
             await harness.close()
         }
@@ -453,7 +456,7 @@ extension ExplorerWindowlessTests {
             let editor = try #require(bar.editor.field.currentEditor() as? NSTextView)
             _ = bar.editor.control(
                 bar.editor.field, textView: editor, doCommandBy: #selector(NSResponder.insertNewline(_:)))
-            #expect(await waitUntil { NodePath.basename(tab.folderPath) == "Gamma" })
+            #expect(await waitUntil { tab.folderPath.name == "Gamma" })
             #expect(!bar.isEditing)
             await harness.close()
         }

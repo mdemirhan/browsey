@@ -7,12 +7,14 @@ extension MainWindowController {
     /// list has the keyboard. Its folder opens in the pane, as a step of Back, unless it is the folder on screen.
     /// `leavingViewer`: the link was shown in the Viewer view over search results; the pane's own Viewer view, where
     /// the original's folder shows it, is left there (`revealOriginal`).
-    func showOriginal(of linkPath: String, leavingViewer: Bool = false) {
+    func showOriginal(of linkPath: DiskPath, leavingViewer: Bool = false) {
         AppMenuPresenter.shared.close()
         // The pane the command came from, before the link is looked up: another made active meanwhile isn't sent.
         let pane = activePane
         Task {
-            guard let original = await BlockingWork.run({ Links.original(of: linkPath) }) else {
+            // path-border
+            guard let original = await BlockingWork.run({ Links.original(of: linkPath.string).map(DiskPath.init) })
+            else {
                 return showOriginalMissing(linkPath)
             }
             guard pane === activePane else { return }
@@ -24,11 +26,11 @@ extension MainWindowController {
     /// its disk spells it (`Links.original`, `realpath`), which is how the folder on screen and its rows are known.
     /// `leavingViewer`: a Viewer view the original's folder shows (the pane's own) is left there, the original selected
     /// in the view the pane goes back to, as Show Original leaves the Viewer view first elsewhere.
-    func revealOriginal(_ original: String, leavingViewer: Bool = false) {
+    func revealOriginal(_ original: DiskPath, leavingViewer: Bool = false) {
         // A disk has no folder to be selected in: it opens.
         // The pane the command came from: another made active meanwhile isn't the one to leave its Viewer view.
         let pane = activePane
-        if original == "/" || VolumePaths.isVolumeRootPath(original) {
+        if original.isRoot || VolumePaths.isVolumeRootPath(original) {
             guard leavingViewer else { return go(to: original) }
             Task {
                 guard await navigate(to: original, history: .push), pane === activePane else { return }
@@ -36,9 +38,8 @@ extension MainWindowController {
             }
             return
         }
-        let parent = DiskPath(original).parent.string
-        let onScreen =
-            searchRootPath == nil && !activePane.folderLetGo && samePath(parent, folderPath)
+        let parent = original.parent
+        let onScreen = searchRootPath == nil && !activePane.folderLetGo && parent == folderPath
         guard !onScreen else {
             guard leavingViewer else { return selectOriginal(original) }
             // The search ended while the original was looked up: the Viewer view is left here, after asking about
@@ -57,12 +58,12 @@ extension MainWindowController {
         }
     }
 
-    private func selectOriginal(_ original: String) {
+    private func selectOriginal(_ original: DiskPath) {
         // The row spelled exactly so; one whose name is spelled so only when no row's path is (the folder listed under
         // another spelling of its path).
-        let name = NodePath.basename(original)
+        let name = original.name
         guard
-            let row = content.listedEntry(at: DiskPath(original))  // path-border
+            let row = content.listedEntry(at: original)
                 ?? content.listed.first(where: { $0.name.utf16.elementsEqual(name.utf16) })
         else {
             // Hidden while hidden items aren't shown: what is selected couldn't be seen.
@@ -72,9 +73,7 @@ extension MainWindowController {
             return
         }
         // A filter that leaves it out gives the whole list back, so it can be seen.
-        // path-border
-        // path-border
-        if !content.entryKeys.contains(where: { samePath($0.string, row.path.string) }) { content.clearFilter() }
+        if !content.entryKeys.contains(row.path) { content.clearFilter() }
         content.select(paths: [row.path])
         content.focusList()
     }

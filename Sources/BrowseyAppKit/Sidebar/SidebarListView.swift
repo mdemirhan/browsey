@@ -806,8 +806,8 @@ final class SidebarListView: NSView, NSOutlineViewDataSource, NSOutlineViewDeleg
             guard reordersFavorites else { return [] }
             let target = favoriteDropTarget(at: point)
             let dragged = info.draggingPasteboard.string(forType: SidebarPasteboard.favoriteType)
-            // path-border
-            let onItself = target.flatMap { target in dragged.map { samePath(target.path.string, $0) } } == true
+            // The pasteboard carries the dragged favorite's path as text, as it was put there.
+            let onItself = target.flatMap { target in dragged.map { target.path == DiskPath($0) } } == true
             delegate?.sidebarList(self, favoriteDragOver: onItself ? nil : target)
             return .move
         }

@@ -143,7 +143,7 @@ private final class WatchIntegrationRig {
         let windows = ExplorerWindows(store: store, quit: QuitCoordinator(), watchScheduler: scheduler)
         windows.presentsWindows = false
         windows.defersWindows = true
-        windows.home = folder.path
+        windows.home = DiskPath(folder.path)
         self.windows = windows
 
         let directoryService = DirectoryService(fileSystem: fileSystem, cache: cache)
@@ -198,7 +198,7 @@ private final class WatchIntegrationRig {
     }
 
     func openWindow(at path: String) async throws -> (group: ExplorerTabGroup, tab: MainWindowController) {
-        windows.openWindowOnFolder(path)
+        windows.openWindowOnFolder(DiskPath(path))
         let group = try #require(windows.newestGroup)
         let tab = try #require(group.selected)
         tab.servicesOverride = services
@@ -383,7 +383,7 @@ extension ExplorerWindowlessTests {
             let alphaPath = rig.folder.appending("Alpha").path
             let notePath = rig.folder.appending("Alpha/note.txt").path
             let (group, tab) = try await rig.openWindow(at: alphaPath)
-            let alphaKey = DiskPath(tab.shownFolderPath)
+            let alphaKey = try #require(tab.shownFolderPath)
 
             // Confirm watching initially and snapshot warm in ResponseCache.
             #expect(rig.activeWatches[alphaKey] == 1)
@@ -418,7 +418,7 @@ extension ExplorerWindowlessTests {
             #expect(rig.forgotten.isEmpty)
 
             // Now stream confirms it is live -> cache is evicted and pane reloads with the new in-place file size!
-            #expect(rig.fireNextStart(for: tab.shownFolderPath))
+            #expect(rig.fireNextStart(for: (tab.shownFolderPath?.string ?? "")))
             #expect(rig.forgotten.contains { DiskPath($0.path.string) == alphaKey && $0.changed == [] })
             let updated = await waitUntil {
                 tab.activePane.content.listedEntry(at: DiskPath(notePath))?.sizeBytes == (initialSize ?? 0) + 512
@@ -434,7 +434,7 @@ extension ExplorerWindowlessTests {
 
             let alphaPath = rig.folder.appending("Alpha").path
             let (group, tab) = try await rig.openWindow(at: alphaPath)
-            let alphaKey = DiskPath(tab.shownFolderPath)
+            let alphaKey = try #require(tab.shownFolderPath)
 
             rig.windows.isGroupVisibleForWatching = { _ in false }
             rig.windows.groupVisibilityChanged(group)
@@ -467,14 +467,14 @@ extension ExplorerWindowlessTests {
             #expect(tab.panes.count == 2)
             let secondPane = tab.panes[1]
             let expectedBeta = try NativeFileSystem().realpath(DiskPath(betaPath))
-            secondPane.go(to: betaPath, cause: .command)
+            secondPane.go(to: DiskPath(betaPath), cause: .command)
             let secondLoaded = await waitUntil {
-                DiskPath(secondPane.shownFolderPath) == expectedBeta && !secondPane.isNavigating
+                secondPane.shownFolderPath == expectedBeta && !secondPane.isNavigating
             }
             #expect(secondLoaded)
 
-            let alphaKey = DiskPath(tab.activePane.shownFolderPath)
-            let betaKey = DiskPath(secondPane.shownFolderPath)
+            let alphaKey = try #require(tab.activePane.shownFolderPath)
+            let betaKey = try #require(secondPane.shownFolderPath)
             #expect(rig.activeWatches[alphaKey] == 1)
             #expect(rig.activeWatches[betaKey] == 1)
 
@@ -511,8 +511,8 @@ extension ExplorerWindowlessTests {
             try handle2.close()
 
             // Releasing both streams' `onStart` reconciles both panes and picks up Edit #2.
-            #expect(rig.fireNextStart(for: tab.activePane.shownFolderPath))
-            #expect(rig.fireNextStart(for: secondPane.shownFolderPath))
+            #expect(rig.fireNextStart(for: (tab.activePane.shownFolderPath?.string ?? "")))
+            #expect(rig.fireNextStart(for: (secondPane.shownFolderPath?.string ?? "")))
             #expect(rig.forgotten.contains { DiskPath($0.path.string) == alphaKey && $0.changed == [] })
             #expect(rig.forgotten.contains { DiskPath($0.path.string) == betaKey && $0.changed == [] })
             let updated = await waitUntil {
@@ -531,7 +531,7 @@ extension ExplorerWindowlessTests {
 
             let alphaPath = rig.folder.appending("Alpha").path
             let (group, tab) = try await rig.openWindow(at: alphaPath)
-            let alphaKey = DiskPath(tab.activePane.shownFolderPath)
+            let alphaKey = try #require(tab.activePane.shownFolderPath)
             let pane = tab.activePane
 
             // A live window.
@@ -556,7 +556,7 @@ extension ExplorerWindowlessTests {
             #expect(rig.cache.sizes.directorySnapshots == 0)
             #expect(pane.pendingChange == FolderChangeGate.Pending(path: alphaKey, changedPaths: nil))
             rig.forgotten.removeAll()
-            #expect(rig.fireNextStart(for: pane.shownFolderPath))
+            #expect(rig.fireNextStart(for: (pane.shownFolderPath?.string ?? "")))
             #expect(rig.forgotten.map(\.changed) == [[]])
             // Merged with the full read waiting, it stays a full one.
             #expect(pane.pendingChange == FolderChangeGate.Pending(path: alphaKey, changedPaths: nil))
@@ -572,7 +572,7 @@ extension ExplorerWindowlessTests {
 
             let alphaPath = rig.folder.appending("Alpha").path
             let (group, tab) = try await rig.openWindow(at: alphaPath)
-            let alphaKey = DiskPath(tab.activePane.shownFolderPath)
+            let alphaKey = try #require(tab.activePane.shownFolderPath)
             let pane = tab.activePane
 
             var visible = false
@@ -586,7 +586,7 @@ extension ExplorerWindowlessTests {
             visible = true
             rig.windows.groupVisibilityChanged(group)
             #expect(pane.pendingChange == nil)
-            #expect(rig.fireNextStart(for: pane.shownFolderPath))
+            #expect(rig.fireNextStart(for: (pane.shownFolderPath?.string ?? "")))
             #expect(pane.pendingChange == FolderChangeGate.Pending(path: alphaKey, changedPaths: []))
             pane.holdFolderChanges(.dialog, false)
             #expect(await waitUntil { pane.folderChangeGateIsIdle })
@@ -605,7 +605,7 @@ extension ExplorerWindowlessTests {
             group.addTabs([tab(betaPath)])
             let tabB = try #require(group.tabs.first { $0 !== tabA })
             tabB.servicesOverride = rig.services
-            let alphaKey = DiskPath(tabA.shownFolderPath)
+            let alphaKey = try #require(tabA.shownFolderPath)
 
             var visible = false
             rig.windows.isGroupVisibleForWatching = { _ in visible }
@@ -640,7 +640,7 @@ extension ExplorerWindowlessTests {
             // Return to Tab A: its gen-2 stream starts WITH `reconcileOnStart: true` and reconciles on `onStart`!
             group.select(tabA)
             rig.windows.syncWatches(for: group)
-            #expect(rig.fireNextStart(for: tabA.shownFolderPath))
+            #expect(rig.fireNextStart(for: (tabA.shownFolderPath?.string ?? "")))
             #expect(rig.forgotten.contains { DiskPath($0.path.string) == alphaKey && $0.changed == [] })
             #expect(!rig.windows.watchVisibility.pendingReconciliationWatchIDs.contains(tabA.activePane.watchID))
             let updated = await waitUntil {
@@ -666,7 +666,7 @@ extension ExplorerWindowlessTests {
 
             let trashPath = rig.folder.appending(".Trash").path
             let (group, tab) = try await rig.openWindow(at: trashPath)
-            let trashKey = DiskPath(tab.shownFolderPath)
+            let trashKey = try #require(tab.shownFolderPath)
             #expect(rig.activeWatches[trashKey] == 1)
 
             rig.windows.isGroupVisibleForWatching = { _ in false }
@@ -692,8 +692,8 @@ extension ExplorerWindowlessTests {
             #expect(secondLoaded)
             let secondWatchID = tabA.panes[1].watchID
 
-            let alphaKey = DiskPath(tabA.activePane.shownFolderPath)
-            let betaKey = DiskPath(tabB.activePane.shownFolderPath)
+            let alphaKey = try #require(tabA.activePane.shownFolderPath)
+            let betaKey = try #require(tabB.activePane.shownFolderPath)
 
             rig.windows.isGroupVisibleForWatching = { $0 === groupB }
             rig.windows.groupVisibilityChanged(groupA)
@@ -755,7 +755,7 @@ extension ExplorerWindowlessTests {
             group.addTabs([tab(betaPath)])
             let tabB = try #require(group.tabs.first { $0 !== tabA })
             tabB.servicesOverride = rig.services
-            let alphaKey = DiskPath(tabA.shownFolderPath)
+            let alphaKey = try #require(tabA.shownFolderPath)
 
             // Pause while Tab A is selected.
             var visible = false
@@ -770,7 +770,7 @@ extension ExplorerWindowlessTests {
             let tabBLoaded = await waitUntil { tabB.workspace.isReady }
             #expect(tabBLoaded)
             rig.windows.syncWatches(for: group)
-            let betaKey = DiskPath(tabB.shownFolderPath)
+            let betaKey = try #require(tabB.shownFolderPath)
             #expect(rig.activeWatches.isEmpty)
             #expect(rig.windows.watchVisibility.pendingReconciliationWatchIDs.contains(tabA.activePane.watchID))
             #expect(rig.windows.watchVisibility.pendingReconciliationWatchIDs.contains(tabB.activePane.watchID))
@@ -800,8 +800,8 @@ extension ExplorerWindowlessTests {
             let (groupA, tabA) = try await rig.openWindow(at: alphaPath)
             let (groupB, tabB) = try await rig.openWindow(at: betaPath)
 
-            let alphaKey = DiskPath(tabA.shownFolderPath)
-            let betaKey = DiskPath(tabB.shownFolderPath)
+            let alphaKey = try #require(tabA.shownFolderPath)
+            let betaKey = try #require(tabB.shownFolderPath)
 
             // Simulate both explorer windows covered, with only InfoPopOut visible and describing its selected owner.
             InfoPopOut.shared.follow(tabA)
@@ -830,7 +830,7 @@ extension ExplorerWindowlessTests {
 
             let alphaPath = rig.folder.appending("Alpha").path
             let (group, tab) = try await rig.openWindow(at: alphaPath)
-            let alphaKey = DiskPath(tab.shownFolderPath)
+            let alphaKey = try #require(tab.shownFolderPath)
 
             // With `presentsWindows == false` and no custom override, visibility stays true even after notifications.
             rig.windows.groupVisibilityChanged(group)
@@ -852,7 +852,7 @@ extension ExplorerWindowlessTests {
             sourceGroup.select(tabB)
             let tabBLoaded = await waitUntil { tabB.workspace.isReady }
             #expect(tabBLoaded)
-            let betaKey = DiskPath(tabB.shownFolderPath)
+            let betaKey = try #require(tabB.shownFolderPath)
 
             // Pause the source group while Tab B is front so Tab B owes reconciliation.
             var pausedGroups: Set<ObjectIdentifier> = [ObjectIdentifier(sourceGroup)]
@@ -921,11 +921,11 @@ extension ExplorerWindowlessTests {
                 rig.windows.groupVisibilityChanged(group)
 
                 disk.hold(betaPath, refuseOnRelease: true)
-                tab.activePane.go(to: betaPath, cause: .command)
+                tab.activePane.go(to: DiskPath(betaPath), cause: .command)
                 let betaWaiting = await waitUntil { disk.isWaiting(on: betaPath) && tab.activePane.isNavigating }
                 #expect(betaWaiting)
 
-                #expect(rig.fireNextStart(for: tab.activePane.shownFolderPath))
+                #expect(rig.fireNextStart(for: (tab.activePane.shownFolderPath?.string ?? "")))
                 #expect(!rig.windows.watchVisibility.pendingReconciliationWatchIDs.contains(tab.activePane.watchID))
 
                 // Fail `/Beta`: pane settles back on `/Alpha`, replays the mandatory reconciliation, shows +256 B, AND
@@ -974,7 +974,7 @@ extension ExplorerWindowlessTests {
                 #expect(alphaWaiting)
 
                 disk.hold(betaPath, refuseOnRelease: true)
-                tab.activePane.go(to: betaPath, cause: .command)
+                tab.activePane.go(to: DiskPath(betaPath), cause: .command)
                 let betaWaiting = await waitUntil { disk.isWaiting(on: betaPath) && tab.activePane.isNavigating }
                 #expect(betaWaiting)
 
@@ -1032,9 +1032,9 @@ extension ExplorerWindowlessTests {
                 rig.windows.groupVisibilityChanged(group)
 
                 disk.hold(betaPath, refuseOnRelease: true)
-                tab.activePane.go(to: betaPath, cause: .command)
+                tab.activePane.go(to: DiskPath(betaPath), cause: .command)
                 #expect(await waitUntil { disk.isWaiting(on: betaPath) && tab.activePane.isNavigating })
-                #expect(rig.fireNextStart(for: tab.activePane.shownFolderPath))
+                #expect(rig.fireNextStart(for: (tab.activePane.shownFolderPath?.string ?? "")))
                 #expect(tab.activePane.pendingWatchReconciliation != nil)
 
                 // Hold the gate (a context menu, a dialog) and queue a change naming only `other.txt`.
@@ -1100,15 +1100,15 @@ extension ExplorerWindowlessTests {
             let alphaPath = rig.folder.appending("Alpha").path
             let betaPath = rig.folder.appending("Beta").path
             disk.hold(betaPath)
-            pane.go(to: betaPath, cause: .command)
+            pane.go(to: DiskPath(betaPath), cause: .command)
             #expect(await waitUntil { disk.isWaiting(on: betaPath) && pane.isNavigating })
-            #expect(rig.fireNextStart(for: pane.shownFolderPath))
+            #expect(rig.fireNextStart(for: (pane.shownFolderPath?.string ?? "")))
             #expect(try pane.pendingWatchReconciliation == real(alphaPath))
             let alphaReads = disk.reads(of: alphaPath)
 
             disk.release(betaPath)
             #expect(await waitUntil { !pane.isNavigating && pane.folderChangeGateIsIdle })
-            #expect(try DiskPath(pane.shownFolderPath) == real(betaPath))
+            #expect(try pane.shownFolderPath == real(betaPath))
             #expect(pane.pendingWatchReconciliation == nil)
             await settle()
             #expect(disk.reads(of: alphaPath) == alphaReads)
@@ -1128,19 +1128,19 @@ extension ExplorerWindowlessTests {
             let gammaPath = rig.folder.appending("Gamma").path
             try FileManager.default.createDirectory(atPath: gammaPath, withIntermediateDirectories: true)
             disk.hold(betaPath, refuseOnRelease: true)
-            pane.go(to: betaPath, cause: .command)
+            pane.go(to: DiskPath(betaPath), cause: .command)
             #expect(await waitUntil { disk.isWaiting(on: betaPath) && pane.isNavigating })
-            #expect(rig.fireNextStart(for: pane.shownFolderPath))
+            #expect(rig.fireNextStart(for: (pane.shownFolderPath?.string ?? "")))
             #expect(pane.pendingWatchReconciliation != nil)
             let alphaReads = disk.reads(of: alphaPath)
 
             disk.hold(gammaPath)
-            pane.go(to: gammaPath, cause: .command)
+            pane.go(to: DiskPath(gammaPath), cause: .command)
             #expect(await waitUntil { disk.isWaiting(on: gammaPath) })
             disk.release(betaPath)
             disk.release(gammaPath)
             #expect(await waitUntil { !pane.isNavigating && pane.folderChangeGateIsIdle })
-            #expect(try DiskPath(pane.shownFolderPath) == real(gammaPath))
+            #expect(try pane.shownFolderPath == real(gammaPath))
             #expect(pane.pendingWatchReconciliation == nil)
             await settle()
             #expect(disk.reads(of: alphaPath) == alphaReads)
@@ -1159,14 +1159,14 @@ extension ExplorerWindowlessTests {
             let betaPath = rig.folder.appending("Beta").path
             let notePath = rig.folder.appending("Alpha/note.txt").path
             disk.hold(betaPath)
-            pane.go(to: betaPath, cause: .command)
+            pane.go(to: DiskPath(betaPath), cause: .command)
             #expect(await waitUntil { disk.isWaiting(on: betaPath) && pane.isNavigating })
-            #expect(rig.fireNextStart(for: pane.shownFolderPath))
+            #expect(rig.fireNextStart(for: (pane.shownFolderPath?.string ?? "")))
             #expect(pane.pendingWatchReconciliation != nil)
 
             // Held, the gate keeps any read asked for waiting, where the test sees it.
             pane.holdFolderChanges(.dialog, true)
-            pane.go(to: alphaPath, cause: .command)
+            pane.go(to: DiskPath(alphaPath), cause: .command)
             #expect(
                 await waitUntil {
                     pane.content.listedEntry(at: DiskPath(notePath))?.sizeBytes == initialSize + 48
@@ -1195,7 +1195,7 @@ extension ExplorerWindowlessTests {
 
             // A change naming an item arrives while the read the watch asked for is under way.
             disk.hold(alphaPath)
-            #expect(rig.fireNextStart(for: pane.shownFolderPath))
+            #expect(rig.fireNextStart(for: (pane.shownFolderPath?.string ?? "")))
             #expect(await waitUntil { disk.isWaiting(on: alphaPath) })
             pane.reload(changedPaths: [otherPath].map(DiskPath.init))
             #expect(pane.pendingChange?.changedPaths == [DiskPath(otherPath)])
@@ -1214,7 +1214,7 @@ extension ExplorerWindowlessTests {
             rig.windows.isGroupVisibleForWatching = { _ in true }
             rig.windows.groupVisibilityChanged(group)
             disk.hold(alphaPath)
-            #expect(rig.fireNextStart(for: pane.shownFolderPath))
+            #expect(rig.fireNextStart(for: (pane.shownFolderPath?.string ?? "")))
             #expect(await waitUntil { disk.isWaiting(on: alphaPath) })
             pane.reload(changedPaths: nil)
             pane.holdFolderChanges(.dialog, true)
@@ -1244,7 +1244,7 @@ extension ExplorerWindowlessTests {
             disk.hold(alphaPath)
             pane.reload(changedPaths: [notePath].map(DiskPath.init))
             #expect(await waitUntil { disk.isWaiting(on: alphaPath) })
-            #expect(rig.fireNextStart(for: pane.shownFolderPath))
+            #expect(rig.fireNextStart(for: (pane.shownFolderPath?.string ?? "")))
             #expect(pane.pendingWatchReconciliation != nil)
             // The watch's read waits behind the one under way; holding the gate keeps it waiting once that ends.
             pane.holdFolderChanges(.dialog, true)
@@ -1264,7 +1264,7 @@ extension ExplorerWindowlessTests {
             let alphaPath = rig.folder.appending("Alpha").path
             let notePath = rig.folder.appending("Alpha/note.txt").path
             let (groupA, tabA) = try await rig.openWindow(at: alphaPath)
-            let alphaKey = DiskPath(tabA.shownFolderPath)
+            let alphaKey = try #require(tabA.shownFolderPath)
             let initialSize = try #require(tabA.activePane.content.listedEntry(at: DiskPath(notePath))?.sizeBytes)
             #expect(rig.cache.sizes.directorySnapshots >= 1)
 

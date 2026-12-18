@@ -214,6 +214,18 @@ struct DiskPathTests {
         }
     }
 
+    // A path starts at the top of the disk by its first byte: a top-level name starting with an accent alone, which
+    // text reads as one character with the slash, is still under it.
+    @Test func aPathIsAbsoluteByItsFirstByte() {
+        for path in ["/", "//", "/a", "/\u{301}x", "/\u{301}"] {
+            #expect(DiskPath(path).isAbsolute, "\(path.debugDescription)")
+        }
+        #expect(!"/\u{301}x".hasPrefix("/"), "text reads the slash and the accent as one character")
+        for path in ["", "a", "~/a", "\u{301}/a"] {
+            #expect(!DiskPath(path).isAbsolute, "\(path.debugDescription)")
+        }
+    }
+
     // Two spellings print as two texts in a failed test's message: Swift's text alone prints them alike.
     @Test func aPathPrintsItsScalarsBeyondASCII() {
         #expect(String(reflecting: DiskPath(composed)) == #""/tmp/caf\#u{E9}" (/tmp/caf\u{E9})"#)

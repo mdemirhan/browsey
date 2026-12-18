@@ -52,14 +52,14 @@ struct ActivityCenterTests {
         center.stopDiskImage = { stopped.append($0) }
         let composed = "/Volumes/X/caf\u{E9}.dmg"
         let decomposed = "/Volumes/X/cafe\u{301}.dmg"
-        center.diskImageOpening(composed, ended: nil)
-        center.diskImageOpening(decomposed, ended: nil)
+        center.diskImageOpening(DiskPath(composed), ended: nil)
+        center.diskImageOpening(DiskPath(decomposed), ended: nil)
         center.refresh()
         #expect(center.items.count == 2)
         let second = center.items[1]
         center.stop(second)
         #expect(stopped.map { Array($0.utf8) } == [Array(decomposed.utf8)])
-        center.diskImageOpening(decomposed, ended: .stopped)
+        center.diskImageOpening(DiskPath(decomposed), ended: .stopped)
         center.refresh()
         #expect(center.items.count == 1, "the other one is still being opened")
         #expect(center.outcome(of: second) == .stopped)

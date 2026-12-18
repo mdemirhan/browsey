@@ -27,7 +27,7 @@ extension ExplorerWindowlessTests {
         ) {
             let tab = try await harness.open()
             let left = tab.activePane
-            let right = tab.openSecondPane(at: real(harness, "Alpha"))
+            let right = tab.openSecondPane(at: DiskPath(real(harness, "Alpha")))
             await arrived(right)
             harness.layout(tab)
             return (tab, left, right)
@@ -64,7 +64,7 @@ extension ExplorerWindowlessTests {
             tab.perform(.toggleTwoPanes)
             let back = try #require(tab.otherPane)
             await arrived(back)
-            #expect(back.shownFolderPath == real(harness, "Alpha"))
+            #expect(back.shownFolderPath == DiskPath(real(harness, "Alpha")))
         }
 
         @Test func closesTheLeftPaneWhenItIsActiveAndTheRightOneTakesItsPlaceActiveWithTheKeyboard() async throws {
@@ -79,7 +79,7 @@ extension ExplorerWindowlessTests {
             #expect(tab.activePane === right)
             #expect(tab.activePaneIndex == 0)
             #expect(tab.paneWithKeyboard === right)
-            #expect(tab.shownFolderPath == real(harness, "Alpha"))
+            #expect(tab.shownFolderPath == DiskPath(real(harness, "Alpha")))
             #expect(tab.workspace.mainCell.content === right.content.view)
             #expect(!tab.workspace.showsTwoPanes)
 
@@ -143,7 +143,7 @@ extension ExplorerWindowlessTests {
             let back = try #require(tab.otherPane)
             await arrived(back)
             #expect(back.searchRootPath == nil)
-            #expect(back.shownFolderPath == real(harness, "Alpha"))
+            #expect(back.shownFolderPath == DiskPath(real(harness, "Alpha")))
         }
 
         // The tab is saved with the pane that is left as its only one, the right one too once the left has closed.
@@ -157,7 +157,7 @@ extension ExplorerWindowlessTests {
             tab.perform(.closePane)
             let saved = tab.snapshot
             #expect(saved.secondPane == nil)
-            #expect(saved.currentPath == real(harness, "Alpha"))
+            #expect(saved.currentPath == DiskPath(real(harness, "Alpha")))
             #expect(saved.activePane == 0)
         }
 

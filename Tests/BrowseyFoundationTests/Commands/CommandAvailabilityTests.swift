@@ -130,7 +130,7 @@ struct CommandAvailabilityTests {
             Self.context {
                 $0.shortcutContext = Self.shortcutContext(
                     focusedPane: .tree, selectedTreeTargetKind: path == nil ? nil : .filesystemFolder)
-                $0.selectedTreeTargetPath = path
+                $0.selectedTreeTargetPath = path.map(DiskPath.init)
                 $0.selectedPathsInViewOrder = []
                 $0.hasSelectedEntry = false
             }
@@ -285,34 +285,34 @@ struct CommandAvailabilityTests {
             !Self.run(
                 .newFolder,
                 Self.context {
-                    $0.currentPath = ""
+                    $0.currentPath = nil
                     $0.selectedPathsInViewOrder = ["/Users/demo/file.txt"]
                 }))
     }
 
-    // New Folder with Selection's folder is the one the selected items are in, spelled as their paths spell it: the
-    // folder on screen may hold an accent decomposed where the disk, and so the rows, keep it composed.
-    @Test func newFolderWithSelectionGoesBesideTheItemsHoweverTheFolderOnScreenSpellsAnAccent() {
+    // The folder on screen and the items' folder are both as the listing spells them: one folder only by their bytes.
+    // A folder spelled with its accent the other way is another folder (a disk can keep both), not the items'.
+    @Test func newFolderWithSelectionGoesBesideTheItemsOnlyInTheirFolderByItsBytes() {
         // As bytes: `String`'s own `==` takes the two spellings for one.
         func target(_ currentPath: String, _ selected: [String], searching: Bool = false) -> [UInt8]? {
             CommandAvailability.newFolderWithSelectionTarget(
-                currentPath: currentPath, selectedPaths: selected.map(DiskPath.init), isSearchMode: searching,
+                currentPath: DiskPath(currentPath), selectedPaths: selected.map(DiskPath.init), isSearchMode: searching,
                 homePath: "/Users/demo"
-            ).map { Array($0.utf8) }
+            ).map { Array($0.string.utf8) }
         }
         func bytes(_ path: String) -> [UInt8] { Array(path.utf8) }
         let composed = "/Users/demo/caf\u{E9}"
         let decomposed = "/Users/demo/cafe\u{301}"
         #expect(target("/Users/demo", ["/Users/demo/a.txt", "/Users/demo/b.txt"]) == bytes("/Users/demo"))
-        // The rows' spelling, whichever the folder on screen has.
-        #expect(target(decomposed, [composed + "/a.txt", composed + "/b.txt"]) == bytes(composed))
+        #expect(target(decomposed, [composed + "/a.txt", composed + "/b.txt"]) == nil)
         #expect(target(composed, [composed + "/a.txt"]) == bytes(composed))
-        #expect(target(composed, [decomposed + "/a.txt"]) == bytes(decomposed))
+        #expect(target(composed, [decomposed + "/a.txt"]) == nil)
+        #expect(target(decomposed, [decomposed + "/a.txt"]) == bytes(decomposed))
         #expect(
-            Self.run(
+            !Self.run(
                 .newFolderWithSelection,
                 Self.context {
-                    $0.currentPath = decomposed
+                    $0.currentPath = DiskPath(decomposed)
                     $0.selectedPathsInViewOrder = [DiskPath(composed + "/a.txt"), DiskPath(composed + "/b.txt")]
                 }))
         // Items spelled two ways among themselves are not in one folder.
@@ -389,7 +389,7 @@ struct CommandAvailabilityTests {
             $0.activeContentEntries = entries
             $0.selectedPathsInViewOrder = []
             $0.hasSelectedEntry = false
-            $0.selectedTreeTargetPath = path
+            $0.selectedTreeTargetPath = path.map(DiskPath.init)
             configure(&$0)
         }
     }
@@ -417,7 +417,7 @@ struct CommandAvailabilityTests {
 
     @Test func addsTheSelectedFolderToTheFavoritesOrTheFolderOnScreenWithNothingSelected() {
         func favorite(_ context: Context) -> String? {
-            CommandAvailability.favoriteTargetPath(Self.target(context))
+            CommandAvailability.favoriteTargetPath(Self.target(context))?.string
         }
         #expect(favorite(Self.select(Self.folder)) == "/Users/demo/Projects")
         #expect(favorite(Self.select()) == "/Users/demo")
@@ -447,12 +447,12 @@ struct CommandAvailabilityTests {
         #expect(paths(Self.select()) == ["/Users/demo"])
         #expect(paths(Self.treeFocused("/Users")) == ["/Users"])
         #expect(Self.run(.showInFinder, Self.select()))
-        #expect(!Self.run(.showInFinder, Self.select { $0.currentPath = "" }))
+        #expect(!Self.run(.showInFinder, Self.select { $0.currentPath = nil }))
     }
 
     @Test func sizesTheSelectedFoldersOrTheFolderOnScreenWithNothingSelected() {
         func paths(_ context: Context) -> [String] {
-            CommandAvailability.calculateSizePaths(Self.target(context))
+            CommandAvailability.calculateSizePaths(Self.target(context)).map(\.string)
         }
         #expect(paths(Self.select(Self.folder, Self.note)) == ["/Users/demo/Projects"])
         #expect(paths(Self.select()) == ["/Users/demo"])
@@ -491,7 +491,7 @@ struct CommandAvailabilityTests {
     @Test func hasNoEnclosingFolderAtTheTopOfTheDisk() {
         #expect(Self.run(.goEnclosingFolder, Self.select()))
         #expect(!Self.run(.goEnclosingFolder, Self.select { $0.currentPath = "/" }))
-        #expect(!Self.run(.goEnclosingFolder, Self.select { $0.currentPath = "" }))
+        #expect(!Self.run(.goEnclosingFolder, Self.select { $0.currentPath = nil }))
     }
 
     // Search results sort by every field a folder does and by their folder, and have no Folders First.
@@ -676,8 +676,8 @@ struct CommandAvailabilityTests {
         let decomposed = "/Users/demo/Cafe\u{0301}"
         let twins = Self.context {
             $0.paneCount = 2
-            $0.currentPath = composed
-            $0.otherPanePath = decomposed
+            $0.currentPath = DiskPath(composed)
+            $0.otherPanePath = DiskPath(decomposed)
             $0.selectedPathsInViewOrder = ["\(composed)/a.txt"]
         }
         #expect(Self.run(.goToOtherPaneFolder, twins))
@@ -686,8 +686,8 @@ struct CommandAvailabilityTests {
 
         let same = Self.context {
             $0.paneCount = 2
-            $0.currentPath = composed
-            $0.otherPanePath = composed
+            $0.currentPath = DiskPath(composed)
+            $0.otherPanePath = DiskPath(composed)
             $0.selectedPathsInViewOrder = ["\(composed)/a.txt"]
         }
         #expect(!Self.run(.goToOtherPaneFolder, same))

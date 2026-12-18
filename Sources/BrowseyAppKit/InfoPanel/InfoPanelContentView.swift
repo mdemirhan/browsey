@@ -243,7 +243,7 @@ final class InfoPanelContentView: NSView {
     /// The load of the Open button's app icon: the next item's takes it back, so an older answer can't land after a
     /// newer one.
     private var openIconHandle: LoadHandle?
-    private var openIconPath: String?
+    private var openIconPath: DiskPath?
 
     private struct RowViews {
         var row: InfoRow
@@ -337,8 +337,8 @@ final class InfoPanelContentView: NSView {
                     case .folderSize: kind = "size"
                     case .permissions: kind = "permissions"
                     case .place: kind = "place"
-                    // Where it leads is in its click: another one is built anew.
-                    case .originalLink(_, let path): kind = "original\u{0}" + path
+                    // Where it leads is in its click and tooltip, which an update sets (`updateValue`).
+                    case .originalLink: kind = "original"
                     case .opensWith: kind = "opens"
                     case .tags: kind = "tags"
                     case .fitting: kind = "fitting"
@@ -362,7 +362,7 @@ final class InfoPanelContentView: NSView {
     /// selected in them stays. Anything else is built anew.
     private func updatesInPlace(_ next: InfoPanelDisplay.Body) -> Bool {
         switch (body, next) {
-        case (.item(let old), .item(let new)) where samePath(old.item.path, new.item.path): break
+        case (.item(let old), .item(let new)) where old.item.path == new.item.path: break
         case (.selection, .selection): break
         default: return false
         }
@@ -408,8 +408,13 @@ final class InfoPanelContentView: NSView {
         case .access(let name, let isYou, let words, _):
             // Its text is chosen as the row is laid out.
             (views.value as? NSTextField)?.toolTip = InfoText.access(name, isYou: isYou, words)
-        case .originalLink(let text, _):
-            (views.value as? TextLinkView)?.text = text
+        case .originalLink(let text, let path):
+            if let link = views.value as? TextLinkView {
+                link.text = text
+                link.toolTip = path.string
+                link.onClick = { [weak self] in self?.owner?.onShowOriginal(path) }
+            }
+            views.box?.sample.stringValue = text
         case .tags(let tags):
             (views.value as? InfoTagsView)?.tags = tags
             views.box?.sample.stringValue = tags.summary
@@ -428,11 +433,11 @@ final class InfoPanelContentView: NSView {
         switch next {
         case .item(let item):
             if let entry = item.folderSize {
-                return cell.update(entry, measuredBefore: item.folderSizeBefore, of: .item(DiskPath(item.item.path)))
+                return cell.update(entry, measuredBefore: item.folderSizeBefore, of: .item(item.item.path))
             }
         case .selection(let selection):
             if let entry = selection.folderSize {
-                return cell.update(entry, of: .selection(selection.paths.map(DiskPath.init)))
+                return cell.update(entry, of: .selection(selection.paths))
             }
         case .blank, .empty:
             break
@@ -523,7 +528,7 @@ final class InfoPanelContentView: NSView {
         }
         heroIcon.show(
             IconEntry(
-                path: item.path, name: item.name, extension: item.fileExtension, kind: kind,
+                path: item.path.string, name: item.name, extension: item.fileExtension, kind: kind,  // path-border
                 isSymlink: item.isSymlink), store: iconStore,
             deferLoad: true)
         // The file's own picture where Quick Look has one, as the Icons view shows it: read for the one item shown, and
@@ -543,7 +548,7 @@ final class InfoPanelContentView: NSView {
             open.appIcon = nil
             return
         }
-        openIconHandle = iconStore.load(.app(path: app.path)) { [weak self] image in
+        openIconHandle = iconStore.load(.app(path: app.path.string)) { [weak self] image in  // path-border
             self?.open.appIcon = image.map(NativeIconPixels.image)
         }
     }
@@ -701,7 +706,7 @@ final class InfoPanelContentView: NSView {
             box = RowValueBox()
             box?.sample.stringValue = text
             link.text = text
-            link.toolTip = path
+            link.toolTip = path.string
             link.font = ThemeFonts.sans(DesignTokens.typeScale.callout)
             link.onClick = { [weak self] in self?.owner?.onShowOriginal(path) }
             addSubview(link)

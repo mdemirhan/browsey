@@ -20,13 +20,13 @@ extension ExplorerWindowlessTests {
             tab.perform(.focusTreePane)
             let alpha = path("Alpha", in: tab)
 
-            #expect(harness.windows.openFromOtherApp(OpenRequest(path: alpha, kind: .folder)))
+            #expect(harness.windows.openFromOtherApp(OpenRequest(path: DiskPath(alpha), kind: .folder)))
 
             #expect(group.tabs.count == 2)
             let opened = try #require(group.selected)
             #expect(opened !== tab)
             #expect(await waitUntil { opened.content.entries.map(\.name) == ["Inner"] })
-            #expect(opened.shownFolderPath == alpha)
+            #expect(opened.shownFolderPath == DiskPath(alpha))
             #expect(await waitUntil { opened.focusedPane == .content })
             await harness.close()
         }
@@ -38,7 +38,7 @@ extension ExplorerWindowlessTests {
             tab.perform(.focusTreePane)
             let note = path("note.txt", in: tab)
 
-            #expect(harness.windows.openFromOtherApp(OpenRequest(path: note, kind: .reveal)))
+            #expect(harness.windows.openFromOtherApp(OpenRequest(path: DiskPath(note), kind: .reveal)))
 
             #expect(group.tabs.count == 2)
             let opened = try #require(group.selected)
@@ -58,7 +58,7 @@ extension ExplorerWindowlessTests {
             let tab = try await harness.open()
             let group = try #require(tab.group)
 
-            #expect(harness.windows.openFromOtherApp(OpenRequest(path: hidden.path, kind: .reveal)))
+            #expect(harness.windows.openFromOtherApp(OpenRequest(path: DiskPath(hidden.path), kind: .reveal)))
 
             let opened = try #require(group.selected)
             var read: Bool?
@@ -66,7 +66,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { read != nil })
             #expect(read == true)
             #expect(opened.content.selection.paths == [DiskPath(hidden.path)])
-            #expect(opened.infoController?.targetPath == hidden.path)
+            #expect(opened.infoController?.targetPath == DiskPath(hidden.path))
             await harness.close()
         }
 
@@ -77,7 +77,7 @@ extension ExplorerWindowlessTests {
             let group = try #require(tab.group)
             let note = path("note.txt", in: tab)
 
-            #expect(harness.windows.openFromOtherApp(OpenRequest(path: note, kind: .reveal)))
+            #expect(harness.windows.openFromOtherApp(OpenRequest(path: DiskPath(note), kind: .reveal)))
             let opened = try #require(group.selected)
             group.select(tab)
 
@@ -95,7 +95,7 @@ extension ExplorerWindowlessTests {
             let group = try #require(tab.group)
             let gone = harness.folder.appending("Gone").path
 
-            #expect(harness.windows.openFromOtherApp(OpenRequest(path: gone + "/item.txt", kind: .reveal)))
+            #expect(harness.windows.openFromOtherApp(OpenRequest(path: DiskPath(gone + "/item.txt"), kind: .reveal)))
             let opened = try #require(group.selected)
 
             var read: Bool?
@@ -110,7 +110,7 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             let note = harness.folder.appending("note.txt").path
 
-            harness.windows.openWindowOnFolder(harness.folder.path, selecting: note)
+            harness.windows.openWindowOnFolder(DiskPath(harness.folder.path), selecting: DiskPath(note))
 
             let tab = try #require(harness.windows.front as? MainWindowController)
             #expect(await waitUntil { tab.content.selection.paths.count == 1 })
@@ -128,7 +128,7 @@ extension ExplorerWindowlessTests {
             try #require(real.hasPrefix("/private/tmp/"))
             let spelled = String(real.dropFirst("/private".count))
 
-            harness.windows.openWindowOnFolder(spelled, selecting: spelled + "/note.txt")
+            harness.windows.openWindowOnFolder(DiskPath(spelled), selecting: DiskPath(spelled + "/note.txt"))
 
             let tab = try #require(harness.windows.front as? MainWindowController)
             #expect(await waitUntil { tab.content.selection.paths.count == 1 })

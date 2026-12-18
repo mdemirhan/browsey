@@ -36,16 +36,16 @@ enum ShellActions {
             host.openWindowOnFolder(path, selecting: nil)
             return
         case .reveal, .select:
-            host.openWindowOnFolder(NodePath.dirname(path), selecting: path)
+            host.openWindowOnFolder(path.parent, selecting: path)
             return
         case .diskImage:
             break
         }
-        let response = await mount(path)
+        let response = await mount(path.string)  // path-border
         if response.status == .opened, let volumePath = response.volumePath {
             host.openWindowOnFolder(volumePath, selecting: nil)
         } else if response.status == .failed {
-            let notice = DiskImageNames.describeFailure(path: path, reason: response.reason)
+            let notice = DiskImageNames.describeFailure(path: path.string, reason: response.reason)  // path-border
             showFailure(notice.title, notice.message)
         }
     }

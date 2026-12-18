@@ -149,6 +149,21 @@ public final class DirectoryService: Sendable {
         return await BlockingWork.run { try? fileSystem.realpath(path) }
     }
 
+    /// The item at `path` named as a listing of its folder names it, a link at the end not followed (as
+    /// `DiskPath.itemAsOnDisk()` asks): its folder's real path (`realPath`), then its own name as that folder holds
+    /// it, or as given where the disk names none (no such item, or a file where the folder would be). nil when the
+    /// folder's path can't be resolved: nothing there, a link that leads nowhere, or a folder on the way that can't be
+    /// read. nil too when the task is cancelled before the disk is asked.
+    @concurrent
+    public func itemPath(_ path: DiskPath) async -> DiskPath? {
+        let fileSystem = fileSystem
+        // Not begun for a look no longer wanted, so it holds no place in the lane.
+        return await BlockingWork.runUnlessCancelled { () -> DiskPath? in
+            guard let folder = try? fileSystem.realpath(path.parent) else { return nil }
+            return folder.appending(path.name).namedAsOnDisk()
+        } ?? nil
+    }
+
     /// Whether the item itself has the flag that hides it, for telling a hidden folder from its path alone.
     @concurrent
     public func hasHiddenFlag(path: DiskPath) async -> Bool {

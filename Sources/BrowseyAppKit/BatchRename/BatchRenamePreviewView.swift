@@ -3,7 +3,7 @@ import BrowseyFoundation
 
 /// One row of the preview, as it is drawn: one for each item and each sidecar shown, however many there are.
 struct BatchRenamePreviewRow: Equatable {
-    var path = ""
+    var path: DiskPath = ""
     var oldName = ""
     var isFolder = false
     /// A sidecar the picture above takes along: drawn indented under it, without a glyph.
@@ -392,7 +392,7 @@ final class BatchRenameRowCell: NSTableCellView {
 
     func show(_ row: BatchRenamePreviewRow) {
         self.row = row
-        toolTip = row.path.isEmpty ? nil : row.path
+        toolTip = row.path.string.isEmpty ? nil : row.path.string
         setAccessibilityLabel(row.accessibilityText)
         glyph.isHidden = row.isSidecar
         glyph.kind = row.isFolder ? .folder : .file

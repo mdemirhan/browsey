@@ -111,7 +111,7 @@ extension ExplorerWindowlessTests {
             try await onHFS { window, folder in
                 let tab = window.tab
                 tab.content.select(paths: [folder + "/a.txt"].map(DiskPath.init))
-                _ = await tab.writeActions?.rename(folder + "/a.txt", to: typed + ".txt")
+                _ = await tab.writeActions?.rename(DiskPath(folder + "/a.txt"), to: typed + ".txt")
                 #expect(await waitUntil { isSelected(stored + ".txt", in: tab) })
                 // The disk keeps the name its own way, and the row is spelled as the disk has it.
                 #expect(row(typed + ".txt", in: tab) == nil)
@@ -157,7 +157,8 @@ extension ExplorerWindowlessTests {
         func aFileMadeUnderANameWithAnAccentIsSelectedAndNamedInItsRow() async throws {
             try await onHFS { window, folder in
                 let tab = window.tab
-                _ = await tab.writeActions?.newFile(in: folder, named: typed + ".txt", contents: Data("x".utf8))
+                _ = await tab.writeActions?.newFile(
+                    in: DiskPath(folder), named: typed + ".txt", contents: Data("x".utf8))
                 #expect(await waitUntil { tab.content.inlineRename != nil && isSelected(stored + ".txt", in: tab) })
                 let made = try #require(row(stored + ".txt", in: tab))
                 #expect(tab.content.inlineRename.map(\.key) == made.path)
@@ -173,7 +174,7 @@ extension ExplorerWindowlessTests {
                 let tab = window.tab
                 let source = try #require(realpath(window.harness.folder.path, nil).map { String(cString: $0) })
                 touch(source + "/" + typed + ".txt")
-                tab.go(to: source)
+                tab.go(to: DiskPath(source))
                 #expect(await waitUntil { !tab.isNavigating && row(typed + ".txt", in: tab) != nil })
                 tab.content.select(paths: [source + "/" + typed + ".txt"].map(DiskPath.init))
                 tab.content.focusList()
@@ -181,7 +182,7 @@ extension ExplorerWindowlessTests {
                 #expect(
                     bytes(tab.services.clipboard.contents.sourcePaths.map(\.string))
                         == bytes([source + "/" + typed + ".txt"]))
-                tab.go(to: folder)
+                tab.go(to: DiskPath(folder))
                 #expect(await waitUntil { !tab.isNavigating && row("a.txt", in: tab) != nil })
                 tab.perform(.pasteSelection)
                 #expect(await waitUntil { isSelected(stored + ".txt", in: tab) })
@@ -195,7 +196,7 @@ extension ExplorerWindowlessTests {
             PreparingSheet.isEnabled = false
             let harness = try ExplorerHarness.windowless()
             let tab = try await harness.open()
-            let folder = NodePath.join(tab.folderPath, "Respelled")
+            let folder = NodePath.join(tab.folderPath.string, "Respelled")
             #expect(mkdir(folder, 0o755) == 0)
             touch(folder + "/a.txt")
             touch(folder + "/z.txt")
@@ -214,23 +215,23 @@ extension ExplorerWindowlessTests {
                 return path.parent.appending(path.name.decomposedStringWithCanonicalMapping)
             }
             tab.perform(.viewAsDetails)
-            tab.go(to: folder)
+            tab.go(to: DiskPath(folder))
             #expect(await waitUntil { !tab.isNavigating && row("a.txt", in: tab) != nil })
             harness.layout(tab)
 
             // A name without an accent has its row, and the disk is not asked.
             tab.content.select(paths: [folder + "/a.txt"].map(DiskPath.init))
-            _ = await tab.writeActions?.rename(folder + "/a.txt", to: "b.txt")
+            _ = await tab.writeActions?.rename(DiskPath(folder + "/a.txt"), to: "b.txt")
             #expect(await waitUntil { isSelected("b.txt", in: tab) })
             #expect(asked.paths.isEmpty)
 
             // A name with one: its row is spelled as the disk has it, and the disk is asked for it, once.
-            _ = await tab.writeActions?.rename(folder + "/b.txt", to: typed + ".txt")
+            _ = await tab.writeActions?.rename(DiskPath(folder + "/b.txt"), to: typed + ".txt")
             #expect(await waitUntil { isSelected(stored + ".txt", in: tab) })
             #expect(asked.paths == bytes([folder + "/" + typed + ".txt"]))
 
             // A file made under such a name is selected and named in its row, the disk asked once for both.
-            _ = await tab.writeActions?.newFile(in: folder, named: "na\u{EF}ve.txt", contents: Data("x".utf8))
+            _ = await tab.writeActions?.newFile(in: DiskPath(folder), named: "na\u{EF}ve.txt", contents: Data("x".utf8))
             #expect(await waitUntil { tab.content.inlineRename != nil && isSelected("nai\u{308}ve.txt", in: tab) })
             let made = try #require(row("nai\u{308}ve.txt", in: tab))
             #expect(tab.content.inlineRename.map(\.key) == made.path)
@@ -239,7 +240,7 @@ extension ExplorerWindowlessTests {
 
             // Something picked while the disk is asked stays picked.
             asked.holdNext()
-            _ = await tab.writeActions?.rename(folder + "/" + stored + ".txt", to: "th\u{E9}.txt")
+            _ = await tab.writeActions?.rename(DiskPath(folder + "/" + stored + ".txt"), to: "th\u{E9}.txt")
             #expect(await waitUntil { asked.isHolding })
             tab.content.select(paths: [folder + "/z.txt"].map(DiskPath.init))
             asked.letGo()
@@ -255,7 +256,8 @@ extension ExplorerWindowlessTests {
             let source = NodePath.join(NodePath.dirname(folder), "Album")
             #expect(mkdir(source, 0o755) == 0)
             for index in 0..<20 { touch(source + "/photo \(index).jpg") }
-            _ = await tab.writeActions?.copyLike(mode: .copy, sources: [source], destination: folder, action: .paste)
+            _ = await tab.writeActions?.copyLike(
+                mode: .copy, sources: [DiskPath(source)], destination: DiskPath(folder), action: .paste)
             #expect(await waitUntil { isSelected("Album", in: tab) })
             #expect(asked.paths.count == 3)
             #expect(recorder.shown.isEmpty)

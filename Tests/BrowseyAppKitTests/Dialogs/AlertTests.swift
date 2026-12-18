@@ -274,7 +274,7 @@ struct AlertCardTests {
         var submitted: [String] = []
         var done = false
         Task { @MainActor in
-            await InWindowAlerts.askName(.rename(path), in: window) { name in
+            await InWindowAlerts.askName(.rename(DiskPath(path)), in: window) { name in
                 submitted.append(name)
                 return name == "Taken" ? .refuse("An item named “Taken” already exists.") : .close
             }
@@ -304,7 +304,8 @@ struct AlertCardTests {
         // Opened again, it starts from the name.
         done = false
         Task { @MainActor in
-            await InWindowAlerts.askName(.newFolder(in: path, initialName: "untitled folder"), in: window) { _ in
+            await InWindowAlerts.askName(.newFolder(in: DiskPath(path), initialName: "untitled folder"), in: window) {
+                _ in
                 .close
             }
             done = true

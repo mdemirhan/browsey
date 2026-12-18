@@ -15,14 +15,14 @@ final class ImageMetadataPopover: NSObject, NSPopoverDelegate {
     private let popover = NSPopover()
     /// The window it hangs from, which has the keyboard back when it closes by Escape.
     private weak var parent: NSWindow?
-    let path: String
+    let path: DiskPath
     let view: ImageMetadataView
 
     /// `metadata`: as read before it opens, nil where nothing could be read. `copy` puts a text on the clipboard,
     /// saying what it is ("Exposure Time").
-    init(path: String, metadata: ImageMetadata?, copy: @escaping @MainActor (String, String) -> Void) {
+    init(path: DiskPath, metadata: ImageMetadata?, copy: @escaping @MainActor (String, String) -> Void) {
         self.path = path
-        view = ImageMetadataView(title: ClipboardSummary.leafName(path), metadata: metadata)
+        view = ImageMetadataView(title: PathText.leafName(path), metadata: metadata)
         view.onCopy = copy
         super.init()
         view.owner = self
@@ -429,20 +429,20 @@ extension MainWindowController {
     /// The popover of every field of the picture at `path`, hung from `anchor` (the Info panel's All Metadata…). It is
     /// read when asked for, off the main thread, and opens only if the panel still describes the picture once it is
     /// read: one opened for the item before would take the keyboard from the list that moved on.
-    func showAllMetadata(_ path: String, from anchor: NSView) {
+    func showAllMetadata(_ path: DiskPath, from anchor: NSView) {
         // The place is taken now, in the window's content, which stays: the Info panel builds its rows again as the
         // item changes.
         guard let host = anchor.window?.contentView else { return }
         let rect = anchor.convert(anchor.bounds, to: host)
-        let sidecars = content.listedSidecars(of: DiskPath(path))
+        let sidecars = content.listedSidecars(of: path)
         adjustMetadataReadsInFlight(1)
         Task { @MainActor [weak self] in
             let metadata = await BlockingWork.run(qos: .userInitiated) {
-                ImageMetadataReader.read(path, sidecars: sidecars)
+                ImageMetadataReader.read(path.string, sidecars: sidecars)  // path-border
             }
             guard let self else { return }
             self.adjustMetadataReadsInFlight(-1)
-            guard self.infoController?.metadataPath.map({ samePath($0, path) }) == true else { return }
+            guard self.infoController?.metadataPath.map({ $0 == path }) == true else { return }
             let popover = ImageMetadataPopover(path: path, metadata: metadata) { [weak self] text, what in
                 _ = self?.infoController?.actions.copy(text, what: what)
             }

@@ -77,8 +77,8 @@ final class PictureSlot {
     private let loader: PictureLoader
     /// The sidecars the pane's listing pairs with a picture, as they are kept, for its header and saved edits
     /// (`ContentPaneController.listedSidecars`); nil where it can't say, and they are looked for beside the picture.
-    var listedSidecars: (String) -> [DirectoryEntry]? = { _ in nil }
-    private(set) var path: String?
+    var listedSidecars: (DiskPath) -> [DirectoryEntry]? = { _ in nil }
+    private(set) var path: DiskPath?
     private(set) var versions = PictureVersions() {
         // The stars come with the header: in Compare's caption and the info over the picture.
         didSet {
@@ -166,7 +166,7 @@ final class PictureSlot {
     private var detailAsked: (rect: CGRect, resolution: CGFloat, image: CGImage)?
     /// A part at its own pixels: of which file, where in it, at what share of its pixels, and of which version drawn.
     private struct Part {
-        let path: String
+        let path: DiskPath
         let rect: CGRect
         let resolution: CGFloat
         let picture: DecodedPicture
@@ -378,7 +378,7 @@ final class PictureSlot {
     /// whose rendering is drawn keeps it drawn, standing in, the badge's spinner turning, until it is rendered as asked
     /// now (`arrived`): it changes once, never by way of its embedded JPEG or the RAW as macOS renders it. A RAW shown
     /// from its embedded JPEG (J, several shown) keeps it, and any other picture is the same however it is asked for.
-    private func renderedAgain(_ path: String) {
+    private func renderedAgain(_ path: DiskPath) {
         if versions.header?.isRaw == true, !isUnsupported, !prefersEmbedded, let drawn,
             drawn.image === versions.rendered?.image
         {
@@ -404,7 +404,7 @@ final class PictureSlot {
     }
 
     /// Listens for the file shown as it is asked for now (`currentWants`), keeping what it shows.
-    private func relisten(_ path: String) {
+    private func relisten(_ path: DiskPath) {
         loader.stopListening(path, token)
         token = nil
         let number = shows
@@ -428,7 +428,7 @@ final class PictureSlot {
     /// `handed`: the whole of `path` the other picture showed (Swap), drawn as soon as the picture is, not made again.
     /// `sidecarsBeside`: its sidecars looked for beside it rather than taken from the pane's listing.
     func show(
-        _ path: String?, modified: Date?, rawFiles: RawFilesOptions, fit: ViewerImageView.Fit, scale: CGFloat,
+        _ path: DiskPath?, modified: Date?, rawFiles: RawFilesOptions, fit: ViewerImageView.Fit, scale: CGFloat,
         middle: CGPoint? = nil, again: Bool = false, handed: HandedWhole? = nil, sidecarsBeside: Bool = false
     ) {
         if let old = self.path { loader.stopListening(old, token) }
@@ -459,12 +459,12 @@ final class PictureSlot {
         // The part of the file left, for a step back; another file's part gives way to it. Stepped back to the file
         // whose part was kept, that part comes back with it.
         if !again {
-            let returning = partBehind.flatMap { kept in path.map { samePath($0, kept.path) } == true ? kept : nil }
-            if let shown = partShown, path.map({ !samePath($0, shown.path) }) ?? true {
+            let returning = partBehind.flatMap { kept in path.map { $0 == kept.path } == true ? kept : nil }
+            if let shown = partShown, path.map({ $0 != shown.path }) ?? true {
                 partBehind = keepsPartBehind ? shown : nil
             }
             partReturning = keepsPartBehind && returning?.image !== partBehind?.image ? returning : nil
-            if let handed, let path, samePath(handed.path, path) {
+            if let handed, let path, handed.path == path {
                 partReturning = Part(
                     path: path, rect: handed.rect, resolution: 1, picture: handed.whole.picture,
                     image: handed.whole.screen, isWhole: true)
@@ -560,7 +560,7 @@ final class PictureSlot {
     /// Once the file landed on by a fast step has rested, its RAW is rendered whole with its picture at the screen's
     /// size where that rendering hasn't begun (More): asked for again, which the rendering waiting takes. One begun
     /// meanwhile stays at the screen's size, and its whole comes by a step of its own (`askWholeAfterRest`).
-    private func restAfterFastStep(_ path: String, _ number: Int) {
+    private func restAfterFastStep(_ path: DiskPath, _ number: Int) {
         let rest = loader.wholeRules.rest
         let timers = self.timers
         landingRest = Task { [weak self] in
@@ -574,8 +574,8 @@ final class PictureSlot {
 
     /// The file shown was moved or renamed to `new`: the picture follows it, its zoom, place and turn kept, so what
     /// is made of it from now on (a part at its own pixels, the RAW rendered) is read where it is.
-    func moved(to new: String) {
-        guard let old = path, !samePath(old, new) else { return }
+    func moved(to new: DiskPath) {
+        guard let old = path, old != new else { return }
         // Moved before the slot stops listening, so a whole made or on its way for it goes with it.
         loader.move(old, to: new)
         loader.stopListening(old, token)
@@ -630,7 +630,7 @@ final class PictureSlot {
         let number = shows
         Task { [weak self] in
             let modified = await PictureWork.run {
-                (try? DiskPath(path).url(isDirectory: false).resourceValues(forKeys: [.contentModificationDateKey]))?
+                (try? path.url(isDirectory: false).resourceValues(forKeys: [.contentModificationDateKey]))?
                     .contentModificationDate
             }
             guard let self, self.shows == number else { return }
@@ -648,7 +648,7 @@ final class PictureSlot {
 
     /// A whole one picture hands another (Swap): of which file, and where it is drawn.
     struct HandedWhole {
-        let path: String
+        let path: DiskPath
         let whole: WholePicture
         let rect: CGRect
     }
@@ -743,10 +743,10 @@ final class PictureSlot {
                 self?.rawFiles.savedEdits == true
             else { return }
             let found = await PictureWork.run(qos: .utility) {
-                SavedEditsLookup.edits(ofPicture: path).map { ($0.source, $0.modified) }
+                SavedEditsLookup.edits(ofPicture: path.string).map { ($0.source, $0.modified) }  // path-border
             }
             guard !Task.isCancelled, let self, self.shows == number, self.rawFiles.savedEdits, let shown = self.path,
-                samePath(shown, path), found?.0 != applied?.0 || found?.1 != applied?.1
+                shown == path, found?.0 != applied?.0 || found?.1 != applied?.1
             else { return }
             self.loader.forgetSavedEdits(of: path)
             self.renderedAgain(path)
@@ -788,9 +788,9 @@ final class PictureSlot {
 
     /// Whether the pane's listing pairs the picture at `path` with the sidecars its header was read with, where the
     /// header read takes them from it (`XMPLookup.listingSays`).
-    private func listingVouches(_ path: String) -> Bool {
+    private func listingVouches(_ path: DiskPath) -> Bool {
         versions.readWith(listedSidecars(path)) == true
-            && XMPLookup.listingSays(stem: (DiskPath(path).name as NSString).deletingPathExtension)
+            && XMPLookup.listingSays(stem: (path.name as NSString).deletingPathExtension)
     }
 
     /// The picture shown's sidecars looked at again, after `rest`, off the main thread, by name beside it as they are
@@ -806,8 +806,8 @@ final class PictureSlot {
         sidecarsCheck = Task { [weak self] in
             if rest > .zero, await !timers.sleep(for: rest) { return }
             guard !Task.isCancelled, self?.shows == number else { return }
-            let xmp = await PictureWork.run(qos: .utility) { XMPLookup.summary(ofPicture: path) }
-            guard !Task.isCancelled, let self, self.shows == number, let shown = self.path, samePath(shown, path),
+            let xmp = await PictureWork.run(qos: .utility) { XMPLookup.summary(ofPicture: path.string) }  // path-border
+            guard !Task.isCancelled, let self, self.shows == number, let shown = self.path, shown == path,
                 xmp?.rating != made.rating || xmp?.orientation != made.turn
             else { return }
             self.readAgain(lookingBeside: true)
@@ -888,7 +888,7 @@ final class PictureSlot {
             }
             drawn = picture
             drawnShows = shows
-            if header.frames > 1, let path { imageView.animate(DiskPath(path).url(isDirectory: false)) }
+            if header.frames > 1, let path { imageView.animate(path.url(isDirectory: false)) }
             panel.placeOverlay()
             onFirstDrawn()
         } else {
@@ -904,7 +904,7 @@ final class PictureSlot {
         }
         opening = nil
         // The part kept of this file when it was stepped away from, of the same version: drawn at once.
-        if let kept = partReturning ?? partBehind, let path, samePath(kept.path, path), kept.image === picture.image {
+        if let kept = partReturning ?? partBehind, let path, kept.path == path, kept.image === picture.image {
             partShown = kept
         }
         partReturning = nil
@@ -1123,7 +1123,7 @@ final class PictureSlot {
     /// Asks for the part shown and a quarter more on each side at `resolution` of its pixels, unless one covering what
     /// shows is drawn or on its way; once drawn, the whole is asked for after a rest where `thenWhole`.
     private func askArea(
-        path: String, header: PictureHeader, drawn: DecodedPicture, resolution: CGFloat, thenWhole: Bool = false
+        path: DiskPath, header: PictureHeader, drawn: DecodedPicture, resolution: CGFloat, thenWhole: Bool = false
     ) {
         let visible = imageView.visiblePixelRect
         if let shown = partShown, shown.image === drawn.image, shown.rect.contains(visible),
@@ -1140,7 +1140,7 @@ final class PictureSlot {
         // A quarter of the part shown more on each side, so a small move needs nothing new.
         let whole = CGRect(origin: .zero, size: header.pixelSize)
         let wanted = visible.insetBy(dx: -visible.width / 4, dy: -visible.height / 4).intersection(whole)
-        let url = DiskPath(path).url(isDirectory: false)
+        let url = path.url(isDirectory: false)
         let hdr = drawn.isHDR
         // A RAW's part is rendered as its picture drawn was: with its saved edits or its auto adjustment.
         let develop = versions.develop ?? .plain
@@ -1153,7 +1153,7 @@ final class PictureSlot {
                     url, header: header, rect: wanted, hdr: hdr, resolution: resolution, develop: develop)
             }
             let part = header.isRaw ? await loader.renderingPart(read) : await PictureWork.run(read)
-            guard isCurrent(), let self, self.path.map({ samePath($0, path) }) == true,
+            guard isCurrent(), let self, self.path.map({ $0 == path }) == true,
                 self.drawn?.image === drawn.image,
                 let part
             else { return }
@@ -1205,7 +1205,7 @@ final class PictureSlot {
         let rest = loader.wholeRules.rest
         let timers = self.timers
         restWork = Task { [weak self] in
-            guard await timers.sleep(for: rest), let self, self.path.map({ samePath($0, path) }) == true,
+            guard await timers.sleep(for: rest), let self, self.path.map({ $0 == path }) == true,
                 self.drawn?.image === image
             else { return }
             self.restWork = nil
@@ -1473,7 +1473,7 @@ final class PictureSlot {
     /// What was found of a picture, with what says whether it is still the same picture: kept through a read again,
     /// and handed by Compare's Make Select and Swap to the other slot that shows its file (`takeHanded`).
     struct Findings {
-        var path: String?
+        var path: DiskPath?
         var faces: [PictureFace]?
         var subjects: [CGRect]?
         var focusAreas: [FocusArea]?
@@ -1503,7 +1503,7 @@ final class PictureSlot {
     /// file from one side to the other): taken where it is of this file and nothing is found of it yet, so the select
     /// made of the candidate isn't scored, read or looked at again.
     func takeHanded(_ handed: Findings) {
-        guard let path, let from = handed.path, samePath(path, from) else { return }
+        guard let path, let from = handed.path, path == from else { return }
         // Of the file as it was: changed on disk since (both dates known and apart), found anew.
         if let was = handed.modified, let now = versions.modified, was != now { return }
         if faces == nil { faces = handed.faces }
@@ -1608,7 +1608,7 @@ final class PictureSlot {
         if let running = focusReading, running.shows == number {
             reading = running.task
         } else {
-            let url = DiskPath(path).url(isDirectory: false)
+            let url = path.url(isDirectory: false)
             let reader = focusReader
             reading = Task { await reader(url, header) }
             focusReading = (number, reading)
@@ -1809,7 +1809,7 @@ final class PictureSlot {
     private func startScoring() {
         guard let path, drawn != nil else { return }
         let number = shows
-        let url = DiskPath(path).url(isDirectory: false)
+        let url = path.url(isDirectory: false)
         let scorer = scorer
         let timers = self.timers
         let task = Task { [weak self] in

@@ -34,8 +34,10 @@ public enum SavedSpellings {
     }
 
     /// The paths an earlier launch may have saved the folder listed as `listed` under, and each folder above it (a
-    /// listing spells them all as the disk does): the path as a `URL` spells it, and, for a folder in a home folder
-    /// the system names by another path, that path in the home folder's place, as it is and as a `URL` spells it.
+    /// listing spells them all as the disk does): the path as a `URL` spells it, its accents composed (a folder the
+    /// disk lists decomposed, or a FAT disk holding a name decomposed this mount, saved while it was held composed),
+    /// and, for a folder in a home folder the system names by another path, that path in the home folder's place, as
+    /// it is and as a `URL` spells it.
     /// None for a path with no accent outside such a home folder, which is nearly every folder: the work is a look
     /// at its bytes. They are guesses: whether one names the same folder is the disk's to say.
     public static func earlier(of listed: DiskPath, home: Home) -> [Earlier] {
@@ -47,13 +49,14 @@ public enum SavedSpellings {
         while folder.string.utf8.count > 1, folder.string.utf8.first == UInt8(ascii: "/") {
             var spellings: [DiskPath] = []
             if let decomposed = folder.asAURLSpells() { spellings.append(decomposed) }
-            if homeIsRespelled, folder.isAtOrInside(home.real) {
-                // Cut where the home folder's bytes end, which is at a slash or at the path's end.
-                let rest = folder.string.utf8.index(
-                    folder.string.utf8.startIndex, offsetBy: home.real.string.utf8.count)
-                let inSystemHome = DiskPath(home.system.string + folder.string[rest...])
+            // Only a name with a scalar that composes gives another guess: the bytes are compared, not the text.
+            let composed = DiskPath(folder.string.precomposedStringWithCanonicalMapping)
+            if composed != folder { spellings.append(composed) }
+            if let inSystemHome = inSystemHome(folder, home: home) {
                 spellings.append(inSystemHome)
                 if let decomposed = inSystemHome.asAURLSpells() { spellings.append(decomposed) }
+                let composedInHome = DiskPath(inSystemHome.string.precomposedStringWithCanonicalMapping)
+                if composedInHome != inSystemHome { spellings.append(composedInHome) }
             }
             for old in spellings where old != folder && !found.contains(where: { $0.old == old }) {
                 found.append(Earlier(old: old, path: folder))
@@ -61,6 +64,72 @@ public enum SavedSpellings {
             folder = folder.parent
         }
         return found
+    }
+
+    /// `folder`, inside home as the disk spells it, by the system's name for home; nil outside it, or where the
+    /// system names home as the disk spells it.
+    private static func inSystemHome(_ folder: DiskPath, home: Home) -> DiskPath? {
+        guard home.system != home.real, !home.real.string.isEmpty, !home.system.string.isEmpty,
+            folder.isAtOrInside(home.real)
+        else { return nil }
+        // Cut where the home folder's bytes end, which is at a slash or at the path's end.
+        let rest = folder.string.utf8.index(folder.string.utf8.startIndex, offsetBy: home.real.string.utf8.count)
+        return DiskPath(home.system.string + folder.string[rest...])
+    }
+
+    /// What is saved under a spelling of the folder listed as `listed`, or a folder above it, that no guess of
+    /// `earlier` names: each part's accents may be spelled either way (a FAT disk holding "Café" composed and "Été"
+    /// inside it decomposed), in home as the disk spells it or by the system's name for home. Found among `saved` by
+    /// their text, as the disk would match them; whether one names the same folder is the disk's to say. None for a
+    /// path with no accent, without a look at `saved`.
+    public static func savedOtherwise(of listed: DiskPath, among saved: [DiskPath], home: Home? = nil) -> [Earlier] {
+        guard listed.string.utf8.contains(where: { $0 >= 0x80 }), !saved.isEmpty else { return [] }
+        // The folder and those above it, a handful, by their text: a `String` hashes and compares by canonical
+        // equivalence, so each saved path is one lookup whichever way its accents are spelled, with no copy made.
+        var folders: [String: DiskPath] = [:]
+        var folder = listed
+        while folder.string.utf8.count > 1, folder.string.utf8.first == UInt8(ascii: "/") {
+            folders[folder.string] = folder
+            if let home, let inSystemHome = inSystemHome(folder, home: home) { folders[inSystemHome.string] = folder }
+            folder = folder.parent
+        }
+        var found: [Earlier] = []
+        for old in saved {
+            guard let folder = folders[old.string], old != folder, !found.contains(where: { $0.old == old }) else {
+                continue
+            }
+            found.append(Earlier(old: old, path: folder))
+        }
+        return found
+    }
+
+    // MARK: Home, where saved tabs come back
+
+    /// `path` with the home folder as the disk spells it (`home.real`) in place of an earlier spelling of it: the
+    /// system's name for it, or either as a `URL` spells it. Each names the real home, on the system's own disk, so
+    /// no disk is asked: a saved tab comes back by it before anything is listed. Any other path as it is.
+    public static func respellingHome(_ path: DiskPath, home: Home) -> DiskPath {
+        guard !home.real.string.isEmpty else { return path }
+        let earlier = [home.system, home.system.asAURLSpells(), home.real.asAURLSpells()]
+            .compactMap { $0 }
+            .filter { $0 != home.real && !$0.string.isEmpty }
+        guard let old = earlier.first(where: { path.isAtOrInside($0) }) else { return path }
+        let rest = path.string.utf8.index(path.string.utf8.startIndex, offsetBy: old.string.utf8.count)
+        return DiskPath(home.real.string + path.string[rest...])
+    }
+
+    /// The saved tab with each of its paths under an earlier spelling of home respelled (`respellingHome`): its
+    /// folder, tree's top, favorite, Viewer view's file and its second pane's.
+    public static func respellingHome(_ tab: OpenTabPreference, home: Home) -> OpenTabPreference {
+        func respelled(_ path: DiskPath?) -> DiskPath? { path.map { respellingHome($0, home: home) } }
+        var next = tab
+        next.path = respelled(tab.path)
+        next.treeRootPath = respelled(tab.treeRootPath)
+        next.favoritePath = respelled(tab.favoritePath)
+        next.viewer?.path = respelled(tab.viewer?.path)
+        next.secondPane?.path = respelled(tab.secondPane?.path)
+        next.secondPane?.viewer?.path = respelled(tab.secondPane?.viewer?.path)
+        return next
     }
 
     // MARK: Favorites
@@ -136,6 +205,30 @@ public enum SavedSpellings {
     }
 
     // MARK: What is saved under a spelling
+
+    /// Which of the spellings the folder listed as `listed` may have been saved under has something saved under it:
+    /// `earlier`'s guesses that the favorites, the tab views' folders, the folders' views, the visits, the folders
+    /// chosen in Move To or the favorites' rows in the sidebar (`rows`) hold, and, for a path with an accent, what
+    /// they hold spelled otherwise part by part (`savedOtherwise`). In memory; whether one names the same folder is
+    /// the disk's to say.
+    public static func held(
+        of listed: DiskPath, earlier: [Earlier], home: Home, preferences: AppPreferences, views: FolderViews,
+        visits: [VisitedFolder], destinations: [VisitedFolder], rows: [DiskPath]
+    ) -> [Earlier] {
+        var held = earlier.filter {
+            views.own($0.old) != nil || preferencesHold($0.old, preferences) || foldersHold($0.old, visits)
+                || foldersHold($0.old, destinations) || rows.contains($0.old)
+        }
+        guard listed.string.utf8.contains(where: { $0 >= 0x80 }) else { return held }
+        let saved =
+            preferences.favorites.map(\.path) + preferences.tabViews.flatMap(\.keeps.folders) + views.byPath.keys
+            + visits.map(\.path) + destinations.map(\.path) + rows
+        for spelling in savedOtherwise(of: listed, among: saved, home: home)
+        where !held.contains(where: { $0.old == spelling.old }) {
+            held.append(spelling)
+        }
+        return held
+    }
 
     /// Whether a favorite or a tab view's folder is saved as `old`.
     public static func preferencesHold(_ old: DiskPath, _ preferences: AppPreferences) -> Bool {

@@ -130,7 +130,7 @@ extension ExplorerWindowlessTests {
             #expect(colors.tab == nil)
             var shown: TagsPopover?
             window.tab.shownTagsPopover = { shown = $0 }
-            window.tab.editTags([path(window, "note.txt")], from: window.tab.window?.contentView)
+            window.tab.editTags([path(window, "note.txt")].map(DiskPath.init), from: window.tab.window?.contentView)
             #expect(window.recorder.shown.map(\.message) == [WriteDialogs.busyMessage])
             await drainMainQueue()
             #expect(shown == nil)
@@ -153,7 +153,7 @@ extension ExplorerWindowlessTests {
             let new = try #require(group.tabs.first { $0 !== window.tab })
             let note = path(window, "note.txt")
             let subject = ContextMenuSubject(
-                surface: .content, scope: .selection, paths: [DiskPath(note)], targetPath: note,
+                surface: .content, scope: .selection, paths: [DiskPath(note)], targetPath: DiskPath(note),
                 entries: [CommandEntry(path: DiskPath(note), kind: .file)])
             let menu = try #require(new.contextMenus.menu(for: subject))
             #expect(!menu.items.contains { $0.title == "Move to Trash" })
@@ -164,9 +164,9 @@ extension ExplorerWindowlessTests {
         /// A size is known for the folder; then something is added to it that a stored size wouldn't know of.
         private func measured(_ window: WritingWindow, _ path: String) async throws -> Int64 {
             let sizes = window.tab.folderSizes
-            sizes.calculate(path)
-            #expect(await waitUntil { sizes.readySize(path) != nil })
-            let size = try #require(sizes.readySize(path))
+            sizes.calculate(DiskPath(path))
+            #expect(await waitUntil { sizes.readySize(DiskPath(path)) != nil })
+            let size = try #require(sizes.readySize(DiskPath(path)))
             try Data(count: 64 * 1024).write(to: URL(fileURLWithPath: path).appendingPathComponent("added.bin"))
             return size
         }
@@ -191,7 +191,8 @@ extension ExplorerWindowlessTests {
             let inner = window.folder.appendingPathComponent("Alpha/Inner")
             try FileManager.default.createDirectory(at: inner, withIntermediateDirectories: true)
             let subject = ContextMenuSubject(
-                surface: .treeFolder, scope: .selection, paths: [DiskPath(inner.path)], targetPath: inner.path,
+                surface: .treeFolder, scope: .selection, paths: [DiskPath(inner.path)],
+                targetPath: DiskPath(inner.path),
                 entries: [CommandEntry(path: DiskPath(inner.path), kind: .directory)])
             window.tab.contextMenus.contextMenu(perform: .duplicate, subject: subject)
             #expect(await waitUntil { window.exists("Alpha/Inner copy") })
@@ -238,8 +239,8 @@ extension ExplorerWindowlessTests {
             window.select(["note.txt"])
             try choose("Get Info", in: try contentMenu(window, ["Alpha"]))
             #expect(window.tab.panels.propertiesOpen)
-            #expect(info.targetOverride == path(window, "Alpha"))
-            #expect(await waitUntil { info.resolvedItemPath == path(window, "Alpha") })
+            #expect(info.targetOverride == DiskPath(path(window, "Alpha")))
+            #expect(await waitUntil { info.resolvedItemPath == DiskPath(path(window, "Alpha")) })
             await window.close()
         }
 
@@ -250,9 +251,9 @@ extension ExplorerWindowlessTests {
             window.select(["note.txt"])
             try choose("Get Info", in: try treeMenu(window, "Beta"))
             #expect(window.tab.panels.propertiesOpen)
-            #expect(await waitUntil { info.resolvedItemPath == path(window, "Beta") })
+            #expect(await waitUntil { info.resolvedItemPath == DiskPath(path(window, "Beta")) })
             try choose("Get Info", in: try favoriteMenu(window, path(window, "Alpha")))
-            #expect(await waitUntil { info.resolvedItemPath == path(window, "Alpha") })
+            #expect(await waitUntil { info.resolvedItemPath == DiskPath(path(window, "Alpha")) })
             try choose("Get Info", in: try backgroundMenu(window))
             #expect(info.targetOverride == window.tab.shownFolderPath)
             #expect(await waitUntil { info.resolvedItemPath == window.tab.shownFolderPath })
@@ -267,36 +268,36 @@ extension ExplorerWindowlessTests {
         // else on screen shows opens the Info panel on it.
         @Test func eachMenusCalculateSizeMeasures() async throws {
             let window = try await open()
-            let folder = window.tab.shownFolderPath
+            let folder = (window.tab.shownFolderPath?.string ?? "")
             let request = SidebarContextMenuRequest(
                 item: TreePresentationItem(
                     id: .filesystem(DiskPath(folder)), kind: .filesystem, label: "Here", depth: 0,
                     path: DiskPath(folder), parentID: nil,
                     expanded: true, canExpand: true),
                 subview: .tree, kind: .treeFolder)
-            #expect(window.tab.folderSizes.readySize(folder) == nil)
+            #expect(window.tab.folderSizes.readySize(DiskPath(folder)) == nil)
             try choose("Calculate Size", in: try #require(window.tab.contextMenus.sidebarMenu(for: request)))
-            #expect(await waitUntil { window.tab.folderSizes.readySize(folder) != nil })
+            #expect(await waitUntil { window.tab.folderSizes.readySize(DiskPath(folder)) != nil })
             #expect(!window.tab.panels.propertiesOpen)
 
             // A row's.
             let alpha = path(window, "Alpha")
             let alphaBefore = try await measured(window, alpha)
             try choose("Calculate Size", in: try contentMenu(window, ["Alpha"]))
-            #expect(await waitUntil { (window.tab.folderSizes.readySize(alpha) ?? 0) > alphaBefore })
+            #expect(await waitUntil { (window.tab.folderSizes.readySize(DiskPath(alpha)) ?? 0) > alphaBefore })
             #expect(!window.tab.panels.propertiesOpen)
 
             // A sidebar folder in the Size column.
             let beta = path(window, "Beta")
             let betaBefore = try await measured(window, beta)
             try choose("Calculate Size", in: try treeMenu(window, "Beta"))
-            #expect(await waitUntil { (window.tab.folderSizes.readySize(beta) ?? 0) > betaBefore })
+            #expect(await waitUntil { (window.tab.folderSizes.readySize(DiskPath(beta)) ?? 0) > betaBefore })
             #expect(!window.tab.panels.propertiesOpen)
 
             // Empty space's: the folder on screen.
             let folderBefore = try await measured(window, folder)
             try choose("Calculate Size", in: try backgroundMenu(window))
-            #expect(await waitUntil { (window.tab.folderSizes.readySize(folder) ?? 0) > folderBefore })
+            #expect(await waitUntil { (window.tab.folderSizes.readySize(DiskPath(folder)) ?? 0) > folderBefore })
             #expect(!window.tab.panels.propertiesOpen)
 
             // A favorite inside a folder.
@@ -306,8 +307,8 @@ extension ExplorerWindowlessTests {
             window.select(["note.txt"])
             try choose("Calculate Size", in: try favoriteMenu(window, inner))
             #expect(window.tab.panels.propertiesOpen)
-            #expect(await waitUntil { info.resolvedItemPath == inner })
-            #expect(await waitUntil { window.tab.folderSizes.readySize(inner) != nil })
+            #expect(await waitUntil { info.resolvedItemPath == DiskPath(inner) })
+            #expect(await waitUntil { window.tab.folderSizes.readySize(DiskPath(inner)) != nil })
             await window.close()
         }
 
@@ -325,7 +326,7 @@ extension ExplorerWindowlessTests {
             #expect(tab.focusedPane == .tree)
             #expect(sidebar(tab).selectedTreeTargetPath == nil)
             tab.perform(.calculateSize)
-            #expect(await waitUntil { tab.folderSizes.readySize(tab.shownFolderPath) != nil })
+            #expect(await waitUntil { tab.folderSizes.readySize(DiskPath(tab.shownFolderPath?.string ?? "")) != nil })
             await window.close()
         }
 
@@ -340,7 +341,7 @@ extension ExplorerWindowlessTests {
             tab.window?.makeFirstResponder(sidebar(tab).tree.outline)
             #expect(tab.focusedPane == .tree)
             tab.perform(.calculateSize)
-            #expect(await waitUntil { (tab.folderSizes.readySize(beta) ?? 0) > before })
+            #expect(await waitUntil { (tab.folderSizes.readySize(DiskPath(beta)) ?? 0) > before })
             #expect(!tab.panels.propertiesOpen)
             await window.close()
         }
@@ -352,7 +353,7 @@ extension ExplorerWindowlessTests {
             let tab = window.tab
             window.harness.pasteboard.clearContents()
             window.harness.pasteboard.setString("milk", forType: .string)
-            let shown = tab.folderPath
+            let shown = tab.folderPath.string
             let menu = try contentMenu(window, ["Beta"])
             let item = try #require(menu.items.first { $0.title == "Paste Text as File into Folder" })
             // ⇧⌘V writes into the folder on screen, so the folder's item shows no key.
@@ -363,14 +364,16 @@ extension ExplorerWindowlessTests {
             let title = "Saved \u{201C}Pasted Text.txt\u{201D} in \u{201C}Beta\u{201D}"
             #expect(await waitUntil { tab.notifications?.toasts.entries.contains { $0.title == title } == true })
             #expect(try String(contentsOfFile: saved, encoding: .utf8) == "milk")
-            #expect(tab.folderPath == shown)
+            #expect(tab.folderPath == DiskPath(shown))
             #expect(tab.content.inlineRename == nil)
             #expect(!window.exists("Pasted Text.txt"))
 
             let toast = try #require(tab.notifications?.toasts.entries.first { $0.title == title })
             tab.notifications?.toasts.performAction(toast.id)
             #expect(
-                await waitUntil { tab.folderPath == path(window, "Beta") && tab.selectedPaths == [DiskPath(saved)] })
+                await waitUntil {
+                    tab.folderPath == DiskPath(path(window, "Beta")) && tab.selectedPaths == [DiskPath(saved)]
+                })
             await window.close()
         }
 
@@ -381,7 +384,7 @@ extension ExplorerWindowlessTests {
             let tab = window.tab
             window.harness.pasteboard.clearContents()
             window.harness.pasteboard.setString("milk", forType: .string)
-            try choose("Paste Text as File into Folder", in: try favoriteMenu(window, tab.folderPath))
+            try choose("Paste Text as File into Folder", in: try favoriteMenu(window, tab.folderPath.string))
             #expect(await waitUntil { tab.content.inlineRename != nil })
             #expect(tab.content.inlineRename?.key.string == path(window, "Pasted Text.txt"))
             #expect(!(tab.notifications?.toasts.entries.contains { $0.title.hasPrefix("Saved") } ?? false))

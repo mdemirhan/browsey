@@ -269,7 +269,7 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             let (tab, _, previews, names) = try await open(harness, gate, count: 20, named: "Churn")
             #expect(previews.isSettling)
-            let folder = URL(fileURLWithPath: tab.content.folderPath)
+            let folder = URL(fileURLWithPath: (tab.content.folderPath?.string ?? ""))
             try writePicture(folder.appendingPathComponent("004a.png"), width: 600, height: 400)
             try FileManager.default.removeItem(at: folder.appendingPathComponent(names[19]))
             try FileManager.default.removeItem(at: folder.appendingPathComponent(names[10]))
@@ -343,7 +343,7 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             let (tab, _, previews, _) = try await open(harness, gate, count: 8, named: "PutIn") { _ in (400, 400) }
             #expect(await waitUntil { !previews.isSettling })
-            let folder = URL(fileURLWithPath: tab.content.folderPath)
+            let folder = URL(fileURLWithPath: (tab.content.folderPath?.string ?? ""))
             try writePicture(folder.appendingPathComponent("001a.png"), width: 900, height: 300)
             tab.perform(.refreshOrApplySearchSort)
             #expect(await entries(previews, tab, 9))

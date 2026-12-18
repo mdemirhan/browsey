@@ -84,7 +84,7 @@ final class BrowserPane {
     }
     /// Where the tab's folder tree started while this pane was last the active one: it starts there again when the
     /// pane is active again, so the tree and the bar under it follow the active pane. Nil for a pane never left.
-    var treeRootPath: String?
+    var treeRootPath: DiskPath?
     /// Whether the pane is one of its tab's: one closed with Two Panes may still finish a read it started, and does
     /// nothing with it.
     var isInTab: Bool { tab?.panes.contains { $0 === self } == true }
@@ -94,7 +94,7 @@ final class BrowserPane {
     /// listed, and for one that can't be, it is the spelling the pane was given. The pane keeps no `URL` of its
     /// folder: one made from a path gives an accent decomposed whatever the disk keeps, and paths are compared byte
     /// for byte. What needs a URL makes one from this path (`DiskPath.url(isDirectory:)`).
-    private(set) var folderPath: String
+    private(set) var folderPath: DiskPath
     /// The Viewer view's viewer, while the pane shows its folder in the Viewer view; nil in any other view.
     var viewer: ViewerController?
     /// The view the pane goes back to as its Viewer view is left (Esc's last step, the bar's ✕, Close Viewer, another
@@ -123,12 +123,24 @@ final class BrowserPane {
     /// The Viewer view the pane came back with (a saved session, a tab duplicated or reopened), until its first read
     /// shows its file: what is saved of it meanwhile, as the viewer shows nothing yet (a tab in the background).
     var viewerComingBack: ViewerPreference?
+    /// The disk asked which row is the file the Viewer view came back on, saved under another spelling
+    /// (`restoreViewerView`): whether it selected the row. Kept for a test to wait on the decision.
+    var restoredFileLook: Task<Bool, Never>?
+
+    /// The pane left the folder its Viewer view came back in, or the Viewer view: what came back is no longer what it
+    /// shows, and the disk is no longer asked for its file's row.
+    func letGoOfViewerComingBack() {
+        restoredFileLook?.cancel()
+        guard firstReadFinished, viewerComingBack != nil else { return }
+        viewerComingBack = nil
+        tab.viewersChanged()
+    }
     /// The Viewer view, left with nothing selected, selects a file once the change that left nothing is over: not nil
     /// while it waits to, the items a write let go of meanwhile, still listed until the folder is read again.
     var viewerFileSoonSkips: Set<DiskPath>?
     /// The lead of the other pane's selection this pane's Viewer view last followed: the same set told again with that
     /// lead (a folder read again, a write) moves nothing, the page it opened on kept.
-    var followedSourceLead: String?
+    var followedSourceLead: DiskPath?
     /// The selection in the list's order, as the Viewer view shows several items: kept while neither changes.
     let severalOrder = SeveralOrder()
     /// The Viewer view's selection names items Browsey just renamed or moved, not listed under those names until
@@ -149,7 +161,7 @@ final class BrowserPane {
     var viewerAsking = false
     /// Where another app moved or renamed the file the Viewer view shows, until the list shows it there and selects
     /// it: the selection follows the file, as the viewer does.
-    var viewerFileMovedTo: (from: String, to: String)?
+    var viewerFileMovedTo: (from: DiskPath, to: DiskPath)?
     /// The zoom last chosen for a picture in the pane's viewer, a Zoom to Area's too, which Z, a double-click, the holds
     /// and the faces zoom to: kept while the app runs, through viewers closed and opened, and
     /// never saved.
@@ -158,7 +170,7 @@ final class BrowserPane {
     /// with the pointer off the picture: kept as the last zoom is.
     var viewerLastPlace: CGPoint?
     /// The pane let go of its folder: it shows none until one is opened, and keeps none: its label, snapshot and saved
-    /// tab have an empty path (`shownFolderPath`). `folderPath` is then only where a new read would start from.
+    /// tab have no path (`shownFolderPath`). `folderPath` is then only where a new read would start from.
     private(set) var folderLetGo = false
     /// What the pane carries from folder to folder: its view, order and Folders First. A folder's view is laid over
     /// them while the pane shows that folder (`folderView`); what is shown is `shownMode`, `shownSortBy` and the rest.
@@ -192,7 +204,7 @@ final class BrowserPane {
     /// How the folders in the history were left, for Back and Forward.
     private(set) var folderMemories: FolderViewMemories = [:]
     /// The folder a search runs from while the pane shows its results (`TabSearch` sets it).
-    var searchRootPath: String? {
+    var searchRootPath: DiskPath? {
         didSet {
             guard searchRootPath != oldValue else { return }
             updatePathBar()
@@ -210,7 +222,10 @@ final class BrowserPane {
     private var navigationToken = 0
     private(set) var isNavigating = false
     /// The folder the navigation under way is opening, by the path it was asked for.
-    private var navigationTarget: String?
+    private var navigationTarget: DiskPath?
+    /// A navigation under way to another folder than the pane's own: the folder on screen opened again (its path bar
+    /// segment, its sidebar row) isn't one.
+    var opensAnotherFolder: Bool { isNavigating && navigationTarget != folderPath }
     /// When changes made outside the app are read: see `FolderChangeGate`.
     private var folderChanges = FolderChangeGate(maxChangedPaths: FolderWatches.maxChangedPaths)
     var pendingChange: FolderChangeGate.Pending? { folderChanges.pending }
@@ -225,7 +240,7 @@ final class BrowserPane {
     lazy var visitTracker = FolderVisitTracker(
         scheduler: WindowClock { [weak self] () -> any TimerScheduling in self?.tab?.clock ?? TaskTimerScheduler() }
     ) { path, kind in
-        MainWindowController.visitStore()?.recordFolderVisit(DiskPath(path), kind: kind)  // path-border
+        MainWindowController.visitStore()?.recordFolderVisit(path, kind: kind)
     }
     /// Where the first read of the pane's folder stands. A tab brought back, or merged in, waits unread until it is
     /// first shown, or first sent somewhere.
@@ -291,13 +306,13 @@ final class BrowserPane {
     let startFilters: PaneFilters?
 
     init(
-        tab startup: StartupTab, history: (paths: [String], index: Int)?, folderSizes: WindowFolderSizes,
+        tab startup: StartupTab, history: (paths: [DiskPath], index: Int)?, folderSizes: WindowFolderSizes,
         startsTheWindow: Bool
     ) {
         self.startsTheWindow = startsTheWindow
         content = ContentPaneController(mode: startup.viewMode, folderSizes: folderSizes, loaders: .placeholder)
-        folderLetGo = startup.path.isEmpty
-        folderPath = startup.path.isEmpty ? startup.rootPath : startup.path
+        folderLetGo = startup.path == nil
+        folderPath = startup.path ?? startup.rootPath
         viewMode = startup.viewMode
         searchViewMode = startup.searchViewMode
         sortBy = startup.sortBy
@@ -316,12 +331,9 @@ final class BrowserPane {
         startFilterMode = startup.filterMode
         startFilters = startup.filters
         if let history, history.paths.indices.contains(history.index) {
-            // path-border
-            navigationHistory = NavigationHistory(paths: history.paths.map(DiskPath.init), index: history.index)
+            navigationHistory = NavigationHistory(paths: history.paths, index: history.index)
         } else {
-            // path-border
-            navigationHistory =
-                startup.path.isEmpty ? NavigationHistory() : NavigationHistory(startingAt: DiskPath(startup.path))
+            navigationHistory = startup.path.map { NavigationHistory(startingAt: $0) } ?? NavigationHistory()
         }
     }
 
@@ -340,8 +352,8 @@ final class BrowserPane {
         }
     }
 
-    /// The folder on screen, by the path its listing gave (`folderPath`); empty while the pane shows none.
-    var shownFolderPath: String { folderLetGo ? "" : folderPath }
+    /// The folder on screen, by the path its listing gave (`folderPath`); nil while the pane shows none.
+    var shownFolderPath: DiskPath? { folderLetGo ? nil : folderPath }
 
     /// The folder's modification time when the listing on screen was read, for its watch to compare once it runs
     /// (`FolderWatches.watch`). Nil when the folder couldn't be read.
@@ -475,7 +487,7 @@ final class BrowserPane {
     func start(at place: FolderViewMemory?, memories: FolderViewMemories = [:]) {
         guard !hasShownFolder else { return }
         folderMemories = memories
-        if let place { folderMemories[DiskPath(folderPath)] = place }
+        if let place { folderMemories[folderPath] = place }
     }
 
     /// The view a pane closed comes back with (⌘\): as on screen, without what its search results had, as the search
@@ -536,11 +548,11 @@ final class BrowserPane {
     /// The sidebar's row of the tab's favorite stays selected as its folder opens, the tree filled in on its own: a
     /// favorite is not looked up in the tree.
     private func openKeepingFavoriteRow() -> SidebarOpen? {
-        // path-border
-        guard drivesSidebar, let favorite = tab.favoritePath, favorite.string == folderPath else { return nil }
+        // The tab's favorite is the folder it starts on, as it was saved: one value, by its bytes (`StartupTabs`).
+        guard drivesSidebar, let favorite = tab.favoritePath, favorite == folderPath else { return nil }
         let root = tab.treeRootPath
         let model = sidebar.model
-        Task { await model.loadChildren(DiskPath(root)) }  // path-border
+        Task { await model.loadChildren(root) }
         return SidebarOpen(origin: .alias)
     }
 
@@ -550,7 +562,7 @@ final class BrowserPane {
         if drivesSidebar {
             let root = tab.treeRootPath
             let model = sidebar.model
-            Task { await model.loadChildren(DiskPath(root)) }  // path-border
+            Task { await model.loadChildren(root) }
         }
         return SidebarOpen(origin: .alias)
     }
@@ -586,9 +598,9 @@ final class BrowserPane {
         case .superseded, .declined: return false
         case .failed: break
         }
-        let home = DiskPath.home.string
+        let home = DiskPath.home
         guard folderPath != home else { return false }
-        if drivesSidebar { sidebar.model.initializeTree(DiskPath(home)) }  // path-border
+        if drivesSidebar { sidebar.model.initializeTree(home) }
         return await attemptNavigation(.followDisk(home, history: .replace)).didOpen
     }
 
@@ -604,16 +616,15 @@ final class BrowserPane {
     /// `followMovedItems` and `leaveUnmountedDisks` for a pane in the background: it takes the place a snapshot gives
     /// it (folder and history) and reads its folder when it is next shown. Whether its folder changed.
     @discardableResult
-    func takePlace(path: String, historyPaths: [String], historyIndex: Int) -> Bool {
+    func takePlace(path: DiskPath?, historyPaths: [DiskPath], historyIndex: Int) -> Bool {
         historyIndexOnScreen = nil
         if historyPaths.indices.contains(historyIndex) {
-            // path-border
-            navigationHistory = NavigationHistory(paths: historyPaths.map(DiskPath.init), index: historyIndex)
+            navigationHistory = NavigationHistory(paths: historyPaths, index: historyIndex)
         } else {
-            navigationHistory = NavigationHistory(startingAt: DiskPath(path))  // path-border
+            navigationHistory = path.map { NavigationHistory(startingAt: $0) } ?? NavigationHistory()
         }
         let moved = shownFolderPath != path
-        if !path.isEmpty {
+        if let path {
             folderPath = path
             folderLetGo = false
         }
@@ -627,9 +638,9 @@ final class BrowserPane {
     /// The folder on screen, or one it is inside, was renamed or moved: it is read at its new place, in place in the
     /// history.
     func followOnScreen(_ moves: [PathMove]) {
-        let path = shownFolderPath
+        guard let path = shownFolderPath else { return }
         let followed = ExplorerTabs.followMovedPath(path, moves)
-        guard !path.isEmpty, followed != path else { return }
+        guard followed != path else { return }
         if loaded {
             go(to: followed, history: .replace, cause: .followingMove)
         } else {
@@ -645,7 +656,7 @@ final class BrowserPane {
     /// touched (nil: anything in it may have).
     func reload(changedPaths: [DiskPath]? = nil) {
         guard loaded, !folderLetGo else { return }
-        updateFolderChanges { $0.changed(DiskPath(folderPath), changedPaths, $1) }  // path-border
+        updateFolderChanges { $0.changed(folderPath, changedPaths, $1) }
     }
 
     /// Refresh (⌘R): the folder read again in full, as the person asked for everything to be. Every row's details are
@@ -668,11 +679,11 @@ final class BrowserPane {
     /// What the read that shows a write's end does once its listing is on screen.
     struct WriteEndRead {
         /// The folder the write's end shows in.
-        var folder: String
+        var folder: DiskPath
         /// What the write made there, selected once it is listed; nil to keep the selection.
-        var selecting: [String]?
+        var selecting: [DiskPath]?
         /// The item the write made whose name is to open in its row once it is listed, if there is one.
-        var naming: String?
+        var naming: DiskPath?
         /// Told once: true with the listing on screen, false when the pane left the folder or couldn't read it. With
         /// it, what the disk names the items of `selecting` and `naming` that no row is spelled as (`writeEndShown`).
         var finish: ((Bool, [DiskPath: DiskPath]) -> Void)?
@@ -706,7 +717,7 @@ final class BrowserPane {
     /// `quietRead` drops that read during an overlapping navigation that later fails, `navigationSettledIfSo()` asks for
     /// it again once the pane settles back on `path`.
     func noteWatchReconciliationDispatched(for path: DiskPath) {
-        guard loaded, !folderLetGo, DiskPath(folderPath) == path else { return }
+        guard loaded, !folderLetGo, folderPath == path else { return }
         // No watch kept the folder current while its window was away: what a read of it can't tell is read again when
         // wanted, as for a tab coming back.
         content.folderWasUnwatched()
@@ -733,9 +744,14 @@ final class BrowserPane {
     }
 
     /// The folder read again after a write that touched it, `selecting` what the write made there.
-    func readAgain(selecting: [String]?) {
+    func readAgain(selecting: [DiskPath]?) {
         if let selecting, !selecting.isEmpty {
-            showWriteEnd(WriteEndRead(folder: shownFolderPath, selecting: selecting))
+            // With no folder on screen nothing can show it, and what waited before is let go of.
+            if let shown = shownFolderPath {
+                showWriteEnd(WriteEndRead(folder: shown, selecting: selecting))
+            } else {
+                dropWriteEndRead()
+            }
         }
         reload(changedPaths: [])
     }
@@ -745,17 +761,19 @@ final class BrowserPane {
     /// which keeps the selection on it rather than asking about the edits for a write that didn't leave the file (a
     /// folder made goes on to be named all the same). The file itself renamed is selected with what was renamed with
     /// it, leading still.
-    private func selectWritten(_ paths: [String]) {
+    private func selectWritten(_ paths: [DiskPath]) {
         if let viewer, viewer.isDirty, content.viewerPane?.viewer === viewer {
-            guard let shown = paths.first(where: { MainWindowController.isShown($0, in: viewer) }) else { return }
-            var next = ContentSelection.of(paths.map(DiskPath.init))  // path-border
-            next.leadPath = DiskPath(shown)  // path-border
+            guard let shown = paths.first(where: { MainWindowController.isShown($0, in: viewer) }) else {
+                return
+            }
+            var next = ContentSelection.of(paths)
+            next.leadPath = shown
             return content.selectionChanged(next)
         }
         // The Viewer view showing more than it has places opens on the first page, as on entering it, told once.
         content.select(
-            paths: paths.map(DiskPath.init),
-            leadingWithFirstListed: shownViewMode == .viewer && paths.count > SeveralState.places)  // path-border
+            paths: paths,
+            leadingWithFirstListed: shownViewMode == .viewer && paths.count > SeveralState.places)
     }
 
     /// The pane won't show the write's end: it left the folder, or couldn't read it.
@@ -772,20 +790,19 @@ final class BrowserPane {
     /// engine takes at its word (a network share) may still list a name otherwise: a path that has no row spelled as
     /// it is has the disk asked what it names the item, once and off the main thread, and is selected by that name.
     /// Nothing is asked when every path has its row.
-    private func writeEndShown(in path: String) {
+    private func writeEndShown(in path: DiskPath) {
         guard let waiting = writeEndRead else { return }
-        guard samePath(path, waiting.folder) else {
+        guard path == waiting.folder else {
             dropWriteEndRead()
             return
         }
-        if let pending = folderChanges.pending, pending.path == DiskPath(path) { return }
+        if let pending = folderChanges.pending, pending.path == path { return }
         writeEndRead = nil
         let made = (waiting.selecting ?? []) + (waiting.naming.map { [$0] } ?? [])
         // Only what is in the folder can have a row: the items inside a pasted folder are never asked for.
         let unlisted = Array(
-            Set(made.lazy.map(DiskPath.init)).filter {
-                NameKeys.pathsMatchIgnoringEncoding($0.parent.string, waiting.folder)
-                    && content.listedEntry(at: $0) == nil
+            Set(made).filter {
+                $0.parent == waiting.folder && content.listedEntry(at: $0) == nil
             })
         guard !unlisted.isEmpty else {
             if let selecting = waiting.selecting { selectWritten(selecting) }
@@ -797,14 +814,14 @@ final class BrowserPane {
         Task { [weak self] in
             let named = await BlockingWork.run { unlisted.map(nameOnDisk) }
             // The pane left the folder while the disk was asked: its write's end won't show.
-            guard let self, !self.folderLetGo, samePath(self.shownFolderPath, waiting.folder) else {
+            guard let self, !self.folderLetGo, self.shownFolderPath == waiting.folder else {
                 waiting.finish?(false, [:])
                 return
             }
             let onDisk = Dictionary(uniqueKeysWithValues: zip(unlisted, named))
             // Something picked meanwhile stays picked.
             if let selecting = waiting.selecting, self.content.selection == selection {
-                self.selectWritten(selecting.map { onDisk[DiskPath($0)]?.string ?? $0 })
+                self.selectWritten(selecting.map { onDisk[$0] ?? $0 })
             }
             waiting.finish?(true, onDisk)
         }
@@ -837,10 +854,10 @@ final class BrowserPane {
         // it counts as another folder until its listing has said where it is.
         let opening: FolderChangeGate.Situation.Opening =
             !isNavigating
-            ? .nothing : navigationTarget.map { samePath($0, folderPath) } == true ? .thisFolder : .anotherFolder
+            ? .nothing : navigationTarget.map { $0 == folderPath } == true ? .thisFolder : .anotherFolder
         // A file operation running here or in another window holds them too (WriteOperations/).
         return FolderChangeGate.Situation(
-            folderPath: DiskPath(folderPath), opening: opening, renaming: content.inlineRename != nil,
+            folderPath: folderPath, opening: opening, renaming: content.inlineRename != nil,
             writeLocked: tab.isWriteLocked)
     }
 
@@ -873,7 +890,7 @@ final class BrowserPane {
         guard isInTab else { return }
         // The folder was left meanwhile: the user's folder wins. A folder being opened settles what waits for a
         // write's end itself.
-        guard samePath(path, folderPath), !isNavigating, !folderLetGo else {
+        guard path == folderPath, !isNavigating, !folderLetGo else {
             if !isNavigating { dropWriteEndRead() }
             return
         }
@@ -881,8 +898,8 @@ final class BrowserPane {
         // what it asked for: a change naming items that arrived meanwhile doesn't keep it owed. A full one waiting for
         // the folder does, and answers it as it is read.
         let clearsPendingReconciliation =
-            answersReconciliation(readNumber, of: DiskPath(path))
-            && !(folderChanges.pending.map { $0.path == DiskPath(path) && $0.changedPaths == nil } ?? false)
+            answersReconciliation(readNumber, of: path)
+            && !(folderChanges.pending.map { $0.path == path && $0.changedPaths == nil } ?? false)
         switch result {
         case .success(let snapshot):
             listedModifiedTime = snapshot.modifiedTime
@@ -891,7 +908,8 @@ final class BrowserPane {
             let errorBeforeShow = content.readError
             let preservedError = clearsPendingReconciliation ? reconciliationPreservedReadError : nil
             content.show(
-                folder: path, entries: snapshot.entries, sidecars: sidecars(of: snapshot.entries), selecting: nil,
+                folder: path, entries: snapshot.entries, sidecars: sidecars(of: snapshot.entries),
+                selecting: nil,
                 keepingScroll: true, changedPaths: changedPaths,
                 reads: snapshot.reads)
             if clearsPendingReconciliation {
@@ -920,7 +938,7 @@ final class BrowserPane {
     /// The folder on screen is gone: the nearest folder above it that still exists is opened in its place, and the
     /// selection is not carried over.
     @discardableResult
-    private func openNearestExistingFolder(above path: String) async -> Bool {
+    private func openNearestExistingFolder(above path: DiskPath) async -> Bool {
         for candidate in ExplorerTabs.pathAndAncestors(path).dropFirst() {
             switch await attemptNavigation(.followDisk(candidate, history: .replace)) {
             case .opened: return true
@@ -935,7 +953,7 @@ final class BrowserPane {
     /// attempt. Whether `path` itself opened.
     @discardableResult
     private func openNearestExistingFolder(
-        _ path: String, history: HistoryMove, open: SidebarOpen = .other, keepingSearch: Bool = false,
+        _ path: DiskPath, history: HistoryMove, open: SidebarOpen = .other, keepingSearch: Bool = false,
         readFailure: ReadFailure = .leavesFolderOnScreen, restoringView: Bool = false, arrives: Bool = false
     ) async -> Bool {
         var options: NavigationOptions = []
@@ -957,8 +975,7 @@ final class BrowserPane {
     /// branches are read again too.
     private func reloadFolderInPlace(refreshingTree: Bool) async {
         let path = folderPath
-        // path-border
-        let open = drivesSidebar ? sidebar.model.openReadingAgain(DiskPath(path)) : SidebarOpen(origin: .alias)
+        let open = drivesSidebar ? sidebar.model.openReadingAgain(path) : SidebarOpen(origin: .alias)
         let outcome = await attemptNavigation(.reloadInPlace(path, open: open))
         var opened = outcome.didOpen
         if case .failed = outcome { opened = await openNearestExistingFolder(above: path) }
@@ -971,7 +988,7 @@ final class BrowserPane {
         guard hasShownFolder, !isNavigating, !folderLetGo else { return }
         // No watch kept the folder current meanwhile: its listing is read from the disk, not a cached one, and what a
         // read of it can't tell is read again when wanted.
-        tab.services.directoryService.cache.forgetFolderListings(DiskPath(folderPath), changedPaths: [])  // path-border
+        tab.services.directoryService.cache.forgetFolderListings(folderPath, changedPaths: [])
         content.folderWasUnwatched()
         readAgainAfterDrawing(refreshingTree: refreshingTree)
     }
@@ -1018,7 +1035,7 @@ final class BrowserPane {
     /// `titlesArrival`: the tab's title names `path` for the pane until this navigation is over, or another of the
     /// pane's has begun (`arrivingFolder`).
     func go(
-        to path: String, history: HistoryMove = .push, open: SidebarOpen = .other, keepingSearch: Bool = false,
+        to path: DiskPath, history: HistoryMove = .push, open: SidebarOpen = .other, keepingSearch: Bool = false,
         titlesArrival: Bool = false, cause: NavigationCause
     ) {
         navigationsAsked += 1
@@ -1047,13 +1064,13 @@ final class BrowserPane {
     /// the pane still shows that folder, its listing still of another zone: not one the pane went on to, which is read
     /// in this zone, and not under a message saying a folder couldn't be opened, which the read would take away (the
     /// folder behind it is read in this zone at its next read). Asked again for a folder already waiting, it waits once.
-    func readAgainInThisZone(_ folder: String) {
-        let key = DiskPath(folder)
+    func readAgainInThisZone(_ folder: DiskPath) {
+        let key = folder
         guard zoneReadsWaiting.insert(key).inserted else { return }
         whenNavigationSettles { [weak self] in
             guard let self else { return }
             zoneReadsWaiting.remove(key)
-            guard loaded, !folderLetGo, DiskPath(folderPath) == key, content.readError == nil,
+            guard loaded, !folderLetGo, folderPath == key, content.readError == nil,
                 content.listingReadInAnotherZone
             else { return }
             reload(changedPaths: [])
@@ -1077,7 +1094,7 @@ final class BrowserPane {
     private func navigationSettledIfSo() {
         guard navigationsAsked == 0, !isNavigating else { return }
         if let pending = pendingWatchReconciliation {
-            if loaded, !folderLetGo, DiskPath(folderPath) == pending {
+            if loaded, !folderLetGo, folderPath == pending {
                 // A read of the folder waiting, or one under way begun since it was asked for, answers it. Otherwise it
                 // is read again, as the watch asked: compared with what is shown, item by item. The listing kept of it
                 // needn't be let go of: the watch has run since the read was asked for, and lets go of it at any change.
@@ -1100,7 +1117,7 @@ final class BrowserPane {
 
     /// Reads a folder through the directory service: in the order the pane keeps, with hidden files and folders first
     /// as the pane has them.
-    private func readFolder(_ path: String, view: FolderViewOnScreen?) async -> Result<DirectorySnapshot, any Error> {
+    private func readFolder(_ path: DiskPath, view: FolderViewOnScreen?) async -> Result<DirectorySnapshot, any Error> {
         let service = tab.services.directoryService
         let order = readOrder(view, at: path)
         let key = DirectorySortKey(rawValue: order.by.rawValue) ?? .name
@@ -1112,8 +1129,7 @@ final class BrowserPane {
         let tagNames = content.wantsTagNames(forFolder: path)
         let read = await Result {
             try await service.snapshot(
-                // path-border
-                path: DiskPath(path), includeHidden: hidden, sortBy: key, sortDirection: direction, foldersFirst: first,
+                path: path, includeHidden: hidden, sortBy: key, sortDirection: direction, foldersFirst: first,
                 groupRead: groupRead, tagNames: tagNames)
         }
         // Which items are sidecars of which pictures, worked out with the listing and away from the main thread.
@@ -1146,7 +1162,7 @@ final class BrowserPane {
     }
 
     /// The order `path` is read in with `view` laid over the pane.
-    private func readOrder(_ view: FolderViewOnScreen?, at path: String) -> (
+    private func readOrder(_ view: FolderViewOnScreen?, at path: DiskPath) -> (
         by: SortByPreference, direction: SortDirectionPreference, foldersFirst: Bool, groupBy: GroupByPreference
     ) {
         func shown(_ setting: FolderViewSetting) -> FolderViewKeeps? {
@@ -1165,7 +1181,7 @@ final class BrowserPane {
     /// read's message goes there instead.
     @discardableResult
     func navigate(
-        to path: String, history move: HistoryMove = .push, open: SidebarOpen = .other, keepingSearch: Bool = false,
+        to path: DiskPath, history move: HistoryMove = .push, open: SidebarOpen = .other, keepingSearch: Bool = false,
         goToFailure: ((String) -> Void)? = nil, arrivalID: Int? = nil, cause: NavigationCause
     ) async -> Bool {
         let outcome = await attemptNavigation(
@@ -1243,7 +1259,7 @@ final class BrowserPane {
         // moves: Cancel leaves the pane, its file and the sidebar's row as they were. So does one choosing the folder
         // search results show the items of, which puts the results away for it (below).
         let leavesResults = cause == .command && !keepingSearch && searchStore?.session.isSearchMode == true
-        if cause == .command, let viewer, viewer.isDirty, !samePath(path, folderPath) || leavesResults {
+        if cause == .command, let viewer, viewer.isDirty, path != folderPath || leavesResults {
             guard await viewer.confirmLeave() else {
                 if drivesSidebar { sidebar.openDeclined() }
                 return .declined
@@ -1312,13 +1328,12 @@ final class BrowserPane {
         // The folder on screen asked for by the very path the pane has of it is read in place. Asked for by another
         // spelling of its path (through a link, an accent encoded the other way, a slash at its end), it is known for
         // the folder on screen once its listing has said where it is, as nothing but the disk can say that.
-        let asksForFolderOnScreen = samePath(path, folderPath)
+        let asksForFolderOnScreen = path == folderPath
         // The folder being left is remembered first: what was selected and where the list was scrolled.
         // Nothing is remembered when search results are showing.
         if !folderLetGo, !asksForFolderOnScreen, searchRootPath == nil, let memory = content.captureFolderView() {
             folderMemories = folderMemories.remembering(
-                // path-border
-                memory, at: DiskPath(folderPath), historyPaths: navigationHistory.paths + [DiskPath(folderPath)])
+                memory, at: folderPath, historyPaths: navigationHistory.paths + [folderPath])
         }
         // Read before anything moves: the place being left is the one in the history now, and the results to come back
         // are those left where this goes.
@@ -1327,7 +1342,7 @@ final class BrowserPane {
         let leavesResultsShown = searchStore?.showsResults == true
         // (The folder on screen's place, which a Back still under way has moved the history away from.)
         let leftPlace = NavigationHistory.Place(
-            index: historyIndexOnScreen ?? navigationHistory.index, path: DiskPath(folderPath))  // path-border
+            index: historyIndexOnScreen ?? navigationHistory.index, path: folderPath)
         // Back, Forward and the hold menus move within the history at once, before the folder is read. The place of
         // the folder on screen is kept until one of them arrives.
         switch move {
@@ -1363,21 +1378,18 @@ final class BrowserPane {
         // view isn't the one the folder was read with, it is the one shown, and where its order is another the folder
         // is read once more, in that order, before anything shows.
         if opensAnotherFolder, case .success(let snapshot) = read,
-            takenOver.views || !samePath(snapshot.path.string, path)  // path-border
+            takenOver.views || snapshot.path != path
         {
             let isOnScreen =
-                // path-border
-                hasShownFolder && !folderLetGo && !placeTaken && samePath(snapshot.path.string, folderPath)
+                hasShownFolder && !folderLetGo && !placeTaken && snapshot.path == folderPath
             if isOnScreen { opensAnotherFolder = false }
-            // path-border
-            let real = isOnScreen ? folderView : folderViewUse(for: snapshot.path.string).map(FolderViewOnScreen.init)
+            let real = isOnScreen ? folderView : folderViewUse(for: snapshot.path).map(FolderViewOnScreen.init)
             if real != view {
-                // path-border
-                let sameOrder = readOrder(real, at: snapshot.path.string) == readOrder(view, at: snapshot.path.string)
+                let sameOrder = readOrder(real, at: snapshot.path) == readOrder(view, at: snapshot.path)
                 view = real
                 if !sameOrder {
                     readNumber = beginRead()
-                    read = await readFolder(snapshot.path.string, view: real)  // path-border
+                    read = await readFolder(snapshot.path, view: real)
                     guard token == navigationToken else { return nil }
                 }
             }
@@ -1454,7 +1466,7 @@ final class BrowserPane {
         switch read {
         case .success(let snapshot):
             entries = snapshot.entries
-            shownPath = snapshot.path.string  // path-border
+            shownPath = snapshot.path
             listedModifiedTime = snapshot.modifiedTime
         case .failure:
             break
@@ -1462,7 +1474,7 @@ final class BrowserPane {
 
         // The folder that arrived is the one on screen: asked for by the pane's own path of it, or found there by its
         // listing.
-        let arrivesWhereItWas = samePath(path, folderPath) || samePath(shownPath, folderPath)
+        let arrivesWhereItWas = path == folderPath || shownPath == folderPath
         // Opening a folder puts search results away, once it has arrived, the folder on screen too (Reveal in
         // Folder there); only a read in place that asks to keep them (an order, hidden files, a tab coming back)
         // leaves them.
@@ -1477,19 +1489,19 @@ final class BrowserPane {
         let visits = visitTracker
         switch move {
         case .push:
-            navigationHistory.record(DiskPath(shownPath), mode: .push)  // path-border
+            navigationHistory.record(shownPath, mode: .push)
             if !opensWithError { visits.arrive(shownPath, viaGoTo: goToFailure != nil) }
         case .replace:
-            navigationHistory.record(DiskPath(shownPath), mode: .replace)  // path-border
+            navigationHistory.record(shownPath, mode: .replace)
         case .back, .forward, .jump:
             // Back and Forward never count as a visit.
             if !opensWithError { visits.showing(shownPath) }
         case .none:
             // A pane that starts on a folder by another spelling: its one step is the folder as it is. An accent
-            // encoded another way is another spelling too (a tab saved with it decomposed), so byte for byte.
-            // path-border
-            if let step = navigationHistory.current, step.string == path, !samePath(step.string, shownPath) {
-                navigationHistory.record(DiskPath(shownPath), mode: .replace)  // path-border
+            // encoded another way is another spelling too (a tab saved with it decomposed), so byte for byte: the step
+            // is the path the pane was started on.
+            if let step = navigationHistory.current, step == path, step != shownPath {
+                navigationHistory.record(shownPath, mode: .replace)
             }
             if arrives, !opensWithError { visits.arrive(shownPath, viaGoTo: tab.arrivesViaGoTo) }
         }
@@ -1497,7 +1509,7 @@ final class BrowserPane {
         let carried = arrivesWhereItWas ? carriedView : nil
         folderPath = shownPath
         // A read of the folder the watch asked to be read again, begun since, answers it.
-        if answersReconciliation(first.readNumber, of: DiskPath(shownPath)) {
+        if answersReconciliation(first.readNumber, of: shownPath) {
             pendingWatchReconciliation = nil
             reconciliationPreservedReadError = nil
         }
@@ -1510,14 +1522,15 @@ final class BrowserPane {
             opensAnotherFolder && hasShownFolder
             && (leavesResultsShown ? viewMode == .viewer : shownViewMode == .viewer)
         // A file shown in its folder keeps the Viewer view there, whatever the folder's view keeps.
-        let showsFileHere = showingFileIn.map { $0 == DiskPath(shownPath) || $0 == DiskPath(path) } ?? false
+        let showsFileHere = showingFileIn.map { $0 == shownPath || $0 == path } ?? false
         if opensAnotherFolder {
+            letGoOfViewerComingBack()
             settingsOnArrival = PaneSettingsOnArrival(self)
             // The folder renamed or moved is the one on screen still: its own Viewer closed for now stays closed.
             if cause != .followingMove { forgetViewerClosed() }
         }
         // By the path asked for, or by the one the disk gave (a link's folder).
-        let followedHere = followingTo.map { $0 == DiskPath(shownPath) || $0 == DiskPath(path) } ?? false
+        let followedHere = followingTo.map { $0 == shownPath || $0 == path } ?? false
         // Arrived in another folder by any other way, the next folder Follow takes the pane to is a step of Back of its
         // own.
         if !followedHere, opensAnotherFolder { followedTo = nil }
@@ -1560,7 +1573,7 @@ final class BrowserPane {
                     selection: $0.contentSelection, scrollTop: $0.contentScroll.y, scrollLeft: $0.contentScroll.x)
             }
             ?? ((move.restoresView && !bringsResultsBack) || restoringView
-                ? folderMemories[DiskPath(shownPath)] : nil)
+                ? folderMemories[shownPath] : nil)
         tab.updateTitle()
         if !keepsSearch, let search = searchStore, !search.session.isSearchMode { search.session.setDraft("") }
         // A folder opened from the sidebar leaves the keyboard there. The pane's first folder wasn't: AppKit gives a
@@ -1600,7 +1613,7 @@ final class BrowserPane {
             if opensWithError {
                 sidebar.folderOpenedWithError(shownPath, open)
             } else {
-                sidebar.folderOpened(DiskPath(shownPath), open)  // path-border
+                sidebar.folderOpened(shownPath, open)
             }
         }
         tab.paneChanged(.history, in: self)
@@ -1641,13 +1654,13 @@ final class BrowserPane {
     /// Where a window view's tab, first shown, sent the pane, by the `go` that sends it (`id`), and whether that
     /// navigation has begun. Navigations queued before it (a second pane's first read, Hidden Files reading the folder
     /// again) don't end it; one begun after it does.
-    private var arrival: (id: Int, folder: String, started: Bool)?
+    private var arrival: (id: Int, folder: DiskPath, started: Bool)?
     private var arrivals = 0
 
     /// The folder the pane is on its way to for a window view's tab first shown: what the tab's title names for the pane
     /// meanwhile, not the folder it started on. Nil once that navigation is over, arrived or not, and once another of
     /// the pane's has begun after it, by any way. Only the title reads it.
-    var arrivingFolder: String? { arrival?.folder }
+    var arrivingFolder: DiskPath? { arrival?.folder }
 
     /// The arrival `id` is over: the title names what the pane shows.
     private func endArrival(_ id: Int) {
@@ -1660,6 +1673,7 @@ final class BrowserPane {
 
     /// The folder on screen is let go of: the file list shows nothing.
     func showNoFolder() {
+        letGoOfViewerComingBack()
         folderLetGo = true
         pendingWatchReconciliation = nil
         reconciliationPreservedReadError = nil
@@ -1734,10 +1748,10 @@ final class BrowserPane {
     /// another folder on, one on another folder starts in the view this pane goes back to, as going there in the pane
     /// would show it. `showsAnItem`: it opens to show an item in its folder, which keeps the Viewer, as a file shown in
     /// its folder keeps it in the pane.
-    func viewForNewPane(on path: String, showsAnItem: Bool) -> ExplorerViewMode {
+    func viewForNewPane(on path: DiskPath?, showsAnItem: Bool) -> ExplorerViewMode {
         let view = viewForNewPane
         guard view == .viewer, !showsAnItem, tab.preferences.leavesViewerInAnotherFolder,
-            !samePath(path, shownFolderPath)
+            path != shownFolderPath
         else { return view }
         return PaneViewResolution.paneViewAfterViewer(viewToGoBackTo)
     }
@@ -1912,7 +1926,7 @@ final class BrowserPane {
         // The row of a favorite, a location or a link stays, and the tree where it is.
         let open =
             keepingTree || !drivesSidebar
-            ? SidebarOpen(origin: .alias) : sidebar.model.openKeepingRow(DiskPath(folderPath)) ?? .other  // path-border
+            ? SidebarOpen(origin: .alias) : sidebar.model.openKeepingRow(folderPath) ?? .other
         let path = folderPath
         holdingTab {
             _ = await $0.attemptNavigation(.reorder(path, open: open, reordered: reordered))
@@ -1982,7 +1996,6 @@ final class BrowserPane {
             return
         }
         let selected = content.selectedEntries
-        // path-border
-        bar.path = content.selection.paths.count == 1 && selected.count == 1 ? selected[0].path.string : searchRootPath
+        bar.path = content.selection.paths.count == 1 && selected.count == 1 ? selected[0].path : searchRootPath
     }
 }

@@ -8,7 +8,7 @@ import Foundation
 @MainActor
 protocol ViewerFileTrackingHost: AnyObject {
     /// The path the file is shown by: the file itself, or a link or an alias to it; nil with nothing shown.
-    var path: String? { get }
+    var path: DiskPath? { get }
     /// Several items show together: they have no file of their own, each of their pictures read again as it changes.
     var showsSeveralItems: Bool { get }
     /// A save is under way: it writes the file itself, and the disk is looked at once it ends.
@@ -16,7 +16,7 @@ protocol ViewerFileTrackingHost: AnyObject {
     /// The date of the version of the file the text shown was read or saved as.
     var knownModified: Date? { get }
     /// The file shown was moved or renamed: the path it was shown by, and the one it has now.
-    var onMoved: (_ from: String, _ to: String) -> Void { get }
+    var onMoved: (_ from: DiskPath, _ to: DiskPath) -> Void { get }
     /// One of the picture shown's sidecars changed, or may have.
     func sidecarMayHaveChanged()
     /// The file on disk is another version than the one shown, dated `modified`: read again, or told of over the
@@ -27,13 +27,13 @@ protocol ViewerFileTrackingHost: AnyObject {
     /// The file that went is shown again where a write of this app put it.
     func fileCameBack()
     /// The file shown itself is at `new` now, its picture with it.
-    func shownFileMoved(from old: String, to new: String)
+    func shownFileMoved(from old: DiskPath, to new: DiskPath)
     /// The link or the alias shown is at `new` now; its original stayed.
-    func shownLinkMoved(to new: String)
+    func shownLinkMoved(to new: DiskPath)
     /// The file, still being read at its old path, is read where it is now.
-    func showMovedBeforeRead(_ path: String)
+    func showMovedBeforeRead(_ path: DiskPath)
     /// A save under way that writes `old` writes `new` from now on: written before the move, it is this file.
-    func saveTargetMoved(from old: String, to new: String)
+    func saveTargetMoved(from old: DiskPath, to new: DiskPath)
     /// The pictures shown beside the file (several shown together, Compare's candidate) go on where `moves` put them.
     func followPicturesBeside(_ moves: [PathMove])
     /// Several shown follow their items where `moves` put them.
@@ -61,18 +61,19 @@ final class ViewerFileTracking {
     /// Disk checks currently running off the main thread (`changedOnDisk`), for deterministic tests.
     private(set) var diskChecksInFlight = 0
     /// The file whose folder's watch has begun (`watch`), for a test that changes the folder only once it has.
-    private(set) var watchBegun: String?
+    private(set) var watchBegun: DiskPath?
 
     /// Watches a folder (its path, what changed in it, the watch failing, the watch begun) until the function it
     /// gives back is called.
     typealias WatchFolder = (
-        String, @escaping @MainActor (String?) -> Void, @escaping @MainActor () -> Void,
+        DiskPath, @escaping @MainActor (String?) -> Void, @escaping @MainActor () -> Void,
         @escaping @MainActor () -> Void
     ) -> @Sendable () -> Void
 
     /// Watches a folder for file changes; tests inject a deterministic fake instead of real FSEvents.
     var watchFolder: WatchFolder = { path, onChange, onFail, onStart in
-        FSEventsFolderWatcher.watchFolder(path: path, onChange: onChange, onFail: onFail, onStart: onStart)
+        // path-border
+        FSEventsFolderWatcher.watchFolder(path: path.string, onChange: onChange, onFail: onFail, onStart: onStart)
     }
 
     isolated deinit {
@@ -90,7 +91,7 @@ final class ViewerFileTracking {
     }
 
     /// What is read, saved and watched: the file shown, or the original of a symbolic link or an alias shown.
-    var filePath: String? { file?.path ?? host?.path }
+    var filePath: DiskPath? { file?.path ?? host?.path }
 
     /// The file shown is let go: its watch stops, a look at the disk begun for it isn't taken (even where the next is
     /// the same file again), and whether it went is forgotten.
@@ -114,12 +115,12 @@ final class ViewerFileTracking {
         gone = nil
     }
 
-    func watch(_ path: String) {
+    func watch(_ path: DiskPath) {
         // The original's real path, as the watch's events spell the folder's names. A name that differs only by its
         // letter case or the way its accents are stored is let through: the file renamed to one is told of by its new
         // name, and whether it is the file is found by asking the disk.
-        let folder = NodePath.dirname(path)
-        let name = Self.nameAnySpelling(NodePath.basename(path))
+        let folder = path.parent
+        let name = Self.nameAnySpelling(path.name)
         // One watch at a time: the one before, if any, stops.
         stopWatching?()
         stopWatching = nil
@@ -179,7 +180,7 @@ final class ViewerFileTracking {
             guard let self else { return }
             self.diskChecksInFlight -= 1
             guard let host = self.host, number == self.diskChecks, !host.showsSeveralItems,
-                self.filePath.map({ samePath($0, path) }) == true
+                self.filePath.map({ $0 == path }) == true
             else {
                 return
             }
@@ -193,27 +194,27 @@ final class ViewerFileTracking {
     private struct DiskCheck: Sendable {
         var exists: Bool
         /// The name the disk has for it now, for one that is there.
-        var named: String?
+        var named: DiskPath?
         var modified: Date?
         /// For one no longer there, where it is found by what it is, and whether that is in the Trash.
-        var found: String?
+        var found: DiskPath?
         var foundInTrash = false
         /// For one there again after it went, what it is now; for one there whose identity couldn't be taken as it
         /// was read, its identity taken now, so a move or a rename after is followed.
         var identity: ViewerFileIdentity?
 
-        nonisolated init(_ path: String, identity: ViewerFileIdentity?, wasGone: Bool, trash: TrashFolders) {
-            exists = access(path, F_OK) == 0
+        nonisolated init(_ path: DiskPath, identity: ViewerFileIdentity?, wasGone: Bool, trash: TrashFolders) {
+            exists = access(path.string, F_OK) == 0
             guard exists else {
                 found = identity?.currentPath
-                foundInTrash = found.map(trash.holds) == true
+                foundInTrash = found.map { trash.holds($0.string) } == true  // path-border
                 return
             }
             if wasGone {
                 // There again: what it is, and its date, which a save of the edits over it then expects.
                 self.identity = ViewerFileIdentity(path: path)
                 modified =
-                    (try? DiskPath(path).url(isDirectory: false).resourceValues(forKeys: [
+                    (try? path.url(isDirectory: false).resourceValues(forKeys: [
                         .contentModificationDateKey
                     ]))?
                     .contentModificationDate
@@ -222,15 +223,15 @@ final class ViewerFileTracking {
             if identity == nil { self.identity = ViewerFileIdentity(path: path) }
             // Renamed to another spelling of its name (its letter case, the way its accents are stored): the path
             // still opens it on a disk that ignores those, so the disk is asked how it names the file now.
-            named = DiskPath(path).namedAsOnDisk().string
+            named = path.namedAsOnDisk()
             modified =
-                (try? DiskPath(path).url(isDirectory: false).resourceValues(forKeys: [.contentModificationDateKey]))?
+                (try? path.url(isDirectory: false).resourceValues(forKeys: [.contentModificationDateKey]))?
                 .contentModificationDate
         }
     }
 
     /// What `changedOnDisk` found of the file shown at `path`.
-    private func changedOnDisk(_ path: String, _ check: DiskCheck) {
+    private func changedOnDisk(_ path: DiskPath, _ check: DiskCheck) {
         guard let host else { return }
         guard check.exists else {
             fileLeft(path, found: check.found, inTrash: check.foundInTrash)
@@ -247,7 +248,7 @@ final class ViewerFileTracking {
             return
         }
         if file?.identity == nil { file?.identity = check.identity }
-        if let named = check.named, !samePath(named, path) {
+        if let named = check.named, named != path {
             fileMoved(from: path, to: named)
             return
         }
@@ -260,8 +261,8 @@ final class ViewerFileTracking {
 
     /// Nothing is at the file's path any more: it is found where it was moved or renamed to (`found`, by what it is),
     /// or it went. One that went keeps its edits on screen, if it has any; without, the viewer says so.
-    private func fileLeft(_ path: String, found: String?, inTrash: Bool) {
-        if let found, !samePath(found, path), !inTrash {
+    private func fileLeft(_ path: DiskPath, found: DiskPath?, inTrash: Bool) {
+        if let found, found != path, !inTrash {
             fileMoved(from: path, to: found)
             return
         }
@@ -287,11 +288,11 @@ final class ViewerFileTracking {
         }
         guard let old = filePath else { return }
         let new = ExplorerTabs.followMovedPath(old, moves)
-        guard !samePath(new, old) else {
+        guard new != old else {
             // A link or an alias shown was renamed itself: its original stayed.
-            if let shown = host.path, !samePath(shown, old) {
+            if let shown = host.path, shown != old {
                 let renamed = ExplorerTabs.followMovedPath(shown, moves)
-                guard !samePath(renamed, shown) else { return }
+                guard renamed != shown else { return }
                 host.shownLinkMoved(to: renamed)
                 host.refreshChrome()
                 host.onMoved(shown, renamed)
@@ -300,7 +301,7 @@ final class ViewerFileTracking {
         }
         guard file != nil else {
             // Still being read where it was: read where it is, the same file.
-            if host.path.map({ samePath($0, old) }) == true { host.showMovedBeforeRead(new) }
+            if host.path.map({ $0 == old }) == true { host.showMovedBeforeRead(new) }
             return
         }
         let wasGone = gone != nil
@@ -314,9 +315,9 @@ final class ViewerFileTracking {
 
     /// The file was moved or renamed: it is shown, read, watched and saved where it is now, its edits kept. A link or
     /// an alias shown keeps its own name: only its original moved.
-    private func fileMoved(from old: String, to new: String) {
+    private func fileMoved(from old: DiskPath, to new: DiskPath) {
         guard let host else { return }
-        let shownItself = host.path.map { samePath($0, old) } ?? false
+        let shownItself = host.path.map { $0 == old } ?? false
         file?.path = new
         host.saveTargetMoved(from: old, to: new)
         if shownItself { host.shownFileMoved(from: old, to: new) }

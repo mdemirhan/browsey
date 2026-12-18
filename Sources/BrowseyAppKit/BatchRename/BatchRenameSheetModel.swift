@@ -21,17 +21,17 @@ enum BatchRenameSidecarName: Equatable {
 struct BatchRenameTarget: Equatable, Sendable {
     /// A sidecar the Previews view folds into the picture, which takes the picture's new name in its own form.
     struct Sidecar: Equatable, Sendable {
-        var path: String
+        var path: DiskPath
         var name: String
         /// The sheet's other pictures it belongs to (a RAW's and its JPEG's `IMG_0138.xmp`), each listing it too: it
         /// is renamed when they all give it one name, shown under the last of them; where they part on it, each takes
         /// one (`SidecarParting`).
-        var sharedWith: [String] = []
+        var sharedWith: [DiskPath] = []
         /// Its pictures outside the sheet: they keep it, and the pictures renamed each take a copy.
-        var keptBy: [String] = []
+        var keptBy: [DiskPath] = []
     }
 
-    var path: String
+    var path: DiskPath
     var name: String
     /// A folder (or a link to one) has no extension: its whole name is its name.
     var isFolder: Bool
@@ -158,7 +158,7 @@ final class BatchRenameSheetModel {
         inspectRequest += 1
         let requestId = inspectRequest
         let request = BatchRenameInspectRequest(
-            paths: targets.map { DiskPath($0.path) }, includeDateTaken: includeDateTaken)  // path-border
+            paths: targets.map { $0.path }, includeDateTaken: includeDateTaken)
         let inspector = inspector
         Task { @MainActor [weak self] in
             let outcome: Result<BatchRenameInspection, any Error>
@@ -218,7 +218,7 @@ final class BatchRenameSheetModel {
         // names, or that a picture of it left as it is keeps, is parted on too: planned again with it copied, its old
         // name stays taken and each copy's new name is asked for.
         var parted = Set(
-            sheet.targets.flatMap { $0.sidecars.filter { !$0.keptBy.isEmpty }.map { DiskPath($0.path) } })
+            sheet.targets.flatMap { $0.sidecars.filter { !$0.keptBy.isEmpty }.map { $0.path } })
         var made = makePlan(sheet, parted: parted)
         // Planned again until no more part: a plan with some copied may number another apart. Each round parts one
         // more at least, so it ends.
@@ -242,14 +242,14 @@ final class BatchRenameSheetModel {
         for item in answer?.items ?? [] { itemsByPath[item.path] = item }
         var kept: [[Int]] = []
         let items = sheet.targets.map { target in
-            let inspected = itemsByPath[DiskPath(target.path)]
-            let renamed = target.sidecars.indices.filter { !parted.contains(DiskPath(target.sidecars[$0].path)) }
-            let copied = target.sidecars.indices.filter { parted.contains(DiskPath(target.sidecars[$0].path)) }
+            let inspected = itemsByPath[target.path]
+            let renamed = target.sidecars.indices.filter { !parted.contains(target.sidecars[$0].path) }
+            let copied = target.sidecars.indices.filter { parted.contains(target.sidecars[$0].path) }
             // The planner's places, the renamed ones then the copies, as places among the target's sidecars.
             kept.append(renamed + copied)
             return BatchRenameItem(
-                path: DiskPath(target.path), name: target.name, isFolder: target.isFolder,
-                createdAt: inspected?.createdAt,  // path-border
+                path: target.path, name: target.name, isFolder: target.isFolder,
+                createdAt: inspected?.createdAt,
                 modifiedAt: inspected?.modifiedAt, takenAt: inspected?.takenAt,
                 sidecars: renamed.map { target.sidecars[$0].name },
                 copiedSidecars: copied.map { target.sidecars[$0].name })
@@ -289,7 +289,7 @@ final class BatchRenameSheetModel {
             }
             let target = sheet.targets[index]
             return BatchRenameRequest.Item(
-                sourcePath: DiskPath(target.path), destinationName: name, isFolder: target.isFolder)  // path-border
+                sourcePath: target.path, destinationName: name, isFolder: target.isFolder)
         }
         // Each picture's sidecars, after the items, under the names the preview shows them taking, and the copies.
         var sidecars: [BatchRenameRequest.Item] = []
@@ -297,12 +297,11 @@ final class BatchRenameSheetModel {
         let folders = folders
         for index in sheet.targets.indices {
             let caseSensitive =
-                folders[DiskPath(NodePath.dirname(sheet.targets[index].path))]?.caseSensitive ?? false
+                folders[sheet.targets[index].path.parent]?.caseSensitive ?? false
             for (sidecar, outcome) in zip(sheet.targets[index].sidecars, sidecarNames(index)) {
                 switch outcome {
-                // path-border
                 case .renamed(let name):
-                    sidecars.append(.init(sourcePath: DiskPath(sidecar.path), destinationName: name, isFolder: false))
+                    sidecars.append(.init(sourcePath: sidecar.path, destinationName: name, isFolder: false))
                 case .copied(let name, _):
                     // Kept once any of the pictures giving it this name is renamed: each of them needs it.
                     let pictures = owners(of: sidecar, index).filter {
@@ -311,8 +310,8 @@ final class BatchRenameSheetModel {
                     }
                     copies.append(
                         .init(
-                            sourcePath: DiskPath(sidecar.path), destinationName: name,  // path-border
-                            picturePaths: pictures.map { DiskPath(sheet.targets[$0].path) }))  // path-border
+                            sourcePath: sidecar.path, destinationName: name,
+                            picturePaths: pictures.map { sheet.targets[$0].path }))
                 case .held, .keeps, .withAnother:
                     break
                 }
@@ -335,13 +334,13 @@ final class BatchRenameSheetModel {
         guard let sheet, let plan, sheet.targets.indices.contains(index) else { return [] }
         let target = sheet.targets[index]
         guard !target.sidecars.isEmpty else { return [] }
-        let caseSensitive = folders[DiskPath(NodePath.dirname(target.path))]?.caseSensitive ?? false
+        let caseSensitive = folders[target.path.parent]?.caseSensitive ?? false
         return target.sidecars.map { sidecar in
             let owners = owners(of: sidecar, index)
             func given(by at: Int) -> String? {
                 Self.nameGiven(to: sidecar, by: at, sheet, plan, caseSensitive: caseSensitive)
             }
-            let parted = cachedParted.contains(DiskPath(sidecar.path))
+            let parted = cachedParted.contains(sidecar.path)
             // Taken along together, or left with them: shown once, under the last of its pictures.
             if !parted && owners.last != index { return .withAnother }
             switch plan.items.indices.contains(index) ? plan.items[index] : .unchanged {
@@ -375,7 +374,7 @@ final class BatchRenameSheetModel {
     /// The places in the sheet of the pictures `sidecar` of the target at `index` belongs to, in order.
     private func owners(of sidecar: BatchRenameTarget.Sidecar, _ index: Int) -> [Int] {
         let targetIndex = targetIndex
-        return ([index] + sidecar.sharedWith.compactMap { targetIndex[DiskPath($0)] }).sorted()
+        return ([index] + sidecar.sharedWith.compactMap { targetIndex[$0] }).sorted()
     }
 
     /// The name `sidecar` takes from the picture at `at` under `plan`; nil while that picture isn't renamed.
@@ -400,7 +399,7 @@ final class BatchRenameSheetModel {
             }
             return new
         }
-        let caseSensitive = folders[DiskPath(NodePath.dirname(sidecar.path))]?.caseSensitive ?? false
+        let caseSensitive = folders[sidecar.path.parent]?.caseSensitive ?? false
         let renaming = owners.compactMap { at in newName(at).map { (at, $0) } }
         if let itself = parting.renamedTo,
             let (_, new) = renaming.last(where: { at, new in
@@ -413,7 +412,7 @@ final class BatchRenameSheetModel {
             return new
         }
         if let staying = owners.first(where: { newName($0) == nil }) { return sheet.targets[staying].name }
-        if let outside = sidecar.keptBy.first { return NodePath.basename(outside) }
+        if let outside = sidecar.keptBy.first { return outside.name }
         return renaming.first(where: { at, new in
             let given = SidecarNames.renamed(
                 sidecar.name, picture: sheet.targets[at].name, to: new, caseSensitive: caseSensitive)
@@ -428,15 +427,15 @@ final class BatchRenameSheetModel {
         _ sidecar: BatchRenameTarget.Sidecar, of target: BatchRenameTarget, _ sheet: Sheet, _ plan: BatchRenamePlan,
         _ targetIndex: [DiskPath: Int], _ caseSensitive: Bool
     ) -> String? {
-        func renamed(by path: String, named name: String) -> String? {
-            guard let at = targetIndex[DiskPath(path)], plan.items.indices.contains(at),
+        func renamed(by path: DiskPath, named name: String) -> String? {
+            guard let at = targetIndex[path], plan.items.indices.contains(at),
                 case .rename(let new, _, _, _, _) = plan.items[at]
             else { return nil }
             return SidecarNames.renamed(sidecar.name, picture: name, to: new, caseSensitive: caseSensitive)
         }
         guard let name = renamed(by: target.path, named: target.name) else { return nil }
         for other in sidecar.sharedWith {
-            guard let at = targetIndex[DiskPath(other)], renamed(by: other, named: sheet.targets[at].name) == name
+            guard let at = targetIndex[other], renamed(by: other, named: sheet.targets[at].name) == name
             else { return nil }
         }
         return name
@@ -449,11 +448,10 @@ final class BatchRenameSheetModel {
         var apart = Set<DiskPath>()
         for (index, target) in sheet.targets.enumerated() {
             guard plan.items.indices.contains(index), case .rename = plan.items[index] else { continue }
-            let caseSensitive = folders[DiskPath(NodePath.dirname(target.path))]?.caseSensitive ?? false
-            for sidecar in target.sidecars where !sidecar.sharedWith.isEmpty && !parted.contains(DiskPath(sidecar.path))
-            {
+            let caseSensitive = folders[target.path.parent]?.caseSensitive ?? false
+            for sidecar in target.sidecars where !sidecar.sharedWith.isEmpty && !parted.contains(sidecar.path) {
                 if Self.sharedName(sidecar, of: target, sheet, plan, targetIndex, caseSensitive) == nil {
-                    apart.insert(DiskPath(sidecar.path))
+                    apart.insert(sidecar.path)
                 }
             }
         }
@@ -478,7 +476,7 @@ final class BatchRenameSheetModel {
     private var targetIndex: [DiskPath: Int] {
         if let cachedTargetIndex { return cachedTargetIndex }
         var made: [DiskPath: Int] = [:]
-        for (index, target) in (sheet?.targets ?? []).enumerated() { made[DiskPath(target.path)] = index }
+        for (index, target) in (sheet?.targets ?? []).enumerated() { made[target.path] = index }
         cachedTargetIndex = made
         return made
     }

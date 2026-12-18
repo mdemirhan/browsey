@@ -18,7 +18,7 @@ struct SearchAfterWrite: Equatable {
     private var items: [DiskPath] = []
     private var targets: [DiskPath] = []
 
-    init(_ result: WriteOperationResult, homePath: String) {
+    init(_ result: WriteOperationResult, homePath: DiskPath) {
         let effects = result.items.map(\.effect)
         let completed = effects.filter { $0.status == .completed }
         var renamedTo = Set<DiskPath>()
@@ -44,7 +44,7 @@ struct SearchAfterWrite: Equatable {
         }
         // What a Replace removed has another item at its path now: its result stays.
         removed += WriteEffects.removedPaths(result.action, items: effects, replacedPaths: [])
-        let home = DiskPath(homePath)  // path-border
+        let home = homePath
         arrived = completed.compactMap { item in
             guard let path = item.destinationPath, !path.string.isEmpty else { return nil }
             guard !renamedTo.contains(path), !Paths.isInsideTrash(path, homePath: home) else { return nil }

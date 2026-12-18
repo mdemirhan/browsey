@@ -36,7 +36,7 @@ struct NativeWindowsGUITests {
         let folder = try NativeApp.folders(prefix: "browsey-windows-gui")
         defer { folder.remove() }
         let app = launch(folder.appending("app-state.json").path)
-        app.windows.openStartupWindows(folder: folder.path)
+        app.windows.openStartupWindows(folder: DiskPath(folder.path))
         let first = try #require(app.frontTab)
         #expect(await waitUntil { first.window?.isVisible == true })
 
@@ -46,7 +46,7 @@ struct NativeWindowsGUITests {
         #expect(group.tabs.count == 2)
         // The new tab is right after the one it came from, in front.
         #expect(group.selected === group.tabs[1])
-        group.tabs[1].go(to: folder.appending("Sub").path)
+        group.tabs[1].go(to: DiskPath(folder.appending("Sub").path))
         #expect(await waitUntil { group.tabs[1].window?.tab.title == "Sub" })
 
         // Move Tab to New Window: the tab leaves for a window of its own.
@@ -61,7 +61,7 @@ struct NativeWindowsGUITests {
         // Merge All Windows: the other window's tabs join this one's, after them, and it closes.
         first.perform(.mergeAllWindows)
         #expect(await waitUntil { app.groupCount == 1 && group.tabs.count == 2 })
-        #expect(group.tabs.map { NodePath.basename($0.folderPath) } == [folder.url.lastPathComponent, "Sub"])
+        #expect(group.tabs.map { $0.folderPath.name } == [folder.url.lastPathComponent, "Sub"])
         #expect(first.window?.tabbedWindows?.count == 2)
         // Merged windows weren't closed by hand.
         #expect(app.store.lastClosedWindow() == nil)
@@ -77,7 +77,7 @@ struct NativeWindowsGUITests {
         let app = launch(folder.appending("app-state.json").path)
         var notices: [(WindowNotice, NSWindow?)] = []
         app.windows.showNotice = { notices.append(($0, $1)) }
-        app.windows.openStartupWindows(folder: folder.path)
+        app.windows.openStartupWindows(folder: DiskPath(folder.path))
         let first = try #require(app.frontTab)
         #expect(await waitUntil { first.window?.isVisible == true })
         first.perform(.newTab)
@@ -105,7 +105,7 @@ struct NativeWindowsGUITests {
         let folder = try NativeApp.folders(prefix: "browsey-windows-gui")
         defer { folder.remove() }
         let app = launch(folder.appending("app-state.json").path)
-        app.windows.openStartupWindows(folder: folder.path)
+        app.windows.openStartupWindows(folder: DiskPath(folder.path))
         let first = try #require(app.frontTab)
         #expect(await waitUntil { first.window?.isVisible == true && first.loaded })
         first.perform(.newTab)
@@ -160,7 +160,7 @@ struct NativeWindowsGUITests {
         defer { folder.remove() }
         let statePath = folder.appending("app-state.json").path
         let app = launch(statePath)
-        app.windows.openStartupWindows(folder: folder.path)
+        app.windows.openStartupWindows(folder: DiskPath(folder.path))
         let first = try #require(app.frontTab)
         #expect(await waitUntil { first.window?.isVisible == true })
         first.perform(.newTab)
@@ -168,7 +168,7 @@ struct NativeWindowsGUITests {
         first.group?.select(first)
 
         // Open in New Window, as on a selected folder; then each window somewhere of its own.
-        first.group?.openNewWindow(from: first, path: folder.appending("Sub").path)
+        first.group?.openNewWindow(from: first, path: DiskPath(folder.appending("Sub").path))
         #expect(await waitUntil { app.groupCount == 2 && app.frontTab?.window?.isVisible == true })
         let second = try #require(app.frontTab)
         #expect(second.group !== first.group)
@@ -191,11 +191,11 @@ struct NativeWindowsGUITests {
         let front = try #require(relaunched.frontTab)
         let frontGroup = try #require(front.group)
         #expect(frontGroup.tabs.count == 2)
-        #expect(front.folderPath == folder.path)
+        #expect(front.folderPath == DiskPath(folder.path))
         let frame = try #require(front.window?.frame)
         #expect(ScreenGeometry.bounds(of: frame) == WindowBounds(x: 60, y: 60, width: 1000, height: 700))
         let other = try #require(relaunched.windows.allTabs.first { $0.group !== frontGroup })
-        #expect(NodePath.basename(other.folderPath) == "Sub")
+        #expect(other.folderPath.name == "Sub")
         let otherFrame = try #require(other.window?.frame)
         #expect(ScreenGeometry.bounds(of: otherFrame) == WindowBounds(x: 220, y: 140, width: 900, height: 620))
 
@@ -212,7 +212,7 @@ struct NativeWindowsGUITests {
         #expect(await waitUntil { relaunched.frontTab?.window?.isVisible == true })
         let reopened = try #require(relaunched.frontTab?.window?.frame)
         #expect(ScreenGeometry.bounds(of: reopened) == WindowBounds(x: 60, y: 60, width: 1000, height: 700))
-        #expect(relaunched.frontTab?.folderPath == folder.path)
+        #expect(relaunched.frontTab?.folderPath == DiskPath(folder.path))
         await relaunched.closeAll()
     }
 
@@ -231,7 +231,7 @@ struct NativeWindowsGUITests {
         let menu = MainMenu(windows: app.windows)
         menu.build()
         defer { NSApp.mainMenu = nil }
-        app.windows.openStartupWindows(folder: folder.appending("Sub").path)
+        app.windows.openStartupWindows(folder: DiskPath(folder.appending("Sub").path))
         let first = try #require(app.frontTab)
         #expect(await waitUntil { first.window?.isVisible == true && first.loaded })
         #expect(await waitUntil { windowsMenuTitle(of: first.window) == "Sub" })
@@ -240,8 +240,8 @@ struct NativeWindowsGUITests {
         let group = try #require(first.group)
         #expect(await waitUntil { group.tabs.count == 2 })
         let second = group.tabs[1]
-        second.go(to: other.appending("Sub").path)
-        #expect(await waitUntil { second.folderPath == other.appending("Sub").path })
+        second.go(to: DiskPath(other.appending("Sub").path))
+        #expect(await waitUntil { second.folderPath == DiskPath(other.appending("Sub").path) })
         let firstLabel = "Sub — \(folder.url.lastPathComponent)"
         let secondLabel = "Sub — \(other.url.lastPathComponent)"
         // The menu shortens a label this long in the middle; the tab keeps it whole.
@@ -271,7 +271,7 @@ struct NativeWindowsGUITests {
         let app = launch(statePath)
         let menu = app.menuBar()
         defer { NSApp.mainMenu = nil }
-        app.windows.openStartupWindows(folder: folder.path)
+        app.windows.openStartupWindows(folder: DiskPath(folder.path))
         let first = try #require(app.frontTab)
         #expect(await waitUntil { first.window?.isVisible == true && first.loaded })
 
@@ -281,7 +281,7 @@ struct NativeWindowsGUITests {
         #expect(await waitUntil { app.groupCount == 2 && app.frontTab?.window?.isVisible == true })
         let second = try #require(app.frontTab)
         #expect(second !== first)
-        #expect(await waitUntil { second.loaded && second.folderPath == folder.path })
+        #expect(await waitUntil { second.loaded && second.folderPath == DiskPath(folder.path) })
         let firstFrame = try #require(first.window?.frame)
         let secondFrame = try #require(second.window?.frame)
         // Same size, a step down and to the right of the first.
@@ -289,7 +289,7 @@ struct NativeWindowsGUITests {
         #expect(abs(secondFrame.minX - firstFrame.minX) > 0)
 
         // Open in New Window, on a selected folder.
-        first.group?.openNewWindow(from: first, path: folder.appending("Sub").path)
+        first.group?.openNewWindow(from: first, path: DiskPath(folder.appending("Sub").path))
         #expect(await waitUntil { app.groupCount == 3 && app.frontTab?.window?.title == "Sub" })
         let sub = try #require(app.frontTab)
         #expect(
@@ -310,7 +310,7 @@ struct NativeWindowsGUITests {
         relaunched.windows.openStartupWindows(folder: nil)
         #expect(await waitUntil { relaunched.groupCount == 2 })
         #expect(await waitUntil { relaunched.windows.allTabs.allSatisfy { $0.window?.isVisible == true } })
-        #expect(relaunched.windows.allTabs.map(\.folderPath) == [folder.path, folder.path])
+        #expect(relaunched.windows.allTabs.map(\.folderPath) == [folder.path, folder.path].map(DiskPath.init))
         await relaunched.closeAll()
     }
 
@@ -321,11 +321,11 @@ struct NativeWindowsGUITests {
         let app = launch(statePath)
         let menu = app.menuBar()
         defer { NSApp.mainMenu = nil }
-        app.windows.openStartupWindows(folder: folder.path)
+        app.windows.openStartupWindows(folder: DiskPath(folder.path))
         let first = try #require(app.frontTab)
         #expect(await waitUntil { first.window?.isVisible == true && first.loaded })
-        first.go(to: folder.appending("Sub").path)
-        #expect(await waitUntil { NodePath.basename(first.folderPath) == "Sub" })
+        first.go(to: DiskPath(folder.appending("Sub").path))
+        #expect(await waitUntil { first.folderPath.name == "Sub" })
 
         func closeOnlyWindow() async {
             for tab in app.windows.allTabs { tab.group?.closeAsCloseButton() }
@@ -345,7 +345,7 @@ struct NativeWindowsGUITests {
         // The Dock icon is clicked: a window opens where the last one was.
         ShellActions.activate(shutdownInProgress: false, host: app.windows)
         #expect(await waitUntil { app.groupCount == 1 && app.frontTab?.loaded == true })
-        #expect(await waitUntil { app.frontTab?.folderPath == folder.appending("Sub").path })
+        #expect(await waitUntil { app.frontTab?.folderPath == DiskPath(folder.appending("Sub").path) })
         await closeOnlyWindow()
 
         // A place in the Go menu opens a window there. Applications rather than Desktop, whose
@@ -370,7 +370,7 @@ struct NativeWindowsGUITests {
         let folder = try NativeApp.folders(prefix: "browsey-windows-gui")
         defer { folder.remove() }
         let app = launch(folder.appending("app-state.json").path)
-        app.windows.openStartupWindows(folder: folder.path)
+        app.windows.openStartupWindows(folder: DiskPath(folder.path))
         let first = try #require(app.frontTab)
         #expect(await waitUntil { first.window?.isVisible == true && first.loaded })
         let group = try #require(first.group)
@@ -382,19 +382,19 @@ struct NativeWindowsGUITests {
         #expect(await waitUntil { group.tabs.count == 2 && first.window?.tabGroup?.isTabBarVisible == true })
         let added = group.tabs[1]
         #expect(group.selected === added)
-        #expect(added.folderPath == folder.path)
-        #expect(added.snapshot.historyPaths == [folder.path])
+        #expect(added.folderPath == DiskPath(folder.path))
+        #expect(added.snapshot.historyPaths == [DiskPath(folder.path)])
         #expect(added.viewMode == .details)
         #expect(added.treeRootPath == first.treeRootPath)
 
         // Open in New Tab: the folder in a tab right after the one on screen, as a visit of its own.
         group.select(first)
         #expect(await waitUntil { group.selected === first })
-        group.openTab(path: folder.appending("Sub").path, from: first)
+        group.openTab(path: DiskPath(folder.appending("Sub").path), from: first)
         #expect(await waitUntil { group.tabs.count == 3 })
         let opened = group.tabs[1]
-        #expect(opened.folderPath == folder.appending("Sub").path)
-        #expect(opened.snapshot.historyPaths == [folder.appending("Sub").path])
+        #expect(opened.folderPath == DiskPath(folder.appending("Sub").path))
+        #expect(opened.snapshot.historyPaths == [DiskPath(folder.appending("Sub").path)])
         #expect(group.selected === opened)
 
         // Back to one tab: no tab bar.
@@ -411,13 +411,14 @@ struct NativeWindowsGUITests {
         let folder = try NativeApp.folders(prefix: "browsey-windows-gui")
         defer { folder.remove() }
         let app = launch(folder.appending("app-state.json").path)
-        app.windows.openStartupWindows(folder: folder.path)
+        app.windows.openStartupWindows(folder: DiskPath(folder.path))
         let first = try #require(app.frontTab)
         #expect(await waitUntil { first.window?.isVisible == true && first.loaded })
         let group = try #require(first.group)
-        group.openTab(path: folder.appending("Sub").path, from: first)
+        group.openTab(path: DiskPath(folder.appending("Sub").path), from: first)
         let other = try #require(group.tabs.last)
-        #expect(await waitUntil { other.shownFolderPath == folder.appending("Sub").path && !other.isNavigating })
+        #expect(
+            await waitUntil { other.shownFolderPath == DiskPath(folder.appending("Sub").path) && !other.isNavigating })
         try "x".write(to: folder.appending("Made Meanwhile.txt"), atomically: true, encoding: .utf8)
         first.services.directoryService.cache.clear()
         first.window?.tabGroup?.selectedWindow = first.window
@@ -439,12 +440,12 @@ struct NativeWindowsGUITests {
                     tab.group?.isArranging == true,
                 ))
         }
-        app.windows.openStartupWindows(folder: folder.path)
+        app.windows.openStartupWindows(folder: DiskPath(folder.path))
         let first = try #require(app.frontTab)
         let group = try #require(first.group)
         #expect(!group.isMaterialized)
 
-        #expect(app.windows.openFromOtherApp(OpenRequest(path: sub, kind: .folder)))
+        #expect(app.windows.openFromOtherApp(OpenRequest(path: DiskPath(sub), kind: .folder)))
         try #require(group.tabs.count == 2)
         let opened = try #require(group.tabs.last)
         #expect(opened !== first)
@@ -464,7 +465,7 @@ struct NativeWindowsGUITests {
             #expect(group.selected === opened)
         }
 
-        #expect(await waitUntil { opened.window?.isVisible == true && opened.shownFolderPath == sub })
+        #expect(await waitUntil { opened.window?.isVisible == true && opened.shownFolderPath == DiskPath(sub) })
         #expect(checkedDuringAssembly)
         #expect(group.isMaterialized)
         #expect(!group.isArranging)
@@ -486,18 +487,18 @@ struct NativeWindowsGUITests {
         defer { folder.remove() }
         let sub = folder.appending("Sub").path
         let app = launch(folder.appending("app-state.json").path)
-        app.windows.openStartupWindows(folder: folder.path)
+        app.windows.openStartupWindows(folder: DiskPath(folder.path))
         let first = try #require(app.frontTab)
         #expect(await waitUntil { first.window?.isVisible == true && first.loaded && !first.isNavigating })
         let group = try #require(first.group)
 
-        #expect(app.windows.openFromOtherApp(OpenRequest(path: sub, kind: .folder)))
+        #expect(app.windows.openFromOtherApp(OpenRequest(path: DiskPath(sub), kind: .folder)))
         try #require(group.tabs.count == 2)
         let opened = group.tabs[1]
         #expect(opened !== first)
         #expect(group.selected === opened)
         #expect(first.window?.tabGroup?.selectedWindow === opened.window)
-        #expect(await waitUntil { opened.shownFolderPath == sub && !opened.isNavigating })
+        #expect(await waitUntil { opened.shownFolderPath == DiskPath(sub) && !opened.isNavigating })
 
         var deminiaturized = false
         let observer = NotificationCenter.default.addObserver(
@@ -509,7 +510,7 @@ struct NativeWindowsGUITests {
 
         opened.window?.miniaturize(nil)
         #expect(await waitUntil { group.isMinimized })
-        #expect(app.windows.openFromOtherApp(OpenRequest(path: folder.path, kind: .folder)))
+        #expect(app.windows.openFromOtherApp(OpenRequest(path: DiskPath(folder.path), kind: .folder)))
         try #require(group.tabs.count == 3)
         let latest = group.tabs[2]
         #expect(latest !== opened)
@@ -518,7 +519,7 @@ struct NativeWindowsGUITests {
             await waitUntil {
                 deminiaturized
                     && group.tabs.allSatisfy { $0.window?.isMiniaturized == false }
-                    && latest.shownFolderPath == folder.path
+                    && latest.shownFolderPath == DiskPath(folder.path)
                     && !latest.isNavigating
             })
         #expect(group.selected === latest)

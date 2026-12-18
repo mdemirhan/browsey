@@ -1,4 +1,5 @@
 // What a pane is asked to go to, and how
+import BrowseyFoundation
 import Foundation
 
 /// How a navigation treats what is on screen.
@@ -26,7 +27,7 @@ struct NavigationRequest {
     typealias HistoryMove = MainWindowController.HistoryMove
     typealias ReadFailure = MainWindowController.ReadFailure
 
-    var path: String
+    var path: DiskPath
     var history: HistoryMove = .push
     /// How the sidebar reached it, which decides how its tree follows and which of its rows is selected.
     var open: SidebarOpen = .other
@@ -42,7 +43,7 @@ struct NavigationRequest {
 
     /// The pane follows the disk, or reads its folder again.
     static func followDisk(
-        _ path: String, history: HistoryMove, open: SidebarOpen = .other, readFailure: ReadFailure? = nil,
+        _ path: DiskPath, history: HistoryMove, open: SidebarOpen = .other, readFailure: ReadFailure? = nil,
         options: NavigationOptions = []
     ) -> NavigationRequest {
         NavigationRequest(
@@ -51,14 +52,14 @@ struct NavigationRequest {
 
     /// The folder on screen read again where it stands: the selection, the search results and the place in the history
     /// stay, nothing says "Loading…", and one that is gone doesn't open, so that the folder above can.
-    static func reloadInPlace(_ path: String, open: SidebarOpen) -> NavigationRequest {
+    static func reloadInPlace(_ path: DiskPath, open: SidebarOpen) -> NavigationRequest {
         followDisk(
             path, history: .none, open: open, readFailure: .opensUnlessGone,
             options: [.keepingSearch, .quiet, .keepingSelection])
     }
 
     /// The folder on screen read again in another order or with other items, in place of its step of the history.
-    static func reorder(_ path: String, open: SidebarOpen, reordered: Bool) -> NavigationRequest {
+    static func reorder(_ path: DiskPath, open: SidebarOpen, reordered: Bool) -> NavigationRequest {
         followDisk(
             path, history: .replace, open: open,
             options: reordered ? [.keepingSearch, .keepingSelection, .reordered] : [.keepingSearch, .keepingSelection])
@@ -66,7 +67,7 @@ struct NavigationRequest {
 
     /// The pane taken back where a drag's springs took it from, as they took it: a command, its history and sidebar row
     /// put back by the caller once it has opened.
-    static func comeBack(to path: String) -> NavigationRequest {
+    static func comeBack(to path: DiskPath) -> NavigationRequest {
         NavigationRequest(
             path: path, history: .none, open: SidebarOpen(origin: .alias), cause: .command, options: .restoringView,
             readFailure: .leavesFolderOnScreen)

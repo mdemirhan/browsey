@@ -5,7 +5,7 @@ import BrowseyFoundation
 extension MainWindowController {
     /// Starts the conversion the sheet settled; tests swap it to see what was asked.
     static var runConvertImages:
-        @MainActor (WindowWriteActions, [String], ImageConversionOptions, String?) async -> Void = {
+        @MainActor (WindowWriteActions, [DiskPath], ImageConversionOptions, DiskPath?) async -> Void = {
             actions, paths, options, destination in
             _ = await actions.convertImages(paths, options: options, destination: destination)
         }
@@ -46,11 +46,11 @@ extension MainWindowController {
 
     /// `openConvertImagesSheet`, every way in: the menus close; a write running is said instead; nothing but images
     /// opens it. The last choices are read as it opens, and the pictures' sizes read meanwhile.
-    func openConvertImagesSheet(_ paths: [String]) {
+    func openConvertImagesSheet(_ paths: [DiskPath]) {
         AppMenuPresenter.shared.close()
         let actions = writeActions
         if let actions, actions.refuseWhileBusy(.operation(.convertImages)) { return }
-        guard !paths.isEmpty, paths.allSatisfy({ ImageConversion.isConvertible(name: NodePath.basename($0)) }),
+        guard !paths.isEmpty, paths.allSatisfy({ ImageConversion.isConvertible(name: $0.name) }),
             let window, convertImagesSheet == nil
         else { return }
         sidebarController.model.clearTypeahead()
@@ -64,25 +64,32 @@ extension MainWindowController {
         sheetView.onConvert = { [weak self, weak scrim] settings, remembered, destination in
             scrim?.dismiss()
             self?.updatePreferences { $0.convertImagesSettings = remembered }
-            self?.startConvertImages(paths, options: settings.options, destination: destination)
+            // A folder chosen or remembered is spelled as the disk does before the conversion goes there, as other
+            // destinations are: what it made is then selected where that folder is on screen.
+            Task { [weak self] in
+                var folder: DiskPath?
+                // path-border
+                if let destination { folder = await BlockingWork.run { DiskPath(destination).asOnDisk() } }
+                self?.startConvertImages(paths, options: settings.options, destination: folder)
+            }
         }
         // The folder panel opens at the other pane's folder, where one shows, else the first picture's.
-        let start = otherPaneFolderForConvert ?? paths.first.map(NodePath.dirname)
+        let start = otherPaneFolderForConvert ?? paths.first.map { $0.parent.string }  // path-border
         sheetView.chooseFolder = { [weak window] in await Self.pickDirectory(start, window) }
         let home = trashHomePath
         let check = Self.checkConvertDestination
-        sheetView.checkFolder = { folder in await check(folder, home) }
+        sheetView.checkFolder = { folder in await check(folder, home.string) }  // path-border
         scrim.present(in: window)
         sheetView.takeKeyboard()
         let read = Self.readImageInfos
         Task { [weak sheetView] in
-            let infos = await read(paths)
+            let infos = await read(paths.map(\.string))  // path-border
             sheetView?.read(infos)
         }
     }
 
     /// A write started meanwhile is said, and the sheet stays closed.
-    func startConvertImages(_ paths: [String], options: ImageConversionOptions, destination: String? = nil) {
+    func startConvertImages(_ paths: [DiskPath], options: ImageConversionOptions, destination: DiskPath? = nil) {
         guard let actions = writeActions else { return }
         if actions.refuseWhileBusy(.operation(.convertImages)) { return }
         let run = Self.runConvertImages
@@ -91,9 +98,8 @@ extension MainWindowController {
 
     /// The folder the other pane shows, where there are two and it shows one (not search results).
     private var otherPaneFolderForConvert: String? {
-        guard showsTwoPanes, let other = panes.first(where: { $0 !== activePane }), other.searchRootPath == nil,
-            !other.shownFolderPath.isEmpty
+        guard showsTwoPanes, let other = panes.first(where: { $0 !== activePane }), other.searchRootPath == nil
         else { return nil }
-        return other.shownFolderPath
+        return other.shownFolderPath?.string  // path-border
     }
 }

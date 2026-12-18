@@ -146,9 +146,9 @@ extension WriteCoordinator {
             switch outcome.before {
             case nil: break
             case .missing, .unreadable:
-                removedItems.append(RemovedItem(path: path.string, item: nil, intoHomeTrash: false))  // path-border
+                removedItems.append(RemovedItem(path: path, item: nil, intoHomeTrash: false))
             case .size(let before):
-                removedItems.append(RemovedItem(path: path.string, item: before, intoHomeTrash: false))  // path-border
+                removedItems.append(RemovedItem(path: path, item: before, intoHomeTrash: false))
             }
             completedItemCount += 1
             items.append(WriteOperationItem(sourcePath: path, destinationPath: nil, status: .completed))

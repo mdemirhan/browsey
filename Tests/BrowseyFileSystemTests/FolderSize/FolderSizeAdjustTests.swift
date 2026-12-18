@@ -1,3 +1,4 @@
+import BrowseyFoundation
 import Foundation
 import Testing
 
@@ -30,11 +31,11 @@ private func folder(dev: Int64 = disk) -> ItemSize {
 }
 
 private func deleted(_ path: String, _ item: ItemSize?) -> RemovedItem {
-    RemovedItem(path: path, item: item, intoHomeTrash: false)
+    RemovedItem(path: DiskPath(path), item: item, intoHomeTrash: false)
 }
 
 private func trashed(_ path: String, _ item: ItemSize?, _ intoHomeTrash: Bool? = true) -> RemovedItem {
-    RemovedItem(path: path, item: item, intoHomeTrash: intoHomeTrash)
+    RemovedItem(path: DiskPath(path), item: item, intoHomeTrash: intoHomeTrash)
 }
 
 private func adjust(
@@ -44,7 +45,7 @@ private func adjust(
     for (path, entry) in entries {
         cache.store(path, entry)
     }
-    FolderSizeAdjust.adjustForRemovals(cache, removals, HomeTrash(path: trash, counted: counted))
+    FolderSizeAdjust.adjustForRemovals(cache, removals, HomeTrash(path: DiskPath(trash), counted: counted))
     return Dictionary(uniqueKeysWithValues: cache.entries().map { ($0.path, $0.stats) })
 }
 
@@ -338,7 +339,7 @@ private func add(_ entries: [String: FolderSizeStats], _ additions: [AddedItem])
 }
 
 private func made(_ path: String, _ item: ItemSize) -> AddedItem {
-    AddedItem(path: path, item: item)
+    AddedItem(path: DiskPath(path), item: item)
 }
 
 /// What a new item does to the sizes: the mirror of a delete.

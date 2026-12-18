@@ -48,8 +48,13 @@ final class InfoIconView: NSView {
     private(set) var picture: ThumbnailPicture?
     private var pictureHandle: LoadHandle?
     /// The file the preview is of, as it was when asked for: its path, and its path with its date and size.
-    private var picturePath: String?
-    private var pictureKey: String?
+    private var picturePath: DiskPath?
+    private var pictureKey: PictureKey?
+    /// A preview asked for: of this file, by its bytes, as it was (`version`).
+    private struct PictureKey: Equatable {
+        let path: DiskPath
+        let version: String
+    }
     /// Stands for the file as it was read for the panel: the store checks a preview it has against the file once for
     /// each, so a file changed since gets a new one.
     private var pictureReading = NSObject()
@@ -86,8 +91,8 @@ final class InfoIconView: NSView {
 
     /// Asks for the preview of the file the icon is of. `version` changes when the file does (its date and size). The
     /// same file changed keeps the preview drawn until the new one comes; another file starts from its icon.
-    func showPreview(path: String, kind: IconEntryKind, version: String, store: ThumbnailStore?) {
-        let key = path + "\u{0}" + version
+    func showPreview(path: DiskPath, kind: IconEntryKind, version: String, store: ThumbnailStore?) {
+        let key = PictureKey(path: path, version: version)
         guard key != pictureKey else { return }
         pictureHandle?.cancel()
         pictureHandle = nil
@@ -102,7 +107,8 @@ final class InfoIconView: NSView {
         // A preview of the Icons view's smallest size (64 pixels) would show soft at this size while the large one
         // comes: the icon stays until then, as it did before that size existed.
         pictureHandle = store.load(
-            path: path, kind: kind, size: ThumbnailStore.largePixelSize, shownIn: ScreenColorSpace.of(window),
+            // path-border
+            path: path.string, kind: kind, size: ThumbnailStore.largePixelSize, shownIn: ScreenColorSpace.of(window),
             listing: pictureReading,
             standInAtLeast: ThumbnailStore.pixelSize
         ) { [weak self] loaded in

@@ -18,16 +18,16 @@ extension PathBarRowView.StatusLine {
         var readingDates: Bool
         /// The selection's items and size; nil with nothing selected.
         var selected: (items: Set<DiskPath>, size: SelectionSize)?
-        /// The folder on screen.
-        var folder: String
+        /// The folder on screen; nil with none.
+        var folder: DiskPath?
         /// The folder whose size the bar says with nothing selected (`ContentPaneController.statusFolderPath`).
-        var sizedFolder: String?
+        var sizedFolder: DiskPath?
     }
 
     /// "240 items", "3 of 240 items" while the typed name or the bar's filters hide some, "2 of 240 selected", then what
     /// stands in the size's place: the size, Calculate size, or Stop while it is measured. Search results have the same
     /// place for their selection's size, with no Calculate size. `folderSize` is what is known of a folder's size now.
-    static func of(_ shown: Shown, folderSize: (String) -> FolderSizeEntry) -> Self {
+    static func of(_ shown: Shown, folderSize: (DiskPath) -> FolderSizeEntry) -> Self {
         let selectedItems = PathBarRowView.StatusSizeOf.items(shown.selected?.items ?? [])
         if let search = shown.search {
             return .init(
@@ -47,7 +47,7 @@ extension PathBarRowView.StatusLine {
             }
             return .init(
                 text: text, size: size, calculateTooltip: "Calculate the Size of This Folder",
-                sizeOf: .folder(DiskPath(shown.folder)))
+                sizeOf: shown.folder.map(PathBarRowView.StatusSizeOf.folder))
         }
         guard let summary = shown.selected?.size else { return .init(text: text, size: nil, sizeOf: selectedItems) }
         var size = StatusSummary.selectionSlot(

@@ -7,7 +7,7 @@ import BrowseyFoundation
 /// filter less than its minimum (a pane of two, a narrow window), they are one pop-up button instead.
 /// The results themselves are drawn by the folder's views.
 final class SearchHeaderView: NSView {
-    var onScopeChange: (String) -> Void = { _ in }
+    var onScopeChange: (DiskPath) -> Void = { _ in }
     var onFilterChange: (String) -> Void = { _ in }
     var onToggleFilterMode: () -> Void = {}
     /// Return, ↓, or Esc in an empty filter field: the keyboard goes back to the results.
@@ -41,7 +41,7 @@ final class SearchHeaderView: NSView {
     let doneButton = SearchSmallButton(title: SearchBarText.done, spinner: false)
     let banner = SearchBannerView()
     private let stopFlag = DelayedFlag()
-    private var rootPath = ""
+    private var rootPath: DiskPath?
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -57,7 +57,7 @@ final class SearchHeaderView: NSView {
         }
         scopeMenu.isHidden = true
         scopeMenu.onChoose = { [weak self] path in
-            guard let self, DiskPath(path) != DiskPath(self.rootPath) else { return }
+            guard let self, path != self.rootPath else { return }
             self.onScopeChange(path)
         }
         scopeMenu.onMouseDown = { [weak self] in self?.onFocusResults() }
@@ -192,18 +192,18 @@ final class SearchHeaderView: NSView {
 
     /// Shows the search on screen: its scopes, which one is pressed, how it stands, and the filter's text.
     func show(
-        scopes options: [SearchScopeOption], rootPath: String, isRunning: Bool, truncated: Bool,
+        scopes options: [SearchScopeOption], rootPath: DiskPath?, isRunning: Bool, truncated: Bool,
         mayBeMissingItems: Bool = false, filterText: String
     ) {
         self.rootPath = rootPath
-        if options.map({ DiskPath($0.path) }) != scopes.map({ DiskPath($0.path) })
+        if options.map(\.path) != scopes.map(\.path)
             || options.map(\.label) != scopes.map(\.title)
         {
             for scope in scopes { scope.removeFromSuperview() }
             scopes = options.map { option in
                 let button = SearchScopeButton(option: option)
                 button.onPress = { [weak self, weak button] in
-                    guard let self, let button, DiskPath(button.path) != DiskPath(self.rootPath) else { return }
+                    guard let self, let button, button.path != self.rootPath else { return }
                     self.onScopeChange(button.path)
                 }
                 track.addSubview(button)
@@ -212,8 +212,8 @@ final class SearchHeaderView: NSView {
             track.show(scopes)
             scopeMenu.show(options)
         }
-        let root = DiskPath(rootPath)
-        for scope in scopes { scope.setSelected(DiskPath(scope.path) == root, theme: theme) }
+        let root = rootPath
+        for scope in scopes { scope.setSelected(scope.path == root, theme: theme) }
         track.showSelection(scopes)
         scopeMenu.showSelection(rootPath)
         // Most searches finish at once: Stop and its spinner come only for one that runs on.
@@ -232,8 +232,8 @@ final class SearchHeaderView: NSView {
     func applyTheme(_ theme: Theme) {
         self.theme = theme
         track.applyTheme(theme)
-        let root = DiskPath(rootPath)
-        for scope in scopes { scope.setSelected(DiskPath(scope.path) == root, theme: theme) }
+        let root = rootPath
+        for scope in scopes { scope.setSelected(scope.path == root, theme: theme) }
         filter.applyTheme(theme)
         stopButton.applyTheme(theme)
         doneButton.applyTheme(theme)
@@ -434,7 +434,7 @@ final class SearchSegmentTrack: SystemSegmentedControl {
     /// The scopes changed: a segment for each, its tooltip its path.
     func show(_ scopes: [SearchScopeButton]) {
         setTitles(scopes.map(\.title))
-        for (index, scope) in scopes.enumerated() { setToolTip(scope.path, forSegment: index) }
+        for (index, scope) in scopes.enumerated() { setToolTip(scope.path.string, forSegment: index) }
         onSegment = { index in
             if scopes.indices.contains(index) { scopes[index].onPress() }
         }
@@ -466,7 +466,7 @@ final class SearchSegmentTrack: SystemSegmentedControl {
 /// Where a place to search in lies, for captures to find, read and click: it draws nothing and a click goes through it
 /// to the control. The one searched has a mark.
 final class SearchScopeButton: TextControl {
-    let path: String
+    let path: DiskPath
     var onPress: () -> Void = {}
     private(set) var isSelected = false
     private let selectedMarker = SearchMarkerView(id: "searchBar.scope.selected")
@@ -545,11 +545,11 @@ final class SearchMarkerView: NSView, TextStyleSource {
 /// pane: a click gives the keyboard to the results, and only Tab stops here, where Space or Return opens the menu, in
 /// which the arrows move and Return chooses. No arrow changes the scope while the menu is closed.
 final class SearchScopePopUp: NSPopUpButton {
-    var onChoose: (String) -> Void = { _ in }
+    var onChoose: (DiskPath) -> Void = { _ in }
     var onMouseDown: () -> Void = {}
     /// Tab or Shift-Tab, which leaves it.
     var onTab: (_ backward: Bool) -> Void = { _ in }
-    private var paths: [String] = []
+    private var paths: [DiskPath] = []
     private var takingKeyboard = false
     private static var font: NSFont { SearchHeaderView.font(DesignTokens.typeScale.callout) }
     private static let iconSize = 16.0
@@ -574,20 +574,19 @@ final class SearchScopePopUp: NSPopUpButton {
         paths = options.map(\.path)
         for option in options {
             let item = NSMenuItem(title: option.label, action: nil, keyEquivalent: "")
-            let icon = NSWorkspace.shared.icon(forFile: option.path)
+            let icon = NSWorkspace.shared.icon(forFile: option.path.string)
             icon.size = NSSize(width: Self.iconSize, height: Self.iconSize)
             item.image = icon
-            item.toolTip = option.path
+            item.toolTip = option.path.string
             menu?.addItem(item)
         }
         invalidateIntrinsicContentSize()
     }
 
-    func showSelection(_ rootPath: String) {
-        let root = DiskPath(rootPath)
-        guard let index = paths.firstIndex(where: { DiskPath($0) == root }) else { return }
+    func showSelection(_ rootPath: DiskPath?) {
+        guard let rootPath, let index = paths.firstIndex(of: rootPath) else { return }
         if indexOfSelectedItem != index { selectItem(at: index) }
-        toolTip = rootPath
+        toolTip = rootPath.string
     }
 
     /// As wide as the place searched, its icon and the arrows need: the system sizes a pop-up for its longest item,

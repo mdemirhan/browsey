@@ -67,7 +67,7 @@ extension ExplorerWindowlessTests {
             defer { Task { await harness.close() } }
             let tab = try await tabWithPictures(harness)
             let left = tab.activePane
-            let right = tab.openSecondPane(at: real(harness))
+            let right = tab.openSecondPane(at: DiskPath(real(harness)))
             await arrived(right)
             let leftViewer = try await view("p.jpg", in: left, of: tab, harness)
             let rightViewer = try await view("q.jpg", in: right, of: tab, harness)
@@ -106,7 +106,7 @@ extension ExplorerWindowlessTests {
             defer { Task { await harness.close() } }
             let tab = try await tabWithPictures(harness)
             let left = tab.activePane
-            let right = tab.openSecondPane(at: real(harness))
+            let right = tab.openSecondPane(at: DiskPath(real(harness)))
             await arrived(right)
 
             let leftViewer = try await view("p.jpg", in: left, of: tab, harness)
@@ -218,7 +218,7 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
             let tab = try await tabWithPictures(harness)
-            let right = tab.openSecondPane(at: real(harness))
+            let right = tab.openSecondPane(at: DiskPath(real(harness)))
             await arrived(right)
             let viewer = try await view("p.jpg", in: right, of: tab, harness)
             #expect(viewer.runPictureCommand(.viewerHistogram))
@@ -241,7 +241,7 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             let tab = try await tabWithPictures(harness)
             let left = tab.activePane
-            let right = tab.openSecondPane(at: real(harness))
+            let right = tab.openSecondPane(at: DiskPath(real(harness)))
             await arrived(right)
             let viewer = try await view("p.jpg", in: right, of: tab, harness)
             #expect(viewer.runPictureCommand(.viewerInfo))

@@ -271,6 +271,15 @@ struct FolderVisitTrackerTests {
         #expect(timers.pendingDelays.isEmpty)
     }
 
+    // Another tab on no folder is a different place: the folder left before it stayed was passed through.
+    @Test func passesThroughAFolderLeftForATabOnNoFolder() {
+        let (tracker, recorded, timers) = makeTracker()
+        tracker.arrive("/a", viaGoTo: false)
+        tracker.showing(nil)
+        #expect(recorded.visits == ["/a passThrough"])
+        #expect(timers.pendingDelays.isEmpty)
+    }
+
     @Test func countsAFolderUsedBeforeItStayed() {
         let (tracker, recorded, timers) = makeTracker()
         tracker.arrive("/a", viaGoTo: false)

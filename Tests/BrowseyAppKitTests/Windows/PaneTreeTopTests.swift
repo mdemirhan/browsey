@@ -41,7 +41,7 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
             let tab = try await harness.open()
-            let right = tab.openSecondPane(at: real(harness, "Alpha"))
+            let right = tab.openSecondPane(at: DiskPath(real(harness, "Alpha")))
             await arrived(right)
             let sidebar = tab.sidebarController
             #expect(await waitUntil { sidebar.model.otherPanePath == DiskPath(real(harness, "Alpha")) })
@@ -57,21 +57,21 @@ extension ExplorerWindowlessTests {
             defer { Task { await harness.close() } }
             let tab = try await harness.open()
             let root = tab.sidebarController.treeRootPath.string
-            await tab.activePane.navigate(to: real(harness, "Alpha"), cause: .command)
+            await tab.activePane.navigate(to: DiskPath(real(harness, "Alpha")), cause: .command)
             await arrived(tab.activePane)
-            await tab.activePane.navigate(to: root, cause: .command)
+            await tab.activePane.navigate(to: DiskPath(root), cause: .command)
             await arrived(tab.activePane)
             #expect(tab.sidebarController.model.tidy.lastInside(DiskPath(root)) == DiskPath(real(harness, "Alpha")))
-            tab.activePane.treeRootPath = real(harness, "Alpha")
+            tab.activePane.treeRootPath = DiskPath(real(harness, "Alpha"))
             let group = try #require(tab.group)
             let count = group.tabs.count
             group.openNewTab(from: tab)
             #expect(await waitUntil { group.tabs.count == count + 1 })
             #expect(group.selected !== tab)
-            let moves = [PathMove(from: real(harness, "Alpha"), to: real(harness, "Alpha2"))]
+            let moves = [PathMove(from: DiskPath(real(harness, "Alpha")), to: DiskPath(real(harness, "Alpha2")))]
             group.followMovedItems(moves)
             #expect(tab.sidebarController.model.tidy.lastInside(DiskPath(root)) == DiskPath(real(harness, "Alpha2")))
-            #expect(tab.activePane.treeRootPath == real(harness, "Alpha2"))
+            #expect((tab.activePane.treeRootPath?.string ?? "") == real(harness, "Alpha2"))
         }
 
         @Test func eachPaneHasTheTreeStartWhereItHadIt() async throws {
@@ -80,7 +80,7 @@ extension ExplorerWindowlessTests {
             let tab = try await harness.open()
             let left = tab.activePane
             let start = tab.sidebarController.treeRootPath.string
-            let right = tab.openSecondPane(at: real(harness, "Alpha"))
+            let right = tab.openSecondPane(at: DiskPath(real(harness, "Alpha")))
             await arrived(right)
             tab.focusPane(right)
             // The right pane roots the tree at Alpha.

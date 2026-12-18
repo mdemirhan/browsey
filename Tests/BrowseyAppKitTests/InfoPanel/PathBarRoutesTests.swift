@@ -36,7 +36,7 @@ struct PathEditorSuggestionTests {
             window.contentView?.addSubview(bar)
             bar.path = "/start"
             bar.editor.timers = timers
-            bar.onNavigate = { [unowned self] in self.went.append($0) }
+            bar.onNavigate = { [unowned self] in self.went.append($0.string) }
         }
 
         /// The debounce is over, and the suggestions asked for have come.
@@ -242,13 +242,13 @@ extension ExplorerWindowlessTests {
             bar.editor.controlTextDidChange(
                 Notification(name: NSControl.textDidChangeNotification, object: bar.editor.field))
             let beta = harness.folder.appending("Beta").path
-            tab.go(to: beta)
+            tab.go(to: DiskPath(beta))
             #expect(await waitUntil { !bar.isEditing })
             #expect(samePath(bar.path, beta))
             #expect(bar.editor.isHidden)
             #expect(bar.editor.field.currentEditor() == nil)
             bar.beginEditing()
-            #expect(bar.editor.field.stringValue == bar.path + "/")
+            #expect(bar.editor.field.stringValue == (bar.path?.string ?? "") + "/")
             await harness.close()
         }
 
@@ -324,7 +324,7 @@ extension ExplorerWindowlessTests {
         @Test func theExpandedBarFoldsWithAnotherFolder() async throws {
             let (harness, tab, bar, _) = try await expanded()
             let beta = harness.folder.appending("Beta").path
-            tab.go(to: beta)
+            tab.go(to: DiskPath(beta))
             #expect(await waitUntil { samePath(bar.path, beta) })
             #expect(!bar.pathBar.expanded)
             await harness.close()
@@ -339,8 +339,8 @@ extension ExplorerWindowlessTests {
             let alpha = try #require(tab.content.entries.first { $0.name == "Alpha" })
             tab.content.select(paths: [DiskPath(alpha.path.string)])
             #expect(tab.content.selection.paths == [DiskPath(alpha.path.string)])
-            _ = await tab.navigate(to: alpha.path.string)
-            #expect(NodePath.basename(tab.folderPath) == "Alpha")
+            _ = await tab.navigate(to: alpha.path)
+            #expect(tab.folderPath.name == "Alpha")
             #expect(tab.content.selection.isEmpty)
             tab.perform(.goEnclosingFolder)
             #expect(await waitUntil { samePath(tab.folderPath, harness.folder.path) && !tab.isNavigating })

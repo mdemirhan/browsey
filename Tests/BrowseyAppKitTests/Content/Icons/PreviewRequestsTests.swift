@@ -226,7 +226,7 @@ extension ExplorerWindowlessTests {
                     return !items.isEmpty && items.allSatisfy { $0.picture.image != nil } && !store.hasPendingLoads
                 })
             await drainMainQueue()
-            let topNames = Set(top.map { ($0 as NSString).lastPathComponent })
+            let topNames = Set(top.map(\.name))
             let madeAfter = provider.all.dropFirst(askedBefore).map(\.name)
             #expect(
                 madeAfter.allSatisfy { !topNames.contains($0) },
@@ -321,7 +321,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { Set(provider.all.map(\.name)).isSuperset(of: all) })
             let listing = pane.listing
             tab.content.folderWasUnwatched()
-            let folder = URL(fileURLWithPath: tab.content.folderPath)
+            let folder = URL(fileURLWithPath: (tab.content.folderPath?.string ?? ""))
             try Data("x".utf8).write(to: folder.appendingPathComponent("x-99.dat"))
             let redraws = tab.content.wholeRedraws
             tab.perform(.refreshOrApplySearchSort)

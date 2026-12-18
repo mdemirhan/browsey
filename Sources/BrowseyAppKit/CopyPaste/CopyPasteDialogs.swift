@@ -58,10 +58,9 @@ enum CopyPasteDialogs {
 
 extension ReviewReport {
     init(_ report: CopyPasteAnalysisReport) {
-        // path-border
         self.init(
             analysisId: report.analysisId, mode: report.mode == .cut ? .cut : .copy,
-            destinationDirectoryPath: report.destinationDirectoryPath.string,
+            destinationDirectoryPath: report.destinationDirectoryPath,
             nodes: report.nodes.map(ReviewNode.init),
             summary: Summary(
                 totalNodeCount: report.summary.totalNodeCount,
@@ -76,16 +75,15 @@ extension ReviewNode {
     /// sides, so what is inside an item new at the destination is left out: a report has a record for every file and
     /// folder to be copied, and the paste runs from the report itself, whole.
     init(_ node: CopyPasteAnalysisNode) {
-        // path-border
         self.init(
-            id: node.id, sourcePath: node.sourcePath.string, destinationPath: node.destinationPath.string,
+            id: node.id, sourcePath: node.sourcePath, destinationPath: node.destinationPath,
             sourceKind: ReviewNodeKind(node.sourceKind), destinationKind: ReviewNodeKind(node.destinationKind),
             conflictClass: node.conflictClass, sourceFingerprint: ReviewFingerprint(node.sourceFingerprint),
             destinationFingerprint: ReviewFingerprint(node.destinationFingerprint),
             children: node.conflictClass == .directoryConflict ? node.children.map(ReviewNode.init) : [],
             totalNodeCount: node.totalNodeCount,
             conflictNodeCount: node.conflictNodeCount, destinationTotalNodeCount: node.destinationTotalNodeCount,
-            keepBothDestinationPath: node.keepBothDestinationPath?.string,  // path-border
+            keepBothDestinationPath: node.keepBothDestinationPath,
             destinationOnly: node.destinationOnly.map {
                 ReviewDestinationOnly(count: $0.count, samplePaths: $0.samplePaths)
             }, replaceBlockedReason: node.replaceBlockedReason, renameOnly: node.renameOnly,
@@ -114,10 +112,9 @@ extension ReviewFingerprint {
 
 extension RuntimeConflictInput {
     init(_ conflict: CopyPasteRuntimeConflict) {
-        // path-border
         self.init(
-            reason: conflict.reason, conflictClass: conflict.conflictClass, sourcePath: conflict.sourcePath.string,
-            destinationPath: conflict.destinationPath.string,  // path-border
+            reason: conflict.reason, conflictClass: conflict.conflictClass, sourcePath: conflict.sourcePath,
+            destinationPath: conflict.destinationPath,
             currentSourceFingerprint: ReviewFingerprint(conflict.currentSourceFingerprint),
             currentDestinationFingerprint: ReviewFingerprint(conflict.currentDestinationFingerprint))
     }
@@ -132,9 +129,8 @@ extension ResultItem {
             case .failed: .failed
             case .cancelled: .cancelled
             }
-        // path-border
         self.init(
-            sourcePath: item.sourcePath?.string, destinationPath: item.destinationPath?.string, status: status,
+            sourcePath: item.sourcePath, destinationPath: item.destinationPath, status: status,
             error: item.error,
             skippedAfterChange: item.skipReason == .runtimeConflictResolution,
             skippedAsNotNewer: item.skipReason == .notNewer,

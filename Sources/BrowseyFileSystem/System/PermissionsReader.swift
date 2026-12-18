@@ -30,7 +30,8 @@ public enum PermissionsReader {
             let isYours = info.st_uid == getuid()
             items.append(
                 PermissionsItem(
-                    path: path, mode: Int(info.st_mode & 0o7777), locked: info.st_flags & UInt32(UF_IMMUTABLE) != 0,
+                    path: DiskPath(path), mode: Int(info.st_mode & 0o7777),  // path-border
+                    locked: info.st_flags & UInt32(UF_IMMUTABLE) != 0,
                     hidden: info.st_flags & UInt32(UF_HIDDEN) != 0, isFolder: info.st_mode & S_IFMT == S_IFDIR,
                     owner: names.user(info.st_uid), group: names.group(info.st_gid), isYours: isYours))
             if !isYours {

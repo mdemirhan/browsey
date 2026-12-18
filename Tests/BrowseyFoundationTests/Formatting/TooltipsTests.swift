@@ -175,7 +175,7 @@ struct TooltipsTests {
             currentPath: "/Users/demo/.Trash", searchVisible: true, searchQuery: "x", searchRootPath: "",
             searchRunning: false, homePath: home)
         #expect(search.label == "“x” in Trash")
-        let scopes = SearchBarText.scopeOptions(currentPath: "/Users/demo/.Trash", homePath: home)
+        let scopes = SearchBarText.scopeOptions(currentPath: "/Users/demo/.Trash", homePath: DiskPath(home))
         #expect(scopes.first?.label == "Trash")
     }
 }

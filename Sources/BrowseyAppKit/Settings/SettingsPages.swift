@@ -411,10 +411,10 @@ final class SettingsPageView: NSView {
             let missing = self.store?.missingOpenWithAppPaths ?? []
             list.setRows(
                 preferences.openWithApplications.map { app in
-                    let icon = SettingsAppIconView(path: app.appPath.string)  // path-border
+                    let icon = SettingsAppIconView(path: app.appPath)
                     return SettingsListRow.Spec(
-                        name: app.appName, path: app.appPath.string, missing: missing.contains(app.appPath.string),
-                        leading: icon)  // path-border
+                        name: app.appName, path: app.appPath.string, missing: missing.contains(app.appPath),
+                        leading: icon)
                 })
         }
         return list
@@ -459,11 +459,11 @@ final class SettingsPageView: NSView {
 
 /// An app's icon in a list row, 20 by 20.
 final class SettingsAppIconView: NSView {
-    let path: String
+    let path: DiskPath
     /// Looked up once, not on each draw.
     private lazy var icon = SettingsAppIcon.image(path)
 
-    init(path: String) {
+    init(path: DiskPath) {
         self.path = path
         super.init(frame: NSRect(x: 0, y: 0, width: SettingsMetrics.listIconSize, height: SettingsMetrics.listIconSize))
         setAccessibilityElement(false)

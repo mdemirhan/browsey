@@ -8,13 +8,13 @@ enum MarkdownLink: Equatable, Sendable {
     /// for nil (a link to the file itself).
     case heading(String?)
     /// A file or a folder on the disk, and the heading of the file to show, if the link names one.
-    case disk(path: String, heading: String?)
+    case disk(path: DiskPath, heading: String?)
     /// A web page, an email address, or anything else the system opens.
     case other(URL)
 
     /// What `link` leads to, the `.link` value of the Preview's text (a URL, or a string the text was given); nil for
     /// one that names nothing that can be opened. `shown`: the path of the file the Preview is drawn from.
-    static func target(of link: Any, shown: String?) -> MarkdownLink? {
+    static func target(of link: Any, shown: DiskPath?) -> MarkdownLink? {
         let url: URL? =
             switch link {
             case let url as URL: url
@@ -25,9 +25,9 @@ enum MarkdownLink: Equatable, Sendable {
         guard url.isFileURL else { return url.scheme == nil ? nil : .other(url) }
         // Its "." and ".." were resolved against the file's address; `standardizedFileURL` would also take
         // "/private" off the front, which names another path than the file's own.
-        guard let path = DiskPath(urlSpelling: url)?.string, !path.isEmpty else { return nil }
+        guard let path = DiskPath(urlSpelling: url), !path.string.isEmpty else { return nil }
         let heading = url.fragment(percentEncoded: false).flatMap { $0.isEmpty ? nil : $0 }
-        if let shown, samePath(path, shown) { return .heading(heading) }
+        if let shown, path == shown { return .heading(heading) }
         return .disk(path: path, heading: heading)
     }
 

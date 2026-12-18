@@ -31,22 +31,22 @@ extension BrowserPane {
     ) async -> SavedSpellingsTakenOver {
         var result = SavedSpellingsTakenOver(open: open)
         guard case .success(let snapshot) = read, let tab else { return result }
+        // A folder with no accent outside a home folder named otherwise, nearly every one, has no other spelling: a
+        // look at its bytes, and nothing saved is read.
         let earlier = SavedSpellings.earlier(of: snapshot.path, home: Self.savedHome)
-        guard !earlier.isEmpty else { return result }
+        guard !earlier.isEmpty || snapshot.path.string.utf8.contains(where: { $0 >= 0x80 }) else { return result }
         let store = MainWindowController.visitStore()
         let views = tab.services.folderViews
-        let preferences = tab.preferences
         let visits = store?.folders() ?? []
         let destinations = store?.destinations() ?? []
         // The rows of this tab's sidebar that are a favorite's by the old spelling: the one selected (a tab that
         // waited unread on its favorite while another window took the favorite over), and the one pressed.
         var rows = [tab.sidebarController.model.selected?.favoritePath].compactMap { $0 }
         if case .favorite(let row) = open.origin, let path = row.favoritePath { rows.append(path) }
-        let held = earlier.filter {
-            views.views.own($0.old) != nil || SavedSpellings.preferencesHold($0.old, preferences)
-                || SavedSpellings.foldersHold($0.old, visits) || SavedSpellings.foldersHold($0.old, destinations)
-                || rows.contains($0.old)
-        }
+        let held = SavedSpellings.held(
+            of: snapshot.path, earlier: earlier, home: Self.savedHome, preferences: tab.preferences, views: views.views,
+            visits: visits,
+            destinations: destinations, rows: rows)
         guard !held.isEmpty else { return result }
 
         let service = tab.services.directoryService

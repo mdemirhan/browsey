@@ -171,7 +171,8 @@ extension ExplorerWindowlessTests {
             try click(canvas, at: middle(), in: window)
             #expect(image.isActualSize && !image.clickZoomsOut)
             let large = try open(real(harness, "l.jpg"), in: tab)
-            #expect(await waitUntil { large.path == real(harness, "l.jpg") && large.pictures.main.drawn != nil })
+            #expect(
+                await waitUntil { large.path == DiskPath(real(harness, "l.jpg")) && large.pictures.main.drawn != nil })
             #expect(large.imageView === image && image.fit != .none && !image.clickZoomsOut)
             try click(canvas, at: middle(), in: window)
             #expect(image.isActualSize && image.clickZoomsOut)
@@ -605,7 +606,7 @@ extension ExplorerWindowlessTests {
             area.mouseDragged(with: try #require(MouseEvents.event(.leftMouseDragged, at: outside, in: window)))
             #expect(area.area != nil)
             try arrow(right: true, in: tab)
-            #expect(await waitUntil { viewer.path == real(harness, "q.jpg") && slot.drawn != nil })
+            #expect(await waitUntil { viewer.path == DiskPath(real(harness, "q.jpg")) && slot.drawn != nil })
             area.mouseDragged(with: try #require(MouseEvents.event(.leftMouseDragged, at: inside, in: window)))
             area.mouseUp(with: try #require(MouseEvents.event(.leftMouseUp, at: inside, in: window)))
             #expect(area.area == nil && area.isActive)
@@ -796,7 +797,8 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { slot.drawn != nil && viewer.file != nil })
             #expect(isRed(shownColor(slot)))
             try arrow(right: true, in: tab)
-            #expect(await waitUntil { viewer.path == b && slot.drawn != nil && viewer.file?.path == b })
+            #expect(
+                await waitUntil { viewer.path == DiskPath(b) && slot.drawn != nil && viewer.file?.path == DiskPath(b) })
             // A file as it was is not made again: the picture drawn stays.
             let drawn = slot.drawn?.image
             await timers.advanceAndDrain(.milliseconds(300))
@@ -806,9 +808,9 @@ extension ExplorerWindowlessTests {
             try TestPictures.writeJPEG(width: 300, height: 200, color: .green, to: URL(fileURLWithPath: a))
             try FileManager.default.setAttributes(
                 [.modificationDate: Date().addingTimeInterval(60)], ofItemAtPath: a)
-            #expect(PictureLoader.shared.versions(of: a) != nil)
+            #expect(PictureLoader.shared.versions(of: DiskPath(a)) != nil)
             try arrow(right: false, in: tab)
-            #expect(await waitUntil { viewer.path == a && viewer.file?.path == a })
+            #expect(await waitUntil { viewer.path == DiskPath(a) && viewer.file?.path == DiskPath(a) })
             #expect(
                 await waitUntil { self.isGreen(self.shownColor(slot)) }, "\(String(describing: shownColor(slot)))")
         }
@@ -826,8 +828,8 @@ extension ExplorerWindowlessTests {
                         width: 300, height: 200, color: .blue, to: harness.folder.appending("\(name).jpg"))
                 }
             }
-            let paths = names.map { real(harness, "\($0).jpg") }
-            let viewer = try open(paths[0], in: tab)
+            let paths = names.map { DiskPath(real(harness, "\($0).jpg")) }
+            let viewer = try open(paths[0].string, in: tab)
             let slot = viewer.pictures.main
             func shows(_ index: Int) async -> Bool {
                 await waitUntil {
@@ -861,9 +863,9 @@ extension ExplorerWindowlessTests {
             harness.windows.folderChanged(
                 windowID: tab.windowID,
                 FolderChange(
-                    path: DiskPath(tab.folderPath),
+                    path: tab.folderPath,
                     changedPaths: ["a", "e"].map { DiskPath(real(harness, "\($0).xmp")) }))
-            #expect(await waitUntil { tab.content.listedSidecars(of: DiskPath(paths[4]))?.count == 1 })
+            #expect(await waitUntil { tab.content.listedSidecars(of: paths[4])?.count == 1 })
 
             for _ in 0..<2 { try arrow(right: false, in: tab) }
             #expect(await shows(0))
@@ -904,7 +906,8 @@ extension ExplorerWindowlessTests {
             let a = real(harness, "a.jpg")
             let viewer = try open(a, in: tab)
             let slot = viewer.pictures.main
-            #expect(await waitUntil { viewer.path == a && slot.drawn != nil && slot.header?.rating == .stars(3) })
+            #expect(
+                await waitUntil { viewer.path == DiskPath(a) && slot.drawn != nil && slot.header?.rating == .stars(3) })
             #expect(tab.content.sidecarFiles(for: DiskPath(a)).map(\.name) == ["a.xmp"])
             #expect(tab.content.listedSidecars(of: DiskPath(a))?.map(\.name) == ["a.xmp"])
             #expect(!tab.content.entries.contains { $0.name == "a.xmp" })
@@ -912,7 +915,7 @@ extension ExplorerWindowlessTests {
                 tab.services.directoryService.cache.clear()
                 harness.windows.folderChanged(
                     windowID: tab.windowID,
-                    FolderChange(path: DiskPath(tab.folderPath), changedPaths: [real(harness, name)].map(DiskPath.init))
+                    FolderChange(path: tab.folderPath, changedPaths: [real(harness, name)].map(DiskPath.init))
                 )
             }
             try rate(harness, "a.xmp", 5, hidden: true)
@@ -928,7 +931,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { tab.content.sidecarFiles(for: DiskPath(real(harness, "b.jpg"))).count == 1 })
             try arrow(right: true, in: tab)
             #expect(
-                await waitUntil { viewer.path == real(harness, "b.jpg") && slot.header?.rating == .stars(2) },
+                await waitUntil { viewer.path == DiskPath(real(harness, "b.jpg")) && slot.header?.rating == .stars(2) },
                 "\(String(describing: slot.header?.rating))")
         }
 
@@ -947,16 +950,16 @@ extension ExplorerWindowlessTests {
             let (a, b) = (real(harness, "a.jpg"), real(harness, "b.jpg"))
             let viewer = try open(a, in: tab)
             let slot = viewer.pictures.main
-            #expect(await waitUntil { viewer.path == a && slot.drawn != nil && slot.header != nil })
+            #expect(await waitUntil { viewer.path == DiskPath(a) && slot.drawn != nil && slot.header != nil })
             #expect(slot.header?.rating == nil)
             try arrow(right: true, in: tab)
-            #expect(await waitUntil { viewer.path == b && slot.drawn != nil })
+            #expect(await waitUntil { viewer.path == DiskPath(b) && slot.drawn != nil })
             tab.content.folderWasUnwatched()
             #expect(tab.content.listedSidecars(of: DiskPath(a)) == nil)
             try rate(harness, "a.xmp", 4)
             try arrow(right: false, in: tab)
             #expect(
-                await waitUntil { viewer.path == a && slot.header?.rating == .stars(4) },
+                await waitUntil { viewer.path == DiskPath(a) && slot.header?.rating == .stars(4) },
                 "\(String(describing: slot.header?.rating))")
         }
 
@@ -972,7 +975,8 @@ extension ExplorerWindowlessTests {
             let a = real(harness, "a.jpg")
             let viewer = try open(a, in: tab)
             let slot = viewer.pictures.main
-            #expect(await waitUntil { viewer.path == a && slot.drawn != nil && viewer.watchBegun == a })
+            #expect(
+                await waitUntil { viewer.path == DiskPath(a) && slot.drawn != nil && viewer.watchBegun == DiskPath(a) })
             #expect(slot.header?.rating == nil)
             tab.content.folderWasUnwatched()
             try rate(harness, "a.jpg.xmp", 3)
@@ -1004,7 +1008,7 @@ extension ExplorerWindowlessTests {
             let slot = viewer.pictures.main
             try #require(tab.window).layoutIfNeeded()
             func zoomedAndRested(_ name: String) async throws {
-                #expect(await waitUntil { viewer.path == real(harness, name) && slot.drawn != nil })
+                #expect(await waitUntil { viewer.path == DiskPath(real(harness, name)) && slot.drawn != nil })
                 for _ in 0..<10 { slot.imageView.zoomInStep() }
                 await timers.advanceAndDrain(ViewerImageView.settleDelay * 4)
             }
@@ -1088,8 +1092,8 @@ extension ExplorerWindowlessTests {
             let renamed = harness.folder.path + "/b.jpg"
             try FileManager.default.moveItem(atPath: real(harness, "a.jpg"), toPath: renamed)
             let b = real(harness, "b.jpg")
-            #expect(await waitUntil { viewer.path == b }, "\(viewer.path ?? "")")
-            #expect(slot.path == b, "\(slot.path ?? "")")
+            #expect(await waitUntil { viewer.path == DiskPath(b) }, "\(viewer.path ?? "")")
+            #expect(slot.path == DiskPath(b), "\(slot.path ?? "")")
             #expect(slot.drawn != nil)
             for _ in 0..<10 { slot.imageView.zoomInStep() }
             #expect(await waitUntil { slot.imageView.detailRect != nil }, "\(slot.partsBegun) parts")
@@ -1108,8 +1112,8 @@ extension ExplorerWindowlessTests {
                     width: 200, height: 150, color: .blue, to: trash.appendingPathComponent("\(name).jpg"))
             }
             let tab = try await harness.open()
-            tab.trashHomePath = real(harness, "")
-            tab.go(to: trash.path)
+            tab.trashHomePath = DiskPath(real(harness, ""))
+            tab.go(to: DiskPath(trash.path))
             let a = real(harness, ".Trash/a.jpg")
             #expect(await waitUntil { tab.activePane.content.listedEntry(at: DiskPath(a)) != nil })
             let viewer = try open(a, in: tab)
@@ -1117,7 +1121,7 @@ extension ExplorerWindowlessTests {
             #expect(!tab.canPerform(.trashSelection))
             tab.perform(.trashSelection)
             await drainMainQueue()
-            #expect(!tab.isWriteLocked && viewer.path == a && FileManager.default.fileExists(atPath: a))
+            #expect(!tab.isWriteLocked && viewer.path == DiskPath(a) && FileManager.default.fileExists(atPath: a))
         }
 
         // Compare's candidate changed on disk while another was shown shows as it is now when stepped back to.
@@ -1135,14 +1139,14 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { viewer.pictures.main.drawn != nil })
             try press("c", 8, in: tab)
             let two = real(harness, "2.jpg")
-            #expect(await waitUntil { candidate.path == two && candidate.drawn != nil })
+            #expect(await waitUntil { candidate.path == DiskPath(two) && candidate.drawn != nil })
             try arrow(right: true, in: tab)
-            #expect(await waitUntil { candidate.path == real(harness, "3.jpg") && candidate.drawn != nil })
+            #expect(await waitUntil { candidate.path == DiskPath(real(harness, "3.jpg")) && candidate.drawn != nil })
             try TestPictures.writeJPEG(width: 400, height: 300, color: .green, to: URL(fileURLWithPath: two))
             try FileManager.default.setAttributes([.modificationDate: Date().addingTimeInterval(60)], ofItemAtPath: two)
-            #expect(PictureLoader.shared.versions(of: two) != nil)
+            #expect(PictureLoader.shared.versions(of: DiskPath(two)) != nil)
             try arrow(right: false, in: tab)
-            #expect(await waitUntil { candidate.path == two })
+            #expect(await waitUntil { candidate.path == DiskPath(two) })
             #expect(
                 await waitUntil { self.isGreen(candidate.drawn.flatMap { TestPictures.middleColor(of: $0.image) }) })
         }
@@ -1200,7 +1204,9 @@ extension ExplorerWindowlessTests {
                 try press(key, keyCode, [.function], in: tab)
             }
             try functionKey(5, 96)
-            #expect(await waitUntil { viewer.path == real(harness, "u.txt") && viewer.isText }, "\(viewer.path ?? "")")
+            #expect(
+                await waitUntil { viewer.path == DiskPath(real(harness, "u.txt")) && viewer.isText },
+                "\(viewer.path ?? "")")
             #expect(try String(contentsOfFile: real(harness, "t.txt"), encoding: .utf8) == "abc\n")
             viewer.setEditing(true)
             #expect(await waitUntil { tab.window?.firstResponder === viewer.textView })
@@ -1310,8 +1316,10 @@ extension ExplorerWindowlessTests {
             #expect(!strip.isHidden)
             #expect(
                 strip.items.map(\.path)
-                    == ["Alpha", "Beta", "Gamma", "a.jpg", "b.jpg", "c.jpg", "note.txt"].map { real(harness, $0) },
-                "\(strip.items.map { NodePath.basename($0.path) })")
+                    == ["Alpha", "Beta", "Gamma", "a.jpg", "b.jpg", "c.jpg", "note.txt"].map {
+                        DiskPath(real(harness, $0))
+                    },
+                "\(strip.items.map { NodePath.basename($0.path.string) })")
             #expect(strip.current == 3)
             // Their previews come the first time, without a step.
             #expect(await waitUntil { strip.previewCount >= 3 }, "\(strip.previewCount) previews")
@@ -1319,14 +1327,15 @@ extension ExplorerWindowlessTests {
             strip.onChoose(5, .plain)
             #expect(
                 await waitUntil {
-                    viewer.path == real(harness, "c.jpg") && strip.current == 5 && viewer.pictures.main.drawn != nil
+                    viewer.path == DiskPath(real(harness, "c.jpg")) && strip.current == 5
+                        && viewer.pictures.main.drawn != nil
                 })
             #expect(tab.activePane.content.selection.paths == [DiskPath(real(harness, "c.jpg"))])
             // A step among the same files moves the ring alone; another list of files is shown anew.
             #expect(strip.listsShown == lists)
             try TestPictures.writeJPEG(width: 200, height: 150, color: .blue, to: harness.folder.appending("b2.jpg"))
             tab.perform(.refreshOrApplySearchSort)
-            #expect(await waitUntil { strip.items.contains { $0.path == real(harness, "b2.jpg") } })
+            #expect(await waitUntil { strip.items.contains { $0.path == DiskPath(real(harness, "b2.jpg")) } })
             #expect(strip.listsShown > lists && strip.current == 6)
             try press("f", 3, in: tab)
             #expect(strip.isHidden && !tab.preferences.textViewerSettings.pictureTools.filmstrip)
@@ -1412,11 +1421,11 @@ extension ExplorerWindowlessTests {
                     windowNumber: tab.window?.windowNumber ?? 0, context: nil, characters: "l",
                     charactersIgnoringModifiers: "l", isARepeat: false, keyCode: 37))
             #expect(tab.viewerPagesKey(l))
-            #expect(await waitUntil { viewer.path == last.string })
+            #expect(await waitUntil { viewer.path == last })
             #expect(tab.paletteKeyCommandCanRun(.lastViewerFile) == false)
             #expect(tab.paletteKeyCommandCanRun(.firstViewerFile) == true)
             #expect(tab.runPaletteKeyCommand(.firstViewerFile))
-            #expect(await waitUntil { viewer.path == first.string })
+            #expect(await waitUntil { viewer.path == first })
             #expect(tab.activePane.content.selection.paths == [first])
         }
 
@@ -1469,7 +1478,7 @@ extension ExplorerWindowlessTests {
 
             // The next file opens at 100%, its own picture in the navigator.
             #expect(tab.runPaletteKeyCommand(.nextViewerFile))
-            #expect(await waitUntil { viewer.path == b && slot.drawn != nil })
+            #expect(await waitUntil { viewer.path == DiskPath(b) && slot.drawn != nil })
             #expect(slot.imageView.isActualSize)
             #expect(!navigator.isHidden && navigator.image === slot.drawn?.image)
 
@@ -1485,7 +1494,7 @@ extension ExplorerWindowlessTests {
 
             // The select alone again, fitted: gone, holding no picture.
             tab.activePane.content.select(paths: [DiskPath(b)])
-            #expect(await waitUntil { !viewer.showsSeveral && viewer.path == b && slot.drawn != nil })
+            #expect(await waitUntil { !viewer.showsSeveral && viewer.path == DiskPath(b) && slot.drawn != nil })
             // It opens at 100%, as the pane last zoomed; Z fits it.
             #expect(slot.imageView.isActualSize)
             #expect(viewer.runPictureCommand(.viewerZoom))
@@ -1532,7 +1541,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { viewer.pictures.main.drawn != nil })
             #expect(tab.canPerform(.trashSelection))
             tab.perform(.trashSelection)
-            #expect(await waitUntil { viewer.path == b })
+            #expect(await waitUntil { viewer.path == DiskPath(b) })
             #expect(await waitUntil { !FileManager.default.fileExists(atPath: a) && !tab.isWriteLocked })
             #expect(tab.activePane.viewer === viewer && viewer.gone == nil)
             // From the last file, the one before it shows: the steps don't go round to the first.
@@ -1542,7 +1551,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { viewer.path == last })
             tab.perform(.trashSelection)
             #expect(await waitUntil { viewer.path == beforeLast }, "\(viewer.path ?? "")")
-            #expect(await waitUntil { !FileManager.default.fileExists(atPath: last) && !tab.isWriteLocked })
+            #expect(await waitUntil { !FileManager.default.fileExists(atPath: last.string) && !tab.isWriteLocked })
             await harness.close()
         }
 

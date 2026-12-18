@@ -78,13 +78,13 @@ public final class ExplorerWindowController<W: ExplorerWindowLike> {
         /// Opens the windows a launch brings back (`open`), for `records`, the first given the launch's folder: what
         /// they all need from the disk may be looked at once beforehand.
         public var openingStartupWindows:
-            (_ records: [StoredExplorerWindow], _ startupFolderPath: String?, _ open: () -> Void) -> Void = {
+            (_ records: [StoredExplorerWindow], _ startupFolderPath: DiskPath?, _ open: () -> Void) -> Void = {
                 _, _, open in
                 open()
             }
         public var scheduler: any FolderWatchScheduler
         /// The home folder, where New windows and tabs open in ▸ Home opens them.
-        public var homePath: () -> String = { DiskPath.home.string }
+        public var homePath: () -> DiskPath = { DiskPath.home }
 
         public init(
             store: AppStateStore, createWindow: @escaping (StoredExplorerWindow, ExplorerLaunchContext) -> W,
@@ -148,7 +148,7 @@ public final class ExplorerWindowController<W: ExplorerWindowLike> {
 
     /// `openStartupWindows`: every window that was open when the app quit, front one in front, when the last folders
     /// and tabs are reopened; otherwise one window. The folder the app was launched with goes to the window in front.
-    public func openStartupWindows(folder startupFolderPath: String?) {
+    public func openStartupWindows(folder startupFolderPath: DiskPath?) {
         let store = host.store
         let stored = store.explorerWindows()
         var records = store.preferences().restoreSessionOnStartup ? stored : Array(stored.prefix(1))
@@ -248,12 +248,12 @@ public final class ExplorerWindowController<W: ExplorerWindowLike> {
     private struct NewWindowsPlace {
         /// The folder it names, or nil for the folder the window would open on anyway
         /// (`AppPreferences.newWindowsFolderPath`).
-        let folder: String?
+        let folder: DiskPath?
         let leavesViewer: Bool
 
         /// A saved tab of one pane as the new window opens it: on the folder, or as it is.
         func tab(_ tab: OpenTabPreference) -> OpenTabPreference {
-            folder.map { tab.opening(DiskPath($0), leavesViewer: leavesViewer) } ?? tab  // path-border
+            folder.map { tab.opening($0, leavesViewer: leavesViewer) } ?? tab
         }
     }
 
@@ -262,7 +262,7 @@ public final class ExplorerWindowController<W: ExplorerWindowLike> {
     private func newWindowsPlace() -> NewWindowsPlace {
         let preferences = host.store.preferences()
         return NewWindowsPlace(
-            folder: preferences.newWindowsFolderPath(home: DiskPath(host.homePath()))?.string,  // path-border
+            folder: preferences.newWindowsFolderPath(home: host.homePath()),
             leavesViewer: preferences.leavesViewerInAnotherFolder)
     }
 
@@ -360,7 +360,7 @@ public final class ExplorerWindowController<W: ExplorerWindowLike> {
     /// `openWindowOnFolder`: a window on one folder (a disk image's disk, or a folder or item opened from another app, with
     /// no window open), where the window closed last was and with its panels, but none of its tabs. `selectPath`, an item
     /// in the folder, is selected once it has opened.
-    public func openWindowOnFolder(_ path: String, selecting selectPath: String? = nil) {
+    public func openWindowOnFolder(_ path: DiskPath, selecting selectPath: DiskPath? = nil) {
         guard !shuttingDown else { return }
         let lastClosed = host.store.lastClosedWindow()
         let record = createRecord(lastClosed?.bounds ?? .default) {

@@ -35,13 +35,13 @@ enum ActionNoticeText {
 
     static func openFailureTitle(_ appName: String) -> String { "Couldn’t Open in \(appName)" }
 
-    static func openFailureMessage(paths: [String], appName: String, detail: String) -> String {
+    static func openFailureMessage(paths: [DiskPath], appName: String, detail: String) -> String {
         "Browsey couldn’t open \(named(paths)) in \(appName). \(detail)"
     }
 
     /// “report.pdf”, or “these 3 items” where there are several: the alert's title names no item.
-    private static func named(_ paths: [String]) -> String {
-        paths.count == 1 ? "“\(NodePath.basename(paths[0]))”" : "these \(FormatLocale.count(paths.count)) items"
+    private static func named(_ paths: [DiskPath]) -> String {
+        paths.count == 1 ? "“\(paths[0].name)”" : "these \(FormatLocale.count(paths.count)) items"
     }
 
     static let terminalFailureTitle = "Couldn’t Open Terminal"
@@ -49,7 +49,7 @@ enum ActionNoticeText {
         "Browsey couldn’t open the terminal app in this folder. Choose another app for Terminal in Settings → Files."
     static let finderFailureTitle = "Couldn’t Show in Finder"
 
-    static func finderFailureMessage(paths: [String], detail: String?) -> String {
+    static func finderFailureMessage(paths: [DiskPath], detail: String?) -> String {
         "Finder couldn’t show \(named(paths)). \(detail ?? "Finder didn’t answer.")"
     }
 

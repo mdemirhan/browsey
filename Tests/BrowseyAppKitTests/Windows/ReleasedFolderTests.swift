@@ -33,7 +33,7 @@ extension ExplorerWindowlessTests {
 
             tab.sidebarController.model.clearSelection()
 
-            #expect(tab.shownFolderPath.isEmpty)
+            #expect(tab.shownFolderPath == nil)
             #expect(tab.dragDrop.contentDragUpdated(info, entry: nil) == [])
             #expect(tab.dragDrop.contentPerformDrop(info, entry: nil) == false)
             #expect(tab.clipboardUI.pasteDestinationPath == nil)
@@ -48,12 +48,12 @@ extension ExplorerWindowlessTests {
 
             tab.goToEnclosingFolder(nil)
             await settle()
-            #expect(tab.shownFolderPath.isEmpty)
+            #expect(tab.shownFolderPath == nil)
             #expect(tab.canPerform(.goEnclosingFolder) == false)
 
             tab.applyWriteEnd(WriteEndRefresh(path: "", selecting: nil, treeSelectionPath: nil, treeReloadPaths: []))
             await settle()
-            #expect(tab.shownFolderPath.isEmpty)
+            #expect(tab.shownFolderPath == nil)
             #expect(tab.content.entries.isEmpty)
             await harness.close()
         }
@@ -63,7 +63,7 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             let tab = try await harness.open()
             let group = try #require(tab.group)
-            group.openTab(path: harness.folder.appending("Alpha").path, from: tab)
+            group.openTab(path: DiskPath(harness.folder.appending("Alpha").path), from: tab)
             let other = try #require(group.tabs.last)
             var read = false
             other.whenFirstReadFinished { _ in read = true }
@@ -83,7 +83,7 @@ extension ExplorerWindowlessTests {
             harness.startsTheTreeAtTheDisk()
             let tab = try await harness.open()
             let group = try #require(tab.group)
-            group.openTab(path: harness.folder.appending("Alpha").path, from: tab)
+            group.openTab(path: DiskPath(harness.folder.appending("Alpha").path), from: tab)
             let other = try #require(group.tabs.last)
             let released = tab.folderPath
             tab.sidebarController.model.rootTree(at: "/")

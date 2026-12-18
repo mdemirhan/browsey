@@ -25,14 +25,14 @@ public enum WriteSkipReason: String, Sendable, Equatable {
 /// A finished operation and its result, as what is said about it looks at it.
 public struct WriteEndSummary: Equatable, Sendable {
     public struct Item: Equatable, Sendable {
-        public var sourcePath: String?
-        public var destinationPath: String?
+        public var sourcePath: DiskPath?
+        public var destinationPath: DiskPath?
         public var status: WriteItemEndStatus
         public var skipReason: WriteSkipReason?
         public var note: Bool
 
         public init(
-            sourcePath: String?, destinationPath: String?, status: WriteItemEndStatus,
+            sourcePath: DiskPath?, destinationPath: DiskPath?, status: WriteItemEndStatus,
             skipReason: WriteSkipReason? = nil, note: Bool = false
         ) {
             self.sourcePath = sourcePath
@@ -45,7 +45,7 @@ public struct WriteEndSummary: Equatable, Sendable {
 
     public var action: WriteOperationAction
     public var status: WriteEndStatus
-    public var targetPath: String?
+    public var targetPath: DiskPath?
     public var topLevelItemCount: Int
     public var completedItemCount: Int
     public var failedItemCount: Int
@@ -54,17 +54,17 @@ public struct WriteEndSummary: Equatable, Sendable {
     public var items: [Item]
     /// The event's own: how many items it set out to do, and the item it was on.
     public var totalItemCount: Int
-    public var currentSourcePath: String?
-    public var currentDestinationPath: String?
+    public var currentSourcePath: DiskPath?
+    public var currentDestinationPath: DiskPath?
     /// A paste that copied some items and moved others: how many of the items it completed it moved. Nil for a write
     /// that did one thing.
     public var movedItemCount: Int?
 
     public init(
-        action: WriteOperationAction, status: WriteEndStatus, targetPath: String?, topLevelItemCount: Int,
+        action: WriteOperationAction, status: WriteEndStatus, targetPath: DiskPath?, topLevelItemCount: Int,
         completedItemCount: Int,
         failedItemCount: Int, skippedItemCount: Int, cancelledItemCount: Int, items: [Item], totalItemCount: Int = 0,
-        currentSourcePath: String? = nil, currentDestinationPath: String? = nil, movedItemCount: Int? = nil
+        currentSourcePath: DiskPath? = nil, currentDestinationPath: DiskPath? = nil, movedItemCount: Int? = nil
     ) {
         self.movedItemCount = movedItemCount
         self.action = action
@@ -130,11 +130,11 @@ public enum WriteEndNotices {
     /// items dropped from another app into the folder on screen are in sight there. `undoLabel`: what an Undo or Redo
     /// did, in the words of its menu item with a long name whole.
     public static func toast(
-        _ write: WriteEndSummary, quietOnScreen: Bool = false, isSearchMode: Bool = false, currentPath: String = "",
+        _ write: WriteEndSummary, quietOnScreen: Bool = false, isSearchMode: Bool = false, currentPath: DiskPath? = nil,
         undoLabel: String? = nil
     ) -> WriteEndToast? {
         if quietOnScreen, write.status == .completed, !isSearchMode, let target = write.targetPath,
-            JSString.equals(target, currentPath)
+            target == currentPath
         {
             return nil
         }
@@ -142,8 +142,7 @@ public enum WriteEndNotices {
             // Told only when it can't be seen: nothing it changed is in the folder on screen.
             let changedHere = write.items.contains { item in
                 [item.sourcePath, item.destinationPath].contains { path in
-                    // path-border
-                    path.flatMap { TreePaths.parent(of: DiskPath($0)) }.map { $0 == DiskPath(currentPath) } ?? false
+                    path.flatMap { TreePaths.parent(of: $0) }.map { $0 == currentPath } ?? false
                 }
             }
             guard write.status == .completed, !changedHere else { return nil }
@@ -162,7 +161,7 @@ public enum WriteEndNotices {
         }
         if [.convertImages, .makeAlias, .makeSymbolicLink].contains(write.action) {
             // The new files are selected in the folder on screen; elsewhere, or from search results, it is said.
-            let onScreen = !isSearchMode && write.targetPath.map { JSString.equals($0, currentPath) } == true
+            let onScreen = !isSearchMode && write.targetPath != nil && write.targetPath == currentPath
             guard write.status == .completed, !onScreen else { return nil }
             return WriteEndToast(
                 kind: .success,
@@ -203,8 +202,8 @@ public enum WriteEndNotices {
         return nil
     }
 
-    static func representativePath(_ write: WriteEndSummary) -> String? {
-        func has(_ path: String?) -> Bool { !(path ?? "").isEmpty }
+    static func representativePath(_ write: WriteEndSummary) -> DiskPath? {
+        func has(_ path: DiskPath?) -> Bool { !(path?.string ?? "").isEmpty }
         let item = write.items.first { item in
             switch write.action {
             case .newFolder, .pasteAsFile, .newFile: has(item.destinationPath)

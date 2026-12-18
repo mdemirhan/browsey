@@ -61,7 +61,7 @@ extension MainWindowController {
 
     /// What a tag key acts on, and where the selection goes after it.
     struct TagKeyTarget {
-        var paths: [String]
+        var paths: [DiskPath]
         /// The pane whose items they are: the active pane.
         weak var pane: BrowserPane?
         /// The Viewer view's viewer, which steps to the next item.
@@ -90,22 +90,20 @@ extension MainWindowController {
             // Whatever has the keyboard in it, its text being edited too, where a function key types nothing: what
             // its commands act on, none of it in the Trash.
             let paths = selectedPaths
-            guard !paths.isEmpty, !paths.contains(where: { Paths.isInsideTrash($0.string, homePath: trashHomePath) })
+            guard !paths.isEmpty, !paths.contains(where: { Paths.isInsideTrash($0, homePath: trashHomePath) })
             else {
                 return nil
             }
             let neighbors = Self.neighbors(of: paths, in: viewerStrip(of: activePane).items)
             return TagKeyTarget(
-                // path-border
-                paths: paths.map(\.string), pane: activePane, viewer: viewer, viewerPutAway: viewer.timesPutAway,
+                paths: paths, pane: activePane, viewer: viewer, viewerPutAway: viewer.timesPutAway,
                 after: neighbors.after, before: neighbors.before, inViewer: paths.count == 1)
         }
         guard selectionAllows(.editTags) else { return nil }
         let paths = content.selection.paths
         let neighbors = Self.neighbors(of: paths, in: content.entryKeys)
         return TagKeyTarget(
-            // path-border
-            paths: paths.map(\.string), pane: activePane, after: neighbors.after, before: neighbors.before)
+            paths: paths, pane: activePane, after: neighbors.after, before: neighbors.before)
     }
 
     /// The item after the last of `paths` in `shown`, and the one before the first.
@@ -142,12 +140,12 @@ extension MainWindowController {
     /// After a tag key that didn't move on: when the bar's filters are to hide what it tagged, the next item is shown
     /// in its place, as long as what was tagged is still what the list selects or the viewer shows.
     private func leaveWhatTheFiltersHide(_ run: TagsWriteRun, target: TagKeyTarget) {
-        let changed = run.items.map { (path: $0.path.string, tags: $0.after.map(\.name)) }  // path-border
+        let changed = run.items.map { (path: $0.path, tags: $0.after.map(\.name)) }
         guard let pane = target.pane, changed.contains(where: { pane.content.filtersHide($0.path, withTags: $0.tags) })
         else { return }
-        let tagged = Set(target.paths.map(DiskPath.init))
+        let tagged = Set(target.paths)
         if let viewer = target.viewer {
-            guard pane.viewer === viewer, let path = viewer.targetPath, tagged.contains(DiskPath(path)) else { return }
+            guard pane.viewer === viewer, let path = viewer.targetPath, tagged.contains(path) else { return }
         } else {
             guard Set(pane.content.selection.paths) == tagged else { return }
         }

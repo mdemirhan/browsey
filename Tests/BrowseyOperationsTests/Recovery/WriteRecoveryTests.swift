@@ -41,7 +41,7 @@ final class RecordingCaches: Sendable {
         let (listingsCleared, forgotten) = (listingsCleared, forgotten)
         return RecoveryCaches(
             clearListings: { listingsCleared.mutate { $0 += 1 } },
-            forgetSizes: { paths in forgotten.mutate { $0.append(paths) } })
+            forgetSizes: { paths in forgotten.mutate { $0.append(paths.map(\.string)) } })
     }
 
     var listingClears: Int { listingsCleared.value }

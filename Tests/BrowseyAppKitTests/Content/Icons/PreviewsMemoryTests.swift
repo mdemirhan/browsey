@@ -114,12 +114,12 @@ extension ExplorerWindowlessTests {
             tab.perform(.viewAsPreviewGrid)
             _ = try await previews(harness, tab, count: 6)
             let paths = tab.content.entries.map { DiskPath($0.path.string) }
-            await tab.navigate(to: second.path)
-            #expect(await waitUntil { NodePath.basename(tab.folderPath) == "Second" })
+            await tab.navigate(to: DiskPath(second.path))
+            #expect(await waitUntil { tab.folderPath.name == "Second" })
             let kept = PreviewThumbnails.store.keptFolderPaths
             #expect(kept.last.map { !$0.isEmpty && $0.isSubset(of: Set(paths)) } == true)
             tab.goBack(nil)
-            #expect(await waitUntil { NodePath.basename(tab.folderPath) == "First" })
+            #expect(await waitUntil { tab.folderPath.name == "First" })
             let probe = GridProbe(tab: tab)
             harness.layout(tab)
             probe.layout()
@@ -149,7 +149,7 @@ extension ExplorerWindowlessTests {
             let path = tab.content.entries[0].path.string
             harness.windows.folderChanged(
                 windowID: tab.windowID,
-                FolderChange(path: DiskPath(tab.folderPath), changedPaths: [path].map(DiskPath.init)))
+                FolderChange(path: tab.folderPath, changedPaths: [path].map(DiskPath.init)))
             func isBlue() -> Bool {
                 probe.layout()
                 guard

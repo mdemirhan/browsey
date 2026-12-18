@@ -218,7 +218,7 @@ import Testing
             }
             let collector = Collector()
             let watches = FolderWatches(.app(cache: ResponseCache()) { _, change in collector.changes.append(change) })
-            watches.watch(windowID: 1, path: link)
+            watches.watch(windowID: 1, path: DiskPath(link))
             defer { watches.stopAll() }
 
             let deadline = ContinuousClock.now + .seconds(8)

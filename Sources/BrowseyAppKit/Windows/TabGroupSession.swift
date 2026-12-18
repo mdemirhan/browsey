@@ -57,7 +57,7 @@ public final class TabGroupSession {
     /// `rememberClosedTab`: a tab with no folder is not remembered; only the last `closedTabsLimit` are. `index` is
     /// its place in the row, which `tabLeft` sets again as it goes.
     public func rememberClosedTab(_ snapshot: TabSnapshot?, at index: Int? = nil, tab: ObjectIdentifier? = nil) {
-        guard let snapshot, !snapshot.currentPath.isEmpty else { return }
+        guard let snapshot, snapshot.currentPath != nil else { return }
         let closed = ClosedTab(snapshot: ExplorerTabs.reopenable(snapshot), index: index, tab: tab)
         closedTabs = Array(closedTabs.suffix(ExplorerTabs.closedTabsLimit - 1)) + [closed]
     }

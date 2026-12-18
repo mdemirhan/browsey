@@ -19,7 +19,7 @@ protocol ViewerTextDocumentHost: AnyObject {
     /// The window the questions and alerts about the edits are asked in.
     var documentWindow: NSWindow? { get }
     var timers: any TimerScheduling { get }
-    var readFile: @Sendable (String) async -> ViewerFile { get }
+    var readFile: @Sendable (DiskPath) async -> ViewerFile { get }
     func refreshChrome()
     /// `bar`, made now, over the text with the viewer's other bars, hidden until it is shown.
     func placeBar(_ bar: NSView)
@@ -69,7 +69,7 @@ final class ViewerTextDocument {
     /// How the text is written over its file, off the main thread (`BlockingWork`): `ViewerFile.save` (the text, its
     /// format, the path, whether a file that went is put back, and the date of the version the edits were made to),
     /// or a test's, which holds it as a disk that stopped answering would, or fails.
-    var writeFile: @Sendable (String, TextFormat, String, Bool, Date?) throws -> ViewerFile.Written = {
+    var writeFile: @Sendable (String, TextFormat, DiskPath, Bool, Date?) throws -> ViewerFile.Written = {
         try ViewerFile.save($0, as: $1, to: $2, puttingBack: $3, expected: $4)
     }
     /// How long a save runs before the bar says "Saving…": a save that ends sooner changes nothing on screen but the
@@ -196,10 +196,10 @@ final class ViewerTextDocument {
         /// The text's `changes` as it began: a change since is an edit it doesn't write.
         let changes: Int
         /// Where the file was as it began, which it writes.
-        let startedAt: String
+        let startedAt: DiskPath
         /// The file it writes, where Browsey moved it since (`saveTargetMoved`): written before it was moved, the file
         /// the viewer shows is the one with the text.
-        var path: String
+        var path: DiskPath
         /// It ran long enough for the bar to say "Saving…".
         var shown = false
         /// Save was asked for again meanwhile, for edits made since: once this one ends, the text is saved again.
@@ -306,7 +306,7 @@ final class ViewerTextDocument {
         saving = nil
         // Still the text it began from, and the file it wrote: where Browsey moved it since (`saveTargetMoved`).
         // Written where it was, the file went before it was replaced, and the write said so.
-        let same = base == textBase && tracking.filePath.map { samePath($0, ended.path) } == true
+        let same = base == textBase && tracking.filePath.map { $0 == ended.path } == true
         let end: SaveEnd
         switch outcome {
         case .success(let written) where same:
@@ -317,7 +317,7 @@ final class ViewerTextDocument {
             // its path: the identity the write took where it was isn't that, nor, renamed before the write replaced it
             // (a change of letter case on a disk that ignores it), the one taken then. It is taken again where the file
             // is now, by the look at the disk after the save.
-            tracking.written(identity: samePath(ended.startedAt, ended.path) ? written.identity : nil)
+            tracking.written(identity: (ended.startedAt == ended.path) ? written.identity : nil)
             conflictBarIfMade?.isHidden = true
             end = .written
         case .success:
@@ -343,8 +343,8 @@ final class ViewerTextDocument {
 
     /// The file a save under way writes was moved or renamed by Browsey from `old` to `new`: written before the move,
     /// it is this file, so the save writes `new` from now on.
-    func saveTargetMoved(from old: String, to new: String) {
-        if let writing = saving?.path, samePath(writing, old) { saving?.path = new }
+    func saveTargetMoved(from old: DiskPath, to new: DiskPath) {
+        if let writing = saving?.path, writing == old { saving?.path = new }
     }
 
     /// The save under way is no longer the text shown's (another file shows): it goes on to its end on its own, as a

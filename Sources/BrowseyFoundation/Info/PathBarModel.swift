@@ -69,9 +69,10 @@ public enum InfoMetrics {
 
 public struct PathbarSegment: Equatable, Sendable {
     public var label: String
-    public var path: String
+    /// Nil for the segment that says no folder is selected, which goes nowhere.
+    public var path: DiskPath?
 
-    public init(label: String, path: String) {
+    public init(label: String, path: DiskPath?) {
         self.label = label
         self.path = path
     }
@@ -85,34 +86,38 @@ public enum PathBarItem: Equatable, Sendable {
 public enum PathBarModel {
     /// A folder's name as the tab and the toolbar say it: the startup disk's name for `/`, "Trash" for a Trash folder.
     public static func label(
-        _ path: String, homePath: String = "", startupDiskName: String = VolumePaths.defaultStartupDiskName
+        _ path: DiskPath, homePath: DiskPath? = nil, startupDiskName: String = VolumePaths.defaultStartupDiskName
     ) -> String {
-        TabText.folderDisplayName(path, homePath: homePath, startupDiskName: startupDiskName)
+        TabText.folderDisplayName(path.string, homePath: homePath?.string ?? "", startupDiskName: startupDiskName)
     }
 
     /// The folder a segment is in ("/" for the folders at the top of the disk).
-    public static func parentPath(_ path: String) -> String {
+    public static func parentPath(_ path: DiskPath) -> DiskPath {
         // By bytes, as `segments` goes (below).
-        guard let slash = path.utf8.lastIndex(of: UInt8(ascii: "/")), slash != path.startIndex else { return "/" }
-        return String(path[..<slash])
+        let text = path.string
+        guard let slash = text.utf8.lastIndex(of: UInt8(ascii: "/")), slash != text.startIndex else { return "/" }
+        return DiskPath(String(text[..<slash]))
     }
 
     /// One per folder from the top of the disk, a path on another volume starting at that volume.
     /// The Trash is one place on every disk: its path starts at a segment called Trash, which goes to the Trash.
     public static func segments(
-        _ path: String, homePath: String = "", startupDiskName: String = VolumePaths.defaultStartupDiskName
+        _ path: DiskPath?, homePath: DiskPath? = nil, startupDiskName: String = VolumePaths.defaultStartupDiskName
     ) -> [PathbarSegment] {
-        if path.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            return [PathbarSegment(label: "No folder selected", path: "")]
+        // Cut by the text's bytes (below); each segment's path is made from them.
+        guard let path = path?.string, !path.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            return [PathbarSegment(label: "No folder selected", path: nil)]
         }
         if path == "/" { return [PathbarSegment(label: startupDiskName, path: "/")] }
-        let homeTrash = FavoriteLabel.trashPath(homePath: DiskPath(homePath)).string  // path-border
+        let homeTrash = homePath.map { FavoriteLabel.trashPath(homePath: $0).string } ?? ""
         if !homeTrash.isEmpty, isOrIsIn(path, homeTrash) {
             return inTrash(start: homeTrash, rest: folders(dropBytes(path, homeTrash)), trashPath: homeTrash)
         }
         let root = VolumePaths.volumeRootPath(path)
         let rest = root == "/" ? path[...] : dropBytes(path, root)
-        var result = [PathbarSegment(label: label(root, startupDiskName: startupDiskName), path: root)]
+        var result = [
+            PathbarSegment(label: label(DiskPath(root), startupDiskName: startupDiskName), path: DiskPath(root))
+        ]
         var current = root == "/" ? "" : root
         let parts = folders(rest)
         if root != "/" && parts.count > 1 && parts[0] == ".Trashes" {
@@ -121,7 +126,7 @@ public enum PathBarModel {
         }
         for part in parts {
             current += "/" + part
-            result.append(PathbarSegment(label: String(part), path: current))
+            result.append(PathbarSegment(label: String(part), path: DiskPath(current)))
         }
         return result
     }
@@ -130,11 +135,11 @@ public enum PathBarModel {
     private static func inTrash(
         start: String, rest: some Sequence<Substring>, trashPath: String
     ) -> [PathbarSegment] {
-        var result = [PathbarSegment(label: "Trash", path: trashPath)]
+        var result = [PathbarSegment(label: "Trash", path: DiskPath(trashPath))]
         var current = start
         for part in rest {
             current += "/" + part
-            result.append(PathbarSegment(label: String(part), path: current))
+            result.append(PathbarSegment(label: String(part), path: DiskPath(current)))
         }
         return result
     }
@@ -255,10 +260,10 @@ public enum PathBarModel {
 
 /// A subfolder of the path bar's folder menu.
 public struct PathbarFolder: Equatable, Sendable {
-    public var path: String
+    public var path: DiskPath
     public var name: String
 
-    public init(path: String, name: String) {
+    public init(path: DiskPath, name: String) {
         self.path = path
         self.name = name
     }
@@ -278,7 +283,7 @@ public enum PathbarFolderMenuModel {
     }
 
     /// At most 300, centered on the ticked folder.
-    public static func limit(_ folders: [PathbarFolder], activePath: String) -> Limited {
+    public static func limit(_ folders: [PathbarFolder], activePath: DiskPath?) -> Limited {
         let max = InfoMetrics.folderMenuLimit
         if folders.count <= max { return Limited(shown: folders, hiddenBefore: 0, hiddenAfter: 0) }
         let active = Swift.max(0, folders.firstIndex { $0.path == activePath } ?? 0)

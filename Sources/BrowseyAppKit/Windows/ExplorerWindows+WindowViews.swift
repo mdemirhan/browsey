@@ -43,10 +43,9 @@ extension ExplorerWindows {
         }
         // A folder gone since the pane showed it starts the tabs at Home: a new window lets go of a tab on a folder that
         // is gone, and every tab of the window view is wanted.
-        // path-border
-        if let path = base.path, !path.string.isEmpty, ScreenGeometry.keepsWaitingTabs([path.string]).first == false {
-            base.path = DiskPath(home)  // path-border
-            base.treeRootPath = DiskPath(home)  // path-border
+        if let path = base.path, !path.string.isEmpty, ScreenGeometry.keepsWaitingTabs([path]).first == false {
+            base.path = home
+            base.treeRootPath = home
             base.favoritePath = nil
             base.viewer = nil
         }
@@ -100,10 +99,9 @@ extension ExplorerWindows {
     }
 
     /// A tab on Home, for a window view opened with no window to start from.
-    private static func homeTab(_ home: String, _ preferences: AppPreferences) -> OpenTabPreference {
+    private static func homeTab(_ home: DiskPath, _ preferences: AppPreferences) -> OpenTabPreference {
         OpenTabPreference(
-            // path-border
-            path: DiskPath(home), treeRootPath: DiskPath(home), favoritePath: nil, viewMode: preferences.viewMode,
+            path: home, treeRootPath: home, favoritePath: nil, viewMode: preferences.viewMode,
             searchViewMode: preferences.searchViewMode, sortBy: preferences.sortBy,
             sortDirection: preferences.sortDirection, includeHidden: preferences.includeHidden,
             foldersFirst: preferences.foldersFirst, favoritesExpanded: preferences.favoritesExpanded,

@@ -277,8 +277,7 @@ final class SidebarItemCell: NSTableCellView {
                 pointSize: layout.symbolPointSize, color: selectedFocused ? onSelection : .secondaryLabelColor)
         case .filesystem:
             let image = item.path.flatMap { path in
-                // path-border
-                SidebarFolderIcons.shared.icon(path: path.string, alias: item.isSymlink) { [weak self] image in
+                SidebarFolderIcons.shared.icon(path: path, alias: item.isSymlink) { [weak self] image in
                     // The cell may show another row by now.
                     guard let self, self.state?.item.id == item.id else { return }
                     self.icon.content = .folder(image)

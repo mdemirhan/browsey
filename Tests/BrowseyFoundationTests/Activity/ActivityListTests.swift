@@ -18,7 +18,8 @@ struct ActivityListTests {
         _ path: String, running: Bool = false, automatic: Bool = false, measured: Int = 0
     ) -> FolderSizeActivity {
         FolderSizeActivity(
-            jobId: "job:\(path)", path: path, isRunning: running, isAutomatic: automatic, measuredFolderCount: measured)
+            jobId: "job:\(path)", path: DiskPath(path), isRunning: running, isAutomatic: automatic,
+            measuredFolderCount: measured)
     }
 
     // A Calculate Size on several folders is one row, after the sizes asked for one at a time: it says how many of its

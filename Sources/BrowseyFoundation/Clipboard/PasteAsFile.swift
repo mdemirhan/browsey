@@ -178,10 +178,10 @@ public enum PasteAsFile {
 
     /// A file saved in a folder no pane shows, from a folder's right-click menu: it isn't there to be named in its
     /// row, so a toast says where it went. "Saved “Pasted Image.png” in “Photos”".
-    public static func savedElsewhereTitle(_ path: String) -> String {
-        let folder = NodePath.dirname(path)
-        let folderName = folder == "/" ? folder : NodePath.basename(folder)
-        return "Saved \(MenuName.quoted(NodePath.basename(path))) in \(MenuName.quoted(folderName))"
+    public static func savedElsewhereTitle(_ path: DiskPath) -> String {
+        let folder = path.parent
+        let folderName = folder.isRoot ? folder.string : folder.name
+        return "Saved \(MenuName.quoted(path.name)) in \(MenuName.quoted(folderName))"
     }
 
     /// The toast's button, which opens the folder with the file selected.

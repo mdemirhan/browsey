@@ -16,27 +16,36 @@ final class InfoController {
 
     // The target.
     /// "Get Info" on an item: the panel describes this path whatever the selection.
-    private(set) var targetOverride: String?
+    private(set) var targetOverride: DiskPath?
     private var seenSelection = ContentSelection.empty
     // Every read below goes through a `LatestRead`: after the same short wait, replacing what waits, the latest
     // answer only.
     // Properties: what is asked for and shown (`InfoPropertiesLoad`), and its read.
     private(set) var propertiesLoad = InfoPropertiesLoad(recentLimit: InfoMetrics.propertiesCacheLimit)
-    private let propertiesRead = LatestRead<String, ItemProperties>()
+    private let propertiesRead = LatestRead<DiskPath, ItemProperties>()
     private var properties: InfoItem? { propertiesLoad.shown }
     private var loading: Bool { propertiesLoad.isLoading }
     // The volume.
-    private var volume: (path: String, value: InfoVolume)?
-    private var volumeRequested: String?
-    private let volumeRead = LatestRead<String, VolumeInfo.Sizes>()
+    private var volume: (path: DiskPath, value: InfoVolume)?
+    private var volumeRequested: DiskPath?
+    private let volumeRead = LatestRead<DiskPath, VolumeInfo.Sizes>()
     // Open With: what macOS is asked and answered (`OpenWithLookupLoad`), and the waits before asking and for it.
     private var lookup = OpenWithLookupLoad<OpenWithLookup>()
-    private let lookupRead = LatestRead<String, OpenWithLookup?>()
+    private let lookupRead = LatestRead<DiskPath, OpenWithLookup?>()
     /// The last answer for each kind of file, by its extension: the apps a kind opens with are the same for every
     /// file of it, so the next file of a kind shows them at once while macOS is asked again.
     private var lookupByType: [String: OpenWithLookup] = [:]
     // What the panel was last painted for, and the item being waited for (`InfoMetrics.holdGrace`).
-    private var paintedKey: String?
+    private var paintedKey: DisplayKey?
+    /// What the panel describes, by the paths' bytes: twins spelled otherwise are other items.
+    private enum DisplayKey: Equatable {
+        case item(DiskPath?)
+        case items([DiskPath])
+        /// More items than have a Tags row: how many, and where they start and end.
+        case manyItems(count: Int, first: DiskPath, last: DiskPath)
+        /// Another tab's item, which the pop-out showed.
+        case anotherTab
+    }
     /// The hold's deadline, set at the first change not yet shown and kept through the changes after it, so a key
     /// held down shows an item every `holdGrace` at least; and whether it has passed.
     private var holdDeadline: TimerToken?
@@ -85,8 +94,8 @@ final class InfoController {
     private var tagsStale = false
     // The details of the one item described (`InfoDetailsReader`), and an app's signing: those read, shown until read
     // again; stale once its folder changed.
-    private var details: (path: String, value: InfoDetails)?
-    private let detailsRead = LatestRead<String, InfoDetails?>()
+    private var details: (path: DiskPath, value: InfoDetails)?
+    private let detailsRead = LatestRead<DiskPath, InfoDetails?>()
     private var detailsStale = false {
         didSet { if detailsStale { detailsChanges += 1 } }
     }
@@ -94,22 +103,26 @@ final class InfoController {
     private var detailsChanges = 0
     /// Whether the read again waits `fetchDelay`: the folder changed, where a change this window made reads at once.
     private var detailsWait = false
-    private var signing: (path: String, value: InfoDetails.Signing?)?
-    private let signingRead = LatestRead<String, InfoDetails.Signing?>()
+    private var signing: (path: DiskPath, value: InfoDetails.Signing?)?
+    private let signingRead = LatestRead<DiskPath, InfoDetails.Signing?>()
     /// Reads an item's details, with a picture's sidecars as the pane's listing pairs them where it can say
     /// (`ContentPaneController.listedSidecars`), and an app's signing (tests put their own).
-    var detailsReader: @Sendable (String, [DirectoryEntry]?, ReadCancel) -> InfoDetails? = {
-        InfoDetailsReader.read($0, sidecars: $1, cancel: $2)
+    var detailsReader: @Sendable (DiskPath, [DirectoryEntry]?, ReadCancel) -> InfoDetails? = {
+        InfoDetailsReader.read($0.string, sidecars: $1, cancel: $2)  // path-border
     }
-    var signingReader: @Sendable (String) -> InfoDetails.Signing? = { InfoDetailsReader.signing($0) }
+    // path-border
+    var signingReader: @Sendable (DiskPath) -> InfoDetails.Signing? = { InfoDetailsReader.signing($0.string) }
     /// Reads the tags of the items (tests put their own).
-    var tagsReader: @Sendable ([String]) -> FinderTagsOnItems = { FinderTags.onItems($0, sparingAsked: true) }
+    // path-border
+    var tagsReader: @Sendable ([DiskPath]) -> FinderTagsOnItems = {
+        FinderTags.onItems($0.map(\.string), sparingAsked: true)
+    }
     /// The items the Tags row describes, for its popover.
-    private var tagPaths: [String] = []
+    private var tagPaths: [DiskPath] = []
     /// The items the panel describes, for the permissions popover its Sharing & Permissions title opens.
-    private var permissionPaths: [String] = []
+    private var permissionPaths: [DiskPath] = []
     /// The picture the panel describes, for the popover its All Metadata… opens.
-    private(set) var metadataPath: String?
+    private(set) var metadataPath: DiskPath?
     let actions: InfoActions
     /// Whether Option is held as the Open With menu opens, which opens it as Always Open With: the keyboard's own
     /// state, replaceable so a test doesn't go by the keys someone is holding.
@@ -237,7 +250,7 @@ final class InfoController {
         }
     }
 
-    var resolvedItemPath: String? { resolved?.item.path }
+    var resolvedItemPath: DiskPath? { resolved?.item.path }
     private var content: ContentPaneController { host.content }
     /// Whether a panel shows what this controller describes: its window's, or the one in a window of its own while
     /// this tab is the one in front.
@@ -248,28 +261,28 @@ final class InfoController {
     }
     private var shownPanel: InfoPanelView { drivesPopOut ? InfoPopOut.shared.panel : panel }
     /// The home folder, inside which folders are measured by themselves (tests put their own).
-    var homePath = DiskPath.home.string
-    private var folderPath: String { host.shownFolderPath }
+    var homePath = DiskPath.home
+    private var folderPath: DiskPath? { host.shownFolderPath }
 
     // MARK: The target
 
     /// Where the views point: the Get Info target, else the lead the Viewer view shows (Compare's candidate, the lead
     /// among several shown), else the selection's lead, else the folder on screen.
-    var targetPath: String? {
+    var targetPath: DiskPath? {
         if let targetOverride { return targetOverride }
         if let viewerLeadShown { return viewerLeadShown }
-        if let lead = content.selection.leadPath { return lead.string }  // path-border
-        return folderPath.isEmpty ? nil : folderPath
+        if let lead = content.selection.leadPath { return lead }
+        return folderPath
     }
 
     /// Compare's candidate or the lead among several shown in the active pane's Viewer view: the panel describes it, as
     /// for one item shown, not the items selected.
-    private var viewerLeadShown: String? {
+    private var viewerLeadShown: DiskPath? {
         guard let viewer = host.activePane.viewer else { return nil }
         return viewer.severalLead ?? viewer.comparePath ?? viewer.compareWhenShown
     }
     /// `viewerLeadShown` as the panel was last brought up to date.
-    private var describedViewerLead: String?
+    private var describedViewerLead: DiskPath?
 
     /// A viewer's state changed: the panel follows Compare's candidate and the lead among several shown when another
     /// leads, or Compare or several shown began or ended; the rest of a viewer's changes leave it as it is.
@@ -279,7 +292,7 @@ final class InfoController {
     }
 
     /// "Get Info": the panel opens and describes `path`.
-    func showInfo(for path: String) {
+    func showInfo(for path: DiskPath) {
         targetOverride = path
         if host.preferences.infoPanelPoppedOut {
             host.showInfoPopOut(focus: false)
@@ -299,7 +312,7 @@ final class InfoController {
 
     private func infoEntry(_ entry: DirectoryEntry) -> InfoEntry {
         InfoEntry(
-            path: entry.path.string, name: entry.name, fileExtension: entry.fileExtension,  // path-border
+            path: entry.path, name: entry.name, fileExtension: entry.fileExtension,
             kind: BrowseyFoundation.EntryKind(rawValue: entry.kind.rawValue) ?? .other, isHidden: entry.isHidden,
             isSymlink: entry.isSymlink)
     }
@@ -331,12 +344,12 @@ final class InfoController {
         guard let path = targetPath else { return nil }
         // A folder is never inside its own ordinary listing (though an ancestor search can return it as a result).
         let listed =
-            content.searchDisplay == nil && DiskPath(path) == DiskPath(content.folderPath)
-            ? nil : content.listedEntry(at: DiskPath(path))  // path-border
+            content.searchDisplay == nil && path == content.folderPath
+            ? nil : content.listedEntry(at: path)
         let found = listed.map { [infoEntry($0)] } ?? []
         // What the list knows of it already (its size, dates and mode, from the folder's read) shows at once, so the
         // panel comes up whole and its values fill in where they are as the rest is read.
-        let known = infoMetadata(content.metadata(for: DiskPath(path))) ?? listed.map(listedMetadata)  // path-border
+        let known = infoMetadata(content.metadata(for: path)) ?? listed.map(listedMetadata)
         let metadata = known.map { [path: $0] } ?? [:]
         return InfoPreview.resolve(
             path: path, currentPath: folderPath, entries: found, metadataByPath: metadata, properties: properties,
@@ -374,8 +387,8 @@ final class InfoController {
         update()
     }
 
-    private func scheduleFetch(_ path: String, immediately: Bool) {
-        guard panelOpen, !folderPath.isEmpty else {
+    private func scheduleFetch(_ path: DiskPath, immediately: Bool) {
+        guard panelOpen, folderPath != nil else {
             propertiesRead.stop()
             propertiesLoad.stop()
             return
@@ -386,19 +399,18 @@ final class InfoController {
         let disk = startupDiskName
         propertiesRead.askAsync(
             path, after: immediately ? 0 : InfoMetrics.fetchDelay,
-            read: { _ in await service.itemProperties(path: DiskPath(path), startupDiskName: disk) },  // path-border
+            read: { _ in await service.itemProperties(path: path, startupDiskName: disk) },
             answered: { [weak self] item in
                 guard let self else { return }
                 let mapped = InfoItem(
-                    path: item.path.string, name: item.name, fileExtension: item.fileExtension,  // path-border
+                    path: item.path, name: item.name, fileExtension: item.fileExtension,
                     kind: BrowseyFoundation.EntryKind(rawValue: item.kind.rawValue) ?? .other,
                     kindLabel: item.kindLabel,
                     isHidden: item.isHidden, isSymlink: item.isSymlink, createdAt: item.createdAt,
                     modifiedAt: item.modifiedAt, sizeBytes: item.sizeBytes,
                     sizeStatus: BrowseyFoundation.SizeStatus(rawValue: item.sizeStatus.rawValue) ?? .deferred,
                     permissionMode: item.permissionMode, addedAt: item.addedAt, lastOpenedAt: item.lastOpenedAt,
-                    // path-border
-                    original: item.isLink ? item.originalPath.map { .found($0.string) } ?? .missing : nil)
+                    original: item.isLink ? item.originalPath.map { .found($0) } ?? .missing : nil)
                 guard self.propertiesLoad.answered(path, mapped, request: request) else { return }
                 self.updateNextFrame()
             })
@@ -407,18 +419,18 @@ final class InfoController {
     // MARK: Details
 
     /// The details of the one item described, read again once its folder changed; those read show until then.
-    private func detailsState(_ path: String) -> InfoDetailsState {
+    private func detailsState(_ path: DiskPath) -> InfoDetailsState {
         if details?.path != path || detailsStale, detailsRead.asked != path { requestDetails(path) }
         guard let read = details, read.path == path else { return .pending }
         return .read(read.value)
     }
 
-    private func requestDetails(_ path: String) {
+    private func requestDetails(_ path: DiskPath) {
         // The mark stays until the answer is in: a read that never runs (the panel hidden while it waits) leaves the
         // details to be read again when it shows.
         let asked = detailsChanges
         let reader = detailsReader
-        let sidecars = content.listedSidecars(of: DiskPath(path))
+        let sidecars = content.listedSidecars(of: path)
         // Another item's at once, as the panel waits for them, and the same item's after this window changed it, so
         // its rows change together; the same item's again because its folder changed, after the wait a folder read
         // again has.
@@ -456,13 +468,13 @@ final class InfoController {
 
     /// The Tags row of `paths`: read when they are other items than those last read, or changed since; what was read
     /// shows until then. None for more items than the right-click menu's colors read.
-    private func tagsState(_ paths: [String], editable: Bool) -> InfoTagsState {
+    private func tagsState(_ paths: [DiskPath], editable: Bool) -> InfoTagsState {
         guard !paths.isEmpty, paths.count <= TagColorsMenuRow.stateLimit else {
             tagPaths = []
             return .hidden
         }
         tagPaths = editable ? paths : []
-        let key = paths.map(DiskPath.init)
+        let key = paths
         if tagsRead?.key != key || tagsStale { requestTags(paths, key: key) }
         guard let read = tagsRead, read.key == key else { return .pending }
         let tags = read.value.tags.map {
@@ -473,7 +485,7 @@ final class InfoController {
 
     /// Asks after the wait the item's properties have, in place of what was waiting: a selection that grows item by
     /// item reads only where it stops, not every selection on the way.
-    private func requestTags(_ paths: [String], key: [DiskPath]) {
+    private func requestTags(_ paths: [DiskPath], key: [DiskPath]) {
         guard tagsLoad.asked != key else { return }
         tagsStale = false
         let reader = tagsReader
@@ -497,9 +509,10 @@ final class InfoController {
     // MARK: Volume
 
     /// A seam of the tests.
-    static var volumeSizes: @Sendable (String) -> VolumeInfo.Sizes = { VolumeInfo.sizes(atPath: $0) }
+    // path-border
+    static var volumeSizes: @Sendable (DiskPath) -> VolumeInfo.Sizes = { VolumeInfo.sizes(atPath: $0.string) }
 
-    private func requestVolume(_ path: String) {
+    private func requestVolume(_ path: DiskPath) {
         guard volumeRequested != path else { return }
         volumeRequested = path
         let read = Self.volumeSizes
@@ -521,7 +534,7 @@ final class InfoController {
         return item.fileExtension.lowercased()
     }
 
-    private func requestLookup(_ path: String, type: String? = nil) {
+    private func requestLookup(_ path: DiskPath, type: String? = nil) {
         guard let host = liveHost, let generation = lookup.request(path) else { return }
         // The kind's last answer shows at once; macOS is asked all the same, and its answer takes its place.
         if let type, let known = lookupByType[type] { _ = lookup.answered(generation, known) }
@@ -535,7 +548,8 @@ final class InfoController {
             path, after: 0,
             read: { _ in
                 // path-border
-                await SystemActions.openWithApplications(paths: [path], pinnedAppPaths: pinned.map(\.appPath.string))
+                await SystemActions.openWithApplications(
+                    paths: [path.string], pinnedAppPaths: pinned.map(\.appPath.string))
             },
             answered: { [weak self] answer in
                 guard let self else { return }
@@ -590,7 +604,7 @@ final class InfoController {
             wirePanel(popOut.panel)
             // The window shows another tab's item: this tab's is another item, which waits for its answers as one
             // does, instead of showing at once with dashes.
-            if paintedKey == nil { paintedKey = "\u{0}another tab" }
+            if paintedKey == nil { paintedKey = .anotherTab }
         }
         // The folders measured by itself first: a size waiting for that measurement reads as its last one
         // (`WindowFolderSizes.measureByItself`), for the selection's sum as for the item's size. With Always, also
@@ -638,15 +652,15 @@ final class InfoController {
     // MARK: Painting once
 
     /// What the panel describes: the item, the items, or nothing.
-    private func displayKey(_ selection: SelectionDetails?) -> String {
-        guard let selection else { return "item\u{0}" + (targetPath ?? "") }
+    private func displayKey(_ selection: SelectionDetails?) -> DisplayKey {
+        guard let selection else { return .item(targetPath) }
         let entries = selection.entries
         // More items than have a Tags row have nothing to wait for: how many they are and where they start and end
-        // says enough, where every path joined would cost more than the rest of an update.
+        // says enough, where every path kept would cost more than the rest of an update.
         if entries.count > TagColorsMenuRow.stateLimit, let first = entries.first, let last = entries.last {
-            return "items\u{0}\(entries.count)\u{0}\(first.path)\u{0}\(last.path)"
+            return .manyItems(count: entries.count, first: first.path, last: last.path)
         }
-        return "items\u{0}" + entries.map(\.path.string).joined(separator: "\u{0}")
+        return .items(entries.map(\.path))
     }
 
     /// Whether the answers that are quick to come are in for what is described: the item's properties, its details,
@@ -667,13 +681,13 @@ final class InfoController {
             return false
         }
         if VolumePaths.isVolumeRootPath(path), volume?.path != path { return false }
-        return tagsRead?.key == [DiskPath(path)]
+        return tagsRead?.key == [path]
     }
 
     /// Whether to paint now: the same item again (its values change in place), the first item since the panel
     /// opened, or another item whose quick answers are in. Otherwise what is shown stays while they come, up to
     /// `holdGrace`; past it the other item shows with dashes, and its answers fill in where they are.
-    private func paints(_ key: String, ready: Bool) -> Bool {
+    private func paints(_ key: DisplayKey, ready: Bool) -> Bool {
         if key == paintedKey || paintedKey == nil || ready || holdPassed {
             paintedKey = key
             holdDeadline?.cancel()
@@ -733,13 +747,12 @@ final class InfoController {
         let entries = shownSelectedEntries
         guard entries.count > 1 else { return nil }
         requestFileDetails(entries)
-        // path-border
-        let items = entries.map { SelectionItem(path: $0.path.string, isFolderSizeEligible: $0.isFolderSizeEligible) }
+        let items = entries.map { SelectionItem(path: $0.path, isFolderSizeEligible: $0.isFolderSizeEligible) }
         // Each file's size as it is now, as the status bar's: what was read since it changed, else the listing's.
         let size = SelectionSizing.summarize(
             items,
             fileSizeAt: { [content] index, item in
-                content.detailsNow(at: DiskPath(item.path)).value(
+                content.detailsNow(at: item.path).value(
                     { $0.sizeStatus == .ready ? $0.sizeBytes : nil }, listed: entries[index].sizeBytes)
             },
             folderSize: { [folderSizes = host.folderSizes] in folderSizes.entryNow($0) })
@@ -758,7 +771,7 @@ final class InfoController {
         metadataPath = nil
         if let selection {
             lastMeasured.forget()
-            permissionPaths = selection.entries.map(\.path.string)  // path-border
+            permissionPaths = selection.entries.map(\.path)
             let files = selection.entries.filter { $0.kind != .directory }.count
             let summary = InfoSelection(
                 count: selection.entries.count, folderCount: selection.entries.count - files, fileCount: files,
@@ -767,7 +780,7 @@ final class InfoController {
             return InfoPanelDisplay(
                 body: .selection(
                     .init(
-                        paths: selection.entries.map(\.path.string), summary: summary,  // path-border
+                        paths: selection.entries.map(\.path), summary: summary,
                         sections: InfoPanelModel.selectionContent(
                             summary, facts: selection.facts, hasFolderSize: hasFolders,
                             folderSize: selection.size.folderSizeEntry, homePath: homePath,
@@ -794,7 +807,7 @@ final class InfoController {
         let tags = tagsState(
             [item.path],
             editable: !isVolume && !Paths.isInsideTrash(item.path, homePath: homePath)
-                && item.path != FavoriteLabel.trashPath(homePath: DiskPath(homePath)).string)  // path-border
+                && item.path != FavoriteLabel.trashPath(homePath: homePath))
         let content = InfoPanelModel.itemContent(
             item: item, pending: resolved.pending, volume: volume?.path == item.path ? volume?.value : nil,
             isVolumeRoot: isVolume, hasFolderSize: folderSize != nil, folderSize: folderSize,
@@ -803,7 +816,9 @@ final class InfoController {
             details: detailsState(item.path), signing: signingState(item))
         if content.section(.image)?.allMetadata == true { metadataPath = item.path }
         let app =
-            isFile ? lookup.answer(for: item.path)?.defaultApp.map { InfoOpenApp(path: $0.path, name: $0.name) } : nil
+            isFile
+            ? lookup.answer(for: item.path)?.defaultApp.map { InfoOpenApp(path: DiskPath($0.path), name: $0.name) }
+            : nil
         return InfoPanelDisplay(
             body: .item(
                 .init(
@@ -815,14 +830,15 @@ final class InfoController {
     /// The folder every one of `entries` is in; nil when they are in several (search results). Each is checked against
     /// the first one's folder by its own name, which costs a comparison where taking each path apart cost far more
     /// for a whole folder selected.
-    static func sharedParent(_ entries: [DirectoryEntry]) -> String? {
+    static func sharedParent(_ entries: [DirectoryEntry]) -> DiskPath? {
         guard let first = entries.first else { return nil }
-        let parent = PathBarModel.parentPath(first.path.string)  // path-border
-        let prefix = parent.hasSuffix("/") ? parent : parent + "/"
+        let parent = first.path.parent
+        let prefix = Array(parent.string.utf8) + (parent.isRoot ? [] : [UInt8(ascii: "/")])
+        // By bytes, as the rows are: a row in a folder spelled otherwise is in another folder.
         let shared = entries.allSatisfy {
-            let path = $0.path.string
-            return path.utf8.count == prefix.utf8.count + $0.name.utf8.count && path.hasPrefix(prefix)
-                && path.hasSuffix($0.name)
+            let path = $0.path.string.utf8
+            return path.count == prefix.count + $0.name.utf8.count && path.starts(with: prefix)
+                && path.dropFirst(prefix.count).elementsEqual($0.name.utf8)
         }
         return shared ? parent : nil
     }
@@ -831,9 +847,8 @@ final class InfoController {
     private func selectionTags(_ entries: [DirectoryEntry]) -> InfoTagsState {
         guard entries.count <= TagColorsMenuRow.stateLimit else { return tagsState([], editable: false) }
         return tagsState(
-            // path-border
-            entries.map(\.path.string),
-            editable: !entries.contains { Paths.isInsideTrash($0.path.string, homePath: homePath) })
+            entries.map(\.path),
+            editable: !entries.contains { Paths.isInsideTrash($0.path, homePath: homePath) })
     }
 
     /// What the panel sums up of several items, from the listing: their kinds, dates and modes.
@@ -858,7 +873,7 @@ final class InfoController {
     // MARK: Folder sizes
 
     /// The folder paths the panel's size controls work on now: the selected folders, or the one folder it describes.
-    private var sizeTargets: [String] {
+    private var sizeTargets: [DiskPath] {
         if let selection = selectionDetails() { return selection.size.folderPaths }
         guard let item = resolved?.item, item.kind.isFolderSizeEligible else { return [] }
         return [item.path]
@@ -895,16 +910,15 @@ final class InfoController {
         let window = host.window
         let hidden = !host.loaded || window?.isBehindAnotherTab == true || window?.isMiniaturized == true
         guard !hidden, mode == .always || (mode == .infoPanel && open) else { return auto.setPath(nil) }
-        var selected: (path: String, kind: BrowseyFoundation.EntryKind)?
+        var selected: (path: DiskPath, kind: BrowseyFoundation.EntryKind)?
         if let entry = content.selectedEntries.first, content.selection.paths.count == 1 {
-            // path-border
-            selected = (entry.path.string, BrowseyFoundation.EntryKind(rawValue: entry.kind.rawValue) ?? .other)
+            selected = (entry.path, BrowseyFoundation.EntryKind(rawValue: entry.kind.rawValue) ?? .other)
         }
         // With nothing selected it describes the folder on screen, however it was opened: its kind is the one the
         // panel has for it once its properties are in (a bundle opened as a folder), else a folder's. With the panel
         // closed, as the status bar shows it: none over search results or a Trash listing other disks.
-        var folder: (path: String, kind: BrowseyFoundation.EntryKind)?
-        if content.selection.paths.isEmpty, !folderPath.isEmpty {
+        var folder: (path: DiskPath, kind: BrowseyFoundation.EntryKind)?
+        if content.selection.paths.isEmpty, let folderPath {
             if open {
                 let item = resolved?.item
                 folder = (folderPath, item?.path == folderPath ? item?.kind ?? .directory : .directory)
@@ -914,22 +928,23 @@ final class InfoController {
         }
         let shown = open && targetOverride != nil ? resolved?.item : nil
         // Several selected: the folders among those shown, from the top of the list down.
-        var several: [(path: String, kind: BrowseyFoundation.EntryKind)] = []
+        var several: [(path: DiskPath, kind: BrowseyFoundation.EntryKind)] = []
         if viewerLeadShown == nil, content.selection.paths.count > 1 {
             let placed = content.selectedEntries.filter(\.isFolderSizeEligible).compactMap { entry in
                 content.position(of: entry.path).map { (entry, $0) }
             }
             several = placed.sorted { $0.1 < $1.1 }.map {
-                ($0.0.path.string, BrowseyFoundation.EntryKind(rawValue: $0.0.kind.rawValue) ?? .other)  // path-border
+                ($0.0.path, BrowseyFoundation.EntryKind(rawValue: $0.0.kind.rawValue) ?? .other)
             }
         }
         auto.setPaths(
             AutoFolderSize.paths(
                 measures: true,
-                selectedPaths: content.selection.paths.map(\.string), selected: selected, selection: several,
-                shownFolder: folder,  // path-border
+                selectedPaths: content.selection.paths, selected: selected, selection: several,
+                shownFolder: folder,
                 showInfoPath: open ? targetOverride : nil, infoItem: shown.map { ($0.path, $0.kind) },
-                homePath: homePath))
+                homePath: homePath
+            ))
     }
 
     // MARK: Open With

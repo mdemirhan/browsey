@@ -431,7 +431,7 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             let (tab, probe) = try await harness.openGrid(.viewAsIcons)
             let icons = try #require(probe.icons)
-            let folder = URL(fileURLWithPath: tab.content.folderPath)
+            let folder = URL(fileURLWithPath: (tab.content.folderPath?.string ?? ""))
             let file = folder.appendingPathComponent("swatch.png")
             let context = try #require(
                 CGContext(

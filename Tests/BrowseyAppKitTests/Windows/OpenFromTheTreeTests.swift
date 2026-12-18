@@ -29,7 +29,7 @@ extension ExplorerWindowlessTests {
             let expanded = model.nodes[DiskPath(alpha)]?.expanded
 
             tab.perform(.openSelection)
-            #expect(await waitUntil { tab.shownFolderPath == alpha })
+            #expect(await waitUntil { tab.shownFolderPath == DiskPath(alpha) })
             #expect(model.selected == .filesystem(DiskPath(alpha)))
             #expect(tab.canGoBack)
             #expect(model.nodes[DiskPath(alpha)]?.expanded == expanded)
@@ -44,7 +44,7 @@ extension ExplorerWindowlessTests {
             harness.layout(tab)
             let open = try #require(tab.explorerToolbar.button(.openSelection))
             open.onClick?()
-            #expect(await waitUntil { tab.shownFolderPath == alpha })
+            #expect(await waitUntil { tab.shownFolderPath == DiskPath(alpha) })
             await harness.close()
         }
 

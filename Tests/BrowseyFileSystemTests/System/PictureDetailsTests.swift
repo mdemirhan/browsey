@@ -19,7 +19,8 @@ struct PictureDetailsTests {
         let details = try #require(InfoDetailsReader.read(path))
         let name = (path as NSString).lastPathComponent
         let item = InfoItem(
-            path: path, name: name, fileExtension: (name as NSString).pathExtension, kind: .file, kindLabel: "Image",
+            path: DiskPath(path), name: name, fileExtension: (name as NSString).pathExtension, kind: .file,
+            kindLabel: "Image",
             createdAt: nil, modifiedAt: nil, sizeBytes: 1, sizeStatus: .ready, permissionMode: 0o644)
         let content = InfoPanelModel.itemContent(
             item: item, pending: false, volume: nil, isVolumeRoot: false, hasFolderSize: false, folderSize: nil,

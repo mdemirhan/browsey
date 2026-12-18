@@ -5,14 +5,14 @@ public enum ShortcutTargets {
     public struct Selection: Equatable, Sendable {
         public var focusedPane: FocusedPane?
         public var lastFocusedPane: FocusedPane?
-        public var contextMenuPaths: [String]
-        public var selectedContentPaths: [String]
-        public var selectedTreePath: String?
-        public var currentPath: String
+        public var contextMenuPaths: [DiskPath]
+        public var selectedContentPaths: [DiskPath]
+        public var selectedTreePath: DiskPath?
+        public var currentPath: DiskPath?
 
         public init(
-            focusedPane: FocusedPane? = nil, lastFocusedPane: FocusedPane? = nil, contextMenuPaths: [String] = [],
-            selectedContentPaths: [String] = [], selectedTreePath: String? = nil, currentPath: String = ""
+            focusedPane: FocusedPane? = nil, lastFocusedPane: FocusedPane? = nil, contextMenuPaths: [DiskPath] = [],
+            selectedContentPaths: [DiskPath] = [], selectedTreePath: DiskPath? = nil, currentPath: DiskPath? = nil
         ) {
             self.focusedPane = focusedPane
             self.lastFocusedPane = lastFocusedPane
@@ -23,20 +23,20 @@ public enum ShortcutTargets {
         }
     }
 
-    public static func openInTerminalPaths(_ input: Selection) -> [String] {
+    public static func openInTerminalPaths(_ input: Selection) -> [DiskPath] {
         if !input.contextMenuPaths.isEmpty {
             return input.contextMenuPaths
         }
         let activePane = input.focusedPane ?? input.lastFocusedPane
         if activePane == .tree {
-            if let tree = input.selectedTreePath, !tree.isEmpty {
+            if let tree = input.selectedTreePath, !tree.string.isEmpty {
                 return [tree]
             }
-            return input.currentPath.isEmpty ? [] : [input.currentPath]
+            return input.currentPath.map { [$0] } ?? []
         }
         if !input.selectedContentPaths.isEmpty {
             return input.selectedContentPaths
         }
-        return input.currentPath.isEmpty ? [] : [input.currentPath]
+        return input.currentPath.map { [$0] } ?? []
     }
 }

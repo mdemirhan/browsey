@@ -75,7 +75,8 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { tab.content.entries.count == 300 && tab.content.pane != nil })
             harness.layout(tab)
             let counter = ReadCounter()
-            let service = DirectoryService(fileSystem: CountingFolders(folder: tab.shownFolderPath, counter: counter))
+            let service = DirectoryService(
+                fileSystem: CountingFolders(folder: try #require(tab.shownFolderPath?.string), counter: counter))
             tab.servicesOverride = ExplorerServices(
                 directoryService: service, iconStore: TestServices.icons, clipboard: harness.windows.clipboard,
                 preferences: harness.channel)

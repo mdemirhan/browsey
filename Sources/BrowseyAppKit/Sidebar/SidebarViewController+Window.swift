@@ -11,7 +11,7 @@ extension SidebarViewController {
     /// The favorite the tab was opened on, if its favorite row is the selection.
     var favoritePath: DiskPath? { model.selected?.favoritePath }
 
-    var selectedTreeItemID: String? { model.selected?.rawValue }
+    var selectedTreeItemID: TreeItemID? { model.selected }
 
     var leftPaneSubview: SidebarSubview { model.subview }
 
@@ -37,8 +37,8 @@ extension SidebarViewController {
     }
 
     /// A tab starts with the tree of the tab it came from, and its selected row.
-    func restoreView(nodes: TreeNodes, selectedItem: String?, subview: SidebarSubview) {
-        model.restoreView(nodes: nodes, selected: selectedItem.flatMap(TreeItemID.init(rawValue:)), subview: subview)
+    func restoreView(nodes: TreeNodes, selectedItem: TreeItemID?, subview: SidebarSubview) {
+        model.restoreView(nodes: nodes, selected: selectedItem, subview: subview)
     }
 
     /// A new tab's first layout has the tree and the separate lists scrolled to these places, with the selected row in
@@ -70,8 +70,8 @@ extension SidebarViewController {
     }
 
     /// The window opened a folder it can't read, showing why.
-    func folderOpenedWithError(_ path: String, _ open: SidebarOpen) {
-        Task { await model.folderOpenedWithError(DiskPath(path), open) }  // path-border
+    func folderOpenedWithError(_ path: DiskPath, _ open: SidebarOpen) {
+        Task { await model.folderOpenedWithError(path, open) }
     }
 
     /// The folder asked for could not be opened.
@@ -124,13 +124,13 @@ extension SidebarViewController {
     /// The folder "Use as Tree Root" roots the tree at.
     func rootTreeTarget(
         focusedPane: ExplorerPane?, lastFocusedPane: ExplorerPane?, selectedContentFolder: DiskPath?,
-        currentPath: DiskPath
+        currentPath: DiskPath?
     ) -> DiskPath? {
         if let menu = model.menuTarget?.path { return menu }
         let active = focusedPane ?? lastFocusedPane
         let selected = active == .tree ? model.selectedTreeTargetPath : selectedContentFolder
         if let selected, !selected.string.isEmpty { return selected }
-        return currentPath.string.isEmpty ? nil : currentPath
+        return currentPath
     }
 
     /// Opens the selected row again (Return).
@@ -208,8 +208,8 @@ extension SidebarViewController {
 
     /// Folders were renamed or moved: what the tree knows of how each was used goes with them.
     func followMoves(_ moves: [PathMove]) {
-        model.followMoves { DiskPath(ExplorerTabs.followMovedPath($0.string, moves)) }
-    }  // path-border
+        model.followMoves { ExplorerTabs.followMovedPath($0, moves) }
+    }
 
     /// Adds `path` to the favorites, or takes it out when it is one; a change that would do nothing is not saved.
     func toggleFavorite(_ path: DiskPath) {

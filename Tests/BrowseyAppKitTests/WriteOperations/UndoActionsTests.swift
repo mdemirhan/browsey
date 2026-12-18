@@ -34,12 +34,12 @@ private final class NoPasteService: CoordinatorWriteService, @unchecked Sendable
 private final class UndoHost: WriteSessionHost {
     var isClosed = false
     var activeTabID: Int? = 1
-    var currentPath: String
+    var currentPath: DiskPath?
     var selectedPaths: [DiskPath] = []
     var isSearching = false
-    var selectedTreePath: String?
+    var selectedTreePath: DiskPath?
 
-    init(currentPath: String) {
+    init(currentPath: DiskPath?) {
         self.currentPath = currentPath
     }
 
@@ -80,7 +80,7 @@ private final class UndoFixture {
             writeService: NoPasteService(), fileSystem: fileSystem,
             options: WriteCoordinatorOptions(
                 homePath: DiskPath(home), recordUndo: { history.record($0) }, undoHistory: history))
-        let host = UndoHost(currentPath: home)
+        let host = UndoHost(currentPath: DiskPath(home))
         self.host = host
         session = ExplorerWriteSession(coordinator: coordinator, host: host, clipboard: nil)
         observation = session.observe { [weak self] in self?.events.append($0) }
@@ -108,20 +108,19 @@ private final class UndoFixture {
         events.compactMap { if case .ended(let event, _) = $0 { event } else { nil } }
     }
 
-    /// Bounded only to stop a hang: the end is told on the main actor, which every suite of this bundle shares, so a
-    /// test waits its turn there for most of the bundle's run.
-    func waitForEnds(_ count: Int) async throws {
-        let deadline = Date().addingTimeInterval(60)
-        while ends.count < count {
-            if Date() >= deadline { throw OperationError("Timed out waiting for the operation to end.") }
-            try await Task.sleep(nanoseconds: 2_000_000)
+    /// Through `waitUntil`, which counts its own turns: the end is told on the main actor, which every suite of this
+    /// bundle shares, and an operation takes several turns there. By the wall clock, a full run on a busy Mac gave up
+    /// with the end still queued behind the other suites' work.
+    func waitForEnds(_ count: Int, sourceLocation: SourceLocation = #_sourceLocation) async throws {
+        guard await waitUntil(sourceLocation: sourceLocation, { ends.count >= count }) else {
+            throw OperationError("Timed out waiting for the operation to end.")
         }
     }
 
     /// A rename through the window, to its end.
     func rename(_ name: String, to newName: String) async throws {
         let before = ends.count
-        _ = await actions.rename(path(name), to: newName)
+        _ = await actions.rename(DiskPath(path(name)), to: newName)
         try await waitForEnds(before + 1)
     }
 
@@ -350,7 +349,7 @@ private final class UndoFixture {
         try fixture.write("F/inside.txt")
         let undo = fixture.history.top(.undo)?.units ?? []
         let ended = fixture.ends.count
-        _ = await fixture.actions.trash([fixture.path("a.txt")])
+        _ = await fixture.actions.trash([fixture.path("a.txt")].map(DiskPath.init))
         try await fixture.waitForEnds(ended + 1)
         let trashed = fixture.history.top(.undo)?.units ?? []
         fixture.history.record(
@@ -469,14 +468,19 @@ private final class UndoFixture {
 }
 
 enum UndoWaits {
-    /// Waits, bounded by time, for `read` to give something.
+    /// Waits for `read` to give something, through `waitUntil`: what it reads is told on the main actor, which every
+    /// suite of this bundle shares.
     @MainActor
-    static func until<T>(_ read: () -> T?) async throws -> T {
-        let deadline = Date().addingTimeInterval(10)
-        while true {
-            if let value = read() { return value }
-            if Date() >= deadline { throw OperationError("Timed out waiting for condition.") }
-            try await Task.sleep(nanoseconds: 1_000_000)
-        }
+    static func until<T>(sourceLocation: SourceLocation = #_sourceLocation, _ read: () -> T?) async throws -> T {
+        var value: T?
+        guard
+            await waitUntil(
+                sourceLocation: sourceLocation,
+                {
+                    value = read()
+                    return value != nil
+                }), let value
+        else { throw OperationError("Timed out waiting for condition.") }
+        return value
     }
 }

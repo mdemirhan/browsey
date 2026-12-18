@@ -67,7 +67,7 @@ private struct TwoSpellingsWindow {
     static func open(_ view: TwoSpellingsView) async throws -> TwoSpellingsWindow {
         let harness = try ExplorerHarness.windowless()
         let tab = try await harness.open()
-        let folder = NodePath.join(tab.folderPath, "Both")
+        let folder = NodePath.join(tab.folderPath.string, "Both")
         #expect(mkdir(folder, 0o755) == 0)
         // open(2) keeps the name as given; Foundation would decompose it.
         for name in [composedName, "plain.txt"] {
@@ -79,7 +79,7 @@ private struct TwoSpellingsWindow {
             directoryService: DirectoryService(fileSystem: BothSpellingsDisk(folder: folder)),
             iconStore: TestServices.icons, clipboard: harness.windows.clipboard, preferences: harness.channel)
         tab.perform(view.command)
-        tab.go(to: folder)
+        tab.go(to: DiskPath(folder))
         #expect(await waitUntil { !tab.isNavigating && tab.content.entries.count == 3 && tab.content.pane != nil })
         harness.layout(tab)
         let window = TwoSpellingsWindow(
@@ -434,10 +434,10 @@ extension ExplorerWindowlessTests {
             let order = try window.inOrder()
             for path in [order.second, order.first] {
                 content.deselectAllEntries()
-                window.tab.showOpenedItem(.selecting([path]))
+                window.tab.showOpenedItem(.selecting([DiskPath(path)]))
                 #expect(bytes(content.selection.paths) == bytes([path]))
                 content.deselectAllEntries()
-                window.tab.revealSearchResult(path)
+                window.tab.revealSearchResult(DiskPath(path))
                 #expect(await waitUntil { bytes(content.selection.paths) == bytes([path]) && !window.tab.isNavigating })
             }
             await window.harness.close()
@@ -449,7 +449,7 @@ extension ExplorerWindowlessTests {
             let content = window.content
             let order = try window.inOrder()
             let frames = [order.first, order.second].map {
-                QuickLookItemFrame.screenFrame(of: $0, entries: content.entries, in: content.view)
+                QuickLookItemFrame.screenFrame(of: DiskPath($0), entries: content.entries, in: content.view)
             }
             #expect(frames[0] != nil && frames[1] != nil && frames[0] != frames[1])
             // Both selected, the lead the second: the status counts two.
@@ -527,11 +527,11 @@ struct TwoSpellingsRowsTests {
     @Test func aRenameIsOfTheSpellingAskedFor() {
         let content = pane()
         var lost: [String] = []
-        content.onRenameLost = { path, _ in lost.append(path) }
+        content.onRenameLost = { path, _ in lost.append(path.string) }
         #expect(content.beginRename(path: DiskPath(decomposed)))
         #expect(content.inlineRename.map(\.key) == DiskPath(decomposed))
         var submitted: [String] = []
-        content.onRenameSubmit = { path, _ in submitted.append(path) }
+        content.onRenameSubmit = { path, _ in submitted.append(path.string) }
         content.renameSubmitted("tea.txt")
         #expect(bytes(submitted) == bytes([decomposed]))
         // The other spelling's row leaving is not this one's.

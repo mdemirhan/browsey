@@ -76,9 +76,7 @@ final class AvailableSpace {
     var readsOnActivation: Bool { activation != nil }
 
     /// The mount point of the disk `path` is on: the deepest mount the path is in.
-    func disk(of path: String) -> String { disk(of: DiskPath(path)).string }
-
-    private func disk(of path: DiskPath) -> DiskPath {
+    func disk(of path: DiskPath) -> DiskPath {
         var deepest: DiskPath?
         for mount in mountPoints().map(DiskPath.init) where path.isAtOrInside(mount) {
             if deepest.map({ mount.isInside($0) }) ?? true { deepest = mount }
@@ -88,8 +86,7 @@ final class AvailableSpace {
 
     /// The room left on `path`'s disk, as last read; nil until a read of that disk answers, or when it can't be told.
     /// Asks for a read the first time.
-    func bytes(for path: String) -> Int64? {
-        let path = DiskPath(path)
+    func bytes(for path: DiskPath) -> Int64? {
         let disk = watchers.values.first { $0.path == path }?.disk ?? disk(of: path)
         if known[disk] == nil { start(disk) }
         return known[disk] ?? nil
@@ -97,8 +94,7 @@ final class AvailableSpace {
 
     /// `owner` shows `path`'s room, and is told each time its disk's is read. A status bar going to another path reads
     /// its disk again, as what was read may be old, and says what was read until the answer comes.
-    func watch(_ owner: AnyObject, path: String, changed: @escaping () -> Void) {
-        let path = DiskPath(path)
+    func watch(_ owner: AnyObject, path: DiskPath, changed: @escaping () -> Void) {
         let id = ObjectIdentifier(owner)
         let before = watchers[id]
         guard before?.path != path else {
@@ -120,8 +116,7 @@ final class AvailableSpace {
     /// A folder a status bar shows was read again: what it holds changed, and with it maybe the room on its disk, and
     /// on the disk another status bar shows if it is the same. Every disk shown is read again, at most every
     /// `readAgainGap`.
-    func folderReadAgain(_ path: String) {
-        let path = DiskPath(path)
+    func folderReadAgain(_ path: DiskPath) {
         guard watchers.values.contains(where: { $0.path == path }), !folderReadWaits else { return }
         let now = timers.now
         let since = lastFolderRead.map { (now - $0) / .seconds(1) } ?? .infinity

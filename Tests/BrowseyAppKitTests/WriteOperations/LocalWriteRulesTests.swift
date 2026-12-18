@@ -14,8 +14,9 @@ import Testing
         isSearchMode: Bool = false
     ) -> String? {
         LocalWriteRules.newFolderTargetPath(
-            currentPath: "/Users/demo", selectedEntry: selection.first, selectedPaths: selection.map(\.path),
-            isSearchMode: isSearchMode, homePath: "/Users/demo", scope: scope)
+            currentPath: "/Users/demo", selectedEntry: selection.first.map { (DiskPath($0.path), $0.isDirectoryLike) },
+            selectedPaths: selection.map { DiskPath($0.path) }, isSearchMode: isSearchMode, homePath: "/Users/demo",
+            scope: scope)?.string
     }
 
     // As in Finder: ⇧⌘N makes it in the folder on screen whatever is selected, so two in a row don't nest the
@@ -54,7 +55,7 @@ import Testing
         #expect(target([file], isSearchMode: true) == nil)
         #expect(
             LocalWriteRules.newFolderTargetPath(
-                currentPath: "", selectedEntry: nil, selectedPaths: [], isSearchMode: false, homePath: "/Users/demo")
+                currentPath: nil, selectedEntry: nil, selectedPaths: [], isSearchMode: false, homePath: "/Users/demo")
                 == nil)
     }
 

@@ -27,11 +27,11 @@ extension ExplorerWindowlessTests {
             tab.perform(view)
             #expect(await waitUntil { tab.content.entries.count == 301 })
             harness.layout(tab)
-            return (harness, tab, tab.folderPath, NodePath.join(tab.folderPath, "Sub"))
+            return (harness, tab, tab.folderPath.string, NodePath.join(tab.folderPath.string, "Sub"))
         }
 
         private func arrive(_ tab: MainWindowController, _ path: String, _ harness: ExplorerHarness) async -> Bool {
-            let arrived = await waitUntil { tab.shownFolderPath == path && !tab.isNavigating }
+            let arrived = await waitUntil { tab.shownFolderPath == DiskPath(path) && !tab.isNavigating }
             harness.layout(tab)
             return arrived
         }
@@ -60,7 +60,7 @@ extension ExplorerWindowlessTests {
             let (harness, tab, outer, sub) = try await openLong()
             _ = try twoSelected(tab)
             _ = try scroll(tab)
-            tab.go(to: sub)
+            tab.go(to: DiskPath(sub))
             #expect(await arrive(tab, sub, harness))
             let selection = try twoSelected(tab)
             let position = try scroll(tab)
@@ -76,9 +76,9 @@ extension ExplorerWindowlessTests {
             #expect(tab.content.pane?.scrollPosition.top == position.top)
 
             // Back on to the first folder, then the same folder opened afresh: its memory isn't used.
-            tab.go(to: outer)
+            tab.go(to: DiskPath(outer))
             #expect(await arrive(tab, outer, harness))
-            tab.go(to: sub)
+            tab.go(to: DiskPath(sub))
             #expect(await arrive(tab, sub, harness))
             #expect(tab.content.selection.isEmpty)
             #expect(tab.content.pane?.scrollPosition.top == 0)
@@ -95,15 +95,15 @@ extension ExplorerWindowlessTests {
             try FileManager.default.removeItem(atPath: gamma.path.string)
             tab.services.directoryService.cache.clear()
             harness.windows.folderChanged(
-                windowID: tab.windowID, FolderChange(path: DiskPath(tab.folderPath), changedPaths: [gamma.path]))
+                windowID: tab.windowID, FolderChange(path: tab.folderPath, changedPaths: [gamma.path]))
             #expect(await waitUntil { tab.content.entries.count == 3 })
             #expect(tab.content.selection.gapIndex == 2)
 
-            let beta = URL(fileURLWithPath: tab.folderPath).appendingPathComponent("Beta").path
-            tab.go(to: beta)
-            #expect(await waitUntil { tab.shownFolderPath == beta && !tab.isNavigating })
+            let beta = URL(fileURLWithPath: tab.folderPath.string).appendingPathComponent("Beta").path
+            tab.go(to: DiskPath(beta))
+            #expect(await waitUntil { tab.shownFolderPath == DiskPath(beta) && !tab.isNavigating })
             tab.perform(.goBack)
-            #expect(await waitUntil { tab.shownFolderPath != beta && !tab.isNavigating })
+            #expect(await waitUntil { tab.shownFolderPath != DiskPath(beta) && !tab.isNavigating })
             harness.layout(tab)
             #expect(tab.content.selection.isEmpty)
             #expect(tab.content.selection.gapIndex == nil)
@@ -124,13 +124,13 @@ extension ExplorerWindowlessTests {
                     paths: [DiskPath(alpha.path.string), DiskPath(note.path.string)],
                     anchorPath: DiskPath(alpha.path.string),
                     leadPath: DiskPath(note.path.string)))
-            let beta = URL(fileURLWithPath: tab.folderPath).appendingPathComponent("Beta").path
-            tab.go(to: beta)
-            #expect(await waitUntil { tab.shownFolderPath == beta && !tab.isNavigating })
+            let beta = URL(fileURLWithPath: tab.folderPath.string).appendingPathComponent("Beta").path
+            tab.go(to: DiskPath(beta))
+            #expect(await waitUntil { tab.shownFolderPath == DiskPath(beta) && !tab.isNavigating })
             try FileManager.default.removeItem(atPath: note.path.string)
             tab.services.directoryService.cache.clear()
             tab.perform(.goBack)
-            #expect(await waitUntil { tab.shownFolderPath != beta && !tab.isNavigating })
+            #expect(await waitUntil { tab.shownFolderPath != DiskPath(beta) && !tab.isNavigating })
             #expect(tab.content.selection.paths == [DiskPath(alpha.path.string)])
             #expect(tab.content.selection.leadPath == alpha.path)
             await harness.close()
@@ -144,7 +144,7 @@ extension ExplorerWindowlessTests {
             let chosen = try twoSelected(tab)
             let position = try scroll(tab, view)
             tab.perform(.goEnclosingFolder)
-            #expect(await waitUntil { tab.folderPath != outer && !tab.isNavigating })
+            #expect(await waitUntil { tab.folderPath != DiskPath(outer) && !tab.isNavigating })
             harness.layout(tab)
             tab.perform(.goBack)
             #expect(await arrive(tab, outer, harness))
@@ -180,14 +180,14 @@ extension ExplorerWindowlessTests {
             let gone = harness.folder.appending("Gone")
             tab.perform(.viewAsDetails)
             let message = ExplorerError.system(code: ENOENT, path: gone.path, call: "stat").message
-            tab.go(to: gone.path)
+            tab.go(to: DiskPath(gone.path))
             #expect(await waitUntil { tab.content.container(for: .error(message: message)) })
 
             let probe = FolderReadProbe()
             harness.reading(through: probe, in: tab)
-            let beta = URL(fileURLWithPath: tab.folderPath).appendingPathComponent("Beta").path
+            let beta = URL(fileURLWithPath: tab.folderPath.string).appendingPathComponent("Beta").path
             probe.hold(beta)
-            tab.go(to: beta)
+            tab.go(to: DiskPath(beta))
             #expect(await waitUntil { probe.isHolding })
             #expect(tab.isNavigating)
             #expect(!tab.content.container(for: .error(message: message)))
@@ -196,7 +196,7 @@ extension ExplorerWindowlessTests {
             #expect(tab.content.listed.map(\.name) == listed)
 
             probe.letGo()
-            #expect(await waitUntil { tab.shownFolderPath == beta })
+            #expect(await waitUntil { tab.shownFolderPath == DiskPath(beta) })
             #expect(tab.content.listed.map(\.name) == ["Inner"])
             await harness.close()
         }
@@ -210,10 +210,10 @@ extension ExplorerWindowlessTests {
             #expect(tab.content.listed.isEmpty)
             let probe = FolderReadProbe()
             harness.reading(through: probe, in: tab)
-            let beta = NodePath.join(NodePath.dirname(tab.folderPath), "Beta")
+            let beta = NodePath.join(NodePath.dirname(tab.folderPath.string), "Beta")
             probe.hold(beta)
             let started = ContinuousClock.now
-            tab.go(to: beta)
+            tab.go(to: DiskPath(beta))
             #expect(!tab.content.container(for: .loading))
             #expect(await waitUntil { tab.content.container(for: .loading) })
             #expect(ContinuousClock.now - started >= .milliseconds(400))
@@ -231,9 +231,9 @@ extension ExplorerWindowlessTests {
             harness.reading(through: probe, in: tab)
             let timers = TestTimers()
             tab.content.timers = timers
-            let beta = URL(fileURLWithPath: tab.folderPath).appendingPathComponent("Beta").path
+            let beta = URL(fileURLWithPath: tab.folderPath.string).appendingPathComponent("Beta").path
             probe.hold(beta)
-            tab.go(to: beta)
+            tab.go(to: DiskPath(beta))
             #expect(await waitUntil { probe.isHolding })
             // Past the 400 ms a Loading… would wait for.
             timers.advance(ContentStateText.loadingDelayMilliseconds / 1000 + 0.05)
@@ -248,7 +248,7 @@ extension ExplorerWindowlessTests {
         @Test func goingToTheSameFolderClearsTheSelectionAndReadingAgainKeepsIt() async throws {
             let harness = try ExplorerHarness.windowless()
             let tab = try await harness.open()
-            try "x".write(toFile: tab.folderPath + "/.hidden", atomically: true, encoding: .utf8)
+            try "x".write(toFile: tab.folderPath.string + "/.hidden", atomically: true, encoding: .utf8)
             let note = try #require(tab.content.listed.first { $0.name == "note.txt" })
             tab.content.select(paths: [DiskPath(note.path.string)])
             tab.perform(.refreshOrApplySearchSort)
@@ -283,21 +283,21 @@ extension ExplorerWindowlessTests {
             let store = harness.store
             MainWindowController.visitStore = { store }
             let tab = try await harness.open()
-            let alpha = URL(fileURLWithPath: tab.folderPath).appendingPathComponent("Alpha").path
-            let beta = URL(fileURLWithPath: tab.folderPath).appendingPathComponent("Beta").path
-            tab.go(to: alpha)
-            #expect(await waitUntil { tab.shownFolderPath == alpha && !tab.isNavigating })
-            tab.go(to: beta)
-            #expect(await waitUntil { tab.shownFolderPath == beta && !tab.isNavigating })
+            let alpha = URL(fileURLWithPath: tab.folderPath.string).appendingPathComponent("Alpha").path
+            let beta = URL(fileURLWithPath: tab.folderPath.string).appendingPathComponent("Beta").path
+            tab.go(to: DiskPath(alpha))
+            #expect(await waitUntil { tab.shownFolderPath == DiskPath(alpha) && !tab.isNavigating })
+            tab.go(to: DiskPath(beta))
+            #expect(await waitUntil { tab.shownFolderPath == DiskPath(beta) && !tab.isNavigating })
             tab.perform(.goBack)
-            #expect(await waitUntil { tab.shownFolderPath == alpha && !tab.isNavigating })
+            #expect(await waitUntil { tab.shownFolderPath == DiskPath(alpha) && !tab.isNavigating })
             tab.onFolderUsed?()
             #expect(!store.folders().contains { $0.path == DiskPath(alpha) && !$0.visits.isEmpty })
             // The same use after going there counts, so the line above can tell.
-            tab.go(to: beta)
-            #expect(await waitUntil { tab.shownFolderPath == beta && !tab.isNavigating })
-            tab.go(to: alpha)
-            #expect(await waitUntil { tab.shownFolderPath == alpha && !tab.isNavigating })
+            tab.go(to: DiskPath(beta))
+            #expect(await waitUntil { tab.shownFolderPath == DiskPath(beta) && !tab.isNavigating })
+            tab.go(to: DiskPath(alpha))
+            #expect(await waitUntil { tab.shownFolderPath == DiskPath(alpha) && !tab.isNavigating })
             tab.onFolderUsed?()
             #expect(store.folders().contains { $0.path == DiskPath(alpha) && !$0.visits.isEmpty })
             await harness.close()

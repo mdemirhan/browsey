@@ -33,7 +33,7 @@ extension MainWindowController {
             break
         default:
             // Update, Revert and Reset look for something unsaved, or a view of the folder's own, themselves.
-            guard pane.searchRootPath == nil, !pane.shownFolderPath.isEmpty else { return }
+            guard pane.searchRootPath == nil, pane.shownFolderPath != nil else { return }
         }
         switch command {
         case .rememberFolderView:
@@ -272,7 +272,7 @@ extension MainWindowController {
         // Only for a folder on screen: search results are no folder, and a pane that let go of its folder has none.
         // The symbol isn't there then, and whatever else asks (a menu, a key, a click that was on its way) is refused
         // here, so nothing is changed or saved for a folder that isn't shown.
-        guard let window, !pane.showsSearchResults, pane.searchRootPath == nil, !pane.shownFolderPath.isEmpty else {
+        guard let window, !pane.showsSearchResults, pane.searchRootPath == nil, pane.shownFolderPath != nil else {
             return
         }
         if let shown = folderViewPopover {

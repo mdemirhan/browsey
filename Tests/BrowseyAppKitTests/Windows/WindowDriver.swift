@@ -105,7 +105,7 @@ struct WindowDriver {
 struct PaneDriver {
     let pane: BrowserPane
 
-    var folder: String { pane.shownFolderPath }
+    var folder: String { pane.shownFolderPath?.string ?? "" }
     var entries: [DirectoryEntry] { pane.content.entries }
     var names: [String] { entries.map(\.name) }
     var selectedPaths: [String] { pane.content.selection.paths.map(\.string) }
@@ -126,7 +126,7 @@ struct PaneDriver {
     /// still run.
     @discardableResult
     func open(_ path: String) async -> Bool {
-        let went = await pane.navigate(to: path, cause: .command)
+        let went = await pane.navigate(to: DiskPath(path), cause: .command)
         var settled = false
         pane.whenNavigationSettles { settled = true }
         _ = await waitUntil { settled }

@@ -66,6 +66,13 @@ import Testing
         #expect(ViewerPreference.sanitize(try node(#"{"mode": "inPlace", "path": 3}"#)) == nil)
         #expect(ViewerPreference.sanitize(try node(#"{"mode": "sideways", "path": "/a"}"#)) == nil)
     }
+
+    // A file whose top-level folder's name starts with an accent alone is kept: its path starts with a slash, though
+    // text reads the slash and the accent as one character.
+    @Test func aSavedViewerOnANameStartingWithAnAccentIsKept() throws {
+        let read = ViewerPreference.sanitize(try node(#"{"mode": "inPlace", "path": "/\u0301x/b.md"}"#))
+        #expect(read == ViewerPreference(path: DiskPath("/\u{301}x/b.md")))
+    }
 }
 
 /// A tab saved with a viewer reads back with it, one saying nothing is selected too; one saved before the viewer reads

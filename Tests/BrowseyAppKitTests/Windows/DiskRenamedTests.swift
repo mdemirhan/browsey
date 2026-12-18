@@ -2,6 +2,7 @@
 // renamed, on tabs in windows that are never shown
 import AppKit
 import BrowseyFileSystem
+import BrowseyFoundation
 import Foundation
 import Testing
 
@@ -23,9 +24,9 @@ extension ExplorerWindowlessTests {
             let first = try await harness.open()
             let group = try #require(first.group)
             let alpha = harness.folder.appending("Alpha").path
-            group.openTab(path: alpha, from: first)
+            group.openTab(path: DiskPath(alpha), from: first)
             #expect(await waitUntil { group.tabs.count == 2 })
-            harness.windows.volumeRoot = { $0.hasSuffix("/Alpha") ? "/Volumes/Old" : "/" }
+            harness.windows.volumeRoot = { $0.string.hasSuffix("/Alpha") ? "/Volumes/Old" : "/" }
             SidebarVolumes.shared.override = [disk("/Volumes/Old")]
             #expect(group.tabs.count == 2)
             SidebarVolumes.shared.override = [disk("/Volumes/New")]

@@ -289,7 +289,7 @@ extension ExplorerWindowlessTests {
             let (harness, tab, menu) = try await open()
             let window = try #require(tab.window)
             let left = tab.activePane
-            let right = tab.openSecondPane(at: harness.folder.appending("Alpha").path)
+            let right = tab.openSecondPane(at: DiskPath(harness.folder.appending("Alpha").path))
             #expect(await waitUntil { right.loaded && right.hasShownFolder && !right.isNavigating })
             harness.layout(tab)
             tab.focusPane(right)

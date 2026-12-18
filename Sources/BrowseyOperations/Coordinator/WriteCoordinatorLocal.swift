@@ -142,7 +142,7 @@ extension WriteCoordinator {
             if addedItems.isEmpty,
                 let moves = WriteEffects.renamesWithinFolders(action: event.action, items: result.items.map(\.effect))
             {
-                options.caches.renamed(moves.map { ($0.from.string, $0.to.string) })  // path-border
+                options.caches.renamed(moves)
                 return
             }
             if !addedItems.isEmpty, Self.madeOnly(addedItems, result.items) {
@@ -153,7 +153,7 @@ extension WriteCoordinator {
         // A path an item went from is taken off the sizes, not forgotten; unless another item came to it (an Undo of a
         // Replace takes the new item away and puts the old one back there).
         let arrived = Set(result.items.compactMap(\.destinationPath))
-        let removedPaths = Set(removedItems.map { DiskPath($0.path) }).subtracting(arrived)  // path-border
+        let removedPaths = Set(removedItems.map { $0.path }).subtracting(arrived)
         let changed = WriteEffects.pathsChangedForFolderSizes(
             action: event.action, targetPath: result.targetPath, items: result.items.map(\.effect),
             trashedPaths: result.trashedPaths ?? [])
@@ -164,7 +164,7 @@ extension WriteCoordinator {
 extension WriteCoordinator {
     /// Whether a write's items are the new items it says it made and nothing else: each finished, with no old path.
     nonisolated static func madeOnly(_ added: [AddedItem], _ items: [WriteOperationItem]) -> Bool {
-        let made = Set(added.map { DiskPath($0.path) })  // path-border
+        let made = Set(added.map { $0.path })
         return items.count == made.count && added.count == made.count
             && items.allSatisfy { item in
                 item.status == .completed && (item.sourcePath?.string ?? "").isEmpty

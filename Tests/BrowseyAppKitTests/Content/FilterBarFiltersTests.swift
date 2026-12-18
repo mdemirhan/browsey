@@ -112,14 +112,14 @@ extension ExplorerWindowlessTests {
             type("scr", tab.content)
             tab.perform(.togglePinFilter)
 
-            await tab.activePane.navigate(to: path + "/Projects", cause: .command)
+            await tab.activePane.navigate(to: DiskPath(path + "/Projects"), cause: .command)
             #expect(tab.content.paneFilters.names.first?.text == "scr")
             // Archive's name doesn't match: a name filters folders too.
             #expect(names(tab) == ["Screenshot 11.31.png"])
 
             tab.perform(.goBack)
             await arrived(tab.activePane)
-            #expect(tab.shownFolderPath == path)
+            #expect(tab.shownFolderPath == DiskPath(path))
             #expect(names(tab) == ["Screenshot 09.12.png", "Screenshot 10.02.png"])
 
             // A name typed and not added ends with its folder, and the bar typing opened goes with it.
@@ -127,7 +127,7 @@ extension ExplorerWindowlessTests {
             tab.perform(.toggleFilterBar)
             #expect(!tab.content.container.filterBar.isShowingFilter)
             type("scr", tab.content)
-            await tab.activePane.navigate(to: path + "/Projects", cause: .command)
+            await tab.activePane.navigate(to: DiskPath(path + "/Projects"), cause: .command)
             #expect(tab.content.filter.isEmpty)
             #expect(!tab.content.container.filterBar.isShowingFilter)
             #expect(names(tab).count == 3)
@@ -143,7 +143,7 @@ extension ExplorerWindowlessTests {
             type("scr", left.content)
             tab.perform(.togglePinFilter)
 
-            let right = tab.openSecondPane(at: path + "/Projects")
+            let right = tab.openSecondPane(at: DiskPath(path + "/Projects"))
             await arrived(right)
             harness.layout(tab)
             #expect(right.content.paneFilters == PaneFilters())
@@ -163,7 +163,7 @@ extension ExplorerWindowlessTests {
             // A pane opened on the active pane's own folder is a copy of it, its bar included, as Duplicate Tab copies.
             tab.activate(right)
             tab.closePane()
-            let copy = tab.openSecondPane(at: path)
+            let copy = tab.openSecondPane(at: DiskPath(path))
             await arrived(copy)
             #expect(copy.content.paneFilters == left.content.paneFilters)
         }
@@ -303,8 +303,8 @@ extension ExplorerWindowlessTests {
 
             // Open Tags (`nil -> names`): adopts entries with zero row reloads, zero refreshes, and zero invalidations.
             tab.content.tagsMenuOpening()
-            #expect(tab.content.wantsTagNames(forFolder: path))
-            #expect(!tab.content.wantsTagNames(forFolder: path + "/Projects"))
+            #expect(tab.content.wantsTagNames(forFolder: DiskPath(path)))
+            #expect(!tab.content.wantsTagNames(forFolder: DiskPath(path + "/Projects")))
             #expect(await waitUntil { tab.content.listed.allSatisfy { $0.tagNames != nil } })
             #expect(spy.fullReloadCount == 0)
             #expect(spy.reloadRowsLog.isEmpty)
@@ -325,7 +325,7 @@ extension ExplorerWindowlessTests {
                 }
             }
             tab.content.show(
-                folder: tab.content.folderPath, entries: refreshed, selecting: nil, keepingScroll: true,
+                folder: try #require(tab.content.folderPath), entries: refreshed, selecting: nil, keepingScroll: true,
                 changedPaths: [DiskPath(notesPath)])
             #expect(spy.fullReloadCount == 0)
             #expect(spy.reloadRowsLog == [[DiskPath(notesPath)]])
@@ -337,7 +337,8 @@ extension ExplorerWindowlessTests {
             unreadEntry.path = DiskPath(path + "/Projects/item.txt")
             unreadEntry.name = "item.txt"
             unreadEntry.tagNames = nil
-            tab.content.show(folder: path + "/Projects", entries: [unreadEntry], selecting: nil, keepingScroll: false)
+            tab.content.show(
+                folder: DiskPath(path + "/Projects"), entries: [unreadEntry], selecting: nil, keepingScroll: false)
             #expect(tab.content.tagsUnread)
             let unreadRows = tab.content.filterMenuRows(.tags)
             #expect(unreadRows.count == 1)
@@ -406,7 +407,7 @@ extension ExplorerWindowlessTests {
             var unreadEntries = tab.content.listed
             for index in unreadEntries.indices { unreadEntries[index].tagNames = nil }
             tab.content.show(
-                folder: tab.content.folderPath, entries: unreadEntries,
+                folder: try #require(tab.content.folderPath), entries: unreadEntries,
                 selecting: [DiskPath(actualShot), DiskPath(actualNotes)],
                 keepingScroll: true, changedPaths: [])
             // `actualNotes` is visible (Tags deferred); `actualShot` is deliberately selected outside Extension = md.
@@ -419,7 +420,7 @@ extension ExplorerWindowlessTests {
                 enriched[index].tagNames = enriched[index].path == DiskPath(actualNotes) ? ["Red"] : []
             }
             tab.content.show(
-                folder: tab.content.folderPath, entries: enriched, selecting: nil, keepingScroll: true,
+                folder: try #require(tab.content.folderPath), entries: enriched, selecting: nil, keepingScroll: true,
                 changedPaths: [])
             #expect(tab.content.entries.isEmpty)
             #expect(tab.content.selection.paths == [DiskPath(actualShot)])
@@ -457,7 +458,8 @@ extension ExplorerWindowlessTests {
 
             tab.services.directoryService.cache.clear()
             tab.content.show(
-                folder: tab.content.folderPath, entries: unreadUnderlying, selecting: nil, keepingScroll: true,
+                folder: try #require(tab.content.folderPath), entries: unreadUnderlying, selecting: nil,
+                keepingScroll: true,
                 changedPaths: [])
 
             // Close search: tag names are requested automatically and the Red filter re-applies.
@@ -536,7 +538,7 @@ extension ExplorerWindowlessTests {
             let path = try desk(harness)
             let tab = try await harness.open(path)
             #expect(await waitUntil { tab.content.entries.count == 4 })
-            let right = tab.openSecondPane(at: path + "/Projects")
+            let right = tab.openSecondPane(at: DiskPath(path + "/Projects"))
             await arrived(right)
             tab.activate(tab.panes[0])
             type("scr", tab.content)
@@ -550,7 +552,8 @@ extension ExplorerWindowlessTests {
             #expect(saved.secondPane?.filters == PaneFilters(isShown: true))
 
             let home = FileManager.default.homeDirectoryForCurrentUser.path
-            let relaunched = MainWindowController(tab: StartupTabs.startupTab(saved, homePath: home), frame: nil)
+            let relaunched = MainWindowController(
+                tab: StartupTabs.startupTab(saved, homePath: DiskPath(home)), frame: nil)
             #expect(relaunched.panes[0].content.paneFilters == tab.panes[0].content.paneFilters)
             #expect(relaunched.panes[1].content.paneFilters == PaneFilters(isShown: true))
             #expect(tab.activePaneTab.filters == nil)
@@ -705,7 +708,7 @@ extension ExplorerWindowlessTests {
             var refreshed = tab.content.listed
             for index in refreshed.indices { refreshed[index].tagNames = nil }
             tab.content.show(
-                folder: tab.content.folderPath, entries: refreshed, selecting: nil, keepingScroll: true,
+                folder: try #require(tab.content.folderPath), entries: refreshed, selecting: nil, keepingScroll: true,
                 changedPaths: [DiskPath(notesPath)])
 
             // Without scrolling or reloading, the stationary List viewport re-reads and shows the new colorless tag.

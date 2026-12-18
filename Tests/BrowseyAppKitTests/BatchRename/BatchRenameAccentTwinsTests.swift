@@ -19,7 +19,7 @@ extension ExplorerWindowlessTests {
         private func bytes(_ paths: [String]) -> [[UInt8]] { paths.map { Array($0.utf8) } }
 
         private func target(_ name: String) -> BatchRenameTarget {
-            BatchRenameTarget(path: "/f/" + name, name: name, isFolder: false)
+            BatchRenameTarget(path: DiskPath("/f/" + name), name: name, isFolder: false)
         }
 
         private func model(_ box: BatchRenameInspectBox) -> BatchRenameSheetModel {
@@ -35,14 +35,14 @@ extension ExplorerWindowlessTests {
 
             let targets = MainWindowController.batchRenameTargets(for: [listed[2], listed[0]], listed: listed)
 
-            #expect(bytes(targets.map(\.path)) == bytes(["/f/" + composed, "/f/plain.txt"]))
+            #expect(bytes(targets.map(\.path.string)) == bytes(["/f/" + composed, "/f/plain.txt"]))
             let box = BatchRenameInspectBox()
             let model = model(box)
             model.open(targets)
             #expect(await waitUntil { model.sheet?.inspect != nil })
-            #expect(bytes(box.requests.flatMap(\.paths).map(\.string)) == bytes(targets.map(\.path)))
+            #expect(bytes(box.requests.flatMap(\.paths).map(\.string)) == bytes(targets.map(\.path.string)))
             let request = try #require(model.request)
-            #expect(bytes(request.items.map(\.sourcePath.string)) == bytes(targets.map(\.path)))
+            #expect(bytes(request.items.map(\.sourcePath.string)) == bytes(targets.map(\.path.string)))
             #expect(request.items.count == targets.count)
         }
 

@@ -22,7 +22,7 @@ final class FolderSizeService {
             for window in windows.values { window.value?.sizesStored() }
         }
 
-        func forgotten(_ paths: [String]) {
+        func forgotten(_ paths: [DiskPath]) {
             for window in windows.values { window.value?.sizesForgotten(paths) }
         }
     }

@@ -36,6 +36,9 @@ extension ExplorerWindowlessTests {
 
         private func bytes(_ paths: [String]) -> [NameKeys.Exact] { paths.map(NameKeys.Exact.init) }
         private func bytes(_ paths: [DiskPath]) -> [NameKeys.Exact] { paths.map { NameKeys.Exact($0.string) } }
+        private func bytes(_ paths: [DiskPath?]) -> [NameKeys.Exact?] {
+            paths.map { $0.map { NameKeys.Exact($0.string) } }
+        }
 
         /// The pane shows `path`, spelled so, and nothing is on its way.
         private func shows(_ pane: BrowserPane, _ path: String) -> Bool {
@@ -63,7 +66,7 @@ extension ExplorerWindowlessTests {
         @Test func theFolderOnScreenIsSpelledAsItsListingSpellsIt() async throws {
             let made = try harness()
             let tab = try await made.harness.open(made.folder)
-            #expect(bytes([tab.shownFolderPath]) == bytes([made.folder]))
+            #expect(bytes([tab.shownFolderPath]) == bytes([DiskPath(made.folder)] as [DiskPath?]))
             #expect(bytes(tab.historyPaths) == bytes([made.folder]))
             #expect(
                 bytes(tab.content.entries.map { NodePath.dirname($0.path.string) })
@@ -80,7 +83,7 @@ extension ExplorerWindowlessTests {
             let group = try #require(tab.group)
             tab.updatePreferences { $0.diskImageOpensIn = .tab }
 
-            _ = await tab.writeActions?.extract([archive])
+            _ = await tab.writeActions?.extract([archive].map(DiskPath.init))
 
             #expect(await waitUntil { names(tab.activePane).contains("inside.txt") && !tab.isWriteLocked })
             #expect(
@@ -107,7 +110,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { right.loaded && right.hasShownFolder && shows(right, made.folder) })
             #expect(tab.activePane === left)
 
-            _ = await tab.writeActions?.rename(made.folder + "/one.txt", to: "uno.txt")
+            _ = await tab.writeActions?.rename(DiskPath(made.folder + "/one.txt"), to: "uno.txt")
 
             let renamed = made.folder + "/uno.txt"
             #expect(await waitUntil { names(left).contains("uno.txt") && names(right).contains("uno.txt") })
@@ -123,11 +126,11 @@ extension ExplorerWindowlessTests {
             let made = try harness()
             let window = try await WritingWindow.open(made.parent, in: made.harness)
             let tab = window.tab
-            let right = tab.openSecondPane(at: made.folder)
+            let right = tab.openSecondPane(at: DiskPath(made.folder))
             #expect(await waitUntil { right.loaded && right.hasShownFolder && shows(right, made.folder) })
             let row = try #require(tab.content.entries.first { samePath($0.path.string, made.folder) })
 
-            _ = await tab.writeActions?.rename(row.path.string, to: "bistro")
+            _ = await tab.writeActions?.rename(row.path, to: "bistro")
 
             #expect(await waitUntil { shows(right, made.parent + "/bistro") })
             #expect(names(right) == ["one.txt", "two.txt"])
@@ -143,9 +146,9 @@ extension ExplorerWindowlessTests {
             touch(made.folder + "/sub/deep.txt")
             let window = try await WritingWindow.open(made.folder + "/sub", in: made.harness)
             let tab = window.tab
-            #expect(bytes([tab.shownFolderPath]) == bytes([made.folder + "/sub"]))
+            #expect(bytes([tab.shownFolderPath]) == bytes([DiskPath(made.folder + "/sub")] as [DiskPath?]))
 
-            _ = await tab.writeActions?.rename(made.folder, to: "bistro")
+            _ = await tab.writeActions?.rename(DiskPath(made.folder), to: "bistro")
 
             #expect(await waitUntil { shows(tab.activePane, made.parent + "/bistro/sub") })
             #expect(names(tab.activePane) == ["deep.txt"])
@@ -183,12 +186,12 @@ extension ExplorerWindowlessTests {
                 }
             }
 
-            tab.go(to: made.folder)
+            tab.go(to: DiskPath(made.folder))
             #expect(await waitUntil { shows(tab.activePane, made.folder) })
             #expect(await waitUntil { row(made.folder).map { $0.selection != .none } == true })
 
             let alpha = made.parent + "/Alpha"
-            let right = tab.openSecondPane(at: alpha)
+            let right = tab.openSecondPane(at: DiskPath(alpha))
             #expect(await waitUntil { right.loaded && right.hasShownFolder && shows(right, alpha) })
             made.harness.layout(tab)
             #expect(await waitUntil { row(made.folder)?.paneMark == SidebarPaneMark(left: true, right: false) })
@@ -230,7 +233,7 @@ extension ExplorerWindowlessTests {
             let window = try await WritingWindow.open(decomposed, in: made.harness)
             let tab = window.tab
 
-            #expect(bytes([tab.shownFolderPath]) == bytes([made.folder]))
+            #expect(bytes([tab.shownFolderPath]) == bytes([DiskPath(made.folder)] as [DiskPath?]))
             #expect(bytes(tab.historyPaths) == bytes([made.folder]))
             // Go To lists the folder once, by the listing's spelling, with the visits it had.
             #expect(bytes(store.folders().map(\.path)) == bytes([made.parent, made.folder]))
@@ -239,7 +242,7 @@ extension ExplorerWindowlessTests {
             let item = made.folder + "/one.txt"
             tab.clipboardUI.revealClipboardItem(DiskPath(item))
             #expect(bytes(tab.content.selection.paths.map(\.string)) == bytes([item]))
-            _ = await tab.writeActions?.rename(item, to: "uno.txt")
+            _ = await tab.writeActions?.rename(DiskPath(item), to: "uno.txt")
             #expect(
                 await waitUntil {
                     bytes(tab.content.selection.paths.map(\.string)) == bytes([made.folder + "/uno.txt"])

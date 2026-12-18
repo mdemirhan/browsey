@@ -1,4 +1,5 @@
 // Move To's checks of the folder chosen against items whose paths differ from it only in how an accent is stored
+import BrowseyFoundation
 import Foundation
 import Testing
 
@@ -12,11 +13,15 @@ import Testing
 
     // A folder moved into the other spelling's folder goes into another folder, not into itself.
     @Test func aMoveIntoTheOtherSpellingsFolderIsNotIntoItself() {
-        #expect(MainWindowController.insideItself([composed], folder: decomposed + "/inside") == nil)
-        #expect(MainWindowController.insideItself([decomposed], folder: composed + "/inside") == nil)
+        #expect(
+            MainWindowController.insideItself([composed].map(DiskPath.init), folder: DiskPath(decomposed + "/inside"))
+                == nil)
+        #expect(
+            MainWindowController.insideItself([decomposed].map(DiskPath.init), folder: DiskPath(composed + "/inside"))
+                == nil)
         // Into what is really inside it, it is refused as ever.
         #expect(
-            MainWindowController.insideItself([composed], folder: composed + "/inside")
+            MainWindowController.insideItself([composed].map(DiskPath.init), folder: DiskPath(composed + "/inside"))
                 == "\u{201C}caf\u{E9}\u{201D} can\u{2019}t be moved into itself.")
         #expect(
             MainWindowController.insideItself(["/disk/plain"], folder: "/disk/plain/a/b")
@@ -26,13 +31,25 @@ import Testing
         #expect(MainWindowController.insideItself(["/disk/plain"], folder: "/disk/plain") == nil)
     }
 
+    // The top of the disk among the items isn't said to be moved into itself, whatever the folder.
+    @Test func theTopOfTheDiskIsNotMovedIntoItself() {
+        #expect(MainWindowController.insideItself(["/"], folder: "/disk/plain") == nil)
+        #expect(
+            MainWindowController.insideItself(["/", "/disk"], folder: "/disk/plain/a")
+                == "\u{201C}disk\u{201D} can\u{2019}t be moved into itself.")
+    }
+
     // An item in one of the two is not already in the other.
     @Test func anItemInOneIsNotAlreadyInTheOther() {
-        #expect(MainWindowController.alreadyThere([composed + "/a.txt"], in: decomposed) == nil)
         #expect(
-            MainWindowController.alreadyThere([composed + "/a.txt"], in: composed)
+            MainWindowController.alreadyThere([composed + "/a.txt"].map(DiskPath.init), in: DiskPath(decomposed)) == nil
+        )
+        #expect(
+            MainWindowController.alreadyThere([composed + "/a.txt"].map(DiskPath.init), in: DiskPath(composed))
                 == "\u{201C}a.txt\u{201D} is already in this folder.")
-        #expect(MainWindowController.alreadyThere([composed + "/a.txt", decomposed + "/b.txt"], in: composed) == nil)
+        #expect(
+            MainWindowController.alreadyThere(
+                [composed + "/a.txt", decomposed + "/b.txt"].map(DiskPath.init), in: DiskPath(composed)) == nil)
         #expect(
             MainWindowController.alreadyThere(["/disk/a.txt", "/disk/b.txt"], in: "/disk")
                 == "These items are already in this folder.")

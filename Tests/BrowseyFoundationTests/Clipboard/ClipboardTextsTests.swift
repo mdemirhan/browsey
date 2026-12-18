@@ -6,21 +6,21 @@ import Testing
 struct ClipboardTextsTests {
     private func resolve(
         menu: PasteDestination.Menu? = nil, entry: (String, EntryKind)? = nil,
-        clipboard: [String] = ["/Users/demo/source.txt"], currentPath: String = "/Users/demo", search: Bool = false
+        clipboard: [String] = ["/Users/demo/source.txt"], currentPath: DiskPath? = "/Users/demo", search: Bool = false
     ) -> String? {
         PasteDestination.resolve(
-            menu: menu, menuEntryPath: entry?.0, menuEntryKind: entry?.1,
+            menu: menu, menuEntryPath: entry.map { DiskPath($0.0) }, menuEntryKind: entry?.1,
             clipboardSourcePaths: clipboard.map(DiskPath.init),
-            currentPath: currentPath, isSearchMode: search, homePath: "/Users/demo")
+            currentPath: currentPath, isSearchMode: search, homePath: "/Users/demo")?.string
     }
 
     private func content(_ paths: [String], _ target: String) -> PasteDestination.Menu {
-        PasteDestination.Menu(target: .content, targetPath: target, paths: paths)
+        PasteDestination.Menu(target: .content, targetPath: DiskPath(target), paths: paths.map(DiskPath.init))
     }
 
     @Test func pastesIntoTheFolderOnScreenFromTheKeyboardOrMenuBarWhateverIsSelected() {
         #expect(resolve() == "/Users/demo")
-        #expect(resolve(currentPath: "") == nil)
+        #expect(resolve(currentPath: nil) == nil)
     }
 
     @Test func hasNoDestinationFromTheMenuOfSeveralItemsOrOfAFile() {
@@ -186,71 +186,79 @@ struct ClipboardTextsTests {
 
     @Test func namesTheItemsAnAnalysisIssueIsAbout() {
         func issue(_ code: String, _ source: String?, _ message: String = "") -> ClipboardTexts.Issue {
-            ClipboardTexts.Issue(code: code, sourcePath: source, destinationPath: nil, message: message)
+            ClipboardTexts.Issue(
+                code: code, sourcePath: source.map(DiskPath.init), destinationPath: nil, message: message)
         }
         let dest = "/Users/demo/Target"
         #expect(
-            ClipboardTexts.issueMessage([issue("destination_missing", nil)], destinationDirectoryPath: dest, cut: false)
+            ClipboardTexts.issueMessage(
+                [issue("destination_missing", nil)], destinationDirectoryPath: DiskPath(dest), cut: false)
                 == "The folder \u{201C}Target\u{201D} no longer exists.")
         #expect(
             ClipboardTexts.issueMessage(
                 [issue("source_missing", "/a/x"), issue("source_missing", "/a/y"), issue("same_path", "/a/z")],
-                destinationDirectoryPath: dest, cut: false)
+                destinationDirectoryPath: DiskPath(dest), cut: false)
                 == "\u{201C}x\u{201D} and \u{201C}y\u{201D} no longer exist.")
         #expect(
-            ClipboardTexts.issueMessage([issue("same_path", "/a/x")], destinationDirectoryPath: dest, cut: true)
+            ClipboardTexts.issueMessage(
+                [issue("same_path", "/a/x")], destinationDirectoryPath: DiskPath(dest), cut: true)
                 == "\u{201C}x\u{201D} is already in \u{201C}Target\u{201D}.")
         #expect(
-            ClipboardTexts.issueMessage([issue("parent_into_child", "/a/x")], destinationDirectoryPath: dest, cut: true)
+            ClipboardTexts.issueMessage(
+                [issue("parent_into_child", "/a/x")], destinationDirectoryPath: DiskPath(dest), cut: true)
                 == "\u{201C}x\u{201D} can\u{2019}t be moved into a folder inside itself.")
         #expect(
             ClipboardTexts.issueMessage(
-                [issue("other", "/a/x", "It broke.")], destinationDirectoryPath: dest, cut: false)
+                [issue("other", "/a/x", "It broke.")], destinationDirectoryPath: DiskPath(dest), cut: false)
                 == "It broke.")
         func clash(_ source: String, _ other: String) -> ClipboardTexts.Issue {
             ClipboardTexts.Issue(
-                code: "duplicate_destination_name", sourcePath: source,
+                code: "duplicate_destination_name", sourcePath: DiskPath(source),
                 destinationPath: "\(dest)/\((source as NSString).lastPathComponent)", message: "",
-                otherSourcePath: other)
+                otherSourcePath: DiskPath(other))
         }
         #expect(
             ClipboardTexts.issueMessage(
-                [clash("/b/photo.jpg", "/a/photo.jpg")], destinationDirectoryPath: dest, cut: false)
+                [clash("/b/photo.jpg", "/a/photo.jpg")], destinationDirectoryPath: DiskPath(dest), cut: false)
                 == "Two of the items are named \u{201C}photo.jpg\u{201D}, so one would replace the other.")
         #expect(
             ClipboardTexts.issueMessage(
-                [clash("/b/photo.jpg", "/a/Photo.jpg")], destinationDirectoryPath: dest, cut: false)
+                [clash("/b/photo.jpg", "/a/Photo.jpg")], destinationDirectoryPath: DiskPath(dest), cut: false)
                 == "\u{201C}Photo.jpg\u{201D} and \u{201C}photo.jpg\u{201D} would end up as one item, as "
                 + "\u{201C}Target\u{201D} doesn\u{2019}t tell upper and lower case apart.")
         // One name written in either Unicode form is the same name.
         #expect(
             ClipboardTexts.issueMessage(
-                [clash("/b/Cafe\u{301}.txt", "/a/Caf\u{E9}.txt")], destinationDirectoryPath: dest, cut: false)
+                [clash("/b/Cafe\u{301}.txt", "/a/Caf\u{E9}.txt")], destinationDirectoryPath: DiskPath(dest), cut: false)
                 == "Two of the items are named \u{201C}Cafe\u{301}.txt\u{201D}, so one would replace the other.")
         #expect(
-            ClipboardTexts.issueMessage([], destinationDirectoryPath: dest, cut: false)
+            ClipboardTexts.issueMessage([], destinationDirectoryPath: DiskPath(dest), cut: false)
                 == "Browsey couldn\u{2019}t finish checking the items. Nothing was changed.")
     }
 
     @Test func leavesOutItemsAlreadyInPlaceOrGoneAndNothingElse() {
         func issue(_ code: String, _ source: String?) -> ClipboardTexts.Issue {
-            ClipboardTexts.Issue(code: code, sourcePath: source, destinationPath: nil, message: "")
+            ClipboardTexts.Issue(code: code, sourcePath: source.map(DiskPath.init), destinationPath: nil, message: "")
         }
         let sources = ["/a/x", "/a/y"]
         let both = ClipboardTexts.leftOutSourcePaths(
-            [issue("same_path", "/a/x"), issue("source_missing", "/a/y")], sourcePaths: sources, alreadyInPlace: true,
+            [issue("same_path", "/a/x"), issue("source_missing", "/a/y")], sourcePaths: sources.map(DiskPath.init),
+            alreadyInPlace: true,
             missing: true)
         #expect(both?.alreadyInPlace == ["/a/x"])
         #expect(both?.missing == ["/a/y"])
         #expect(
             ClipboardTexts.leftOutSourcePaths(
-                [issue("same_path", "/a/x")], sourcePaths: sources, alreadyInPlace: false, missing: true) == nil)
+                [issue("same_path", "/a/x")], sourcePaths: sources.map(DiskPath.init), alreadyInPlace: false,
+                missing: true) == nil)
         #expect(
             ClipboardTexts.leftOutSourcePaths(
-                [issue("parent_into_child", "/a/x")], sourcePaths: sources, alreadyInPlace: true, missing: true) == nil)
+                [issue("parent_into_child", "/a/x")], sourcePaths: sources.map(DiskPath.init), alreadyInPlace: true,
+                missing: true) == nil)
         #expect(
             ClipboardTexts.leftOutSourcePaths(
-                [issue("source_missing", "/b")], sourcePaths: sources, alreadyInPlace: true, missing: true) == nil)
+                [issue("source_missing", "/b")], sourcePaths: sources.map(DiskPath.init), alreadyInPlace: true,
+                missing: true) == nil)
         #expect(
             ClipboardTexts.missingClipboardItemsTitle(missing: 1, requested: 3, cut: false)
                 == "An item couldn\u{2019}t be pasted")
@@ -270,7 +278,11 @@ struct ClipboardTextsTests {
             WriteEndSummary(
                 action: action, status: status, targetPath: nil, topLevelItemCount: 1, completedItemCount: 1,
                 failedItemCount: 0, skippedItemCount: 0, cancelledItemCount: 0,
-                items: [WriteEndSummary.Item(sourcePath: source, destinationPath: destination, status: .completed)])
+                items: [
+                    WriteEndSummary.Item(
+                        sourcePath: source.map(DiskPath.init), destinationPath: destination.map(DiskPath.init),
+                        status: .completed)
+                ])
         }
         let label = "Move of \u{201C}source.txt\u{201D}"
         #expect(
@@ -293,7 +305,7 @@ struct ClipboardTextsTests {
         #expect(
             WriteEndNotices.toast(write(.undo, source: nil, destination: nil), currentPath: "/Users/demo")?.title
                 == "Undone")
-        #expect(WriteEndNotices.toast(write(.undo, source: "/", destination: nil), currentPath: "")?.title == "Undone")
+        #expect(WriteEndNotices.toast(write(.undo, source: "/", destination: nil), currentPath: nil)?.title == "Undone")
         // Anything but all of it done says nothing here.
         #expect(WriteEndNotices.toast(write(.undo, .cancelled), currentPath: "/Users/demo") == nil)
         #expect(WriteEndNotices.toast(write(.undo, .partial), currentPath: "/Users/demo") == nil)

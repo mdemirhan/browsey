@@ -65,9 +65,9 @@ enum NewFileChoice: Equatable {
 protocol ContextMenuResponder: AnyObject {
     func contextMenu(perform action: ContextMenuActionID, subject: ContextMenuSubject)
     /// An app of Open With was chosen (`always`: Always Open With). `other` asks which app.
-    func contextMenu(open paths: [String], with choice: OpenWithAction, kind: OpenWithKind?)
+    func contextMenu(open paths: [DiskPath], with choice: OpenWithAction, kind: OpenWithKind?)
     /// A color of the row of Finder tags was chosen.
-    func contextMenu(toggleTag color: FinderTagColor, paths: [String])
+    func contextMenu(toggleTag color: FinderTagColor, paths: [DiskPath])
     func contextMenu(setViewMode mode: ExplorerViewMode)
     func contextMenu(sortBy field: SortByPreference)
     /// An item of the Other Pane submenu was chosen, for the items the menu is for.
@@ -94,8 +94,7 @@ final class ContextMenuSession: NSObject, NSMenuDelegate, NSMenuItemValidation {
     init(request: ContextMenuRequest, responder: any ContextMenuResponder) {
         self.request = request
         self.responder = responder
-        // path-border
-        openWith = OpenWithLookupModel(paths: request.subject.paths.map(\.string), pinned: request.pinnedApps)
+        openWith = OpenWithLookupModel(paths: request.subject.paths, pinned: request.pinnedApps)
         super.init()
         build()
         // The menu is the only thing that holds the session: it ends with the menu. Without this it would be gone
@@ -174,7 +173,7 @@ final class ContextMenuSession: NSObject, NSMenuDelegate, NSMenuItemValidation {
     private func addTagColors() {
         let paths = request.subject.paths
         let row = TagColorsMenuRow { [weak self] color in
-            self?.responder?.contextMenu(toggleTag: color, paths: paths.map(\.string))  // path-border
+            self?.responder?.contextMenu(toggleTag: color, paths: paths)
         }
         let item = NSMenuItem()
         item.identifier = NSUserInterfaceItemIdentifier("tagColors")
@@ -393,7 +392,7 @@ final class ContextMenuSession: NSObject, NSMenuDelegate, NSMenuItemValidation {
 
     func chooseOpenWith(_ choice: OpenWithAction) {
         responder?.contextMenu(
-            open: request.subject.paths.map(\.string), with: choice, kind: openWith.lookup?.kinds.first)  // path-border
+            open: request.subject.paths, with: choice, kind: openWith.lookup?.kinds.first)
     }
 
     func validateMenuItem(_ item: NSMenuItem) -> Bool {

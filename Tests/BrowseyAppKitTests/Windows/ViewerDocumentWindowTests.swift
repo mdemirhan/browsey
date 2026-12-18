@@ -39,7 +39,7 @@ extension ExplorerWindowlessTests {
 
         /// The name of the file a viewer shows, for a failure's message.
         private func shown(_ viewer: ViewerController) -> String {
-            viewer.path.map(NodePath.basename) ?? "nothing"
+            viewer.path?.name ?? "nothing"
         }
 
         /// Open in Other Pane on the file selected: the other pane in the Viewer view on it, once its folder is read.
@@ -72,12 +72,12 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { viewer.isText })
             tab.focusPane(pane)
             tab.stepFile(by: 1)
-            #expect(await waitUntil { viewer.path == c && previewHasKeyboard(viewer) })
+            #expect(await waitUntil { (viewer.path?.string ?? "") == c && previewHasKeyboard(viewer) })
             tab.stepFile(by: 1)
-            #expect(await waitUntil { viewer.path == d })
+            #expect(await waitUntil { (viewer.path?.string ?? "") == d })
             #expect(await waitUntil { previewHasKeyboard(viewer) }, "\(String(describing: window.firstResponder))")
             tab.stepFile(by: -1)
-            #expect(await waitUntil { viewer.path == c })
+            #expect(await waitUntil { (viewer.path?.string ?? "") == c })
             #expect(await waitUntil { previewHasKeyboard(viewer) }, "\(String(describing: window.firstResponder))")
         }
 
@@ -137,7 +137,7 @@ extension ExplorerWindowlessTests {
             // The viewer has the path at once and reads the file after: until then the PDF before is still shown,
             // scrolled where it was left.
             func shows(_ viewer: ViewerController, _ path: String) -> Bool {
-                viewer.path == path && viewer.pdfView.document?.documentURL?.path == path
+                (viewer.path?.string ?? "") == path && viewer.pdfView.document?.documentURL?.path == path
             }
 
             select(p1, in: tab)
@@ -209,7 +209,7 @@ extension ExplorerWindowlessTests {
             let first = await selectsAll("First document's words")
             #expect(first == nil, "\(first ?? "")")
             tab.stepFile(by: 1)
-            #expect(await waitUntil { viewer.path == w2 })
+            #expect(await waitUntil { (viewer.path?.string ?? "") == w2 })
             let second = await selectsAll("Second document's words")
             #expect(second == nil, "\(second ?? "")")
         }
@@ -399,7 +399,7 @@ extension ExplorerWindowlessTests {
 
             // The next document is looked in again, the bar still open.
             tab.stepFile(by: 1)
-            #expect(await waitUntil { viewer.path == f2 })
+            #expect(await waitUntil { (viewer.path?.string ?? "") == f2 })
             #expect(await waitUntil { !find.isFinding && find.matchCount == 1 }, "\(find.matchCount)")
             #expect(!viewer.findBar.isHidden)
 
@@ -461,7 +461,9 @@ extension ExplorerWindowlessTests {
 
             // RTF, in Quick Look's text.
             tab.stepFile(by: 1)
-            #expect(await waitUntil { viewer.path == rtf && viewer.quickLook.textView != nil }, "\(shown(viewer))")
+            #expect(
+                await waitUntil { (viewer.path?.string ?? "") == rtf && viewer.quickLook.textView != nil },
+                "\(shown(viewer))")
             #expect(await waitUntil { viewer.canFind })
             tab.perform(.focusFileSearch)
             #expect(!viewer.findBar.isHidden)
@@ -596,9 +598,12 @@ extension ExplorerWindowlessTests {
             let right = String(UnicodeScalar(UInt16(NSRightArrowFunctionKey))!)
             let left = String(UnicodeScalar(UInt16(NSLeftArrowFunctionKey))!)
             try send(right, right, 124, [.function, .numericPad])
-            #expect(await waitUntil { viewer.path != d && viewer.file != nil && viewer.pdfView.document == nil })
+            #expect(
+                await waitUntil {
+                    (viewer.path?.string ?? "") != d && viewer.file != nil && viewer.pdfView.document == nil
+                })
             try send(left, left, 123, [.function, .numericPad])
-            #expect(await waitUntil { viewer.path == d && viewer.pdfView.document?.pageCount == 3 })
+            #expect(await waitUntil { (viewer.path?.string ?? "") == d && viewer.pdfView.document?.pageCount == 3 })
             #expect(await waitUntil { window.firstResponder === pdf })
             window.layoutIfNeeded()
 

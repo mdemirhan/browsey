@@ -13,32 +13,29 @@ extension MainWindowController {
     /// the same folder does. Search results in the active pane decide alone, as their own choice says: folded, they
     /// carry their pictures' sidecars whatever folders they are in; as files, none. A folder no pane shows carries
     /// none.
-    func sidecarsCarried(with paths: [String], onlyWhenAllGo: Bool) -> [DirectoryEntry] {
+    func sidecarsCarried(with paths: [DiskPath], onlyWhenAllGo: Bool) -> [DirectoryEntry] {
         byDecidingPane(paths) { $0.sidecarsCarried(with: $1, onlyWhenAllGo: onlyWhenAllGo) }
     }
 
     /// The sidecars folded into the pictures among `paths`, each with every picture it belongs to, as the pane that
     /// decides for their folder has them (`sidecarsCarried`). A sidecar among `paths` too is one of them.
-    func sidecarsWithPictures(of paths: [String]) -> [(sidecar: DirectoryEntry, pictures: [DiskPath])] {
+    func sidecarsWithPictures(of paths: [DiskPath]) -> [(sidecar: DirectoryEntry, pictures: [DiskPath])] {
         byDecidingPane(paths) { $0.sidecarsWithPictures(of: $1) }
     }
 
     /// What a move of `paths` takes with them (`sidecarsCarried`), parted: the sidecars that go with them, and those a
     /// picture of theirs that stays shares, copied instead, so each keeps one (a JPEG moved away from the RAW it
     /// shares `IMG_0138.xmp` with takes a copy).
-    func sidecarsCarriedByMove(_ paths: [String]) -> (moved: [String], copied: [String]) {
+    func sidecarsCarriedByMove(_ paths: [DiskPath]) -> (moved: [DiskPath], copied: [DiskPath]) {
         let carried = sidecarsCarried(with: paths, onlyWhenAllGo: false).map(\.path)
         guard !carried.isEmpty else { return ([], []) }
         let whole = Set(sidecarsCarried(with: paths, onlyWhenAllGo: true).map(\.path))
-        // path-border
-        return (
-            carried.filter { whole.contains($0) }.map(\.string), carried.filter { !whole.contains($0) }.map(\.string)
-        )
+        return (carried.filter { whole.contains($0) }, carried.filter { !whole.contains($0) })
     }
 
     /// `ask` of the pane that decides for each folder `paths` are in, given that folder's paths, the answers in the
     /// order the folders first come.
-    private func byDecidingPane<T>(_ paths: [String], _ ask: (ContentPaneController, [String]) -> [T]) -> [T] {
+    private func byDecidingPane<T>(_ paths: [DiskPath], _ ask: (ContentPaneController, [DiskPath]) -> [T]) -> [T] {
         guard !paths.isEmpty else { return [] }
         // Search results in the active pane decide alone, as their own choice says, whatever folders they are in.
         if activePane.showsSearchResults {
@@ -53,23 +50,19 @@ extension MainWindowController {
         // write of thousands of items from many folders pays nothing here.
         guard candidates.contains(where: { !$0.showsSearchResults && $0.content.foldsSidecars }) else { return [] }
         let showing = candidates.filter { !$0.showsSearchResults }
-        // The items by their folder, in the order given, keyed by the folder's spelling in one encoding: one pass,
-        // where matching each against every folder seen took seconds for thousands of folders.
-        var order: [String] = []
-        var byFolder: [String: (folder: String, paths: [String])] = [:]
+        // The items by their folder, in the order given, keyed by the folder's bytes, as the panes' folders are
+        // known: one pass, where matching each against every folder seen took seconds for thousands of folders.
+        var order: [DiskPath] = []
+        var byFolder: [DiskPath: [DiskPath]] = [:]
         for path in paths {
-            let folder = NodePath.dirname(path)
-            let key = folder.decomposedStringWithCanonicalMapping
-            if byFolder[key] == nil {
-                order.append(key)
-                byFolder[key] = (folder, [])
-            }
-            byFolder[key]?.paths.append(path)
+            let folder = path.parent
+            if byFolder[folder] == nil { order.append(folder) }
+            byFolder[folder, default: []].append(path)
         }
         var answers: [T] = []
-        for key in order {
-            guard let (folder, inFolder) = byFolder[key],
-                let pane = showing.first(where: { NameKeys.pathsMatchIgnoringEncoding($0.content.folderPath, folder) }),
+        for folder in order {
+            guard let inFolder = byFolder[folder],
+                let pane = showing.first(where: { $0.content.folderPath == folder }),
                 pane.content.foldsSidecars
             else { continue }
             answers += ask(pane.content, inFolder)

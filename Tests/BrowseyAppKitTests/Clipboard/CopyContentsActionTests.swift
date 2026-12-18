@@ -57,11 +57,11 @@ import os
     @Test func aPNGOrAJPEGIsCopiedAsItIsWithNothingElse() throws {
         let folder = Folder()
         let png = Self.image(.png)
-        let read = FileContents.readNow(folder.write("shot.png", png), guess: .image)
+        let read = FileContents.readNow(DiskPath(folder.write("shot.png", png)), guess: .image)
         #expect(read == .success(.image(type: "public.png", data: png, png: nil)))
         let jpeg = Self.image(.jpeg)
         #expect(
-            FileContents.readNow(folder.write("photo.jpg", jpeg), guess: .image)
+            FileContents.readNow(DiskPath(folder.write("photo.jpg", jpeg)), guess: .image)
                 == .success(.image(type: "public.jpeg", data: jpeg, png: nil)))
     }
 
@@ -71,7 +71,7 @@ import os
         let tiff = Self.image(.tiff, orientation: 6)
         guard
             case .success(.image(let type, let data, let png)) = FileContents.readNow(
-                folder.write("scan.tiff", tiff), guess: .image)
+                DiskPath(folder.write("scan.tiff", tiff)), guess: .image)
         else {
             Issue.record("not read as an image")
             return
@@ -114,7 +114,7 @@ import os
         }
         sampler.start()
         let started = ContinuousClock.now
-        let read = FileContents.readNow(path, guess: .image)
+        let read = FileContents.readNow(DiskPath(path), guess: .image)
         let took = ContinuousClock.now - started
         sampling.withLock { $0 = false }
         let grew = peak.withLock { $0 } - before
@@ -133,9 +133,12 @@ import os
         try #require(FileManager.default.fileExists(atPath: arw), "the guide's fixtures aren't made")
         let bytes = try Data(contentsOf: URL(fileURLWithPath: arw))
         #expect(
-            FileContents.readNow(arw, guess: .image, physicalMemory: 8 << 30)
+            FileContents.readNow(DiskPath(arw), guess: .image, physicalMemory: 8 << 30)
                 == .success(.image(type: "com.sony.arw-raw-image", data: bytes, png: nil)))
-        guard case .raw(let type, let data) = FileContents.readFile(arw, guess: .image, physicalMemory: 64 << 30) else {
+        guard
+            case .raw(let type, let data) = FileContents.readFile(
+                DiskPath(arw), guess: .image, physicalMemory: 64 << 30)
+        else {
             Issue.record("not handed back to have its PNG made")
             return
         }
@@ -154,7 +157,7 @@ import os
         let folder = Folder()
         let path = folder.path + "/small.dng"
         try TestPictures.writeDNG(path)
-        let read = await FileContents.read(path, guess: .image)
+        let read = await FileContents.read(DiskPath(path), guess: .image)
         guard case .success(.image(let type, let data, let png)) = read else {
             Issue.record("not read as an image: \(read)")
             return
@@ -180,19 +183,21 @@ import os
     @Test func aFileNamedAsAnImageThatIsntOneSaysSo() {
         let folder = Folder()
         #expect(
-            FileContents.readNow(folder.write("fake.png", Data("not an image".utf8)), guess: .image)
+            FileContents.readNow(DiskPath(folder.write("fake.png", Data("not an image".utf8))), guess: .image)
                 == .failure(.notAnImage))
     }
 
     @Test func textIsReadAsUTF8OrUTF16AndAnythingElseIsRefused() {
         let folder = Folder()
         #expect(
-            FileContents.readNow(folder.write("notes.md", Data("# Notes\nhé".utf8)), guess: .text)
+            FileContents.readNow(DiskPath(folder.write("notes.md", Data("# Notes\nhé".utf8))), guess: .text)
                 == .success(.text("# Notes\nhé", rtf: nil)))
         let utf16 = "hé".data(using: .utf16)!
-        #expect(FileContents.readNow(folder.write("a.txt", utf16), guess: .text) == .success(.text("hé", rtf: nil)))
         #expect(
-            FileContents.readNow(folder.write("latin.txt", Data([0x63, 0x61, 0x66, 0xE9])), guess: .text)
+            FileContents.readNow(DiskPath(folder.write("a.txt", utf16)), guess: .text)
+                == .success(.text("hé", rtf: nil)))
+        #expect(
+            FileContents.readNow(DiskPath(folder.write("latin.txt", Data([0x63, 0x61, 0x66, 0xE9]))), guess: .text)
                 == .failure(.unknownEncoding))
     }
 
@@ -203,23 +208,25 @@ import os
             from: NSRange(location: 0, length: styled.length),
             documentAttributes: [.documentType: NSAttributedString.DocumentType.rtf])
         #expect(
-            FileContents.readNow(folder.write("letter.rtf", rtf), guess: .text) == .success(.text("Bold", rtf: rtf)))
+            FileContents.readNow(DiskPath(folder.write("letter.rtf", rtf)), guess: .text)
+                == .success(.text("Bold", rtf: rtf)))
     }
 
     @Test func aFileWhoseNameDoesntSayIsReadForAnImageThenForText() {
         let folder = Folder()
         let png = Self.image(.png)
         #expect(
-            FileContents.readNow(folder.write("picture", png), guess: .unknown)
+            FileContents.readNow(DiskPath(folder.write("picture", png)), guess: .unknown)
                 == .success(.image(type: "public.png", data: png, png: nil)))
         #expect(
-            FileContents.readNow(folder.write("Makefile", Data("all:\n\tmake\n".utf8)), guess: .unknown)
+            FileContents.readNow(DiskPath(folder.write("Makefile", Data("all:\n\tmake\n".utf8))), guess: .unknown)
                 == .success(.text("all:\n\tmake\n", rtf: nil)))
         #expect(
-            FileContents.readNow(folder.write("blob", Data([0x50, 0x4B, 0x03, 0x04, 0x00])), guess: .unknown)
+            FileContents.readNow(DiskPath(folder.write("blob", Data([0x50, 0x4B, 0x03, 0x04, 0x00]))), guess: .unknown)
                 == .failure(.notImageOrText))
         #expect(
-            FileContents.readNow(folder.write("backup.zip", Data([0x50, 0x4B, 0x03, 0x04, 0x00])), guess: .other)
+            FileContents.readNow(
+                DiskPath(folder.write("backup.zip", Data([0x50, 0x4B, 0x03, 0x04, 0x00]))), guess: .other)
                 == .failure(.notImageOrText))
     }
 
@@ -228,38 +235,40 @@ import os
         let folder = Folder()
         let key = "-----BEGIN PRIVATE KEY-----\nMC4CAQAwBQYDK2VwBCIEIA==\n-----END PRIVATE KEY-----\n"
         #expect(
-            FileContents.readNow(folder.write("tls.key", Data(key.utf8)), guess: CopyContents.guess(forName: "tls.key"))
+            FileContents.readNow(
+                DiskPath(folder.write("tls.key", Data(key.utf8))), guess: CopyContents.guess(forName: "tls.key"))
                 == .success(.text(key, rtf: nil)))
         let zip = Data([0x50, 0x4B, 0x03, 0x04, 0x14, 0x00, 0x00, 0x00, 0x08, 0x00])
-        #expect(FileContents.readNow(folder.write("Talk.key", zip), guess: .unknown) == .failure(.notImageOrText))
+        #expect(
+            FileContents.readNow(DiskPath(folder.write("Talk.key", zip)), guess: .unknown) == .failure(.notImageOrText))
         let package = "\(folder.path)/Deck.key"
         try FileManager.default.createDirectory(atPath: package, withIntermediateDirectories: false)
         FileManager.default.createFile(atPath: "\(package)/Index.zip", contents: zip)
-        #expect(FileContents.readNow(package, guess: .unknown) == .failure(.notImageOrText))
+        #expect(FileContents.readNow(DiskPath(package), guess: .unknown) == .failure(.notImageOrText))
         // A link to it too.
         try FileManager.default.createSymbolicLink(atPath: "\(folder.path)/link.key", withDestinationPath: package)
         #expect(FileContents.readNow("\(folder.path)/link.key", guess: .unknown) == .failure(.notImageOrText))
         // A certificate in binary.
         #expect(
             FileContents.readNow(
-                folder.write("root.cer", Data([0x30, 0x82, 0x01, 0x0A, 0x02, 0x01, 0x00])), guess: .unknown)
+                DiskPath(folder.write("root.cer", Data([0x30, 0x82, 0x01, 0x0A, 0x02, 0x01, 0x00]))), guess: .unknown)
                 == .failure(.notImageOrText))
     }
 
     @Test func anEmptyOrTooLargeFileIsNotRead() throws {
         let folder = Folder()
-        #expect(FileContents.readNow(folder.write("empty.txt", Data()), guess: .text) == .failure(.empty))
+        #expect(FileContents.readNow(DiskPath(folder.write("empty.txt", Data())), guess: .text) == .failure(.empty))
         // Sparse: the size is all there is to it.
         let big = folder.write("big.log", Data())
         let handle = try FileHandle(forWritingTo: URL(fileURLWithPath: big))
         try handle.truncate(atOffset: UInt64(CopyContents.textLimit + 1))
         try handle.close()
-        #expect(FileContents.readNow(big, guess: .text) == .failure(.tooLarge(.text)))
+        #expect(FileContents.readNow(DiskPath(big), guess: .text) == .failure(.tooLarge(.text)))
         let huge = folder.write("huge.png", Data())
         let hugeHandle = try FileHandle(forWritingTo: URL(fileURLWithPath: huge))
         try hugeHandle.truncate(atOffset: UInt64(CopyContents.imageLimit + 1))
         try hugeHandle.close()
-        #expect(FileContents.readNow(huge, guess: .image) == .failure(.tooLarge(.image)))
+        #expect(FileContents.readNow(DiskPath(huge), guess: .image) == .failure(.tooLarge(.image)))
     }
 
     // "Too large" is for an image or text that would be copied if it were smaller: a large file that is neither (a
@@ -275,15 +284,15 @@ import os
         }
         let binary = Data([0x7F, 0x45, 0x4C, 0x46, 0x00, 0x01])
         let image = try sparse("disk.dmg", binary, size: CopyContents.imageLimit + 1)
-        #expect(FileContents.readNow(image, guess: .other) == .failure(.notImageOrText))
+        #expect(FileContents.readNow(DiskPath(image), guess: .other) == .failure(.notImageOrText))
         let blob = try sparse("BLOB", binary, size: CopyContents.imageLimit + 1)
-        #expect(FileContents.readNow(blob, guess: .unknown) == .failure(.notImageOrText))
+        #expect(FileContents.readNow(DiskPath(blob), guess: .unknown) == .failure(.notImageOrText))
         // A kind that is neither, between the two limits and with no zero byte at its start, is neither too.
         let pages = try sparse("talk.key", Data(repeating: 0x61, count: 64), size: CopyContents.textLimit + 1)
-        #expect(FileContents.readNow(pages, guess: .other) == .failure(.notImageOrText))
+        #expect(FileContents.readNow(DiskPath(pages), guess: .other) == .failure(.notImageOrText))
         // An image too large is still told as one.
         let picture = try sparse("PICTURE", Self.image(.png), size: CopyContents.imageLimit + 1)
-        #expect(FileContents.readNow(picture, guess: .unknown) == .failure(.tooLarge(.image)))
+        #expect(FileContents.readNow(DiskPath(picture), guess: .unknown) == .failure(.tooLarge(.image)))
     }
 
     // A name that doesn't say what the file holds: more than the text copied is turned down by its size, before
@@ -293,19 +302,22 @@ import os
         // Text all the way but for its last byte, which no encoding read has: decoding it whole would say "not text".
         var long = Data(repeating: 0x61, count: Int(CopyContents.textLimit))
         long.append(0xFF)
-        #expect(FileContents.readNow(folder.write("LONGLOG", long), guess: .unknown) == .failure(.tooLarge(.text)))
+        #expect(
+            FileContents.readNow(DiskPath(folder.write("LONGLOG", long)), guess: .unknown) == .failure(.tooLarge(.text))
+        )
         // At the limit it is still read, and told for what it is.
         #expect(
-            FileContents.readNow(folder.write("EDGE", long.dropLast(2) + [0x62]), guess: .unknown)
+            FileContents.readNow(DiskPath(folder.write("EDGE", long.dropLast(2) + [0x62])), guess: .unknown)
                 == .success(.text(String(repeating: "a", count: Int(CopyContents.textLimit) - 1) + "b", rtf: nil)))
         // A large file that begins as no text does is neither, as a small one is.
         var blob = Data([0x7F, 0x45, 0x4C, 0x46, 0x00, 0x01])
         blob.append(Data(repeating: 0x61, count: Int(CopyContents.textLimit)))
-        #expect(FileContents.readNow(folder.write("BLOB", blob), guess: .unknown) == .failure(.notImageOrText))
+        #expect(
+            FileContents.readNow(DiskPath(folder.write("BLOB", blob)), guess: .unknown) == .failure(.notImageOrText))
         // A large image is still an image.
         let png = Self.image(.png) + Data(repeating: 0, count: Int(CopyContents.textLimit))
         #expect(
-            FileContents.readNow(folder.write("PICTURE", png), guess: .unknown)
+            FileContents.readNow(DiskPath(folder.write("PICTURE", png)), guess: .unknown)
                 == .success(.image(type: "public.png", data: png, png: nil)))
     }
 
@@ -410,13 +422,13 @@ import os
         let folder = Folder()
         let fixture = Fixture()
         let path = folder.write("notes.md", Data("hello".utf8))
-        #expect(await fixture.action.copy(path))
+        #expect(await fixture.action.copy(DiskPath(path)))
         #expect(fixture.board.string(forType: .string) == "hello")
         #expect(fixture.toasts.entries.map(\.title) == ["Copied text"])
         #expect(fixture.toasts.entries.first?.message == "notes.md")
         #expect(fixture.asked.isEmpty)
         // The Info panel's button says it instead.
-        #expect(await fixture.action.copy(path, announce: false))
+        #expect(await fixture.action.copy(DiskPath(path), announce: false))
         #expect(fixture.toasts.entries.count == 1)
     }
 
@@ -427,12 +439,12 @@ import os
         fixture.board.setString("before", forType: .string)
         let path = folder.write(".env", Data("TOKEN=abc".utf8))
         fixture.answer = false
-        #expect(!(await fixture.action.copy(path)))
+        #expect(!(await fixture.action.copy(DiskPath(path))))
         #expect(fixture.asked.map(\.title) == ["\u{201C}.env\u{201D} may hold a password or a key. Copy its text?"])
         #expect(fixture.asked.first?.cancelIsDefault == true)
         #expect(fixture.board.string(forType: .string) == "before")
         fixture.answer = true
-        #expect(await fixture.action.copy(path))
+        #expect(await fixture.action.copy(DiskPath(path)))
         #expect(fixture.board.string(forType: .string) == "TOKEN=abc")
         #expect(PasteAsFile.isConcealed(types: fixture.board.types?.map(\.rawValue) ?? []))
     }
@@ -444,7 +456,7 @@ import os
         let secret = folder.write("prod.env", Data("TOKEN=abc".utf8))
         let link = "\(folder.path)/settings.txt"
         try FileManager.default.createSymbolicLink(atPath: link, withDestinationPath: secret)
-        #expect(await fixture.action.copy(link))
+        #expect(await fixture.action.copy(DiskPath(link)))
         #expect(
             fixture.asked.map(\.title) == ["\u{201C}settings.txt\u{201D} may hold a password or a key. Copy its text?"])
         #expect(PasteAsFile.isConcealed(types: fixture.board.types?.map(\.rawValue) ?? []))
@@ -462,7 +474,7 @@ import os
     @Test func anImageNamedLikeAKeyIsCopiedWithoutAsking() async {
         let folder = Folder()
         let fixture = Fixture()
-        #expect(await fixture.action.copy(folder.write("id_rsa_diagram.png", Self.image(.png))))
+        #expect(await fixture.action.copy(DiskPath(folder.write("id_rsa_diagram.png", Self.image(.png)))))
         #expect(fixture.asked.isEmpty)
         #expect(fixture.toastTitles == ["Copied image"])
         #expect(!PasteAsFile.isConcealed(types: fixture.board.types?.map(\.rawValue) ?? []))
@@ -473,10 +485,11 @@ import os
         let folder = Folder()
         let fixture = Fixture()
         let document = Data([0x50, 0x4B, 0x03, 0x04, 0xFF, 0xFE, 0x00, 0x00, 0x9C, 0xC3, 0x28, 0x00, 0x00])
-        #expect(!(await fixture.action.copy(folder.write("Talk.key", document))))
+        #expect(!(await fixture.action.copy(DiskPath(folder.write("Talk.key", document)))))
         #expect(fixture.asked.isEmpty)
         // A private key under the same name is asked about, once read.
-        #expect(await fixture.action.copy(folder.write("server.key", Data("-----BEGIN PRIVATE KEY-----".utf8))))
+        #expect(
+            await fixture.action.copy(DiskPath(folder.write("server.key", Data("-----BEGIN PRIVATE KEY-----".utf8)))))
         #expect(fixture.asked.count == 1)
     }
 
@@ -517,11 +530,11 @@ import os
     @Test func whatCantBeCopiedIsAToastAndWhatWentWrongAnAlert() async {
         let folder = Folder()
         let fixture = Fixture()
-        #expect(!(await fixture.action.copy(folder.write("empty.txt", Data()))))
-        #expect(!(await fixture.action.copy(folder.write("blob", Data([0, 1, 2])))))
+        #expect(!(await fixture.action.copy(DiskPath(folder.write("empty.txt", Data())))))
+        #expect(!(await fixture.action.copy(DiskPath(folder.write("blob", Data([0, 1, 2]))))))
         #expect(fixture.toastTitles == ["The file is empty", "Not an image or text"])
         #expect(fixture.toasts.entries.map(\.message) == ["empty.txt", "blob"])
-        #expect(!(await fixture.action.copy(folder.write("fake.png", Data("x".utf8)))))
+        #expect(!(await fixture.action.copy(DiskPath(folder.write("fake.png", Data("x".utf8))))))
         #expect(fixture.notices.shown.map(\.title) == ["Couldn\u{2019}t Copy the Image"])
         #expect(fixture.notices.shown.map(\.message) == ["It couldn\u{2019}t be opened as an image."])
     }
@@ -547,11 +560,11 @@ import os
         let first = AsyncStream<Void>.makeStream()
         fixture.action.slowDelay = .seconds(60)
         fixture.action.read = { path, _ in
-            if path.hasSuffix("first.txt") {
+            if path.string.hasSuffix("first.txt") {
                 started.continuation.yield()
                 for await _ in first.stream { break }
             }
-            return .success(.text(NodePath.basename(path), rtf: nil))
+            return .success(.text(NodePath.basename(path.string), rtf: nil))
         }
         let slow = Task { await fixture.action.copy("/a/first.txt") }
         for await _ in started.stream { break }
@@ -610,7 +623,7 @@ import os
             action.read = { path, _ in
                 started.continuation.yield()
                 for await _ in gate.stream { break }
-                return .success(.text(NodePath.basename(path), rtf: nil))
+                return .success(.text(NodePath.basename(path.string), rtf: nil))
             }
             return (started.stream, { gate.continuation.yield() })
         }
@@ -620,7 +633,7 @@ import os
         let firstRead = held(first)
         let earlier = Task { await first.copy("/a/earlier.txt") }
         for await _ in firstRead.started { break }
-        second.read = { path, _ in .success(.text(NodePath.basename(path), rtf: nil)) }
+        second.read = { path, _ in .success(.text(NodePath.basename(path.string), rtf: nil)) }
         #expect(await second.copy("/b/later.txt"))
         firstRead.release()
         #expect(!(await earlier.value))
@@ -681,10 +694,10 @@ import os
         #expect(close(open(target, O_CREAT | O_WRONLY, 0o644)) == 0)
         let link = real + "/link.txt"
         #expect(symlink(real + "/cafe\u{301}.txt", link) == 0)
-        #expect(Array(await fixture.action.resolve(link).utf8) == Array(target.utf8))
+        #expect(Array(await fixture.action.resolve(DiskPath(link)).string.utf8) == Array(target.utf8))
         // A file that is no link is itself, and so is a path with nothing at it.
-        #expect(Array(await fixture.action.resolve(target).utf8) == Array(target.utf8))
-        #expect(await fixture.action.resolve(real + "/gone.txt") == real + "/gone.txt")
+        #expect(Array(await fixture.action.resolve(DiskPath(target)).string.utf8) == Array(target.utf8))
+        #expect(await fixture.action.resolve(DiskPath(real + "/gone.txt")) == DiskPath(real + "/gone.txt"))
     }
 
     // The file itself is read by its path's own bytes.
@@ -696,7 +709,8 @@ import os
         try #require(descriptor >= 0)
         #expect(png.withUnsafeBytes { write(descriptor, $0.baseAddress, $0.count) } == png.count)
         close(descriptor)
-        guard case .success(.image(let type, let data, _)) = FileContents.readNow(path, guess: .unknown) else {
+        guard case .success(.image(let type, let data, _)) = FileContents.readNow(DiskPath(path), guess: .unknown)
+        else {
             Issue.record("expected an image")
             return
         }

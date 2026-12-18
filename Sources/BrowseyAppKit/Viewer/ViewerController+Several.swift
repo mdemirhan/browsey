@@ -8,7 +8,7 @@ extension ViewerController {
     var showsSeveral: Bool { pictures.showsSeveral }
 
     /// The lead among several items shown together: the item the bar names and the keyboard is on.
-    var severalLead: String? { pictures.showsSeveral ? pictures.leadPath : nil }
+    var severalLead: DiskPath? { pictures.showsSeveral ? pictures.leadPath : nil }
 
     /// Shows the items of `state` together (`entries`, its page, in its order), its lead the one the bar names, "and N
     /// more…" after them where more are selected: the file shown alone before goes, and no file
@@ -24,7 +24,7 @@ extension ViewerController {
         // The lead moved on the same page: the items stay where they are, the ring going to the lead.
         let samePage =
             !begins && (pictures.moreShown?.count ?? 0) == state.more
-            && pictures.pathsShown.elementsEqual(entries.map(\.path), by: samePath)
+            && pictures.pathsShown == entries.map(\.path)
         if samePage {
             pictures.leadAmongShown(state.leadPath)
         } else {
@@ -55,17 +55,17 @@ extension ViewerController {
         let (captions, place) = placeCaptions()
         pictures.stage.captionBelow = PlaceOverlay.captionHeight(captions, place: place)
         let lead = pictures.leadPath
-        func look(of path: String, slot: PictureSlot?) -> PlaceOverlay.Look {
+        func look(of path: DiskPath, slot: PictureSlot?) -> PlaceOverlay.Look {
             let tags = tagsOf(path)
             var look = PlaceOverlay.Look()
             look.captions = captions
             look.captionPlace = place
-            look.name = NodePath.basename(path)
+            look.name = path.name
             look.details = PreviewCaptionText.details(
                 exposure: slot?.header?.facts.exposure, sizeBytes: listedSize(path), pages: nil)
             look.rating = slot?.header?.rating
             look.tags = tags.colors
-            look.isLead = lead.map { samePath($0, path) } ?? false
+            look.isLead = lead.map { $0 == path } ?? false
             look.cannotShow = slot?.cannotDraw ?? false
             look.lightText = pictureBackground.wantsLightText
             return look
@@ -85,7 +85,7 @@ extension ViewerController {
     }
 
     /// ⌫, or a place's ✕: the lead, or `path`, leaves the selection, nothing done to its file.
-    func takeOutOfSeveral(_ path: String? = nil) {
+    func takeOutOfSeveral(_ path: DiskPath? = nil) {
         guard pictures.showsSeveral, let taken = path ?? pictures.leadPath else { return NSSound.beep() }
         onSeveralTakeOut(taken)
     }
@@ -111,7 +111,7 @@ extension ViewerController {
         }
         // Plain keys only: ⇧ and an arrow extend the selection, ⇧⌫ and ⇧Return aren't these.
         guard flags.isEmpty else { return false }
-        let next: String?
+        let next: DiskPath?
         switch event.keyCode {
         case 123: next = several.lead(by: -1)
         case 124: next = several.lead(by: 1)

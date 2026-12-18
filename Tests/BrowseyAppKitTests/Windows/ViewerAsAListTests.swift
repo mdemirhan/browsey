@@ -95,7 +95,7 @@ extension ExplorerWindowlessTests {
             #expect(
                 await waitUntil { tab.activePane.content.selection.paths == [DiskPath(real(harness, "Beta/c.pkg"))] })
             // Over a picture Return does nothing, as before.
-            tab.go(to: real(harness))
+            tab.go(to: DiskPath(real(harness)))
             #expect(
                 await waitUntil { tab.activePane.content.listedEntry(at: DiskPath(real(harness, "p1.jpg"))) != nil })
             let picture = try show(real(harness, "p1.jpg"), in: tab)
@@ -128,7 +128,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { samePath(pane.shownFolderPath, real(harness, "Alpha")) && !pane.isNavigating })
             #expect(pane.content.mode == .viewer && handed == [real(harness, "Tool.app")], "the picture opened nothing")
 
-            tab.go(to: real(harness))
+            tab.go(to: DiskPath(real(harness)))
             #expect(await waitUntil { pane.content.listedEntry(at: DiskPath(picture)) != nil && !pane.isNavigating })
             _ = try show(picture, in: tab)
             tab.filmstripOpened(try #require(pane.content.position(of: DiskPath(picture))), option: true, in: pane)
@@ -171,14 +171,14 @@ extension ExplorerWindowlessTests {
             window.select(["p1.jpg"])
             tab.perform(.viewFile)
             let viewer = try #require(tab.activePane.viewer)
-            #expect(await waitUntil { viewer.filmstrip.items.contains { $0.path == p1 } })
-            #expect(viewer.filmstrip.clipboardMark(p1) == nil)
+            #expect(await waitUntil { viewer.filmstrip.items.contains { $0.path == DiskPath(p1) } })
+            #expect(viewer.filmstrip.clipboardMark(DiskPath(p1)) == nil)
             tab.perform(.cutSelection)
-            #expect(await waitUntil { viewer.filmstrip.clipboardMark(p1) == .cut })
+            #expect(await waitUntil { viewer.filmstrip.clipboardMark(DiskPath(p1)) == .cut })
             tab.perform(.copySelection)
-            #expect(await waitUntil { viewer.filmstrip.clipboardMark(p1) == .copy })
+            #expect(await waitUntil { viewer.filmstrip.clipboardMark(DiskPath(p1)) == .copy })
             tab.perform(.clearClipboard)
-            #expect(await waitUntil { viewer.filmstrip.clipboardMark(p1) == nil })
+            #expect(await waitUntil { viewer.filmstrip.clipboardMark(DiskPath(p1)) == nil })
             // The badge has the place's bottom right corner, the tags the top right: they never meet.
             let place = NSRect(x: 0, y: 0, width: FilmstripView.place, height: FilmstripView.place)
             let badge = FilmstripView.clipboardBadge(in: place)
@@ -230,16 +230,18 @@ extension ExplorerWindowlessTests {
             let tab = try await opened(harness)
             let p1 = real(harness, "p1.jpg")
             let viewer = try show(p1, in: tab)
-            #expect(await waitUntil { viewer.filmstrip.items.contains { $0.path == p1 } })
+            #expect(await waitUntil { viewer.filmstrip.items.contains { $0.path == DiskPath(p1) } })
             tab.window?.contentView?.layoutSubtreeIfNeeded()
             let content = tab.activePane.content
-            let frame = try #require(QuickLookItemFrame.screenFrame(of: p1, entries: content.entries, in: content.view))
-            let drawn = try #require(viewer.filmstrip.windowPicture(of: p1))
+            let frame = try #require(
+                QuickLookItemFrame.screenFrame(of: DiskPath(p1), entries: content.entries, in: content.view))
+            let drawn = try #require(viewer.filmstrip.windowPicture(of: DiskPath(p1)))
             #expect(frame == tab.window?.convertToScreen(drawn.rect))
-            #expect(QuickLookItemFrame.picture(of: p1, entries: content.entries, in: content.view)?.image != nil)
+            #expect(
+                QuickLookItemFrame.picture(of: DiskPath(p1), entries: content.entries, in: content.view)?.image != nil)
             // The strip hidden: no place to start from.
             viewer.filmstrip.isHidden = true
-            #expect(QuickLookItemFrame.screenFrame(of: p1, entries: content.entries, in: content.view) == nil)
+            #expect(QuickLookItemFrame.screenFrame(of: DiskPath(p1), entries: content.entries, in: content.view) == nil)
         }
     }
 }

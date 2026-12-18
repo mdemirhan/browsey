@@ -51,21 +51,22 @@ struct RawDevelop: @unchecked Sendable {
     /// The saved edits for `adjustments` of the RAW at `path`, read off the main thread: nil where Use Saved Edits is
     /// off or none are found. `sidecars` as `SavedEditsLookup.edits` takes them.
     static func savedEdits(
-        ofPicture path: String, for adjustments: RawAdjustments, sidecars: [DirectoryEntry]? = nil
+        ofPicture path: DiskPath, for adjustments: RawAdjustments, sidecars: [DirectoryEntry]? = nil
     ) -> FoundEdits? {
-        adjustments.savedEdits ? SavedEditsLookup.edits(ofPicture: path, sidecars: sidecars) : nil
+        // path-border
+        adjustments.savedEdits ? SavedEditsLookup.edits(ofPicture: path.string, sidecars: sidecars) : nil
     }
 
     /// What the RAW at `path` rendered for `adjustments` applies, worked out where no rendering of it says so: its
     /// saved edits looked for, or, with none applied and Auto-Adjust on, the adjustment found in it rendered
     /// `longestSide` long, as the loader renders it for the screen. Off the main thread.
     static func workedOut(
-        ofPicture path: String, header: PictureHeader, adjustments: RawAdjustments, longestSide: Int
+        ofPicture path: DiskPath, header: PictureHeader, adjustments: RawAdjustments, longestSide: Int
     ) -> RawDevelop {
         let edits = savedEdits(ofPicture: path, for: adjustments)
         guard edits == nil, adjustments.autoAdjust else { return RawDevelop(edits: edits, auto: nil) }
         return PictureReader.developed(
-            DiskPath(path).url(isDirectory: false), header: header, longestSide: longestSide, hdr: false, edits: nil,
+            path.url(isDirectory: false), header: header, longestSide: longestSide, hdr: false, edits: nil,
             autoAdjust: true
         ).develop
     }

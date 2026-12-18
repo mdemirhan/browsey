@@ -32,7 +32,7 @@ extension ExplorerWindowlessTests {
             try FileManager.default.createDirectory(at: homeURL, withIntermediateDirectories: true)
             try "x".write(to: harness.folder.appending("note.txt"), atomically: false, encoding: .utf8)
             let home = real(homeURL)
-            harness.windows.home = home
+            harness.windows.home = DiskPath(home)
             let tab = try await harness.open()
             let shown = tab.activePane.shownFolderPath
             let group = try #require(tab.group)
@@ -40,7 +40,7 @@ extension ExplorerWindowlessTests {
 
             group.openNewTab(from: tab)
             let new = try await opened(tab, after: 1)
-            #expect(new.activePane.shownFolderPath == home)
+            #expect(new.activePane.shownFolderPath == DiskPath(home))
             #expect(tab.activePane.shownFolderPath == shown)
 
             group.openNewWindow(from: tab, path: nil)
@@ -52,13 +52,13 @@ extension ExplorerWindowlessTests {
                 await waitUntil {
                     window.workspace.isReady && window.activePane.firstReadFinished && !window.isNavigating
                 })
-            #expect(window.activePane.shownFolderPath == home)
+            #expect(window.activePane.shownFolderPath == DiskPath(home))
 
             // From the folder it names, a new tab is the copy Current Folder opens, its selection along.
             let note = real(harness.folder.appending("note.txt"))
             tab.updatePreferences {
                 $0.newWindowsOpenIn = .other
-                $0.newWindowsFolder = DiskPath(shown)
+                $0.newWindowsFolder = shown
             }
             tab.content.select(paths: [DiskPath(note)])
             group.openNewTab(from: tab)
@@ -81,7 +81,7 @@ extension ExplorerWindowlessTests {
 
             group.openNewTab(from: tab)
             let new = try await opened(tab, after: 1)
-            #expect(new.activePane.shownFolderPath == DiskPath.home.string)
+            #expect(new.activePane.shownFolderPath == DiskPath.home)
             #expect(!new.firstFolderGivesWayToHome)
             await harness.close()
         }

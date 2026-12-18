@@ -2,7 +2,7 @@ import Foundation
 
 /// What the permissions popover knows of one item: its mode, its flags, whose it is, and whether it is a folder.
 public struct PermissionsItem: Equatable, Sendable {
-    public var path: String
+    public var path: DiskPath
     /// The nine bits of the mode (and the three above them, kept as they are).
     public var mode: Int
     public var locked: Bool
@@ -14,7 +14,7 @@ public struct PermissionsItem: Equatable, Sendable {
     public var isYours: Bool
 
     public init(
-        path: String, mode: Int, locked: Bool, hidden: Bool, isFolder: Bool, owner: String, group: String,
+        path: DiskPath, mode: Int, locked: Bool, hidden: Bool, isFolder: Bool, owner: String, group: String,
         isYours: Bool
     ) {
         self.path = path

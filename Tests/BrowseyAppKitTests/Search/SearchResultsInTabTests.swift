@@ -125,7 +125,7 @@ extension ExplorerWindowlessTests {
             try search("no", in: tab, timers)
             #expect(tab.searchRootPath != nil)
             let note = harness.folder.path + "/note.txt"
-            tab.revealSearchResult(note)
+            tab.revealSearchResult(DiskPath(note))
             #expect(await waitUntil { tab.searchRootPath == nil && tab.content.selection.paths.count == 1 })
             #expect(tab.content.selection.paths.map(\.name) == ["note.txt"])
             #expect(tab.searchField?.stringValue == "")
@@ -144,7 +144,8 @@ extension ExplorerWindowlessTests {
                 ContentSelection(
                     paths: [DiskPath(alpha), DiskPath(beta)], anchorPath: DiskPath(alpha), leadPath: DiskPath(beta)))
             tab.perform(.revealInFolder)
-            #expect(await waitUntil { tab.folderPath.hasSuffix("/Beta") && tab.content.selection.paths.count == 1 })
+            #expect(
+                await waitUntil { tab.folderPath.string.hasSuffix("/Beta") && tab.content.selection.paths.count == 1 })
             #expect(tab.content.selection.paths.first?.string.hasSuffix("/Beta/Inner") == true)
             await harness.close()
         }
@@ -155,18 +156,18 @@ extension ExplorerWindowlessTests {
             engine.finds = { _ in (["note.txt", "Alpha/Inner"], false, false) }
             let bar = tab.content.contentShell.pathBarRow
             try search("no", in: tab, timers)
-            #expect(bar.path == harness.folder.path)
+            #expect(bar.path == DiskPath(harness.folder.path))
             let home = try #require(tab.search.header.scopes.first { $0.title == "Home" })
             home.onPress()
             let homePath = FileManager.default.homeDirectoryForCurrentUser.path
-            #expect(bar.path == homePath)
+            #expect(bar.path == DiskPath(homePath))
             let result = try #require(tab.content.entryKeys.first)
             tab.content.applySelection(.single(result))
-            #expect(bar.path == result.string)
+            #expect(bar.path == DiskPath(result.string))
             tab.content.applySelection(.of(tab.content.entryKeys))
-            #expect(bar.path == homePath)
+            #expect(bar.path == DiskPath(homePath))
             tab.search.session.hideResults()
-            #expect(bar.path == harness.folder.path)
+            #expect(bar.path == DiskPath(harness.folder.path))
             await harness.close()
         }
 
@@ -185,14 +186,14 @@ extension ExplorerWindowlessTests {
             let root = tab.searchRootPath
             for result in tab.content.entryKeys {
                 tab.content.applySelection(.single(result))
-                #expect(bar.path == result.string)
+                #expect(bar.path == DiskPath(result.string))
                 opened = []
-                bar.onNavigate(result.string)
+                bar.onNavigate(result)
                 #expect(opened == [NodePath.basename(result.string)])
                 #expect(tab.searchRootPath == root)
             }
             let inner = harness.folder.url.appendingPathComponent("Alpha").path
-            bar.onNavigate(inner)
+            bar.onNavigate(DiskPath(inner))
             #expect(await waitUntil { tab.searchRootPath == nil && samePath(tab.folderPath, inner) })
             await harness.close()
         }
@@ -209,7 +210,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { tab.content.entryKeys.count == 1 })
             let filePath = try #require(tab.content.entryKeys.first)
             tab.content.applySelection(.single(filePath))
-            #expect(bar.path == filePath.string)
+            #expect(bar.path == DiskPath(filePath.string))
 
             bar.beginEditing()
             bar.editor.field.stringValue = "'\(filePath)'"

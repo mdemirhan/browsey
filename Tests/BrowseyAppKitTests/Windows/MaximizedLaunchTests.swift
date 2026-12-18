@@ -21,9 +21,9 @@ extension ExplorerWindowlessTests {
             let quit = QuitCoordinator()
             let windows = ExplorerWindows(store: store, quit: quit)
             windows.presentsWindows = false
-            windows.home = folder.path
+            windows.home = DiskPath(folder.path)
             let app = NativeApp(store: store, quit: quit, windows: windows)
-            windows.openStartupWindows(folder: folder.path)
+            windows.openStartupWindows(folder: DiskPath(folder.path))
             return app
         }
 
@@ -42,7 +42,7 @@ extension ExplorerWindowlessTests {
             let normal = try #require(tab.group?.normalBounds)
             #expect(normal.width == 900 && normal.height == 600)
             // Its folder is read and laid out at the zoomed size.
-            #expect(await waitUntil { tab.folderPath == folder.path && tab.workspace.isReady })
+            #expect(await waitUntil { tab.folderPath == DiskPath(folder.path) && tab.workspace.isReady })
             #expect(window.isZoomed)
             #expect(abs(tab.workspace.frame.width - window.contentLayoutRect.width) <= 1)
             // Un-maximize goes back to the normal size.

@@ -28,7 +28,8 @@ extension ExplorerWindowlessTests {
 
             // As the next launch or a workspace opens it, and as Reopen Closed Tab or Duplicate Tab does.
             let home = FileManager.default.homeDirectoryForCurrentUser.path
-            let relaunched = MainWindowController(tab: StartupTabs.startupTab(tab.openTab, homePath: home), frame: nil)
+            let relaunched = MainWindowController(
+                tab: StartupTabs.startupTab(tab.openTab, homePath: DiskPath(home)), frame: nil)
             let copy = MainWindowController(snapshot: tab.snapshot, frame: nil)
             for restored in [relaunched, copy] {
                 #expect(restored.sidebarController.model.filterMode == .contains)
@@ -36,7 +37,7 @@ extension ExplorerWindowlessTests {
             // A tab saved in Fuzzy comes back in Fuzzy, whatever was chosen last.
             var saved = tab.openTab
             saved.treeFilterMode = .fuzzy
-            let fuzzy = MainWindowController(tab: StartupTabs.startupTab(saved, homePath: home), frame: nil)
+            let fuzzy = MainWindowController(tab: StartupTabs.startupTab(saved, homePath: DiskPath(home)), frame: nil)
             #expect(fuzzy.sidebarController.model.filterMode == .fuzzy)
 
             // A new tab and a new window from it carry no mode, and start with the one chosen last.
@@ -56,7 +57,7 @@ extension ExplorerWindowlessTests {
             let group = try #require(tab.group)
             tab.sidebarController.model.typeInFilter("a")
             #expect(tab.sidebarController.model.isFiltering)
-            group.openTab(path: harness.folder.path, from: tab)
+            group.openTab(path: DiskPath(harness.folder.path), from: tab)
             let other = try #require(group.tabs.last)
             #expect(other !== tab)
             other.windowDidBecomeKey(Notification(name: NSWindow.didBecomeKeyNotification))

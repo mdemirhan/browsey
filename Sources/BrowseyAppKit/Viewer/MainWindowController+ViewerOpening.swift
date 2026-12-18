@@ -6,7 +6,7 @@ import BrowseyFoundation
 /// The read of the file a Viewer view coming up shows first, handed to its viewer: the file when it was read in time,
 /// otherwise the read itself, still under way, which the viewer waits for rather than reading the file again.
 struct ViewerReadAhead {
-    let path: String
+    let path: DiskPath
     let file: ViewerFile?
     let reading: Task<ViewerFile, Never>
     /// The Markdown Preview of the file, made with the read where the viewer will show it.
@@ -32,9 +32,9 @@ struct ViewerPreviewAhead {
 @MainActor
 final class ViewerOpening {
     /// The file shown first, as the list names it.
-    let path: String
+    let path: DiskPath
     /// The folder, the view and the search results it comes up over: another one by then, and it doesn't.
-    let folder: String
+    let folder: DiskPath?
     let view: ExplorerViewMode
     let searching: Bool
     /// Brings the Viewer view up, as Space and ⌘6 do.
@@ -63,7 +63,7 @@ final class ViewerOpening {
     private let loader: PictureLoader
 
     init(
-        path: String, folder: String, view: ExplorerViewMode, searching: Bool, loader: PictureLoader = .shared,
+        path: DiskPath, folder: DiskPath?, view: ExplorerViewMode, searching: Bool, loader: PictureLoader = .shared,
         enter: @escaping () -> Void
     ) {
         self.path = path
@@ -129,15 +129,15 @@ extension MainWindowController {
             cancelViewerOpening(in: pane)
         }
         guard let window, holdsViewerOpening ?? window.isVisible, let lead = viewerLead(of: pane),
-            // path-border
-            pane.content.selection.paths.count == 1, let entry = pane.content.listedEntry(at: DiskPath(lead))
+            pane.content.selection.paths.count == 1, let entry = pane.content.listedEntry(at: lead)
         else {
             enter()
             then?()
             return
         }
         let opening = ViewerOpening(
-            path: lead, folder: pane.shownFolderPath, view: pane.shownViewMode, searching: pane.showsSearchResults,
+            path: lead, folder: pane.shownFolderPath, view: pane.shownViewMode,
+            searching: pane.showsSearchResults,
             enter: enter)
         if let then { opening.followUps.append(then) }
         pane.viewerOpening = opening
@@ -177,8 +177,7 @@ extension MainWindowController {
             // Kept wanted, so another viewer telling the loader what it wants doesn't take this work back.
             loader.keep(only: [lead], adjustments: rawFiles.adjustments, for: ObjectIdentifier(opening))
             let token = loader.load(
-                // path-border
-                lead, wants: wants, ahead: false, sidecars: pane.content.listedSidecars(of: DiskPath(lead))
+                lead, wants: wants, ahead: false, sidecars: pane.content.listedSidecars(of: lead)
             ) { [weak self, weak pane, weak opening] versions in
                 guard let opening, !opening.pictureReady, PictureSlot.canDraw(versions, rawFiles: shows) else {
                     return
@@ -224,7 +223,7 @@ extension MainWindowController {
     /// Whether `opening` still comes up in `pane`: the folder, view and search it was asked over are on screen, in a
     /// pane of this window not showing the Viewer view already.
     private func stillApplies(_ opening: ViewerOpening, to pane: BrowserPane) -> Bool {
-        samePath(pane.shownFolderPath, opening.folder) && pane.shownViewMode == opening.view
+        pane.shownFolderPath == opening.folder && pane.shownViewMode == opening.view
             && pane.showsSearchResults == opening.searching && pane.shownViewMode != .viewer && pane.viewer == nil
             && panes.contains { $0 === pane }
     }
@@ -256,12 +255,12 @@ extension MainWindowController {
     /// that makes its Preview from anything else after all (Edit chosen meanwhile) makes its own.
     private func previewAhead(of file: ViewerFile, in pane: BrowserPane) -> ViewerPreviewAhead? {
         guard case .text(let text, _, let language, _) = file.content,
-            TextPreview.of(language: language, fileName: NodePath.basename(file.path)) == .markdown,
+            TextPreview.of(language: language, fileName: file.path.name) == .markdown,
             !pane.viewerDefaults.editing, pane.viewerOpensPreview, let window
         else { return nil }
         let settings = pane.viewerSettings(preferences)
         let theme = settings.theme(appAppearance: ChromeColors.appearance(of: window.contentView))
-        let address = DiskPath(file.path).url(isDirectory: false)
+        let address = file.path.url(isDirectory: false)
         let make = makeViewerPreview
         let making = Task {
             await BlockingWork.runUnlessCancelled { make(text, theme, settings.fontSize, address, MarkdownImages()) }
@@ -272,10 +271,10 @@ extension MainWindowController {
     /// The previews of the items the filmstrip will show on screen around `lead` are asked for now, while the Viewer
     /// view is made ready, as the strip asks for them: those kept are in its first frame, the rest come sooner. None
     /// while the strip is turned off. Gives the requests, which the opening takes back if it doesn't come up.
-    private func prefetchStrip(of pane: BrowserPane, around lead: String, length: CGFloat) -> [LoadHandle] {
+    private func prefetchStrip(of pane: BrowserPane, around lead: DiskPath, length: CGFloat) -> [LoadHandle] {
         let content = pane.content
-        guard pane.viewerSettings(preferences).pictureTools.filmstrip, let place = content.position(of: DiskPath(lead))
-        else {  // path-border
+        guard pane.viewerSettings(preferences).pictureTools.filmstrip, let place = content.position(of: lead)
+        else {
             return []
         }
         let entries = content.entries

@@ -688,7 +688,7 @@ struct FolderWatchesTests {
         harness.changes.removeAll()
 
         // Retry starts a fresh stream; its `onStart` still reconciles because the previous stream never became live.
-        var reconciled: [(Int, String)] = []
+        var reconciled: [(Int, DiskPath)] = []
         harness.watches.onStreamReconciled = { reconciled.append(($0, $1)) }
         harness.watches.watch(windowID: 1, path: "/a", listedModifiedTime: 100, reconcileOnStart: false)
         harness.run("/a")

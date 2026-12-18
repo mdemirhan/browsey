@@ -42,17 +42,17 @@ extension ExplorerWindowlessTests {
             let tab = try await harness.open()
             let entries = tab.content.listed
             #expect(entries.count > 1)
-            #expect(InfoController.sharedParent(entries) == PathBarModel.parentPath(entries[0].path.string))
+            #expect(InfoController.sharedParent(entries) == PathBarModel.parentPath(entries[0].path))
             var elsewhere = entries[1]
             elsewhere.path = DiskPath("/elsewhere/" + elsewhere.name)
             #expect(InfoController.sharedParent([entries[0], elsewhere]) == nil)
             // As long as a path in the folder would be, and not in it.
             var deeper = entries[1]
             deeper.name = "b"
-            deeper.path = DiskPath(PathBarModel.parentPath(PathBarModel.parentPath(entries[0].path.string)) + "/x/b")
+            deeper.path = PathBarModel.parentPath(PathBarModel.parentPath(entries[0].path)).appending("x/b")
             var sibling = entries[0]
             sibling.name = "a"
-            sibling.path = DiskPath(PathBarModel.parentPath(PathBarModel.parentPath(entries[0].path.string)) + "/y/a")
+            sibling.path = PathBarModel.parentPath(PathBarModel.parentPath(entries[0].path)).appending("y/a")
             #expect(InfoController.sharedParent([sibling, deeper]) == nil)
             var top = entries[0]
             top.name = "Users"
@@ -62,6 +62,27 @@ extension ExplorerWindowlessTests {
             other.path = "/Library"
             #expect(InfoController.sharedParent([top, other]) == "/")
             #expect(InfoController.sharedParent([]) == nil)
+            await harness.close()
+        }
+
+        // Two folders whose names differ only in how an accent is stored are two folders: items of each don't share
+        // one, as the disk keeps them apart.
+        @Test func itemsInTwoSpellingsOfAFolderDontShareIt() async throws {
+            let harness = try ExplorerHarness.windowless()
+            let tab = try await harness.open()
+            let entries = tab.content.listed
+            #expect(entries.count > 1)
+            var composed = entries[0]
+            composed.name = "a"
+            composed.path = "/Users/caf\u{E9}/a"
+            var decomposed = entries[1]
+            decomposed.name = "b"
+            decomposed.path = "/Users/cafe\u{301}/b"
+            #expect(InfoController.sharedParent([composed, decomposed]) == nil)
+            var beside = entries[1]
+            beside.name = "b"
+            beside.path = "/Users/caf\u{E9}/b"
+            #expect(InfoController.sharedParent([composed, beside]) == "/Users/caf\u{E9}")
             await harness.close()
         }
 
@@ -246,9 +267,9 @@ extension ExplorerWindowlessTests {
             tab.perform(.focusContentPane)
             #expect(!status(tab).contains(" · "))
             tab.perform(.calculateSize)
-            let folder = tab.shownFolderPath
-            #expect(await waitUntil { tab.folderSizes.readySize(folder) != nil })
-            let size = try #require(tab.folderSizes.readySize(folder))
+            let folder = try #require(tab.shownFolderPath?.string)
+            #expect(await waitUntil { tab.folderSizes.readySize(DiskPath(folder)) != nil })
+            let size = try #require(tab.folderSizes.readySize(DiskPath(folder)))
             #expect(await waitUntil { status(tab) == "\(tab.content.listed.count) items · \(SizeText.size(size))" })
             await harness.close()
         }
@@ -264,7 +285,7 @@ extension ExplorerWindowlessTests {
             tab.content.select(paths: [DiskPath(alpha)])
             tab.perform(.focusContentPane)
             tab.perform(.calculateSize)
-            #expect(await waitUntil { tab.folderSizes.readySize(alpha) == 2000 })
+            #expect(await waitUntil { tab.folderSizes.readySize(DiskPath(alpha)) == 2000 })
             let listed = tab.content.listed.count
             #expect(await waitUntil { status(tab) == "1 of \(listed) selected · \(SizeText.size(2000))" })
             await harness.close()
@@ -335,10 +356,10 @@ extension ExplorerWindowlessTests {
             tab.content.select(paths: [DiskPath(alpha)])
             tab.perform(.focusContentPane)
             tab.perform(.calculateSize)
-            #expect(await waitUntil { tab.folderSizes.readySize(alpha) == 1000 })
+            #expect(await waitUntil { tab.folderSizes.readySize(DiskPath(alpha)) == 1000 })
             try files(["Alpha/two.txt": 500], in: harness)
             tab.perform(.calculateSize)
-            #expect(await waitUntil { tab.folderSizes.readySize(alpha) == 1500 })
+            #expect(await waitUntil { tab.folderSizes.readySize(DiskPath(alpha)) == 1500 })
             await harness.close()
         }
 
@@ -352,12 +373,12 @@ extension ExplorerWindowlessTests {
             tab.content.select(paths: [DiskPath(alpha)])
             tab.perform(.focusContentPane)
             tab.perform(.calculateSize)
-            #expect(await waitUntil { tab.folderSizes.readySize(alpha) == 1000 })
+            #expect(await waitUntil { tab.folderSizes.readySize(DiskPath(alpha)) == 1000 })
             try files(["Alpha/two.txt": 500], in: harness)
             tab.content.select(paths: [DiskPath(alpha), DiskPath(beta)])
             tab.perform(.calculateSize)
-            #expect(await waitUntil { tab.folderSizes.readySize(beta) == 300 })
-            #expect(await waitUntil { tab.folderSizes.readySize(alpha) == 1500 })
+            #expect(await waitUntil { tab.folderSizes.readySize(DiskPath(beta)) == 300 })
+            #expect(await waitUntil { tab.folderSizes.readySize(DiskPath(alpha)) == 1500 })
             await harness.close()
         }
     }

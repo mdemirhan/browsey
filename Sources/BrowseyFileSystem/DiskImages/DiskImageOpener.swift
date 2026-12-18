@@ -26,10 +26,11 @@ public struct DiskImageOpenResponse: Sendable, Equatable {
     }
 
     public var status: Status
-    public var volumePath: String?
+    /// The folder the disk is mounted at, as hdiutil names it.
+    public var volumePath: DiskPath?
     public var reason: String?
 
-    public init(status: Status, volumePath: String? = nil, reason: String? = nil) {
+    public init(status: Status, volumePath: DiskPath? = nil, reason: String? = nil) {
         self.status = status
         self.volumePath = volumePath
         self.reason = reason
@@ -150,7 +151,7 @@ public actor DiskImageOpener {
         guard let volumePath = Self.firstByName(mountPoints) else {
             return DiskImageOpenResponse(status: .failed, reason: "no mountable file systems")
         }
-        return DiskImageOpenResponse(status: .opened, volumePath: volumePath)
+        return DiskImageOpenResponse(status: .opened, volumePath: DiskPath(volumePath))
     }
 
     static func firstByName(_ paths: [String]) -> String? {

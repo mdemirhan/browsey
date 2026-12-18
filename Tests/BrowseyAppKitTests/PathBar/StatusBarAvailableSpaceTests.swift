@@ -59,7 +59,7 @@ extension ExplorerWindowlessTests {
             reads.hold()
             defer { reads.release() }
             var shown: [String?] = []
-            for folder in [sub.path, top] {
+            for folder in [DiskPath(sub.path), top] {
                 await tab.navigate(to: folder)
                 shown.append(available(tab))
             }

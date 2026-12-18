@@ -114,14 +114,14 @@ extension ExplorerWindowlessTests {
             let program = folder.appendingPathComponent("tool")
             try Data([0xCF, 0xFA, 0xED, 0xFE, 0, 0, 0, 0]).write(to: program)
             try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: program.path)
-            let read = await ViewerFile.read(program.path)
+            let read = await ViewerFile.read(DiskPath(program.path))
             guard case .card = read.content else {
                 Issue.record("a program with no extension is a card: \(read.content)")
                 return
             }
             let bin = folder.appendingPathComponent("data.bin")
             try Data([0, 1, 2, 3, 0, 0xFF]).write(to: bin)
-            if case .card = await ViewerFile.read(bin.path).content {
+            if case .card = await ViewerFile.read(DiskPath(bin.path)).content {
                 Issue.record("a .bin stays Quick Look's")
             }
         }

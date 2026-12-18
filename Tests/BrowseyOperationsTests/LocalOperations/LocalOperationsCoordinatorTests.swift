@@ -87,7 +87,7 @@ import Testing
                 ? ItemSize(kind: .folder, sizeBytes: 0, diskBytes: 0, dev: 16)
                 : ItemSize(kind: .file, sizeBytes: 200, diskBytes: 400, dev: 16)
         }
-        var forgotten: [(changed: [String], removed: [RemovedItem])] = []
+        var forgotten: [(changed: [DiskPath], removed: [RemovedItem])] = []
         let coordinator = WriteCoordinator.local(
             fileSystem, homePath: "/Users/demo",
             options: WriteCoordinatorOptions(

@@ -327,7 +327,7 @@ final class PreviewsViewController: IconViewController {
                         size = pixelSize(of: entry, facts)
                         if kind == .picture {
                             takeTurn(of: facts, path: entry.path.string, key: key, stamp: read.stamp)
-                        }  // path-border
+                        }
                     case .forNow(let facts):
                         // In iCloud only, it has no shape to come for now, or its own without a sidecar in iCloud
                         // only, or the one read of a link: its row doesn't wait for it, and it is read again.
@@ -1700,7 +1700,7 @@ final class PreviewsViewController: IconViewController {
                         size = pixelSize(of: entry, facts)
                         if isPicture(entry) {
                             takeTurn(of: facts, path: entry.path.string, key: key, stamp: read.stamp)
-                        }  // path-border
+                        }
                     case .forNow(let facts):
                         aspect = facts?.aspect ?? aspect
                         size = pixelSize(of: entry, facts)
@@ -1808,7 +1808,7 @@ final class PreviewsViewController: IconViewController {
     /// store keeps pictures, twice over, and no more, so that leaving a folder of 100,000 doesn't go through them all
     /// on the main thread (32 ms in a debug build, against 2.5 ms offering 6,300 for a store of 3,000 pictures).
     private func keepTheFolderLeft() {
-        let folder = host.map { DiskPath($0.folderPath) }
+        let folder = host?.folderPath
         defer { shownFolder = folder }
         guard let left = shownFolder, left != folder, !keys.isEmpty, thumbnailStore.foldersKept > 0 else { return }
         let clip = scroll.contentView.bounds

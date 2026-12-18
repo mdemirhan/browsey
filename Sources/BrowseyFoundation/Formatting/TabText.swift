@@ -26,6 +26,25 @@ public enum TabText {
         return Paths.isTrashFolder(path, homePath: homePath) ? "Trash" : PathText.leafName(path)
     }
 
+    public static func folderDisplayName(
+        _ path: DiskPath, homePath: DiskPath, startupDiskName: String = VolumePaths.defaultStartupDiskName
+    ) -> String {
+        if path.isRoot { return startupDiskName }
+        if path.string.isEmpty { return "" }
+        return Paths.isTrashFolder(path, homePath: homePath) ? "Trash" : PathText.leafName(path)
+    }
+
+    /// What a tab is called in the strip: its folder (nil for none), or its search while results are showing.
+    public static func describe(
+        currentPath: DiskPath?, searchVisible: Bool, searchQuery: String, searchRootPath: DiskPath?,
+        searchRunning: Bool, homePath: DiskPath, startupDiskName: String = VolumePaths.defaultStartupDiskName
+    ) -> TabDescription {
+        describe(
+            currentPath: currentPath?.string ?? "", searchVisible: searchVisible, searchQuery: searchQuery,
+            searchRootPath: searchRootPath?.string ?? "", searchRunning: searchRunning, homePath: homePath.string,
+            startupDiskName: startupDiskName)
+    }
+
     /// What a tab is called in the strip: its folder, or its search while results are showing.
     public static func describe(
         currentPath: String, searchVisible: Bool, searchQuery: String, searchRootPath: String, searchRunning: Bool,

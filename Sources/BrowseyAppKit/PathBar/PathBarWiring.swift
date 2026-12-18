@@ -9,18 +9,18 @@ extension MainWindowController {
         let bar = pane.content.contentShell.pathBarRow
         bar.startupDiskName = { [weak self] in self?.services.startupDisk.name ?? VolumePaths.defaultStartupDiskName }
         bar.namesChanged()
-        bar.path = pane.folderPath
+        bar.path = pane.shownFolderPath
         // The bar acts in its own pane, which it makes the active one.
-        let navigateFolder: @MainActor (String) -> Void = { [weak self, weak pane] path in
+        let navigateFolder: @MainActor (DiskPath) -> Void = { [weak self, weak pane] path in
             guard let self, let pane else { return }
             self.activate(pane)
             self.navigate(to: path, target: .push)
         }
-        let navigate: @MainActor (String) -> Void = { [weak self, weak pane] path in
+        let navigate: @MainActor (DiskPath) -> Void = { [weak self, weak pane] path in
             guard let self, let pane else { return }
             self.activate(pane)
             // In search results the bar ends with the selected result, which opens as a double-click would open it.
-            if let result = self.selectedSearchResult, result.path.string == path {  // path-border
+            if let result = self.selectedSearchResult, result.path == path {
                 self.open([result])
                 return
             }
@@ -28,7 +28,7 @@ extension MainWindowController {
         }
         bar.onNavigate = navigate
         // Highlighted suggestions carry their exact disk path and open strictly as folders.
-        bar.onTypedRow = navigateFolder
+        bar.onTypedRow = { navigateFolder(DiskPath($0)) }  // path-border
         // A path typed in the bar comes from no listing: surrounding quotes are unwrapped, "~" is the home folder, a
         // path that doesn't start at the top starts where the app was started, and the folder is gone to by its path as
         // the disk spells it (with unquoted shell backslash-escape fallback only when the literal path is absent).
@@ -53,7 +53,7 @@ extension MainWindowController {
                 } else {
                     chosen = literal
                 }
-                navigateFolder(await Self.typedPlaceAsOnDisk(chosen))
+                navigateFolder(await Self.typedPlaceAsOnDisk(DiskPath(chosen)))
             }
         }
         bar.onOpenInNewTab = { [weak self] path in
@@ -68,10 +68,8 @@ extension MainWindowController {
         bar.requestFolders = { [weak self, weak pane] path in
             guard let self, let pane else { return [] }
             let hidden = pane.includeHidden
-            // path-border
-            let children = try await self.services.directoryService.treeChildren(
-                path: DiskPath(path), includeHidden: hidden)
-            return children.children.map { PathbarFolder(path: $0.path.string, name: $0.name) }  // path-border
+            let children = try await self.services.directoryService.treeChildren(path: path, includeHidden: hidden)
+            return children.children.map { PathbarFolder(path: $0.path, name: $0.name) }
         }
         bar.requestSuggestions = { [weak self, weak pane] input in
             guard let self, let pane else { return [] }

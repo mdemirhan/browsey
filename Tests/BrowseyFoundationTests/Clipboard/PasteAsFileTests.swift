@@ -153,7 +153,7 @@ struct PasteAsFileTests {
         #expect(!CommandAvailability.canRun(.pasteAsFile, Self.context { $0.isSearchMode = true }))
         #expect(!CommandAvailability.canRun(.pasteAsFile, Self.context { $0.currentPath = "/Users/demo/.Trash" }))
         #expect(!CommandAvailability.canRun(.pasteAsFile, Self.context { $0.writeOperationLocked = true }))
-        #expect(!CommandAvailability.canRun(.pasteAsFile, Self.context { $0.currentPath = "" }))
+        #expect(!CommandAvailability.canRun(.pasteAsFile, Self.context { $0.currentPath = nil }))
     }
 
     @Test func itRunsWhicheverPaneHasTheKeyboard() {
@@ -184,7 +184,8 @@ struct PasteAsFileTests {
         func world(_ kind: PasteAsFileKind?, current: String = "/Users/me/Documents", locked: Bool = false)
             -> ContextMenuWorld
         {
-            ContextMenuWorld(homePath: "/Users/me", currentPath: current, writeLocked: locked, pasteAsFileKind: kind)
+            ContextMenuWorld(
+                homePath: "/Users/me", currentPath: DiskPath(current), writeLocked: locked, pasteAsFileKind: kind)
         }
         #expect(!ContextMenuRules.hiddenActions(background, world(.text)).contains(.pasteAsFile))
         #expect(ContextMenuRules.hiddenActions(background, world(nil)).contains(.pasteAsFile))

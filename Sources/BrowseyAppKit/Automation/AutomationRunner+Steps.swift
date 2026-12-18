@@ -63,7 +63,7 @@
                 if case .more(let parent, let first) = id {
                     return await clickTreeRow(
                         parent.string, part: part, count: 1, more: first, still: still, sidebar: sidebar, window: window
-                    )  // path-border
+                    )
                 }
                 path = id.filesystemPath?.string ?? path  // path-border
             }
@@ -71,7 +71,7 @@
                 let parent = String(path[..<at.lowerBound])
                 let ids = sidebar.model.treePresentation.visibleItemIDs
                 let mores = ids.indices.filter {
-                    if case .more(let shown, _) = ids[$0] { shown.string == parent } else { false }  // path-border
+                    if case .more(let shown, _) = ids[$0] { shown == DiskPath(parent) } else { false }
                 }
                 let pick = path.hasSuffix("@beforeMore") ? mores.last.map { $0 - 1 } : mores.first.map { $0 + 1 }
                 guard let pick, ids.indices.contains(pick), let found = ids[pick].filesystemPath else {

@@ -160,8 +160,8 @@ struct SidebarTreeOptionsTests {
         let rig = TreeRig(options: FolderTreeOptions(foldsLeftFolders: true))
         await rig.go(TreeRig.path("src/app"))
         await rig.go(TreeRig.path("Documents"))
-        let moves = [PathMove(from: TreeRig.path("src"), to: TreeRig.path("code"))]
-        rig.model.followMoves { DiskPath(ExplorerTabs.followMovedPath($0.string, moves)) }
+        let moves = [PathMove(from: DiskPath(TreeRig.path("src")), to: DiskPath(TreeRig.path("code")))]
+        rig.model.followMoves { ExplorerTabs.followMovedPath($0, moves) }
         #expect(rig.model.tidy.lastInside(DiskPath(TreeRig.path("code"))) == DiskPath(TreeRig.path("code/app")))
     }
 

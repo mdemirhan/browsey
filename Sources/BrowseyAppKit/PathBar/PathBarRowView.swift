@@ -358,7 +358,7 @@ final class PathBarRowView: NSView {
     private var windowAcceptedMouseMoves = false
 
     /// The path the bar shows (the folder on screen).
-    var path = "" {
+    var path: DiskPath? {
         didSet {
             guard path != oldValue else { return }
             pathBar.cancelPendingClick()
@@ -372,15 +372,15 @@ final class PathBarRowView: NSView {
     var startupDiskName: () -> String = { VolumePaths.defaultStartupDiskName }
 
     private(set) var isEditing = false
-    var onNavigate: (String) -> Void = { _ in }
+    var onNavigate: (DiskPath) -> Void = { _ in }
     /// Opens a path typed in the editor, which may spell a folder any way; without it a typed path goes to
     /// `onNavigate` as a path of the bar's own does.
     var onTyped: ((String) -> Void)?
     /// Opens a suggestion row submitted from the editor by its exact disk path without trimming or reparsing.
     var onTypedRow: ((String) -> Void)?
-    var onOpenInNewTab: (String) -> Void = { _ in }
+    var onOpenInNewTab: (DiskPath) -> Void = { _ in }
     var onFocusContent: () -> Void = {}
-    var requestFolders: (@MainActor (String) async throws -> [PathbarFolder])? {
+    var requestFolders: (@MainActor (DiskPath) async throws -> [PathbarFolder])? {
         didSet { pathBar.hasFolderMenus = requestFolders != nil }
     }
     var requestSuggestions: @MainActor (String) async -> [PathSuggestionRow] {
@@ -491,12 +491,12 @@ final class PathBarRowView: NSView {
             // The field holding the keyboard goes: the list takes it, as on Esc, and keeps it if the path leads
             // nowhere.
             self.endEditing(restoreFocus: true)
-            (self.onTyped ?? self.onNavigate)(target)
+            if let onTyped = self.onTyped { onTyped(target) } else { self.onNavigate(DiskPath(target)) }
         }
         editor.onSubmitRow = { [weak self] path in
             guard let self else { return }
             self.endEditing(restoreFocus: true)
-            (self.onTypedRow ?? self.onNavigate)(path)
+            if let onTypedRow = self.onTypedRow { onTypedRow(path) } else { self.onNavigate(DiskPath(path)) }
         }
         editor.onClose = { [weak self] in self?.endEditing(restoreFocus: true) }
     }
@@ -512,7 +512,7 @@ final class PathBarRowView: NSView {
 
     private func showSegments() {
         let name = startupDiskName()
-        let home = DiskPath.home.string
+        let home = DiskPath.home
         pathBar.startupDiskName = name
         pathBar.homePath = home
         pathBar.segments = PathBarModel.segments(path, homePath: home, startupDiskName: name)
@@ -551,7 +551,7 @@ final class PathBarRowView: NSView {
         editor.isHidden = false
         needsLayout = true
         layoutSubtreeIfNeeded()
-        editor.open(currentPath: path)
+        editor.open(currentPath: path?.string ?? "")
     }
 
     private func endEditing(restoreFocus: Bool) {

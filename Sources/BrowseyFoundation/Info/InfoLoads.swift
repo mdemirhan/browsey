@@ -9,13 +9,13 @@ public struct InfoPropertiesLoad: Equatable, Sendable {
         /// Nothing asked: the panel and the row are closed, or there is no folder.
         case idle
         /// `path` is asked for. `fromRecent`: what was kept of it shows meanwhile, so nothing says it is loading.
-        case asking(path: String, fromRecent: Bool)
+        case asking(path: DiskPath, fromRecent: Bool)
         /// The answer for `path` is shown.
-        case answered(path: String)
+        case answered(path: DiskPath)
     }
 
     private struct Kept: Equatable, Sendable {
-        var path: String
+        var path: DiskPath
         var item: InfoItem
         /// The request it answered.
         var request: Int
@@ -34,7 +34,7 @@ public struct InfoPropertiesLoad: Equatable, Sendable {
     }
 
     /// The item asked for or answered; nil while idle.
-    public var target: String? {
+    public var target: DiskPath? {
         switch phase {
         case .idle: nil
         case .asking(let path, _), .answered(let path): path
@@ -49,13 +49,13 @@ public struct InfoPropertiesLoad: Equatable, Sendable {
 
     /// Whether `path` should be asked for: it isn't the item asked for already, or nothing is shown and nothing is on
     /// its way.
-    public func needsAsking(_ path: String) -> Bool {
+    public func needsAsking(_ path: DiskPath) -> Bool {
         target != path || (shown == nil && !isLoading)
     }
 
     /// `path` is asked for: what was kept of it shows at once. The request, to answer with.
     @discardableResult
-    public mutating func ask(_ path: String) -> Int {
+    public mutating func ask(_ path: DiskPath) -> Int {
         requests += 1
         if let kept = recent.first(where: { $0.path == path }) {
             shown = kept.item
@@ -73,7 +73,7 @@ public struct InfoPropertiesLoad: Equatable, Sendable {
 
     /// The answer to `request` for `path` came. It is kept unless a later request's answer for the item is; whether it
     /// is shown, since a later item may have been asked for meanwhile.
-    public mutating func answered(_ path: String, _ item: InfoItem, request: Int) -> Bool {
+    public mutating func answered(_ path: DiskPath, _ item: InfoItem, request: Int) -> Bool {
         if let kept = recent.first(where: { $0.path == path }), kept.request > request { return false }
         recent.removeAll { $0.path == path }
         recent.append(Kept(path: path, item: item, request: request))
@@ -96,7 +96,7 @@ public struct OpenWithLookupLoad<Answer: Equatable & Sendable>: Equatable, Senda
     }
 
     /// The item asked about; nil before anything was asked, or after the answers were forgotten.
-    public private(set) var path: String?
+    public private(set) var path: DiskPath?
     public private(set) var phase = Phase.waiting
     /// Goes up with each request, so an answer to one asked before (the same item asked again) is dropped.
     public private(set) var generation = 0
@@ -104,7 +104,7 @@ public struct OpenWithLookupLoad<Answer: Equatable & Sendable>: Equatable, Senda
     public init() {}
 
     /// Asks about `path`. The request's generation, or nil when it is the item asked about already.
-    public mutating func request(_ path: String) -> Int? {
+    public mutating func request(_ path: DiskPath) -> Int? {
         guard self.path != path else { return nil }
         self.path = path
         phase = .waiting
@@ -127,7 +127,7 @@ public struct OpenWithLookupLoad<Answer: Equatable & Sendable>: Equatable, Senda
     }
 
     /// Every answer is forgotten (Always Open With changed what a kind opens in). The item to ask about again.
-    public mutating func forget() -> String? {
+    public mutating func forget() -> DiskPath? {
         let asked = path
         path = nil
         phase = .waiting
@@ -135,14 +135,14 @@ public struct OpenWithLookupLoad<Answer: Equatable & Sendable>: Equatable, Senda
     }
 
     /// The answer for `path`, if it is the item asked about and macOS answered.
-    public func answer(for path: String) -> Answer? {
+    public func answer(for path: DiskPath) -> Answer? {
         guard self.path == path, case .answered(let answer) = phase else { return nil }
         return answer
     }
 
     /// What "Opens with" shows for `path`: pending until there is an answer or the wait ran out, then available if the
     /// answer lets its kind always open in an app. Only files have it.
-    public func opensWith(for path: String, isFile: Bool, canAlways: (Answer?) -> Bool)
+    public func opensWith(for path: DiskPath, isFile: Bool, canAlways: (Answer?) -> Bool)
         -> InfoPanelModel.OpensWithState
     {
         guard isFile else { return .hidden }

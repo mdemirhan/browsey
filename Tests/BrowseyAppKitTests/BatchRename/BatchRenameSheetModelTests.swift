@@ -87,7 +87,7 @@ extension ExplorerWindowlessTests {
             await box.resolve(
                 0,
                 BatchRenameInspectBox.answer(
-                    paths: targets.map(\.path), folderNames: ["IMG_1.jpg", "IMG_2.jpg", ".jpg"], created: nil,
+                    paths: targets.map(\.path.string), folderNames: ["IMG_1.jpg", "IMG_2.jpg", ".jpg"], created: nil,
                     modified: nil))
             #expect(await answered(model))
             // "IMG_1.jpg" without "IMG_1" is only an extension: that must be fixed first.
@@ -215,13 +215,14 @@ extension ExplorerWindowlessTests {
             await box.resolve(
                 0,
                 BatchRenameInspectBox.answer(
-                    paths: targets.map(\.path), folderNames: ["IMG_1.jpg"],
-                    cannotRename: Dictionary(uniqueKeysWithValues: targets.map { ($0.path, "locked") })))
+                    paths: targets.map(\.path.string), folderNames: ["IMG_1.jpg"],
+                    cannotRename: Dictionary(uniqueKeysWithValues: targets.map { ($0.path.string, "locked") })))
             for _ in 0..<5 { await Task.yield() }
             #expect(model.sheet?.targets == other)
             #expect(model.sheet?.inspect == nil)
             #expect(model.request == nil)
-            await box.resolve(1, BatchRenameInspectBox.answer(paths: other.map(\.path), folderNames: ["IMG_9.jpg"]))
+            await box.resolve(
+                1, BatchRenameInspectBox.answer(paths: other.map(\.path.string), folderNames: ["IMG_9.jpg"]))
             #expect(await answered(model))
             #expect(
                 model.request?.items == [
@@ -236,7 +237,7 @@ extension ExplorerWindowlessTests {
             // Dates taken are wanted before the first answer comes: they are asked for after it.
             model.setSettings(takenSettings)
             #expect(await waitUntil { box.requests.count == 1 })
-            await box.resolve(0, BatchRenameInspectBox.answer(paths: paths))
+            await box.resolve(0, BatchRenameInspectBox.answer(paths: paths.map(\.string)))
             #expect(await waitUntil { box.requests.count == 2 })
             #expect(box.requests[1].includeDateTaken)
             #expect(model.sheet?.inspect == nil)
@@ -252,11 +253,13 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { box.requests.count == 3 })
             #expect(box.requests.map(\.includeDateTaken) == [false, true, false])
             model.setSettings(takenSettings)
-            await box.resolve(2, BatchRenameInspectBox.answer(paths: paths))
+            await box.resolve(2, BatchRenameInspectBox.answer(paths: paths.map(\.string)))
             #expect(await waitUntil { box.requests.count == 4 })
-            await box.resolve(3, BatchRenameInspectBox.answer(paths: paths, takenAt: "2026-05-14T18:02:11"))
+            await box.resolve(
+                3, BatchRenameInspectBox.answer(paths: paths.map(\.string), takenAt: "2026-05-14T18:02:11"))
             #expect(await waitUntil { model.sheet?.inspectHasDatesTaken == true })
-            await box.resolve(1, BatchRenameInspectBox.answer(paths: paths, takenAt: "1999-01-01T00:00:00"))
+            await box.resolve(
+                1, BatchRenameInspectBox.answer(paths: paths.map(\.string), takenAt: "1999-01-01T00:00:00"))
             for _ in 0..<5 { await Task.yield() }
             #expect(model.sheet?.inspectHasDatesTaken == true)
             #expect(model.request?.items.map(\.destinationName) == ["File_2026-05-14.jpg", "File_2026-05-14_2.jpg"])
@@ -272,11 +275,13 @@ extension ExplorerWindowlessTests {
             #expect(model.plan?.items == [.unchanged, .unchanged])
             #expect(model.plan?.skippedCount == 0)
             await box.resolve(
-                0, BatchRenameInspectBox.answer(paths: paths, takenAt: "2026-05-14T18:02:11", undated: [paths[1]]))
+                0,
+                BatchRenameInspectBox.answer(
+                    paths: paths.map(\.string), takenAt: "2026-05-14T18:02:11", undated: [paths[1].string]))
             #expect(await waitUntil { model.sheet?.inspectHasDatesTaken == true })
             #expect(model.plan?.items.last == .noDateTaken)
             #expect(model.plan?.skippedCount == 1)
-            #expect(model.request?.items.map(\.sourcePath) == [DiskPath(paths[0])])
+            #expect(model.request?.items.map(\.sourcePath) == [paths[0]])
         }
 
         @Test func keepsTheNewestPresetsDroppingTheOldestWhenThereAreTooMany() async throws {

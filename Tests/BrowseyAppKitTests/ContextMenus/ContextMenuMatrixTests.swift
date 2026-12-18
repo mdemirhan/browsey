@@ -22,7 +22,7 @@ extension ExplorerWindowlessTests {
             let spy = OpenSpy()
             tab.opener = spy.opener
             tab.contextMenus.opener = spy.opener
-            let folder = tab.shownFolderPath
+            let folder = (tab.shownFolderPath?.string ?? "")
             let note = try #require(tab.content.listed.first { $0.name == "note.txt" })
 
             try choose("Copy Path", in: tab.contextMenus.contentMenu(for: nil))
@@ -39,7 +39,7 @@ extension ExplorerWindowlessTests {
             #expect(spy.all.last?.hasSuffix(folder) == true)
 
             try choose("Get Info", in: tab.contextMenus.contentMenu(for: nil))
-            #expect(tab.infoController?.targetPath == folder)
+            #expect(tab.infoController?.targetPath == DiskPath(folder))
             #expect(tab.panels.propertiesOpen)
             await harness.close()
         }
@@ -54,13 +54,13 @@ extension ExplorerWindowlessTests {
             let group = try #require(tab.group)
             let link = try #require(tab.content.listed.first { $0.name == "Link" })
             #expect(link.kind == .symlinkDirectory)
-            let alpha = URL(fileURLWithPath: tab.folderPath).appendingPathComponent("Alpha").path
+            let alpha = URL(fileURLWithPath: tab.folderPath.string).appendingPathComponent("Alpha").path
 
             try choose("Open in New Tab", in: tab.contextMenus.contentMenu(for: [link]))
             #expect(await waitUntil { group.tabs.count == 2 })
             let opened = try #require(group.tabs.last)
-            #expect(await waitUntil { opened.shownFolderPath == alpha && !opened.isNavigating })
-            #expect(opened.historyPaths == [alpha])
+            #expect(await waitUntil { opened.shownFolderPath == DiskPath(alpha) && !opened.isNavigating })
+            #expect(opened.historyPaths == [DiskPath(alpha)])
             #expect(group.selected === opened)
             await harness.close()
         }
@@ -83,9 +83,9 @@ extension ExplorerWindowlessTests {
             try choose("Open in New Tab", in: tab.contextMenus.contentMenu(for: [link]))
             #expect(await waitUntil { group.tabs.count == 2 })
             let opened = try #require(group.tabs.last)
-            #expect(await waitUntil { opened.shownFolderPath == expected && !opened.isNavigating })
-            #expect(Array(opened.shownFolderPath.utf8) == Array(expected.utf8))
-            #expect(opened.historyPaths.map { Array($0.utf8) } == [Array(expected.utf8)])
+            #expect(await waitUntil { opened.shownFolderPath == DiskPath(expected) && !opened.isNavigating })
+            #expect(Array((opened.shownFolderPath?.string ?? "").utf8) == Array(expected.utf8))
+            #expect(opened.historyPaths.map { Array($0.string.utf8) } == [Array(expected.utf8)])
             await harness.close()
         }
 
@@ -100,12 +100,12 @@ extension ExplorerWindowlessTests {
             tab.contextMenus.notices = notices
             var changed: [String] = []
             tab.contextMenus.setDefaultApplication = { appPath, _ in
-                changed.append(appPath)
+                changed.append(appPath.string)
                 return .success
             }
             let note = try #require(tab.content.listed.first { $0.name == "note.txt" })
             tab.contextMenus.contextMenu(
-                open: [note.path.string],
+                open: [note.path],
                 with: .application(
                     id: "zed", label: "Zed", appPath: "/Applications/Zed.app", appName: "Zed", always: true),
                 kind: OpenWithKind(contentType: "public.plain-text", name: "Plain Text Document", isFolder: false))

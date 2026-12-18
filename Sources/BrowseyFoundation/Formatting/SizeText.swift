@@ -118,6 +118,10 @@ public enum PathText {
         let trimmed = JSString.string(units)
         return JSString.components(trimmed, separator: 0x2F).last ?? path
     }
+
+    public static func leafName(_ path: DiskPath) -> String {
+        leafName(path.string)
+    }
 }
 
 public struct DisplayNameParts: Equatable, Sendable {

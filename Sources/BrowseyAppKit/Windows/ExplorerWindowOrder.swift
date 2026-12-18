@@ -9,7 +9,7 @@ import Foundation
 /// given, a menu command to run once it has opened, and whether its tab is a new tab.
 public struct ExplorerLaunchContext: Equatable, Sendable {
     /// The folder Browsey was launched with, given to the window in front at startup.
-    public var startupFolderPath: String?
+    public var startupFolderPath: DiskPath?
     /// Opened while the app runs: it opens the tabs it was given, whatever the restore setting says.
     public var restoreTabs: Bool
     /// A place of the Go menu chosen while no window was open.
@@ -18,7 +18,7 @@ public struct ExplorerLaunchContext: Equatable, Sendable {
     public var newTab: Bool
 
     public init(
-        startupFolderPath: String? = nil, restoreTabs: Bool = false, initialCommand: AppCommand? = nil,
+        startupFolderPath: DiskPath? = nil, restoreTabs: Bool = false, initialCommand: AppCommand? = nil,
         newTab: Bool = false
     ) {
         self.startupFolderPath = startupFolderPath

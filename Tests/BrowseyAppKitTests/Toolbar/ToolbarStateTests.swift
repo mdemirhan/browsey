@@ -11,7 +11,7 @@ extension ExplorerWindowlessTests.ToolbarTests {
         let tab = try await harness.open()
         let title = try #require(tab.explorerToolbar.titleView)
         #expect(title.field.stringValue == harness.folder.url.lastPathComponent)
-        tab.searchRootPath = harness.folder.appending("Alpha").path
+        tab.searchRootPath = DiskPath(harness.folder.appending("Alpha").path)
         #expect(title.field.stringValue == "Searching “Alpha”")
         #expect(button(tab, .sort)?.isEnabled == true)
         tab.searchRootPath = nil

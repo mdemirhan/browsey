@@ -24,11 +24,11 @@ extension ExplorerWindowlessTests {
             tab.services.directoryService.cache.clear()
             harness.windows.folderChanged(
                 windowID: tab.windowID,
-                FolderChange(path: DiskPath(tab.folderPath), changedPaths: paths?.map(DiskPath.init)))
+                FolderChange(path: tab.folderPath, changedPaths: paths?.map(DiskPath.init)))
         }
 
         private func write(_ name: String, in tab: MainWindowController) throws -> String {
-            let path = URL(fileURLWithPath: tab.folderPath).appendingPathComponent(name).path
+            let path = URL(fileURLWithPath: tab.folderPath.string).appendingPathComponent(name).path
             try "x".write(toFile: path, atomically: true, encoding: .utf8)
             return path
         }
@@ -45,7 +45,7 @@ extension ExplorerWindowlessTests {
             harness.windows.tabNavigated(tab)
             #expect(watches.watchedPaths[tab.windowID] != nil)
             tab.sidebarController.model.clearSelection()
-            #expect(tab.shownFolderPath.isEmpty)
+            #expect(tab.shownFolderPath == nil)
             #expect(watches.watchedPaths[tab.windowID] == nil)
             await harness.close()
         }
@@ -53,7 +53,7 @@ extension ExplorerWindowlessTests {
         // Changes held are gathered, then read once.
         @Test func gathersChangesWhileHeldAndReadsThemOnceWhenLetGo() async throws {
             let (harness, tab, probe) = try await opened()
-            let folder = tab.folderPath
+            let folder = tab.folderPath.string
             tab.holdFolderChanges(.dialog, true)
             changed(harness, tab, ["\(folder)/a"])
             changed(harness, tab, ["\(folder)/b"])
@@ -72,7 +72,7 @@ extension ExplorerWindowlessTests {
         // What arrives during a read is read once more after it, however many came.
         @Test func changesArrivingDuringAReadAreReadOnceMore() async throws {
             let (harness, tab, probe) = try await opened()
-            let folder = tab.folderPath
+            let folder = tab.folderPath.string
             probe.hold(folder)
             changed(harness, tab, ["\(folder)/a"])
             #expect(await waitUntil { probe.isHolding })
@@ -92,7 +92,7 @@ extension ExplorerWindowlessTests {
             let (harness, tab, probe) = try await opened()
             let timers = TestTimers()
             tab.timers = timers
-            let folder = tab.folderPath
+            let folder = tab.folderPath.string
             tab.services.directoryService.cache.clear()
             probe.hold(folder)
             tab.cameBack()
@@ -117,7 +117,7 @@ extension ExplorerWindowlessTests {
         // A read that throws doesn't stop the next.
         @Test func aQuietReadThatFailsDoesNotStopTheNext() async throws {
             let (harness, tab, probe) = try await opened()
-            let folder = tab.folderPath
+            let folder = tab.folderPath.string
             probe.refuse(folder)
             changed(harness, tab, nil)
             #expect(await waitUntil { tab.content.listed.isEmpty })
@@ -131,19 +131,19 @@ extension ExplorerWindowlessTests {
         // A quiet read finishing after the user went elsewhere leaves the user's folder on screen.
         @Test func aQuietReadEndingAfterTheUserLeftStaysOutOfTheNewFolder() async throws {
             let (harness, tab, probe) = try await opened()
-            let folder = tab.folderPath
+            let folder = tab.folderPath.string
             let beta = harness.folder.appending("Beta").path
             probe.hold(folder)
             changed(harness, tab, nil)
             #expect(await waitUntil { probe.isHolding })
-            tab.go(to: beta)
-            #expect(await waitUntil { tab.shownFolderPath == beta && !tab.isNavigating })
+            tab.go(to: DiskPath(beta))
+            #expect(await waitUntil { tab.shownFolderPath == DiskPath(beta) && !tab.isNavigating })
             probe.letGo()
             // The tree reads it too.
             #expect(await waitUntil { probe.reads(of: folder) >= 1 && !tab.activePane.hasPendingFolderChangeRead })
             await drainMainQueue()
-            #expect(tab.shownFolderPath == beta)
-            #expect(tab.content.folderPath == beta)
+            #expect(tab.shownFolderPath == DiskPath(beta))
+            #expect(tab.content.folderPath == DiskPath(beta))
             #expect(tab.content.listed.map(\.name) == ["Inner"])
             await harness.close()
         }
@@ -151,7 +151,7 @@ extension ExplorerWindowlessTests {
         // A name being typed holds the change, and its end shows it.
         @Test func waitsWhileARenameIsTypedAndShowsTheChangeWhenItEnds() async throws {
             let (harness, tab, probe) = try await opened()
-            let folder = tab.folderPath
+            let folder = tab.folderPath.string
             let note = try #require(tab.content.listed.first { $0.name == "note.txt" })
             tab.content.select(paths: [DiskPath(note.path.string)])
             tab.renameSelected()

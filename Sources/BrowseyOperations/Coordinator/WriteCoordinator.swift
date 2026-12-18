@@ -274,12 +274,12 @@ public final class WriteCoordinator {
     /// The listings and folder sizes forget what an operation changed. It reads nothing from
     /// disk.
     func forgetCachedResponses(_ changedPaths: [DiskPath], _ removedItems: [RemovedItem] = []) {
-        options.caches.forget(changedPaths.map(\.string), removedItems)  // path-border
+        options.caches.forget(changedPaths, removedItems)
     }
 
     /// A write that changed no folder's size (a tag, Locked): the listings are forgotten, and no size.
     func forgetListings(changed paths: [DiskPath]) {
-        options.caches.forgetListings(paths.map(\.string))  // path-border
+        options.caches.forgetListings(paths)
     }
 
     /// The Undo history is told what an operation did.

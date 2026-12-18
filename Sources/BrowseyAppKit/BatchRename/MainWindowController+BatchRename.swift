@@ -54,7 +54,7 @@ extension MainWindowController {
     static func batchRenameTargets(for entries: [DirectoryEntry], listed: [DirectoryEntry]) -> [BatchRenameTarget] {
         let wanted = Set(entries.map(\.path))
         return listed.filter { wanted.contains($0.path) }.map {
-            BatchRenameTarget(path: $0.path.string, name: $0.name, isFolder: $0.isDirectoryLike)  // path-border
+            BatchRenameTarget(path: $0.path, name: $0.name, isFolder: $0.isDirectoryLike)
         }
     }
 
@@ -112,23 +112,23 @@ extension MainWindowController {
         let pictures = targets.filter { !$0.isFolder }.map(\.path)
         let found = sidecarsWithPictures(of: pictures)
         guard !found.isEmpty else { return targets }
-        let inSheet = Set(pictures.map(DiskPath.init))
+        let inSheet = Set(pictures)
         var ofPicture: [DiskPath: [BatchRenameTarget.Sidecar]] = [:]
         for (sidecar, owners) in found {
             let here = owners.filter { inSheet.contains($0) }
-            let outside = owners.filter { !inSheet.contains($0) }.map(\.string)
+            let outside = owners.filter { !inSheet.contains($0) }
             for owner in here {
                 ofPicture[owner, default: []].append(
                     BatchRenameTarget.Sidecar(
-                        path: sidecar.path.string, name: sidecar.name,  // path-border
-                        sharedWith: here.filter { $0 != owner }.map(\.string), keptBy: outside))
+                        path: sidecar.path, name: sidecar.name,
+                        sharedWith: here.filter { $0 != owner }, keptBy: outside))
             }
         }
         let listed = Set(found.map(\.sidecar.path))
         return targets.compactMap { target in
-            guard !listed.contains(DiskPath(target.path)) else { return nil }  // path-border
+            guard !listed.contains(target.path) else { return nil }
             var target = target
-            if !target.isFolder { target.sidecars = ofPicture[DiskPath(target.path)] ?? [] }
+            if !target.isFolder { target.sidecars = ofPicture[target.path] ?? [] }
             return target
         }
     }
@@ -163,7 +163,7 @@ extension MainWindowController {
                 return nil
             }
             let isFolder = folders[item.sourcePath ?? path] ?? false
-            return BatchRenameTarget(path: path.string, name: path.name, isFolder: isFolder)  // path-border
+            return BatchRenameTarget(path: path, name: path.name, isFolder: isFolder)
         }
     }
 }

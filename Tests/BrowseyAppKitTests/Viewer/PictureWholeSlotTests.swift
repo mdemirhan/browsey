@@ -21,7 +21,7 @@ private final class StepLog: @unchecked Sendable {
     private let lock = NSLock()
     private var begun: [(path: String, step: PictureLoader.Step, whole: Bool)] = []
 
-    func add(_ job: PictureJob) { lock.withLock { begun.append((job.path, job.step, job.whole != nil)) } }
+    func add(_ job: PictureJob) { lock.withLock { begun.append((job.path.string, job.step, job.whole != nil)) } }
 
     func askedWhole(_ path: String) -> Bool { lock.withLock { begun.contains { $0.path == path && $0.whole } } }
 
@@ -87,10 +87,11 @@ extension ExplorerWindowlessTests {
         /// Shows `url` in the viewer's picture and waits for its picture at the screen's size: a RAW rendered.
         private func show(_ url: URL, in pictures: ViewerPictures) async throws -> PictureSlot {
             let slot = pictures.main
-            pictures.show(url.path, modified: nil, fit: .opening, scale: 1)
+            pictures.show(DiskPath(url.path), modified: nil, fit: .opening, scale: 1)
             #expect(
                 await waitUntil(timeout: .seconds(60)) {
-                    slot.path == url.path && slot.drawn != nil && slot.drawn?.image === slot.versions.rendered?.image
+                    (slot.path?.string ?? "") == url.path && slot.drawn != nil
+                        && slot.drawn?.image === slot.versions.rendered?.image
                 })
             return slot
         }
@@ -119,7 +120,9 @@ extension ExplorerWindowlessTests {
         // fitted again and zoomed in again, the whole is drawn again without being made again.
         /// Pictures at `paths`, as several shown together have them.
         private func pictureEntries(_ paths: [String]) -> [ViewerPictures.SeveralEntry] {
-            paths.map { ViewerPictures.SeveralEntry(path: $0, isPicture: true, kind: .file, wantsPreview: false) }
+            paths.map {
+                ViewerPictures.SeveralEntry(path: DiskPath($0), isPicture: true, kind: .file, wantsPreview: false)
+            }
         }
 
         @Test func aRawZoomedInIsMadeWholeAtOnce() async throws {
@@ -318,7 +321,7 @@ extension ExplorerWindowlessTests {
             let held = WholeGate()
             let loader = PictureLoader(pressure: MemoryPressure(), physicalMemory: 16 << 30, wholeRules: rules) { job in
                 // The file stepped to has its header read only once it has rested.
-                if job.path == b.path, job.step == .first { held.wait() }
+                if job.path == DiskPath(b.path), job.step == .first { held.wait() }
                 steps.add(job)
                 return PictureLoader.work(job)
             }
@@ -327,7 +330,7 @@ extension ExplorerWindowlessTests {
             defer { withExtendedLifetime(window) {} }
             pictures.memory = .more
             let slot = try await show(a, in: pictures)
-            pictures.show(b.path, modified: nil, fit: .opening, scale: 1)
+            pictures.show(DiskPath(b.path), modified: nil, fit: .opening, scale: 1)
             await timers.advanceAndDrain(rules.rest + .milliseconds(300))
             #expect(steps.count(b.path, .render) == 0)
             held.open()
@@ -383,10 +386,10 @@ extension ExplorerWindowlessTests {
             defer { withExtendedLifetime(window) {} }
             pictures.memory = .more
             _ = try await show(a, in: pictures)
-            pictures.prepareAhead([b.path], aheadCount: 1, memory: .more)
-            #expect(await waitUntil(timeout: .seconds(60)) { loader.versions(of: b.path)?.rendered != nil })
+            pictures.prepareAhead([b.path].map(DiskPath.init), aheadCount: 1, memory: .more)
+            #expect(await waitUntil(timeout: .seconds(60)) { loader.versions(of: DiskPath(b.path))?.rendered != nil })
             #expect(await waitUntil { loader.workCount == 0 })
-            #expect(loader.keptWhole(of: b.path) == nil && steps.count(b.path, .whole) == 0)
+            #expect(loader.keptWhole(of: DiskPath(b.path)) == nil && steps.count(b.path, .whole) == 0)
             #expect(!steps.askedWhole(b.path))
         }
 
@@ -404,8 +407,8 @@ extension ExplorerWindowlessTests {
             // Kept for later, counted in the budget.
             #expect(loader.partsHeld >= 1600 * 1200 * 4)
             let made = steps.count(a.path)
-            pictures.show(a.path, modified: nil, fit: .opening, scale: 1)
-            #expect(slot.path == a.path && isWhole(slot, 1600, 1200))
+            pictures.show(DiskPath(a.path), modified: nil, fit: .opening, scale: 1)
+            #expect((slot.path?.string ?? "") == a.path && isWhole(slot, 1600, 1200))
             await timers.advanceAndDrain(.milliseconds(300))
             #expect(await waitUntil { loader.workCount == 0 })
             #expect(steps.count(a.path) == made)
@@ -420,7 +423,7 @@ extension ExplorerWindowlessTests {
             let (pictures, window, steps, _, timers) = viewer(rules: PictureWholeRules())
             defer { withExtendedLifetime(window) {} }
             pictures.prepareAhead([], aheadCount: 0, memory: .more)
-            pictures.showSeveral(pictureEntries([a.path, b.path]), lead: a.path, more: 0)
+            pictures.showSeveral(pictureEntries([a.path, b.path]), lead: DiskPath(a.path), more: 0)
             pictures.stage.layoutSubtreeIfNeeded()
             let slot = try #require(pictures.severalSlots.first)
             #expect(
@@ -488,7 +491,7 @@ extension ExplorerWindowlessTests {
             let (pictures, window, steps, _, timers) = viewer(rules: PictureWholeRules())
             defer { withExtendedLifetime(window) {} }
             _ = try await show(a, in: pictures)
-            pictures.beginCompare(candidate: b.path)
+            pictures.beginCompare(candidate: DiskPath(b.path))
             pictures.stage.layoutSubtreeIfNeeded()
             let candidate = pictures.candidate
             #expect(
@@ -500,9 +503,9 @@ extension ExplorerWindowlessTests {
             let made = steps.count(b.path)
             // Make Select: the candidate becomes the select, and the candidate steps on.
             pictures.show(
-                b.path, modified: nil, fit: .none, scale: candidate.imageView.scale, keepsCompare: true,
+                DiskPath(b.path), modified: nil, fit: .none, scale: candidate.imageView.scale, keepsCompare: true,
                 handsWholeOver: true)
-            pictures.stepCandidate(to: c.path)
+            pictures.stepCandidate(to: DiskPath(c.path))
             #expect(await waitUntil { isWhole(pictures.main, 1600, 1200) })
             #expect(steps.count(b.path) == made && pictures.main.partsBegun == 0)
         }
@@ -594,7 +597,7 @@ extension ExplorerWindowlessTests {
             let main = try await show(a, in: pictures)
             await zoomedIn(main, timers)
             #expect(await waitUntil(timeout: .seconds(60)) { isWhole(main, 1600, 1200) })
-            pictures.beginCompare(candidate: b.path)
+            pictures.beginCompare(candidate: DiskPath(b.path))
             pictures.stage.layoutSubtreeIfNeeded()
             let candidate = pictures.candidate
             #expect(
@@ -606,9 +609,9 @@ extension ExplorerWindowlessTests {
             let made = (steps.count(a.path), steps.count(b.path))
             // Swap: b becomes the select, a the candidate.
             pictures.show(
-                b.path, modified: nil, fit: .none, scale: candidate.imageView.scale, keepsCompare: true,
+                DiskPath(b.path), modified: nil, fit: .none, scale: candidate.imageView.scale, keepsCompare: true,
                 handsWholeOver: true)
-            pictures.stepCandidate(to: a.path)
+            pictures.stepCandidate(to: DiskPath(a.path))
             // Both at once, synchronously, and nothing asked or begun afterwards.
             #expect(isWhole(main, 1600, 1200) && isWhole(candidate, 1600, 1200))
             await timers.advanceAndDrain(.milliseconds(300))
@@ -634,7 +637,7 @@ extension ExplorerWindowlessTests {
             gate.open()
             #expect(await waitUntil(timeout: .seconds(60)) { loader.workCount == 0 && slot.partDrawn != nil })
             #expect(!isWhole(slot, 1600, 1200) && slot.partsBegun == 1)
-            #expect(loader.keptWhole(of: url.path) == nil && loader.partsShown < 1600 * 1200 * 4)
+            #expect(loader.keptWhole(of: DiskPath(url.path)) == nil && loader.partsShown < 1600 * 1200 * 4)
         }
 
         // With More, a step back while zoomed in lands on the file left's whole drawn at once, not after a rest: the
@@ -649,13 +652,13 @@ extension ExplorerWindowlessTests {
             let slot = try await show(a, in: pictures)
             await zoomedIn(slot, timers)
             #expect(await waitUntil(timeout: .seconds(60)) { isWhole(slot, 1600, 1200) })
-            pictures.show(b.path, modified: nil, fit: .none, scale: slot.imageView.scale)
+            pictures.show(DiskPath(b.path), modified: nil, fit: .none, scale: slot.imageView.scale)
             #expect(
                 await waitUntil(timeout: .seconds(60)) {
-                    slot.path == b.path && slot.drawn?.image === slot.versions.rendered?.image
+                    (slot.path?.string ?? "") == b.path && slot.drawn?.image === slot.versions.rendered?.image
                 })
-            pictures.show(a.path, modified: nil, fit: .none, scale: slot.imageView.scale)
-            #expect(slot.path == a.path && slot.drawn != nil)
+            pictures.show(DiskPath(a.path), modified: nil, fit: .none, scale: slot.imageView.scale)
+            #expect((slot.path?.string ?? "") == a.path && slot.drawn != nil)
             #expect(slot.imageView.detailRect == CGRect(x: 0, y: 0, width: 1600, height: 1200))
         }
 
@@ -729,10 +732,10 @@ extension ExplorerWindowlessTests {
             )
             let renamed = folder.url.appending(path: "b.dng")
             try FileManager.default.moveItem(at: url, to: renamed)
-            slot.moved(to: renamed.path)
+            slot.moved(to: DiskPath(renamed.path))
             await timers.advanceAndDrain(ViewerImageView.settleDelay * 3)
             #expect(await waitUntil { loader.workCount == 0 })
-            #expect(slot.path == renamed.path && isWhole(slot, 1600, 1200))
+            #expect((slot.path?.string ?? "") == renamed.path && isWhole(slot, 1600, 1200))
             #expect(slot.imageView.detailRect == CGRect(x: 0, y: 0, width: 1600, height: 1200))
             #expect(steps.count(renamed.path) == 0 && slot.wholesAsked == 1)
         }
@@ -771,7 +774,7 @@ extension ExplorerWindowlessTests {
             let slot = try await show(a, in: pictures)
             await zoomedIn(slot, timers)
             #expect(await waitUntil(timeout: .seconds(60)) { isWhole(slot, 1600, 1200) })
-            pictures.showSeveral(pictureEntries([a.path, b.path]), lead: a.path, more: 0)
+            pictures.showSeveral(pictureEntries([a.path, b.path]), lead: DiskPath(a.path), more: 0)
             pictures.stage.layoutSubtreeIfNeeded()
             #expect(slot.partDrawn == nil && slot.imageView.detailRect == nil)
             #expect(await waitUntil { loader.partsShown < 1600 * 1200 * 4 && loader.partsHeld == 0 })
@@ -794,7 +797,7 @@ extension ExplorerWindowlessTests {
             let (second, secondWindow) = viewer(on: loader, timers: timers)
             defer { withExtendedLifetime(secondWindow) {} }
             _ = try await show(x, in: first)
-            first.showSeveral(pictureEntries([x.path, y.path]), lead: x.path, more: 0)
+            first.showSeveral(pictureEntries([x.path, y.path]), lead: DiskPath(x.path), more: 0)
             first.stage.layoutSubtreeIfNeeded()
             let severalSlot = try #require(first.severalSlots.first)
             #expect(
@@ -823,10 +826,10 @@ extension ExplorerWindowlessTests {
             await zoomedIn(slot, timers)
             #expect(await waitUntil(timeout: .seconds(60)) { isWhole(slot, 1600, 1200) })
             let made = steps.count(a.path, .whole) + steps.count(a.path, .render)
-            pictures.showSeveral(pictureEntries([a.path, b.path]), lead: a.path, more: 0)
+            pictures.showSeveral(pictureEntries([a.path, b.path]), lead: DiskPath(a.path), more: 0)
             pictures.stage.layoutSubtreeIfNeeded()
             pictures.endSeveral()
-            pictures.show(b.path, modified: nil, fit: .none, scale: slot.imageView.scale)
+            pictures.show(DiskPath(b.path), modified: nil, fit: .none, scale: slot.imageView.scale)
             await timers.advanceAndDrain(.milliseconds(500))
             #expect(await waitUntil(timeout: .seconds(60)) { loader.workCount == 0 })
             #expect(steps.count(a.path, .whole) + steps.count(a.path, .render) == made)
@@ -850,10 +853,10 @@ extension ExplorerWindowlessTests {
             await zoomedIn(slot, timers)
             #expect(
                 await waitUntil(timeout: .seconds(60)) {
-                    loader.workCount == 0 && !loader.wholeComing(of: cut.path, adjustments: .none)
+                    loader.workCount == 0 && !loader.wholeComing(of: DiskPath(cut.path), adjustments: .none)
                 })
             #expect(slot.drawn != nil)
-            pictures.show(noise.path, modified: nil, fit: .opening, scale: 1)
+            pictures.show(DiskPath(noise.path), modified: nil, fit: .opening, scale: 1)
             #expect(await waitUntil(timeout: .seconds(60)) { slot.cannotDraw })
             #expect(slot.drawn == nil && loader.workCount == 0)
         }

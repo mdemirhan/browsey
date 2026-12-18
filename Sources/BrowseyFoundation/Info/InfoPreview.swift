@@ -2,7 +2,7 @@ import Foundation
 
 /// A listed item, as far as the info views need it (`DirectoryEntry`).
 public struct InfoEntry: Equatable, Sendable {
-    public var path: String
+    public var path: DiskPath
     public var name: String
     public var fileExtension: String
     public var kind: EntryKind
@@ -10,7 +10,7 @@ public struct InfoEntry: Equatable, Sendable {
     public var isSymlink: Bool
 
     public init(
-        path: String, name: String, fileExtension: String = "", kind: EntryKind, isHidden: Bool = false,
+        path: DiskPath, name: String, fileExtension: String = "", kind: EntryKind, isHidden: Bool = false,
         isSymlink: Bool = false
     ) {
         self.path = path
@@ -47,13 +47,13 @@ public struct InfoMetadata: Equatable, Sendable {
 /// An item's properties (`ItemProperties`), or the preview made from the list.
 /// Where a symbolic link or an alias leads, as Get Info says.
 public enum InfoOriginal: Equatable, Sendable {
-    case found(String)
+    case found(DiskPath)
     /// Deleted, or on a disk or a server not connected.
     case missing
 }
 
 public struct InfoItem: Equatable, Sendable {
-    public var path: String
+    public var path: DiskPath
     public var name: String
     public var fileExtension: String
     public var kind: EntryKind
@@ -73,7 +73,7 @@ public struct InfoItem: Equatable, Sendable {
     public var original: InfoOriginal?
 
     public init(
-        path: String, name: String, fileExtension: String = "", kind: EntryKind, kindLabel: String,
+        path: DiskPath, name: String, fileExtension: String = "", kind: EntryKind, kindLabel: String,
         isHidden: Bool = false, isSymlink: Bool = false, createdAt: Date? = nil, modifiedAt: Date? = nil,
         sizeBytes: Int64? = nil, sizeStatus: SizeStatus = .deferred, permissionMode: Int? = nil,
         addedAt: Date? = nil, lastOpenedAt: Date? = nil, original: InfoOriginal? = nil
@@ -105,10 +105,10 @@ public enum InfoPreview {
     /// What the info views show for `path`: the item's full properties once they arrive, and until then a preview built
     /// from what the file list already knows, so switching items updates in place instead of blanking.
     public static func resolve(
-        path: String?, currentPath: String, entries: [InfoEntry], metadataByPath: [String: InfoMetadata],
-        properties: InfoItem?, homePath: String = "", startupDiskName: String = VolumePaths.defaultStartupDiskName
+        path: DiskPath?, currentPath: DiskPath?, entries: [InfoEntry], metadataByPath: [DiskPath: InfoMetadata],
+        properties: InfoItem?, homePath: DiskPath = "", startupDiskName: String = VolumePaths.defaultStartupDiskName
     ) -> Resolved? {
-        guard let path, !path.isEmpty else { return nil }
+        guard let path, !path.string.isEmpty else { return nil }
         if var properties, properties.path == path {
             properties.name = displayName(properties.path, name: properties.name, homePath: homePath)
             return Resolved(item: properties, pending: false)
@@ -132,7 +132,7 @@ public enum InfoPreview {
 
     /// A folder the list shows no row of, named as its tab is: `/` has the startup disk's name, a Trash folder "Trash".
     public static func folderEntry(
-        _ path: String, homePath: String = "", startupDiskName: String = VolumePaths.defaultStartupDiskName
+        _ path: DiskPath, homePath: DiskPath = "", startupDiskName: String = VolumePaths.defaultStartupDiskName
     ) -> InfoEntry {
         InfoEntry(
             path: path, name: TabText.folderDisplayName(path, homePath: homePath, startupDiskName: startupDiskName),
@@ -140,7 +140,7 @@ public enum InfoPreview {
     }
 
     /// An item's name in the info views: "Trash" for a Trash folder, as its tab and the path bar call it, else `name`.
-    public static func displayName(_ path: String, name: String, homePath: String) -> String {
+    public static func displayName(_ path: DiskPath, name: String, homePath: DiskPath) -> String {
         Paths.isTrashFolder(path, homePath: homePath) ? "Trash" : name
     }
 

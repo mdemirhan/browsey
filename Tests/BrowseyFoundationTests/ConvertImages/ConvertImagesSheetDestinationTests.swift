@@ -69,5 +69,8 @@ struct ConvertImagesSheetDestinationTests {
         #expect(read(.string("/Users/demo/Out")) == "/Users/demo/Out")
         #expect(read(.string("relative/Out")) == nil)
         #expect(read(.number(3)) == nil)
+        // By its first byte: a top-level name starting with an accent alone is still a path, though text reads the
+        // slash and the accent as one character.
+        #expect(read(.string("/\u{301}x/Out")) == "/\u{301}x/Out")
     }
 }

@@ -8,12 +8,12 @@ public struct SpringHold: Sendable {
         /// Nothing to show (a new hold, or none).
         case idle
         /// The folder is about to open: its icon wiggles.
-        case warning(String)
-        case open(String)
+        case warning(DiskPath)
+        case open(DiskPath)
     }
 
     private struct Hover {
-        var path: String
+        var path: DiskPath
         var since: Double
         var lastAt: Double
         var at: (x: Double, y: Double)
@@ -38,7 +38,8 @@ public struct SpringHold: Sendable {
 
     /// A drag-over at `now` (ms) with the pointer at `point`, over the folder `path`. `canSpring`: the folder takes
     /// the drop and is a real folder, the drag isn't blocked, and it is not the folder on screen.
-    public mutating func over(_ path: String, canSpring: Bool, at point: (x: Double, y: Double), now: Double) -> Step {
+    public mutating func over(_ path: DiskPath, canSpring: Bool, at point: (x: Double, y: Double), now: Double) -> Step
+    {
         guard canSpring else {
             reset()
             return .idle
@@ -47,7 +48,7 @@ public struct SpringHold: Sendable {
             if Self.distance(point, rest) <= DragTimings.springMovePoints { return .idle }
             self.rest = nil
         }
-        guard var current = hover, JSString.equals(current.path, path),
+        guard var current = hover, current.path == path,
             now - current.lastAt <= DragTimings.springHoldGapMs,
             Self.distance(point, current.at) <= DragTimings.springMovePoints
         else {

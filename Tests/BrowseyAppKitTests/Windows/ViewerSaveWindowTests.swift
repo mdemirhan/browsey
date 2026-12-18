@@ -72,14 +72,15 @@ private final class HeldWrites: @unchecked Sendable {
             return !open
         }
         if writesFirst, failure == nil {
-            let written = try ViewerFile.save(text, as: format, to: path, puttingBack: puttingBack, expected: expected)
+            let written = try ViewerFile.save(
+                text, as: format, to: DiskPath(path), puttingBack: puttingBack, expected: expected)
             lock.withLock { _written += 1 }
             if waits { gate.wait() }
             return written
         }
         if waits { gate.wait() }
         if let failure { throw failure }
-        return try ViewerFile.save(text, as: format, to: path, puttingBack: puttingBack, expected: expected)
+        return try ViewerFile.save(text, as: format, to: DiskPath(path), puttingBack: puttingBack, expected: expected)
     }
 
     /// Lets the oldest write still held go on.
@@ -159,7 +160,9 @@ extension ExplorerWindowlessTests {
             try "let a = 1\n".write(to: harness.folder.appending("a.swift"), atomically: true, encoding: .utf8)
             try "{\"b\": 2}\n".write(to: harness.folder.appending("b.json"), atomically: true, encoding: .utf8)
             let tab = try await harness.open()
-            if let watch { tab.viewerCoordinator.watchFolder = watch.watch }
+            if let watch {
+                tab.viewerCoordinator.watchFolder = { watch.watch($0.string, onChange: $1, onFail: $2, onStart: $3) }
+            }
             tab.perform(.refreshOrApplySearchSort)
             #expect(
                 await waitUntil { tab.activePane.content.listedEntry(at: DiskPath(real(harness, "b.json"))) != nil })
@@ -168,7 +171,7 @@ extension ExplorerWindowlessTests {
             tab.perform(.viewFile)
             let viewer = try #require(pane.viewer)
             #expect(await waitUntil { viewer.isText })
-            viewer.writeFile = { try held.write($0, $1, $2, $3, $4) }
+            viewer.writeFile = { try held.write($0, $1, $2.string, $3, $4) }
             viewer.slowSaveDelay = .milliseconds(50)
             viewer.setEditing(true)
             return (tab, pane, viewer)
@@ -344,8 +347,8 @@ extension ExplorerWindowlessTests {
             pane.content.select(paths: [DiskPath(a)])
             tab.perform(.viewFile)
             let again = try #require(pane.viewer)
-            #expect(await waitUntil { again.isText && again.path == a })
-            again.writeFile = { try held.write($0, $1, $2, $3, $4) }
+            #expect(await waitUntil { again.isText && (again.path?.string ?? "") == a })
+            again.writeFile = { try held.write($0, $1, $2.string, $3, $4) }
             again.setEditing(true)
             type("2", in: again)
             again.save()
@@ -353,9 +356,9 @@ extension ExplorerWindowlessTests {
             let loadsBefore = again.loadNumber
             pane.content.select(paths: [DiskPath(b)])
             await drainMainQueue()
-            #expect(again.path == a && again.loadNumber == loadsBefore && tab.frontAlert == nil)
+            #expect((again.path?.string ?? "") == a && again.loadNumber == loadsBefore && tab.frontAlert == nil)
             held.releaseNext()
-            #expect(await waitUntil { again.path == b && again.isText })
+            #expect(await waitUntil { (again.path?.string ?? "") == b && again.isText })
             #expect(tab.frontAlert == nil)
             #expect(try onDisk(harness, "a.swift") == "21let a = 1\n")
 
@@ -498,8 +501,8 @@ extension ExplorerWindowlessTests {
             viewer.save()
             #expect(await waitUntil { held.written == 1 })
             try FileManager.default.moveItem(atPath: a, toPath: c)
-            tab.viewersFollow([PathMove(from: a, to: c)])
-            #expect(viewer.path == c && viewer.isSaving)
+            tab.viewersFollow([PathMove(from: DiskPath(a), to: DiskPath(c))])
+            #expect(viewer.path == DiskPath(c) && viewer.isSaving)
             held.releaseNext()
             #expect(await waitUntil { !viewer.isSaving })
             #expect(!viewer.isDirty && viewer.gone == nil)
@@ -525,10 +528,10 @@ extension ExplorerWindowlessTests {
             viewer.save()
             #expect(await waitUntil { held.started == 1 })
             try FileManager.default.moveItem(atPath: a, toPath: c)
-            tab.viewersFollow([PathMove(from: a, to: c)])
+            tab.viewersFollow([PathMove(from: DiskPath(a), to: DiskPath(c))])
             held.releaseNext()
             #expect(await waitUntil { tab.frontAlert?.titleLabel.stringValue == "Couldn’t Save “c.swift”" })
-            #expect(!viewer.isSaving && viewer.isDirty && viewer.path == c)
+            #expect(!viewer.isSaving && viewer.isDirty && viewer.path == DiskPath(c))
             #expect(!FileManager.default.fileExists(atPath: a), "no second file under the old name")
             #expect(try String(contentsOfFile: c, encoding: .utf8) == "let a = 1\n")
             try #require(tab.frontAlert?.buttons.first).performClick(nil)
@@ -639,11 +642,11 @@ extension ExplorerWindowlessTests {
             }
             let (tab, _, viewer) = try await editing(harness, through: held)
             let b = real(harness, "b.json")
-            tab.openFileInOtherPane(b)
+            tab.openFileInOtherPane(DiskPath(b))
             #expect(await waitUntil { tab.otherPane?.viewer?.path.map { samePath($0, b) } == true })
             let other = try #require(tab.otherPane?.viewer)
             #expect(await waitUntil { other.isText })
-            other.writeFile = { try held.write($0, $1, $2, $3, $4) }
+            other.writeFile = { try held.write($0, $1, $2.string, $3, $4) }
 
             type("1", in: viewer)
             viewer.save()
@@ -672,11 +675,11 @@ extension ExplorerWindowlessTests {
             }
             let (tab, _, viewer) = try await editing(harness, through: held)
             let b = real(harness, "b.json")
-            tab.openFileInOtherPane(b)
+            tab.openFileInOtherPane(DiskPath(b))
             #expect(await waitUntil { tab.otherPane?.viewer?.path.map { samePath($0, b) } == true })
             let other = try #require(tab.otherPane?.viewer)
             #expect(await waitUntil { other.isText })
-            other.writeFile = { try held.write($0, $1, $2, $3, $4) }
+            other.writeFile = { try held.write($0, $1, $2.string, $3, $4) }
             other.setEditing(true)
             other.textView.insertText("2", replacementRange: NSRange(location: 0, length: 0))
             other.save()
@@ -757,7 +760,7 @@ extension ExplorerWindowlessTests {
             let (tab, pane, viewer) = try await editing(harness, through: held)
             let a = real(harness, "a.swift")
             let b = real(harness, "b.json")
-            tab.openFileInOtherPane(b)
+            tab.openFileInOtherPane(DiskPath(b))
             #expect(await waitUntil { tab.otherPane?.viewer?.path.map { samePath($0, b) } == true })
             let otherPane = try #require(tab.otherPane)
             let other = try #require(otherPane.viewer)
@@ -771,7 +774,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { held.started == 1 })
             pane.content.select(paths: [DiskPath(b)])
             await drainMainQueue()
-            #expect(viewer.path == a && tab.frontAlert == nil)
+            #expect((viewer.path?.string ?? "") == a && tab.frontAlert == nil)
 
             // The other pane's selection moves off its edited file meanwhile: asked about at once.
             otherPane.content.select(paths: [DiskPath(a)])
@@ -794,7 +797,7 @@ extension ExplorerWindowlessTests {
             let (tab, pane, viewer) = try await editing(harness, through: held)
             let a = real(harness, "a.swift")
             let b = real(harness, "b.json")
-            tab.openFileInOtherPane(b)
+            tab.openFileInOtherPane(DiskPath(b))
             #expect(await waitUntil { tab.otherPane?.viewer?.path.map { samePath($0, b) } == true })
             let otherPane = try #require(tab.otherPane)
             let other = try #require(otherPane.viewer)
@@ -958,9 +961,11 @@ extension ExplorerWindowlessTests {
             try FileManager.default.moveItem(atPath: a, toPath: c)
             watch.notify("a.swift")
             watch.notify("c.swift")
-            #expect(viewer.isSaving && viewer.path == a && viewer.diskChecksInFlight == 0, "nothing asked meanwhile")
+            #expect(
+                viewer.isSaving && (viewer.path?.string ?? "") == a && viewer.diskChecksInFlight == 0,
+                "nothing asked meanwhile")
             held.releaseNext()
-            #expect(await waitUntil { viewer.path == c }, "shows \(viewer.path ?? "nothing")")
+            #expect(await waitUntil { (viewer.path?.string ?? "") == c }, "shows \(viewer.path ?? "nothing")")
             #expect(await waitUntil { viewer.diskChecksInFlight == 0 })
             await drainMainQueue()
             #expect(!viewer.isSaving && !viewer.isDirty && viewer.gone == nil && viewer.conflictShown == nil)
@@ -992,7 +997,7 @@ extension ExplorerWindowlessTests {
             let givenBack = Ended<Bool>()
             viewer.readFile = { @MainActor path in
                 let file = await read(path)
-                guard path == a else { return file }
+                guard path == DiskPath(a) else { return file }
                 await reads.wait()
                 givenBack.value = true
                 return file
@@ -1004,12 +1009,12 @@ extension ExplorerWindowlessTests {
             #expect(tab.stepFile(by: 1))
             #expect(await waitUntil { tab.frontAlert != nil })
             try #require(tab.frontAlert?.buttons.first { $0.title == "Don\u{2019}t Save" }).performClick(nil)
-            #expect(await waitUntil { viewer.path == b && viewer.textView.string == "{\"b\": 2}\n" })
+            #expect(await waitUntil { (viewer.path?.string ?? "") == b && viewer.textView.string == "{\"b\": 2}\n" })
 
             reads.open()
             #expect(await waitUntil { givenBack.value == true })
             await drainMainQueue()
-            #expect(viewer.path == b && viewer.textView.string == "{\"b\": 2}\n" && !viewer.isDirty)
+            #expect((viewer.path?.string ?? "") == b && viewer.textView.string == "{\"b\": 2}\n" && !viewer.isDirty)
             #expect(viewer.conflictShown == nil)
             #expect(try onDisk(harness, "a.swift") == "let a = 2\n")
             #expect(try onDisk(harness, "b.json") == "{\"b\": 2}\n")

@@ -28,10 +28,10 @@ public enum DropRefusal: String, Sendable, Codable {
 }
 
 public struct DragItem: Equatable, Sendable, Codable {
-    public var path: String
+    public var path: DiskPath
     public var kind: EntryKind
 
-    public init(path: String, kind: EntryKind) {
+    public init(path: DiskPath, kind: EntryKind) {
         self.path = path
         self.kind = kind
     }
@@ -41,11 +41,11 @@ public struct DragItem: Equatable, Sendable, Codable {
 public final class DragSession: Sendable {
     public let sourceSurface: DragSourceSurface
     public let sourceItems: [DragItem]
-    public let leadPath: String
+    public let leadPath: DiskPath
     public let leadKind: EntryKind
     public let facts: DragFacts
 
-    public init(sourceSurface: DragSourceSurface, sourceItems: [DragItem], leadPath: String, leadKind: EntryKind) {
+    public init(sourceSurface: DragSourceSurface, sourceItems: [DragItem], leadPath: DiskPath, leadKind: EntryKind) {
         self.sourceSurface = sourceSurface
         self.sourceItems = sourceItems
         self.leadPath = leadPath
@@ -55,10 +55,10 @@ public final class DragSession: Sendable {
 }
 
 public struct DragFacts: Sendable {
-    public let sourcePaths: [String]
+    public let sourcePaths: [DiskPath]
     let paths: Set<ExactKey>
     /// The folders whose disks decide a move.
-    public let folderPaths: [String]
+    public let folderPaths: [DiskPath]
     /// The folder each item is in; a NUL character stands for none (an item that is "/" itself).
     let parentPaths: Set<ExactKey>
     let parentCount: Int
@@ -69,18 +69,19 @@ public struct DragFacts: Sendable {
 
     init(_ items: [DragItem]) {
         sourcePaths = items.map(\.path)
-        paths = Set(sourcePaths.map(ExactKey.init))
+        let texts = sourcePaths.map(\.string)
+        paths = Set(texts.map(ExactKey.init))
         folderPaths = DragRules.sourceFolderPaths(items)
-        let parents = Set(sourcePaths.map { ExactKey(DragRules.parentDirectoryPath($0) ?? "\u{0}") })
+        let parents = Set(texts.map { ExactKey(DragRules.parentDirectoryPath($0) ?? "\u{0}") })
         parentPaths = parents
         parentCount = parents.count
         containerPaths = Set(
-            items.filter { $0.kind == .directory || $0.kind == .bundle }.map { ExactKey($0.path) })
-        volumeRoots = Set(sourcePaths.map { ExactKey(DragRules.volumeRootPath($0)) })
+            items.filter { $0.kind == .directory || $0.kind == .bundle }.map { ExactKey($0.path.string) })
+        volumeRoots = Set(texts.map { ExactKey(DragRules.volumeRootPath($0)) })
     }
 
-    func holdsParent(_ path: String) -> Bool { parentPaths.contains(ExactKey(path)) }
-    func holds(_ path: String) -> Bool { paths.contains(ExactKey(path)) }
+    func holdsParent(_ path: DiskPath) -> Bool { parentPaths.contains(ExactKey(path.string)) }
+    func holds(_ path: DiskPath) -> Bool { paths.contains(ExactKey(path.string)) }
 }
 
 /// Finder's rules for a drag of files.
@@ -89,13 +90,11 @@ public enum DragRules {
     /// The whole selection (in view order) when the dragged row is part of it,
     /// otherwise only the dragged row; nil when the dragged entry isn't known.
     public static func session(
-        sourceSurface: DragSourceSurface, draggedPath: String, selectedPathsInViewOrder: [String],
-        kindOf: (String) -> EntryKind?
+        sourceSurface: DragSourceSurface, draggedPath: DiskPath, selectedPathsInViewOrder: [DiskPath],
+        kindOf: (DiskPath) -> EntryKind?
     ) -> DragSession? {
         guard let leadKind = kindOf(draggedPath) else { return nil }
-        let paths =
-            selectedPathsInViewOrder.contains(where: { JSString.equals($0, draggedPath) })
-            ? selectedPathsInViewOrder : [draggedPath]
+        let paths = selectedPathsInViewOrder.contains(draggedPath) ? selectedPathsInViewOrder : [draggedPath]
         let items = paths.compactMap { path in kindOf(path).map { DragItem(path: path, kind: $0) } }
         guard !items.isEmpty else { return nil }
         return DragSession(sourceSurface: sourceSurface, sourceItems: items, leadPath: draggedPath, leadKind: leadKind)
@@ -104,12 +103,12 @@ public enum DragRules {
     /// Option copies and Command moves, whatever the disks (Option-Command copies);
     /// otherwise the disks decide once they have answered, and the paths until then.
     public static func operation(
-        _ facts: DragFacts, targetPath: String, option: Bool, command: Bool, onSameDisk: Bool? = nil
+        _ facts: DragFacts, targetPath: DiskPath, option: Bool, command: Bool, onSameDisk: Bool? = nil
     ) -> DropOperation {
         if option { return .copy }
         if command { return .move }
         if let onSameDisk { return onSameDisk ? .move : .copy }
-        let target = DragRules.volumeRootPath(targetPath)
+        let target = DragRules.volumeRootPath(targetPath.string)
         return facts.volumeRoots.allSatisfy { $0 == ExactKey(target) } ? .move : .copy
     }
 
@@ -120,16 +119,16 @@ public enum DragRules {
 
     /// The folders holding the items, once each, and dragged folders themselves (never
     /// aliases): a disk's own folder is on that disk.
-    public static func sourceFolderPaths(_ items: [DragItem]) -> [String] {
-        var seen = Set<ExactKey>()
-        var paths: [String] = []
-        func add(_ path: String) {
-            if seen.insert(ExactKey(path)).inserted { paths.append(path) }
+    public static func sourceFolderPaths(_ items: [DragItem]) -> [DiskPath] {
+        var seen = Set<DiskPath>()
+        var paths: [DiskPath] = []
+        func add(_ path: DiskPath) {
+            if seen.insert(path).inserted { paths.append(path) }
         }
         for item in items {
-            let units = Array(item.path.utf16)
+            let units = Array(item.path.string.utf16)
             if let slash = JSString.lastIndex(of: 0x2F, in: units), slash > 0 {
-                add(JSString.string(units[..<slash]))
+                add(DiskPath(JSString.string(units[..<slash])))
             } else {
                 add("/")
             }
@@ -140,7 +139,7 @@ public enum DragRules {
 
     /// Whether the items' folders and the target are all on one disk, with the ids known so far looked up by `diskId`
     /// (nil: not answered; `.some(nil)`: unreadable); nil while one is unknown or can't be read.
-    public static func onSameDisk(sourceFolderPaths: [String], targetPath: String, diskId: (String) -> Int64??)
+    public static func onSameDisk(sourceFolderPaths: [DiskPath], targetPath: DiskPath, diskId: (DiskPath) -> Int64??)
         -> Bool?
     {
         guard let targetEntry = diskId(targetPath), let target = targetEntry else { return nil }
@@ -154,19 +153,19 @@ public enum DragRules {
 
     /// Nil when the drop is allowed, else why not; the first failure in this order wins.
     public static func validate(
-        session: DragSession?, blocked: Bool, targetSurface: DropTargetSurface, targetPath: String?,
+        session: DragSession?, blocked: Bool, targetSurface: DropTargetSurface, targetPath: DiskPath?,
         targetSupportsMove: Bool, targetIsSelected: Bool = false, operation: DropOperation = .move
     ) -> DropRefusal? {
         if blocked { return .blocked }
         guard let session, !session.sourceItems.isEmpty else { return .empty }
-        guard let targetPath, !targetPath.isEmpty else { return .targetMissing }
+        guard let targetPath, !targetPath.string.isEmpty else { return .targetMissing }
         if !targetSupportsMove { return .invalidTarget }
         if targetSurface == .content, targetIsSelected { return .targetSelected }
         let facts = session.facts
         if facts.holds(targetPath) { return .samePath }
         // Moving items into their own folder does nothing; copying them there makes "name copy" duplicates.
         if operation == .move, facts.parentCount == 1, facts.holdsParent(targetPath) { return .alreadyInTarget }
-        if isInsideAny(targetPath, facts.containerPaths) { return .parentIntoChild }
+        if isInsideAny(targetPath.string, facts.containerPaths) { return .parentIntoChild }
         return nil
     }
 

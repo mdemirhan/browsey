@@ -55,11 +55,11 @@ extension ViewerController {
         guard gone == nil else { return own }
         if showsSeveral {
             // The turns over a picture's place only: a document's or a folder's has none to turn.
-            func turns(_ item: String) -> NSMenu? {
-                let isPicture = pictures.severalPictures.contains { $0.path.map { samePath($0, item) } ?? false }
+            func turns(_ item: DiskPath) -> NSMenu? {
+                let isPicture = pictures.severalPictures.contains { $0.path.map { $0 == item } ?? false }
                 return isPicture ? turnItems(adding: own) : own
             }
-            if let point, let clicked = pictures.path(atWindowPoint: point), !samePath(clicked, path) {
+            if let point, let clicked = pictures.path(atWindowPoint: point), clicked != path {
                 onSeveralLead(clicked)
                 return fileMenu(clicked, turns(clicked))
             }
@@ -98,12 +98,12 @@ extension ViewerController {
 
     /// In Compare, a right-click's own items gain Compare's moves: Make Select on the candidate, and Swap on either
     /// picture, with their keys, above the file's.
-    private func compareItems(for file: String, adding own: NSMenu?) -> NSMenu? {
+    private func compareItems(for file: DiskPath, adding own: NSMenu?) -> NSMenu? {
         guard isComparing, let candidate = comparePath else { return own }
         let menu = own ?? NSMenu()
         if !menu.items.isEmpty { menu.addItem(.separator()) }
         var commands: [ShortcutCommandID] = [.viewerSwapCompare]
-        if samePath(file, candidate) { commands.insert(.viewerMakeSelect, at: 0) }
+        if file == candidate { commands.insert(.viewerMakeSelect, at: 0) }
         for command in commands { menu.addItem(commandItem(command)) }
         return menu
     }
@@ -134,7 +134,7 @@ extension ViewerController {
     }
 
     /// Compare's candidate, for a point of the window over its picture.
-    private func pictureFile(at point: NSPoint?) -> String? {
+    private func pictureFile(at point: NSPoint?) -> DiskPath? {
         guard let point, let candidate = comparePath else { return nil }
         let panel = pictures.candidate.panel
         return panel.bounds.contains(panel.convert(point, from: nil)) ? candidate : nil

@@ -6,8 +6,8 @@ import Testing
 struct InternalDragAndDropTests {
     private func session(_ surface: DragSourceSurface, _ items: [(String, EntryKind)]) -> DragSession {
         DragSession(
-            sourceSurface: surface, sourceItems: items.map { DragItem(path: $0.0, kind: $0.1) },
-            leadPath: items.first?.0 ?? "", leadKind: items.first?.1 ?? .file)
+            sourceSurface: surface, sourceItems: items.map { DragItem(path: DiskPath($0.0), kind: $0.1) },
+            leadPath: DiskPath(items.first?.0 ?? ""), leadKind: items.first?.1 ?? .file)
     }
 
     private func validate(
@@ -15,7 +15,8 @@ struct InternalDragAndDropTests {
         selected: Bool = false, operation: DropOperation = .move
     ) -> DropRefusal? {
         DragRules.validate(
-            session: session, blocked: blocked, targetSurface: surface, targetPath: target, targetSupportsMove: true,
+            session: session, blocked: blocked, targetSurface: surface, targetPath: DiskPath(target),
+            targetSupportsMove: true,
             targetIsSelected: selected, operation: operation)
     }
 
@@ -24,7 +25,8 @@ struct InternalDragAndDropTests {
         let made = try #require(
             DragRules.session(
                 sourceSurface: .content, draggedPath: "/Users/demo/source.txt",
-                selectedPathsInViewOrder: ["/Users/demo/source.txt", "/Users/demo/Folder"], kindOf: { kinds[$0] }))
+                selectedPathsInViewOrder: ["/Users/demo/source.txt", "/Users/demo/Folder"], kindOf: { kinds[$0.string] }
+            ))
         #expect(made.sourceSurface == .content)
         #expect(
             made.sourceItems == [
@@ -36,11 +38,12 @@ struct InternalDragAndDropTests {
         // A row outside the selection goes alone; an unknown one starts nothing.
         let alone = DragRules.session(
             sourceSurface: .content, draggedPath: "/Users/demo/Folder", selectedPathsInViewOrder: ["/x"],
-            kindOf: { kinds[$0] })
+            kindOf: { kinds[$0.string] })
         #expect(alone?.sourceItems.map(\.path) == ["/Users/demo/Folder"])
         #expect(
             DragRules.session(
-                sourceSurface: .content, draggedPath: "/nope", selectedPathsInViewOrder: [], kindOf: { kinds[$0] })
+                sourceSurface: .content, draggedPath: "/nope", selectedPathsInViewOrder: [],
+                kindOf: { kinds[$0.string] })
                 == nil)
     }
 
@@ -100,7 +103,8 @@ struct InternalDragAndDropTests {
         -> DropOperation
     {
         DragRules.operation(
-            DragFacts(sources.map { DragItem(path: $0, kind: .file) }), targetPath: target, option: option,
+            DragFacts(sources.map { DragItem(path: DiskPath($0), kind: .file) }), targetPath: DiskPath(target),
+            option: option,
             command: command)
     }
 
@@ -152,7 +156,7 @@ struct InternalDragAndDropTests {
     @Test func namesTheFoldersThatHoldTheDraggedItemsOnceEach() {
         let files = ["/Users/demo/a.txt", "/Users/demo/b.txt", "/Volumes/X/c.txt", "/top"]
         #expect(
-            DragRules.sourceFolderPaths(files.map { DragItem(path: $0, kind: .file) })
+            DragRules.sourceFolderPaths(files.map { DragItem(path: DiskPath($0), kind: .file) })
                 == ["/Users/demo", "/Volumes/X", "/"])
     }
 
@@ -169,30 +173,33 @@ struct InternalDragAndDropTests {
         ids["/Unreadable"] = .some(nil)
         #expect(
             DragRules.onSameDisk(
-                sourceFolderPaths: ["/Users/demo"], targetPath: "/Users/demo/Folder", diskId: { ids[$0] })
+                sourceFolderPaths: ["/Users/demo"], targetPath: "/Users/demo/Folder", diskId: { ids[$0.string] })
                 == nil)
         ids["/Users/demo/Folder"] = 1
         #expect(
             DragRules.onSameDisk(
-                sourceFolderPaths: ["/Users/demo"], targetPath: "/Users/demo/Folder", diskId: { ids[$0] })
+                sourceFolderPaths: ["/Users/demo"], targetPath: "/Users/demo/Folder", diskId: { ids[$0.string] })
                 == true)
         #expect(
             DragRules.onSameDisk(
-                sourceFolderPaths: ["/Users/demo", "/Volumes/X"], targetPath: "/Users/demo/Folder", diskId: { ids[$0] })
-                == false)
-        #expect(
-            DragRules.onSameDisk(sourceFolderPaths: ["/Users/demo"], targetPath: "/net/share", diskId: { ids[$0] })
+                sourceFolderPaths: ["/Users/demo", "/Volumes/X"], targetPath: "/Users/demo/Folder",
+                diskId: { ids[$0.string] })
                 == false)
         #expect(
             DragRules.onSameDisk(
-                sourceFolderPaths: ["/Unreadable"], targetPath: "/Users/demo/Folder", diskId: { ids[$0] })
+                sourceFolderPaths: ["/Users/demo"], targetPath: "/net/share", diskId: { ids[$0.string] })
+                == false)
+        #expect(
+            DragRules.onSameDisk(
+                sourceFolderPaths: ["/Unreadable"], targetPath: "/Users/demo/Folder", diskId: { ids[$0.string] })
                 == nil)
     }
 
     @Test func goesByTheDisksOnceTheyHaveAnsweredAndByThePathsUntilThen() {
         func drop(_ target: String, _ same: Bool? = nil) -> DropOperation {
             DragRules.operation(
-                DragFacts([DragItem(path: "/Users/demo/a.txt", kind: .file)]), targetPath: target, option: false,
+                DragFacts([DragItem(path: "/Users/demo/a.txt", kind: .file)]), targetPath: DiskPath(target),
+                option: false,
                 command: false, onSameDisk: same)
         }
         #expect(drop("/net/share") == .move)

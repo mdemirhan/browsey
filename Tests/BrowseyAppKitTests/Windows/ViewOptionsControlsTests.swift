@@ -102,7 +102,7 @@ extension ExplorerWindowlessTests {
             let tab = try await harness.open()
             let pane = tab.activePane
             tab.setMode(.icons)
-            await tab.navigate(to: real(harness, "Alpha"))
+            await tab.navigate(to: DiskPath(real(harness, "Alpha")))
             #expect(await waitUntil { !tab.isNavigating })
             if control.id == "viewerClosesTo" {
                 pane.setFolderViewKeeps(.view, true)

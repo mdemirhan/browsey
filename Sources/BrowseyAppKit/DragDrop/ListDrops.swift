@@ -26,11 +26,11 @@ extension ListViewController {
     var dragView: NSView { table }
 
     /// Each row in sight among `paths`: its icon and its name, in the table's coordinates.
-    func dragPlacements(for paths: [String]) -> [PathBox: FileDragPlacement] {
+    func dragPlacements(for paths: [DiskPath]) -> [PathBox: FileDragPlacement] {
         var placements: [PathBox: FileDragPlacement] = [:]
         let rows = table.rows(in: table.visibleRect)
         guard rows.length > 0 else { return placements }
-        let wanted = Set(paths.map(PathBox.init))
+        let wanted = Set(paths)
         let visible = table.visibleRect
         for row in rows.location..<(rows.location + rows.length) where entries.indices.contains(row) {
             let entry = entries[row]

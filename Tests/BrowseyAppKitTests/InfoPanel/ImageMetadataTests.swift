@@ -263,7 +263,7 @@ extension ExplorerWindowlessTests {
             #expect(button.accessibilityPerformPress())
             #expect(await waitUntil { made != nil })
             let popover = try #require(made)
-            #expect(popover.path == file)
+            #expect(popover.path == DiskPath(file))
             #expect(popover.view.title.stringValue == "DSCF0001.JPG")
             let groups = popover.view.metadata?.groups.map(\.name) ?? []
             #expect(groups.starts(with: ["Image", "EXIF", "TIFF", "GPS", "IPTC"]))
@@ -299,15 +299,15 @@ extension ExplorerWindowlessTests {
             harness.layout(tab)
             tab.content.select(paths: [DiskPath(second)])
             let root = try #require(tab.window?.contentView?.superview)
-            #expect(await waitUntil { tab.infoController?.metadataPath == second })
+            #expect(await waitUntil { tab.infoController?.metadataPath == DiskPath(second) })
             let anchor = try #require(findViews("infoPanel.allMetadata", in: root).first)
             var made: [ImageMetadataPopover] = []
             tab.shownMetadataPopover = { made.append($0) }
-            tab.showAllMetadata(first, from: anchor)
-            tab.showAllMetadata(second, from: anchor)
+            tab.showAllMetadata(DiskPath(first), from: anchor)
+            tab.showAllMetadata(DiskPath(second), from: anchor)
             #expect(await waitUntil { !made.isEmpty && tab.metadataReadsInFlight == 0 })
             await drainMainQueue()
-            #expect(made.map(\.path) == [second])
+            #expect(made.map(\.path.string) == [second])
             made.first?.close()
             await harness.close()
         }

@@ -12,7 +12,7 @@ func mixColor(_ first: RGBA, _ percent: Double, with second: RGBA) -> RGBA {
 
 /// The app an item opens in, for the Open button and the "Opens with" row.
 struct InfoOpenApp: Equatable {
-    var path: String
+    var path: DiskPath
     var name: String
 }
 
@@ -28,7 +28,7 @@ struct InfoPanelDisplay: Equatable {
 
     struct Selection: Equatable {
         /// The items selected, which tell one selection from another.
-        var paths: [String]
+        var paths: [DiskPath]
         var summary: InfoSelection
         var sections: [InfoSection]
         var folderSize: FolderSizeEntry?
@@ -67,7 +67,7 @@ final class InfoPanelView: NSView {
     }
     var onClose: () -> Void = {}
     /// The Original row of a symbolic link or an alias was clicked: Show Original.
-    var onShowOriginal: (String) -> Void = { _ in }
+    var onShowOriginal: (DiskPath) -> Void = { _ in }
     var onOpen: () -> Void = {}
     var onOpenWithMenu: (NSView) -> Void = { _ in }
     var onOpensWithMenu: (NSView) -> Void = { _ in }
@@ -455,7 +455,7 @@ final class OpensWithPopupView: NSView {
         handle?.cancel()
         icon = nil
         if let app, let iconStore {
-            handle = iconStore.load(.app(path: app.path)) { [weak self] image in
+            handle = iconStore.load(.app(path: app.path.string)) { [weak self] image in  // path-border
                 self?.icon = image.map(NativeIconPixels.image)
                 self?.needsDisplay = true
             }

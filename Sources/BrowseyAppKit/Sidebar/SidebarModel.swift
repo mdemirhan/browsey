@@ -793,7 +793,7 @@ final class SidebarModel {
         guard rootIsAsKept, TreePaths.same(rootPath, kept) else { return }
         rootIsAsKept = false
         guard let listed, !TreePaths.same(listed, kept), NameKeys.pathsMatchIgnoringEncoding(listed.string, kept.string)
-        else {  // path-border
+        else {
             return
         }
         initializeTree(listed, draws: false)
@@ -1061,9 +1061,9 @@ final class SidebarModel {
     /// Nil with no such row: the tree follows the folder.
     func openKeepingRow(_ path: DiskPath) -> SidebarOpen? {
         guard let selected else { return nil }
-        // By `==` on the text, which takes an accent encoded either way for the same: a favorite kept from an earlier
-        // launch may spell the folder on screen the other way.
-        if selected.shortcutPath?.string == path.string { return SidebarOpen(origin: .alias) }
+        // A favorite of the folder on screen is spelled as its listing once the folder has been listed
+        // (`SavedSpellings`), so by its bytes.
+        if selected.shortcutPath == path { return SidebarOpen(origin: .alias) }
         if let row = selected.filesystemPath, nodes[row]?.isSymlink == true { return SidebarOpen(origin: .alias) }
         return nil
     }

@@ -13,11 +13,11 @@ extension ExplorerWindowlessTests {
     /// bar are about; the commands acting on the whole selection; Sync Pictures; nothing selected said as such.
     @MainActor
     @Suite struct SeveralWindowTests {
-        private func real(_ harness: ExplorerHarness, _ name: String) -> String {
+        private func real(_ harness: ExplorerHarness, _ name: String) -> DiskPath {
             let path = harness.folder.path + "/" + name
-            guard let resolved = realpath(path, nil) else { return path }
+            guard let resolved = realpath(path, nil) else { return DiskPath(path) }
             defer { free(resolved) }
-            return String(cString: resolved)
+            return DiskPath(String(cString: resolved))
         }
 
         /// A tab on the harness's folder of `count` pictures, 01.jpg on, `width` by `height`, each `tagged` if given, and
@@ -26,7 +26,7 @@ extension ExplorerWindowlessTests {
         private func folder(
             _ harness: ExplorerHarness, count: Int, width: Int = 300, height: Int = 200, tagged: FinderTag? = nil,
             others: [String] = []
-        ) async throws -> (MainWindowController, [String]) {
+        ) async throws -> (MainWindowController, [DiskPath]) {
             let colors: [TestPictures.Color] = [.red, .green, .blue, .grey]
             for index in 1...count {
                 let url = harness.folder.appending(String(format: "%02d.jpg", index))
@@ -44,7 +44,7 @@ extension ExplorerWindowlessTests {
             let tab = try await harness.open()
             tab.perform(.refreshOrApplySearchSort)
             let paths = (1...count).map { real(harness, String(format: "%02d.jpg", $0)) }
-            #expect(await waitUntil { tab.activePane.content.listedEntry(at: DiskPath(paths[count - 1])) != nil })
+            #expect(await waitUntil { tab.activePane.content.listedEntry(at: paths[count - 1]) != nil })
             tab.perform(.viewAsIcons)
             return (tab, paths)
         }
@@ -52,12 +52,10 @@ extension ExplorerWindowlessTests {
         /// `chosen` selected, `lead` leading (the first where none), and shown in the Viewer view, every picture drawn:
         /// opened on `lead`, as a double-click on it opens them.
         private func show(
-            _ chosen: [String], leading lead: String? = nil, in tab: MainWindowController
+            _ chosen: [DiskPath], leading lead: DiskPath? = nil, in tab: MainWindowController
         ) async throws -> ViewerController {
             tab.activePane.content.selectionChanged(
-                ContentSelection(
-                    paths: chosen.map(DiskPath.init), anchorPath: chosen.first.map(DiskPath.init),
-                    leadPath: (lead ?? chosen.first).map(DiskPath.init)))
+                ContentSelection(paths: chosen, anchorPath: chosen.first, leadPath: lead ?? chosen.first))
             #expect(tab.viewFile(leading: lead ?? chosen.first))
             let viewer = try #require(tab.activePane.viewer)
             #expect(
@@ -68,10 +66,8 @@ extension ExplorerWindowlessTests {
             return viewer
         }
 
-        private func selected(_ tab: MainWindowController) -> [String] {
-            tab.activePane.content.selection.paths.map(\.string)
-        }
-        private func lead(_ tab: MainWindowController) -> String? { tab.activePane.content.selection.leadPath?.string }
+        private func selected(_ tab: MainWindowController) -> [DiskPath] { tab.activePane.content.selection.paths }
+        private func lead(_ tab: MainWindowController) -> DiskPath? { tab.activePane.content.selection.leadPath }
 
         /// Sends a key as it is pressed, to the window, as the system would.
         private func press(
@@ -141,7 +137,7 @@ extension ExplorerWindowlessTests {
             let rings = chosen.map { viewer.pictures.overlay(of: $0)?.look.isLead }
             #expect(rings == [false, false, true, false, false])
             #expect(viewer.pictures.moreShown == nil)
-            #expect(tab.selectedPaths == chosen.map(DiskPath.init), "the commands act on the whole selection")
+            #expect(tab.selectedPaths == chosen, "the commands act on the whole selection")
         }
 
         // Twelve show in twelve places; thirteen show eleven and "and 2 more…", the page the lead's: → past the eleventh
@@ -210,7 +206,7 @@ extension ExplorerWindowlessTests {
             try press("\u{7f}", 51, in: tab)
             #expect(selected(tab) == [pictures[0]])
             #expect(await waitUntil { !viewer.showsSeveral && viewer.path == pictures[0] })
-            #expect(pictures.allSatisfy { FileManager.default.fileExists(atPath: $0) })
+            #expect(pictures.allSatisfy { FileManager.default.fileExists(atPath: $0.string) })
         }
 
         // ⌫ on the lead takes it out and leads with the item after it, the page staying, so the next ⌫ takes out the
@@ -256,8 +252,8 @@ extension ExplorerWindowlessTests {
             let pane = tab.activePane
             pane.content.selectionChanged(
                 ContentSelection(
-                    paths: pictures.map(DiskPath.init), anchorPath: DiskPath(pictures[0]),
-                    leadPath: DiskPath(pictures[13])))
+                    paths: pictures, anchorPath: pictures[0],
+                    leadPath: pictures[13]))
             #expect(tab.viewFile())
             let viewer = try #require(pane.viewer)
             #expect(await waitUntil { viewer.showsSeveral && viewer.pictures.pathsShown == Array(pictures.prefix(11)) })
@@ -265,8 +261,8 @@ extension ExplorerWindowlessTests {
             #expect(await tab.closeViewer(in: pane))
             pane.content.selectionChanged(
                 ContentSelection(
-                    paths: pictures.map(DiskPath.init), anchorPath: DiskPath(pictures[0]),
-                    leadPath: DiskPath(pictures[13])))
+                    paths: pictures, anchorPath: pictures[0],
+                    leadPath: pictures[13]))
             #expect(tab.viewFile(leading: pictures[12]))
             let led = try #require(pane.viewer)
             #expect(await waitUntil { led.showsSeveral && led.pictures.pathsShown == Array(pictures.suffix(11)) })
@@ -287,17 +283,17 @@ extension ExplorerWindowlessTests {
             let viewer = try await show(chosen, in: tab)
             #expect(tab.pressTagKey(.tagKey1))
             #expect(await waitUntil { tab.tagKeyWriting == nil && !tab.isWriteLocked })
-            #expect(chosen.allSatisfy { FinderTags.colors($0).contains(.red) }, "every one tagged")
-            #expect(!FinderTags.colors(pictures[3]).contains(.red))
+            #expect(chosen.allSatisfy { FinderTags.colors($0.string).contains(.red) }, "every one tagged")
+            #expect(!FinderTags.colors(pictures[3].string).contains(.red))
             #expect(selected(tab) == chosen && viewer.showsSeveral, "no step on")
 
             #expect(tab.canPerform(.trashSelection))
             tab.perform(.trashSelection)
-            #expect(await waitUntil { chosen.allSatisfy { !FileManager.default.fileExists(atPath: $0) } })
+            #expect(await waitUntil { chosen.allSatisfy { !FileManager.default.fileExists(atPath: $0.string) } })
             #expect(await waitUntil { !tab.isWriteLocked && selected(tab) == [pictures[3]] })
             #expect(await waitUntil { !viewer.showsSeveral && viewer.path == pictures[3] })
             tab.perform(.undo)
-            #expect(await waitUntil { chosen.allSatisfy { FileManager.default.fileExists(atPath: $0) } })
+            #expect(await waitUntil { chosen.allSatisfy { FileManager.default.fileExists(atPath: $0.string) } })
             tab.activePane.reload(changedPaths: nil)
             #expect(await waitUntil { Set(selected(tab)) == Set(chosen) && viewer.showsSeveral })
             #expect(await waitUntil { viewer.pictures.pathsShown == chosen })
@@ -326,7 +322,7 @@ extension ExplorerWindowlessTests {
             let chosen = Array(pictures.prefix(3))
             if sidecars {
                 #expect(
-                    await waitUntil { tab.activePane.content.listedEntry(at: DiskPath(real(harness, "01.xmp"))) != nil }
+                    await waitUntil { tab.activePane.content.listedEntry(at: real(harness, "01.xmp")) != nil }
                 )
             }
             let viewer = try await show(chosen, in: tab)
@@ -345,7 +341,7 @@ extension ExplorerWindowlessTests {
             // The folder read again for the change on disk the write made, as the watcher would.
             tab.activePane.reload(
                 changedPaths: (pictures + (sidecars ? ["01.xmp", "02.xmp", "03.xmp"].map { real(harness, $0) } : []))
-                    .map(DiskPath.init))
+            )
             #expect(
                 await waitUntil { !tab.activePane.hasPendingFolderChangeRead && PictureLoader.shared.workCount == 0 })
             await drainMainQueue()
@@ -363,7 +359,7 @@ extension ExplorerWindowlessTests {
             let slots = viewer.pictures.severalPictures
             let drawn = slots.map { $0.drawn?.image }
             // Read again for a change on disk naming them, the folder as it was (an echo of a write's own).
-            tab.activePane.reload(changedPaths: pictures.map(DiskPath.init))
+            tab.activePane.reload(changedPaths: pictures)
             #expect(
                 await waitUntil { !tab.activePane.hasPendingFolderChangeRead && PictureLoader.shared.workCount == 0 })
             await drainMainQueue()
@@ -383,11 +379,11 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil(timeout: .seconds(60)) { tile.layoutItem != .icon(side: SeveralLayout.iconSide) })
             let before = tile.picture
             let lines = (1...40).map { "A longer text, line \($0), not as it was" }.joined(separator: "\n")
-            try lines.write(toFile: words, atomically: false, encoding: .utf8)
+            try lines.write(toFile: words.string, atomically: false, encoding: .utf8)
             // As the folder's watcher tells of it: the listing kept is forgotten, and the folder read again.
             tab.services.directoryService.cache.forgetFolderListings(
-                DiskPath(NodePath.dirname(words)), changedPaths: [DiskPath(words)])
-            tab.activePane.reload(changedPaths: [words].map(DiskPath.init))
+                DiskPath(NodePath.dirname(words.string)), changedPaths: [words])
+            tab.activePane.reload(changedPaths: [words])
             #expect(await waitUntil(timeout: .seconds(60)) { tile.picture != nil && tile.picture !== before })
         }
 
@@ -414,11 +410,11 @@ extension ExplorerWindowlessTests {
             defer { Task { await harness.close() } }
             let red = FinderTag(name: "Red", color: .red)
             let (tab, pictures) = try await folder(harness, count: 3, tagged: red)
-            defer { for path in pictures { try? FinderTags.write([], to: path) } }
+            defer { for path in pictures { try? FinderTags.write([], to: path.string) } }
             let viewer = try await show(pictures, in: tab)
             for path in pictures {
                 let overlay = try #require(viewer.pictures.overlay(of: path))
-                #expect(await waitUntil { overlay.tagColorsShown == [.red] }, "\(NodePath.basename(path))")
+                #expect(await waitUntil { overlay.tagColorsShown == [.red] }, "\(NodePath.basename(path.string))")
             }
         }
 
@@ -546,19 +542,23 @@ extension ExplorerWindowlessTests {
             let slot = try #require(viewer.pictures.leadSlot)
             let drawn = slot.drawn?.image
             let tile = try #require(viewer.pictures.tilesShown.first)
-            let folder = (pictures[1] as NSString).deletingLastPathComponent
+            let folder = (pictures[1].string as NSString).deletingLastPathComponent
             let renamed = folder + "/renamed.jpg"
             let renamedWords = folder + "/renamed words.txt"
-            try FileManager.default.moveItem(atPath: pictures[1], toPath: renamed)
-            try FileManager.default.moveItem(atPath: words, toPath: renamedWords)
+            try FileManager.default.moveItem(atPath: pictures[1].string, toPath: renamed)
+            try FileManager.default.moveItem(atPath: words.string, toPath: renamedWords)
             let pages = viewer.pictures.pagesShown
-            tab.viewersFollow([PathMove(from: pictures[1], to: renamed), PathMove(from: words, to: renamedWords)])
-            #expect(viewer.showsSeveral && viewer.severalLead == renamed && viewer.path == renamed)
-            #expect(slot.path == renamed && slot.drawn?.image === drawn)
+            tab.viewersFollow([
+                PathMove(from: pictures[1], to: DiskPath(renamed)),
+                PathMove(from: words, to: DiskPath(renamedWords)),
+            ])
             #expect(
-                tile.path == renamedWords && viewer.pictures.overlay(of: renamedWords)?.look.name == "renamed words.txt"
-            )
-            #expect(viewer.pictures.overlay(of: renamed)?.look.isLead == true)
+                viewer.showsSeveral && viewer.severalLead == DiskPath(renamed) && viewer.path == DiskPath(renamed))
+            #expect(slot.path == DiskPath(renamed) && slot.drawn?.image === drawn)
+            #expect(
+                tile.path == DiskPath(renamedWords)
+                    && viewer.pictures.overlay(of: DiskPath(renamedWords))?.look.name == "renamed words.txt")
+            #expect(viewer.pictures.overlay(of: DiskPath(renamed))?.look.isLead == true)
             #expect(viewer.pictures.pagesShown == pages, "nothing put on screen again")
         }
 
@@ -570,14 +570,14 @@ extension ExplorerWindowlessTests {
             let (tab, pictures) = try await folder(harness, count: 3, width: 3000, height: 2000, others: ["words.txt"])
             tab.activePane.content.selectionChanged(
                 ContentSelection(
-                    paths: pictures.map(DiskPath.init), anchorPath: DiskPath(pictures[0]),
-                    leadPath: DiskPath(pictures[0])))
+                    paths: pictures, anchorPath: pictures[0],
+                    leadPath: pictures[0]))
             #expect(tab.viewFile(leading: pictures[0]))
             let viewer = try #require(tab.activePane.viewer)
             #expect(viewer.showsSeveral && viewer.shownKind == .picture)
             tab.activePane.content.selectionChanged(
                 ContentSelection(
-                    paths: [real(harness, "note.txt"), real(harness, "words.txt")].map(DiskPath.init), anchorPath: nil,
+                    paths: [real(harness, "note.txt"), real(harness, "words.txt")], anchorPath: nil,
                     leadPath: nil))
             #expect(await waitUntil { viewer.showsSeveral && viewer.shownKind == .other })
             #expect(viewer.zoomPresetsShown == nil)
@@ -594,13 +594,13 @@ extension ExplorerWindowlessTests {
             let (tab, pictures) = try await folder(harness, count: 8, width: 60, height: 40, others: ["05b.txt"])
             let viewer = try await show(Array(pictures.prefix(3)), in: tab)
             let strip = viewer.filmstrip
-            func place(_ path: String) throws -> Int { try #require(strip.items.firstIndex { $0.path == path }) }
+            func place(_ path: DiskPath) throws -> Int { try #require(strip.items.firstIndex { $0.path == path }) }
             strip.onChoose(try place(pictures[1]), .plain)
             #expect(selected(tab) == [pictures[1]])
             #expect(await waitUntil { !viewer.showsSeveral && viewer.path == pictures[1] })
             for picture in pictures where picture != pictures[1] { strip.onChoose(try place(picture), .toggle) }
             #expect(Set(selected(tab)) == Set(pictures), "eight: no count stops it")
-            #expect(tab.activePane.content.selection.leadPath == DiskPath(pictures[7]), "the item put in last leads")
+            #expect(tab.activePane.content.selection.leadPath == pictures[7], "the item put in last leads")
             #expect(await waitUntil { viewer.pictures.pathsShown.count == 8 })
             strip.onChoose(try place(pictures[2]), .toggle)
             #expect(!selected(tab).contains(pictures[2]))
@@ -709,7 +709,7 @@ extension ExplorerWindowlessTests {
             #expect(viewer.zoom(.zoomIn))
             tab.activePane.content.selectionChanged(
                 ContentSelection(
-                    paths: [DiskPath(pictures[0])], anchorPath: DiskPath(pictures[0]), leadPath: DiskPath(pictures[0])))
+                    paths: [pictures[0]], anchorPath: pictures[0], leadPath: pictures[0]))
             #expect(await waitUntil { !viewer.showsSeveral && viewer.pictures.main.drawn != nil })
             #expect(viewer.imageView.fit != .none, "\(viewer.imageView.fit)")
         }
@@ -729,7 +729,7 @@ extension ExplorerWindowlessTests {
             let tab = try await harness.open()
             tab.perform(.refreshOrApplySearchSort)
             let paths = ["1.dng", "2.dng", "3.dng", "4.jpg"].map { real(harness, $0) }
-            #expect(await waitUntil { tab.activePane.content.listedEntry(at: DiskPath(paths[3])) != nil })
+            #expect(await waitUntil { tab.activePane.content.listedEntry(at: paths[3]) != nil })
             tab.perform(.viewAsIcons)
             let viewer = try await show([paths[0], paths[1], paths[3]], leading: paths[3], in: tab)
             let pictures = viewer.pictures
@@ -751,18 +751,16 @@ extension ExplorerWindowlessTests {
             // A RAW coming in takes the choice.
             tab.activePane.content.selectionChanged(
                 ContentSelection(
-                    paths: paths.map(DiskPath.init), anchorPath: DiskPath(paths[0]), leadPath: DiskPath(paths[3])))
-            let third = { pictures.severalPictures.first { $0.path.map { samePath($0, paths[2]) } ?? false } }
+                    paths: paths, anchorPath: paths[0], leadPath: paths[3]))
+            let third = { pictures.severalPictures.first { $0.path.map { $0 == paths[2] } ?? false } }
             #expect(await waitUntil { third()?.drawn != nil })
             #expect(third()?.showsEmbedded == true && third()?.imageView.fit == ViewerImageView.Fit.none)
             // J to the RAWs: one taken out and coming back takes that choice too.
             #expect(viewer.runPictureCommand(.viewerRawPreview))
             #expect(pictures.severalPictures.filter(\.switchesRaw).allSatisfy { !$0.showsEmbedded })
-            func select(_ chosen: [String]) {
+            func select(_ chosen: [DiskPath]) {
                 tab.activePane.content.selectionChanged(
-                    ContentSelection(
-                        paths: chosen.map(DiskPath.init), anchorPath: DiskPath(chosen[0]),
-                        leadPath: chosen.last.map(DiskPath.init)))
+                    ContentSelection(paths: chosen, anchorPath: chosen[0], leadPath: chosen.last))
             }
             select([paths[0], paths[1], paths[3]])
             #expect(await waitUntil { pictures.severalPictures.count == 3 })
@@ -840,7 +838,7 @@ extension ExplorerWindowlessTests {
             try TestPictures.writeJPEG(width: 2000, height: 3000, color: .red, to: tall)
             let (tab, pictures) = try await folder(harness, count: 3, width: 3000, height: 2000)
             #expect(
-                await waitUntil { tab.activePane.content.listedEntry(at: DiskPath(self.real(harness, "t.jpg"))) != nil }
+                await waitUntil { tab.activePane.content.listedEntry(at: self.real(harness, "t.jpg")) != nil }
             )
             let all = pictures + [real(harness, "t.jpg"), real(harness, "w.jpg")]
             let viewer = try await show(all, in: tab)
@@ -855,7 +853,7 @@ extension ExplorerWindowlessTests {
                 #expect(abs(max(size.width, size.height) - longest) <= 1, "\(size) of \(longest)")
             }
             let tallSlot = try #require(
-                slots.first { $0.path.map { samePath($0, self.real(harness, "t.jpg")) } == true })
+                slots.first { $0.path.map { $0 == self.real(harness, "t.jpg") } == true })
             #expect(tallSlot.panel.navigator.overviewSize.height > tallSlot.panel.navigator.overviewSize.width)
         }
 
@@ -873,14 +871,14 @@ extension ExplorerWindowlessTests {
             let files = pictures + [real(harness, "note.txt")]
             let viewer = try await show(files, in: tab)
             tab.perform(.trashSelection)
-            #expect(await waitUntil { files.allSatisfy { !FileManager.default.fileExists(atPath: $0) } })
+            #expect(await waitUntil { files.allSatisfy { !FileManager.default.fileExists(atPath: $0.string) } })
             #expect(await waitUntil { !tab.isWriteLocked && selected(tab).count == 1 })
             let folder = try #require(selected(tab).first)
-            #expect(tab.activePane.content.listedEntry(at: DiskPath(folder))?.isDirectoryLike == true, "\(folder)")
+            #expect(tab.activePane.content.listedEntry(at: folder)?.isDirectoryLike == true, "\(folder)")
             #expect(await waitUntil { viewer.shownCard == .folder && !viewer.showsSeveral })
             #expect(viewer.pictures.pathsShown.isEmpty)
             tab.perform(.undo)
-            #expect(await waitUntil { files.allSatisfy { FileManager.default.fileExists(atPath: $0) } })
+            #expect(await waitUntil { files.allSatisfy { FileManager.default.fileExists(atPath: $0.string) } })
             await harness.close()
         }
 
@@ -891,9 +889,9 @@ extension ExplorerWindowlessTests {
             defer { Task { await harness.close() } }
             let (tab, pictures) = try await folder(harness, count: 3)
             let viewer = try await show(pictures, in: tab)
-            try FileManager.default.removeItem(atPath: pictures[2])
+            try FileManager.default.removeItem(atPath: pictures[2].string)
             tab.perform(.refreshOrApplySearchSort)
-            #expect(await waitUntil { tab.activePane.content.position(of: DiskPath(pictures[2])) == nil })
+            #expect(await waitUntil { tab.activePane.content.position(of: pictures[2]) == nil })
             #expect(await waitUntil { viewer.pictures.pathsShown == Array(pictures.prefix(2)) })
             #expect(selected(tab) == Array(pictures.prefix(2)) && viewer.showsSeveral)
         }
@@ -907,11 +905,11 @@ extension ExplorerWindowlessTests {
             try Data("not a picture".utf8).write(to: broken)
             tab.activePane.reload(changedPaths: nil)
             let third = real(harness, "03.jpg")
-            #expect(await waitUntil { tab.activePane.content.listedEntry(at: DiskPath(third)) != nil })
+            #expect(await waitUntil { tab.activePane.content.listedEntry(at: third) != nil })
             tab.activePane.content.selectionChanged(
                 ContentSelection(
-                    paths: (pictures + [third]).map(DiskPath.init), anchorPath: DiskPath(pictures[0]),
-                    leadPath: DiskPath(pictures[0])))
+                    paths: (pictures + [third]), anchorPath: pictures[0],
+                    leadPath: pictures[0]))
             #expect(tab.viewFile())
             let viewer = try #require(tab.activePane.viewer)
             #expect(await waitUntil { viewer.pictures.overlay(of: third)?.look.cannotShow == true })

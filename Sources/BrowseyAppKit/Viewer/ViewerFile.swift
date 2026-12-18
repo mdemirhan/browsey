@@ -21,7 +21,7 @@ struct ViewerFile: @unchecked Sendable {
     }
 
     /// Where the file is: where it was read, and where it was found since if it was moved or renamed.
-    var path: String
+    var path: DiskPath
     let content: Content
     let modified: Date?
     let size: Int64
@@ -58,12 +58,12 @@ struct ViewerFile: @unchecked Sendable {
     /// answering holds the read, not the app's other work, however many files are stepped onto meanwhile. `reading`:
     /// the read itself, `readNow`; a test's holds it as such a disk would.
     static func read(
-        _ path: String, reading: @escaping @Sendable (String) -> ViewerFile = ViewerFile.readNow
+        _ path: DiskPath, reading: @escaping @Sendable (DiskPath) -> ViewerFile = ViewerFile.readNow
     ) async -> ViewerFile {
         var file = await BlockingWork.run { reading(path) }
         if file.mayPlay {
             // A kind the system can't play (an AVI, an MKV) is Quick Look's.
-            let asset = AVURLAsset(url: DiskPath(file.path).url(isDirectory: false))
+            let asset = AVURLAsset(url: file.path.url(isDirectory: false))
             file.plays = (try? await asset.load(.isPlayable)) == true
         }
         return file
@@ -71,18 +71,19 @@ struct ViewerFile: @unchecked Sendable {
 
     /// A symbolic link or an alias is read as its original, which its `path` is then: what is saved goes there, not
     /// over the link.
-    static func readNow(_ shownPath: String) -> ViewerFile {
-        guard let path = Links.original(of: shownPath) else {
+    static func readNow(_ shownPath: DiskPath) -> ViewerFile {
+        // path-border
+        guard let path = Links.original(of: shownPath.string).map(DiskPath.init) else {
             var missing = ViewerFile(
                 path: shownPath,
                 content: .unreadable(
-                    "The original of \u{201C}\(NodePath.basename(shownPath))\u{201D} can\u{2019}t be found."),
+                    "The original of \u{201C}\(shownPath.name)\u{201D} can\u{2019}t be found."),
                 modified: nil, size: 0)
             // A Finder alias whose original went is there itself; a file, or a symbolic link whose original went, isn't.
-            missing.wasThere = access(shownPath, F_OK) == 0
+            missing.wasThere = access(shownPath.string, F_OK) == 0
             return missing
         }
-        let url = DiskPath(path).url(isDirectory: false)
+        let url = path.url(isDirectory: false)
         let values = try? url.resourceValues(forKeys: [
             .isDirectoryKey, .isPackageKey, .fileSizeKey, .contentModificationDateKey, .contentTypeKey,
         ])
@@ -94,7 +95,7 @@ struct ViewerFile: @unchecked Sendable {
         }
         guard let values else {
             var unread = file(.unreadable("The file can’t be read."))
-            unread.wasThere = access(path, F_OK) == 0
+            unread.wasThere = access(path.string, F_OK) == 0
             return unread
         }
         let isPackage = values.isDirectory == true && values.isPackage == true
@@ -111,17 +112,17 @@ struct ViewerFile: @unchecked Sendable {
         }
         // A link or an alias whose original isn't shown is a card of its own, which shows the original.
         let isLink =
-            (try? DiskPath(shownPath).url(isDirectory: false).resourceValues(forKeys: [.isSymbolicLinkKey]))?
-            .isSymbolicLink == true || Links.isFinderAlias(shownPath)
-        let verdict = ViewerContent.of(name: NodePath.basename(path), isPackage: isPackage)
+            (try? shownPath.url(isDirectory: false).resourceValues(forKeys: [.isSymbolicLinkKey]))?
+            .isSymbolicLink == true || Links.isFinderAlias(shownPath.string)  // path-border
+        let verdict = ViewerContent.of(name: path.name, isPackage: isPackage)
         if case .card(let kind) = verdict { return card(isLink ? .link : kind) }
         if isPackage { return file(.other) }
         // A name the viewer knows is read as text, whatever the system takes it for: `.ts` is a video to it.
-        let named = TextLanguage.detect(fileName: NodePath.basename(path)) != .plainText
+        let named = TextLanguage.detect(fileName: path.name) != .plainText
         // A file with no extension, of a kind that holds nothing to show (a program, an archive or a bundle named so),
         // is a card, as the rule says of what isn't text: not Quick Look's icon. One with an extension the rule doesn't
         // know stays Quick Look's, which may draw it.
-        if verdict == .showsIfText, NodePath.extname(path).isEmpty, let type = values.contentType,
+        if verdict == .showsIfText, path.ext.isEmpty, let type = values.contentType,
             [UTType.executable, .archive, .application, .bundle, .diskImage].contains(where: { type.conforms(to: $0) })
         {
             return card(isLink ? .link : .other)
@@ -160,7 +161,7 @@ struct ViewerFile: @unchecked Sendable {
             return verdict == .showsIfText ? card(isLink ? .link : .other) : file(.other)
         }
         let firstLine = text.prefix(200).split(separator: "\n", maxSplits: 1).first.map(String.init)
-        let language = TextLanguage.detect(fileName: NodePath.basename(path), firstLine: firstLine)
+        let language = TextLanguage.detect(fileName: path.name, firstLine: firstLine)
         var shown = file(.text(text, format, language, TextDecoding.indentation(of: text)))
         shown.lineStarts = SyntaxColoring.lineStarts(ofUTF8: text)
         return shown
@@ -175,27 +176,27 @@ struct ViewerFile: @unchecked Sendable {
     /// a file of another date (written by another Mac on a share, which no watch tells of) isn't replaced, nor is
     /// anything at the path of a file put back. Nil when it isn't known.
     static func write(
-        _ text: String, as format: TextFormat, to path: String, puttingBack: Bool, expected: Date? = nil
+        _ text: String, as format: TextFormat, to path: DiskPath, puttingBack: Bool, expected: Date? = nil
     ) throws -> Date? {
         guard let data = TextDecoding.encode(text, as: format) else {
             throw ViewerSaveError.encoding(format.encodingName)
         }
         // A link is followed to the file it names, as the disk spells it.
-        let url = DiskPath(path).asOnDisk().url(isDirectory: false)
+        let url = path.asOnDisk().url(isDirectory: false)
         let manager = FileManager.default
         let folder = try manager.url(
             for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: url, create: true)
         defer { try? manager.removeItem(at: folder) }
-        let temporary = folder.appendingPathComponent(NodePath.basename(path))
+        let temporary = folder.appendingPathComponent(path.name)
         try data.write(to: temporary)
         // Looked at last, just before the write: what the disk has now.
         if puttingBack {
             // A file that went (to the Trash, or deleted) is put back where it was, where there is nothing: anything
             // there now (another file, a link, one that leads nowhere) is another's, never replaced.
             var info = stat()
-            guard lstat(DiskPath(path).string, &info) != 0 else { throw ViewerSaveError.somethingThere }
+            guard lstat(path.string, &info) != 0 else { throw ViewerSaveError.somethingThere }
             try manager.moveItem(at: temporary, to: url)
-        } else if access(DiskPath(path).string, F_OK) == 0 {
+        } else if access(path.string, F_OK) == 0 {
             if let expected {
                 // A date that can't be read isn't taken for the one expected.
                 let now = (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
@@ -218,7 +219,7 @@ struct ViewerFile: @unchecked Sendable {
     /// `write`, then the file's identity as it now is. Every step asks the disk, which may not answer for long (a share
     /// that stopped): the viewer runs it off the main thread (`BlockingWork`).
     static func save(
-        _ text: String, as format: TextFormat, to path: String, puttingBack: Bool, expected: Date? = nil
+        _ text: String, as format: TextFormat, to path: DiskPath, puttingBack: Bool, expected: Date? = nil
     ) throws -> Written {
         SlowDiskForTrying.wait(before: path)
         let modified = try write(text, as: format, to: path, puttingBack: puttingBack, expected: expected)
@@ -252,15 +253,15 @@ enum ViewerSaveError: LocalizedError, Equatable {
 struct ViewerFileIdentity: Sendable {
     private let bookmark: Data
 
-    init?(path: String) {
-        guard let bookmark = try? DiskPath(path).url(isDirectory: false).bookmarkData(options: [.minimalBookmark])
+    init?(path: DiskPath) {
+        guard let bookmark = try? path.url(isDirectory: false).bookmarkData(options: [.minimalBookmark])
         else { return nil }
         self.bookmark = bookmark
     }
 
     /// Where the file is now, as the disk spells it; nil once it is gone. Nothing is mounted or asked of the user to
     /// find it.
-    var currentPath: String? {
+    var currentPath: DiskPath? {
         var stale = false
         guard
             let found = try? URL(
@@ -268,7 +269,7 @@ struct ViewerFileIdentity: Sendable {
             let path = DiskPath(urlSpelling: found)
         else { return nil }
         let onDisk = path.asOnDisk()
-        return access(onDisk.string, F_OK) == 0 ? onDisk.string : nil
+        return access(onDisk.string, F_OK) == 0 ? onDisk : nil
     }
 }
 
@@ -290,8 +291,8 @@ struct ViewerCardFacts: @unchecked Sendable {
     var buttonTitle: String { card.buttonTitle(appName: appName) }
 
     /// `shownPath`: the item shown, a link itself for a link; `original`: what it leads to, the item itself otherwise.
-    static func read(_ card: ViewerCard, shownPath: String, original: String, size: Int?) -> ViewerCardFacts {
-        let shown = DiskPath(shownPath).url(isDirectory: false)
+    static func read(_ card: ViewerCard, shownPath: DiskPath, original: DiskPath, size: Int?) -> ViewerCardFacts {
+        let shown = shownPath.url(isDirectory: false)
         let values = try? shown.resourceValues(forKeys: [
             .contentModificationDateKey, .fileSizeKey, .isPackageKey,
         ])
@@ -299,25 +300,26 @@ struct ViewerCardFacts: @unchecked Sendable {
         // the arrow an alias has.
         var linkInfo = stat()
         let isSymlink =
-            lstat(shownPath, &linkInfo) == 0 && linkInfo.st_mode & S_IFMT == S_IFLNK && original != shownPath
+            lstat(shownPath.string, &linkInfo) == 0 && linkInfo.st_mode & S_IFMT == S_IFLNK && original != shownPath
         let icon =
             isSymlink
-            ? WorkspaceIconSource().icon(atPath: original).map(LinkBadge.badged)
-            : WorkspaceIconSource().icon(atPath: shownPath)
+            // path-border
+            ? WorkspaceIconSource().icon(atPath: original.string).map(LinkBadge.badged)
+            : WorkspaceIconSource().icon(atPath: shownPath.string)  // path-border
         var facts = ViewerCardFacts(
             card: card, icon: icon,
             // As the Kind column names it.
-            kind: FileKind.kind(forPath: shownPath),
+            kind: FileKind.kind(forPath: shownPath.string),  // path-border
             size: values?.isPackage == true ? nil : Int64(values?.fileSize ?? size ?? 0),
             modified: values?.contentModificationDate)
-        let originalURL = DiskPath(original).url(isDirectory: false)
+        let originalURL = original.url(isDirectory: false)
         switch card {
         case .app:
             facts.extra = ViewerCard.extraLine(
                 card, version: Bundle(url: originalURL)?.infoDictionary?["CFBundleShortVersionString"] as? String,
                 original: nil, address: nil)
         case .link:
-            facts.extra = ViewerCard.extraLine(card, version: nil, original: original, address: nil)
+            facts.extra = ViewerCard.extraLine(card, version: nil, original: original.string, address: nil)
         case .webLink:
             facts.appName = URL(string: "https://www.apple.com").flatMap(appName(toOpen:))
             facts.extra = ViewerCard.extraLine(
@@ -329,9 +331,9 @@ struct ViewerCardFacts: @unchecked Sendable {
             // folder's Desktop, Documents and Downloads aren't read for it: macOS would ask for permission first, though
             // nothing was opened.
             facts.size = nil
-            if !FinderTags.asksPermission(original) {
+            if !FinderTags.asksPermission(original.string) {  // path-border
                 let items = try? FileManager.default.contentsOfDirectory(
-                    at: DiskPath(original).url(isDirectory: true), includingPropertiesForKeys: [],
+                    at: original.url(isDirectory: true), includingPropertiesForKeys: [],
                     options: .skipsHiddenFiles)
                 facts.extra = ViewerCard.extraLine(card, version: nil, original: nil, address: nil, items: items?.count)
             }

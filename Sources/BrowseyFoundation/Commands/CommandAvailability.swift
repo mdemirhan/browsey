@@ -82,7 +82,7 @@ private struct IdentityCheckedArray<Element: Equatable & Sendable>: Equatable, S
 /// What the window knows when it asks whether a command can run.
 public struct CommandAvailabilityContext: Equatable, Sendable {
     public var shortcutContext: ShortcutContext
-    public var currentPath: String
+    public var currentPath: DiskPath?
     private var _selectedPathsInViewOrder: IdentityCheckedArray<DiskPath>
     private var _activeContentEntries: IdentityCheckedArray<CommandEntry>
     public var selectedPathsInViewOrder: [DiskPath] {
@@ -98,13 +98,13 @@ public struct CommandAvailabilityContext: Equatable, Sendable {
     /// An item of the list leads the selection. Which one is no rule's business: the window's answers are kept while
     /// only the lead moves (`CommandAvailabilityMemo`).
     public var hasSelectedEntry: Bool
-    public var selectedTreeTargetPath: String?
+    public var selectedTreeTargetPath: DiskPath?
     public var clipboardHasItems: Bool
     /// Some of the items Copy would take are on the clipboard (Remove from Clipboard).
     public var selectionOnClipboard: Bool
     /// What Paste as File finds on the system's clipboard; nil while it isn't read (a text field has the keyboard).
     public var systemClipboard: PasteAsFileChoice?
-    public var pasteDestinationPath: String?
+    public var pasteDestinationPath: DiskPath?
     public var isSearchMode: Bool
     /// The list on screen is grouped (View ▸ Group By); nil, a context that doesn't say, for yes.
     public var listIsGrouped: Bool?
@@ -118,21 +118,21 @@ public struct CommandAvailabilityContext: Equatable, Sendable {
     public var hasSearchConditions: Bool?
     public var tabCount: Int?
     public var paneCount: Int?
-    /// The folder the other pane shows, while the tab shows two: empty while it shows none or search results.
-    public var otherPanePath: String?
+    /// The folder the other pane shows, while the tab shows two: nil while it shows none or search results.
+    public var otherPanePath: DiskPath?
     /// The folder the other pane is in, whatever it shows of it (the Trash and search results too): where Go to Other
     /// Pane's Folder goes. Nil for the same as `otherPanePath`.
-    public var otherPaneFolder: String?
+    public var otherPaneFolder: DiskPath?
     /// Trash is never added to Favorites; it is offered for removal only when it is one.
-    public var trashPath: String?
+    public var trashPath: DiskPath?
     /// The Trash is among the favorites, so File ▸ Remove from Favorites can take it out.
     public var trashIsFavorite: Bool
     /// Where the home folder is, to tell what is in the Trash.
-    public var homePath: String?
+    public var homePath: DiskPath?
     /// The Trash has nothing to empty (nil: it can't be told).
     public var trashIsEmpty: Bool?
     /// The disk File ▸ Eject ejects; none when nil.
-    public var ejectTargetPath: String?
+    public var ejectTargetPath: DiskPath?
     /// Which of View ▸ Make Bigger, Make Smaller and Default Size would change the view on screen (nil: all of them).
     public var viewSizeSteps: ViewSize.Steps?
     /// View ▸ Add Name to Filters can act: a name is typed in the folder (nil: it can).
@@ -165,18 +165,18 @@ public struct CommandAvailabilityContext: Equatable, Sendable {
     public var viewerSelectsAll: Bool?
 
     public init(
-        shortcutContext: ShortcutContext = ShortcutContext(), currentPath: String = "",
+        shortcutContext: ShortcutContext = ShortcutContext(), currentPath: DiskPath? = nil,
         selectedPathsInViewOrder: [DiskPath] = [], activeContentEntries: [CommandEntry] = [],
         listShowsItems: Bool = false,
-        hasSelectedEntry: Bool = false, selectedTreeTargetPath: String? = nil, clipboardHasItems: Bool = false,
+        hasSelectedEntry: Bool = false, selectedTreeTargetPath: DiskPath? = nil, clipboardHasItems: Bool = false,
         selectionOnClipboard: Bool = false,
-        pasteDestinationPath: String? = nil, isSearchMode: Bool = false, openItemLimit: Int = 5,
+        pasteDestinationPath: DiskPath? = nil, isSearchMode: Bool = false, openItemLimit: Int = 5,
         writeOperationLocked: Bool = false, canGoBack: Bool? = nil, canGoForward: Bool? = nil,
         hasCachedSearch: Bool? = nil, hasSearchConditions: Bool? = nil, tabCount: Int? = nil, paneCount: Int? = nil,
-        otherPanePath: String? = nil,
-        otherPaneFolder: String? = nil, trashPath: String? = nil,
-        homePath: String? = nil,
-        trashIsEmpty: Bool? = nil, ejectTargetPath: String? = nil, trashIsFavorite: Bool = false,
+        otherPanePath: DiskPath? = nil,
+        otherPaneFolder: DiskPath? = nil, trashPath: DiskPath? = nil,
+        homePath: DiskPath? = nil,
+        trashIsEmpty: Bool? = nil, ejectTargetPath: DiskPath? = nil, trashIsFavorite: Bool = false,
         viewSizeSteps: ViewSize.Steps? = nil, filterPinnable: Bool? = nil, filtersClearable: Bool? = nil,
         systemClipboard: PasteAsFileChoice? = nil, folderView: FolderViewCommandState? = nil
     ) {
@@ -267,12 +267,12 @@ public enum CommandAvailability {
     /// Where New Folder from the keyboard or the menu bar makes a folder, and Paste as File a file: the folder on
     /// screen, whatever is selected; none in search results or in the Trash. The menu bar dims them when there is none.
     static func newFolderTargetPath(
-        currentPath: String, selectedPaths: [DiskPath], isSearchMode: Bool, homePath: String
-    ) -> String? {
+        currentPath: DiskPath?, selectedPaths: [DiskPath], isSearchMode: Bool, homePath: DiskPath
+    ) -> DiskPath? {
         if isSearchMode {
             return nil
         }
-        let target = currentPath.isEmpty ? nil : currentPath
+        let target = currentPath
         // Nothing is made in the Trash.
         if let target, Paths.isInsideTrash(target, homePath: homePath) {
             return nil
@@ -283,42 +283,40 @@ public enum CommandAvailability {
     /// Where New Folder with Selection makes its folder: the folder on screen, when every item selected is in it.
     /// None in search results or in the Trash.
     ///
-    /// The folder is given as the items' own paths spell it. The folder on screen is theirs also when it is known
-    /// by another encoding of an accent than the disk's (`NameKeys.pathsMatchIgnoringEncoding`), and the items go
-    /// into the new folder as a rename beside them, so it is their spelling the folder is made by. Among themselves
-    /// the items are in one folder only when it is spelled the same, byte for byte.
+    /// The items' folder and the folder on screen are both the listing's, so they are one folder only when they are
+    /// spelled the same, byte for byte, as the items are among themselves.
     public static func newFolderWithSelectionTarget(
-        currentPath: String, selectedPaths: [DiskPath], isSearchMode: Bool, homePath: String
-    ) -> String? {
+        currentPath: DiskPath?, selectedPaths: [DiskPath], isSearchMode: Bool, homePath: DiskPath
+    ) -> DiskPath? {
         guard let first = selectedPaths.first, let parent = parentDirectoryPath(first.string),
             let target = newFolderTargetPath(
                 currentPath: currentPath, selectedPaths: selectedPaths, isSearchMode: isSearchMode,
                 homePath: homePath),
-            NameKeys.pathsMatchIgnoringEncoding(parent, target)
+            parent.utf8.elementsEqual(target.string.utf8)
         else { return nil }
         let together = selectedPaths.allSatisfy { path in
             parentDirectoryPath(path.string).map { $0.utf8.elementsEqual(parent.utf8) } ?? false
         }
-        return together ? parent : nil
+        return together ? DiskPath(parent) : nil
     }
 
     // MARK: Targets
 
     public struct TargetContext: Equatable, Sendable {
-        public var currentPath: String
+        public var currentPath: DiskPath?
         public var selectedPathsInViewOrder: [DiskPath]
         public var activeContentEntries: [CommandEntry]
-        public var selectedTreeTargetPath: String?
+        public var selectedTreeTargetPath: DiskPath?
         public var isSearchMode: Bool
-        public var trashPath: String?
+        public var trashPath: DiskPath?
         public var trashIsFavorite: Bool
         public var focusedPane: FocusedPane?
 
         public init(
-            currentPath: String = "", selectedPathsInViewOrder: [DiskPath] = [],
-            activeContentEntries: [CommandEntry] = [], selectedTreeTargetPath: String? = nil,
+            currentPath: DiskPath? = nil, selectedPathsInViewOrder: [DiskPath] = [],
+            activeContentEntries: [CommandEntry] = [], selectedTreeTargetPath: DiskPath? = nil,
             isSearchMode: Bool = false,
-            trashPath: String? = nil, trashIsFavorite: Bool = false, focusedPane: FocusedPane? = nil
+            trashPath: DiskPath? = nil, trashIsFavorite: Bool = false, focusedPane: FocusedPane? = nil
         ) {
             self.currentPath = currentPath
             self.selectedPathsInViewOrder = selectedPathsInViewOrder
@@ -341,17 +339,17 @@ public enum CommandAvailability {
     }
 
     /// The one folder selected in the list; with `opening`, also an alias of one, which opens as a folder does.
-    private static func singleSelectedFolderPath(_ context: TargetContext, opening: Bool = false) -> String? {
+    private static func singleSelectedFolderPath(_ context: TargetContext, opening: Bool = false) -> DiskPath? {
         guard context.selectedPathsInViewOrder.count == 1,
             let entry = entry(at: context.selectedPathsInViewOrder[0], in: context.activeContentEntries),
             opening ? entry.kind.opensAsFolder : entry.kind.isDirectoryLike
         else { return nil }
-        return entry.path.string  // path-border
+        return entry.path
     }
 
     /// The folder File > Open In > New Tab opens: the tree's folder when the tree has the
     /// keyboard, otherwise the one folder selected in the list.
-    public static func newTabTargetPath(_ context: TargetContext) -> String? {
+    public static func newTabTargetPath(_ context: TargetContext) -> DiskPath? {
         if context.focusedPane == .tree {
             return context.selectedTreeTargetPath
         }
@@ -361,45 +359,45 @@ public enum CommandAvailability {
     /// The folder File > Add to Favorites acts on: the tree's folder when the tree has the
     /// keyboard, otherwise the one folder selected in the list, or the folder on screen when nothing is selected. The
     /// Trash is never added, as it is always under Locations; a Trash favorite can be taken out.
-    public static func favoriteTargetPath(_ context: TargetContext) -> String? {
+    public static func favoriteTargetPath(_ context: TargetContext) -> DiskPath? {
         if context.isSearchMode {
             return nil
         }
-        let target: String?
+        let target: DiskPath?
         if context.focusedPane == .tree {
             target = context.selectedTreeTargetPath
         } else if context.selectedPathsInViewOrder.isEmpty {
-            target = context.currentPath.isEmpty ? nil : context.currentPath
+            target = context.currentPath
         } else {
             target = singleSelectedFolderPath(context)
         }
         guard let target else { return nil }
-        if let trash = context.trashPath, JSString.equals(trash, target), !context.trashIsFavorite { return nil }
+        if let trash = context.trashPath, trash == target, !context.trashIsFavorite { return nil }
         return target
     }
 
     /// What File > Show in Finder reveals: the tree's folder, the selection, or with
     /// nothing selected the folder on screen.
     public static func showInFinderPaths(_ context: TargetContext) -> [DiskPath] {
-        if context.focusedPane == .tree, let tree = context.selectedTreeTargetPath, !tree.isEmpty {
-            return [DiskPath(tree)]  // path-border
+        if context.focusedPane == .tree, let tree = context.selectedTreeTargetPath, !tree.string.isEmpty {
+            return [tree]
         }
         if !context.selectedPathsInViewOrder.isEmpty { return context.selectedPathsInViewOrder }
-        return context.currentPath.isEmpty ? [] : [DiskPath(context.currentPath)]  // path-border
+        return context.currentPath.map { [$0] } ?? []
     }
 
     /// The folders File > Calculate Size measures: the tree's folder when the tree has the
     /// keyboard, the folders among the selection, or with nothing selected the folder on screen.
-    public static func calculateSizePaths(_ context: TargetContext) -> [String] {
-        if context.focusedPane == .tree, let tree = context.selectedTreeTargetPath, !tree.isEmpty {
+    public static func calculateSizePaths(_ context: TargetContext) -> [DiskPath] {
+        if context.focusedPane == .tree, let tree = context.selectedTreeTargetPath, !tree.string.isEmpty {
             return [tree]
         }
         if context.focusedPane != .tree, !context.selectedPathsInViewOrder.isEmpty {
             return entries(at: context.selectedPathsInViewOrder, in: context.activeContentEntries)
                 .filter { $0.kind.isFolderSizeEligible }
-                .map(\.path.string)  // path-border
+                .map(\.path)
         }
-        return context.isSearchMode || context.currentPath.isEmpty ? [] : [context.currentPath]
+        return context.isSearchMode ? [] : context.currentPath.map { [$0] } ?? []
     }
 
     /// A file (or a link to one) whose name is an archive's Extract takes apart.
@@ -414,7 +412,7 @@ public enum CommandAvailability {
     }
 
     private static func selectionIsInTrash(_ context: CommandAvailabilityContext) -> Bool {
-        let homePath = DiskPath(context.homePath ?? "")  // path-border
+        let homePath = context.homePath ?? ""
         return context.selectedPathsInViewOrder.contains { Paths.isInsideTrash($0, homePath: homePath) }
     }
 
@@ -484,7 +482,7 @@ public enum CommandAvailability {
             if focusedPane == .tree {
                 return context.selectedTreeTargetPath != nil
             }
-            return selectedCount > 0 || !context.currentPath.isEmpty
+            return selectedCount > 0 || context.currentPath != nil
         case .moveSelection:
             return selectedCount > 0
         case .trashSelection:
@@ -599,8 +597,8 @@ public enum CommandAvailability {
             // selected nothing, as it says. The entries the window gives are the selected ones, so they can't tell.
             return context.listShowsItems
         case .goDocuments, .goDesktop, .goDownloads, .goLibrary, .goMacintoshHD, .goApplications, .goTrash:
-            return GoMenuPlaceCommand(rawValue: command.rawValue)?.place(homePath: DiskPath(context.homePath ?? ""))
-                != nil  // path-border
+            return GoMenuPlaceCommand(rawValue: command.rawValue)?.place(homePath: context.homePath ?? "")
+                != nil
         case .calculateSize:
             return !calculateSizePaths(target).isEmpty
         case .revealInFolder:
@@ -651,7 +649,7 @@ public enum CommandAvailability {
             return context.isSearchMode && (context.listColumnsShown ?? true)
         // Search results are no folder: they have no folder's view.
         case .rememberFolderView, .folderViewOptions:
-            return !context.isSearchMode && !context.currentPath.isEmpty
+            return !context.isSearchMode && context.currentPath != nil
         case .updateFolderView, .revertFolderView:
             return !context.isSearchMode && context.folderView?.unsaved != false
         case .resetFolderView:
@@ -661,7 +659,7 @@ public enum CommandAvailability {
         case .goForward:
             return context.canGoForward != false
         case .goEnclosingFolder:
-            return !context.currentPath.isEmpty && parentDirectoryPath(context.currentPath) != nil
+            return context.currentPath.map { parentDirectoryPath($0.string) != nil } ?? false
         case .selectNextTab, .selectPreviousTab, .moveTabToNewWindow:
             return context.tabCount.map { $0 > 1 } ?? true
         case .switchToOtherPane, .swapPanes, .closeOtherPane, .equalizePanes:
@@ -673,18 +671,18 @@ public enum CommandAvailability {
             return entry(at: context.selectedPathsInViewOrder.first, in: context.activeContentEntries)?.kind
                 .isViewerFile ?? false
         case .showFolderInOtherPane:
-            return !context.currentPath.isEmpty && !context.isSearchMode
+            return context.currentPath != nil && !context.isSearchMode
         case .goToOtherPaneFolder:
             // Going to a folder writes nothing into it: the Trash, or the folder searched, is somewhere to go too.
             guard let other = context.otherPaneFolder ?? context.otherPanePath else {
                 return context.paneCount == nil
             }
-            return !other.isEmpty && DiskPath(other) != DiskPath(context.currentPath)
+            return !other.string.isEmpty && other != context.currentPath
         case .copyToOtherPane, .moveToOtherPane:
             // Into the folder the other pane shows, from the list: not when both show one folder.
             guard let other = context.otherPanePath else { return context.paneCount == nil && selectedCount > 0 }
-            return selectedCount > 0 && !other.isEmpty
-                && (context.isSearchMode || DiskPath(other) != DiskPath(context.currentPath))
+            return selectedCount > 0 && !other.string.isEmpty
+                && (context.isSearchMode || other != context.currentPath)
         case .increaseSize, .decreaseSize, .resetSize:
             // The Icons view's icon size and the Compact List's column width, short of their ends; the List has none.
             guard let change = ViewSize.Change(command) else { return true }

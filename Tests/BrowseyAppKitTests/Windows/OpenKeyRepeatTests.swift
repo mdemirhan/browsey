@@ -66,7 +66,7 @@ extension ExplorerWindowlessTests {
             window.select(["Box"])
             tab.currentEvent = { returnKey(repeating: false) }
             tab.openSelection(nil)
-            #expect(await waitUntil { tab.shownFolderPath == shown + "/Box" })
+            #expect(await waitUntil { tab.shownFolderPath == shown?.appending("Box") })
             await window.close()
         }
 
@@ -151,7 +151,8 @@ extension ExplorerWindowlessTests {
             window.select(["Alpha"])
             tab.currentEvent = { returnKey(repeating: true) }
             tab.openSelection(nil)
-            #expect(await waitUntil { tab.shownFolderPath == window.folder.appendingPathComponent("Alpha").path })
+            #expect(
+                await waitUntil { tab.shownFolderPath == DiskPath(window.folder.appendingPathComponent("Alpha").path) })
             await window.close()
         }
 

@@ -183,7 +183,7 @@ extension ExplorerWindowlessTests {
             tab.services.directoryService.cache.clear()
             harness.windows.folderChanged(
                 windowID: tab.windowID,
-                FolderChange(path: DiskPath(tab.folderPath), changedPaths: paths.map(DiskPath.init)))
+                FolderChange(path: tab.folderPath, changedPaths: paths.map(DiskPath.init)))
         }
 
         @Test func aTagChangedDuringAReadOfItIsReadAgain() async throws {
@@ -480,7 +480,7 @@ extension ExplorerWindowlessTests {
                     await withCheckedContinuation { answer = $0 }
                 }
                 tab.contextMenus.contextMenu(
-                    open: [try entry(tab, "note.txt").path.string],
+                    open: [try entry(tab, "note.txt").path.string].map(DiskPath.init),
                     with: .application(
                         id: "zed", label: "Zed", appPath: "/Applications/Zed.app", appName: "Zed", always: true),
                     kind: OpenWithKind(contentType: "public.plain-text", name: "Plain Text Document", isFolder: false))
@@ -520,7 +520,7 @@ extension ExplorerWindowlessTests {
 
         func openSubject(_ paths: [String], entries: [DirectoryEntry]) -> ContextMenuSubject {
             ContextMenuSubject(
-                surface: .content, paths: paths.map(DiskPath.init), targetPath: paths.first,
+                surface: .content, paths: paths.map(DiskPath.init), targetPath: paths.first.map(DiskPath.init),
                 entries: entries.map(ContextMenuCoordinator.commandEntry))
         }
 
@@ -550,13 +550,13 @@ extension ExplorerWindowlessTests {
             tab.openFile = { openedByTheTab.append($0.path) }
             let note = try entry(tab, "note.txt")
             let folder = try #require(tab.content.entries.first { $0.kind == .directory })
-            let before = tab.shownFolderPath
+            let before = (tab.shownFolderPath?.string ?? "")
             tab.contextMenus.contextMenu(
                 perform: .open, subject: openSubject([note.path.string, folder.path.string], entries: [note, folder]))
             #expect(await waitUntil { spy.all.count == 2 })
             #expect(spy.all == ["open \(note.path)", "open \(folder.path)"])
             #expect(openedByTheTab.isEmpty)
-            #expect(tab.shownFolderPath == before)
+            #expect(tab.shownFolderPath == DiskPath(before))
             await harness.close()
         }
 
@@ -575,7 +575,7 @@ extension ExplorerWindowlessTests {
             #expect(spy.all == ["open /elsewhere/folder"])
             let folder = try #require(tab.content.entries.first { $0.kind == .directory })
             tab.contextMenus.contextMenu(perform: .open, subject: openSubject([folder.path.string], entries: [folder]))
-            #expect(await waitUntil { tab.shownFolderPath == folder.path.string })
+            #expect(await waitUntil { tab.shownFolderPath == DiskPath(folder.path.string) })
             #expect(spy.all.count == 1)
             await harness.close()
         }
@@ -646,7 +646,7 @@ extension ExplorerWindowlessTests {
             tab.contextMenus.opener = spy.opener
             let note = try entry(tab, "note.txt")
             let subject = ContextMenuSubject(
-                surface: .content, paths: [DiskPath(note.path.string)], targetPath: note.path.string,
+                surface: .content, paths: [DiskPath(note.path.string)], targetPath: note.path,
                 entries: [CommandEntry(path: DiskPath(note.path.string), kind: .file)])
             tab.contextMenus.contextMenu(perform: .showInFinder, subject: subject)
             tab.contextMenus.contextMenu(perform: .terminal, subject: subject)
@@ -658,7 +658,7 @@ extension ExplorerWindowlessTests {
             let pasteboard = NSPasteboard.withUniqueName()
             defer { pasteboard.releaseGlobally() }
             tab.contextMenus.pasteboard = pasteboard
-            tab.contextMenus.copyPath([note.path.string, "/a b/c.txt"])
+            tab.contextMenus.copyPath([note.path, "/a b/c.txt"])
             #expect(pasteboard.string(forType: .string) == "\(note.path)\n'/a b/c.txt'")
             #expect(tab.notifications?.toasts.entries.last?.title == "Copied paths")
             #expect(tab.notifications?.toasts.entries.last?.message == "note.txt and 1 more")

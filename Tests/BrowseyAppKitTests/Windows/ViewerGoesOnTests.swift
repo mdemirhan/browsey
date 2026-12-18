@@ -61,9 +61,9 @@ extension ExplorerWindowlessTests {
             _ view: ExplorerViewMode, to folder: String, subfolders: Bool = false, in tab: MainWindowController
         ) async {
             let pane = tab.activePane
-            let back = pane.shownFolderPath
+            let back = pane.shownFolderPath?.string ?? ""
             if !samePath(back, folder) {
-                tab.go(to: folder)
+                tab.go(to: DiskPath(folder))
                 #expect(await arrive(tab, at: folder))
             }
             pane.setFolderViewKeeps(.view, true)
@@ -72,7 +72,7 @@ extension ExplorerWindowlessTests {
             tab.perform(.updateFolderView)
             #expect(pane.shownFolderView?.isOwnSaved == true && pane.shownFolderView?.hasUnsavedChanges == false)
             if !samePath(back, folder) {
-                tab.go(to: back)
+                tab.go(to: DiskPath(back))
                 #expect(await arrive(tab, at: back))
             }
         }
@@ -85,13 +85,13 @@ extension ExplorerWindowlessTests {
             let tab = try await opened(harness)
             let pane = tab.activePane
             await giveView(.previewRows, to: real(harness, "Alpha"), in: tab)
-            tab.go(to: real(harness, "Alpha"))
+            tab.go(to: DiskPath(real(harness, "Alpha")))
             #expect(await arrive(tab, at: real(harness, "Alpha")))
             #expect(pane.shownViewMode == .previewRows)
             pane.content.select(paths: [real(harness, "Alpha/a.jpg")].map(DiskPath.init))
             tab.perform(.viewAsViewer)
             #expect(pane.viewMode == .viewer && pane.shownFolderView?.hasUnsavedChanges == false)
-            tab.go(to: real(harness, "Beta"))
+            tab.go(to: DiskPath(real(harness, "Beta")))
             #expect(await arrive(tab, at: real(harness, "Beta")))
             #expect(pane.content.mode == .viewer && tab.viewerInView != nil)
             // Esc in Beta: the view the pane had, Icons; not Alpha's Preview Rows.
@@ -127,7 +127,7 @@ extension ExplorerWindowlessTests {
             // The folder's card's Open, into Alpha.
             pane.content.select(paths: [DiskPath(alpha)])
             #expect(await waitUntil { tab.viewerInView?.shownCard == .folder })
-            tab.runCardAction(.folder, on: alpha)
+            tab.runCardAction(.folder, on: DiskPath(alpha))
             await leaves(at: alpha, showing: .previewGrid)
             // Return on a folder selected, into Inner, which takes Alpha's view.
             pane.content.select(paths: [DiskPath(inner)])
@@ -147,10 +147,10 @@ extension ExplorerWindowlessTests {
             await leaves(at: alpha, showing: .previewGrid)
             // The tree: a folder gone to as the sidebar sends it.
             tab.perform(.viewAsViewer)
-            tab.go(to: root)
+            tab.go(to: DiskPath(root))
             await leaves(at: root, showing: .details)
             // Beta, with no view of its own: the pane's Icons, the Viewer not coming back.
-            tab.go(to: real(harness, "Beta"))
+            tab.go(to: DiskPath(real(harness, "Beta")))
             #expect(await arrive(tab, at: real(harness, "Beta")))
             #expect(pane.content.mode == .icons)
         }
@@ -163,19 +163,19 @@ extension ExplorerWindowlessTests {
             let tab = try await opened(harness)
             let pane = tab.activePane
             let alpha = real(harness, "Alpha")
-            tab.go(to: alpha)
+            tab.go(to: DiskPath(alpha))
             #expect(await arrive(tab, at: alpha))
             pane.setFolderViewKeeps(.sort, true)
             tab.perform(.updateFolderView)
             #expect(pane.shownFolderView?.isOwnSaved == true && pane.shownFolderView?.saved.view == nil)
-            tab.go(to: real(harness))
+            tab.go(to: DiskPath(real(harness)))
             #expect(await arrive(tab, at: real(harness)))
             pane.content.select(paths: [real(harness, "p1.jpg")].map(DiskPath.init))
             tab.perform(.viewAsViewer)
-            tab.go(to: alpha)
+            tab.go(to: DiskPath(alpha))
             #expect(await arrive(tab, at: alpha))
             #expect(pane.content.mode == .viewer && pane.viewMode == .viewer)
-            tab.go(to: real(harness, "Beta"))
+            tab.go(to: DiskPath(real(harness, "Beta")))
             #expect(await arrive(tab, at: real(harness, "Beta")))
             #expect(pane.content.mode == .viewer && pane.viewMode == .viewer)
         }
@@ -196,9 +196,9 @@ extension ExplorerWindowlessTests {
             #expect(other.viewMode == .viewer)
             tab.focusPane(source)
             let file = real(harness, "Alpha/a.jpg")
-            tab.openFileInOtherPane(file)
+            tab.openFileInOtherPane(DiskPath(file))
             #expect(await waitUntil { samePath(other.shownFolderPath, alpha) && !other.isNavigating })
-            #expect(await waitUntil { tab.viewerOfView(in: other)?.path == file })
+            #expect(await waitUntil { (tab.viewerOfView(in: other)?.path?.string ?? "") == file })
             #expect(other.content.mode == .viewer && other.viewMode == .viewer && other.showingFileIn == nil)
             #expect(other.viewAfterViewer == .details)
         }
@@ -216,19 +216,19 @@ extension ExplorerWindowlessTests {
             pane.content.select(paths: [real(harness, "p1.jpg")].map(DiskPath.init))
             tab.perform(.viewAsViewer)
             #expect(pane.viewMode == .viewer)
-            tab.go(to: real(harness, "Alpha"))
+            tab.go(to: DiskPath(real(harness, "Alpha")))
             #expect(await arrive(tab, at: real(harness, "Alpha")))
             #expect(pane.content.mode == .icons && pane.viewMode == .icons && tab.viewerInView == nil)
-            tab.go(to: inner)
+            tab.go(to: DiskPath(inner))
             #expect(await arrive(tab, at: inner))
             #expect(pane.content.mode == .viewer)
-            tab.go(to: real(harness, "Beta"))
+            tab.go(to: DiskPath(real(harness, "Beta")))
             #expect(await arrive(tab, at: real(harness, "Beta")))
             #expect(pane.content.mode == .icons && pane.viewMode == .icons)
             // Off, the Viewer goes on into a folder with no view.
             tab.updatePreferences { $0.leavesViewerInAnotherFolder = false }
             tab.perform(.viewAsViewer)
-            tab.go(to: real(harness, "Alpha"))
+            tab.go(to: DiskPath(real(harness, "Alpha")))
             #expect(await arrive(tab, at: real(harness, "Alpha")))
             #expect(pane.content.mode == .viewer && pane.viewMode == .viewer)
         }
@@ -241,14 +241,14 @@ extension ExplorerWindowlessTests {
             let pane = tab.activePane
             tab.updatePreferences { $0.leavesViewerInAnotherFolder = true }
             let alpha = real(harness, "Alpha")
-            tab.go(to: alpha)
+            tab.go(to: DiskPath(alpha))
             #expect(await arrive(tab, at: alpha))
             pane.content.select(paths: [real(harness, "Alpha/a.jpg")].map(DiskPath.init))
             tab.perform(.viewAsViewer)
             #expect(pane.content.mode == .viewer)
             let renamed = real(harness, "Alpha Renamed")
             try FileManager.default.moveItem(atPath: alpha, toPath: renamed)
-            pane.followOnScreen([PathMove(from: alpha, to: renamed)])
+            pane.followOnScreen([PathMove(from: DiskPath(alpha), to: DiskPath(renamed))])
             #expect(await arrive(tab, at: renamed))
             #expect(pane.content.mode == .viewer && pane.viewMode == .viewer)
         }
@@ -266,9 +266,9 @@ extension ExplorerWindowlessTests {
             tab.perform(.viewAsViewer)
             tab.focusPane(source)
             let file = real(harness, "Alpha/a.jpg")
-            tab.openFileInOtherPane(file)
+            tab.openFileInOtherPane(DiskPath(file))
             #expect(await waitUntil { samePath(other.shownFolderPath, real(harness, "Alpha")) && !other.isNavigating })
-            #expect(await waitUntil { tab.viewerOfView(in: other)?.path == file })
+            #expect(await waitUntil { (tab.viewerOfView(in: other)?.path?.string ?? "") == file })
             #expect(other.content.mode == .viewer && other.viewMode == .viewer)
         }
 
@@ -282,10 +282,10 @@ extension ExplorerWindowlessTests {
             await giveView(.details, to: real(harness, "Alpha"), in: tab)
             pane.content.select(paths: [real(harness, "p1.jpg")].map(DiskPath.init))
             tab.perform(.viewAsViewer)
-            tab.go(to: real(harness, "Alpha"))
+            tab.go(to: DiskPath(real(harness, "Alpha")))
             #expect(await arrive(tab, at: real(harness, "Alpha")))
             #expect(pane.content.mode == .details && pane.viewMode == .icons && tab.viewerInView == nil)
-            tab.go(to: real(harness, "Beta"))
+            tab.go(to: DiskPath(real(harness, "Beta")))
             #expect(await arrive(tab, at: real(harness, "Beta")))
             #expect(pane.content.mode == .icons && pane.viewMode == .icons)
         }
@@ -298,18 +298,18 @@ extension ExplorerWindowlessTests {
             let tab = try await opened(harness)
             let pane = tab.activePane
             let alpha = real(harness, "Alpha")
-            tab.go(to: alpha)
+            tab.go(to: DiskPath(alpha))
             #expect(await arrive(tab, at: alpha))
             pane.setFolderViewKeeps(.view, true)
             pane.setFolderViewValue(.view) { $0.setView(.viewer, closingTo: .previewRows) }
             tab.perform(.updateFolderView)
             #expect(pane.shownViewMode == .viewer && pane.viewMode == .icons)
-            tab.go(to: real(harness, "Beta"))
+            tab.go(to: DiskPath(real(harness, "Beta")))
             #expect(await arrive(tab, at: real(harness, "Beta")))
             #expect(pane.content.mode == .viewer && pane.viewMode == .viewer && pane.viewBeforeViewer == .icons)
             #expect(await tab.closeViewer(in: pane))
             #expect(pane.content.mode == .icons)
-            tab.go(to: alpha)
+            tab.go(to: DiskPath(alpha))
             #expect(await arrive(tab, at: alpha))
             #expect(pane.content.mode == .viewer && pane.viewMode == .icons && pane.viewAfterViewer == .previewRows)
         }
@@ -323,14 +323,14 @@ extension ExplorerWindowlessTests {
             let tab = try await opened(harness)
             let pane = tab.activePane
             await giveView(.details, to: real(harness, "Alpha"), in: tab)
-            tab.go(to: real(harness, "Alpha"))
+            tab.go(to: DiskPath(real(harness, "Alpha")))
             #expect(await arrive(tab, at: real(harness, "Alpha")))
             tab.perform(.viewAsViewer)
             #expect(pane.content.mode == .viewer && pane.viewMode == .viewer)
             tab.perform(.viewAsPreviewGrid)
             #expect(pane.content.mode == .previewGrid && pane.shownFolderView?.unsaved == [.view])
             #expect(pane.viewMode == .icons)
-            tab.go(to: real(harness, "Beta"))
+            tab.go(to: DiskPath(real(harness, "Beta")))
             #expect(await arrive(tab, at: real(harness, "Beta")))
             #expect(pane.content.mode == .icons)
         }
@@ -364,7 +364,7 @@ extension ExplorerWindowlessTests {
             let tab = try await opened(harness)
             let pane = tab.activePane
             await resultsInTheViewer(tab)
-            tab.go(to: real(harness, "Beta"))
+            tab.go(to: DiskPath(real(harness, "Beta")))
             #expect(await arrive(tab, at: real(harness, "Beta")))
             #expect(pane.searchStore?.showsResults == false && pane.content.mode == .icons && pane.viewMode == .icons)
             #expect(tab.viewerInView == nil)
@@ -384,14 +384,14 @@ extension ExplorerWindowlessTests {
             tab.perform(.viewAsList)
             let before = await resultsInTheViewer(tab, from: .list)
             pane.content.select(paths: [real(harness, "Beta/b.jpg")].map(DiskPath.init))
-            tab.go(to: real(harness, "Beta"))
+            tab.go(to: DiskPath(real(harness, "Beta")))
             #expect(await arrive(tab, at: real(harness, "Beta")))
             tab.perform(.goBack)
             #expect(await waitUntil { pane.searchStore?.showsResults == true && !pane.isNavigating })
             #expect(pane.content.mode == .viewer)
             #expect(await tab.closeViewer(in: pane))
             #expect(pane.content.mode == before && pane.searchViewMode == before)
-            tab.go(to: real(harness, "Alpha"))
+            tab.go(to: DiskPath(real(harness, "Alpha")))
             #expect(await arrive(tab, at: real(harness, "Alpha")))
             #expect(pane.content.mode == .list && pane.viewMode == .list && tab.viewerInView == nil)
         }
@@ -413,7 +413,7 @@ extension ExplorerWindowlessTests {
             tab.search.session.submit("jpg")
             #expect(await waitUntil { pane.searchStore?.showsResults == true && pane.content.entries.count == 2 })
             #expect(pane.content.mode != .viewer)
-            tab.go(to: real(harness, "Beta"))
+            tab.go(to: DiskPath(real(harness, "Beta")))
             #expect(await arrive(tab, at: real(harness, "Beta")))
             #expect(pane.content.mode == .viewer && pane.viewMode == .viewer && pane.viewBeforeViewer == .icons)
         }
@@ -449,7 +449,7 @@ extension ExplorerWindowlessTests {
             #expect(tab.viewFile())
             let appBefore = tab.preferences.searchViewMode
             #expect(pane.searchViewMode == .viewer && appBefore == .viewer)
-            tab.revealFileShown(pane.content.entries[0].path.string)
+            tab.revealFileShown(DiskPath(pane.content.entries[0].path.string))
             // Reveal looks the folder up on the disk first, then goes there.
             #expect(await waitUntil { samePath(pane.shownFolderPath, real(harness, "Beta")) })
             #expect(await arrive(tab, at: real(harness, "Beta")))
@@ -473,10 +473,10 @@ extension ExplorerWindowlessTests {
             tab.applyTabView(id: "v")
             #expect(await waitUntil { tab.viewerInView != nil })
             #expect(pane.viewMode == .viewer && pane.viewBeforeViewer == .previewGrid)
-            tab.go(to: real(harness, "Alpha"))
+            tab.go(to: DiskPath(real(harness, "Alpha")))
             #expect(await arrive(tab, at: real(harness, "Alpha")))
             #expect(pane.content.mode == .details && pane.viewMode == .previewGrid && tab.viewerInView == nil)
-            tab.go(to: real(harness, "Beta"))
+            tab.go(to: DiskPath(real(harness, "Beta")))
             #expect(await arrive(tab, at: real(harness, "Beta")))
             #expect(pane.content.mode == .previewGrid)
         }
@@ -504,7 +504,7 @@ extension ExplorerWindowlessTests {
             let shown = real(harness, "p1.jpg")
             #expect(
                 copied.content.selection.paths == [DiskPath(shown)] && copy.viewerOfView(in: copied)?.follows != true)
-            #expect(await waitUntil { copy.viewerOfView(in: copied)?.path == shown })
+            #expect(await waitUntil { (copy.viewerOfView(in: copied)?.path?.string ?? "") == shown })
             #expect(await copy.closeViewer(in: copied))
             #expect(copied.content.mode == .previewRows)
 
@@ -512,7 +512,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { second.firstReadFinished && !second.isNavigating })
             #expect(second.viewMode == .viewer && second.viewBeforeViewer == .previewRows)
             #expect(second.content.selection.paths == [DiskPath(shown)])
-            #expect(await waitUntil { tab.viewerOfView(in: second)?.path == shown })
+            #expect(await waitUntil { (tab.viewerOfView(in: second)?.path?.string ?? "") == shown })
         }
 
         // A pane whose Viewer view is under search results shown in their own view keeps it in what is saved: it
@@ -549,18 +549,18 @@ extension ExplorerWindowlessTests {
             tab.perform(.updateFolderView)
             #expect(await tab.closeViewer(in: pane))
             let alpha = real(harness, "Alpha")
-            tab.go(to: alpha)
+            tab.go(to: DiskPath(alpha))
             #expect(await arrive(tab, at: alpha))
             #expect(pane.content.mode == .viewer && pane.viewMode == .icons)
             #expect(await tab.closeViewer(in: pane))
             #expect(pane.viewerClosed && pane.content.mode == .previewRows)
             let renamed = real(harness, "Alpha Renamed")
             try FileManager.default.moveItem(atPath: alpha, toPath: renamed)
-            pane.followOnScreen([PathMove(from: alpha, to: renamed)])
+            pane.followOnScreen([PathMove(from: DiskPath(alpha), to: DiskPath(renamed))])
             #expect(await arrive(tab, at: renamed))
             #expect(pane.viewerClosed && pane.content.mode == .previewRows && tab.viewerInView == nil)
             // Gone to as another folder, its Viewer opens again.
-            tab.go(to: real(harness, "Beta"))
+            tab.go(to: DiskPath(real(harness, "Beta")))
             #expect(await arrive(tab, at: real(harness, "Beta")))
             #expect(pane.content.mode == .viewer)
         }
@@ -592,7 +592,7 @@ extension ExplorerWindowlessTests {
             let beta = real(harness, "Beta")
             pane.content.select(paths: [real(harness, "p1.jpg")].map(DiskPath.init))
             tab.perform(.viewAsViewer)
-            tab.go(to: alpha)
+            tab.go(to: DiskPath(alpha))
             #expect(await arrive(tab, at: alpha))
             #expect(pane.content.mode == .viewer)
             #expect(await tab.closeViewer(in: pane))
@@ -604,7 +604,7 @@ extension ExplorerWindowlessTests {
             // Viewer went back to, as a setting a folder starts to keep is given back to the pane.
             let gamma = real(harness, "Gamma")
             tab.perform(.viewAsViewer)
-            tab.go(to: gamma)
+            tab.go(to: DiskPath(gamma))
             #expect(await arrive(tab, at: gamma))
             #expect(await tab.closeViewer(in: pane))
             tab.perform(.viewAsList)
@@ -614,14 +614,14 @@ extension ExplorerWindowlessTests {
             #expect(pane.viewMode == .icons, "the pane's own, as the Viewer went back to")
             // Save in Folder View Options: the View kept and List chosen there, over the Viewer come into the folder.
             tab.perform(.viewAsViewer)
-            tab.go(to: beta)
+            tab.go(to: DiskPath(beta))
             #expect(await arrive(tab, at: beta))
             pane.setFolderViewKeeps(.view, true)
             pane.setFolderViewValue(.view) { $0.setView(.details) }
             #expect(await waitUntil { pane.content.mode == .details })
             tab.perform(.updateFolderView)
             #expect(pane.content.mode == .details && pane.viewMode == .icons, "Save")
-            tab.go(to: root(harness))
+            tab.go(to: DiskPath(root(harness)))
             #expect(await arrive(tab, at: root(harness)))
             #expect(pane.content.mode == .icons)
         }
@@ -639,7 +639,7 @@ extension ExplorerWindowlessTests {
             let group = try #require(tab.group)
             tab.perform(.viewAsPreviewRows)
             tab.perform(.viewAsViewer)
-            group.openTab(path: real(harness, "Beta"), from: tab)
+            group.openTab(path: DiskPath(real(harness, "Beta")), from: tab)
             #expect(await waitUntil { group.tabs.count == 2 })
             let opened = try #require(group.tabs.first { $0 !== tab })
             opened.servicesOverride = tab.servicesOverride
@@ -649,14 +649,14 @@ extension ExplorerWindowlessTests {
             #expect(await tab.closeViewer(in: pane))
             tab.perform(.viewAsIcons)
             let alpha = real(harness, "Alpha")
-            tab.go(to: alpha)
+            tab.go(to: DiskPath(alpha))
             #expect(await arrive(tab, at: alpha))
             pane.setFolderViewKeeps(.view, true)
             pane.setFolderViewValue(.view) { $0.setView(.viewer, closingTo: .previewGrid) }
             tab.perform(.updateFolderView)
             #expect(pane.shownViewMode == .viewer && pane.viewMode == .icons)
             #expect(tab.savedViewer(of: pane)?.before == .icons, "the pane's own view, not an older one")
-            group.openTab(path: real(harness, "Gamma"), from: tab)
+            group.openTab(path: DiskPath(real(harness, "Gamma")), from: tab)
             #expect(await waitUntil { group.tabs.count == 3 })
             let third = try #require(group.tabs.first { $0 !== tab && $0 !== opened })
             third.servicesOverride = tab.servicesOverride
@@ -682,7 +682,7 @@ extension ExplorerWindowlessTests {
             #expect(tab.activePane.viewMode == .viewer)
             func openedTab(_ path: String, _ item: OpenedItem? = nil) async throws -> BrowserPane {
                 let before = group.tabs.count
-                group.openTab(path: path, from: tab, openedItem: item)
+                group.openTab(path: DiskPath(path), from: tab, openedItem: item)
                 // Given this harness's services before its first folder is read, which reads the folder's view.
                 let opened = try #require(group.selected)
                 opened.servicesOverride = tab.servicesOverride
@@ -702,10 +702,10 @@ extension ExplorerWindowlessTests {
             #expect(own.content.mode == .viewer, "the folder's own view")
             let same = try await openedTab(real(harness))
             #expect(same.viewMode == .viewer && same.viewBeforeViewer == .previewRows)
-            let file = try await openedTab(real(harness, "Beta"), .selecting([real(harness, "Beta/b.jpg")]))
+            let file = try await openedTab(real(harness, "Beta"), .selecting([DiskPath(real(harness, "Beta/b.jpg"))]))
             #expect(file.viewMode == .viewer && file.viewBeforeViewer == .previewRows)
             // A folder opened in a new window, the same.
-            group.openNewWindow(from: tab, path: real(harness, "Beta"))
+            group.openNewWindow(from: tab, path: DiskPath(real(harness, "Beta")))
             let window = try #require(harness.windows.newestGroup?.selected)
             window.servicesOverride = tab.servicesOverride
             #expect(harness.windows.count == 2)
@@ -727,9 +727,9 @@ extension ExplorerWindowlessTests {
             let tab = try await opened(harness)
             let pane = tab.activePane
             #expect(pane.viewMode == .icons)
-            tab.restoreViewer(ViewerPreference(path: real(harness, "p1.jpg"), before: .previewGrid), in: pane)
+            tab.restoreViewer(ViewerPreference(path: DiskPath(real(harness, "p1.jpg")), before: .previewGrid), in: pane)
             #expect(pane.viewMode == .viewer && pane.viewBeforeViewer == .icons && pane.content.mode == .viewer)
-            #expect(await waitUntil { tab.viewerInView?.path == real(harness, "p1.jpg") })
+            #expect(await waitUntil { (tab.viewerInView?.path?.string ?? "") == real(harness, "p1.jpg") })
             #expect(await tab.closeViewer(in: pane))
             #expect(pane.content.mode == .icons)
         }
@@ -772,7 +772,7 @@ extension ExplorerWindowlessTests {
             #expect(pane.shownFolderView?.unsaved == [.view])
             tab.perform(.revertFolderView)
             #expect(pane.shownViewMode == .viewer && pane.viewMode == .icons)
-            tab.go(to: inner)
+            tab.go(to: DiskPath(inner))
             #expect(await arrive(tab, at: inner))
             #expect(pane.content.mode == .details && pane.viewMode == .icons && tab.viewerInView == nil)
             tab.perform(.viewAsViewer)
@@ -782,7 +782,7 @@ extension ExplorerWindowlessTests {
             tab.perform(.updateFolderView)
             #expect(pane.folderViews.views.own(DiskPath(inner)) != nil)
             #expect(pane.content.mode == .viewer && pane.viewMode == .viewer)
-            tab.go(to: real(harness, "Beta"))
+            tab.go(to: DiskPath(real(harness, "Beta")))
             #expect(await arrive(tab, at: real(harness, "Beta")))
             #expect(pane.content.mode == .viewer)
         }

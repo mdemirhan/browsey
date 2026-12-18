@@ -244,7 +244,7 @@ struct EdgeCasesTests {
             action: .paste, targetPath: "/target", error: result.error,
             items: result.items.map {
                 ResultItem(
-                    sourcePath: $0.sourcePath.string, destinationPath: $0.destinationPath.string,
+                    sourcePath: $0.sourcePath, destinationPath: $0.destinationPath,
                     status: ResultItem.Status(rawValue: $0.status.rawValue) ?? .failed, error: $0.error)
             }, canRetry: true)
         #expect(sheet.message == "1 item couldn’t be copied. 2 items weren’t started because the disk is full.")

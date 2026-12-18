@@ -1085,12 +1085,12 @@ final class ListViewController: NSViewController, FolderPane, NSTableViewDataSou
         let asks = columns.compactMap(fitAsk)
         guard !asks.isEmpty else { return }
         // What was measured: widths of another folder's, or of search results', are not this one's.
-        let measured = (folder: DiskPath(host.folderPath), search: host.search != nil)
+        let measured = (folder: host.folderPath, search: host.search != nil)
         fitting?.cancel()
         fitting = Task { @MainActor [weak self] in
             let measures = asks.map(\.values)
             let widest = await BlockingWork.run { measures.map { $0.widest() } }
-            guard !Task.isCancelled, let self, let host = self.host, DiskPath(host.folderPath) == measured.folder,
+            guard !Task.isCancelled, let self, let host = self.host, host.folderPath == measured.folder,
                 (host.search != nil) == measured.search
             else { return }
             var saved = host.columnState.widths

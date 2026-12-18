@@ -179,7 +179,7 @@ extension ExplorerWindowlessTests {
             let (tab, probe) = try await harness.openGrid(.viewAsIcons, files: 80)
             tab.perform(.viewAsDetails)
             let chosen = tab.content.entries[70]
-            tab.content.select(paths: [DiskPath(chosen.path.string)])
+            tab.content.select(paths: [chosen.path])
             tab.perform(.viewAsPreviewGrid)
             harness.layout(tab)
             probe.layout()
@@ -211,7 +211,7 @@ extension ExplorerWindowlessTests {
             #expect(probe.pane == nil || !(probe.pane is PreviewsViewController))
             for step in 1..<names.count {
                 #expect(tab.stepFile(by: 1))
-                #expect(await waitUntil { tab.viewerInView?.path == paths[step] })
+                #expect(await waitUntil { tab.viewerInView?.path == DiskPath(paths[step]) })
             }
             #expect(paths.allSatisfy { store.loadedPicture(forPath: $0) != nil })
             #expect(await tab.closeViewer(in: pane))
@@ -352,7 +352,7 @@ extension ExplorerWindowlessTests {
                             / (previews.places.rows.first?.pictureHeight ?? 1) - 3) < 0.05
                 })
             let redraws = tab.content.wholeRedraws
-            let folder = URL(fileURLWithPath: tab.content.folderPath)
+            let folder = URL(fileURLWithPath: (tab.content.folderPath?.string ?? ""))
             try writePicture(folder.appendingPathComponent("c.png"), width: 200, height: 400)
             tab.perform(.refreshOrApplySearchSort)
             #expect(await waitUntil { tab.content.entries.count == 3 })
@@ -375,7 +375,7 @@ extension ExplorerWindowlessTests {
         @Test func aPictureReplacedUnderItsNameShowsTheNewOne() async throws {
             let harness = try ExplorerHarness.windowless()
             let (tab, probe, _) = try await openPictures(harness, ["a.png", "b.png"], width: 400, height: 300)
-            let folder = URL(fileURLWithPath: tab.content.folderPath)
+            let folder = URL(fileURLWithPath: (tab.content.folderPath?.string ?? ""))
             let picture = folder.appendingPathComponent("b.png")
             let old = try path(tab, "b.png")
             #expect(await waitUntil { PreviewThumbnails.store.averageColor(forPath: old) != nil })
@@ -414,7 +414,7 @@ extension ExplorerWindowlessTests {
             tab.services.directoryService.cache.clear()
             harness.windows.folderChanged(
                 windowID: tab.windowID,
-                FolderChange(path: DiskPath(tab.folderPath), changedPaths: [DiskPath(file.path)]))
+                FolderChange(path: tab.folderPath, changedPaths: [DiskPath(file.path)]))
             #expect(
                 await waitUntil {
                     probe.layout()
@@ -450,7 +450,7 @@ extension ExplorerWindowlessTests {
             tab.services.directoryService.cache.clear()
             harness.windows.folderChanged(
                 windowID: tab.windowID,
-                FolderChange(path: DiskPath(tab.folderPath), changedPaths: [DiskPath(file.path)]))
+                FolderChange(path: tab.folderPath, changedPaths: [DiskPath(file.path)]))
             #expect(
                 await waitUntil {
                     probe.layout()
@@ -489,7 +489,7 @@ extension ExplorerWindowlessTests {
             tab.services.directoryService.cache.clear()
             harness.windows.folderChanged(
                 windowID: tab.windowID,
-                FolderChange(path: DiskPath(tab.folderPath), changedPaths: [DiskPath(file.path)]))
+                FolderChange(path: tab.folderPath, changedPaths: [DiskPath(file.path)]))
             #expect(
                 await waitUntil {
                     probe.layout()
@@ -707,7 +707,7 @@ extension ExplorerWindowlessTests {
             #expect(!tab.preferences.previewFormatBadges)
             tab.updatePreferences { $0.previewFormatBadges = true }
             #expect(probe.previewItems.values.allSatisfy { $0.badge.isHidden })
-            let folder = URL(fileURLWithPath: tab.content.folderPath)
+            let folder = URL(fileURLWithPath: (tab.content.folderPath?.string ?? ""))
             try "notes".write(to: folder.appendingPathComponent("notes.txt"), atomically: true, encoding: .utf8)
             tab.perform(.refreshOrApplySearchSort)
             #expect(
@@ -799,7 +799,7 @@ extension ExplorerWindowlessTests {
         @Test func captionsGoRightUnderWhatIsDrawnAndOnTopOnlyOnPictures() async throws {
             let harness = try ExplorerHarness.windowless()
             let (tab, probe, _) = try await openPictures(harness, ["a.png"], width: 300, height: 200)
-            let folder = URL(fileURLWithPath: tab.content.folderPath)
+            let folder = URL(fileURLWithPath: (tab.content.folderPath?.string ?? ""))
             try FileManager.default.createDirectory(
                 at: folder.appendingPathComponent("Album"), withIntermediateDirectories: false)
             try FinderTags.write(
@@ -874,8 +874,8 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             let (tab, _, previews) = try await openPictures(harness, ["a.png"], width: 600, height: 150)
             let entry = try #require(tab.content.entries.first)
-            tab.content.select(paths: [DiskPath(entry.path.string)])
-            #expect(tab.content.beginRename(path: DiskPath(entry.path.string)))
+            tab.content.select(paths: [entry.path])
+            #expect(tab.content.beginRename(path: entry.path))
             let field = try #require(previews.renameField)
             let caption = try #require(previews.places.caption(ofItem: 0))
             #expect(field.frame.minY <= CGFloat(caption.y) && field.frame.maxY >= CGFloat(caption.y))

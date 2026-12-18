@@ -385,8 +385,8 @@ extension ExplorerWindowlessTests {
             let (tab, _) = try await harness.openList()
             let start = tab.folderPath
             let alpha = try path("Alpha", tab)
-            tab.go(to: alpha)
-            #expect(await waitUntil { tab.folderPath == alpha })
+            tab.go(to: DiskPath(alpha))
+            #expect(await waitUntil { tab.folderPath == DiskPath(alpha) })
             tab.perform(.focusTreePane)
             #expect(tab.focusedPane == .tree)
             // ⌘← and ⌘→ are Back and Forward.
@@ -394,7 +394,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { tab.folderPath == start })
             tab.perform(.focusTreePane)
             tab.window?.firstResponder?.keyDown(with: try key("ArrowRight", [.command], in: tab))
-            #expect(await waitUntil { tab.folderPath == alpha })
+            #expect(await waitUntil { tab.folderPath == DiskPath(alpha) })
             await harness.close()
         }
 
@@ -419,7 +419,7 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             let (tab, list) = try await harness.openList()
             var shown: [String] = []
-            tab.showQuickLook = { shown.append($0) }
+            tab.showQuickLook = { shown.append($0.string) }
             try select(["note.txt"], tab)
             let window = try #require(tab.window)
             func press(_ name: String) throws {
@@ -510,7 +510,7 @@ extension ExplorerWindowlessTests {
             let folder = home.path + "/Templates"
             try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: false)
             try "Dear reader".write(toFile: folder + "/Letter.txt", atomically: true, encoding: .utf8)
-            MainWindowController.templatesFolderPath = folder
+            MainWindowController.templatesFolderPath = DiskPath(folder)
             let menu = RealMenu(window.harness, tab)
             let item = NSMenuItem(title: "Letter.txt", action: nil, keyEquivalent: "")
             item.identifier = NSUserInterfaceItemIdentifier(ApplicationMenu.templateItemID("Letter.txt"))
@@ -782,9 +782,12 @@ extension ExplorerWindowlessTests {
         @Test func nothingIsDuplicatedInTheTrash() {
             let home = "/Users/me"
             #expect(
-                MainWindowController.duplicatesInTrash(["/Users/me/.Trash/a"], destination: "/x", homePath: home))
-            #expect(MainWindowController.duplicatesInTrash(["/x/a"], destination: "/Users/me/.Trash", homePath: home))
-            #expect(!MainWindowController.duplicatesInTrash(["/x/a"], destination: "/x", homePath: home))
+                MainWindowController.duplicatesInTrash(
+                    ["/Users/me/.Trash/a"], destination: "/x", homePath: DiskPath(home)))
+            #expect(
+                MainWindowController.duplicatesInTrash(
+                    ["/x/a"], destination: "/Users/me/.Trash", homePath: DiskPath(home)))
+            #expect(!MainWindowController.duplicatesInTrash(["/x/a"], destination: "/x", homePath: DiskPath(home)))
         }
     }
 }

@@ -64,7 +64,7 @@ extension ExplorerWindowlessTests {
         }
 
         private func go(_ tab: MainWindowController, _ harness: ExplorerHarness, _ name: String) async {
-            await tab.navigate(to: real(harness, name))
+            await tab.navigate(to: DiskPath(real(harness, name)))
             #expect(await waitUntil { !tab.isNavigating })
         }
 
@@ -301,10 +301,10 @@ extension ExplorerWindowlessTests {
                         keeps: FolderViewKeeps(
                             view: .icons, sort: FolderViewSort(by: .name, direction: .desc), foldersFirst: false)))
             }
-            #expect(pane.folderViewUse(for: link) == nil)
-            await tab.navigate(to: link)
+            #expect(pane.folderViewUse(for: DiskPath(link)) == nil)
+            await tab.navigate(to: DiskPath(link))
             #expect(await waitUntil { !tab.isNavigating })
-            #expect(pane.shownFolderPath == beta)
+            #expect(pane.shownFolderPath == DiskPath(beta))
             #expect(pane.shownFolderView?.use.own == true)
             #expect(pane.content.mode == .icons)
             // Read in the order the view keeps, though the first read had only the pane's to go by.
@@ -351,7 +351,7 @@ extension ExplorerWindowlessTests {
             let mode = pane.content.mode
             disk.refuse(beta, read: 2)
 
-            let opened = await pane.navigate(to: link, cause: .command)
+            let opened = await pane.navigate(to: DiskPath(link), cause: .command)
             #expect(!opened && !tab.isNavigating)
             #expect(disk.reads(of: beta) == 2)
             #expect(pane.shownFolderPath == root && tab.content.entries.map(\.name) == listed)
@@ -359,9 +359,9 @@ extension ExplorerWindowlessTests {
             #expect(pane.shownFolderView == nil && pane.content.mode == mode)
             #expect(tab.navigationHistory.paths == history)
 
-            #expect(await pane.navigate(to: link, cause: .command))
+            #expect(await pane.navigate(to: DiskPath(link), cause: .command))
             #expect(tab.content.readError == nil)
-            #expect(pane.shownFolderPath == beta && pane.shownFolderView?.use.own == true)
+            #expect(pane.shownFolderPath == DiskPath(beta) && pane.shownFolderView?.use.own == true)
             #expect(tab.content.entries.map(\.name) == ["Inner", "c.txt", "b.txt", "a.txt"])
             await harness.close()
         }
@@ -377,7 +377,7 @@ extension ExplorerWindowlessTests {
             let listed = tab.content.entries.map(\.name)
             let mode = pane.content.mode
             disk.hold(beta, read: 2)
-            pane.go(to: link, cause: .command)
+            pane.go(to: DiskPath(link), cause: .command)
             #expect(await waitUntil { disk.isHolding })
             #expect(pane.shownFolderPath == root && tab.content.entries.map(\.name) == listed)
             #expect(pane.folderView == nil && pane.content.mode == mode)
@@ -385,13 +385,13 @@ extension ExplorerWindowlessTests {
             #expect(tab.isNavigating)
 
             let gamma = real(harness, "Gamma")
-            #expect(await tab.navigate(to: gamma))
+            #expect(await tab.navigate(to: DiskPath(gamma)))
             disk.letGo()
             #expect(await waitUntil { !disk.isHolding && !tab.isNavigating })
             await settle()
-            #expect(pane.shownFolderPath == gamma && tab.content.entries.map(\.name) == ["Inner"])
+            #expect(pane.shownFolderPath == DiskPath(gamma) && tab.content.entries.map(\.name) == ["Inner"])
             #expect(pane.folderView == nil && pane.content.mode == mode && tab.content.readError == nil)
-            #expect(tab.navigationHistory.paths == [DiskPath(root), DiskPath(gamma)])
+            #expect(tab.navigationHistory.paths == [root, DiskPath(gamma)])
             await harness.close()
         }
 
@@ -413,13 +413,14 @@ extension ExplorerWindowlessTests {
                 )
             }
             for path in [link, beta] {
-                #expect(await tab.navigate(to: path))
-                #expect(pane.shownFolderPath == beta && pane.shownFolderView == nil && pane.content.mode == mode)
+                #expect(await tab.navigate(to: DiskPath(path)))
+                #expect(
+                    pane.shownFolderPath == DiskPath(beta) && pane.shownFolderView == nil && pane.content.mode == mode)
                 #expect(tab.content.entries.map(\.name) == ["Inner", "a.txt", "b.txt", "c.txt"])
                 await go(tab, harness, "Gamma")
             }
-            #expect(await tab.navigate(to: link + "/Inner"))
-            #expect(pane.shownFolderPath == beta + "/Inner" && pane.shownFolderView == nil)
+            #expect(await tab.navigate(to: DiskPath(link + "/Inner")))
+            #expect(pane.shownFolderPath == DiskPath(beta + "/Inner") && pane.shownFolderView == nil)
             // Remember there saves the folder's view under its real path, where it is found.
             tab.perform(.rememberFolderView)
             #expect(pane.folderViews.views.own(DiskPath(beta + "/Inner")) != nil)
@@ -650,7 +651,7 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             let tab = try await harness.open()
             let left = tab.activePane
-            var right = tab.openSecondPane(at: real(harness, "Alpha"))
+            var right = tab.openSecondPane(at: DiskPath(real(harness, "Alpha")))
             #expect(await waitUntil { right.loaded && !right.isNavigating })
             #expect(tab.activePane === left)
             // Open on the pane that stays, it stays.
@@ -659,14 +660,14 @@ extension ExplorerWindowlessTests {
             #expect(!tab.showsTwoPanes && tab.folderViewPopover?.pane === left)
 
             // Open on the pane ⌘\ closes, it closes with it.
-            right = tab.openSecondPane(at: real(harness, "Alpha"))
+            right = tab.openSecondPane(at: DiskPath(real(harness, "Alpha")))
             #expect(await waitUntil { right.loaded && !right.isNavigating })
             tab.folderViewPopover = FolderViewPopover(pane: right, tab: tab, dismiss: {})
             tab.toggleTwoPanes()
             #expect(tab.folderViewPopover == nil)
 
             // Duplicate Pane puts a copy of the active pane in the other one's place: that one is gone too.
-            right = tab.openSecondPane(at: real(harness, "Beta"))
+            right = tab.openSecondPane(at: DiskPath(real(harness, "Beta")))
             #expect(await waitUntil { right.loaded && !right.isNavigating })
             tab.folderViewPopover = FolderViewPopover(pane: right, tab: tab, dismiss: {})
             tab.duplicatePane()
@@ -818,7 +819,7 @@ extension ExplorerWindowlessTests {
                 $0.set(FolderView(path: DiskPath(app), keeps: FolderViewKeeps(view: .list)))
             }
             var opened: [String] = []
-            let window = ViewsWindowController(views: shared, open: { opened.append($0) })
+            let window = ViewsWindowController(views: shared, open: { opened.append($0.string) })
             window.reload()
             // Each under the nearest customized folder above it; the home folder's first.
             #expect(window.shownRows.map(\.path.string) == [home, app, app + "/Sources", "/nowhere/Old Scans"])
@@ -1703,13 +1704,13 @@ extension ExplorerWindowlessTests {
             let alpha = real(harness, "Alpha")
             let renamed = real(harness, "") + "/Alpha2"
             try FileManager.default.moveItem(atPath: alpha, toPath: renamed)
-            let moves = [PathMove(from: alpha, to: renamed)]
+            let moves = [PathMove(from: DiskPath(alpha), to: DiskPath(renamed))]
             harness.services.folderViews.followMoves(moves)
             tab.folderViewsChanged()
             tab.takePlace(ExplorerTabs.followMovedItems(tab.snapshot, moves))
             #expect(pane.stale)
             pane.ensureLoaded()
-            #expect(await waitUntil { !pane.stale && !tab.isNavigating && pane.shownFolderPath == renamed })
+            #expect(await waitUntil { !pane.stale && !tab.isNavigating && pane.shownFolderPath == DiskPath(renamed) })
             #expect(pane.shownFolderView?.use.own == true)
             #expect(pane.shownFolderView?.use.view.path == DiskPath(renamed))
             #expect(pane.shownMode == .previewGrid && pane.content.mode == .previewGrid)
@@ -1738,10 +1739,11 @@ extension ExplorerWindowlessTests {
             let beta = real(harness, "Beta")
             tab.takePlace(
                 ExplorerTabs.leaveUnmountedDisks(
-                    tab.snapshot, unmounted: [alpha], homePath: beta, volumeRoot: { $0 == alpha ? alpha : "/" }))
+                    tab.snapshot, unmounted: [DiskPath(alpha)], homePath: DiskPath(beta),
+                    volumeRoot: { $0 == DiskPath(alpha) ? DiskPath(alpha) : "/" }))
             #expect(pane.stale)
             pane.ensureLoaded()
-            #expect(await waitUntil { !pane.stale && !tab.isNavigating && pane.shownFolderPath == beta })
+            #expect(await waitUntil { !pane.stale && !tab.isNavigating && pane.shownFolderPath == DiskPath(beta) })
             #expect(pane.shownFolderView == nil)
             #expect(pane.shownMode == .details && pane.content.mode == .details)
             #expect(pane.content.contentShell.pathBarRow.folderViewMark?.whose == .noView)
@@ -1830,10 +1832,10 @@ extension ExplorerWindowlessTests {
                 $0.set(FolderView(path: DiskPath(root + "/Alpha/Inner"), keeps: FolderViewKeeps(view: .details)))
             }
             try files.moveItem(atPath: root + "/Alpha", toPath: root + "/Beta/Alpha")
-            shared.followMoves([PathMove(from: root + "/Alpha", to: root + "/Link/Alpha")])
+            shared.followMoves([PathMove(from: DiskPath(root + "/Alpha"), to: DiskPath(root + "/Link/Alpha"))])
             #expect(shared.views.all.map(\.path.string) == [root + "/Beta/Alpha", root + "/Beta/Alpha/Inner"])
-            #expect(shared.use(for: root + "/Beta/Alpha")?.view.keeps.view == .icons)
-            #expect(shared.use(for: root + "/Beta/Alpha/Inner")?.view.keeps.view == .details)
+            #expect(shared.use(for: DiskPath(root + "/Beta/Alpha"))?.view.keeps.view == .icons)
+            #expect(shared.use(for: DiskPath(root + "/Beta/Alpha/Inner"))?.view.keeps.view == .details)
         }
 
         // The disk is asked where a folder really is only when a view goes with it: a move that carries none asks

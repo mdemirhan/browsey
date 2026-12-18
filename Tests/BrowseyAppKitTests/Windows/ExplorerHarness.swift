@@ -58,7 +58,7 @@ final class ExplorerHarness {
         windows.defersWindows = !onScreen
         // The tree starts at this folder instead of `/`: following the folders above it is most of what opening a window
         // costs. A test of the tree above it, or of Home, sets its own.
-        windows.home = folder.path
+        windows.home = DiskPath(folder.path)
         self.windows = windows
         // Weakly: the tabs hold the channel through their services, so it mustn't hold the harness's windows.
         channel = WindowPreferenceChannel(
@@ -94,7 +94,7 @@ final class ExplorerHarness {
 
     /// For a test of the tree above the folder: windows opened after this start it at the disk, as the app's do.
     func startsTheTreeAtTheDisk() {
-        windows.home = FileManager.default.homeDirectoryForCurrentUser.path
+        windows.home = DiskPath(FileManager.default.homeDirectoryForCurrentUser.path)
     }
 
     /// A harness whose windows never go on screen. `inWindowServer`: its windows are made in the window server as they
@@ -106,7 +106,7 @@ final class ExplorerHarness {
     }
 
     func open(_ path: String? = nil) async throws -> MainWindowController {
-        windows.openStartupWindows(folder: path ?? folder.path)
+        windows.openStartupWindows(folder: DiskPath(path ?? folder.path))
         return try await ready()
     }
 
@@ -204,13 +204,14 @@ final class AsyncGate {
     }
 }
 
-/// Waits by the clock, as a busy Mac can spend seconds on one read: the time only matters to a test that is failing, and
-/// that one says where it gave up.
+/// Waits until `condition` holds, looking every 25 ms: the time only matters to a test that is failing, and that one says
+/// where it gave up.
 ///
-/// The clock counts the wait's own turns, each at most a few steps: in a full run a thousand tests share the main actor,
-/// a step of 25 ms can come back a second late, and the work waited for waits its turn on the same main actor, so a wait
-/// by the wall clock gave up with the work's answer queued right behind it (`PreviewFactsReadingTests`). A
-/// wait still gives up after four times `timeout` by the wall clock, so a hang ends.
+/// Each look adds the time since the one before toward `timeout`, but at most 100 ms of it: in a full run a thousand
+/// tests share the main actor, a look can come back seconds late, and the work waited for waits its turn on the same
+/// main actor, so a wait by the wall clock gave up with the work's answer queued right behind it
+/// (`PreviewFactsReadingTests`, the write tests' `waitForEnds`). By the wall clock it gives up after four times
+/// `timeout`, so a hang ends.
 @MainActor
 func waitUntil(
     timeout: Duration = .seconds(30), sourceLocation: SourceLocation = #_sourceLocation, _ condition: () -> Bool

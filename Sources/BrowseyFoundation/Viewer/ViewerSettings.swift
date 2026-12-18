@@ -175,7 +175,7 @@ public struct ViewerPreference: Codable, Equatable, Sendable {
     /// The Viewer view shows what the other pane selects (Follow).
     public var follows: Bool { mode == .following }
     /// The file shown, which the pane selects again when the window comes back; nil for none, nothing selected.
-    @NullEncoded public var path: String?
+    @NullEncoded public var path: DiskPath?
     /// Markdown shown as its preview rather than its source.
     public var preview: Bool
     /// The file was being edited, not only read.
@@ -192,7 +192,7 @@ public struct ViewerPreference: Codable, Equatable, Sendable {
     }
 
     public init(
-        follows: Bool = false, path: String?, preview: Bool = true, editing: Bool = false,
+        follows: Bool = false, path: DiskPath?, preview: Bool = true, editing: Bool = false,
         before: ExplorerViewMode? = nil
     ) {
         self.mode = follows ? .following : .inPlace
@@ -212,10 +212,11 @@ public struct ViewerPreference: Codable, Equatable, Sendable {
     public static func sanitize(_ value: JSONNode?) -> ViewerPreference? {
         guard let record = value?.object, let mode = record["mode"]?.string, ["inPlace", "following"].contains(mode)
         else { return nil }
-        let path: String?
+        let path: DiskPath?
         switch record["path"] {
         case nil, .null?: path = nil
-        case .string(let text)? where text.hasPrefix("/"): path = text
+        // By the first byte: a top-level name may start with an accent alone, which text reads with the slash.
+        case .string(let text)? where text.utf8.first == UInt8(ascii: "/"): path = DiskPath(text)
         default: return nil
         }
         return ViewerPreference(

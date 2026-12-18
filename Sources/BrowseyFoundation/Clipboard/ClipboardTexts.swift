@@ -2,7 +2,7 @@ import Foundation
 
 public enum ClipboardTexts {
     /// “a.txt”, “a.txt” and “b.txt”, or “a.txt”, “b.txt”, “c.txt” and 2 more.
-    public static func quotedNames(_ paths: [String], maxShown: Int = 3) -> String {
+    public static func quotedNames(_ paths: [DiskPath], maxShown: Int = 3) -> String {
         let names = paths.map { "\u{201C}\(PathText.leafName($0))\u{201D}" }
         guard names.count > 1 else { return names.first ?? "" }
         if names.count <= maxShown {
@@ -14,7 +14,7 @@ public enum ClipboardTexts {
 
     /// Why items on the clipboard were left out of a paste. A cut is "moved"; in a paste of both (`mixed`) an item
     /// left out may be either, so neither is said.
-    public static func missingClipboardItems(_ paths: [String], cut: Bool = false, mixed: Bool = false) -> String {
+    public static func missingClipboardItems(_ paths: [DiskPath], cut: Bool = false, mixed: Bool = false) -> String {
         let one = paths.count == 1
         let subject = one ? "it was" : "they were"
         let verb = cut ? "moved" : "pasted"
@@ -40,7 +40,7 @@ public enum ClipboardTexts {
     /// Why a drag doesn't start, or a drop from another app isn't taken, while an
     /// operation runs. `action` is the running operation's.
     public static func dragRefusedWhileBusy(
-        action: WriteOperationAction, currentSourcePath: String?, drop: Bool = false
+        action: WriteOperationAction, currentSourcePath: DiskPath?, drop: Bool = false
     ) -> String {
         let subject =
             currentSourcePath.map { "\u{201C}\(PathText.leafName($0))\u{201D} is" } ?? "items are"
@@ -73,15 +73,15 @@ public enum ClipboardTexts {
     /// An issue the analysis found, as its message reads it.
     public struct Issue: Equatable, Sendable {
         public var code: String
-        public var sourcePath: String?
-        public var destinationPath: String?
+        public var sourcePath: DiskPath?
+        public var destinationPath: DiskPath?
         public var message: String
         /// For two items that would land on one name: the other one.
-        public var otherSourcePath: String?
+        public var otherSourcePath: DiskPath?
 
         public init(
-            code: String, sourcePath: String?, destinationPath: String?, message: String,
-            otherSourcePath: String? = nil
+            code: String, sourcePath: DiskPath?, destinationPath: DiskPath?, message: String,
+            otherSourcePath: DiskPath? = nil
         ) {
             self.code = code
             self.sourcePath = sourcePath
@@ -93,7 +93,7 @@ public enum ClipboardTexts {
 
     /// Why the analysis stopped, naming the items; the issues of the first kind found are
     /// told together.
-    public static func issueMessage(_ issues: [Issue], destinationDirectoryPath: String, cut: Bool) -> String {
+    public static func issueMessage(_ issues: [Issue], destinationDirectoryPath: DiskPath, cut: Bool) -> String {
         guard let issue = issues.first else {
             return "Browsey couldn\u{2019}t finish checking the items. Nothing was changed."
         }
@@ -139,17 +139,17 @@ public enum ClipboardTexts {
     /// The sources that can be left out of the operation, those a cut would leave where
     /// they already are and (when allowed) those that no longer exist. Nil when an issue is of any other kind.
     public static func leftOutSourcePaths(
-        _ issues: [Issue], sourcePaths: [String], alreadyInPlace: Bool, missing: Bool
-    ) -> (alreadyInPlace: [String], missing: [String])? {
-        let requested = Set(sourcePaths.map(ExactKey.init))
-        var inPlace: [String] = []
-        var gone: [String] = []
+        _ issues: [Issue], sourcePaths: [DiskPath], alreadyInPlace: Bool, missing: Bool
+    ) -> (alreadyInPlace: [DiskPath], missing: [DiskPath])? {
+        let requested = Set(sourcePaths)
+        var inPlace: [DiskPath] = []
+        var gone: [DiskPath] = []
         for issue in issues {
-            guard let source = issue.sourcePath, requested.contains(ExactKey(source)) else { return nil }
+            guard let source = issue.sourcePath, requested.contains(source) else { return nil }
             if issue.code == "same_path", alreadyInPlace {
-                if !inPlace.contains(where: { JSString.equals($0, source) }) { inPlace.append(source) }
+                if !inPlace.contains(source) { inPlace.append(source) }
             } else if issue.code == "source_missing", missing {
-                if !gone.contains(where: { JSString.equals($0, source) }) { gone.append(source) }
+                if !gone.contains(source) { gone.append(source) }
             } else {
                 return nil
             }
@@ -189,10 +189,10 @@ public enum PasteDestination {
         }
 
         public var target: Target
-        public var targetPath: String?
-        public var paths: [String]
+        public var targetPath: DiskPath?
+        public var paths: [DiskPath]
 
-        public init(target: Target, targetPath: String?, paths: [String]) {
+        public init(target: Target, targetPath: DiskPath?, paths: [DiskPath]) {
             self.target = target
             self.targetPath = targetPath
             self.paths = paths
@@ -203,9 +203,9 @@ public enum PasteDestination {
     /// screen whatever is selected; a folder's own menu into it; an item's only when it is the one folder picked and
     /// not itself on the clipboard. Never in search results, never into the Trash.
     public static func resolve(
-        menu: Menu?, menuEntryPath: String? = nil, menuEntryKind: EntryKind? = nil, clipboardSourcePaths: [DiskPath],
-        currentPath: String, isSearchMode: Bool, homePath: String
-    ) -> String? {
+        menu: Menu?, menuEntryPath: DiskPath? = nil, menuEntryKind: EntryKind? = nil, clipboardSourcePaths: [DiskPath],
+        currentPath: DiskPath?, isSearchMode: Bool, homePath: DiskPath
+    ) -> DiskPath? {
         guard
             let destination = ignoringTrash(
                 menu: menu, menuEntryPath: menuEntryPath, menuEntryKind: menuEntryKind,
@@ -215,16 +215,16 @@ public enum PasteDestination {
     }
 
     private static func ignoringTrash(
-        menu: Menu?, menuEntryPath: String?, menuEntryKind: EntryKind?, clipboardSourcePaths: [DiskPath],
-        currentPath: String, isSearchMode: Bool
-    ) -> String? {
-        let currentFolder = currentPath.isEmpty ? nil : currentPath
+        menu: Menu?, menuEntryPath: DiskPath?, menuEntryKind: EntryKind?, clipboardSourcePaths: [DiskPath],
+        currentPath: DiskPath?, isSearchMode: Bool
+    ) -> DiskPath? {
+        let currentFolder = currentPath
         if isSearchMode { return nil }
         guard let menu else { return currentFolder }
         if menu.target == .treeFolder || menu.target == .favorite { return menu.targetPath }
         if menu.paths.isEmpty { return currentFolder }
         if menu.paths.count == 1, let path = menuEntryPath, menuEntryKind?.isDirectoryLike == true,
-            !clipboardSourcePaths.contains(DiskPath(path))  // path-border
+            !clipboardSourcePaths.contains(path)
         {
             return path
         }
@@ -362,7 +362,7 @@ extension ClipboardTexts {
             return
                 "The other one is from \u{201C}\(other)\u{201D}. Keep Both pastes this one under another name. Use This One takes the other off the clipboard."
         }
-        let names = quotedNames(clashes.map(\.path.string))
+        let names = quotedNames(clashes.map(\.path))
         return
             "They are \(names). Keep Both pastes the ones you added under other names. Use These takes the others off the clipboard."
     }

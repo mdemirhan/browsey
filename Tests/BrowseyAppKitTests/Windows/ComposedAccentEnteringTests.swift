@@ -126,7 +126,7 @@ extension ExplorerWindowlessTests {
             let tab = window.tab
             let group = try #require(tab.group)
             let left = tab.activePane
-            let right = tab.openSecondPane(at: made.folder)
+            let right = tab.openSecondPane(at: DiskPath(made.folder))
             #expect(await waitUntil { right.loaded && right.hasShownFolder && shows(right, made.folder) })
             #expect(tab.activePane === left)
 
@@ -216,7 +216,8 @@ extension ExplorerWindowlessTests {
             let windows = made.harness.windows
             let disk = made.folder
             windows.volumeRoot = { path in
-                samePath(path, disk) || path.hasPrefix(disk + "/") ? disk : ExplorerTabs.volumeRootPath(path)
+                samePath(path, disk) || path.string.hasPrefix(disk + "/")
+                    ? DiskPath(disk) : ExplorerTabs.volumeRootPath(path)
             }
             let kept = made.parent + "/note.txt"
             let cut = ClipboardRules.set(.cut, [disk + "/one.txt", kept].map(DiskPath.init), capturedAt: "t")
@@ -269,7 +270,7 @@ extension ExplorerWindowlessTests {
             let tab = try await made.harness.open(made.folder)
             #expect(bytes(tab.historyPaths) == bytes([made.folder]))
 
-            tab.revealSearchResult(made.decomposed + "/two.txt")
+            tab.revealSearchResult(DiskPath(made.decomposed + "/two.txt"))
 
             #expect(
                 await waitUntil {
@@ -282,7 +283,7 @@ extension ExplorerWindowlessTests {
             let link = made.parent + "/link"
             #expect(symlink(made.folder, link) == 0)
             tab.content.select(paths: [])
-            tab.revealSearchResult(link + "/one.txt")
+            tab.revealSearchResult(DiskPath(link + "/one.txt"))
             #expect(
                 await waitUntil {
                     bytes(tab.content.selection.paths.map(\.string)) == bytes([made.folder + "/one.txt"])

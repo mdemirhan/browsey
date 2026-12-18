@@ -14,7 +14,7 @@ extension ExplorerWindowlessTests {
             let group = try #require(first.group)
             first.perform(.viewAsDetails)
             first.content.focusList()
-            group.openTab(path: harness.folder.appending("Alpha").path, from: first)
+            group.openTab(path: DiskPath(harness.folder.appending("Alpha").path), from: first)
             #expect(await waitUntil { group.tabs.count == 2 })
             let second = try #require(group.tabs.last)
             group.select(second)

@@ -125,7 +125,7 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
     var clipboardMarks: ClipboardMarks?
     /// The folders a tab's two panes show, left first; empty while it shows one. Their rows are marked: the rows whose
     /// paths are theirs byte for byte, so a folder known by another spelling of an accent is another folder here too.
-    var paneFolders: [DiskPath] = [] {
+    var paneFolders: [DiskPath?] = [] {
         didSet { if paneFolders != oldValue { refresh() } }
     }
     /// The folder the tab's other pane shows, while it shows two, as the window knows it: its branch never folds. Not
@@ -720,7 +720,7 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
         let root = shownPlace
         let place = model.locations.first { TreePaths.same($0.path, root) }
         return SidebarOptionsBar.State(
-            rootTitle: place?.label ?? (root.string.isEmpty ? "" : rootName(root.string)),  // path-border
+            rootTitle: place?.label ?? (root.string.isEmpty ? "" : rootName(root)),
             // path-border
             rootSymbol: place.map { SidebarIcons.locationSymbolName(for: $0.icon, path: $0.path.string) } ?? "folder",
             folds: model.options.foldsLeftFolders, shortens: model.options.shortensLongFolders,
@@ -737,9 +737,9 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
         return model.rootPath
     }
 
-    private func rootName(_ path: String) -> String {
-        let name = model.nodes[DiskPath(path)]?.name ?? ""  // path-border
-        return name.isEmpty ? (path as NSString).lastPathComponent : name
+    private func rootName(_ path: DiskPath) -> String {
+        let name = model.nodes[path]?.name ?? ""
+        return name.isEmpty ? FolderViewText.name(path) : name
     }
 
     /// The root pop-up: the places in Locations, each opened as a click on its row opens it, the tree's top checked; a
@@ -765,8 +765,7 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
         let places = model.locations
         if !root.string.isEmpty, !places.contains(where: { TreePaths.same($0.path, root) }) {
             menu.addItem(
-                // path-border
-                item(rootName(root.string), symbol: "folder", on: TreePaths.same(root, shownPlace)) { [weak self] in
+                item(rootName(root), symbol: "folder", on: TreePaths.same(root, shownPlace)) { [weak self] in
                     self?.model.selectItem(.filesystem(root))
                 })
             menu.addItem(.separator())
@@ -786,8 +785,7 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
             let inTrash = Paths.isInsideTrash(current, homePath: model.homePath)
             let name =
                 inTrash && TreePaths.same(current, FavoriteLabel.trashPath(homePath: model.homePath))
-                // path-border
-                ? (places.first { TreePaths.same($0.path, current) }?.label ?? "Trash") : rootName(current.string)
+                ? (places.first { TreePaths.same($0.path, current) }?.label ?? "Trash") : rootName(current)
             menu.addItem(.separator())
             let useHere = item("Use \u{201C}\(name)\u{201D} as Tree Root", symbol: nil, on: false) {
                 [weak self] in self?.rootTree(at: current)

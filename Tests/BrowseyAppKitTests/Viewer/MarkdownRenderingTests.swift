@@ -604,7 +604,7 @@ struct MarkdownRenderingTests {
         let link = made.attribute(.link, at: string.range(of: "the guide").location, effectiveRange: nil) as? URL
         #expect(link == URL(fileURLWithPath: "/Users/me/notes/docs/Guide.md"))
         #expect(
-            MarkdownLink.target(of: link as Any, shown: file.path)
+            MarkdownLink.target(of: link as Any, shown: DiskPath(file.path))
                 == .disk(
                     path: "/Users/me/notes/docs/Guide.md", heading: nil))
         let line = try #require(MarkdownLink.headingLine("first-run", in: markdown))

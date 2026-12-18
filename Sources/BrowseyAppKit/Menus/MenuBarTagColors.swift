@@ -61,6 +61,6 @@ final class MenuBarTagColors {
         guard let tab else { return }
         let paths = tab.selectedPaths
         guard !paths.isEmpty else { return NSSound.beep() }
-        tab.contextMenus.contextMenu(toggleTag: color, paths: paths.map(\.string))  // path-border
+        tab.contextMenus.contextMenu(toggleTag: color, paths: paths)
     }
 }

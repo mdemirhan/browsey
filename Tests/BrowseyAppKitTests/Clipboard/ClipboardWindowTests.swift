@@ -48,7 +48,7 @@ struct WritingWindow {
         return WritingWindow(
             harness: harness, tab: tab, operations: operations, recorder: recorder,
             folder: tab.content.entries.first.map { $0.url.deletingLastPathComponent() }
-                ?? URL(fileURLWithPath: tab.folderPath))
+                ?? URL(fileURLWithPath: tab.folderPath.string))
     }
 
     func select(_ names: [String]) {
@@ -175,7 +175,8 @@ extension ExplorerWindowlessTests {
             tab.services.clipboard.set(ClipboardRules.set(.copy, [DiskPath(inner)], capturedAt: "t"), from: nil)
             tab.clipboardChanged()
             tab.clipboardUI.revealClipboardItem(DiskPath(inner))
-            #expect(await waitUntil { tab.folderPath.hasSuffix("/Alpha") && tab.selectedPaths == [DiskPath(inner)] })
+            #expect(
+                await waitUntil { tab.folderPath.string.hasSuffix("/Alpha") && tab.selectedPaths == [DiskPath(inner)] })
             await window.close()
         }
 
@@ -187,8 +188,8 @@ extension ExplorerWindowlessTests {
             let tab = window.tab
             window.select(["note.txt"])
             tab.perform(.copySelection)
-            tab.go(to: window.folder.appendingPathComponent("Alpha").path)
-            #expect(await waitUntil { NodePath.basename(tab.folderPath) == "Alpha" })
+            tab.go(to: DiskPath(window.folder.appendingPathComponent("Alpha").path))
+            #expect(await waitUntil { NodePath.basename(tab.folderPath.string) == "Alpha" })
             #expect(tab.canPerform(.pasteSelection))
             tab.perform(.pasteSelection)
             #expect(await waitUntil { window.exists("Alpha/note.txt") })
@@ -224,8 +225,8 @@ extension ExplorerWindowlessTests {
             #expect(window.exists("note.txt"))
             #expect(tab.services.clipboard.contents.mode == .cut)
             #expect(window.recorder.shown.isEmpty)
-            tab.go(to: window.folder.appendingPathComponent("Beta").path)
-            #expect(await waitUntil { NodePath.basename(tab.folderPath) == "Beta" })
+            tab.go(to: DiskPath(window.folder.appendingPathComponent("Beta").path))
+            #expect(await waitUntil { NodePath.basename(tab.folderPath.string) == "Beta" })
             tab.perform(.pasteSelection)
             #expect(await waitUntil { window.exists("Beta/note.txt") && !window.exists("note.txt") })
             #expect(await waitUntil { !tab.services.clipboard.contents.hasItems })
@@ -245,8 +246,8 @@ extension ExplorerWindowlessTests {
             )
             tab.clipboardChanged()
             try FileManager.default.removeItem(atPath: path(window, "note.txt"))
-            tab.go(to: window.folder.appendingPathComponent("Gamma").path)
-            #expect(await waitUntil { NodePath.basename(tab.folderPath) == "Gamma" })
+            tab.go(to: DiskPath(window.folder.appendingPathComponent("Gamma").path))
+            #expect(await waitUntil { NodePath.basename(tab.folderPath.string) == "Gamma" })
             tab.perform(.pasteSelection)
             #expect(await waitUntil { window.exists("Gamma/b.txt") })
             #expect(await waitUntil { !window.recorder.shown.isEmpty })
@@ -270,7 +271,8 @@ extension ExplorerWindowlessTests {
             #expect(tab.content.clipboardMarks?.mark(for: DiskPath(gone)) == .copy)
             try FileManager.default.removeItem(atPath: gone)
             let actions = try #require(tab.writeActions)
-            let outcome = await actions.pasteFromClipboard(into: window.folder.appendingPathComponent("Gamma").path)
+            let outcome = await actions.pasteFromClipboard(
+                into: DiskPath(window.folder.appendingPathComponent("Gamma").path))
             #expect(outcome == .cancelled)
             #expect(!tab.services.clipboard.contents.hasItems)
             #expect(tab.content.clipboardMarks?.mark(for: DiskPath(gone)) == nil)
@@ -288,7 +290,7 @@ extension ExplorerWindowlessTests {
             #expect(!tab.canPerform(.pasteSelection))
             #expect(tab.canPerform(.copySelection))
             let actions = try #require(tab.writeActions)
-            _ = await actions.pasteFromClipboard(into: window.folder.appendingPathComponent("Alpha").path)
+            _ = await actions.pasteFromClipboard(into: DiskPath(window.folder.appendingPathComponent("Alpha").path))
             #expect(window.recorder.shown.map(\.title) == ["Couldn\u{2019}t Paste"])
             #expect(window.recorder.shown.first?.message == WriteDialogs.busyMessage)
             #expect(!window.exists("Alpha/note.txt"))
@@ -303,7 +305,7 @@ extension ExplorerWindowlessTests {
             window.select(["note.txt"])
             tab.perform(.copySelection)
             #expect(tab.clipboardUI.pasteDestinationPath == tab.folderPath)
-            tab.searchRootPath = window.folder.path
+            tab.searchRootPath = DiskPath(window.folder.path)
             #expect(tab.clipboardUI.pasteDestinationPath == nil)
             #expect(!tab.canPerform(.pasteSelection))
             tab.searchRootPath = nil
@@ -339,8 +341,8 @@ extension ExplorerWindowlessTests {
             let other = try #require(window.harness.windows.allTabs.first { $0 !== tab })
             other.servicesOverride = window.harness.services
             other.ensureLoaded()
-            other.go(to: window.folder.appendingPathComponent("Gamma").path)
-            #expect(await waitUntil { NodePath.basename(other.folderPath) == "Gamma" })
+            other.go(to: DiskPath(window.folder.appendingPathComponent("Gamma").path))
+            #expect(await waitUntil { NodePath.basename(other.folderPath.string) == "Gamma" })
             window.select(["note.txt"])
             tab.perform(.copySelection)
             other.perform(.pasteSelection)
@@ -360,13 +362,13 @@ extension ExplorerWindowlessTests {
             tab.clipboardUI.contextMenuFileOperation(
                 .copy,
                 ContextMenuSubject(
-                    surface: .content, scope: .selection, paths: [DiskPath(note)], targetPath: note,
+                    surface: .content, scope: .selection, paths: [DiskPath(note)], targetPath: DiskPath(note),
                     entries: [CommandEntry(path: DiskPath(note), kind: .file)]))
             #expect(tab.services.clipboard.contents.sourcePaths == [DiskPath(note)])
             tab.clipboardUI.contextMenuFileOperation(
                 .paste,
                 ContextMenuSubject(
-                    surface: .content, scope: .selection, paths: [DiskPath(alpha)], targetPath: alpha,
+                    surface: .content, scope: .selection, paths: [DiskPath(alpha)], targetPath: DiskPath(alpha),
                     entries: [CommandEntry(path: DiskPath(alpha), kind: .directory)]))
             #expect(await waitUntil { window.exists("Alpha/note.txt") })
             await window.close()

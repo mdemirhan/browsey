@@ -18,7 +18,7 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
             let tab = try await harness.open()
-            let right = tab.openSecondPane(at: harness.folder.path)
+            let right = tab.openSecondPane(at: DiskPath(harness.folder.path))
             #expect(await waitUntil { right.loaded })
             for pane in tab.panes {
                 #expect(isWindowClock(pane.timers, of: tab))

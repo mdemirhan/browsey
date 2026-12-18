@@ -148,7 +148,7 @@ final class CompactListItem: NSCollectionViewItem, GridItemView, GridItemDraggin
 
     /// The entry it shows, by its path as its row spells it.
     private(set) var key: DiskPath?
-    var path: String? { key?.string }
+    var path: DiskPath? { key }
     private var layout = DesignTokens.flowList
     private var iconRequest: LoadHandle?
     private(set) var stoppedAsking = false

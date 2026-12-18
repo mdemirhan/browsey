@@ -71,7 +71,6 @@ final class MenuBarOpenWith: NSObject, NSMenuDelegate {
 
     @objc private func choose(_ item: NSMenuItem) {
         guard let choice = item.representedObject as? OpenWithChoice, let tab else { return }
-        // path-border
-        tab.contextMenus.contextMenu(open: paths.map(\.string), with: choice.action, kind: lookup?.kinds.first)
+        tab.contextMenus.contextMenu(open: paths, with: choice.action, kind: lookup?.kinds.first)
     }
 }

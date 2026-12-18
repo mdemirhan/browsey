@@ -25,7 +25,7 @@ struct SizeOrderTests {
     static func names(descending: Bool, foldersFirst: Bool) -> [String] {
         SizeOrder.sorted(
             entries, key: { $0 }, descending: descending, foldersFirst: foldersFirst,
-            folderSizeBytes: { folderSizes[$0] }
+            folderSizeBytes: { folderSizes[$0.string] }
         ).map(\.name)
     }
 

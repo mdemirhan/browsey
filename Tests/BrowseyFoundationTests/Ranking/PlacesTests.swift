@@ -24,7 +24,7 @@ struct PlacesTests {
                 visited("/Users/demo/src/render-farm", 2),
             ],
             favoritePaths: [Self.home, "/Users/demo/Desktop", "/Users/demo/Downloads", "/Users/demo/.Trash"],
-            currentPath: currentPath, homePath: Self.home, now: Self.now)
+            currentPath: DiskPath(currentPath), homePath: Self.home, now: Self.now)
     }
 
     private func names(_ query: String, currentPath: String = "/somewhere/else") -> [String] {
@@ -189,7 +189,7 @@ struct PlacesTests {
         Golden.expectMatches(cases) { input in
             let places = Places.build(
                 visitedFolders: input.visited, favoritePaths: input.favorites.map(DiskPath.init),
-                currentPath: input.currentPath,
+                currentPath: DiskPath(input.currentPath),
                 homePath: DiskPath(input.homePath), now: input.now)
             let ranked = Places.rank(places, query: input.query)
             return RankedOutput(

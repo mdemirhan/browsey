@@ -35,7 +35,7 @@ extension ExplorerWindowlessTests {
             pane.content.select(paths: [DiskPath(first)])
             tab.perform(.viewFile)
             let viewer = try #require(pane.viewer)
-            #expect(await waitUntil { viewer.path == first && viewer.isText })
+            #expect(await waitUntil { (viewer.path?.string ?? "") == first && viewer.isText })
             return (tab, viewer)
         }
 
@@ -124,7 +124,7 @@ extension ExplorerWindowlessTests {
             viewer.setPreview(false, chosen: true)
             #expect(!viewer.scrollView.isHidden)
             tab.activePane.content.select(paths: [real(harness, "notes.md")].map(DiskPath.init))
-            #expect(await waitUntil { viewer.path == real(harness, "notes.md") && viewer.isText })
+            #expect(await waitUntil { (viewer.path?.string ?? "") == real(harness, "notes.md") && viewer.isText })
             #expect(!viewer.scrollView.isHidden && viewer.previewView.enclosingScrollView?.isHidden == true)
             viewer.setPreview(true, chosen: true)
         }
@@ -184,7 +184,7 @@ extension ExplorerWindowlessTests {
             writing.select(["page.html"])
             tab.perform(.viewFile)
             let viewer = try #require(tab.activePane.viewer)
-            #expect(await waitUntil { viewer.path == real(harness, "page.html") })
+            #expect(await waitUntil { (viewer.path?.string ?? "") == real(harness, "page.html") })
             func web() -> WKWebView? { viewer.richPreviewIfMade?.webIfMade?.webView }
             #expect(await waitUntil { web().map { !$0.isLoading && $0.url != nil } ?? false })
             let page = try #require(web())
@@ -304,7 +304,7 @@ extension ExplorerWindowlessTests {
             func loaded(_ name: String) async -> Bool {
                 // The web view showing that file's page, loaded: the one before stays until the next one loads.
                 await waitUntil {
-                    guard viewer.path == self.real(harness, name), let page = web(), !page.isLoading,
+                    guard (viewer.path?.string ?? "") == self.real(harness, name), let page = web(), !page.isLoading,
                         let shown = page.url.flatMap(PreviewPages.path(of:))
                     else { return false }
                     return samePath(shown, self.real(harness, name))

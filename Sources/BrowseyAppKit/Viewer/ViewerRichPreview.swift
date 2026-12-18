@@ -111,7 +111,7 @@ final class ViewerRichPreview: NSView {
 
     /// Shows `text`, the file at `path`, as `made.kind` says; one made from the same again is shown already. The same
     /// file again (an edit) keeps its place.
-    func show(_ text: String, path: String, made: Made) {
+    func show(_ text: String, path: DiskPath, made: Made) {
         guard made != shows else { return }
         let sameFile = shows.map { $0.file == made.file && $0.kind == made.kind } ?? false
         shows = made

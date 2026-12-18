@@ -423,7 +423,6 @@ final class SearchSession {
         var change: Change = []
         // What a write carried with the results went or was renamed with them.
         if let patched = SearchResults.afterWrite(
-            // path-border
             resultCompanions, rootPath: rootPath, removed: write.removed, renamed: write.renamed)
         {
             resultCompanions = patched
@@ -467,7 +466,6 @@ final class SearchSession {
             for folder in written { relist(folder, found: found[folder] ?? []) }
         }
         if !mayBeMissingItems,
-            // path-border
             write.addsInside(rootPath) || (isRunning && !change.isEmpty)
         {
             mayBeMissingItems = true

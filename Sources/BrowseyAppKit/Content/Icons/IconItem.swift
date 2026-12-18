@@ -336,7 +336,7 @@ final class IconItem: NSCollectionViewItem, GridItemView, GridItemDragging, Quic
     /// The entry it shows, by its path as its row spells it: what tells it from the item of a name that differs only
     /// in how an accent is encoded.
     private(set) var key: DiskPath?
-    var path: String? { key?.string }
+    var path: DiskPath? { key }
     /// The pane's grid and look, at its icon size.
     private var layout = DesignTokens.iconGrid
     private var style = IconItemStyle.standard

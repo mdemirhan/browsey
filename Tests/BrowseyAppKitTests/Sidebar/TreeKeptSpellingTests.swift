@@ -28,7 +28,8 @@ extension ExplorerWindowlessTests {
         /// A tab as it comes back from what was saved: on `path`, its tree's top at `root`.
         private func restored(_ harness: ExplorerHarness, path: String, root: String) -> MainWindowController {
             let startup = StartupTab(
-                path: path, rootPath: root, favoritePath: nil, viewMode: .details, searchViewMode: .details,
+                path: DiskPath(path), rootPath: DiskPath(root), favoritePath: nil, viewMode: .details,
+                searchViewMode: .details,
                 sortBy: .name, sortDirection: .asc, includeHidden: false, foldersFirst: true, favoritesExpanded: true,
                 locationsExpanded: true)
             let tab = MainWindowController(tab: startup, loadNow: false)
@@ -53,7 +54,7 @@ extension ExplorerWindowlessTests {
                 await waitUntil {
                     model.selected == .filesystem(DiskPath(sub)) && model.nodes[DiskPath(made.folder)]?.loaded == true
                 })
-            #expect(bytes([tab.treeRootPath]) == bytes([made.folder]))
+            #expect(bytes([tab.treeRootPath].map(\.string)) == bytes([made.folder]))
             #expect(bytes(treeRows(tab)) == bytes([made.folder, sub]))
             tab.window?.close()
             await made.harness.close()
@@ -71,7 +72,7 @@ extension ExplorerWindowlessTests {
                     model.selected == .filesystem(DiskPath(made.folder))
                         && model.nodes[DiskPath(made.folder)]?.loaded == true
                 })
-            #expect(bytes([tab.treeRootPath]) == bytes([made.folder]))
+            #expect(bytes([tab.treeRootPath].map(\.string)) == bytes([made.folder]))
             #expect(bytes(treeRows(tab)) == bytes([made.folder, made.folder + "/sub"]))
             tab.window?.close()
             await made.harness.close()

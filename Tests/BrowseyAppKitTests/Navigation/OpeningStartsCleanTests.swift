@@ -79,23 +79,23 @@ extension ExplorerWindowlessTests {
             let alpha = listed(harness, "Alpha")
             #expect(await waitUntil { model.nodes[DiskPath(alpha)] != nil })
             model.selectItem(.filesystem(DiskPath(alpha)))
-            #expect(await waitUntil { tab.shownFolderPath == alpha })
+            #expect(await waitUntil { tab.shownFolderPath == DiskPath(alpha) })
             harness.layout(tab)
             expectNothingSelected()
 
             let beta = listed(harness, "Beta")
             model.selectItem(.favorite(DiskPath(beta)))
-            #expect(await waitUntil { tab.shownFolderPath == beta })
+            #expect(await waitUntil { tab.shownFolderPath == DiskPath(beta) })
             harness.layout(tab)
             expectNothingSelected()
 
-            tab.go(to: listed(harness, ""))
-            #expect(await waitUntil { tab.shownFolderPath == listed(harness, "") })
+            tab.go(to: DiskPath(listed(harness, "")))
+            #expect(await waitUntil { tab.shownFolderPath == DiskPath(listed(harness, "")) })
             let gamma = try #require(tab.content.entries.first { $0.name == "Gamma" })
             tab.content.select(paths: [DiskPath(gamma.path.string)])
             tab.content.focusList()
             tab.perform(.openSelection)
-            #expect(await waitUntil { tab.shownFolderPath == listed(harness, "Gamma") })
+            #expect(await waitUntil { tab.shownFolderPath == DiskPath(listed(harness, "Gamma")) })
             harness.layout(tab)
             expectNothingSelected()
             await harness.close()
@@ -162,7 +162,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { files.reads(of: beta) == 1 })
             #expect(tab.isNavigating)
             #expect(model.selected == .filesystem(DiskPath(beta)))
-            #expect(tab.shownFolderPath == root)
+            #expect(tab.shownFolderPath == DiskPath(root))
 
             tab.perform(.refreshOrApplySearchSort)
             await settle()
@@ -175,11 +175,11 @@ extension ExplorerWindowlessTests {
             #expect(tab.isNavigating)
 
             files.letGo()
-            #expect(await waitUntil { tab.shownFolderPath == beta && !tab.isNavigating })
+            #expect(await waitUntil { tab.shownFolderPath == DiskPath(beta) && !tab.isNavigating })
             #expect(names(tab) == ["Inner"])
             // Anything put off for the opening (250 ms at a time) comes back.
             await comeBack(timers)
-            #expect(tab.shownFolderPath == beta)
+            #expect(tab.shownFolderPath == DiskPath(beta))
             #expect(names(tab) == ["Inner"])
             #expect(model.selected == .filesystem(DiskPath(beta)))
             #expect(files.reads(of: root) == 0)
@@ -197,7 +197,7 @@ extension ExplorerWindowlessTests {
             defer { files.letGo() }
             reading(files, tab, harness)
 
-            tab.go(to: root)
+            tab.go(to: DiskPath(root))
             #expect(await waitUntil { files.reads(of: root) == 1 })
             #expect(tab.isNavigating)
             // Made after the opening read the folder, and told as the folder watch tells it: only the read waiting for the
@@ -231,14 +231,14 @@ extension ExplorerWindowlessTests {
             let timers = TestTimers()
             tab.timers = timers
 
-            tab.go(to: beta)
+            tab.go(to: DiskPath(beta))
             #expect(await waitUntil { files.reads(of: beta) == 1 })
             harness.windows.folderChanged(
-                windowID: tab.windowID, FolderChange(path: DiskPath(tab.folderPath), changedPaths: nil))
+                windowID: tab.windowID, FolderChange(path: tab.folderPath, changedPaths: nil))
             #expect(tab.pendingChange == nil)
 
             files.letGo()
-            #expect(await waitUntil { tab.shownFolderPath == beta && !tab.isNavigating })
+            #expect(await waitUntil { tab.shownFolderPath == DiskPath(beta) && !tab.isNavigating })
             try "x".write(toFile: beta + "/late.txt", atomically: true, encoding: .utf8)
             tab.services.directoryService.cache.forgetFolderListings(DiskPath(beta), changedPaths: nil)
             await comeBack(timers)
@@ -255,10 +255,10 @@ extension ExplorerWindowlessTests {
             let tab = try await harness.open(root)
             let beta = listed(harness, "Beta")
             tab.holdFolderChanges(.dialog, true)
-            tab.reload(changedPaths: [root + "/note.txt"])
+            tab.reload(changedPaths: [DiskPath(root + "/note.txt")])
             #expect(tab.pendingChange != nil)
-            tab.go(to: beta)
-            #expect(await waitUntil { tab.shownFolderPath == beta && !tab.isNavigating })
+            tab.go(to: DiskPath(beta))
+            #expect(await waitUntil { tab.shownFolderPath == DiskPath(beta) && !tab.isNavigating })
 
             let files = HeldFolder("")
             reading(files, tab, harness)

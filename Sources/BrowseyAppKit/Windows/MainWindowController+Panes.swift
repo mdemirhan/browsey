@@ -48,14 +48,14 @@ extension MainWindowController {
     /// `reopening` is false), or else as a copy of the active pane. The active pane stays active. With two panes
     /// already, the other one opens `path`.
     @discardableResult
-    func openSecondPane(at path: String? = nil, reopening: Bool = true) -> BrowserPane {
+    func openSecondPane(at path: DiskPath? = nil, reopening: Bool = true) -> BrowserPane {
         if let other = otherPane {
             if let path { other.go(to: path, cause: .command) }
             return other
         }
         let source = activePane
         var start: StartupTab
-        var history: (paths: [String], index: Int)?
+        var history: (paths: [DiskPath], index: Int)?
         var view: TabViewState?
         var viewer: ViewerPreference?
         var place: (at: FolderViewMemory?, memories: FolderViewMemories)?
@@ -64,7 +64,7 @@ extension MainWindowController {
             reopened = true
             viewer = viewerCoordinator.closedSecondViewer
             start = closed.start
-            history = (closed.history.paths.map(\.string), closed.history.index)  // path-border
+            history = (closed.history.paths, closed.history.index)
             view = closed.view
         } else if let path, path != source.shownFolderPath {
             start = startupTab(of: source, path: path, asNewPane: true)
@@ -78,7 +78,7 @@ extension MainWindowController {
             start = startupTab(of: source, path: source.shownFolderPath, asNewPane: true)
             start.filterMode = source.content.folderFilterMode
             start.filters = source.content.keptFilters
-            history = (source.navigationHistory.paths.map(\.string), source.navigationHistory.index)  // path-border
+            history = (source.navigationHistory.paths, source.navigationHistory.index)
             place = (source.placeForNewPane, source.folderMemories)
             viewer = source.viewerForCopy
         }
@@ -106,12 +106,12 @@ extension MainWindowController {
     }
 
     /// The second pane, made and put in place unread.
-    private func addSecondPane(start: StartupTab, history: (paths: [String], index: Int)?) -> BrowserPane {
+    private func addSecondPane(start: StartupTab, history: (paths: [DiskPath], index: Int)?) -> BrowserPane {
         let pane = BrowserPane(tab: start, history: history, folderSizes: folderSizes, startsTheWindow: false)
         pane.tab = self
         // A pane starts with the tree where the tab has it, until it is active and moves it.
         let root = treeRootPath
-        pane.treeRootPath = root.isEmpty ? nil : root
+        pane.treeRootPath = root.string.isEmpty ? nil : root
         pane.watchID = Self.makeWatchID()
         panes.append(pane)
         install(pane)
@@ -124,13 +124,13 @@ extension MainWindowController {
     /// window): its second pane as it was kept, read with the tab's first. It shows hidden files as the first does, the
     /// tab having one Hidden Files (`PreferencesSanitizer.openTabs` reads a file saved while each pane had its own).
     func restoreSecondPane(
-        _ saved: OpenPanePreference, history: (paths: [String], index: Int)?, view: TabViewState? = nil, active: Bool,
+        _ saved: OpenPanePreference, history: (paths: [DiskPath], index: Int)?, view: TabViewState? = nil, active: Bool,
         split: Double?
     ) {
         guard !showsTwoPanes else { return }
         let start = StartupTab(
-            // path-border
-            path: saved.path?.string ?? "", rootPath: treeRootPath, favoritePath: nil, viewMode: saved.viewMode,
+            path: saved.path.flatMap { $0.string.isEmpty ? nil : $0 }, rootPath: treeRootPath, favoritePath: nil,
+            viewMode: saved.viewMode,
             searchViewMode: saved.searchViewMode, sortBy: saved.sortBy, sortDirection: saved.sortDirection,
             includeHidden: includeHidden, foldersFirst: saved.foldersFirst, favoritesExpanded: favoritesExpanded,
             locationsExpanded: locationsExpanded, viewSizes: saved.viewSizes, filterMode: saved.filterMode,
@@ -162,6 +162,7 @@ extension MainWindowController {
     /// ⌘\ to open it there again as it was: its history, filter mode, selection, filters and scroll.
     func closeOtherPane() {
         guard let gone = otherPane else { return }
+        gone.restoredFileLook?.cancel()
         let keep = activePane
         let keyboard = paneWithKeyboard
         var start = startupTab(of: gone, path: gone.shownFolderPath)
@@ -249,7 +250,7 @@ extension MainWindowController {
     /// A pane's place as a pane starts from it: its view, order and hidden files, on `path`. `asNewPane`: a new pane
     /// opened from it, in the Viewer where it shows it however it came (`viewForNewPane`); else the pane itself, kept
     /// as it is (closed with Two Panes), its own view.
-    private func startupTab(of pane: BrowserPane, path: String, asNewPane: Bool = false) -> StartupTab {
+    private func startupTab(of pane: BrowserPane, path: DiskPath?, asNewPane: Bool = false) -> StartupTab {
         StartupTab(
             path: path, rootPath: treeRootPath, favoritePath: nil,
             viewMode: asNewPane ? pane.viewForNewPane : pane.viewMode,
@@ -276,11 +277,11 @@ extension MainWindowController {
     /// Copy or Move to Other Pane: the selection goes into the other pane's folder through the paste's flow, so what is
     /// there already is reviewed first, and Undo takes it back. The active pane stays active.
     func sendSelectionToOtherPane(copying: Bool) {
-        sendToOtherPane(selectedPaths.map(\.string), copying: copying)  // path-border
+        sendToOtherPane(selectedPaths, copying: copying)
     }
 
     /// `paths` of the active pane go into the other pane's folder (the right-click menu's Copy and Move).
-    func sendToOtherPane(_ sources: [String], copying: Bool) {
+    func sendToOtherPane(_ sources: [DiskPath], copying: Bool) {
         // Moved, a file's edits not saved in a Viewer view are asked about first, once nothing would refuse the move.
         if !copying, panes.contains(where: { viewerOfView(in: $0)?.isDirty == true }) {
             guard otherPaneDestination(for: sources) != nil else { return }
@@ -294,14 +295,14 @@ extension MainWindowController {
     /// The other pane's folder `sources` would go into: none with no other pane, none where it shows no folder to put
     /// them in, and none where both panes are on one folder. The menu items are dimmed then, and the key of a dimmed
     /// item still comes here (`keyOfDimmedItem`), where a copy would make a second "name copy" of each item.
-    private func otherPaneDestination(for sources: [String]) -> String? {
+    private func otherPaneDestination(for sources: [DiskPath]) -> DiskPath? {
         guard let other = otherPane, let destination = otherPaneDestination(other), writeActions != nil,
-            !sources.isEmpty, searchRootPath != nil || !samePath(destination, activePane.shownFolderPath)
+            !sources.isEmpty, searchRootPath != nil || destination != activePane.shownFolderPath
         else { return nil }
         return destination
     }
 
-    private func sendToOtherPaneNow(_ sources: [String], copying: Bool) {
+    private func sendToOtherPaneNow(_ sources: [DiskPath], copying: Bool) {
         guard let destination = otherPaneDestination(for: sources), let actions = writeActions else { return }
         let action: WriteOperationAction = copying ? .copyTo : .moveTo
         if actions.refuseWhileBusy(.operation(action)) { return }
@@ -311,7 +312,8 @@ extension MainWindowController {
                 return
             }
             let outcome = await actions.copyLike(
-                mode: copying ? .copy : .cut, sources: sources, destination: destination, action: action,
+                mode: copying ? .copy : .cut, sources: sources, destination: destination,
+                action: action,
                 initiator: .otherPane)
             actions.reviewIfAsked(outcome, action: action)
         }
@@ -319,9 +321,10 @@ extension MainWindowController {
 
     /// The folder Copy and Move to Other Pane put items into: the one `other` shows. None while it shows no folder,
     /// search results, or the Trash or a folder in it, where nothing is pasted either.
-    func otherPaneDestination(_ other: BrowserPane) -> String? {
-        let path = other.shownFolderPath
-        guard other.searchRootPath == nil, !path.isEmpty, !Paths.isInsideTrash(path, homePath: trashHomePath) else {
+    func otherPaneDestination(_ other: BrowserPane) -> DiskPath? {
+        guard other.searchRootPath == nil, let path = other.shownFolderPath,
+            !Paths.isInsideTrash(path, homePath: trashHomePath)
+        else {
             return nil
         }
         return path
@@ -352,14 +355,14 @@ extension MainWindowController {
 
     /// Disks went while the tab is on screen, and it stays: each pane on one opens Home, and a pane elsewhere stays
     /// where it is. A tree rooted on one of them starts again at Home when the active pane doesn't take it there.
-    func leaveUnmountedDisks(homePath: String, isGone: (String) -> Bool) {
-        guard !homePath.isEmpty else { return }
+    func leaveUnmountedDisks(homePath: DiskPath, isGone: (DiskPath?) -> Bool) {
+        guard !homePath.string.isEmpty else { return }
         let active = activePane
         let activeLeaves = isGone(active.shownFolderPath)
         for pane in panes where isGone(pane.shownFolderPath) { pane.go(to: homePath, cause: .followingDisk) }
         if !activeLeaves, isGone(treeRootPath) {
-            sidebarController.model.initializeTree(DiskPath(homePath))  // path-border
-            sidebarController.activePaneChanged(to: DiskPath(active.shownFolderPath))  // path-border
+            sidebarController.model.initializeTree(homePath)
+            sidebarController.activePaneChanged(to: active.shownFolderPath ?? "")
         }
     }
 
@@ -400,9 +403,8 @@ extension MainWindowController {
         infoController?.followActivePane()
         // The pane left keeps where the tree started for it; the pane now active gets back where it had it.
         let root = sidebarController.treeRootPath
-        for other in panes where other !== pane { other.treeRootPath = root.string }  // path-border
-        sidebarController.activePaneChanged(
-            to: DiskPath(pane.shownFolderPath), root: pane.treeRootPath.map(DiskPath.init))  // path-border
+        for other in panes where other !== pane { other.treeRootPath = root }
+        sidebarController.activePaneChanged(to: pane.shownFolderPath ?? "", root: pane.treeRootPath)
         updateTitle()
         notify([.folder, .history, .view, .search, .selection, .focusedPane])
         if saving { group?.tabChanged(self) }
@@ -505,20 +507,21 @@ extension MainWindowController {
         if let waiting = titleFolders {
             guard waiting.panes.count == 2 else { return nil }
             return waiting.panes.map {
-                ExplorerTabs.folderDisplayName($0, homePath: trashHomePath, startupDiskName: disk)
+                $0.map { ExplorerTabs.folderDisplayName($0, homePath: trashHomePath, startupDiskName: disk) } ?? ""
             }.joined(separator: " | ")
         }
         guard showsTwoPanes else { return nil }
         let names = panes.map { pane -> String in
             if let session = pane.searchStore?.session, session.resultsVisible {
                 return ExplorerTabs.describe(
-                    currentPath: pane.shownFolderPath, searchVisible: true, searchQuery: session.committedQuery,
-                    searchRootPath: session.rootPath?.string ?? "", searchRunning: session.isRunning,  // path-border
+                    currentPath: pane.shownFolderPath, searchVisible: true,
+                    searchQuery: session.committedQuery,
+                    searchRootPath: session.rootPath, searchRunning: session.isRunning,
                     homePath: trashHomePath, startupDiskName: disk
                 ).label
             }
-            return ExplorerTabs.folderDisplayName(
-                pane.arrivingFolder ?? pane.shownFolderPath, homePath: trashHomePath, startupDiskName: disk)
+            guard let folder = pane.arrivingFolder ?? pane.shownFolderPath else { return "" }
+            return ExplorerTabs.folderDisplayName(folder, homePath: trashHomePath, startupDiskName: disk)
         }
         return names.joined(separator: " | ")
     }

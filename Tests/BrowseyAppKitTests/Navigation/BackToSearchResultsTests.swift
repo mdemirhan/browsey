@@ -35,12 +35,12 @@ extension ExplorerWindowlessTests {
         }
 
         private func opening(_ place: Place, _ path: String) async -> Bool {
-            place.tab.go(to: path)
+            place.tab.go(to: DiskPath(path))
             return await settled(place, on: path)
         }
 
         private func settled(_ place: Place, on path: String) async -> Bool {
-            await waitUntil { place.tab.shownFolderPath == path && !place.tab.isNavigating }
+            await waitUntil { place.tab.shownFolderPath == DiskPath(path) && !place.tab.isNavigating }
         }
 
         private func type(_ text: String, _ place: Place) throws {
@@ -91,11 +91,11 @@ extension ExplorerWindowlessTests {
         }
 
         private func expectFolder(_ place: Place, _ path: String) {
-            #expect(place.tab.shownFolderPath == path)
+            #expect(place.tab.shownFolderPath == DiskPath(path))
             #expect(place.tab.searchRootPath == nil)
             #expect(!place.tab.search.showsResults)
             #expect(place.tab.searchField?.stringValue == "")
-            #expect(place.tab.content.folderPath == path)
+            #expect(place.tab.content.folderPath == DiskPath(path))
         }
 
         // Back brings back the results a folder was opened from, as they were left; Forward leaves them, and
@@ -106,7 +106,7 @@ extension ExplorerWindowlessTests {
 
             #expect(await back(place, to: place.searched))
             expectResults(place, selected: place.found)
-            #expect(place.tab.content.folderPath == place.searched)
+            #expect(place.tab.content.folderPath == DiskPath(place.searched))
 
             #expect(await forward(place, to: place.found))
             expectFolder(place, place.found)
@@ -261,7 +261,7 @@ extension ExplorerWindowlessTests {
             try await search(place)
             #expect(await back(place, to: place.searched))
             expectResults(place)
-            place.tab.go(to: place.searched)
+            place.tab.go(to: DiskPath(place.searched))
             #expect(await waitUntil { place.tab.searchRootPath == nil && !place.tab.isNavigating })
             expectFolder(place, place.searched)
             #expect(place.tab.search.session.returnPlace == nil)
@@ -295,7 +295,7 @@ extension ExplorerWindowlessTests {
             try await openResult(place, named: "Deeper", at: deeper)
 
             #expect(await back(place, to: place.found))
-            #expect(place.tab.searchRootPath == place.found)
+            #expect(place.tab.searchRootPath == DiskPath(place.found))
             #expect(place.tab.searchField?.stringValue == "deep")
             #expect(place.tab.content.entryKeys == [DiskPath(deeper)])
             #expect(await back(place, to: place.searched))

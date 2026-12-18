@@ -25,7 +25,7 @@ extension ExplorerWindowlessTests {
             _ tab: MainWindowController, _ harness: ExplorerHarness, _ mode: AutoFolderSizeMode
         ) throws -> InfoController {
             let info = try #require(tab.infoController)
-            info.homePath = (folder(harness) as NSString).deletingLastPathComponent
+            info.homePath = DiskPath((folder(harness) as NSString).deletingLastPathComponent)
             tab.updatePreferences { $0.autoFolderSizeMode = mode }
             info.update()
             return info
@@ -48,18 +48,18 @@ extension ExplorerWindowlessTests {
             info.update()
             #expect(info.auto.paths.isEmpty)
             tab.perform(.toggleInfoPanel)
-            #expect(await waitUntil { info.auto.paths == [alpha] })
+            #expect(await waitUntil { info.auto.paths == [alpha].map(DiskPath.init) })
             tab.updatePreferences { $0.autoFolderSizeMode = .never }
             #expect(await waitUntil { info.auto.paths.isEmpty })
             tab.perform(.toggleInfoPanel)
             #expect(await waitUntil { !tab.panels.propertiesOpen })
             tab.updatePreferences { $0.autoFolderSizeMode = .always }
-            #expect(await waitUntil { info.auto.paths == [alpha] })
-            #expect(await waitUntil { (tab.folderSizes.cachedEntry(alpha) ?? .idle) != .idle })
+            #expect(await waitUntil { info.auto.paths == [alpha].map(DiskPath.init) })
+            #expect(await waitUntil { (tab.folderSizes.cachedEntry(DiskPath(alpha)) ?? .idle) != .idle })
             tab.content.select(paths: [])
             #expect(await waitUntil { info.auto.paths == [tab.folderPath] })
             tab.content.select(paths: [gamma, path("note.txt", in: tab), alpha].map(DiskPath.init))
-            #expect(await waitUntil { info.auto.paths == [alpha, gamma] })
+            #expect(await waitUntil { info.auto.paths == [alpha, gamma].map(DiskPath.init) })
             await harness.close()
         }
 
@@ -72,14 +72,14 @@ extension ExplorerWindowlessTests {
             let left = tab.activePane
             let alpha = path("Alpha", in: tab)
             left.content.select(paths: [DiskPath(alpha)])
-            #expect(await waitUntil { info.auto.paths == [alpha] })
-            let right = tab.openSecondPane(at: harness.folder.appending("Beta").path)
+            #expect(await waitUntil { info.auto.paths == [alpha].map(DiskPath.init) })
+            let right = tab.openSecondPane(at: DiskPath(harness.folder.appending("Beta").path))
             #expect(await waitUntil { right.loaded && right.hasShownFolder && !right.isNavigating })
             tab.activate(right)
             #expect(await waitUntil { tab.activePane === right })
-            #expect(await waitUntil { info.auto.paths == [right.content.folderPath] })
+            #expect(await waitUntil { info.auto.paths == [right.content.folderPath].compactMap { $0 } })
             tab.activate(left)
-            #expect(await waitUntil { info.auto.paths == [alpha] })
+            #expect(await waitUntil { info.auto.paths == [alpha].map(DiskPath.init) })
             await harness.close()
         }
 
@@ -92,12 +92,12 @@ extension ExplorerWindowlessTests {
             let alpha = path("Alpha", in: tab)
             let beta = path("Beta", in: tab)
             tab.content.select(paths: [DiskPath(alpha)])
-            info.showInfo(for: beta)
-            #expect(await waitUntil { info.auto.paths == [beta] })
+            info.showInfo(for: DiskPath(beta))
+            #expect(await waitUntil { info.auto.paths == [beta].map(DiskPath.init) })
             tab.perform(.toggleInfoPanel)
             #expect(await waitUntil { !tab.panels.propertiesOpen })
-            #expect(await waitUntil { info.auto.paths == [alpha] })
-            #expect(info.targetOverride == beta)
+            #expect(await waitUntil { info.auto.paths == [alpha].map(DiskPath.init) })
+            #expect(info.targetOverride == DiskPath(beta))
             await harness.close()
         }
 
@@ -121,7 +121,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { info.auto.paths.isEmpty })
             let alpha = path("Alpha", in: tab)
             tab.content.select(paths: [DiskPath(alpha)])
-            #expect(await waitUntil { info.auto.paths == [alpha] })
+            #expect(await waitUntil { info.auto.paths == [alpha].map(DiskPath.init) })
             await harness.close()
         }
 
@@ -130,7 +130,8 @@ extension ExplorerWindowlessTests {
         @Test func aTabNotYetShownMeasuresNothing() async throws {
             let harness = try ExplorerHarness.windowless()
             let startup = StartupTab(
-                path: folder(harness), rootPath: folder(harness), favoritePath: nil, viewMode: .details,
+                path: DiskPath(folder(harness)), rootPath: DiskPath(folder(harness)), favoritePath: nil,
+                viewMode: .details,
                 searchViewMode: .details, sortBy: .name, sortDirection: .asc, includeHidden: false, foldersFirst: true,
                 favoritesExpanded: true, locationsExpanded: true)
             let tab = MainWindowController(tab: startup, loadNow: false)
@@ -142,7 +143,7 @@ extension ExplorerWindowlessTests {
             #expect(tab.panels.propertiesOpen)
             #expect(info.auto.paths.isEmpty)
             tab.ensureLoaded()
-            #expect(await waitUntil { info.auto.paths == [folder(harness)] })
+            #expect(await waitUntil { info.auto.paths == [folder(harness)].map(DiskPath.init) })
             tab.window?.close()
             await harness.close()
         }

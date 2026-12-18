@@ -80,7 +80,7 @@ extension ExplorerWindowlessTests {
             defer { Task { await harness.close() } }
             let tab = try await tabWithRaws(harness)
             let left = tab.activePane
-            let right = tab.openSecondPane(at: real(harness))
+            let right = tab.openSecondPane(at: DiskPath(real(harness)))
             await arrived(right)
             let leftViewer = try await view("a.dng", in: left, of: tab, harness)
             let rightViewer = try await view("a.dng", in: right, of: tab, harness)
@@ -219,15 +219,15 @@ extension ExplorerWindowlessTests {
             let viewer = try await view("b.dng", in: tab.activePane, of: tab, harness)
             let slot = viewer.pictures.main
             // a rendered plain, kept; then back to b, and Auto-Adjust on there.
-            viewer.pictures.show(real(harness, "a.dng"), modified: nil, fit: .opening, scale: 1)
+            viewer.pictures.show(DiskPath(real(harness, "a.dng")), modified: nil, fit: .opening, scale: 1)
             #expect(await waitUntil { slot.badge == .raw(.nothing) && !slot.isRendering })
             let plainA = try #require(slot.drawn?.image)
-            viewer.pictures.show(real(harness, "b.dng"), modified: nil, fit: .opening, scale: 1)
+            viewer.pictures.show(DiskPath(real(harness, "b.dng")), modified: nil, fit: .opening, scale: 1)
             #expect(await waitUntil { slot.badge == .raw(.nothing) && !slot.isRendering })
             #expect(viewer.runPictureCommand(.viewerAutoAdjust))
             #expect(await waitUntil { slot.badge == .raw(.auto) && !slot.isRendering })
             // To a, kept plain only: its JPEG, then auto-adjusted.
-            viewer.pictures.show(real(harness, "a.dng"), modified: nil, fit: .opening, scale: 1)
+            viewer.pictures.show(DiskPath(real(harness, "a.dng")), modified: nil, fit: .opening, scale: 1)
             let seen = await watch(slot) { slot.badge == .raw(.auto) }
             #expect(seen.done && !seen.pictures.contains { $0 === plainA }, "\(seen.badges)")
             #expect(seen.badges.allSatisfy { $0 != .raw(.nothing) }, "\(seen.badges)")

@@ -40,9 +40,10 @@ enum ScreenGeometry {
         return self.bounds(of: screen?.visibleFrame ?? frame)
     }
 
-    nonisolated static func isFolder(_ path: String) -> Bool {
+    nonisolated static func isFolder(_ path: DiskPath) -> Bool {
         var isDirectory: ObjCBool = false
-        return FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory) && isDirectory.boolValue
+        // path-border
+        return FileManager.default.fileExists(atPath: path.string, isDirectory: &isDirectory) && isDirectory.boolValue
     }
 
     /// Which of `paths` may stay as waiting tabs: a folder, or one whose disk did not answer within `wait` seconds.
@@ -54,8 +55,8 @@ enum ScreenGeometry {
     /// more threads than any other reads would (`BlockingWork`); those that haven't begun when the wait is over are
     /// never begun.
     static func keepsWaitingTabs(
-        _ paths: [String], wait: Double = 0.5,
-        isFolder: @escaping @Sendable (String) -> Bool = { ScreenGeometry.isFolder($0) }
+        _ paths: [DiskPath], wait: Double = 0.5,
+        isFolder: @escaping @Sendable (DiskPath) -> Bool = { ScreenGeometry.isFolder($0) }
     ) -> [Bool] {
         guard !paths.isEmpty else { return [] }
         let answers = OSAllocatedUnfairLock<[Bool?]>(initialState: Array(repeating: nil, count: paths.count))
@@ -126,7 +127,7 @@ final class ExplorerWindows: ExplorerWindowHost, ExplorerWindowListing {
         didSet {
             folderWatches?.onStreamReconciled = { [weak self] windowID, path in
                 guard let self else { return }
-                let diskPath = DiskPath(path)
+                let diskPath = path
                 self.watchVisibility.markReconciled(watchID: windowID, path: diskPath)
                 self.pane(watchID: windowID)?.noteWatchReconciliationDispatched(for: diskPath)
             }
@@ -163,9 +164,9 @@ final class ExplorerWindows: ExplorerWindowHost, ExplorerWindowListing {
     var defersWindows = false
 
     /// Where a tab with nowhere else to go opens.
-    var home = DiskPath.home.string {
+    var home = DiskPath.home {
         didSet {
-            if DiskPath(home) != DiskPath(oldValue) {
+            if home != oldValue {
                 cachedTrashHome = nil
                 trashResolveGeneration &+= 1
                 trashResolveInFlightGeneration = nil
@@ -182,8 +183,8 @@ final class ExplorerWindows: ExplorerWindowHost, ExplorerWindowListing {
 
     /// Supplies the already-resolved Trash home path (e.g. shared from `AppDelegate`'s `TrashFolders`) so pausing
     /// never needs a main-actor `realpath` call.
-    func setResolvedTrashHome(_ realPath: String) {
-        cachedTrashHome = (real: DiskPath(realPath), spelled: DiskPath(NodePath.join(home, ".Trash")))
+    func setResolvedTrashHome(_ realPath: DiskPath) {
+        cachedTrashHome = (real: realPath, spelled: home.appending(".Trash"))
         trashResolveInFlightGeneration = nil
     }
 
@@ -193,9 +194,10 @@ final class ExplorerWindows: ExplorerWindowHost, ExplorerWindowListing {
         let generation = trashResolveGeneration
         trashResolveInFlightGeneration = generation
         Task { [weak self] in
-            let real = await BlockingWork.run(qos: .utility) { TrashFolders(homePath: homePath).home }
+            // path-border
+            let real = await BlockingWork.run(qos: .utility) { TrashFolders(homePath: homePath.string).home }
             guard let self, self.trashResolveGeneration == generation else { return }
-            self.cachedTrashHome = (real: DiskPath(real), spelled: DiskPath(NodePath.join(homePath, ".Trash")))
+            self.cachedTrashHome = (real: DiskPath(real), spelled: homePath.appending(".Trash"))  // path-border
             self.trashResolveInFlightGeneration = nil
             for group in self.liveGroups where self.watchVisibility.isPaused(ObjectIdentifier(group)) {
                 self.syncWatches(for: group)
@@ -203,11 +205,11 @@ final class ExplorerWindows: ExplorerWindowHost, ExplorerWindowListing {
         }
     }
     /// Which disk a path is on: `/Volumes/<name>`, or `/`.
-    var volumeRoot: (String) -> String = { ExplorerTabs.volumeRootPath($0) }
+    var volumeRoot: (DiskPath) -> DiskPath = { ExplorerTabs.volumeRootPath($0) }
     private var observers: [any NSObjectProtocol] = []
     private var stopInfoOwnerObserver: (() -> Void)?
     private var volumesToken: SidebarVolumes.Token?
-    private var mountedDiskPaths: Set<String> = []
+    private var mountedDiskPaths: Set<DiskPath> = []
 
     init(
         store: AppStateStore, quit: QuitCoordinator,
@@ -325,37 +327,49 @@ final class ExplorerWindows: ExplorerWindowHost, ExplorerWindowListing {
     /// The disks listed changed: one listed before and not now is gone from where it was, unmounted or renamed (a
     /// rename is /Volumes/Old going and /Volumes/New coming).
     private func volumesChanged(_ volumes: [Volume]) {
-        let mounted = Set(volumes.map(\.path))
+        let mounted = Set(volumes.map { DiskPath($0.path) })  // path-border
         let unmounted = mountedDiskPaths.subtracting(mounted)
         let changed = mounted != mountedDiskPaths
         mountedDiskPaths = mounted
         disksUnmounted(unmounted)
         // Each disk has its part of the Trash.
-        if changed { folderWatches?.restartWatches(of: TrashFolders(homePath: home).home) }
+        // path-border
+        if changed { folderWatches?.restartWatches(of: DiskPath(TrashFolders(homePath: home.string).home)) }
     }
 
     /// The system says the disk mounted at `volume` went. Its notice spells the folder the disk was mounted at as a
     /// URL does, with an accent taken apart whatever the folder is named, and the clipboard's items are compared with
-    /// it byte for byte. A disk mounted at a folder of the user's own leaves that folder behind: it is asked how it is
-    /// spelled, off the main thread. The folder of a disk the system mounted was made by the system, which spells it
-    /// as its notice does, and is gone with the disk: the notice's spelling is the one the disk's items had.
+    /// it byte for byte. A folder in /Volumes is taken as the mount table spelled it while the disk was there
+    /// (`mountedSpelling`), which is how the disk's items are spelled. A disk mounted at a folder of the user's own
+    /// leaves that folder behind: it is asked how it is spelled, off the main thread.
     func diskUnmounted(at volume: URL?) {
         guard let told = volume.flatMap(DiskPath.init(urlSpelling:)) else { return }
+        if let known = Self.mountedSpelling(of: told, among: mountedDiskPaths) { return disksUnmounted([known]) }
         Task { [weak self] in
-            let path = await BlockingWork.run { told.asOnDisk().string }
+            let path = await BlockingWork.run { told.asOnDisk() }
             self?.disksUnmounted([path])
         }
     }
 
+    /// The folder in /Volumes a notice names, as the mount table spelled it while the disk was there: the disk's items
+    /// are spelled so, which the notice may not be. Matched as Eject matches a disk's folder, by its text: one folder
+    /// in /Volumes can't be spelled two ways, so this can't take one disk for another. Nil outside /Volumes, and for a
+    /// disk the mount table didn't have.
+    static func mountedSpelling(of told: DiskPath, among mounted: Set<DiskPath>) -> DiskPath? {
+        guard told.isInside("/Volumes") else { return nil }
+        if mounted.contains(told) { return told }
+        return mounted.first { NameKeys.pathsMatchIgnoringEncoding($0.string, told.string) }
+    }
+
     /// Disks just unmounted, by the folders they were mounted at: every window lets go of them, and the
     /// clipboard of what was on them, each item on its own; the window in front names the cut ones in a notification.
-    func disksUnmounted(_ mountPaths: Set<String>) {
+    func disksUnmounted(_ mountPaths: Set<DiskPath>) {
         guard !mountPaths.isEmpty else { return }
         for group in groups where !group.isDestroyed {
             group.disksUnmounted(mountPaths, homePath: home, volumeRoot: volumeRoot)
         }
         let before = clipboard.contents
-        let gone = mountPaths.map(DiskPath.init)  // path-border
+        let gone = Array(mountPaths)
         let followed = ClipboardRules.followThroughRemoval(before, gone)
         clipboard.followKept { ClipboardRules.followThroughRemoval($0, gone) }
         if followed != before {
@@ -404,7 +418,7 @@ final class ExplorerWindows: ExplorerWindowHost, ExplorerWindowListing {
 
     var windows: any ExplorerWindowListing { self }
 
-    func openStartupWindows(folder: String?) {
+    func openStartupWindows(folder: DiskPath?) {
         controller.openStartupWindows(folder: folder)
     }
 
@@ -424,7 +438,7 @@ final class ExplorerWindows: ExplorerWindowHost, ExplorerWindowListing {
         controller.openFromOtherApp(request)
     }
 
-    func openWindowOnFolder(_ path: String, selecting selectPath: String? = nil) {
+    func openWindowOnFolder(_ path: DiskPath, selecting selectPath: DiskPath? = nil) {
         controller.openWindowOnFolder(path, selecting: selectPath)
     }
 
@@ -494,25 +508,25 @@ final class ExplorerWindows: ExplorerWindowHost, ExplorerWindowListing {
     // MARK: Opening
 
     /// Whether each of `paths` may stay as a waiting tab (`ScreenGeometry.keepsWaitingTabs`); a test gives its own.
-    var keepsWaitingTabs: ([String]) -> [Bool] = { ScreenGeometry.keepsWaitingTabs($0) }
+    var keepsWaitingTabs: ([DiskPath]) -> [Bool] = { ScreenGeometry.keepsWaitingTabs($0) }
     /// While a launch opens its windows, what was found of their waiting tabs' folders, all looked at once
     /// (`Host.openingStartupWindows`), by their bytes.
     private var startupAnswers: [DiskPath: Bool]?
 
     /// `keepsWaitingTabs` for `paths`, as found for the launch where it was looked at, the rest looked at now.
-    private func waitingAnswers(_ paths: [String]) -> [Bool] {
+    private func waitingAnswers(_ paths: [DiskPath]) -> [Bool] {
         let known = startupAnswers ?? [:]
-        let missing = paths.filter { known[DiskPath($0)] == nil }
+        let missing = paths.filter { known[$0] == nil }
         let found = missing.isEmpty ? [:] : waitingAnswersByFolder(missing)
-        return paths.map { known[DiskPath($0)] ?? found[DiskPath($0)] ?? true }
+        return paths.map { known[$0] ?? found[$0] ?? true }
     }
 
     /// `keepsWaitingTabs` asked once for each folder of `paths`, by its bytes: tabs waiting on one folder, in one
     /// window or several, are one look, and have one answer.
-    private func waitingAnswersByFolder(_ paths: [String]) -> [DiskPath: Bool] {
+    private func waitingAnswersByFolder(_ paths: [DiskPath]) -> [DiskPath: Bool] {
         var seen = Set<DiskPath>()
-        let folders = paths.filter { seen.insert(DiskPath($0)).inserted }
-        return Dictionary(uniqueKeysWithValues: zip(folders.map(DiskPath.init), keepsWaitingTabs(folders)))
+        let folders = paths.filter { seen.insert($0).inserted }
+        return Dictionary(uniqueKeysWithValues: zip(folders, keepsWaitingTabs(folders)))
     }
 
     /// The tabs `record` opens with, as `launch` resolves them, the one in front among them, and those that wait.
@@ -521,8 +535,11 @@ final class ExplorerWindows: ExplorerWindowHost, ExplorerWindowListing {
     ) {
         let preferences = store.windowPreferences(record.id)
         let resolved = StartupTabs.resolve(
-            preferences, homePath: home, startupFolderPath: launch.startupFolderPath, restoreTabs: launch.restoreTabs)
-        let startups = resolved.tabs.map { StartupTabs.withoutRemovedFavorite($0, preferences) }
+            preferences, homePath: home, startupFolderPath: launch.startupFolderPath, restoreTabs: launch.restoreTabs,
+            savedHome: BrowserPane.savedHome)
+        let startups = resolved.tabs.map {
+            StartupTabs.withoutRemovedFavorite($0, preferences, savedHome: BrowserPane.savedHome)
+        }
         let waiting = startups.indices.filter { $0 != resolved.activeIndex }
         return (startups, resolved.activeIndex, waiting.map { startups[$0] }, waiting)
     }
@@ -592,8 +609,7 @@ final class ExplorerWindows: ExplorerWindowHost, ExplorerWindowListing {
                 // By its real path after, looked up off the main thread: on a disk that stopped answering the look
                 // doesn't come back, and the window must not wait for it.
                 Task { [weak tab] in
-                    // path-border
-                    let real = await BlockingWork.run { try? NativeFileSystem().realpath(DiskPath(folder)).string }
+                    let real = await BlockingWork.run { try? NativeFileSystem().realpath(folder) }
                     guard let tab, let real, tab.shownFolderPath == real else { return }
                     tab.showOpenedItem(.selecting([path]))
                 }
@@ -603,9 +619,9 @@ final class ExplorerWindows: ExplorerWindowHost, ExplorerWindowListing {
 
     /// `openDiskImage`: mounted, and its disk opens in a new window, or a new tab as Settings says. A failure is told in
     /// the window's dialog; one that asks for a password or a licence went to DiskImageMounter, which asks.
-    func openDiskImage(_ path: String, in group: ExplorerTabGroup) {
+    func openDiskImage(_ path: DiskPath, in group: ExplorerTabGroup) {
         Task {
-            let response = await mountDiskImage(path)
+            let response = await mountDiskImage(path.string)  // path-border
             guard let tab = group.selected else { return }
             if response.status == .opened, let volumePath = response.volumePath {
                 if store.preferences().diskImageOpensIn == .tab {
@@ -615,7 +631,7 @@ final class ExplorerWindows: ExplorerWindowHost, ExplorerWindowListing {
                 }
             } else if response.status == .failed {
                 // The window's alert.
-                let notice = DiskImageNames.describeFailure(path: path, reason: response.reason)
+                let notice = DiskImageNames.describeFailure(path: path.string, reason: response.reason)  // path-border
                 tab.showNotice(title: notice.title, message: notice.message)
             }
         }
@@ -686,12 +702,11 @@ final class ExplorerWindows: ExplorerWindowHost, ExplorerWindowListing {
         for other in group.tabs {
             for pane in other.panes {
                 // A pane that let go of its folder shows nothing that could change.
-                let rawPath = other === front && pane.loaded ? pane.shownFolderPath : ""
-                guard !rawPath.isEmpty else {
+                guard other === front && pane.loaded, let rawPath = pane.shownFolderPath else {
                     watches.watch(windowID: pane.watchID, path: nil)
                     continue
                 }
-                let diskPath = DiskPath(rawPath)
+                let diskPath = rawPath
                 // Exempt unified Trash (which runs independent secondary streams on external disks without per-stream
                 // `onStart` readiness) so resuming cannot race with late volume streams. While Trash resolution is
                 // still running off-main on a freshly changed home path, conservatively keep watching until it lands.
@@ -801,7 +816,7 @@ final class ExplorerWindows: ExplorerWindowHost, ExplorerWindowListing {
     func folderChanged(windowID: Int, _ change: FolderChange) {
         // Only the folder on screen matters: one left behind may still be telling of a change.
         guard let pane = pane(watchID: windowID) else { return }
-        if change.path == DiskPath(pane.folderPath) { pane.reload(changedPaths: change.changedPaths) }  // path-border
+        if change.path == pane.folderPath { pane.reload(changedPaths: change.changedPaths) }
     }
 
     private func pane(watchID: Int) -> BrowserPane? {

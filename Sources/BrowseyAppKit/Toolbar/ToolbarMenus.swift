@@ -67,11 +67,11 @@ extension ExplorerToolbar {
         let entries =
             back
             ? HistoryMenu.backEntries(
-                historyPaths: context.historyPaths.map(DiskPath.init), historyIndex: context.historyIndex,
+                historyPaths: context.historyPaths, historyIndex: context.historyIndex,
                 homePath: DiskPath(home),  // path-border
                 startupDiskName: disk)
             : HistoryMenu.forwardEntries(
-                historyPaths: context.historyPaths.map(DiskPath.init), historyIndex: context.historyIndex,
+                historyPaths: context.historyPaths, historyIndex: context.historyIndex,
                 homePath: DiskPath(home),  // path-border
                 startupDiskName: disk)
         guard !entries.isEmpty, let rect = frameInContent(button), let host = menuHost(of: button) else { return }
@@ -335,7 +335,7 @@ extension ExplorerToolbar {
             return overflowItem("Forward", enabled: context.canGoForward, run: run(.goForward))
         case .up:
             return overflowItem(
-                "Enclosing Folder", enabled: ExplorerTabs.parentDirectoryPath(context.shownFolderPath) != nil
+                "Enclosing Folder", enabled: ExplorerTabs.enclosingFolder(of: context.shownFolderPath) != nil
             ) { [weak self] in self?.context?.goToParentFolder() }
         case .view, .viewMenu:
             // The view on screen: search results show in one of their own (`shownViewMode`).

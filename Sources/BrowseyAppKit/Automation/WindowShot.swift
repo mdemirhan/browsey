@@ -172,8 +172,8 @@
             guard window.toolbar != nil, let root = currentController?.sidebarController.treeRootPath else {
                 return nil
             }
-            // path-border
-            return root.string == scenario?.root ? nil : "the folder tree is rooted at \(root), not the demo project"
+            let demo = scenario?.root.map(DiskPath.init)
+            return root == demo ? nil : "the folder tree is rooted at \(root), not the demo project"
         }
 
         /// The pointer's way over empty space, with the box and what it holds on screen.

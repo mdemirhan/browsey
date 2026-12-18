@@ -4,7 +4,7 @@ import Foundation
 /// A folder size being measured or waiting, as the jobs report it for the Activity list.
 public struct FolderSizeActivity: Equatable, Sendable {
     public var jobId: String
-    public var path: String
+    public var path: DiskPath
     /// Measured now; false while it waits its turn.
     public var isRunning: Bool
     /// Started by the app itself (the Info panel's), not asked for.
@@ -12,7 +12,7 @@ public struct FolderSizeActivity: Equatable, Sendable {
     /// The folders inside it measured so far.
     public var measuredFolderCount: Int
 
-    public init(jobId: String, path: String, isRunning: Bool, isAutomatic: Bool, measuredFolderCount: Int) {
+    public init(jobId: String, path: DiskPath, isRunning: Bool, isAutomatic: Bool, measuredFolderCount: Int) {
         self.jobId = jobId
         self.path = path
         self.isRunning = isRunning
@@ -136,11 +136,11 @@ public enum ActivityList {
     /// several folders, which stands for all of them: the folder it is on has no row of its own.
     public static func items(
         operation: (id: String, card: WriteOperationCardState)?, sizes: [FolderSizeActivity],
-        runs: [FolderSizeRunActivity] = [], diskImages: [String] = []
+        runs: [FolderSizeRunActivity] = [], diskImages: [DiskPath] = []
     ) -> [ActivityItem] {
         var items: [ActivityItem] = []
         if let operation {
-            let text = ProgressCardText(operation.card, currentPath: operation.card.targetPath ?? "")
+            let text = ProgressCardText(operation.card, currentPath: operation.card.targetPath)
             let waiting = operation.card.stage == .queued
             // At its end (see WriteOperationStage.finishing) the percent would say no more than the count does.
             let finishing = operation.card.stage == .finishing
@@ -154,7 +154,7 @@ public enum ActivityList {
         for image in diskImages {
             items.append(
                 ActivityItem(
-                    id: diskImageID(image), kind: .diskImage, title: ProgressCardText.leafName(image),
+                    id: diskImageID(image.string), kind: .diskImage, title: ProgressCardText.leafName(image),
                     detail: "Opening", progress: nil, isWaiting: false))
         }
         let askedWaiting = sizes.contains { !$0.isAutomatic && !$0.isRunning }

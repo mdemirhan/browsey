@@ -33,7 +33,7 @@ extension ExplorerWindowlessTests {
                 userData: harness.folder.url, directoryService: harness.services.directoryService,
                 windows: harness.windows, trash: .standIn, emptyTrash: { (true, nil) }, log: { _ in })
             let left = tab.activePane
-            let right = tab.openSecondPane(at: harness.folder.path)
+            let right = tab.openSecondPane(at: DiskPath(harness.folder.path))
             #expect(await waitUntil { right.loaded && right.hasShownFolder && !right.isNavigating })
             tab.activate(left)
             let note = try #require(tab.content.entries.first { $0.name == "note.txt" }?.path.string)
@@ -89,7 +89,7 @@ extension ExplorerWindowlessTests {
         @Test func theKeyOfAnItemThatIsOnIsLeftToTheMenu() async throws {
             let harness = try ExplorerHarness.windowless()
             let tab = try await harness.open()
-            let right = tab.openSecondPane(at: harness.folder.appending("Alpha").path)
+            let right = tab.openSecondPane(at: DiskPath(harness.folder.appending("Alpha").path))
             #expect(await waitUntil { right.loaded && right.hasShownFolder && !right.isNavigating })
             tab.activate(tab.panes[0])
             let note = try #require(tab.content.entries.first { $0.name == "note.txt" }?.path.string)
@@ -110,7 +110,7 @@ extension ExplorerWindowlessTests {
             let tab = try await harness.open()
             tab.updatePreferences { $0.returnKeyAction = .rename }
             let left = tab.activePane
-            let right = tab.openSecondPane(at: harness.folder.path)
+            let right = tab.openSecondPane(at: DiskPath(harness.folder.path))
             #expect(await waitUntil { right.loaded && right.hasShownFolder && !right.isNavigating })
             let note = try #require(right.content.entries.first { $0.name == "note.txt" }?.path.string)
             let alpha = try #require(left.content.entries.first { $0.name == "Alpha" }?.path.string)
@@ -135,7 +135,7 @@ extension ExplorerWindowlessTests {
             tab.services.directoryService.cache.clear()
             harness.windows.folderChanged(
                 windowID: tab.windowID,
-                FolderChange(path: DiskPath(tab.folderPath), changedPaths: [archive].map(DiskPath.init)))
+                FolderChange(path: tab.folderPath, changedPaths: [archive].map(DiskPath.init)))
             #expect(await waitUntil { tab.content.listedEntry(at: DiskPath(archive)) != nil })
             let note = try #require(tab.content.entries.first { $0.name == "note.txt" }?.path.string)
             let commands: [AppCommand] = [.compressSelection, .extractSelection, .extractSelectionTo]

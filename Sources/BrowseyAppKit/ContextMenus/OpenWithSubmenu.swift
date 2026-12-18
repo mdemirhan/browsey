@@ -7,7 +7,7 @@ import BrowseyFoundation
 /// asked for belongs to the menu it was asked in.
 @MainActor
 final class OpenWithLookupModel {
-    private let paths: [String]
+    private let paths: [DiskPath]
     private let pinned: [OpenWithApplication]
     private(set) var lookup: OpenWithLookup?
     private var asked = false
@@ -17,7 +17,7 @@ final class OpenWithLookupModel {
         await SystemActions.openWithApplications(paths: paths, pinnedAppPaths: pinned)
     }
 
-    init(paths: [String], pinned: [OpenWithApplication]) {
+    init(paths: [DiskPath], pinned: [OpenWithApplication]) {
         self.paths = paths
         self.pinned = pinned
     }
@@ -45,7 +45,7 @@ final class OpenWithLookupModel {
         let pinnedPaths = pinned.map(\.appPath)
         let ask = ask
         Task { @MainActor [weak self, weak session] in
-            let answer = await ask(paths, pinnedPaths.map(\.string))  // path-border
+            let answer = await ask(paths.map(\.string), pinnedPaths.map(\.string))  // path-border
             guard let self, let session else { return }
             self.lookup = answer
             for entry in self.submenus { self.fill(entry.menu, always: entry.always, session: session) }

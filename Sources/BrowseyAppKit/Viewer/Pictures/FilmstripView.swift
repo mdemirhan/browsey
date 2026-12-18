@@ -25,7 +25,7 @@ enum FilmstripClick: Equatable {
 
 /// A file in the filmstrip.
 struct FilmstripItem: Equatable {
-    var path: String
+    var path: DiskPath
     /// What its icon is drawn from, as the Icons view draws it: an app, an alias or a file with an icon of its own
     /// shows that icon rather than its kind's.
     var icon: IconEntry
@@ -137,7 +137,7 @@ final class FilmstripView: NSView {
     /// The places on screen, and a screen's width either side, as they come into view: their tags are asked for.
     var onShown: (Range<Int>) -> Void = { _ in }
     /// The item at a path cut or copied to Browsey's clipboard, which its place shows as a list's item does.
-    var clipboardMark: (String) -> ContentClipboardMark? {
+    var clipboardMark: (DiskPath) -> ContentClipboardMark? {
         get { strip.clipboardMark }
         set { strip.clipboardMark = newValue }
     }
@@ -198,10 +198,10 @@ final class FilmstripView: NSView {
     /// The picture of the item at `path` as its place draws it, and where, in the window's coordinates: what Quick
     /// Look zooms out of and a popover for the item hangs from. Nil where the strip doesn't show it on screen (hidden,
     /// another folder's item, scrolled out of view).
-    func windowPicture(of path: String) -> (rect: NSRect, image: NSImage)? {
+    func windowPicture(of path: DiskPath) -> (rect: NSRect, image: NSImage)? {
         guard !isHidden, window != nil else { return nil }
-        let shown = DiskPath(path)
-        guard let index = strip.items.firstIndex(where: { DiskPath($0.path) == shown }) else { return nil }
+        let shown = path
+        guard let index = strip.items.firstIndex(where: { $0.path == shown }) else { return nil }
         let place = strip.rect(of: index)
         guard strip.visibleRect.intersects(place) else { return nil }
         let item = strip.items[index]
@@ -288,7 +288,7 @@ final class FilmstripView: NSView {
         // previews are asked for anew and the file shown is in its middle. The same items with other tags: their dots
         // drawn again, the previews and the scroll kept.
         let changed = !items.elementsEqual(strip.items) { $0.path == $1.path && $0.icon == $1.icon }
-        var anchor: (path: String, offset: CGFloat)?
+        var anchor: (path: DiskPath, offset: CGFloat)?
         var sameFolder = false
         if changed {
             let before = strip.items
@@ -533,9 +533,9 @@ final class FilmstripView: NSView {
     /// The previews drawn, for a test.
     var previewCount: Int { strip.previews.count }
     /// The files whose previews are kept, for a test.
-    var previewPaths: Set<String> { Set(strip.previews.keys) }
+    var previewPaths: Set<DiskPath> { Set(strip.previews.keys) }
     /// The places whose preview drawn is their store's last answer, not one shown meanwhile, for a test.
-    var finalPreviewPaths: Set<String> { strip.finalPreviewPaths }
+    var finalPreviewPaths: Set<DiskPath> { strip.finalPreviewPaths }
     /// What the strip's previews are checked against their files for, for a test.
     var listingForTests: NSObject { strip.listing }
     /// The places a ring's change drew again, in order, for a test, since `forgetRedrawn`, which starts the count: in
@@ -548,7 +548,7 @@ final class FilmstripView: NSView {
 
 /// The strip itself: the places it shows, drawn in one pass, with their previews and their names as they come.
 private final class FilmstripStrip: NSView, NSViewToolTipOwner {
-    var clipboardMark: (String) -> ContentClipboardMark? = { _ in nil }
+    var clipboardMark: (DiskPath) -> ContentClipboardMark? = { _ in nil }
     /// The size of its places and its captions.
     var look = FilmstripLook.first {
         didSet {
@@ -572,7 +572,7 @@ private final class FilmstripStrip: NSView, NSViewToolTipOwner {
     /// Where `point` is along the strip.
     private func along(_ point: NSPoint) -> CGFloat { vertical ? point.y : point.x }
     /// The previews kept that were made for another size of place, drawn until their own size's come.
-    private var outdated: Set<String> = []
+    private var outdated: Set<DiskPath> = []
 
     private func pixelSize(of look: FilmstripLook) -> Int { ThumbnailStore.pixelSize(forIconSize: Double(look.size)) }
     var items: [FilmstripItem] = [] {
@@ -626,7 +626,7 @@ private final class FilmstripStrip: NSView, NSViewToolTipOwner {
         // but for those not shown since the folder was last read, which may have changed before that, unseen.
         if sameFolder, !filteredOnly {
             let before = Dictionary(items.lazy.map { ($0.path, $0.icon) }) { first, _ in first }
-            let came = Set(next.lazy.filter { before[$0.path] != $0.icon }.map { DiskPath($0.path) })
+            let came = Set(next.lazy.filter { before[$0.path] != $0.icon }.map { $0.path })
             if !came.isEmpty { store.markChanged(came) }
         }
         keepsListing = sameFolder
@@ -688,14 +688,14 @@ private final class FilmstripStrip: NSView, NSViewToolTipOwner {
     var onOpen: (Int, Bool) -> Void = { _, _ in }
     var onBeginDrag: (Int, NSEvent, Bool) -> Bool = { _, _, _ in false }
     var onShown: (Range<Int>) -> Void = { _ in }
-    private(set) var previews: [String: NSImage] = [:]
+    private(set) var previews: [DiskPath: NSImage] = [:]
     /// The places whose preview drawn is the Preview views', until the strip's own comes.
-    private var standIns: Set<String> = []
+    private var standIns: Set<DiskPath> = []
     /// The places whose preview drawn is their store's last answer.
-    var finalPreviewPaths: Set<String> { Set(previews.keys).subtracting(standIns).subtracting(outdated) }
+    var finalPreviewPaths: Set<DiskPath> { Set(previews.keys).subtracting(standIns).subtracting(outdated) }
     /// The icons of the kinds of file in the strip, by extension.
     private var icons: [String: NSImage] = [:]
-    private var loads: [String: LoadHandle] = [:]
+    private var loads: [DiskPath: LoadHandle] = [:]
     /// The icons asked of the window's store, by their key in it.
     private var iconLoads: [String: LoadHandle] = [:]
     /// Stands for this list of files in the previews' cache, which checks a preview against its file once for it.
@@ -779,7 +779,7 @@ private final class FilmstripStrip: NSView, NSViewToolTipOwner {
             let item = items[index]
             let answered = AnsweredAtOnce()
             loads[item.path] = store.load(
-                path: item.path, kind: item.kind, size: size, shownIn: space, listing: listing
+                path: item.path.string, kind: item.kind, size: size, shownIn: space, listing: listing  // path-border
             ) {
                 [weak self] picture, final in
                 if final { answered.value = true }
@@ -790,8 +790,8 @@ private final class FilmstripStrip: NSView, NSViewToolTipOwner {
             // kind's icon: coming from Preview Grid or Rows, the strip's first frame has the pictures. Only while the
             // strip's own is being made: a file the store makes none of keeps its icon, and so does one it said at
             // once it has none of.
-            if previews[item.path] == nil, !answered.value, store.wasAsked(path: item.path),
-                let kept = PreviewThumbnails.store.loadedPicture(forPath: item.path)
+            if previews[item.path] == nil, !answered.value, store.wasAsked(path: item.path.string),  // path-border
+                let kept = PreviewThumbnails.store.loadedPicture(forPath: item.path.string)  // path-border
             {
                 previews[item.path] = kept.image
                 standIns.insert(item.path)
@@ -819,7 +819,7 @@ private final class FilmstripStrip: NSView, NSViewToolTipOwner {
     }
 
     /// The name of the item at `index`, as its caption and its tip show it.
-    func name(at index: Int) -> String { (items[index].path as NSString).lastPathComponent }
+    func name(at index: Int) -> String { items[index].path.name }
 
     func view(
         _ view: NSView, stringForToolTip tag: NSView.ToolTipTag, point: NSPoint, userData data: UnsafeMutableRawPointer?
@@ -833,7 +833,7 @@ private final class FilmstripStrip: NSView, NSViewToolTipOwner {
         // Their files didn't change, only what is beside them: the previews kept are checked again all the same. Nil:
         // any file may have, and the strip keeps previews only of the places shown, which are asked for again.
         store.markChanged(changed)
-        func isChanged(_ path: String) -> Bool { changed?.contains(DiskPath(path)) ?? true }
+        func isChanged(_ path: DiskPath) -> Bool { changed?.contains(path) ?? true }
         for (path, handle) in loads where isChanged(path) {
             handle.cancel()
             loads[path] = nil
@@ -841,7 +841,7 @@ private final class FilmstripStrip: NSView, NSViewToolTipOwner {
         let range = shownRange
         if let changed {
             for (index, item) in items.enumerated()
-            where !range.contains(index) && changed.contains(DiskPath(item.path)) {
+            where !range.contains(index) && changed.contains(item.path) {
                 previews[item.path] = nil
                 outdated.remove(item.path)
             }
@@ -860,7 +860,7 @@ private final class FilmstripStrip: NSView, NSViewToolTipOwner {
             if previews[item.path] != nil { outdated.insert(item.path) }
             guard asks else { continue }
             loads[item.path] = store.load(
-                path: item.path, kind: item.kind, size: size, shownIn: space, listing: listing
+                path: item.path.string, kind: item.kind, size: size, shownIn: space, listing: listing  // path-border
             ) {
                 [weak self] picture, final in
                 guard let self, self.items.indices.contains(index), self.items[index].path == item.path else { return }
@@ -873,7 +873,7 @@ private final class FilmstripStrip: NSView, NSViewToolTipOwner {
     /// own preview, or none, for which the kind's icon is drawn. One before it (the picture kept from before, a smaller
     /// one, another reading's) is drawn meanwhile, the place still marked, so a strip hidden before the end asks again
     /// as it shows.
-    private func take(_ picture: ThumbnailPicture?, final: Bool, for path: String, at index: Int) {
+    private func take(_ picture: ThumbnailPicture?, final: Bool, for path: DiskPath, at index: Int) {
         if final {
             standIns.remove(path)
             outdated.remove(path)
@@ -1149,8 +1149,8 @@ private final class FilmstripStrip: NSView, NSViewToolTipOwner {
     }
 
     /// The icon of a file's kind: looked up once for each extension, not for each place each time the strip is drawn.
-    private func kindIcon(of path: String) -> NSImage {
-        let fileExtension = String(NodePath.extname(path).dropFirst()).lowercased()
+    private func kindIcon(of path: DiskPath) -> NSImage {
+        let fileExtension = String(path.ext.dropFirst()).lowercased()
         if let known = icons[fileExtension] { return known }
         let icon = NSWorkspace.shared.icon(for: UTType(filenameExtension: fileExtension) ?? .data)
         icons[fileExtension] = icon

@@ -24,7 +24,7 @@ extension ExplorerWindowlessTests {
         /// A tab on Alpha, come to from the harness's folder, in Icons and with the filter in Contains.
         private func tabOnAlpha(_ harness: ExplorerHarness) async throws -> MainWindowController {
             let tab = try await harness.open()
-            await tab.activePane.navigate(to: real(harness, "Alpha"), cause: .command)
+            await tab.activePane.navigate(to: DiskPath(real(harness, "Alpha")), cause: .command)
             tab.perform(.viewAsIcons)
             tab.activePane.content.setViewFilterMode(.contains)
             await arrived(tab.activePane)
@@ -61,8 +61,8 @@ extension ExplorerWindowlessTests {
             #expect(tab.canGoBack)
             tab.perform(.goBack)
             await arrived(copy)
-            #expect(copy.shownFolderPath == real(harness))
-            #expect(left.shownFolderPath == real(harness, "Alpha"))
+            #expect(copy.shownFolderPath == DiskPath(real(harness)))
+            #expect(left.shownFolderPath == DiskPath(real(harness, "Alpha")))
         }
 
         @Test func duplicatePaneOpensACopyAndNotThePaneClosedLast() async throws {
@@ -70,7 +70,7 @@ extension ExplorerWindowlessTests {
             defer { Task { await harness.close() } }
             let tab = try await tabOnAlpha(harness)
             let left = tab.activePane
-            let gamma = tab.openSecondPane(at: real(harness, "Gamma"))
+            let gamma = tab.openSecondPane(at: DiskPath(real(harness, "Gamma")))
             await arrived(gamma)
             tab.perform(.toggleTwoPanes)
             #expect(!tab.showsTwoPanes)
@@ -87,7 +87,7 @@ extension ExplorerWindowlessTests {
             tab.perform(.toggleTwoPanes)
             let back = try #require(tab.otherPane)
             await arrived(back)
-            #expect(back.shownFolderPath == real(harness, "Alpha"))
+            #expect(back.shownFolderPath == DiskPath(real(harness, "Alpha")))
         }
 
         @Test(arguments: [false, true])
@@ -96,7 +96,7 @@ extension ExplorerWindowlessTests {
             defer { Task { await harness.close() } }
             let tab = try await tabOnAlpha(harness)
             let left = tab.activePane
-            let right = tab.openSecondPane(at: real(harness, "Beta"))
+            let right = tab.openSecondPane(at: DiskPath(real(harness, "Beta")))
             await arrived(right)
             harness.layout(tab)
             let (active, other) = rightActive ? (right, left) : (left, right)
@@ -127,7 +127,7 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
             let tab = try await tabOnAlpha(harness)
-            let gamma = tab.openSecondPane(at: real(harness, "Gamma"))
+            let gamma = tab.openSecondPane(at: DiskPath(real(harness, "Gamma")))
             await arrived(gamma)
             tab.workspace.setPaneSplit(0.3)
             tab.perform(.toggleTwoPanes)
@@ -145,10 +145,10 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
             let tab = try await tabOnAlpha(harness)
-            await tab.activePane.navigate(to: real(harness), cause: .command)
+            await tab.activePane.navigate(to: DiskPath(real(harness)), cause: .command)
             await arrived(tab.activePane)
             let list = tab.activePane
-            tab.openFileInOtherPane(real(harness, "note.txt"))
+            tab.openFileInOtherPane(DiskPath(real(harness, "note.txt")))
             #expect(await waitUntil { tab.otherPane?.viewer?.isText == true })
             let viewerPane = try #require(tab.otherPane)
             let viewer = try #require(viewerPane.viewer)
@@ -187,7 +187,7 @@ extension ExplorerWindowlessTests {
             defer { Task { await harness.close() } }
             let tab = try await tabOnAlpha(harness)
             let left = tab.activePane
-            let gamma = tab.openSecondPane(at: real(harness, "Gamma"))
+            let gamma = tab.openSecondPane(at: DiskPath(real(harness, "Gamma")))
             await arrived(gamma)
             tab.perform(.toggleTwoPanes)
 

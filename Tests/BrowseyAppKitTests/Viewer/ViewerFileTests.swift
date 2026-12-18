@@ -1,4 +1,5 @@
 // The viewer's read of a file, on a disk that stops answering
+import BrowseyFoundation
 import Dispatch
 import Foundation
 import Testing
@@ -44,9 +45,9 @@ struct ViewerFileTests {
         #expect(await Self.ranWithin(seconds: 2), "other work ran while \(count) reads were held")
 
         answer()
-        var paths: [String] = []
+        var paths: [DiskPath] = []
         for read in reads { paths.append(await read.value) }
-        #expect(paths == (0..<count).map { "/Volumes/Gone/file \($0).txt" })
+        #expect(paths == (0..<count).map { DiskPath("/Volumes/Gone/file \($0).txt") })
         #expect(ended.withLock { $0 } == count)
     }
 

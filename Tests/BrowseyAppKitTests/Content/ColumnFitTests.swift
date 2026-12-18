@@ -44,7 +44,7 @@ extension ExplorerWindowlessTests {
                     for column in DetailColumn.allCases where column != .tags && column != .folder {
                         let shown = ListCellText.content(
                             column: column, entry: entry, metadata: content.metadata(for: entry.path),
-                            folderSize: content.folderSizeEntry(entry.path.string), now: now,
+                            folderSize: content.folderSizeEntry(entry.path), now: now,
                             dateTaken: column == .dateTaken ? content.dateTaken(of: entry) : nil
                         ).text
                         let text = ListCellText.text(

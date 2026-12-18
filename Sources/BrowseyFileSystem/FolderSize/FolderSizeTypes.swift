@@ -34,9 +34,9 @@ struct ChangesUnderWalk {
     // The folders whose holders are all in `holders` already.
     private var looked = Set<PathKey>()
 
-    mutating func add(_ paths: [String]) {
-        for path in paths where changed.insert(PathKey(path)).inserted {
-            FolderSizeCache.forEachHolder(of: path, looked: &looked) { holders.insert(PathKey($0)) }
+    mutating func add(_ paths: [DiskPath]) {
+        for path in paths where changed.insert(path).inserted {
+            FolderSizeCache.forEachHolder(of: path.string, looked: &looked) { holders.insert(PathKey($0)) }
         }
     }
 
@@ -107,11 +107,11 @@ public struct ItemSize: Equatable, Sendable {
 /// which measurements of the folders holding it may or may not count; nil `intoHomeTrash` when that isn't
 /// known (it went to the Trash, but couldn't be read first).
 public struct RemovedItem: Equatable, Sendable {
-    public var path: String
+    public var path: DiskPath
     public var item: ItemSize?
     public var intoHomeTrash: Bool?
 
-    public init(path: String, item: ItemSize?, intoHomeTrash: Bool?) {
+    public init(path: DiskPath, item: ItemSize?, intoHomeTrash: Bool?) {
         self.path = path
         self.item = item
         self.intoHomeTrash = intoHomeTrash
@@ -120,10 +120,10 @@ public struct RemovedItem: Equatable, Sendable {
 
 /// An item a write made (New Folder, New File), as read just after: a folder made is empty.
 public struct AddedItem: Equatable, Sendable {
-    public var path: String
+    public var path: DiskPath
     public var item: ItemSize
 
-    public init(path: String, item: ItemSize) {
+    public init(path: DiskPath, item: ItemSize) {
         self.path = path
         self.item = item
     }
@@ -132,10 +132,10 @@ public struct AddedItem: Equatable, Sendable {
 /// The home folder's Trash, and whether a measurement that reached it could read it (only an app with Full
 /// Disk Access can): nil until one has tried.
 public struct HomeTrash: Equatable, Sendable {
-    public var path: String
+    public var path: DiskPath
     public var counted: Bool?
 
-    public init(path: String, counted: Bool?) {
+    public init(path: DiskPath, counted: Bool?) {
         self.path = path
         self.counted = counted
     }

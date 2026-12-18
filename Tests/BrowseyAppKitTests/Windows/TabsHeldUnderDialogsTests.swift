@@ -15,7 +15,7 @@ extension ExplorerWindowlessTests {
         private func twoTabs(_ harness: ExplorerHarness) async throws -> (MainWindowController, MainWindowController) {
             let first = try await harness.open()
             let group = try #require(first.group)
-            group.openTab(path: harness.folder.appending("Alpha").path, from: first)
+            group.openTab(path: DiskPath(harness.folder.appending("Alpha").path), from: first)
             #expect(await waitUntil { group.tabs.count == 2 })
             let second = try #require(group.tabs.last)
             group.select(first)

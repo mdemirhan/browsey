@@ -17,7 +17,7 @@ extension ExplorerWindowlessTests {
         private func treeMenu(_ tab: MainWindowController, _ action: ContextMenuActionID, on path: String) {
             tab.contextMenus.contextMenu(
                 perform: action,
-                subject: ContextMenuSubject(surface: .treeFolder, paths: [DiskPath(path)], targetPath: path))
+                subject: ContextMenuSubject(surface: .treeFolder, paths: [DiskPath(path)], targetPath: DiskPath(path)))
         }
 
         /// The item on screen trashed from the keyboard, and the write over.
@@ -32,8 +32,8 @@ extension ExplorerWindowlessTests {
             let window = try await WritingWindow.open()
             let tab = window.tab
             await trash("note.txt", window)
-            tab.go(to: window.folder.appendingPathComponent("Alpha").path)
-            #expect(await waitUntil { NodePath.basename(tab.folderPath) == "Alpha" && !tab.isNavigating })
+            tab.go(to: DiskPath(window.folder.appendingPathComponent("Alpha").path))
+            #expect(await waitUntil { NodePath.basename(tab.folderPath.string) == "Alpha" && !tab.isNavigating })
 
             tab.perform(.undo)
             #expect(await waitUntil { window.exists("note.txt") && !toasts(tab, "Undone").isEmpty })
@@ -84,9 +84,9 @@ extension ExplorerWindowlessTests {
             #expect(window.recorder.shown.isEmpty)
 
             await trash("note.txt", window)
-            #expect(await waitUntil { sidebar(tab).selectedTreeTargetPath == DiskPath(shown) })
+            #expect(await waitUntil { sidebar(tab).selectedTreeTargetPath == shown })
             await settle()
-            #expect(sidebar(tab).selectedTreeTargetPath == DiskPath(shown))
+            #expect(sidebar(tab).selectedTreeTargetPath == shown)
             #expect(tab.folderPath == shown)
             await window.close()
         }
@@ -119,15 +119,15 @@ extension ExplorerWindowlessTests {
             let window = try await WritingWindow.open()
             let tab = window.tab
             let alpha = window.folder.appendingPathComponent("Alpha")
-            tab.go(to: alpha.path)
-            #expect(await waitUntil { NodePath.basename(tab.folderPath) == "Alpha" && !tab.isNavigating })
+            tab.go(to: DiskPath(alpha.path))
+            #expect(await waitUntil { NodePath.basename(tab.folderPath.string) == "Alpha" && !tab.isNavigating })
             #expect(await waitUntil { sidebar(tab).selectedTreeTargetPath == DiskPath(alpha.path) })
             let steps = tab.navigationHistory.paths.count
             window.operations.dialogs.confirm = { _, _ in true }
 
             treeMenu(tab, .trash, on: alpha.path)
             #expect(await waitUntil { !window.exists("Alpha") })
-            #expect(await waitUntil { tab.folderPath == window.folder.path && !tab.isNavigating })
+            #expect(await waitUntil { tab.folderPath == DiskPath(window.folder.path) && !tab.isNavigating })
             #expect(await waitUntil { sidebar(tab).selectedTreeTargetPath == DiskPath(window.folder.path) })
             #expect(tab.navigationHistory.paths.count == steps)
             await settle()

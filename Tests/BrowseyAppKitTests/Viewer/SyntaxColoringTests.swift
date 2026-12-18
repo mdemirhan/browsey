@@ -468,7 +468,7 @@ struct SyntaxColoringTests {
         let file = folder.url.appendingPathComponent("notes.txt")
         let text = "first\r\nsecond 😀\r\n\r\nfourth é"
         try text.write(to: file, atomically: true, encoding: .utf8)
-        let read = await ViewerFile.read(file.path)
+        let read = await ViewerFile.read(DiskPath(file.path))
         guard case .text(let shown, _, _, _) = read.content else {
             Issue.record("not text: \(read.content)")
             return

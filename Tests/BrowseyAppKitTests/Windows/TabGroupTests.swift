@@ -24,7 +24,7 @@ extension ExplorerWindowlessTests {
             let first = try await harness.open()
             let group = try #require(first.group)
             let folder = harness.folder
-            group.openTab(path: folder.appending("Alpha").path, from: first)
+            group.openTab(path: DiskPath(folder.appending("Alpha").path), from: first)
             #expect(await waitUntil { group.tabs.count == 2 })
 
             // The system tab bar has the tabs in another order (a tab dragged along it).

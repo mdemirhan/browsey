@@ -599,7 +599,7 @@ import Testing
             OpenWithApplication(id: "b", appPath: "/Applications/Gone.app", appName: "Gone"),
         ]
         let preferences = AppPreferences.defaults(theme: .light).with { $0.openWithApplications = apps }
-        let recorderMissing: Set<String> = ["/Applications/Gone.app"]
+        let recorderMissing: Set<DiskPath> = ["/Applications/Gone.app"]
         let (controller, recorder) = Kit.make(tab: .files, preferences: preferences)
         recorder.missing = recorderMissing
         controller.windowDidBecomeKey(Notification(name: NSWindow.didBecomeKeyNotification))

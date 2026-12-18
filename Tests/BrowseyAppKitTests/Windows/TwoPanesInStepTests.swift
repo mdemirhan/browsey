@@ -32,7 +32,7 @@ extension ExplorerWindowlessTests {
         ) {
             let tab = try await harness.open()
             let left = tab.activePane
-            let second = tab.openSecondPane(at: right.map { real(harness, $0) })
+            let second = tab.openSecondPane(at: right.map { DiskPath(real(harness, $0)) })
             await arrived(second)
             harness.layout(tab)
             return (tab, left, second)
@@ -92,10 +92,12 @@ extension ExplorerWindowlessTests {
             let made = real(harness) + "/untitled folder"
             try FileManager.default.createDirectory(atPath: made, withIntermediateDirectories: false)
             harness.services.directoryService.cache.clear()
-            session.pendingInlineRenamePath = made
+            session.pendingInlineRenamePath = DiskPath(made)
 
             tab.applyWriteEnd(
-                WriteEndRefresh(path: real(harness), selecting: [made], treeSelectionPath: nil, treeReloadPaths: []))
+                WriteEndRefresh(
+                    path: DiskPath(real(harness)), selecting: [DiskPath(made)], treeSelectionPath: nil,
+                    treeReloadPaths: []))
             // The other pane's read, landing before the active pane's.
             tab.notify(.folder)
 
@@ -115,10 +117,10 @@ extension ExplorerWindowlessTests {
             try "x".write(toFile: made, atomically: true, encoding: .utf8)
             harness.services.directoryService.cache.clear()
 
-            right.readAgain(selecting: [made])
-            await right.navigate(to: real(harness, "Alpha"), cause: .command)
+            right.readAgain(selecting: [DiskPath(made)])
+            await right.navigate(to: DiskPath(real(harness, "Alpha")), cause: .command)
             await settle()
-            await right.navigate(to: gamma, cause: .command)
+            await right.navigate(to: DiskPath(gamma), cause: .command)
             #expect(right.content.selection.paths.isEmpty)
 
             let later = gamma + "/later.txt"
@@ -141,9 +143,9 @@ extension ExplorerWindowlessTests {
             try "x".write(toFile: outside, atomically: true, encoding: .utf8)
             harness.services.directoryService.cache.clear()
             var refresh = WriteEndRefresh(
-                path: real(harness), selecting: nil, treeSelectionPath: nil, treeReloadPaths: [])
+                path: DiskPath(real(harness)), selecting: nil, treeSelectionPath: nil, treeReloadPaths: [])
             refresh.touched = AfterWrite.Touched(
-                targetPath: real(harness),
+                targetPath: DiskPath(real(harness)),
                 items: [WriteEffectItem(sourcePath: nil, destinationPath: DiskPath(made), status: .completed)],
                 aside: [])
 
@@ -232,12 +234,12 @@ extension ExplorerWindowlessTests {
             left.search.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification, object: field))
             #expect(left.search.session.draftQuery == "a")
 
-            await right.navigate(to: real(harness, "Beta/Inner"), cause: .command)
+            await right.navigate(to: DiskPath(real(harness, "Beta/Inner")), cause: .command)
             #expect(field.stringValue == "a")
             #expect(left.search.session.draftQuery == "a")
 
             // The active pane's own folder still empties it.
-            await left.navigate(to: real(harness, "Alpha"), cause: .command)
+            await left.navigate(to: DiskPath(real(harness, "Alpha")), cause: .command)
             #expect(field.stringValue.isEmpty)
         }
 
@@ -320,9 +322,10 @@ extension ExplorerWindowlessTests {
             defer { Task { await harness.close() } }
             let (tab, left, right) = try await twoPanes(harness, right: "Gamma/Inner")
             let disk = real(harness, "Gamma")
-            harness.windows.home = real(harness)
+            harness.windows.home = DiskPath(real(harness))
             harness.windows.volumeRoot = { path in
-                path == disk || path.hasPrefix(disk + "/") ? disk : ExplorerTabs.volumeRootPath(path)
+                path == DiskPath(disk) || path.string.hasPrefix(disk + "/")
+                    ? DiskPath(disk) : ExplorerTabs.volumeRootPath(path)
             }
             let group = try #require(tab.group)
             // A tab at the back with a pane on the disk too.
@@ -331,21 +334,21 @@ extension ExplorerWindowlessTests {
             let front = try #require(group.selected)
             #expect(await waitUntil { front.panes.count == 2 && front.panes.allSatisfy { $0.loaded } })
 
-            harness.windows.disksUnmounted([disk])
+            harness.windows.disksUnmounted([DiskPath(disk)])
 
             #expect(group.tabs.count == 2)
             // The tab on screen: its pane on the disk opens Home.
-            #expect(await waitUntil { front.panes[1].shownFolderPath == real(harness) })
-            #expect(front.panes[0].shownFolderPath == real(harness))
+            #expect(await waitUntil { front.panes[1].shownFolderPath == DiskPath(real(harness)) })
+            #expect(front.panes[0].shownFolderPath == DiskPath(real(harness)))
             // The tab at the back: its pane takes Home as its place, and reads it when the tab is shown.
-            #expect(right.folderPath == real(harness))
+            #expect(right.folderPath == DiskPath(real(harness)))
             #expect(right.navigationHistory.paths == [DiskPath(real(harness))])
-            #expect(left.shownFolderPath == real(harness))
+            #expect(left.shownFolderPath == DiskPath(real(harness)))
 
             // With both panes on the disk, nothing of the tab is left: it closes.
-            await front.panes[0].navigate(to: disk, cause: .command)
-            await front.panes[1].navigate(to: disk + "/Inner", cause: .command)
-            harness.windows.disksUnmounted([disk])
+            await front.panes[0].navigate(to: DiskPath(disk), cause: .command)
+            await front.panes[1].navigate(to: DiskPath(disk + "/Inner"), cause: .command)
+            harness.windows.disksUnmounted([DiskPath(disk)])
             #expect(await waitUntil { group.tabs.count == 1 })
             #expect(group.tabs.first === tab)
         }
@@ -356,7 +359,7 @@ extension ExplorerWindowlessTests {
             defer { Task { await harness.close() } }
             let (tab, left, right) = try await twoPanes(harness, right: "Alpha/Inner")
             let group = try #require(tab.group)
-            group.openTab(path: real(harness, "Beta"), from: tab)
+            group.openTab(path: DiskPath(real(harness, "Beta")), from: tab)
             #expect(await waitUntil { group.tabs.count == 2 && group.selected !== tab })
             let alpha = real(harness, "Alpha")
             let moved = real(harness) + "/Moved"
@@ -367,15 +370,15 @@ extension ExplorerWindowlessTests {
                 items: [WriteEffectItem(sourcePath: DiskPath(alpha), destinationPath: DiskPath(moved))])
             harness.windows.writeOperationProgress(WriteOperationProgress(status: .completed, result: rename))
 
-            #expect(right.folderPath == moved + "/Inner")
+            #expect(right.folderPath == DiskPath(moved + "/Inner"))
             #expect(right.navigationHistory.paths == [DiskPath(moved + "/Inner")])
             #expect(right.stale)
-            #expect(left.folderPath == real(harness))
+            #expect(left.folderPath == DiskPath(real(harness)))
             #expect(!left.stale)
 
             group.select(tab)
             #expect(await waitUntil { !right.stale && !right.isNavigating })
-            #expect(right.shownFolderPath == moved + "/Inner")
+            #expect(right.shownFolderPath == DiskPath(moved + "/Inner"))
         }
 
         // MARK: Kept with the tab
@@ -413,9 +416,9 @@ extension ExplorerWindowlessTests {
             let tab = try await harness.open()
             var snapshot = tab.snapshot
             let beta = real(harness, "Beta")
-            snapshot.selectedTreeItemID = "favorite:\(beta)"
+            snapshot.selectedTreeItemID = .favorite(DiskPath(beta))
             snapshot.secondPane = PaneSnapshot(
-                pane: tab.savedPane(tab.activePane), historyPaths: [beta], historyIndex: 0)
+                pane: tab.savedPane(tab.activePane), historyPaths: [DiskPath(beta)], historyIndex: 0)
             snapshot.secondPane?.pane.path = DiskPath(beta)
             snapshot.activePane = 1
             snapshot.view = nil
@@ -443,7 +446,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { group.tabs.count == 2 })
             let new = group.tabs[1]
             #expect(new.panes.count == 1)
-            #expect(await waitUntil { new.shownFolderPath == real(harness, "Beta") })
+            #expect(await waitUntil { new.shownFolderPath == DiskPath(real(harness, "Beta")) })
         }
 
         // MARK: Across the panes
@@ -457,15 +460,15 @@ extension ExplorerWindowlessTests {
             defer { withExtendedLifetime(operations) {} }
             let trash = real(harness) + "/.Trash"
             try FileManager.default.createDirectory(atPath: trash + "/Old", withIntermediateDirectories: true)
-            tab.trashHomePath = real(harness)
+            tab.trashHomePath = DiskPath(real(harness))
             let note = real(harness, "note.txt")
             left.content.focusList()
             left.content.select(paths: [DiskPath(note)])
             #expect(tab.canPerform(.copyToOtherPane))
 
             for folder in [trash, trash + "/Old"] {
-                await right.navigate(to: folder, cause: .command)
-                #expect(right.shownFolderPath == folder)
+                await right.navigate(to: DiskPath(folder), cause: .command)
+                #expect(right.shownFolderPath == DiskPath(folder))
                 #expect(!tab.canPerform(.copyToOtherPane))
                 #expect(!tab.canPerform(.moveToOtherPane))
                 // The right-click menu dims them too, and keeps its shape.
@@ -476,8 +479,8 @@ extension ExplorerWindowlessTests {
                 #expect(submenu.items.map(\.title) == ["Open", "Copy", "Move"])
                 // Open shows the file there; Copy and Move go nowhere while it shows the Trash.
                 #expect(submenu.items.map(\.isEnabled) == [true, false, false])
-                tab.sendToOtherPane([note], copying: true)
-                tab.sendToOtherPane([note], copying: false)
+                tab.sendToOtherPane([DiskPath(note)], copying: true)
+                tab.sendToOtherPane([DiskPath(note)], copying: false)
                 await settle()
                 #expect(!tab.isWriteLocked)
                 #expect(FileManager.default.fileExists(atPath: note))
@@ -520,7 +523,7 @@ extension ExplorerWindowlessTests {
             tab.focusPane(right)
             tab.workspace.setPaneSplit(0.6)
             let group = try #require(tab.group)
-            group.openTab(path: real(harness, "Alpha"), from: tab)
+            group.openTab(path: DiskPath(real(harness, "Alpha")), from: tab)
             #expect(await waitUntil { group.tabs.count == 2 })
 
             group.moveTabToNewWindow(tab)
@@ -532,8 +535,8 @@ extension ExplorerWindowlessTests {
             #expect(moved.activePaneIndex == 1)
             #expect(moved.workspace.paneSplit == 0.6)
             #expect(await waitUntil { moved.panes.allSatisfy { $0.loaded && !$0.isNavigating } })
-            #expect(moved.panes[0].shownFolderPath == real(harness))
-            #expect(moved.panes[1].shownFolderPath == real(harness, "Beta"))
+            #expect(moved.panes[0].shownFolderPath == DiskPath(real(harness)))
+            #expect(moved.panes[1].shownFolderPath == DiskPath(real(harness, "Beta")))
         }
 
         @Test func mergeAllWindowsBringsATabWithBothOfItsPanes() async throws {
@@ -541,12 +544,12 @@ extension ExplorerWindowlessTests {
             defer { Task { await harness.close() } }
             let tab = try await harness.open()
             let group = try #require(tab.group)
-            group.openNewWindow(from: tab, path: real(harness, "Alpha"))
+            group.openNewWindow(from: tab, path: DiskPath(real(harness, "Alpha")))
             #expect(await waitUntil { harness.windows.count == 2 })
             let other = try #require(harness.windows.newestGroup?.selected)
             #expect(other !== tab)
             #expect(await waitUntil { other.loaded && !other.isNavigating })
-            let second = other.openSecondPane(at: real(harness, "Beta"))
+            let second = other.openSecondPane(at: DiskPath(real(harness, "Beta")))
             await arrived(second)
             other.focusPane(second)
 
@@ -556,8 +559,8 @@ extension ExplorerWindowlessTests {
             let merged = group.tabs[1]
             #expect(merged.panes.count == 2)
             #expect(merged.activePaneIndex == 1)
-            #expect(merged.panes[0].folderPath == real(harness, "Alpha"))
-            #expect(merged.panes[1].folderPath == real(harness, "Beta"))
+            #expect(merged.panes[0].folderPath == DiskPath(real(harness, "Alpha")))
+            #expect(merged.panes[1].folderPath == DiskPath(real(harness, "Beta")))
         }
     }
 }

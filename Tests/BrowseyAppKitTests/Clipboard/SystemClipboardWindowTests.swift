@@ -61,10 +61,10 @@ extension ExplorerWindowlessTests {
             }
 
             func open(_ folder: String, showing names: [String] = []) async {
-                tab.go(to: window.folder.appendingPathComponent(folder).path)
+                tab.go(to: DiskPath(window.folder.appendingPathComponent(folder).path))
                 #expect(
                     await waitUntil {
-                        NodePath.basename(tab.folderPath) == folder
+                        NodePath.basename(tab.folderPath.string) == folder
                             && names.allSatisfy { name in tab.content.entries.contains { $0.name == name } }
                     })
             }

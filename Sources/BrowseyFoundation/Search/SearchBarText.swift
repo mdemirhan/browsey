@@ -23,10 +23,10 @@ public enum SearchTiming {
 
 /// A place the results bar offers to search in.
 public struct SearchScopeOption: Equatable, Sendable {
-    public var path: String
+    public var path: DiskPath
     public var label: String
 
-    public init(path: String, label: String) {
+    public init(path: DiskPath, label: String) {
         self.path = path
         self.label = label
     }
@@ -94,18 +94,25 @@ public enum SearchBarText {
     }
 
     /// The folder on screen, Home, the disk it is on when that is another disk, and
-    /// the startup disk, without repeats (the first of two with the same path wins).
+    /// the startup disk, without repeats (the first of two with the same path, by its bytes, wins). With no folder
+    /// on screen, Home first.
     public static func scopeOptions(
-        currentPath: String, homePath: String, startupDiskName: String = VolumePaths.defaultStartupDiskName
+        currentPath: DiskPath?, homePath: DiskPath, startupDiskName: String = VolumePaths.defaultStartupDiskName
     ) -> [SearchScopeOption] {
-        let volume = VolumePaths.volumeRootPath(currentPath)
-        let shown = TabText.folderDisplayName(currentPath, homePath: homePath, startupDiskName: startupDiskName)
-        var candidates: [(String, String)] = [(currentPath, shown), (homePath, "Home")]
-        if volume != "/" { candidates.append((volume, TabText.folderDisplayName(volume, homePath: homePath))) }
+        var candidates: [(DiskPath, String)] = []
+        if let currentPath {
+            let shown = TabText.folderDisplayName(currentPath, homePath: homePath, startupDiskName: startupDiskName)
+            candidates.append((currentPath, shown))
+        }
+        candidates.append((homePath, "Home"))
+        if let currentPath {
+            let volume = VolumePaths.volumeRootPath(currentPath)
+            if !volume.isRoot { candidates.append((volume, TabText.folderDisplayName(volume, homePath: homePath))) }
+        }
         candidates.append(("/", startupDiskName))
         var options: [SearchScopeOption] = []
         for (path, label) in candidates
-        where !path.isEmpty && !options.contains(where: { JSString.equals($0.path, path) }) {
+        where !path.string.isEmpty && !options.contains(where: { $0.path == path }) {
             options.append(SearchScopeOption(path: path, label: label))
         }
         return options

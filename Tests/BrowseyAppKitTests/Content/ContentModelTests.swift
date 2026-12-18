@@ -59,10 +59,10 @@ struct ContentModelTests {
         ]
         let contents = FolderContents(path: "/f", listed: listed)
         let folderSizes: [String: Int64] = ["/f/huge": 5000]
-        let shown = contents.shown(sortBy: .size, direction: .desc, foldersFirst: true) { folderSizes[$0] }
+        let shown = contents.shown(sortBy: .size, direction: .desc, foldersFirst: true) { folderSizes[$0.string] }
         // Folders first: the calculated one, then the unknown; then the files by size.
         #expect(shown.map(\.name) == ["huge", "dir", "big.bin", "small.txt"])
-        #expect(contents.largestSize { folderSizes[$0] } == 5000)
+        #expect(contents.largestSize { folderSizes[$0.string] } == 5000)
         #expect(contents.largestSize { _ in nil } == 900)
         #expect(FolderContents(path: "/f", listed: [Self.entry("d", kind: .directory)]).largestSize { _ in nil } == nil)
     }
@@ -97,6 +97,22 @@ struct ContentModelTests {
                 path: "/Users/demo/.Trash", error: FolderReadError(message: "No such file", errnum: ENOENT),
                 homePath: "/Users/demo"))
         #expect(!FolderReadFailure.isTrashRefused(path: "/Users/demo/.Trash", error: nil, homePath: "/Users/demo"))
+        #expect(!FolderReadFailure.isTrashRefused(path: nil, error: refused, homePath: "/Users/demo"))
+    }
+
+    // The home folder and the listing are both spelled as the disk spells them: the Trash is known by its bytes, and a
+    // home spelled the other way is another folder.
+    @Test func theTrashRefusedIsKnownByItsBytes() {
+        let refused = FolderReadFailure.readError(ExplorerError.system(code: EPERM, path: "/Users/ren\u{E9}/.Trash"))
+        let composed: DiskPath = "/Users/ren\u{E9}"
+        let decomposed: DiskPath = "/Users/rene\u{301}"
+        #expect(
+            FolderReadFailure.isTrashRefused(path: composed.appending(".Trash"), error: refused, homePath: composed))
+        #expect(
+            FolderReadFailure.isTrashRefused(path: decomposed.appending(".Trash"), error: refused, homePath: decomposed)
+        )
+        #expect(
+            !FolderReadFailure.isTrashRefused(path: decomposed.appending(".Trash"), error: refused, homePath: composed))
     }
 
     // The selection is the accent in the focused list of the front window, grey otherwise.
@@ -296,7 +312,7 @@ struct ContentModelTests {
         let bar = DetailsBarView()
         bar.frame = NSRect(x: 0, y: 0, width: 460, height: 28)
         bar.configure(
-            entry: entry, key: DiskPath(entry.path.string), row: 0, selected: false, host: controller,
+            entry: entry, key: entry.path, row: 0, selected: false, host: controller,
             columnSet: columns, layout: DesignTokens.details)
         bar.layoutSubtreeIfNeeded()
 
@@ -330,7 +346,7 @@ struct ContentModelTests {
         // Recycling onto another untagged row with the same columns keeps all tooltip tags unchanged (no scroll churn).
         let second = Self.entry("other.txt")
         bar.configure(
-            entry: second, key: DiskPath(second.path.string), row: 1, selected: false, host: controller,
+            entry: second, key: second.path, row: 1, selected: false, host: controller,
             columnSet: columns, layout: DesignTokens.details)
         bar.layoutSubtreeIfNeeded()
         #expect(bar.registeredColumnToolTipTags == colTagsBefore)
@@ -338,7 +354,7 @@ struct ContentModelTests {
 
         // Recycling onto a tagged row splits the Name tooltip region into name + tag dots without touching column tags.
         var taggedLoaders = ContentLoaders.placeholder
-        taggedLoaders.tags = { _ in [DiskPath(entry.path.string): [FinderTag(name: "Work", color: .blue)]] }
+        taggedLoaders.tags = { _ in [entry.path: [FinderTag(name: "Work", color: .blue)]] }
         let taggedController = ContentPaneController(mode: .details, folderSizes: sizes, loaders: taggedLoaders)
         let taggedJSON: [String: Any] = [
             "path": "/f/note.txt", "name": "note.txt", "fileExtension": "txt",
@@ -349,7 +365,7 @@ struct ContentModelTests {
             DirectoryEntry.self, from: JSONSerialization.data(withJSONObject: taggedJSON))
         taggedController.show(folder: "/f", entries: [taggedEntry], selecting: nil, keepingScroll: false)
         bar.configure(
-            entry: taggedEntry, key: DiskPath(taggedEntry.path.string), row: 0, selected: false, host: taggedController,
+            entry: taggedEntry, key: taggedEntry.path, row: 0, selected: false, host: taggedController,
             columnSet: columns, layout: DesignTokens.details)
         bar.layoutSubtreeIfNeeded()
         #expect(bar.registeredColumnToolTipTags == colTagsBefore)
@@ -430,9 +446,9 @@ struct ContentModelTests {
         #expect(bothDone)
         // Both metadata and tags repaint immediately while scrolling, without calling `refresh(paths:)` (which would
         // bypass the scroll throttle).
-        #expect(tagBatches == [[DiskPath(entry.path.string)]])
+        #expect(tagBatches == [[entry.path]])
         #expect(spy.repaintBatches.count == 2)
-        #expect(spy.repaintBatches.allSatisfy { $0 == [DiskPath(entry.path.string)] })
+        #expect(spy.repaintBatches.allSatisfy { $0 == [entry.path] })
         #expect(spy.refreshCalls == 0)
 
         controller.setActivelyScrolling(false)
@@ -623,13 +639,13 @@ struct ContentModelTests {
         // Scrolling completely away to [c] still keeps [a, b] alive because [a] has durable tagsChanged demand.
         controller.requestViewportTags(for: [c.path])
         tagContinuations.removeValue(forKey: [a.path, b.path])?.resume(returning: [
-            DiskPath(a.path.string): [FinderTag(name: "Blue", color: .blue)],
-            DiskPath(b.path.string): [],
+            a.path: [FinderTag(name: "Blue", color: .blue)],
+            b.path: [],
         ])
         let reReadStarted = await waitUntil { tagContinuations[[a.path]] != nil }
         #expect(reReadStarted)
         tagContinuations.removeValue(forKey: [a.path])?.resume(returning: [
-            DiskPath(a.path.string): [FinderTag(name: "Green", color: .green)]
+            a.path: [FinderTag(name: "Green", color: .green)]
         ])
         tagContinuations.removeValue(forKey: [c.path])?.resume(returning: [c.path: []])
         let durableDone = await waitUntil { controller.tags(for: a)?.first?.name == "Green" }
@@ -699,7 +715,7 @@ struct ContentModelTests {
         let firstStarted = await waitUntil { continuations[[a.path]] != nil }
         #expect(firstStarted)
         continuations.removeValue(forKey: [a.path])?.resume(returning: [
-            DiskPath(a.path.string): [FinderTag(name: "Blue", color: .blue)]
+            a.path: [FinderTag(name: "Blue", color: .blue)]
         ])
         let firstDone = await waitUntil { controller.tags(for: a)?.first?.name == "Blue" }
         #expect(firstDone)
@@ -716,7 +732,7 @@ struct ContentModelTests {
         let bStarted = await waitUntil { continuations[[b.path]] != nil }
         #expect(bStarted)
         continuations.removeValue(forKey: [a.path])?.resume(returning: [
-            DiskPath(a.path.string): [FinderTag(name: "Stale", color: .red)]
+            a.path: [FinderTag(name: "Stale", color: .red)]
         ])
         continuations.removeValue(forKey: [b.path])?.resume(returning: [b.path: []])
         let bDone = await waitUntil { controller.tags(for: b) != nil }

@@ -49,11 +49,11 @@ extension ExplorerWindowlessTests {
                 await waitUntil { near(slot.panel.marks.focus.first, CGRect(x: 0.2, y: 0.2, width: 0.1, height: 0.1)) })
             #expect(viewer.pictures.focusNote == nil)
             try press(arrow(NSRightArrowFunctionKey), 124, in: tab)
-            #expect(await waitUntil { viewer.path == real(harness, "2.jpg") && slot.drawn != nil })
+            #expect(await waitUntil { viewer.path == DiskPath(real(harness, "2.jpg")) && slot.drawn != nil })
             #expect(
                 await waitUntil { near(slot.panel.marks.focus.first, CGRect(x: 0.7, y: 0.7, width: 0.1, height: 0.1)) })
             try press(arrow(NSRightArrowFunctionKey), 124, in: tab)
-            #expect(await waitUntil { viewer.path == real(harness, "3.jpg") && slot.focusAreas == [] })
+            #expect(await waitUntil { viewer.path == DiskPath(real(harness, "3.jpg")) && slot.focusAreas == [] })
             #expect(slot.panel.marks.focus.isEmpty && viewer.pictures.focusNote == "No focus point recorded")
             #expect(await waitUntil { viewer.lastStatus?.contains("No focus point recorded") == true })
             // A camera whose files the reader doesn't know (a Nikon, a Canon CR3): its point isn't read, not "none".
@@ -62,7 +62,7 @@ extension ExplorerWindowlessTests {
             try press("a", 0, in: tab)
             #expect(!viewer.settings.pictureTools.focusPoint && viewer.pictures.focusNote == nil)
             try press(arrow(NSLeftArrowFunctionKey), 123, in: tab)
-            #expect(await waitUntil { viewer.path == real(harness, "2.jpg") && slot.drawn != nil })
+            #expect(await waitUntil { viewer.path == DiskPath(real(harness, "2.jpg")) && slot.drawn != nil })
             await drainMainQueue()
             #expect(!slot.isFindingFocus && slot.panel.marks.focus.isEmpty && slot.focusAreas == nil)
         }
@@ -98,7 +98,7 @@ extension ExplorerWindowlessTests {
             // No focus point recorded: a notification says so, and the picture stays as it opened, at the zoom the one
             // before had.
             try press(arrow(NSRightArrowFunctionKey), 124, in: tab)
-            #expect(await waitUntil { viewer.path == real(harness, "2.jpg") && slot.drawn != nil })
+            #expect(await waitUntil { viewer.path == DiskPath(real(harness, "2.jpg")) && slot.drawn != nil })
             let before = image.place
             var told: [String] = []
             viewer.pictures.tellNothingToZoomTo = { told.append($0) }
@@ -240,14 +240,20 @@ extension ExplorerWindowlessTests {
             await timers.advanceAndDrain(PictureSlot.scoringRest + .milliseconds(50))
             #expect(await waitUntil { slot.scores != nil })
             for _ in 0..<3 { try press(arrow(NSRightArrowFunctionKey), 124, in: tab) }
-            #expect(await waitUntil { viewer.path == real(harness, "4.jpg") && slot.drawn != nil && slot.isReadNow })
+            #expect(
+                await waitUntil {
+                    viewer.path == DiskPath(real(harness, "4.jpg")) && slot.drawn != nil && slot.isReadNow
+                })
             await timers.advanceAndDrain(PictureSlot.scoringRest + .milliseconds(50))
             #expect(await waitUntil { slot.scores != nil })
             await timers.advanceAndDrain(.milliseconds(400))
             #expect(await calls.names == ["1.jpg", "4.jpg"])
             // Stepped back to one scored before: scored again, as it is shown again.
             try press(arrow(NSLeftArrowFunctionKey), 123, in: tab)
-            #expect(await waitUntil { viewer.path == real(harness, "3.jpg") && slot.drawn != nil && slot.isReadNow })
+            #expect(
+                await waitUntil {
+                    viewer.path == DiskPath(real(harness, "3.jpg")) && slot.drawn != nil && slot.isReadNow
+                })
             await timers.advanceAndDrain(PictureSlot.scoringRest + .milliseconds(50))
             #expect(await waitUntil { slot.scores != nil })
             #expect(await calls.names == ["1.jpg", "4.jpg", "3.jpg"])
@@ -282,7 +288,7 @@ extension ExplorerWindowlessTests {
             #expect(pictures.main.isSharper && !pictures.candidate.isSharper)
             #expect(!pictures.main.panel.scores.isLine && !pictures.candidate.panel.scores.isLine)
             try press(arrow(NSRightArrowFunctionKey), 124, in: tab)
-            #expect(await waitUntil { viewer.comparePath == real(harness, "3.jpg") })
+            #expect(await waitUntil { viewer.comparePath == DiskPath(real(harness, "3.jpg")) })
             #expect(!pictures.main.isSharper && pictures.candidate.scores == nil)
         }
 
@@ -366,7 +372,8 @@ extension ExplorerWindowlessTests {
             try press("S", 1, .shift, in: tab)
             #expect(
                 await waitUntil {
-                    pictures.main.path == real(harness, "2.jpg") && pictures.candidate.path == real(harness, "1.jpg")
+                    pictures.main.path == DiskPath(real(harness, "2.jpg"))
+                        && pictures.candidate.path == DiskPath(real(harness, "1.jpg"))
                 })
             #expect(pictures.main.scores?.sharpness == 80 && pictures.candidate.scores?.sharpness == 50)
             #expect(pictures.main.isSharper && !pictures.candidate.isSharper)
@@ -376,7 +383,7 @@ extension ExplorerWindowlessTests {
             try press("s", 1, in: tab)
             #expect(
                 await waitUntil {
-                    pictures.main.path == real(harness, "1.jpg") && pictures.candidate.drawn != nil
+                    pictures.main.path == DiskPath(real(harness, "1.jpg")) && pictures.candidate.drawn != nil
                         && pictures.candidate.isReadNow
                 })
             await timers.advanceAndDrain(PictureSlot.scoringRest + .milliseconds(50))
@@ -442,7 +449,7 @@ extension ExplorerWindowlessTests {
             #expect(await calls.names == ["1.jpg"] && slot.scores == nil)
             let renamed = real(harness, "1.jpg").replacingOccurrences(of: "1.jpg", with: "one.jpg")
             try FileManager.default.moveItem(atPath: real(harness, "1.jpg"), toPath: renamed)
-            slot.moved(to: renamed)
+            slot.moved(to: DiskPath(renamed))
             firstCallHold.release()
             await timers.advanceAndDrain(PictureSlot.scoringRest + .milliseconds(50))
             #expect(await waitUntil { slot.scores != nil && !slot.panel.scores.isHidden })

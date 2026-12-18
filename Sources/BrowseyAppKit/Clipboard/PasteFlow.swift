@@ -163,12 +163,12 @@ extension WindowWriteActions {
     /// Those of `copied` in `destination` that are sidecars of pictures among `inPlace` (left where they are, as they
     /// are in `destination` already), told from the names alone as a folder's sidecars are (`SidecarIndex`), case
     /// ignored: only where every picture of it the paste names is left so, as one copied beside it takes a copy of it.
-    static func sidecarsBeside(_ inPlace: [String], copied: [String], in destination: String) -> [String] {
+    static func sidecarsBeside(_ inPlace: [DiskPath], copied: [DiskPath], in destination: DiskPath) -> [DiskPath] {
         guard !inPlace.isEmpty else { return [] }
-        let here = DiskPath(NodePath.resolve(destination))
-        let candidates = copied.filter { DiskPath(NodePath.dirname(NodePath.resolve($0))) == here }
+        let here = destination.resolved
+        let candidates = copied.filter { $0.resolved.parent == here }
         guard !candidates.isEmpty else { return [] }
-        let names = (inPlace + candidates).map(NodePath.basename)
+        let names = (inPlace + candidates).map(\.name)
         let index = SidecarIndex(
             names: names, isFolder: Array(repeating: false, count: names.count), caseSensitive: false)
         return candidates.indices.compactMap { place in
@@ -179,21 +179,20 @@ extension WindowWriteActions {
 
     /// The analysis found issues: the sources it leaves out, and what follows.
     func leaveOut(
-        _ report: CopyPasteAnalysisReport, mode: BrowseyOperations.CopyPasteMode, sources: [String],
-        destination: String,
-        action: WriteOperationAction, cutSources: [String]? = nil, renamedIfShared: [String]? = nil,
+        _ report: CopyPasteAnalysisReport, mode: BrowseyOperations.CopyPasteMode, sources: [DiskPath],
+        destination: DiskPath,
+        action: WriteOperationAction, cutSources: [DiskPath]? = nil, renamedIfShared: [DiskPath]? = nil,
         clearsCutClipboard: String?, initiator: CopyLikeInitiator?,
-        onSourcesMissing: (([String]) -> Void)?, reportsRefusals: Bool, defaultPolicy: CopyPastePolicy
+        onSourcesMissing: (([DiskPath]) -> Void)?, reportsRefusals: Bool, defaultPolicy: CopyPastePolicy
     ) async -> CopyLikeOutcome {
         let issues = report.issues.map {
             ClipboardTexts.Issue(
-                code: $0.code.rawValue, sourcePath: $0.sourcePath?.string,
-                destinationPath: $0.destinationPath?.string,  // path-border
-                message: $0.message, otherSourcePath: $0.otherSourcePath?.string)  // path-border
+                code: $0.code.rawValue, sourcePath: $0.sourcePath,
+                destinationPath: $0.destinationPath,
+                message: $0.message, otherSourcePath: $0.otherSourcePath)
         }
-        // path-border
         let message = ClipboardTexts.issueMessage(
-            issues, destinationDirectoryPath: report.destinationDirectoryPath.string, cut: report.mode == .cut)
+            issues, destinationDirectoryPath: report.destinationDirectoryPath, cut: report.mode == .cut)
         guard
             let leftOut = ClipboardTexts.leftOutSourcePaths(
                 issues, sourcePaths: sources,
@@ -207,11 +206,11 @@ extension WindowWriteActions {
         if !leftOut.missing.isEmpty { onSourcesMissing?(leftOut.missing) }
         // A sidecar to be copied, as a picture of it stays, goes no more than that picture where another picture of it
         // is left where it is: a copy into its own folder would be a second one beside it.
-        let moved = Set((cutSources ?? []).map(PathBox.init))
-        let copied = mode == .cut ? [] : sources.filter { !moved.contains(PathBox($0)) }
+        let moved = Set(cutSources ?? [])
+        let copied = mode == .cut ? [] : sources.filter { !moved.contains($0) }
         let beside = Self.sidecarsBeside(leftOut.alreadyInPlace, copied: copied, in: destination)
-        let out = Set((leftOut.alreadyInPlace + leftOut.missing + beside).map(PathBox.init))
-        let remaining = sources.filter { !out.contains(PathBox($0)) }
+        let out = Set(leftOut.alreadyInPlace + leftOut.missing + beside)
+        let remaining = sources.filter { !out.contains($0) }
         if !remaining.isEmpty {
             return await copyLike(
                 mode: mode, sources: remaining, destination: destination, action: action, cutSources: cutSources,
@@ -233,20 +232,20 @@ extension WindowWriteActions {
     /// (`moveAll`, Move Items Here). Items moved or deleted since they were put on are taken off the clipboard and the
     /// rest are pasted; which ones were left out is told afterwards. A clash goes to the review.
     @discardableResult
-    func pasteFromClipboard(into destination: String, moveAll: Bool = false) async -> CopyLikeOutcome {
+    func pasteFromClipboard(into destination: DiskPath, moveAll: Bool = false) async -> CopyLikeOutcome {
         guard let clipboard = session.clipboard, let capturedAt = clipboard.contents.capturedAt else {
             return .cancelled
         }
         let contents = clipboard.contents
-        let sources = contents.sourcePaths.map(\.string)  // path-border
+        let sources = contents.sourcePaths
         let cut = moveAll || contents.mode == .cut
-        let cutSources = cut ? nil : contents.cutPaths.map(\.string)  // path-border
+        let cutSources = cut ? nil : contents.cutPaths
         let moves = cut || !(cutSources ?? []).isEmpty
         let action: WriteOperationAction = cut ? .moveTo : .paste
         if refuseWhileBusy(.operation(action)) { return .cancelled }
-        var missing: [String] = []
+        var missing: [DiskPath] = []
         let windowID = tab?.windowID
-        let renamed = contents.renamedIfSharedPaths.map(\.string)  // path-border
+        let renamed = contents.renamedIfSharedPaths
         let outcome = await copyLike(
             mode: cut ? .cut : .copy, sources: sources, destination: destination, action: action,
             cutSources: cutSources, renamedIfShared: renamed.isEmpty ? nil : renamed,
@@ -256,9 +255,7 @@ extension WindowWriteActions {
                 missing += paths
                 let now = clipboard.contents
                 // The other windows hear of it from the clipboard; this tab's marks and button follow here.
-                if clipboard.set(
-                    ClipboardRules.dropPaths(now, paths.map(DiskPath.init)), follows: now.capturedAt, from: windowID)
-                {  // path-border
+                if clipboard.set(ClipboardRules.dropPaths(now, paths), follows: now.capturedAt, from: windowID) {
                     self.tab?.clipboardChanged()
                 }
             }, reportsRefusals: false, checksBusy: false,

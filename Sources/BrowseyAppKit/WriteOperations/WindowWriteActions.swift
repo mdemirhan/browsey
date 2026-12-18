@@ -67,8 +67,7 @@ final class WindowWriteActions {
         // A picture goes on with the sidecars folded into it, so a paste anywhere takes them along; one a picture left
         // where it is shares is copied rather than moved, so each keeps one.
         let pictures = paths
-        // path-border
-        let carried = tab?.sidecarsCarried(with: paths.map(\.string), onlyWhenAllGo: false).map(\.path) ?? []
+        let carried = tab?.sidecarsCarried(with: paths, onlyWhenAllGo: false).map(\.path) ?? []
         let stamp = Self.clipboardStamp()
         var next = ClipboardRules.set(mode, pictures + carried, capturedAt: stamp, entries: entries)
         if mode == .cut, let tab { next = tab.clipboardUI.settlingSidecarIntents(next, of: pictures, at: stamp) }
@@ -86,7 +85,7 @@ final class WindowWriteActions {
     /// Copy To (a drag that copies).
     @discardableResult
     func copyTo(
-        _ sources: [String], destination: String, initiator: CopyLikeInitiator? = nil, carriesSidecars: Bool = true
+        _ sources: [DiskPath], destination: DiskPath, initiator: CopyLikeInitiator? = nil, carriesSidecars: Bool = true
     ) async
         -> CopyLikeOutcome
     {
@@ -97,7 +96,7 @@ final class WindowWriteActions {
 
     /// Move To (and a drag that moves).
     @discardableResult
-    func moveTo(_ sources: [String], destination: String, initiator: CopyLikeInitiator? = .moveDialog) async
+    func moveTo(_ sources: [DiskPath], destination: DiskPath, initiator: CopyLikeInitiator? = .moveDialog) async
         -> CopyLikeOutcome
     {
         await copyLike(mode: .cut, sources: sources, destination: destination, action: .moveTo, initiator: initiator)
@@ -105,8 +104,8 @@ final class WindowWriteActions {
 
     /// Duplicate: a copy of each item in `folder`, the folder on screen.
     @discardableResult
-    func duplicate(_ sources: [String], in folder: String) async -> CopyLikeOutcome {
-        guard !sources.isEmpty, !folder.isEmpty else { return .cancelled }
+    func duplicate(_ sources: [DiskPath], in folder: DiskPath) async -> CopyLikeOutcome {
+        guard !sources.isEmpty, !folder.string.isEmpty else { return .cancelled }
         return await copyLike(mode: .copy, sources: sources, destination: folder, action: .duplicate)
     }
 
@@ -120,10 +119,10 @@ final class WindowWriteActions {
     /// into them; off where they were taken already (a paste of the clipboard, which holds them; a retry or a rerun of
     /// a review, which name each item; a drop from another app), so a sidecar left out stays out.
     func copyLike(
-        mode: BrowseyOperations.CopyPasteMode, sources: [String], destination: String, action: WriteOperationAction,
-        cutSources: [String]? = nil, renamedIfShared: [String]? = nil,
+        mode: BrowseyOperations.CopyPasteMode, sources: [DiskPath], destination: DiskPath, action: WriteOperationAction,
+        cutSources: [DiskPath]? = nil, renamedIfShared: [DiskPath]? = nil,
         clearsCutClipboard: String? = nil, initiator: CopyLikeInitiator? = nil,
-        onSourcesMissing: (([String]) -> Void)? = nil, reportsRefusals: Bool = true, checksBusy: Bool = true,
+        onSourcesMissing: (([DiskPath]) -> Void)? = nil, reportsRefusals: Bool = true, checksBusy: Bool = true,
         defaultPolicy: CopyPastePolicy = WindowWriteActions.safePolicy, carriesSidecars: Bool = true
     ) async -> CopyLikeOutcome {
         if checksBusy, refuseWhileBusy(.operation(action)) { return .cancelled }
@@ -136,7 +135,7 @@ final class WindowWriteActions {
             let moving = mode == .cut ? sources : (cutSources ?? [])
             (mode, sources, cutSources) = Self.withCarriedSidecars(
                 mode: mode, sources: sources, cutSources: cutSources,
-                carried: tab.sidecarsCarried(with: sources, onlyWhenAllGo: false).map(\.path.string),  // path-border
+                carried: tab.sidecarsCarried(with: sources, onlyWhenAllGo: false).map(\.path),
                 movedWhole: Set(tab.sidecarsCarried(with: moving, onlyWhenAllGo: true).map(\.path)),
                 destination: destination)
         }
@@ -153,11 +152,8 @@ final class WindowWriteActions {
             outcome = .success(
                 try await coordinator.analyze(
                     CopyPasteAnalysisRequest(
-                        // path-border
-                        mode: mode, sourcePaths: sources.map(DiskPath.init),
-                        destinationDirectoryPath: DiskPath(destination),
-                        cutSourcePaths: cutSources?.map(DiskPath.init),
-                        renamedIfSharedSourcePaths: renamedIfShared?.map(DiskPath.init)),
+                        mode: mode, sourcePaths: sources, destinationDirectoryPath: destination,
+                        cutSourcePaths: cutSources, renamedIfSharedSourcePaths: renamedIfShared),
                     window: session, signal: signal
                 ) {
                     // "Preparing to Paste…" if this takes a while.
@@ -221,9 +217,9 @@ final class WindowWriteActions {
     ) async -> CopyLikeOutcome {
         session.applyCard(
             WriteOperationCardState(
-                action: action, stage: .starting, targetPath: report.destinationDirectoryPath.string,  // path-border
+                action: action, stage: .starting, targetPath: report.destinationDirectoryPath,
                 totalItemCount: report.summary.totalNodeCount, totalBytes: report.summary.totalBytes,
-                currentSourcePath: report.sourcePaths.first?.string))  // path-border
+                currentSourcePath: report.sourcePaths.first))
         // What the paste moves leaves the clipboard it was made from, not one made since (while the review was open).
         let clears = report.mode == .cut || report.isMixed ? clearsCutClipboard : nil
         do {
@@ -242,12 +238,11 @@ final class WindowWriteActions {
             }
             session.adoptWriteOperation(handle.operationId)
             if session.activeOperationId == handle.operationId, session.card?.stage == .starting {
-                // path-border
                 session.applyCard(
                     WriteOperationCardState(
-                        action: action, stage: .queued, targetPath: report.destinationDirectoryPath.string,
+                        action: action, stage: .queued, targetPath: report.destinationDirectoryPath,
                         totalItemCount: report.summary.totalNodeCount, totalBytes: report.summary.totalBytes,
-                        currentSourcePath: report.sourcePaths.first?.string))  // path-border
+                        currentSourcePath: report.sourcePaths.first))
             }
             return .queued(operationId: handle.operationId)
         } catch {
@@ -282,10 +277,10 @@ final class WindowWriteActions {
     /// A name typed into the rename field. It is trimmed and checked first; one that begins
     /// with a dot asks (the field closes meanwhile); while another write runs the field closes and says so. A refusal
     /// stays in the field.
-    func commitRename(path: String, typed: String, hiddenFilesShown: Bool) async
+    func commitRename(path: DiskPath, typed: String, hiddenFilesShown: Bool) async
         -> MainWindowController.RenameOutcome
     {
-        let currentName = NodePath.basename(path)
+        let currentName = path.name
         // Spaces around a name are dropped (the coordinator drops them too), before anything is decided from it:
         // " .env" would hide the item as ".env" does.
         let name = InlineRenameRules.trimmedName(typed)
@@ -313,7 +308,7 @@ final class WindowWriteActions {
 
     /// Renames `path` to `name` (checked and asked about already). A refusal is `.error`, for the
     /// caller to show where the name was typed; while another write runs, the busy notice is shown.
-    func rename(_ path: String, to name: String) async -> CopyLikeOutcome {
+    func rename(_ path: DiskPath, to name: String) async -> CopyLikeOutcome {
         // A picture's sidecars take its new name with it, in the same step of Undo; one another picture shares stays
         // with it, and the picture renamed takes a copy under its new name.
         let carried = tab?.sidecarsCarried(with: [path], onlyWhenAllGo: false) ?? []
@@ -329,14 +324,13 @@ final class WindowWriteActions {
                 action: .rename, stage: .starting, targetPath: path, totalItemCount: 1, currentSourcePath: path),
             showsRefusal: false
         ) { [coordinator, session] in
-            // path-border
-            try await coordinator.rename(sourcePath: DiskPath(path), destinationName: name, window: session)
+            try await coordinator.rename(sourcePath: path, destinationName: name, window: session)
         }
     }
 
     /// Rename for an item that has no row to type in (a folder of the tree): the name is asked for in a
     /// prompt, then goes as a typed name does; a refusal stays in the prompt with the reason.
-    func renameInDialog(_ path: String, hiddenFilesShown: Bool) async {
+    func renameInDialog(_ path: DiskPath, hiddenFilesShown: Bool) async {
         await dialogs.askName(.rename(path), window) { [weak self] typed in
             guard let self else { return .close }
             switch await self.commitRename(path: path, typed: typed, hiddenFilesShown: hiddenFilesShown) {
@@ -351,7 +345,7 @@ final class WindowWriteActions {
     /// As in Finder, in the folder on screen the folder is made at once with a free name, and
     /// its name is then edited in its row (also while the list is filtered: the filter is cleared to show it).
     /// Elsewhere (a selected folder, the tree) the name is asked for first, since the new folder is not in the list.
-    func newFolder(in folder: String, selectInTree: Bool = false) async -> CopyLikeOutcome {
+    func newFolder(in folder: DiskPath, selectInTree: Bool = false) async -> CopyLikeOutcome {
         let onScreen = session.host?.currentPath
         let listedNames = tab?.content.listed.map(\.name) ?? []
         if folder == onScreen, session.host?.isSearching != true, !selectInTree {
@@ -409,19 +403,18 @@ final class WindowWriteActions {
 
     /// New Folder with Selection: as New Folder in the folder on screen, a folder with a free name, and the selected
     /// items of that folder moved into it; its name is then edited in its row.
-    func newFolderWithSelection(_ items: [String], in folder: String) async -> CopyLikeOutcome {
+    func newFolderWithSelection(_ items: [DiskPath], in folder: DiskPath) async -> CopyLikeOutcome {
         let listedNames = tab?.content.listedWhole.map(\.name) ?? []
         // A sidecar a picture left outside shares is copied in, so each keeps one, for the pictures of it that go in.
         let (moved, copied) = tab?.sidecarsCarriedByMove(items) ?? ([], [])
-        let going = Set(items.map(DiskPath.init))
+        let going = Set(items)
         let owners = Dictionary(
             (tab?.sidecarsWithPictures(of: items) ?? []).map { ($0.sidecar.path, $0.pictures) }
         ) { first, _ in first }
         let copies = copied.map { path in
-            // path-border
             NewFolderCopy(
-                path: DiskPath(path),
-                pictures: (owners[DiskPath(path)] ?? []).filter(going.contains))
+                path: path,
+                pictures: (owners[path] ?? []).filter(going.contains))
         }
         let items = items + moved
         let name = LocalWriteRules.freeNewFolderName(listedNames)
@@ -435,9 +428,8 @@ final class WindowWriteActions {
                 totalItemCount: items.count + copied.count),
             showsRefusal: false,
             start: { [coordinator, session] in
-                // path-border
                 try await coordinator.newFolderWithSelection(
-                    parentDirectoryPath: DiskPath(folder), itemPaths: items.map(DiskPath.init), copies: copies,
+                    parentDirectoryPath: folder, itemPaths: items, copies: copies,
                     folderName: name,
                     window: session)
             })
@@ -451,14 +443,14 @@ final class WindowWriteActions {
 
     /// What `makeFolder(at:)` came to.
     enum MadeFolder: Equatable {
-        case made(String)
+        case made(DiskPath)
         case failed(String)
         case cancelled
     }
 
     /// Makes the folder at `path`, by the name given, and waits until it is made: a folder typed in Move To or Extract
     /// To that doesn't exist yet. It is a New Folder of its own, so Undo takes it away apart from what goes into it.
-    func makeFolder(at path: String) async -> MadeFolder {
+    func makeFolder(at path: DiskPath) async -> MadeFolder {
         final class Ends {
             var seen: [String: WriteOperationEvent] = [:]
             var waiting: (id: String, resume: CheckedContinuation<WriteOperationEvent, Never>)?
@@ -476,7 +468,7 @@ final class WindowWriteActions {
         }
         defer { withExtendedLifetime(observation) {} }
         let outcome = await createFolder(
-            in: NodePath.dirname(path), named: NodePath.basename(path), nextFreeName: false, selectInTree: false,
+            in: path.parent, named: path.name, nextFreeName: false, selectInTree: false,
             preserveExactName: true)
         guard case .queued(let operationId) = outcome else {
             switch outcome {
@@ -492,12 +484,12 @@ final class WindowWriteActions {
             }
         }
         let item = ended.result?.items.first
-        if let made = item?.destinationPath, item?.status == .completed { return .made(made.string) }  // path-border
+        if let made = item?.destinationPath, item?.status == .completed { return .made(made) }
         return .failed(item?.error ?? "The folder couldn\u{2019}t be made.")
     }
 
     private func createFolder(
-        in folder: String, named name: String, nextFreeName: Bool, selectInTree: Bool, preserveExactName: Bool = false
+        in folder: DiskPath, named name: String, nextFreeName: Bool, selectInTree: Bool, preserveExactName: Bool = false
     ) async -> CopyLikeOutcome {
         await startLocal(
             .newFolder,
@@ -508,15 +500,15 @@ final class WindowWriteActions {
             },
             start: { [coordinator, session] in
                 try await coordinator.createFolder(
-                    parentDirectoryPath: DiskPath(folder), folderName: name, nextFreeName: nextFreeName,  // path-border
+                    parentDirectoryPath: folder, folderName: name, nextFreeName: nextFreeName,
                     preserveExactName: preserveExactName, window: session)
             })
     }
 
     /// A free name in a folder that is not the one on screen, from the names it has.
-    private func freeNewFolderName(in folder: String) async -> String {
+    private func freeNewFolderName(in folder: DiskPath) async -> String {
         guard let service = tab?.services.directoryService,
-            let snapshot = try? await service.snapshot(path: DiskPath(folder), includeHidden: true)  // path-border
+            let snapshot = try? await service.snapshot(path: folder, includeHidden: true)
         else {
             // The coordinator still refuses a name that is taken; it can be changed then.
             return LocalWriteRules.freeNewFolderName([])
@@ -524,20 +516,20 @@ final class WindowWriteActions {
         return LocalWriteRules.freeNewFolderName(snapshot.entries.map(\.name))
     }
 
-    nonisolated static func childPath(_ parent: String, _ name: String) -> String {
-        parent == "/" ? "/\(name)" : "\(parent)/\(name)"
+    nonisolated static func childPath(_ parent: DiskPath, _ name: String) -> DiskPath {
+        parent.appending(name)
     }
 
     /// Whether `name` in `folder` is an item other than the one named `current` there ("" for none): anything at the
     /// name, a link that leads nowhere included (`lstat`), but the item itself, which a name that differs only in case
     /// or accents finds on a disk that ignores them, and only there; or the file whose only name it is, by its id,
     /// whatever the disk folds ("straße" and "STRASSE" on APFS), as a rename decides (`WriteServiceStats.isOnlyName`).
-    nonisolated static func nameIsTaken(_ name: String, in folder: String, byOtherThan current: String) -> Bool {
+    nonisolated static func nameIsTaken(_ name: String, in folder: DiskPath, byOtherThan current: String) -> Bool {
         var there = stat()
-        guard lstat(childPath(folder, name), &there) == 0 else { return false }
+        guard lstat(childPath(folder, name).string, &there) == 0 else { return false }
         guard !current.isEmpty else { return true }
         var own = stat()
-        guard lstat(childPath(folder, current), &own) == 0 else { return true }
+        guard lstat(childPath(folder, current).string, &own) == 0 else { return true }
         if WriteServiceStats(own).isOnlyName(WriteServiceStats(there)) { return false }
         guard NameKeys.namesMatchIgnoringCase(current, name) else { return true }
         return own.st_dev != there.st_dev || own.st_ino != there.st_ino
@@ -547,7 +539,7 @@ final class WindowWriteActions {
 
     /// File ▸ New File: a file holding `contents` (none for Text File, a template's for a template) in the folder on
     /// screen, under `name` or the next free one ("untitled 2.txt"), and then named in its row.
-    func newFile(in folder: String, named name: String, contents: Data) async -> CopyLikeOutcome {
+    func newFile(in folder: DiskPath, named name: String, contents: Data) async -> CopyLikeOutcome {
         if refuseWhileBusy(.operation(.newFile)) { return .cancelled }
         let free = PasteAsFile.freeName(name, existingNames: tab?.content.listed.map(\.name) ?? [])
         let pendingPath = Self.childPath(folder, free)
@@ -559,9 +551,8 @@ final class WindowWriteActions {
             beforeAdopting: { [weak self] _ in self?.session.pendingTreeSelectionPath = nil },
             start: { [coordinator, session] in
                 // The listing may not know of an "untitled.txt" made elsewhere meanwhile.
-                // path-border
                 try await coordinator.createFile(
-                    parentDirectoryPath: DiskPath(folder), fileName: free, contents: contents, nextFreeName: true,
+                    parentDirectoryPath: folder, fileName: free, contents: contents, nextFreeName: true,
                     action: .newFile, window: session)
             })
         if case .queued = outcome { return outcome }
@@ -577,7 +568,7 @@ final class WindowWriteActions {
     /// is, when the folder is on screen. Files copied in another app,
     /// and a clipboard with nothing to write, are only told of; what a password manager marked as private is asked
     /// about first.
-    func pasteAsFile(in folder: String, from clipboard: SystemClipboard) async -> CopyLikeOutcome {
+    func pasteAsFile(in folder: DiskPath, from clipboard: SystemClipboard) async -> CopyLikeOutcome {
         let contents = await clipboard.read()
         if contents.choice == .files {
             dialogs.toast(PasteAsFile.filesTitle(pasteKey: tab?.clipboardUI.pasteKeyLabel), nil, window)
@@ -603,6 +594,7 @@ final class WindowWriteActions {
         if refuseWhileBusy(.operation(.pasteAsFile)) { return .cancelled }
         // Named in its row in the folder on screen; one a folder's menu chose elsewhere isn't in the list, and a toast
         // says where it went once it is saved (`MainWindowController.showPastedAsFileElsewhere`).
+        // A favorite of the folder on screen is spelled as the listing once it has been listed (`SavedSpellings`).
         let onScreen = folder == session.host?.currentPath && session.host?.isSearching != true
         let free = PasteAsFile.freeName(
             name, existingNames: onScreen ? tab?.content.listed.map(\.name) ?? [] : [])
@@ -616,9 +608,8 @@ final class WindowWriteActions {
             beforeAdopting: { [weak self] _ in self?.session.pendingTreeSelectionPath = nil },
             start: { [coordinator, session, data] in
                 // The listing may not know of a "Pasted Image.png" made elsewhere meanwhile.
-                // path-border
                 try await coordinator.createFile(
-                    parentDirectoryPath: DiskPath(folder), fileName: free, contents: data, nextFreeName: true,
+                    parentDirectoryPath: folder, fileName: free, contents: data, nextFreeName: true,
                     window: session)
             })
         if case .queued = outcome { return outcome }
@@ -633,33 +624,33 @@ final class WindowWriteActions {
     // MARK: Compress and Extract
 
     /// One zip of `paths`, items of one folder, next to them; it is selected once listed.
-    func compress(_ paths: [String]) async -> CopyLikeOutcome {
+    func compress(_ paths: [DiskPath]) async -> CopyLikeOutcome {
         guard let first = paths.first else { return .cancelled }
         let paths = withSidecars(paths)
-        // path-border
         return await startLocal(
             .compress,
             card: WriteOperationCardState(
-                action: .compress, stage: .starting, targetPath: NodePath.dirname(first), totalItemCount: paths.count),
+                action: .compress, stage: .starting, targetPath: first.parent, totalItemCount: paths.count),
             showsRefusal: true, beforeAdopting: { [weak self] _ in self?.session.pendingTreeSelectionPath = nil },
-            start: { [coordinator, session] in try await coordinator.compress(paths.map(DiskPath.init), window: session)
-            })
+            start: { [coordinator, session] in try await coordinator.compress(paths, window: session) })
     }
 
     /// The archives `paths` taken apart, each next to itself, or into `folder` (Extract To); what they gave is
     /// selected once listed.
-    func extract(_ paths: [String], into folder: String? = nil, reportsRefusals: Bool = true) async -> CopyLikeOutcome {
+    func extract(_ paths: [DiskPath], into folder: DiskPath? = nil, reportsRefusals: Bool = true) async
+        -> CopyLikeOutcome
+    {
         guard let first = paths.first else { return .cancelled }
         return await startLocal(
             .extract,
             card: WriteOperationCardState(
-                action: .extract, stage: .starting, targetPath: folder ?? NodePath.dirname(first),
+                action: .extract, stage: .starting, targetPath: folder ?? first.parent,
                 totalItemCount: paths.count),
             showsRefusal: reportsRefusals,
             beforeAdopting: { [weak self] _ in self?.session.pendingTreeSelectionPath = nil },
             start: { [coordinator, session] in
                 try await coordinator.extractArchives(
-                    paths.map(DiskPath.init), into: folder.map(DiskPath.init), window: session)  // path-border
+                    paths, into: folder, window: session)
             })
     }
 
@@ -667,7 +658,7 @@ final class WindowWriteActions {
 
     /// Moves items to the Trash; a folder of the tree asks first. Their disk having no Trash, the items
     /// that couldn't go are offered for deleting immediately, as Finder does.
-    func trash(_ paths: [String], askFirst: Bool = false) async -> CopyLikeOutcome {
+    func trash(_ paths: [DiskPath], askFirst: Bool = false) async -> CopyLikeOutcome {
         guard !paths.isEmpty else { return .cancelled }
         // A sidecar several pictures share goes only with the last of them.
         let paths = withSidecars(paths, onlyWhenAllGo: true)
@@ -679,7 +670,7 @@ final class WindowWriteActions {
 
     /// Asked about first, Cancel the default: it can't be undone. While another
     /// operation runs it can't start, so it isn't asked about either. `confirmed` runs once it is confirmed.
-    func deleteImmediately(_ paths: [String], confirmed: () -> Void = {}) async -> CopyLikeOutcome {
+    func deleteImmediately(_ paths: [DiskPath], confirmed: () -> Void = {}) async -> CopyLikeOutcome {
         guard !paths.isEmpty else { return .cancelled }
         if refuseWhileBusy(.operation(.deleteImmediately)) { return .cancelled }
         // Asked about with the sidecars that go too.
@@ -691,10 +682,10 @@ final class WindowWriteActions {
         return await remove(paths, .deleteImmediately)
     }
 
-    private func remove(_ paths: [String], _ action: WriteOperationAction) async -> CopyLikeOutcome {
+    private func remove(_ paths: [DiskPath], _ action: WriteOperationAction) async -> CopyLikeOutcome {
         // What is already in the Trash isn't moved there again: Move to Trash does nothing there, and Delete
         // Immediately is in its menu.
-        let homePath = coordinator.homePath.string  // path-border
+        let homePath = coordinator.homePath
         if action == .trash, paths.contains(where: { Paths.isInsideTrash($0, homePath: homePath) }) {
             return .cancelled
         }
@@ -708,10 +699,9 @@ final class WindowWriteActions {
                 if action == .trash { self?.offerDeleteWhenNoTrash(operationId) }
             },
             start: { [coordinator, session] in
-                // path-border
                 action == .trash
-                    ? try await coordinator.trash(paths: paths.map(DiskPath.init), window: session)
-                    : try await coordinator.deleteImmediately(paths: paths.map(DiskPath.init), window: session)
+                    ? try await coordinator.trash(paths: paths, window: session)
+                    : try await coordinator.deleteImmediately(paths: paths, window: session)
             })
     }
 
@@ -757,8 +747,7 @@ final class WindowWriteActions {
             return .error(message: notice.message)
         }
         dropTrashedFromClipboard()
-        // path-border
-        if let host = session.host, Paths.isInsideTrash(host.currentPath, homePath: coordinator.homePath.string) {
+        if let current = session.host?.currentPath, Paths.isInsideTrash(current, homePath: coordinator.homePath) {
             tab?.readAgain()
         }
         return .queued(operationId: "")
@@ -940,19 +929,17 @@ final class WindowWriteActions {
     /// another item, the picture's or a sidecar's, refuses the whole rename as a rename of one item refuses it, and
     /// nothing is renamed.
     private func rename(
-        _ path: String, to name: String, with sidecars: [DirectoryEntry], copying shared: [DirectoryEntry]
+        _ path: DiskPath, to name: String, with sidecars: [DirectoryEntry], copying shared: [DirectoryEntry]
     ) async -> CopyLikeOutcome {
-        let folder = NodePath.dirname(path)
-        let oldName = NodePath.basename(path)
+        let folder = path.parent
+        let oldName = path.name
         let caseSensitive = tab?.content.sidecars.caseSensitive ?? false
         func newName(_ sidecar: DirectoryEntry) -> String {
             SidecarNames.renamed(sidecar.name, picture: oldName, to: name, caseSensitive: caseSensitive)
         }
-        // path-border
         let items =
-            [BatchRenameRequest.Item(sourcePath: DiskPath(path), destinationName: name, isFolder: false)]
+            [BatchRenameRequest.Item(sourcePath: path, destinationName: name, isFolder: false)]
             + sidecars.map {
-                // path-border
                 BatchRenameRequest.Item(sourcePath: $0.path, destinationName: newName($0), isFolder: false)
             }
         // A new name that leaves a shared sidecar its own (only the picture's extension changed, or only its case on a
@@ -962,9 +949,8 @@ final class WindowWriteActions {
             guard !copyName.utf8.elementsEqual(sidecar.name.utf8),
                 caseSensitive || !NameKeys.namesMatchIgnoringCase(copyName, sidecar.name)
             else { return nil }
-            // path-border
             return BatchRenameRequest.Copy(
-                sourcePath: sidecar.path, destinationName: copyName, picturePaths: [DiskPath(path)])
+                sourcePath: sidecar.path, destinationName: copyName, picturePaths: [path])
         }
         // A name taken by another item refuses it before anything is renamed: whatever is there, a link that leads
         // nowhere too, unless it is the item itself under a name that differs only in case or accents, as the disk
@@ -999,12 +985,11 @@ final class WindowWriteActions {
         let request = withSidecars(request)
         let first = request.items.first?.sourcePath
         if refuseWhileBusy(.operation(.batchRename)) { return .cancelled }
-        // path-border
         return await startLocal(
             .batchRename,
             card: WriteOperationCardState(
-                action: .batchRename, stage: .starting, targetPath: first?.string,
-                totalItemCount: request.items.count + request.copies.count, currentSourcePath: first?.string),
+                action: .batchRename, stage: .starting, targetPath: first,
+                totalItemCount: request.items.count + request.copies.count, currentSourcePath: first),
             showsRefusal: true
         ) { [coordinator, session] in
             try await coordinator.batchRename(request, window: session)
@@ -1015,12 +1000,12 @@ final class WindowWriteActions {
 
     /// Converts the pictures the Convert Images sheet was opened for, each beside its original.
     /// `destination`: the folder the new images go into; nil beside their originals.
-    func convertImages(_ paths: [String], options: ImageConversionOptions, destination: String? = nil) async
+    func convertImages(_ paths: [DiskPath], options: ImageConversionOptions, destination: DiskPath? = nil) async
         -> CopyLikeOutcome
     {
         let first = paths.first
         if refuseWhileBusy(.operation(.convertImages)) { return .cancelled }
-        let folders = destination.map { Set([$0]) } ?? Set(paths.map(NodePath.dirname))
+        let folders = destination.map { Set([$0]) } ?? Set(paths.map(\.parent))
         return await startLocal(
             .convertImages,
             card: WriteOperationCardState(
@@ -1028,9 +1013,8 @@ final class WindowWriteActions {
                 totalItemCount: paths.count, currentSourcePath: first),
             showsRefusal: true
         ) { [coordinator, session] in
-            // path-border
             try await coordinator.convertImages(
-                paths: paths.map(DiskPath.init), options: options, destination: destination.map(DiskPath.init),
+                paths: paths, options: options, destination: destination,
                 window: session)
         }
     }
@@ -1038,30 +1022,30 @@ final class WindowWriteActions {
     // MARK: Make Alias
 
     /// Make Alias: an alias of each item beside it, selected once made.
-    func makeAliases(_ paths: [String]) async -> CopyLikeOutcome {
+    func makeAliases(_ paths: [DiskPath]) async -> CopyLikeOutcome {
         await makeLinks(.makeAlias, paths) { [coordinator, session] in
-            try await coordinator.makeAliases(paths: paths.map(DiskPath.init), window: session)  // path-border
+            try await coordinator.makeAliases(paths: paths, window: session)
         }
     }
 
     /// Make Symbolic Link: a symbolic link to each item beside it, selected once made.
-    func makeSymbolicLinks(_ paths: [String]) async -> CopyLikeOutcome {
+    func makeSymbolicLinks(_ paths: [DiskPath]) async -> CopyLikeOutcome {
         await makeLinks(.makeSymbolicLink, paths) { [coordinator, session] in
-            try await coordinator.makeSymbolicLinks(paths: paths.map(DiskPath.init), window: session)  // path-border
+            try await coordinator.makeSymbolicLinks(paths: paths, window: session)
         }
     }
 
     private func makeLinks(
-        _ action: WriteOperationAction, _ paths: [String],
+        _ action: WriteOperationAction, _ paths: [DiskPath],
         start: @escaping @MainActor () async throws -> WriteOperationHandle
     ) async -> CopyLikeOutcome {
         guard let first = paths.first else { return .cancelled }
         if refuseWhileBusy(.operation(action)) { return .cancelled }
-        let folders = Set(paths.map { DiskPath(NodePath.dirname($0)) })
+        let folders = Set(paths.map { $0.parent })
         return await startLocal(
             action,
             card: WriteOperationCardState(
-                action: action, stage: .starting, targetPath: folders.count == 1 ? folders.first?.string : nil,
+                action: action, stage: .starting, targetPath: folders.count == 1 ? folders.first : nil,
                 totalItemCount: paths.count, currentSourcePath: first),
             showsRefusal: true,
             beforeAdopting: { [weak self] _ in self?.session.pendingTreeSelectionPath = nil },
@@ -1077,18 +1061,18 @@ final class WindowWriteActions {
     /// a sidecar copied that way is left out where it is already in `destination`: its picture, there too, isn't
     /// moved.
     static func withCarriedSidecars(
-        mode: BrowseyOperations.CopyPasteMode, sources: [String], cutSources: [String]?, carried: [String],
-        movedWhole: Set<DiskPath>, destination: String
-    ) -> (mode: BrowseyOperations.CopyPasteMode, sources: [String], cutSources: [String]?) {
+        mode: BrowseyOperations.CopyPasteMode, sources: [DiskPath], cutSources: [DiskPath]?, carried: [DiskPath],
+        movedWhole: Set<DiskPath>, destination: DiskPath
+    ) -> (mode: BrowseyOperations.CopyPasteMode, sources: [DiskPath], cutSources: [DiskPath]?) {
         guard !carried.isEmpty else { return (mode, sources, cutSources) }
-        let moved = carried.filter { movedWhole.contains(DiskPath($0)) }
+        let moved = carried.filter { movedWhole.contains($0) }
         let moving = mode == .cut || !(cutSources ?? []).isEmpty
         guard moving else { return (mode, sources + carried, cutSources) }
-        let parted = carried.filter { !movedWhole.contains(DiskPath($0)) }
+        let parted = carried.filter { !movedWhole.contains($0) }
         if mode == .cut && parted.isEmpty { return (mode, sources + carried, cutSources) }
         // In a move, a copy into its own folder would be a second one beside it.
-        let here = DiskPath(NodePath.resolve(destination))
-        let copied = mode == .cut ? parted.filter { DiskPath(NodePath.dirname($0)) != here } : parted
+        let here = destination.resolved
+        let copied = mode == .cut ? parted.filter { $0.parent != here } : parted
         let cut = (mode == .cut ? sources : (cutSources ?? [])) + moved
         return (.copy, sources + moved + copied, cut)
     }
@@ -1097,9 +1081,9 @@ final class WindowWriteActions {
     /// (`MainWindowController.sidecarsCarried`), each once, after them. Every write
     /// that moves, copies, renames or removes items takes its paths through here, so none leaves a picture's sidecars
     /// behind; a sidecar given on its own is acted on alone.
-    private func withSidecars(_ paths: [String], onlyWhenAllGo: Bool = false) -> [String] {
+    private func withSidecars(_ paths: [DiskPath], onlyWhenAllGo: Bool = false) -> [DiskPath] {
         let carried = tab?.sidecarsCarried(with: paths, onlyWhenAllGo: onlyWhenAllGo) ?? []
-        return paths + carried.map(\.path.string)  // path-border
+        return paths + carried.map(\.path)
     }
 
     /// The Rename sheet's items, and after them the sidecars of the pictures among them, each taking its picture's new
@@ -1117,7 +1101,7 @@ final class WindowWriteActions {
         for (place, item) in pictures.enumerated() {
             renamedTo[item.sourcePath] = (place, item.destinationName)
         }
-        for (sidecar, owners) in tab.sidecarsWithPictures(of: pictures.map(\.sourcePath.string))  // path-border
+        for (sidecar, owners) in tab.sidecarsWithPictures(of: pictures.map(\.sourcePath))
         where !handled.contains(sidecar.path) {
             let renamed = owners.compactMap { owner in renamedTo[owner].map { (owner: owner, $0.place, $0.name) } }
                 .sorted { $0.1 < $1.1 }
@@ -1137,13 +1121,11 @@ final class WindowWriteActions {
                         caseSensitive: caseSensitive
                     ).utf8.elementsEqual(copyName.utf8)
                 }
-                // path-border
                 return BatchRenameRequest.Copy(
                     sourcePath: sidecar.path, destinationName: copyName,
                     picturePaths: pictures.map(\.owner))
             }
             if let name = parting.renamedTo {
-                // path-border
                 next.items.append(
                     BatchRenameRequest.Item(sourcePath: sidecar.path, destinationName: name, isFolder: false))
             }

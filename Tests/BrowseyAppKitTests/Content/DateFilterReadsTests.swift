@@ -95,7 +95,8 @@ extension ExplorerWindowlessTests {
             tab.content.timeZoneChanged()
             let a = dir.appendingPathComponent("a.txt").path
             tab.content.show(
-                folder: tab.content.folderPath, entries: tab.content.listedWhole, selecting: nil, keepingScroll: true,
+                folder: try #require(tab.content.folderPath), entries: tab.content.listedWhole, selecting: nil,
+                keepingScroll: true,
                 changedPaths: [a].map(DiskPath.init))
             #expect(await waitUntil { reads.asked.count == 2 && !tab.content.readingDates })
             #expect(reads.asked.last.map { $0.map(DiskPath.init) } == [DiskPath(a)])
@@ -119,7 +120,8 @@ extension ExplorerWindowlessTests {
             #expect(reads.asked[0].contains { DiskPath($0) == DiskPath(link.path) })
 
             tab.content.show(
-                folder: tab.content.folderPath, entries: tab.content.listedWhole, selecting: nil, keepingScroll: true,
+                folder: try #require(tab.content.folderPath), entries: tab.content.listedWhole, selecting: nil,
+                keepingScroll: true,
                 changedPaths: nil)
             #expect(await waitUntil { reads.asked.count == 2 && !tab.content.readingDates })
             #expect(reads.asked[1].contains { DiskPath($0) == DiskPath(link.path) })
@@ -282,11 +284,11 @@ extension ExplorerWindowlessTests {
             tab.perform(.sortByDateTaken)
             #expect(await waitUntil { asked == 2 })
             // Through another folder to this one by a link: the read it asks for as it opens is begun once it is open.
-            await tab.navigate(to: other.path)
+            await tab.navigate(to: DiskPath(other.path))
             // Every read asked for so far done, none waiting to be tried again: what follows is the link's alone.
             #expect(await waitUntil { asked == 3 && !tab.isNavigating && pane.folderChangeGateIsIdle })
             begun = pane.readsBegun
-            await tab.navigate(to: link.path)
+            await tab.navigate(to: DiskPath(link.path))
             #expect(await waitUntil { asked == 4 && pane.readsBegun >= begun + 2 && !tab.isNavigating })
         }
 
@@ -313,13 +315,13 @@ extension ExplorerWindowlessTests {
             // Only the first folder's listing asks, so what is counted is its read alone.
             let real = try #require(tab.content.onListingReadInAnotherZone)
             tab.content.onListingReadInAnotherZone = { folder in
-                if DiskPath(folder) == DiskPath(first.path) { real(folder) }
+                if folder == DiskPath(first.path) { real(folder) }
             }
             // In `folder`, nothing being opened or read: then long enough for a read asked for to have begun.
             func settle(in folder: URL) async throws {
                 #expect(
                     await waitUntil {
-                        DiskPath(pane.folderPath) == DiskPath(folder.path) && !pane.hasPendingFolderChangeRead
+                        pane.folderPath == DiskPath(folder.path) && !pane.hasPendingFolderChangeRead
                             && pane.folderChangeGateIsIdle && !tab.content.hasPendingBackgroundReads
                     })
                 await drainMainQueue()
@@ -328,17 +330,17 @@ extension ExplorerWindowlessTests {
             // On to another folder: the first's read waits, and goes, as the pane doesn't end there.
             // `go` counts the folder asked for at once, so the read asked for next waits for it.
             var begun = pane.readsBegun
-            pane.go(to: next.path, cause: .command)
-            pane.readAgainInThisZone(first.path)
+            pane.go(to: DiskPath(next.path), cause: .command)
+            pane.readAgainInThisZone(DiskPath(first.path))
             try await settle(in: next)
-            #expect(DiskPath(pane.folderPath) == DiskPath(next.path))
+            #expect(pane.folderPath == DiskPath(next.path))
             #expect(pane.readsBegun == begun + 1)
             // Back, then to a folder that can't be read: the message stays, and nothing is read for the zone.
-            await tab.navigate(to: first.path)
+            await tab.navigate(to: DiskPath(first.path))
             try await settle(in: first)
             begun = pane.readsBegun
-            pane.go(to: locked.path, cause: .command)
-            pane.readAgainInThisZone(first.path)
+            pane.go(to: DiskPath(locked.path), cause: .command)
+            pane.readAgainInThisZone(DiskPath(first.path))
             #expect(await waitUntil { tab.content.readError != nil })
             try await settle(in: first)
             #expect(tab.content.readError != nil)
@@ -521,7 +523,7 @@ extension ExplorerWindowlessTests {
             let tab = try await harness.open(dir.path)
             func results(_ key: String, run: Int, found: Bool = true) -> ContentSearchDisplay {
                 ContentSearchDisplay(
-                    rootPath: dir.path, viewKey: key, run: run,
+                    rootPath: DiskPath(dir.path), viewKey: key, run: run,
                     results: found ? [SearchResults.item(rootPath: DiskPath(dir.path), outputPath: link.path)] : [],
                     sortBy: .name,
                     sortDirection: .asc, highlight: nil, isRunning: !found, error: nil, errorIsQuiet: false)
@@ -686,7 +688,8 @@ extension ExplorerWindowlessTests {
             reads.answer = { $0.hasSuffix("/a.txt") ? Self.opened : nil }
             tab.activePane.noteWatchReconciliationDispatched(for: DiskPath(dir.path))
             tab.content.show(
-                folder: tab.content.folderPath, entries: tab.content.listedWhole, selecting: nil, keepingScroll: true,
+                folder: try #require(tab.content.folderPath), entries: tab.content.listedWhole, selecting: nil,
+                keepingScroll: true,
                 changedPaths: [])
             #expect(await waitUntil { reads.asked.count == 2 && names(tab) == ["b.txt"] })
         }
@@ -754,7 +757,8 @@ extension ExplorerWindowlessTests {
 
             // The listing read for it says a.txt was never opened: that is taken, and nothing read.
             tab.content.show(
-                folder: tab.content.folderPath, entries: tab.content.listedWhole, selecting: nil, keepingScroll: true,
+                folder: try #require(tab.content.folderPath), entries: tab.content.listedWhole, selecting: nil,
+                keepingScroll: true,
                 changedPaths: [], reads: ListingReads(groupRead: .lastOpened))
             #expect(await waitUntil { names(tab) == ["a.txt"] })
             #expect(reads.asked.count == 1)
@@ -769,8 +773,8 @@ extension ExplorerWindowlessTests {
             let tab = try await harness.open(first.path)
             tab.content.setPaneFilters(
                 PaneFilters(isShown: true, chosen: [.date: [DateChoice.missing.id]], dateField: .dateTaken))
-            let pane = tab.openSecondPane(at: second.path)
-            #expect(await waitUntil { DiskPath(pane.shownFolderPath) == DiskPath(second.path) })
+            let pane = tab.openSecondPane(at: DiskPath(second.path))
+            #expect(await waitUntil { pane.shownFolderPath == DiskPath(second.path) })
             #expect(pane.content.keptFilters == PaneFilters(dateField: .dateTaken))
         }
     }

@@ -12,6 +12,16 @@ import Testing
         #expect(VolumePaths.volumeRootPath("/Volumes/Backup/a/b") == "/Volumes/Backup")
     }
 
+    // A path as long as its root is that root only when it starts at the top: a one-byte relative path is on the
+    // startup volume, as its text says.
+    @Test func aOneBytePathIsItsOwnRootOnlyWhenItIsTheTop() {
+        #expect(VolumePaths.volumeRootPath(DiskPath("/")) == "/")
+        #expect(VolumePaths.volumeRootPath(DiskPath("a")) == "/")
+        #expect(VolumePaths.volumeRootPath(DiskPath(".")) == "/")
+        #expect(VolumePaths.volumeRootPath(DiskPath("/Volumes/Backup")) == "/Volumes/Backup")
+        #expect(VolumePaths.volumeRootPath(DiskPath("/Volumes/Backup/a")) == "/Volumes/Backup")
+    }
+
     @Test func putsEverythingElseOnTheStartupVolume() {
         #expect(VolumePaths.volumeRootPath("/") == "/")
         #expect(VolumePaths.volumeRootPath("/Users/demo/a.txt") == "/")

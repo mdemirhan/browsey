@@ -33,7 +33,7 @@ extension ExplorerWindowlessTests {
             let driver = tab.driver
             #expect(driver.pane(.other) == nil)
             #expect(driver.pane(.right) == nil)
-            let right = tab.openSecondPane(at: harness.folder.path)
+            let right = tab.openSecondPane(at: DiskPath(harness.folder.path))
             #expect(await waitUntil { right.loaded })
             #expect(driver.pane(.other)?.pane === right)
             #expect(driver.pane(.right)?.pane === right)

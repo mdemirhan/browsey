@@ -123,10 +123,10 @@ extension ExplorerWindowlessTests {
 
         /// Opens a folder of the test folder and waits for its items.
         private func open(_ window: WritingWindow, _ folder: String, showing names: [String] = []) async {
-            window.tab.go(to: window.folder.appendingPathComponent(folder).path)
+            window.tab.go(to: DiskPath(window.folder.appendingPathComponent(folder).path))
             #expect(
                 await waitUntil {
-                    NodePath.basename(window.tab.folderPath) == folder
+                    NodePath.basename(window.tab.folderPath.string) == folder
                         && names.allSatisfy { name in window.tab.content.entries.contains { $0.name == name } }
                 })
         }
@@ -321,17 +321,17 @@ extension ExplorerWindowlessTests {
             clipboard.set(
                 ClipboardRules.set(.cut, [disk + "/Inner", home].map(DiskPath.init), capturedAt: "t"), from: nil)
 
-            window.harness.windows.disksUnmounted([disk])
+            window.harness.windows.disksUnmounted([DiskPath(disk)])
             #expect(clipboard.contents.sourcePaths == [DiskPath(home)])
             #expect(clipboard.contents.mode == .cut)
             #expect(leftNotices(tab) == ["\u{201C}Inner\u{201D} is no longer on the clipboard"])
             // Another disk's going takes nothing off, and says nothing.
-            window.harness.windows.disksUnmounted([path(window, "Beta")])
+            window.harness.windows.disksUnmounted([DiskPath(path(window, "Beta"))])
             #expect(leftNotices(tab).count == 1)
 
             clipboard.set(
                 ClipboardRules.set(.copy, [disk + "/Inner", home].map(DiskPath.init), capturedAt: "u"), from: nil)
-            window.harness.windows.disksUnmounted([disk])
+            window.harness.windows.disksUnmounted([DiskPath(disk)])
             #expect(clipboard.contents.sourcePaths == [DiskPath(home)])
             #expect(leftNotices(tab).count == 1)
             await window.close()

@@ -25,12 +25,12 @@ public struct FolderMeasurementKept: Sendable {
 
     /// The folder `path`'s last measurement while `entry` measures it again; nil otherwise. A measurement that comes
     /// is kept; another folder, nothing measured, a failure or a stop lets it go.
-    public mutating func measuredBefore(_ entry: FolderSizeEntry?, of path: String?) -> FolderSizeEntry? {
+    public mutating func measuredBefore(_ entry: FolderSizeEntry?, of path: DiskPath?) -> FolderSizeEntry? {
         guard let path, let entry else {
             last = nil
             return nil
         }
-        let key = DiskPath(path)
+        let key = path
         switch entry {
         case .ready:
             last = (key, entry)
@@ -51,12 +51,12 @@ public struct FolderMeasurementKept: Sendable {
 
 /// A selected item, as far as its size is concerned.
 public struct SelectionItem: Equatable, Sendable {
-    public var path: String
+    public var path: DiskPath
     /// A directory or a bundle: its size is calculated. A link to a folder is not, it counts as
     /// the link itself.
     public var isFolderSizeEligible: Bool
 
-    public init(path: String, isFolderSizeEligible: Bool) {
+    public init(path: DiskPath, isFolderSizeEligible: Bool) {
         self.path = path
         self.isFolderSizeEligible = isFolderSizeEligible
     }
@@ -68,13 +68,13 @@ public struct SelectionSize: Equatable, Sendable {
     /// The total, when the size of every item is known.
     public var totalBytes: Int64?
     /// The selected folders and packages, whose sizes are calculated.
-    public var folderPaths: [String]
+    public var folderPaths: [DiskPath]
     /// The selection's folder sizes as one, for the same controls as one folder's: calculating while
     /// any is, Calculate while any is not known, and the totals once all are. Nil when nothing is
     /// selected that is calculated, or while a file's size is still unknown.
     public var folderSizeEntry: FolderSizeEntry?
 
-    public init(totalBytes: Int64?, folderPaths: [String], folderSizeEntry: FolderSizeEntry?) {
+    public init(totalBytes: Int64?, folderPaths: [DiskPath], folderSizeEntry: FolderSizeEntry?) {
         self.totalBytes = totalBytes
         self.folderPaths = folderPaths
         self.folderSizeEntry = folderSizeEntry
@@ -84,8 +84,8 @@ public struct SelectionSize: Equatable, Sendable {
 public enum SelectionSizing {
     public static func summarize(
         _ items: [SelectionItem],
-        fileSize: (String) -> Int64?,
-        folderSize: (String) -> FolderSizeEntry
+        fileSize: (DiskPath) -> Int64?,
+        folderSize: (DiskPath) -> FolderSizeEntry
     ) -> SelectionSize {
         summarize(items, fileSizeAt: { _, item in fileSize(item.path) }, folderSize: folderSize)
     }
@@ -93,9 +93,9 @@ public enum SelectionSizing {
     public static func summarize(
         _ items: [SelectionItem],
         fileSizeAt: (Int, SelectionItem) -> Int64?,
-        folderSize: (String) -> FolderSizeEntry
+        folderSize: (DiskPath) -> FolderSizeEntry
     ) -> SelectionSize {
-        var folderPaths: [String] = []
+        var folderPaths: [DiskPath] = []
         var folderEntries: [FolderSizeEntry] = []
         var fileBytes: Int64 = 0
         var filesKnown = true

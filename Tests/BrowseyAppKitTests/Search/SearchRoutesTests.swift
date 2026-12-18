@@ -245,7 +245,7 @@ extension ExplorerWindowlessTests {
             #expect(tab.content.filter.isEmpty)
             #expect(tab.searchField?.stringValue == "no")
             #expect(engine.starts.map(\.query) == ["no"])
-            #expect(engine.starts.first?.rootPath == DiskPath(tab.shownFolderPath))
+            #expect(engine.starts.first?.rootPath == tab.shownFolderPath)
             #expect(tab.search.session.startedLive)
             #expect(tab.searchField?.isActive == true)
             // The caret follows the text, so the next key adds to it.
@@ -398,7 +398,7 @@ extension ExplorerWindowlessTests {
             tab.content.applySelection(.empty)
             #expect(tab.content.filter == "al")
             // And the folder changing does drop it.
-            _ = await tab.navigate(to: tab.folderPath + "/Beta")
+            _ = await tab.navigate(to: tab.folderPath.appending("Beta"))
             #expect(tab.content.filter.isEmpty)
             await opened.harness.close()
         }
@@ -417,7 +417,7 @@ extension ExplorerWindowlessTests {
             try search("al", opened)
             let alpha = try #require(tab.content.entries.first { $0.name == "Alpha" })
             tab.open([alpha])
-            #expect(await waitUntil { tab.searchRootPath == nil && NodePath.basename(tab.folderPath) == "Alpha" })
+            #expect(await waitUntil { tab.searchRootPath == nil && tab.folderPath.name == "Alpha" })
             #expect(tab.searchField?.stringValue == "")
             await opened.harness.close()
         }
@@ -429,7 +429,7 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             let tab = try await harness.open()
             let group = try #require(tab.group)
-            group.openTab(path: harness.folder.appending("Alpha").path, from: tab)
+            group.openTab(path: DiskPath(harness.folder.appending("Alpha").path), from: tab)
             let other = try #require(group.tabs.last)
             other.ensureLoaded()
             #expect(await waitUntil { other.workspace.isReady && other.loaded })
@@ -457,14 +457,14 @@ extension ExplorerWindowlessTests {
             let alpha = harness.folder.appending("Alpha").path
             let beta = harness.folder.appending("Beta").path
             let tab = try await harness.open(alpha)
-            let shownAlpha = tab.shownFolderPath
+            let shownAlpha = try #require(tab.shownFolderPath?.string)
             let reads = HeldReads(held: shownAlpha)
             tab.servicesOverride = ExplorerServices(
                 directoryService: DirectoryService(fileSystem: reads), iconStore: TestServices.icons,
                 clipboard: harness.windows.clipboard, preferences: harness.channel)
             tab.reload()
             #expect(await waitUntil { reads.reading > 0 })
-            tab.go(to: beta)
+            tab.go(to: DiskPath(beta))
             #expect(await waitUntil { samePath(tab.shownFolderPath, beta) })
             reads.letGo()
             #expect(await waitUntil { reads.reading == 0 })
@@ -511,10 +511,10 @@ extension ExplorerWindowlessTests {
             // opened in it (the harness gives a window its services only once it is open, after its first pane's
             // search was made).
             let group = try #require(tab.group)
-            group.openTab(path: harness.folder.path, from: tab)
+            group.openTab(path: DiskPath(harness.folder.path), from: tab)
             let other = try #require(group.tabs.last)
             #expect(other !== tab)
-            group.openNewWindow(from: tab, path: harness.folder.path)
+            group.openNewWindow(from: tab, path: DiskPath(harness.folder.path))
             let window = try #require(harness.windows.front as? MainWindowController)
             #expect(window.group !== group)
             for opened in [other, window] {
@@ -522,7 +522,7 @@ extension ExplorerWindowlessTests {
                 opened.ensureLoaded()
                 #expect(await waitUntil { opened.workspace.isReady && opened.loaded })
                 #expect(opened.preferences.searchPatternMode == .regex)
-                let pane = opened.openSecondPane(at: harness.folder.appending("Alpha").path)
+                let pane = opened.openSecondPane(at: DiskPath(harness.folder.appending("Alpha").path))
                 let new = pane.search.session
                 #expect(new !== session)
                 #expect(new.patternMode == .regex)
@@ -543,7 +543,7 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             let tab = try await harness.open()
             tab.windowDidBecomeKey(Notification(name: NSWindow.didBecomeKeyNotification))
-            let right = tab.openSecondPane(at: harness.folder.appending("Alpha").path)
+            let right = tab.openSecondPane(at: DiskPath(harness.folder.appending("Alpha").path))
             #expect(await waitUntil { right.loaded && right.hasShownFolder && !right.isNavigating })
             let left = tab.panes[0]
             #expect(right.search.session.patternMode == .text)
@@ -563,7 +563,7 @@ extension ExplorerWindowlessTests {
             #expect(tab.preferences.searchPatternMode == .glob)
             #expect(tab.preferences.searchMatchScope == .path)
             tab.closePane()
-            let reopened = tab.openSecondPane(at: harness.folder.path)
+            let reopened = tab.openSecondPane(at: DiskPath(harness.folder.path))
             #expect(await waitUntil { reopened.loaded && reopened.hasShownFolder && !reopened.isNavigating })
             // Opened from the left pane: its options, not the closed right pane's.
             #expect(reopened.search.session.patternMode == .glob)
@@ -661,11 +661,12 @@ extension ExplorerWindowlessTests {
                 default: break
                 }
             }
-            let target = TabDragDrop.Target(surface: .tree, path: beta, supportsMove: true)
+            let target = TabDragDrop.Target(surface: .tree, path: DiskPath(beta), supportsMove: true)
             func drag(_ name: String, from surface: DragSourceSurface) -> DragSession {
                 let path = alpha + "/" + name
                 return DragSession(
-                    sourceSurface: surface, sourceItems: [DragItem(path: path, kind: .file)], leadPath: path,
+                    sourceSurface: surface, sourceItems: [DragItem(path: DiskPath(path), kind: .file)],
+                    leadPath: DiskPath(path),
                     leadKind: .file)
             }
 

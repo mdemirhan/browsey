@@ -162,12 +162,12 @@ extension ExplorerWindowlessTests {
             window.select(["b alias"])
 
             tab.perform(.showOriginal)
-            #expect(await waitUntil { tab.folderPath.hasSuffix("/Inner Folder") })
+            #expect(await waitUntil { tab.folderPath.string.hasSuffix("/Inner Folder") })
             #expect(await waitUntil { tab.content.selection.paths == [DiskPath(path(window, "Inner Folder/b.txt"))] })
             #expect(tab.canGoBack)
 
             tab.perform(.goBack)
-            #expect(await waitUntil { tab.folderPath == window.folder.path })
+            #expect(await waitUntil { tab.folderPath == DiskPath(window.folder.path) })
             try FileManager.default.createSymbolicLink(
                 atPath: path(window, "b link"), withDestinationPath: "Inner Folder/b.txt")
             #expect(await listed(window, "b link")?.kind == .symlinkFile)
@@ -200,7 +200,7 @@ extension ExplorerWindowlessTests {
             let entry = try #require(await listed(window, "Inner Folder alias"))
 
             tab.open([entry])
-            #expect(await waitUntil { tab.folderPath == path(window, "Inner Folder") })
+            #expect(await waitUntil { tab.folderPath == DiskPath(path(window, "Inner Folder")) })
             await window.close()
         }
 

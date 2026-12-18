@@ -9,7 +9,7 @@ struct ForeignWriteOperation: Equatable, Sendable {
     var operationId: String
     var action: WriteOperationAction
     /// The item it is on, for the notice when a drag is refused.
-    var currentSourcePath: String?
+    var currentSourcePath: DiskPath?
 }
 
 /// What a window hears of the file operations, for its progress card, questions and results.
@@ -27,25 +27,26 @@ enum WindowWriteEvent: Equatable, Sendable {
 
 /// What a write's end does to the tab on screen.
 struct WriteEndRefresh: Equatable, Sendable {
-    /// The folder the tab shows from now on: where the one on screen went, or its parent when it was removed.
-    var path: String
+    /// The folder the tab shows from now on: where the one on screen went, or its parent when it was removed; nil
+    /// with no folder on screen.
+    var path: DiskPath?
     /// `path` is the folder on screen itself (or one it is inside), renamed or moved: the same folder still.
     var followsMove = false
     /// What to select once it is read: what the write made in it; nil to keep the selection.
-    var selecting: [String]?
+    var selecting: [DiskPath]?
     /// Where the tree selection goes; nil to leave it.
-    var treeSelectionPath: String?
+    var treeSelectionPath: DiskPath?
     /// The branches of the tree read again.
-    var treeReloadPaths: [String]
+    var treeReloadPaths: [DiskPath]
     /// What the write took out of its folder, which goes from the selection at once.
-    var leftPaths: [String] = []
+    var leftPaths: [DiskPath] = []
     /// What the write made and the folder it made it in, for a pane that shows that folder but isn't the one the tab
     /// has active (a copy, a move or a drag between a tab's panes); nil when it made nothing to select.
     var arrived: AfterWrite.Arrived? = nil
     /// What an Extract started in this tab made: what of it is in no folder the tab shows opens in a new tab or window.
-    var extracted: [String] = []
+    var extracted: [DiskPath] = []
     /// The file a Paste as File started in this tab saved: a toast tells of it when no pane of the tab shows its folder.
-    var pastedAsFile: String? = nil
+    var pastedAsFile: DiskPath? = nil
     /// What the write took and made, for a pane that isn't the active one to tell whether its folder was touched;
     /// nil when that can't be told, and the pane is read again.
     var touched: AfterWrite.Touched? = nil
@@ -55,7 +56,8 @@ struct WriteEndRefresh: Equatable, Sendable {
 struct WritePaneSelection: Equatable, Sendable {
     /// The pane's own number; nil for a window that doesn't tell its panes apart.
     var paneID: Int?
-    var directoryPath: String
+    /// Nil for a pane that shows no folder.
+    var directoryPath: DiskPath?
     var paths: [DiskPath]
 }
 
@@ -66,13 +68,13 @@ protocol WriteSessionHost: AnyObject {
     var isClosed: Bool { get }
     /// The tab on screen.
     var activeTabID: Int? { get }
-    /// Its folder.
-    var currentPath: String { get }
+    /// Its folder; nil with none on screen.
+    var currentPath: DiskPath? { get }
     /// Its selection, in the order it is shown.
     var selectedPaths: [DiskPath] { get }
     var isSearching: Bool { get }
     /// The folder selected in its tree.
-    var selectedTreePath: String? { get }
+    var selectedTreePath: DiskPath? { get }
     /// Reads the folder again after a write, follows it, selects what the write made.
     func applyWriteEnd(_ refresh: WriteEndRefresh)
     /// A folder another window renamed or moved takes the tab on screen along.
@@ -124,12 +126,12 @@ final class ExplorerWriteSession: WriteOperationWindow {
     // The cut a move clears once it moved something.
     private var clipboardClearAfterMove: (operationId: String, capturedAt: String)?
     /// The folder the tree selects once the write is done (Move To, Duplicate from the tree).
-    var pendingTreeSelectionPath: String?
+    var pendingTreeSelectionPath: DiskPath?
     /// What the Undo or Redo running does, in the words of its menu item with a long name whole.
     var runningUndoLabel: String?
     /// A folder made in the folder on screen, to be renamed in its row once it is listed
     /// (and selected). Leaving the folder forgets it.
-    var pendingInlineRenamePath: String?
+    var pendingInlineRenamePath: DiskPath?
 
     init(coordinator: WriteCoordinator, host: any WriteSessionHost, clipboard: SharedClipboard?) {
         self.coordinator = coordinator
@@ -283,7 +285,7 @@ final class ExplorerWriteSession: WriteOperationWindow {
                 noteForeign(
                     ForeignWriteOperation(
                         operationId: event.operationId, action: event.action,
-                        currentSourcePath: event.currentSourcePath?.string))  // path-border
+                        currentSourcePath: event.currentSourcePath))
             }
             if activeOperationId == nil {
                 early.note(event)
@@ -297,14 +299,13 @@ final class ExplorerWriteSession: WriteOperationWindow {
                 case .awaitingResolution: .awaitingResolution
                 default: event.finishing ? .finishing : .running
                 }
-            // path-border
             applyCard(
                 WriteOperationCardState(
                     action: event.action, stage: stage,
-                    targetPath: event.result?.targetPath?.string ?? card?.targetPath ?? host?.currentPath,
+                    targetPath: event.result?.targetPath ?? card?.targetPath ?? host?.currentPath,
                     completedItemCount: event.completedItemCount, totalItemCount: event.totalItemCount,
                     completedByteCount: event.completedByteCount, totalBytes: event.totalBytes,
-                    currentSourcePath: event.currentSourcePath?.string))  // path-border
+                    currentSourcePath: event.currentSourcePath))
             notify(.progress(event))
             return
         }
@@ -347,14 +348,13 @@ final class ExplorerWriteSession: WriteOperationWindow {
         }
         // The folder or file made in its row may have been given the next free name.
         if [.newFolder, .pasteAsFile, .newFile].contains(event.action), pendingInlineRenamePath != nil {
-            let madePath = event.result?.items.first?.destinationPath?.string  // path-border
+            let madePath = event.result?.items.first?.destinationPath
             pendingInlineRenamePath = event.status == .completed ? madePath : nil
         }
         // New Folder with Selection's folder is there once anything went into it.
         if event.action == .newFolderWithSelection, pendingInlineRenamePath != nil {
-            // path-border
             pendingInlineRenamePath =
-                event.status == .completed || event.status == .partial ? event.result?.targetPath?.string : nil
+                event.status == .completed || event.status == .partial ? event.result?.targetPath : nil
         }
         activeOperationId = nil
         let selectionChanged = selectionChangedSinceWriteStarted()
@@ -364,7 +364,7 @@ final class ExplorerWriteSession: WriteOperationWindow {
         let currentPath = host.currentPath
         let refresh: WriteEndRefresh
         if let result = event.result {
-            let replaced = Set((result.replacedPaths ?? []).map(\.string))  // path-border
+            let replaced = Set(result.replacedPaths ?? [])
             let place = AfterWrite.refreshPlace(result, currentPath: currentPath)
             refresh = WriteEndRefresh(
                 path: place.path, followsMove: place.followsMove,
@@ -375,13 +375,12 @@ final class ExplorerWriteSession: WriteOperationWindow {
                 treeSelectionPath: completedTreeSelectionPath(event, result),
                 treeReloadPaths: AfterWrite.treeReloadPaths(result),
                 // What a Replace removed has another item at its path, which stays selected.
-                // path-border
                 leftPaths: AfterWrite.pathsLeftByWrite(result).filter { !replaced.contains($0) },
                 arrived: startedInTabOnScreen ? AfterWrite.arrived(result) : nil,
                 extracted: startedInTabOnScreen && result.action == .extract
-                    ? result.items.compactMap { $0.status == .completed ? $0.destinationPath?.string : nil } : [],
+                    ? result.items.compactMap { $0.status == .completed ? $0.destinationPath : nil } : [],
                 pastedAsFile: startedInTabOnScreen && result.action == .pasteAsFile
-                    ? result.items.first { $0.status == .completed }?.destinationPath?.string : nil,  // path-border
+                    ? result.items.first { $0.status == .completed }?.destinationPath : nil,
                 touched: AfterWrite.touched(result))
         } else {
             refresh = WriteEndRefresh(path: currentPath, selecting: nil, treeSelectionPath: nil, treeReloadPaths: [])
@@ -390,20 +389,20 @@ final class ExplorerWriteSession: WriteOperationWindow {
         host.applyWriteEnd(refresh)
     }
 
-    private func completedTreeSelectionPath(_ event: WriteOperationEvent, _ result: WriteOperationResult) -> String? {
+    private func completedTreeSelectionPath(_ event: WriteOperationEvent, _ result: WriteOperationResult) -> DiskPath? {
         if let explicit = pendingTreeSelectionPath, event.status == .completed || event.status == .partial {
-            // By the write's own path, which names it as the disk holds it (HFS+ decomposes what was asked for).
-            // path-border
-            let made = result.items.first { $0.status == .completed && $0.destinationPath?.string == explicit }
-            if let path = made?.destinationPath {
-                return path.string
+            // New Folder makes one item, named as the disk holds it, which may spell the name typed otherwise (HFS+
+            // decomposes it): the item it made is the one to select, not one matched to the name asked for.
+            if event.action == .newFolder,
+                let made = result.items.first(where: { $0.status == .completed })?.destinationPath
+            {
+                return made
             }
             // A duplicate's name ("Folder copy") is only known once it is made; it was asked for by the folder it
             // goes into, and the copy is what is selected, as in Finder.
-            // path-border
-            if event.action == .duplicate, explicit == result.targetPath?.string,
+            if event.action == .duplicate, explicit == result.targetPath,
                 let duplicate = result.items.first(where: { $0.status == .completed && $0.destinationPath != nil })?
-                    .destinationPath?.string
+                    .destinationPath
             {
                 return duplicate
             }
@@ -429,7 +428,6 @@ final class ExplorerWriteSession: WriteOperationWindow {
     /// inside it), in place in its history.
     private func followForeignMoveOnScreen(_ event: WriteOperationEvent) {
         guard let result = event.result, AfterWrite.movedItems(result) else { return }
-        // path-border
         host?.followMovesOnScreen(ExplorerTabs.collectFollowedMoves(result.action, items: result.items.map(\.effect)))
     }
 }

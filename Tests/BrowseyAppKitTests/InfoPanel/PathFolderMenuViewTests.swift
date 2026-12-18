@@ -11,7 +11,7 @@ import Testing
 @MainActor
 @Suite(.serialized) struct PathFolderMenuViewTests {
     private func open(
-        active: String, request: @escaping @MainActor (String) async throws -> [PathbarFolder]
+        active: DiskPath?, request: @escaping @MainActor (DiskPath) async throws -> [PathbarFolder]
     ) async throws -> AppMenu {
         let window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 600, height: 500), styleMask: [.titled], backing: .buffered,
@@ -43,7 +43,7 @@ import Testing
         let presenter = AppMenuPresenter()
         var answer: CheckedContinuation<Void, Never>?
         try await AppMenuPresenter.withOwn(presenter) {
-            controller.toggle(from: try #require(separator), parent: "/src", active: "") { _ in
+            controller.toggle(from: try #require(separator), parent: "/src", active: nil) { _ in
                 await withCheckedContinuation { answer = $0 }
                 return [PathbarFolder(path: "/src/lib", name: "lib")]
             }
@@ -66,12 +66,47 @@ import Testing
         #expect(menu.rows.map(\.title) == ["components", "lib", "pages"])
         #expect(menu.rows.filter { $0.checked == true }.map(\.title) == ["components"])
         #expect(menu.markedIndex == 0)
-        #expect(menu.rows.map(\.tooltip) == folders.map(\.path))
+        #expect(menu.rows.map(\.tooltip) == folders.map(\.path.string))
+    }
+
+    // Two folders whose names differ only in how an accent is encoded, which a disk can keep apart: the one on the
+    // path is ticked by its bytes, choosing its twin opens the twin, and choosing it opens nothing.
+    @Test func theTwinOfTheFolderOnThePathIsAFolderOfItsOwn() async throws {
+        let composed = DiskPath("/src/caf\u{E9}")
+        let decomposed = DiskPath("/src/cafe\u{301}")
+        let folders = [
+            PathbarFolder(path: composed, name: "caf\u{E9}"), PathbarFolder(path: decomposed, name: "cafe\u{301}"),
+        ]
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 600, height: 500), styleMask: [.titled], backing: .buffered,
+            defer: true)
+        window.isReleasedWhenClosed = false
+        let separator = PathSeparatorView(isButton: true)
+        separator.frame = NSRect(x: 100, y: 100, width: 16, height: 16)
+        window.contentView?.addSubview(separator)
+        let controller = PathFolderMenuController()
+        var opened: [[UInt8]] = []
+        controller.onNavigate = { opened.append(Array($0.string.utf8)) }
+        let presenter = AppMenuPresenter()
+        try await AppMenuPresenter.withOwn(presenter) {
+            for (index, expected) in [(1, [Array(decomposed.string.utf8)]), (0, [])] {
+                opened = []
+                controller.toggle(from: separator, parent: "/src", active: composed) { _ in folders }
+                #expect(await waitUntil { presenter.menu?.rows.count == 2 && presenter.isOpen })
+                let menu = try #require(presenter.menu)
+                #expect(
+                    menu.rows.filter { $0.checked == true }.map { Array(($0.tooltip ?? "").utf8) }
+                        == [Array(composed.string.utf8)])
+                menu.items[index].action()
+                #expect(opened == expected)
+                #expect(!controller.isOpen)
+            }
+        }
     }
 
     // Notes for an empty folder, and for the folders left out.
     @Test func notesStandInForMissingFolders() async throws {
-        let empty = try await open(active: "") { _ in [] }
+        let empty = try await open(active: nil) { _ in [] }
         #expect(empty.rows.map(\.title) == ["No Folders"])
         #expect(empty.rows.map(\.enabled) == [false])
         #expect(empty.markedIndex == nil)
@@ -129,7 +164,7 @@ import Testing
 
     @Test func aFolderThatCantBeReadSaysSo() async throws {
         struct Failure: Error {}
-        let menu = try await open(active: "") { _ in throw Failure() }
+        let menu = try await open(active: nil) { _ in throw Failure() }
         #expect(menu.rows.map(\.title) == ["Can’t Read This Folder"])
     }
 }

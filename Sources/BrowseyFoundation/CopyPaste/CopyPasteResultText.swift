@@ -6,8 +6,8 @@ public struct ResultItem: Equatable, Sendable {
         case completed, skipped, failed, cancelled
     }
 
-    public var sourcePath: String?
-    public var destinationPath: String?
+    public var sourcePath: DiskPath?
+    public var destinationPath: DiskPath?
     public var status: Status
     public var error: String?
     /// Skipped by an answer given while the operation ran, after the item changed (not by the review's plan).
@@ -24,7 +24,7 @@ public struct ResultItem: Equatable, Sendable {
     public var note: Bool
 
     public init(
-        sourcePath: String?, destinationPath: String?, status: Status, error: String? = nil,
+        sourcePath: DiskPath?, destinationPath: DiskPath?, status: Status, error: String? = nil,
         skippedAfterChange: Bool = false, skippedAsNotNewer: Bool = false,
         skippedAsPackageNotCompared: Bool = false, skippedAsDifferentKind: Bool = false,
         leftByAddMissing: Bool = false, childFailureCount: Int? = nil, note: Bool = false
@@ -41,6 +41,10 @@ public struct ResultItem: Equatable, Sendable {
         self.childFailureCount = childFailureCount
         self.note = note
     }
+
+    /// The paths as the sheet writes them, by their text.
+    var sourceText: String? { sourcePath?.string }
+    var destinationText: String? { destinationPath?.string }
 
     /// `isFolderWithFailuresInside`: a folder whose only problem is that some items inside it failed. It was copied,
     /// just not completely, and the items inside are listed (and counted) on their own.
@@ -85,7 +89,7 @@ public struct CopyPasteResultText: Equatable, Sendable {
     /// `canRetry`: false for Undo and Redo, which are chosen again from the menu. `moves`: a paste that moves some
     /// or all of its items, whose items are said to be pasted, as a cut item isn't copied.
     public init(
-        action: WriteOperationAction, targetPath: String?, error: String?, items: [ResultItem], canRetry: Bool,
+        action: WriteOperationAction, targetPath: DiskPath?, error: String?, items: [ResultItem], canRetry: Bool,
         moves: Bool = false
     ) {
         let renaming = action == .batchRename
@@ -93,7 +97,7 @@ public struct CopyPasteResultText: Equatable, Sendable {
         let linking = action == .makeAlias || action == .makeSymbolicLink
         // An Undo's items are each on their own, each with what was found about it.
         let undoing = action == .undo || action == .redo
-        let destinationName = CopyPasteReview.leafName(targetPath ?? "")
+        let destinationName = CopyPasteReview.leafName(targetPath?.string ?? "")
         let pastTense = Self.pastTense(action)
         let pasteMoves = action == .paste && moves
         let presentVerb =
@@ -222,7 +226,7 @@ public struct CopyPasteResultText: Equatable, Sendable {
             },
             // A rename's item put back under another name says which, and an item a full disk left says so.
             section("Not started", outcome.notStarted, .muted) { item in
-                if renaming, item.destinationPath != nil, let error = item.error, !error.isEmpty { return error }
+                if renaming, item.destinationText != nil, let error = item.error, !error.isEmpty { return error }
                 if let error = item.error, error == Self.notStartedDiskFull { return error }
                 return "\(sentenceActionName) was stopped first."
             },
@@ -306,12 +310,12 @@ public struct CopyPasteResultText: Equatable, Sendable {
 
     /// Failures and items that never started, top-level only; an item inside a folder is
     /// retried by retrying that folder, never pasted on its own at the destination root.
-    public static func retrySourcePaths(_ items: [ResultItem]) -> [String] {
-        var seen = Set<[UInt16]>()
-        var paths: [String] = []
-        for item in PasteDestination.topLevelItems(items, path: \.sourcePath) {
+    public static func retrySourcePaths(_ items: [ResultItem]) -> [DiskPath] {
+        var seen = Set<DiskPath>()
+        var paths: [DiskPath] = []
+        for item in PasteDestination.topLevelItems(items, path: \.sourceText) {
             guard let path = item.sourcePath, item.status == .failed || item.status == .cancelled else { continue }
-            if seen.insert(Array(path.utf16)).inserted { paths.append(path) }
+            if seen.insert(path).inserted { paths.append(path) }
         }
         return paths
     }
@@ -342,18 +346,18 @@ private struct Outcome {
     init(_ items: [ResultItem], eachOnItsOwn: Bool, namedByDestination: Bool) {
         self.items = items
         let indexed = items.enumerated().map { (index: $0.offset, item: $0.element) }
-        let topLevel = eachOnItsOwn ? indexed : PasteDestination.topLevelItems(indexed, path: \.item.sourcePath)
+        let topLevel = eachOnItsOwn ? indexed : PasteDestination.topLevelItems(indexed, path: \.item.sourceText)
         let topLevelIndexes = Set(topLevel.map(\.index))
-        let topLevelPaths = Set(topLevel.compactMap { $0.item.sourcePath.map { Array($0.utf16) } })
+        let topLevelPaths = Set(topLevel.compactMap { $0.item.sourceText.map { Array($0.utf16) } })
         let partialPaths = Set(
-            items.filter(\.isFolderWithFailuresInside).compactMap { $0.sourcePath.map { Array($0.utf16) } })
+            items.filter(\.isFolderWithFailuresInside).compactMap { $0.sourceText.map { Array($0.utf16) } })
         topLevelCount = topLevel.count
         retryCount = CopyPasteResultText.retrySourcePaths(items).count
         // Top-level folders with something done inside them (by the items listed from inside).
         var startedFolders = Set<[UInt16]>()
         if !eachOnItsOwn {
             for item in items where item.status == .completed {
-                if let path = item.sourcePath, let folder = Self.ancestor(of: path, in: topLevelPaths) {
+                if let path = item.sourceText, let folder = Self.ancestor(of: path, in: topLevelPaths) {
                     startedFolders.insert(folder)
                 }
             }
@@ -364,7 +368,7 @@ private struct Outcome {
                 completedTopLevel += 1
             } else if item.isFolderWithFailuresInside {
                 partialTopLevel.append(item)
-            } else if item.status == .cancelled, let path = item.sourcePath,
+            } else if item.status == .cancelled, let path = item.sourceText,
                 startedFolders.contains(Array(path.utf16))
             {
                 stopped.insert(index)
@@ -372,9 +376,9 @@ private struct Outcome {
             }
         }
         for (index, item) in indexed {
-            let path = item.sourcePath
+            let path = item.sourceText
             if eachOnItsOwn {
-                let named = (namedByDestination ? item.destinationPath : nil) ?? path ?? item.destinationPath ?? ""
+                let named = (namedByDestination ? item.destinationText : nil) ?? path ?? item.destinationText ?? ""
                 paths.append(CopyPasteReview.leafName(named))
             } else {
                 paths.append(Self.displayPath(item, isTopLevel: topLevelIndexes.contains(index), topLevelPaths))
@@ -406,7 +410,7 @@ private struct Outcome {
 
     /// `displayPath`: "photos/raw/IMG_2041.dng", the path below the folder the operation started from.
     private static func displayPath(_ item: ResultItem, isTopLevel: Bool, _ topLevelPaths: Set<[UInt16]>) -> String {
-        guard let path = item.sourcePath else { return CopyPasteReview.leafName(item.destinationPath ?? "") }
+        guard let path = item.sourceText else { return CopyPasteReview.leafName(item.destinationText ?? "") }
         guard !isTopLevel, let ancestor = ancestor(of: path, in: topLevelPaths) else {
             return CopyPasteReview.leafName(path)
         }

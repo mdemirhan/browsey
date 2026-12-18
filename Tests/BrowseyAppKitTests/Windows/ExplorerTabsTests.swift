@@ -14,7 +14,8 @@ import Testing
             _ path: String, visible: Bool = false, query: String = "", root: String = "", running: Bool = false
         ) -> TabDescription {
             ExplorerTabs.describe(
-                currentPath: path, searchVisible: visible, searchQuery: query, searchRootPath: root,
+                currentPath: path.isEmpty ? nil : DiskPath(path), searchVisible: visible, searchQuery: query,
+                searchRootPath: root.isEmpty ? nil : DiskPath(root),
                 searchRunning: running, homePath: "/Users/demo")
         }
         let folder = describe("/Users/demo/Documents")
@@ -127,14 +128,14 @@ import Testing
         #expect(overResults.view?.contentScroll == .zero)
 
         var released = snapshot
-        released.currentPath = ""
+        released.currentPath = nil
         #expect(ExplorerTabs.newTab(from: released).historyPaths.isEmpty)
         #expect(ExplorerTabs.newTab(from: released).historyIndex == -1)
     }
 
     @Test func tellsTabsOnFoldersOfTheSameNameApartByTheFolderEachIsIn() {
         func tab(_ label: String, _ path: String, _ kind: TabDescription.Kind = .folder) -> TabLabel {
-            TabLabel(label: label, kind: kind, path: path)
+            TabLabel(label: label, kind: kind, path: DiskPath(path))
         }
         let items = [
             tab("src", "/Users/demo/browsey/src"),
@@ -154,6 +155,17 @@ import Testing
                 "src — browsey", "src — codetrail", "Documents", "Downloads", "Downloads", "“src” in demo",
                 "notes — demo", "notes — Trash",
             ])
+    }
+
+    // A tab on no folder whose label is a folder tab's is told apart by the startup disk.
+    @Test func tellsATabOnNoFolderApartByTheStartupDisk() {
+        let items = [
+            TabLabel(label: "Work", kind: .folder, path: nil),
+            TabLabel(label: "Work", kind: .folder, path: "/Users/demo/Work"),
+        ]
+        let labels = ExplorerTabs.disambiguate(items, homePath: "/Users/demo", startupDiskName: "Macintosh HD")
+            .map(\.label)
+        #expect(labels == ["Work — Macintosh HD", "Work — demo"])
     }
 
     @Test func listsAFolderAndTheFoldersAboveItNearestFirst() {
@@ -178,10 +190,10 @@ import Testing
 
     // MARK: followMovedItems
 
-    private func snapshot(_ currentPath: String) -> TabSnapshot {
+    private func snapshot(_ currentPath: DiskPath) -> TabSnapshot {
         TabSnapshot(
             currentPath: currentPath, historyPaths: ["/Users/demo", currentPath], historyIndex: 1,
-            treeRootPath: "/Users/demo", selectedTreeItemID: "fs:\(currentPath)", view: TabViewState())
+            treeRootPath: "/Users/demo", selectedTreeItemID: .filesystem(currentPath), view: TabViewState())
     }
 
     @Test func followsARenamedOrMovedFolderAndFoldersInsideIt() {
@@ -191,7 +203,7 @@ import Testing
 
         #expect(followed.currentPath == "/Users/demo/Work/app")
         #expect(followed.historyPaths == ["/Users/demo", "/Users/demo/Work/app"])
-        #expect(followed.selectedTreeItemID == "fs:/Users/demo/Work/app")
+        #expect(followed.selectedTreeItemID == .filesystem("/Users/demo/Work/app"))
         // Its listing is read again at the new place.
         #expect(followed.view == nil)
     }
@@ -260,8 +272,9 @@ import Testing
 
     private func onDisk(_ currentPath: String, _ history: [String], root: String = "/Volumes/Backup") -> TabSnapshot {
         TabSnapshot(
-            currentPath: currentPath, historyPaths: history, historyIndex: history.count - 1, treeRootPath: root,
-            selectedTreeItemID: "location:/Volumes/Backup", leftPaneSubview: .favorites, view: TabViewState())
+            currentPath: DiskPath(currentPath), historyPaths: history.map(DiskPath.init),
+            historyIndex: history.count - 1, treeRootPath: DiskPath(root),
+            selectedTreeItemID: .location("/Volumes/Backup"), leftPaneSubview: .favorites, view: TabViewState())
     }
 
     @Test func sendsATabOnAnUnmountedDiskHomeKeepingItsHistoryElsewhere() {
@@ -273,7 +286,7 @@ import Testing
         #expect(left.historyPaths == ["/Users/demo/Desktop", "/Users/demo"])
         #expect(left.historyIndex == 1)
         #expect(left.treeRootPath == "/Users/demo")
-        #expect(left.selectedTreeItemID == "fs:/Users/demo")
+        #expect(left.selectedTreeItemID == .filesystem("/Users/demo"))
         #expect(left.leftPaneSubview == .tree)
         #expect(left.view == nil)
     }
@@ -288,7 +301,7 @@ import Testing
         #expect(left.historyPaths == tab.historyPaths)
         #expect(left.view != nil)
         #expect(left.treeRootPath == "/Users/demo")
-        #expect(left.selectedTreeItemID == "fs:/Users/demo/Documents")
+        #expect(left.selectedTreeItemID == .filesystem("/Users/demo/Documents"))
         #expect(left.leftPaneSubview == .tree)
     }
 
@@ -320,7 +333,7 @@ import Testing
                 path: DiskPath(path), viewMode: .icons, searchViewMode: .details, sortBy: .modified,
                 sortDirection: .desc,
                 includeHidden: true, foldersFirst: false),
-            historyPaths: history, historyIndex: history.count - 1)
+            historyPaths: history.map(DiskPath.init), historyIndex: history.count - 1)
     }
 
     @Test func followsARenamedFolderInTheSecondPaneAndItsHistory() {
@@ -356,11 +369,11 @@ import Testing
         var other = onDisk("/Volumes/Backup/Photos", ["/Volumes/Backup/Photos"], root: "/Users/demo")
         other.secondPane = secondPane("/Users/demo/Documents", ["/Users/demo/Documents"])
         other.activePane = 1
-        other.selectedTreeItemID = "fs:/Users/demo/Documents"
+        other.selectedTreeItemID = .filesystem("/Users/demo/Documents")
         let stayed = ExplorerTabs.leaveUnmountedDisks(other, unmounted: ["/Volumes/Backup"], homePath: "/Users/demo")
         #expect(stayed.currentPath == "/Users/demo")
         #expect(stayed.secondPane == other.secondPane)
-        #expect(stayed.selectedTreeItemID == "fs:/Users/demo/Documents")
+        #expect(stayed.selectedTreeItemID == .filesystem("/Users/demo/Documents"))
         #expect(stayed.leftPaneSubview == other.leftPaneSubview)
     }
 

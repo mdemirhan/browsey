@@ -36,7 +36,7 @@ extension ExplorerWindowlessTests {
             tab.services.directoryService.cache.clear()
             window.harness.windows.folderChanged(
                 windowID: tab.windowID,
-                FolderChange(path: DiskPath(tab.folderPath), changedPaths: [note.path].map(DiskPath.init)))
+                FolderChange(path: tab.folderPath, changedPaths: [note.path].map(DiskPath.init)))
             #expect(await waitUntil { tab.content.entries.first { $0.name == "notes.txt" }?.sizeBytes == 58 })
             window.select(["notes.txt"])
             #expect(
@@ -76,7 +76,7 @@ extension ExplorerWindowlessTests {
             tab.services.directoryService.cache.clear()
             window.harness.windows.folderChanged(
                 windowID: tab.windowID,
-                FolderChange(path: DiskPath(tab.folderPath), changedPaths: [written.path].map(DiskPath.init)))
+                FolderChange(path: tab.folderPath, changedPaths: [written.path].map(DiskPath.init)))
             #expect(await waitUntil { tab.content.listedEntry(at: DiskPath(changed.path))?.listedModifiedAt == after })
             window.select(["A", "B"])
             let facts = try #require(info.selectionFactsShown)
@@ -105,7 +105,7 @@ extension ExplorerWindowlessTests {
             tab.services.directoryService.cache.clear()
             window.harness.windows.folderChanged(
                 windowID: tab.windowID,
-                FolderChange(path: DiskPath(tab.folderPath), changedPaths: [a.path].map(DiskPath.init)))
+                FolderChange(path: tab.folderPath, changedPaths: [a.path].map(DiskPath.init)))
             #expect(await waitUntil { tab.content.listedEntry(at: DiskPath(a.path))?.sizeBytes == 58 })
             window.select(["a.txt", "b.txt"])
             #expect(info.selectionSizeShown?.totalBytes == 68, "\(String(describing: info.selectionSizeShown))")
@@ -273,7 +273,7 @@ extension ExplorerWindowlessTests {
                     isHidden: false, isSymlink: false, sizeBytes: 4_000_000 + Int64(i),
                     modifiedMs: 1_700_000_000_000, createdMs: 1_700_000_000_000)
             }
-            tab.content.show(folder: folder, entries: entries, selecting: nil, keepingScroll: false)
+            tab.content.show(folder: DiskPath(folder), entries: entries, selecting: nil, keepingScroll: false)
             let paths = entries.map(\.path)
             tab.content.select(paths: paths, leadingWithFirstListed: true)
             _ = tab.menuState

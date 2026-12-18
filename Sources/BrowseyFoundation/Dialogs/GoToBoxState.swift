@@ -104,7 +104,7 @@ public struct GoToBoxState: Equatable, Sendable {
     public var error: String?
     /// The folder that doesn't exist yet and is made before the items go into it, once asked (`offerToCreate`):
     /// the text it was asked for, the exact resolved destination path to create, and what is said under the field.
-    public private(set) var folderToCreate: (text: String, path: String, notice: String)?
+    public private(set) var folderToCreate: (text: String, path: DiskPath, notice: String)?
     /// The pointer's last place over the list: a row is selected only once it really moved.
     public var lastPointer: CGPoint?
     /// A completion or picker path put into the field: kept while the field still holds that exact byte spelling so
@@ -297,7 +297,7 @@ public struct GoToBoxState: Equatable, Sendable {
     /// and `notice` says so. The disk may answer after the field has changed: an offer from an earlier `revision` or
     /// for different bytes is ignored.
     public mutating func offerToCreate(
-        notice: String, for submitted: String, path: String = "", revision: Int? = nil
+        notice: String, for submitted: String, path: DiskPath = "", revision: Int? = nil
     ) {
         if let revision, revision != editRevision { return }
         guard DiskPath(submitted) == DiskPath(text) else { return }

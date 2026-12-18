@@ -20,7 +20,7 @@ final class DatesTakenReads {
     /// Rows whose dates came, drawn again.
     var onRead: (Set<DiskPath>) -> Void = { _ in }
     /// A listing read for Date Taken in a zone no longer this Mac's, to be read again (`readAgainIfReadInAnotherZone`).
-    var onListingReadInAnotherZone: (String) -> Void = { _ in }
+    var onListingReadInAnotherZone: (DiskPath) -> Void = { _ in }
 
     /// The pictures whose dates taken were asked for since the folder was last listed: one in iCloud only is asked for
     /// again only after the next listing.
@@ -171,13 +171,13 @@ final class DatesTakenReads {
     /// another folder too) is read again, once for the folder and zone, so it can't stand nor be asked for over and
     /// over when the read can't be in this zone. A listing read in this zone, or with no Date Taken, ends that once:
     /// the same folder and zone asked for again later, after another change of zone, is read again too.
-    func readAgainIfReadInAnotherZone(_ folder: String, _ reads: ListingReads) {
+    func readAgainIfReadInAnotherZone(_ folder: DiskPath, _ reads: ListingReads) {
         let zoneID = timeZone().identifier
         guard let readIn = reads.dateTakenTimeZoneID, readIn != zoneID else {
             readAgainInZone = nil
             return
         }
-        let asked = (DiskPath(folder), zoneID)
+        let asked = (folder, zoneID)
         guard readAgainInZone.map({ $0 != asked }) ?? true else { return }
         readAgainInZone = asked
         onListingReadInAnotherZone(folder)

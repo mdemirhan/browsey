@@ -173,12 +173,14 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { tab.content.container(for: .empty(text: "Empty folder · 1 hidden item")) })
             // A folder that can't be read shows its error, with nothing behind it.
             tab.content.showError(
-                folder: empty.path, error: FolderReadError(message: "Operation not permitted: /x", errnum: EPERM))
+                folder: DiskPath(empty.path),
+                error: FolderReadError(message: "Operation not permitted: /x", errnum: EPERM))
             #expect(tab.content.container(for: .error(message: "Operation not permitted: /x")))
             #expect(tab.content.entries.isEmpty)
             let trash = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".Trash").path
             tab.content.showError(
-                folder: trash, error: FolderReadError(message: "Operation not permitted: \(trash)", errnum: EPERM))
+                folder: DiskPath(trash),
+                error: FolderReadError(message: "Operation not permitted: \(trash)", errnum: EPERM))
             #expect(tab.content.container(for: .fullDiskAccess))
             tab.content.showNoFolder()
             #expect(tab.content.container(for: .empty(text: "Select a folder to see what’s in it.")))

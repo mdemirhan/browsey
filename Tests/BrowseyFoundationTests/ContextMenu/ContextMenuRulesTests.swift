@@ -13,7 +13,8 @@ struct ContextMenuRulesTests {
         locked: Bool = false, canPaste: Bool = false, pasteDestination: Bool = false
     ) -> ContextMenuWorld {
         ContextMenuWorld(
-            homePath: Self.home, currentPath: current, isSearchMode: search, favoritePaths: favorites,
+            homePath: DiskPath(Self.home), currentPath: current.isEmpty ? nil : DiskPath(current), isSearchMode: search,
+            favoritePaths: favorites.map(DiskPath.init),
             trashIsEmpty: trashEmpty, writeLocked: locked, canPaste: canPaste, hasPasteDestination: pasteDestination)
     }
 
@@ -21,7 +22,8 @@ struct ContextMenuRulesTests {
         _ surface: ContextMenuSurface, _ entries: [(String, EntryKind)], scope: ContextMenuScope = .selection
     ) -> ContextMenuSubject {
         ContextMenuSubject(
-            surface: surface, scope: scope, paths: entries.map { DiskPath($0.0) }, targetPath: entries.first?.0,
+            surface: surface, scope: scope, paths: entries.map { DiskPath($0.0) },
+            targetPath: entries.first.map { DiskPath($0.0) },
             entries: entries.map { CommandEntry(path: DiskPath($0.0), kind: $0.1) })
     }
 
@@ -403,9 +405,9 @@ struct ContextMenuRulesTests {
     // favorite's row once it is no longer one.
     @Test func changeIconIsOnAFavoritesRowAlone() {
         let path = "/Users/me/Projects"
-        let row = ContextMenuSubject(surface: .favorite, paths: [path].map(DiskPath.init), targetPath: path)
+        let row = ContextMenuSubject(surface: .favorite, paths: [path].map(DiskPath.init), targetPath: DiskPath(path))
         let place = ContextMenuSubject(
-            surface: .favorite, paths: [path].map(DiskPath.init), targetPath: path, isLocation: true)
+            surface: .favorite, paths: [path].map(DiskPath.init), targetPath: DiskPath(path), isLocation: true)
         #expect(!hidden(row, world(favorites: [path])).contains(.changeIcon))
         #expect(hidden(row, world()).contains(.changeIcon))
         #expect(hidden(place, world(favorites: [path])).contains(.changeIcon))

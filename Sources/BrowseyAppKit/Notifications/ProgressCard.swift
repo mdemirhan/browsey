@@ -14,7 +14,7 @@ final class ProgressCardModel {
         }
     }
     /// The folder on screen, which names the card's item when the operation has none.
-    var currentPath: () -> String = { "" }
+    var currentPath: () -> DiskPath? = { nil }
     var onStop: () -> Void = {}
     /// The delay before the card shows, in milliseconds.
     var delayMs = ShowDelays.progressCardMs

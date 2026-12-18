@@ -272,10 +272,10 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     /// The explorer window it is a tab of.
     weak var group: ExplorerTabGroup?
     /// The active pane's folder, by the path its listing gave (`BrowserPane.folderPath`), and how it shows it.
-    var folderPath: String { activePane.folderPath }
+    var folderPath: DiskPath { activePane.folderPath }
     private var folderLetGo: Bool { activePane.folderLetGo }
     /// How the tab shows its folder, kept between launches with its folder. The sidebar keeps its tree and sections.
-    var treeRootPath: String { sidebar.treeRootPath.string }  // path-border
+    var treeRootPath: DiskPath { sidebar.treeRootPath }
     var favoritePath: DiskPath? { sidebar.favoritePath }
     var viewMode: ExplorerViewMode { activePane.viewMode }
     var searchViewMode: ExplorerViewMode { activePane.searchViewMode }
@@ -336,7 +336,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     var holdsViewerOpening: Bool?
     /// How the window's viewers and the Viewer view coming up read a file: one read for both, so a Viewer view that
     /// comes up before its file is read waits for that read (`ViewerReadAhead`); a test's own to time it.
-    var readViewerFile: @Sendable (String) async -> ViewerFile = { await ViewerFile.read($0) }
+    var readViewerFile: @Sendable (DiskPath) async -> ViewerFile = { await ViewerFile.read($0) }
     /// How the Preview of a Markdown file the Viewer view comes up on is made (`ViewerController.makePreview`, a
     /// test's taking its time).
     var makeViewerPreview: @Sendable (String, ViewerTheme, Double, URL?, MarkdownImages) -> MarkdownPreview = {
@@ -403,7 +403,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     /// The system's Customize Toolbar sheet is up.
     var isCustomizingToolbar: Bool { explorerToolbar.isCustomizing }
     /// The folder a search runs from while the active pane shows its results (`TabSearch` sets it).
-    var searchRootPath: String? {
+    var searchRootPath: DiskPath? {
         get { activePane.searchRootPath }
         set { activePane.searchRootPath = newValue }
     }
@@ -452,9 +452,9 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     /// Opens the guide on the web (Browsey Help, the toolbar's Help): the app's, unless a test puts its own.
     var openOnlineHelp: (() -> Void)?
     /// Previews an item: the system's Quick Look panel, unless a test puts its own, so nothing comes on screen.
-    var showQuickLook: ((String) -> Void)?
+    var showQuickLook: ((DiskPath) -> Void)?
     /// Shares items: the system's share popover, unless a test puts its own, so nothing comes on screen.
-    var showSharePicker: (([String], NSRect, NSView) -> Void)?
+    var showSharePicker: (([DiskPath], NSRect, NSView) -> Void)?
     /// Told of each Tags popover made, whether or not it could come on screen (tests).
     var shownTagsPopover: ((TagsPopover) -> Void)?
     /// Told of each permissions popover made, whether or not it could come on screen (tests).
@@ -464,7 +464,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     /// Carries out a rename and answers with its outcome, in place of the write coordinator (tests). Without it the
     /// coordinator renames (`WindowWriteActions.commitRename`), or, in a window without the app's file operations, the
     /// file system itself.
-    var renameItem: ((_ path: String, _ name: String) async -> RenameOutcome)?
+    var renameItem: ((_ path: DiskPath, _ name: String) async -> RenameOutcome)?
     /// A file operation ended with the tab at the back: as it comes back, its open tree branches are read again with
     /// its folder.
     var treeOutOfDate = false
@@ -473,7 +473,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     /// or at once with `loadNow`. `startsTheWindow`: the tab on screen as its window opens, which falls back to Home.
     /// `defersWindow`: its window is made in the window server only once it is shown (`ExplorerWindows.defersWindows`).
     init(
-        tab: StartupTab, history: (paths: [String], index: Int)? = nil, frame: NSRect? = nil, loadNow: Bool = true,
+        tab: StartupTab, history: (paths: [DiskPath], index: Int)? = nil, frame: NSRect? = nil, loadNow: Bool = true,
         startsTheWindow: Bool = false, defersWindow: Bool = false
     ) {
         windowID = Self.nextWindowID
@@ -508,8 +508,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         WindowOverlayView.install(in: window)
         configureSidebar()
         sidebar.restore(
-            rootPath: DiskPath(tab.rootPath), folder: DiskPath(tab.path),
-            favoritePath: tab.favoritePath.map(DiskPath.init),  // path-border
+            rootPath: tab.rootPath, folder: tab.path ?? "",
+            favoritePath: tab.favoritePath,
             favoritesExpanded: tab.favoritesExpanded, locationsExpanded: tab.locationsExpanded,
             includeHidden: tab.includeHidden)
         // The tree filters as the tab was saved, or as chosen last in any tree for a new tab.
@@ -599,7 +599,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         // The tree's row is the active pane's: a favorite the second pane is on isn't the first pane's folder.
         let startup = StartupTab(
             path: snapshot.currentPath, rootPath: snapshot.treeRootPath,
-            favoritePath: snapshot.selectedTreeItemID == "favorite:\(snapshot.currentPath)"
+            favoritePath: Self.favoritePath(of: snapshot.selectedTreeItemID) == snapshot.currentPath
                 ? snapshot.currentPath : nil,
             viewMode: snapshot.viewMode, searchViewMode: snapshot.searchViewMode, sortBy: snapshot.sortBy,
             sortDirection: snapshot.sortDirection, includeHidden: snapshot.includeHidden,
@@ -675,10 +675,9 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     private func paneTab(_ pane: BrowserPane) -> OpenTabPreference {
         let path = pane.shownFolderPath
         return OpenTabPreference(
-            // path-border
-            path: path.isEmpty ? nil : DiskPath(path),
-            treeRootPath: treeRootPath.isEmpty ? nil : DiskPath(treeRootPath),
-            favoritePath: favoritePath == DiskPath(path) ? favoritePath : nil,  // path-border
+            path: path,
+            treeRootPath: treeRootPath.string.isEmpty ? nil : treeRootPath,
+            favoritePath: favoritePath == path ? favoritePath : nil,
             viewMode: pane.viewMode,
             searchViewMode: pane.searchViewMode, sortBy: pane.sortBy, sortDirection: pane.sortDirection,
             includeHidden: pane.includeHidden, foldersFirst: pane.foldersFirst, favoritesExpanded: favoritesExpanded,
@@ -699,8 +698,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     func savedPane(_ pane: BrowserPane) -> OpenPanePreference {
         let path = pane.shownFolderPath
         return OpenPanePreference(
-            // path-border
-            path: path.isEmpty ? nil : DiskPath(path), viewMode: pane.viewMode, searchViewMode: pane.searchViewMode,
+            path: path, viewMode: pane.viewMode, searchViewMode: pane.searchViewMode,
             sortBy: pane.sortBy, sortDirection: pane.sortDirection, includeHidden: pane.includeHidden,
             foldersFirst: pane.foldersFirst, viewSizes: savedViewSizes(pane),
             filterMode: pane.content.folderFilterMode, groupBy: pane.groupBy, searchGroupBy: pane.searchGroupBy,
@@ -711,8 +709,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     /// The tab as a new tab or a reopened one starts from it.
     var startupTab: StartupTab {
         StartupTab(
-            // path-border
-            path: shownFolderPath, rootPath: treeRootPath, favoritePath: favoritePath?.string, viewMode: viewMode,
+            path: shownFolderPath, rootPath: treeRootPath, favoritePath: favoritePath, viewMode: viewMode,
             searchViewMode: searchViewMode, sortBy: sortBy, sortDirection: sortDirection,
             includeHidden: includeHidden, foldersFirst: foldersFirst, favoritesExpanded: favoritesExpanded,
             locationsExpanded: locationsExpanded, viewSizes: activePane.viewSizes, groupBy: activePane.groupBy,
@@ -765,7 +762,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     /// `leavingViewer`: the result was shown in the Viewer view over search results; a Viewer view its folder shows
     /// (the pane's own) is left there, the result selected in the view the pane goes back to, leaving the results' own
     /// view as it was.
-    func revealSearchResult(_ path: String, leavingViewer: Bool = false) {
+    func revealSearchResult(_ path: DiskPath, leavingViewer: Bool = false) {
         AppMenuPresenter.shared.close()
         guard let parent = ExplorerTabs.parentDirectoryPath(path) else { return }
         // The pane the command came from: another made active meanwhile isn't the one to leave its Viewer view.
@@ -773,24 +770,21 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         Task {
             // The result's folder as the disk spells it, which is how the folder on screen is known: a search may
             // have run from another spelling of it (/var for /private/var), and only the disk says the two are one.
-            let target = await BlockingWork.run { DiskPath(parent).asOnDisk().string }
+            let target = await BlockingWork.run { parent.asOnDisk() }
             // Another pane made active meanwhile isn't the one to send.
             guard pane === activePane else { return }
-            let move: HistoryMove = !folderLetGo && samePath(target, folderPath) ? .replace : .push
+            let move: HistoryMove = !folderLetGo && target == folderPath ? .replace : .push
             guard await navigate(to: target, history: move), pane === activePane else { return }
             // Edits not saved were asked about as the pane left the results; asked here where it didn't have to (the
             // search ended meanwhile, the folder the one on screen).
             if leavingViewer { guard await closeViewer(in: pane), pane === activePane else { return } }
             // By its name in the folder opened: the listing gives its rows the folder's real path, which may be spelled
             // otherwise than the one the search ran from (/private/var for /var). The row spelled exactly so comes
-            // first, where the folder holds the name with its accent spelled both ways; one spelled the other way only
-            // when no row is spelled so.
-            let name = NodePath.basename(path)
+            // first; the name is compared by its bytes too.
+            let name = path.name
             let row =
-                content.listedEntry(at: DiskPath(path))  // path-border
-                ?? content.listed.first { $0.name.utf16.elementsEqual(name.utf16) }
-                ?? content.listed.first { $0.path.string == path }
-            content.select(paths: [row?.path ?? DiskPath(path)])  // path-border
+                content.listedEntry(at: path) ?? content.listed.first { $0.name.utf16.elementsEqual(name.utf16) }
+            content.select(paths: [row?.path ?? path])
             content.focusList()
         }
     }
@@ -803,12 +797,12 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         let first = panes[0]
         let active = activePane
         var snapshot = TabSnapshot(
-            // path-border
-            currentPath: first.shownFolderPath, historyPaths: first.navigationHistory.paths.map(\.string),
+            currentPath: first.shownFolderPath, historyPaths: first.navigationHistory.paths,
             historyIndex: max(0, first.navigationHistory.index),
             viewMode: first.viewMode, searchViewMode: first.searchViewMode, sortBy: first.sortBy,
             sortDirection: first.sortDirection, treeRootPath: treeRootPath,
-            selectedTreeItemID: sidebar.selectedTreeItemID ?? (active.folderLetGo ? nil : "fs:\(active.folderPath)"),
+            selectedTreeItemID: sidebar.selectedTreeItemID
+                ?? (active.folderLetGo ? nil : .filesystem(active.folderPath)),
             leftPaneSubview: sidebar.leftPaneSubview == .favorites ? .favorites : .tree,
             focusedPane: pane == .tree ? .tree : .content,
             includeHidden: first.includeHidden, foldersFirst: first.foldersFirst, favoritesExpanded: favoritesExpanded,
@@ -825,7 +819,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         if panes.count > 1 {
             let second = panes[1]
             snapshot.secondPane = PaneSnapshot(
-                pane: savedPane(second), historyPaths: second.navigationHistory.paths.map(\.string),  // path-border
+                pane: savedPane(second), historyPaths: second.navigationHistory.paths,
                 historyIndex: max(0, second.navigationHistory.index), view: liveView(of: second))
             snapshot.activePane = activePaneIndex
             snapshot.paneSplit = workspace.paneSplit
@@ -870,38 +864,37 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         keepsWaiting == nil
             ? description(of: titleFolderPath)
             : ExplorerTabs.describe(
-                currentPath: titleFolderPath, searchVisible: false, searchQuery: "", searchRootPath: "",
+                currentPath: titleFolderPath, searchVisible: false, searchQuery: "", searchRootPath: nil,
                 searchRunning: false, homePath: trashHomePath, startupDiskName: services.startupDisk.name)
     }
 
     /// The tab described as on `folder`, with its search where it has one.
-    func description(of folder: String) -> TabDescription {
+    func description(of folder: DiskPath?) -> TabDescription {
         guard let session = searchStore?.session else {
             return ExplorerTabs.describe(
-                currentPath: folder, searchVisible: false, searchQuery: "", searchRootPath: "",
+                currentPath: folder, searchVisible: false, searchQuery: "", searchRootPath: nil,
                 searchRunning: false, homePath: trashHomePath, startupDiskName: services.startupDisk.name)
         }
         return ExplorerTabs.describe(
             currentPath: folder, searchVisible: session.resultsVisible, searchQuery: session.committedQuery,
-            // path-border
-            searchRootPath: session.rootPath?.string ?? "", searchRunning: session.isRunning, homePath: trashHomePath,
+            searchRootPath: session.rootPath, searchRunning: session.isRunning, homePath: trashHomePath,
             startupDiskName: services.startupDisk.name)
     }
 
     /// The folder the tab's title names: the one it shows; for a window view's tab not shown yet, the one its active
     /// pane will show (`titleFolders`); for one first shown, the one its active pane is on its way to
     /// (`BrowserPane.arrivingFolder`).
-    var titleFolderPath: String {
+    var titleFolderPath: DiskPath? {
         guard let waiting = titleFolders else { return activePane.arrivingFolder ?? shownFolderPath }
         return waiting.panes[waiting.active]
     }
 
     /// A window view's tab not shown yet, as it will be once shown: its panes' folders, and which is active. Its title
     /// names those, not the folder it starts on. Nil for any other tab.
-    var titleFolders: (panes: [String], active: Int)? {
+    var titleFolders: (panes: [DiskPath?], active: Int)? {
         guard keepsWaiting != nil else { return nil }
         let state = tabViewStateAsItWillBe
-        let folders = state.panes.map { $0.folder?.string ?? "" }  // path-border
+        let folders = state.panes.map(\.folder)
         return (folders, min(max(0, state.active), folders.count - 1))
     }
 
@@ -948,6 +941,12 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     /// Runs `action` once the first read of the active pane's folder has finished, with whether it showed the folder.
     func whenFirstReadFinished(_ action: @escaping (Bool) -> Void) { activePane.whenFirstReadFinished(action) }
 
+    /// The favorite `item` is the row of, when it is one.
+    static func favoritePath(of item: TreeItemID?) -> DiskPath? {
+        if case .favorite(let path) = item { return path }
+        return nil
+    }
+
     /// `followMovedItems` and `leaveUnmountedDisks` for a tab in the background: it takes the place `snapshot` gives
     /// it (folder, history, tree root) and reads its folder when it is next shown.
     func takePlace(_ snapshot: TabSnapshot) {
@@ -955,17 +954,12 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
             path: snapshot.currentPath, historyPaths: snapshot.historyPaths, historyIndex: snapshot.historyIndex)
         if panes.count > 1, let second = snapshot.secondPane {
             panes[1].takePlace(
-                path: second.pane.path?.string ?? "", historyPaths: second.historyPaths,
-                historyIndex: second.historyIndex)  // path-border
+                path: second.pane.path, historyPaths: second.historyPaths, historyIndex: second.historyIndex)
         }
-        let favoritePrefix = "favorite:"
-        let favorite = snapshot.selectedTreeItemID.flatMap {
-            $0.hasPrefix(favoritePrefix) ? String($0.dropFirst(favoritePrefix.count)) : nil
-        }
+        let favorite = Self.favoritePath(of: snapshot.selectedTreeItemID)
         // The tree follows the active pane, which may be the second.
         sidebar.restore(
-            rootPath: DiskPath(snapshot.treeRootPath), folder: DiskPath(activePane.shownFolderPath),
-            favoritePath: favorite.map(DiskPath.init),  // path-border
+            rootPath: snapshot.treeRootPath, folder: activePane.shownFolderPath ?? "", favoritePath: favorite,
             favoritesExpanded: sidebar.favoritesExpanded, locationsExpanded: sidebar.locationsExpanded,
             includeHidden: includeHidden)
         updateTitle()
@@ -990,8 +984,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     }
 
     /// Reads the folder on screen again, quietly: something changed in it (`BrowserPane.reload`).
-    func reload(changedPaths: [String]? = nil) {
-        activePane.reload(changedPaths: changedPaths?.map(DiskPath.init))  // path-border
+    func reload(changedPaths: [DiskPath]? = nil) {
+        activePane.reload(changedPaths: changedPaths)
     }
 
     /// The folder read again because the app asks, not because of a change from outside: Get Info's
@@ -1084,10 +1078,12 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     func updateTitle() {
         // The window title is the folder name, which the toolbar shows; the tab bar and the Window menu have the
         // tab's label (ExplorerTabGroup.refreshTitles).
-        let name = ExplorerTabs.folderDisplayName(
-            shownFolderPath, homePath: trashHomePath, startupDiskName: services.startupDisk.name)
+        let name =
+            shownFolderPath.map {
+                ExplorerTabs.folderDisplayName($0, homePath: trashHomePath, startupDiskName: services.startupDisk.name)
+            } ?? ""
         window?.title = name.isEmpty ? "Browsey" : name
-        window?.representedURL = folderLetGo ? nil : DiskPath(folderPath).url(isDirectory: true)
+        window?.representedURL = folderLetGo ? nil : folderPath.url(isDirectory: true)
     }
 
     /// The startup disk was renamed: the window title, the toolbar's title, the path bar, the sidebar and the Info panel
@@ -1104,14 +1100,14 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     // MARK: Navigation
 
     /// Opens the folder at `path` in the active pane (`BrowserPane.go`), as a command does.
-    func go(to path: String, history: HistoryMove = .push, open: SidebarOpen = .other, keepingSearch: Bool = false) {
+    func go(to path: DiskPath, history: HistoryMove = .push, open: SidebarOpen = .other, keepingSearch: Bool = false) {
         activePane.go(to: path, history: history, open: open, keepingSearch: keepingSearch, cause: .command)
     }
 
     /// Reads the folder at `path` in the active pane, then shows it (`BrowserPane.navigate`), as a command does.
     @discardableResult
     func navigate(
-        to path: String, history move: HistoryMove = .push, open: SidebarOpen = .other, keepingSearch: Bool = false,
+        to path: DiskPath, history move: HistoryMove = .push, open: SidebarOpen = .other, keepingSearch: Bool = false,
         goToFailure: ((String) -> Void)? = nil
     ) async -> Bool {
         await activePane.navigate(
@@ -1121,7 +1117,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
 
     /// Where a pane is, history and sidebar row with it.
     struct TabPlace {
-        let path: String
+        let path: DiskPath
         let history: NavigationHistory
         let sidebarRow: TreeItemID?
     }
@@ -1150,8 +1146,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
 
     /// A selected folder opens in a new tab or window; a symbolic link or an alias of a folder opens the folder it leads
     /// to, as it does when opened in place.
-    private func openSelectedFolder(_ folder: String, place: SelectedFolderPlace) {
-        let open: (String) -> Void = { [weak self] path in
+    private func openSelectedFolder(_ folder: DiskPath, place: SelectedFolderPlace) {
+        let open: (DiskPath) -> Void = { [weak self] path in
             guard let self else { return }
             switch place {
             case .tab: self.group?.openTab(path: path, from: self)
@@ -1159,8 +1155,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
             case .otherPane: self.openSecondPane(at: path)
             }
         }
-        let asked = DiskPath(folder)
-        let kind = content.entries.first(where: { $0.path == asked }).map(AliasOriginals.shared.commandKind)
+        let kind = content.entries.first(where: { $0.path == folder }).map(AliasOriginals.shared.commandKind)
         guard kind?.isLink == true else {
             open(folder)
             return
@@ -1176,32 +1171,33 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     private func openFolderInNewTab(_ entry: DirectoryEntry) {
         if AliasOriginals.shared.commandKind(entry).isLink {
             Task {
-                guard let original = await Self.original(of: entry.path.string) else {
-                    return showOriginalMissing(entry.path.string)
-                }  // path-border
+                guard let original = await Self.original(of: entry.path) else {
+                    return showOriginalMissing(entry.path)
+                }
                 if original.isFolder { group?.openTab(path: original.path, from: self) }
             }
         } else {
-            group?.openTab(path: entry.path.string, from: self)  // path-border
+            group?.openTab(path: entry.path, from: self)
         }
     }
 
     /// Where a symbolic link or an alias leads, and whether that is a folder to open in place (`Links.originalItem`).
     /// Looked up as `BlockingWork`: a link into a slow volume must not freeze the window, nor hold up the app's
     /// other work.
-    static func original(of path: String) async -> (path: String, isFolder: Bool)? {
-        await BlockingWork.run { Links.originalItem(of: path) }
+    static func original(of path: DiskPath) async -> (path: DiskPath, isFolder: Bool)? {
+        // path-border
+        await BlockingWork.run { Links.originalItem(of: path.string).map { (DiskPath($0.path), $0.isFolder) } }
     }
 
     /// A link or an alias was opened, or its original asked for, and what it leads to isn't there.
-    func showOriginalMissing(_ linkPath: String) {
+    func showOriginalMissing(_ linkPath: DiskPath) {
         showNotice(
             title: "The Original Can\u{2019}t Be Found",
             message: Self.originalMissingMessage(linkPath))
     }
 
-    static func originalMissingMessage(_ linkPath: String) -> String {
-        "The original of \u{201C}\(NodePath.basename(linkPath))\u{201D} can\u{2019}t be found. It may have been deleted, or be on a disk or a server that isn\u{2019}t connected."
+    static func originalMissingMessage(_ linkPath: DiskPath) -> String {
+        "The original of \u{201C}\(linkPath.name)\u{201D} can\u{2019}t be found. It may have been deleted, or be on a disk or a server that isn\u{2019}t connected."
     }
 
     func perform(_ plan: OpenItems.Plan) {
@@ -1223,7 +1219,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
                 self?.showNotice(
                     title: ActionNoticeText.openFailureTitle(editor.appName),
                     message: ActionNoticeText.openFailureMessage(
-                        paths: paths.map(\.string), appName: editor.appName,  // path-border
+                        paths: paths, appName: editor.appName,
                         detail: result.error ?? "\(editor.appName) didn’t answer."))
             }
         case .steps(let steps):
@@ -1240,53 +1236,53 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
                 return
             }
             let press = Self.openPresses
-            func takesApart(_ path: String) -> Bool {
-                ArchiveNames.isArchive(NodePath.basename(path)) || DiskImageNames.isDiskImagePath(path)
+            func takesApart(_ path: DiskPath) -> Bool {
+                ArchiveNames.isArchive(path.name) || DiskImageNames.isDiskImagePath(path.string)
             }
-            func opensOnThisPress(_ path: String) -> Bool {
+            func opensOnThisPress(_ path: DiskPath) -> Bool {
                 if firstPress, takesApart(path) { Self.heldKeyTookApart = true }
                 return firstPress || !takesApart(path)
             }
             for step in steps {
                 switch step {
                 case .navigate(let path):
-                    go(to: path.string)  // path-border
+                    go(to: path)
                 case .resolveThenNavigate(let path), .resolveThenOpen(let path), .resolveThenFollow(let path):
                     // Another tab may have come to the front while the link was looked up.
                     let pane = activePane
                     let token = pane.navigationCount
                     Task {
-                        guard let original = await Self.original(of: path.string) else {  // path-border
-                            if firstPress { showOriginalMissing(path.string) }  // path-border
+                        guard let original = await Self.original(of: path) else {
+                            if firstPress { showOriginalMissing(path) }
                             return
                         }
                         if original.isFolder {
                             guard token == pane.navigationCount, isKeyOrOnly else { return }
                             pane.go(to: original.path, cause: .command)
-                        } else if ArchiveNames.isArchive(NodePath.basename(original.path)),
+                        } else if ArchiveNames.isArchive(original.path.name),
                             ArchiveNames.isArchive(path.name),
-                            !DiskImageNames.isDiskImagePath(original.path)
+                            !DiskImageNames.isDiskImagePath(original.path.string)
                         {
                             // A link to an archive, itself named as one: what it holds comes out beside the link,
                             // where it was opened, not beside the archive it leads to.
                             if firstPress {
                                 // Unless another press came while the link was looked up.
                                 if press == Self.openPresses { Self.heldKeyTookApart = true }
-                                extractToOpen([path.string])  // path-border
+                                extractToOpen([path])
                             }
                         } else if opensOnThisPress(original.path) {
                             openExternally(original.path)
                         }
                     }
                 case .openExternally(let path):
-                    if opensOnThisPress(path.string) { openExternally(path.string) }  // path-border
+                    if opensOnThisPress(path) { openExternally(path) }
                 case .handToSystem(let path):
                     onFolderUsed?()
                     openFile(path.fileURL())
                 case .extract(let paths):
                     if firstPress {
                         Self.heldKeyTookApart = true
-                        extractToOpen(paths.map(\.string))  // path-border
+                        extractToOpen(paths)
                     }
                 }
             }
@@ -1310,26 +1306,26 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
 
     /// A file or app opens in what macOS chooses; a disk image is mounted here and an archive extracted here, rather
     /// than by Archive Utility (Open With still hands it to an app). Either counts as using the folder.
-    func openExternally(_ path: String) {
+    func openExternally(_ path: DiskPath) {
         if noteUseAndOpenDiskImage(path) { return }
-        if ArchiveNames.isArchive(NodePath.basename(path)) {
+        if ArchiveNames.isArchive(path.name) {
             extractToOpen([path])
             return
         }
-        openFile(DiskPath(path).fileURL())
+        openFile(path.fileURL())
     }
 
     /// Opening archives: they are extracted, each next to itself, as File ▸ Extract does.
-    func extractToOpen(_ paths: [String]) {
+    func extractToOpen(_ paths: [DiskPath]) {
         guard !paths.isEmpty, let actions = writeActions else { return }
         onFolderUsed?()
         Task { _ = await actions.extract(paths) }
     }
 
     /// The start of opening a path, whichever control asks. True when `path` was a disk image, and is dealt with here.
-    func noteUseAndOpenDiskImage(_ path: String) -> Bool {
+    func noteUseAndOpenDiskImage(_ path: DiskPath) -> Bool {
         onFolderUsed?()
-        guard DiskImageNames.isDiskImagePath(path), let group else { return false }
+        guard DiskImageNames.isDiskImagePath(path.string), let group else { return false }
         group.openDiskImage(path)
         return true
     }
@@ -1358,7 +1354,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     /// Makes a window's folder sizes, by its number, over measurements of a test's own in place of the app's (tests).
     static var folderSizesForTests: ((_ windowID: Int) -> WindowFolderSizes)?
     /// The Templates folder File ▸ New File makes files from (`AppStatePaths.templates`); the app sets it.
-    static var templatesFolderPath: String?
+    static var templatesFolderPath: DiskPath?
     /// Told once Open Templates Folder has made sure the folder is there, so it can be watched.
     static var templatesFolderOpened: (@MainActor () -> Void)?
 
@@ -1549,7 +1545,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         case 1 where viewerInView != nil:
             guard let actions = writeActions else { return }
             let hidden = includeHidden
-            Task { await actions.renameInDialog(selected[0].path.string, hiddenFilesShown: hidden) }  // path-border
+            Task { await actions.renameInDialog(selected[0].path, hiddenFilesShown: hidden) }
         case 1: _ = content.beginRename(path: selected[0].path)
         default: openBatchRename?(selected)
         }
@@ -1567,7 +1563,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
 
     /// A name typed into a row of `pane`: the pane that had the field takes the outcome, whichever pane is active by
     /// the time the name has been checked (a click on the other pane ends the field too).
-    private func submitRename(in pane: BrowserPane, path: String, typed: String) {
+    private func submitRename(in pane: BrowserPane, path: DiskPath, typed: String) {
         guard renameTask == nil else { return }
         let content = pane.content
         let hiddenFilesShown = pane.includeHidden
@@ -1584,12 +1580,11 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
                     // A tab has the file operations once the app has started them.
                     .unchanged
                 }
-            guard content.inlineRename?.key == DiskPath(path) else {
+            guard content.inlineRename?.key == path else {
                 // The folder was left while the name was checked (a click on another folder ends the field and opens
                 // that folder): with no field to show it under, the refusal gets a dialog of its own.
-                // path-border
-                if case .refused(let message) = outcome, !content.listed.contains(where: { $0.path.string == path }) {
-                    let name = NodePath.basename(path)
+                if case .refused(let message) = outcome, content.listedEntry(at: path) == nil {
+                    let name = path.name
                     self.renameNotice(title: "Couldn\u{2019}t Rename \u{201C}\(name)\u{201D}", message: message)
                 }
                 return
@@ -1610,8 +1605,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
 
     /// The folder Open in New Tab and Open in New Window open: the one folder selected, or with the sidebar focused its
     /// selected folder.
-    var selectedFolder: String? {
-        if focusedPane == .tree { return sidebar.selectedTreeTargetPath?.string }  // path-border
+    var selectedFolder: DiskPath? {
+        if focusedPane == .tree { return sidebar.selectedTreeTargetPath }
         return selectedContentFolder
     }
 
@@ -1629,11 +1624,10 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
             },
             hiddenCount: { [weak self] folder in
                 guard let service = self?.services.directoryService else { return 0 }
-                // path-border
-                return (try? await service.snapshot(path: DiskPath(folder), includeHidden: true).entries.count) ?? 0
+                return (try? await service.snapshot(path: folder, includeHidden: true).entries.count) ?? 0
             },
             iconStore: { [weak self] in self?.services.iconStore },
-            homePath: DiskPath.home.string,
+            homePath: DiskPath.home,
             openPrivacySettings: {
                 Task { _ = await SystemActions.openFullDiskAccessSettings() }
             })
@@ -1974,19 +1968,19 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         // The tree's way to hear of subfolders added or removed outside the app, for the folder watch
         // leaves it alone.
         guard treeFollowsReadingAgain else { return }
-        let open = sidebar.model.openReadingAgain(DiskPath(folderPath))  // path-border
-        if open.forceTreeReload { sidebar.folderOpened(DiskPath(folderPath), open) }  // path-border
+        let open = sidebar.model.openReadingAgain(folderPath)
+        if open.forceTreeReload { sidebar.folderOpened(folderPath, open) }
     }
 
     /// The folder on screen read again brings the tree along; a folder being opened now will do that itself.
     var treeFollowsReadingAgain: Bool { activePane.treeFollowsReadingAgain }
 
     /// The folder selected in the file list, if it is the one item selected and a folder: its row's path.
-    private var selectedContentFolder: String? {
+    private var selectedContentFolder: DiskPath? {
         let items = actedOnEntries
         // An alias of a folder is a file: nothing is rooted or made in it.
         guard items.count == 1, items[0].isDirectoryLike, !items[0].kind.isAlias else { return nil }
-        return items[0].path.string  // path-border
+        return items[0].path
     }
 
     /// The keyboard goes back to the pane that last had it, from a toolbar button about to stop taking it, so the
@@ -2037,7 +2031,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     }
 
     /// The folder File ▸ Add to Favorites acts on.
-    var favoriteTargetPath: String? {
+    var favoriteTargetPath: DiskPath? {
         CommandAvailability.favoriteTargetPath(commandTargets)
     }
 
@@ -2052,10 +2046,11 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     }
 
     /// The disk File ▸ Eject ejects: the sidebar's selected disk row.
-    private var ejectTargetPath: String? {
+    private var ejectTargetPath: DiskPath? {
         EjectPlanning.resolveEjectTargetPath(
             focusedPane: focusedPane == .content ? .content : (focusedPane == .tree ? .tree : nil),
-            selectedTreeItemId: sidebar.selectedTreeItemID, volumes: SidebarVolumes.shared.volumes)
+            selectedTreeItemId: sidebar.selectedTreeItemID?.rawValue, volumes: SidebarVolumes.shared.volumes
+        ).map(DiskPath.init)  // path-border
     }
 
     /// Opens the Sidebar's closures: what it needs of the window.
@@ -2070,14 +2065,14 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         }
         sidebar.openInNewTab = { [weak self] path in
             guard let self else { return }
-            self.group?.openTab(path: path.string, from: self)  // path-border
+            self.group?.openTab(path: path, from: self)
         }
         sidebar.focusContent = { [weak self] in self?.tabKeyPressedInTree() }
         sidebar.closeViewer = { [weak self] isRepeat in
             guard let self else { return false }
             return isRepeat ? self.activePane.viewer != nil : self.leaveViewerView()
         }
-        sidebar.openInOtherPane = { [weak self] path in self?.openSecondPane(at: path.string) }  // path-border
+        sidebar.openInOtherPane = { [weak self] path in self?.openSecondPane(at: path) }
         sidebar.stateChanged = { [weak self] in
             guard let self else { return }
             self.group?.tabChanged(self)
@@ -2095,10 +2090,10 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         }
         sidebar.model.openFolder = { [weak self] path, open in
             guard let self else { return }
-            // By `==` on the text, which takes an accent encoded either way for the same: a favorite kept from an
-            // earlier launch may spell the folder on screen the other way.
-            let replaces = open.replacesFolderOnScreen && path.string == self.shownFolderPath  // path-border
-            self.go(to: path.string, history: replaces ? .replace : .push, open: open)  // path-border
+            // By its bytes: a favorite of the folder on screen is spelled as its listing once the folder has been listed
+            // (`SavedSpellings`).
+            let replaces = open.replacesFolderOnScreen && path == self.shownFolderPath
+            self.go(to: path, history: replaces ? .replace : .push, open: open)
         }
         sidebar.model.releaseFolder = { [weak self] in self?.releaseFolder() }
         sidebar.eject = { [weak self] path in self?.ejectCoordinator.requestEject(path: path.string) }  // path-border
@@ -2147,7 +2142,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
             folderTreeOpen: panels?.folderTreeOpen ?? true, infoPanelOpen: infoPanelShown,
             twoPanesShown: showsTwoPanes,
             filterBarShown: content.filterBarShows,
-            favoriteIsSet: favoriteTargetPath.map { sidebar.isFavorite(DiskPath($0)) } ?? false,  // path-border
+            favoriteIsSet: favoriteTargetPath.map { sidebar.isFavorite($0) } ?? false,
             textEditing: isTextFieldEditing,
             pasteAsFileKind: context.systemClipboard?.kind,
             copyContentsGuess: context.selectedPathsInViewOrder.count == 1
@@ -2225,7 +2220,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     }
 
     /// The home folder whose Trash gets the bar and is called "Trash" in the titles; tests use their own.
-    var trashHomePath = DiskPath.home.string
+    var trashHomePath = DiskPath.home
 
     /// The Trash itself on screen has its bar, not a folder in it, and not over search results, in each pane. Empty
     /// follows Empty Trash in the menu: dimmed with nothing to erase, or while a file operation runs.
@@ -2233,7 +2228,9 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         let canEmpty = canPerform(.emptyTrash)
         for pane in panes {
             let shell = pane.content.contentShell
-            guard pane.searchRootPath == nil, Paths.isTrashFolder(pane.shownFolderPath, homePath: trashHomePath) else {
+            guard pane.searchRootPath == nil, let shown = pane.shownFolderPath,
+                Paths.isTrashFolder(shown, homePath: trashHomePath)
+            else {
                 shell.trashHeader = nil
                 continue
             }
@@ -2266,23 +2263,23 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
 
     @objc func goBack(_ sender: Any?) {
         guard let target = navigationHistory.backTarget else { return }
-        go(to: target.string, history: .back)  // path-border
+        go(to: target, history: .back)
     }
 
     @objc func goForward(_ sender: Any?) {
         guard let target = navigationHistory.forwardTarget else { return }
-        go(to: target.string, history: .forward)  // path-border
+        go(to: target, history: .forward)
     }
 
     @objc func goToEnclosingFolder(_ sender: Any?) {
         guard !folderLetGo, folderPath != "/" else { return }
-        go(to: DiskPath(folderPath).parent.string)
+        go(to: folderPath.parent)
     }
 
     /// The toolbar's Enclosing Folder: it doesn't look at which pane has the keyboard, and
     /// with no folder on screen it opens the top of the disk (`parentDirectoryPath("")`).
     func goToParentFolder() {
-        guard !isCustomizingToolbar, !isDialogOpen, let parent = ExplorerTabs.parentDirectoryPath(shownFolderPath)
+        guard !isCustomizingToolbar, !isDialogOpen, let parent = ExplorerTabs.enclosingFolder(of: shownFolderPath)
         else {
             return
         }
@@ -2344,8 +2341,11 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
 
     func windowWillClose(_ notification: Notification) {
         viewerCoordinator.windowClosing()
-        // Closing a tab stops its searches.
-        for pane in panes { pane.searchStore?.session.close() }
+        // Closing a tab stops its searches, and its looks at the disk for a restored file's row.
+        for pane in panes {
+            pane.searchStore?.session.close()
+            pane.restoredFileLook?.cancel()
+        }
         group?.tabWillClose(self)
         for pane in panes { pane.visitTracker.dispose() }
         // An open clipboard or Undo History list goes with the tab, and so does what it listens to; Folder
@@ -2443,8 +2443,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         }
         let folderChanged = changes.contains { $0 == .folder || $0 == .otherPane(.folder) }
         if folderChanged || changes.contains(.panels) {
-            sidebar.otherPaneFolder = otherPane.map { DiskPath($0.shownFolderPath) }  // path-border
-            sidebar.paneFolders = showsTwoPanes ? panes.map { DiskPath($0.shownFolderPath) } : []  // path-border
+            sidebar.otherPaneFolder = otherPane?.shownFolderPath
+            sidebar.paneFolders = showsTwoPanes ? panes.map(\.shownFolderPath) : []
         }
         let searchChanged = changes.contains { $0 == .search || $0 == .otherPane(.search) }
         if folderChanged || searchChanged || changes.contains(.commands) { refreshTrashHeader() }
@@ -2764,7 +2764,7 @@ extension MainWindowController: ExplorerWindowHandle {
             afterLeavingViewer(of: { $0.otherPane }, { $0.closeOtherPane() })
         case .showFolderInOtherPane: openSecondPane(at: shownFolderPath)
         case .goToOtherPaneFolder:
-            if let other = otherPane, !other.shownFolderPath.isEmpty { go(to: other.shownFolderPath) }
+            if let folder = otherPane?.shownFolderPath { go(to: folder) }
         case .equalizePanes: equalizePanes()
         case .toggleFolderTree: updatePanels { $0.folderTreeOpen.toggle() }
         case .toggleInfoPanel: toggleInfoPanel()
@@ -2798,33 +2798,31 @@ extension MainWindowController: ExplorerWindowHandle {
             if viewerInView != nil, let path = viewerLead(of: activePane) {
                 revealFileShown(path)
             } else if searchRootPath != nil, let path = content.selection.leadPath ?? selectedPaths.first {
-                revealSearchResult(path.string)  // path-border
+                revealSearchResult(path)
             }
         // The places of the Go menu: the startup disk and the Trash act exactly as a click on their Locations
         // rows, the folders as Go To opens them.
         case .goDocuments, .goDesktop, .goDownloads, .goLibrary, .goMacintoshHD, .goApplications, .goTrash:
-            let home = DiskPath.home.string
-            // path-border
-            if let place = GoMenuPlaceCommand(rawValue: command.rawValue)?.place(homePath: DiskPath(home)) {
+            let home = DiskPath.home
+            if let place = GoMenuPlaceCommand(rawValue: command.rawValue)?.place(homePath: home) {
                 if place.asLocation {
                     sidebar.openLocation(place.path)
                 } else {
-                    go(to: place.path.string)  // path-border
+                    go(to: place.path)
                 }
             }
         case .goHomeRootTree: sidebar.rootTree(at: DiskPath.home)
         case .rootTreeAtSelection:
             if let target = sidebar.rootTreeTarget(
                 focusedPane: focusedPane, lastFocusedPane: lastFocusedPane,
-                // path-border
-                selectedContentFolder: selectedContentFolder.map(DiskPath.init), currentPath: DiskPath(shownFolderPath))
+                selectedContentFolder: selectedContentFolder, currentPath: shownFolderPath)
             {
                 sidebar.rootTree(at: target)
             }
         case .toggleFavorite:
-            if let target = favoriteTargetPath { sidebar.toggleFavorite(DiskPath(target)) }  // path-border
+            if let target = favoriteTargetPath { sidebar.toggleFavorite(target) }
         case .ejectVolume:
-            if let target = ejectTargetPath { ejectCoordinator.requestEject(path: target) }
+            if let target = ejectTargetPath { ejectCoordinator.requestEject(path: target.string) }  // path-border
         default: assertionFailure("\(command) has no case in performNavigationCommand, its area's handler")
         }
     }
@@ -2863,36 +2861,35 @@ extension MainWindowController: ExplorerWindowHandle {
             let paths = ShortcutTargets.openInTerminalPaths(
                 .init(
                     focusedPane: commandPane, lastFocusedPane: Self.commandPane(lastFocusedPane),
-                    selectedContentPaths: selectedPaths.map(\.string),
-                    selectedTreePath: sidebar.selectedTreeTargetPath?.string,  // path-border
+                    selectedContentPaths: selectedPaths,
+                    selectedTreePath: sidebar.selectedTreeTargetPath,
                     currentPath: shownFolderPath))
             if let first = paths.first { contextMenus.openInTerminal(first) }
         case .showInFinder:
             let paths = CommandAvailability.showInFinderPaths(commandTargets)
-            if !paths.isEmpty { contextMenus.revealInFinder(paths.map(\.string)) }  // path-border
+            if !paths.isEmpty { contextMenus.revealInFinder(paths) }
         case .copyPath:
             if focusedPane == .tree, let tree = sidebar.selectedTreeTargetPath {
-                contextMenus.copyPath([tree.string])  // path-border
+                contextMenus.copyPath([tree])
             } else {
-                contextMenus.copyPath(selectedPaths.map(\.string))  // path-border
+                contextMenus.copyPath(selectedPaths)
             }
         case .copyContents:
             if selectedPaths.count == 1, let path = selectedPaths.first {
                 // The tab is held until the copy ends: what the copier asks of it (its window, its toasts) must
                 // still be there when a slow read comes back after the tab was closed.
                 Task { [self] in
-                    await contentsCopier.copy(path.string)  // path-border
+                    await contentsCopier.copy(path)
                     withExtendedLifetime(self) {}
                 }
             }
         case .convertImages:
-            openConvertImagesSheet(selectedPaths.map(\.string))  // path-border
+            openConvertImagesSheet(selectedPaths)
         case .showOriginal:
             // One link or alias selected; its item is dimmed otherwise, and a dimmed item's key still comes here. From
             // the Viewer view, as the card's button: the view before, the original selected in it.
             guard canPerform(.showOriginal), let path = selectedPaths.first else { break }
-            // path-border
-            if viewerInView != nil { runCardAction(.link, on: path.string) } else { showOriginal(of: path.string) }
+            if viewerInView != nil { runCardAction(.link, on: path) } else { showOriginal(of: path) }
         case .shareSelection:
             shareSelection()
         default: assertionFailure("\(command) has no case in performItemCommand, its area's handler")
@@ -3017,9 +3014,9 @@ extension MainWindowController: ExplorerWindowHandle {
 }
 
 extension MainWindowController: ExplorerWindowContext {
-    var shownFolderPath: String { activePane.shownFolderPath }
+    var shownFolderPath: DiskPath? { activePane.shownFolderPath }
 
-    func navigate(to path: String, target: NavigationTarget) {
+    func navigate(to path: DiskPath, target: NavigationTarget) {
         switch target {
         case .push: go(to: path)
         case .newTab: group?.openTab(path: path, from: self)
@@ -3027,7 +3024,7 @@ extension MainWindowController: ExplorerWindowContext {
         }
     }
 
-    var historyPaths: [String] { navigationHistory.paths.map(\.string) }  // path-border
+    var historyPaths: [DiskPath] { navigationHistory.paths }
     var historyIndex: Int { max(0, navigationHistory.index) }
     var canGoBack: Bool { navigationHistory.canGoBack }
     var canGoForward: Bool { navigationHistory.canGoForward }
@@ -3070,14 +3067,15 @@ extension MainWindowController: ExplorerWindowContext {
     /// Everything the command rules read: the one state of the menu bar, the toolbar
     /// and the keys.
     private var commandContext: CommandAvailabilityContext {
-        let home = DiskPath.home.string
+        let home = DiskPath.home
         let entries = commandEntries
         var context = CommandAvailabilityContext(
             shortcutContext: shortcutContext,
-            currentPath: shownFolderPath, selectedPathsInViewOrder: selectedPaths, activeContentEntries: entries,
+            currentPath: shownFolderPath, selectedPathsInViewOrder: selectedPaths,
+            activeContentEntries: entries,
             listShowsItems: !content.entryKeys.isEmpty,
             hasSelectedEntry: !entries.isEmpty,
-            selectedTreeTargetPath: sidebar.selectedTreeTargetPath?.string,  // path-border
+            selectedTreeTargetPath: sidebar.selectedTreeTargetPath,
             clipboardHasItems: services.clipboard.contents.hasItems || services.clipboard.mayHaveFilesToTakeIn,
             selectionOnClipboard: services.clipboard.contents.holdsAny(of: clipboardSourcePaths),
             pasteDestinationPath: clipboardUI.pasteDestinationPath,
@@ -3086,13 +3084,11 @@ extension MainWindowController: ExplorerWindowContext {
             canGoForward: canGoForward, hasCachedSearch: searchStore?.session.hasCachedSearch ?? false,
             hasSearchConditions: !(searchStore?.session.conditions.isEmpty ?? true),
             tabCount: group?.tabs.count ?? 1, paneCount: panes.count,
-            otherPanePath: otherPane.map { otherPaneDestination($0) ?? "" },
-            otherPaneFolder: otherPane.map(\.shownFolderPath),
+            otherPanePath: otherPane.flatMap(otherPaneDestination), otherPaneFolder: otherPane?.shownFolderPath,
             // What is in the Trash is told by the home whose Trash this window shows (a test's own).
-            // path-border
-            trashPath: FavoriteLabel.trashPath(homePath: DiskPath(home)).string, homePath: trashHomePath,
+            trashPath: FavoriteLabel.trashPath(homePath: home), homePath: trashHomePath,
             trashIsEmpty: trashIsEmpty, ejectTargetPath: ejectTargetPath,
-            trashIsFavorite: sidebar.isFavorite(FavoriteLabel.trashPath(homePath: DiskPath(home))),  // path-border
+            trashIsFavorite: sidebar.isFavorite(FavoriteLabel.trashPath(homePath: home)),
             viewSizeSteps: content.viewSize?.steps ?? .unavailable, filterPinnable: content.canTogglePin,
             filtersClearable: content.canClearFilters,
             // While a text field has the keyboard, what is on the clipboard is for it.
@@ -3117,17 +3113,16 @@ extension MainWindowController: ExplorerWindowContext {
     }
 
     /// The folders File > Calculate Size measures now.
-    var calculateSizePaths: [String] { CommandAvailability.calculateSizePaths(commandTargets) }
+    var calculateSizePaths: [DiskPath] { CommandAvailability.calculateSizePaths(commandTargets) }
 
     /// What the commands' target rules read.
     private var commandTargets: CommandAvailability.TargetContext {
         let trashPath = FavoriteLabel.trashPath(homePath: DiskPath.home)
         return CommandAvailability.TargetContext(
-            currentPath: shownFolderPath, selectedPathsInViewOrder: selectedPaths, activeContentEntries: commandEntries,
-            // path-border
-            selectedTreeTargetPath: sidebar.selectedTreeTargetPath?.string, isSearchMode: searchRootPath != nil,
-            // path-border
-            trashPath: trashPath.string, trashIsFavorite: sidebar.isFavorite(trashPath), focusedPane: commandPane)
+            currentPath: shownFolderPath, selectedPathsInViewOrder: selectedPaths,
+            activeContentEntries: commandEntries,
+            selectedTreeTargetPath: sidebar.selectedTreeTargetPath, isSearchMode: searchRootPath != nil,
+            trashPath: trashPath, trashIsFavorite: sidebar.isFavorite(trashPath), focusedPane: commandPane)
     }
 
     /// What the commands act on in the active pane: its selection, as in any view, the Viewer view's too however many

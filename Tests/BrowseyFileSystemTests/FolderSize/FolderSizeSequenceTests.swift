@@ -86,7 +86,8 @@ extension RealWalks {
                     guard tree.folders.count + tree.files.count > 1 else {
                         try write(root + "/f\(step)", 10)
                         FolderSizeAdjust.adjustForAdditions(
-                            cache, [AddedItem(path: root + "/f\(step)", item: try itemSize(root + "/f\(step)"))])
+                            cache,
+                            [AddedItem(path: DiskPath(root + "/f\(step)"), item: try itemSize(root + "/f\(step)"))])
                         continue
                     }
                     let before = Dictionary(uniqueKeysWithValues: cache.entries().map { ($0.path, $0.stats) })
@@ -131,7 +132,8 @@ extension RealWalks {
                         } else {
                             try write(path, random.next(3) == 0 ? 0 : random.next(20_000))
                         }
-                        FolderSizeAdjust.adjustForAdditions(cache, [AddedItem(path: path, item: try itemSize(path))])
+                        FolderSizeAdjust.adjustForAdditions(
+                            cache, [AddedItem(path: DiskPath(path), item: try itemSize(path))])
                         if before[parent] != nil {
                             #expect(cache.has(parent), "\(place): \(parent) forgotten for \(path)")
                             kept += 1
@@ -143,8 +145,8 @@ extension RealWalks {
                         let item = try itemSize(path)
                         try FileManager.default.removeItem(atPath: path)
                         FolderSizeAdjust.adjustForRemovals(
-                            cache, [RemovedItem(path: path, item: item, intoHomeTrash: false)],
-                            HomeTrash(path: root + "/.no-trash", counted: nil))
+                            cache, [RemovedItem(path: DiskPath(path), item: item, intoHomeTrash: false)],
+                            HomeTrash(path: DiskPath(root + "/.no-trash"), counted: nil))
                     default:
                         // A folder measured again on its own, walking everything or, as the app does by itself,
                         // taking the sizes stored inside it.

@@ -128,7 +128,7 @@ extension ExplorerWindowlessTests {
             #expect(scrim.frame == tab.window?.contentView?.bounds)
             #expect(box.frame.width == 560 && box.frame.minY == 60)
             DialogKeys.press(36, "\r", in: tab.window)
-            #expect(await waitUntil { NodePath.basename(tab.folderPath) == "Alpha" })
+            #expect(await waitUntil { NodePath.basename(tab.folderPath.string) == "Alpha" })
             #expect(await waitUntil { tab.goToBox == nil })
             // The visit counts as a Go To.
             #expect(harness.store.folders().first?.visits.first?.kind == .goTo)
@@ -145,7 +145,7 @@ extension ExplorerWindowlessTests {
             #expect(names(box) == ["Gamma"])
             #expect(box.rowViews.first?.row.detail == GoToBoxState.inThisFolder)
             DialogKeys.press(36, "\r", in: tab.window)
-            #expect(await waitUntil { NodePath.basename(tab.folderPath) == "Gamma" })
+            #expect(await waitUntil { NodePath.basename(tab.folderPath.string) == "Gamma" })
             await close(harness)
         }
 
@@ -208,7 +208,7 @@ extension ExplorerWindowlessTests {
             DialogKeys.press(48, "\t", in: window)
             #expect(hasKeyboard(box.rowViews[1]))
             DialogKeys.press(36, "\r", in: window)
-            #expect(await waitUntil { NodePath.basename(tab.folderPath) == "Beta" })
+            #expect(await waitUntil { NodePath.basename(tab.folderPath.string) == "Beta" })
             #expect(await waitUntil { tab.goToBox == nil })
             await close(harness)
         }
@@ -245,7 +245,7 @@ extension ExplorerWindowlessTests {
             for name in ["Alpha", "Beta"] {
                 harness.store.recordFolderVisit(DiskPath(path(harness, name)), kind: .stay)
             }
-            let before = tab.folderPath
+            let before = tab.folderPath.string
             let box = try openBox(tab)
             try DialogKeys.compose("a", in: box.field)
             // The opened folders, then the folders of the folder on screen that match.
@@ -258,13 +258,13 @@ extension ExplorerWindowlessTests {
             DialogKeys.press(KeyCode.returnKey, "\r", in: tab.window)
             for _ in 0..<5 { await Task.yield() }
             #expect(tab.goToBox === box)
-            #expect(tab.folderPath == before)
+            #expect(tab.folderPath == DiskPath(before))
             try DialogKeys.compose("a", in: box.field)
             DialogKeys.press(KeyCode.escape, "\u{1b}", in: tab.window)
             #expect(tab.goToBox === box)
             try DialogKeys.compose("a", in: box.field).unmarkText()
             DialogKeys.press(KeyCode.returnKey, "\r", in: tab.window)
-            #expect(await waitUntil { NodePath.basename(tab.folderPath) == "Alpha" })
+            #expect(await waitUntil { NodePath.basename(tab.folderPath.string) == "Alpha" })
             #expect(await waitUntil { tab.goToBox == nil })
             await close(harness)
         }
@@ -313,7 +313,7 @@ extension ExplorerWindowlessTests {
             DialogKeys.press(126, in: tab.window)
             #expect(selected(box) == "Gamma")
             box.rowClicked(1)
-            #expect(await waitUntil { NodePath.basename(tab.folderPath) == "Gamma" })
+            #expect(await waitUntil { NodePath.basename(tab.folderPath.string) == "Gamma" })
             #expect(await waitUntil { tab.goToBox == nil })
             await close(harness)
         }
@@ -360,7 +360,7 @@ extension ExplorerWindowlessTests {
         // it, until the next folder opens.
         @Test func aFailedGoToShowsTheErrorOverTheFolderOnScreen() async throws {
             let (harness, tab, _) = try await open()
-            let before = tab.folderPath
+            let before = tab.folderPath.string
             let shown = tab.content.entries.map(\.path)
             #expect(!shown.isEmpty)
             let box = try openBox(tab)
@@ -369,11 +369,11 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { !box.errorLabel.isHidden })
             let message = box.errorLabel.stringValue
             DialogKeys.press(53, "\u{1b}", in: tab.window)
-            #expect(tab.folderPath == before)
+            #expect(tab.folderPath == DiskPath(before))
             #expect(tab.content.entries.map(\.path) == shown)
             #expect(tab.content.container.stateView.kind == .error(message: message))
             // The next folder that opens puts it away.
-            _ = await tab.navigate(to: before)
+            _ = await tab.navigate(to: DiskPath(before))
             #expect(tab.content.container.stateView.kind == .none)
             await close(harness)
         }
@@ -381,7 +381,7 @@ extension ExplorerWindowlessTests {
         @Test func completesAPathFolderByFolderAndOpensIt() async throws {
             let (harness, tab, timers) = try await open()
             let box = try openBox(tab)
-            let base = tab.folderPath
+            let base = tab.folderPath.string
             DialogKeys.type(base + "/A", into: box)
             #expect(box.rowViews.isEmpty)
             #expect(box.emptyLabel.stringValue == "No items match this path")
@@ -403,7 +403,7 @@ extension ExplorerWindowlessTests {
             #expect(selected(box) == "Inner")
             #expect(box.field.stringValue.hasSuffix("/Alpha/Inner/"))
             DialogKeys.press(36, "\r", in: tab.window)
-            #expect(await waitUntil { NodePath.basename(tab.folderPath) == "Inner" })
+            #expect(await waitUntil { NodePath.basename(tab.folderPath.string) == "Inner" })
             #expect(await waitUntil { tab.goToBox == nil })
             await close(harness)
         }
@@ -416,13 +416,13 @@ extension ExplorerWindowlessTests {
             let box = try openBox(tab)
             DialogKeys.type(" ~ ", into: box)
             DialogKeys.press(36, "\r", in: tab.window)
-            #expect(await waitUntil { tab.folderPath == home })
+            #expect(await waitUntil { tab.folderPath == DiskPath(home) })
             await close(harness)
         }
 
         @Test func showsTheReadErrorClosesOnEscapeAndOpensEmptyAgain() async throws {
             let (harness, tab, _) = try await open()
-            let before = tab.folderPath
+            let before = tab.folderPath.string
             let box = try openBox(tab)
             #expect(box.emptyLabel.stringValue.hasPrefix("Folders you open and your favorites are listed here."))
             DialogKeys.type(path(harness, "Nowhere"), into: box)
@@ -431,7 +431,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { !box.errorLabel.isHidden })
             #expect(!box.errorLabel.stringValue.isEmpty)
             #expect(tab.goToBox === box)
-            #expect(tab.folderPath == before)
+            #expect(tab.folderPath == DiskPath(before))
             // The ✕ empties the field.
             box.shell.clearButton.perform()
             #expect(box.field.stringValue.isEmpty)
@@ -473,7 +473,9 @@ extension ExplorerWindowlessTests {
 
             let window = try #require(tab.window)
             let moveTo = tab.presentGoToBox(
-                .moveTo([harness.folder.path + "/a"], currentPath: harness.folder.path, browse: { _ in nil }),
+                .moveTo(
+                    [harness.folder.path + "/a"].map(DiskPath.init), currentPath: DiskPath(harness.folder.path),
+                    browse: { _ in nil }),
                 in: window)
             window.contentView?.layoutSubtreeIfNeeded()
             let moveScrim = try #require(tab.dialogs.first)
@@ -506,10 +508,10 @@ extension ExplorerWindowlessTests {
             _ = try openBox(tab)
             #expect(!tab.canPerform(.goEnclosingFolder))
             #expect(!tab.canPerform(.newTab))
-            let before = tab.folderPath
+            let before = tab.folderPath.string
             tab.perform(.goEnclosingFolder)
             tab.perform(.newTab)
-            #expect(tab.folderPath == before)
+            #expect(tab.folderPath == DiskPath(before))
             #expect(tab.group?.tabs.count == 1)
             // ⌘K again does not open a second box.
             tab.perform(.openLocationSheet)
@@ -533,7 +535,7 @@ extension ExplorerWindowlessTests {
                     score: 1)
             }
             let box = GoToFolderBox(
-                places: places, options: .goTo(currentPath: ""), timers: TestTimers(), requestCompletions: { _ in [] }
+                places: places, options: .goTo(currentPath: nil), timers: TestTimers(), requestCompletions: { _ in [] }
             )
             box.frame = NSRect(x: 0, y: 0, width: 400, height: 300)
             box.opened(in: window)
@@ -563,7 +565,7 @@ extension ExplorerWindowlessTests {
                     backing: .buffered, defer: true)
                 window.isReleasedWhenClosed = false
                 let box = GoToFolderBox(
-                    places: [], options: .goTo(currentPath: ""), timers: TestTimers(), requestCompletions: { _ in [] }
+                    places: [], options: .goTo(currentPath: nil), timers: TestTimers(), requestCompletions: { _ in [] }
                 )
                 box.opened(in: window)
                 box.pointerMoved(over: 0, at: CGPoint(x: 10, y: 10))
@@ -614,7 +616,7 @@ extension ExplorerWindowlessTests {
                 let name = String(format: "item-%03d.txt", index)
                 FileManager.default.createFile(atPath: alpha + "/" + name, contents: Data("x".utf8))
             }
-            _ = await tab.navigate(to: alpha)
+            _ = await tab.navigate(to: DiskPath(alpha))
             let target = alpha + "/item-075.txt"
             #expect(await waitUntil { tab.content.listedEntry(at: DiskPath(target)) != nil })
             let historyBefore = tab.activePane.navigationHistory.paths
@@ -750,7 +752,7 @@ extension ExplorerWindowlessTests {
 
             let window = try #require(tab.window)
             let moveTo = tab.presentGoToBox(
-                .moveTo([doc], currentPath: alpha, browse: { _ in nil }), in: window)
+                .moveTo([doc].map(DiskPath.init), currentPath: DiskPath(alpha), browse: { _ in nil }), in: window)
             DialogKeys.type(alpha + "/rep", into: moveTo)
             timers.advance(0.35)
             #expect(await waitUntil { names(moveTo) == ["Reports"] })
@@ -801,7 +803,7 @@ extension ExplorerWindowlessTests {
             let alpha = path(harness, "Alpha")
             let existing = alpha + "/existing.txt"
             FileManager.default.createFile(atPath: existing, contents: Data("1".utf8))
-            _ = await tab.navigate(to: alpha)
+            _ = await tab.navigate(to: DiskPath(alpha))
             #expect(await waitUntil { tab.content.listedEntry(at: DiskPath(existing)) != nil })
 
             let box = try openBox(tab)
@@ -871,7 +873,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { tab.goToBox == nil && samePath(tab.folderPath, folder) })
 
             // Single-quoted file path with #, spaces, parentheses and apostrophe reveals the file and shows matches.
-            _ = await tab.navigate(to: path(harness, "Beta"))
+            _ = await tab.navigate(to: DiskPath(path(harness, "Beta")))
             let shellFile = "'" + trickyFile.replacingOccurrences(of: "'", with: "'\\''") + "'"
             let box2 = try openBox(tab)
             DialogKeys.type(shellFile, into: box2)
@@ -951,8 +953,8 @@ extension ExplorerWindowlessTests {
             defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: locked) }
             #expect(!MainWindowController.literalIsAbsent(locked + "/file"))
             let eaccesTarget = await MainWindowController.typedGoToTarget(
-                .typed(locked + "/file"), homePath: DiskPath.home.string, currentPath: tab.folderPath)
-            #expect(eaccesTarget == .folder(locked + "/file"))
+                .typed(locked + "/file"), homePath: DiskPath.home.string, currentPath: tab.folderPath.string)
+            #expect(eaccesTarget == .folder(DiskPath(locked + "/file")))
             await close(harness)
         }
 
@@ -1081,19 +1083,19 @@ extension ExplorerWindowlessTests {
             for name in ["Alpha", "Beta", "Gamma"] {
                 harness.store.recordFolderVisit(DiskPath(path(harness, name)), kind: .stay)
             }
-            let before = tab.folderPath
+            let before = tab.folderPath.string
             let box = try openBox(tab)
             DialogKeys.type("a", into: box)
             #expect(names(box) == ["Alpha", "Gamma", "Beta"])
             box.rowClicked(1, modifiers: .command)
             #expect(await waitUntil { group.tabs.count == 2 })
             #expect(await waitUntil { samePath(group.tabs.last?.folderPath ?? "", path(harness, "Gamma")) })
-            #expect(tab.goToBox == nil && tab.folderPath == before)
+            #expect(tab.goToBox == nil && tab.folderPath == DiskPath(before))
             let again = try openBox(tab)
             again.rowClicked(0, modifiers: [.command, .shift])
             #expect(await waitUntil { tab.goToBox == nil })
             #expect(group.tabs.count == 2)
-            #expect(NodePath.basename(tab.folderPath) == "Gamma")
+            #expect(NodePath.basename(tab.folderPath.string) == "Gamma")
             await close(harness)
         }
 

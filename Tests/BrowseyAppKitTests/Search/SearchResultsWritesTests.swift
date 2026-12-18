@@ -67,7 +67,7 @@ extension ExplorerWindowlessTests {
         }
 
         private func twoPanes(_ window: WritingWindow, right name: String) async throws -> BrowserPane {
-            let right = window.tab.openSecondPane(at: path(window, name))
+            let right = window.tab.openSecondPane(at: DiskPath(path(window, name)))
             #expect(await waitUntil { right.loaded && right.hasShownFolder && !right.isNavigating })
             window.harness.layout(window.tab)
             window.tab.activate(window.tab.panes[0])
@@ -100,7 +100,7 @@ extension ExplorerWindowlessTests {
             let searches = engine.starts.count
             let actions = try #require(tab.writeActions)
 
-            _ = await actions.trash([path(window, "note.txt"), path(window, "Alpha")])
+            _ = await actions.trash([path(window, "note.txt"), path(window, "Alpha")].map(DiskPath.init))
             #expect(await waitUntil { !window.exists("note.txt") && !window.exists("Alpha") })
             await idle(window)
             #expect(rows(pane) == ["Beta"])
@@ -121,7 +121,8 @@ extension ExplorerWindowlessTests {
             let searches = engine.starts.count
             let actions = try #require(window.tab.writeActions)
 
-            _ = await actions.moveTo([path(window, "Alpha/a.txt")], destination: path(window, "Gamma"))
+            _ = await actions.moveTo(
+                [path(window, "Alpha/a.txt")].map(DiskPath.init), destination: DiskPath(path(window, "Gamma")))
             #expect(await waitUntil { window.exists("Gamma/a.txt") })
             await idle(window)
             #expect(rows(pane) == ["Inner"])
@@ -140,7 +141,7 @@ extension ExplorerWindowlessTests {
             let note = path(window, "note.txt")
             try FileManager.default.removeItem(atPath: note)
 
-            window.tab.dragDrop.checkDraggedAway([note], intoTrash: false, after: [0])
+            window.tab.dragDrop.checkDraggedAway([note].map(DiskPath.init), intoTrash: false, after: [0])
             #expect(await waitUntil { rows(pane) == ["Beta"] })
             #expect(engine.starts.count == searches)
             #expect(tellsNothing(pane))
@@ -161,14 +162,14 @@ extension ExplorerWindowlessTests {
             let actions = try #require(tab.writeActions)
             tab.content.select(paths: [path(window, "note.txt")].map(DiskPath.init))
 
-            _ = await actions.rename(path(window, "note.txt"), to: "zzz.md")
+            _ = await actions.rename(DiskPath(path(window, "note.txt")), to: "zzz.md")
             #expect(await waitUntil { window.exists("zzz.md") })
             await idle(window)
             #expect(rows(pane) == ["Alpha", "Alpha/Inner", "zzz.md"])
             #expect(tab.content.selection.paths == [DiskPath(path(window, "zzz.md"))])
             #expect(try row(pane, "zzz.md").fileExtension == "md")
 
-            _ = await actions.rename(path(window, "Alpha"), to: "Omega")
+            _ = await actions.rename(DiskPath(path(window, "Alpha")), to: "Omega")
             #expect(await waitUntil { window.exists("Omega/Inner") })
             await idle(window)
             #expect(rows(pane) == ["Omega", "Omega/Inner", "zzz.md"])
@@ -312,7 +313,7 @@ extension ExplorerWindowlessTests {
             let engine = try await searching(window, left, finding: ["note.txt", "Alpha/"])
             let searches = engine.starts.count
 
-            tab.sendToOtherPane([path(window, "note.txt")], copying: true)
+            tab.sendToOtherPane([path(window, "note.txt")].map(DiskPath.init), copying: true)
             #expect(await waitUntil { window.exists("Gamma/note.txt") })
             await idle(window)
             #expect(rows(left) == ["Alpha", "note.txt"])
@@ -337,13 +338,15 @@ extension ExplorerWindowlessTests {
             tab.activate(left)
             let actions = try #require(tab.writeActions)
 
-            _ = await actions.copyTo([path(window, "note.txt")], destination: path(window, "Gamma"))
+            _ = await actions.copyTo(
+                [path(window, "note.txt")].map(DiskPath.init), destination: DiskPath(path(window, "Gamma")))
             #expect(await waitUntil { window.exists("Gamma/note.txt") })
             await idle(window)
-            _ = await actions.trash([path(window, "Gamma/other.txt")])
+            _ = await actions.trash([path(window, "Gamma/other.txt")].map(DiskPath.init))
             #expect(await waitUntil { !window.exists("Gamma/other.txt") })
             await idle(window)
-            _ = await actions.copyTo([path(window, "note.txt")], destination: path(window, "Alpha/Inner"))
+            _ = await actions.copyTo(
+                [path(window, "note.txt")].map(DiskPath.init), destination: DiskPath(path(window, "Alpha/Inner")))
             #expect(await waitUntil { window.exists("Alpha/Inner/note.txt") })
             await idle(window)
 
@@ -412,7 +415,7 @@ extension ExplorerWindowlessTests {
                 pane.content.listedEntry(at: DiskPath(note)).map(pane.content.tagColors(for:))
             }
 
-            tab.contextMenus.contextMenu(toggleTag: .red, paths: [note])
+            tab.contextMenus.contextMenu(toggleTag: .red, paths: [note].map(DiskPath.init))
             #expect(await waitUntil { colors() == [.red] })
             await idle(window)
             tab.content.focusList()

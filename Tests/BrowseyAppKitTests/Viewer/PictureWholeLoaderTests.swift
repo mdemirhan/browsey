@@ -29,7 +29,7 @@ private final class Steps: @unchecked Sendable {
 
     func begin(_ job: PictureJob, raw: Bool) {
         lock.withLock {
-            begun.append((job.path, job.step, job.whole != nil))
+            begun.append((job.path.string, job.step, job.whole != nil))
             if raw {
                 raws += 1
                 mostRaws = max(mostRaws, raws)
@@ -77,7 +77,7 @@ private final class Steps: @unchecked Sendable {
             else {
                 return PictureMade(job.kept, refused: true)
             }
-            let raw = job.path.hasSuffix(".dng")
+            let raw = job.path.string.hasSuffix(".dng")
             let rendersRaw = job.step == .render || (job.step == .whole && raw)
             steps.begin(job, raw: rendersRaw)
             defer { steps.end(raw: rendersRaw) }
@@ -110,7 +110,7 @@ private final class Steps: @unchecked Sendable {
     /// A part a slot keeps, of `bytes`, with a picture of its own; the whole `whole` is, where given.
     private func held(_ bytes: Int, _ path: String, shown: Bool = true, whole: WholePicture? = nil) throws -> HeldPart {
         let image = try whole?.picture.image ?? #require(TestPictures.image(width: 1, height: 1, color: .red))
-        return HeldPart(image: image, bytes: bytes, path: path, shown: shown, whole: whole)
+        return HeldPart(image: image, bytes: bytes, path: DiskPath(path), shown: shown, whole: whole)
     }
 
     private nonisolated static func whole(
@@ -128,7 +128,7 @@ private final class Steps: @unchecked Sendable {
     /// A slot showing `path`: the loader makes a whole only for a file a slot listens to.
     @discardableResult
     private func show(_ path: String, on loader: PictureLoader, _ wants: PictureWants) -> Int? {
-        loader.load(path, wants: wants, ahead: false) { _ in }
+        loader.load(DiskPath(path), wants: wants, ahead: false) { _ in }
     }
 
     // Asked for now, the whole of a file made at the screen's size already is made by a step of its own, kept apart
@@ -237,8 +237,8 @@ private final class Steps: @unchecked Sendable {
         #expect(loader.partsShown == 10 * picture && loader.partsHeld == picture)
         // The files read ahead: three fit beside the part behind.
         let ahead = ["/a.jpg", "/b.jpg", "/c.jpg", "/d.jpg"]
-        loader.keep(only: ahead, for: viewer)
-        for path in ahead.prefix(3) { loader.load(path, wants: wants(), ahead: true) }
+        loader.keep(only: ahead.map(DiskPath.init), for: viewer)
+        for path in ahead.prefix(3) { loader.load(DiskPath(path), wants: wants(), ahead: true) }
         #expect(await waitUntil { loader.workCount == 0 && loader.memoryUsed == 3 * picture })
         #expect(released == 0 && loader.partsHeld == picture)
         // A whole for a file shown in another slot (four pictures' worth) is on screen too: nothing gives way to it.
@@ -294,9 +294,11 @@ private final class Steps: @unchecked Sendable {
         loader.use(.more)
         let paths = (0..<3).map { "/\($0).dng" }
         // Rendered at the screen's size first, so each whole is a step of its own.
-        for path in paths { loader.load(path, wants: wants(), ahead: true) }
+        for path in paths { loader.load(DiskPath(path), wants: wants(), ahead: true) }
         #expect(
-            await waitUntil { loader.workCount == 0 && paths.allSatisfy { loader.versions(of: $0)?.rendered != nil } })
+            await waitUntil {
+                loader.workCount == 0 && paths.allSatisfy { loader.versions(of: DiskPath($0))?.rendered != nil }
+            })
         // Each shown by a slot of its own (several shown together, or viewers side by side), and another file read ahead.
         for path in paths { show(path, on: loader, wants(whole: true, now: true)) }
         loader.load("/3.dng", wants: wants(), ahead: true)
@@ -308,7 +310,8 @@ private final class Steps: @unchecked Sendable {
             #expect(steps.count(.whole) == made && steps.count("/3.dng", .render) == 0)
             gate.open()
         }
-        #expect(await waitUntil { loader.workCount == 0 && paths.allSatisfy { loader.keptWhole(of: $0) != nil } })
+        #expect(
+            await waitUntil { loader.workCount == 0 && paths.allSatisfy { loader.keptWhole(of: DiskPath($0)) != nil } })
         #expect(steps.count("/3.dng", .render) == 1 && steps.mostRawsAtOnce == 1)
     }
 
@@ -325,8 +328,8 @@ private final class Steps: @unchecked Sendable {
         var released = 0
         loader.onPartBehindWanted(by: slot) { released += 1 }
         let old = (0..<4).map { "/old\($0).jpg" }
-        loader.keep(only: old, for: viewer)
-        for path in old { loader.load(path, wants: wants(), ahead: true) }
+        loader.keep(only: old.map(DiskPath.init), for: viewer)
+        for path in old { loader.load(DiskPath(path), wants: wants(), ahead: true) }
         #expect(await waitUntil { loader.workCount == 0 && loader.memoryUsed == 4 * picture })
         // Stepped on: the old files are wanted no more, the file left keeps its part, the next one is read ahead.
         loader.keep(only: ["/next.jpg"], for: viewer)
@@ -335,7 +338,7 @@ private final class Steps: @unchecked Sendable {
         #expect(await waitUntil { loader.workCount == 0 && loader.versions(of: "/next.jpg")?.rendered != nil })
         #expect(released == 0 && loader.partsHeld == picture)
         #expect(loader.memoryUsed + loader.partsHeld <= picture * 4)
-        #expect(old.filter { loader.versions(of: $0) != nil }.count == 2)
+        #expect(old.filter { loader.versions(of: DiskPath($0)) != nil }.count == 2)
     }
 
     // A whole asked for the file shown and stepped away from before its step began isn't made: its slot no longer
@@ -345,7 +348,7 @@ private final class Steps: @unchecked Sendable {
         let gate = Gate()
         let loader = PictureLoader(
             memoryLimit: 256 << 20, pressure: MemoryPressure(), work: try work(side: 800, steps: steps, wholes: gate))
-        for path in ["/a.dng", "/b.dng"] { loader.load(path, wants: wants(), ahead: true) }
+        for path in ["/a.dng", "/b.dng"] { loader.load(DiskPath(path), wants: wants(), ahead: true) }
         #expect(await waitUntil { loader.workCount == 0 && loader.versions(of: "/b.dng")?.rendered != nil })
         let a = loader.load("/a.dng", wants: wants(whole: true, now: true), ahead: false) { _ in }
         #expect(await waitUntil { steps.count("/a.dng", .whole) == 1 })
@@ -369,15 +372,15 @@ private final class Steps: @unchecked Sendable {
         let loader = PictureLoader(
             memoryLimit: 2 * DecodedPicture(image: picture, isHDR: false).bytes, pressure: MemoryPressure(),
             work: try work(side: 800, steps: steps, wholes: gate))
-        for path in ["/a.dng", "/b.dng"] { loader.load(path, wants: wants(), ahead: true) }
+        for path in ["/a.dng", "/b.dng"] { loader.load(DiskPath(path), wants: wants(), ahead: true) }
         #expect(await waitUntil { loader.workCount == 0 && loader.versions(of: "/b.dng")?.rendered != nil })
         let a = loader.load("/a.dng", wants: wants(whole: true, now: true), ahead: false) { _ in }
         #expect(await waitUntil { steps.count("/a.dng", .whole) == 1 })
         let b = loader.load("/b.dng", wants: wants(whole: true, now: true), ahead: false) { _ in }
         // b's whole waits for a's turn; two files read ahead meanwhile, wanted as a viewer's are, push b's pictures out.
         let ahead = ["/c.jpg", "/d.jpg"]
-        loader.keep(only: ["/a.dng", "/b.dng"] + ahead, for: ObjectIdentifier(steps))
-        for path in ahead { loader.load(path, wants: wants(), ahead: true) }
+        loader.keep(only: (["/a.dng", "/b.dng"] + ahead).map(DiskPath.init), for: ObjectIdentifier(steps))
+        for path in ahead { loader.load(DiskPath(path), wants: wants(), ahead: true) }
         // Its picture at the screen's size is let go (its file read again from the start, its rendering waiting).
         #expect(await waitUntil { loader.versions(of: "/b.dng")?.rendered == nil })
         gate.open()
@@ -556,18 +559,20 @@ private final class Steps: @unchecked Sendable {
         let composed = "/s/\u{E9}t\u{E9}.jpg"
         let decomposed = "/s/e\u{301}te\u{301}.jpg"
         let token = show(composed, on: loader, wants(whole: true, now: true))
-        #expect(await waitUntil { loader.keptWhole(of: composed) != nil && loader.workCount == 0 })
-        #expect(loader.keptWhole(of: decomposed) == nil && !loader.wholeComing(of: decomposed, adjustments: .none))
-        let screen = try #require(loader.versions(of: composed)?.rendered?.image)
-        #expect(loader.takeWhole(of: decomposed, screen: screen) == nil)
-        let whole = try #require(loader.takeWhole(of: composed, screen: screen))
+        #expect(await waitUntil { loader.keptWhole(of: DiskPath(composed)) != nil && loader.workCount == 0 })
+        #expect(
+            loader.keptWhole(of: DiskPath(decomposed)) == nil
+                && !loader.wholeComing(of: DiskPath(decomposed), adjustments: .none))
+        let screen = try #require(loader.versions(of: DiskPath(composed))?.rendered?.image)
+        #expect(loader.takeWhole(of: DiskPath(decomposed), screen: screen) == nil)
+        let whole = try #require(loader.takeWhole(of: DiskPath(composed), screen: screen))
         loader.holdParts([try held(whole.bytes, composed, whole: whole)], for: ObjectIdentifier(loader))
         // Kept by a slot showing one spelling, it isn't the other's.
-        #expect(loader.takeWhole(of: decomposed, screen: screen) == nil)
+        #expect(loader.takeWhole(of: DiskPath(decomposed), screen: screen) == nil)
         show(decomposed, on: loader, wants(whole: true, now: true))
-        #expect(await waitUntil { loader.keptWhole(of: decomposed) != nil && loader.workCount == 0 })
+        #expect(await waitUntil { loader.keptWhole(of: DiskPath(decomposed)) != nil && loader.workCount == 0 })
         #expect(steps.count(composed, .whole) == 1 && steps.count(decomposed, .whole) == 1)
-        loader.stopListening(composed, token)
+        loader.stopListening(DiskPath(composed), token)
     }
 
     // A RAW rendered whole once gives both: its picture at the screen's size, made from the whole, and the whole at
@@ -577,7 +582,7 @@ private final class Steps: @unchecked Sendable {
         defer { folder.remove() }
         let url = folder.url.appending(path: "shot.dng")
         try TestPictures.writeDNG(width: 800, height: 600, raw: .green, embedded: .red, embeddedWidth: 200, to: url)
-        let header = try #require(PictureReader.header(url, path: url.path))
+        let header = try #require(PictureReader.header(url, path: DiskPath(url.path)))
         let both = try #require(
             PictureReader.renderedWithWhole(url, header: header, longestSide: 200, hdr: false, develop: .plain))
         let whole = try #require(both.whole)
@@ -617,7 +622,7 @@ private final class Steps: @unchecked Sendable {
                 as CFDictionary)
         #expect(CGImageDestinationFinalize(destination))
 
-        let header = try #require(PictureReader.header(url, path: url.path))
+        let header = try #require(PictureReader.header(url, path: DiskPath(url.path)))
         #expect(header.pixelSize == CGSize(width: 200, height: 300))
         let whole = try #require(PictureReader.whole(url, header: header, hdr: false, develop: .plain))
         #expect(whole.image.width == 200 && whole.image.height == 300)
@@ -648,7 +653,7 @@ private final class Steps: @unchecked Sendable {
             CGImageDestinationCreateWithURL(url as CFURL, UTType.jpeg.identifier as CFString, 1, nil))
         CGImageDestinationAddImage(destination, stored, nil)
         #expect(CGImageDestinationFinalize(destination))
-        let header = try #require(PictureReader.header(url, path: url.path))
+        let header = try #require(PictureReader.header(url, path: DiskPath(url.path)))
         let whole = try #require(PictureReader.whole(url, header: header, hdr: false, develop: .plain))
         #expect(whole.image.width == 400 && whole.image.height == 300)
         let color = try #require(TestPictures.middleColor(of: whole.image))
@@ -682,25 +687,26 @@ private final class Steps: @unchecked Sendable {
             embedded: true, rendered: true, room: screen, hdr: false, whole: true, wholeNow: true)
         for url in [cut, noise, dng, empty] {
             let name = url.lastPathComponent
-            loader.load(url.path, wants: asked, ahead: false) { _ in }
+            loader.load(DiskPath(url.path), wants: asked, ahead: false) { _ in }
             #expect(await waitUntil(timeout: .seconds(60)) { loader.workCount == 0 }, "\(name)")
-            let kept = try #require(loader.versions(of: url.path), "\(name)")
+            let kept = try #require(loader.versions(of: DiskPath(url.path)), "\(name)")
             #expect(kept.headerTried, "\(name)")
-            loader.load(url.path, wants: asked, ahead: false)
+            loader.load(DiskPath(url.path), wants: asked, ahead: false)
             #expect(await waitUntil(timeout: .seconds(60)) { loader.workCount == 0 }, "\(name)")
-            loader.load(url.path, wants: asked, ahead: false)
+            loader.load(DiskPath(url.path), wants: asked, ahead: false)
             #expect(loader.workCount == 0, "\(name): asked a third time, nothing begins")
         }
-        #expect(loader.versions(of: noise.path)?.isUnreadable == true)
-        #expect(loader.versions(of: empty.path)?.isUnreadable == true)
+        #expect(loader.versions(of: DiskPath(noise.path))?.isUnreadable == true)
+        #expect(loader.versions(of: DiskPath(empty.path))?.isUnreadable == true)
         // What a JPEG cut short holds is made at the screen's size, its whole made or refused.
-        let cutKept = try #require(loader.versions(of: cut.path))
+        let cutKept = try #require(loader.versions(of: DiskPath(cut.path)))
         #expect(cutKept.header != nil && cutKept.renderTried)
         #expect(
-            loader.keptWhole(of: cut.path) != nil || loader.wholeRefused(of: cut.path, adjustments: .none)
+            loader.keptWhole(of: DiskPath(cut.path)) != nil
+                || loader.wholeRefused(of: DiskPath(cut.path), adjustments: .none)
                 || cutKept.rendered == nil)
         // A RAW cut short: its header read, its rendering tried.
-        let dngKept = try #require(loader.versions(of: dng.path))
+        let dngKept = try #require(loader.versions(of: DiskPath(dng.path)))
         #expect(dngKept.header == nil || dngKept.renderTried)
     }
 }

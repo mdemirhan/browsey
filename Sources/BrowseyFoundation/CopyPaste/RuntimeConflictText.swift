@@ -44,13 +44,13 @@ public enum CopyLikeVerb: String, Equatable, Sendable {
 public struct RuntimeConflictInput: Equatable, Sendable {
     public var reason: RuntimeConflictReason
     public var conflictClass: ConflictClass
-    public var sourcePath: String
-    public var destinationPath: String
+    public var sourcePath: DiskPath
+    public var destinationPath: DiskPath
     public var currentSourceFingerprint: ReviewFingerprint
     public var currentDestinationFingerprint: ReviewFingerprint
 
     public init(
-        reason: RuntimeConflictReason, conflictClass: ConflictClass, sourcePath: String, destinationPath: String,
+        reason: RuntimeConflictReason, conflictClass: ConflictClass, sourcePath: DiskPath, destinationPath: DiskPath,
         currentSourceFingerprint: ReviewFingerprint, currentDestinationFingerprint: ReviewFingerprint
     ) {
         self.reason = reason
@@ -91,7 +91,7 @@ public struct RuntimeConflictText: Equatable, Sendable {
 
     public init(_ conflict: RuntimeConflictInput, verb: CopyLikeVerb, now: Double, dates: ReviewDateText = .shared) {
         let name = CopyPasteReview.leafName(conflict.destinationPath)
-        let folder = CopyPasteReview.leafName(CopyPasteReview.dirname(conflict.destinationPath))
+        let folder = CopyPasteReview.leafName(CopyPasteReview.dirname(conflict.destinationPath.string))
         let destinationExists = conflict.currentDestinationFingerprint.exists
         let trashUnavailable = conflict.reason == .trashUnavailable
         let verbing = verb.verbing

@@ -45,7 +45,7 @@ final class TagsPopover: NSObject, NSPopoverDelegate {
     private let popover = NSPopover()
     /// The window it hangs from, which has the keyboard back when it closes by Escape.
     private weak var parent: NSWindow?
-    let paths: [String]
+    let paths: [DiskPath]
     private(set) var items: FinderTagsOnItems
     private(set) var allRows: [FinderTagChecklistRow] = []
     private(set) var rows: [FinderTagChecklistRow] = []
@@ -53,7 +53,7 @@ final class TagsPopover: NSObject, NSPopoverDelegate {
     /// Every tag the items had while it is open: one taken off them all, and on no other item, stays in the list to
     /// be put back.
     private var seen: [FinderTag] = []
-    private let change: @MainActor (TagChange, [String]) async -> FinderTagsOnItems?
+    private let change: @MainActor (TagChange, [DiskPath]) async -> FinderTagsOnItems?
     private var writing: Task<Void, Never>?
     /// The key of each tag that has a tag key, by its `FinderTag.key`, shown on its row.
     let keys: [String: String]
@@ -63,8 +63,8 @@ final class TagsPopover: NSObject, NSPopoverDelegate {
     /// `items`: the items' tags as read before it opens. `change` writes a choice and answers the items' tags read
     /// again (nil when they couldn't be). `keys`: the tag keys' keys by tag, shown on their rows.
     init(
-        paths: [String], items: FinderTagsOnItems, title: String, keys: [String: String] = [:],
-        change: @escaping @MainActor (TagChange, [String]) async -> FinderTagsOnItems?
+        paths: [DiskPath], items: FinderTagsOnItems, title: String, keys: [String: String] = [:],
+        change: @escaping @MainActor (TagChange, [DiskPath]) async -> FinderTagsOnItems?
     ) {
         self.paths = paths
         self.items = items
@@ -493,13 +493,13 @@ final class TagChecklistRowView: NSTableRowView {
 extension MainWindowController {
     /// File ▸ Tags… and its key: the items selected, in every view, the Viewer view's too.
     func editTags() {
-        editTags(selectedPaths.map(\.string))  // path-border
+        editTags(selectedPaths)
     }
 
     /// The Tags popover for `paths`, at the lead item of the selection in the list (the first of `paths` when the
     /// lead isn't among them), or at `anchor` when one was clicked (the Info panel's row), or at the top of the list
     /// when the item is not on screen. Nothing for items in the Trash, whichever way it was asked.
-    func editTags(_ paths: [String], from anchor: NSView? = nil) {
+    func editTags(_ paths: [DiskPath], from anchor: NSView? = nil) {
         guard !paths.isEmpty, !paths.contains(where: { Paths.isInsideTrash($0, homePath: trashHomePath) }) else {
             return
         }
@@ -513,7 +513,8 @@ extension MainWindowController {
         // Everything chosen while it is open is one Undo.
         let visit = TagsVisit()
         Task { @MainActor [weak self] in
-            let items = await BlockingWork.run(qos: .userInitiated) { FinderTags.onItems(paths) }
+            // path-border
+            let items = await BlockingWork.run(qos: .userInitiated) { FinderTags.onItems(paths.map(\.string)) }
             guard let self else { return }
             let popover = TagsPopover(
                 paths: paths, items: items, title: title,
@@ -531,15 +532,13 @@ extension MainWindowController {
     /// Where the popover hangs: `anchor`, the lead item in the list, or the top of the list. An anchor's place is taken
     /// in the window's content, which stays: the Info panel builds its rows again as the tags change, and a popover
     /// hung from the row it took away would close with it.
-    private func tagsPopoverPlace(for paths: [String], anchor: NSView?) -> (rect: NSRect, view: NSView)? {
+    private func tagsPopoverPlace(for paths: [DiskPath], anchor: NSView?) -> (rect: NSRect, view: NSView)? {
         if let anchor, let host = anchor.window?.contentView {
             return (anchor.convert(anchor.bounds, to: host), host)
         }
         guard let window, let list = content.view.window == nil ? nil : content.view else { return nil }
         let lead =
-            content.selection.leadPath.flatMap { lead in
-                paths.contains { DiskPath($0) == lead } ? lead.string : nil  // path-border
-            } ?? paths[0]
+            content.selection.leadPath.flatMap { lead in paths.contains(lead) ? lead : nil } ?? paths[0]
         let visible = list.visibleRect
         if let itemFrame = QuickLookItemFrame.screenFrame(of: lead, entries: content.entries, in: content.view) {
             let rect = list.convert(window.convertFromScreen(itemFrame), from: nil)

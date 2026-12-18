@@ -15,10 +15,12 @@ final class FakeJobs: FolderSizeBackend {
     var statuses: [String: FolderSizeJob] = [:]
     var nextStart = FolderSizeStartResponse(jobId: "job-1", status: .running)
 
-    func probeMany(_ paths: [String]) -> [FolderSizeProbe] {
-        probes.append(paths)
+    func probeMany(_ paths: [DiskPath]) -> [FolderSizeProbe] {
+        probes.append(paths.map(\.string))
         return paths.compactMap { path in
-            known[path].map { FolderSizeProbe(path: path, sizeBytes: $0, diskBytes: $0, fileCount: 1, folderCount: 0) }
+            known[path.string].map {
+                FolderSizeProbe(path: path, sizeBytes: $0, diskBytes: $0, fileCount: 1, folderCount: 0)
+            }
         }
     }
 
@@ -35,7 +37,8 @@ final class FakeJobs: FolderSizeBackend {
 
     func finish(_ jobId: String, _ path: String, size: Int64) {
         statuses[jobId] = FolderSizeJob(
-            jobId: jobId, path: path, status: .ready, sizeBytes: size, diskBytes: size, fileCount: 2, folderCount: 1,
+            jobId: jobId, path: DiskPath(path), status: .ready, sizeBytes: size, diskBytes: size, fileCount: 2,
+            folderCount: 1,
             measuredFolderCount: 1)
     }
 }
@@ -114,9 +117,9 @@ struct WindowFolderSizesTests {
         var repaints = 0
         sizes.observe(jobs) { [weak sizes] in
             repaints += 1
-            for path in paths { _ = sizes?.readySize(path) }
+            for path in paths { _ = sizes?.readySize(DiskPath(path)) }
         }
-        for path in paths { _ = sizes.readySize(path) }
+        for path in paths { _ = sizes.readySize(DiskPath(path)) }
         for _ in 0..<5 {
             await settle()
             timers.advance(WindowFolderSizes.repaintInterval)
@@ -129,7 +132,7 @@ struct WindowFolderSizesTests {
         }
         #expect(jobs.probes.count == asked)
         #expect(repaints == repainted)
-        #expect(paths.allSatisfy { sizes.cachedEntry($0) != nil })
+        #expect(paths.allSatisfy { sizes.cachedEntry(DiskPath($0)) != nil })
     }
 
     // Calculate goes calculating at once; a size the jobs

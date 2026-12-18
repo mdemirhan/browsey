@@ -51,10 +51,10 @@ final class QuickLookController: NSObject, @preconcurrency QLPreviewPanelDataSou
     private(set) var url: URL?
     private var showNumber = 0
     /// The item's path, as its row has it.
-    private(set) var path: String?
+    private(set) var path: DiskPath?
     /// Where the picture of the item at a path is on screen and what it is, for the zoom transition (nil: no
     /// transition).
-    var source: ((String) -> QuickLookPicture?)?
+    var source: ((DiskPath) -> QuickLookPicture?)?
     /// Told when the panel closes.
     var onClose: (() -> Void)?
     private weak var owner: NSWindow?
@@ -64,16 +64,16 @@ final class QuickLookController: NSObject, @preconcurrency QLPreviewPanelDataSou
     var isShowing: Bool { panel.isVisible && url != nil }
 
     /// The panel shows the item. Showing the item it already shows closes the panel, as Space does.
-    func toggle(_ path: String, from window: NSWindow?, source: @escaping (String) -> QuickLookPicture?) {
-        if isShowing, let shown = self.path, DiskPath(shown) == DiskPath(path) {
+    func toggle(_ path: DiskPath, from window: NSWindow?, source: @escaping (DiskPath) -> QuickLookPicture?) {
+        if isShowing, let shown = self.path, shown == path {
             close()
             return
         }
         show(path, from: window, source: source)
     }
 
-    func show(_ path: String, from window: NSWindow?, source: @escaping (String) -> QuickLookPicture?) {
-        url = DiskPath(path).fileURL()
+    func show(_ path: DiskPath, from window: NSWindow?, source: @escaping (DiskPath) -> QuickLookPicture?) {
+        url = path.fileURL()
         self.path = path
         owner = window
         self.source = source
@@ -86,11 +86,14 @@ final class QuickLookController: NSObject, @preconcurrency QLPreviewPanelDataSou
         let number = showNumber
         Task {
             // An alias is looked up away from the main thread, and the panel then shows its original.
-            let original = await BlockingWork.run { Links.isFinderAlias(path) ? Links.original(of: path) : nil }
-            guard let original, number == showNumber, let shown = self.path, DiskPath(shown) == DiskPath(path) else {
+            // path-border
+            let original = await BlockingWork.run {
+                Links.isFinderAlias(path.string) ? Links.original(of: path.string).map(DiskPath.init) : nil
+            }
+            guard let original, number == showNumber, let shown = self.path, shown == path else {
                 return
             }
-            url = DiskPath(original).fileURL()
+            url = original.fileURL()
             panel.refresh()
         }
     }
@@ -133,7 +136,7 @@ final class QuickLookController: NSObject, @preconcurrency QLPreviewPanelDataSou
         guard let path else { return nil }
         // What the item draws, so the panel shrinks into that picture: a preview stays sharp, and an icon is the one
         // on screen.
-        return source?(path)?.image ?? NSWorkspace.shared.icon(forFile: path)
+        return source?(path)?.image ?? NSWorkspace.shared.icon(forFile: path.string)
     }
 }
 
@@ -156,14 +159,14 @@ enum QuickLookItemFrame {
     /// The item's icon or preview on screen, as drawn: the icon in the List and the Compact List, the preview or the
     /// icon in the Icons and Previews views. Quick Look zooms out of it and back into it, so the picture keeps its
     /// shape and the panel shrinks into what the item shows rather than an icon stretched over the whole cell.
-    static func picture(of path: String, entries: [DirectoryEntry], in root: NSView) -> QuickLookPicture? {
+    static func picture(of path: DiskPath, entries: [DirectoryEntry], in root: NSView) -> QuickLookPicture? {
         // The Viewer view: its place in the filmstrip, as drawn.
         if let strip = firstView(FilmstripView.self, in: root), let window = root.window,
             let drawn = strip.windowPicture(of: path)
         {
             return QuickLookPicture(frame: window.convertToScreen(drawn.rect), image: drawn.image)
         }
-        let shown = DiskPath(path)
+        let shown = path
         guard let index = entries.firstIndex(where: { $0.path == shown }), let window = root.window else {
             return nil
         }
@@ -177,8 +180,8 @@ enum QuickLookItemFrame {
         return screenFrame(of: path, entries: entries, in: root).map { QuickLookPicture(frame: $0, image: nil) }
     }
 
-    static func screenFrame(of path: String, entries: [DirectoryEntry], in root: NSView) -> NSRect? {
-        let shown = DiskPath(path)
+    static func screenFrame(of path: DiskPath, entries: [DirectoryEntry], in root: NSView) -> NSRect? {
+        let shown = path
         guard let index = entries.firstIndex(where: { $0.path == shown }), let window = root.window else {
             return nil
         }

@@ -73,14 +73,14 @@ struct InfoPreviewTests {
 
     @Test func aTrashFolderIsCalledTrashAsItsTabIs() throws {
         let home = "/Users/demo"
-        #expect(InfoPreview.folderEntry("/Users/demo/.Trash", homePath: home).name == "Trash")
-        #expect(InfoPreview.folderEntry("/Volumes/Photos/.Trashes/501", homePath: home).name == "Trash")
-        #expect(InfoPreview.folderEntry("/Users/demo/.Trash2", homePath: home).name == ".Trash2")
+        #expect(InfoPreview.folderEntry("/Users/demo/.Trash", homePath: DiskPath(home)).name == "Trash")
+        #expect(InfoPreview.folderEntry("/Volumes/Photos/.Trashes/501", homePath: DiskPath(home)).name == "Trash")
+        #expect(InfoPreview.folderEntry("/Users/demo/.Trash2", homePath: DiskPath(home)).name == ".Trash2")
         let trash = InfoItem(path: "/Users/demo/.Trash", name: ".Trash", kind: .directory, kindLabel: "Folder")
         let resolved = try #require(
             InfoPreview.resolve(
-                path: trash.path, currentPath: home, entries: [], metadataByPath: [:], properties: trash,
-                homePath: home))
+                path: trash.path, currentPath: DiskPath(home), entries: [], metadataByPath: [:], properties: trash,
+                homePath: DiskPath(home)))
         #expect(resolved.item.name == "Trash")
     }
 }

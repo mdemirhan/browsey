@@ -81,7 +81,7 @@ extension ExplorerWindowlessTests {
             let tab = try await harness.open(path)
             #expect(await waitUntil { tab.content.entries.count == 30 })
             let left = tab.activePane
-            let right = tab.openSecondPane(at: harness.folder.path)
+            let right = tab.openSecondPane(at: DiskPath(harness.folder.path))
             #expect(await waitUntil { right.loaded && right.hasShownFolder && !right.isNavigating })
             harness.layout(tab)
             left.content.applyFilterKey(.type("0"))

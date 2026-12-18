@@ -3,10 +3,16 @@ import Testing
 @testable import BrowseyFoundation
 
 struct SelectionStatusTests {
-    private func file(_ path: String) -> SelectionItem { SelectionItem(path: path, isFolderSizeEligible: false) }
-    private func folder(_ path: String) -> SelectionItem { SelectionItem(path: path, isFolderSizeEligible: true) }
+    private func file(_ path: String) -> SelectionItem {
+        SelectionItem(path: DiskPath(path), isFolderSizeEligible: false)
+    }
+    private func folder(_ path: String) -> SelectionItem {
+        SelectionItem(path: DiskPath(path), isFolderSizeEligible: true)
+    }
     // A link to a folder is counted as the link itself.
-    private func folderLink(_ path: String) -> SelectionItem { SelectionItem(path: path, isFolderSizeEligible: false) }
+    private func folderLink(_ path: String) -> SelectionItem {
+        SelectionItem(path: DiskPath(path), isFolderSizeEligible: false)
+    }
     private func ready(_ sizeBytes: Int64, _ diskBytes: Int64? = nil) -> FolderSizeEntry {
         .ready(sizeBytes: sizeBytes, diskBytes: diskBytes ?? sizeBytes, fileCount: 10, folderCount: 2)
     }
@@ -14,7 +20,7 @@ struct SelectionStatusTests {
     private func summarize(
         _ items: [SelectionItem], files: [String: Int64] = [:], folders: [String: FolderSizeEntry] = [:]
     ) -> SelectionSize {
-        SelectionSizing.summarize(items, fileSize: { files[$0] }, folderSize: { folders[$0] ?? .idle })
+        SelectionSizing.summarize(items, fileSize: { files[$0.string] }, folderSize: { folders[$0.string] ?? .idle })
     }
 
     @Test func addsUpFilesWhoseSizesTheListHas() {

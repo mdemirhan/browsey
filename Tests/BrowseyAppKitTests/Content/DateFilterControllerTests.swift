@@ -86,8 +86,8 @@ extension ExplorerWindowlessTests {
             }
             yearFiles.append(("jan3.jpg", 2016, 1, 3, 10))
             let years = try makeFolder(harness, named: "Years", files: yearFiles)
-            await tab.activePane.navigate(to: years, cause: .command)
-            #expect(await waitUntil { DiskPath(tab.content.folderPath) == DiskPath(years) })
+            await tab.activePane.navigate(to: DiskPath(years), cause: .command)
+            #expect(await waitUntil { tab.content.folderPath == DiskPath(years) })
             #expect(tab.content.entries.map(\.name) == ["m12.jpg"])
             let yearRows = tab.content.filterMenuRows(.date)
             #expect(yearRows.filter { $0.depth == 0 }.map(\.value.id) == ["date:y-2016", "date:y-2015"])
@@ -97,8 +97,8 @@ extension ExplorerWindowlessTests {
             // A folder of two days in January 2016: the month is coarser than its rows, so it shows under Selected.
             let days = try makeFolder(
                 harness, named: "Days", files: [("a.jpg", 2016, 1, 3, 9), ("b.jpg", 2016, 1, 4, 14)])
-            await tab.activePane.navigate(to: days, cause: .command)
-            #expect(await waitUntil { DiskPath(tab.content.folderPath) == DiskPath(days) })
+            await tab.activePane.navigate(to: DiskPath(days), cause: .command)
+            #expect(await waitUntil { tab.content.folderPath == DiskPath(days) })
             #expect(tab.content.entries.map(\.name) == ["b.jpg"])
             let dayRows = tab.content.filterMenuRows(.date)
             let selected = dayRows.filter { $0.section == .selected }
@@ -137,8 +137,8 @@ extension ExplorerWindowlessTests {
             #expect(readCalls == 0)
 
             // Navigating to another folder with Date Taken selected and popover closed causes zero reads.
-            await tab.activePane.navigate(to: folderB, cause: .command)
-            #expect(await waitUntil { DiskPath(tab.content.folderPath) == DiskPath(folderB) })
+            await tab.activePane.navigate(to: DiskPath(folderB), cause: .command)
+            #expect(await waitUntil { tab.content.folderPath == DiskPath(folderB) })
             await settle()
             #expect(readCalls == 0)
 
@@ -310,10 +310,10 @@ extension ExplorerWindowlessTests {
 
             // Navigate A -> B -> A: in-flight read from B cannot poison A.
             tab.content.toggleFilterValue("date:d-2019-05-10", in: .date)
-            await tab.activePane.navigate(to: folderB, cause: .command)
-            #expect(await waitUntil { DiskPath(tab.content.folderPath) == DiskPath(folderB) && pending.count == 4 })
-            await tab.activePane.navigate(to: folderA, cause: .command)
-            #expect(await waitUntil { DiskPath(tab.content.folderPath) == DiskPath(folderA) && pending.count == 5 })
+            await tab.activePane.navigate(to: DiskPath(folderB), cause: .command)
+            #expect(await waitUntil { tab.content.folderPath == DiskPath(folderB) && pending.count == 4 })
+            await tab.activePane.navigate(to: DiskPath(folderA), cause: .command)
+            #expect(await waitUntil { tab.content.folderPath == DiskPath(folderA) && pending.count == 5 })
             #expect(pending[3].cancel.isCancelled)
             pending[3].resume([msUTC(2018, 1, 1)])
             pending[4].resume([msUTC(2019, 5, 10)])
@@ -513,7 +513,8 @@ extension ExplorerWindowlessTests {
             let saved = tab.openTab
             #expect(saved.filters == PaneFilters(isShown: false, dateField: .dateTaken))
             let home = FileManager.default.homeDirectoryForCurrentUser.path
-            let relaunched = MainWindowController(tab: StartupTabs.startupTab(saved, homePath: home), frame: nil)
+            let relaunched = MainWindowController(
+                tab: StartupTabs.startupTab(saved, homePath: DiskPath(home)), frame: nil)
             #expect(relaunched.panes[0].content.paneFilters == PaneFilters(isShown: false, dateField: .dateTaken))
         }
 
@@ -559,13 +560,13 @@ extension ExplorerWindowlessTests {
             }
             // Mismatched provenance timezone does NOT reuse entry.dateTakenMs.
             tab.content.show(
-                folder: tab.content.folderPath, entries: withTaken, selecting: nil, keepingScroll: true,
+                folder: try #require(tab.content.folderPath), entries: withTaken, selecting: nil, keepingScroll: true,
                 changedPaths: [], reads: ListingReads(dateTakenTimeZoneID: "Asia/Tokyo"))
             #expect(tab.content.readingDates)
 
             // Matching provenance timezone resolves immediately and drops jul.jpg from selection.
             tab.content.show(
-                folder: tab.content.folderPath, entries: withTaken, selecting: nil, keepingScroll: true,
+                folder: try #require(tab.content.folderPath), entries: withTaken, selecting: nil, keepingScroll: true,
                 changedPaths: [], reads: ListingReads(dateTakenTimeZoneID: tz.identifier))
             #expect(!tab.content.readingDates)
             #expect(tab.content.entries.map(\.name) == ["jan.jpg"])
@@ -597,7 +598,8 @@ extension ExplorerWindowlessTests {
             // Explicit Refresh invalidates cached Last Opened even if the listing entries look unchanged.
             tab.content.invalidateSlowFilterDatesForRefresh()
             tab.content.show(
-                folder: tab.content.folderPath, entries: tab.content.listedWhole, selecting: nil, keepingScroll: true,
+                folder: try #require(tab.content.folderPath), entries: tab.content.listedWhole, selecting: nil,
+                keepingScroll: true,
                 changedPaths: [])
             #expect(await waitUntil { loaderCalls == 2 && tab.content.entries.map(\.name) == ["a.jpg"] })
         }
@@ -736,7 +738,8 @@ extension ExplorerWindowlessTests {
 
             // Deliver an identical same-folder snapshot (quiet poll): in-flight read must NOT restart or cancel.
             tab.content.show(
-                folder: tab.content.folderPath, entries: tab.content.listedWhole, selecting: nil, keepingScroll: true,
+                folder: try #require(tab.content.folderPath), entries: tab.content.listedWhole, selecting: nil,
+                keepingScroll: true,
                 changedPaths: [])
             await settle()
             #expect(started == 1)
@@ -773,7 +776,7 @@ extension ExplorerWindowlessTests {
             // While Date is deferred, filtersHide must NOT falsely say alpha.jpg is hidden by the unread Date filter.
             let alphaPath = URL(fileURLWithPath: folder).appendingPathComponent("alpha.jpg").path
             let betaPath = URL(fileURLWithPath: folder).appendingPathComponent("beta.jpg").path
-            #expect(!tab.content.filtersHide(alphaPath, withTags: ["Green"]))
+            #expect(!tab.content.filtersHide(DiskPath(alphaPath), withTags: ["Green"]))
 
             // Typing a name hides beta.jpg; revealing beta.jpg clears ONLY the typed name and leaves the filter bar shown!
             tab.content.setFilter("alpha")
@@ -813,11 +816,13 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { resume != nil })
             resume?([msUTC(2016, 1, 10), msUTC(2016, 7, 10)])
             #expect(await waitUntil { !tab.content.readingDates && tab.content.entries.map(\.name) == ["jan.jpg"] })
-            #expect(tab.content.selection.leadPath == DiskPath(janPath))
+            // The Viewer view takes the next file once the change that hid the one it showed is over
+            // (`selectFileSoon`), a turn of the main queue after the filter.
+            #expect(await waitUntil { tab.content.selection.leadPath == DiskPath(janPath) })
 
             // Failed folder refresh clears Date menu demand without leaving stale reading state.
             tab.content.showError(
-                folder: tab.content.folderPath,
+                folder: try #require(tab.content.folderPath),
                 error: FolderReadError(message: "Operation not permitted", errnum: EPERM))
             #expect(!tab.content.readingDates)
             #expect(tab.content.entries.isEmpty)

@@ -37,8 +37,8 @@ public struct ReviewDestinationOnly: Codable, Equatable, Sendable {
 /// own JSON.
 public struct ReviewNode: Codable, Equatable, Sendable {
     public var id: String
-    public var sourcePath: String
-    public var destinationPath: String
+    public var sourcePath: DiskPath
+    public var destinationPath: DiskPath
     public var sourceKind: ReviewNodeKind
     public var destinationKind: ReviewNodeKind
     public var conflictClass: ConflictClass?
@@ -48,7 +48,7 @@ public struct ReviewNode: Codable, Equatable, Sendable {
     public var totalNodeCount: Int
     public var conflictNodeCount: Int
     public var destinationTotalNodeCount: Int?
-    public var keepBothDestinationPath: String?
+    public var keepBothDestinationPath: DiskPath?
     public var destinationOnly: ReviewDestinationOnly?
     public var replaceBlockedReason: String?
     public var renameOnly: Bool
@@ -57,10 +57,10 @@ public struct ReviewNode: Codable, Equatable, Sendable {
     public var mode: ReviewMode?
 
     public init(
-        id: String, sourcePath: String, destinationPath: String, sourceKind: ReviewNodeKind,
+        id: String, sourcePath: DiskPath, destinationPath: DiskPath, sourceKind: ReviewNodeKind,
         destinationKind: ReviewNodeKind, conflictClass: ConflictClass?, sourceFingerprint: ReviewFingerprint,
         destinationFingerprint: ReviewFingerprint, children: [ReviewNode] = [], totalNodeCount: Int,
-        conflictNodeCount: Int, destinationTotalNodeCount: Int? = nil, keepBothDestinationPath: String? = nil,
+        conflictNodeCount: Int, destinationTotalNodeCount: Int? = nil, keepBothDestinationPath: DiskPath? = nil,
         destinationOnly: ReviewDestinationOnly? = nil, replaceBlockedReason: String? = nil, renameOnly: Bool = false,
         mode: ReviewMode? = nil
     ) {
@@ -87,8 +87,8 @@ public struct ReviewNode: Codable, Equatable, Sendable {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         self.init(
             id: try values.decode(String.self, forKey: .id),
-            sourcePath: try values.decode(String.self, forKey: .sourcePath),
-            destinationPath: try values.decode(String.self, forKey: .destinationPath),
+            sourcePath: try values.decode(DiskPath.self, forKey: .sourcePath),
+            destinationPath: try values.decode(DiskPath.self, forKey: .destinationPath),
             sourceKind: try values.decode(ReviewNodeKind.self, forKey: .sourceKind),
             destinationKind: try values.decode(ReviewNodeKind.self, forKey: .destinationKind),
             conflictClass: try values.decodeIfPresent(ConflictClass.self, forKey: .conflictClass),
@@ -98,7 +98,7 @@ public struct ReviewNode: Codable, Equatable, Sendable {
             totalNodeCount: try values.decode(Int.self, forKey: .totalNodeCount),
             conflictNodeCount: try values.decode(Int.self, forKey: .conflictNodeCount),
             destinationTotalNodeCount: try values.decodeIfPresent(Int.self, forKey: .destinationTotalNodeCount),
-            keepBothDestinationPath: try values.decodeIfPresent(String.self, forKey: .keepBothDestinationPath),
+            keepBothDestinationPath: try values.decodeIfPresent(DiskPath.self, forKey: .keepBothDestinationPath),
             destinationOnly: try values.decodeIfPresent(ReviewDestinationOnly.self, forKey: .destinationOnly),
             replaceBlockedReason: try values.decodeIfPresent(String.self, forKey: .replaceBlockedReason),
             renameOnly: try values.decodeIfPresent(Bool.self, forKey: .renameOnly) ?? false,
@@ -125,7 +125,7 @@ public struct ReviewReport: Codable, Equatable, Sendable {
 
     public var analysisId: String
     public var mode: ReviewMode
-    public var destinationDirectoryPath: String
+    public var destinationDirectoryPath: DiskPath
     public var nodes: [ReviewNode]
     public var summary: Summary
     /// How far apart two dates of one file can be on the disks of this paste, for Replace if Newer
@@ -137,7 +137,7 @@ public struct ReviewReport: Codable, Equatable, Sendable {
     public var destinationHasTrash: Bool?
 
     public init(
-        analysisId: String, mode: ReviewMode, destinationDirectoryPath: String, nodes: [ReviewNode], summary: Summary,
+        analysisId: String, mode: ReviewMode, destinationDirectoryPath: DiskPath, nodes: [ReviewNode], summary: Summary,
         newerToleranceMs: Double? = nil, destinationDev: Int64? = nil, destinationHasTrash: Bool? = nil
     ) {
         self.destinationDev = destinationDev
@@ -369,7 +369,7 @@ public enum CopyPasteReview {
                 let choice = effectiveChoice(node, policy, overrides)
                 if choice == nil, !(showNewItems && depth == 0) { continue }
                 // Nested paths are shown below the folder the top-level item was copied from.
-                let base = depth == 0 ? dirname(node.sourcePath) : basePath
+                let base = depth == 0 ? dirname(node.sourcePath.string) : basePath
                 let leftByReplaceOlder = node.conflictClass.flatMap {
                     CopyPasteChoices.replaceOlderSkip(
                         conflictClass: $0, policy: policy, override: overrides[node.id], dates: modifiedDates(node),
@@ -413,6 +413,10 @@ public enum CopyPasteReview {
 
     /// `leafName`: the last name of a path, trailing slashes ignored.
     public static func leafName(_ path: String) -> String {
+        PathText.leafName(path)
+    }
+
+    public static func leafName(_ path: DiskPath) -> String {
         PathText.leafName(path)
     }
 

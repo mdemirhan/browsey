@@ -86,7 +86,7 @@ extension ExplorerWindowlessTests {
             #expect(bytes([tab.treeRootPath]) == bytes([names.folder]))
 
             // The folder itself: the view kept for it is the one shown, and it is the favorite.
-            tab.go(to: names.folder)
+            tab.go(to: DiskPath(names.folder))
             #expect(await waitUntil { samePath(tab.shownFolderPath, names.folder) && !tab.isNavigating })
             #expect(pane.shownFolderView?.use.own == true)
             #expect(bytes([pane.shownFolderView?.use.view.path]) == bytes([names.folder]))

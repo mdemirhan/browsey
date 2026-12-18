@@ -33,12 +33,12 @@ enum LocalWriteRules {
     /// selected, so two in a row don't nest the second inside the first; from a folder's own menu, inside it, and
     /// nothing for a file or several items. Never in search results, nor in the Trash.
     static func newFolderTargetPath(
-        currentPath: String, selectedEntry: (path: String, isDirectoryLike: Bool)?, selectedPaths: [String],
-        isSearchMode: Bool, homePath: String, scope: Scope? = nil
-    ) -> String? {
+        currentPath: DiskPath?, selectedEntry: (path: DiskPath, isDirectoryLike: Bool)?, selectedPaths: [DiskPath],
+        isSearchMode: Bool, homePath: DiskPath, scope: Scope? = nil
+    ) -> DiskPath? {
         if isSearchMode { return nil }
-        let folderOnScreen = currentPath.isEmpty ? nil : currentPath
-        let target: String?
+        let folderOnScreen = currentPath
+        let target: DiskPath?
         if scope != .selection || selectedPaths.isEmpty {
             target = folderOnScreen
         } else if selectedPaths.count == 1, let selectedEntry, selectedEntry.isDirectoryLike {
@@ -87,12 +87,11 @@ enum LocalWriteRules {
 
     /// `itemsWithoutTrash`: the items a Move to Trash couldn't move because their disk has no Trash, when that is
     /// the only thing that went wrong (anything else is reported first, as any failure is).
-    static func itemsWithoutTrash(_ event: WriteOperationEvent) -> [String] {
+    static func itemsWithoutTrash(_ event: WriteOperationEvent) -> [DiskPath] {
         guard event.action == .trash, let result = event.result else { return [] }
         let failed = result.items.filter { $0.status == .failed }
         if failed.isEmpty || failed.contains(where: { !$0.noTrash }) { return [] }
-        // path-border
-        return failed.compactMap { item in item.sourcePath.flatMap { $0.string.isEmpty ? nil : $0.string } }
+        return failed.compactMap { item in item.sourcePath.flatMap { $0.string.isEmpty ? nil : $0 } }
     }
 
     /// `needsDotNameConfirmation`: like Finder, a name that begins with a dot hides the item, so while hidden files
@@ -103,25 +102,25 @@ enum LocalWriteRules {
     }
 
     /// "notes.md", or "notes.md and 2 more".
-    static func itemSummary(_ paths: [String]) -> String {
-        let firstName = NodePath.basename(paths.first ?? "item")
+    static func itemSummary(_ paths: [DiskPath]) -> String {
+        let firstName = paths.first?.name ?? "item"
         return paths.count <= 1 ? firstName : "\(firstName) and \(FormatLocale.count(paths.count - 1)) more"
     }
 
     /// The first item's name in quotes: "“notes.md”", or "“notes.md” and 2 more".
-    private static func quoted(_ paths: [String]) -> String {
-        let first = "“\(NodePath.basename(paths.first ?? "item"))”"
+    private static func quoted(_ paths: [DiskPath]) -> String {
+        let first = "“\(paths.first?.name ?? "item")”"
         return paths.count <= 1 ? first : "\(first) and \(FormatLocale.count(paths.count - 1)) more"
     }
 
-    private static func count(_ paths: [String]) -> String {
+    private static func count(_ paths: [DiskPath]) -> String {
         ReviewCount.format(paths.count)
     }
 
     // MARK: Questions
 
     /// A folder of the tree is moved to the Trash after asking.
-    static func trashQuestion(_ paths: [String]) -> WriteQuestion {
+    static func trashQuestion(_ paths: [DiskPath]) -> WriteQuestion {
         WriteQuestion(
             title: "Move \(quoted(paths)) to the Trash?",
             message: paths.count == 1
@@ -131,7 +130,7 @@ enum LocalWriteRules {
     }
 
     /// Finder's question, word for word.
-    static func deleteImmediatelyQuestion(_ paths: [String]) -> WriteQuestion {
+    static func deleteImmediatelyQuestion(_ paths: [DiskPath]) -> WriteQuestion {
         WriteQuestion(
             title: paths.count == 1
                 ? "Are you sure you want to delete \(quoted(paths))?"
@@ -143,7 +142,7 @@ enum LocalWriteRules {
     }
 
     /// Finder's question for an item on a disk without a Trash.
-    static func deleteWithoutTrashQuestion(_ paths: [String]) -> WriteQuestion {
+    static func deleteWithoutTrashQuestion(_ paths: [DiskPath]) -> WriteQuestion {
         WriteQuestion(
             title: paths.count == 1
                 ? "Are you sure you want to delete \(quoted(paths))?"

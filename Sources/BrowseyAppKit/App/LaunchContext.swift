@@ -14,8 +14,11 @@ public enum LaunchContext {
             let rawPath = folderOption(argv)
                 ?? positionalFolderArgument(argv, cwd: cwd, homePath: homePath, appPath: appPath)
         else { return nil }
-        // A relative path from `/`, where `open` starts every app, was meant from elsewhere (`launchFlagPath`).
-        if cwd == "/", !rawPath.hasPrefix("/"), !rawPath.hasPrefix("~") { return nil }
+        // A relative path from `/`, where `open` starts every app, was meant from elsewhere (`launchFlagPath`). "~" and
+        // "~/…" are home's, as `resolveLaunchPath` reads them; "~name" is a relative name.
+        if cwd == "/", rawPath.utf8.first != UInt8(ascii: "/"), rawPath != "~", !rawPath.utf8.starts(with: "~/".utf8) {
+            return nil
+        }
         let candidate = resolveLaunchPath(rawPath, cwd: cwd, homePath: homePath)
         return isDirectory(candidate) ? candidate : nil
     }
@@ -24,16 +27,18 @@ public enum LaunchContext {
     /// shown, and any other item is shown selected in its folder. Nil for one that isn't there. `isDirectory` answers nil
     /// for that too.
     public static func describeOpenedPath(
-        _ path: String, isDirectory: (String) -> Bool? = LaunchContext.isDirectoryIfThere
+        _ path: DiskPath, isDirectory: (DiskPath) -> Bool? = LaunchContext.isDirectoryIfThere
     ) -> OpenRequest? {
         // Before the folder test: a sparse bundle is a folder.
-        if DiskImageNames.isDiskImagePath(path) { return OpenRequest(path: path, kind: .diskImage) }
+        if DiskImageNames.isDiskImagePath(path.string) { return OpenRequest(path: path, kind: .diskImage) }
         return isDirectory(path).map { OpenRequest(path: path, kind: $0 ? .folder : .reveal) }
     }
 
-    public static func isDirectoryIfThere(_ path: String) -> Bool? {
+    public static func isDirectoryIfThere(_ path: DiskPath) -> Bool? {
         var isDirectory: ObjCBool = false
-        return FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory) ? isDirectory.boolValue : nil
+        // path-border
+        return FileManager.default.fileExists(atPath: path.string, isDirectory: &isDirectory)
+            ? isDirectory.boolValue : nil
     }
 
     /// A path a launch flag names (`--user-data-dir`, `--automation`, `--out`, `--elements`, `--snapshot`), whole: `~`
@@ -42,14 +47,16 @@ public enum LaunchContext {
     /// which the app can't know, and taken from `/` it names a folder that can't be written.
     public static func launchFlagPath(_ given: String, currentDirectory: String) -> String? {
         let expanded = (given as NSString).expandingTildeInPath
-        if expanded.hasPrefix("/") { return NodePath.resolve(expanded) }
-        guard !expanded.isEmpty, currentDirectory.hasPrefix("/"), currentDirectory != "/" else { return nil }
+        if expanded.utf8.first == UInt8(ascii: "/") { return NodePath.resolve(expanded) }
+        guard !expanded.isEmpty, currentDirectory.utf8.first == UInt8(ascii: "/"), currentDirectory != "/" else {
+            return nil
+        }
         return NodePath.resolve(NodePath.join(currentDirectory, expanded))
     }
 
     public static func resolveWorkingDirectory(envPWD: String?, cwd: String) -> String {
-        if !cwd.isEmpty, cwd.hasPrefix("/") { return cwd }
-        if let envPWD, envPWD.hasPrefix("/") { return envPWD }
+        if !cwd.isEmpty, cwd.utf8.first == UInt8(ascii: "/") { return cwd }
+        if let envPWD, envPWD.utf8.first == UInt8(ascii: "/") { return envPWD }
         return cwd
     }
 
@@ -84,7 +91,10 @@ public enum LaunchContext {
 
     private static func resolveLaunchPath(_ rawPath: String, cwd: String, homePath: String) -> String {
         if rawPath == "~" { return homePath }
-        if rawPath.hasPrefix("~/") { return NodePath.resolve(NodePath.join(homePath, String(rawPath.dropFirst(2)))) }
-        return rawPath.hasPrefix("/") ? rawPath : NodePath.resolve(NodePath.join(cwd, rawPath))
+        if rawPath.utf8.starts(with: "~/".utf8) {
+            let rest = String(decoding: rawPath.utf8.dropFirst(2), as: UTF8.self)
+            return NodePath.resolve(NodePath.join(homePath, rest))
+        }
+        return rawPath.utf8.first == UInt8(ascii: "/") ? rawPath : NodePath.resolve(NodePath.join(cwd, rawPath))
     }
 }

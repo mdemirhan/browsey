@@ -195,7 +195,7 @@ extension CopyPasteReview {
 
     /// The columns' titles: where the items come from (when they all come from one folder) and the folder pasted into.
     public static func columnTitles(_ report: ReviewReport, action: CopyLikeAction) -> ReviewColumnTitles {
-        let folders = Set(report.nodes.map { dirname($0.sourcePath) })
+        let folders = Set(report.nodes.map { dirname($0.sourcePath.string) })
         let from: String
         if folders.count == 1, let folder = folders.first {
             from = "From \u{201C}\(leafName(folder))\u{201D}"
@@ -443,10 +443,10 @@ struct RowWords {
             outcome.detail = outcome.detail.map { "\($0) \(blocked)" } ?? blocked
         }
         let relativePath: String
-        if !basePath.isEmpty, JSString.hasPrefix(node.sourcePath, basePath + "/") {
-            relativePath = JSString.string(Array(node.sourcePath.utf16).dropFirst(basePath.utf16.count + 1))
-        } else if basePath == "/", JSString.hasPrefix(node.sourcePath, "/") {
-            relativePath = JSString.string(Array(node.sourcePath.utf16).dropFirst())
+        if !basePath.isEmpty, JSString.hasPrefix(node.sourcePath.string, basePath + "/") {
+            relativePath = JSString.string(Array(node.sourcePath.string.utf16).dropFirst(basePath.utf16.count + 1))
+        } else if basePath == "/", JSString.hasPrefix(node.sourcePath.string, "/") {
+            relativePath = JSString.string(Array(node.sourcePath.string.utf16).dropFirst())
         } else {
             relativePath = CopyPasteReview.leafName(node.sourcePath)
         }
@@ -513,7 +513,7 @@ struct RowWords {
 
     /// A folder as the line says it: "Photos/Trip" below the folder pasted into, else its own name.
     private func place(_ path: String) -> String {
-        let root = report.destinationDirectoryPath
+        let root = report.destinationDirectoryPath.string
         let rootName = CopyPasteReview.leafName(root)
         if path == root { return rootName }
         if JSString.hasPrefix(path, root + "/") {
@@ -524,7 +524,7 @@ struct RowWords {
 
     /// "It stays in “Downloads”.": where a moved item left out stays.
     private func whereItStays(_ node: ReviewNode) -> String {
-        "It stays in \u{201C}\(CopyPasteReview.leafName(CopyPasteReview.dirname(node.sourcePath)))\u{201D}."
+        "It stays in \u{201C}\(CopyPasteReview.leafName(CopyPasteReview.dirname(node.sourcePath.string)))\u{201D}."
     }
 
     /// Why Replace if Newer leaves an item; a move adds where it stays.
@@ -541,7 +541,7 @@ struct RowWords {
         case .skip:
             let newInside = folders ? node.totalNodeCount - node.conflictNodeCount : 0
             if mode == .cut {
-                let stays = CopyPasteReview.leafName(CopyPasteReview.dirname(node.sourcePath))
+                let stays = CopyPasteReview.leafName(CopyPasteReview.dirname(node.sourcePath.string))
                 let with = newInside > 0 ? ", with the \(ReviewCount.pluralize(newInside, "new item")) in it" : ""
                 return ("Skipping", "It stays in \u{201C}\(stays)\u{201D}\(with).", .muted)
             }
@@ -587,7 +587,7 @@ struct RowWords {
             }
         }
         let others = max(0, (node.destinationOnly?.count ?? 0) - nestedOnly)
-        let target = "\u{201C}\(place(node.destinationPath))\u{201D}"
+        let target = "\u{201C}\(place(node.destinationPath.string))\u{201D}"
         var added: [String] = []
         if files > 0 { added.append(ReviewCount.pluralize(files, "file")) }
         if newFolders.count == 1, let name = newFolders.first {
@@ -613,7 +613,7 @@ struct RowWords {
 
     /// What Replace takes: "The one in “Photos” goes to the Trash."
     private func describeReplacement(_ node: ReviewNode, verb: String) -> String {
-        let folder = "\u{201C}\(place(CopyPasteReview.dirname(node.destinationPath)))\u{201D}"
+        let folder = "\u{201C}\(place(CopyPasteReview.dirname(node.destinationPath.string)))\u{201D}"
         /// The sentence for the item there, whose subject and what goes with it are `there` and `with`: "The folder
         /// in “Photos” goes to the Trash with its 5 items." `compared` follows it.
         func told(_ there: String, with: String = "", _ compared: String = "") -> String {

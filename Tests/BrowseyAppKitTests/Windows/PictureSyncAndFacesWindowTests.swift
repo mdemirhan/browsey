@@ -164,7 +164,7 @@ extension ExplorerWindowlessTests {
             try press(arrow(NSRightArrowFunctionKey), 124, in: tab)
             #expect(
                 await waitUntil {
-                    viewer.path == real(harness, "2.jpg") && viewer.pictures.main.drawn != nil
+                    viewer.path == DiskPath(real(harness, "2.jpg")) && viewer.pictures.main.drawn != nil
                         && !viewer.pictures.main.isUpdatingPeaking
                 })
             await drainMainQueue()
@@ -567,7 +567,10 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { pictures.faceRank == 1 })
             // Another candidate: the next ⇧Z is the third face, not the first again.
             try arrow(right: true, in: tab)
-            #expect(await waitUntil { viewer.comparePath == real(harness, "3.jpg") && pictures.candidate.drawn != nil })
+            #expect(
+                await waitUntil {
+                    viewer.comparePath == DiskPath(real(harness, "3.jpg")) && pictures.candidate.drawn != nil
+                })
             try press("Z", 6, .shift, in: tab)
             #expect(await waitUntil { pictures.faceRank == 2 })
             // The candidate made the select: ⇧D goes back to the second face of the new select, as the count says. Its
@@ -575,7 +578,7 @@ extension ExplorerWindowlessTests {
             pictures.candidate.takeFaces(three)
             try press("s", 1, in: tab)
             #expect(await waitUntil { pictures.main.path == viewer.path && pictures.main.drawn != nil })
-            #expect(viewer.isComparing && viewer.path == real(harness, "3.jpg") && pictures.faceRank == 2)
+            #expect(viewer.isComparing && viewer.path == DiskPath(real(harness, "3.jpg")) && pictures.faceRank == 2)
             try press("D", 2, .shift, in: tab)
             #expect(await waitUntil { pictures.faceRank == 1 })
         }

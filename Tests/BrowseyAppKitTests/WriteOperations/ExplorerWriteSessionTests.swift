@@ -50,10 +50,10 @@ private final class StubWriteService: CoordinatorWriteService, @unchecked Sendab
 private final class FakeHost: WriteSessionHost {
     var isClosed = false
     var activeTabID: Int? = 1
-    var currentPath = "/Users/demo/Folder"
+    var currentPath: DiskPath? = "/Users/demo/Folder"
     var selectedPaths: [DiskPath] = []
     var isSearching = false
-    var selectedTreePath: String?
+    var selectedTreePath: DiskPath?
     /// A tab with two panes: which one is active, and each one's folder and selection. Nil for one pane.
     var activePaneID: Int?
     var panes: [WritePaneSelection]?
@@ -266,8 +266,8 @@ private func gatheredPasteEnded(lockedMoved: Bool) -> WriteOperationEvent {
         #expect(!session.isWriteLocked)
         #expect(session.activeOperationId == nil)
         // The one actually made is the one renamed, and it is selected.
-        #expect(session.pendingInlineRenamePath == made)
-        #expect(fixture.host.refreshes.last?.selecting == [made])
+        #expect(session.pendingInlineRenamePath == DiskPath(made))
+        #expect(fixture.host.refreshes.last?.selecting == [DiskPath(made)])
         // The next New Folder isn't refused.
         #expect(!fixture.actions.refuseWhileBusy(.operation(.newFolder)))
         #expect(fixture.shown.isEmpty)
@@ -763,7 +763,7 @@ private func gatheredPasteEnded(lockedMoved: Bool) -> WriteOperationEvent {
 
             let refresh = fixture.host.refreshes.last
             #expect(refresh?.path == "/Users/demo/Other", "picks: \(picks)")
-            #expect(refresh?.selecting == (picks ? nil : [made]), "picks: \(picks)")
+            #expect(refresh?.selecting == (picks ? nil : [DiskPath(made)]), "picks: \(picks)")
         }
     }
     // A folder made from the tree, its name spelled otherwise by the disk (HFS+ decomposes "café"): the tree selects it
@@ -772,7 +772,7 @@ private func gatheredPasteEnded(lockedMoved: Bool) -> WriteOperationEvent {
         let fixture = Fixture()
         let asked = "/Volumes/HFS/caf\u{E9}"
         let made = "/Volumes/HFS/cafe\u{301}"
-        fixture.session.pendingTreeSelectionPath = asked
+        fixture.session.pendingTreeSelectionPath = DiskPath(asked)
         fixture.session.applyCard(
             WriteOperationCardState(action: .newFolder, stage: .starting, targetPath: "/Volumes/HFS", totalItemCount: 1)
         )
@@ -787,6 +787,6 @@ private func gatheredPasteEnded(lockedMoved: Bool) -> WriteOperationEvent {
             WriteOperationEvent(
                 operationId: "folder-op", action: .newFolder, status: .completed, totalItemCount: 1, result: result))
 
-        #expect(fixture.host.refreshes.last?.treeSelectionPath.map { Array($0.utf8) } == Array(made.utf8))
+        #expect(fixture.host.refreshes.last?.treeSelectionPath.map { Array($0.string.utf8) } == Array(made.utf8))
     }
 }

@@ -132,7 +132,7 @@ extension ExplorerWindowlessTests {
             harness.windows.folderChanged(
                 windowID: tab.windowID,
                 FolderChange(
-                    path: DiskPath(tab.folderPath),
+                    path: tab.folderPath,
                     changedPaths: [URL(fileURLWithPath: folder).appendingPathComponent("b.xmp").path].map(DiskPath.init)
                 ))
             #expect(await waitUntil { pictures(tab) == ["a.jpg", "b.jpg"] }, "\(pictures(tab))")
@@ -173,14 +173,14 @@ extension ExplorerWindowlessTests {
             tab.services.directoryService.cache.clear()
             harness.windows.folderChanged(
                 windowID: tab.windowID,
-                FolderChange(path: DiskPath(tab.folderPath), changedPaths: [changed.path].map(DiskPath.init)))
+                FolderChange(path: tab.folderPath, changedPaths: [changed.path].map(DiskPath.init)))
             #expect(await waitUntil { pictures(tab) == ["a.jpg", "b.jpg"] })
             // Rated down again: it goes, and the rest stay.
             try sidecar(changed, rating: 1)
             tab.services.directoryService.cache.clear()
             harness.windows.folderChanged(
                 windowID: tab.windowID,
-                FolderChange(path: DiskPath(tab.folderPath), changedPaths: [changed.path].map(DiskPath.init)))
+                FolderChange(path: tab.folderPath, changedPaths: [changed.path].map(DiskPath.init)))
             #expect(await waitUntil { pictures(tab) == ["a.jpg"] })
         }
 
@@ -202,7 +202,7 @@ extension ExplorerWindowlessTests {
             tab.services.directoryService.cache.clear()
             harness.windows.folderChanged(
                 windowID: tab.windowID,
-                FolderChange(path: DiskPath(tab.folderPath), changedPaths: [DiskPath(folder + "/b.xmp")]))
+                FolderChange(path: tab.folderPath, changedPaths: [DiskPath(folder + "/b.xmp")]))
             #expect(
                 await waitUntil {
                     let now = tab.content.entries.first { $0.name == "b.jpg" }
@@ -217,7 +217,7 @@ extension ExplorerWindowlessTests {
             tab.services.directoryService.cache.clear()
             harness.windows.folderChanged(
                 windowID: tab.windowID,
-                FolderChange(path: DiskPath(tab.folderPath), changedPaths: [DiskPath(folder + "/b.xmp")]))
+                FolderChange(path: tab.folderPath, changedPaths: [DiskPath(folder + "/b.xmp")]))
             #expect(await waitUntil { viewer.namedRating == .stars(1) })
         }
 
@@ -344,7 +344,7 @@ extension ExplorerWindowlessTests {
             bar.layoutSubtreeIfNeeded()
             #expect(bar.groupButtons[.rating]?.isHidden == true)
             #expect(bar.groupButtons[.tags]?.isHidden == false)
-            await tab.navigate(to: try shoot(harness))
+            await tab.navigate(to: try DiskPath(shoot(harness)))
             await settle()
             bar.layoutSubtreeIfNeeded()
             #expect(await waitUntil { bar.groupButtons[.rating]?.isHidden == false })

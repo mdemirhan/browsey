@@ -17,13 +17,13 @@ final class TabDragDrop {
         weak var pane: BrowserPane? = nil
         /// What it put on the pasteboard: its items, then the sidecars folded into them that go wholly with them
         /// (`sidecarsOut`), which another app takes as items; empty for its items alone.
-        var sidecarsOnPasteboard: [String] = []
+        var sidecarsOnPasteboard: [DiskPath] = []
     }
 
     /// Where a drop goes, as the drag-overs and the drop work it out.
     struct Target: Equatable {
         var surface: DropTargetSurface
-        var path: String
+        var path: DiskPath
         var supportsMove: Bool
         var isSelected = false
         /// The tree selects the target after the drop (a folder of the tree or a favorite, not a location).
@@ -39,7 +39,8 @@ final class TabDragDrop {
     /// Drops from another app waiting in the review: they join `externalDropOperations` when they start.
     static var externalDropAnalyses: Set<String> = []
     /// What the drop asks the disks (injectable for tests).
-    static var readDiskIds: @Sendable ([String]) -> [Int64?] = { SystemActions.diskIds(paths: $0) }
+    // path-border
+    static var readDiskIds: @Sendable ([DiskPath]) -> [Int64?] = { SystemActions.diskIds(paths: $0.map(\.string)) }
     /// Brings the window forward for a question or a result about a drop from another app or another window, when it
     /// isn't in front (injectable for tests).
     static var bringForward: (NSWindow?) -> Void = { window in
@@ -87,18 +88,19 @@ final class TabDragDrop {
     private(set) var springsOpening = 0
     private var externalGone: TimerToken?
     private var quiet: TimerToken?
-    private var hoverExpand: (path: String, timer: TimerToken)?
+    private var hoverExpand: (path: DiskPath, timer: TimerToken)?
     private var refusedDropToastSequence: Int?
     /// What the disks have said about one drag's folders: asked again for each drag.
     private var disks: (session: DragSession, answers: DiskAnswers)?
     /// Where the links and aliases of folders one drag has been over lead (nil: not to a folder), and those still
     /// being looked up: asked again for each drag.
-    private var originals: (session: DragSession, found: [DiskPath: String?], asking: Set<DiskPath>)?
+    private var originals: (session: DragSession, found: [DiskPath: DiskPath?], asking: Set<DiskPath>)?
     /// The folder a link or an alias leads to, as its disk spells it, or nil: one that leads nowhere, to a file or to
     /// a package (injectable for tests).
-    static var lookUpOriginal: @Sendable (String) -> String? = { path in
-        guard let original = Links.originalItem(of: path), original.isFolder else { return nil }
-        return original.path
+    static var lookUpOriginal: @Sendable (DiskPath) -> DiskPath? = { path in
+        // path-border
+        guard let original = Links.originalItem(of: path.string), original.isFolder else { return nil }
+        return DiskPath(original.path)  // path-border
     }
 
     init(tab: MainWindowController) {
@@ -138,7 +140,7 @@ final class TabDragDrop {
         // The pictures the view on screen holds: the Icons view's or the Previews view's.
         let store = (tab.activePane.content.pane as? IconViewController)?.thumbnailStore ?? IconThumbnails.store
         var thumbnails = Self.dragThumbnails(paths, images: images) {
-            store.loadedPicture(forPath: $0)?.image
+            store.loadedPicture(forPath: $0.string)?.image  // path-border
         }
         // A symbolic link is drawn with the chain the lists show (`LinkBadge`), from the icon they already have; macOS
         // would draw it with the arrow an alias has.
@@ -146,7 +148,7 @@ final class TabDragDrop {
             let links = Dictionary(
                 entries.filter(\.isSymlink).map { ($0.path, $0) }, uniquingKeysWith: { first, _ in first })
             for image in images where thumbnails[image.index] == nil && paths.indices.contains(image.index) {
-                guard let link = links[DiskPath(paths[image.index])],
+                guard let link = links[paths[image.index]],
                     case .image(let icon) = icons.lookup(IconRequest(entry: link.iconEntry))
                 else { continue }
                 thumbnails[image.index] = NativeIconPixels.image(icon, side: 128)
@@ -159,7 +161,8 @@ final class TabDragDrop {
         // The sidecars go along unseen, after the items, as the items past the first few do.
         let carried = paths + sidecars
         let started = FileDrag.start(
-            from: source, event: event, paths: carried, directories: directories, images: images,
+            // path-border
+            from: source, event: event, paths: carried.map(\.string), directories: directories, images: images,
             thumbnails: thumbnails
         ) { [weak self] operation, over in
             self?.ownDragEnded(paths: carried, operation: operation, over: over)
@@ -180,7 +183,7 @@ final class TabDragDrop {
     /// The Quick Look pictures the dragged items show (Icons view), by their place among `paths`; the others are
     /// drawn with their file icons.
     static func dragThumbnails(
-        _ paths: [String], images: [FileDragImage], loaded: (String) -> NSImage?
+        _ paths: [DiskPath], images: [FileDragImage], loaded: (DiskPath) -> NSImage?
     ) -> [Int: NSImage] {
         var thumbnails: [Int: NSImage] = [:]
         for image in images where image.thumbnail && paths.indices.contains(image.index) {
@@ -195,16 +198,15 @@ final class TabDragDrop {
         var kinds: [PathBox: BrowseyFoundation.EntryKind] = [:]
         for entry in entries { kinds[entry.path] = entry.kind.rules }
         return DragRules.session(
-            // path-border
-            sourceSurface: tab.searchRootPath != nil ? .search : .content, draggedPath: lead.path.string,
-            selectedPathsInViewOrder: entries.map(\.path.string), kindOf: { kinds[PathBox($0)] })  // path-border
+            sourceSurface: tab.searchRootPath != nil ? .search : .content, draggedPath: lead.path,
+            selectedPathsInViewOrder: entries.map(\.path), kindOf: { kinds[$0] })
     }
 
     /// The app's own drag ended. Dropped elsewhere with a move or a delete (the Dock's Trash), the
     /// items another app took are looked for; a drag that ended without a drop in this tab (one on
     /// another window included) brings the tab back from the folders it sprang into. A drop here has
     /// let go of where the tab was already.
-    func ownDragEnded(paths: [String], operation: FileDragEnd, over: FileDragEndedOver) {
+    func ownDragEnded(paths: [DiskPath], operation: FileDragEnd, over: FileDragEndedOver) {
         Self.ownDrag = nil
         tab?.holdFolderChanges(.drag, false)
         clearTargets()
@@ -224,14 +226,17 @@ final class TabDragDrop {
 
     /// Asks the disk which dragged items are gone, after each wait in turn; gone ones are told at
     /// once and not asked about again. Each drag is followed on its own, however many end meanwhile, until the tab goes.
-    func checkDraggedAway(_ paths: [String], intoTrash: Bool, after waits: [Double]) {
+    func checkDraggedAway(_ paths: [DiskPath], intoTrash: Bool, after waits: [Double]) {
         guard let wait = waits.first, !paths.isEmpty else { return }
         _ = timers.schedule(after: wait / 1000) { [weak self] in
             guard let self else { return }
-            let found = FileDrag.findDraggedAway(paths, intoTrash: intoTrash)
-            if !found.gone.isEmpty { self.draggedAway(found.gone, cleared: found.cleared, intoTrash: intoTrash) }
-            let gone = Set(found.gone.map(PathBox.init))
-            let remaining = paths.filter { !gone.contains(PathBox($0)) }
+            let found = FileDrag.findDraggedAway(paths.map(\.string), intoTrash: intoTrash)  // path-border
+            let gone = found.gone.map(DiskPath.init)  // path-border
+            if !gone.isEmpty {
+                self.draggedAway(gone, cleared: found.cleared.map(DiskPath.init), intoTrash: intoTrash)  // path-border
+            }
+            let goneSet = Set(gone)
+            let remaining = paths.filter { !goneSet.contains($0) }
             self.checkDraggedAway(remaining, intoTrash: intoTrash, after: Array(waits.dropFirst()))
         }
     }
@@ -239,27 +244,27 @@ final class TabDragDrop {
     /// Items dragged away to another app: the clipboard lets go of the items, each on its own, naming the cut ones
     /// in a notification, every window forgets their sizes and reads what they left again, and the search results
     /// on screen that listed them let go of them.
-    func draggedAway(_ gone: [String], cleared: [String], intoTrash: Bool) {
+    func draggedAway(_ gone: [DiskPath], cleared: [DiskPath], intoTrash: Bool) {
         guard let tab else { return }
         let clipboard = tab.services.clipboard
         let before = clipboard.contents
-        let followed = ClipboardRules.followThroughRemoval(before, gone.map(DiskPath.init))  // path-border
-        clipboard.followKept { ClipboardRules.followThroughRemoval($0, gone.map(DiskPath.init)) }  // path-border
+        let followed = ClipboardRules.followThroughRemoval(before, gone)
+        clipboard.followKept { ClipboardRules.followThroughRemoval($0, gone) }
         if followed != before {
             clipboard.set(followed, follows: before.capturedAt, from: tab.windowID)
             tab.clipboardChanged()
             CutItemsLeftNotice.show(from: before, to: followed, in: tab.window)
         }
         let tabs = (NSApp.delegate as? AppDelegate)?.explorerWindows?.allTabs ?? [tab]
+        let clearedPaths = cleared
         for each in tabs {
             // Before a size order puts what left at the end: its place is kept for the arrow keys.
             each.content.keepOrderBeforeRemoval()
-            each.folderSizes.forgetChangedSizes(cleared, intoTrash: intoTrash)
-            each.reload(changedPaths: cleared)
+            each.folderSizes.forgetChangedSizes(clearedPaths, intoTrash: intoTrash)
+            each.reload(changedPaths: clearedPaths)
         }
         let shown = tab.group?.selected ?? tab
-        // path-border
-        for pane in shown.panes { pane.searchStore?.applyWrite(SearchAfterWrite(draggedAway: gone.map(DiskPath.init))) }
+        for pane in shown.panes { pane.searchStore?.applyWrite(SearchAfterWrite(draggedAway: gone)) }
     }
 
     // MARK: Drags over the tab
@@ -277,7 +282,8 @@ final class TabDragDrop {
         let sequence = info.draggingSequenceNumber
         if let external, external.sequence == sequence { return external.session }
         let read = DragPasteboard.draggedIn(DragPasteboard.read(info.draggingPasteboard))
-        let made = externalSession(read.items.map { DragItem(path: $0.path, kind: $0.kind.rules) })
+        // path-border
+        let made = externalSession(read.items.map { DragItem(path: DiskPath($0.path), kind: $0.kind.rules) })
         external = (sequence, made)
         return made
     }
@@ -340,11 +346,11 @@ final class TabDragDrop {
     /// nil while where it leads is still being looked up, and one that leads nowhere shows invalid.
     func contentTarget(_ session: DragSession, entry: DirectoryEntry?) -> Target? {
         guard let pane = listPane else { return nil }
-        let home = DiskPath.home.string
+        let home = DiskPath.home
         let anotherList = fromTheOtherPane(session, into: pane)
         if let entry {
-            let path = entry.path.string  // path-border
-            let isSelected = session.facts.sourcePaths.contains { samePath($0, path) }
+            let path = entry.path
+            let isSelected = session.facts.sourcePaths.contains(path)
             let real = entry.kind == .directory && !entry.isSymlink
             guard !real, entry.kind.isDirectoryKind else {
                 return Target(
@@ -360,8 +366,8 @@ final class TabDragDrop {
         }
         // Search results have no background to drop on.
         guard pane.searchRootPath == nil else { return nil }
-        let folder = pane.shownFolderPath
-        guard !folder.isEmpty, session.sourceSurface == .external || springOpenedHere(session, in: pane) || anotherList
+        guard let folder = pane.shownFolderPath,
+            session.sourceSurface == .external || springOpenedHere(session, in: pane) || anotherList
         else { return nil }
         return Target(
             surface: .content, path: folder, supportsMove: !Paths.isInsideTrash(folder, homePath: home),
@@ -403,7 +409,7 @@ final class TabDragDrop {
         if let entry, let target {
             let point = info.draggingLocation
             let step = spring.over(
-                entry.path.string,  // path-border
+                entry.path,
                 canSpring: canSpring(session, into: entry, target: target, refusal: decision.refusal),
                 at: (Double(point.x), Double(point.y)), now: now())
             switch step {
@@ -426,13 +432,12 @@ final class TabDragDrop {
     /// not saved, which going there would ask about in the middle of the drag.
     func canSpring(_ session: DragSession, into entry: DirectoryEntry, target: Target, refusal: DropRefusal?) -> Bool {
         guard let pane = listPane, pane.searchRootPath == nil, pane.viewer?.isDirty != true else { return false }
-        // path-border
-        return refusal == nil && target.supportsMove && !isBlocked && !samePath(entry.path.string, pane.folderPath)
-            && !samePath(target.path, pane.folderPath) && session.sourceSurface != .search
+        return refusal == nil && target.supportsMove && !isBlocked && entry.path != pane.folderPath
+            && target.path != pane.folderPath && session.sourceSurface != .search
     }
 
     /// Opens the folder a drag rests on in the tab, noting first where the tab was.
-    func springOpen(_ path: String, sequence: Int) {
+    func springOpen(_ path: DiskPath, sequence: Int) {
         guard let tab, let pane = listPane else { return }
         if springStart?.sequence != sequence {
             springStart = (sequence, pane.place, false, pane)
@@ -456,7 +461,7 @@ final class TabDragDrop {
         springStart = nil
         let pane = start.pane
         guard
-            springsOpening > 0 || !samePath(pane.folderPath, start.place.path)
+            springsOpening > 0 || pane.folderPath != start.place.path
                 || pane.navigationHistory != start.place.history
         else { return }
         Task {
@@ -499,28 +504,26 @@ final class TabDragDrop {
     func sidebarTarget(_ row: SidebarRowState?, session: DragSession? = nil) -> Target? {
         guard let row, let path = row.item.path, row.item.kind != .favoritesRoot, row.item.kind != .locationsRoot
         else { return nil }
-        let home = DiskPath.home.string
-        let trash = Paths.isInsideTrash(path.string, homePath: home)
+        let home = DiskPath.home
+        let trash = Paths.isInsideTrash(path, homePath: home)
         switch row.item.kind {
         case .filesystem where row.item.isSymlink:
-            guard let session, let original = original(session, of: path.string) else { return nil }  // path-border
+            guard let session, let original = original(session, of: path) else { return nil }
             return Target(
-                surface: .tree, path: original ?? path.string,  // path-border
-                supportsMove: original.map { Self.takesDrops(link: path.string, original: $0, homePath: home) } ?? false
-            )  // path-border
+                surface: .tree, path: original ?? path,
+                supportsMove: original.map { Self.takesDrops(link: path, original: $0, homePath: home) } ?? false)
         case .filesystem:
-            return Target(surface: .tree, path: path.string, supportsMove: !trash, selectsInTree: true)  // path-border
+            return Target(surface: .tree, path: path, supportsMove: !trash, selectsInTree: true)
         case .favorite:
             // A favorite may be a link too: its original takes the drop, and the tree selects it only when it is the
             // favorite's own folder.
-            guard let session, let original = original(session, of: path.string) else { return nil }  // path-border
+            guard let session, let original = original(session, of: path) else { return nil }
             return Target(
-                surface: .favorite, path: original ?? path.string,  // path-border
-                supportsMove: original.map { Self.takesDrops(link: path.string, original: $0, homePath: home) }
-                    ?? false,  // path-border
-                selectsInTree: original.map { samePath($0, path.string) } ?? false)  // path-border
+                surface: .favorite, path: original ?? path,
+                supportsMove: original.map { Self.takesDrops(link: path, original: $0, homePath: home) } ?? false,
+                selectsInTree: original.map { $0 == path } ?? false)
         default:
-            return Target(surface: .favorite, path: path.string, supportsMove: !trash)  // path-border
+            return Target(surface: .favorite, path: path, supportsMove: !trash)
         }
     }
 
@@ -540,7 +543,7 @@ final class TabDragDrop {
         if let row, decision.refusal == nil, row.subview == .tree, row.item.kind == .filesystem, row.item.canExpand,
             !row.item.expanded, !row.item.loading, !row.item.isSymlink
         {
-            hoverExpand(path.string)  // path-border
+            hoverExpand(path)
         } else {
             cancelHoverExpand()
         }
@@ -556,15 +559,15 @@ final class TabDragDrop {
 
     /// Whether a link or an alias of a folder takes a drop into `original`: neither it nor its original is in the
     /// Trash.
-    static func takesDrops(link: String, original: String, homePath: String) -> Bool {
+    static func takesDrops(link: DiskPath, original: DiskPath, homePath: DiskPath) -> Bool {
         !Paths.isInsideTrash(link, homePath: homePath) && !Paths.isInsideTrash(original, homePath: homePath)
     }
 
     /// The folder the link or alias at `path` leads to for this drag (`.some(nil)`: none), or nil while it is looked
     /// up, away from the main thread and without mounting anything; drag-overs keep coming, and the next one has it.
-    private func original(_ session: DragSession, of path: String) -> String?? {
+    private func original(_ session: DragSession, of path: DiskPath) -> DiskPath?? {
         if originals?.session !== session { originals = (session, [:], []) }
-        let key = DiskPath(path)
+        let key = path
         if let found = originals?.found[key] { return found }
         guard originals?.asking.insert(key).inserted == true else { return nil }
         let lookUp = Self.lookUpOriginal
@@ -578,19 +581,19 @@ final class TabDragDrop {
     }
 
     /// Looks up where the link or alias at `path` leads now, on this thread, for a drop with no drag-overs before it.
-    func knowOriginal(_ session: DragSession, of path: String) {
+    func knowOriginal(_ session: DragSession, of path: DiskPath) {
         if originals?.session !== session { originals = (session, [:], []) }
-        originals?.found[DiskPath(path)] = .some(Self.lookUpOriginal(path))
+        originals?.found[path] = .some(Self.lookUpOriginal(path))
     }
 
     /// A folder of the tree held under a valid drag for 700 ms expands; another row starts the wait again.
-    private func hoverExpand(_ path: String) {
-        if let hoverExpand, samePath(hoverExpand.path, path) { return }
+    private func hoverExpand(_ path: DiskPath) {
+        if let hoverExpand, hoverExpand.path == path { return }
         cancelHoverExpand()
         let timer = timers.schedule(after: DragTimings.treeHoverExpandMs / 1000) { [weak self] in
             guard let self, let tab = self.tab else { return }
             self.hoverExpand = nil
-            tab.sidebarController.model.toggle(DiskPath(path))  // path-border
+            tab.sidebarController.model.toggle(path)
         }
         hoverExpand = (path, timer)
     }
@@ -735,18 +738,18 @@ final class TabDragDrop {
     /// Whether a drop takes the sidecars the pane it came from folds into its pictures: the app's own drag does, from
     /// this window or another (`own`, the drag the app is making, with the same items, and on the pasteboard the
     /// sidecars it put there after them); one from another app (Finder) is the items it names.
-    static func carriesSidecars(_ session: DragSession, own: DragSession?, onPasteboard: [String] = []) -> Bool {
+    static func carriesSidecars(_ session: DragSession, own: DragSession?, onPasteboard: [DiskPath] = []) -> Bool {
         guard session.sourceSurface == .external else { return true }
         guard let own else { return false }
         let mine = own.facts.sourcePaths + onPasteboard
         let dropped = session.facts.sourcePaths
-        return mine.count == dropped.count && zip(mine, dropped).allSatisfy { DiskPath($0) == DiskPath($1) }
+        return mine.count == dropped.count && zip(mine, dropped).allSatisfy { $0 == $1 }
     }
 
     /// The app's own drag as another window of it reads it from the pasteboard: its items, without the sidecars put
     /// after them for other apps (`onPasteboard`), which the drop takes from the pane they came from, as a drop on its
     /// own window does, so none is taken twice and a shared one a picture left behind keeps is copied.
-    static func draggedItems(_ session: DragSession, onPasteboard: [String]) -> DragSession {
+    static func draggedItems(_ session: DragSession, onPasteboard: [DiskPath]) -> DragSession {
         guard session.sourceSurface == .external, !onPasteboard.isEmpty, session.sourceItems.count > onPasteboard.count
         else { return session }
         let items = Array(session.sourceItems.dropLast(onPasteboard.count))
@@ -759,40 +762,40 @@ final class TabDragDrop {
     /// into the pictures among `paths` (`sidecars(of:foldedIn:)`) that go wholly with them. One a picture left behind
     /// shares stays off it: another app can only move or copy what it is given, and moved, the picture left would lose
     /// it.
-    static func sidecarsOut(of paths: [String], foldedIn pane: BrowserPane) -> [String] {
+    static func sidecarsOut(of paths: [DiskPath], foldedIn pane: BrowserPane) -> [DiskPath] {
         let dragged = draggedSidecars(of: paths, foldedIn: pane)
-        return dragged.carried.filter { dragged.movedWhole.contains(DiskPath($0)) }
+        return dragged.carried.filter { dragged.movedWhole.contains($0) }
     }
 
     /// The sidecars the pane a drag came from folds into the pictures among `paths`: from search results as their own
     /// choice folds them, whatever folders they are in; from a folder those of its own items; none from a pane that
     /// shows them as files or shows another folder.
-    static func sidecars(of paths: [String], foldedIn pane: BrowserPane) -> [String] {
+    static func sidecars(of paths: [DiskPath], foldedIn pane: BrowserPane) -> [DiskPath] {
         let content = pane.content
         guard content.foldsSidecars else { return [] }
         if pane.showsSearchResults {
-            return content.sidecarsCarried(with: paths, onlyWhenAllGo: false).map(\.path.string)  // path-border
+            return content.sidecarsCarried(with: paths, onlyWhenAllGo: false).map(\.path)
         }
-        let shown = paths.filter { NameKeys.pathsMatchIgnoringEncoding(NodePath.dirname($0), content.folderPath) }
+        let shown = paths.filter { $0.parent == content.folderPath }
         guard !shown.isEmpty else { return [] }
-        return content.sidecarsCarried(with: shown, onlyWhenAllGo: false).map(\.path.string)  // path-border
+        return content.sidecarsCarried(with: shown, onlyWhenAllGo: false).map(\.path)
     }
 
     /// The sidecars a drag's pictures take from the pane it came from (`sidecars(of:foldedIn:)`), and those of them
     /// that go wholly with the pictures dragged: a move copies the others, which a picture left behind shares.
     struct DraggedSidecars: Equatable {
-        var carried: [String]
+        var carried: [DiskPath]
         var movedWhole: Set<DiskPath>
     }
 
-    static func draggedSidecars(of paths: [String], foldedIn pane: BrowserPane) -> DraggedSidecars {
+    static func draggedSidecars(of paths: [DiskPath], foldedIn pane: BrowserPane) -> DraggedSidecars {
         let carried = sidecars(of: paths, foldedIn: pane)
         guard !carried.isEmpty else { return DraggedSidecars(carried: [], movedWhole: []) }
         // Search results' pictures are in folders of their own; a folder's are its items.
         let shown =
             pane.showsSearchResults
             ? paths
-            : paths.filter { NameKeys.pathsMatchIgnoringEncoding(NodePath.dirname($0), pane.content.folderPath) }
+            : paths.filter { $0.parent == pane.content.folderPath }
         let whole = pane.content.sidecarsCarried(with: shown, onlyWhenAllGo: true).map { $0.path }
         return DraggedSidecars(carried: carried, movedWhole: Set(whole))
     }
@@ -818,7 +821,7 @@ final class TabDragDrop {
             if target.selectsInTree { actions.session.pendingTreeSelectionPath = target.path }
             var mode: BrowseyOperations.CopyPasteMode = operation == .copy ? .copy : .cut
             var sources = session.facts.sourcePaths
-            var cutSources: [String]?
+            var cutSources: [DiskPath]?
             if let sidecars {
                 (mode, sources, cutSources) = WindowWriteActions.withCarriedSidecars(
                     mode: mode, sources: sources, cutSources: nil, carried: sidecars.carried,
@@ -850,8 +853,8 @@ final class TabDragDrop {
     }
 
     /// Why `path` can't take a drop (not a folder, or a link to one), or nil.
-    static func destinationRefusal(_ path: String, _ service: DirectoryService) async -> String? {
-        let item = await service.itemProperties(path: DiskPath(path))  // path-border
+    static func destinationRefusal(_ path: DiskPath, _ service: DirectoryService) async -> String? {
+        let item = await service.itemProperties(path: path)
         return item.kind != .directory || item.isSymlink ? "Destination must be an existing folder." : nil
     }
 
@@ -874,33 +877,33 @@ final class TabDragDrop {
 
     /// Whether the items and the target are on one disk, as far as the disks have answered for this drag; asks them
     /// otherwise.
-    func onSameDisk(_ session: DragSession, _ target: String, answers: DiskAnswers? = nil) -> Bool? {
+    func onSameDisk(_ session: DragSession, _ target: DiskPath, answers: DiskAnswers? = nil) -> Bool? {
         let answers = answers ?? diskAnswers(session)
         let paths = session.facts.folderPaths + [target]
-        let missing = paths.filter { answers.ids[PathBox($0)] == nil }
+        let missing = paths.filter { answers.ids[$0] == nil }
         if !missing.isEmpty { askDisks(missing, into: answers) }
         return DragRules.onSameDisk(sourceFolderPaths: session.facts.folderPaths, targetPath: target) {
-            answers.ids[PathBox($0)]
+            answers.ids[$0]
         }
     }
 
-    private func askDisks(_ paths: [String], into answers: DiskAnswers) {
-        let asking = paths.filter { answers.asking.insert(PathBox($0)).inserted }
+    private func askDisks(_ paths: [DiskPath], into answers: DiskAnswers) {
+        let asking = paths.filter { answers.asking.insert($0).inserted }
         guard !asking.isEmpty else { return }
         let read = Self.readDiskIds
         Task.detached {
             let ids = await BlockingWork.run { read(asking) }
             await MainActor.run {
                 for (path, id) in zip(asking, ids) {
-                    answers.ids[PathBox(path)] = .some(id)
-                    answers.asking.remove(PathBox(path))
+                    answers.ids[path] = .some(id)
+                    answers.asking.remove(path)
                 }
             }
         }
     }
 
     /// Waits up to 1.5 s for the disks; nil when one didn't answer or can't be read.
-    private func waitForDisks(_ session: DragSession, _ target: String, answers: DiskAnswers?) async -> Bool? {
+    private func waitForDisks(_ session: DragSession, _ target: DiskPath, answers: DiskAnswers?) async -> Bool? {
         let deadline = Date().addingTimeInterval(Self.diskAnswerWaitMs / 1000)
         while Date() < deadline {
             if let same = onSameDisk(session, target, answers: answers) { return same }

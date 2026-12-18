@@ -88,7 +88,7 @@ extension ExplorerWindowlessTests {
             #expect(window.tab.goToBox === box)
             try #require(box.browseButton).perform()
             #expect(await waitUntil { box.field.stringValue == alpha })
-            #expect(pickedFrom == [window.tab.folderPath])
+            #expect(pickedFrom == [window.tab.folderPath.string])
             #expect(box.submitButton.isEnabled)
             DialogKeys.press(36, "\r", in: window.tab.window)
             #expect(await waitUntil { window.exists("Alpha/note.txt") })
@@ -235,7 +235,7 @@ extension ExplorerWindowlessTests {
 
             let trash = window.folder.appendingPathComponent(".Trash")
             try FileManager.default.createDirectory(at: trash, withIntermediateDirectories: true)
-            window.tab.trashHomePath = window.folder.path
+            window.tab.trashHomePath = DiskPath(window.folder.path)
             box = try openMove(window, ["note.txt"])
             submit(box, trash.appendingPathComponent("New").path, in: window)
             #expect(await waitUntil { box.errorLabel.stringValue == "Items can\u{2019}t be moved into the Trash." })

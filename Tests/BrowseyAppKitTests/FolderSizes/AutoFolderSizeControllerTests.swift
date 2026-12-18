@@ -68,7 +68,7 @@ struct AutoFolderSizeControllerTests {
         jobs.nextStart = FolderSizeStartResponse(jobId: "auto", status: .queued)
         auto.setPath("/Users/demo/fresh")
         wait()
-        #expect(jobs.starts.map(\.path) == ["/Users/demo/other", "/Users/demo/fresh"])
+        #expect(jobs.starts.map(\.path.string) == ["/Users/demo/other", "/Users/demo/fresh"])
         #expect(jobs.starts.last?.automatic == true)
         #expect(jobs.cancels.isEmpty)
         // Left while it waits, it is taken back.
@@ -138,14 +138,14 @@ struct AutoFolderSizeControllerTests {
     @Test func severalFoldersAreMeasuredOneAfterAnother() {
         auto.setPaths(["/Users/demo/a", "/Users/demo/b", "/Users/demo/c"])
         wait()
-        #expect(jobs.starts.map(\.path) == ["/Users/demo/a"])
+        #expect(jobs.starts.map(\.path.string) == ["/Users/demo/a"])
         #expect(jobs.starts.allSatisfy { $0.automatic && !$0.recalculate })
         jobs.nextStart = FolderSizeStartResponse(jobId: "job-2", status: .running)
         finish("job-1", "/Users/demo/a")
-        #expect(jobs.starts.map(\.path) == ["/Users/demo/a", "/Users/demo/b"])
+        #expect(jobs.starts.map(\.path.string) == ["/Users/demo/a", "/Users/demo/b"])
         jobs.nextStart = FolderSizeStartResponse(jobId: "job-3", status: .running)
         finish("job-2", "/Users/demo/b")
-        #expect(jobs.starts.map(\.path) == ["/Users/demo/a", "/Users/demo/b", "/Users/demo/c"])
+        #expect(jobs.starts.map(\.path.string) == ["/Users/demo/a", "/Users/demo/b", "/Users/demo/c"])
         finish("job-3", "/Users/demo/c")
         #expect(jobs.starts.count == 3)
         #expect(jobs.cancels.isEmpty)
@@ -157,22 +157,22 @@ struct AutoFolderSizeControllerTests {
     // ends the run.
     @Test func theNextFolderStartsAsTheOneBeforeEnds() {
         let paths = ["/Users/demo/a", "/Users/demo/b", "/Users/demo/c"]
-        auto.setPaths(paths)
+        auto.setPaths(paths.map(DiskPath.init))
         wait()
         jobs.nextStart = FolderSizeStartResponse(jobId: "job-2", status: .running)
         jobs.finish("job-1", "/Users/demo/a", size: 5)
         sizes.settled(jobId: "job-1")
-        #expect(jobs.starts.map(\.path) == ["/Users/demo/a", "/Users/demo/b"])
+        #expect(jobs.starts.map(\.path.string) == ["/Users/demo/a", "/Users/demo/b"])
         let selection = SelectionSizing.summarize(
-            paths.map { SelectionItem(path: $0, isFolderSizeEligible: true) }, fileSize: { _ in nil },
+            paths.map { SelectionItem(path: DiskPath($0), isFolderSizeEligible: true) }, fileSize: { _ in nil },
             folderSize: { sizes.entryNow($0) })
         #expect(selection.folderSizeEntry == .calculating(jobID: "", waiting: false))
-        sizes.cancel(paths)
+        sizes.cancel(paths.map(DiskPath.init))
         #expect(jobs.cancels == ["job-2"])
         jobs.nextStart = FolderSizeStartResponse(jobId: "job-3", status: .running)
         timers.advance(WindowFolderSizes.repaintInterval)
         wait()
-        #expect(jobs.starts.map(\.path) == ["/Users/demo/a", "/Users/demo/b"])
+        #expect(jobs.starts.map(\.path.string) == ["/Users/demo/a", "/Users/demo/b"])
     }
 
     // Known sizes, failed folders and those being measured for Calculate Size are passed over.
@@ -190,7 +190,7 @@ struct AutoFolderSizeControllerTests {
         jobs.nextStart = FolderSizeStartResponse(jobId: "auto", status: .running)
         auto.setPaths(["/Users/demo/known", "/Users/demo/failed", "/Users/demo/asked", "/Users/demo/fresh"])
         wait()
-        #expect(jobs.starts.map(\.path) == ["/Users/demo/failed", "/Users/demo/asked", "/Users/demo/fresh"])
+        #expect(jobs.starts.map(\.path.string) == ["/Users/demo/failed", "/Users/demo/asked", "/Users/demo/fresh"])
         #expect(jobs.starts.last?.automatic == true)
     }
 
@@ -202,13 +202,13 @@ struct AutoFolderSizeControllerTests {
         auto.setPaths(["/Users/demo/a", "/Users/demo/b", "/Users/demo/c"])
         #expect(jobs.cancels.isEmpty)
         wait()
-        #expect(jobs.starts.map(\.path) == ["/Users/demo/a"])
+        #expect(jobs.starts.map(\.path.string) == ["/Users/demo/a"])
         auto.setPaths(["/Users/demo/b", "/Users/demo/c"])
         #expect(jobs.cancels == ["job-1"])
         #expect(jobs.starts.count == 1)
         jobs.nextStart = FolderSizeStartResponse(jobId: "job-2", status: .running)
         wait()
-        #expect(jobs.starts.map(\.path) == ["/Users/demo/a", "/Users/demo/b"])
+        #expect(jobs.starts.map(\.path.string) == ["/Users/demo/a", "/Users/demo/b"])
         auto.setPaths([])
         #expect(jobs.cancels == ["job-1", "job-2"])
     }
@@ -220,11 +220,11 @@ struct AutoFolderSizeControllerTests {
         sizes.cancel(["/Users/demo/a", "/Users/demo/b"])
         timers.advance(WindowFolderSizes.repaintInterval)
         wait()
-        #expect(jobs.starts.map(\.path) == ["/Users/demo/a"])
+        #expect(jobs.starts.map(\.path.string) == ["/Users/demo/a"])
         auto.setPaths(["/Users/demo/b"])
         jobs.nextStart = FolderSizeStartResponse(jobId: "job-2", status: .running)
         wait()
-        #expect(jobs.starts.map(\.path) == ["/Users/demo/a", "/Users/demo/b"])
+        #expect(jobs.starts.map(\.path.string) == ["/Users/demo/a", "/Users/demo/b"])
     }
 
     // The same folders in another order (another sort, a size arriving in a list sorted by size) are no other
@@ -236,18 +236,18 @@ struct AutoFolderSizeControllerTests {
         timers.advance(WindowFolderSizes.repaintInterval)
         auto.setPaths(["/Users/demo/b", "/Users/demo/a"])
         wait()
-        #expect(jobs.starts.map(\.path) == ["/Users/demo/a"])
+        #expect(jobs.starts.map(\.path.string) == ["/Users/demo/a"])
         // Not stopped: reordered while one is measured, the next in the new order follows it, with no wait.
         auto.setPaths(["/Users/demo/c", "/Users/demo/d", "/Users/demo/e"])
         jobs.nextStart = FolderSizeStartResponse(jobId: "job-2", status: .running)
         wait()
-        #expect(jobs.starts.map(\.path) == ["/Users/demo/a", "/Users/demo/c"])
+        #expect(jobs.starts.map(\.path.string) == ["/Users/demo/a", "/Users/demo/c"])
         let cancels = jobs.cancels
         auto.setPaths(["/Users/demo/c", "/Users/demo/e", "/Users/demo/d"])
         #expect(jobs.cancels == cancels)
         jobs.nextStart = FolderSizeStartResponse(jobId: "job-3", status: .running)
         finish("job-2", "/Users/demo/c")
-        #expect(jobs.starts.map(\.path) == ["/Users/demo/a", "/Users/demo/c", "/Users/demo/e"])
+        #expect(jobs.starts.map(\.path.string) == ["/Users/demo/a", "/Users/demo/c", "/Users/demo/e"])
     }
 
     // Stop on a size asked for stays stopped: a folder whose size was known, measured again (the refresh button)
@@ -286,7 +286,7 @@ struct AutoFolderSizeControllerTests {
         #expect(jobs.cancels.isEmpty)
         jobs.nextStart = FolderSizeStartResponse(jobId: "job-3", status: .running)
         finish("job-1", "/Users/demo/a")
-        #expect(jobs.starts.map(\.path) == ["/Users/demo/a", "/Users/demo/a"])
+        #expect(jobs.starts.map(\.path.string) == ["/Users/demo/a", "/Users/demo/a"])
     }
 
     // A measurement the jobs say was stopped (Stop in the Activity list) ends the rest too.
@@ -296,12 +296,12 @@ struct AutoFolderSizeControllerTests {
         jobs.nextStart = FolderSizeStartResponse(jobId: "auto", status: .running)
         auto.setPaths(["/Users/demo/a", "/Users/demo/b"])
         wait()
-        #expect(jobs.starts.map(\.path) == ["/Users/demo/a", "/Users/demo/b"])
+        #expect(jobs.starts.map(\.path.string) == ["/Users/demo/a", "/Users/demo/b"])
         jobs.statuses["asked"] = FolderSizeJob(jobId: "asked", path: "/Users/demo/a", status: .cancelled)
         sizes.settled(jobId: "asked")
         timers.advance(WindowFolderSizes.repaintInterval)
         finish("auto", "/Users/demo/b")
-        #expect(jobs.starts.map(\.path) == ["/Users/demo/a", "/Users/demo/b"])
+        #expect(jobs.starts.map(\.path.string) == ["/Users/demo/a", "/Users/demo/b"])
     }
 
     // A folder it measured, its size forgotten after a change under it, is measured again, as one whose size came
@@ -315,7 +315,7 @@ struct AutoFolderSizeControllerTests {
         sizes.forgetChangedSizes(["/Users/demo/a/new.txt"], intoTrash: false)
         sizes.flushProbes()
         timers.advance(WindowFolderSizes.repaintInterval)
-        #expect(jobs.starts.map(\.path) == ["/Users/demo/a", "/Users/demo/a"])
+        #expect(jobs.starts.map(\.path.string) == ["/Users/demo/a", "/Users/demo/a"])
         #expect(jobs.starts.map(\.automatic) == [true, true])
     }
 
@@ -330,11 +330,11 @@ struct AutoFolderSizeControllerTests {
     /// `path` shown with `size`, then forgotten by a paste inside it while the window measured nothing by itself.
     private func forgottenByAPaste(_ path: String, size: Int64 = 100) {
         jobs.known = [path: size]
-        _ = sizes.entry(path)
+        _ = sizes.entry(DiskPath(path))
         sizes.flushProbes()
-        #expect(sizes.entry(path) == ready(size))
+        #expect(sizes.entry(DiskPath(path)) == ready(size))
         jobs.known = [:]
-        sizes.forgetChangedSizes([path + "/z-tmp/new.txt"], intoTrash: false)
+        sizes.forgetChangedSizes([DiskPath(path + "/z-tmp/new.txt")], intoTrash: false)
         sizes.flushProbes()
     }
 
@@ -343,20 +343,20 @@ struct AutoFolderSizeControllerTests {
     // the measurement then replaces it. Nothing reads as not measured on the way.
     @Test func aForgottenSizeReadsAsItsLastUntilTheMeasurementReplacesIt() {
         forgottenByAPaste(home)
-        #expect(sizes.entry(home) == .idle)
-        auto.setPath(home)
-        #expect(sizes.entry(home) == ready(100))
-        #expect(sizes.entryNow(home) == ready(100))
+        #expect(sizes.entry(DiskPath(home)) == .idle)
+        auto.setPath(DiskPath(home))
+        #expect(sizes.entry(DiskPath(home)) == ready(100))
+        #expect(sizes.entryNow(DiskPath(home)) == ready(100))
         aMomentLater()
-        #expect(sizes.entryNow(home) == ready(100))
+        #expect(sizes.entryNow(DiskPath(home)) == ready(100))
         #expect(jobs.starts.isEmpty)
         wait()
-        #expect(jobs.starts.map(\.path) == [home])
+        #expect(jobs.starts.map(\.path.string) == [home])
         #expect(jobs.starts.first?.automatic == true)
-        #expect(sizes.entry(home) == .calculating(jobID: "job-1"))
+        #expect(sizes.entry(DiskPath(home)) == .calculating(jobID: "job-1"))
         finish("job-1", home)
-        #expect(sizes.entry(home) == .ready(sizeBytes: 5, diskBytes: 5, fileCount: 2, folderCount: 1))
-        #expect(!sizes.needsMeasuring(home))
+        #expect(sizes.entry(DiskPath(home)) == .ready(sizeBytes: 5, diskBytes: 5, fileCount: 2, folderCount: 1))
+        #expect(!sizes.needsMeasuring(DiskPath(home)))
     }
 
     // A folder the window doesn't measure by itself shows no size the store forgot: nothing would replace it. The
@@ -365,17 +365,17 @@ struct AutoFolderSizeControllerTests {
         forgottenByAPaste(home)
         var repaints = 0
         sizes.observe(jobs) { repaints += 1 }
-        auto.setPath(home)
+        auto.setPath(DiskPath(home))
         timers.advance(WindowFolderSizes.repaintInterval)
         #expect(repaints == 1)
-        #expect(sizes.entry(home) == ready(100))
-        auto.setPath(home + "/z-tmp")
+        #expect(sizes.entry(DiskPath(home)) == ready(100))
+        auto.setPath(DiskPath(home + "/z-tmp"))
         timers.advance(WindowFolderSizes.repaintInterval)
         #expect(repaints == 2)
-        #expect(sizes.entry(home) == .idle)
-        #expect(sizes.entryNow(home) == .idle)
-        #expect(sizes.readySize(home) == nil)
-        #expect(sizes.partial(home) == nil)
+        #expect(sizes.entry(DiskPath(home)) == .idle)
+        #expect(sizes.entryNow(DiskPath(home)) == .idle)
+        #expect(sizes.readySize(DiskPath(home)) == nil)
+        #expect(sizes.partial(DiskPath(home)) == nil)
     }
 
     // Stop on the measurement takes the last size away, as after any Stop, and what else the window was going to
@@ -383,54 +383,54 @@ struct AutoFolderSizeControllerTests {
     @Test func aStopTakesTheLastSizesAway() {
         forgottenByAPaste(home + "/a", size: 10)
         forgottenByAPaste(home + "/b", size: 20)
-        auto.setPaths([home + "/a", home + "/b"])
-        #expect(sizes.entry(home + "/b") == ready(20))
+        auto.setPaths([home + "/a", home + "/b"].map(DiskPath.init))
+        #expect(sizes.entry(DiskPath(home + "/b")) == ready(20))
         wait()
-        #expect(jobs.starts.map(\.path) == [home + "/a"])
-        sizes.cancel(home + "/a")
+        #expect(jobs.starts.map(\.path.string) == [home + "/a"])
+        sizes.cancel(DiskPath(home + "/a"))
         timers.advance(WindowFolderSizes.repaintInterval)
-        #expect(sizes.entry(home + "/a") == .idle)
-        #expect(sizes.entry(home + "/b") == .idle)
+        #expect(sizes.entry(DiskPath(home + "/a")) == .idle)
+        #expect(sizes.entry(DiskPath(home + "/b")) == .idle)
         #expect(jobs.starts.count == 1)
     }
 
     // A measurement that fails shows its failure, not the last size.
     @Test func aFailedMeasurementTakesTheLastSizeAway() {
         forgottenByAPaste(home)
-        auto.setPath(home)
+        auto.setPath(DiskPath(home))
         wait()
-        jobs.statuses["job-1"] = FolderSizeJob(jobId: "job-1", path: home, status: .error, error: "No")
+        jobs.statuses["job-1"] = FolderSizeJob(jobId: "job-1", path: DiskPath(home), status: .error, error: "No")
         sizes.settled(jobId: "job-1")
-        #expect(sizes.entry(home) == .error(message: "No"))
+        #expect(sizes.entry(DiskPath(home)) == .error(message: "No"))
     }
 
     // The folder itself renamed, moved or deleted: its last size goes, whatever measures it.
     @Test func aFolderThatChangedItselfKeepsNoLastSize() {
         forgottenByAPaste(home + "/a", size: 10)
-        auto.setPath(home + "/a")
-        #expect(sizes.entry(home + "/a") == ready(10))
-        sizes.forgetChangedSizes([home + "/a"], intoTrash: false)
-        #expect(sizes.cachedEntry(home + "/a") == nil)
+        auto.setPath(DiskPath(home + "/a"))
+        #expect(sizes.entry(DiskPath(home + "/a")) == ready(10))
+        sizes.forgetChangedSizes([home + "/a"].map(DiskPath.init), intoTrash: false)
+        #expect(sizes.cachedEntry(DiskPath(home + "/a")) == nil)
     }
 
     // The store knowing the size again (another window measured it) makes it current, even at the same size: it is
     // then not measured again by itself.
     @Test func aSizeTheStoreKnowsAgainIsNoLongerOutOfDate() {
         forgottenByAPaste(home)
-        #expect(sizes.needsMeasuring(home))
+        #expect(sizes.needsMeasuring(DiskPath(home)))
         jobs.known = [home: 100]
         sizes.sizesStored()
         timers.advance(WindowFolderSizes.storedInterval)
         sizes.flushProbes()
-        #expect(!sizes.needsMeasuring(home))
-        #expect(sizes.entry(home) == ready(100))
+        #expect(!sizes.needsMeasuring(DiskPath(home)))
+        #expect(sizes.entry(DiskPath(home)) == ready(100))
     }
 
     // Calculate on several folders measures one whose size is out of date, as one with no size.
     @Test func aRunOfSeveralFoldersMeasuresAnOutOfDateOne() {
         forgottenByAPaste(home + "/a", size: 10)
-        sizes.calculate([home + "/a"])
-        #expect(jobs.starts.map(\.path) == [home + "/a"])
+        sizes.calculate([home + "/a"].map(DiskPath.init))
+        #expect(jobs.starts.map(\.path.string) == [home + "/a"])
     }
 
     // The window's automatic folders changing shows or hides a last size at once, not at the next repaint: the status
@@ -442,16 +442,16 @@ struct AutoFolderSizeControllerTests {
         // The forget's repaint, just now: the next would wait for the interval.
         timers.advance(WindowFolderSizes.repaintInterval)
         #expect(repaints == 1)
-        auto.setPath(home)
+        auto.setPath(DiskPath(home))
         #expect(repaints == 2)
     }
 
     // Sorting, grouping and the size bars count an out-of-date size as none, so a selected row doesn't move for it.
     @Test func anOutOfDateSizeIsntSortedBy() {
         forgottenByAPaste(home)
-        auto.setPath(home)
-        #expect(sizes.entry(home) == ready(100))
-        #expect(sizes.readySize(home) == nil)
+        auto.setPath(DiskPath(home))
+        #expect(sizes.entry(DiskPath(home)) == ready(100))
+        #expect(sizes.readySize(DiskPath(home)) == nil)
     }
 
     // What the status bar and the panel ask at once looks the folder up in the store even where the window keeps an
@@ -459,71 +459,72 @@ struct AutoFolderSizeControllerTests {
     @Test func aSizeTheStoreHasAgainIsReadAtOnce() {
         forgottenByAPaste(home)
         jobs.known = [home: 7]
-        #expect(sizes.entryNow(home) == ready(7))
-        #expect(!sizes.needsMeasuring(home))
+        #expect(sizes.entryNow(DiskPath(home)) == ready(7))
+        #expect(!sizes.needsMeasuring(DiskPath(home)))
     }
 
     // Stop on one of the folders in the moment before they are measured ends what the others show waiting, then.
     @Test func aStopBeforeTheFoldersAreDueTakesTheLastSizesAway() {
         jobs.nextStart = FolderSizeStartResponse(jobId: "asked", status: .running)
-        sizes.calculate(home + "/a")
+        sizes.calculate(DiskPath(home + "/a"))
         forgottenByAPaste(home + "/b", size: 20)
-        auto.setPaths([home + "/a", home + "/b"])
-        #expect(sizes.entry(home + "/b") == ready(20))
+        auto.setPaths([home + "/a", home + "/b"].map(DiskPath.init))
+        #expect(sizes.entry(DiskPath(home + "/b")) == ready(20))
         aMomentLater()
-        sizes.cancel(home + "/a")
+        sizes.cancel(DiskPath(home + "/a"))
         timers.advance(WindowFolderSizes.repaintInterval)
-        #expect(sizes.entry(home + "/b") == .idle)
+        #expect(sizes.entry(DiskPath(home + "/b")) == .idle)
         wait()
-        #expect(jobs.starts.map(\.path) == [home + "/a"])
+        #expect(jobs.starts.map(\.path.string) == [home + "/a"])
     }
 
     // A folder moved away or replaced while it was measured: the sizes inside it the store no longer has go, even one
     // the window would have kept for its automatic measurement.
     @Test func theSizesInsideAFolderMovedAwayGo() {
         forgottenByAPaste(home + "/a/sub", size: 3)
-        auto.setPath(home + "/a/sub")
-        #expect(sizes.entry(home + "/a/sub") == ready(3))
-        sizes.calculate(home + "/a")
+        auto.setPath(DiskPath(home + "/a/sub"))
+        #expect(sizes.entry(DiskPath(home + "/a/sub")) == ready(3))
+        sizes.calculate(DiskPath(home + "/a"))
         // A weaker question asked first gives way to the stronger one.
-        sizes.sizesForgotten([home + "/a/sub"])
-        jobs.statuses["job-1"] = FolderSizeJob(jobId: "job-1", path: home + "/a", status: .error, error: "Gone")
+        sizes.sizesForgotten([home + "/a/sub"].map(DiskPath.init))
+        jobs.statuses["job-1"] = FolderSizeJob(
+            jobId: "job-1", path: DiskPath(home + "/a"), status: .error, error: "Gone")
         sizes.settled(jobId: "job-1")
         sizes.flushProbes()
-        #expect(sizes.cachedEntry(home + "/a/sub") == nil)
+        #expect(sizes.cachedEntry(DiskPath(home + "/a/sub")) == nil)
     }
 
     // Moving on stops its own measurement, which isn't taken for a Stop: a folder still among the folders keeps its
     // last size throughout, at every repaint on the way.
     @Test func itsOwnStopOnMovingOnKeepsTheOthersLastSizes() {
         forgottenByAPaste(home + "/b", size: 20)
-        auto.setPaths([home + "/a", home + "/b"])
+        auto.setPaths([home + "/a", home + "/b"].map(DiskPath.init))
         wait()
-        #expect(jobs.starts.map(\.path) == [home + "/a"])
+        #expect(jobs.starts.map(\.path.string) == [home + "/a"])
         // Long enough after the last repaint that the stop's repaints at once, calling back in.
         timers.advance(1)
         var seen: [FolderSizeEntry] = []
-        sizes.observe(jobs) { [sizes, home] in seen.append(sizes.entry(home + "/b")) }
-        auto.setPaths([home + "/b"])
+        sizes.observe(jobs) { [sizes, home] in seen.append(sizes.entry(DiskPath(home + "/b"))) }
+        auto.setPaths([home + "/b"].map(DiskPath.init))
         timers.advance(WindowFolderSizes.repaintInterval)
         #expect(!seen.isEmpty)
         #expect(!seen.contains(.idle))
-        #expect(sizes.entry(home + "/b") == ready(20))
+        #expect(sizes.entry(DiskPath(home + "/b")) == ready(20))
     }
 
     // A Stop on one of the folders repaints once in its turn, not again from within that repaint; what the others
     // showed waiting goes at the next.
     @Test func aStopRepaintsOnceThenTheLastSizesGo() {
         forgottenByAPaste(home + "/b", size: 20)
-        auto.setPaths([home + "/a", home + "/b"])
+        auto.setPaths([home + "/a", home + "/b"].map(DiskPath.init))
         wait()
         timers.advance(1)
         var repaints = 0
         sizes.observe(jobs) { repaints += 1 }
-        sizes.cancel(home + "/a")
+        sizes.cancel(DiskPath(home + "/a"))
         #expect(repaints == 1)
         timers.advance(WindowFolderSizes.repaintInterval)
         #expect(repaints == 2)
-        #expect(sizes.entry(home + "/b") == .idle)
+        #expect(sizes.entry(DiskPath(home + "/b")) == .idle)
     }
 }

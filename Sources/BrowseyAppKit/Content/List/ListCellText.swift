@@ -123,13 +123,13 @@ enum ListCellText {
     /// folder's size are asked for only where the column shows them, and a date's tooltip isn't made.
     static func text(
         column: DetailColumn, entry: DirectoryEntry, metadata: () -> EntryMetadata?,
-        folderSize: (String) -> FolderSizeEntry, now: Date, dateTaken: () -> Date?
+        folderSize: (DiskPath) -> FolderSizeEntry, now: Date, dateTaken: () -> Date?
     ) -> String {
         switch column {
         case .name: return entry.name
         case .folder, .tags: return ""
         case .size:
-            let folder = entry.isFolderSizeEligible ? folderSize(entry.path.string) : .idle  // path-border
+            let folder = entry.isFolderSizeEligible ? folderSize(entry.path) : .idle
             return size(entry: entry, metadata: metadata(), folderSize: folder).text
         case .kind: return kindLabel(entry: entry, metadata: metadata())
         case .category: return FileCategory.of(kind: entry.kind, fileExtension: entry.fileExtension).title

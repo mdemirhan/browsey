@@ -16,10 +16,10 @@ public struct OpenRequest: Equatable, Sendable {
         case select
     }
 
-    public let path: String
+    public let path: DiskPath
     public let kind: Kind
 
-    public init(path: String, kind: Kind) {
+    public init(path: DiskPath, kind: Kind) {
         self.path = path
         self.kind = kind
     }
@@ -35,7 +35,7 @@ public final class OpenFileEntryPoint {
     /// do.
     public nonisolated static let waitForEarlierItems: Duration = .seconds(3)
 
-    private let describe: @Sendable (String) -> OpenRequest?
+    private let describe: @Sendable (DiskPath) -> OpenRequest?
     private let openRequest: (OpenRequest) -> Void
     /// Returns once the items given after others have waited long enough for them.
     private let waitedLongEnough: @Sendable () async -> Void
@@ -47,7 +47,7 @@ public final class OpenFileEntryPoint {
     /// `describe` says what to do with a path, nil for one that isn't there. It looks at the disk, so it is asked off
     /// the main thread. `waitedLongEnough` stands for `waitForEarlierItems` going by.
     public init(
-        describe: @escaping @Sendable (String) -> OpenRequest?, open: @escaping (OpenRequest) -> Void,
+        describe: @escaping @Sendable (DiskPath) -> OpenRequest?, open: @escaping (OpenRequest) -> Void,
         waitedLongEnough: @escaping @Sendable () async -> Void = {
             try? await Task.sleep(for: OpenFileEntryPoint.waitForEarlierItems)
         }
@@ -63,7 +63,7 @@ public final class OpenFileEntryPoint {
     /// those follow when their disk answers. An item that isn't there is left out. The task answers what was claimed,
     /// once it has been taken.
     @discardableResult
-    public func open(_ paths: [String]) -> Task<[OpenRequest], Never> {
+    public func open(_ paths: [DiskPath]) -> Task<[OpenRequest], Never> {
         let before = lastTaken
         let looked = Task.detached { [describe] in await BlockingWork.run { paths.compactMap(describe) } }
         let taken = Task { [waitedLongEnough] in

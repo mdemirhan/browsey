@@ -15,7 +15,7 @@ extension ExplorerWindowlessTests {
         private func twoPanes() async throws -> (ExplorerHarness, MainWindowController) {
             let harness = try ExplorerHarness.windowless()
             let tab = try await harness.open()
-            let right = tab.openSecondPane(at: harness.folder.appending("Alpha").path)
+            let right = tab.openSecondPane(at: DiskPath(harness.folder.appending("Alpha").path))
             #expect(await waitUntil { right.loaded && right.hasShownFolder && !right.isNavigating })
             harness.layout(tab)
             tab.activate(tab.panes[0])
@@ -58,14 +58,14 @@ extension ExplorerWindowlessTests {
             right.content.applyFilterKey(.clear)
             #expect(left.content.filterMode == .contains)
             #expect(right.content.filterMode == .fuzzy)
-            right.go(to: harness.folder.appending("Beta").path, cause: .command)
-            #expect(await waitUntil { NodePath.basename(right.folderPath) == "Beta" && !right.isNavigating })
+            right.go(to: DiskPath(harness.folder.appending("Beta").path), cause: .command)
+            #expect(await waitUntil { right.folderPath.name == "Beta" && !right.isNavigating })
             #expect(right.content.filterMode == .fuzzy)
 
             // The right pane closed and opened again is a new view: it starts in Contains.
             tab.activate(right)
             tab.closePane()
-            let reopened = tab.openSecondPane(at: harness.folder.path)
+            let reopened = tab.openSecondPane(at: DiskPath(harness.folder.path))
             #expect(await waitUntil { reopened.loaded && reopened.hasShownFolder && !reopened.isNavigating })
             #expect(reopened.content.filterMode == .contains)
             #expect(tab.panes[0].content.filterMode == .contains)
@@ -92,7 +92,7 @@ extension ExplorerWindowlessTests {
             // As the next launch or a workspace opens it, and as Reopen Closed Tab or Duplicate Tab does.
             let home = FileManager.default.homeDirectoryForCurrentUser.path
             let relaunched = MainWindowController(
-                tab: StartupTabs.startupTab(tab.openTab, homePath: home), frame: nil)
+                tab: StartupTabs.startupTab(tab.openTab, homePath: DiskPath(home)), frame: nil)
             let copy = MainWindowController(snapshot: tab.snapshot, frame: nil)
             for restored in [relaunched, copy] {
                 // Each list has its mode from the start, before its folder is read.
@@ -130,15 +130,15 @@ extension ExplorerWindowlessTests {
             #expect(left.content.filterMode == .fuzzy)
             #expect(right.content.filterMode == .fuzzy)
             #expect(chip(right) == .fuzzy)
-            left.go(to: harness.folder.appending("Gamma").path, cause: .command)
-            #expect(await waitUntil { NodePath.basename(left.folderPath) == "Gamma" && !left.isNavigating })
+            left.go(to: DiskPath(harness.folder.appending("Gamma").path), cause: .command)
+            #expect(await waitUntil { left.folderPath.name == "Gamma" && !left.isNavigating })
             #expect(left.content.filterMode == .fuzzy)
 
             right.search.session.hideResults()
             tab.activate(right)
             tab.closePane()
             #expect(tab.panes.count == 1 || !tab.showsTwoPanes)
-            let reopened = tab.openSecondPane(at: harness.folder.path)
+            let reopened = tab.openSecondPane(at: DiskPath(harness.folder.path))
             #expect(await waitUntil { reopened.loaded && reopened.hasShownFolder && !reopened.isNavigating })
             #expect(reopened.content.filterMode == .contains)
             await harness.close()

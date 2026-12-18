@@ -59,7 +59,8 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             let (tab, probe) = try await harness.openGrid(.viewAsIcons)
             let note = try #require(tab.content.entries.first { $0.name == "note.txt" })
-            let placed = try #require(tab.content.dragPlacements(for: [note.path.string, "/nowhere"]))
+            let placed = try #require(
+                tab.content.dragPlacements(for: [note.path.string, "/nowhere"].map(DiskPath.init)))
             let placement = try #require(placed.placements[DiskPath(note.path.string)])
             #expect(placed.view === probe.grid)
             #expect(placement.inSight && placement.nameCentered)
@@ -73,7 +74,7 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             let (tab, probe) = try await harness.openGrid(.viewAsList)
             let note = try #require(tab.content.entries.first { $0.name == "note.txt" })
-            let placed = try #require(tab.content.dragPlacements(for: [note.path.string]))
+            let placed = try #require(tab.content.dragPlacements(for: [note.path]))
             let placement = try #require(placed.placements[DiskPath(note.path.string)])
             #expect(placed.view === probe.grid)
             #expect(placement.inSight && !placement.nameCentered)

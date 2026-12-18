@@ -38,8 +38,7 @@ extension DirectoryEntry {
 
     var sizeSortKey: SizeSortKey {
         SizeSortKey(
-            // path-border
-            path: path.string, name: name, isDirectoryKind: isDirectoryLike, isFolderSizeEligible: isFolderSizeEligible,
+            path: path, name: name, isDirectoryKind: isDirectoryLike, isFolderSizeEligible: isFolderSizeEligible,
             listedSize: sizeBytes)
     }
 }
@@ -97,10 +96,10 @@ enum FolderReadFailure {
 
     /// Whether the Trash was refused for want of Full Disk Access: macOS refuses to list it to an app without
     /// (EPERM), even though everything inside it can still be read.
-    static func isTrashRefused(path: String, error: FolderReadError?, homePath: String) -> Bool {
-        guard let error, !path.isEmpty, path == FavoriteLabel.trashPath(homePath: DiskPath(homePath)).string else {
+    static func isTrashRefused(path: DiskPath?, error: FolderReadError?, homePath: DiskPath) -> Bool {
+        guard let error, let path, path == FavoriteLabel.trashPath(homePath: homePath) else {
             return false
-        }  // path-border
+        }
         return error.errnum == EPERM
     }
 }
@@ -124,7 +123,8 @@ enum ContentLoadState: Equatable {
 /// The folder on screen: what was listed, the order and filter it is shown in, and the sizes bars and the size order
 /// need. Pure data, so the rules are testable without a window.
 struct FolderContents {
-    var path: String
+    /// Nil with no folder listed.
+    var path: DiskPath?
     /// As the listing returned them.
     var listed: [DirectoryEntry]
     /// What the list narrows to (the typed filter, not a search).
@@ -139,7 +139,7 @@ struct FolderContents {
     /// know.
     func shown(
         sortBy: SortByPreference, direction: SortDirectionPreference, foldersFirst: Bool,
-        folderSizeBytes: (String) -> Int64?
+        folderSizeBytes: (DiskPath) -> Int64?
     ) -> [DirectoryEntry] {
         let matching = ListFilter.filterByName(
             candidates ?? listed, query: filter, mode: filterMode, cache: foldedNames)
@@ -150,13 +150,13 @@ struct FolderContents {
     }
 
     /// A file's size from the listing, a folder's or bundle's once it is calculated.
-    static func sizeBytes(of entry: DirectoryEntry, folderSizeBytes: (String) -> Int64?) -> Int64? {
-        entry.isFolderSizeEligible ? folderSizeBytes(entry.path.string) : entry.sizeBytes  // path-border
+    static func sizeBytes(of entry: DirectoryEntry, folderSizeBytes: (DiskPath) -> Int64?) -> Int64? {
+        entry.isFolderSizeEligible ? folderSizeBytes(entry.path) : entry.sizeBytes
     }
 
     /// The largest size among all of the folder's entries, not only those on screen; nil when there is
     /// none above zero.
-    func largestSize(folderSizeBytes: (String) -> Int64?) -> Int64? {
+    func largestSize(folderSizeBytes: (DiskPath) -> Int64?) -> Int64? {
         var sizes: [Int64?] = []
         sizes.reserveCapacity(listed.count)
         for entry in listed { sizes.append(Self.sizeBytes(of: entry, folderSizeBytes: folderSizeBytes)) }

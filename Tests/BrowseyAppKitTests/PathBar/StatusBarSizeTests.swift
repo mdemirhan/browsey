@@ -21,9 +21,9 @@ extension ExplorerWindowlessTests {
             let top = topURL.path
             let inner = innerURL.path
             let tab = try await harness.open()
-            tab.content.folderSizes.calculate(top)
-            #expect(await waitUntil { tab.content.folderSizes.readySize(top) != nil })
-            await tab.navigate(to: top)
+            tab.content.folderSizes.calculate(DiskPath(top))
+            #expect(await waitUntil { tab.content.folderSizes.readySize(DiskPath(top)) != nil })
+            await tab.navigate(to: DiskPath(top))
             #expect(await waitUntil { tab.content.entries.contains { $0.name == "Inner" } })
             let bar = tab.content.contentShell.pathBarRow
             var seen: [StatusSizeSlot?] = []

@@ -462,7 +462,7 @@ final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, Q
     private let nameField = NSTextField(labelWithString: "")
 
     private(set) var key: DiskPath?
-    var path: String? { key?.string }
+    var path: DiskPath? { key }
     private var itemIndex: Int?
     private weak var pane: PreviewsViewController?
     private var look: PreviewItemLook?

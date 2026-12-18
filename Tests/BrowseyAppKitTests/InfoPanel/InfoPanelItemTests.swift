@@ -26,19 +26,22 @@ extension ExplorerWindowlessTests {
             let start = tab.folderPath
             let alpha = try #require(tab.content.entries.first { $0.name == "Alpha" }?.path.string)
             let model = tab.sidebarController.model
-            model.selectItem(.favorite(DiskPath(start)))
+            model.selectItem(.favorite(start))
             #expect(
-                await waitUntil { model.selected == .favorite(DiskPath(start)) && tab.historyPaths == [start, start] })
+                await waitUntil { model.selected == .favorite(start) && tab.historyPaths == [start, start] })
             func reveal(_ path: String) {
                 let subject = ContextMenuSubject(
-                    surface: .favorite, paths: [DiskPath(path)], targetPath: path, entries: [])
+                    surface: .favorite, paths: [DiskPath(path)], targetPath: DiskPath(path), entries: [])
                 tab.contextMenus.contextMenu(perform: .revealInTree, subject: subject)
             }
-            await navigating(tab) { reveal(start) }
-            #expect(await waitUntil { model.selected == .filesystem(DiskPath(start)) })
+            await navigating(tab) { reveal(start.string) }
+            #expect(await waitUntil { model.selected == .filesystem(start) })
             #expect(tab.historyPaths == [start, start])
             reveal(alpha)
-            #expect(await waitUntil { tab.folderPath == alpha && tab.historyPaths == [start, start, alpha] })
+            #expect(
+                await waitUntil {
+                    tab.folderPath == DiskPath(alpha) && tab.historyPaths == [start, start, DiskPath(alpha)]
+                })
             await harness.close()
         }
     }

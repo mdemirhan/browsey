@@ -27,12 +27,12 @@ public enum AutoFolderSize {
     /// anywhere. `measures`: whether the window measures by itself at all (the setting, and the panel open unless it is
     /// Always).
     public static func path(
-        measures: Bool, selectedPaths: [String],
-        selected: (path: String, kind: EntryKind)?, shownFolder: (path: String, kind: EntryKind)? = nil,
-        showInfoPath: String? = nil, infoItem: (path: String, kind: EntryKind)? = nil, homePath: String
-    ) -> String? {
+        measures: Bool, selectedPaths: [DiskPath],
+        selected: (path: DiskPath, kind: EntryKind)?, shownFolder: (path: DiskPath, kind: EntryKind)? = nil,
+        showInfoPath: DiskPath? = nil, infoItem: (path: DiskPath, kind: EntryKind)? = nil, homePath: DiskPath
+    ) -> DiskPath? {
         guard measures else { return nil }
-        let item: (path: String, kind: EntryKind)?
+        let item: (path: DiskPath, kind: EntryKind)?
         if let showInfoPath {
             item = infoItem?.path == showInfoPath ? infoItem : nil
         } else if selectedPaths.isEmpty {
@@ -48,11 +48,11 @@ public enum AutoFolderSize {
     /// with several items selected and nothing from Get Info in the panel, those of `selection` (the selected items
     /// shown, in the list's order) measured by the same rules, the home folder, folders in it and bundles anywhere.
     public static func paths(
-        measures: Bool, selectedPaths: [String],
-        selected: (path: String, kind: EntryKind)?, selection: [(path: String, kind: EntryKind)] = [],
-        shownFolder: (path: String, kind: EntryKind)? = nil, showInfoPath: String? = nil,
-        infoItem: (path: String, kind: EntryKind)? = nil, homePath: String
-    ) -> [String] {
+        measures: Bool, selectedPaths: [DiskPath],
+        selected: (path: DiskPath, kind: EntryKind)?, selection: [(path: DiskPath, kind: EntryKind)] = [],
+        shownFolder: (path: DiskPath, kind: EntryKind)? = nil, showInfoPath: DiskPath? = nil,
+        infoItem: (path: DiskPath, kind: EntryKind)? = nil, homePath: DiskPath
+    ) -> [DiskPath] {
         guard measures else { return [] }
         if selectedPaths.count > 1, showInfoPath == nil {
             return selection.filter { isMeasured($0, homePath: homePath) }.map(\.path)
@@ -64,12 +64,13 @@ public enum AutoFolderSize {
     }
 
     /// Whether the app measures `item` by itself: a bundle anywhere, else a folder that is the home folder or in it.
-    private static func isMeasured(_ item: (path: String, kind: EntryKind), homePath: String) -> Bool {
+    private static func isMeasured(_ item: (path: DiskPath, kind: EntryKind), homePath: DiskPath) -> Bool {
         guard item.kind.isFolderSizeEligible else { return false }
         if item.kind == .bundle { return true }
-        var home = homePath
+        var home = homePath.string
         while home.hasSuffix("/") { home.removeLast() }
         guard !home.isEmpty else { return false }
-        return item.path == home || item.path.hasPrefix(home + "/")
+        // By bytes: a folder spelled otherwise than the home folder is another folder.
+        return item.path.isAtOrInside(DiskPath(home))
     }
 }

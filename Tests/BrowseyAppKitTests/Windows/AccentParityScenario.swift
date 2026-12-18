@@ -58,7 +58,7 @@ final class AccentScenario: SidebarTesting, ListTesting {
         self.harness = harness
         names = AccentNames(kind: kind, under: top ?? harness.folder.path, anySpelling: top != nil)
         // The tree starts at the folder the run is under.
-        if top != nil { harness.windows.home = names.root }
+        if top != nil { harness.windows.home = DiskPath(names.root) }
         if kind.nested { AccentDisk.makeFolder(names.parent) }
         AccentDisk.makeFolder(names.folder)
         AccentDisk.makeFolder(names.sub)
@@ -93,6 +93,9 @@ final class AccentScenario: SidebarTesting, ListTesting {
     }
 
     func same(_ left: DiskPath, _ right: String) -> Bool { same(left.string, right) }
+
+    /// A pane's folder, nil while it shows none, is no path.
+    func same(_ left: DiskPath?, _ right: String) -> Bool { left.map { same($0, right) } ?? false }
 
     /// Whether `folder` holds `name`: under exactly that name as the folder is read, or, where the disk's calls
     /// don't agree on a spelling, under it however it is spelled.
@@ -173,7 +176,7 @@ final class AccentScenario: SidebarTesting, ListTesting {
         _ = await arrives { self.isIdle }
         if !shows(names.folder) {
             note("the pane was left on", told: tab.folderPath)
-            tab.go(to: names.folder)
+            tab.go(to: DiskPath(names.folder))
             _ = await arrives { self.shows(self.names.folder) && self.row(.plain) != nil }
         }
     }
@@ -289,7 +292,7 @@ final class AccentScenario: SidebarTesting, ListTesting {
     /// The folder on screen as it stands: its rows, whether they are the disk's own names, and the selection.
     func noteState(_ name: String) {
         let folder = tab.folderPath
-        let onDisk = Set(AccentDisk.names(in: folder).filter { $0.first != UInt8(ascii: ".") })
+        let onDisk = Set(AccentDisk.names(in: folder.string).filter { $0.first != UInt8(ascii: ".") })
         note("\(name): rows", toldSorted: rowPaths)
         note("\(name): the rows are the disk's names", Set(rows.map { Array($0.name.utf8) }) == onDisk)
         noteOnDisk(
@@ -363,14 +366,16 @@ final class AccentScenario: SidebarTesting, ListTesting {
 
         note("the folder on screen", told: tab.folderPath)
         noteOnDisk("the folder on screen is spelled as on disk", spelledAsOnDisk(tab.folderPath))
-        note("history", names.told(tab.historyPaths) + " at \(tab.historyIndex)")
-        note("the tree's row is selected", await treeSelects(tab.folderPath))
+        note("history", names.told(tab.historyPaths.map(\.string)) + " at \(tab.historyIndex)")
+        note("the tree's row is selected", await treeSelects(tab.folderPath.string))
         note("the tree's selection", told: tab.sidebarController.model.selected?.filesystemPath)
         note("the tree's rows", toldSorted: treeRows)
         noteOnDisk("the tree's rows are spelled as on disk", treeRows.allSatisfy { spelledAsOnDisk($0) })
         let bar = tab.content.contentShell.pathBarRow
         note("the path bar's path", told: bar.path)
-        note("the path bar's last part", told: bar.pathBar.segments.last.map { $0.label + " at " + $0.path })
+        note(
+            "the path bar's last part",
+            told: bar.pathBar.segments.last.map { $0.label + " at " + ($0.path?.string ?? "") })
         note("the window's title", told: tab.window?.title)
         let represented = tab.window?.representedURL.flatMap { DiskPath(urlSpelling: $0)?.string }
         note("the window's file", told: represented)
@@ -472,7 +477,7 @@ final class AccentScenario: SidebarTesting, ListTesting {
         if let iconStore = harness.services.iconStore {
             for entry in entries {
                 iconStore.load(IconRequest(entry: entry.iconEntry)) { image in
-                    icons[DiskPath(entry.path.string)] = image != nil
+                    icons[entry.path] = image != nil
                 }
             }
         }
@@ -486,9 +491,9 @@ final class AccentScenario: SidebarTesting, ListTesting {
         if let sub = row(.sub) {
             select([sub])
             tab.perform(.calculateSize)
-            let measured = await arrives { self.tab.folderSizes.readySize(sub.path.string) != nil }
+            let measured = await arrives { self.tab.folderSizes.readySize(sub.path) != nil }
             note("the sub-folder is measured", measured)
-            let size = tab.folderSizes.readySize(sub.path.string)
+            let size = tab.folderSizes.readySize(sub.path)
             note("the sub-folder's size", size.map(String.init) ?? "none")
             note("the sub-folder's row has it", content.sizeBytes(of: sub).map(String.init) ?? "none")
             // The rows are drawn again a moment after a size arrives.
@@ -580,29 +585,31 @@ final class AccentScenario: SidebarTesting, ListTesting {
         let clipboard = tab.services.clipboard
         clipboard.set(ClipboardRules.set(.copy, [item.path.string].map(DiskPath.init), capturedAt: "t"), from: nil)
         tab.clipboardChanged()
-        let history = names.told(tab.historyPaths) + " at \(tab.historyIndex)"
+        let history = names.told(tab.historyPaths.map(\.string)) + " at \(tab.historyIndex)"
 
         // In the folder on screen: selected where it is.
         tab.content.select(paths: [])
-        tab.clipboardUI.revealClipboardItem(DiskPath(item.path.string))
+        tab.clipboardUI.revealClipboardItem(item.path)
         note("in place: selected", await arrives { self.selects([item.path.string]) })
         await settle()
-        note("in place: the history is as it was", names.told(tab.historyPaths) + " at \(tab.historyIndex)" == history)
+        note(
+            "in place: the history is as it was",
+            names.told(tab.historyPaths.map(\.string)) + " at \(tab.historyIndex)" == history)
 
         // A search's result revealed, its folder spelled the way the disk doesn't spell it: this folder, not another.
         tab.content.select(paths: [])
-        tab.revealSearchResult(typedOtherwise + "/" + item.name)
+        tab.revealSearchResult(DiskPath(typedOtherwise + "/" + item.name))
         note("a result of another spelling: selected", await arrives { self.selects([item.path.string]) })
         note("a result of another spelling: the folder on screen", told: tab.folderPath)
         await settle()
         note(
             "a result of another spelling: the history is as it was",
-            names.told(tab.historyPaths) + " at \(tab.historyIndex)" == history)
+            names.told(tab.historyPaths.map(\.string)) + " at \(tab.historyIndex)" == history)
 
         // From the folder above: the folder opens, and the item is selected in it.
-        tab.go(to: names.parent)
+        tab.go(to: DiskPath(names.parent))
         _ = await arrives { self.shows(self.names.parent) }
-        tab.clipboardUI.revealClipboardItem(DiskPath(item.path.string))
+        tab.clipboardUI.revealClipboardItem(item.path)
         let revealed = await arrives { self.shows(self.names.folder) && self.selects([item.path.string]) }
         note("from above: the folder opens with it selected", revealed)
         note("from above: the folder on screen", told: tab.folderPath)
@@ -632,7 +639,7 @@ final class AccentScenario: SidebarTesting, ListTesting {
         _ = await arrives {
             samePath(model.rootPath, self.names.root) && model.nodes[DiskPath(self.names.root)]?.loaded == true
         }
-        tab.go(to: names.folder)
+        tab.go(to: DiskPath(names.folder))
         note("the folder opens again", await arrives { self.shows(self.names.folder) && self.row(.sub) != nil })
         note("the tree's row is selected again", await treeSelects(names.folder))
         harness.layout(tab)

@@ -40,13 +40,13 @@ extension ExplorerWindowlessTests {
                 windows: harness.windows, trash: .standIn, emptyTrash: { (true, nil) }, log: { _ in })
             let requests = Requests()
             MainWindowController.runConvertImages = { _, paths, options, destination in
-                requests.all.append((paths, options))
-                requests.destinations.append(destination)
+                requests.all.append((paths.map(\.string), options))
+                requests.destinations.append(destination?.string)
             }
             MainWindowController.readImageInfos = { paths in
                 paths.map { _ in ImageInfo(size: PixelSize(width: 2400, height: 1600)) }
             }
-            let folder = tab.content.entries.first.map { NodePath.dirname($0.path.string) } ?? tab.folderPath
+            let folder = tab.content.entries.first.map { NodePath.dirname($0.path.string) } ?? tab.folderPath.string
             return Opened(harness: harness, tab: tab, operations: operations, requests: requests, folder: folder)
         }
 
@@ -220,6 +220,32 @@ extension ExplorerWindowlessTests {
             again.convertButton.perform()
             #expect(await waitUntil { opened.requests.destinations == [target, nil] })
             #expect(opened.tab.preferences.convertImagesSettings.destinationFolder == other)
+            await close(opened)
+        }
+
+        // A folder remembered by another spelling of its path than the disk's (an earlier launch that spelled it as a
+        // `URL` does) is the disk's spelling once Convert starts, so what is made is selected where that folder is on
+        // screen; one remembered as the disk spells it goes as it is.
+        @Test func aRememberedFolderSpelledOtherwiseIsTheDisksOnceConvertStarts() async throws {
+            let opened = try await open()
+            let composed = FolderIdentity.realPath(opened.folder) + "/caf\u{E9}"
+            // mkdir(2) keeps the name as given; Foundation would decompose it.
+            #expect(mkdir(composed, 0o755) == 0)
+            let decomposed = FolderIdentity.realPath(opened.folder) + "/cafe\u{301}"
+            MainWindowController.checkConvertDestination = { _, _ in nil }
+            for remembered in [composed, decomposed] {
+                opened.tab.updatePreferences { $0.convertImagesSettings.destinationFolder = remembered }
+                select(opened, ["a.jpg"])
+                opened.tab.perform(.convertImages)
+                let sheet = try await sheet(opened.tab)
+                sheet.elsewhereRadio.pick()
+                #expect(await waitUntil { sheet.sheet.savesElsewhere && sheet.convertButton.isEnabled })
+                sheet.convertButton.perform()
+                #expect(
+                    await waitUntil { opened.tab.convertImagesSheet == nil && opened.requests.destinations.count == 1 })
+                #expect(opened.requests.destinations.map { $0.map { Array($0.utf8) } } == [Array(composed.utf8)])
+                opened.requests.destinations = []
+            }
             await close(opened)
         }
 

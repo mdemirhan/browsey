@@ -68,7 +68,7 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             let first = try await harness.open()
             let group = try #require(first.group)
-            group.openTab(path: harness.folder.appending("Alpha").path, from: first)
+            group.openTab(path: DiskPath(harness.folder.appending("Alpha").path), from: first)
             #expect(await waitUntil { group.tabs.count == 2 })
             group.select(first)
             let window = try #require(first.window)
@@ -95,12 +95,12 @@ extension ExplorerWindowlessTests {
             let group = try #require(tab.group)
             tab.perform(.openSelectionInNewTab)
             #expect(await waitUntil { group.tabs.count == 2 })
-            #expect(group.tabs.last?.folderPath == target)
+            #expect(group.tabs.last?.folderPath == DiskPath(target))
 
             group.select(tab)
             tab.perform(.openSelectionInNewWindow)
             #expect(await waitUntil { harness.windows.allTabs.count == 3 })
-            #expect(harness.windows.allTabs.last { $0.group !== group }?.folderPath == target)
+            #expect(harness.windows.allTabs.last { $0.group !== group }?.folderPath == DiskPath(target))
             await harness.close()
         }
 

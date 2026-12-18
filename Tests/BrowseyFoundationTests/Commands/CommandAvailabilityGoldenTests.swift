@@ -73,16 +73,18 @@ struct CommandAvailabilityGoldenTests {
                 SelectedTreeTargetKind(rawValue: $0)
             })
         let context = CommandAvailabilityContext(
-            shortcutContext: shortcut, currentPath: input.currentPath,
+            shortcutContext: shortcut, currentPath: input.currentPath.isEmpty ? nil : DiskPath(input.currentPath),
             selectedPathsInViewOrder: input.selectedPaths.map(DiskPath.init),
             activeContentEntries: input.entries.map(entry), listShowsItems: input.listShowsItems,
             hasSelectedEntry: input.selectedEntry != nil,
-            selectedTreeTargetPath: input.selectedTreeTargetPath, clipboardHasItems: input.clipboardHasItems,
-            pasteDestinationPath: input.pasteDestinationPath, isSearchMode: input.isSearchMode,
+            selectedTreeTargetPath: input.selectedTreeTargetPath.map(DiskPath.init),
+            clipboardHasItems: input.clipboardHasItems,
+            pasteDestinationPath: input.pasteDestinationPath.map(DiskPath.init), isSearchMode: input.isSearchMode,
             openItemLimit: input.openItemLimit, writeOperationLocked: input.writeOperationLocked,
             canGoBack: input.canGoBack, canGoForward: input.canGoForward, hasCachedSearch: input.hasCachedSearch,
-            tabCount: input.tabCount, trashPath: input.trashPath, homePath: input.homePath,
-            trashIsEmpty: input.trashIsEmpty, ejectTargetPath: input.ejectTargetPath)
+            tabCount: input.tabCount, trashPath: input.trashPath.map(DiskPath.init),
+            homePath: input.homePath.map(DiskPath.init),
+            trashIsEmpty: input.trashIsEmpty, ejectTargetPath: input.ejectTargetPath.map(DiskPath.init))
         let state = ApplicationMenuState.build(
             viewMode: .list, sortBy: .name, foldersFirst: true, hiddenFilesShown: false, folderTreeOpen: true,
             infoPanelOpen: false, favoriteIsSet: false, textEditing: input.textEditing,
@@ -90,17 +92,19 @@ struct CommandAvailabilityGoldenTests {
         let target = CommandAvailability.TargetContext(context)
         let selection = ShortcutTargets.Selection(
             focusedPane: pane(input.focusedPane), lastFocusedPane: pane(input.lastFocusedPane),
-            contextMenuPaths: input.contextMenuPaths, selectedContentPaths: input.selectedPaths,
-            selectedTreePath: input.selectedTreeTargetPath, currentPath: input.currentPath)
+            contextMenuPaths: input.contextMenuPaths.map(DiskPath.init),
+            selectedContentPaths: input.selectedPaths.map(DiskPath.init),
+            selectedTreePath: input.selectedTreeTargetPath.map(DiskPath.init),
+            currentPath: input.currentPath.isEmpty ? nil : DiskPath(input.currentPath))
         return Output(
             // Duplicate Tab and the size commands are left out: the golden never names them. A set, so by name: a
             // command added or moved in the table changes no case.
             disabled: state.disabledCommands.filter { !Self.notInTheGolden.contains($0) }.map(\.rawValue).sorted(),
-            newTab: CommandAvailability.newTabTargetPath(target),
-            favorite: CommandAvailability.favoriteTargetPath(target),
+            newTab: CommandAvailability.newTabTargetPath(target)?.string,
+            favorite: CommandAvailability.favoriteTargetPath(target)?.string,
             showInFinder: CommandAvailability.showInFinderPaths(target).map(\.string),
-            calculateSize: CommandAvailability.calculateSizePaths(target),
-            openTerminal: ShortcutTargets.openInTerminalPaths(selection))
+            calculateSize: CommandAvailability.calculateSizePaths(target).map(\.string),
+            openTerminal: ShortcutTargets.openInTerminalPaths(selection).map(\.string))
     }
 
     private static let notInTheGolden: Set<AppCommand> = [.duplicateTab, .increaseSize, .decreaseSize, .resetSize]

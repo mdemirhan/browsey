@@ -76,7 +76,7 @@ enum LocalOperations {
             path: made, id: readItemId({ try fileSystem.lstat($0) }, made),
             stamp: readItemStamp(StampReader(fileSystem), made))
         guard case .size(let item) = readItemSize(fileSystem, made) else { return (made, step, []) }
-        return (made, step, [AddedItem(path: made.string, item: item)])  // path-border
+        return (made, step, [AddedItem(path: made, item: item)])
     }
 
     /// Whether the two are one item: the same disk and the same file id, when the id can be trusted.

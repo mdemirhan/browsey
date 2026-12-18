@@ -45,8 +45,8 @@ extension ExplorerWindowlessTests {
         }
 
         private func go(_ tab: MainWindowController, _ path: String, _ harness: ExplorerHarness) async {
-            tab.go(to: path)
-            #expect(await waitUntil { tab.shownFolderPath == path && !tab.isNavigating })
+            tab.go(to: DiskPath(path))
+            #expect(await waitUntil { tab.shownFolderPath == DiskPath(path) && !tab.isNavigating })
             harness.layout(tab)
         }
 
@@ -64,7 +64,7 @@ extension ExplorerWindowlessTests {
         // Another folder opens at the left, an empty one too; Back and Forward put back where it was scrolled.
         @Test func anotherFolderStartsAtTheLeftAndBackRestoresTheOffset() async throws {
             let (harness, tab, list) = try await openNarrow()
-            let outer = tab.folderPath
+            let outer = tab.folderPath.string
             scrollSideways(list, to: 120)
             await go(tab, outer + "/Inner", harness)
             #expect(list.scroll.contentView.bounds.minX == 0)
@@ -72,11 +72,11 @@ extension ExplorerWindowlessTests {
             await go(tab, outer + "/Empty", harness)
             #expect(list.scroll.contentView.bounds.minX == 0)
             tab.perform(.goBack)
-            #expect(await waitUntil { tab.shownFolderPath == outer + "/Inner" && !tab.isNavigating })
+            #expect(await waitUntil { tab.shownFolderPath == DiskPath(outer + "/Inner") && !tab.isNavigating })
             harness.layout(tab)
             #expect(list.scroll.contentView.bounds.minX == 80)
             tab.perform(.goBack)
-            #expect(await waitUntil { tab.shownFolderPath == outer && !tab.isNavigating })
+            #expect(await waitUntil { tab.shownFolderPath == DiskPath(outer) && !tab.isNavigating })
             harness.layout(tab)
             #expect(list.scroll.contentView.bounds.minX == 120)
             await harness.close()

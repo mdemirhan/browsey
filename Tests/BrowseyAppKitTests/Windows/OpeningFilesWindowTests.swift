@@ -56,15 +56,15 @@ extension ExplorerWindowlessTests {
             _ name: String, _ harness: ExplorerHarness, _ tab: MainWindowController, option: Bool = false
         ) throws {
             let item = try entry(name, harness, tab)
-            tab.activePane.content.select(paths: [DiskPath(item.path.string)])
+            tab.activePane.content.select(paths: [item.path])
             tab.activePane.content.doubleClicked(item, newTab: false, option: option)
         }
 
         /// The viewer shows nothing any more, and the pane is back on the harness's folder.
         private func reset(_ harness: ExplorerHarness, _ tab: MainWindowController) async {
             if tab.activePane.viewer != nil { _ = await tab.closeViewer(in: tab.activePane) }
-            if tab.activePane.folderPath != real(harness, "").dropLast() {
-                await tab.navigate(to: String(real(harness, "").dropLast()))
+            if tab.activePane.folderPath != DiskPath(String(real(harness, "").dropLast())) {
+                await tab.navigate(to: DiskPath(String(real(harness, "").dropLast())))
             }
         }
 
@@ -81,7 +81,7 @@ extension ExplorerWindowlessTests {
                 box.opened = []
                 try doubleClick("a.jpg", harness, tab)
                 if previews {
-                    #expect(await waitUntil { tab.activePane.viewer?.path == real(harness, "a.jpg") })
+                    #expect(await waitUntil { tab.activePane.viewer?.path == DiskPath(real(harness, "a.jpg")) })
                     #expect(box.opened.isEmpty)
                     await reset(harness, tab)
                 } else {
@@ -94,7 +94,7 @@ extension ExplorerWindowlessTests {
                     #expect(tab.activePane.viewer == nil)
                 }
                 try doubleClick("Alpha", harness, tab)
-                #expect(await waitUntil { tab.activePane.folderPath == real(harness, "Alpha") })
+                #expect(await waitUntil { tab.activePane.folderPath == DiskPath(real(harness, "Alpha")) })
                 #expect(tab.activePane.viewer == nil)
                 await reset(harness, tab)
             }
@@ -113,7 +113,7 @@ extension ExplorerWindowlessTests {
             for name in ["a.jpg", "b.txt"] {
                 tab.activePane.content.select(paths: [DiskPath(real(harness, name))])
                 tab.pressedReturn()
-                #expect(await waitUntil { tab.activePane.viewer?.path == real(harness, name) }, "\(name)")
+                #expect(await waitUntil { tab.activePane.viewer?.path == DiskPath(real(harness, name)) }, "\(name)")
                 await reset(harness, tab)
             }
             for name in ["Tool.app", "c.pkg"] {
@@ -124,7 +124,7 @@ extension ExplorerWindowlessTests {
             }
             tab.activePane.content.select(paths: [DiskPath(real(harness, "Beta"))])
             tab.pressedReturn()
-            #expect(await waitUntil { tab.activePane.folderPath == real(harness, "Beta") })
+            #expect(await waitUntil { tab.activePane.folderPath == DiskPath(real(harness, "Beta")) })
         }
 
         // ⌥-double-click makes the other choice once: in Icons a picture shows in the viewer, in Previews it opens in
@@ -135,7 +135,7 @@ extension ExplorerWindowlessTests {
             let (tab, box) = try await opened(harness)
             tab.perform(.viewAsIcons)
             try doubleClick("a.jpg", harness, tab, option: true)
-            #expect(await waitUntil { tab.activePane.viewer?.path == real(harness, "a.jpg") })
+            #expect(await waitUntil { tab.activePane.viewer?.path == DiskPath(real(harness, "a.jpg")) })
             #expect(box.opened.isEmpty)
             await reset(harness, tab)
             try doubleClick("Tool.app", harness, tab, option: true)
@@ -161,7 +161,7 @@ extension ExplorerWindowlessTests {
             let b = try entry("b.txt", harness, tab)
             _ = content.pressCount(on: b.path, systemCount: 1, at: 0)
             content.narrowSelection(to: b)
-            #expect(content.selection.paths == [DiskPath(b.path.string)])
+            #expect(content.selection.paths == [b.path])
             content.doubleClicked(b, newTab: false, option: false)
             #expect(content.selection.paths == paths.map(DiskPath.init) && content.selection.leadPath == b.path)
             #expect(await waitUntil { Set(box.opened) == Set(paths) })
@@ -173,7 +173,7 @@ extension ExplorerWindowlessTests {
             content.doubleClicked(b, newTab: false, option: false)
             let viewer = try #require(await waitUntil { tab.activePane.viewer != nil } ? tab.activePane.viewer : nil)
             #expect(tab.shownViewMode == .viewer)
-            #expect(viewer.path == b.path.string && viewer.positionIsOfSelection)
+            #expect(viewer.path == b.path && viewer.positionIsOfSelection)
             #expect(content.selection.paths == paths.map(DiskPath.init) && content.selection.leadPath == b.path)
             // A click of its own in between forgets the selection narrowed: a double-click then acts on one.
             await reset(harness, tab)
@@ -206,9 +206,9 @@ extension ExplorerWindowlessTests {
             let viewer = try #require(pane.viewer)
             #expect(tab.shownViewMode == .viewer)
             #expect(await waitUntil { viewer.showsSeveral })
-            #expect(viewer.pictures.pathsShown == selected)
+            #expect(viewer.pictures.pathsShown == selected.map(DiskPath.init))
             for (index, path) in selected.enumerated() {
-                #expect(viewer.path == path && viewer.severalLead == path)
+                #expect(viewer.path == DiskPath(path) && viewer.severalLead == DiskPath(path))
                 #expect(viewer.position.map { $0.index == index && $0.count == 5 } == true)
                 #expect(viewer.positionIsOfSelection)
                 #expect(pane.content.selection.paths == before.paths, "the selection stays while the lead moves")
@@ -238,7 +238,7 @@ extension ExplorerWindowlessTests {
             #expect(tab.commandAvailability()(.viewFile))
             #expect(tab.viewFile())
             let viewer = try #require(tab.activePane.viewer)
-            #expect(await waitUntil { viewer.showsSeveral && viewer.pictures.tilesShown.map(\.path) == folders })
+            #expect(await waitUntil { viewer.showsSeveral && viewer.pictures.tilesShown.map(\.path.string) == folders })
             #expect(viewer.pictures.tilesShown.allSatisfy { $0.layoutItem == .icon(side: SeveralLayout.iconSide) })
             #expect(await tab.closeViewer(in: tab.activePane))
             tab.activePane.content.select(paths: [])
@@ -266,7 +266,7 @@ extension ExplorerWindowlessTests {
                 ContentSelection(paths: [DiskPath(a), DiskPath(d)], anchorPath: DiskPath(a), leadPath: DiskPath(a)))
             #expect(tab.viewFile())
             let viewer = try #require(pane.viewer)
-            #expect(await waitUntil { viewer.path == a && viewer.showsSeveral })
+            #expect(await waitUntil { viewer.path == DiskPath(a) && viewer.showsSeveral })
             tab.focusPane(pane)
             #expect(await waitUntil { viewer.hasKeyboard })
             #expect(tab.pressTagKey(.tagKey1))
@@ -276,14 +276,14 @@ extension ExplorerWindowlessTests {
             #expect(((try? FinderTags.read(d)) ?? []) == green)
             #expect(((try? FinderTags.read(b)) ?? []).isEmpty)
             #expect(
-                viewer.path == a && pane.content.selection.paths == [DiskPath(a), DiskPath(d)],
+                viewer.path == DiskPath(a) && pane.content.selection.paths == [DiskPath(a), DiskPath(d)],
                 "several tagged: the Viewer stays")
             // One file: tagged, and on to the next file of the folder.
             pane.content.select(paths: [DiskPath(a)])
-            #expect(await waitUntil { viewer.path == a })
+            #expect(await waitUntil { viewer.path == DiskPath(a) })
             try FinderTags.write([], to: a)
             #expect(tab.pressTagKey(.tagKey1))
-            #expect(await waitUntil { pane.content.selection.paths == [DiskPath(b)] && viewer.path == b })
+            #expect(await waitUntil { pane.content.selection.paths == [DiskPath(b)] && viewer.path == DiskPath(b) })
             #expect(await waitUntil { tab.tagKeyWriting == nil && !tab.isWriteLocked })
             #expect(((try? FinderTags.read(a)) ?? []) == green)
             await harness.close()

@@ -49,7 +49,7 @@ final class ViewerWebPreview: NSView, WKNavigationDelegate, WKUIDelegate {
     struct Made: Equatable {
         let file: Int
         let changes: Int
-        let path: String
+        let path: DiskPath
         let isDrawing: Bool
     }
 
@@ -107,7 +107,7 @@ final class ViewerWebPreview: NSView, WKNavigationDelegate, WKUIDelegate {
     /// Shows `text`, the file at `path`, as a page, or as a drawing where `isDrawing`; `made` names what it is made
     /// from, and one made from the same again is shown already. The same file again keeps its place, and a drawing its
     /// zoom.
-    func show(_ text: String, path: String, isDrawing: Bool, made: Made, background: NSColor, textSize: Double) {
+    func show(_ text: String, path: DiskPath, isDrawing: Bool, made: Made, background: NSColor, textSize: Double) {
         guard made != shows else { return }
         let sameFile = shows.map { $0.file == made.file && $0.isDrawing == made.isDrawing } ?? false
         shows = made
@@ -251,7 +251,7 @@ final class ViewerWebPreview: NSView, WKNavigationDelegate, WKUIDelegate {
         if action.shouldPerformDownload { return decisionHandler(.cancel) }
         if action.navigationType == .linkActivated {
             // A place in the page shown goes there, as in a browser.
-            if let document = pages.document, PreviewPages.path(of: url).map({ samePath($0, document.path) }) == true,
+            if let document = pages.document, PreviewPages.path(of: url).map({ $0 == document.path }) == true,
                 url.fragment != nil
             {
                 return decisionHandler(.allow)
@@ -304,12 +304,12 @@ final class ViewerWebPreview: NSView, WKNavigationDelegate, WKUIDelegate {
     /// Where a link clicked in the page at `shown` leads: a file by its path, with the place in it its address names
     /// (a heading of Markdown), or a web page, an email address or anything else the system opens. Nil for the page
     /// itself, and for an address of the page's own making (`javascript:`, `data:`, `about:`, `blob:`).
-    nonisolated static func target(of url: URL, shown: String?) -> MarkdownLink? {
+    nonisolated static func target(of url: URL, shown: DiskPath?) -> MarkdownLink? {
         if let path = PreviewPages.path(of: url) {
             let fragment = url.fragment(percentEncoded: false).flatMap { $0.isEmpty ? nil : $0 }
-            return shown.map { samePath($0, path) } == true ? nil : .disk(path: path, heading: fragment)
+            return shown.map { $0 == path } == true ? nil : .disk(path: path, heading: fragment)
         }
-        if url.isFileURL, let path = DiskPath(urlSpelling: url)?.string, !path.isEmpty {
+        if url.isFileURL, let path = DiskPath(urlSpelling: url), !path.string.isEmpty {
             return .disk(path: path, heading: nil)
         }
         guard let scheme = url.scheme?.lowercased(), !["javascript", "data", "about", "blob"].contains(scheme) else {
@@ -353,7 +353,7 @@ final class PreviewPages: NSObject, WKURLSchemeHandler {
     nonisolated static let scheme = "browsey-preview"
 
     struct Document {
-        let path: String
+        let path: DiskPath
         let text: String
         let isDrawing: Bool
         /// The background behind pictures, as CSS, for a drawing.
@@ -369,11 +369,11 @@ final class PreviewPages: NSObject, WKURLSchemeHandler {
     nonisolated static let resourceLimit = 64 * 1024 * 1024
 
     /// The address the web view loads `path` by; `page`: the app's page around a drawing.
-    nonisolated static func address(of path: String, page: Bool) -> URL {
+    nonisolated static func address(of path: DiskPath, page: Bool) -> URL {
         var parts = URLComponents()
         parts.scheme = scheme
         parts.host = ""
-        parts.path = path
+        parts.path = path.string
         if page { parts.query = "page" }
         return parts.url ?? URL(string: "\(scheme):///")!
     }
@@ -382,7 +382,7 @@ final class PreviewPages: NSObject, WKURLSchemeHandler {
     /// by the one place a path is read from an address (`DiskPath(urlSpelling:)`): it holds the bytes it was made
     /// with, as the page's own addresses beside it do. An address with a host isn't a file's: a page's `//host/path`
     /// (a web address without its scheme, as saved pages hold) resolves beside the page to one.
-    nonisolated static func path(of url: URL) -> String? {
+    nonisolated static func path(of url: URL) -> DiskPath? {
         guard url.scheme == scheme, var parts = URLComponents(url: url, resolvingAgainstBaseURL: true),
             (parts.host ?? "").isEmpty
         else {
@@ -391,7 +391,7 @@ final class PreviewPages: NSObject, WKURLSchemeHandler {
         parts.scheme = "file"
         parts.query = nil
         parts.fragment = nil
-        guard let file = parts.url, let path = DiskPath(urlSpelling: file)?.string, !path.isEmpty else { return nil }
+        guard let file = parts.url, let path = DiskPath(urlSpelling: file), !path.string.isEmpty else { return nil }
         return path
     }
 
@@ -429,7 +429,7 @@ final class PreviewPages: NSObject, WKURLSchemeHandler {
             return task.didFailWithError(URLError(.badURL))
         }
         running.insert(id)
-        if let document, samePath(path, document.path) {
+        if let document, path == document.path {
             if document.isDrawing, url.query == "page" {
                 return answer(
                     task, url: url, Data(Self.drawingPage(for: path, background: document.background).utf8),
@@ -438,7 +438,7 @@ final class PreviewPages: NSObject, WKURLSchemeHandler {
             let type =
                 document.isDrawing
                 ? "image/svg+xml; charset=utf-8"
-                : NodePath.extname(path).lowercased() == ".xhtml"
+                : path.ext.lowercased() == ".xhtml"
                     ? "application/xhtml+xml; charset=utf-8" : "text/html; charset=utf-8"
             return answer(task, url: url, Data(document.text.utf8), type: type)
         }
@@ -475,10 +475,10 @@ final class PreviewPages: NSObject, WKURLSchemeHandler {
     /// its original. Relative paths outside the page's folder (`../`) are allowed so sites and docs in subfolders can
     /// load shared style sheets, pictures and fonts; with scripts off and all network and DNS loads blocked, nothing a
     /// page reads can leave the machine.
-    nonisolated static func read(_ path: String) -> (Data, String)? {
+    nonisolated static func read(_ path: DiskPath) -> (Data, String)? {
         var info = stat()
-        guard stat(path, &info) == 0, info.st_flags & UInt32(SF_DATALESS) == 0 else { return nil }
-        let url = DiskPath(path).url(isDirectory: false).resolvingSymlinksInPath()
+        guard stat(path.string, &info) == 0, info.st_flags & UInt32(SF_DATALESS) == 0 else { return nil }
+        let url = path.url(isDirectory: false).resolvingSymlinksInPath()
         guard let values = try? url.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey]),
             values.isRegularFile == true, (values.fileSize ?? 0) <= resourceLimit,
             let data = try? Data(contentsOf: url, options: .mappedIfSafe)
@@ -490,10 +490,10 @@ final class PreviewPages: NSObject, WKURLSchemeHandler {
     /// The app's page around a drawing: the drawing as a picture, fitted to the room on `background`, and at
     /// `--scale` of that once zoomed, centered while it is smaller than the room. The drawing's name is written into
     /// the page with its `&` encoded too: HTML would read `a&amp;b.svg` or `a&copy;.svg` as another name.
-    nonisolated static func drawingPage(for path: String, background: String) -> String {
+    nonisolated static func drawingPage(for path: DiskPath, background: String) -> String {
         var allowed = CharacterSet.urlPathAllowed
         allowed.remove("&")
-        let name = NodePath.basename(path).addingPercentEncoding(withAllowedCharacters: allowed) ?? ""
+        let name = path.name.addingPercentEncoding(withAllowedCharacters: allowed) ?? ""
         return """
             <!DOCTYPE html><html style="background: \(background)"><head><meta charset="utf-8"><style>
             html, body { margin: 0; height: 100%; }

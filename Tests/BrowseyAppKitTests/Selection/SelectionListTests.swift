@@ -271,7 +271,7 @@ extension ExplorerWindowlessTests {
             // The filter belongs to the folder: it goes when another folder opens.
             list.type("a")
             #expect(tab.content.filter == "a")
-            await tab.navigate(to: harness.folder.url.path)
+            await tab.navigate(to: DiskPath(harness.folder.url.path))
             #expect(tab.content.filter.isEmpty)
             await harness.close()
         }
@@ -419,18 +419,18 @@ extension ExplorerWindowlessTests {
             // ⌘↓ opens the folder whatever the Return key does.
             await list.click(name: "Alpha")
             list.key("ArrowDown", modifiers: .command)
-            #expect(await waitUntil { NodePath.basename(tab.folderPath) == "Alpha" })
-            await tab.navigate(to: harness.folder.url.path)
+            #expect(await waitUntil { tab.folderPath.name == "Alpha" })
+            await tab.navigate(to: DiskPath(harness.folder.url.path))
             // Set to Show in Viewer, Return on a folder opens it, as what the viewer doesn't show always opens.
             tab.updatePreferences { $0.returnKeyAction = .viewer }
             await list.click(name: "Beta")
             list.key("Enter")
-            #expect(await waitUntil { NodePath.basename(tab.folderPath) == "Beta" })
+            #expect(await waitUntil { tab.folderPath.name == "Beta" })
             #expect(shown("rename.field", tab).isEmpty)
-            await tab.navigate(to: harness.folder.url.path)
+            await tab.navigate(to: DiskPath(harness.folder.url.path))
             // A double-click opens a folder in place.
             await list.click(name: "Gamma", count: 2)
-            #expect(await waitUntil { NodePath.basename(tab.folderPath) == "Gamma" })
+            #expect(await waitUntil { tab.folderPath.name == "Gamma" })
             await harness.close()
         }
 
@@ -452,7 +452,7 @@ extension ExplorerWindowlessTests {
             #expect(alert.titleLabel.stringValue.hasPrefix("Too Many Items to"))
             DialogKeys.press(36, "\r", in: list.window)
             #expect(await waitUntil { tab.frontAlert == nil })
-            #expect(URL(fileURLWithPath: tab.folderPath) == harness.folder.url)
+            #expect(URL(fileURLWithPath: tab.folderPath.string) == harness.folder.url)
             await harness.close()
         }
     }

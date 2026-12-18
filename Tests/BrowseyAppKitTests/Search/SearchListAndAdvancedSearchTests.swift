@@ -592,7 +592,7 @@ extension ExplorerWindowlessTests {
             // In another folder the last search isn't this folder's.
             tab.search.session.abandonDraft()
             tab.searchField?.stringValue = ""
-            _ = await tab.navigate(to: tab.folderPath + "/Beta")
+            _ = await tab.navigate(to: tab.folderPath.appending("Beta"))
             let empty = try self.box(tab)
             #expect(empty.textView.string == "")
             #expect(!tab.search.session.isSearchMode)

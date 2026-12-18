@@ -74,14 +74,14 @@ extension SidebarViewController {
 #if DEBUG
     extension TabDragDrop {
         /// A drag through the debug seams: the items it carries are the window's own drag until it is dropped.
-        func automationDragStarted(_ entries: [DirectoryEntry]) -> [String] {
-            let paths = entries.map(\.path.string)  // path-border
+        func automationDragStarted(_ entries: [DirectoryEntry]) -> [DiskPath] {
+            let paths = entries.map(\.path)
             guard let tab, let window = tab.window, !entries.isEmpty else { return paths }
             if let session = DragRules.session(
                 sourceSurface: tab.searchRootPath != nil ? .search : .content, draggedPath: paths[0],
                 selectedPathsInViewOrder: paths,
                 kindOf: { path in
-                    entries.first { $0.path == DiskPath(path) }?.kind.rules
+                    entries.first { $0.path == path }?.kind.rules
                 })
             {
                 Self.ownDrag = OwnDrag(
@@ -92,15 +92,16 @@ extension SidebarViewController {
 
         /// The drag the seam hands over, by its items' paths: the window's own when it carries its items, else one
         /// from another app (another window of the app included).
-        private func automationSession(_ paths: [String]) -> DragSession? {
+        private func automationSession(_ paths: [DiskPath]) -> DragSession? {
             if let own = Self.ownDrag, own.windowNumber == tab?.window?.windowNumber,
                 own.session.facts.sourcePaths.count == paths.count,
-                zip(own.session.facts.sourcePaths, paths).allSatisfy({ samePath($0, $1) })
+                zip(own.session.facts.sourcePaths, paths).allSatisfy({ $0 == $1 })
             {
                 return own.session
             }
-            let read = DragPasteboard.draggedIn(DragPasteboardContents(changeCount: 0, paths: paths))
-            let items = read.items.map { DragItem(path: $0.path, kind: $0.kind.rules) }
+            // path-border
+            let read = DragPasteboard.draggedIn(DragPasteboardContents(changeCount: 0, paths: paths.map(\.string)))
+            let items = read.items.map { DragItem(path: DiskPath($0.path), kind: $0.kind.rules) }  // path-border
             guard let lead = items.first else { return nil }
             return DragSession(sourceSurface: .external, sourceItems: items, leadPath: lead.path, leadKind: lead.kind)
         }
@@ -119,13 +120,12 @@ extension SidebarViewController {
             Self.ownDrag = nil
         }
 
-        func automationDrop(_ paths: [String], entry: DirectoryEntry?, allowed: NSDragOperation) -> Bool {
+        func automationDrop(_ paths: [DiskPath], entry: DirectoryEntry?, allowed: NSDragOperation) -> Bool {
             let session = automationSession(paths)
             defer { finishAutomationDrag() }
             let folder = entry.flatMap { $0.kind.isDirectoryKind ? $0 : nil }
             // A link's or an alias's original is looked up at once: an automated drop has no drag-overs to wait on.
-            // path-border
-            if let session, let link = folder, link.kind != .directory { knowOriginal(session, of: link.path.string) }
+            if let session, let link = folder, link.kind != .directory { knowOriginal(session, of: link.path) }
             let target = session.flatMap { contentTarget($0, entry: folder) }
             return drop(
                 session: session, target: target, offersMove: true, modifiers: automationModifiers(allowed),

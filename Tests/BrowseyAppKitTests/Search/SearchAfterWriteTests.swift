@@ -30,7 +30,7 @@ private func write(
             completedItemCount: items.filter { $0.status == .completed }.count, failedItemCount: 0,
             skippedItemCount: 0, cancelledItemCount: 0, completedByteCount: 0, totalBytes: nil),
         items: items, replacedPaths: replaced?.map(DiskPath.init), error: nil)
-    return SearchAfterWrite(result, homePath: home)
+    return SearchAfterWrite(result, homePath: DiskPath(home))
 }
 
 private func keys(_ paths: [String]) -> Set<DiskPath> { Set(paths.map(DiskPath.init)) }

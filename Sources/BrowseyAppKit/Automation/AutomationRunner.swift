@@ -236,7 +236,7 @@
             let table = Views.folderTable(in: window)
             let collection = Views.first(NSCollectionView.self, in: window.contentView)
             parts += [
-                currentController?.folderPath ?? "", window.title, "\(window.attachedSheet != nil)",
+                currentController?.folderPath.string ?? "", window.title, "\(window.attachedSheet != nil)",
                 String(describing: window.firstResponder.map(ObjectIdentifier.init)),
                 "\(table?.numberOfRows ?? -1)", "\(table?.selectedRowIndexes.map { $0 } ?? [])",
                 "\(collection?.numberOfItems(inSection: 0) ?? -1)", Views.statusText(in: window) ?? "",
@@ -289,8 +289,8 @@
                 }
                 // The folder as the disk spells it, which is how the folder on screen is known: the one on screen
                 // isn't opened again.
-                let folder = await MainWindowController.typedPlaceAsOnDisk(asWritten)
-                if samePath(folder, controller.folderPath) {
+                let folder = await MainWindowController.typedPlaceAsOnDisk(DiskPath(asWritten))
+                if folder == controller.folderPath {
                     return Outcome(.ok)
                 }
                 let opened = await controller.navigate(to: folder)

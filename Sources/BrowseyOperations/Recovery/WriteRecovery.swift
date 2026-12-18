@@ -40,10 +40,10 @@ public struct RecoveryLogger: Sendable {
 /// (`ResponseCache.clear`) and the folder sizes (`FolderSizeWrites.forget`); either may be called on any thread.
 public struct RecoveryCaches: Sendable {
     public var clearListings: @Sendable () -> Void
-    public var forgetSizes: @Sendable (_ changedPaths: [String]) -> Void
+    public var forgetSizes: @Sendable (_ changedPaths: [DiskPath]) -> Void
 
     public init(
-        clearListings: @escaping @Sendable () -> Void, forgetSizes: @escaping @Sendable ([String]) -> Void
+        clearListings: @escaping @Sendable () -> Void, forgetSizes: @escaping @Sendable ([DiskPath]) -> Void
     ) {
         self.clearListings = clearListings
         self.forgetSizes = forgetSizes
@@ -55,7 +55,7 @@ public struct RecoveryCaches: Sendable {
     func clear(_ changedPaths: [DiskPath]) {
         clearListings()
         if !changedPaths.isEmpty {
-            forgetSizes(changedPaths.map(\.string))  // path-border
+            forgetSizes(changedPaths)
         }
     }
 }

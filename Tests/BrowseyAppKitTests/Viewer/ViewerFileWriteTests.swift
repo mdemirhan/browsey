@@ -22,7 +22,7 @@ struct ViewerFileWriteTests {
             try "theirs".write(toFile: path, atomically: false, encoding: .utf8)
             let read = try #require(modified(path))
 
-            _ = try ViewerFile.write("mine", as: TextFormat(), to: path, puttingBack: false, expected: read)
+            _ = try ViewerFile.write("mine", as: TextFormat(), to: DiskPath(path), puttingBack: false, expected: read)
             #expect(text(path) == "mine")
 
             // Written since, by another Mac: a date other than the one the edits know.
@@ -31,7 +31,8 @@ struct ViewerFileWriteTests {
             try FileManager.default.setAttributes(
                 [.modificationDate: written.addingTimeInterval(60)], ofItemAtPath: path)
             #expect(throws: ViewerSaveError.changedOnDisk) {
-                try ViewerFile.write("mine again", as: TextFormat(), to: path, puttingBack: false, expected: written)
+                try ViewerFile.write(
+                    "mine again", as: TextFormat(), to: DiskPath(path), puttingBack: false, expected: written)
             }
             #expect(text(path) == "another Mac's")
         }
@@ -43,7 +44,7 @@ struct ViewerFileWriteTests {
             let path = folder.path + "/notes.txt"
             try "theirs".write(toFile: path, atomically: false, encoding: .utf8)
 
-            _ = try ViewerFile.write("mine", as: TextFormat(), to: path, puttingBack: false, expected: nil)
+            _ = try ViewerFile.write("mine", as: TextFormat(), to: DiskPath(path), puttingBack: false, expected: nil)
 
             #expect(text(path) == "mine")
         }
@@ -55,19 +56,19 @@ struct ViewerFileWriteTests {
         try withTemporaryDirectory(prefix: "viewer-write") { folder in
             let path = folder.path + "/notes.txt"
 
-            _ = try ViewerFile.write("mine", as: TextFormat(), to: path, puttingBack: true)
+            _ = try ViewerFile.write("mine", as: TextFormat(), to: DiskPath(path), puttingBack: true)
             #expect(text(path) == "mine")
 
             try "another".write(toFile: path, atomically: false, encoding: .utf8)
             #expect(throws: ViewerSaveError.somethingThere) {
-                try ViewerFile.write("mine again", as: TextFormat(), to: path, puttingBack: true)
+                try ViewerFile.write("mine again", as: TextFormat(), to: DiskPath(path), puttingBack: true)
             }
             #expect(text(path) == "another")
 
             try FileManager.default.removeItem(atPath: path)
             try FileManager.default.createSymbolicLink(atPath: path, withDestinationPath: folder.path + "/nowhere")
             #expect(throws: ViewerSaveError.somethingThere) {
-                try ViewerFile.write("mine again", as: TextFormat(), to: path, puttingBack: true)
+                try ViewerFile.write("mine again", as: TextFormat(), to: DiskPath(path), puttingBack: true)
             }
             #expect(FileManager.default.fileExists(atPath: folder.path + "/nowhere") == false)
         }

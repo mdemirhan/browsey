@@ -344,7 +344,7 @@ extension AccentScenario {
     func goesToTheFolderTyped() async {
         begin("go to")
         await backInTheFolder()
-        tab.go(to: names.parent)
+        tab.go(to: DiskPath(names.parent))
         note("the folder above opens", await arrives { self.shows(self.names.parent) })
         let steps = tab.historyPaths.count
         for (typed, spelling) in [(typedComposed, "typed composed"), (typedDecomposed, "typed decomposed")] {
@@ -510,9 +510,30 @@ extension AccentScenario {
             let gone = await arrives { arrived(left).isEmpty && arrived(right).isEmpty && self.isIdle }
             note("Undo takes it from both panes", gone)
         }
+        offersTheOtherPane("both panes on the folder")
         tab.closeOtherPane()
         note("one pane again", await arrives { !self.tab.showsTwoPanes && self.shows(self.folder) })
         harness.layout(tab)
+
+        // The other pane opened on the folder by the spelling the disk doesn't hold it in, as typed: a FAT or exFAT
+        // disk answers with the one it holds, so both panes show one folder, and Copy and Move to the other pane,
+        // which compare the panes' folders by their bytes, have nowhere to go.
+        let typed = tab.openSecondPane(at: DiskPath(typedOtherwise))
+        let typedOpen = await arrives { typed.loaded && typed.hasShownFolder && self.shows(typed, self.folder) }
+        note("the other pane opens on the folder typed otherwise", typedOpen)
+        tab.activate(left)
+        offersTheOtherPane("the other pane on the folder typed otherwise")
+        tab.closeOtherPane()
+        note("one pane after the folder typed otherwise", await arrives { !self.tab.showsTwoPanes && self.isIdle })
+        harness.layout(tab)
+    }
+
+    /// That Copy and Move to the other pane are not offered for an item of the folder, with both panes on it.
+    private func offersTheOtherPane(_ when: String) {
+        if let items = rows([.paned]) { select(items) }
+        let available = tab.commandAvailability()
+        note("\(when): Copy to the other pane is not offered", !available(.copyToOtherPane))
+        note("\(when): Move to the other pane is not offered", !available(.moveToOtherPane))
     }
 
     // MARK: A drag within the tab, and a drop from another app
@@ -600,7 +621,7 @@ extension AccentScenario {
     private func noteKept(_ name: String, in tab: MainWindowController) {
         let pane = tab.activePane
         note("\(name): the folder on screen", told: tab.folderPath)
-        note("\(name): the folder is a favorite", tab.sidebarController.isFavorite(DiskPath(tab.folderPath)))
+        note("\(name): the folder is a favorite", tab.sidebarController.isFavorite(tab.folderPath))
         note("\(name): the folder's view is its own", pane.shownFolderView?.use.own == true)
         note("\(name): the view's folder", told: pane.shownFolderView?.use.view.path)
         note("\(name): sorted by", "\(pane.shownSortBy)")
@@ -630,14 +651,14 @@ extension AccentScenario {
             $0.tabViews = [
                 TabView(
                     id: "tab-view-parity", name: "Parity",
-                    keeps: TabViewKeeps(pane: PaneKeeps(folder: DiskPath(tab.folderPath))))
+                    keeps: TabViewKeeps(pane: PaneKeeps(folder: tab.folderPath)))
             ]
         }
         note("the tab view is saved", await arrives { !self.store.preferences().tabViews.isEmpty })
         note("the tab view's folders", told: store.preferences().tabViews.flatMap(\.keeps.folders))
 
         // Left, and opened again by Go To, typed in the spelling the disk doesn't have.
-        tab.go(to: names.parent)
+        tab.go(to: DiskPath(names.parent))
         note("left: the folder above opens", await arrives { self.shows(self.names.parent) })
         note("left: sorted by", "\(pane.shownSortBy)")
         tab.perform(.openLocationSheet)
@@ -646,7 +667,7 @@ extension AccentScenario {
         noteKept("by Go To", in: tab)
 
         // Left, and opened again by its favorite's row: the tab is then on its favorite, and is saved so.
-        tab.go(to: names.parent)
+        tab.go(to: DiskPath(names.parent))
         _ = await arrives { self.shows(self.names.parent) }
         if let favorite = store.preferences().favorites.first?.path {
             sidebar.model.selectItem(.favorite(favorite))
@@ -676,7 +697,7 @@ extension AccentScenario {
 
             // The tab view, applied to the tab opened again once it has gone to the folder above.
             if let tabView = again.store.preferences().tabViews.first {
-                restored.go(to: names.parent)
+                restored.go(to: DiskPath(names.parent))
                 _ = await arrives { self.shows(restored.activePane, self.names.parent) }
                 restored.applyTabView(id: tabView.id)
                 note(

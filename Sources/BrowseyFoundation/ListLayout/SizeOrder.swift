@@ -2,7 +2,7 @@ import Foundation
 
 /// What the size order needs to know of an item.
 public struct SizeSortKey: Equatable, Sendable {
-    public var path: String
+    public var path: DiskPath
     public var name: String
     /// A folder or a link to one: what Folders First puts ahead.
     public var isDirectoryKind: Bool
@@ -11,7 +11,7 @@ public struct SizeSortKey: Equatable, Sendable {
     /// The size the listing reported (files).
     public var listedSize: Int64?
 
-    public init(path: String, name: String, isDirectoryKind: Bool, isFolderSizeEligible: Bool, listedSize: Int64?) {
+    public init(path: DiskPath, name: String, isDirectoryKind: Bool, isFolderSizeEligible: Bool, listedSize: Int64?) {
         self.path = path
         self.name = name
         self.isDirectoryKind = isDirectoryKind
@@ -33,7 +33,7 @@ public enum SizeOrder {
     /// name, in the direction of the sort.
     public static func sorted<Item>(
         _ items: [Item], key: (Item) -> SizeSortKey, descending: Bool, foldersFirst: Bool,
-        folderSizeBytes: (String) -> Int64?
+        folderSizeBytes: (DiskPath) -> Int64?
     ) -> [Item] {
         let rows = items.map { item -> SizeOrderRow<Item> in
             let k = key(item)

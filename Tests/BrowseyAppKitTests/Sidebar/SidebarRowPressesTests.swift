@@ -89,7 +89,7 @@ extension ExplorerWindowlessTests {
 
             try press(try row(alpha, in: controller))
             #expect(controller.model.selected == .filesystem(DiskPath(alpha)))
-            #expect(await waitUntil { tab.shownFolderPath == alpha })
+            #expect(await waitUntil { tab.shownFolderPath == DiskPath(alpha) })
             #expect(tab.navigationHistory.paths.count == steps + 1)
             #expect(controller.model.nodes[DiskPath(alpha)]?.expanded == false)
             await opened.harness.close()
@@ -150,7 +150,7 @@ extension ExplorerWindowlessTests {
             let beta = listed(opened.harness, "Beta")
 
             try press(try row(alpha, in: controller))
-            #expect(await waitUntil { tab.shownFolderPath == alpha })
+            #expect(await waitUntil { tab.shownFolderPath == DiskPath(alpha) })
             #expect(controller.model.nodes[DiskPath(alpha)]?.expanded == false)
 
             tab.updatePreferences { $0.singleClickExpandTreeItems = true }
@@ -159,7 +159,7 @@ extension ExplorerWindowlessTests {
             try press(try row(beta, in: controller))
             #expect(controller.model.selected == .filesystem(DiskPath(beta)))
             #expect(await waitUntil { controller.model.nodes[DiskPath(beta)]?.expanded == true })
-            #expect(await waitUntil { tab.shownFolderPath == beta })
+            #expect(await waitUntil { tab.shownFolderPath == DiskPath(beta) })
             await opened.harness.close()
         }
 
@@ -171,7 +171,7 @@ extension ExplorerWindowlessTests {
 
             try press(try row(alpha, in: controller), count: 2)
             #expect(await waitUntil { controller.model.nodes[DiskPath(alpha)]?.expanded == true })
-            #expect(await waitUntil { tab.shownFolderPath == alpha })
+            #expect(await waitUntil { tab.shownFolderPath == DiskPath(alpha) })
             clock.advance(1000)
             await settle()
             #expect(controller.model.nodes[DiskPath(alpha)]?.expanded == true)
@@ -179,7 +179,7 @@ extension ExplorerWindowlessTests {
             // Another double-click closes the branch again, and the folder stays open.
             try press(try row(alpha, in: controller), count: 2)
             #expect(await waitUntil { controller.model.nodes[DiskPath(alpha)]?.expanded == false })
-            #expect(tab.shownFolderPath == alpha)
+            #expect(tab.shownFolderPath == DiskPath(alpha))
             await opened.harness.close()
         }
 
@@ -193,7 +193,7 @@ extension ExplorerWindowlessTests {
             tab.preferencesChanged(PreferencesChange(keys: [], senderID: nil))
 
             try press(try row(alpha, in: controller), count: 2)
-            #expect(await waitUntil { tab.shownFolderPath == alpha })
+            #expect(await waitUntil { tab.shownFolderPath == DiskPath(alpha) })
             clock.advance(1000)
             await settle()
             #expect(controller.model.nodes[DiskPath(alpha)]?.expanded == true)
@@ -212,7 +212,7 @@ extension ExplorerWindowlessTests {
             let expanded = controller.model.nodes.all.filter(\.expanded).map(\.path)
 
             try press(try row(gamma, .favorite, in: controller), count: 2)
-            #expect(await waitUntil { tab.shownFolderPath == gamma })
+            #expect(await waitUntil { tab.shownFolderPath == DiskPath(gamma) })
             #expect(controller.model.selected == .favorite(DiskPath(gamma)))
             clock.advance(1000)
             await settle()
@@ -237,7 +237,7 @@ extension ExplorerWindowlessTests {
             #expect(group.tabs.count == 2)
             let new = try #require(group.tabs.last)
             #expect(new !== tab)
-            #expect(new.folderPath == beta)
+            #expect(new.folderPath == DiskPath(beta))
             // No click is waiting to open it here too.
             clock.advance(1000)
             await settle()
@@ -287,7 +287,7 @@ extension ExplorerWindowlessTests {
             controller.toggleFavorite(DiskPath(alpha))
             func onTheFavorite() async {
                 controller.model.selectItem(.favorite(DiskPath(alpha)))
-                #expect(await waitUntil { tab.shownFolderPath == alpha })
+                #expect(await waitUntil { tab.shownFolderPath == DiskPath(alpha) })
                 opened.harness.layout(tab)
             }
 
@@ -298,7 +298,7 @@ extension ExplorerWindowlessTests {
             let last = outline.rect(ofRow: outline.numberOfRows - 1)
             try pressOutline(outline, at: NSPoint(x: last.midX, y: last.maxY + 400))
             #expect(controller.model.selected == nil)
-            #expect(await waitUntil { tab.shownFolderPath.isEmpty })
+            #expect(await waitUntil { tab.shownFolderPath == nil })
 
             await onTheFavorite()
             list.scrollTop = 0
@@ -321,7 +321,7 @@ extension ExplorerWindowlessTests {
             let spacer = tree.outline.rect(ofRow: 0)
             try pressOutline(tree.outline, at: NSPoint(x: spacer.midX, y: spacer.midY))
             #expect(controller.model.selected == nil)
-            #expect(await waitUntil { tab.shownFolderPath.isEmpty })
+            #expect(await waitUntil { tab.shownFolderPath == nil })
             await opened.harness.close()
         }
 
@@ -506,7 +506,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { controller.model.nodes[DiskPath(last)] != nil })
             harness.layout(tab)
             controller.model.selectItem(.filesystem(DiskPath(last)))
-            #expect(await waitUntil { tab.shownFolderPath == last })
+            #expect(await waitUntil { tab.shownFolderPath == DiskPath(last) })
             harness.layout(tab)
             #expect(controller.tree.scrollTop > 0)
             return (harness, tab, clock)
@@ -608,7 +608,7 @@ extension ExplorerWindowlessTests {
             let gamma = listed(harness, "Gamma")
             #expect(await waitUntil { controller.model.nodes[DiskPath(gamma)] != nil })
             controller.model.selectItem(.filesystem(DiskPath(gamma)))
-            #expect(await waitUntil { tab.shownFolderPath == gamma })
+            #expect(await waitUntil { tab.shownFolderPath == DiskPath(gamma) })
             harness.layout(tab)
             #expect(try selectedRowIsInView(controller))
             let top = controller.tree.scrollTop

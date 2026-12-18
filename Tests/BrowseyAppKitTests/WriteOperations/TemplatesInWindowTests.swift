@@ -28,7 +28,7 @@ extension ExplorerWindowlessTests {
                 window = try await WritingWindow.open()
                 home = try TemporaryDirectory(prefix: "browsey-templates")
                 folder = home.path + "/Templates"
-                MainWindowController.templatesFolderPath = folder
+                MainWindowController.templatesFolderPath = DiskPath(folder)
                 MainWindowController.templatesFolderOpened = { [weak self] in self?.opened += 1 }
             }
 
@@ -414,7 +414,7 @@ extension ExplorerWindowlessTests {
                 perform: .saveAsTemplate,
                 subject: ContextMenuSubject(
                     surface: .content, scope: .selection, paths: entries.map(\.path),
-                    targetPath: entries[0].path.string,
+                    targetPath: DiskPath(entries[0].path.string),
                     entries: entries.map(ContextMenuCoordinator.commandEntry)))
             #expect(await copied())
 

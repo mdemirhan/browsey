@@ -56,6 +56,29 @@ struct InfoPanelViewTests {
         #expect(!zip(findViews("infoPanel.row.label", in: view), labels).contains { $0 === $1 })
     }
 
+    // A link's Original row is updated in place as its item's values change, where it leads with it: to the twin of
+    // what it led to, spelled otherwise, which a disk can keep as another item, a click shows that twin.
+    @Test func theOriginalLinkLeadsWhereTheLinkNowLeads() throws {
+        let composed = DiskPath("/Users/demo/caf\u{E9}.md")
+        let decomposed = DiskPath("/Users/demo/cafe\u{301}.md")
+        var item = Self.file
+        item.kind = .symlinkFile
+        item.original = .found(composed)
+        let view = panel(display(item))
+        var shown: [[UInt8]] = []
+        view.onShowOriginal = { shown.append(Array($0.string.utf8)) }
+        let link = try #require(findViews("infoPanel.original", in: view).first as? TextLinkView)
+        link.onClick?()
+
+        item.original = .found(decomposed)
+        view.show(display(item))
+        let updated = try #require(findViews("infoPanel.original", in: view).first as? TextLinkView)
+        #expect(updated === link)
+        #expect(Array((updated.toolTip ?? "").utf8) == Array(decomposed.string.utf8))
+        updated.onClick?()
+        #expect(shown == [Array(composed.string.utf8), Array(decomposed.string.utf8)])
+    }
+
     // Mode's tooltip is its whole text, number and letters, as built and after its value changes where it is.
     @Test func modeKeepsItsWholeTooltipWhenItChanges() throws {
         let view = InfoPanelView()
@@ -112,7 +135,7 @@ struct InfoPanelViewTests {
         try TestPictures.writeDNG(width: 900, height: 600, raw: .green, embedded: .green, embeddedWidth: 450, to: url)
         let attributes = try FileManager.default.attributesOfItem(atPath: url.path)
         let item = InfoItem(
-            path: url.path, name: "turned.dng", fileExtension: "dng", kind: .file, kindLabel: "DNG image",
+            path: DiskPath(url.path), name: "turned.dng", fileExtension: "dng", kind: .file, kindLabel: "DNG image",
             createdAt: attributes[.creationDate] as? Date, modifiedAt: attributes[.modificationDate] as? Date,
             sizeBytes: (attributes[.size] as? NSNumber)?.int64Value, sizeStatus: .ready, permissionMode: 0o644)
         func shown(turn: UInt8?) -> InfoPanelDisplay {
@@ -199,7 +222,9 @@ struct InfoPanelViewTests {
     @Test func aLongWhereStaysInItsRow() throws {
         var deep = Self.file
         deep.path =
-            "/Users/demo/" + Array(repeating: "a folder with a long name", count: 6).joined(separator: "/") + "/x.md"
+            DiskPath(
+                "/Users/demo/" + Array(repeating: "a folder with a long name", count: 6).joined(separator: "/")
+                    + "/x.md")
         let view = panel(display(deep))
         let field = try #require(findViews("infoPanel.where", in: view).first)
         let labels = findViews("infoPanel.row.label", in: view)
@@ -456,8 +481,8 @@ struct InfoPanelViewTests {
         let store = FileIconStore(source: source, pressure: MemoryPressure())
         let view = InfoPanelView()
         view.iconStore = store
-        view.show(display(app: InfoOpenApp(path: old, name: "Old")))
-        view.show(display(app: InfoOpenApp(path: current, name: "Current")))
+        view.show(display(app: InfoOpenApp(path: DiskPath(old), name: "Old")))
+        view.show(display(app: InfoOpenApp(path: DiskPath(current), name: "Current")))
         let button = try #require(findViews("infoPanel.openGroup", in: view).first as? SplitOpenButton)
         #expect(await waitUntil { isBlue(button.appIcon) })
         source.letGo(old)

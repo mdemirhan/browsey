@@ -40,7 +40,7 @@ extension ContentPaneController {
     }
 
     /// Where the rows of `paths` are drawn, for the drag's images, and the view the drag starts from.
-    func dragPlacements(for paths: [String]) -> (view: NSView, placements: [PathBox: FileDragPlacement])? {
+    func dragPlacements(for paths: [DiskPath]) -> (view: NSView, placements: [PathBox: FileDragPlacement])? {
         guard let pane else { return nil }
         return (pane.dragView, pane.dragPlacements(for: paths))
     }

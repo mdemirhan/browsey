@@ -35,7 +35,7 @@ final class AppWriteOperations {
         log: @escaping @MainActor (String) -> Void
     ) {
         self.emptyTrash = emptyTrash
-        let homePath = DiskPath.home.string
+        let homePath = DiskPath.home
         let diskHasTrash = makeDiskHasTrash()
         // Items replaced by a paste go to the Trash, so a replace can always be undone.
         let fileSystem = NativeWriteFileSystem(trash: { try trashItem($0) })
@@ -73,7 +73,7 @@ final class AppWriteOperations {
         coordinator = WriteCoordinator(
             writeService: service, fileSystem: fileSystem,
             options: WriteCoordinatorOptions(
-                homePath: DiskPath(homePath), recordUndo: { [undoHistory] in undoHistory.record($0) },  // path-border
+                homePath: homePath, recordUndo: { [undoHistory] in undoHistory.record($0) },
                 diskHasTrash: { diskHasTrash($0) }, undoHistory: undoHistory, writeJournal: journal,
                 broadcastProgress: { event, owner in weakSelf?.broadcast(event, owner: owner) },
                 successorOf: { window in weakSelf?.successor(of: window) },
@@ -215,8 +215,7 @@ final class AppWriteOperations {
             for tab in windows.allTabs {
                 // Before a size order puts what left at the end: its place is kept for the arrow keys.
                 tab.content.keepOrderBeforeRemoval()
-                // path-border
-                tab.folderSizes.forgetChangedSizes(result.changedPaths.map(\.string), intoTrash: intoTrash)
+                tab.folderSizes.forgetChangedSizes(result.changedPaths, intoTrash: intoTrash)
                 if changedInPlace {
                     for pane in tab.panes where pane.loaded { pane.content.readTagsAgain() }
                 }
@@ -226,8 +225,8 @@ final class AppWriteOperations {
 
     /// The Trash emptied, from this window or another: in every window its size and what
     /// holds it are asked about again, and what was in it is forgotten.
-    private func trashEmptied(homePath: String) {
-        let trashPath = NodePath.join(homePath, ".Trash")
+    private func trashEmptied(homePath: DiskPath) {
+        let trashPath = homePath.appending(".Trash")
         for tab in windows?.allTabs ?? [] {
             tab.folderSizes.forgetChangedSizes([trashPath], intoTrash: true)
         }
@@ -295,7 +294,7 @@ final class AppWriteOperations {
 extension ExplorerTabGroup: WriteSessionHost {
     var isClosed: Bool { isDestroyed }
     var activeTabID: Int? { selected?.windowID }
-    var currentPath: String { selected?.shownFolderPath ?? "" }
+    var currentPath: DiskPath? { selected?.shownFolderPath }
     /// The active pane's selection, what its commands act on: a write's end tells by it
     /// whether the person picked something else meanwhile.
     var selectedPaths: [DiskPath] { selected?.activePane.content.selection.paths ?? [] }
@@ -308,9 +307,9 @@ extension ExplorerTabGroup: WriteSessionHost {
         }
     }
 
-    var selectedTreePath: String? {
-        guard let item = selected?.sidebarController.selectedTreeItemID, item.hasPrefix("fs:") else { return nil }
-        return String(item.dropFirst(3))
+    var selectedTreePath: DiskPath? {
+        guard case .filesystem(let path)? = selected?.sidebarController.selectedTreeItemID else { return nil }
+        return path
     }
 
     func applyWriteEnd(_ refresh: WriteEndRefresh) {

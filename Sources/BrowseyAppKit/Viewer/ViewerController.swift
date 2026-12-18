@@ -18,7 +18,7 @@ final class ViewerController: NSViewController, NSTextViewDelegate {
             onStateChange()
         }
     }
-    private(set) var path: String?
+    private(set) var path: DiskPath?
     /// The file shown as the disk has it: watched, followed where it is moved or renamed, told of as it changes or
     /// goes.
     private let tracking: ViewerFileTracking
@@ -40,7 +40,7 @@ final class ViewerController: NSViewController, NSTextViewDelegate {
     /// Text that may be edited: not one in the Trash, whose items are only put back or deleted.
     var canEdit: Bool {
         guard isText, let path else { return false }
-        return !Paths.isInsideTrash(path, homePath: DiskPath.home.string)
+        return !Paths.isInsideTrash(path, homePath: DiskPath.home)
     }
     /// The text differs from the file, or a save of it is under way: whatever would leave the file asks about it
     /// (`confirmLeave`), which waits for the save first.
@@ -140,18 +140,18 @@ final class ViewerController: NSViewController, NSTextViewDelegate {
     }
     /// Read or Edit for one file the next time it shows, as a saved tab had it (a pane brought back in the Viewer
     /// view), apart from `opensForEditing`, the pane's own, for the files after it.
-    var editingWhenShown: (path: String, editing: Bool)?
+    var editingWhenShown: (path: DiskPath, editing: Bool)?
     /// Source or Preview for one Markdown file the next time it shows, as a saved tab had it, apart from
     /// `opensPreview`, the pane's own, for the files after it.
-    var previewWhenShown: (path: String, preview: Bool)?
-    var onOpenInEditor: (String) -> Void = { _ in }
+    var previewWhenShown: (path: DiskPath, preview: Bool)?
+    var onOpenInEditor: (DiskPath) -> Void = { _ in }
     var onFocusChange: () -> Void = {}
     /// The line, column, language and format, for the pane's bottom bar.
     var onStatusChange: (String) -> Void = { _ in }
     /// Tab in Read: on to the next pane, as Tab in a list.
     var onTab: () -> Void = {}
     /// The file shown was moved or renamed, by this app or another: the path it was shown by, and the one it has now.
-    var onMoved: (_ from: String, _ to: String) -> Void = { _, _ in }
+    var onMoved: (_ from: DiskPath, _ to: DiskPath) -> Void = { _, _ in }
     /// The file shown went: to the Trash, deleted, or moved to another disk.
     var onGone: () -> Void = {}
     /// A link clicked in Markdown's Preview to a file or a folder, a web page or an email address: the window's to
@@ -172,9 +172,9 @@ final class ViewerController: NSViewController, NSTextViewDelegate {
     var nothingSaysNoSelection = false
     /// The lead among several shown moved to this item (the arrows, a click on its place, "and N more…"): the window
     /// has it lead the selection.
-    var onSeveralLead: (String) -> Void = { _ in }
+    var onSeveralLead: (DiskPath) -> Void = { _ in }
     /// ⌫ or a place's ✕ with several shown: the window takes the item out of the selection.
-    var onSeveralTakeOut: (String) -> Void = { _ in }
+    var onSeveralTakeOut: (DiskPath) -> Void = { _ in }
     /// ⇧→ (`forward`) and ⇧←: the window's selection runs to the next or previous file; false at an end.
     var onExtendSelection: (_ forward: Bool) -> Bool = { _ in false }
     /// Whether the selection can run to another file (⇧→ and ⇧←): the Viewer view shows a file with another beside it.
@@ -189,7 +189,7 @@ final class ViewerController: NSViewController, NSTextViewDelegate {
     var onFilmstripDrag: (Int, NSEvent, Bool) -> Bool = { _, _, _ in false }
     /// The candidate Compare begins with once the select, the file shown, is read as a picture: Compare may begin
     /// before the file it opened on was read.
-    var compareWhenShown: String?
+    var compareWhenShown: DiskPath?
     /// Compare began on `compareWhenShown` once the select was read: the window shows the strip as it now is.
     var onCompareBegun: () -> Void = {}
     /// Whether there is another picture to compare the one shown with.
@@ -205,7 +205,7 @@ final class ViewerController: NSViewController, NSTextViewDelegate {
     var placeCaptions: () -> (captions: PreviewCaption, place: PreviewCaptionPlace) = { (.name, .under) }
     /// A file's size as the pane's list has it, for the Details captions of several shown where an item has no
     /// exposure.
-    var listedSize: (String) -> Int64? = { _ in nil }
+    var listedSize: (DiskPath) -> Int64? = { _ in nil }
     /// A file clicked in the filmstrip, by its place in it, and how.
     var onFilmstripChoice: (Int, FilmstripClick) -> Void = { _, _ in }
     /// A file right-clicked in the filmstrip, by its place in it: the window's menu for it.
@@ -214,11 +214,11 @@ final class ViewerController: NSViewController, NSTextViewDelegate {
     var onFilmstripOpen: (_ index: Int, _ option: Bool) -> Void = { _, _ in }
     /// The menu of a right-click on the file shown, for `path` (the select or Compare's candidate): the window's items
     /// for the file after `own`, the items of the view clicked (the text's, a PDF's).
-    var fileMenu: (_ path: String, _ own: NSMenu?) -> NSMenu? = { $1 }
+    var fileMenu: (_ path: DiskPath, _ own: NSMenu?) -> NSMenu? = { $1 }
     /// The colors and the names of a file's tags, as its folder's listing has them.
-    var tagsOf: (String) -> (colors: [FinderTagColor], names: [String]) = { _ in ([], []) }
+    var tagsOf: (DiskPath) -> (colors: [FinderTagColor], names: [String]) = { _ in ([], []) }
     /// A file's size, as its folder's listing has it: Compare's candidate's, for the bottom bar.
-    var sizeOf: (String) -> Int64? = { _ in nil }
+    var sizeOf: (DiskPath) -> Int64? = { _ in nil }
     /// Nil until the first is told: even an empty one hides the folder's path.
     /// What the pane's status bar says of the file shown, as told last.
     private(set) var lastStatus: String?
@@ -233,14 +233,14 @@ final class ViewerController: NSViewController, NSTextViewDelegate {
     var knownModified: Date? { document.knownModified }
     private(set) var loadNumber = 0
     /// How the file is read: `ViewerFile.read`, or a test's, which changes the disk around a read.
-    var readFile: @Sendable (String) async -> ViewerFile = { await ViewerFile.read($0) }
+    var readFile: @Sendable (DiskPath) async -> ViewerFile = { await ViewerFile.read($0) }
     /// How Markdown's Preview is made (`ViewerMarkdownPreview.make`).
     var makePreview: @Sendable (String, ViewerTheme, Double, URL?, MarkdownImages) -> MarkdownPreview {
         get { markdownPreview.make }
         set { markdownPreview.make = newValue }
     }
     /// How the text is written over its file (`ViewerTextDocument.writeFile`).
-    var writeFile: @Sendable (String, TextFormat, String, Bool, Date?) throws -> ViewerFile.Written {
+    var writeFile: @Sendable (String, TextFormat, DiskPath, Bool, Date?) throws -> ViewerFile.Written {
         get { document.writeFile }
         set { document.writeFile = newValue }
     }
@@ -299,7 +299,7 @@ final class ViewerController: NSViewController, NSTextViewDelegate {
     /// A file whose content the viewer doesn't show: its card (`ViewerContent`), made the first time one shows.
     var cardIfMade: ViewerCardView? { cardBody.ifMade }
     /// The card's button: what it names is run on the file, by the window (`MainWindowController.runCardAction`).
-    var onCardAction: (ViewerCard, String) -> Void = { _, _ in }
+    var onCardAction: (ViewerCard, DiskPath) -> Void = { _, _ in }
     /// Why the card's button can't run now (an operation running for Extract); nil when it can.
     var cardUnavailable: (ViewerCard) -> String? = { _ in nil }
     /// A picture, a PDF, a movie and a sound are shown by the viewer itself; other files that aren't text by Quick
@@ -321,7 +321,7 @@ final class ViewerController: NSViewController, NSTextViewDelegate {
     private lazy var pictureBody = ViewerPictureBody(pictures: pictures)
     private lazy var pdfBody = ViewerPDFBody { [unowned self] in makePDFView() }
     private(set) lazy var quickLookBody = ViewerQuickLookBody(
-        quickLook: quickLook, item: { [unowned self] in filePath.map { DiskPath($0).url(isDirectory: false) } },
+        quickLook: quickLook, item: { [unowned self] in filePath.map { $0.url(isDirectory: false) } },
         showsPictures: { [unowned self] in showsPictures })
     private lazy var mediaBody = ViewerMediaBody { [unowned self] in makeMediaView() }
     private lazy var cardBody = ViewerCardBody { [unowned self] in makeCard() }
@@ -359,7 +359,7 @@ final class ViewerController: NSViewController, NSTextViewDelegate {
 
     /// What the page asked last said of its selection, and the file it showed; nil where it couldn't say (a frame
     /// without the app's script). The same web view shows the next HTML file: the file shown tells them apart.
-    private var pageSelected: (page: ObjectIdentifier, path: String?, selected: Bool)?
+    private var pageSelected: (page: ObjectIdentifier, path: DiskPath?, selected: Bool)?
 
     /// A file is being read in place of a message: the message is hidden meanwhile (`show`).
     private var awaitsRead = false {
@@ -377,7 +377,7 @@ final class ViewerController: NSViewController, NSTextViewDelegate {
     var diskChecksInFlight: Int { tracking.diskChecksInFlight }
 
     /// The file whose folder's watch has begun (`watch`), for a test that changes the folder only once it has.
-    var watchBegun: String? { tracking.watchBegun }
+    var watchBegun: DiskPath? { tracking.watchBegun }
 
     /// The read whose wait holds the line, and whether that wait has run past `statusHoldTime`.
     private var statusHold: (load: Int, over: Bool)?
@@ -695,10 +695,10 @@ extension ViewerController {
 // MARK: The file shown
 
 extension ViewerController {
-    var fileName: String? { path.map(NodePath.basename) }
+    var fileName: String? { path?.name }
 
     /// What is read, saved and watched: the file shown, or the original of a symbolic link or an alias shown.
-    private var filePath: String? { file?.path ?? path }
+    private var filePath: DiskPath? { file?.path ?? path }
     var isText: Bool {
         if case .text = file?.content { return true }
         return false
@@ -717,21 +717,22 @@ extension ViewerController {
     /// one made again where it was made from what this viewer makes it from.
     /// Several items shown together go first.
     func show(
-        _ path: String?, focus: Bool = false, editing: Bool? = nil, heading: String? = nil, keepsCompare: Bool = false,
+        _ path: DiskPath?, focus: Bool = false, editing: Bool? = nil, heading: String? = nil,
+        keepsCompare: Bool = false,
         beginsPicture: Bool = false, read: ViewerFile? = nil, reading: Task<ViewerFile, Never>? = nil,
         preview: ViewerPreviewAhead? = nil
     ) {
         // A saved file's own Read or Edit, once, where this is that file.
         let once = editingWhenShown
         editingWhenShown = nil
-        let savedEditing = once.flatMap { saved in path.flatMap { samePath($0, saved.path) ? saved.editing : nil } }
+        let savedEditing = once.flatMap { saved in path.flatMap { ($0 == saved.path) ? saved.editing : nil } }
         // Otherwise the pane's Read or Edit as it is once the file is read: a folder's view arriving meanwhile has its say.
         let chosen = editing ?? savedEditing
         // Source or Preview the same: a saved file's own once, else the pane's.
         let previewOnce = previewWhenShown
         previewWhenShown = nil
         showsPreview =
-            previewOnce.flatMap { saved in path.flatMap { samePath($0, saved.path) ? saved.preview : nil } }
+            previewOnce.flatMap { saved in path.flatMap { ($0 == saved.path) ? saved.preview : nil } }
             ?? opensPreview
         leaveSeveral()
         forgetFileShown()
@@ -904,7 +905,7 @@ extension ViewerController {
 
     /// Several items take the place of the file shown: the file is let go, unread from now on, the picture stage shows,
     /// and `lead` is what the bar names.
-    func beginSeveral(lead: String) {
+    func beginSeveral(lead: DiskPath) {
         forgetFileShown()
         pictures.clear()
         showBody(.image)
@@ -913,16 +914,16 @@ extension ViewerController {
     }
 
     /// The lead among several shown is `lead` now: what the bar names, and the window's commands act from.
-    func leadSeveral(_ lead: String) {
+    func leadSeveral(_ lead: DiskPath) {
         path = lead
     }
 
     /// The sidecars of the pictures at `paths` changed on disk: the picture shown among them is read again, its
     /// stars and its turn with it, keeping its place; so is each of several shown, and Compare's candidate.
-    func sidecarsChanged(_ paths: [String]) {
-        let changed = Set(paths.map(DiskPath.init))
+    func sidecarsChanged(_ paths: [DiskPath]) {
+        let changed = Set(paths)
         // Several shown read their pictures again themselves; the file behind them isn't read alone.
-        if let path, changed.contains(DiskPath(path)), shownBody == .image, !pictures.showsSeveral { reload() }
+        if let path, changed.contains(path), shownBody == .image, !pictures.showsSeveral { reload() }
         pictures.sidecarsChanged(changed)
         filmstrip.picturesChanged(changed)
     }
@@ -994,7 +995,7 @@ extension ViewerController {
                 // Begun already, as a picture after a picture is (`show`): it goes on.
                 let begun =
                     !keepingPlace && shownBody == .image
-                    && pictures.main.path.map { samePath($0, file.path) } == true
+                    && pictures.main.path.map { $0 == file.path } == true
                 showBody(.image)
                 layoutViews()
                 if !begun {
@@ -1027,7 +1028,7 @@ extension ViewerController {
                 if let findBar = findBarIfMade, !findBar.isHidden { pdfView.find(findBar.field.stringValue) }
             } else if file.plays {
                 showBody(.media)
-                mediaView.show(DiskPath(file.path).url(isDirectory: false))
+                mediaView.show(file.path.url(isDirectory: false))
             } else {
                 showBody(.quickLook)
             }
@@ -1537,7 +1538,7 @@ extension ViewerController {
 extension ViewerController: ViewerMarkdownPreviewHost {
     var previewSource: String { textView.string }
 
-    var previewFileURL: URL? { filePath.map { DiskPath($0).url(isDirectory: false) } }
+    var previewFileURL: URL? { filePath.map { $0.url(isDirectory: false) } }
 
     /// A link clicked in the Preview: one to a heading of this file goes there, any other is the window's to open. One
     /// that leads nowhere, or to a heading the file doesn't have, beeps.
@@ -1561,7 +1562,7 @@ extension ViewerController {
     /// What the text's Preview shows it as, by its language and its name; nil for text with none, and for what isn't
     /// text.
     var previewKind: TextPreview? {
-        guard isText, let name = filePath.map(NodePath.basename) else { return nil }
+        guard isText, let name = filePath?.name else { return nil }
         return TextPreview.of(language: language, fileName: name)
     }
 
@@ -2200,7 +2201,7 @@ extension ViewerController {
 
     /// The file's type, by its extension.
     private var fileType: UTType? {
-        filePath.flatMap { UTType(filenameExtension: String(NodePath.extname($0).dropFirst())) }
+        filePath.flatMap { UTType(filenameExtension: String($0.ext.dropFirst())) }
     }
 
     /// Quick Look shows a Keynote, Pages or Numbers document as pictures of its slides, pages and sheets, with no text
@@ -2312,20 +2313,20 @@ extension ViewerController: ViewerFileTrackingHost {
         }
     }
 
-    func shownFileMoved(from old: String, to new: String) {
+    func shownFileMoved(from old: DiskPath, to new: DiskPath) {
         path = new
         if shownBody == .image { pictures.moved(from: old, to: new) }
     }
 
-    func shownLinkMoved(to new: String) {
+    func shownLinkMoved(to new: DiskPath) {
         path = new
     }
 
-    func showMovedBeforeRead(_ path: String) {
+    func showMovedBeforeRead(_ path: DiskPath) {
         show(path)
     }
 
-    func saveTargetMoved(from old: String, to new: String) {
+    func saveTargetMoved(from old: DiskPath, to new: DiskPath) {
         document.saveTargetMoved(from: old, to: new)
     }
 
@@ -2450,7 +2451,7 @@ extension ViewerController {
         zoomPercentShown = percent
         // In Compare, the candidate: the file the arrows step, whose place among the folder's files the bar says; each
         // panel says which is the select. With several shown, the lead, as for one file.
-        let name = comparePath.map(NodePath.basename) ?? fileName ?? ""
+        let name = comparePath?.name ?? fileName ?? ""
         // The tags of the item named: the lead among several shown, the candidate in Compare, whose panels each say
         // their own.
         let tags = targetPath.map(tagsOf) ?? (colors: [], names: [])

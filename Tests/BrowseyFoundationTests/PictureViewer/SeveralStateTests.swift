@@ -4,7 +4,7 @@ import Testing
 @testable import BrowseyFoundation
 
 struct SeveralStateTests {
-    private func items(_ count: Int) -> [String] { (1...count).map { "/f/\($0).jpg" } }
+    private func items(_ count: Int) -> [DiskPath] { (1...count).map { DiskPath("/f/\($0).jpg") } }
 
     // Fewer than two selected is no group: one shows alone, none shows nothing.
     @Test func twoOrMoreMakeAGroup() {
@@ -90,14 +90,14 @@ struct SeveralStateTests {
         list.reverse()
         #expect(order.ordered(selection, in: list, place: place) == ["/f/c.jpg", "/f/a.jpg"] && asked > first)
         let composed: [DiskPath] = ["/f/caf\u{e9}.jpg", "/f/a.jpg"]
-        #expect(order.ordered(composed, in: list, place: place) == composed.map(\.string))
+        #expect(order.ordered(composed, in: list, place: place) == composed)
         #expect(order.ordered(["/f/cafe\u{301}.jpg", "/f/a.jpg"], in: list, place: place) == ["/f/a.jpg"])
     }
 
     // A lead that isn't selected leads with the first; paths are told apart by their bytes.
     @Test func theLeadIsFoundByItsBytes() {
-        let composed = "/f/caf\u{e9}.jpg"
-        let decomposed = "/f/cafe\u{301}.jpg"
+        let composed: DiskPath = "/f/caf\u{e9}.jpg"
+        let decomposed: DiskPath = "/f/cafe\u{301}.jpg"
         let state = try! #require(SeveralState(selected: [composed, decomposed], lead: decomposed))
         #expect(state.lead == 1 && state.shows(decomposed) && state.shows(composed))
         #expect(SeveralState(selected: [composed, "/f/x.jpg"], lead: "/f/none")?.lead == 0)

@@ -125,7 +125,7 @@ private final class AsyncGate: Sendable {
         var opened: [String] = []
         let entry = OpenFileEntryPoint(
             describe: { $0 == "/a/gone" ? nil : OpenRequest(path: $0, kind: .diskImage) },
-            open: { opened.append($0.path) })
+            open: { opened.append($0.path.string) })
         #expect(
             await entry.open(["/a/gone", "/a/Install.dmg"]).value == [
                 OpenRequest(path: "/a/Install.dmg", kind: .diskImage)
@@ -147,7 +147,7 @@ private final class AsyncGate: Sendable {
             describe: { path in
                 if path == "/slow/a.txt" { slowAnswers.wait() }
                 return OpenRequest(path: path, kind: .reveal)
-            }, open: { opened.append($0.path) }, waitedLongEnough: { await waited.wait() })
+            }, open: { opened.append($0.path.string) }, waitedLongEnough: { await waited.wait() })
         entry.startupWindowsOpened()
         let slow = entry.open(["/slow/a.txt"])
         let fast = entry.open(["/fast/b.txt"])
@@ -170,7 +170,7 @@ private final class AsyncGate: Sendable {
                 if path == "/slow/a.txt" { slowAnswers.wait() }
                 defer { if path == "/fast/b.txt" { fastLooked.signal() } }
                 return OpenRequest(path: path, kind: .reveal)
-            }, open: { opened.append($0.path) })
+            }, open: { opened.append($0.path.string) })
         entry.startupWindowsOpened()
         _ = await entry.open(["/before/c.txt"]).value
         let slow = entry.open(["/slow/a.txt"])

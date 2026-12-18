@@ -13,39 +13,39 @@ struct GoToBoxOptions {
     /// Choose…: the system's folder picker, from an exact folder path or typed text; nil when there is no such button.
     var browse: (@MainActor (GoToSubmission) async -> String?)?
     /// The folder shown when the box opened: where Choose… starts with no path typed, and what "./" and "../" start
-    /// from.
-    var currentPath = ""
+    /// from. Nil with none.
+    var currentPath: DiskPath?
     /// What the field holds when the box opens, all of it selected, so typing replaces it.
     var initialText = ""
-    var homePath = DiskPath.home.string
+    var homePath = DiskPath.home
 
-    static func goTo(currentPath: String) -> GoToBoxOptions { GoToBoxOptions(currentPath: currentPath) }
+    static func goTo(currentPath: DiskPath?) -> GoToBoxOptions { GoToBoxOptions(currentPath: currentPath) }
 
     /// A box for choosing where items go: it opens on the folder shown, as "~/…/Folder/", so the folders inside it
     /// are listed and Return sends the items there.
     static func chooseFolder(
-        title: String, submitLabel: String, currentPath: String,
+        title: String, submitLabel: String, currentPath: DiskPath?,
         browse: @escaping @MainActor (GoToSubmission) async -> String?
     ) -> GoToBoxOptions {
         var options = GoToBoxOptions(
             purpose: .chooseFolder, title: title, fieldLabel: "Destination folder", submitLabel: submitLabel,
             browse: browse, currentPath: currentPath)
-        if !currentPath.isEmpty {
-            let shown = Places.abbreviate(DiskPath(currentPath), homePath: DiskPath(options.homePath))  // path-border
+        if let currentPath {
+            let shown = Places.abbreviate(currentPath, homePath: options.homePath)
             options.initialText = shown.hasSuffix("/") ? shown : shown + "/"
         }
         return options
     }
 
     static func moveTo(
-        _ paths: [String], currentPath: String, browse: @escaping @MainActor (GoToSubmission) async -> String?
+        _ paths: [DiskPath], currentPath: DiskPath?, browse: @escaping @MainActor (GoToSubmission) async -> String?
     ) -> GoToBoxOptions {
         chooseFolder(
             title: title("Move", paths, items: "Items"), submitLabel: "Move", currentPath: currentPath, browse: browse)
     }
 
     static func extractTo(
-        _ paths: [String], currentPath: String, browse: @escaping @MainActor (GoToSubmission) async -> String?
+        _ paths: [DiskPath], currentPath: DiskPath?, browse: @escaping @MainActor (GoToSubmission) async -> String?
     ) -> GoToBoxOptions {
         chooseFolder(
             title: title("Extract", paths, items: "Archives"), submitLabel: "Extract", currentPath: currentPath,
@@ -53,8 +53,8 @@ struct GoToBoxOptions {
     }
 
     /// "Move “Report.pdf” To", "Move 3 Items To".
-    static func title(_ verb: String, _ paths: [String], items: String) -> String {
-        if paths.count == 1 { return "\(verb) \u{201C}\(NodePath.basename(paths[0]))\u{201D} To" }
+    static func title(_ verb: String, _ paths: [DiskPath], items: String) -> String {
+        if paths.count == 1 { return "\(verb) \u{201C}\(paths[0].name)\u{201D} To" }
         return "\(verb) \(FormatLocale.count(paths.count)) \(items) To"
     }
 }
@@ -104,7 +104,7 @@ final class GoToFolderBox: DialogPanelView, NSTextFieldDelegate, GoToRowOwner {
     /// Escape, ⌘., Cancel and a press on the scrim.
     var onClose: () -> Void = {}
     /// ⌘⌫ on an opened folder.
-    var onForget: (String) -> Void = { _ in }
+    var onForget: (DiskPath) -> Void = { _ in }
 
     private static let labelFont = ThemeFonts.sans(DesignTokens.typeScale.small, .semibold)
     private static let hintFont = ThemeFonts.sans(DesignTokens.typeScale.small)
@@ -119,7 +119,7 @@ final class GoToFolderBox: DialogPanelView, NSTextFieldDelegate, GoToRowOwner {
         self.options = options
         state = GoToBoxState(
             places: places, subfolders: subfolders, purpose: options.purpose, canForgetPlaces: true,
-            homePath: DiskPath(options.homePath),  // path-border
+            homePath: options.homePath,
             text: options.initialText)
         requests = PathCompletionRequests(timers: timers, request: requestCompletions)
         shell = GoToFieldShell(label: options.fieldLabel)
@@ -235,7 +235,7 @@ final class GoToFolderBox: DialogPanelView, NSTextFieldDelegate, GoToRowOwner {
     }
 
     /// The typed folder doesn't exist: the footer's button makes it first, and `notice` says so under the field.
-    func offerToCreate(notice: String, for submitted: String, path: String = "", revision: Int? = nil) {
+    func offerToCreate(notice: String, for submitted: String, path: DiskPath = "", revision: Int? = nil) {
         state.offerToCreate(notice: notice, for: submitted, path: path, revision: revision)
         render()
     }
@@ -295,7 +295,7 @@ final class GoToFolderBox: DialogPanelView, NSTextFieldDelegate, GoToRowOwner {
             onSubmit(submission)
         case .forget(let path):
             state.forgetPlace(path)
-            onForget(path.string)  // path-border
+            onForget(path)
         }
         render()
     }
@@ -454,7 +454,7 @@ final class GoToFolderBox: DialogPanelView, NSTextFieldDelegate, GoToRowOwner {
         } else if state.isPathMode && state.hasQuery {
             start = .typed(state.trimmedText)
         } else {
-            start = .row(path: DiskPath(options.currentPath), isDirectory: true)  // path-border
+            start = options.currentPath.map { .row(path: $0, isDirectory: true) } ?? .typed("")
         }
         Task { @MainActor [weak self] in
             let picked = await browse(start)

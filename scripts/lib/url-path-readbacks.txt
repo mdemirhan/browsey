@@ -24,5 +24,5 @@ Sources/BrowseyAppKit/WriteOperations/AppWriteOperations.swift: userData.appendi
 
 # Not URLs: a struct named `folder` with a path of its own, in the module where the check takes a `folder` read for
 # its path for a URL.
-Sources/BrowseyAppKit/PathBar/PathFolderMenu.swift: title: folder.name, checked: folder.path == activePath ? true : nil, tooltip: folder.path,
+Sources/BrowseyAppKit/PathBar/PathFolderMenu.swift: title: folder.name, checked: folder.path == activePath ? true : nil, tooltip: folder.path.string,
 Sources/BrowseyAppKit/PathBar/PathFolderMenu.swift: if folder.path != active { onNavigate(folder.path) }

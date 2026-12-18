@@ -13,11 +13,12 @@ final class FilterDates {
     struct Key: Equatable {
         var listingGeneration: Int
         var field: DateFilterField
-        var folder: DiskPath
+        /// Nil with no folder listed.
+        var folder: DiskPath?
         /// Only `.dateTaken` depends on the local timezone; other fields leave this `nil`.
         var timeZoneID: String?
 
-        init(listingGeneration: Int, field: DateFilterField, folder: DiskPath, timeZone: TimeZone) {
+        init(listingGeneration: Int, field: DateFilterField, folder: DiskPath?, timeZone: TimeZone) {
             self.listingGeneration = listingGeneration
             self.field = field
             self.folder = folder
@@ -80,7 +81,7 @@ final class FilterDates {
     /// The date of `entry` for `field`, as far as it is known without reading the disk: the listing's, when it was
     /// read for it (`listingReads`), else one kept from a read.
     func resolved(
-        _ entry: DirectoryEntry, field: DateFilterField, timeZone: TimeZone, folder: DiskPath,
+        _ entry: DirectoryEntry, field: DateFilterField, timeZone: TimeZone, folder: DiskPath?,
         listingReads: ListingReads
     ) -> (known: Bool, ms: Int64?) {
         switch field {

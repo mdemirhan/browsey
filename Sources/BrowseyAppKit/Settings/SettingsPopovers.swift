@@ -5,7 +5,7 @@ import BrowseyFoundation
 /// The icon of an app at a path, as macOS draws it.
 @MainActor
 enum SettingsAppIcon {
-    static func image(_ path: String) -> NSImage { NSWorkspace.shared.icon(forFile: path) }
+    static func image(_ path: DiskPath) -> NSImage { NSWorkspace.shared.icon(forFile: path.string) }
 }
 
 // MARK: App pop-up
@@ -31,7 +31,7 @@ final class SettingsAppPopup: NSPopUpButton, SettingsSized {
     init(label: String, application: ApplicationSelection, defaultApplication: ApplicationSelection) {
         self.application = application
         self.defaultApplication = defaultApplication
-        defaultIcon = Self.menuIcon(defaultApplication.appPath.string)  // path-border
+        defaultIcon = Self.menuIcon(defaultApplication.appPath)
         super.init(frame: .zero, pullsDown: false)
         autoenablesItems = false
         font = ThemeFonts.sans(DesignTokens.typeScale.body)
@@ -39,7 +39,7 @@ final class SettingsAppPopup: NSPopUpButton, SettingsSized {
         action = #selector(chose(_:))
         setAccessibilityLabel(label)
         setAccessibilityIdentifier("settings.appPopup")
-        icon = Self.menuIcon(application.appPath.string)  // path-border
+        icon = Self.menuIcon(application.appPath)
         rebuild()
     }
 
@@ -50,24 +50,22 @@ final class SettingsAppPopup: NSPopUpButton, SettingsSized {
     override var canBecomeKeyView: Bool { acceptsFirstResponder }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
-    private static func menuIcon(_ path: String) -> NSImage {
+    private static func menuIcon(_ path: DiskPath) -> NSImage {
         let image = (SettingsAppIcon.image(path).copy() as? NSImage) ?? NSImage()
         image.size = NSSize(width: SettingsMetrics.appIconSize, height: SettingsMetrics.appIconSize)
         return image
     }
 
     func update(_ application: ApplicationSelection) {
-        // path-border
-        if application.appPath.string != self.application.appPath.string {
-            icon = Self.menuIcon(application.appPath.string)
+        if application.appPath != self.application.appPath {
+            icon = Self.menuIcon(application.appPath)
         }
         self.application = application
         rebuild()
     }
 
-    // An app's path as the system gives it, by its text as before: apps are matched loosely everywhere
-    // (`OpenWithCatalog.appKey`).
-    var isDefault: Bool { application.appPath.string == defaultApplication.appPath.string }  // path-border
+    // The default apps are fixed ASCII paths, which have one spelling.
+    var isDefault: Bool { application.appPath == defaultApplication.appPath }
 
     /// The apps the menu offers: the one in use, then the default when it is another.
     var choices: [(application: ApplicationSelection, isDefault: Bool)] {
@@ -80,7 +78,7 @@ final class SettingsAppPopup: NSPopUpButton, SettingsSized {
         for choice in choices {
             let item = NSMenuItem(title: MenuName.shortened(choice.application.appName), action: nil, keyEquivalent: "")
             item.image = choice.isDefault && !isDefault ? defaultIcon : icon
-            item.toolTip = choice.application.appPath.string  // path-border
+            item.toolTip = choice.application.appPath.string
             item.representedObject = choice.isDefault
             menu?.addItem(item)
         }

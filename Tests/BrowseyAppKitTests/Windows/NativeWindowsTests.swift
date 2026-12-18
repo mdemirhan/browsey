@@ -21,7 +21,7 @@ extension ExplorerWindowlessTests {
             let quit = QuitCoordinator()
             let windows = ExplorerWindows(store: store, quit: quit)
             windows.presentsWindows = false
-            windows.home = folder.path
+            windows.home = DiskPath(folder.path)
             return NativeApp(store: store, quit: quit, windows: windows)
         }
 
@@ -33,7 +33,7 @@ extension ExplorerWindowlessTests {
             let app = launch(folder)
             var notices: [WindowNotice] = []
             app.windows.showNotice = { notice, _ in notices.append(notice) }
-            app.windows.openStartupWindows(folder: folder.path)
+            app.windows.openStartupWindows(folder: DiskPath(folder.path))
             let first = try #require(app.frontTab)
             #expect(await waitUntil { first.loaded })
             first.perform(.newTab)
@@ -80,7 +80,7 @@ extension ExplorerWindowlessTests {
             let folder = try NativeApp.folders(prefix: "browsey-windows")
             defer { folder.remove() }
             let app = launch(folder)
-            app.windows.openStartupWindows(folder: folder.path)
+            app.windows.openStartupWindows(folder: DiskPath(folder.path))
             let first = try #require(app.frontTab)
             #expect(await waitUntil { first.loaded })
             first.perform(.newTab)
@@ -148,14 +148,14 @@ extension ExplorerWindowlessTests {
             let folder = try NativeApp.folders(prefix: "browsey-windows")
             defer { folder.remove() }
             let app = launch(folder)
-            app.windows.openStartupWindows(folder: folder.path)
+            app.windows.openStartupWindows(folder: DiskPath(folder.path))
             let first = try #require(app.frontTab)
             #expect(await waitUntil { first.loaded })
             first.perform(.newTab)
             let group = try #require(first.group)
             #expect(await waitUntil { group.tabs.count == 2 })
-            group.tabs[1].go(to: folder.appending("Sub").path)
-            #expect(await waitUntil { NodePath.basename(group.tabs[1].folderPath) == "Sub" })
+            group.tabs[1].go(to: DiskPath(folder.appending("Sub").path))
+            #expect(await waitUntil { group.tabs[1].folderPath.name == "Sub" })
 
             group.tabs[1].perform(.selectNextTab)
             #expect(await waitUntil { group.selected === first })
@@ -165,12 +165,12 @@ extension ExplorerWindowlessTests {
             // ⌘W on the tab on screen: the one on its left takes over, as it was last.
             group.tabs[1].perform(.closeTab)
             #expect(await waitUntil { group.tabs.count == 1 && group.selected === first })
-            #expect(group.session.closedTabs.map(\.snapshot.currentPath) == [folder.appending("Sub").path])
+            #expect(group.session.closedTabs.map(\.snapshot.currentPath) == [DiskPath(folder.appending("Sub").path)])
 
             // ⇧⌘T brings it back, at its folder, where it was in the row.
             first.perform(.reopenClosedTab)
             #expect(await waitUntil { group.tabs.count == 2 })
-            #expect(group.tabs[1].folderPath == folder.appending("Sub").path)
+            #expect(group.tabs[1].folderPath == DiskPath(folder.appending("Sub").path))
             #expect(group.selected === group.tabs[1])
 
             await app.closeAll()
@@ -182,11 +182,11 @@ extension ExplorerWindowlessTests {
             let app = launch(folder)
             var notices: [WindowNotice] = []
             app.windows.showNotice = { notice, _ in notices.append(notice) }
-            app.windows.openStartupWindows(folder: folder.path)
+            app.windows.openStartupWindows(folder: DiskPath(folder.path))
             let first = try #require(app.frontTab)
             #expect(await waitUntil { first.loaded })
-            first.go(to: folder.appending("Sub").path)
-            #expect(await waitUntil { NodePath.basename(first.folderPath) == "Sub" })
+            first.go(to: DiskPath(folder.appending("Sub").path))
+            #expect(await waitUntil { first.folderPath.name == "Sub" })
             first.perform(.newTab)
             let group = try #require(first.group)
             #expect(await waitUntil { group.tabs.count == 2 })
@@ -201,8 +201,8 @@ extension ExplorerWindowlessTests {
             let copy = group.tabs[1]
             #expect(copy !== first)
             #expect(group.selected === copy)
-            #expect(await waitUntil { copy.folderPath == folder.appending("Sub").path })
-            #expect(copy.snapshot.historyPaths == [folder.path, folder.appending("Sub").path])
+            #expect(await waitUntil { copy.folderPath == DiskPath(folder.appending("Sub").path) })
+            #expect(copy.snapshot.historyPaths == [DiskPath(folder.path), DiskPath(folder.appending("Sub").path)])
             #expect(copy.snapshot.historyIndex == 1)
             #expect(copy.treeRootPath == first.treeRootPath)
             #expect(copy.viewMode == first.viewMode)
@@ -224,24 +224,24 @@ extension ExplorerWindowlessTests {
             try FileManager.default.createDirectory(
                 at: folder.appending("Sub/Deep"), withIntermediateDirectories: false)
             let app = launch(folder)
-            app.windows.openStartupWindows(folder: folder.path)
+            app.windows.openStartupWindows(folder: DiskPath(folder.path))
             let first = try #require(app.frontTab)
             #expect(await waitUntil { first.loaded })
             first.perform(.newTab)
             let group = try #require(first.group)
             #expect(await waitUntil { group.tabs.count == 2 })
             let deep = group.tabs[1]
-            deep.go(to: folder.appending("Sub").path)
-            #expect(await waitUntil { NodePath.basename(deep.folderPath) == "Sub" })
-            deep.go(to: folder.appending("Sub/Deep").path)
-            #expect(await waitUntil { NodePath.basename(deep.folderPath) == "Deep" })
+            deep.go(to: DiskPath(folder.appending("Sub").path))
+            #expect(await waitUntil { deep.folderPath.name == "Sub" })
+            deep.go(to: DiskPath(folder.appending("Sub/Deep").path))
+            #expect(await waitUntil { deep.folderPath.name == "Deep" })
             group.select(first)
             #expect(await waitUntil { group.selected === first })
             // Another window, on the folder that moves.
-            group.openNewWindow(from: first, path: folder.appending("Sub").path)
+            group.openNewWindow(from: first, path: DiskPath(folder.appending("Sub").path))
             #expect(await waitUntil { app.groupCount == 2 && app.frontTab?.loaded == true })
             let other = try #require(app.frontTab)
-            #expect(await waitUntil { NodePath.basename(other.folderPath) == "Sub" })
+            #expect(await waitUntil { other.folderPath.name == "Sub" })
 
             try FileManager.default.moveItem(at: folder.appending("Sub"), to: folder.appending("Moved"))
             // Every window hears the operation's progress: nothing moves while it runs, and the tabs follow it once it
@@ -254,20 +254,21 @@ extension ExplorerWindowlessTests {
                         destinationPath: DiskPath(folder.appending("Moved").path))
                 ])
             app.windows.writeOperationProgress(WriteOperationProgress(status: .running, result: rename))
-            #expect(deep.folderPath == folder.appending("Sub/Deep").path)
+            #expect(deep.folderPath == DiskPath(folder.appending("Sub/Deep").path))
             app.windows.writeOperationProgress(WriteOperationProgress(status: .completed, result: rename))
 
             // The tab in the background goes along, history and all, and reads its folder when it is shown.
-            #expect(deep.folderPath == folder.appending("Moved/Deep").path)
+            #expect(deep.folderPath == DiskPath(folder.appending("Moved/Deep").path))
             #expect(
-                deep.snapshot.historyPaths == [
-                    folder.path, folder.appending("Moved").path, folder.appending("Moved/Deep").path,
-                ])
+                deep.snapshot.historyPaths
+                    == [
+                        folder.path, folder.appending("Moved").path, folder.appending("Moved/Deep").path,
+                    ].map(DiskPath.init))
             #expect(deep.stale)
             // A tab elsewhere stays.
-            #expect(first.folderPath == folder.path)
+            #expect(first.folderPath == DiskPath(folder.path))
             // The other window's tab on screen reads the folder at its new place.
-            #expect(await waitUntil { other.folderPath == folder.appending("Moved").path })
+            #expect(await waitUntil { other.folderPath == DiskPath(folder.appending("Moved").path) })
             #expect(await waitUntil { other.window?.title == "Moved" })
 
             group.select(deep)
@@ -282,9 +283,10 @@ extension ExplorerWindowlessTests {
             try FileManager.default.createDirectory(
                 at: folder.appending("Disk/Inner"), withIntermediateDirectories: true)
             let diskPath = disk.path
-            app.windows.home = folder.path
+            app.windows.home = DiskPath(folder.path)
             app.windows.volumeRoot = { path in
-                path == diskPath || path.hasPrefix(diskPath + "/") ? diskPath : ExplorerTabs.volumeRootPath(path)
+                path == DiskPath(diskPath) || path.string.hasPrefix(diskPath + "/")
+                    ? DiskPath(diskPath) : ExplorerTabs.volumeRootPath(path)
             }
             return diskPath
         }
@@ -294,18 +296,18 @@ extension ExplorerWindowlessTests {
             defer { folder.remove() }
             let app = launch(folder)
             let disk = try fakeDisk(app, folder)
-            app.windows.openStartupWindows(folder: folder.path)
+            app.windows.openStartupWindows(folder: DiskPath(folder.path))
             let first = try #require(app.frontTab)
             #expect(await waitUntil { first.loaded })
             let group = try #require(first.group)
-            group.openTab(path: disk, from: first)
+            group.openTab(path: DiskPath(disk), from: first)
             #expect(await waitUntil { group.tabs.count == 2 })
-            group.openTab(path: disk + "/Inner", from: group.tabs[1])
+            group.openTab(path: DiskPath(disk + "/Inner"), from: group.tabs[1])
             #expect(await waitUntil { group.tabs.count == 3 && group.selected === group.tabs[2] })
-            group.openNewWindow(from: first, path: disk)
+            group.openNewWindow(from: first, path: DiskPath(disk))
             #expect(await waitUntil { app.groupCount == 2 })
 
-            app.windows.disksUnmounted([disk])
+            app.windows.disksUnmounted([DiskPath(disk)])
 
             // The window all on the disk closes; in the other the tabs on it close, and Reopen doesn't offer them.
             #expect(await waitUntil { app.groupCount == 1 && group.tabs.count == 1 })
@@ -330,21 +332,21 @@ extension ExplorerWindowlessTests {
             clipboard.set(copied, from: nil)
 
             // Another disk's going leaves it as it is, even one whose name starts the same.
-            app.windows.disksUnmounted(["/Volumes/BrowseyNoSuchDisk", disk + "2"])
+            app.windows.disksUnmounted(["/Volumes/BrowseyNoSuchDisk", DiskPath(disk + "2")])
             #expect(clipboard.contents == copied)
 
             // Only what was on the disk goes, and the rest is still the same copy.
-            app.windows.disksUnmounted([disk])
+            app.windows.disksUnmounted([DiskPath(disk)])
             #expect(clipboard.contents.sourcePaths == [DiskPath(home)])
             #expect(clipboard.contents.capturedAt == "t")
 
             // Nothing left of it empties the clipboard; of a cut, only what was on the disk goes, and the rest stays cut.
             clipboard.set(ClipboardRules.set(.copy, [disk + "/a.txt"].map(DiskPath.init), capturedAt: "u"), from: nil)
-            app.windows.disksUnmounted([disk])
+            app.windows.disksUnmounted([DiskPath(disk)])
             #expect(clipboard.contents == .empty)
             clipboard.set(
                 ClipboardRules.set(.cut, [disk + "/a.txt", home].map(DiskPath.init), capturedAt: "v"), from: nil)
-            app.windows.disksUnmounted([disk])
+            app.windows.disksUnmounted([DiskPath(disk)])
             #expect(clipboard.contents.sourcePaths == [DiskPath(home)])
             #expect(clipboard.contents.mode == .cut)
         }
@@ -354,15 +356,15 @@ extension ExplorerWindowlessTests {
             defer { folder.remove() }
             let app = launch(folder)
             let disk = try fakeDisk(app, folder)
-            app.windows.openStartupWindows(folder: disk)
+            app.windows.openStartupWindows(folder: DiskPath(disk))
             let first = try #require(app.frontTab)
             #expect(await waitUntil { first.loaded })
             let group = try #require(first.group)
             first.perform(.newTab)
             #expect(await waitUntil { group.tabs.count == 2 })
             let background = group.tabs[1]
-            background.go(to: disk + "/Inner")
-            #expect(await waitUntil { NodePath.basename(background.folderPath) == "Inner" })
+            background.go(to: DiskPath(disk + "/Inner"))
+            #expect(await waitUntil { background.folderPath.name == "Inner" })
             group.select(first)
             #expect(await waitUntil { group.selected === first })
             let window = try #require(first.window)
@@ -381,16 +383,16 @@ extension ExplorerWindowlessTests {
             #expect(group.mergeAnswer.busy)
             #expect(group.mergeAnswer.tabs.map(\.path?.string) == [disk, disk + "/Inner"])
 
-            app.windows.disksUnmounted([disk])
+            app.windows.disksUnmounted([DiskPath(disk)])
 
             // The tabs stay; the one in the background goes Home, dropping what of its history was on the disk, and the
             // one on screen opens Home.
             #expect(group.tabs.count == 2)
-            #expect(background.folderPath == folder.path)
-            #expect(background.snapshot.historyPaths == [folder.path])
-            #expect(background.treeRootPath == folder.path)
-            #expect(await waitUntil { first.folderPath == folder.path })
-            #expect(first.snapshot.historyPaths == [disk, folder.path])
+            #expect(background.folderPath == DiskPath(folder.path))
+            #expect(background.snapshot.historyPaths == [DiskPath(folder.path)])
+            #expect(background.treeRootPath == DiskPath(folder.path))
+            #expect(await waitUntil { first.folderPath == DiskPath(folder.path) })
+            #expect(first.snapshot.historyPaths == [DiskPath(disk), DiskPath(folder.path)])
             window.endSheet(alert.window)
             #expect(await waitUntil { window.attachedSheet == nil })
             await app.closeAll()
@@ -420,7 +422,7 @@ extension ExplorerWindowlessTests {
             let held = DispatchSemaphore(value: 0)
             let paths = (0..<(limit + 40)).map { "/Volumes/Stalled/folder \($0)" }
             let started = ContinuousClock.now
-            let kept = ScreenGeometry.keepsWaitingTabs(paths, wait: 0.3) { _ in
+            let kept = ScreenGeometry.keepsWaitingTabs(paths.map(DiskPath.init), wait: 0.3) { _ in
                 begun.withLock { $0 += 1 }
                 return held.wait(timeout: .now() + 10) == .success
             }
@@ -448,7 +450,7 @@ extension ExplorerWindowlessTests {
             waiting.secondPane = OpenPanePreference(
                 path: DiskPath(sub), viewMode: .viewer, searchViewMode: .details, sortBy: .name, sortDirection: .asc,
                 includeHidden: false, foldersFirst: true,
-                viewer: ViewerPreference(follows: true, path: file, preview: true, before: .list))
+                viewer: ViewerPreference(follows: true, path: DiskPath(file), preview: true, before: .list))
             waiting.activePane = 1
             waiting.treeFilterMode = .contains
             let tabs = [tab(folder.path), waiting]
@@ -468,7 +470,7 @@ extension ExplorerWindowlessTests {
             let restored = group.tabs[1]
             #expect(!restored.loaded)
             group.select(restored)
-            #expect(await waitUntil { restored.loaded && restored.folderPath == sub })
+            #expect(await waitUntil { restored.loaded && restored.folderPath == DiskPath(sub) })
             let pane = restored.activePane
             #expect(restored.panes.count == 1)
             #expect(pane.shownViewMode == .viewer)
@@ -494,8 +496,8 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { app.frontTab?.loaded == true })
             let front = try #require(app.frontTab)
             let group = try #require(front.group)
-            #expect(group.tabs.map(\.folderPath) == [folder.path, folder.appending("Sub").path])
-            #expect(front.folderPath == folder.path)
+            #expect(group.tabs.map(\.folderPath) == [folder.path, folder.appending("Sub").path].map(DiskPath.init))
+            #expect(front.folderPath == DiskPath(folder.path))
             let waiting = group.tabs[1]
             #expect(!waiting.loaded)
             group.select(waiting)

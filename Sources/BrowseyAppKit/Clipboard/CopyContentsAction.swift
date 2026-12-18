@@ -15,17 +15,18 @@ final class CopyContentsAction {
     var confirm: @MainActor (_ question: WriteQuestion, _ window: NSWindow?) async -> Bool = { question, window in
         await WriteDialogs.drawQuestion(question, window)
     }
-    var read: (_ path: String, _ guess: CopyContentsGuess) async -> Result<FileContents, FileContents.Failure> = {
+    var read: (_ path: DiskPath, _ guess: CopyContentsGuess) async -> Result<FileContents, FileContents.Failure> = {
         await FileContents.read($0, guess: $1)
     }
     /// Where a link at `path` leads, or `path` itself: found off the main thread and out of Swift's shared pool, as it
     /// asks the disk.
-    var resolve: (_ path: String) async -> String = { path in
-        await BlockingWork.run { DiskPath(path).asOnDisk().string }
+    var resolve: (_ path: DiskPath) async -> DiskPath = { path in
+        await BlockingWork.run { path.asOnDisk() }
     }
     /// An alias's original, or the path itself when it isn't an alias; nil for an alias whose original can't be found.
-    var aliasOriginal: (_ path: String) async -> String? = { path in
-        await Links.originalsOfAliases([path]).first ?? path
+    var aliasOriginal: (_ path: DiskPath) async -> DiskPath? = { path in
+        // path-border
+        await Links.originalsOfAliases([path.string]).first.map { $0.map(DiskPath.init) } ?? path
     }
     /// How long a read runs before "Copying…" is shown.
     var slowDelay: Duration = .milliseconds(500)
@@ -66,7 +67,7 @@ final class CopyContentsAction {
     /// Copies the file at `path`; true once it is on the clipboard. `announce` off leaves out the toast that says so,
     /// for the Info panel, whose button says "Copied" instead.
     @discardableResult
-    func copy(_ shownPath: String, announce: Bool = true) async -> Bool {
+    func copy(_ shownPath: DiskPath, announce: Bool = true) async -> Bool {
         let board = pasteboard().name
         let mine = (Self.asked[board] ?? 0) + 1
         Self.asked[board] = mine
@@ -77,7 +78,7 @@ final class CopyContentsAction {
         endCopyingToast()
         // What was copied last when this was asked: anything copied since, here or in another app, isn't written over.
         var asked = askedAt()
-        let name = NodePath.basename(shownPath)
+        let name = shownPath.name
         // An alias copies what its original holds, as a symbolic link does.
         guard let path = await aliasOriginal(shownPath) else {
             guard isLatest() else { return false }
@@ -87,13 +88,14 @@ final class CopyContentsAction {
             return false
         }
         guard isLatest() else { return false }
-        let guess = CopyContents.guess(forName: NodePath.basename(path))
+        let guess = CopyContents.guess(forName: path.name)
         // A link copies what it points to, so it is asked about for its own name or for that file's.
         var concealed = CopyContents.looksSecret(path: path)
         if !concealed, guess != .image {
             let target = await resolve(path)
             guard isLatest() else { return false }
-            concealed = target != path && CopyContents.looksSecret(path: target)
+            // By the text, loose on purpose: a link to the same file under the other spelling needs no second look.
+            concealed = target.string != path.string && CopyContents.looksSecret(path: target)
         }
         let slow = Task { @MainActor [weak self, slowDelay] in
             try? await Task.sleep(for: slowDelay)

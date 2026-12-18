@@ -16,9 +16,9 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { group.tabs.count == 2 }, sourceLocation: sourceLocation)
             #expect(group.tabs.first === tab, sourceLocation: sourceLocation)
             let opened = try #require(group.tabs.last, sourceLocation: sourceLocation)
-            let alpha = URL(fileURLWithPath: tab.folderPath).appendingPathComponent("Alpha").path
+            let alpha = URL(fileURLWithPath: tab.folderPath.string).appendingPathComponent("Alpha").path
             #expect(
-                await waitUntil { opened.shownFolderPath == alpha && !opened.isNavigating },
+                await waitUntil { opened.shownFolderPath == DiskPath(alpha) && !opened.isNavigating },
                 sourceLocation: sourceLocation)
             #expect(group.selected === opened, sourceLocation: sourceLocation)
         }
@@ -67,8 +67,8 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { openedFiles == ["note.txt"] })
             #expect(group.tabs.count == 1)
             await list.click(name: "Alpha", count: 2)
-            let alpha = URL(fileURLWithPath: tab.folderPath).appendingPathComponent("Alpha").path
-            #expect(await waitUntil { tab.shownFolderPath == alpha })
+            let alpha = URL(fileURLWithPath: tab.folderPath.string).appendingPathComponent("Alpha").path
+            #expect(await waitUntil { tab.shownFolderPath == DiskPath(alpha) })
             #expect(group.tabs.count == 1)
             await harness.close()
         }
@@ -78,18 +78,18 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             let tab = try await harness.open()
             let group = try #require(tab.group)
-            let beta = URL(fileURLWithPath: tab.folderPath).appendingPathComponent("Beta").path
-            let gamma = URL(fileURLWithPath: tab.folderPath).appendingPathComponent("Gamma").path
-            group.openNewWindow(from: tab, path: beta)
+            let beta = URL(fileURLWithPath: tab.folderPath.string).appendingPathComponent("Beta").path
+            let gamma = URL(fileURLWithPath: tab.folderPath.string).appendingPathComponent("Gamma").path
+            group.openNewWindow(from: tab, path: DiskPath(beta))
             #expect(await waitUntil { harness.windows.count == 2 })
-            group.openNewWindow(from: tab, path: gamma)
+            group.openNewWindow(from: tab, path: DiskPath(gamma))
             #expect(await waitUntil { harness.windows.count == 3 })
             try FileManager.default.removeItem(atPath: gamma)
 
             tab.perform(.mergeAllWindows)
             #expect(await waitUntil { harness.windows.count == 1 && group.tabs.count == 2 })
             #expect(group.tabs.first === tab)
-            #expect(group.tabs.last?.startupTab.path == beta)
+            #expect(group.tabs.last?.startupTab.path == DiskPath(beta))
             #expect(group.selected === tab)
             await harness.close()
         }
@@ -167,16 +167,16 @@ extension ExplorerWindowlessTests {
             harness.reading(through: probe, in: tab)
             tab.perform(.toggleInfoPanel)
             let info = try #require(tab.infoController)
-            let folder = tab.shownFolderPath
+            let folder = tab.shownFolderPath?.string ?? ""
             #expect(await waitUntil { probe.detailReads(of: folder) > 0 })
-            #expect(info.targetPath == folder)
+            #expect(info.targetPath == DiskPath(folder))
             await tab.settled()
             let before = probe.detailReads(of: folder)
 
             tab.refresh()
             #expect(await waitUntil { probe.detailReads(of: folder) > before })
-            #expect(info.targetPath == folder)
-            #expect(info.resolved?.item.name == NodePath.basename(tab.folderPath))
+            #expect(info.targetPath == DiskPath(folder))
+            #expect(info.resolved?.item.name == NodePath.basename(tab.folderPath.string))
             await harness.close()
         }
     }

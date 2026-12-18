@@ -274,7 +274,7 @@ extension ExplorerWindowlessTests {
             let tab = try await harness.open()
             let pane = tab.activePane
             tab.setMode(.icons)
-            await tab.navigate(to: real(harness, "Alpha"))
+            await tab.navigate(to: DiskPath(real(harness, "Alpha")))
             #expect(await waitUntil { !tab.isNavigating })
             pane.content.select(paths: [real(harness, "Alpha/picture.jpg")].map(DiskPath.init))
             option.setUp(tab, pane)
@@ -365,7 +365,7 @@ extension ExplorerWindowlessTests {
                         path: DiskPath(alpha),
                         keeps: FolderViewKeeps(viewer: ViewerKeeps(background: .window, sidecars: .fold))))
             }
-            await tab.navigate(to: alpha)
+            await tab.navigate(to: DiskPath(alpha))
             #expect(await waitUntil { !tab.isNavigating })
             #expect(pane.shownFolderView?.saved.kept == [.viewerBackground, .viewerSidecars])
             pane.setFolderViewValue(.viewerBackground) { $0.viewer?.background = .black }

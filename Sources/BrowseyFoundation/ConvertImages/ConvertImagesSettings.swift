@@ -96,6 +96,8 @@ public struct ConvertImagesSettings: Hashable, Sendable, Codable {
             proportional: record["proportional"]?.bool ?? d.proportional,
             keepMetadata: record["keepMetadata"]?.bool ?? d.keepMetadata,
             removeLocation: record["removeLocation"]?.bool ?? d.removeLocation,
-            destinationFolder: record["destinationFolder"]?.string.flatMap { $0.hasPrefix("/") ? $0 : nil })
+            destinationFolder: record["destinationFolder"]?.string.flatMap {
+                $0.utf8.first == UInt8(ascii: "/") ? $0 : nil
+            })
     }
 }

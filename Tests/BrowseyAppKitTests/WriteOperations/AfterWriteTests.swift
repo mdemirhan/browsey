@@ -29,6 +29,18 @@ private func item(
 @Suite struct AfterWriteTests {
     // What a write made is selected, unless results are showing, the person picked
     // something else meanwhile, or it landed in another folder than the one on screen.
+    // A path is in a folder by its bytes and a "/" after them: "/" holds only itself, a folder isn't in the one whose
+    // name starts it, and a folder spelled with its accent stored otherwise is another folder.
+    @Test func aPathIsInAFolderByItsBytesAndASlash() {
+        #expect(AfterWrite.isAtOrInside("/", "/"))
+        #expect(!AfterWrite.isAtOrInside("/a", "/"))
+        #expect(AfterWrite.isAtOrInside("/a", "/a") && AfterWrite.isAtOrInside("/a/b", "/a"))
+        #expect(!AfterWrite.isAtOrInside("/ab", "/a") && !AfterWrite.isAtOrInside("/a", "/a/b"))
+        #expect(AfterWrite.isAtOrInside("/caf\u{E9}/x", "/caf\u{E9}"))
+        #expect(!AfterWrite.isAtOrInside("/cafe\u{301}/x", "/caf\u{E9}"))
+        #expect(!AfterWrite.isAtOrInside("/caf\u{E9}/x", "/cafe\u{301}"))
+    }
+
     @Test func whatAWriteMadeIsSelectedOnlyInTheFolderOnScreenWithNothingElsePicked() {
         let pasted = result(
             .paste,
@@ -40,7 +52,9 @@ private func item(
         func selection(in folder: String = "/Users/demo/Folder", searching: Bool = false, changed: Bool = false)
             -> [String]?
         {
-            AfterWrite.selection(pasted, currentPath: folder, isSearching: searching, selectionChanged: changed)
+            AfterWrite.selection(
+                pasted, currentPath: DiskPath(folder), isSearching: searching, selectionChanged: changed)?
+                .map(\.string)
         }
         #expect(selection() == ["/Users/demo/Folder/a.txt", "/Users/demo/Folder/b.txt"])
         #expect(selection(searching: true) == nil)
@@ -52,13 +66,14 @@ private func item(
                 currentPath: "/Users/demo/Folder", isSearching: false, selectionChanged: false) == nil)
     }
 
-    // The folder on screen may hold an accent decomposed where the disk, and so the rows a write was started on, keep
-    // it composed: they are the one folder, and what the write made is selected by the write's spelling.
-    @Test func whatAWriteMadeIsSelectedHoweverTheFolderOnScreenSpellsAnAccent() {
+    // The folder on screen and the folder a write names are both as the listing spells them: what the write made is
+    // selected there by their bytes, and a folder spelled with its accent the other way (a twin a disk can keep) is
+    // another folder, where nothing is selected.
+    @Test func whatAWriteMadeIsSelectedInItsFolderByItsBytes() {
         // As bytes: `String`'s own `==` takes the two spellings for one.
         func selection(_ result: WriteOperationResult, in folder: String) -> [[UInt8]]? {
-            AfterWrite.selection(result, currentPath: folder, isSearching: false, selectionChanged: false)?
-                .map { Array($0.utf8) }
+            AfterWrite.selection(result, currentPath: DiskPath(folder), isSearching: false, selectionChanged: false)?
+                .map { Array($0.string.utf8) }
         }
         func bytes(_ paths: String...) -> [[UInt8]] { paths.map { Array($0.utf8) } }
         let composed = "/Users/demo/caf\u{E9}"
@@ -67,16 +82,17 @@ private func item(
             .convertImages,
             [item(composed + "/a.png", composed + "/a.jpg"), item(composed + "/b.png", composed + "/b.jpg")],
             targetPath: composed)
-        #expect(selection(converted, in: decomposed) == bytes(composed + "/a.jpg", composed + "/b.jpg"))
+        #expect(selection(converted, in: decomposed) == nil)
         #expect(selection(converted, in: composed) == bytes(composed + "/a.jpg", composed + "/b.jpg"))
         let renamed = result(.rename, [item(composed + "/old", composed + "/new")])
-        #expect(selection(renamed, in: decomposed) == bytes(composed + "/new"))
+        #expect(selection(renamed, in: decomposed) == nil)
+        #expect(selection(renamed, in: composed) == bytes(composed + "/new"))
         // New Folder with Selection: the folder it made beside its items.
         let gathered = result(
             .newFolderWithSelection,
             [item(composed + "/a.png", composed + "/untitled folder/a.png")],
             targetPath: composed + "/untitled folder")
-        #expect(selection(gathered, in: decomposed) == bytes(composed + "/untitled folder"))
+        #expect(selection(gathered, in: decomposed) == nil)
         #expect(selection(gathered, in: composed) == bytes(composed + "/untitled folder"))
         // Case counts, and another folder is another folder.
         #expect(selection(converted, in: "/Users/demo/Caf\u{E9}") == nil)
@@ -137,7 +153,7 @@ private func item(
         )
             -> [String]
         {
-            AfterWrite.pathsLeftByWrite(result(action, [item(from, to)], mode: mode))
+            AfterWrite.pathsLeftByWrite(result(action, [item(from, to)], mode: mode)).map(\.string)
         }
 
         #expect(left(.trash, "/a/x", nil) == ["/a/x"])
@@ -182,10 +198,10 @@ private func item(
 // (itemsForOtherWindows). What it does with them must come out as with all of them: the folder sizes it forgets and
 // the folders its tabs follow.
 @Suite struct OtherWindowsWriteResultTests {
-    private func tab(at path: String) -> TabSnapshot {
+    private func tab(at path: DiskPath) -> TabSnapshot {
         TabSnapshot(
             currentPath: path, historyPaths: [path], historyIndex: 0, treeRootPath: path,
-            selectedTreeItemID: "fs:\(path)")
+            selectedTreeItemID: .filesystem(path))
     }
 
     private func moves(_ result: WriteOperationResult) -> [PathMove] {
@@ -211,18 +227,20 @@ private func item(
     private func expectSameForOtherWindows(_ full: WriteOperationResult) -> WriteOperationResult {
         var compact = full
         compact.items = full.itemsForOtherWindows
-        let fullChanges = ChangeMatcher(changedPaths: full.changedPaths.map(\.string))
-        let compactChanges = ChangeMatcher(changedPaths: compact.changedPaths.map(\.string))
+        let fullChanges = ChangeMatcher(changedPaths: full.changedPaths)
+        let compactChanges = ChangeMatcher(changedPaths: compact.changedPaths)
         let fullMoves = moves(full)
         let compactMoves = moves(compact)
         for probe in probes(full) {
             // Folder sizes: forgotten at or inside a change, measured again around one.
-            #expect(compactChanges.holdsChange(probe) == fullChanges.holdsChange(probe), "\(probe)")
-            #expect(compactChanges.isAtOrInsideChange(probe) == fullChanges.isAtOrInsideChange(probe), "\(probe)")
+            #expect(compactChanges.holdsChange(DiskPath(probe)) == fullChanges.holdsChange(DiskPath(probe)), "\(probe)")
+            #expect(
+                compactChanges.isAtOrInsideChange(DiskPath(probe)) == fullChanges.isAtOrInsideChange(DiskPath(probe)),
+                "\(probe)")
             // Tabs: where a tab showing the probe goes.
             #expect(
-                ExplorerTabs.followMovedItems(tab(at: probe), compactMoves)
-                    == ExplorerTabs.followMovedItems(tab(at: probe), fullMoves), "\(probe)")
+                ExplorerTabs.followMovedItems(tab(at: DiskPath(probe)), compactMoves)
+                    == ExplorerTabs.followMovedItems(tab(at: DiskPath(probe)), fullMoves), "\(probe)")
         }
         return compact
     }
@@ -351,13 +369,13 @@ private func item(
             ], targetPath: "/Users/demo/Into", mode: .cut)
         let touched = try #require(AfterWrite.touched(moved))
         for folder in ["/Users/demo/From", "/Users/demo/Into", "/Users/demo/Elsewhere"] {
-            #expect(touched.mayShow(in: folder), "\(folder)")
+            #expect(touched.mayShow(in: DiskPath(folder)), "\(folder)")
         }
         // A folder that was moved, and one inside it, are somewhere else now.
         #expect(touched.mayShow(in: "/Users/demo/From/Sub"))
         #expect(touched.mayShow(in: "/Users/demo/From/Sub/Deep"))
         for folder in ["/Users/demo", "/Users/demo/Other", "/Users/demo/From 2", "/Users/demo/Into/Other", "/"] {
-            #expect(!touched.mayShow(in: folder), "\(folder)")
+            #expect(!touched.mayShow(in: DiskPath(folder)), "\(folder)")
         }
 
         // A write into an empty folder made nothing yet says where it went; what a Replace put aside counts too.

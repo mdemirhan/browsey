@@ -123,11 +123,10 @@ extension WriteCoordinator {
             switch outcome.before {
             case nil: break
             case .missing:
-                removedItems.append(RemovedItem(path: path.string, item: nil, intoHomeTrash: false))  // path-border
+                removedItems.append(RemovedItem(path: path, item: nil, intoHomeTrash: false))
             case .unreadable:
-                removedItems.append(RemovedItem(path: path.string, item: nil, intoHomeTrash: nil))  // path-border
+                removedItems.append(RemovedItem(path: path, item: nil, intoHomeTrash: nil))
             case .size(let before):
-                let path = path.string  // path-border
                 removedItems.append(
                     RemovedItem(path: path, item: before, intoHomeTrash: homeDev.map { before.dev == $0 }))
             }

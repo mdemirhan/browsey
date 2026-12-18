@@ -61,7 +61,7 @@ struct OnScreenNamesGUITests {
         let store = AppStateStore(
             filePath: state.appending("app-state.json").path, defaultTheme: .light, timer: HeldStateTimer())
         let windows = ExplorerWindows(store: store, quit: QuitCoordinator())
-        windows.openStartupWindows(folder: folder.path)
+        windows.openStartupWindows(folder: DiskPath(folder.path))
         let tab = try #require(windows.front as? MainWindowController)
         let window = try #require(tab.window)
         defer { for tab in windows.allTabs { tab.window?.close() } }

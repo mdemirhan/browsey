@@ -9,7 +9,7 @@ extension ViewerController {
     var namedRating: XMPRating? {
         if pictures.showsSeveral { return pictures.leadSlot?.header?.rating }
         let slot = comparePath != nil ? pictures.candidate : pictures.main
-        guard let named = comparePath ?? path, slot.path.map({ samePath($0, named) }) == true else { return nil }
+        guard let named = comparePath ?? path, slot.path.map({ $0 == named }) == true else { return nil }
         return slot.header?.rating
     }
 
@@ -118,13 +118,13 @@ extension ViewerController {
     var isComparing: Bool { pictures.isComparing }
 
     /// The candidate Compare shows on the right; nil without Compare.
-    var comparePath: String? { pictures.isComparing ? pictures.candidate.path : nil }
+    var comparePath: DiskPath? { pictures.isComparing ? pictures.candidate.path : nil }
 
     /// The file the bar names: Compare's candidate, or the file shown, the lead among several shown.
-    var targetPath: String? { comparePath ?? path }
+    var targetPath: DiskPath? { comparePath ?? path }
 
     /// Compare begins with `candidate` on the right; the picture shown stays on the left, drawn or begun.
-    func beginCompare(candidate: String) {
+    func beginCompare(candidate: DiskPath) {
         guard showsPicture || (shownBodyIsPicture && pictures.main.path != nil) else { return }
         pictures.beginCompare(candidate: candidate)
         labelPicture()
@@ -132,7 +132,7 @@ extension ViewerController {
     }
 
     /// ← and → in Compare: the candidate steps to `path`.
-    func stepCompare(to path: String) {
+    func stepCompare(to path: DiskPath) {
         // A hold lets go on the candidate before, as a step of the file does.
         letGoOfHolds()
         pictures.stepCandidate(to: path)
@@ -142,7 +142,7 @@ extension ViewerController {
 
     /// Make Select and Swap: Compare goes on with `path` as the select, at the zoom, place and turn shown, and
     /// `candidate` on the right; the pictures each was made as are taken again, so nothing is read twice.
-    func showComparing(select path: String, candidate: String) {
+    func showComparing(select path: DiskPath, candidate: DiskPath) {
         guard isComparing else { return }
         show(path, focus: true, keepsCompare: true)
         stepCompare(to: candidate)
@@ -170,17 +170,17 @@ extension ViewerController {
     func labelPicture() {
         guard let path = path else { return }
         let tags = tagsOf(path)
-        pictures.main.label = (NodePath.basename(path), tags.colors, tags.names)
+        pictures.main.label = (path.name, tags.colors, tags.names)
         if let candidate = comparePath {
             let candidateTags = tagsOf(candidate)
-            pictures.candidate.label = (NodePath.basename(candidate), candidateTags.colors, candidateTags.names)
-            pictures.setCaptions(select: NodePath.basename(path), candidate: NodePath.basename(candidate))
+            pictures.candidate.label = (candidate.name, candidateTags.colors, candidateTags.names)
+            pictures.setCaptions(select: path.name, candidate: candidate.name)
         }
     }
 
     /// Makes the pictures among `paths`, the files on either side of the one shown, ready ahead, with as much memory
     /// as `memory` gives.
-    func prepareAhead(_ paths: [String], aheadCount: Int, memory: MemoryForSpeed) {
+    func prepareAhead(_ paths: [DiskPath], aheadCount: Int, memory: MemoryForSpeed) {
         pictures.prepareAhead(paths, aheadCount: aheadCount, memory: memory)
     }
 

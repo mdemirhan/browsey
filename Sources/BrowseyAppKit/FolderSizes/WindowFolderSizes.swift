@@ -5,7 +5,7 @@ import Foundation
 /// What a window asks of the folder size jobs: the jobs themselves, or a stand-in in tests.
 @MainActor
 protocol FolderSizeBackend: AnyObject {
-    func probeMany(_ paths: [String]) -> [FolderSizeProbe]
+    func probeMany(_ paths: [DiskPath]) -> [FolderSizeProbe]
     func start(_ request: FolderSizeStartRequest, owner: Int) -> FolderSizeStartResponse
     func getStatus(jobId: String) -> FolderSizeJob
     /// The window no longer wants the measurement: it stops unless another window asked for it too.
@@ -66,7 +66,7 @@ final class WindowFolderSizes {
     private let owner: Int
     private let scheduler: any TimerScheduling
     private let now: () -> TimeInterval
-    private let homePath: String
+    private let homePath: DiskPath
 
     private var cache: [DiskPath: Slot] = [:]
     private var sequence = 0
@@ -125,7 +125,7 @@ final class WindowFolderSizes {
     private var measuredByItself: Set<DiskPath> = []
 
     init(
-        backend: any FolderSizeBackend, owner: Int, homePath: String = DiskPath.home.string,
+        backend: any FolderSizeBackend, owner: Int, homePath: DiskPath = DiskPath.home,
         scheduler: any TimerScheduling = TaskTimerScheduler(),
         now: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }
     ) {
@@ -234,8 +234,8 @@ final class WindowFolderSizes {
     /// The folders the window's automatic measurement is going to measure, in place of those before: what an
     /// out-of-date size of a folder in or out of them reads as changes with them, repainted at once (`repaintNow`) or
     /// with the next repaint, for a caller that is itself told of a repaint.
-    func measureByItself(_ paths: [String], repaintNow: Bool = true) {
-        let next = Set(paths.map(DiskPath.init))
+    func measureByItself(_ paths: [DiskPath], repaintNow: Bool = true) {
+        let next = Set(paths)
         guard next != measuredByItself else { return }
         let moved = next.symmetricDifference(measuredByItself)
         measuredByItself = next
@@ -251,8 +251,8 @@ final class WindowFolderSizes {
     }
 
     /// Whether the automatic measurement should measure `path`: it has no size, or an out-of-date one.
-    func needsMeasuring(_ path: String) -> Bool {
-        let key = DiskPath(path)
+    func needsMeasuring(_ path: DiskPath) -> Bool {
+        let key = path
         if cache[key]?.outOfDate == true { return true }
         if case .idle = entry(key: key) { return true }
         return false
@@ -262,8 +262,8 @@ final class WindowFolderSizes {
 
     /// A folder's size, or idle when it isn't known: then the jobs are asked (all the folders a redraw asks about,
     /// in one request), unless they were asked lately.
-    func entry(_ path: String) -> FolderSizeEntry {
-        entry(key: DiskPath(path))
+    func entry(_ path: DiskPath) -> FolderSizeEntry {
+        entry(key: path)
     }
 
     private func entry(key path: DiskPath) -> FolderSizeEntry {
@@ -286,8 +286,8 @@ final class WindowFolderSizes {
     /// size flash before its size. The lists, which ask about every folder they draw, keep the
     /// batch. The answer is kept as `entry` keeps one, and the views repaint with it on the next turn, not now: the
     /// one asking is often in the middle of its own update.
-    func entryNow(_ path: String) -> FolderSizeEntry {
-        let key = DiskPath(path)
+    func entryNow(_ path: DiskPath) -> FolderSizeEntry {
+        let key = path
         // An out-of-date size is looked up too: the store may have the folder's size again.
         if let slot = cache[key], !slot.outOfDate {
             if slot.readAt != version { cache[key]?.readAt = version }
@@ -318,18 +318,18 @@ final class WindowFolderSizes {
 
     /// The size of a folder once it is calculated, for sorting, grouping and the size bars: an out-of-date one counts as
     /// none, as it will be gone in a moment, so a row doesn't move for it.
-    func readySize(_ path: String) -> Int64? {
-        if cache[DiskPath(path)]?.outOfDate == true { return nil }
+    func readySize(_ path: DiskPath) -> Int64? {
+        if cache[path]?.outOfDate == true { return nil }
         if case .ready(let size, _, _, _) = entry(path) { return size }
         return nil
     }
 
     /// What the cache holds, without asking anything.
-    func cachedEntry(_ path: String) -> FolderSizeEntry? { cache[DiskPath(path)]?.entry }
+    func cachedEntry(_ path: DiskPath) -> FolderSizeEntry? { cache[path]?.entry }
 
     /// What a ready size leaves out, and why (empty: complete); nil without a ready size. Nothing shows it yet.
-    func partial(_ path: String) -> FolderSizePartial? {
-        let key = DiskPath(path)
+    func partial(_ path: DiskPath) -> FolderSizePartial? {
+        let key = path
         guard let slot = cache[key], case .ready = shown(key, slot) else { return nil }
         return slot.partial
     }
@@ -363,7 +363,7 @@ final class WindowFolderSizes {
         probeQueueOrder.removeAll()
         var changed = false
         let known = Dictionary(
-            backend.probeMany(queued.map(\.0.string)).map { (DiskPath($0.path), $0) },
+            backend.probeMany(queued.map(\.0)).map { ($0.path, $0) },
             uniquingKeysWith: { first, _ in first })
         for (path, kind) in queued {
             let current = cache[path]?.entry
@@ -399,8 +399,8 @@ final class WindowFolderSizes {
     /// A measurement forgot these folders' sizes (the folders holding it, which it couldn't give the difference): the
     /// ones this window shows are asked about again, so a size the store no longer has leaves the screen, unless the
     /// window's automatic measurement is going to replace it (`outOfDate`).
-    func sizesForgotten(_ paths: [String]) {
-        let shown = paths.map(DiskPath.init).filter { cache[$0] != nil }
+    func sizesForgotten(_ paths: [DiskPath]) {
+        let shown = paths.filter { cache[$0] != nil }
         guard !shown.isEmpty else { return }
         queueProbes(shown, .refresh)
     }
@@ -539,8 +539,8 @@ final class WindowFolderSizes {
 
     /// `automatic` for a measurement the app starts by itself (the Info panel's), which the jobs run at a lower
     /// priority.
-    func calculate(_ path: String, recalculate: Bool = false, automatic: Bool = false) {
-        calculate(key: DiskPath(path), recalculate: recalculate, automatic: automatic)
+    func calculate(_ path: DiskPath, recalculate: Bool = false, automatic: Bool = false) {
+        calculate(key: path, recalculate: recalculate, automatic: automatic)
     }
 
     private func calculate(key path: DiskPath, recalculate: Bool = false, automatic: Bool = false) {
@@ -551,7 +551,7 @@ final class WindowFolderSizes {
         if let jobID = pollJobs[path] {
             guard !automatic, askedJobs[path] == nil else { return }
             let joined = backend.start(
-                FolderSizeStartRequest(path: path.string, recalculate: recalculate, automatic: false), owner: owner)
+                FolderSizeStartRequest(path: path, recalculate: recalculate, automatic: false), owner: owner)
             guard joined.jobId != jobID else {
                 askedJobs[path] = jobID
                 return
@@ -568,7 +568,7 @@ final class WindowFolderSizes {
         stopPolling(path)
         updateEntry(path, .calculating(jobID: ""))
         let response = backend.start(
-            FolderSizeStartRequest(path: path.string, recalculate: recalculate, automatic: automatic),
+            FolderSizeStartRequest(path: path, recalculate: recalculate, automatic: automatic),
             owner: owner)
         started(path, response, asked: asked)
     }
@@ -594,7 +594,7 @@ final class WindowFolderSizes {
     }
 
     /// Whether a measurement of `path` has ended stopped since `stops` was `mark`.
-    func wasStopped(_ path: String, since mark: Int) -> Bool { (stoppedAt[DiskPath(path)] ?? 0) > mark }
+    func wasStopped(_ path: DiskPath, since mark: Int) -> Bool { (stoppedAt[path] ?? 0) > mark }
 
     private func noteStop(_ path: DiskPath) {
         stops += 1
@@ -603,15 +603,15 @@ final class WindowFolderSizes {
 
     /// `ended` is told once the measurement of `path` under way ends, whichever way, as its entry changes and before
     /// the views repaint: what follows it starts with no moment between them in which nothing is measured.
-    func whenEnded(_ path: String, _ ended: @escaping (FolderSizeEntry) -> Void) {
-        finishWaiters[DiskPath(path), default: []].append(ended)
+    func whenEnded(_ path: DiskPath, _ ended: @escaping (FolderSizeEntry) -> Void) {
+        finishWaiters[path, default: []].append(ended)
     }
 
     /// Whether the measurement of `path` under way, running or waiting, was asked for, not only started by the app
     /// itself.
-    func isAskedFor(_ path: String) -> Bool { askedJobs[DiskPath(path)] != nil }
+    func isAskedFor(_ path: DiskPath) -> Bool { askedJobs[path] != nil }
 
-    func recalculate(_ path: String) {
+    func recalculate(_ path: DiskPath) {
         calculate(path, recalculate: true)
     }
 
@@ -621,12 +621,12 @@ final class WindowFolderSizes {
     /// walk of everything). With `recalculate` false, folders whose size is known are left alone too. A
     /// folder stopped part way (Stop, or dropped from the jobs' queue) stops the run; another run doesn't, and
     /// Stop on a folder whose turn hasn't come takes only that one out.
-    func calculate(_ paths: [String], recalculate: Bool = false) {
+    func calculate(_ paths: [DiskPath], recalculate: Bool = false) {
         lastFolderRun += 1
         let run = lastFolderRun
         var wanted: [DiskPath] = []
         var seen = Set<DiskPath>()
-        for path in paths.map(DiskPath.init) where seen.insert(path).inserted {
+        for path in paths where seen.insert(path).inserted {
             switch cache[path]?.entry {
             case .calculating where pollJobs[path] != nil && askedJobs[path] == nil:
                 // The window's measurement made by itself (there is one at most): first, so it is asked for at once.
@@ -740,7 +740,7 @@ final class WindowFolderSizes {
     /// again, or to stop. One folder is one request, several one run (`calculate(_:recalculate:)`).
     enum Ask { case calculate, recalculate, stop }
 
-    func ask(_ ask: Ask, of paths: [String]) {
+    func ask(_ ask: Ask, of paths: [DiskPath]) {
         guard let first = paths.first else { return }
         let one = paths.count == 1
         switch ask {
@@ -752,8 +752,8 @@ final class WindowFolderSizes {
 
     /// Stop: polling stops, the jobs are told to cancel, the entry returns to idle and the sizes of folders inside
     /// that were already measured stay shown. A folder waiting its turn in a run leaves the run.
-    func cancel(_ path: String) {
-        cancel(key: DiskPath(path))
+    func cancel(_ path: DiskPath) {
+        cancel(key: path)
     }
 
     private func cancel(key path: DiskPath) {
@@ -768,8 +768,8 @@ final class WindowFolderSizes {
     }
 
     /// Stops the runs of several folders holding any of `paths`, and those of them being measured or waiting.
-    func cancel(_ paths: [String]) {
-        cancel(keys: paths.map(DiskPath.init))
+    func cancel(_ paths: [DiskPath]) {
+        cancel(keys: paths)
     }
 
     private func cancel(keys paths: [DiskPath]) {
@@ -789,34 +789,34 @@ final class WindowFolderSizes {
     /// Changed items may have changed the sizes of the folders holding them. The jobs have taken what a delete
     /// removed off the sizes they could, and forgotten the rest: each is asked about again. A move to the Trash
     /// changes the Trash too.
-    func forgetChangedSizes(_ changedPaths: [String], intoTrash: Bool) {
+    func forgetChangedSizes(_ changedPaths: [DiskPath], intoTrash: Bool) {
         let changes = ChangeMatcher(changedPaths: changedPaths)
         // Where the Trash is, the folders holding it may have changed; the Trash itself too.
         let trashPath = intoTrash ? homeTrashPath : nil
         let trash = trashPath.map { ChangeMatcher(changedPaths: [$0]) }
-        let trashKey = trashPath.map(DiskPath.init)
+        let trashKey = trashPath
         var toRefresh: [DiskPath] = []
         var forgotten = false
         for (key, slot) in cache {
             if case .calculating = slot.entry { continue }
-            let path = key.string
-            if changes.holdsChange(path) || key == trashKey || trash?.holdsChange(path) == true {
+            if changes.holdsChange(key) || key == trashKey || trash?.holdsChange(key) == true {
                 toRefresh.append(key)
-            } else if changes.isAtOrInsideChange(path) {
+            } else if changes.isAtOrInsideChange(key) {
                 // What changed, and what is inside it: the jobs forgot these.
                 cache[key] = nil
                 forgotten = true
             }
         }
-        for missed in Array(probeMissedAt.keys) where changes.isAffected(missed.string) {
+        for missed in Array(probeMissedAt.keys) where changes.isAffected(missed) {
             probeMissedAt[missed] = nil
         }
         queueProbes(toRefresh, .refresh)
         if forgotten { bumpVersion() }
     }
 
-    private var homeTrashPath: String? {
-        homePath.isEmpty
-            ? nil : homePath.replacingOccurrences(of: "/+$", with: "", options: .regularExpression) + "/.Trash"
+    private var homeTrashPath: DiskPath? {
+        let home = homePath.string
+        return home.isEmpty
+            ? nil : DiskPath(home.replacingOccurrences(of: "/+$", with: "", options: .regularExpression) + "/.Trash")
     }
 }

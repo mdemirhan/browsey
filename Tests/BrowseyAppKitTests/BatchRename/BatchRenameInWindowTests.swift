@@ -55,7 +55,7 @@ extension ExplorerWindowlessTests {
                 requests.all.append(request)
                 if !records { _ = await actions.batchRename(request) }
             }
-            let folder = tab.content.entries.first.map { NodePath.dirname($0.path.string) } ?? tab.folderPath
+            let folder = tab.content.entries.first.map { NodePath.dirname($0.path.string) } ?? tab.folderPath.string
             return Opened(
                 harness: harness, tab: tab, operations: operations, notices: notices, requests: requests, folder: folder
             )
@@ -154,7 +154,7 @@ extension ExplorerWindowlessTests {
                 perform: .rename,
                 subject: ContextMenuSubject(
                     surface: .content, scope: .selection, paths: entries.map(\.path),
-                    targetPath: entries[0].path.string,
+                    targetPath: DiskPath(entries[0].path.string),
                     entries: entries.map(ContextMenuCoordinator.commandEntry)))
             let sheet = try await sheet(tab)
             // The checks have come back once the items are listed with no change.
@@ -390,7 +390,9 @@ extension ExplorerWindowlessTests {
                     "Browsey is still working on other items. Try again when it has finished."
                 ])
             // Every way in, Try Again too.
-            tab.openBatchRenameSheet([BatchRenameTarget(path: opened.path("a.txt"), name: "a.txt", isFolder: false)])
+            tab.openBatchRenameSheet([
+                BatchRenameTarget(path: DiskPath(opened.path("a.txt")), name: "a.txt", isFolder: false)
+            ])
             #expect(tab.batchRenameSheet == nil)
             #expect(opened.notices.titles.count == 2)
             release()

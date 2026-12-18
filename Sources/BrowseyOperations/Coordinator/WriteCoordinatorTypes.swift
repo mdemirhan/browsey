@@ -160,14 +160,14 @@ public struct WriteCoordinatorError: Error, Equatable, Sendable, CustomStringCon
 public struct WriteCaches {
     /// Forgets the listings, and what the operation changed of the folder sizes; what a delete removed is taken off
     /// the sizes of the measured folders that held it.
-    public var forget: (_ changedPaths: [String], _ removedItems: [RemovedItem]) -> Void
+    public var forget: (_ changedPaths: [DiskPath], _ removedItems: [RemovedItem]) -> Void
     /// Forgets the listings only, for a write at `changedPaths` that changes no folder's size (a tag, Locked). Not
     /// given: `forget`.
-    public var forgetListings: (_ changedPaths: [String]) -> Void
+    public var forgetListings: (_ changedPaths: [DiskPath]) -> Void
     /// Items renamed, each within its folder: the listings forgotten, and the folder sizes at and inside each old path
     /// kept under its new one, those of the folders above as they were, as their totals don't change. Not given:
     /// `forget` with both paths of each.
-    public var renamed: (_ moves: [(from: String, to: String)]) -> Void
+    public var renamed: (_ moves: [(from: DiskPath, to: DiskPath)]) -> Void
     /// New items a write made, each read just after: the listings forgotten, and each taken into the folder sizes
     /// above it. Not given: `forget` with their paths.
     public var added: (_ items: [AddedItem]) -> Void
@@ -175,9 +175,9 @@ public struct WriteCaches {
     public var writeEnded: () -> Void
 
     public init(
-        forget: @escaping (_ changedPaths: [String], _ removedItems: [RemovedItem]) -> Void = { _, _ in },
-        forgetListings: ((_ changedPaths: [String]) -> Void)? = nil,
-        renamed: ((_ moves: [(from: String, to: String)]) -> Void)? = nil,
+        forget: @escaping (_ changedPaths: [DiskPath], _ removedItems: [RemovedItem]) -> Void = { _, _ in },
+        forgetListings: ((_ changedPaths: [DiskPath]) -> Void)? = nil,
+        renamed: ((_ moves: [(from: DiskPath, to: DiskPath)]) -> Void)? = nil,
         added: ((_ items: [AddedItem]) -> Void)? = nil,
         writeStarting: @escaping () -> Void = {}, writeEnded: @escaping () -> Void = {}
     ) {

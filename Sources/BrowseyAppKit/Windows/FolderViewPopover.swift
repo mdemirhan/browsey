@@ -282,7 +282,7 @@ final class FolderViewPopover {
 
     /// The folder's icon, the popover's title, and the folder's name (its path in the tooltip).
     private func header(_ title: String, _ pane: BrowserPane) -> NSView {
-        let path = pane.shownFolderPath
+        let path = pane.shownFolderPath?.string ?? ""
         let icon = NSImageView(image: NSWorkspace.shared.icon(forFile: path))
         icon.imageScaling = .scaleProportionallyUpOrDown
         icon.translatesAutoresizingMaskIntoConstraints = false
@@ -290,7 +290,7 @@ final class FolderViewPopover {
         icon.heightAnchor.constraint(equalToConstant: 32).isActive = true
         let titleField = NSTextField(labelWithString: title)
         titleField.font = .systemFont(ofSize: NSFont.systemFontSize, weight: .semibold)
-        let name = NSTextField(labelWithString: FolderViewText.name(path))
+        let name = NSTextField(labelWithString: pane.shownFolderPath.map(FolderViewText.name) ?? "")
         name.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
         name.textColor = .secondaryLabelColor
         name.lineBreakMode = .byTruncatingMiddle
@@ -434,8 +434,8 @@ final class FolderViewPopover {
     ) {
         let view = pane.shownFolderView
         let fromAbove = view.map { !$0.use.own } ?? false
-        let owner = view.map { FolderViewText.name($0.use.view.path.string) } ?? ""  // path-border
-        let here = FolderViewText.name(pane.shownFolderPath)
+        let owner = view.map { FolderViewText.name($0.use.view.path) } ?? ""
+        let here = pane.shownFolderPath.map(FolderViewText.name) ?? ""
         let changed = view?.hasUnsavedChanges == true
         add(header("Folder View Options", pane), to: stack, spacingAfter: 10)
         // A folder whose settings come from a folder above says so, and that a change here is its own; the folder
@@ -445,7 +445,7 @@ final class FolderViewPopover {
             let go = button("Go to \u{201C}\(owner)\u{201D}") { [weak self, weak tab, weak pane] in
                 self?.dismiss()
                 tab?.keyboardBackFromPopover()
-                pane?.go(to: ownerPath.string, cause: .command)  // path-border
+                pane?.go(to: ownerPath, cause: .command)
             }
             go.controlSize = .small
             let note = NSTextField(
@@ -505,8 +505,7 @@ final class FolderViewPopover {
         if let stopped {
             does =
                 "Folders inside \u{201C}\(here)\u{201D} stop using the view of "
-                // path-border
-                + "\u{201C}\(FolderViewText.name(stopped.path.string))\u{201D}, unless they have a view of their own."
+                + "\u{201C}\(FolderViewText.name(stopped.path))\u{201D}, unless they have a view of their own."
         } else if keepsNothing {
             does = "Check a setting to have the folders inside \u{201C}\(here)\u{201D} look the same."
         } else {

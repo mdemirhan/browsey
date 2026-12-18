@@ -24,11 +24,11 @@ extension ExplorerWindowlessTests.TagKeyPressTests {
         tab.content.select(paths: [DiskPath(pictures[0])])
         tab.perform(.viewFile)
         let viewer = try #require(pane.viewer)
-        #expect(await waitUntil { viewer.path == pictures[0] && viewer.pictures.main.drawn != nil })
+        #expect(await waitUntil { viewer.path == DiskPath(pictures[0]) && viewer.pictures.main.drawn != nil })
         tab.focusPane(pane)
         #expect(await waitUntil { viewer.hasKeyboard })
         tab.perform(.compare)
-        #expect(await waitUntil { viewer.comparePath == pictures[1] })
+        #expect(await waitUntil { viewer.comparePath == DiskPath(pictures[1]) })
         #expect(pane.content.selection.paths == [DiskPath(pictures[0]), DiskPath(pictures[1])])
 
         // Both selected, both tagged, as in a list; with two tagged there is no next one to show, so Compare stays on
@@ -38,7 +38,7 @@ extension ExplorerWindowlessTests.TagKeyPressTests {
         #expect(read(pictures[1]) == [FinderTag(name: "Green", color: .green)])
         #expect(read(pictures[0]) == [FinderTag(name: "Green", color: .green)])
         #expect(read(pictures[2]).isEmpty)
-        #expect(viewer.comparePath == pictures[1] && viewer.path == pictures[0])
+        #expect(viewer.comparePath == DiskPath(pictures[1]) && viewer.path == DiskPath(pictures[0]))
         await harness.close()
     }
 
@@ -56,7 +56,7 @@ extension ExplorerWindowlessTests.TagKeyPressTests {
         tab.perform(.viewFile)
         let viewer = try #require(pane.viewer)
         let bar = pane.content.contentShell.pathBarRow
-        #expect(await waitUntil { viewer.path == pictures[0] && viewer.pictures.main.drawn != nil })
+        #expect(await waitUntil { viewer.path == DiskPath(pictures[0]) && viewer.pictures.main.drawn != nil })
         #expect(await waitUntil { bar.fileStatus?.hasPrefix("400 × 300") == true }, "\(bar.fileStatus ?? "none")")
         // The palette's Next Item and Previous Item are on where a step would go: before the first file, a folder.
         #expect(tab.paletteKeyCommandCanRun(.nextViewerFile) == true)

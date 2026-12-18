@@ -20,14 +20,14 @@ extension ExplorerWindowGUITests {
             back.onRightClick?()
             #expect(menu == nil)
             for name in ["Alpha", "Alpha/Inner"] {
-                await tab.navigate(to: root.appendingPathComponent(name).path)
+                await tab.navigate(to: DiskPath(root.appendingPathComponent(name).path))
             }
             // A click steps once.
             back.onPress?()
             back.onRelease?(true)
             back.onClick?()
-            #expect(await waitUntil { NodePath.basename(tab.folderPath) == "Alpha" })
-            await tab.navigate(to: root.appendingPathComponent("Alpha/Inner").path)
+            #expect(await waitUntil { NodePath.basename(tab.folderPath.string) == "Alpha" })
+            await tab.navigate(to: DiskPath(root.appendingPathComponent("Alpha/Inner").path))
             harness.layout(tab)
 
             // Held 350 ms: the folders behind, nearest first; the click that ends the hold does not step.
@@ -35,7 +35,7 @@ extension ExplorerWindowGUITests {
             #expect(await waitUntil { menu != nil })
             back.onRelease?(true)
             back.onClick?()
-            #expect(NodePath.basename(tab.folderPath) == "Inner")
+            #expect(NodePath.basename(tab.folderPath.string) == "Inner")
             #expect(titles(menu).count == 2)
             #expect(menu?.items.first?.title == "Alpha")
             #expect(menu?.markedIndex == 0)
@@ -43,7 +43,7 @@ extension ExplorerWindowGUITests {
             menu?.onChoose(1)
             #expect(
                 await waitUntil {
-                    tab.historyIndex == 0 && NodePath.basename(tab.folderPath) == root.lastPathComponent
+                    tab.historyIndex == 0 && NodePath.basename(tab.folderPath.string) == root.lastPathComponent
                 })
             #expect(tab.historyPaths.count == 3)
 

@@ -131,7 +131,7 @@ public final class FolderWatches {
     /// Called once a live watch stream asks for its `reconcileOnStart` read of `(windowID, path)`, just before the
     /// window is told. Callers tracking pause obligations clear the obligation only here, so deselection, re-pause, or
     /// stream failure before startup never loses the owed read.
-    public var onStreamReconciled: ((_ windowID: Int, _ path: String) -> Void)?
+    public var onStreamReconciled: ((_ windowID: Int, _ path: DiskPath) -> Void)?
 
     public init(_ dependencies: Dependencies) {
         self.dependencies = dependencies
@@ -150,9 +150,8 @@ public final class FolderWatches {
     /// time did not change: it reads the folder again and compares it with what it shows, as a tab coming back does,
     /// which finds an edit in place by the file's date and size. Only what changed is drawn and checked again.
     public func watch(
-        windowID: Int, path: String?, listedModifiedTime: Double? = nil, reconcileOnStart: Bool = false
+        windowID: Int, path: DiskPath?, listedModifiedTime: Double? = nil, reconcileOnStart: Bool = false
     ) {
-        let path = path.map(DiskPath.init)
         if let path, let current = watches[windowID], current.path == path {
             if current.stop == nil {
                 retryStoppedWatch(windowID, current, requestedReconcile: reconcileOnStart)
@@ -160,7 +159,7 @@ public final class FolderWatches {
                 if current.awaitsFirstRead {
                     current.reconcileOnStart = true
                 } else {
-                    onStreamReconciled?(windowID, current.path.string)
+                    onStreamReconciled?(windowID, current.path)
                     tell(windowID, current)
                 }
             }
@@ -229,8 +228,7 @@ public final class FolderWatches {
 
     /// What watching `path` covers changed (a disk came or went, with its part of the Trash): the watches of it start
     /// again, and the windows read it again.
-    public func restartWatches(of path: String) {
-        let path = DiskPath(path)
+    public func restartWatches(of path: DiskPath) {
         for (windowID, watch) in watches where watch.path == path {
             watch.stop?()
             watch.awaitsFirstRead = true
@@ -268,7 +266,7 @@ public final class FolderWatches {
     }
 
     /// The paths being watched, for tests and logs.
-    public var watchedPaths: [Int: String] { watches.mapValues(\.path.string) }
+    public var watchedPaths: [Int: DiskPath] { watches.mapValues(\.path) }
 
     // MARK: Inside
 
@@ -283,7 +281,7 @@ public final class FolderWatches {
             watch.listedModifiedTime = nil
             // Told before the window is, so what notes the read owed sees it asked for before it is begun.
             if streamRunning {
-                onStreamReconciled?(windowID, watch.path.string)
+                onStreamReconciled?(windowID, watch.path)
             }
             tell(windowID, watch)
             return

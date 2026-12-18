@@ -15,19 +15,21 @@ private final class OneAtATimeJobs: FolderSizeBackend {
     var cancels: [String] = []
     var states: [String: FolderSizeJob] = [:]
 
-    var started: [String] { starts.map(\.path) }
+    var started: [String] { starts.map(\.path.string) }
     var asked: [String] { probes.flatMap { $0 } }
 
-    func probeMany(_ paths: [String]) -> [FolderSizeProbe] {
-        probes.append(paths)
+    func probeMany(_ paths: [DiskPath]) -> [FolderSizeProbe] {
+        probes.append(paths.map(\.string))
         return paths.compactMap { path in
-            known[path].map { FolderSizeProbe(path: path, sizeBytes: $0, diskBytes: $0, fileCount: 1, folderCount: 0) }
+            known[path.string].map {
+                FolderSizeProbe(path: path, sizeBytes: $0, diskBytes: $0, fileCount: 1, folderCount: 0)
+            }
         }
     }
 
     func start(_ request: FolderSizeStartRequest, owner: Int) -> FolderSizeStartResponse {
         starts.append(request)
-        return FolderSizeStartResponse(jobId: Self.job(request.path), status: .running)
+        return FolderSizeStartResponse(jobId: Self.job(request.path.string), status: .running)
     }
 
     func getStatus(jobId: String) -> FolderSizeJob {
@@ -39,14 +41,14 @@ private final class OneAtATimeJobs: FolderSizeBackend {
 
     func finish(_ path: String, size: Int64 = 9) {
         states[Self.job(path)] = FolderSizeJob(
-            jobId: Self.job(path), path: path, status: .ready, sizeBytes: size, diskBytes: size, fileCount: 1,
+            jobId: Self.job(path), path: DiskPath(path), status: .ready, sizeBytes: size, diskBytes: size, fileCount: 1,
             folderCount: 0, measuredFolderCount: 1)
     }
 
     /// The walk of `path` has measured this many folders so far.
     func measured(_ count: Int, in path: String) {
         states[Self.job(path)] = FolderSizeJob(
-            jobId: Self.job(path), path: path, status: .running, measuredFolderCount: count)
+            jobId: Self.job(path), path: DiskPath(path), status: .running, measuredFolderCount: count)
     }
 }
 
@@ -64,7 +66,7 @@ struct FolderSizeRunsTests {
 
     /// What a redraw does: the folders are asked about, the answers stored.
     private func show(_ paths: String...) async {
-        for path in paths { _ = sizes.entry(path) }
+        for path in paths { _ = sizes.entry(DiskPath(path)) }
         await settle()
     }
 
@@ -145,7 +147,7 @@ struct FolderSizeRunsTests {
         let first = try #require(sizes.activeRuns.first).run
         sizes.cancelRun(first)
         #expect(jobs.cancels == [OneAtATimeJobs.job("/a")])
-        #expect(["/a", "/b", "/c"].map { sizes.cachedEntry($0) } == [.idle, .idle, .idle])
+        #expect(["/a", "/b", "/c"].map { sizes.cachedEntry(DiskPath($0)) } == [.idle, .idle, .idle])
         #expect(sizes.activeRuns.isEmpty && sizes.runCompleted(first) == false)
 
         sizes.calculate(["/d", "/e"])
@@ -234,7 +236,8 @@ struct FolderSizeRunsTests {
         sizes.calculate("/asked")
         for path in ["/auto", "/asked"] {
             jobs.states[OneAtATimeJobs.job(path)] = FolderSizeJob(
-                jobId: OneAtATimeJobs.job(path), path: path, status: .ready, sizeBytes: 9, diskBytes: 9, fileCount: 1,
+                jobId: OneAtATimeJobs.job(path), path: DiskPath(path), status: .ready, sizeBytes: 9, diskBytes: 9,
+                fileCount: 1,
                 folderCount: 0, partial: .changed)
             sizes.settled(jobId: OneAtATimeJobs.job(path))
         }
@@ -387,7 +390,7 @@ struct FolderSizeRunsTests {
         let paths = (0..<WindowFolderSizes.maxEntries).map { "/d/\($0)" }
         jobs.known = Dictionary(uniqueKeysWithValues: paths.map { ($0, 1) })
         jobs.known["/more"] = 1
-        for path in paths { _ = sizes.entry(path) }
+        for path in paths { _ = sizes.entry(DiskPath(path)) }
         await settle()
         // Stored since the last repaint: all kept, over the limit.
         #expect(sizes.cachedEntry("/d/0") != nil)

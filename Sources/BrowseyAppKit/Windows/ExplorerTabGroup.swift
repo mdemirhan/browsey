@@ -363,12 +363,12 @@ final class ExplorerTabGroup: ExplorerWindowLike {
 
     /// The folder New Tab and New Window open on from `tab` when Settings ▸ New windows and tabs open in names one
     /// other than the active pane's (`AppPreferences.newWindowsFolderPath`); nil where they open on that pane's folder.
-    private func newWindowsFolder(from tab: MainWindowController) -> String? {
-        let home = host?.home ?? DiskPath.home.string
-        guard let folder = tab.preferences.newWindowsFolderPath(home: DiskPath(home)),  // path-border
-            !samePath(folder.string, tab.activePane.shownFolderPath)  // path-border
+    private func newWindowsFolder(from tab: MainWindowController) -> DiskPath? {
+        let home = host?.home ?? DiskPath.home
+        guard let folder = tab.preferences.newWindowsFolderPath(home: home),
+            folder != tab.activePane.shownFolderPath
         else { return nil }
-        return folder.string  // path-border
+        return folder
     }
 
     /// `openNewTab` (⌘T): a tab on the folder on screen, with a history of its own and the view, selection and scroll
@@ -396,9 +396,9 @@ final class ExplorerTabGroup: ExplorerWindowLike {
     /// Window's does.
     @discardableResult
     func openTab(
-        path: String, from tab: MainWindowController, openedItem: OpenedItem? = nil, asNewTab: Bool = false
+        path: DiskPath, from tab: MainWindowController, openedItem: OpenedItem? = nil, asNewTab: Bool = false
     ) -> MainWindowController? {
-        guard !isBlocked, !path.isEmpty, hasRoomForTab() else { return nil }
+        guard !isBlocked, !path.string.isEmpty, hasRoomForTab() else { return nil }
         var startup = tab.startupTab
         startup.path = path
         startup.favoritePath = nil
@@ -447,8 +447,10 @@ final class ExplorerTabGroup: ExplorerWindowLike {
     /// pane alone when that pane's folder is there.
     func addTabs(_ added: [OpenTabPreference]) {
         let room = max(0, tabLimit - tabs.count)
-        let home = DiskPath.home.string
-        let startups = added.prefix(room).map { StartupTabs.startupTab($0, homePath: home) }
+        let home = DiskPath.home
+        let startups = added.prefix(room).map {
+            StartupTabs.startupTab($0, homePath: home, savedHome: BrowserPane.savedHome)
+        }
         let kept = StartupTabs.waitingTabs(startups, homePath: home) { ScreenGeometry.keepsWaitingTabs($0) }
         for startup in kept {
             guard let startup, let last = tabs.last else { continue }
@@ -512,7 +514,7 @@ final class ExplorerTabGroup: ExplorerWindowLike {
     }
 
     /// `openDiskImage`, for a disk image opened in this window.
-    func openDiskImage(_ path: String) {
+    func openDiskImage(_ path: DiskPath) {
         host?.openDiskImage(path, in: self)
     }
 
@@ -560,9 +562,12 @@ final class ExplorerTabGroup: ExplorerWindowLike {
     /// in a viewer and not saved, its panes going Home.
     /// While the tabs can't change (a sheet or an alert is open), the tabs in the background go Home instead, and the
     /// tab on screen opens Home. `volumeRoot` says which disk a path is on.
-    func disksUnmounted(_ unmounted: Set<String>, homePath: String, volumeRoot: (String) -> String) {
+    func disksUnmounted(_ unmounted: Set<DiskPath>, homePath: DiskPath, volumeRoot: (DiskPath) -> DiskPath) {
         guard !unmounted.isEmpty, !isDestroyed else { return }
-        func isGone(_ path: String) -> Bool { !path.isEmpty && unmounted.contains(volumeRoot(path)) }
+        func isGone(_ path: DiskPath?) -> Bool {
+            guard let path, !path.string.isEmpty else { return false }
+            return unmounted.contains(volumeRoot(path))
+        }
         func panesGone(_ tab: MainWindowController) -> Int { tab.panes.filter { isGone($0.shownFolderPath) }.count }
         let touched = tabs.filter { panesGone($0) > 0 || isGone($0.treeRootPath) }
         guard !touched.isEmpty else { return }
@@ -599,7 +604,7 @@ final class ExplorerTabGroup: ExplorerWindowLike {
 
     /// New Window (⌘N) on the folder on screen, or Open in New Window on `path`, with this tab's view and tree root.
     /// `openedItem`: what the new window's tab does once it has read its folder (an item selected in it).
-    func openNewWindow(from tab: MainWindowController, path asked: String?, openedItem: OpenedItem? = nil) {
+    func openNewWindow(from tab: MainWindowController, path asked: DiskPath?, openedItem: OpenedItem? = nil) {
         // A new window has one pane: the active one's.
         var preference = tab.activePaneTab
         // New Window, not a folder opened in one: its tab is a new tab, where the pane is in the folder, or on the
@@ -618,7 +623,7 @@ final class ExplorerTabGroup: ExplorerWindowLike {
             preference.viewMode != .viewer
             ? nil : copiesPane ? tab.activePane.viewerForCopy : tab.activePane.viewerForNewPane
         if let path {
-            preference.path = DiskPath(path)  // path-border
+            preference.path = path
             preference.favoritePath = nil
         }
         guard preference.path?.string.isEmpty == false, let host else { return }
@@ -828,7 +833,7 @@ final class ExplorerTabGroup: ExplorerWindowLike {
         let descriptions = tabs.map(\.tabDescription)
         let labels = ExplorerTabs.disambiguate(
             zip(tabs, descriptions).map { TabLabel(label: $1.label, kind: $1.kind, path: $0.titleFolderPath) },
-            homePath: tabs.first?.trashHomePath ?? "",
+            homePath: tabs.first?.trashHomePath ?? .home,
             startupDiskName: tabs.first?.services.startupDisk.name ?? VolumePaths.defaultStartupDiskName)
         for (index, tab) in tabs.enumerated() {
             guard let window = tab.window else { continue }

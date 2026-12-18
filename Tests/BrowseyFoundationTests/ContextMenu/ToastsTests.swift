@@ -49,8 +49,9 @@ struct ProgressCardTextTests {
         bytes: Int64 = 0, totalBytes: Int64? = nil, current: String? = nil, target: String? = nil
     ) -> WriteOperationCardState {
         WriteOperationCardState(
-            action: action, stage: stage, targetPath: target, completedItemCount: done, totalItemCount: total,
-            completedByteCount: bytes, totalBytes: totalBytes, currentSourcePath: current)
+            action: action, stage: stage, targetPath: target.map(DiskPath.init), completedItemCount: done,
+            totalItemCount: total,
+            completedByteCount: bytes, totalBytes: totalBytes, currentSourcePath: current.map(DiskPath.init))
     }
 
     @Test func anOperationIsNamedByWhatItDoesWhileItRunsAndWhatItWasAfterwards() {

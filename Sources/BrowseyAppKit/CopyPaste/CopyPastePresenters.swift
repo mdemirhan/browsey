@@ -181,7 +181,7 @@ final class CopyPasteResultPresenter: WriteResultPresenting {
         // A paste of cut items, or one that moved some and copied others.
         let moves = result.mode == .cut || result.items.contains { $0.mode == .cut }
         let text = CopyPasteResultText(
-            action: event.action, targetPath: result.targetPath?.string, error: result.error,  // path-border
+            action: event.action, targetPath: result.targetPath, error: result.error,
             items: result.items.map(ResultItem.init), canRetry: canRetry, moves: moves)
         let sheet = CopyPasteResultSheet(text: text)
         let scrim = CopyPasteDialogs.present(sheet, placement: .sheet, on: tab, in: window)
@@ -227,20 +227,19 @@ final class CopyPasteResultPresenter: WriteResultPresenting {
         guard !paths.isEmpty else { return }
         // The items of a write that copied some and moved others go again as each went: a paste of both, or a move
         // that copied a sidecar a picture left behind shares.
-        // path-border
-        let moved = Set(result.items.filter { $0.mode == .cut }.compactMap { $0.sourcePath.map { PathBox($0.string) } })
+        let moved = Set(result.items.filter { $0.mode == .cut }.compactMap(\.sourcePath))
         let byItem = result.items.contains { $0.mode != nil }
         let movesAll = event.action == .moveTo && !byItem
-        let cutSources = movesAll ? nil : paths.filter { moved.contains(PathBox($0)) }
+        let cutSources = movesAll ? nil : paths.filter { moved.contains($0) }
         let moves = movesAll || !(cutSources ?? []).isEmpty
         // Only the clipboard holding these same items lets go of what the retry moves, never an unrelated one.
         var retriedCut: String?
         if moves, let contents = actions.session.clipboard?.contents, let capturedAt = contents.capturedAt,
-            contents.holdsAny(of: paths.map(DiskPath.init))  // path-border
+            contents.holdsAny(of: paths)
         {
             retriedCut = capturedAt
         }
-        let destination = result.targetPath?.string ?? tab.shownFolderPath  // path-border
+        guard let destination = result.targetPath ?? tab.shownFolderPath else { return }
         let action = event.action
         Task { @MainActor in
             let outcome = await actions.copyLike(

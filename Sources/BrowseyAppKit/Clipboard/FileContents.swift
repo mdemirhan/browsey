@@ -42,7 +42,7 @@ enum FileContents: Equatable, Sendable {
     /// as a disk that stopped answering holds the read until it gives up. `guess` is what its name said. A RAW's PNG
     /// copy is made after, in its turn with the RAWs the viewer renders, one at a time, as each takes gigabytes while
     /// it runs (as Copy Selected Area's does).
-    nonisolated static func read(_ path: String, guess: CopyContentsGuess) async -> Result<FileContents, Failure> {
+    nonisolated static func read(_ path: DiskPath, guess: CopyContentsGuess) async -> Result<FileContents, Failure> {
         switch await BlockingWork.run({ readFile(path, guess: guess) }) {
         case .done(let contents):
             return contents
@@ -55,7 +55,7 @@ enum FileContents: Equatable, Sendable {
     /// `read`, all of it on the caller's thread: a RAW's PNG copy made at once. `physicalMemory`: the Mac's, which
     /// says how large a RAW is copied as a PNG too.
     nonisolated static func readNow(
-        _ path: String, guess: CopyContentsGuess, physicalMemory: UInt64 = ProcessInfo.processInfo.physicalMemory
+        _ path: DiskPath, guess: CopyContentsGuess, physicalMemory: UInt64 = ProcessInfo.processInfo.physicalMemory
     ) -> Result<FileContents, Failure> {
         switch readFile(path, guess: guess, physicalMemory: physicalMemory) {
         case .done(let contents): contents
@@ -70,10 +70,11 @@ enum FileContents: Equatable, Sendable {
 
     /// The file read, and its image or text found, but a RAW's PNG copy not made yet.
     nonisolated static func readFile(
-        _ path: String, guess: CopyContentsGuess, physicalMemory: UInt64 = ProcessInfo.processInfo.physicalMemory
+        _ path: DiskPath, guess: CopyContentsGuess, physicalMemory: UInt64 = ProcessInfo.processInfo.physicalMemory
     ) -> Read {
         var info = stat()
-        guard stat(path, &info) == 0 else { return .done(.failure(.unreadable(Errno.readReason(of: errno)))) }
+        // path-border
+        guard stat(path.string, &info) == 0 else { return .done(.failure(.unreadable(Errno.readReason(of: errno)))) }
         // A package (a Keynote document, an app) or a folder named as a file, or a pipe, holds no image or text.
         guard info.st_mode & S_IFMT == S_IFREG else { return .done(.failure(.notImageOrText)) }
         let size = Int64(info.st_size)
@@ -95,12 +96,12 @@ enum FileContents: Equatable, Sendable {
         }
         let data: Data
         do {
-            data = try Data(contentsOf: DiskPath(path).url(isDirectory: false))
+            data = try Data(contentsOf: path.url(isDirectory: false))
         } catch {
             return .done(.failure(.unreadable(readReason(error))))
         }
         if data.isEmpty { return .done(.failure(.empty)) }
-        let hint = imageType(ofExtension: (path as NSString).pathExtension)
+        let hint = imageType(ofExtension: (path.string as NSString).pathExtension)  // path-border
         switch guess {
         case .image:
             return image(data, typeHint: hint, physicalMemory: physicalMemory) ?? .done(.failure(.notAnImage))
@@ -133,8 +134,8 @@ enum FileContents: Equatable, Sendable {
     }
 
     /// Whether the file's first bytes are those of an image ImageIO knows, without reading the file whole.
-    private nonisolated static func looksLikeImage(_ path: String) -> Bool {
-        guard let source = CGImageSourceCreateWithURL(DiskPath(path).url(isDirectory: false) as CFURL, nil),
+    private nonisolated static func looksLikeImage(_ path: DiskPath) -> Bool {
+        guard let source = CGImageSourceCreateWithURL(path.url(isDirectory: false) as CFURL, nil),
             let type = CGImageSourceGetType(source) as String?
         else { return false }
         return CopyContents.isImageType(type)
@@ -142,8 +143,8 @@ enum FileContents: Equatable, Sendable {
 
     /// Whether the file's first bytes say it isn't text that is copied: a zero byte among them, or the mark of an
     /// encoding that isn't read.
-    private nonisolated static func isBinary(_ path: String) -> Bool {
-        guard let handle = FileHandle(forReadingAtPath: path) else { return false }
+    private nonisolated static func isBinary(_ path: DiskPath) -> Bool {
+        guard let handle = FileHandle(forReadingAtPath: path.string) else { return false }  // path-border
         defer { try? handle.close() }
         guard let head = try? handle.read(upToCount: 4096), !head.isEmpty else { return false }
         if head.starts(with: [0xFF, 0xFE, 0x00, 0x00]) || head.starts(with: [0x00, 0x00, 0xFE, 0xFF]) { return true }
@@ -151,8 +152,8 @@ enum FileContents: Equatable, Sendable {
         return head.contains(0)
     }
 
-    private nonisolated static func isRTF(_ path: String) -> Bool {
-        let ext = (path as NSString).pathExtension
+    private nonisolated static func isRTF(_ path: DiskPath) -> Bool {
+        let ext = (path.string as NSString).pathExtension  // path-border
         return UTType(filenameExtension: ext)?.conforms(to: .rtf) ?? false
     }
 

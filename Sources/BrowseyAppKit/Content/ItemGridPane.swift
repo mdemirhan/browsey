@@ -15,7 +15,7 @@ struct GroupHeaderPlace: Equatable {
 /// An item view of the Icons or Compact List view.
 @MainActor
 protocol GridItemView: AnyObject {
-    var path: String? { get }
+    var path: DiskPath? { get }
     /// Whether a point (in the item's view) is on a part that takes clicks: the tile or the name of an icon, a list item.
     func takesClick(at point: NSPoint) -> Bool
     /// The size of the part that depends on the name, as drag-to-select measures it.

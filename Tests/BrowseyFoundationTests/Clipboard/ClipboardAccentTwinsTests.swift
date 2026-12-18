@@ -108,18 +108,20 @@ struct ClipboardAccentTwinsTests {
                 thumbnail: false, inSight: true)
         }
         let images = FileDragImages.measure(
-            [composed, decomposed], placements: [DiskPath(composed): placed(100), DiskPath(decomposed): placed(124)])
+            [DiskPath(composed), DiskPath(decomposed)],
+            placements: [DiskPath(composed): placed(100), DiskPath(decomposed): placed(124)])
         #expect(images.map(\.iconRect.minY) == [100, 124])
     }
 
     // One of them dragged onto the other is a drop on another folder; onto itself, or into itself, it is refused.
     @Test func aDragOfOneOntoTheOtherIsADropOnAnotherFolder() {
         let session = DragSession(
-            sourceSurface: .content, sourceItems: [DragItem(path: composed, kind: .directory)], leadPath: composed,
+            sourceSurface: .content, sourceItems: [DragItem(path: DiskPath(composed), kind: .directory)],
+            leadPath: DiskPath(composed),
             leadKind: .directory)
         func refusal(_ target: String) -> DropRefusal? {
             DragRules.validate(
-                session: session, blocked: false, targetSurface: .content, targetPath: target,
+                session: session, blocked: false, targetSurface: .content, targetPath: DiskPath(target),
                 targetSupportsMove: true)
         }
         #expect(refusal(decomposed) == nil)

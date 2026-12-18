@@ -97,7 +97,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
                 Self.value(after: $0, in: arguments)
             })
         let launchArguments = arguments.filter { !flagValues.contains($0) }
-        let home = DiskPath.home.string
+        let home = DiskPath.home
         // The folder Browsey was launched with, by its path as the disk spells it, which is how the tabs kept from
         // the last run spell theirs: it is looked for among them. The disk is asked here, where it was just asked
         // whether the folder is there, before any window is open.
@@ -105,8 +105,8 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
             argv: launchArguments,
             cwd: LaunchContext.resolveWorkingDirectory(
                 envPWD: ProcessInfo.processInfo.environment["PWD"], cwd: FileManager.default.currentDirectoryPath),
-            homePath: home, appPath: Bundle.main.bundlePath
-        ).map { DiskPath($0).asOnDisk().string }
+            homePath: home.string, appPath: Bundle.main.bundlePath  // path-border
+        ).map { DiskPath($0).asOnDisk() }
 
         #if DEBUG
             let automation = AutomationRunner.options(from: arguments).map { options in
@@ -115,7 +115,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
                 }
             }
             if let scenario = automation?.load(), !scenario.front { AutomationFocus.stayBehind() }
-            let start = (automation?.startFolder).map { DiskPath($0).asOnDisk().string } ?? requested
+            let start = (automation?.startFolder).map { DiskPath($0).asOnDisk() } ?? requested
         #else
             let start = requested
         #endif
@@ -123,7 +123,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         // The windows open as they were at quit; the folder Browsey was launched with goes to the one in front.
         // A scenario that starts on the home folder starts as a launch with no folder does.
         explorerWindows.openStartupWindows(
-            folder: requested == nil && start.map { samePath($0, home) } == true ? nil : start)
+            folder: requested == nil && start == home ? nil : start)
         writeOperations?.showStartupNotices()
         // Items Browsey was launched to open go to the window in front.
         openFiles.startupWindowsOpened()
@@ -379,7 +379,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         pages.loadPreferences = { [weak channel] in channel?.preferences(for: nil) ?? store.preferences() }
         pages.updatePreferences = { [weak channel] change in channel?.update(from: nil) { $0.apply(change) } }
         let trash = TrashFolders()
-        windows.setResolvedTrashHome(trash.home)
+        windows.setResolvedTrashHome(DiskPath(trash.home))  // path-border
         let folderWatches = FolderWatches(
             .app(cache: directoryService.cache, trash: trash) { [weak windows] windowID, change in
                 windows?.folderChanged(windowID: windowID, change)
@@ -416,7 +416,8 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
             // On the main queue, which keeps their order: an end never comes before its start.
             onOpening: { path, ended in
                 DispatchQueue.main.async {
-                    MainActor.assumeIsolated { ActivityCenter.shared.diskImageOpening(path, ended: ended) }
+                    // path-border
+                    MainActor.assumeIsolated { ActivityCenter.shared.diskImageOpening(DiskPath(path), ended: ended) }
                 }
             },
             logError: { [weak logger] message in logger?.error(.text(message)) })
@@ -508,7 +509,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         // File ▸ New File lists the Templates folder's files, and is built again when they change.
         let templatesPath = AppStatePaths.templates(in: userDataDirectory ?? AppStatePaths.userDataDirectory()).path
-        MainWindowController.templatesFolderPath = templatesPath
+        MainWindowController.templatesFolderPath = DiskPath(templatesPath)
         let templates = TemplatesFolderWatch(path: templatesPath)
         templates.onChange = { [weak menu] in menu?.build() }
         templatesWatch = templates
@@ -607,23 +608,23 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
             for request in await taken.value {
                 self?.logger?.info(
                     "[browsey] open file",
-                    .context(["path": .string(request.path), "kind": .string(request.kind.rawValue)]))
+                    .context(["path": .string(request.path.string), "kind": .string(request.kind.rawValue)]))
             }
         }
     }
 
     /// The paths of the items among `urls`, each in its URL's own spelling, which may not be the disk's
     /// (`describeOpened` asks the disk). What isn't a file's URL is left out.
-    nonisolated static func paths(ofOpened urls: [URL]) -> [String] {
-        urls.compactMap { DiskPath(urlSpelling: $0)?.string }
+    nonisolated static func paths(ofOpened urls: [URL]) -> [DiskPath] {
+        urls.compactMap { DiskPath(urlSpelling: $0) }
     }
 
     /// What Browsey does with the item another app opens, or it was launched to open, at `path`; nil for one that
     /// isn't there. The item is named as its disk has it (`DiskPath.itemAsOnDisk`), a link not followed: the system's
     /// URL may spell an accent the other way, and the item is found among its folder's rows, and opened or written to
     /// from there, byte for byte. It looks at the disk, so it is asked off the main thread (`OpenFileEntryPoint`).
-    nonisolated static func describeOpened(_ path: String) -> OpenRequest? {
-        LaunchContext.describeOpenedPath(DiskPath(path).itemAsOnDisk().string)
+    nonisolated static func describeOpened(_ path: DiskPath) -> OpenRequest? {
+        LaunchContext.describeOpenedPath(path.itemAsOnDisk())
     }
 
     /// The window in front takes the item. With no window open, see `ShellActions.openFromOtherApp`; an error is shown on

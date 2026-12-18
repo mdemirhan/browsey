@@ -54,8 +54,8 @@ extension ExplorerWindowlessTests {
             try type("no", in: tab)
             timers.advance(0.4)
             #expect(engine.starts.first?.rootPath == DiskPath(harness.folder.path))
-            #expect(tab.searchRootPath == harness.folder.path)
-            let folderName = TabText.folderDisplayName(harness.folder.path, homePath: tab.trashHomePath)
+            #expect(tab.searchRootPath == DiskPath(harness.folder.path))
+            let folderName = TabText.folderDisplayName(harness.folder.path, homePath: tab.trashHomePath.string)
             #expect(ExplorerToolbar.title(of: tab) == "Searching “\(folderName)”")
             #expect(Set(names(tab)) == ["note.txt", "notes.md"])
             #expect(tab.content.contentShell.searchHeader === tab.search.header)
@@ -173,9 +173,9 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { tab.content.entries.count == 1 })
             let found = try #require(tab.content.entries.first?.path.string)
             jobs.nextStart = FolderSizeStartResponse(jobId: "job-1", status: .running)
-            tab.content.folderSizes.calculate(found)
+            tab.content.folderSizes.calculate(DiskPath(found))
             jobs.finish("job-1", found, size: 4_096)
-            #expect(await waitUntil { tab.content.folderSizes.readySize(found) == 4_096 })
+            #expect(await waitUntil { tab.content.folderSizes.readySize(DiskPath(found)) == 4_096 })
             tab.content.select(paths: [DiskPath(found)])
             let bar = tab.content.contentShell.pathBarRow
             #expect(await waitUntil { bar.statusLine.size != nil })
@@ -184,7 +184,7 @@ extension ExplorerWindowlessTests {
             #expect(bar.statusLine.sizeOf == .items([DiskPath(found)]))
             // Measured again: Stop, and the size it had while the measurement's first moment passes.
             jobs.nextStart = FolderSizeStartResponse(jobId: "job-2", status: .running)
-            tab.content.folderSizes.recalculate(found)
+            tab.content.folderSizes.recalculate(DiskPath(found))
             #expect(await waitUntil { bar.statusLine.size == .calculating(waiting: false) })
             #expect(bar.statusLine.sizeOf == .items([DiskPath(found)]))
             #expect(
@@ -195,7 +195,7 @@ extension ExplorerWindowlessTests {
             bar.stopButton.onClick?()
             #expect(jobs.cancels == ["job-2"])
             #expect(await waitUntil { bar.statusLine.size != .calculating(waiting: false) })
-            #expect(tab.content.folderSizes.isAskedFor(found) == false)
+            #expect(tab.content.folderSizes.isAskedFor(DiskPath(found)) == false)
             await harness.close()
         }
 
@@ -355,7 +355,7 @@ extension ExplorerWindowlessTests {
             try type("no", in: tab)
             timers.advance(0.4)
             #expect(tab.searchRootPath != nil)
-            _ = await tab.navigate(to: harness.folder.path + "/Alpha")
+            _ = await tab.navigate(to: DiskPath(harness.folder.path + "/Alpha"))
             #expect(tab.searchRootPath == nil)
             #expect(tab.searchField?.stringValue == "")
             #expect(tab.search.session.hasCachedSearch)

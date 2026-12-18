@@ -126,18 +126,18 @@ public enum WriteEffects {
                 moves.append((from, to))
             }
         }
-        return areRenamesWithinFolders(moves.map { ($0.from.string, $0.to.string) }) ? moves : nil  // path-border
+        return areRenamesWithinFolders(moves) ? moves : nil
     }
 
     /// Whether the folder sizes can keep each old path's sizes under its new one: each is two different names in one
     /// folder, spelled the same in both, neither ending in "/"; no two from one path or to one path; and no path of one
     /// inside a path of another, as where the inner one went would then depend on the order they were renamed in.
-    public static func areRenamesWithinFolders(_ moves: [(from: String, to: String)]) -> Bool {
+    public static func areRenamesWithinFolders(_ moves: [(from: DiskPath, to: DiskPath)]) -> Bool {
         var sources = Set<Bytes>()
         var destinations = Set<Bytes>()
         for move in moves {
-            let from = Array(move.from.utf8)
-            let to = Array(move.to.utf8)
+            let from = Array(move.from.string.utf8)
+            let to = Array(move.to.string.utf8)
             guard let fromEnd = from.lastIndex(of: slash), let toEnd = to.lastIndex(of: slash),
                 from.last != slash, to.last != slash, from != to, from[..<fromEnd] == to[..<toEnd],
                 sources.insert(from).inserted, destinations.insert(to).inserted
@@ -355,10 +355,10 @@ public enum WriteEffects {
 
     /// Whether `path` is one of `changedPaths`, holds one (so what it holds changed), or is inside one
     /// (so it was moved, removed or replaced).
-    public static func isAffectedByChange(_ path: String, changedPaths: [String]) -> Bool {
-        let bytes = Array(path.utf8)
+    public static func isAffectedByChange(_ path: DiskPath, changedPaths: [DiskPath]) -> Bool {
+        let bytes = Array(path.string.utf8)
         return changedPaths.contains {
-            let other = Array($0.utf8)
+            let other = Array($0.string.utf8)
             return isSameOrInside(bytes, folder: other) || isSameOrInside(other, folder: bytes)
         }
     }
@@ -395,11 +395,11 @@ public struct ChangeMatcher: Sendable {
     // Every folder holding a change, as the paths are written.
     private let holders: Set<[UInt8]>
 
-    public init(changedPaths: [String]) {
+    public init(changedPaths: [DiskPath]) {
         var changed = Set<[UInt8]>()
         var holders = Set<[UInt8]>()
         for path in changedPaths {
-            let bytes = Array(path.utf8)
+            let bytes = Array(path.string.utf8)
             changed.insert(bytes)
         }
         for path in changed {
@@ -412,17 +412,17 @@ public struct ChangeMatcher: Sendable {
         self.holders = holders
     }
 
-    public func holdsChange(_ path: String) -> Bool {
-        holders.contains(Array(path.utf8))
+    public func holdsChange(_ path: DiskPath) -> Bool {
+        holders.contains(Array(path.string.utf8))
     }
 
-    public func isAtOrInsideChange(_ path: String) -> Bool {
-        let bytes = Array(path.utf8)
+    public func isAtOrInsideChange(_ path: DiskPath) -> Bool {
+        let bytes = Array(path.string.utf8)
         return changed.contains(bytes) || WriteEffects.foldersHolding(bytes) { changed.contains($0) }
     }
 
     /// Either: as `WriteEffects.isAffectedByChange`.
-    public func isAffected(_ path: String) -> Bool {
+    public func isAffected(_ path: DiskPath) -> Bool {
         holdsChange(path) || isAtOrInsideChange(path)
     }
 }

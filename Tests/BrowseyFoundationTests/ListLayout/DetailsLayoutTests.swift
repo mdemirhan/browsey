@@ -106,7 +106,7 @@ struct DetailsLayoutTests {
         #expect(ContentStateText.empty(path: "/Users/demo", hiddenItemCount: 0) == "Empty folder")
         #expect(ContentStateText.empty(path: "/Users/demo", hiddenItemCount: 1) == "Empty folder · 1 hidden item")
         #expect(ContentStateText.empty(path: "/Users/demo", hiddenItemCount: 3) == "Empty folder · 3 hidden items")
-        #expect(ContentStateText.empty(path: "  ", hiddenItemCount: 3) == "Select a folder to see what’s in it.")
+        #expect(ContentStateText.empty(path: nil, hiddenItemCount: 3) == "Select a folder to see what’s in it.")
         #expect(ContentStateText.noMatches(query: "ab") == "No items match “ab”")
     }
 

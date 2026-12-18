@@ -54,7 +54,7 @@ extension ExplorerWindowlessTests {
             let history = pane.navigationHistory
 
             try click("the data", in: viewer)
-            #expect(await waitUntil { viewer.path == data && viewer.isText })
+            #expect(await waitUntil { viewer.path == DiskPath(data) && viewer.isText })
             #expect(pane.viewer === viewer && tab.shownViewMode == .viewer)
             #expect(viewer.textView.string == "{\"b\": 2}\n")
             #expect(pane.content.selection.paths == [DiskPath(data)])
@@ -95,7 +95,7 @@ extension ExplorerWindowlessTests {
             clip.scroll(to: .zero)
             try click("the guide", in: viewer)
             let guide = real(harness, "Alpha/guide.md")
-            #expect(await waitUntil { pane.viewer?.path == guide && pane.viewer?.isText == true })
+            #expect(await waitUntil { pane.viewer?.path == DiskPath(guide) && pane.viewer?.isText == true })
             let opened = try #require(pane.viewer)
             #expect(samePath(pane.shownFolderPath, real(harness, "Alpha")) && tab.shownViewMode == .viewer)
             #expect(pane.content.selection.paths == [DiskPath(guide)])
@@ -127,14 +127,14 @@ extension ExplorerWindowlessTests {
             #expect(clip.bounds.origin.y > 1000)
 
             try click("The other", in: viewer)
-            #expect(await waitUntil { viewer.path == real(harness, "other.md") && viewer.isText })
+            #expect(await waitUntil { viewer.path == DiskPath(real(harness, "other.md")) && viewer.isText })
             // Its Preview is made off the main thread: shown once made, at its top.
             #expect(await waitUntil { viewer.previewText.string.hasPrefix("Other") })
             #expect(clip.bounds.origin.y == 0)
 
             scrollDown()
             tab.stepFile(by: -1)
-            #expect(await waitUntil { viewer.path == real(harness, "notes.md") && viewer.isText })
+            #expect(await waitUntil { viewer.path == DiskPath(real(harness, "notes.md")) && viewer.isText })
             #expect(await waitUntil { viewer.previewText.string.hasPrefix("Notes") })
             #expect(clip.bounds.origin.y == 0)
         }
@@ -148,7 +148,7 @@ extension ExplorerWindowlessTests {
             let (tab, viewer) = try await notesInPlace(harness, "# Notes\n\nSee [inside](Alpha/in.md).\n")
             let pane = tab.activePane
             // Alpha keeps List as its own view.
-            #expect(await tab.navigate(to: real(harness, "Alpha")))
+            #expect(await tab.navigate(to: DiskPath(real(harness, "Alpha"))))
             tab.setMode(.details)
             pane.rememberFolderView()
             tab.goBack(nil)
@@ -159,7 +159,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { shown.isText && shown.previewText.length > 0 })
             try click("inside", in: shown)
             #expect(await waitUntil { samePath(pane.shownFolderPath, real(harness, "Alpha")) })
-            #expect(await waitUntil { tab.viewerInView?.path == real(harness, "Alpha/in.md") })
+            #expect(await waitUntil { tab.viewerInView?.path == DiskPath(real(harness, "Alpha/in.md")) })
             #expect(
                 pane.shownViewMode == .viewer
                     && pane.content.selection.paths == [DiskPath(real(harness, "Alpha/in.md"))])
@@ -177,7 +177,7 @@ extension ExplorerWindowlessTests {
             try click("the settings", in: viewer)
             #expect(await waitUntil { tab.frontAlert != nil })
             #expect(tab.frontAlert?.titleLabel.stringValue == "The Linked File Isn\u{2019}t Shown")
-            #expect(viewer.path == notes && tab.activePane.content.selection.paths == [DiskPath(notes)])
+            #expect(viewer.path == DiskPath(notes) && tab.activePane.content.selection.paths == [DiskPath(notes)])
             DialogKeys.press(KeyCode.returnKey, "\r", in: tab.window)
             #expect(await waitUntil { tab.frontAlert == nil })
         }
@@ -268,7 +268,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { viewer.isText && viewer.previewText.length > 0 })
 
             try click("the data", in: viewer)
-            #expect(await waitUntil { viewer.path == real(harness, "b.json") && viewer.isText })
+            #expect(await waitUntil { viewer.path == DiskPath(real(harness, "b.json")) && viewer.isText })
             #expect(!viewer.follows && other.content.selection.paths == [DiskPath(real(harness, "b.json"))])
         }
     }

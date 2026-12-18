@@ -7,7 +7,7 @@ public struct ContextMenuSubject: Equatable, Sendable {
     /// The right-clicked items (the selection they belong to), or the one folder of a tree row.
     public var paths: [DiskPath]
     /// The row's folder for the sidebar surfaces; the first right-clicked path for the file list.
-    public var targetPath: String?
+    public var targetPath: DiskPath?
     /// The listing rows at `paths` (rows missing from the listing are left out).
     public var entries: [CommandEntry]
     /// The name of the disk a favorite or location is, when it can be ejected; nil for any other folder.
@@ -18,7 +18,7 @@ public struct ContextMenuSubject: Equatable, Sendable {
 
     public init(
         surface: ContextMenuSurface, scope: ContextMenuScope = .selection, paths: [DiskPath] = [],
-        targetPath: String? = nil, entries: [CommandEntry] = [], ejectableDiskName: String? = nil,
+        targetPath: DiskPath? = nil, entries: [CommandEntry] = [], ejectableDiskName: String? = nil,
         isLocation: Bool = false
     ) {
         self.ejectableDiskName = ejectableDiskName
@@ -33,10 +33,11 @@ public struct ContextMenuSubject: Equatable, Sendable {
 
 /// The window's state the rules look at.
 public struct ContextMenuWorld: Equatable, Sendable {
-    public var homePath: String
-    public var currentPath: String
+    public var homePath: DiskPath
+    /// The folder on screen; nil with none.
+    public var currentPath: DiskPath?
     public var isSearchMode: Bool
-    public var favoritePaths: [String]
+    public var favoritePaths: [DiskPath]
     /// The Trash has nothing to empty (nil: it can't be told).
     public var trashIsEmpty: Bool?
     /// A file operation is running (`isWriteOperationLocked`).
@@ -53,7 +54,7 @@ public struct ContextMenuWorld: Equatable, Sendable {
     public var clipboardCopiedPaths: [DiskPath]
 
     public init(
-        homePath: String, currentPath: String = "", isSearchMode: Bool = false, favoritePaths: [String] = [],
+        homePath: DiskPath, currentPath: DiskPath? = nil, isSearchMode: Bool = false, favoritePaths: [DiskPath] = [],
         trashIsEmpty: Bool? = nil, writeLocked: Bool = false, canPaste: Bool = false, hasPasteDestination: Bool = false,
         showsTwoPanes: Bool = false, pasteAsFileKind: PasteAsFileKind? = nil, clipboardCutPaths: [DiskPath] = [],
         clipboardCopiedPaths: [DiskPath] = []
@@ -97,23 +98,23 @@ public enum ContextMenuRules {
         .showInfo, .calculateSize, .copyPath, .terminal, .showInFinder,
     ]
 
-    private static func trashPath(_ world: ContextMenuWorld) -> String {
-        FavoriteLabel.trashPath(homePath: DiskPath(world.homePath)).string  // path-border
+    private static func trashPath(_ world: ContextMenuWorld) -> DiskPath {
+        FavoriteLabel.trashPath(homePath: world.homePath)
     }
 
-    private static func isFavorite(_ path: String, _ world: ContextMenuWorld) -> Bool {
-        world.favoritePaths.contains { JSString.equals($0, path) }
+    private static func isFavorite(_ path: DiskPath, _ world: ContextMenuWorld) -> Bool {
+        world.favoritePaths.contains(path)
     }
 
     /// Nil hides the item.
     public static func favoriteToggleLabel(_ subject: ContextMenuSubject, _ world: ContextMenuWorld) -> String? {
         if world.isSearchMode { return nil }
         if subject.scope != .selection || subject.paths.count != 1 { return nil }
-        guard let target = subject.targetPath, !target.isEmpty else { return nil }
+        guard let target = subject.targetPath, !target.string.isEmpty else { return nil }
         let remove = "Remove from Favorites"
         let add = "Add to Favorites"
         // The Trash is always under Locations: a Trash favorite can be taken out, and none put in.
-        if JSString.equals(target, trashPath(world)) {
+        if target == trashPath(world) {
             return isFavorite(target, world) ? remove : nil
         }
         if subject.surface == .favorite {
@@ -169,12 +170,12 @@ public enum ContextMenuRules {
     }
 
     /// The one folder the paths are in, nil when they are in several.
-    public static func duplicateFolder(of paths: [DiskPath]) -> String? {
-        var folders = Set<[UInt8]>()
-        var first: String?
+    public static func duplicateFolder(of paths: [DiskPath]) -> DiskPath? {
+        var folders = Set<DiskPath>()
+        var first: DiskPath?
         for path in paths {
-            let folder = CommandAvailability.parentDirectoryPath(path.string) ?? path.string
-            if folders.insert(Array(folder.utf8)).inserted, first == nil { first = folder }
+            let folder = CommandAvailability.parentDirectoryPath(path.string).map(DiskPath.init) ?? path
+            if folders.insert(folder).inserted, first == nil { first = folder }
         }
         return folders.count == 1 ? first : nil
     }
@@ -243,14 +244,14 @@ public enum ContextMenuRules {
         if !(copyContentsGuess(subject)?.isOffered ?? false) { hidden.insert(.copyContents) }
         // Share is for items, and not those in the Trash, which are only taken out or deleted for good.
         if subject.scope != .selection || subject.paths.isEmpty
-            || subject.paths.contains(where: { Paths.isInsideTrash($0.string, homePath: world.homePath) })
+            || subject.paths.contains(where: { Paths.isInsideTrash($0, homePath: world.homePath) })
         {
             hidden.insert(.share)
         }
         // Tags… is for the items of a folder or of search results, as the row of colors above it, not the Trash's.
         if subject.scope != .selection || subject.paths.isEmpty
             || !(surface == .content || surface == .search)
-            || subject.paths.contains(where: { Paths.isInsideTrash($0.string, homePath: world.homePath) })
+            || subject.paths.contains(where: { Paths.isInsideTrash($0, homePath: world.homePath) })
         {
             hidden.insert(.tags)
         }
@@ -284,7 +285,7 @@ public enum ContextMenuRules {
             // For folders and packages: one, or a selection with any among it (files have a size).
             if !entries.contains(where: { $0.kind.isFolderSizeEligible }) { hidden.insert(.calculateSize) }
         }
-        let inTrash = { (path: String) in Paths.isInsideTrash(path, homePath: world.homePath) }
+        let inTrash = { (path: DiskPath) in Paths.isInsideTrash(path, homePath: world.homePath) }
         switch surface {
         case .trash:
             // In the Trash things are only taken out or deleted for good (`trashHiddenActions`).
@@ -293,7 +294,7 @@ public enum ContextMenuRules {
         case .favorite:
             // Change Icon… is a favorite's row's own: not a place's under Locations, nor a folder no longer a favorite.
             if subject.isLocation || !isFavorite(subject.targetPath ?? "", world) { hidden.insert(.changeIcon) }
-            if !JSString.equals(subject.targetPath ?? "", trashPath(world)) {
+            if subject.targetPath != trashPath(world) {
                 hidden.insert(.emptyTrash)
             } else {
                 hidden.insert(.paste)
@@ -308,7 +309,7 @@ public enum ContextMenuRules {
                 return hidden
             }
             // Nothing is pasted into or created in the Trash; it can be emptied from there.
-            if inTrash(world.currentPath) {
+            if world.currentPath.map(inTrash) == true {
                 hidden.insert(.paste)
                 hidden.insert(.pasteAsFile)
                 hidden.insert(.newFolder)
@@ -319,7 +320,7 @@ public enum ContextMenuRules {
             return hidden
         case .treeFolder:
             // Everything goes to the Trash; only what is already in it can be deleted for good.
-            guard let target = subject.targetPath, !target.isEmpty, inTrash(target) else {
+            guard let target = subject.targetPath, !target.string.isEmpty, inTrash(target) else {
                 hidden.insert(.deleteImmediately)
                 return hidden
             }
@@ -364,10 +365,10 @@ public enum ContextMenuRules {
     /// Nothing is pasted into the Trash.
     public static func pasteDestination(
         _ subject: ContextMenuSubject, _ world: ContextMenuWorld, clipboardSourcePaths: [DiskPath]
-    ) -> String? {
+    ) -> DiskPath? {
         if world.isSearchMode { return nil }
-        let currentFolder = world.currentPath.isEmpty ? nil : world.currentPath
-        let destination: String?
+        let currentFolder = world.currentPath
+        let destination: DiskPath?
         if subject.surface == .treeFolder || subject.surface == .favorite {
             destination = subject.targetPath
         } else if subject.paths.isEmpty {
@@ -376,7 +377,7 @@ public enum ContextMenuRules {
         } else if subject.paths.count == 1, let entry = subject.entries.first, entry.kind.isDirectoryLike,
             !clipboardSourcePaths.contains(entry.path)
         {
-            destination = entry.path.string  // path-border
+            destination = entry.path
         } else {
             destination = nil
         }
@@ -388,9 +389,9 @@ public enum ContextMenuRules {
     /// into it: a tree row's or a favorite's, or the list's for the one folder picked (not an alias of one, nor a
     /// package, as Paste into Folder). Not in search results, where nothing is pasted, nor in the Trash. A folder on
     /// the app's clipboard is written into all the same: what goes in is not one of its items.
-    public static func pasteAsFileDestination(_ subject: ContextMenuSubject, _ world: ContextMenuWorld) -> String? {
+    public static func pasteAsFileDestination(_ subject: ContextMenuSubject, _ world: ContextMenuWorld) -> DiskPath? {
         if world.isSearchMode { return nil }
-        let destination: String?
+        let destination: DiskPath?
         switch subject.surface {
         case .treeFolder, .favorite:
             destination = subject.targetPath
@@ -398,11 +399,11 @@ public enum ContextMenuRules {
             guard subject.scope == .selection, subject.paths.count == 1, subject.entries.count == 1,
                 let entry = subject.entries.first, entry.kind.isDirectoryLike
             else { return nil }
-            destination = entry.path.string  // path-border
+            destination = entry.path
         case .search, .trash, .background:
             destination = nil
         }
-        guard let destination, !destination.isEmpty, !Paths.isInsideTrash(destination, homePath: world.homePath)
+        guard let destination, !destination.string.isEmpty, !Paths.isInsideTrash(destination, homePath: world.homePath)
         else { return nil }
         return destination
     }

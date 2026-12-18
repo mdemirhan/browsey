@@ -105,6 +105,8 @@ take them again before each step.
 After the write engine (Phase 6.E of maintainability.md, 2026-12-17): 1,807 declarations (360 stored fields) in 296 files (BrowseyFoundation 500 in 78, BrowseyFileSystem 505 in 75, BrowseyOperations 59 in 15, BrowseyAppKit 743 in 128), 2,219 lines naming `DiskPath` in 252 files, 242 `NodePath.` calls.
 After listing and search (step 3, 2026-12-18): 1,661 declarations (340 stored fields) in 289 files (BrowseyFoundation 492 in 75, BrowseyFileSystem 406 in 71, BrowseyOperations 59 in 15, BrowseyAppKit 704 in 128), 2,310 lines naming `DiskPath` in 262 files, 217 `NodePath.` calls, 328 lines marked `// path-border` (FileSystem 14, Operations 47, AppKit 267).
 After Foundation's models and saved state (steps 4 and 5, 2026-12-18): 1,293 declarations (246 stored fields) in 252 files (BrowseyFoundation 257 in 51, BrowseyFileSystem 401 in 71, BrowseyOperations 56 in 14, BrowseyAppKit 579 in 116), 2,863 lines naming `DiskPath` in 293 files, 200 `NodePath.` calls, 726 lines marked `// path-border` (Foundation 17, FileSystem 17, Operations 40, AppKit 652).
+After BrowseyAppKit's remainder (step 6, 2026-12-18): 546 declarations (62 stored fields) in 133 files (BrowseyFoundation 79 in 28, BrowseyFileSystem 365 in 68, BrowseyOperations 51 in 12, BrowseyAppKit 51 in 25), 3,516 lines naming `DiskPath` in 349 files, 109 `NodePath.` calls, 212 lines marked `// path-border` (Foundation 1, FileSystem 19, Operations 27, AppKit 165).
+AppKit's 51 are dictionaries keyed by `DiskPath` with text values (which the measure counts), typed text (the path editor, the Go To box's literal, launch arguments, Automation's scenarios), shown text (a settings row's path) and the text a FileSystem call takes or gives (Eject's plan, the preview facts' reader, the thumbnail store, the templates watch); its 165 marks are nearly all where it calls BrowseyFileSystem, which step 7 converts.
 Operations' 59 are the native calls' leaves, the journal's own file, and what it hands Foundation and AppKit as text (the caches' callbacks, `WriteEffects`' items, a review's sample paths, the history's text).
 The measures:
 `grep -rnE '\b[a-zA-Z]*[pP]ath[s]?: \[?String' Sources --include='*.swift' | wc -l` for the declarations, the same with `\b(var|let) ` before the name for the stored fields, `grep -rn DiskPath Sources --include='*.swift' | wc -l` for the lines naming `DiskPath` (1,461 in 196 files), and `grep -ro 'NodePath\.' Sources --include='*.swift' | wc -l` for `NodePath`'s calls.
@@ -261,15 +263,18 @@ Known entry points still to check or fix when their family converts:
   a match only reads again.
 - `OpenWithCatalog.appKey` and `OpenWithMenu`: an app's key meets only other keys.
 - `makeDiskHasTrash`: lowercased on purpose.
-- The sidebar's `replaces` comparison and `SidebarModel.openKeepingRow`: a favorite saved in the old spelling still replaces in place.
-  Revisit once favorites are always respelled;
-  then make them exact.
-- `CopyContentsAction`'s `target != path`.
-- `NameKeys.pathsMatchIgnoringEncoding`: in 9 places, not only the tree's kept root.
-  `SidebarModel` confirms the disk's own answer for one folder (the kept root) with it, never to match two nodes.
-  The other 8 match a folder spelled as some items' paths with the folder a pane shows, in either spelling: `CommandAvailability` (New Folder with Selection's folder against the selected items'), `MainWindowController+Writes` ×2 (the folder New Folder with Selection made against the pane's, and the panes that show where a file was pasted), `AfterWrite` ×2 (the selection a write leaves), `MainWindowController+Sidecars` (the pane that shows a folder's pictures) and `TabDragDrop` ×2 (the dragged pictures in the pane's folder, for their sidecars).
-  Each is where the reverse hazard is most likely to show once its sides are `DiskPath`: respell the side that can be spelled otherwise where it enters, then make the match exact.
-  When no use is left, delete the function.
+- A favorite's disk for Eject (`ContextMenuCoordinator`, its name and whether it ejects): matched to the mount table's text as Eject's own planning matches it, or a favorite spelled otherwise would lose Eject; /Volumes can't hold two spellings of one folder.
+- `ExplorerWindows.mountedSpelling`: a disk's unmount notice spells its /Volumes folder as a `URL` does, and is matched to the mount table's spelling by the same rule, so the disk is let go by the spelling its items had.
+- `CopyContentsAction`'s `target != path`: a miss costs one more look at a name.
+- `NameKeys.pathsMatchIgnoringEncoding`, now in 2 places: `SidebarModel` confirms the disk's own answer for the tree's kept root with it, never to match two nodes, and `mountedSpelling` above.
+  The 8 others (New Folder with Selection's folder, the write-end selection ×2, the panes that show where a file was pasted, New Folder's name field, the sidecars' panes, the drag's sidecars ×2) were made exact in step 6: both sides are the listing's spelling, and the folder on screen takes the listing's spelling when it is read.
+
+Made exact in step 6, each where its sides were found to come from one place, or by respelling at entry:
+favorites (and tab views, visits, Move To's folders) saved under another spelling are taken over as their folder is listed, now also from a composed spelling of a folder listed decomposed (`SavedSpellings.earlier`), and saved tabs come back with an earlier spelling of home respelled (`SavedSpellings.respellingHome`).
+With them the tree's Open replacing the folder on screen, `SidebarModel.openKeepingRow`, Paste as File's folder on screen, Open in Other Pane and a snapshot's favorite compare by bytes;
+so do a rename refused after its folder was left, Rename of a row not listed, the Size column's folder in a menu, the tab-view sheet's folder, Settings' default app, Automation's "N more", the path bar's result and its folder menu, the clipboard's reveal, and the panes' own history step and favorite row.
+New Folder's tree selection takes the one item it made, not a match of its name;
+the selection's last fallbacks by text (Reveal in Folder of a result, items another app opened) are gone.
 
 When a step meets a loose comparison, it stays loose by an explicit call on `.string`, never by leaving a field `String`.
 

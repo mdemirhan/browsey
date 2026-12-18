@@ -10,12 +10,12 @@ import Testing
 /// A viewer as the tracking sees it, noting what it is told.
 @MainActor
 private final class TrackedViewer: ViewerFileTrackingHost {
-    var path: String?
+    var path: DiskPath?
     var showsSeveralItems = false
     var isSaving = false
     var knownModified: Date?
     var moved: [String] = []
-    lazy var onMoved: (String, String) -> Void = { [unowned self] old, new in moved.append("\(old) → \(new)") }
+    lazy var onMoved: (DiskPath, DiskPath) -> Void = { [unowned self] old, new in moved.append("\(old) → \(new)") }
     var sidecarChecks = 0
     var changes: [Date?] = []
     var went: [ViewerController.GoneFile] = []
@@ -29,13 +29,13 @@ private final class TrackedViewer: ViewerFileTrackingHost {
     func fileChangedOnDisk(modified: Date?) { changes.append(modified) }
     func fileWent(_ how: ViewerController.GoneFile) { went.append(how) }
     func fileCameBack() { cameBack += 1 }
-    func shownFileMoved(from old: String, to new: String) {
+    func shownFileMoved(from old: DiskPath, to new: DiskPath) {
         path = new
         shownMoves.append("\(old) → \(new)")
     }
-    func shownLinkMoved(to new: String) { path = new }
-    func showMovedBeforeRead(_ path: String) { self.path = path }
-    func saveTargetMoved(from old: String, to new: String) { saveMoves.append("\(old) → \(new)") }
+    func shownLinkMoved(to new: DiskPath) { path = new }
+    func showMovedBeforeRead(_ path: DiskPath) { self.path = path }
+    func saveTargetMoved(from old: DiskPath, to new: DiskPath) { saveMoves.append("\(old) → \(new)") }
     func followPicturesBeside(_ moves: [PathMove]) { besideFollowed.append(moves) }
     func followSeveral(_ moves: [PathMove]) { severalFollowed.append(moves) }
     func refreshChrome() {}
@@ -84,14 +84,14 @@ struct ViewerFileTrackingTests {
         let path = folder.appending(name).path
         try Data("one".utf8).write(to: URL(fileURLWithPath: path))
         let viewer = TrackedViewer()
-        viewer.path = path
+        viewer.path = DiskPath(path)
         viewer.knownModified = try modified(path)
         let tracking = ViewerFileTracking()
         tracking.host = viewer
         let watches = Watches()
-        tracking.watchFolder = { watches.watch($0, onChange: $1, onFail: $2, onStart: $3) }
-        tracking.took(ViewerFile(path: path, content: .other, modified: viewer.knownModified, size: 3))
-        tracking.watch(path)
+        tracking.watchFolder = { watches.watch($0.string, onChange: $1, onFail: $2, onStart: $3) }
+        tracking.took(ViewerFile(path: DiskPath(path), content: .other, modified: viewer.knownModified, size: 3))
+        tracking.watch(DiskPath(path))
         #expect(await waitUntil { tracking.diskChecksInFlight == 0 })
         return Shown(folder: folder, path: path, viewer: viewer, tracking: tracking, watches: watches)
     }
@@ -145,8 +145,8 @@ struct ViewerFileTrackingTests {
         let renamed = shown.folder.appending("b.txt").path
         try FileManager.default.moveItem(atPath: shown.path, toPath: renamed)
         shown.watches.tell("a.txt")
-        #expect(await waitUntil { shown.viewer.path == renamed })
-        #expect(shown.tracking.file?.path == renamed && shown.tracking.filePath == renamed)
+        #expect(await waitUntil { shown.viewer.path == DiskPath(renamed) })
+        #expect(shown.tracking.file?.path == DiskPath(renamed) && shown.tracking.filePath == DiskPath(renamed))
         #expect(shown.viewer.shownMoves == ["\(shown.path) → \(renamed)"])
         #expect(shown.viewer.moved == ["\(shown.path) → \(renamed)"])
         #expect(shown.viewer.saveMoves == ["\(shown.path) → \(renamed)"])
@@ -162,10 +162,10 @@ struct ViewerFileTrackingTests {
         defer { shown.folder.remove() }
         let renamed = shown.folder.appending("kept.jpg").path
         try FileManager.default.moveItem(atPath: shown.path, toPath: renamed)
-        let moves = [PathMove(from: shown.path, to: renamed)]
+        let moves = [PathMove(from: DiskPath(shown.path), to: DiskPath(renamed))]
         shown.tracking.follow(moves)
-        #expect(shown.viewer.besideFollowed.count == 1 && shown.viewer.besideFollowed[0].first?.to == renamed)
-        #expect(shown.viewer.path == renamed && shown.tracking.file?.path == renamed)
+        #expect(shown.viewer.besideFollowed.count == 1 && shown.viewer.besideFollowed[0].first?.to == DiskPath(renamed))
+        #expect(shown.viewer.path == DiskPath(renamed) && shown.tracking.file?.path == DiskPath(renamed))
         #expect(shown.viewer.moved == ["\(shown.path) → \(renamed)"])
         #expect(shown.tracking.file?.identity != nil)
         #expect(await waitUntil { shown.tracking.diskChecksInFlight == 0 })
@@ -178,7 +178,7 @@ struct ViewerFileTrackingTests {
         let shown = try await shown("a.jpg")
         defer { shown.folder.remove() }
         shown.viewer.showsSeveralItems = true
-        let moves = [PathMove(from: shown.path, to: shown.folder.appending("b.jpg").path)]
+        let moves = [PathMove(from: DiskPath(shown.path), to: DiskPath(shown.folder.appending("b.jpg").path))]
         shown.tracking.follow(moves)
         #expect(shown.viewer.severalFollowed.count == 1 && shown.viewer.shownMoves.isEmpty)
         try writtenByAnotherApp(shown.path)

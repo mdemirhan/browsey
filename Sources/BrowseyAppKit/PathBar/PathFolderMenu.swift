@@ -13,12 +13,12 @@ final class PathFolderMenuController {
     private var requestID = 0
     private var folders: [PathbarFolder]?
     private var failed = false
-    private var activePath = ""
+    private var activePath: DiskPath?
     private var limited = PathbarFolderMenuModel.Limited(shown: [], hiddenBefore: 0, hiddenAfter: 0)
     private weak var window: NSWindow?
     private var presenter: AppMenuPresenter?
     private var loadingTimer: DispatchWorkItem?
-    var onNavigate: (String) -> Void = { _ in }
+    var onNavigate: (DiskPath) -> Void = { _ in }
     var onChange: (Bool) -> Void = { _ in }
 
     var isOpen: Bool { button != nil }
@@ -26,8 +26,8 @@ final class PathFolderMenuController {
     func isOpen(from view: PathSeparatorView) -> Bool { button === view }
 
     func toggle(
-        from separator: PathSeparatorView, parent: String, active: String,
-        request: @escaping @MainActor (String) async throws -> [PathbarFolder]
+        from separator: PathSeparatorView, parent: DiskPath, active: DiskPath?,
+        request: @escaping @MainActor (DiskPath) async throws -> [PathbarFolder]
     ) {
         if button === separator {
             close()
@@ -94,7 +94,7 @@ final class PathFolderMenuController {
         for folder in limited.shown {
             items.append(
                 AppMenuItem(
-                    title: folder.name, checked: folder.path == activePath ? true : nil, tooltip: folder.path,
+                    title: folder.name, checked: folder.path == activePath ? true : nil, tooltip: folder.path.string,
                     action: { [weak self] in self?.choose(folder) }))
         }
         if limited.hiddenAfter > 0 {

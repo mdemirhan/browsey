@@ -378,7 +378,7 @@ final class ExplorerToolbar: NSObject, NSToolbarDelegate, NSMenuItemValidation {
             switch id {
             case .back: button.isEnabled = context.canGoBack
             case .forward: button.isEnabled = context.canGoForward
-            case .up: button.isEnabled = ExplorerTabs.parentDirectoryPath(context.shownFolderPath) != nil
+            case .up: button.isEnabled = ExplorerTabs.enclosingFolder(of: context.shownFolderPath) != nil
             case .foldersFirst:
                 button.isOn = view.foldersFirst
                 // Search results have no Folders First.
@@ -461,7 +461,7 @@ final class ExplorerToolbar: NSObject, NSToolbarDelegate, NSMenuItemValidation {
             switcher.setTooltips(shortcuts)
         } else if let title = views[id] as? ToolbarTitleView {
             title.field.stringValue = Self.title(of: context)
-            title.field.toolTip = context.shownFolderPath
+            title.field.toolTip = context.shownFolderPath?.string  // path-border
             showActivity(in: title)
         } else if ToolbarItems.isSearchField(id) {
             searchField.isEnabled = !isCustomizing
@@ -487,14 +487,15 @@ final class ExplorerToolbar: NSObject, NSToolbarDelegate, NSMenuItemValidation {
     /// with the folder the search runs from. `inMenu`: a long name is shortened, as the menus show names (the » menu).
     static func title(of context: ExplorerWindowContext, inMenu: Bool = false) -> String {
         let disk = context.services.startupDisk.name
-        func name(_ path: String) -> String {
-            let name = ExplorerTabs.folderDisplayName(path, homePath: context.trashHomePath, startupDiskName: disk)
+        func name(_ path: DiskPath) -> String {
+            let name = ExplorerTabs.folderDisplayName(
+                path, homePath: context.trashHomePath, startupDiskName: disk)
             return inMenu ? MenuName.shortened(name) : name
         }
         if let root = context.searchRootPath {
             return "Searching “\(name(root))”"
         }
-        return name(context.shownFolderPath)
+        return context.shownFolderPath.map(name) ?? ""
     }
 
     // MARK: Looking at the items

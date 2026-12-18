@@ -136,7 +136,7 @@ struct SystemControlsTests {
         let header = SearchHeaderView(frame: NSRect(x: 0, y: 0, width: 720, height: 60))
         host.addSubview(header)
         var changes: [String] = []
-        header.onScopeChange = { changes.append($0) }
+        header.onScopeChange = { changes.append($0.string) }
         header.show(
             scopes: [SearchScopeOption(path: "/a", label: "A"), SearchScopeOption(path: "/b", label: "B")],
             rootPath: "/a", isRunning: false, truncated: false, filterText: "")
@@ -190,7 +190,7 @@ struct SystemControlsTests {
         var done = 0
         var scopes: [String] = []
         header.onDone = { done += 1 }
-        header.onScopeChange = { scopes.append($0) }
+        header.onScopeChange = { scopes.append($0.string) }
         let track = try #require(Views.first(SearchSegmentTrack.self, in: header) { _ in true })
 
         #expect(window.makeFirstResponder(header.filter.input))
@@ -313,7 +313,7 @@ struct SystemControlsTests {
         host.addSubview(header)
         var scopes: [String] = []
         var switches = 0
-        header.onScopeChange = { scopes.append($0) }
+        header.onScopeChange = { scopes.append($0.string) }
         header.onSwitchPane = {
             switches += 1
             window.makeFirstResponder(tree)

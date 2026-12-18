@@ -41,7 +41,7 @@ final class FakeWindowHost: ExplorerWindowHost {
     private(set) var calls: [String] = []
     var takesFilesFromOtherApps = true
 
-    func openStartupWindows(folder: String?) { calls.append("startup \(folder ?? "-")") }
+    func openStartupWindows(folder: DiskPath?) { calls.append("startup \(folder?.string ?? "-")") }
     func openDefaultWindow(initialCommand: AppCommand?) {
         calls.append("default \(initialCommand?.rawValue ?? "-")")
     }
@@ -51,7 +51,7 @@ final class FakeWindowHost: ExplorerWindowHost {
         calls.append("fromOtherApp \(request.path)")
         return takesFilesFromOtherApps
     }
-    func openWindowOnFolder(_ path: String, selecting selectPath: String?) {
+    func openWindowOnFolder(_ path: DiskPath, selecting selectPath: DiskPath?) {
         calls.append("onFolder \(path)" + (selectPath.map { " selecting \($0)" } ?? ""))
     }
 }

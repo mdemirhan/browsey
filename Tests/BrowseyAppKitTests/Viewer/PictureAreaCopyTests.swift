@@ -125,7 +125,7 @@ struct PictureAreaCopyTests {
         let srgb = try #require(CGColorSpace(name: CGColorSpace.sRGB))
         let stored = try halves(width: 400, height: 200, space: srgb, left: [1, 0, 0, 1], right: [0, 0, 1, 1])
         try write(stored, to: url, as: .jpeg, [kCGImagePropertyOrientation: 6])
-        let header = try #require(PictureReader.header(url, path: url.path))
+        let header = try #require(PictureReader.header(url, path: DiskPath(url.path)))
         #expect(header.pixelSize == CGSize(width: 200, height: 400))
         let top = try #require(
             PictureAreaCopy.image(
@@ -154,7 +154,7 @@ struct PictureAreaCopyTests {
         for orientation in [6, 8] {
             let url = folder.appending(path: "turned-\(orientation).jpg")
             try write(stored, to: url, as: .jpeg, [kCGImagePropertyOrientation: orientation])
-            let header = try #require(PictureReader.header(url, path: url.path))
+            let header = try #require(PictureReader.header(url, path: DiskPath(url.path)))
             #expect(header.pixelSize == CGSize(width: 400, height: 800))
             // From a quarter of the way down to three quarters: the top half of it one colour, the bottom the other.
             let rect = CGRect(x: 0, y: 200, width: 400, height: 400)
@@ -197,7 +197,7 @@ struct PictureAreaCopyTests {
         let floatURL = folder.appending(path: "float.tiff")
         try write(float, to: floatURL, as: .tiff)
         for url in [cmykURL, floatURL] {
-            let header = try #require(PictureReader.header(url, path: url.path), "\(url.lastPathComponent)")
+            let header = try #require(PictureReader.header(url, path: DiskPath(url.path)), "\(url.lastPathComponent)")
             let part = try #require(
                 PictureAreaCopy.image(
                     url, header: header, upright: CGRect(x: 10, y: 10, width: 180, height: 80),
@@ -287,7 +287,7 @@ struct PictureAreaCopyTests {
         for orientation in [1, 6] {
             let url = folder.appending(path: "deep-\(orientation).tiff")
             try write(stored, to: url, as: .tiff, [kCGImagePropertyOrientation: orientation])
-            let header = try #require(PictureReader.header(url, path: url.path))
+            let header = try #require(PictureReader.header(url, path: DiskPath(url.path)))
             let upright = header.pixelSize
             // Turned a quarter right more by the Viewer.
             let copied = try #require(
@@ -335,7 +335,7 @@ struct PictureAreaCopyTests {
         let read = try #require(
             CGImageSourceCreateWithURL(url as CFURL, nil).flatMap { CGImageSourceCreateImageAtIndex($0, 0, nil) })
         #expect(read.colorSpace?.model == .indexed)
-        let header = try #require(PictureReader.header(url, path: url.path))
+        let header = try #require(PictureReader.header(url, path: DiskPath(url.path)))
         let part = try #require(
             PictureAreaCopy.image(
                 url, header: header, upright: CGRect(x: 10, y: 5, width: 20, height: 10), rotation: PictureRotation(),
@@ -363,7 +363,7 @@ struct PictureAreaCopyTests {
             CGImageDestinationCreateWithURL(url as CFURL, UTType.png.identifier as CFString, 1, nil))
         CGImageDestinationAddImage(destination, whole, nil)
         #expect(CGImageDestinationFinalize(destination))
-        let header = try #require(PictureReader.header(url, path: url.path))
+        let header = try #require(PictureReader.header(url, path: DiskPath(url.path)))
         let rect = CGRect(x: 2, y: 1, width: 4, height: 3)
         let part = try #require(
             PictureAreaCopy.image(url, header: header, upright: rect, rotation: PictureRotation(), develop: .plain))
@@ -400,7 +400,7 @@ struct PictureAreaCopyTests {
         try write(
             try halves(width: 400, height: 300, space: srgb, left: [1, 0, 0, 1], right: [0, 0, 1, 1]), to: whole,
             as: .jpeg)
-        let header = try #require(PictureReader.header(whole, path: whole.path))
+        let header = try #require(PictureReader.header(whole, path: DiskPath(whole.path)))
         let data = try Data(contentsOf: whole)
         let rect = CGRect(x: 20, y: 20, width: 200, height: 100)
         for share in [2, 3, 10] {

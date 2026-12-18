@@ -6,7 +6,7 @@ import Foundation
 /// What the content pane shows while search results are on screen, in place of the folder.
 struct ContentSearchDisplay {
     /// Where the search runs from; the Folder column is relative to it.
-    var rootPath: String
+    var rootPath: DiskPath?
     /// `search:<root>:<query>`: a new query or root is a new list, which starts at the top and drops the filter.
     var viewKey: String
     /// Which run of the search these results are of: the same search run again (⌘R, an option changed) is another.
@@ -43,7 +43,7 @@ struct ContentSearchDisplay {
 /// order of the List's header.
 @MainActor
 final class ContentSearchContext {
-    let rootPath: String
+    let rootPath: DiskPath?
     let highlight: HighlightPattern?
     let sortBy: SearchResultsSortByPreference
     let sortDirection: SortDirectionPreference
@@ -73,7 +73,7 @@ final class ContentSearchContext {
     /// Whether this context's cached folder labels and highlight marks still match `display`.
     func matches(_ display: ContentSearchDisplay) -> Bool {
         guard let revision = highlightRevision, revision == display.highlightRevision else { return false }
-        return DiskPath(rootPath) == DiskPath(display.rootPath)
+        return rootPath == display.rootPath
             && startupDiskName == display.startupDiskName
             && sortBy == display.sortBy
             && sortDirection == display.sortDirection
@@ -82,7 +82,8 @@ final class ContentSearchContext {
     /// "src › views", or the root's name for a result right in it. `path` is the result's, as its row spells it.
     func folderLabel(_ path: DiskPath) -> String {
         if let known = folderLabels[path] { return known }
-        let made = SearchResults.folderText(path: path.string, rootPath: rootPath, startupDiskName: startupDiskName)
+        let made = SearchResults.folderText(
+            path: path.string, rootPath: rootPath?.string ?? "", startupDiskName: startupDiskName)  // path-border
         folderLabels[path] = made
         return made
     }

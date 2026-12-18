@@ -33,13 +33,14 @@ private func node(
     let name = CopyPasteReview.leafName(sourcePath)
     let conflict = conflictClass != nil
     return ReviewNode(
-        id: id, sourcePath: sourcePath, destinationPath: destinationPath ?? "/dest/\(name)", sourceKind: sourceKind,
+        id: id, sourcePath: DiskPath(sourcePath),
+        destinationPath: destinationPath.map(DiskPath.init) ?? "/dest/\(name)", sourceKind: sourceKind,
         destinationKind: destinationKind ?? (conflict ? .file : .missing), conflictClass: conflictClass,
         sourceFingerprint: sourceFingerprint ?? fingerprint(.file, 1536, now - 60_000),
         destinationFingerprint: destinationFingerprint ?? fingerprint(conflict ? .file : .missing, 10, jan1),
         children: children, totalNodeCount: totalNodeCount, conflictNodeCount: conflictNodeCount ?? (conflict ? 1 : 0),
         destinationTotalNodeCount: destinationTotalNodeCount,
-        keepBothDestinationPath: keepBothDestinationPath ?? (conflict ? "/dest/\(name) copy" : nil),
+        keepBothDestinationPath: keepBothDestinationPath.map(DiskPath.init) ?? (conflict ? "/dest/\(name) copy" : nil),
         destinationOnly: destinationOnly, replaceBlockedReason: replaceBlockedReason, renameOnly: renameOnly)
 }
 

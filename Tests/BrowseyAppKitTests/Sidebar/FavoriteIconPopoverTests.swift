@@ -11,7 +11,7 @@ extension ExplorerWindowlessTests {
         /// The harness's folder, made a favorite.
         func favorite(_ harness: ExplorerHarness) async throws -> (MainWindowController, String) {
             let tab = try await harness.open()
-            let path = tab.folderPath
+            let path = tab.folderPath.string
             tab.sidebarController.toggleFavorite(DiskPath(path))
             #expect(tab.preferences.favorites.contains { $0.path == DiskPath(path) })
             return (tab, path)
@@ -21,7 +21,8 @@ extension ExplorerWindowlessTests {
         func changeIcon(_ tab: MainWindowController, _ path: String) throws -> FavoriteIconPopover {
             var made: FavoriteIconPopover?
             tab.sidebarController.shownIconPopover = { made = $0 }
-            let subject = ContextMenuSubject(surface: .favorite, paths: [DiskPath(path)], targetPath: path, entries: [])
+            let subject = ContextMenuSubject(
+                surface: .favorite, paths: [DiskPath(path)], targetPath: DiskPath(path), entries: [])
             tab.contextMenus.contextMenu(perform: .changeIcon, subject: subject)
             return try #require(made)
         }

@@ -71,10 +71,10 @@ private final class HeldAnalysisService: CoordinatorWriteService, @unchecked Sen
 private final class FakeHost: WriteSessionHost {
     var isClosed = false
     var activeTabID: Int? = 1
-    var currentPath = "/Users/demo/Folder"
+    var currentPath: DiskPath? = "/Users/demo/Folder"
     var selectedPaths: [DiskPath] = []
     var isSearching = false
-    var selectedTreePath: String?
+    var selectedTreePath: DiskPath?
 
     func applyWriteEnd(_ refresh: WriteEndRefresh) {}
     func followMovesOnScreen(_ moves: [PathMove]) {}

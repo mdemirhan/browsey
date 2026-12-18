@@ -182,7 +182,7 @@ extension ExplorerWindowlessTests {
             copy.servicesOverride = tab.servicesOverride
             let copied = copy.activePane
             #expect(await waitUntil { copied.loaded && !copied.isNavigating })
-            #expect(await waitUntil { copy.viewerInView?.path == real(harness, "t.txt") })
+            #expect(await waitUntil { (copy.viewerInView?.path?.string ?? "") == real(harness, "t.txt") })
             // The pane's own view stayed Icons: List was the folder's.
             #expect(copied.viewMode == .viewer && copied.shownViewMode == .viewer && copied.viewBeforeViewer == .icons)
             #expect(copied.folderView?.shown.view == .details && copied.viewAfterViewer == .details)
@@ -212,7 +212,7 @@ extension ExplorerWindowlessTests {
             copy.servicesOverride = tab.servicesOverride
             let copied = copy.activePane
             #expect(await waitUntil { copied.loaded && !copied.isNavigating })
-            #expect(await waitUntil { copy.viewerInView?.path == text })
+            #expect(await waitUntil { (copy.viewerInView?.path?.string ?? "") == text })
             #expect(copied.viewMode == .viewer && copied.viewBeforeViewer == .icons)
             #expect(await waitUntil { copy.viewerInView?.isEditing == true }, "edited as it was")
             #expect(tab.preferences.textViewerSettings.opensForEditing == appEdits, "the app's own left as it was")
@@ -224,7 +224,7 @@ extension ExplorerWindowlessTests {
             pane.content.selectionChanged(
                 ContentSelection(
                     paths: chosen.map(DiskPath.init), anchorPath: DiskPath(chosen[0]), leadPath: DiskPath(chosen[1])))
-            #expect(await waitUntil { viewer.showsSeveral && viewer.pictures.pathsShown == chosen })
+            #expect(await waitUntil { viewer.showsSeveral && viewer.pictures.pathsShown == chosen.map(DiskPath.init) })
             group.duplicateTab(tab)
             #expect(await waitUntil { group.tabs.count == 3 })
             let second = group.tabs[1]
@@ -233,12 +233,13 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { secondPane.loaded && !secondPane.isNavigating })
             #expect(
                 await waitUntil {
-                    second.viewerInView?.showsSeveral == true && second.viewerInView?.pictures.pathsShown == chosen
+                    second.viewerInView?.showsSeveral == true
+                        && second.viewerInView?.pictures.pathsShown == chosen.map(DiskPath.init)
                 })
             #expect(
                 secondPane.content.selection.paths == chosen.map(DiskPath.init),
                 "the selection carried, not narrowed to the lead")
-            #expect(second.viewerInView?.severalLead == text)
+            #expect(second.viewerInView?.severalLead == DiskPath(text))
         }
 
         // The Viewer view has its own Background Behind Pictures: chosen there, its pictures show on it, and Preview
@@ -287,7 +288,8 @@ extension ExplorerWindowlessTests {
             tab.perform(.sidecarsFolded)
             #expect(await waitUntil { !pane.content.entryKeys.contains(DiskPath(real(harness, "p1.xmp"))) })
             #expect(pane.content.foldsSidecars && tab.preferences.viewerSidecars == .fold)
-            let carried = pane.content.sidecarsCarried(with: [real(harness, "p1.jpg")], onlyWhenAllGo: false)
+            let carried = pane.content.sidecarsCarried(
+                with: [real(harness, "p1.jpg")].map(DiskPath.init), onlyWhenAllGo: false)
             #expect(carried.map(\.name) == ["p1.xmp"])
             let checked = ApplicationMenu.itemStates(tab.menuState, window: .init(explorerFocused: true))
                 .first { $0.id == AppCommand.sidecarsFolded.rawValue }?.checked
@@ -655,12 +657,12 @@ extension ExplorerWindowlessTests {
             #expect(pane.folderViews.views.own(DiskPath(real(harness)))?.keeps.viewerClosesTo == .previewRows)
             // Left for a folder with no view of its own, the Viewer the folder brought goes on, the pane's own view
             // now, going back to Icons.
-            await tab.navigate(to: real(harness, "Alpha"))
+            await tab.navigate(to: DiskPath(real(harness, "Alpha")))
             #expect(await waitUntil { !tab.isNavigating })
             #expect(pane.shownViewMode == .viewer && pane.viewMode == .viewer && pane.viewAfterViewer == .icons)
             #expect(await tab.closeViewer(in: pane))
             #expect(pane.shownViewMode == .icons && pane.viewMode == .icons)
-            await tab.navigate(to: real(harness))
+            await tab.navigate(to: DiskPath(real(harness)))
             #expect(await waitUntil { !tab.isNavigating && pane.shownViewMode == .viewer })
             #expect(pane.viewMode == .icons && pane.viewAfterViewer == .previewRows, "the folder's own Viewer")
             #expect(await tab.closeViewer(in: pane))
@@ -705,9 +707,9 @@ extension ExplorerWindowlessTests {
             pane.setFolderViewKeeps(.view, true)
             pane.setFolderViewValue(.view) { $0.setView(.viewer, closingTo: .previewRows) }
             tab.perform(.updateFolderView)
-            await tab.navigate(to: real(harness, "Alpha"))
+            await tab.navigate(to: DiskPath(real(harness, "Alpha")))
             #expect(await waitUntil { !tab.isNavigating })
-            await tab.navigate(to: root)
+            await tab.navigate(to: DiskPath(root))
             #expect(await waitUntil { !tab.isNavigating && pane.shownViewMode == .viewer && pane.viewer != nil })
             let saved = try #require(pane.shownFolderView?.saved)
             func clean(_ note: String) {
@@ -789,9 +791,9 @@ extension ExplorerWindowlessTests {
                 #expect(pane.shownViewMode == .previewRows)
                 clean("reverted")
             case .leaveAndReturn:
-                await tab.navigate(to: real(harness, "Alpha"))
+                await tab.navigate(to: DiskPath(real(harness, "Alpha")))
                 #expect(await waitUntil { !tab.isNavigating && pane.shownViewMode == .icons })
-                await tab.navigate(to: root)
+                await tab.navigate(to: DiskPath(root))
                 #expect(await waitUntil { !tab.isNavigating && pane.shownViewMode == .viewer })
                 #expect(pane.viewAfterViewer == .previewRows)
                 clean("back")
@@ -907,10 +909,10 @@ extension ExplorerWindowlessTests {
             content.select(paths: [DiskPath(real(harness, "p1.jpg"))])
             tab.perform(.viewAsViewer)
             let viewer = try #require(tab.viewerInView)
-            #expect(await waitUntil { viewer.path == real(harness, "p1.jpg") })
+            #expect(await waitUntil { (viewer.path?.string ?? "") == real(harness, "p1.jpg") })
             content.setNameFilter(at: 0, to: NameFilter(text: "p2", mode: .contains))
             #expect(await waitUntil { content.selection.paths == [DiskPath(real(harness, "p2.jpg"))] })
-            #expect(await waitUntil { viewer.path == real(harness, "p2.jpg") })
+            #expect(await waitUntil { (viewer.path?.string ?? "") == real(harness, "p2.jpg") })
         }
 
         // The Viewer view however it came, Space too, is what Remember View, a tab view saved and the Keep box keep:
@@ -968,19 +970,19 @@ extension ExplorerWindowlessTests {
             let tab = try await opened(harness)
             let pane = tab.activePane
             try "inside\n".write(to: harness.folder.appending("Alpha/a.txt"), atomically: true, encoding: .utf8)
-            tab.go(to: real(harness, "Alpha"))
+            tab.go(to: DiskPath(real(harness, "Alpha")))
             #expect(await waitUntil { pane.content.listedEntry(at: DiskPath(real(harness, "Alpha/a.txt"))) != nil })
             pane.setFolderViewValue(.view) { $0.setView(.details) }
             pane.rememberFolderView()
-            tab.go(to: real(harness))
+            tab.go(to: DiskPath(real(harness)))
             #expect(await waitUntil { pane.content.listedEntry(at: DiskPath(real(harness, "p1.jpg"))) != nil })
             pane.content.select(paths: [DiskPath(real(harness, "p1.jpg"))])
             #expect(tab.viewFile())
-            tab.go(to: real(harness, "Alpha"))
+            tab.go(to: DiskPath(real(harness, "Alpha")))
             #expect(await waitUntil { samePath(pane.shownFolderPath, real(harness, "Alpha")) && !tab.isNavigating })
             #expect(pane.content.mode == .details && tab.shownViewMode == .details && pane.viewMode == .icons)
             #expect(pane.shownFolderView?.hasUnsavedChanges == false && tab.viewerInView == nil)
-            tab.go(to: real(harness))
+            tab.go(to: DiskPath(real(harness)))
             #expect(await waitUntil { samePath(pane.shownFolderPath, real(harness)) && !tab.isNavigating })
             #expect(pane.content.mode == .icons, "the Viewer left stays left")
         }
@@ -1008,7 +1010,9 @@ extension ExplorerWindowlessTests {
             // The dots come as the tags are read, in place: the strip neither made again nor scrolled back.
             #expect(
                 await waitUntil {
-                    viewer.strip?.filmstripItems.contains { $0.path.hasSuffix("q.jpg") && $0.tagColors == [.red] }
+                    viewer.strip?.filmstripItems.contains {
+                        $0.path.string.hasSuffix("q.jpg") && $0.tagColors == [.red]
+                    }
                         == true
                 })
             #expect(viewer.filmstrip.listsShown == shownBefore)

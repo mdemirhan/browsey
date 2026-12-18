@@ -160,7 +160,7 @@ import Testing
         let entry = OpenFileEntryPoint(
             describe: { path in
                 LaunchContext.describeOpenedPath(path) { $0 == "/tmp/gone" ? nil : $0 == "/Users/me/Documents" }
-            }, open: { opened.append($0.path) })
+            }, open: { opened.append($0.path.string) })
 
         let claimed = await entry.open(["/tmp/a.dmg", "/Users/me/Documents", "/tmp/notes.txt", "/tmp/gone"]).value
         #expect(claimed.map(\.kind) == [.diskImage, .folder, .reveal])

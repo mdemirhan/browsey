@@ -17,14 +17,17 @@ extension ExplorerWindowlessTests {
             try FileManager.default.createDirectory(
                 at: trash.appendingPathComponent("Inner"), withIntermediateDirectories: true)
             try "x".write(to: trash.appendingPathComponent("gone.txt"), atomically: true, encoding: .utf8)
-            window.tab.trashHomePath = window.folder.path
+            window.tab.trashHomePath = DiskPath(window.folder.path)
             window.tab.trashIsEmptyReader = { false }
             return (window, trash)
         }
 
         private func go(_ window: WritingWindow, to url: URL) async {
-            window.tab.go(to: url.path)
-            #expect(await waitUntil { window.tab.shownFolderPath == url.path && !window.tab.content.entries.isEmpty })
+            window.tab.go(to: DiskPath(url.path))
+            #expect(
+                await waitUntil {
+                    window.tab.shownFolderPath == DiskPath(url.path) && !window.tab.content.entries.isEmpty
+                })
             window.harness.layout(window.tab)
         }
 
@@ -40,8 +43,8 @@ extension ExplorerWindowlessTests {
             #expect(window.tab.window?.title == "Trash")
             #expect(window.tab.tabDescription.label == "Trash")
 
-            window.tab.go(to: trash.appendingPathComponent("Inner").path)
-            #expect(await waitUntil { window.tab.shownFolderPath.hasSuffix("/.Trash/Inner") })
+            window.tab.go(to: DiskPath(trash.appendingPathComponent("Inner").path))
+            #expect(await waitUntil { (window.tab.shownFolderPath?.string ?? "").hasSuffix("/.Trash/Inner") })
             #expect(ExplorerToolbar.title(of: window.tab) == "Inner")
             #expect(window.tab.window?.title == "Inner")
         }
@@ -68,8 +71,8 @@ extension ExplorerWindowlessTests {
             #expect(abs(bar.emptyButton.frame.minY - DesignTokens.paneContentTop) < 0.01)
             #expect(abs(bar.frame.height - (10 + 24 + 6 + 1)) < 0.01)
 
-            window.tab.go(to: trash.appendingPathComponent("Inner").path)
-            #expect(await waitUntil { window.tab.shownFolderPath.hasSuffix("/.Trash/Inner") })
+            window.tab.go(to: DiskPath(trash.appendingPathComponent("Inner").path))
+            #expect(await waitUntil { (window.tab.shownFolderPath?.string ?? "").hasSuffix("/.Trash/Inner") })
             #expect(header(window) == nil)
 
             await go(window, to: window.folder)

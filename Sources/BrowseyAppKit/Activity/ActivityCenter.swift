@@ -35,7 +35,7 @@ final class ActivityCenter {
     var runCompleted: (String) -> Bool? = { FolderSizeService.shared.runCompleted($0) }
     /// The disk images being opened, in the order they were, and how the last of those that ended did, for their rows
     /// in a list still open: told apart by their paths' bytes, as two names a disk keeps apart may be spelled alike.
-    private var diskImages: [String] = []
+    private var diskImages: [DiskPath] = []
     private var diskImageEnds: [(path: DiskPath, outcome: ActivityOutcome)] = []
     /// How many ends of disk images are kept: a row shows its end as the list hears of it, so only the latest matter.
     static let diskImageEndsKept = 16
@@ -62,10 +62,10 @@ final class ActivityCenter {
             operation = (
                 event.operationId,
                 WriteOperationCardState(
-                    action: event.action, stage: stage, targetPath: event.result?.targetPath?.string,  // path-border
+                    action: event.action, stage: stage, targetPath: event.result?.targetPath,
                     completedItemCount: event.completedItemCount, totalItemCount: event.totalItemCount,
                     completedByteCount: event.completedByteCount, totalBytes: event.totalBytes,
-                    currentSourcePath: event.currentSourcePath?.string)  // path-border
+                    currentSourcePath: event.currentSourcePath)
             )
             operationOwner = owner
         }
@@ -77,11 +77,11 @@ final class ActivityCenter {
     }
 
     /// A disk image began being opened (`ended` nil), or ended so.
-    func diskImageOpening(_ path: String, ended: DiskImageOpenResponse.Status?) {
-        let image = DiskPath(path)
+    func diskImageOpening(_ path: DiskPath, ended: DiskImageOpenResponse.Status?) {
+        let image = path
         diskImageEnds.removeAll { $0.path == image }
         if let ended {
-            diskImages.removeAll { DiskPath($0) == image }
+            diskImages.removeAll { $0 == image }
             let outcome: ActivityOutcome =
                 switch ended {
                 case .opened, .handedOff, .busy: .completed
@@ -165,8 +165,8 @@ final class ActivityCenter {
             stopRun(item.id)
         case .diskImage:
             let image = Self.diskImage(of: item)
-            guard let path = diskImages.first(where: { DiskPath($0) == image }) else { return }
-            stopDiskImage?(path)
+            guard let path = diskImages.first(where: { $0 == image }) else { return }
+            stopDiskImage?(path.string)  // path-border
         }
         refresh()
     }

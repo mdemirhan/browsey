@@ -17,7 +17,7 @@ extension MainWindowController {
                 guard let shell = self?.content.contentShell else { return [] }
                 return [shell.pathBarRow]
             })
-        notifications?.progress.currentPath = { [weak self] in self?.folderPath ?? "" }
+        notifications?.progress.currentPath = { [weak self] in self?.folderPath }
         guard let window else { return }
         WindowEventRouting.add(window) { [weak self] event in self?.handleSpaceKey(event) ?? false }
         // After the open menu, the popovers and the toolbar's customizing have had the press, as it acts on it itself.
@@ -100,10 +100,10 @@ extension MainWindowController {
     func quickLookSelection() {
         let selection = content.selection
         guard let path = selection.leadPath ?? selection.paths.first else { return }
-        quickLook(path: path.string)  // path-border
+        quickLook(path: path)
     }
 
-    func quickLook(path: String) {
+    func quickLook(path: DiskPath) {
         if let showQuickLook {
             showQuickLook(path)
             return

@@ -44,11 +44,11 @@ extension ExplorerWindowlessTests {
             let quit = QuitCoordinator()
             let windows = ExplorerWindows(store: store, quit: quit)
             windows.presentsWindows = false
-            windows.home = folder.path
+            windows.home = DiskPath(folder.path)
             var asked: [[String]] = []
             windows.keepsWaitingTabs = { paths in
-                asked.append(paths)
-                return paths.map { !$0.hasSuffix("/gone") }
+                asked.append(paths.map(\.string))
+                return paths.map { !$0.string.hasSuffix("/gone") }
             }
             let app = NativeApp(store: store, quit: quit, windows: windows)
 
@@ -63,7 +63,7 @@ extension ExplorerWindowlessTests {
             }
             #expect(groups.count == 3)
             for group in groups {
-                #expect(group.tabs.map { DiskPath($0.folderPath) } == [DiskPath(folder.path), DiskPath(sub)])
+                #expect(group.tabs.map { $0.folderPath } == [DiskPath(folder.path), DiskPath(sub)])
                 #expect(group.selected === group.tabs.first)
             }
             await app.closeAll()
@@ -92,8 +92,8 @@ extension ExplorerWindowlessTests {
             let quit = QuitCoordinator()
             let windows = ExplorerWindows(store: store, quit: quit)
             windows.presentsWindows = false
-            windows.home = folder.path
-            var asked: [String] = []
+            windows.home = DiskPath(folder.path)
+            var asked: [DiskPath] = []
             // A share answering now and then: the first look says gone, any later one there.
             windows.keepsWaitingTabs = { paths in
                 defer { asked += paths }
@@ -103,9 +103,9 @@ extension ExplorerWindowlessTests {
 
             windows.openStartupWindows(folder: nil)
 
-            #expect(asked == [shared])
+            #expect(asked == [DiskPath(shared)])
             #expect(windows.allTabs.count == 2)
-            #expect(!windows.allTabs.contains { DiskPath($0.folderPath) == DiskPath(shared) })
+            #expect(!windows.allTabs.contains { $0.folderPath == DiskPath(shared) })
             await app.closeAll()
         }
     }

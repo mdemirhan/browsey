@@ -433,7 +433,7 @@ struct LighterItemsTests {
                 // AppKit puts an item on whole points.
                 let placed = zip([item?.view.frame.minX, item?.view.frame.minY], [frame?.minX, frame?.minY])
                     .allSatisfy { abs(($0 ?? -9) - ($1 ?? 9)) <= 0.5 }
-                if path == content.entries[index].path.string, placed { right += 1 }
+                if path == content.entries[index].path, placed { right += 1 }
             }
         }
         return (right, made)

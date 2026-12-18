@@ -3,11 +3,13 @@ import Testing
 @testable import BrowseyFoundation
 
 struct CompareMoveTests {
-    private let pictures = ["/s/1.jpg", "/s/2.jpg", "/s/3.jpg", "/s/4.jpg", "/s/5.jpg"]
-    private func same(_ left: String, _ right: String) -> Bool { left.lowercased() == right.lowercased() }
+    private let pictures: [DiskPath] = ["/s/1.jpg", "/s/2.jpg", "/s/3.jpg", "/s/4.jpg", "/s/5.jpg"]
+    private func same(_ left: DiskPath, _ right: DiskPath) -> Bool {
+        left.string.lowercased() == right.string.lowercased()
+    }
 
-    private func makeSelect(_ select: String, _ candidate: String, in pictures: [String]? = nil)
-        -> (select: String, candidate: String)?
+    private func makeSelect(_ select: DiskPath, _ candidate: DiskPath, in pictures: [DiskPath]? = nil)
+        -> (select: DiskPath, candidate: DiskPath)?
     {
         CompareMove.makeSelect.apply(
             select: select, candidate: candidate, pictures: pictures ?? self.pictures, same: same)
@@ -37,8 +39,8 @@ struct CompareMoveTests {
 
     // S again and again walks the pictures once and stops with the last the candidate: none comes back.
     @Test func makeSelectAgainAndAgainStopsAtTheLast() throws {
-        var (select, candidate) = ("/s/1.jpg", "/s/2.jpg")
-        var selects: [String] = []
+        var (select, candidate): (DiskPath, DiskPath) = ("/s/1.jpg", "/s/2.jpg")
+        var selects: [DiskPath] = []
         while let moved = makeSelect(select, candidate) {
             (select, candidate) = moved
             selects.append(select)

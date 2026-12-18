@@ -53,8 +53,8 @@ extension ExplorerWindowlessTests {
 
         private func external(_ paths: [String]) -> DragSession {
             DragSession(
-                sourceSurface: .external, sourceItems: paths.map { DragItem(path: $0, kind: .file) },
-                leadPath: paths[0], leadKind: .file)
+                sourceSurface: .external, sourceItems: paths.map { DragItem(path: DiskPath($0), kind: .file) },
+                leadPath: DiskPath(paths[0]), leadKind: .file)
         }
 
         // The disks are asked again for each drag; an earlier drag's answer decides nothing.
@@ -65,14 +65,14 @@ extension ExplorerWindowlessTests {
             let note = path(window, "note.txt")
             TabDragDrop.readDiskIds = { $0.map { _ -> Int64? in 1 } }
             let first = external([note])
-            _ = drags.onSameDisk(first, alpha)
-            #expect(await waitUntil { drags.onSameDisk(first, alpha) == true })
+            _ = drags.onSameDisk(first, DiskPath(alpha))
+            #expect(await waitUntil { drags.onSameDisk(first, DiskPath(alpha)) == true })
             drags.clearTargets()
             // Another disk is at Alpha's path now.
-            TabDragDrop.readDiskIds = { paths in paths.map { $0 == alpha ? Int64?(2) : Int64?(1) } }
+            TabDragDrop.readDiskIds = { paths in paths.map { $0 == DiskPath(alpha) ? Int64?(2) : Int64?(1) } }
             let second = external([note])
-            _ = drags.onSameDisk(second, alpha)
-            #expect(await waitUntil { drags.onSameDisk(second, alpha) == false })
+            _ = drags.onSameDisk(second, DiskPath(alpha))
+            #expect(await waitUntil { drags.onSameDisk(second, DiskPath(alpha)) == false })
             await window.close()
         }
 
@@ -83,7 +83,7 @@ extension ExplorerWindowlessTests {
             let drags = window.tab.dragDrop
             let alpha = path(window, "Alpha")
             let note = path(window, "note.txt")
-            let target = TabDragDrop.Target(surface: .content, path: alpha, supportsMove: true)
+            let target = TabDragDrop.Target(surface: .content, path: DiskPath(alpha), supportsMove: true)
             let savedWait = TabDragDrop.diskAnswerWaitMs
             TabDragDrop.diskAnswerWaitMs = 0
             TabDragDrop.readDiskIds = { $0.map { _ in nil } }
@@ -106,7 +106,7 @@ extension ExplorerWindowlessTests {
             let session = external([path(window, "note.txt")])
             let target = try #require(drags.contentTarget(session, entry: alpha))
             #expect(drags.canSpring(session, into: alpha, target: target, refusal: nil))
-            tab.searchRootPath = window.folder.path
+            tab.searchRootPath = DiskPath(window.folder.path)
             defer { tab.searchRootPath = nil }
             let inResults = try #require(drags.contentTarget(session, entry: alpha))
             #expect(!drags.canSpring(session, into: alpha, target: inResults, refusal: nil))
@@ -124,7 +124,7 @@ extension ExplorerWindowlessTests {
             let drag = StubDraggingInfo(paths: [inner], window: tab.window)
             #expect(drags.contentDragUpdated(drag, entry: nil) != [])
             #expect(!tab.content.container.dropRing.isHidden)
-            tab.searchRootPath = window.folder.path
+            tab.searchRootPath = DiskPath(window.folder.path)
             defer { tab.searchRootPath = nil }
             #expect(drags.contentDragUpdated(drag, entry: nil) == [])
             #expect(tab.content.container.dropRing.isHidden)
@@ -140,19 +140,20 @@ extension ExplorerWindowlessTests {
         @Test func aSprungDragBringsTheHistoryBack() async throws {
             let window = try await WritingWindow.open()
             let tab = window.tab
-            let start = tab.folderPath
+            let start = tab.folderPath.string
             let alpha = path(window, "Alpha")
-            await tab.navigate(to: alpha)
+            await tab.navigate(to: DiskPath(alpha))
             tab.perform(.goBack)
             #expect(await waitUntil { samePath(tab.folderPath, start) && !tab.isNavigating })
             let before = tab.historyPaths
             #expect(tab.canGoForward)
-            tab.dragDrop.springOpen(path(window, "Beta"), sequence: 9)
+            tab.dragDrop.springOpen(DiskPath(path(window, "Beta")), sequence: 9)
             #expect(await waitUntil { samePath(tab.folderPath, path(window, "Beta")) })
-            tab.dragDrop.ownDragEnded(paths: [path(window, "note.txt")], operation: .move, over: .elsewhere)
+            tab.dragDrop.ownDragEnded(
+                paths: [path(window, "note.txt")].map(DiskPath.init), operation: .move, over: .elsewhere)
             #expect(await waitUntil { samePath(tab.folderPath, start) && tab.historyPaths == before })
             #expect(tab.historyIndex == 0)
-            #expect(tab.navigationHistory.forwardTarget == DiskPath(before[1]))
+            #expect(tab.navigationHistory.forwardTarget == before[1])
             await window.close()
         }
 
@@ -160,15 +161,16 @@ extension ExplorerWindowlessTests {
         @Test func aSprungDragBringsTheSidebarRowBack() async throws {
             let window = try await WritingWindow.open()
             let tab = window.tab
-            let start = tab.folderPath
+            let start = tab.folderPath.string
             let model = tab.sidebarController.model
             model.selectItem(.favorite(DiskPath(start)))
             #expect(await waitUntil { model.selected == .favorite(DiskPath(start)) && !tab.isNavigating })
             let alpha = path(window, "Alpha")
-            tab.dragDrop.springOpen(alpha, sequence: 9)
+            tab.dragDrop.springOpen(DiskPath(alpha), sequence: 9)
             #expect(
                 await waitUntil { samePath(tab.folderPath, alpha) && model.selected == .filesystem(DiskPath(alpha)) })
-            tab.dragDrop.ownDragEnded(paths: [path(window, "note.txt")], operation: .move, over: .elsewhere)
+            tab.dragDrop.ownDragEnded(
+                paths: [path(window, "note.txt")].map(DiskPath.init), operation: .move, over: .elsewhere)
             #expect(await waitUntil { samePath(tab.folderPath, start) && model.selected == .favorite(DiskPath(start)) })
             await tab.settled()
             #expect(model.selected == .favorite(DiskPath(start)))
@@ -181,7 +183,7 @@ extension ExplorerWindowlessTests {
         @Test func anExternalDragHeldOverTheRestOfTheWindowKeepsTheSprungTabThere() async throws {
             let window = try await WritingWindow.open()
             let tab = window.tab
-            let start = tab.folderPath
+            let start = tab.folderPath.string
             let alpha = path(window, "Alpha")
             let timers = window.manualDragTimers()
             var held = true
@@ -189,13 +191,13 @@ extension ExplorerWindowlessTests {
             let info = StubDraggingInfo(paths: [path(window, "note.txt")], sequence: 78, window: tab.window)
             defer { info.draggingPasteboard.releaseGlobally() }
             _ = tab.dragDrop.contentDragUpdated(info, entry: nil)
-            tab.dragDrop.springOpen(alpha, sequence: 78)
+            tab.dragDrop.springOpen(DiskPath(alpha), sequence: 78)
             #expect(await waitUntil { samePath(tab.folderPath, alpha) })
             timers.advance(1)
             #expect(samePath(tab.folderPath, alpha))
             held = false
             timers.advance(0.5)
-            #expect(await waitUntil { samePath(tab.folderPath, start) && tab.historyPaths == [start] })
+            #expect(await waitUntil { samePath(tab.folderPath, start) && tab.historyPaths == [DiskPath(start)] })
             await window.close()
         }
 
@@ -205,11 +207,12 @@ extension ExplorerWindowlessTests {
         func aDragThatEndsBeforeTheSprungFolderArrivesLeavesTheTabWhereItWas(readBegan: Bool) async throws {
             let window = try await WritingWindow.open()
             let tab = window.tab
-            let start = tab.folderPath
+            let start = tab.folderPath.string
             let before = tab.historyPaths
-            tab.dragDrop.springOpen(path(window, "Alpha"), sequence: 9)
+            tab.dragDrop.springOpen(DiskPath(path(window, "Alpha")), sequence: 9)
             if readBegan { await Task.yield() }
-            tab.dragDrop.ownDragEnded(paths: [path(window, "note.txt")], operation: .move, over: .elsewhere)
+            tab.dragDrop.ownDragEnded(
+                paths: [path(window, "note.txt")].map(DiskPath.init), operation: .move, over: .elsewhere)
             #expect(await waitUntil { tab.dragDrop.springsOpening == 0 && !tab.isNavigating })
             #expect(samePath(tab.folderPath, start))
             #expect(tab.historyPaths == before)
@@ -222,34 +225,37 @@ extension ExplorerWindowlessTests {
             let tab = window.tab
             let own = TabDragDrop.OwnDrag(
                 session: DragSession(
-                    sourceSurface: .content, sourceItems: [DragItem(path: path(window, "note.txt"), kind: .file)],
-                    leadPath: path(window, "note.txt"), leadKind: .file),
+                    sourceSurface: .content,
+                    sourceItems: [DragItem(path: DiskPath(path(window, "note.txt")), kind: .file)],
+                    leadPath: DiskPath(path(window, "note.txt")), leadKind: .file),
                 windowNumber: 0, tab: tab)
             TabDragDrop.ownDrag = own
             // One that couldn't be read leaves the folder there, which an Option-drop would duplicate into.
-            tab.dragDrop.springOpen(path(window, "gone"), sequence: 9)
+            tab.dragDrop.springOpen(DiskPath(path(window, "gone")), sequence: 9)
             #expect(tab.dragDrop.contentTarget(own.session, entry: nil) == nil)
             #expect(await waitUntil { tab.dragDrop.springsOpening == 0 && !tab.isNavigating })
             #expect(tab.dragDrop.contentTarget(own.session, entry: nil) == nil)
             // One that opens takes it, and still does after a later one fails.
-            tab.dragDrop.springOpen(path(window, "Alpha"), sequence: 9)
+            tab.dragDrop.springOpen(DiskPath(path(window, "Alpha")), sequence: 9)
             #expect(await waitUntil { tab.dragDrop.contentTarget(own.session, entry: nil) != nil })
-            tab.dragDrop.springOpen(path(window, "gone"), sequence: 9)
+            tab.dragDrop.springOpen(DiskPath(path(window, "gone")), sequence: 9)
             #expect(await waitUntil { tab.dragDrop.springsOpening == 0 && !tab.isNavigating })
             #expect(tab.dragDrop.contentTarget(own.session, entry: nil) != nil)
-            tab.dragDrop.ownDragEnded(paths: [path(window, "note.txt")], operation: .move, over: .elsewhere)
+            tab.dragDrop.ownDragEnded(
+                paths: [path(window, "note.txt")].map(DiskPath.init), operation: .move, over: .elsewhere)
             await window.close()
         }
 
         @Test func aSpringThatCouldntOpenBringsNothingBack() async throws {
             let window = try await WritingWindow.open()
             let tab = window.tab
-            let start = tab.folderPath
+            let start = tab.folderPath.string
             let before = tab.historyPaths
-            tab.dragDrop.springOpen(path(window, "gone"), sequence: 9)
+            tab.dragDrop.springOpen(DiskPath(path(window, "gone")), sequence: 9)
             #expect(await waitUntil { tab.dragDrop.springsOpening == 0 && !tab.isNavigating })
             #expect(samePath(tab.folderPath, start))
-            tab.dragDrop.ownDragEnded(paths: [path(window, "note.txt")], operation: .move, over: .elsewhere)
+            tab.dragDrop.ownDragEnded(
+                paths: [path(window, "note.txt")].map(DiskPath.init), operation: .move, over: .elsewhere)
             await settle()
             #expect(await waitUntil { !tab.isNavigating })
             #expect(samePath(tab.folderPath, start))
@@ -262,14 +268,15 @@ extension ExplorerWindowlessTests {
             let window = try await WritingWindow.open()
             let tab = window.tab
             let alpha = path(window, "Alpha")
-            tab.dragDrop.springOpen(alpha, sequence: 9)
+            tab.dragDrop.springOpen(DiskPath(alpha), sequence: 9)
             #expect(await waitUntil { samePath(tab.folderPath, alpha) })
-            let target = TabDragDrop.Target(surface: .content, path: alpha, supportsMove: true)
+            let target = TabDragDrop.Target(surface: .content, path: DiskPath(alpha), supportsMove: true)
             let session = external([path(window, "note.txt")])
             #expect(
                 tab.dragDrop.drop(session: session, target: target, offersMove: true, modifiers: [.option], sequence: 9)
             )
-            tab.dragDrop.ownDragEnded(paths: [path(window, "note.txt")], operation: .copy, over: .thisWindow)
+            tab.dragDrop.ownDragEnded(
+                paths: [path(window, "note.txt")].map(DiskPath.init), operation: .copy, over: .thisWindow)
             #expect(await waitUntil { window.exists("Alpha/note.txt") })
             #expect(samePath(tab.folderPath, alpha))
             await window.close()
@@ -285,7 +292,7 @@ extension ExplorerWindowlessTests {
                 at: link, withDestinationURL: window.folder.appendingPathComponent("Beta"))
             let note = path(window, "note.txt")
             let target = TabDragDrop.Target(
-                surface: .favorite, path: link.path, supportsMove: true, selectsInTree: true)
+                surface: .favorite, path: DiskPath(link.path), supportsMove: true, selectsInTree: true)
             _ = drags.drop(
                 session: external([note]), target: target, offersMove: true, modifiers: [.command], sequence: 7)
             #expect(await waitUntil { !window.recorder.shown.isEmpty })
@@ -305,7 +312,7 @@ extension ExplorerWindowlessTests {
             try "x".write(to: locked, atomically: true, encoding: .utf8)
             try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: locked.path)
             defer { try? FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: locked.path) }
-            let target = TabDragDrop.Target(surface: .content, path: path(window, "Beta"), supportsMove: true)
+            let target = TabDragDrop.Target(surface: .content, path: DiskPath(path(window, "Beta")), supportsMove: true)
             #expect(
                 drags.drop(
                     session: external([locked.path]), target: target, offersMove: true, modifiers: [.option],
@@ -388,7 +395,7 @@ extension ExplorerWindowlessTests {
             var broughtForward = 0
             TabDragDrop.bringForward = { _ in broughtForward += 1 }
             let target = TabDragDrop.Target(
-                surface: .tree, path: path(window, "Beta"), supportsMove: true, selectsInTree: true)
+                surface: .tree, path: DiskPath(path(window, "Beta")), supportsMove: true, selectsInTree: true)
             #expect(
                 window.tab.dragDrop.drop(
                     session: external([path(window, "gone.txt")]), target: target, offersMove: true,
@@ -409,7 +416,7 @@ extension ExplorerWindowlessTests {
             var services = window.tab.services
             services.directoryService = DirectoryService(fileSystem: disk)
             window.tab.servicesOverride = services
-            let target = TabDragDrop.Target(surface: .content, path: beta, supportsMove: true)
+            let target = TabDragDrop.Target(surface: .content, path: DiskPath(beta), supportsMove: true)
             #expect(
                 window.tab.dragDrop.drop(
                     session: external([path(window, "note.txt")]), target: target, offersMove: true,
@@ -440,14 +447,14 @@ extension ExplorerWindowlessTests {
             try "old".write(
                 to: window.folder.appendingPathComponent("Beta/note.txt"), atomically: true, encoding: .utf8)
             let target = TabDragDrop.Target(
-                surface: .tree, path: path(window, "Beta"), supportsMove: true, selectsInTree: true)
+                surface: .tree, path: DiskPath(path(window, "Beta")), supportsMove: true, selectsInTree: true)
             #expect(
                 window.tab.dragDrop.drop(
                     session: external([path(window, "note.txt")]), target: target, offersMove: true,
                     modifiers: [.option], sequence: 22))
             #expect(await waitUntil { CopyPasteDialogs.isOpen(in: window.tab.window) })
             let actions = try #require(window.tab.writeActions)
-            #expect(actions.session.pendingTreeSelectionPath == path(window, "Beta"))
+            #expect((actions.session.pendingTreeSelectionPath?.string ?? "") == path(window, "Beta"))
             DialogKeys.press(53, "\u{1b}", in: window.tab.window)
             #expect(!CopyPasteDialogs.isOpen(in: window.tab.window))
             #expect(actions.session.pendingTreeSelectionPath == nil)
@@ -461,7 +468,7 @@ extension ExplorerWindowlessTests {
             let before = TabDragDrop.externalDropAnalyses
             try "old".write(
                 to: window.folder.appendingPathComponent("Beta/note.txt"), atomically: true, encoding: .utf8)
-            let target = TabDragDrop.Target(surface: .content, path: path(window, "Beta"), supportsMove: true)
+            let target = TabDragDrop.Target(surface: .content, path: DiskPath(path(window, "Beta")), supportsMove: true)
             #expect(
                 window.tab.dragDrop.drop(
                     session: external([path(window, "note.txt")]), target: target, offersMove: true,

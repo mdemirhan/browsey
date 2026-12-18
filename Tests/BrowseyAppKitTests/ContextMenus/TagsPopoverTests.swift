@@ -31,7 +31,7 @@ extension ExplorerWindowlessTests {
         func popover(_ tab: MainWindowController, _ paths: [String]) async throws -> TagsPopover {
             var made: TagsPopover?
             tab.shownTagsPopover = { made = $0 }
-            tab.editTags(paths)
+            tab.editTags(paths.map(DiskPath.init))
             #expect(await waitUntil { made != nil })
             return try #require(made)
         }
@@ -221,7 +221,7 @@ extension ExplorerWindowlessTests {
             await harness.close()
             #expect(await waitUntil(timeout: .seconds(10)) { gone == nil })
             let read = await coordinator?.changeTags(
-                .toggle(FinderTag(name: "Work", color: nil)), paths: [path], visit: TagsVisit())
+                .toggle(FinderTag(name: "Work", color: nil)), paths: [path].map(DiskPath.init), visit: TagsVisit())
             #expect(read != nil)
             #expect(notices.shown.map(\.title) == ["Couldn\u{2019}t Change Tags"])
         }
@@ -267,7 +267,7 @@ extension ExplorerWindowlessTests {
             let (first, second) = (DispatchSemaphore(value: 0), DispatchSemaphore(value: 0))
             let (old, new) = (tags("Old"), tags("New"))
             info.tagsReader = { asked in
-                guard asked == [path] else {
+                guard asked == [DiskPath(path)] else {
                     return FinderTagsOnItems(itemCount: asked.count, tags: [], counts: [:], failures: [])
                 }
                 if reads.add() == 1 {
@@ -317,14 +317,14 @@ extension ExplorerWindowlessTests {
             let tab = try await opened(harness)
             var made: [TagsPopover] = []
             tab.shownTagsPopover = { made.append($0) }
-            tab.editTags([FavoriteLabel.trashPath(homePath: DiskPath(tab.trashHomePath)).string + "/gone.txt"])
+            tab.editTags([FavoriteLabel.trashPath(homePath: tab.trashHomePath).string + "/gone.txt"].map(DiskPath.init))
             // Then for an item outside the Trash: its popover, read the same way, is the sign one asked for before it
             // would have come by now.
             let path = files(tab)[0]
-            tab.editTags([path])
+            tab.editTags([DiskPath(path)])
             #expect(await waitUntil { !made.isEmpty })
             await drainMainQueue()
-            #expect(made.map(\.paths) == [[path]])
+            #expect(made.map(\.paths) == [[DiskPath(path)]])
             for popover in made { popover.close() }
             await harness.close()
         }

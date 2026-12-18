@@ -572,8 +572,8 @@ struct InfoPanelModelTests {
     }
 
     @Test func onlyTheHomeFolderOrAFolderInsideItIsMeasuredAutomatically() {
-        func path(open: Bool = true, selected: [String], kind: EntryKind = .directory, home: String = "/Users/demo")
-            -> String?
+        func path(open: Bool = true, selected: [DiskPath], kind: EntryKind = .directory, home: DiskPath = "/Users/demo")
+            -> DiskPath?
         {
             AutoFolderSize.path(
                 measures: open, selectedPaths: selected, selected: selected.first.map { ($0, kind) },
@@ -596,16 +596,30 @@ struct InfoPanelModelTests {
         #expect(AutoFolderSize.delayMilliseconds == 500)
     }
 
+    // A home folder whose name differs from another folder's only in how an accent is stored is another folder: what
+    // is in the other one isn't measured by itself.
+    @Test func aFolderInTheOtherSpellingOfHomeIsNotMeasuredAutomatically() {
+        func path(_ selected: DiskPath) -> DiskPath? {
+            AutoFolderSize.path(
+                measures: true, selectedPaths: [selected], selected: (selected, .directory),
+                homePath: "/Users/Jos\u{E9}")
+        }
+        #expect(path("/Users/Jos\u{E9}/Projects") == "/Users/Jos\u{E9}/Projects")
+        #expect(path("/Users/Jos\u{E9}") == "/Users/Jos\u{E9}")
+        #expect(path("/Users/Jose\u{301}/Projects") == nil)
+        #expect(path("/Users/Jose\u{301}") == nil)
+    }
+
     @Test func severalSelectedFoldersAreMeasuredAutomaticallyByTheSameRules() {
-        let home = "/Users/demo"
-        let selection: [(path: String, kind: EntryKind)] = [
+        let home: DiskPath = "/Users/demo"
+        let selection: [(path: DiskPath, kind: EntryKind)] = [
             ("/Users/demo/Projects", .directory), ("/Users/demo/notes.txt", .file), ("/Applications", .directory),
             ("/Applications/Keynote.app", .bundle), ("/Users/demo/link", .symlinkDirectory),
             ("/Users/demo/Music", .directory),
         ]
         let selected = selection.map(\.path)
-        func paths(panel: Bool = true, showInfo: String? = nil, item: (path: String, kind: EntryKind)? = nil)
-            -> [String]
+        func paths(panel: Bool = true, showInfo: DiskPath? = nil, item: (path: DiskPath, kind: EntryKind)? = nil)
+            -> [DiskPath]
         {
             AutoFolderSize.paths(
                 measures: panel, selectedPaths: selected, selected: nil, selection: selection,
@@ -614,10 +628,10 @@ struct InfoPanelModelTests {
         #expect(paths() == ["/Users/demo/Projects", "/Applications/Keynote.app", "/Users/demo/Music"])
         #expect(paths(panel: false) == [])
         // Get Info's item in the panel goes first.
-        let shown = (path: "/Users/demo/Pictures", kind: EntryKind.directory)
+        let shown = (path: DiskPath("/Users/demo/Pictures"), kind: EntryKind.directory)
         #expect(paths(showInfo: shown.path, item: shown) == [shown.path])
         // One item selected, or none, is what `path` names.
-        let one = (path: "/Users/demo/Projects", kind: EntryKind.directory)
+        let one = (path: DiskPath("/Users/demo/Projects"), kind: EntryKind.directory)
         #expect(
             AutoFolderSize.paths(measures: true, selectedPaths: [one.path], selected: one, homePath: home)
                 == [one.path])
@@ -627,15 +641,16 @@ struct InfoPanelModelTests {
                 homePath: home) == [home])
     }
 
-    private let autoHome = "/Users/demo"
-    private let autoFolder = (path: "/Users/demo/Projects", kind: EntryKind.directory)
+    private let autoHome: DiskPath = "/Users/demo"
+    private let autoFolder = (path: DiskPath("/Users/demo/Projects"), kind: EntryKind.directory)
 
     // With nothing selected, the folder on screen, however it was opened (the tree, Go Up, Back, a path).
     @Test func measuresTheFolderOnScreenWithNothingSelected() {
         func path(
-            panel: Bool = true, selected: [String] = [], folder: String = "/Users/demo", kind: EntryKind = .directory,
-            showInfo: String? = nil, item: (path: String, kind: EntryKind)? = nil
-        ) -> String? {
+            panel: Bool = true, selected: [DiskPath] = [], folder: DiskPath = "/Users/demo",
+            kind: EntryKind = .directory,
+            showInfo: DiskPath? = nil, item: (path: DiskPath, kind: EntryKind)? = nil
+        ) -> DiskPath? {
             AutoFolderSize.path(
                 measures: panel, selectedPaths: selected,
                 selected: selected.first.map { ($0, .directory) }, shownFolder: (folder, kind), showInfoPath: showInfo,
@@ -649,12 +664,12 @@ struct InfoPanelModelTests {
         // A selection, or Get Info's item in the panel, goes first.
         #expect(path(selected: ["/Users/demo/Music"]) == "/Users/demo/Music")
         #expect(path(selected: ["/Users/demo/Music", "/Users/demo/Movies"]) == nil)
-        let shown = (path: "/Users/demo/Music", kind: EntryKind.directory)
+        let shown = (path: DiskPath("/Users/demo/Music"), kind: EntryKind.directory)
         #expect(path(showInfo: shown.path, item: shown) == shown.path)
     }
 
     @Test func measuresAnAppOutsideTheHomeFolder() {
-        let app = (path: "/Applications/Keynote.app", kind: EntryKind.bundle)
+        let app = (path: DiskPath("/Applications/Keynote.app"), kind: EntryKind.bundle)
         #expect(
             AutoFolderSize.path(measures: true, selectedPaths: [app.path], selected: app, homePath: autoHome)
                 == app.path)
@@ -662,14 +677,14 @@ struct InfoPanelModelTests {
 
     @Test func measuresTheFolderShowInfoPutInThePanelOnceThePanelShowsIt() {
         func path(
-            open: Bool = true, selected: [String]? = nil, entry: (path: String, kind: EntryKind)?? = nil,
-            showInfo: String?, item: (path: String, kind: EntryKind)?
-        ) -> String? {
+            open: Bool = true, selected: [DiskPath]? = nil, entry: (path: DiskPath, kind: EntryKind)?? = nil,
+            showInfo: DiskPath?, item: (path: DiskPath, kind: EntryKind)?
+        ) -> DiskPath? {
             AutoFolderSize.path(
                 measures: open, selectedPaths: selected ?? [autoFolder.path], selected: entry ?? autoFolder,
                 showInfoPath: showInfo, infoItem: item, homePath: autoHome)
         }
-        let shown = (path: "/Users/demo/Music", kind: EntryKind.directory)
+        let shown = (path: DiskPath("/Users/demo/Music"), kind: EntryKind.directory)
         #expect(path(showInfo: shown.path, item: shown) == shown.path)
         // The same folder as the one selected, as after right-clicking it.
         #expect(path(showInfo: autoFolder.path, item: autoFolder) == autoFolder.path)
@@ -677,7 +692,7 @@ struct InfoPanelModelTests {
         #expect(path(showInfo: shown.path, item: autoFolder) == nil)
         #expect(path(selected: [], entry: .some(nil), showInfo: shown.path, item: nil) == nil)
         // The same rules as for the selection otherwise.
-        let outside = (path: "/Volumes/Disk/x", kind: EntryKind.directory)
+        let outside = (path: DiskPath("/Volumes/Disk/x"), kind: EntryKind.directory)
         #expect(path(showInfo: outside.path, item: outside) == nil)
         #expect(path(open: false, showInfo: shown.path, item: shown) == nil)
     }

@@ -26,9 +26,9 @@ extension ExplorerWindowlessTests {
             tab.services.clipboard.set(
                 ClipboardRules.set(cut ? .cut : .copy, paths.map(DiskPath.init), capturedAt: "t"), from: nil)
             tab.clipboardChanged()
-            if NodePath.basename(tab.folderPath) != folder {
-                tab.go(to: window.folder.appendingPathComponent(folder).path)
-                _ = await waitUntil { NodePath.basename(tab.folderPath) == folder }
+            if NodePath.basename(tab.folderPath.string) != folder {
+                tab.go(to: DiskPath(window.folder.appendingPathComponent(folder).path))
+                _ = await waitUntil { NodePath.basename(tab.folderPath.string) == folder }
             }
             tab.perform(.pasteSelection)
         }

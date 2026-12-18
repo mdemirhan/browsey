@@ -18,7 +18,7 @@ final class ItemTileView: NSView {
     }
 
     /// The item's path, followed where Browsey renames or moves it.
-    private(set) var path: String
+    private(set) var path: DiskPath
     private let image = NSImageView()
     let overlay = PlaceOverlay()
     /// Where the item is drawn in the tile, from the layout: the overlay's ring and ✕ go round it.
@@ -33,7 +33,7 @@ final class ItemTileView: NSView {
     /// which the store would keep alive, and with it its request, after the tile is taken off the screen.
     private let listing = NSObject()
 
-    init(path: String) {
+    init(path: DiskPath) {
         self.path = path
         super.init(frame: .zero)
         image.imageScaling = .scaleProportionallyUpOrDown
@@ -82,7 +82,7 @@ final class ItemTileView: NSView {
     func fileChanged() {
         guard let made = previewSource, asked > 0 else { return }
         source = made
-        made.store.markChanged([DiskPath(path)])
+        made.store.markChanged([path])
         ask(asked)
     }
 
@@ -112,7 +112,8 @@ final class ItemTileView: NSView {
         asked = pixelSize
         load?.cancel()
         let handle = source.store.load(
-            path: path, kind: source.kind, size: pixelSize, shownIn: source.screen, listing: listing
+            // path-border
+            path: path.string, kind: source.kind, size: pixelSize, shownIn: source.screen, listing: listing
         ) {
             [weak self] picture, final in
             guard let self else { return }
@@ -148,8 +149,8 @@ final class ItemTileView: NSView {
     }
 
     /// Browsey renamed or moved the item: the tile is its, at `path`, its preview kept.
-    func moved(to path: String) {
-        guard !samePath(path, self.path) else { return }
+    func moved(to path: DiskPath) {
+        guard path != self.path else { return }
         self.path = path
         // A preview not come yet is asked for where the item is now: the ask for its old name would find none.
         if shown == .icon, source != nil, asked > 0 { ask(asked) }

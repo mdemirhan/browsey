@@ -93,8 +93,8 @@
                 let other = try #require(harness.windows.allTabs.first { $0 !== tab })
                 other.servicesOverride = harness.services
                 other.ensureLoaded()
-                other.go(to: window.folder.appendingPathComponent("Gamma").path)
-                #expect(await waitUntil { NodePath.basename(other.folderPath) == "Gamma" })
+                other.go(to: DiskPath(window.folder.appendingPathComponent("Gamma").path))
+                #expect(await waitUntil { other.folderPath.name == "Gamma" })
                 #expect(NSApp.keyWindow == nil)
                 #expect(harness.windows.front === other)
                 let scratch = try TemporaryDirectory.shallow(prefix: "browsey-steps")
@@ -208,13 +208,13 @@
                 tab.perform(.viewAsDetails)
                 harness.layout(tab)
                 let sidebar = tab.sidebarController
-                let folder = URL(fileURLWithPath: tab.folderPath)
+                let folder = URL(fileURLWithPath: tab.folderPath.string)
                 tab.perform(.rootTreeAtSelection)
                 #expect(await waitUntil { TreePaths.same(sidebar.model.rootPath, DiskPath(folder.path)) })
                 #expect(tab.group?.tabs.count == 1)
                 sidebar.model.clearSelection()
                 #expect(tab.content.container(for: .empty(text: ContentStateText.noFolder)))
-                #expect(tab.shownFolderPath.isEmpty)
+                #expect(tab.shownFolderPath == nil)
                 #expect(ExplorerToolbar.title(of: tab).isEmpty)
                 #expect(tab.window?.title == "Browsey")
                 let bar = tab.content.contentShell.pathBarRow
@@ -223,9 +223,9 @@
                 await settle()
                 #expect(tab.content.entries.isEmpty)
                 #expect(tab.content.container(for: .empty(text: ContentStateText.noFolder)))
-                tab.go(to: folder.path)
+                tab.go(to: DiskPath(folder.path))
                 #expect(await waitUntil { !tab.content.entries.isEmpty })
-                #expect(tab.shownFolderPath == folder.path)
+                #expect(tab.shownFolderPath == DiskPath(folder.path))
                 #expect(!ExplorerToolbar.title(of: tab).isEmpty)
                 #expect(bar.pathBar.segments.map(\.label) != ["No folder selected"])
                 await harness.close()
@@ -236,13 +236,13 @@
             @Test func aFolderLetGoOfKeepsNoPath() async throws {
                 let harness = try ExplorerHarness.windowless()
                 let tab = try await harness.open()
-                let folder = URL(fileURLWithPath: tab.folderPath)
+                let folder = URL(fileURLWithPath: tab.folderPath.string)
                 let group = try #require(tab.group)
                 tab.sidebarController.model.clearSelection()
 
                 #expect(tab.tabDescription.label == "Favorites")
                 #expect(tab.tabDescription.tooltip.isEmpty)
-                #expect(tab.snapshot.currentPath.isEmpty)
+                #expect(tab.snapshot.currentPath == nil)
                 #expect(tab.snapshot.selectedTreeItemID == nil)
                 #expect(tab.openTab.path == nil)
                 #expect(tab.openTab.favoritePath == nil)
@@ -255,7 +255,7 @@
                 tab.perform(.toggleHiddenFiles)
                 #expect(tab.includeHidden != hidden)
                 await settle()
-                #expect(tab.shownFolderPath.isEmpty)
+                #expect(tab.shownFolderPath == nil)
                 #expect(tab.content.entries.isEmpty)
                 #expect(tab.content.container(for: .empty(text: ContentStateText.noFolder)))
 
@@ -264,15 +264,15 @@
                 #expect(new !== tab)
                 new.ensureLoaded()
                 await settle()
-                #expect(new.shownFolderPath.isEmpty)
+                #expect(new.shownFolderPath == nil)
                 #expect(new.snapshot.historyPaths.isEmpty)
                 #expect(new.tabDescription.label == "Favorites")
                 #expect(new.content.entries.isEmpty)
 
-                tab.go(to: folder.path)
+                tab.go(to: DiskPath(folder.path))
                 #expect(await waitUntil { !tab.content.entries.isEmpty })
                 #expect(tab.tabDescription.label != "Favorites")
-                #expect(tab.snapshot.currentPath == folder.path)
+                #expect(tab.snapshot.currentPath == DiskPath(folder.path))
                 await harness.close()
             }
 
@@ -288,9 +288,9 @@
                 }
                 let tab = try await harness.open(harness.folder.path)
                 let sidebar = tab.sidebarController
-                sidebar.model.rootTree(at: DiskPath(tab.folderPath))
+                sidebar.model.rootTree(at: tab.folderPath)
                 harness.layout(tab)
-                tab.go(to: URL(fileURLWithPath: tab.folderPath).appendingPathComponent("folder-59").path)
+                tab.go(to: tab.folderPath.appending("folder-59"))
                 #expect(
                     await waitUntil { sidebar.model.selected?.filesystemPath?.string.hasSuffix("folder-59") == true })
                 harness.layout(tab)

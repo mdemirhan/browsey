@@ -46,13 +46,13 @@ private final class IdleWriteService: CoordinatorWriteService, @unchecked Sendab
 private final class Host: WriteSessionHost {
     var isClosed = false
     var activeTabID: Int? = 1
-    var currentPath: String
+    var currentPath: DiskPath?
     var selectedPaths: [DiskPath] = []
     var isSearching = false
-    var selectedTreePath: String?
+    var selectedTreePath: DiskPath?
     private(set) var refreshes: [WriteEndRefresh] = []
 
-    init(currentPath: String) {
+    init(currentPath: DiskPath?) {
         self.currentPath = currentPath
     }
 
@@ -104,7 +104,7 @@ private final class Fixture {
         coordinator = WriteCoordinator(
             writeService: IdleWriteService(), fileSystem: fileSystem,
             options: WriteCoordinatorOptions(homePath: DiskPath(home)))
-        host = Host(currentPath: home)
+        host = Host(currentPath: DiskPath(home))
         session = ExplorerWriteSession(coordinator: coordinator, host: host, clipboard: clipboard)
         observation = session.observe { [weak self] in self?.events.append($0) }
     }
@@ -147,14 +147,12 @@ private final class Fixture {
         events.compactMap { if case .ended(let event, _) = $0 { event } else { nil } }
     }
 
-    /// Bounded by time, not by a number of turns: the other suites share the main actor, where the end is told. The
-    /// bound only stops a hang, as nothing here is timed: the whole bundle's run takes about 25 s, and a test waits its
-    /// turn on that main actor for most of it.
-    func waitForEnds(_ count: Int) async throws {
-        let deadline = Date().addingTimeInterval(60)
-        while ends.count < count {
-            if Date() >= deadline { throw OperationError("Timed out waiting for the operation to end.") }
-            try await Task.sleep(nanoseconds: 2_000_000)
+    /// Through `waitUntil`, which counts its own turns: the end is told on the main actor, which every suite of this
+    /// bundle shares, and an operation takes several turns there. By the wall clock, a full run on a busy Mac gave up
+    /// with the end still queued behind the other suites' work.
+    func waitForEnds(_ count: Int, sourceLocation: SourceLocation = #_sourceLocation) async throws {
+        guard await waitUntil(sourceLocation: sourceLocation, { ends.count >= count }) else {
+            throw OperationError("Timed out waiting for the operation to end.")
         }
     }
 
@@ -215,14 +213,14 @@ private final class Fixture {
         try fixture.make("a.txt")
 
         let outcome = await fixture.actions.commitRename(
-            path: fixture.path("a.txt"), typed: "  b.txt ", hiddenFilesShown: false)
+            path: DiskPath(fixture.path("a.txt")), typed: "  b.txt ", hiddenFilesShown: false)
         #expect(outcome == .started)
         try await fixture.waitForEnds(1)
 
         #expect(fixture.ends.first?.status == .completed)
         #expect(!fixture.exists("a.txt") && fixture.exists("b.txt"))
         // Its end selects it in the folder on screen.
-        #expect(fixture.host.refreshes.last?.selecting == [fixture.path("b.txt")])
+        #expect(fixture.host.refreshes.last?.selecting == [DiskPath(fixture.path("b.txt"))])
         await fixture.close()
     }
 
@@ -234,14 +232,14 @@ private final class Fixture {
 
         let actions = fixture.actions
         #expect(
-            await actions.commitRename(path: fixture.path("a.txt"), typed: "b.txt", hiddenFilesShown: false)
+            await actions.commitRename(path: DiskPath(fixture.path("a.txt")), typed: "b.txt", hiddenFilesShown: false)
                 == .refused("An item named “b.txt” already exists."))
         #expect(
-            await actions.commitRename(path: fixture.path("a.txt"), typed: "a/b", hiddenFilesShown: false)
+            await actions.commitRename(path: DiskPath(fixture.path("a.txt")), typed: "a/b", hiddenFilesShown: false)
                 == .refused(ItemNames.error(for: "a/b") ?? ""))
         // The name it has: nothing to do.
         #expect(
-            await actions.commitRename(path: fixture.path("a.txt"), typed: "a.txt", hiddenFilesShown: false)
+            await actions.commitRename(path: DiskPath(fixture.path("a.txt")), typed: "a.txt", hiddenFilesShown: false)
                 == .unchanged)
         #expect(fixture.shown.isEmpty)
         #expect(!fixture.session.isWriteLocked)
@@ -253,7 +251,8 @@ private final class Fixture {
         try fixture.make("a.txt")
 
         #expect(
-            await fixture.actions.commitRename(path: fixture.path("a.txt"), typed: ".a", hiddenFilesShown: false)
+            await fixture.actions.commitRename(
+                path: DiskPath(fixture.path("a.txt")), typed: ".a", hiddenFilesShown: false)
                 == .unchanged)
         _ = await waitUntil { !fixture.asked.isEmpty }
         #expect(fixture.asked == [LocalWriteRules.dotNameQuestion])
@@ -262,7 +261,8 @@ private final class Fixture {
 
         // While hidden files are shown, nothing is asked.
         #expect(
-            await fixture.actions.commitRename(path: fixture.path("a.txt"), typed: ".a", hiddenFilesShown: true)
+            await fixture.actions.commitRename(
+                path: DiskPath(fixture.path("a.txt")), typed: ".a", hiddenFilesShown: true)
                 == .started)
         try await fixture.waitForEnds(1)
         #expect(fixture.asked.count == 1)
@@ -277,7 +277,7 @@ private final class Fixture {
         try fixture.make("Taken", folder: true)
 
         fixture.namesTyped = ["Taken", "Renamed"]
-        await fixture.actions.renameInDialog(fixture.path("Folder"), hiddenFilesShown: false)
+        await fixture.actions.renameInDialog(DiskPath(fixture.path("Folder")), hiddenFilesShown: false)
         #expect(
             fixture.prompts == [
                 NamePrompt(
@@ -297,7 +297,8 @@ private final class Fixture {
         try fixture.anotherWindowRuns()
 
         #expect(
-            await fixture.actions.commitRename(path: fixture.path("a.txt"), typed: "b.txt", hiddenFilesShown: false)
+            await fixture.actions.commitRename(
+                path: DiskPath(fixture.path("a.txt")), typed: "b.txt", hiddenFilesShown: false)
                 == .unchanged)
         #expect(fixture.shown.map(\.title) == ["Couldn’t Rename"])
         #expect(fixture.shown.map(\.message) == [WriteDialogs.busyMessage])
@@ -314,7 +315,7 @@ private final class Fixture {
         // Made elsewhere meanwhile: the window hasn't listed it.
         try fixture.make("untitled folder", folder: true)
 
-        let outcome = await fixture.actions.newFolder(in: fixture.root.path)
+        let outcome = await fixture.actions.newFolder(in: DiskPath(fixture.root.path))
         guard case .queued = outcome else {
             Issue.record("not started: \(outcome)")
             return
@@ -322,7 +323,7 @@ private final class Fixture {
         try await fixture.waitForEnds(1)
 
         #expect(fixture.exists("untitled folder 2"))
-        #expect(fixture.session.pendingInlineRenamePath == fixture.path("untitled folder 2"))
+        #expect((fixture.session.pendingInlineRenamePath?.string ?? "") == fixture.path("untitled folder 2"))
         #expect(fixture.namesTyped.isEmpty)
         await fixture.close()
     }
@@ -330,7 +331,7 @@ private final class Fixture {
     @Test func doesntWaitToRenameALaterFolderAfterOneWasRefusedWhileBusy() async throws {
         let fixture = try Fixture()
         try fixture.anotherWindowRuns()
-        #expect(await fixture.actions.newFolder(in: fixture.root.path) == .cancelled)
+        #expect(await fixture.actions.newFolder(in: DiskPath(fixture.root.path)) == .cancelled)
 
         #expect(fixture.shown.map(\.title) == ["Couldn’t Make a New Folder"])
         #expect(fixture.session.pendingInlineRenamePath == nil)
@@ -345,17 +346,17 @@ private final class Fixture {
 
         fixture.namesTyped = [".hidden"]
         fixture.answers = [false]
-        #expect(await fixture.actions.newFolder(in: fixture.path("Inner"), selectInTree: true) == .cancelled)
+        #expect(await fixture.actions.newFolder(in: DiskPath(fixture.path("Inner")), selectInTree: true) == .cancelled)
         #expect(fixture.asked == [LocalWriteRules.dotNameQuestion])
         #expect(!fixture.exists("Inner/.hidden"))
 
         fixture.namesTyped = ["Made"]
-        let outcome = await fixture.actions.newFolder(in: fixture.path("Inner"), selectInTree: true)
+        let outcome = await fixture.actions.newFolder(in: DiskPath(fixture.path("Inner")), selectInTree: true)
         guard case .queued = outcome else {
             Issue.record("not started: \(outcome)")
             return
         }
-        #expect(fixture.session.pendingTreeSelectionPath == fixture.path("Inner/Made"))
+        #expect((fixture.session.pendingTreeSelectionPath?.string ?? "") == fixture.path("Inner/Made"))
         try await fixture.waitForEnds(1)
         #expect(fixture.exists("Inner/Made"))
 
@@ -364,7 +365,7 @@ private final class Fixture {
         fixture.answers = [true]
         try FileManager.default.createDirectory(atPath: fixture.path("Inner/.Made"), withIntermediateDirectories: false)
         #expect(
-            await fixture.actions.newFolder(in: fixture.path("Inner"))
+            await fixture.actions.newFolder(in: DiskPath(fixture.path("Inner")))
                 == .error(message: "An item named “.Made” already exists."))
         #expect(fixture.shown.last?.title == "Couldn’t Make a New Folder")
         #expect(fixture.promptRefusals.isEmpty)
@@ -378,7 +379,7 @@ private final class Fixture {
         try fixture.make("Inner/Made", folder: true)
 
         fixture.namesTyped = ["Made", "a/b", "Other"]
-        let outcome = await fixture.actions.newFolder(in: fixture.path("Inner"), selectInTree: true)
+        let outcome = await fixture.actions.newFolder(in: DiskPath(fixture.path("Inner")), selectInTree: true)
         guard case .queued = outcome else {
             Issue.record("not started: \(outcome)")
             return
@@ -396,7 +397,7 @@ private final class Fixture {
 
         // Cancelled after a refusal: nothing is made, and nothing else is said.
         fixture.namesTyped = ["Made", nil]
-        #expect(await fixture.actions.newFolder(in: fixture.path("Inner"), selectInTree: true) == .cancelled)
+        #expect(await fixture.actions.newFolder(in: DiskPath(fixture.path("Inner")), selectInTree: true) == .cancelled)
         #expect(fixture.promptRefusals.count == 3)
         #expect(fixture.shown.isEmpty)
         #expect(!fixture.session.isWriteLocked)
@@ -405,10 +406,10 @@ private final class Fixture {
 
     @Test func saysWhyTheFolderCouldntBeMadeInTheFolderOnScreen() async throws {
         let fixture = try Fixture()
-        fixture.host.currentPath = fixture.path("Gone")
+        fixture.host.currentPath = DiskPath(fixture.path("Gone"))
 
         #expect(
-            await fixture.actions.newFolder(in: fixture.path("Gone"))
+            await fixture.actions.newFolder(in: DiskPath(fixture.path("Gone")))
                 == .error(message: "“Gone” no longer exists."))
         #expect(fixture.shown.map(\.title) == ["Couldn’t Make a New Folder"])
         #expect(fixture.session.pendingInlineRenamePath == nil)
@@ -423,7 +424,7 @@ private final class Fixture {
         try fixture.make("a.txt")
         try fixture.make("b.txt")
 
-        _ = await fixture.actions.trash([fixture.path("a.txt"), fixture.path("b.txt")])
+        _ = await fixture.actions.trash([fixture.path("a.txt"), fixture.path("b.txt")].map(DiskPath.init))
         try await fixture.waitForEnds(1)
 
         #expect(fixture.ends.first?.status == .completed)
@@ -438,8 +439,8 @@ private final class Fixture {
         try fixture.make("a.txt")
         let actions = fixture.actions
 
-        async let first = actions.trash([fixture.path("a.txt")])
-        async let second = actions.trash([fixture.path("a.txt")])
+        async let first = actions.trash([fixture.path("a.txt")].map(DiskPath.init))
+        async let second = actions.trash([fixture.path("a.txt")].map(DiskPath.init))
         let outcomes = await [first, second]
         try await fixture.waitForEnds(1)
 
@@ -454,7 +455,7 @@ private final class Fixture {
         let fixture = try Fixture()
         try fixture.make(".Trash/old.txt")
 
-        #expect(await fixture.actions.trash([fixture.path(".Trash/old.txt")]) == .cancelled)
+        #expect(await fixture.actions.trash([fixture.path(".Trash/old.txt")].map(DiskPath.init)) == .cancelled)
         #expect(fixture.shown.isEmpty)
         #expect(fixture.exists(".Trash/old.txt"))
         await fixture.close()
@@ -464,7 +465,7 @@ private final class Fixture {
         let fixture = try Fixture()
 
         #expect(
-            await fixture.actions.trash([fixture.path("Documents")])
+            await fixture.actions.trash([fixture.path("Documents")].map(DiskPath.init))
                 == .error(message: "“Documents” can’t be moved to the Trash."))
         #expect(fixture.shown.map(\.title) == ["Couldn’t Move to Trash"])
         #expect(fixture.session.card == nil)
@@ -476,7 +477,7 @@ private final class Fixture {
         try fixture.make("a.txt")
         // The slot is taken without this window knowing of it.
         try fixture.anotherWindowRuns(told: false)
-        let outcome = await fixture.actions.trash([fixture.path("a.txt")])
+        let outcome = await fixture.actions.trash([fixture.path("a.txt")].map(DiskPath.init))
 
         #expect(outcome == .blocked(message: WriteDialogs.busyMessage))
         #expect(fixture.shown.map(\.message) == [WriteDialogs.busyMessage])
@@ -492,15 +493,18 @@ private final class Fixture {
         try fixture.make("Share/b.txt")
 
         fixture.answers = [false]
-        _ = await fixture.actions.trash([fixture.path("Share/a.txt")])
+        _ = await fixture.actions.trash([fixture.path("Share/a.txt")].map(DiskPath.init))
         try await fixture.waitForEnds(1)
         _ = await waitUntil { !fixture.asked.isEmpty }
-        #expect(fixture.asked == [LocalWriteRules.deleteWithoutTrashQuestion([fixture.path("Share/a.txt")])])
+        #expect(
+            fixture.asked == [
+                LocalWriteRules.deleteWithoutTrashQuestion([fixture.path("Share/a.txt")].map(DiskPath.init))
+            ])
         #expect(fixture.asked.first?.cancelIsDefault == true)
         #expect(fixture.exists("Share/a.txt"))
 
         fixture.answers = [true]
-        _ = await fixture.actions.trash([fixture.path("Share/b.txt")])
+        _ = await fixture.actions.trash([fixture.path("Share/b.txt")].map(DiskPath.init))
         try await fixture.waitForEnds(2)
         try await fixture.waitForEnds(3)
         #expect(fixture.ends.last?.action == .deleteImmediately)
@@ -513,7 +517,7 @@ private final class Fixture {
         let fixture = try Fixture()
         try fixture.make("Share/a.txt")
 
-        _ = await fixture.actions.trash([fixture.path("Share/a.txt"), fixture.path("gone.txt")])
+        _ = await fixture.actions.trash([fixture.path("Share/a.txt"), fixture.path("gone.txt")].map(DiskPath.init))
         try await fixture.waitForEnds(1)
         // The gone item counts as done; only the no-Trash one failed.
         _ = await waitUntil { !fixture.asked.isEmpty }
@@ -523,7 +527,7 @@ private final class Fixture {
         try failing.make("Share/a.txt")
         try failing.make("locked.txt")
         #expect(lchflags(failing.path("locked.txt"), UInt32(UF_IMMUTABLE)) == 0)
-        _ = await failing.actions.trash([failing.path("Share/a.txt"), failing.path("locked.txt")])
+        _ = await failing.actions.trash([failing.path("Share/a.txt"), failing.path("locked.txt")].map(DiskPath.init))
         try await failing.waitForEnds(1)
         await drainMainQueue()
         #expect(failing.asked.isEmpty)
@@ -539,18 +543,22 @@ private final class Fixture {
         try fixture.make("kept.txt")
 
         fixture.answers = [false]
-        #expect(await fixture.actions.deleteImmediately([fixture.path(".Trash/old.txt")]) == .cancelled)
-        #expect(fixture.asked == [LocalWriteRules.deleteImmediatelyQuestion([fixture.path(".Trash/old.txt")])])
+        #expect(
+            await fixture.actions.deleteImmediately([fixture.path(".Trash/old.txt")].map(DiskPath.init)) == .cancelled)
+        #expect(
+            fixture.asked == [
+                LocalWriteRules.deleteImmediatelyQuestion([fixture.path(".Trash/old.txt")].map(DiskPath.init))
+            ])
         #expect(fixture.exists(".Trash/old.txt"))
 
         fixture.answers = [true]
-        _ = await fixture.actions.deleteImmediately([fixture.path(".Trash/old.txt")])
+        _ = await fixture.actions.deleteImmediately([fixture.path(".Trash/old.txt")].map(DiskPath.init))
         try await fixture.waitForEnds(1)
         #expect(!fixture.exists(".Trash/old.txt"))
 
         fixture.answers = [true]
         #expect(
-            await fixture.actions.deleteImmediately([fixture.path("kept.txt")])
+            await fixture.actions.deleteImmediately([fixture.path("kept.txt")].map(DiskPath.init))
                 == .error(message: "“kept.txt” isn’t in the Trash, so it can’t be deleted immediately."))
         #expect(fixture.shown.map(\.title) == ["Couldn’t Delete"])
         #expect(fixture.exists("kept.txt"))
@@ -563,12 +571,12 @@ private final class Fixture {
         try fixture.make("Folder", folder: true)
 
         fixture.answers = [false]
-        #expect(await fixture.actions.trash([fixture.path("Folder")], askFirst: true) == .cancelled)
+        #expect(await fixture.actions.trash([fixture.path("Folder")].map(DiskPath.init), askFirst: true) == .cancelled)
         #expect(fixture.asked.map(\.title) == ["Move “Folder” to the Trash?"])
         #expect(fixture.exists("Folder"))
 
         fixture.answers = [true]
-        _ = await fixture.actions.trash([fixture.path("Folder")], askFirst: true)
+        _ = await fixture.actions.trash([fixture.path("Folder")].map(DiskPath.init), askFirst: true)
         try await fixture.waitForEnds(1)
         #expect(fixture.exists(".Trash/Folder"))
         await fixture.close()
@@ -695,7 +703,7 @@ private final class Fixture {
     }
 
     private static func paste(_ fixture: Fixture) async -> CopyLikeOutcome {
-        await fixture.actions.pasteAsFile(in: fixture.root.path, from: SystemClipboard(fixture.pasteboard))
+        await fixture.actions.pasteAsFile(in: DiskPath(fixture.root.path), from: SystemClipboard(fixture.pasteboard))
     }
 
     @Test func savesCopiedTextAsAFileAndNamesItInItsRow() async throws {
@@ -707,7 +715,7 @@ private final class Fixture {
         }
         try await fixture.waitForEnds(1)
         #expect(try String(contentsOfFile: fixture.path("Pasted Text.txt"), encoding: .utf8) == "Groceries\nmilk")
-        #expect(fixture.session.pendingInlineRenamePath == fixture.path("Pasted Text.txt"))
+        #expect((fixture.session.pendingInlineRenamePath?.string ?? "") == fixture.path("Pasted Text.txt"))
         #expect(fixture.ends.first?.action == .pasteAsFile)
         await fixture.close()
     }
@@ -719,7 +727,7 @@ private final class Fixture {
         try "taken".write(toFile: fixture.path("Share/Pasted Text.txt"), atomically: true, encoding: .utf8)
         Self.copy(fixture, [("public.utf8-plain-text", Data("Groceries".utf8))])
         let outcome = await fixture.actions.pasteAsFile(
-            in: fixture.path("Share"), from: SystemClipboard(fixture.pasteboard))
+            in: DiskPath(fixture.path("Share")), from: SystemClipboard(fixture.pasteboard))
         guard case .queued = outcome else {
             Issue.record("not started")
             return
@@ -730,7 +738,7 @@ private final class Fixture {
         let saved = fixture.path("Share/Pasted Text 2.txt")
         #expect(try String(contentsOfFile: saved, encoding: .utf8) == "Groceries")
         #expect(fixture.session.pendingInlineRenamePath == nil)
-        #expect(fixture.host.refreshes.last?.pastedAsFile == saved)
+        #expect(fixture.host.refreshes.last?.pastedAsFile == DiskPath(saved))
         // Nothing is selected in the folder on screen.
         #expect(fixture.host.refreshes.last?.selecting == nil)
         await fixture.close()

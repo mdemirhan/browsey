@@ -45,11 +45,12 @@ import Testing
     ) -> (picture: DecodedPicture?, develop: RawDevelop) {
         PictureReader.developed(
             url, header: header, longestSide: longestSide, hdr: false,
-            edits: RawDevelop.savedEdits(ofPicture: url.path, for: adjustments), autoAdjust: adjustments.autoAdjust)
+            edits: RawDevelop.savedEdits(ofPicture: DiskPath(url.path), for: adjustments),
+            autoAdjust: adjustments.autoAdjust)
     }
 
     private func header(_ url: URL) throws -> PictureHeader {
-        try #require(PictureReader.header(url, path: url.path))
+        try #require(PictureReader.header(url, path: DiskPath(url.path)))
     }
 
     private func brightness(_ picture: DecodedPicture?) -> Double? {
@@ -98,9 +99,9 @@ import Testing
         try TestPictures.writeDNG(
             width: 600, height: 400, raw: TestPictures.Color(0.2, 0.2, 0.2), embedded: .red, embeddedWidth: 300,
             xmp: packet, to: url)
-        let found = try #require(RawDevelop.savedEdits(ofPicture: url.path, for: Self.edits))
+        let found = try #require(RawDevelop.savedEdits(ofPicture: DiskPath(url.path), for: Self.edits))
         #expect(found.edits.exposure == 1.25 && found.source == url.path && found.edits.app == .cameraRaw)
-        #expect(RawDevelop.savedEdits(ofPicture: url.path, for: .none) == nil)
+        #expect(RawDevelop.savedEdits(ofPicture: DiskPath(url.path), for: .none) == nil)
     }
 
     // The badge names whose edits are applied in the short words photographers use, and its tooltip in full.
@@ -166,7 +167,8 @@ import Testing
         let plain = try #require(
             PictureAreaCopy.image(url, header: header, upright: rect, rotation: PictureRotation(), develop: .plain))
         // Auto-Adjust, nothing saved: the adjustment found as the loader finds it.
-        let auto = RawDevelop.workedOut(ofPicture: url.path, header: header, adjustments: Self.auto, longestSide: 300)
+        let auto = RawDevelop.workedOut(
+            ofPicture: DiskPath(url.path), header: header, adjustments: Self.auto, longestSide: 300)
         let loaded = developed(url, header: header, longestSide: 300, adjustments: Self.auto)
         #expect(auto.applied == .auto)
         let autoCopy = try #require(
@@ -177,7 +179,8 @@ import Testing
         // Saved edits beside it: they are what is worked out, with Auto-Adjust on too, and the copy is brighter.
         try lightroomSidecar(beside: url, stops: "+1.50")
         let both = RawAdjustments(savedEdits: true, autoAdjust: true)
-        let edits = RawDevelop.workedOut(ofPicture: url.path, header: header, adjustments: both, longestSide: 300)
+        let edits = RawDevelop.workedOut(
+            ofPicture: DiskPath(url.path), header: header, adjustments: both, longestSide: 300)
         #expect(edits.applied == .edits(.lightroom) && edits.auto == nil)
         let editsCopy = try #require(
             PictureAreaCopy.image(url, header: header, upright: rect, rotation: PictureRotation(), develop: edits))
@@ -440,12 +443,12 @@ import Testing
         let steps = Steps()
         let inner = steps.work
         let loader = PictureLoader(pressure: MemoryPressure()) { job in
-            if job.path.hasPrefix("/busy") { held.wait() }
+            if job.path.string.hasPrefix("/busy") { held.wait() }
             return inner(job)
         }
         var busy: [Int?] = []
         for path in ["/busy1.dng", "/busy2.dng"] {
-            busy.append(loader.load(path, wants: wants(RawAdjustments.none), ahead: false) { _ in })
+            busy.append(loader.load(DiskPath(path), wants: wants(RawAdjustments.none), ahead: false) { _ in })
         }
         var heard: [PictureVersions] = []
         let token = loader.load("/a.dng", wants: wants(Self.edits), ahead: false) { heard.append($0) }
@@ -455,7 +458,7 @@ import Testing
         held.release()
         #expect(await waitUntil { heard.last?.renderTried == true })
         loader.stopListening("/a.dng", token)
-        for (path, token) in zip(["/busy1.dng", "/busy2.dng"], busy) { loader.stopListening(path, token) }
+        for (path, token) in zip(["/busy1.dng", "/busy2.dng"], busy) { loader.stopListening(DiskPath(path), token) }
     }
 
     // J while the RAW rendered plain stands in for it rendered with its edits: the embedded JPEG the loader read

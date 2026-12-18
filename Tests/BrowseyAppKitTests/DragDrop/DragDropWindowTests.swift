@@ -27,7 +27,7 @@ extension ExplorerWindowlessTests {
             let window = try await WritingWindow.open()
             let drags = window.tab.dragDrop
             let dragged = drags.automationDragStarted([try entry(window, "note.txt")])
-            #expect(dragged == [url(window, "note.txt").path])
+            #expect(dragged == [DiskPath(url(window, "note.txt").path)])
             #expect(
                 drags.automationDrop(dragged, entry: try entry(window, "Alpha"), allowed: [.copy, .move, .generic]))
             #expect(await waitUntil { window.exists("Alpha/note.txt") && !window.exists("note.txt") })
@@ -54,10 +54,12 @@ extension ExplorerWindowlessTests {
             let drags = tab.dragDrop
             let beta = url(window, "Beta").path
             let shownInTree = tab.sidebarController.selectedTreeTargetPath
-            let target = TabDragDrop.Target(surface: .tree, path: beta, supportsMove: true, selectsInTree: true)
+            let target = TabDragDrop.Target(
+                surface: .tree, path: DiskPath(beta), supportsMove: true, selectsInTree: true)
             let session = DragSession(
-                sourceSurface: .external, sourceItems: [DragItem(path: url(window, "note.txt").path, kind: .file)],
-                leadPath: url(window, "note.txt").path, leadKind: .file)
+                sourceSurface: .external,
+                sourceItems: [DragItem(path: DiskPath(url(window, "note.txt").path), kind: .file)],
+                leadPath: DiskPath(url(window, "note.txt").path), leadKind: .file)
             #expect(drags.drop(session: session, target: target, offersMove: true, modifiers: [], sequence: 1))
             #expect(await waitUntil { window.exists("Beta/note.txt") && !tab.isWriteLocked })
             await settle()
@@ -72,10 +74,13 @@ extension ExplorerWindowlessTests {
             let drags = window.tab.dragDrop
             let inner = url(window, "Alpha/outside.txt")
             try "o".write(to: inner, atomically: true, encoding: .utf8)
-            #expect(drags.automationDrop([inner.path], entry: nil, allowed: [.copy, .move, .generic]))
+            #expect(
+                drags.automationDrop([inner.path].map(DiskPath.init), entry: nil, allowed: [.copy, .move, .generic]))
             #expect(await waitUntil { window.exists("outside.txt") && !window.exists("Alpha/outside.txt") })
             _ = drags.automationDragStarted([try entry(window, "Gamma")])
-            #expect(!drags.automationDrop([url(window, "Gamma").path], entry: nil, allowed: [.copy, .move]))
+            #expect(
+                !drags.automationDrop(
+                    [url(window, "Gamma").path].map(DiskPath.init), entry: nil, allowed: [.copy, .move]))
             await window.close()
         }
 
@@ -100,7 +105,8 @@ extension ExplorerWindowlessTests {
             #expect(TabDragDrop.ownDrag == nil)
             #expect(
                 !tab.dragDrop.automationDrop(
-                    [url(window, "note.txt").path], entry: try entry(window, "Alpha"), allowed: .move))
+                    [url(window, "note.txt").path].map(DiskPath.init), entry: try entry(window, "Alpha"), allowed: .move
+                ))
             #expect(
                 tab.notifications?.toasts.entries.last?.title
                     == "Can\u{2019}t drop while \u{201C}Photos\u{201D} is being pasted")
@@ -131,8 +137,8 @@ extension ExplorerWindowlessTests {
             let slow = url(window, "note.txt").path
             let quick = url(window, "quick.txt").path
             tab.services.clipboard.set(ClipboardRules.set(.cut, [DiskPath(slow)], capturedAt: "t"), from: nil)
-            tab.dragDrop.ownDragEnded(paths: [slow], operation: .move, over: .elsewhere)
-            tab.dragDrop.ownDragEnded(paths: [quick], operation: .move, over: .elsewhere)
+            tab.dragDrop.ownDragEnded(paths: [slow].map(DiskPath.init), operation: .move, over: .elsewhere)
+            tab.dragDrop.ownDragEnded(paths: [quick].map(DiskPath.init), operation: .move, over: .elsewhere)
             // The second is gone at its own first check (it never existed); the first is still there then.
             dragTimers.advance(DragTimings.draggedAwayChecksMs[0] / 1000)
             for _ in 0..<5 { await Task.yield() }
@@ -158,7 +164,7 @@ extension ExplorerWindowlessTests {
             let note = url(window, "note.txt").path
             tab.services.clipboard.set(ClipboardRules.set(.copy, [DiskPath(note)], capturedAt: "t"), from: nil)
             try FileManager.default.removeItem(atPath: note)
-            tab.dragDrop.checkDraggedAway([note], intoTrash: false, after: [0])
+            tab.dragDrop.checkDraggedAway([note].map(DiskPath.init), intoTrash: false, after: [0])
             #expect(await waitUntil { !tab.services.clipboard.contents.hasItems })
             #expect(engine.starts.isEmpty)
             await window.close()
@@ -184,12 +190,12 @@ extension ExplorerWindowlessTests {
             }
 
             try FileManager.default.removeItem(atPath: note)
-            tab.dragDrop.checkDraggedAway([note], intoTrash: false, after: [0])
+            tab.dragDrop.checkDraggedAway([note].map(DiskPath.init), intoTrash: false, after: [0])
             #expect(await waitUntil { clipboard.contents.sourcePaths == [DiskPath(alpha), DiskPath(beta)] })
             #expect(leftNotices() == ["\u{201C}note.txt\u{201D} is no longer on the clipboard"])
 
             try FileManager.default.removeItem(atPath: beta)
-            tab.dragDrop.checkDraggedAway([beta], intoTrash: false, after: [0])
+            tab.dragDrop.checkDraggedAway([beta].map(DiskPath.init), intoTrash: false, after: [0])
             #expect(await waitUntil { clipboard.contents.sourcePaths == [DiskPath(alpha)] })
             #expect(clipboard.contents.mode == .cut)
             #expect(leftNotices().count == 1)
@@ -233,7 +239,7 @@ extension ExplorerWindowlessTests {
         @Test func theDragImagesComeFromTheRowsInSight() async throws {
             let window = try await WritingWindow.open()
             let note = url(window, "note.txt").path
-            let placed = try #require(window.tab.content.dragPlacements(for: [note, "/nowhere"]))
+            let placed = try #require(window.tab.content.dragPlacements(for: [note, "/nowhere"].map(DiskPath.init)))
             let placement = try #require(placed.placements[DiskPath(note)])
             #expect(placement.inSight)
             #expect(placement.iconRect.width > 0 && placement.nameRect.minX > placement.iconRect.maxX)

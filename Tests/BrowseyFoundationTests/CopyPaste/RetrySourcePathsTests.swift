@@ -6,7 +6,7 @@ import Testing
 
 @Suite struct RetrySourcePathsTests {
     private func item(_ sourcePath: String, _ status: ResultItem.Status = .failed) -> ResultItem {
-        ResultItem(sourcePath: sourcePath, destinationPath: nil, status: status)
+        ResultItem(sourcePath: DiskPath(sourcePath), destinationPath: nil, status: status)
     }
 
     @Test func retriesFailedAndNeverStartedTopLevelItemsNeverNestedOnesOnTheirOwn() {

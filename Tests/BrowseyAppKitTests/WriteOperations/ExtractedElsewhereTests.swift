@@ -10,11 +10,12 @@ import Testing
 
 @MainActor
 @Suite struct ExtractedOpeningsTests {
-    private func described(_ openings: [(path: String, item: OpenedItem)]) -> [String] {
+    private func described(_ openings: [(path: DiskPath, item: OpenedItem)]) -> [String] {
         openings.map { opening in
             switch opening.item {
             case .folder, .goToFolder: "\(opening.path) on itself"
-            case .selecting(let paths), .made(let paths): "\(opening.path) selecting \(paths.joined(separator: ", "))"
+            case .selecting(let paths), .made(let paths):
+                "\(opening.path) selecting \(paths.map(\.string).joined(separator: ", "))"
             case .goToItem(let path): "\(opening.path) going to \(path)"
             }
         }
@@ -23,7 +24,7 @@ import Testing
     @Test func whatWentIntoOneFolderOpensItOnceWithAllOfItSelected() {
         let made = (0..<10).map { "/Out/file\($0).txt" }
         let openings = MainWindowController.extractedOpenings(
-            made, isFolder: Array(repeating: false, count: 10), shown: ["/Elsewhere"])
+            made.map(DiskPath.init), isFolder: Array(repeating: false, count: 10), shown: ["/Elsewhere"])
         #expect(described(openings) == ["/Out selecting \(made.joined(separator: ", "))"])
     }
 
@@ -74,12 +75,12 @@ extension ExplorerWindowlessTests {
             let names = (0..<10).map { "archive\($0)" }
             let archives = try zips(names, in: window.folder)
 
-            _ = await tab.writeActions?.extract(archives, into: out.path)
+            _ = await tab.writeActions?.extract(archives.map(DiskPath.init), into: DiskPath(out.path))
 
             #expect(await waitUntil { group.tabs.count == 2 })
             let opened = try #require(group.tabs.first { $0 !== tab })
             #expect(await waitUntil { opened.content.selection.paths.count == 10 })
-            #expect(opened.shownFolderPath == out.path)
+            #expect(opened.shownFolderPath == DiskPath(out.path))
             #expect(Set(opened.content.selection.paths.map(\.name)) == Set(names.map { "\($0).txt" }))
             // Nothing else opens later.
             #expect(await waitUntil { !opened.activePane.hasPendingFolderChangeRead })
@@ -107,14 +108,14 @@ extension ExplorerWindowlessTests {
             timers.advance(0.4)
             #expect(await waitUntil { tab.searchRootPath != nil && tab.content.entries.count == 3 })
 
-            _ = await tab.writeActions?.extract(archives)
+            _ = await tab.writeActions?.extract(archives.map(DiskPath.init))
 
             #expect(await waitUntil { group.tabs.count == 3 })
             let opened = group.tabs.filter { $0 !== tab }
             #expect(await waitUntil { opened.allSatisfy { !$0.content.selection.paths.isEmpty } })
             let shown = opened.map { tab in
                 let selected = tab.content.selection.paths.map(\.name).sorted()
-                return "\(NodePath.basename(tab.shownFolderPath)): \(selected.joined(separator: ", "))"
+                return "\(NodePath.basename((tab.shownFolderPath?.string ?? ""))): \(selected.joined(separator: ", "))"
             }
             #expect(Set(shown) == ["Alpha: a.txt, c.txt", "Beta: b.txt"])
             await window.close()

@@ -1,4 +1,5 @@
 import BrowseyFileSystem
+import BrowseyFoundation
 import Foundation
 import Testing
 
@@ -32,6 +33,8 @@ import Testing
 
     @Test func expandsTildePrefixedFolderArguments() {
         #expect(resolve(["~/src"], cwd: "/tmp") == "/Users/demo/src")
+        // Cut after "~/" by its bytes: a name starting with an accent alone keeps it.
+        #expect(resolve(["~/\u{301}x"], cwd: "/tmp").map { Array($0.utf8) } == Array("/Users/demo/\u{301}x".utf8))
         #expect(resolve(["~"], cwd: "/tmp") == "/Users/demo")
     }
 
@@ -61,6 +64,9 @@ import Testing
         #expect(resolve(["--folder", "src"], cwd: "/") == nil)
         #expect(resolve(["/Users/demo/src"], cwd: "/") == "/Users/demo/src")
         #expect(resolve(["~/src"], cwd: "/") == "/Users/demo/src")
+        #expect(resolve(["~"], cwd: "/") == "/Users/demo")
+        // A name that only starts with "~" is relative.
+        #expect(resolve(["~src"], cwd: "/") == nil)
     }
 
     // A launch flag's path: whole, from the folder the app started in, but never from /.
@@ -68,6 +74,10 @@ import Testing
         #expect(LaunchContext.launchFlagPath("/a//b/../c", currentDirectory: "/") == "/a/c")
         #expect(LaunchContext.launchFlagPath("build/x", currentDirectory: "/repo") == "/repo/build/x")
         #expect(LaunchContext.launchFlagPath("../x", currentDirectory: "/repo/sub") == "/repo/x")
+        // A path is whole by its first byte: a top-level name starting with an accent alone, which text reads with
+        // the slash as one character, is not taken from the folder the app was started in.
+        let accented = LaunchContext.launchFlagPath("/\u{301}x/out", currentDirectory: "/repo")
+        #expect(accented.map { Array($0.utf8) } == Array("/\u{301}x/out".utf8))
         #expect(LaunchContext.launchFlagPath("build/x", currentDirectory: "/") == nil)
         #expect(LaunchContext.launchFlagPath("", currentDirectory: "/repo") == nil)
         let home = FileManager.default.homeDirectoryForCurrentUser.path
@@ -83,8 +93,9 @@ import Testing
 }
 
 @Suite struct DescribeOpenedPathTests {
-    private func isDirectory(_ path: String) -> Bool? {
-        path == "/Users/demo/gone.txt" ? nil : ["/Users/demo/src", "/Users/demo/Backup.sparsebundle"].contains(path)
+    private func isDirectory(_ path: DiskPath) -> Bool? {
+        path == "/Users/demo/gone.txt"
+            ? nil : (["/Users/demo/src", "/Users/demo/Backup.sparsebundle"] as [DiskPath]).contains(path)
     }
 
     @Test func showsAFolderAndShowsAnyOtherItemInItsFolder() {

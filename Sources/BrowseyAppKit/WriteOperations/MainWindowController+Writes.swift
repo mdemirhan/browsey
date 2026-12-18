@@ -45,7 +45,7 @@ extension MainWindowController {
     }
 
     /// Nothing is made in the Trash (the menus offer no Duplicate there).
-    static func duplicatesInTrash(_ paths: [String], destination: String, homePath: String) -> Bool {
+    static func duplicatesInTrash(_ paths: [DiskPath], destination: DiskPath, homePath: DiskPath) -> Bool {
         Paths.isInsideTrash(destination, homePath: homePath)
             || paths.contains { Paths.isInsideTrash($0, homePath: homePath) }
     }
@@ -102,7 +102,7 @@ extension MainWindowController {
             guard !paths.isEmpty else { return true }
             // Next to the items: search results may be from several folders, and then
             // there is no one folder for their copies.
-            let destination: String
+            let destination: DiskPath
             if searchRootPath == nil {
                 destination = folderPath
             } else if let one = ContextMenuRules.duplicateFolder(of: paths) {
@@ -112,54 +112,50 @@ extension MainWindowController {
                 return true
             }
             let homePath = actions.session.coordinator.homePath
-            // path-border
-            guard !Self.duplicatesInTrash(paths.map(\.string), destination: destination, homePath: homePath.string),
+            guard !Self.duplicatesInTrash(paths, destination: destination, homePath: homePath),
                 !actions.refuseWhileBusy(.operation(.duplicate))
             else { return true }
             actions.session.pendingTreeSelectionPath = nil
-            Task {
-                actions.reviewIfAsked(await actions.duplicate(paths.map(\.string), in: destination), action: .duplicate)
-            }  // path-border
+            Task { actions.reviewIfAsked(await actions.duplicate(paths, in: destination), action: .duplicate) }
         case .makeAlias:
             // Beside each item, as Duplicate puts its copies; its item is dimmed in the Trash and for results from
             // several folders, and a dimmed item's key still comes here.
             let paths = selectedPaths
             guard !paths.isEmpty, canPerform(.makeAlias) else { return true }
-            Task { _ = await actions.makeAliases(paths.map(\.string)) }  // path-border
+            Task { _ = await actions.makeAliases(paths) }
         case .makeSymbolicLink:
             // As Make Alias.
             let paths = selectedPaths
             guard !paths.isEmpty, canPerform(.makeSymbolicLink) else { return true }
-            Task { _ = await actions.makeSymbolicLinks(paths.map(\.string)) }  // path-border
+            Task { _ = await actions.makeSymbolicLinks(paths) }
         case .moveSelection:
             // Move To says so as soon as pressed, not after a folder was chosen.
             let paths = selectedPaths
             guard !paths.isEmpty, !actions.refuseWhileBusy(.operation(.moveTo)) else { return true }
-            chooseMoveDestination(for: paths.map(\.string), actions)  // path-border
+            chooseMoveDestination(for: paths, actions)
         case .renameSelection:
             // One item in its row; several in the Rename sheet.
             renameSelected()
         case .compressSelection:
             let paths = selectedPaths
             guard !paths.isEmpty else { return true }
-            Task { _ = await actions.compress(paths.map(\.string)) }  // path-border
+            Task { _ = await actions.compress(paths) }
         case .extractSelection:
             let paths = selectedPaths
             guard !paths.isEmpty else { return true }
-            Task { _ = await actions.extract(paths.map(\.string)) }  // path-border
+            Task { _ = await actions.extract(paths) }
         case .extractSelectionTo:
             // Says so as soon as pressed, not after a folder was chosen.
             let paths = selectedPaths
             guard !paths.isEmpty, !actions.refuseWhileBusy(.operation(.extract)) else { return true }
-            openExtractToDialog(paths.map(\.string), actions)  // path-border
+            openExtractToDialog(paths, actions)
         case .newFolder:
             // From the keyboard or the menu bar: in the folder on screen, whatever is selected.
             guard
-                // path-border
                 let target = LocalWriteRules.newFolderTargetPath(
-                    // path-border
-                    currentPath: shownFolderPath, selectedEntry: nil, selectedPaths: selectedPaths.map(\.string),
-                    isSearchMode: searchRootPath != nil, homePath: actions.session.coordinator.homePath.string)
+                    currentPath: shownFolderPath, selectedEntry: nil,
+                    selectedPaths: selectedPaths,
+                    isSearchMode: searchRootPath != nil, homePath: actions.session.coordinator.homePath)
             else { return true }
             Task { _ = await actions.newFolder(in: target) }
         case .saveAsTemplate:
@@ -167,7 +163,7 @@ extension MainWindowController {
             // key of a dimmed item still comes here (`keyOfDimmedItem`), where a selected folder would be copied
             // whole into the Templates folder, or a `.gitignore` copied there, neither of which New File lists.
             guard selectionAllows(.saveAsTemplate) else { return true }
-            saveAsTemplate(selectedPaths.map(\.string))  // path-border
+            saveAsTemplate(selectedPaths)
         case .newTextFile:
             // Into the folder on screen, whatever is selected, as New Folder.
             guard let target = pasteAsFileTargetPath(actions) else { return true }
@@ -177,10 +173,10 @@ extension MainWindowController {
             guard
                 let target = CommandAvailability.newFolderWithSelectionTarget(
                     currentPath: shownFolderPath, selectedPaths: paths, isSearchMode: searchRootPath != nil,
-                    homePath: actions.session.coordinator.homePath.string)  // path-border
+                    homePath: actions.session.coordinator.homePath)
             else { return true }
-            afterEdits(of: paths.map(\.string), refusing: .newFolderWithSelection) {  // path-border
-                Task { _ = await actions.newFolderWithSelection(paths.map(\.string), in: target) }  // path-border
+            afterEdits(of: paths, refusing: .newFolderWithSelection) {
+                Task { _ = await actions.newFolderWithSelection(paths, in: target) }
             }
         case .pasteAsFile:
             // Into the folder on screen, whatever is selected and whichever pane has the keyboard, as New Folder.
@@ -189,7 +185,7 @@ extension MainWindowController {
         case .trashSelection:
             let paths = selectedPaths
             guard !paths.isEmpty else { return true }
-            trash(paths.map(\.string), actions)  // path-border
+            trash(paths, actions)
         case .deleteImmediately:
             // What is selected in the Trash, after Finder's question; never anything outside it, whichever way the
             // key arrives (a dimmed item's key still reaches the window).
@@ -198,11 +194,7 @@ extension MainWindowController {
                 NSSound.beep()
                 return true
             }
-            Task {
-                _ = await actions.deleteImmediately(paths.map(\.string)) { [weak self] in
-                    self?.dropEdits(of: paths.map(\.string))
-                }
-            }  // path-border
+            Task { _ = await actions.deleteImmediately(paths) { [weak self] in self?.dropEdits(of: paths) } }
         case .emptyTrash:
             Task { _ = await actions.emptyTrash() }
         case .undo, .redo:
@@ -223,10 +215,9 @@ extension MainWindowController {
             let target = pasteAsFileTargetPath(actions)
         else { return }
         if actions.refuseWhileBusy(.operation(.newFile)) { return }
-        let path = (folder as NSString).appendingPathComponent(name)
+        let path = folder.appending(name)
         Task {
-            let read = await Task.detached { Result { try Data(contentsOf: DiskPath(path).url(isDirectory: false)) } }
-                .value
+            let read = await Task.detached { Result { try Data(contentsOf: path.url(isDirectory: false)) } }.value
             switch read {
             case .success(let contents):
                 _ = await actions.newFile(in: target, named: name, contents: contents)
@@ -241,11 +232,12 @@ extension MainWindowController {
 
     /// File ▸ New File ▸ Save as Template: the files copied into the Templates folder (made the first time), as Copy To copies, so
     /// a name already there is asked about and Undo takes the copies back; New File lists them from then on.
-    func saveAsTemplate(_ paths: [String]) {
+    func saveAsTemplate(_ paths: [DiskPath]) {
         guard let actions = writeActions, let folder = Self.templatesFolderPath, !paths.isEmpty else { return }
         if actions.refuseWhileBusy(.operation(.copyTo)) { return }
         do {
-            try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+            try FileManager.default.createDirectory(
+                at: folder.url(isDirectory: true), withIntermediateDirectories: true)
         } catch {
             actions.dialogs.show("Couldn\u{2019}t Make the Templates Folder", error.localizedDescription, window)
             return
@@ -262,7 +254,8 @@ extension MainWindowController {
     func openTemplatesFolder() {
         guard let folder = Self.templatesFolderPath else { return }
         do {
-            try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+            try FileManager.default.createDirectory(
+                at: folder.url(isDirectory: true), withIntermediateDirectories: true)
         } catch {
             writeActions?.dialogs.show(
                 "Couldn\u{2019}t Make the Templates Folder", error.localizedDescription, window)
@@ -273,11 +266,11 @@ extension MainWindowController {
     }
 
     /// Where Paste as File writes: the folder on screen; none in search results or in the Trash.
-    private func pasteAsFileTargetPath(_ actions: WindowWriteActions) -> String? {
+    private func pasteAsFileTargetPath(_ actions: WindowWriteActions) -> DiskPath? {
         LocalWriteRules.newFolderTargetPath(
-            // path-border
-            currentPath: shownFolderPath, selectedEntry: nil, selectedPaths: selectedPaths.map(\.string),
-            isSearchMode: searchRootPath != nil, homePath: actions.session.coordinator.homePath.string)  // path-border
+            currentPath: shownFolderPath, selectedEntry: nil,
+            selectedPaths: selectedPaths,
+            isSearchMode: searchRootPath != nil, homePath: actions.session.coordinator.homePath)
     }
 
     /// The folder just made in `pane`'s folder is renamed in its row, now that the pane's own read has listed it (and
@@ -289,18 +282,19 @@ extension MainWindowController {
     ) {
         guard let path = session.pendingInlineRenamePath else { return }
         session.pendingInlineRenamePath = nil
-        // The one folder, however each spells an accent: New Folder with Selection's folder is spelled as its rows.
-        guard NameKeys.pathsMatchIgnoringEncoding(NodePath.dirname(path), pane.shownFolderPath) else { return }
+        // The folder written into is the one on screen by its bytes (or New Folder with Selection's, spelled as its
+        // rows): a pane that left it, for a twin spelled otherwise, names nothing.
+        guard let shown = pane.shownFolderPath, path.parent == shown else { return }
         // By its name in the folder on screen: the listing gives its rows the folder's real path, which may be spelled
         // otherwise than the one the tab was opened on (/private/var for /var).
-        let name = (onDisk[DiskPath(path)] ?? DiskPath(path)).name
+        let name = (onDisk[path] ?? path).name
         guard let row = pane.content.listed.first(where: { $0.name.utf16.elementsEqual(name.utf16) }) else { return }
         if let actions = writeActions, actions.refuseWhileBusy(.operation(.rename)) { return }
         // The Viewer view has no row to name it in: the Rename dialog names it, as Rename does there.
         if pane.content.viewerPane != nil {
             guard let actions = writeActions else { return }
             let hidden = pane.includeHidden
-            Task { await actions.renameInDialog(row.path.string, hiddenFilesShown: hidden) }  // path-border
+            Task { await actions.renameInDialog(row.path, hiddenFilesShown: hidden) }
             return
         }
         pane.content.beginRename(path: row.path)
@@ -323,12 +317,10 @@ extension MainWindowController {
                 let entries = paths.compactMap { content.listedEntry(at: $0) }
                 if !entries.isEmpty, !actions.refuseWhileBusy(.operation(.batchRename)) { openBatchRename?(entries) }
             } else if fromTree || activePane.viewer != nil
-                // path-border
-                || paths.count == 1 && !content.listed.contains(where: { $0.path.string == paths[0].string })
+                || paths.count == 1 && content.listedEntry(at: paths[0]) == nil
             {
                 if paths.count == 1, !actions.refuseWhileBusy(.operation(.rename)) {
-                    // path-border
-                    Task { await actions.renameInDialog(paths[0].string, hiddenFilesShown: includeHidden) }
+                    Task { await actions.renameInDialog(paths[0], hiddenFilesShown: includeHidden) }
                 }
             } else if paths.count > 1 {
                 renameSelected()
@@ -336,31 +328,30 @@ extension MainWindowController {
                 content.beginRename(path: paths[0])
             }
         case .newFolder:
-            let target: String?
+            let target: DiskPath?
             if fromTree {
                 target = subject.targetPath
             } else {
-                // path-border
-                let entry = subject.entries.first { $0.path.string == subject.targetPath } ?? subject.entries.first
+                // The menu's target is its first row's own path.
+                let entry = subject.entries.first { $0.path == subject.targetPath } ?? subject.entries.first
                 target = LocalWriteRules.newFolderTargetPath(
-                    currentPath: shownFolderPath,
-                    selectedEntry: entry.map { ($0.path.string, $0.kind.isDirectoryLike) },  // path-border
-                    selectedPaths: paths.map(\.string), isSearchMode: searchRootPath != nil,  // path-border
-                    homePath: actions.session.coordinator.homePath.string,  // path-border
+                    currentPath: shownFolderPath, selectedEntry: entry.map { ($0.path, $0.kind.isDirectoryLike) },
+                    selectedPaths: paths, isSearchMode: searchRootPath != nil,
+                    homePath: actions.session.coordinator.homePath,
                     scope: subject.scope == .selection ? .selection : .background)
             }
             guard let target else { return }
             Task { _ = await actions.newFolder(in: target, selectInTree: fromTree) }
         case .saveAsTemplate:
-            saveAsTemplate(paths.map(\.string))  // path-border
+            saveAsTemplate(paths)
         case .newFolderWithSelection:
             guard
                 let target = CommandAvailability.newFolderWithSelectionTarget(
                     currentPath: shownFolderPath, selectedPaths: paths, isSearchMode: searchRootPath != nil,
-                    homePath: actions.session.coordinator.homePath.string)  // path-border
+                    homePath: actions.session.coordinator.homePath)
             else { return }
-            afterEdits(of: paths.map(\.string), refusing: .newFolderWithSelection) {  // path-border
-                Task { _ = await actions.newFolderWithSelection(paths.map(\.string), in: target) }  // path-border
+            afterEdits(of: paths, refusing: .newFolderWithSelection) {
+                Task { _ = await actions.newFolderWithSelection(paths, in: target) }
             }
         case .pasteAsFile:
             // The background's menu: the folder on screen.
@@ -369,43 +360,39 @@ extension MainWindowController {
         case .pasteAsFileIntoFolder:
             // A folder's menu: into that folder, wherever it is; named in its row only when a pane shows it.
             let world = ContextMenuWorld(
-                homePath: actions.session.coordinator.homePath.string, currentPath: shownFolderPath,  // path-border
+                homePath: actions.session.coordinator.homePath, currentPath: shownFolderPath,
                 isSearchMode: searchRootPath != nil)
             guard let target = ContextMenuRules.pasteAsFileDestination(subject, world) else { return }
             Task { _ = await actions.pasteAsFile(in: target, from: systemClipboard) }
         case .trash:
-            trash(paths.map(\.string), actions, askFirst: subject.surface == .treeFolder)  // path-border
+            trash(paths, actions, askFirst: subject.surface == .treeFolder)
         case .deleteImmediately:
-            Task {
-                _ = await actions.deleteImmediately(paths.map(\.string)) { [weak self] in
-                    self?.dropEdits(of: paths.map(\.string))
-                }
-            }  // path-border
+            Task { _ = await actions.deleteImmediately(paths) { [weak self] in self?.dropEdits(of: paths) } }
         case .emptyTrash:
             Task { _ = await actions.emptyTrash() }
         case .move:
             // Says so as soon as chosen, not after a folder was chosen.
             guard !paths.isEmpty, !actions.refuseWhileBusy(.operation(.moveTo)) else { return }
-            openMoveDialog(paths.map(\.string), actions)  // path-border
+            openMoveDialog(paths, actions)
         case .duplicate:
             duplicateFromMenu(subject, actions)
         case .makeAlias:
             // Beside each item, as Duplicate's copies; the menu offers it where Duplicate is offered.
             guard !paths.isEmpty else { return }
-            Task { _ = await actions.makeAliases(paths.map(\.string)) }  // path-border
+            Task { _ = await actions.makeAliases(paths) }
         case .makeSymbolicLink:
             guard !paths.isEmpty else { return }
-            Task { _ = await actions.makeSymbolicLinks(paths.map(\.string)) }  // path-border
+            Task { _ = await actions.makeSymbolicLinks(paths) }
         case .compress:
             guard !paths.isEmpty else { return }
-            Task { _ = await actions.compress(paths.map(\.string)) }  // path-border
+            Task { _ = await actions.compress(paths) }
         case .extract:
             guard !paths.isEmpty else { return }
-            Task { _ = await actions.extract(paths.map(\.string)) }  // path-border
+            Task { _ = await actions.extract(paths) }
         case .extractTo:
             // Says so as soon as chosen, not after a folder was chosen.
             guard !paths.isEmpty, !actions.refuseWhileBusy(.operation(.extract)) else { return }
-            openExtractToDialog(paths.map(\.string), actions)  // path-border
+            openExtractToDialog(paths, actions)
         default: break
         }
     }
@@ -415,26 +402,25 @@ extension MainWindowController {
     private func duplicateFromMenu(_ subject: ContextMenuSubject, _ actions: WindowWriteActions) {
         let paths = subject.paths
         let inTree = subject.surface == .treeFolder
-        let destination: String?
+        let destination: DiskPath?
         switch subject.surface {
         case .treeFolder:
-            destination = paths.first.flatMap { TreePaths.parent(of: $0) }?.string ?? shownFolderPath  // path-border
+            destination = paths.first.flatMap { TreePaths.parent(of: $0) } ?? shownFolderPath
         case .search:
             destination = ContextMenuRules.duplicateFolder(of: paths)
         default:
             destination = shownFolderPath
         }
-        guard let destination, !paths.isEmpty, !destination.isEmpty else { return }
+        guard let destination, !paths.isEmpty, !destination.string.isEmpty else { return }
         let homePath = actions.session.coordinator.homePath
-        // path-border
-        guard !Self.duplicatesInTrash(paths.map(\.string), destination: destination, homePath: homePath.string),
+        guard !Self.duplicatesInTrash(paths, destination: destination, homePath: homePath),
             !actions.refuseWhileBusy(.operation(.duplicate))
         else { return }
         // The copy's name is known only once it is made: it is asked for by the folder it goes into, and
         // `completedTreeSelectionPath` selects the copy.
         actions.session.pendingTreeSelectionPath = inTree ? destination : nil
         Task {
-            let outcome = await actions.duplicate(paths.map(\.string), in: destination)  // path-border
+            let outcome = await actions.duplicate(paths, in: destination)
             switch outcome {
             case .blocked, .error, .cancelled:
                 if inTree { actions.session.pendingTreeSelectionPath = nil }
@@ -472,23 +458,22 @@ extension MainWindowController {
     /// What Copy and Cut take: the folder selected in the tree while it has the keyboard
     /// (nothing for a favorite, which only points to one), else the items selected in the list.
     static func clipboardSource(
-        focusedPane: ExplorerPane?, treeTargetKind: SelectedTreeTargetKind?, treeTargetPath: String?,
+        focusedPane: ExplorerPane?, treeTargetKind: SelectedTreeTargetKind?, treeTargetPath: DiskPath?,
         selectedPaths: [DiskPath]
     ) -> [DiskPath] {
         guard focusedPane == .tree else { return selectedPaths }
         guard treeTargetKind == .filesystemFolder, let treeTargetPath else { return [] }
-        return [DiskPath(treeTargetPath)]  // path-border
+        return [treeTargetPath]
     }
 
     var clipboardSourcePaths: [DiskPath] {
         Self.clipboardSource(
             focusedPane: focusedPane, treeTargetKind: sidebarController.selectedTreeTargetKind,
-            // path-border
-            treeTargetPath: sidebarController.selectedTreeTargetPath?.string, selectedPaths: selectedPaths)
+            treeTargetPath: sidebarController.selectedTreeTargetPath, selectedPaths: selectedPaths)
     }
 
     /// Move To's folder: the Move To box (Dialogs/).
-    private func chooseMoveDestination(for paths: [String], _ actions: WindowWriteActions) {
+    private func chooseMoveDestination(for paths: [DiskPath], _ actions: WindowWriteActions) {
         openMoveDialog(paths, actions)
     }
 
@@ -497,14 +482,14 @@ extension MainWindowController {
     /// back to the folder, or to the row the write asks for.
     func applyWriteEnd(_ refresh: WriteEndRefresh) {
         // No folder on screen, none to read: this stops here, before the tree too.
-        guard !refresh.path.isEmpty else { return }
+        guard let path = refresh.path, !path.string.isEmpty else { return }
         let session = group.flatMap { AppWriteOperations.current?.session(for: $0) }
         // The pane the write's end was worked out for, whichever is active by the time its read lands.
         let acting = activePane
         let renaming = session?.pendingInlineRenamePath
         if refresh.selecting != nil || renaming != nil {
             acting.showWriteEnd(
-                BrowserPane.WriteEndRead(folder: refresh.path, selecting: refresh.selecting, naming: renaming) {
+                BrowserPane.WriteEndRead(folder: path, selecting: refresh.selecting, naming: renaming) {
                     [weak self, weak acting] shown, onDisk in
                     // A folder made since has a name field of its own to wait for.
                     guard let session, session.pendingInlineRenamePath == renaming else { return }
@@ -516,33 +501,34 @@ extension MainWindowController {
                 })
         }
         let model = sidebarController.model
-        var open = model.openReadingAgain(DiskPath(refresh.path))  // path-border
-        open.selectingRow = refresh.treeSelectionPath.map(DiskPath.init)  // path-border
+        var open = model.openReadingAgain(path)
+        open.selectingRow = refresh.treeSelectionPath
         var treeFollows = false
-        if refresh.path == acting.folderPath {
-            acting.content.dropFromSelection(refresh.leftPaths.map(DiskPath.init))  // path-border
+        if path == acting.folderPath {
+            acting.content.dropFromSelection(refresh.leftPaths)
             acting.readAgain()
             treeFollows = acting.treeFollowsReadingAgain && (open.forceTreeReload || open.selectingRow != nil)
         } else {
             // The folder on screen at its new place, where the write moved it, the same folder still; or the folder
             // holding it, where the write took it away.
             acting.go(
-                to: refresh.path, history: .replace, open: open,
+                to: path, history: .replace, open: open,
                 cause: refresh.followsMove ? .followingMove : .followingDisk)
         }
         // The tab's other pane is read again now too, instead of when the folder watch tells of the change: a copy, a
         // move or a drag between the panes changed both. What arrived there is selected. A pane on a folder the write
         // had nothing to do with is left alone.
-        for pane in panes where pane !== acting && pane.loaded && !pane.shownFolderPath.isEmpty {
-            guard refresh.touched?.mayShow(in: pane.shownFolderPath) ?? true else { continue }
-            let arrived = refresh.arrived.flatMap { samePath($0.folder, pane.shownFolderPath) ? $0.paths : nil }
+        for pane in panes where pane !== acting && pane.loaded {
+            guard let shown = pane.shownFolderPath else { continue }
+            guard refresh.touched?.mayShow(in: shown) ?? true else { continue }
+            let arrived = refresh.arrived.flatMap { ($0.folder == shown) ? $0.paths : nil }
             pane.readAgain(selecting: arrived)
         }
         showExtractedElsewhere(refresh.extracted)
         showPastedAsFileElsewhere(refresh.pastedAsFile)
         // The folder stays, so the tree only follows, opening nothing; then what it shows is read again.
-        Task { [path = refresh.path] in
-            if treeFollows { await model.folderOpened(DiskPath(path), open) }  // path-border
+        Task {
+            if treeFollows { await model.folderOpened(path, open) }
             if !refresh.treeReloadPaths.isEmpty { await model.refreshWriteBranches(refresh.treeReloadPaths) }
         }
     }
@@ -552,12 +538,12 @@ extension MainWindowController {
     /// A file Paste as File saved in a folder no pane of the tab shows (a folder's right-click menu chose it): a toast
     /// says where it went, and its Show opens that folder with the file selected. Where a pane shows the folder, the
     /// file is selected there, or named in its row, instead.
-    func showPastedAsFileElsewhere(_ path: String?) {
-        guard let path, !path.isEmpty else { return }
-        let folder = NodePath.dirname(path)
+    func showPastedAsFileElsewhere(_ path: DiskPath?) {
+        guard let path, !path.string.isEmpty else { return }
+        let folder = path.parent
         let shown = panes.contains { pane in
             pane.loaded && pane.searchRootPath == nil
-                && NameKeys.pathsMatchIgnoringEncoding(pane.shownFolderPath, folder)
+                && pane.shownFolderPath == folder
         }
         guard !shown else { return }
         notifications?.toasts.push(
@@ -568,17 +554,17 @@ extension MainWindowController {
     /// What an Extract made where no pane of the tab shows it (Extract To another folder, archives in search
     /// results) opens in a new tab, or a new window, as Settings says for disk images and archives: one for each
     /// folder it went into (`extractedOpenings`). What went into a folder on screen is selected there instead.
-    func showExtractedElsewhere(_ made: [String]) {
+    func showExtractedElsewhere(_ made: [DiskPath]) {
         guard !made.isEmpty, let group else { return }
-        let shown = panes.compactMap { pane -> String? in
-            pane.loaded && pane.searchRootPath == nil && !pane.shownFolderPath.isEmpty ? pane.shownFolderPath : nil
+        let shown = panes.compactMap { pane -> DiskPath? in
+            pane.loaded && pane.searchRootPath == nil ? pane.shownFolderPath : nil
         }
         let inNewWindow = preferences.diskImageOpensIn == .window
         Task { [weak self] in
             // A link is opened as a file, in its folder: what it points to isn't looked at, which may be on a disk
             // that has to be reached first, or anywhere else.
             let kinds = await BlockingWork.run {
-                made.map { (try? NativeFileSystem().lstat(DiskPath($0)))?.isDirectory ?? false }  // path-border
+                made.map { (try? NativeFileSystem().lstat($0))?.isDirectory ?? false }
             }
             guard let self else { return }
             for opening in Self.extractedOpenings(made, isFolder: kinds, shown: shown) {
@@ -594,14 +580,14 @@ extension MainWindowController {
     /// The tabs or windows that show what an Extract made, `isFolder` saying which of `made` are folders: one for
     /// each folder something went into that isn't one of `shown`, in the order of what was made, with all of it
     /// selected. A folder made alone in its folder opens on itself.
-    static func extractedOpenings(_ made: [String], isFolder: [Bool], shown: [String]) -> [(
-        path: String, item: OpenedItem
+    static func extractedOpenings(_ made: [DiskPath], isFolder: [Bool], shown: [DiskPath]) -> [(
+        path: DiskPath, item: OpenedItem
     )] {
-        var groups: [(folder: String, paths: [String], folders: Int)] = []
+        var groups: [(folder: DiskPath, paths: [DiskPath], folders: Int)] = []
         for (path, folder) in zip(made, isFolder) {
-            guard let parent = ExplorerTabs.parentDirectoryPath(path), !shown.contains(where: { samePath($0, parent) })
+            guard let parent = ExplorerTabs.parentDirectoryPath(path), !shown.contains(parent)
             else { continue }
-            if let index = groups.firstIndex(where: { samePath($0.folder, parent) }) {
+            if let index = groups.firstIndex(where: { $0.folder == parent }) {
                 groups[index].paths.append(path)
                 groups[index].folders += folder ? 1 : 0
             } else {
@@ -619,7 +605,7 @@ extension SidebarModel {
     /// The tree branches a write touched are read again, each from its
     /// folder down through its open folders, a folder read once for all of them. The rest
     /// of the tree stays as it is.
-    func refreshWriteBranches(_ paths: [String]) async {
+    func refreshWriteBranches(_ paths: [DiskPath]) async {
         var visited = Set<DiskPath>()
         func refresh(_ path: DiskPath) async {
             guard visited.insert(path).inserted, !path.string.isEmpty, TreePaths.isWithinRoot(path, rootPath),
@@ -630,7 +616,7 @@ extension SidebarModel {
             for child in reloaded.childPaths where nodes[child]?.expanded == true { await refresh(child) }
         }
         var unique = Set<DiskPath>()
-        for path in paths.map(DiskPath.init) where unique.insert(path).inserted { await refresh(path) }  // path-border
+        for path in paths where unique.insert(path).inserted { await refresh(path) }
     }
 }
 
@@ -638,7 +624,7 @@ extension MainWindowController {
     /// What moves `paths` elsewhere (Move to Other Pane, New Folder with Selection) asks first about the edits not
     /// saved of a file a Viewer view shows among them, as Move to Trash does: `action` runs after Save or Don't Save,
     /// nothing after Cancel.
-    func afterEdits(of paths: [String], refusing busy: WriteOperationAction? = nil, _ action: @escaping () -> Void) {
+    func afterEdits(of paths: [DiskPath], refusing busy: WriteOperationAction? = nil, _ action: @escaping () -> Void) {
         guard !editedViewers(among: paths).isEmpty else { return action() }
         // A write that would be refused while another runs is refused before the edits are asked about.
         if let busy, writeActions?.refuseWhileBusy(.operation(busy)) == true { return }
@@ -650,30 +636,31 @@ extension MainWindowController {
 
     /// Whether the edits of the files Viewer views show among `paths` may go: at once without any, after Save or Don't
     /// Save for each, in turn, with some; Cancel to any keeps them all.
-    func editsMayGo(of paths: [String]) async -> Bool {
+    func editsMayGo(of paths: [DiskPath]) async -> Bool {
         // As they are at each turn: a file edited while another's question or save was waited for is asked about too.
         await Self.confirmLeaving { [weak self] in self?.editedViewers(among: paths) ?? [] }
     }
 
     /// The edits of the files Viewer views show among `paths` are dropped: they are deleted for good, as was confirmed.
-    func dropEdits(of paths: [String]) {
+    func dropEdits(of paths: [DiskPath]) {
         for edited in editedViewers(among: paths) { edited.revertToSaved() }
     }
 
     /// The viewers of either pane's Viewer view whose file, or a folder it is in, is among `paths`, with edits not
     /// saved.
-    private func editedViewers(among paths: [String]) -> [ViewerController] {
+    private func editedViewers(among paths: [DiskPath]) -> [ViewerController] {
         panes.compactMap { self.viewerOfView(in: $0) }.filter { viewer in
             guard viewer.isDirty, let shown = viewer.path else { return false }
             // The file, or a folder it is in.
-            return paths.contains { samePath($0, shown) || DiskPath(shown).isInside(DiskPath($0)) }
+            let file = shown
+            return paths.contains { file.isAtOrInside($0) }
         }
     }
 
     /// Moves `paths` to the Trash. A file the Viewer view shows with edits not saved among them is asked about first,
     /// and Cancel keeps it all; the Viewer then goes on to the file that takes their place, as the list's selection
     /// does.
-    func trash(_ paths: [String], _ actions: WindowWriteActions, askFirst: Bool = false) {
+    func trash(_ paths: [DiskPath], _ actions: WindowWriteActions, askFirst: Bool = false) {
         // Shown in either pane's Viewer view.
         guard !editedViewers(among: paths).isEmpty else {
             Task { _ = await actions.trash(paths, askFirst: askFirst) }

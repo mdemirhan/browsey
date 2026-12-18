@@ -179,7 +179,7 @@ extension ExplorerWindowlessTests {
 
             var made: TagsPopover?
             tab.shownTagsPopover = { made = $0 }
-            tab.editTags([path])
+            tab.editTags([DiskPath(path)])
             #expect(await waitUntil { made != nil })
             let popover = try #require(made)
             #expect(
@@ -222,7 +222,7 @@ extension ExplorerWindowlessTests {
             let pane = tab.activePane
             tab.perform(.viewFile)
             let viewer = try #require(pane.viewer)
-            #expect(await waitUntil { viewer.path == path && viewer.isText })
+            #expect(await waitUntil { viewer.path == DiskPath(path) && viewer.isText })
             tab.focusPane(pane)
             #expect(await waitUntil { viewer.hasKeyboard })
             #expect(tab.viewerPagesKey(frenchPCSix))
@@ -393,13 +393,13 @@ extension ExplorerWindowlessTests {
             tab.content.select(paths: [DiskPath(paths[0])])
             tab.perform(.viewFile)
             let viewer = try #require(pane.viewer)
-            #expect(await waitUntil { viewer.path == paths[0] && viewer.isText })
+            #expect(await waitUntil { viewer.path == DiskPath(paths[0]) && viewer.isText })
             tab.focusPane(pane)
             #expect(await waitUntil { viewer.hasKeyboard })
             // The palette's tag keys are on for the file shown.
             #expect(tab.tagKeyCanRun)
             #expect(tab.viewerPagesKey(try option(1, tab)))
-            #expect(await waitUntil { viewer.path == paths[1] })
+            #expect(await waitUntil { viewer.path == DiskPath(paths[1]) })
             await written(tab)
             #expect(read(paths[0]) == [FinderTag(name: "Green", color: .green)])
             #expect(read(paths[1]).isEmpty)
@@ -444,11 +444,11 @@ extension ExplorerWindowlessTests {
             tab.content.select(paths: [DiskPath(paths[0])])
             tab.perform(.viewFile)
             let viewer = try #require(pane.viewer)
-            #expect(await waitUntil { viewer.path == paths[0] && viewer.isText })
+            #expect(await waitUntil { viewer.path == DiskPath(paths[0]) && viewer.isText })
             tab.focusPane(pane)
             #expect(await waitUntil { viewer.hasKeyboard })
             #expect(tab.viewerPagesKey(g))
-            #expect(await waitUntil { viewer.path == paths[1] })
+            #expect(await waitUntil { viewer.path == DiskPath(paths[1]) })
             await written(tab)
             #expect(read(paths[0]) == [FinderTag(name: "Green", color: .green)])
             #expect(read(paths[1]).isEmpty)
@@ -457,7 +457,7 @@ extension ExplorerWindowlessTests {
             #expect(tab.viewerPagesKey(SettingsTestKit.key("g", code: 5, repeat: true, window: tab.window)))
             await written(tab)
             #expect(read(paths[1]).isEmpty)
-            #expect(viewer.path == paths[1])
+            #expect(viewer.path == DiskPath(paths[1]))
 
             // Remove All Tags in Viewer, with moving on off: every tag comes off the file shown, which stays.
             tab.updatePreferences { $0.selectNextAfterTagKey = false }
@@ -466,7 +466,7 @@ extension ExplorerWindowlessTests {
             #expect(tab.viewerPagesKey(x))
             await written(tab)
             #expect(read(paths[1]).isEmpty)
-            #expect(viewer.path == paths[1])
+            #expect(viewer.path == DiskPath(paths[1]))
             #expect(undoTitle() == "Tags of \u{201C}\(NodePath.basename(paths[1]))\u{201D}")
 
             // Text being edited types the letter: the key isn't the viewer's there.
@@ -489,7 +489,7 @@ extension ExplorerWindowlessTests {
             #expect(tab.viewerPagesKey(functionKey(8, 100)))
             await written(tab)
             #expect(read(paths[1]).isEmpty)
-            #expect(viewer.textView.string == text && viewer.path == paths[1])
+            #expect(viewer.textView.string == text && viewer.path == DiskPath(paths[1]))
             viewer.setEditing(false)
             await harness.close()
         }
@@ -507,7 +507,7 @@ extension ExplorerWindowlessTests {
             tab.content.select(paths: [DiskPath(paths[0])])
             tab.perform(.viewFile)
             let viewer = try #require(pane.viewer)
-            #expect(await waitUntil { viewer.path == paths[0] && viewer.isText })
+            #expect(await waitUntil { viewer.path == DiskPath(paths[0]) && viewer.isText })
             tab.focusPane(pane)
             #expect(await waitUntil { viewer.hasKeyboard })
             #expect(viewer.tagsShown.isEmpty)
@@ -549,7 +549,7 @@ extension ExplorerWindowlessTests {
             let pane = tab.activePane
             tab.perform(.viewFile)
             let viewer = try #require(pane.viewer)
-            #expect(await waitUntil { viewer.path == paths[0] && viewer.isText })
+            #expect(await waitUntil { viewer.path == DiskPath(paths[0]) && viewer.isText })
             tab.focusPane(pane)
             #expect(await waitUntil { viewer.hasKeyboard })
             #expect(tab.viewerPagesKey(SettingsTestKit.letter("n", window: tab.window)))
@@ -570,7 +570,7 @@ extension ExplorerWindowlessTests {
             setKeys(tab)
             var made: TagsPopover?
             tab.shownTagsPopover = { made = $0 }
-            tab.editTags([path])
+            tab.editTags([DiskPath(path)])
             #expect(await waitUntil { made != nil })
             let popover = try #require(made)
             #expect(popover.keys == ["green": "⌥1", Self.gone.key: "⌥2"])

@@ -15,9 +15,9 @@ public struct InfoSelection: Equatable, Sendable {
     public var folderCount: Int
     public var fileCount: Int
     public var totalBytes: Int64?
-    public var parentPath: String?
+    public var parentPath: DiskPath?
 
-    public init(count: Int, folderCount: Int, fileCount: Int, totalBytes: Int64?, parentPath: String?) {
+    public init(count: Int, folderCount: Int, fileCount: Int, totalBytes: Int64?, parentPath: DiskPath?) {
         self.count = count
         self.folderCount = folderCount
         self.fileCount = fileCount
@@ -36,7 +36,7 @@ public enum InfoValue: Equatable, Sendable {
     /// folder it is in stays; it can be selected. Its copy button copies the row's `copyText`, the item's own path.
     case place(String)
     /// A link's or an alias's original: clicked, Show Original.
-    case originalLink(label: String, path: String)
+    case originalLink(label: String, path: DiskPath)
     /// The app the file opens in, as a pop-up.
     case opensWith
     /// The items' tags: clicked, the Tags popover.
@@ -179,12 +179,12 @@ public enum InfoPanelModel {
     }
 
     /// The folder the item is in; nil for the top of the disk and for a name alone, which show none.
-    public static func parentPath(_ path: String) -> String? {
+    public static func parentPath(_ path: DiskPath) -> DiskPath? {
         let slash = UInt8(ascii: "/")
-        var trimmed = path.utf8[...]
+        var trimmed = path.string.utf8[...]
         while trimmed.last == slash { trimmed = trimmed.dropLast() }
         guard trimmed.contains(slash) else { return nil }
-        return DiskPath(path).parent.string
+        return path.parent
     }
 
     public enum OpensWithState: Equatable, Sendable {

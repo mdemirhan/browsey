@@ -50,7 +50,7 @@ extension ExplorerWindowlessTests {
             tab.perform(.pasteAsFile)
             #expect(await waitUntil { tab.content.inlineRename != nil })
 
-            let made = tab.folderPath + "/Pasted Text.txt"
+            let made = tab.folderPath.string + "/Pasted Text.txt"
             #expect(tab.content.inlineRename?.key.string == made)
             #expect(try String(contentsOfFile: made, encoding: .utf8) == "milk\neggs")
             #expect(!tab.content.paneFilters.isShown)
@@ -69,11 +69,11 @@ extension ExplorerWindowlessTests {
         @Test func selectingSeveralShowsEveryOneTheBarHides() async throws {
             let (harness, tab, operations) = try await filtered()
             let shown = try #require(tab.content.entries.first { $0.name == "note.txt" }?.path.string)
-            let hidden = tab.folderPath + "/zebra.txt"
+            let hidden = tab.folderPath.string + "/zebra.txt"
             try "x".write(toFile: hidden, atomically: true, encoding: .utf8)
             tab.services.directoryService.cache.clear()
             harness.windows.folderChanged(
-                windowID: tab.windowID, FolderChange(path: DiskPath(tab.folderPath), changedPaths: [DiskPath(hidden)]))
+                windowID: tab.windowID, FolderChange(path: tab.folderPath, changedPaths: [DiskPath(hidden)]))
             #expect(await waitUntil { tab.content.listedEntry(at: DiskPath(hidden)) != nil })
             #expect(tab.content.position(of: DiskPath(hidden)) == nil)
 
@@ -125,11 +125,11 @@ extension ExplorerWindowlessTests {
         // Renaming an item the bar hides (from the tree, a search, Info) shows it first: the name opens in its row.
         @Test func startingARenameOfAnItemTheBarHidesHidesTheBarAndOpensTheName() async throws {
             let (harness, tab, operations) = try await filtered()
-            let hidden = tab.folderPath + "/zebra.txt"
+            let hidden = tab.folderPath.string + "/zebra.txt"
             try "x".write(toFile: hidden, atomically: true, encoding: .utf8)
             tab.services.directoryService.cache.clear()
             harness.windows.folderChanged(
-                windowID: tab.windowID, FolderChange(path: DiskPath(tab.folderPath), changedPaths: [DiskPath(hidden)]))
+                windowID: tab.windowID, FolderChange(path: tab.folderPath, changedPaths: [DiskPath(hidden)]))
             #expect(await waitUntil { tab.content.listedEntry(at: DiskPath(hidden)) != nil })
             #expect(tab.content.position(of: DiskPath(hidden)) == nil)
             #expect(tab.content.beginRename(path: DiskPath(hidden)))
@@ -145,7 +145,7 @@ extension ExplorerWindowlessTests {
         // The folder watch reads the folder again: the filters hold, and what arrived is shown or not as they say.
         @Test func aFolderReadAgainKeepsTheFiltersAndShowsOnlyWhatTheyKeep() async throws {
             let (harness, tab, operations) = try await filtered()
-            let folder = tab.folderPath
+            let folder = tab.folderPath.string
             let listedBefore = tab.content.listed.count
             try "x".write(toFile: folder + "/nomad.txt", atomically: true, encoding: .utf8)
             try "x".write(toFile: folder + "/zebra.txt", atomically: true, encoding: .utf8)

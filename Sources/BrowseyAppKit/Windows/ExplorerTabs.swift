@@ -45,17 +45,18 @@ public struct TabSnapshot: Equatable, Sendable {
     public enum LeftPaneSubview: String, Sendable { case favorites, tree }
     public enum FocusedPane: String, Sendable { case tree, content }
 
-    public var currentPath: String
-    public var historyPaths: [String]
+    /// Nil for a pane that shows no folder.
+    public var currentPath: DiskPath?
+    public var historyPaths: [DiskPath]
     public var historyIndex: Int
     public var viewMode: ExplorerViewMode
     /// The view of search results in this tab, apart from the folder's.
     public var searchViewMode: ExplorerViewMode
     public var sortBy: SortByPreference
     public var sortDirection: SortDirectionPreference
-    public var treeRootPath: String
-    /// `fs:<path>`, `favorite:<path>` or another tree item; nil with none selected.
-    public var selectedTreeItemID: String?
+    public var treeRootPath: DiskPath
+    /// The tree's selected row; nil with none selected.
+    public var selectedTreeItemID: TreeItemID?
     public var leftPaneSubview: LeftPaneSubview
     public var focusedPane: FocusedPane
     public var includeHidden: Bool
@@ -89,9 +90,9 @@ public struct TabSnapshot: Equatable, Sendable {
     public var keepsWaiting: TabViewKeeps?
 
     public init(
-        currentPath: String, historyPaths: [String], historyIndex: Int, viewMode: ExplorerViewMode = .icons,
+        currentPath: DiskPath?, historyPaths: [DiskPath], historyIndex: Int, viewMode: ExplorerViewMode = .icons,
         searchViewMode: ExplorerViewMode = .details, sortBy: SortByPreference = .name,
-        sortDirection: SortDirectionPreference = .asc, treeRootPath: String, selectedTreeItemID: String? = nil,
+        sortDirection: SortDirectionPreference = .asc, treeRootPath: DiskPath, selectedTreeItemID: TreeItemID? = nil,
         leftPaneSubview: LeftPaneSubview = .tree, focusedPane: FocusedPane = .content, includeHidden: Bool = false,
         foldersFirst: Bool = true, favoritesExpanded: Bool = true, locationsExpanded: Bool = true,
         view: TabViewState? = nil
@@ -118,14 +119,14 @@ public struct TabSnapshot: Equatable, Sendable {
 /// A tab's second pane as a snapshot keeps it: how it shows its folder, its history, and what it had on screen.
 public struct PaneSnapshot: Equatable, Sendable {
     public var pane: OpenPanePreference
-    public var historyPaths: [String]
+    public var historyPaths: [DiskPath]
     public var historyIndex: Int
     /// Its selection, filters, scroll and the places Back and Forward go back to; nil for a pane whose folder is yet to
     /// be read. The tree's parts are the tab's, in the snapshot's own `view`, but for its scrolls, which a pane that
     /// is active puts back as it shows its first folder.
     public var view: TabViewState?
 
-    public init(pane: OpenPanePreference, historyPaths: [String], historyIndex: Int, view: TabViewState? = nil) {
+    public init(pane: OpenPanePreference, historyPaths: [DiskPath], historyIndex: Int, view: TabViewState? = nil) {
         self.pane = pane
         self.historyPaths = historyPaths
         self.historyIndex = historyIndex
@@ -137,9 +138,10 @@ public struct PaneSnapshot: Equatable, Sendable {
 public struct TabLabel: Equatable, Sendable {
     public var label: String
     public var kind: TabDescription.Kind
-    public var path: String
+    /// Nil for a tab on no folder.
+    public var path: DiskPath?
 
-    public init(label: String, kind: TabDescription.Kind, path: String) {
+    public init(label: String, kind: TabDescription.Kind, path: DiskPath?) {
         self.label = label
         self.kind = kind
         self.path = path
@@ -148,10 +150,10 @@ public struct TabLabel: Equatable, Sendable {
 
 /// A folder renamed or moved: where it was and where it is now.
 public struct PathMove: Equatable, Sendable {
-    public var from: String
-    public var to: String
+    public var from: DiskPath
+    public var to: DiskPath
 
-    public init(from: String, to: String) {
+    public init(from: DiskPath, to: DiskPath) {
         self.from = from
         self.to = to
     }
@@ -195,31 +197,35 @@ public enum ExplorerTabs {
     // MARK: Paths
 
     /// `parentDirectoryPath`: nil above `/`. A path is taken from the top of the disk even when it doesn't start
-    /// with a slash: "" (no folder on screen) goes up to `/`, and the walk up from a path ends there.
-    public static func parentDirectoryPath(_ path: String) -> String? {
-        let path = DiskPath(path)
+    /// with a slash: "" goes up to `/`, and the walk up from a path ends there.
+    public static func parentDirectoryPath(_ path: DiskPath) -> DiskPath? {
         if path.isRoot { return nil }
-        let fromTheTop = path.string.utf8.first == UInt8(ascii: "/") ? path : DiskPath("/" + path.string)
-        return fromTheTop.parent.string
+        return path.string.utf8.first == UInt8(ascii: "/") ? path.parent : DiskPath("/" + path.string).parent
+    }
+
+    /// The folder Enclosing Folder opens from `folder`: with no folder on screen, the top of the disk.
+    public static func enclosingFolder(of folder: DiskPath?) -> DiskPath? {
+        guard let folder else { return DiskPath("/") }
+        return parentDirectoryPath(folder)
     }
 
     /// `/Volumes/<name>` for a path on another disk, else `/`.
-    public static func volumeRootPath(_ path: String) -> String {
+    public static func volumeRootPath(_ path: DiskPath) -> DiskPath {
         VolumePaths.volumeRootPath(path)
     }
 
     /// The startup disk's name for `/`, "Trash" for a Trash folder.
     public static func folderDisplayName(
-        _ path: String, homePath: String, startupDiskName: String = VolumePaths.defaultStartupDiskName
+        _ path: DiskPath, homePath: DiskPath, startupDiskName: String = VolumePaths.defaultStartupDiskName
     ) -> String {
         TabText.folderDisplayName(path, homePath: homePath, startupDiskName: startupDiskName)
     }
 
     /// `path` and the folders above it, nearest first: where a tab goes when its folder is gone.
-    public static func pathAndAncestors(_ path: String) -> [String] {
-        var paths: [String] = []
-        var current: String? = path
-        while let candidate = current, !candidate.isEmpty {
+    public static func pathAndAncestors(_ path: DiskPath) -> [DiskPath] {
+        var paths: [DiskPath] = []
+        var current: DiskPath? = path
+        while let candidate = current, !candidate.string.isEmpty {
             paths.append(candidate)
             current = parentDirectoryPath(candidate)
         }
@@ -230,8 +236,8 @@ public enum ExplorerTabs {
 
     /// Its folder, or its search while results are showing.
     public static func describe(
-        currentPath: String, searchVisible: Bool, searchQuery: String, searchRootPath: String, searchRunning: Bool,
-        homePath: String, startupDiskName: String = VolumePaths.defaultStartupDiskName
+        currentPath: DiskPath?, searchVisible: Bool, searchQuery: String, searchRootPath: DiskPath?,
+        searchRunning: Bool, homePath: DiskPath, startupDiskName: String = VolumePaths.defaultStartupDiskName
     ) -> TabDescription {
         TabText.describe(
             currentPath: currentPath, searchVisible: searchVisible, searchQuery: searchQuery,
@@ -242,14 +248,15 @@ public enum ExplorerTabs {
     /// Tabs on folders with the same name are told apart by the folder each one is in. Tabs
     /// on the same folder, and search tabs, keep their labels.
     public static func disambiguate(
-        _ items: [TabLabel], homePath: String, startupDiskName: String = VolumePaths.defaultStartupDiskName
+        _ items: [TabLabel], homePath: DiskPath, startupDiskName: String = VolumePaths.defaultStartupDiskName
     ) -> [TabLabel] {
         items.enumerated().map { index, item in
             guard item.kind == .folder else { return item }
             let clashes = items.enumerated().contains { otherIndex, other in
                 otherIndex != index && other.kind == .folder && other.label == item.label && other.path != item.path
             }
-            guard clashes, let parent = parentDirectoryPath(item.path) else { return item }
+            // A tab on no folder is told apart by the startup disk.
+            guard clashes, let parent = item.path.map(parentDirectoryPath) ?? "/" else { return item }
             var labelled = item
             let parentName = folderDisplayName(parent, homePath: homePath, startupDiskName: startupDiskName)
             labelled.label = "\(item.label) — \(parentName)"
@@ -297,7 +304,7 @@ public enum ExplorerTabs {
         var new = snapshot
         let activeView = snapshot.activePane == 1 ? snapshot.secondPane?.view : snapshot.view
         if snapshot.activePane == 1, let second = snapshot.secondPane?.pane {
-            new.currentPath = second.path?.string ?? ""  // path-border
+            new.currentPath = second.path
             new.viewMode = second.viewMode
             new.searchViewMode = second.searchViewMode
             new.sortBy = second.sortBy
@@ -323,8 +330,8 @@ public enum ExplorerTabs {
         new.secondPane = nil
         new.activePane = 0
         new.paneSplit = nil
-        new.historyPaths = new.currentPath.isEmpty ? [] : [new.currentPath]
-        new.historyIndex = new.currentPath.isEmpty ? -1 : 0
+        new.historyPaths = new.currentPath.map { [$0] } ?? []
+        new.historyIndex = new.currentPath == nil ? -1 : 0
         // Where the active pane is in the folder: its selection, the item leading it, and the scroll, as switching views
         // keeps them (the Viewer shows the selection, so a new tab in it would otherwise show nothing).
         new.view?.contentSelection = overSearchResults ? .empty : activeView?.contentSelection ?? .empty
@@ -350,14 +357,17 @@ public enum ExplorerTabs {
     /// Each of its panes on the disk does; one on another disk stays where it is. The tree goes Home with the active
     /// pane, or when its own root was on the disk. `volumeRoot` says which disk a path is on.
     public static func leaveUnmountedDisks(
-        _ snapshot: TabSnapshot, unmounted: Set<String>, homePath: String,
-        volumeRoot: (String) -> String = volumeRootPath
+        _ snapshot: TabSnapshot, unmounted: Set<DiskPath>, homePath: DiskPath,
+        volumeRoot: (DiskPath) -> DiskPath = volumeRootPath
     ) -> TabSnapshot {
-        func isGone(_ path: String) -> Bool { !path.isEmpty && unmounted.contains(volumeRoot(path)) }
+        func isGone(_ path: DiskPath?) -> Bool {
+            guard let path, !path.string.isEmpty else { return false }
+            return unmounted.contains(volumeRoot(path))
+        }
         let second = snapshot.secondPane
         let rootGone = isGone(snapshot.treeRootPath)
         let firstGone = isGone(snapshot.currentPath)
-        let secondGone = second?.pane.path.map { isGone($0.string) } ?? false  // path-border
+        let secondGone = isGone(second?.pane.path)
         guard firstGone || secondGone || rootGone else { return snapshot }
         var left = snapshot
         if firstGone {
@@ -368,42 +378,40 @@ public enum ExplorerTabs {
         }
         if secondGone, let second {
             let history = second.historyPaths.filter { !isGone($0) } + [homePath]
-            left.secondPane?.pane.path = DiskPath(homePath)  // path-border
+            left.secondPane?.pane.path = homePath
             left.secondPane?.historyPaths = history
             left.secondPane?.historyIndex = history.count - 1
             left.secondPane?.view = nil
         }
         let secondIsActive = snapshot.activePane == 1 && second != nil
         if rootGone || (secondIsActive ? secondGone : firstGone) {
-            let active = secondIsActive ? left.secondPane?.pane.path?.string ?? "" : left.currentPath  // path-border
+            let active = secondIsActive ? left.secondPane?.pane.path : left.currentPath
             left.treeRootPath = homePath
-            left.selectedTreeItemID = active.isEmpty ? nil : "fs:\(active)"
+            left.selectedTreeItemID = active.flatMap { $0.string.isEmpty ? nil : .filesystem($0) }
             left.leftPaneSubview = .tree
         }
         return left
     }
 
-    /// `followMovedPath`: where `path` is after `moves`. The deepest move that holds it decides.
-    public static func followMovedPath(_ path: String, _ moves: [PathMove]) -> String {
-        // Compared by UTF-16 unit, not by canonical equivalence.
-        func startsWith(_ text: String, _ prefix: String) -> Bool { text.utf16.starts(with: prefix.utf16) }
+    /// `followMovedPath`: where `path` is after `moves`. The deepest move that holds it decides; a path is held by a
+    /// move from it or from a folder it is inside, part by part and byte for byte.
+    public static func followMovedPath(_ path: DiskPath, _ moves: [PathMove]) -> DiskPath {
         var deepest: PathMove?
         for move in moves
-        where (path.utf16.elementsEqual(move.from.utf16) || startsWith(path, move.from + "/"))
-            && (deepest == nil || move.from.utf16.count > deepest?.from.utf16.count ?? 0)
+        where (path == move.from || (!move.from.isRoot && path.isInside(move.from)))
+            && (deepest == nil || move.from.string.utf8.count > deepest?.from.string.utf8.count ?? 0)
         {
             deepest = move
         }
         guard let deepest else { return path }
-        if path.utf16.elementsEqual(deepest.from.utf16) { return deepest.to }
-        let rest = path.utf16.index(path.utf16.startIndex, offsetBy: deepest.from.utf16.count)
-        return deepest.to + path[rest...]
+        if path == deepest.from { return deepest.to }
+        let rest = path.string.utf8.dropFirst(deepest.from.string.utf8.count)
+        return DiskPath(deepest.to.string + String(decoding: rest, as: UTF8.self))
     }
 
     /// `collectFollowedMoves`: where the operation took each item that really moved (`WriteEffects.followedMoves`).
     public static func collectFollowedMoves(_ action: WriteOperationAction, items: [some WrittenItem]) -> [PathMove] {
-        // path-border
-        WriteEffects.followedMoves(action, items: items).map { PathMove(from: $0.from.string, to: $0.to.string) }
+        WriteEffects.followedMoves(action, items: items).map { PathMove(from: $0.from, to: $0.to) }
     }
 
     /// The moves a window's tabs follow on hearing `event`: none until the operation has ended, and only from one that
@@ -417,16 +425,16 @@ public enum ExplorerTabs {
     /// in each of its panes. Its listing is read again, at the new place, when it is shown. Its tree's fold state is
     /// its sidebar's, which follows the moves itself (`MainWindowController.followTreeMoves`).
     public static func followMovedItems(_ snapshot: TabSnapshot, _ moves: [PathMove]) -> TabSnapshot {
-        let currentPath = followMovedPath(snapshot.currentPath, moves)
+        let currentPath = snapshot.currentPath.map { followMovedPath($0, moves) }
         let historyPaths = snapshot.historyPaths.map { followMovedPath($0, moves) }
         let treeRootPath = followMovedPath(snapshot.treeRootPath, moves)
         var selected = snapshot.selectedTreeItemID
-        if let item = selected, item.hasPrefix("fs:") {
-            selected = "fs:" + followMovedPath(String(item.dropFirst(3)), moves)
+        if case .filesystem(let path) = selected {
+            selected = .filesystem(followMovedPath(path, moves))
         }
         var secondPane = snapshot.secondPane
         if let second = snapshot.secondPane {
-            secondPane?.pane.path = second.pane.path.map { DiskPath(followMovedPath($0.string, moves)) }  // path-border
+            secondPane?.pane.path = second.pane.path.map { followMovedPath($0, moves) }
             secondPane?.historyPaths = second.historyPaths.map { followMovedPath($0, moves) }
             if secondPane?.pane.path != second.pane.path { secondPane?.view = nil }
         }

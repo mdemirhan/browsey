@@ -292,8 +292,7 @@ final class DetailsBarView: NSView, NSViewToolTipOwner {
         sizeBarFraction = nil
         for column in columnSet.columns where column != .name {
             let content = ListCellText.content(
-                // path-border
-                column: column, entry: entry, metadata: metadata, folderSize: host.folderSizeEntry(entry.path.string),
+                column: column, entry: entry, metadata: metadata, folderSize: host.folderSizeEntry(entry.path),
                 now: now, tags: column == .tags ? host.tags(for: entry) : nil,
                 dateTaken: column == .dateTaken ? host.dateTaken(of: entry) : nil, includeTooltips: false)
             switch column {

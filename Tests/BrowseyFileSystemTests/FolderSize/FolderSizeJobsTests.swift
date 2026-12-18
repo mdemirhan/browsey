@@ -101,7 +101,8 @@ private let cancelledError = FolderSizeError(errnum: ECANCELED, message: "cancel
 
 private func removedFile(_ path: String, intoHomeTrash: Bool? = false) -> RemovedItem {
     RemovedItem(
-        path: path, item: ItemSize(kind: .file, sizeBytes: 100, diskBytes: 200, dev: 16), intoHomeTrash: intoHomeTrash)
+        path: DiskPath(path), item: ItemSize(kind: .file, sizeBytes: 100, diskBytes: 200, dev: 16),
+        intoHomeTrash: intoHomeTrash)
 }
 
 private let trashedZip = RemovedItem(
@@ -120,12 +121,13 @@ private func settle() async {
 @MainActor @Suite(.serialized) struct FolderSizeJobsTests {
     private func make(
         _ native: MockNative, homePath: String = NSHomeDirectory(), onSettled: ((Int?, String) -> Void)? = nil,
-        onStored: (() -> Void)? = nil, onForgotten: (([String]) -> Void)? = nil,
+        onStored: (() -> Void)? = nil, onForgotten: (([DiskPath]) -> Void)? = nil,
         pressure: MemoryPressure = MemoryPressure()
     ) -> FolderSizeJobs {
         // A pressure of the test's own, which only it tells: the Mac's memory doesn't reach these tests.
         let jobs = FolderSizeJobs(
-            native: native, homePath: homePath, onSettled: onSettled, onStored: onStored, onForgotten: onForgotten,
+            native: native, homePath: DiskPath(homePath), onSettled: onSettled, onStored: onStored,
+            onForgotten: onForgotten,
             pressure: pressure)
         // Ids that can't repeat: the tests that count jobs start hundreds within a millisecond, where two of
         // the app's ids (the millisecond and 24 random bits) are the same about once in 400 runs, and the
@@ -144,7 +146,8 @@ private func settle() async {
     )
         -> FolderSizeStartResponse
     {
-        jobs.start(FolderSizeStartRequest(path: path, recalculate: recalculate, automatic: automatic), owner: owner)
+        jobs.start(
+            FolderSizeStartRequest(path: DiskPath(path), recalculate: recalculate, automatic: automatic), owner: owner)
     }
 
     // What a measurement left out goes with its size: in the job, in what is stored, and with the folders inside.
@@ -349,7 +352,7 @@ private func settle() async {
         }
         native.resolveActive()
         await settle()
-        let changed = (0..<3_000).map { "/Users/demo/Library/c7/d\($0 * 500 + 7)/new.txt" }
+        let changed = (0..<3_000).map { DiskPath("/Users/demo/Library/c7/d\($0 * 500 + 7)/new.txt") }
 
         let (_, seconds) = CPUTime.measureThread { FolderSizeWrites.forget(changedPaths: changed) }
         // Well under 100 ms on a laptop; the bound only catches going back to every pair.
@@ -1527,7 +1530,7 @@ extension FolderSizeJobsTests {
 
     @Test func aMeasurementThatForgetsTheFoldersAboveItSaysWhich() async {
         let native = MockNative()
-        var forgotten: [[String]] = []
+        var forgotten: [[DiskPath]] = []
         let jobs = make(native, onForgotten: { forgotten.append($0) })
         start(jobs, "/p")
         native.resolveActive(result(100, 200, 2, 1, dirs: ["/p/q": [50, 100, 1, 0]]))
@@ -1729,7 +1732,7 @@ extension FolderSizeJobsTests {
     // A write forgets sizes the windows may show (a tag, which they aren't told of as a write): it says which.
     @Test func aWriteSaysWhichSizesItForgot() async {
         let native = MockNative()
-        var forgotten: [[String]] = []
+        var forgotten: [[DiskPath]] = []
         let jobs = make(native, onForgotten: { forgotten.append($0) })
         start(jobs, "/r")
         native.resolveActive(result(1000, 2000, 30, 6, dirs: ["/r/a": [100, 200, 3, 0]]))

@@ -11,7 +11,7 @@ import Testing
 struct PathBarViewTests {
     func bar(_ path: String, width: Double) -> PathBarView {
         let view = PathBarView()
-        view.segments = PathBarModel.segments(path)
+        view.segments = PathBarModel.segments(DiskPath(path))
         return laidOut(view, width: width, height: 27)
     }
 
@@ -66,7 +66,7 @@ struct PathBarViewTests {
         view.timers = timers
         var navigated: [String] = []
         var edits = 0
-        view.onNavigate = { navigated.append($0) }
+        view.onNavigate = { navigated.append($0.string) }
         view.onEdit = { edits += 1 }
         let demo = try #require(
             findViews("pathBar.segment", in: view).first { fieldText($0) == "demo" } as? PathSegmentView)
@@ -85,7 +85,7 @@ struct PathBarViewTests {
         let timers = TestTimers()
         view.timers = timers
         var navigated: [String] = []
-        view.onNavigate = { navigated.append($0) }
+        view.onNavigate = { navigated.append($0.string) }
         let segment = try #require(
             findViews("pathBar.segment", in: view).first { fieldText($0) == "demo" } as? PathSegmentView)
         let event = try #require(
@@ -100,7 +100,7 @@ struct PathBarViewTests {
         timers.advance(0.01)
         #expect(navigated == ["/Users/demo"])
         var tabs: [String] = []
-        view.onOpenInNewTab = { tabs.append($0) }
+        view.onOpenInNewTab = { tabs.append($0.string) }
         let command = try #require(
             NSEvent.mouseEvent(
                 with: .leftMouseUp, location: .zero, modifierFlags: [.command], timestamp: 0, windowNumber: 0,

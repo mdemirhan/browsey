@@ -18,7 +18,7 @@ final class ViewerPictures {
         didSet { if isComparing != oldValue { updateLiveTextApplies() } }
     }
     /// The files made ready ahead.
-    private(set) var ahead: [String] = []
+    private(set) var ahead: [DiskPath] = []
     /// The select's whole as Make Select or Swap took it away, for the candidate stepped to next if that is its file
     /// (Swap): handed over rather than made again.
     private var wholeHandedOver: PictureSlot.HandedWhole?
@@ -159,7 +159,7 @@ final class ViewerPictures {
 
     /// The sidecars the pane's listing pairs with a picture (`PictureSlot.listedSidecars`), for every slot and the
     /// files ahead.
-    var listedSidecars: (String) -> [DirectoryEntry]? = { _ in nil }
+    var listedSidecars: (DiskPath) -> [DirectoryEntry]? = { _ in nil }
 
     /// Whether its pictures are made with HDR where the display shows it: the loader's, which every viewer shares.
     var showsHDR: Bool { loader.showsHDR }
@@ -242,7 +242,7 @@ final class ViewerPictures {
     /// `keepsCompare`: Compare goes on with `path` as its select (Make Select, Swap, or a link's original found as it
     /// is read); `handsWholeOver`: the select's whole goes to the candidate stepped to next (Make Select, Swap).
     func show(
-        _ path: String, modified: Date?, fit: ViewerImageView.Fit, scale: CGFloat, middle: CGPoint? = nil,
+        _ path: DiskPath, modified: Date?, fit: ViewerImageView.Fit, scale: CGFloat, middle: CGPoint? = nil,
         again: Bool = false, keepsCompare: Bool = false, handsWholeOver: Bool = false
     ) {
         if !again, !keepsCompare, isComparing { endCompare() }
@@ -291,15 +291,15 @@ final class ViewerPictures {
     }
 
     /// The file shown was moved or renamed from `old` to `new`: its picture follows it.
-    func moved(from old: String, to new: String) {
-        if let path = main.path, samePath(path, old) { main.moved(to: new) }
+    func moved(from old: DiskPath, to new: DiskPath) {
+        if let path = main.path, path == old { main.moved(to: new) }
         keepWanted()
     }
 
     /// Browsey renamed or moved files, or folders they are in, and `rename` gives where each path is now: the
     /// pictures shown beside the one shown (those shown together, Compare's candidate) follow
     /// their files, each its zoom, place and turn kept. The picture shown follows its own (`moved`).
-    func follow(_ rename: (String) -> String) {
+    func follow(_ rename: (DiskPath) -> DiskPath) {
         for slot in severalSlots {
             if let path = slot.path { slot.moved(to: rename(path)) }
         }
@@ -308,7 +308,7 @@ final class ViewerPictures {
         var followed: [DiskPath: ItemTileView] = [:]
         for tile in tiles.values {
             tile.moved(to: rename(tile.path))
-            followed[DiskPath(tile.path)] = tile
+            followed[tile.path] = tile
         }
         tiles = followed
         if isComparing, let path = candidate.path { candidate.moved(to: rename(path)) }
@@ -350,10 +350,10 @@ final class ViewerPictures {
     /// are ahead in the direction the last step went, the rest behind. Each gets its embedded JPEG, or its picture;
     /// the nearest pictures ahead have their RAW rendered too, as many as `memory` says. The work for any other file
     /// not begun is taken back.
-    func prepareAhead(_ paths: [String], aheadCount: Int, memory: MemoryForSpeed = .standard) {
+    func prepareAhead(_ paths: [DiskPath], aheadCount: Int, memory: MemoryForSpeed = .standard) {
         self.memory = memory
         aheadAsked = (paths, aheadCount)
-        var wanted: [(path: String, wants: PictureWants)] = []
+        var wanted: [(path: DiskPath, wants: PictureWants)] = []
         for (index, path) in paths.enumerated() where PictureReader.isPicture(path: path) {
             var wants = main.wantsAhead(settings.rawFiles)
             // Every file ahead has its RAW rendered; those behind keep their embedded JPEG.
@@ -368,19 +368,19 @@ final class ViewerPictures {
     }
 
     /// The files ahead and how many of them have their RAW rendered, as asked last (`prepareAhead`).
-    private var aheadAsked: (paths: [String], count: Int)?
+    private var aheadAsked: (paths: [DiskPath], count: Int)?
 
     /// The files the pictures shown and those ahead are of: each by its own spelling, which the loader tells apart.
-    private var wantedPaths: [String] {
+    private var wantedPaths: [DiskPath] {
         [main.path, candidate.path].compactMap { $0 } + ahead + severalSlots.compactMap(\.path)
     }
 
     /// Whether `one` and `other` are the same path, by their bytes, as two names that differ only in how an accent is
     /// stored are two files; two missing ones are the same.
-    nonisolated static func same(_ one: String?, _ other: String?) -> Bool {
+    nonisolated static func same(_ one: DiskPath?, _ other: DiskPath?) -> Bool {
         switch (one, other) {
         case (nil, nil): true
-        case (let one?, let other?): one.utf8.elementsEqual(other.utf8)
+        case (let one?, let other?): one == other
         default: false
         }
     }
@@ -396,7 +396,7 @@ final class ViewerPictures {
     // MARK: Compare
 
     /// Compare begins: the picture shown stays on the left, and `path` shows on the right as the candidate.
-    func beginCompare(candidate path: String, modified: Date? = nil) {
+    func beginCompare(candidate path: DiskPath, modified: Date? = nil) {
         isComparing = true
         stage.comparing = true
         stage.layoutSubtreeIfNeeded()
@@ -415,7 +415,7 @@ final class ViewerPictures {
     }
 
     /// ← and → in Compare: the candidate steps to `path`, at the select's zoom and place.
-    func stepCandidate(to path: String) {
+    func stepCandidate(to path: DiskPath) {
         guard isComparing else { return }
         updateCaptions()
         // Swap: the select's whole goes to the candidate, which shows its file now, drawn as soon as it is.
@@ -656,7 +656,7 @@ final class ViewerPictures {
     /// where the walk goes on as the candidate steps and through Make Select and Swap, and another file shown starts it
     /// over (`show`).
     private var walkedPictures: Set<DiskPath> {
-        showsSeveral ? Set(shownTogether.compactMap(\.path).map(DiskPath.init)) : []
+        showsSeveral ? Set(shownTogether.compactMap(\.path)) : []
     }
 
     /// The picture whose spots a walk goes through, the picture Z zooms (`zoomTarget`): the
@@ -734,7 +734,7 @@ final class ViewerPictures {
     /// D (⇧Z), ⇧D or ⇧A pressed before the picture they act on was drawn (just stepped to): their steps, run once it is
     /// (`runSpotPressedEarly`), rather than a beep for a picture a moment from showing. Let go when another picture is
     /// the one acted on by then.
-    private var spotPressedEarly: (kind: SpotKind, steps: Int, guide: ObjectIdentifier, path: String?)?
+    private var spotPressedEarly: (kind: SpotKind, steps: Int, guide: ObjectIdentifier, path: DiskPath?)?
 
     /// `slot` drawn for the first time: the presses of D (⇧Z), ⇧D or ⇧A made for it before, run now, if it is still
     /// the picture they act on and shows the same file.
@@ -934,7 +934,7 @@ final class ViewerPictures {
 
     /// What a copy is of: asked for again while it is made, it is that copy, not another.
     private struct AreaCopyKey: Equatable {
-        let path: String
+        let path: DiskPath
         let modified: Date?
         let upright: CGRect
         let rotation: PictureRotation
@@ -973,7 +973,7 @@ final class ViewerPictures {
         count.asked += 1
         let number = count.asked
         let before = areaCopying?.task
-        let url = DiskPath(path).url(isDirectory: false)
+        let url = path.url(isDirectory: false)
         // A RAW's part is rendered as the pane renders it: with what its rendering kept applies, or, with none kept
         // that way yet, what that would apply, worked out as the copy is made.
         let develop = main.developShown
@@ -1173,7 +1173,7 @@ final class ViewerPictures {
 
     /// An item shown with others: a picture, read and drawn here, or another item, drawn as its preview or its icon.
     struct SeveralEntry: Equatable {
-        var path: String
+        var path: DiskPath
         var isPicture: Bool
         /// What kind of item it is, for its icon and its preview.
         var kind: IconEntryKind
@@ -1197,14 +1197,14 @@ final class ViewerPictures {
     /// "And N more…", made the first time more are selected than the places hold.
     private var moreTile: MoreTileView?
     /// The lead among the items shown, the selection's: its ring, and where the keys act with Sync Pictures off.
-    private(set) var leadPath: String?
+    private(set) var leadPath: DiskPath?
     /// The places shown, in their order.
     private(set) var placesShown: [SeveralPlace] = []
 
     /// The slot of the lead, where the lead is a picture.
     var leadSlot: PictureSlot? {
         guard showsSeveral, let leadPath else { return nil }
-        return severalPictures.first { $0.path.map { samePath($0, leadPath) } ?? false }
+        return severalPictures.first { $0.path.map { $0 == leadPath } ?? false }
     }
 
     /// Whether a picture is among the items shown together, drawn yet or not.
@@ -1227,7 +1227,7 @@ final class ViewerPictures {
     }
 
     /// The items' paths as the places show them, "and N more…" left out.
-    var pathsShown: [String] {
+    var pathsShown: [DiskPath] {
         placesShown.compactMap { place in
             switch place {
             case .picture(let panel): severalSlots.first { $0.panel === panel }?.path
@@ -1238,16 +1238,16 @@ final class ViewerPictures {
     }
 
     /// The overlay of the item at `path` among those shown: its caption, ring and ✕.
-    func overlay(of path: String) -> PlaceOverlay? {
+    func overlay(of path: DiskPath) -> PlaceOverlay? {
         for place in placesShown {
             switch place {
             case .picture(let panel):
                 if let slot = severalSlots.first(where: { $0.panel === panel }), let shown = slot.path,
-                    samePath(shown, path)
+                    shown == path
                 {
                     return panel.overlay
                 }
-            case .tile(let tile): if samePath(tile.path, path) { return tile.overlay }
+            case .tile(let tile): if tile.path == path { return tile.overlay }
             case .more: break
             }
         }
@@ -1255,7 +1255,7 @@ final class ViewerPictures {
     }
 
     /// The item whose place is under `point`, in the window, among those shown together.
-    func path(atWindowPoint point: NSPoint) -> String? {
+    func path(atWindowPoint point: NSPoint) -> DiskPath? {
         for place in placesShown {
             let view = place.view
             guard !view.isHidden, view.bounds.contains(view.convert(point, from: nil)) else { continue }
@@ -1279,9 +1279,9 @@ final class ViewerPictures {
     /// Items are being given their places: a picture drawn at once is placed once all have theirs.
     private var placingSeveral = false
     /// The pictures coming into slots that show another, or none, until they are asked for: by their panels.
-    private var picturesComing: [ObjectIdentifier: String] = [:]
+    private var picturesComing: [ObjectIdentifier: DiskPath] = [:]
     /// A click on the place of the item at a path: it becomes the lead.
-    var onPlaceClick: (String) -> Void = { _ in }
+    var onPlaceClick: (DiskPath) -> Void = { _ in }
     /// A right-click on Live Text's text: the viewer's menu under `own`, at the point in the window.
     var onTextMenu: (_ own: NSMenu?, _ at: NSPoint) -> NSMenu? = { own, _ in own }
     /// Live Text's status changed for the picture shown alone.
@@ -1290,7 +1290,7 @@ final class ViewerPictures {
     var onMoreClick: () -> Void = {}
     /// The icon of an item that isn't a picture, as the window's icons are drawn: what its tile shows until its
     /// preview comes, or always.
-    var iconOf: (_ path: String, _ ready: @escaping (NSImage) -> Void) -> NSImage = { _, _ in
+    var iconOf: (_ path: DiskPath, _ ready: @escaping (NSImage) -> Void) -> NSImage = { _, _ in
         NSWorkspace.shared.icon(for: .data)
     }
     private var clickTarget: PlaceClickTarget?
@@ -1324,7 +1324,7 @@ final class ViewerPictures {
     /// part at its own pixels, the RAW rendered, its faces) stays, nothing is read again, and the slide starts from
     /// where it was. Only a picture coming in takes a slot of its own, placed at once, each fitted in its place, a RAW
     /// from its embedded JPEG until it is zoomed. A tile shown already is kept as well, with its preview.
-    func showSeveral(_ entries: [SeveralEntry], lead: String, more: Int, slides: Bool = false) {
+    func showSeveral(_ entries: [SeveralEntry], lead: DiskPath, more: Int, slides: Bool = false) {
         pagesShown += 1
         // The walk through the faces of the picture shown alone doesn't go on over several.
         if !showsSeveral {
@@ -1336,7 +1336,7 @@ final class ViewerPictures {
         let pictures = entries.filter(\.isPicture).map(\.path)
         // Another set of pictures shown (the selection changed, a page turned, one taken out) starts it over, before
         // any picture coming in goes to its face; the lead moving among the same ones goes on with it.
-        if let walk = faceWalk, walk.pictures != Set(pictures.map(DiskPath.init)) {
+        if let walk = faceWalk, walk.pictures != Set(pictures) {
             faceWalk = nil
             facesWork?.cancel()
             facePresses = 0
@@ -1350,7 +1350,7 @@ final class ViewerPictures {
         // Each picture shown already keeps its slot, matched by its path; the others take the slots left.
         var free = severalSlots[...]
         let own: [PictureSlot?] = pictures.map { path in
-            free.firstIndex { $0.path.map { samePath($0, path) } ?? false }.map { free.remove(at: $0) }
+            free.firstIndex { $0.path.map { $0 == path } ?? false }.map { free.remove(at: $0) }
         }
         let used = own.map { $0 ?? free.removeFirst() }
         severalSlots = used + free
@@ -1358,7 +1358,7 @@ final class ViewerPictures {
         // as one of those coming, not the stage's.
         placesComing = entries.count + (more > 0 ? 1 : 0)
         // Another picture in a slot is put in its place at once rather than sliding from the last picture's.
-        let comingIn = zip(used, pictures).filter { slot, path in slot.path.map { !samePath($0, path) } ?? true }
+        let comingIn = zip(used, pictures).filter { slot, path in slot.path.map { $0 != path } ?? true }
         for (slot, path) in comingIn {
             slot.panel.frame = .zero
             picturesComing[ObjectIdentifier(slot.panel)] = path
@@ -1372,7 +1372,7 @@ final class ViewerPictures {
                 places.append(.picture(slot.panel))
                 continue
             }
-            let key = DiskPath(entry.path)
+            let key = entry.path
             let tile = tiles[key] ?? makeTile(entry)
             nextTiles[key] = tile
             places.append(.tile(tile))
@@ -1416,8 +1416,8 @@ final class ViewerPictures {
 
     /// The lead moves to `lead` among the items shown, the same items on the same page: nothing is placed, read or laid
     /// out again; the ring follows (`ViewerController.lookSeveral`).
-    func leadAmongShown(_ lead: String) {
-        guard showsSeveral, !samePath(lead, leadPath ?? "") else { return }
+    func leadAmongShown(_ lead: DiskPath) {
+        guard showsSeveral, lead != leadPath else { return }
         leadPath = lead
         onChange()
     }
@@ -1636,16 +1636,16 @@ final class ViewerPictures {
     func sidecarsChanged(_ changed: Set<DiskPath>) {
         // What is kept of each was made with what its sidecars said then, those made ready ahead and those viewed
         // before alike: made again once stepped to. The file's own date, which a step checks, didn't change.
-        for path in changed { loader.forget(path.string) }
+        for path in changed { loader.forget(path) }
         // Compare's candidate, whose caption has its stars, as the pictures shown together; the select is the file
         // shown.
-        if isComparing, let path = candidate.path, changed.contains(DiskPath(path)) { candidate.readAgain() }
+        if isComparing, let path = candidate.path, changed.contains(path) { candidate.readAgain() }
         for slot in severalPictures {
-            guard let path = slot.path, changed.contains(DiskPath(path)) else { continue }
+            guard let path = slot.path, changed.contains(path) else { continue }
             slot.readAgain()
         }
         // The previews of the other items shown together (a document, a movie) whose files changed.
-        for tile in tilesShown where changed.contains(DiskPath(tile.path)) { tile.fileChanged() }
+        for tile in tilesShown where changed.contains(tile.path) { tile.fileChanged() }
     }
 
     /// Whether Zoom to 25%, 50%, 100% or 200% or to Fit would change the picture Z zooms among those shown together.

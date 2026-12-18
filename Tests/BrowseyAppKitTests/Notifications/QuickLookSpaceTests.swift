@@ -48,7 +48,7 @@ extension ExplorerWindowlessTests {
             let row = table.rect(ofRow: 0)
 
             let frame = try #require(
-                QuickLookItemFrame.screenFrame(of: item.path.string, entries: tab.content.entries, in: tab.content.view)
+                QuickLookItemFrame.screenFrame(of: item.path, entries: tab.content.entries, in: tab.content.view)
             )
 
             let window = try #require(tab.window)
@@ -83,7 +83,7 @@ extension ExplorerWindowlessTests {
             let drawnNow = try #require(drawnPicture())
 
             let picture = try #require(
-                QuickLookItemFrame.picture(of: note.path.string, entries: tab.content.entries, in: tab.content.view))
+                QuickLookItemFrame.picture(of: note.path, entries: tab.content.entries, in: tab.content.view))
 
             let window = try #require(tab.window)
             let drawn = window.convertToScreen(drawnNow.view.convert(drawnNow.view.bounds, to: nil))
@@ -129,22 +129,22 @@ extension ExplorerWindowlessTests {
             let path = folder.path + "/caf\u{E9}.txt"
             #expect(close(open(path, O_CREAT | O_WRONLY, 0o644)) == 0)
             var asked: [String] = []
-            let source: (String) -> QuickLookPicture? = {
-                asked.append($0)
+            let source: (DiskPath) -> QuickLookPicture? = {
+                asked.append($0.string)
                 return QuickLookPicture(frame: NSRect(x: 1, y: 2, width: 3, height: 4), image: nil)
             }
 
-            quickLook.toggle(path, from: nil, source: source)
+            quickLook.toggle(DiskPath(path), from: nil, source: source)
             #expect(quickLook.isShowing)
             let shown = quickLook.url?.withUnsafeFileSystemRepresentation { $0.map { Array(String(cString: $0).utf8) } }
             #expect(shown == Array(path.utf8))
-            #expect(quickLook.path.map { Array($0.utf8) } == Array(path.utf8))
+            #expect(quickLook.path.map { Array($0.string.utf8) } == Array(path.utf8))
             #expect(quickLook.previewPanel(nil, sourceFrameOnScreenFor: nil) == NSRect(x: 1, y: 2, width: 3, height: 4))
             #expect(asked.map { Array($0.utf8) } == [Array(path.utf8)])
             // The same path again closes the panel; the other spelling of the name is another path.
-            quickLook.toggle(folder.path + "/cafe\u{301}.txt", from: nil, source: source)
+            quickLook.toggle(DiskPath(folder.path + "/cafe\u{301}.txt"), from: nil, source: source)
             #expect(quickLook.isShowing && fake.presented == 1)
-            quickLook.toggle(folder.path + "/cafe\u{301}.txt", from: nil, source: source)
+            quickLook.toggle(DiskPath(folder.path + "/cafe\u{301}.txt"), from: nil, source: source)
             #expect(!quickLook.isShowing)
         }
 
@@ -172,10 +172,10 @@ extension ExplorerWindowlessTests {
             defer { quickLook.panel = system }
             let folder = try #require(tab.content.entries.first { $0.kind == .directory })
             tab.content.focusList()
-            tab.content.select(paths: [DiskPath(folder.path.string)])
+            tab.content.select(paths: [folder.path])
             #expect(
                 await waitUntil {
-                    tab.focusedPane == .content && tab.content.selection.paths == [DiskPath(folder.path.string)]
+                    tab.focusedPane == .content && tab.content.selection.paths == [folder.path]
                 })
             space(tab)
             let folderShown = try #require(tab.activePane.viewer)
@@ -183,10 +183,10 @@ extension ExplorerWindowlessTests {
             #expect(fake.presented == 0)
             #expect(await tab.closeViewer(in: tab.activePane))
             let note = try #require(tab.content.entries.first { $0.name == "note.txt" })
-            tab.content.select(paths: [DiskPath(note.path.string)])
+            tab.content.select(paths: [note.path])
             space(tab)
             let viewer = try #require(tab.activePane.viewer)
-            #expect(tab.viewerInView === viewer && viewer.path == note.path.string)
+            #expect(tab.viewerInView === viewer && viewer.path == note.path)
             #expect(fake.presented == 0)
             await harness.close()
         }
@@ -198,10 +198,10 @@ extension ExplorerWindowlessTests {
             tab.updatePreferences { $0.shortcutOverrides = ["quickLookSelection": ["Cmd+Y", "Space"]] }
             let note = try #require(tab.content.entries.first { $0.name == "note.txt" })
             tab.content.focusList()
-            tab.content.select(paths: [DiskPath(note.path.string)])
+            tab.content.select(paths: [note.path])
             #expect(
                 await waitUntil {
-                    tab.focusedPane == .content && tab.content.selection.paths == [DiskPath(note.path.string)]
+                    tab.focusedPane == .content && tab.content.selection.paths == [note.path]
                 })
             let quickLook = QuickLookController.shared
             let system = quickLook.panel
@@ -219,7 +219,7 @@ extension ExplorerWindowlessTests {
             #expect(quickLook.numberOfPreviewItems(in: nil) == 1)
             #expect(fake.presented == 2)
             // The transition leaves from the item's row.
-            let frame = quickLook.source?(note.path.string)?.frame
+            let frame = quickLook.source?(note.path)?.frame
             #expect(frame != nil && frame?.isEmpty == false)
             quickLook.close()
             await harness.close()

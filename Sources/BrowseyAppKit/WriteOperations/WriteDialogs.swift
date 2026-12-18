@@ -196,15 +196,15 @@ struct NamePrompt: Equatable, Sendable {
     var namesLabel = ""
 
     /// Renaming an item that has no row to type in (a folder of the tree).
-    static func rename(_ path: String) -> NamePrompt {
-        let currentName = NodePath.basename(path)
+    static func rename(_ path: DiskPath) -> NamePrompt {
+        let currentName = path.name
         return NamePrompt(
             title: "Rename \u{201C}\(currentName)\u{201D}", message: nil, label: "New name", submitLabel: "Rename",
             initialName: currentName, selectsAll: true)
     }
 
     /// A new folder in `parent`, which is not the folder on screen.
-    static func newFolder(in parent: String, initialName: String) -> NamePrompt {
+    static func newFolder(in parent: DiskPath, initialName: String) -> NamePrompt {
         NamePrompt(
             title: "New Folder", message: "In \u{201C}\(ProgressCardText.leafName(parent))\u{201D}",
             label: "Folder name",

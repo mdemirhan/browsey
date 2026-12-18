@@ -8,55 +8,6 @@ import Testing
 
 @testable import BrowseyAppKit
 
-/// A disk that keeps two folders whose names differ only in how an accent is encoded, as FAT and some network disks
-/// can: each is a folder of its own under the name it is asked by, and `realpath` gives each as it is spelled.
-private final class TwoSpellingsDisk: ExplorerFileSystem, @unchecked Sendable {
-    private let real = NativeFileSystem()
-    private let parent: DiskPath
-    /// Each folder's name on this disk, and the name of the folder of the real disk that stands behind it.
-    private let folders: [(name: String, behind: String)]
-
-    init(parent: String, folders: [(name: String, behind: String)]) {
-        self.parent = DiskPath(parent)
-        self.folders = folders
-    }
-
-    /// Which of the two folders `path` is at or inside, if any.
-    private func folder(of path: String) -> (name: String, behind: String)? {
-        folders.first { DiskPath(path).isAtOrInside(parent.appending($0.name)) }
-    }
-
-    /// The path of the real disk that stands behind `path`.
-    private func behind(_ path: String) -> String {
-        guard let folder = folder(of: path) else { return path }
-        let own = parent.appending(folder.name).string
-        let rest = path.utf8.index(path.utf8.startIndex, offsetBy: own.utf8.count)
-        return parent.appending(folder.behind).string + path[rest...]
-    }
-
-    func readDirectory(_ path: DiskPath) throws -> [DirectoryRecord] {
-        let path = path.string
-        var records = try real.readDirectory(DiskPath(behind(path)))
-        guard DiskPath(path) == parent else { return records }
-        for index in records.indices {
-            if let folder = folders.first(where: { $0.behind == records[index].name }) {
-                records[index].name = folder.name
-            }
-        }
-        return records
-    }
-
-    func stat(_ path: DiskPath) throws -> FileStats { try real.stat(DiskPath(behind(path.string))) }
-    func lstat(_ path: DiskPath) throws -> FileStats { try real.lstat(DiskPath(behind(path.string))) }
-
-    func realpath(_ path: DiskPath) throws -> DiskPath {
-        let path = path.string
-        guard folder(of: path) != nil else { return try real.realpath(DiskPath(path)) }
-        _ = try real.stat(DiskPath(behind(path)))
-        return DiskPath(path)
-    }
-}
-
 extension ExplorerWindowlessTests {
     /// A launch that knew its folders by a `URL`'s spelling saved "café" with the accent apart, where the disk has it
     /// as one scalar: what it saved is the folder's again once the folder's listing has said how it is spelled.
@@ -103,7 +54,7 @@ extension ExplorerWindowlessTests {
         }
 
         private func go(_ tab: MainWindowController, to path: String, shown: String? = nil) async {
-            tab.go(to: path)
+            tab.go(to: DiskPath(path))
             #expect(await waitUntil { shows(tab.activePane, shown ?? path) })
         }
 
@@ -193,7 +144,7 @@ extension ExplorerWindowlessTests {
             #expect(bytes(spellings(store.folders().map(\.path), of: made)) == bytes([made.composed]))
             let places = Places.build(
                 visitedFolders: store.folders(), favoritePaths: tab.preferences.favorites.map(\.path),
-                currentPath: made.parent, homePath: DiskPath(made.parent), now: 3_000,
+                currentPath: DiskPath(made.parent), homePath: DiskPath(made.parent), now: 3_000,
                 destinationFolders: store.destinations())
             #expect(bytes(spellings(places.map(\.path), of: made)) == bytes([made.composed]))
             #expect(places.first { samePath($0.path, made.composed) }?.isDestination == true)
@@ -273,6 +224,93 @@ extension ExplorerWindowlessTests {
             await close(made.harness)
         }
 
+        /// A harness with "café" in its folder kept with its accent apart (as HFS+ keeps a name, or a FAT disk holding
+        /// it so this mount), and that name with its accent as one scalar, as an earlier launch saved it.
+        private func madeDecomposed() throws -> Made {
+            let harness = try ExplorerHarness.windowless()
+            let parent = listed(harness, "")
+            let decomposed = parent + "/cafe\u{301}"
+            // mkdir(2) keeps the name as given.
+            #expect(mkdir(decomposed, 0o755) == 0)
+            let composed = parent + "/caf\u{E9}"
+            #expect(!samePath(composed, decomposed))
+            // `composed` and `decomposed` keep their meaning: here the disk holds the second.
+            return Made(harness: harness, parent: parent, composed: decomposed, decomposed: composed)
+        }
+
+        // A favorite saved with the accent composed, of a folder the disk holds decomposed: its row opens the folder,
+        // the favorite and its row take the listing's spelling, and the row stays selected when the folder is read
+        // again (⌘R), by its bytes.
+        @Test func aFavoriteSavedComposedIsTheFoldersOnceItIsListedDecomposed() async throws {
+            let made = try madeDecomposed()
+            let (held, saved) = (made.composed, made.decomposed)
+            let store = made.harness.store
+            store.update {
+                $0.favorites = [FavoritePreference(path: DiskPath(saved), icon: .star)]
+                $0.favoritesInitialized = true
+            }
+            let (tab, _) = try await open(made.harness)
+            let sidebar = tab.sidebarController
+            sidebar.model.selectItem(.favorite(DiskPath(saved)))
+            #expect(await waitUntil { shows(tab.activePane, held) })
+            #expect(bytes(store.preferences().favorites.map(\.path)) == bytes([held]))
+            #expect(await waitUntil { bytes([sidebar.model.selected?.favoritePath]) == bytes([held]) })
+            tab.perform(.refreshOrApplySearchSort)
+            #expect(await waitUntil { shows(tab.activePane, held) })
+            #expect(bytes([sidebar.model.selected?.favoritePath]) == bytes([held]))
+            await close(made.harness)
+        }
+
+        // The tab opened by a favorite saved composed, of a folder the disk holds decomposed, keeps the favorite and
+        // its folder as the listing spells them, which is what it saves for the next launch.
+        @Test func aTabOpenedByAFavoriteSavedComposedKeepsTheListingsSpelling() async throws {
+            let made = try madeDecomposed()
+            let (held, saved) = (made.composed, made.decomposed)
+            let store = made.harness.store
+            store.update {
+                $0.favorites = [FavoritePreference(path: DiskPath(saved), icon: .star)]
+                $0.favoritesInitialized = true
+            }
+            let (tab, _) = try await open(made.harness)
+            let sidebar = tab.sidebarController
+            sidebar.model.selectItem(.favorite(DiskPath(saved)))
+            #expect(await waitUntil { shows(tab.activePane, held) })
+            #expect(bytes([tab.activePaneTab.favoritePath, tab.activePaneTab.path]) == bytes([held, held]))
+            await close(made.harness)
+        }
+
+        // "Café" held composed with "Été" inside it held decomposed, a favorite and a view saved the other way round
+        // part by part, which no guess of the whole path names: opened by the favorite's row, both go to the
+        // listing's spelling, and the row stays selected, by its bytes.
+        @Test func aFavoriteAndAViewSavedOtherwisePartByPartAreTheFolders() async throws {
+            let harness = try ExplorerHarness.windowless()
+            let parent = listed(harness, "")
+            let held = parent + "/Caf\u{E9}/E\u{301}te\u{301}"
+            let saved = parent + "/Cafe\u{301}/\u{C9}t\u{E9}"
+            // mkdir(2) keeps the names as given.
+            #expect(mkdir(parent + "/Caf\u{E9}", 0o755) == 0)
+            #expect(mkdir(held, 0o755) == 0)
+            #expect(!samePath(held, saved))
+            let store = harness.store
+            store.update {
+                $0.favorites = [FavoritePreference(path: DiskPath(saved), icon: .star)]
+                $0.favoritesInitialized = true
+            }
+            store.updateFolderViews { $0.set(FolderView(path: DiskPath(saved), keeps: Self.previews)) }
+            let (tab, views) = try await open(harness)
+            let sidebar = tab.sidebarController
+
+            sidebar.model.selectItem(.favorite(DiskPath(saved)))
+            #expect(await waitUntil { shows(tab.activePane, held) })
+
+            #expect(bytes(store.preferences().favorites.map(\.path)) == bytes([held]))
+            #expect(views.views.own(DiskPath(saved)) == nil)
+            #expect(views.views.own(DiskPath(held))?.keeps == Self.previews)
+            #expect(tab.activePane.shownMode == .previewGrid)
+            #expect(await waitUntil { bytes([sidebar.model.selected?.favoritePath]) == bytes([held]) })
+            await close(harness)
+        }
+
         // On a disk that keeps both names, the two are two folders: each has its view, its favorite and its tab of a
         // workspace, opening one takes nothing of the other's, and taking one out leaves the other.
         @Test func twoFoldersADiskKeepsApartStayTwo() async throws {
@@ -331,6 +369,173 @@ extension ExplorerWindowlessTests {
             #expect(views.views.own(DiskPath(decomposed))?.keeps == Self.previews)
             #expect(bytes(store.preferences().favorites.map(\.path)) == bytes([decomposed]))
             await close(harness)
+        }
+
+        /// A window on a disk that keeps "café" twice, its accent composed and apart: two folders, each with "two.txt"
+        /// and "a.jpg", the composed one on screen.
+        private func twins() async throws -> (
+            harness: ExplorerHarness, tab: MainWindowController, composed: String, decomposed: String
+        ) {
+            let harness = try ExplorerHarness.windowless()
+            let parent = listed(harness, "")
+            for name in ["behind-composed", "behind-decomposed"] {
+                #expect(mkdir(parent + "/" + name, 0o755) == 0)
+                for file in ["two.txt", "a.jpg"] {
+                    #expect(FileManager.default.createFile(atPath: parent + "/" + name + "/" + file, contents: Data()))
+                }
+            }
+            let composed = parent + "/caf\u{E9}"
+            let decomposed = parent + "/cafe\u{301}"
+            let disk = TwoSpellingsDisk(
+                parent: parent,
+                folders: [("caf\u{E9}", "behind-composed"), ("cafe\u{301}", "behind-decomposed")])
+            let (tab, _) = try await open(harness, disk: disk)
+            await go(tab, to: composed)
+            return (harness, tab, composed, decomposed)
+        }
+
+        // A clipboard item of the twin folder is revealed in the twin: the pane goes there and selects it (the
+        // clipboard's reveal compares the item's folder with the one on screen by its bytes). One of the folder on
+        // screen is selected where it is, at once, with no folder read.
+        @Test func revealingAnItemOfTheTwinFolderGoesToTheTwin() async throws {
+            let twins = try await twins()
+            let own = DiskPath(twins.composed + "/two.txt")
+            let history = twins.tab.historyPaths
+            twins.tab.clipboardUI.revealClipboardItem(own)
+            #expect(!twins.tab.isNavigating && twins.tab.content.selection.paths == [own])
+            #expect(twins.tab.historyPaths == history)
+            let item = DiskPath(twins.decomposed + "/two.txt")
+            twins.tab.services.clipboard.set(ClipboardRules.set(.copy, [item], capturedAt: "t"), from: nil)
+            twins.tab.clipboardUI.revealClipboardItem(item)
+            #expect(await waitUntil { shows(twins.tab.activePane, twins.decomposed) })
+            #expect(await waitUntil { twins.tab.content.selection.paths == [item] })
+            twins.tab.services.clipboard.set(.empty, from: nil)
+            await close(twins.harness)
+        }
+
+        // A tab made from a snapshot (Duplicate Tab, Reopen Closed Tab) starts on its favorite's row where the row is
+        // its folder's by its bytes; the row of the twin's favorite is another folder's, and the copy's tree selects
+        // its own folder.
+        @Test func aTabMadeFromASnapshotKeepsOnlyItsOwnFoldersFavoriteRow() async throws {
+            let twins = try await twins()
+            let (composed, decomposed) = (DiskPath(twins.composed), DiskPath(twins.decomposed))
+            var snapshot = twins.tab.snapshot
+            // No view carried: the row is the one the snapshot's favorite gives.
+            snapshot.view = nil
+            #expect(bytes([snapshot.currentPath]) == bytes([composed]))
+            snapshot.selectedTreeItemID = .favorite(composed)
+            let own = MainWindowController(snapshot: snapshot, frame: nil)
+            snapshot.selectedTreeItemID = .favorite(decomposed)
+            let other = MainWindowController(snapshot: snapshot, frame: nil)
+            #expect(own.sidebarController.model.selected == .favorite(composed))
+            #expect(bytes([own.favoritePath]) == bytes([composed]))
+            #expect(other.sidebarController.model.selected == .filesystem(composed))
+            #expect(other.favoritePath == nil)
+            for copy in [own, other] { copy.window?.close() }
+            await close(twins.harness)
+        }
+
+        // A window that comes back on a saved tab on its favorite starts on the favorite's row, its tree not followed;
+        // a tab saved on the twin of its favorite's folder is no favorite's, and its tree selects the folder.
+        @Test func aSavedTabStartsOnItsFavoritesRowOnlyWhereTheRowIsItsFolders() async throws {
+            for onItsFavorite in [true, false] {
+                let harness = try ExplorerHarness.windowless()
+                let parent = listed(harness, "")
+                for name in ["behind-composed", "behind-decomposed"] {
+                    #expect(mkdir(parent + "/" + name, 0o755) == 0)
+                }
+                let composed = DiskPath(parent + "/caf\u{E9}")
+                let decomposed = DiskPath(parent + "/cafe\u{301}")
+                let disk = TwoSpellingsDisk(
+                    parent: parent,
+                    folders: [("caf\u{E9}", "behind-composed"), ("cafe\u{301}", "behind-decomposed")])
+                harness.services.directoryService = DirectoryService(fileSystem: disk)
+                let store = harness.store
+                store.update {
+                    $0.favorites = [FavoritePreference(path: decomposed, icon: .star)]
+                    $0.favoritesInitialized = true
+                }
+                let path = onItsFavorite ? decomposed : composed
+                let session = store.createWindowSession {
+                    $0.openTabs = [
+                        OpenTabPreference(
+                            path: path, treeRootPath: DiskPath(parent), favoritePath: decomposed, viewMode: .list,
+                            searchViewMode: .details, sortBy: .name, sortDirection: .asc, includeHidden: false,
+                            foldersFirst: true, favoritesExpanded: true, locationsExpanded: true)
+                    ]
+                    $0.activeTabIndex = 0
+                }
+                store.addExplorerWindow(
+                    id: "window-kept", bounds: StoredWindowState(width: 900, height: 600, maximized: false),
+                    session: session)
+                let tab = try await harness.openWhatWasKept()
+                #expect(await waitUntil { shows(tab.activePane, path.string) })
+                let model = tab.sidebarController.model
+                let row: TreeItemID = onItsFavorite ? .favorite(decomposed) : .filesystem(composed)
+                #expect(await waitUntil { model.selected == row }, "\(onItsFavorite)")
+                #expect(bytes(store.preferences().favorites.map(\.path)) == bytes([decomposed]))
+                await harness.close()
+            }
+        }
+
+        // Open in Other Pane on the twin of the folder on screen opens a pane on the twin, not a copy of this pane.
+        @Test func openInOtherPaneOnTheTwinOpensTheTwin() async throws {
+            let twins = try await twins()
+            twins.tab.content.select(paths: [DiskPath(twins.composed + "/two.txt")])
+            _ = twins.tab.openSecondPane(at: DiskPath(twins.decomposed))
+            #expect(await waitUntil { twins.tab.panes.count == 2 && shows(twins.tab.panes[1], twins.decomposed) })
+            #expect(twins.tab.panes[1].content.selection.paths.isEmpty)
+            await close(twins.harness)
+        }
+
+        // Copy and Move to the other pane go between the twins, which are two folders; with one folder in both panes
+        // there is nowhere to send to.
+        @Test func copyAndMoveToTheOtherPaneGoBetweenTwinFolders() async throws {
+            let twins = try await twins()
+            let tab = twins.tab
+            let left = tab.activePane
+            _ = tab.openSecondPane(at: DiskPath(twins.decomposed))
+            #expect(await waitUntil { tab.panes.count == 2 && shows(tab.panes[1], twins.decomposed) })
+            tab.activate(left)
+            tab.content.select(paths: [DiskPath(twins.composed + "/two.txt")])
+            #expect(await waitUntil { tab.commandAvailability()(.copyToOtherPane) })
+            #expect(tab.commandAvailability()(.moveToOtherPane))
+            await go(tab, to: twins.decomposed)
+            tab.content.select(paths: [DiskPath(twins.decomposed + "/two.txt")])
+            #expect(await waitUntil { !tab.commandAvailability()(.copyToOtherPane) })
+            await close(twins.harness)
+        }
+
+        // A Viewer view's file saved under another spelling than the folder holds it (a launch that spelled paths as a
+        // `URL` does, or a FAT disk holding it the other way now) is the row the disk says it is, either way round.
+        @Test func aSavedViewerFileSpelledOtherwiseIsTheRowTheDiskSaysItIs() async throws {
+            for decomposedOnDisk in [false, true] {
+                let made = decomposedOnDisk ? try madeDecomposed() : try made()
+                let (tab, _) = try await open(made.harness)
+                let service = tab.services.directoryService
+                await go(tab, to: made.parent)
+                let row = await MainWindowController.restoredFile(
+                    saved: DiskPath(made.decomposed), in: tab.content, itemPath: { await service.itemPath($0) })
+                #expect(bytes([row]) == bytes([DiskPath(made.composed)]))
+                await close(made.harness)
+            }
+        }
+
+        // On a disk that keeps both names, a saved file of one twin that went isn't taken for the other twin's.
+        @Test func aSavedViewerFileOfATwinThatWentIsNotTheOtherTwins() async throws {
+            let twins = try await twins()
+            let parent = DiskPath(twins.composed).parent
+            #expect(unlink(parent.string + "/behind-decomposed/two.txt") == 0)
+            let service = twins.tab.services.directoryService
+            let found = await MainWindowController.restoredFile(
+                saved: DiskPath(twins.decomposed + "/two.txt"), in: twins.tab.content,
+                itemPath: { await service.itemPath($0) })
+            #expect(found == nil)
+            let own = await MainWindowController.restoredFile(
+                saved: DiskPath(twins.composed + "/two.txt"), in: twins.tab.content,
+                itemPath: { await service.itemPath($0) })
+            #expect(own == DiskPath(twins.composed + "/two.txt"))
+            await close(twins.harness)
         }
 
         // A home folder the system names by a link: a favorite saved under that name is the folder's once it is

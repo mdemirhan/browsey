@@ -431,3 +431,5 @@ enum AccentParity {
 /// `samePath` where one side is a path the app holds as a `DiskPath` now: by the same bytes.
 func samePath(_ left: DiskPath, _ right: String) -> Bool { samePath(left.string, right) }
 func samePath(_ left: String, _ right: DiskPath) -> Bool { samePath(left, right.string) }
+/// A pane's folder, nil while it shows none, is no path.
+func samePath(_ left: DiskPath?, _ right: String) -> Bool { left.map { samePath($0, right) } ?? false }

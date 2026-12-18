@@ -56,9 +56,11 @@ struct DragOperationsGoldenTests {
         let cases: [GoldenCase<Input, Output>] = try Golden.load(suite: "drag-operations")
         #expect(cases.count == 43)
         Golden.expectMatches(cases) { input in
-            let items = input.items.map { DragItem(path: $0.path, kind: EntryKind(rawValue: $0.kind) ?? .other) }
+            let items = input.items.map {
+                DragItem(path: DiskPath($0.path), kind: EntryKind(rawValue: $0.kind) ?? .other)
+            }
             let folders = DragRules.sourceFolderPaths(items)
-            let target = input.targetPath ?? ""
+            let target = DiskPath(input.targetPath ?? "")
             var same: Bool?
             if let pairs = input.diskIds {
                 var ids: [NameKeys.Exact: Int64?] = [:]
@@ -66,7 +68,9 @@ struct DragOperationsGoldenTests {
                     guard case .path(let path) = pair[0], case .id(let id) = pair[1] else { continue }
                     ids[NameKeys.Exact(path)] = .some(id)
                 }
-                same = DragRules.onSameDisk(sourceFolderPaths: folders, targetPath: target) { ids[NameKeys.Exact($0)] }
+                same = DragRules.onSameDisk(sourceFolderPaths: folders, targetPath: target) {
+                    ids[NameKeys.Exact($0.string)]
+                }
             }
             let operation = DragRules.operation(
                 DragFacts(items), targetPath: target, option: input.altKey, command: input.metaKey, onSameDisk: same)
@@ -80,10 +84,11 @@ struct DragOperationsGoldenTests {
             let refusal = DragRules.validate(
                 session: session, blocked: input.blocked,
                 targetSurface: DropTargetSurface(rawValue: input.targetSurface) ?? .content,
-                targetPath: input.targetPath, targetSupportsMove: input.targetSupportsMove,
+                targetPath: input.targetPath.map(DiskPath.init), targetSupportsMove: input.targetSupportsMove,
                 targetIsSelected: input.targetIsSelected, operation: allowed)
             return Output(
-                folderPaths: folders, onSameDisk: same, operation: operation.rawValue, allowed: allowed.rawValue,
+                folderPaths: folders.map(\.string), onSameDisk: same, operation: operation.rawValue,
+                allowed: allowed.rawValue,
                 refusal: refusal?.rawValue)
         }
     }

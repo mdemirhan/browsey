@@ -870,14 +870,13 @@ final class TabViewOptionsSheet: SavedViewSheet {
         }
         var paths = draft.foldersNow.map(\.path)
         var titles = draft.foldersNow.map { "\($0.path.name) (\($0.pane))" }
-        // A folder is matched by its text: the one kept and the one on screen may spell an accent two ways and are
-        // one row.
-        if let folder = pane.folder, !paths.contains(where: { $0.string == folder.string }) {  // path-border
+        // By its bytes: a kept folder is respelled as its listing once its folder has been listed (`SavedSpellings`).
+        if let folder = pane.folder, !paths.contains(folder) {
             paths.append(folder)
             titles.append(folder.name)
         }
         folderPaths = paths
-        let selected = pane.folder.flatMap { folder in paths.firstIndex { $0.string == folder.string } }  // path-border
+        let selected = pane.folder.flatMap { paths.firstIndex(of: $0) }
         Self.show(folderPopUp, titles: titles + ["Choose Folder\u{2026}"], selected: selected ?? 0)
         Self.set(folderPopUp, hidden: !pane.keepsFolder)
         Self.set(folderNote, hidden: pane.keepsFolder)

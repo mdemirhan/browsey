@@ -86,7 +86,7 @@ extension ExplorerWindowlessTests {
             // The strip is the list, its folders first: b.jpg's place is its place in the list.
             let place = try #require(tab.activePane.content.position(of: DiskPath(b)))
             let menu = try #require(viewer.filmstrip.onMenu(place))
-            #expect(viewer.path == b && tab.activePane.content.selection.paths == [DiskPath(b)])
+            #expect((viewer.path?.string ?? "") == b && tab.activePane.content.selection.paths == [DiskPath(b)])
             let leftOut: Set = ["Open in Viewer"]
             #expect(rows(menu) == rows(listMenu).filter { !leftOut.contains($0) })
             listMenu.update()
@@ -108,7 +108,7 @@ extension ExplorerWindowlessTests {
 
             // Move to Trash on the file shown goes on to the next file, as ⌘⌫ does.
             try choose("Move to Trash", in: viewer.filmstrip.onMenu(place))
-            #expect(await waitUntil { viewer.path == c })
+            #expect(await waitUntil { (viewer.path?.string ?? "") == c })
             #expect(await waitUntil { !FileManager.default.fileExists(atPath: b) && !tab.isWriteLocked })
             #expect(tab.activePane.viewer === viewer && viewer.gone == nil)
             await harness.close()
@@ -175,7 +175,7 @@ extension ExplorerWindowlessTests {
             let leftOut: Set = ["Open in Viewer"]
             let menu = try #require(viewer.fileContextMenu())
             #expect(Array(rows(menu).dropFirst(3)) == rows(listMenu).filter { !leftOut.contains($0) })
-            let other = try #require(viewer.fileMenu(b, nil))
+            let other = try #require(viewer.fileMenu(DiskPath(b), nil))
             #expect(rows(other) == rows(listMenu).filter { !leftOut.contains($0) })
         }
 
@@ -192,9 +192,9 @@ extension ExplorerWindowlessTests {
             let viewer = try #require(tab.viewerInView)
             #expect(await waitUntil { viewer.pictures.main.drawn != nil })
             tab.perform(.compare)
-            #expect(await waitUntil { viewer.isComparing && viewer.comparePath == b })
-            let select = try #require(viewer.fileMenu(a, nil))
-            let candidate = try #require(viewer.fileMenu(b, nil))
+            #expect(await waitUntil { viewer.isComparing && (viewer.comparePath?.string ?? "") == b })
+            let select = try #require(viewer.fileMenu(DiskPath(a), nil))
+            let candidate = try #require(viewer.fileMenu(DiskPath(b), nil))
             for title in ["Move to Trash", "Copy", "Duplicate"] {
                 #expect(try !item(title, in: select).keyEquivalent.isEmpty, "\(title) over the select")
                 #expect(try !item(title, in: candidate).keyEquivalent.isEmpty, "\(title) over the candidate")
@@ -294,7 +294,7 @@ extension ExplorerWindowlessTests {
             viewer.setEditing(false)
 
             tab.stepFile(by: -1)
-            #expect(await waitUntil { viewer.path == pdf && viewer.pdfView.document != nil })
+            #expect(await waitUntil { (viewer.path?.string ?? "") == pdf && viewer.pdfView.document != nil })
             let pdfEntry = try #require(tab.activePane.content.listedEntry(at: DiskPath(pdf)))
             let pdfMenu = rows(tab.contextMenus.contentMenu(for: [pdfEntry])).filter { !leftOut.contains($0) }
             viewer.pdfView.clearSelection()
@@ -321,8 +321,11 @@ extension ExplorerWindowlessTests {
             let note = real(harness, "note.txt")
             #expect(await waitUntil { tab.activePane.content.listedEntry(at: DiskPath(note)) != nil })
             let list = tab.activePane
-            tab.openFileInOtherPane(note)
-            #expect(await waitUntil { tab.otherPane?.viewer?.isText == true && tab.otherPane?.viewer?.path == note })
+            tab.openFileInOtherPane(DiskPath(note))
+            #expect(
+                await waitUntil {
+                    tab.otherPane?.viewer?.isText == true && (tab.otherPane?.viewer?.path?.string ?? "") == note
+                })
             let pane = try #require(tab.otherPane)
             let viewer = try #require(pane.viewer)
             #expect(tab.activePane === list)

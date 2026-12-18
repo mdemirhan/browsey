@@ -19,7 +19,7 @@ extension ExplorerWindowlessTests {
             let group = try #require(tab.group)
             let paths = tab.content.entries.filter { $0.name.hasSuffix(".txt") }.map(\.path.string)
             tab.openBatchRenameSheet(
-                paths.map { BatchRenameTarget(path: $0, name: NodePath.basename($0), isFolder: false) })
+                paths.map { BatchRenameTarget(path: DiskPath($0), name: NodePath.basename($0), isFolder: false) })
             #expect(tab.batchRenameSheet != nil)
             let before = group.tabs.count
             #expect(group.isBlocked)

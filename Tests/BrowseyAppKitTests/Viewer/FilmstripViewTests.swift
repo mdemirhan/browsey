@@ -129,7 +129,7 @@ import Testing
             try names.map { name in
                 let url = folder.appending(path: name)
                 try TestPictures.writeJPEG(width: 96, height: 64, color: .blue, exif: nil, to: url)
-                return FilmstripItem(path: url.path, icon: IconEntry(path: url.path), tagColors: [])
+                return FilmstripItem(path: DiskPath(url.path), icon: IconEntry(path: url.path), tagColors: [])
             }
         }
         let items = try pictures((0..<40).map { String(format: "%02d.jpg", $0) }, in: folder.url)
@@ -170,7 +170,7 @@ import Testing
         for index in 0..<4 {
             let url = folder.url.appending(path: "\(index).jpg")
             try TestPictures.writeJPEG(width: 96, height: 64, color: .blue, exif: nil, to: url)
-            items.append(FilmstripItem(path: url.path, icon: IconEntry(path: url.path), tagColors: []))
+            items.append(FilmstripItem(path: DiskPath(url.path), icon: IconEntry(path: url.path), tagColors: []))
         }
         let strip = FilmstripView(frame: NSRect(x: 0, y: 0, width: 600, height: FilmstripView.thickness))
         strip.layoutSubtreeIfNeeded()
@@ -186,7 +186,7 @@ import Testing
         strip.show(items.filter { $0.path != items[2].path }, current: 0)
         try await Task.sleep(for: .milliseconds(50))
         try TestPictures.writeJPEG(
-            width: 128, height: 64, color: .red, exif: nil, to: URL(fileURLWithPath: items[2].path))
+            width: 128, height: 64, color: .red, exif: nil, to: URL(fileURLWithPath: items[2].path.string))
         strip.show(items, current: 0)
         #expect(await waitUntil(timeout: .seconds(60)) { isRed(2) })
     }
@@ -201,7 +201,7 @@ import Testing
         for index in 0..<4 {
             let url = folder.url.appending(path: "\(index).jpg")
             try TestPictures.writeJPEG(width: 96, height: 64, color: .blue, exif: nil, to: url)
-            items.append(FilmstripItem(path: url.path, icon: IconEntry(path: url.path), tagColors: []))
+            items.append(FilmstripItem(path: DiskPath(url.path), icon: IconEntry(path: url.path), tagColors: []))
         }
         let strip = FilmstripView(frame: NSRect(x: 0, y: 0, width: 600, height: FilmstripView.thickness))
         strip.layoutSubtreeIfNeeded()
@@ -214,7 +214,7 @@ import Testing
         strip.show([items[1]], current: 0, reading: 1)
         #expect(strip.listingForTests === listing)
         try TestPictures.writeJPEG(
-            width: 128, height: 64, color: .red, exif: nil, to: URL(fileURLWithPath: items[2].path))
+            width: 128, height: 64, color: .red, exif: nil, to: URL(fileURLWithPath: items[2].path.string))
         strip.show(items, current: 0, reading: 1)
         #expect(strip.listingForTests === listing)
         // Answered at once, finally, by the preview kept for this reading: nothing is read again.
@@ -237,7 +237,7 @@ import Testing
         for index in 0..<3 {
             let url = folder.url.appending(path: "r\(index).jpg")
             try TestPictures.writeJPEG(width: 96, height: 64, color: .blue, exif: nil, to: url)
-            items.append(FilmstripItem(path: url.path, icon: IconEntry(path: url.path), tagColors: []))
+            items.append(FilmstripItem(path: DiskPath(url.path), icon: IconEntry(path: url.path), tagColors: []))
         }
         let strip = FilmstripView(frame: NSRect(x: 0, y: 0, width: 600, height: FilmstripView.thickness))
         strip.layoutSubtreeIfNeeded()
@@ -247,7 +247,7 @@ import Testing
         strip.show(shown, current: 0, reading: 1)
         try await Task.sleep(for: .milliseconds(50))
         try TestPictures.writeJPEG(
-            width: 128, height: 64, color: .red, exif: nil, to: URL(fileURLWithPath: items[2].path))
+            width: 128, height: 64, color: .red, exif: nil, to: URL(fileURLWithPath: items[2].path.string))
         // Read again, the same two shown; then the filter cleared.
         strip.show(shown, current: 0, reading: 2)
         strip.show(items, current: 0, reading: 2)
@@ -269,7 +269,7 @@ import Testing
         for index in 0..<3 {
             let url = folder.url.appending(path: "n\(index).jpg")
             try TestPictures.writeJPEG(width: 96, height: 64, color: .blue, exif: nil, to: url)
-            items.append(FilmstripItem(path: url.path, icon: IconEntry(path: url.path), tagColors: []))
+            items.append(FilmstripItem(path: DiskPath(url.path), icon: IconEntry(path: url.path), tagColors: []))
         }
         let strip = FilmstripView(frame: NSRect(x: 0, y: 0, width: 600, height: FilmstripView.thickness))
         strip.layoutSubtreeIfNeeded()
@@ -278,7 +278,7 @@ import Testing
         let listing = strip.listingForTests
         try await Task.sleep(for: .milliseconds(50))
         try TestPictures.writeJPEG(
-            width: 128, height: 64, color: .red, exif: nil, to: URL(fileURLWithPath: items[1].path))
+            width: 128, height: 64, color: .red, exif: nil, to: URL(fileURLWithPath: items[1].path.string))
         strip.show(items, current: 0, reading: 2)
         #expect(strip.listingForTests !== listing)
         #expect(strip.previewPaths.count == 3, "the old ones shown meanwhile")
@@ -299,7 +299,7 @@ import Testing
         for index in 0..<4 {
             let url = folder.url.appending(path: "h\(index).jpg")
             try TestPictures.writeJPEG(width: 96, height: 64, color: .green, exif: nil, to: url)
-            items.append(FilmstripItem(path: url.path, icon: IconEntry(path: url.path), tagColors: []))
+            items.append(FilmstripItem(path: DiskPath(url.path), icon: IconEntry(path: url.path), tagColors: []))
         }
         let strip = FilmstripView(frame: NSRect(x: 0, y: 0, width: 600, height: FilmstripView.thickness))
         strip.isHidden = true
@@ -308,7 +308,7 @@ import Testing
         #expect(await waitUntil { !IconThumbnails.store.hasPendingLoads })
         await drainMainQueue()
         #expect(strip.previewPaths.isEmpty)
-        #expect(items.allSatisfy { !IconThumbnails.store.wasAsked(path: $0.path) })
+        #expect(items.allSatisfy { !IconThumbnails.store.wasAsked(path: $0.path.string) })
         // Shown again, as the Viewer shows it: it lays itself out anew, and asks.
         strip.isHidden = false
         #expect(strip.needsLayout)
@@ -325,7 +325,7 @@ import Testing
         for index in 0..<80 {
             let url = folder.url.appending(path: String(format: "%02d.jpg", index))
             try TestPictures.writeJPEG(width: 96, height: 64, color: .blue, exif: nil, to: url)
-            items.append(FilmstripItem(path: url.path, icon: IconEntry(path: url.path), tagColors: []))
+            items.append(FilmstripItem(path: DiskPath(url.path), icon: IconEntry(path: url.path), tagColors: []))
         }
         let step = FilmstripView.place + FilmstripView.gap
         let strip = FilmstripView(frame: NSRect(x: 0, y: 0, width: 6 * step, height: FilmstripView.thickness))
@@ -376,10 +376,10 @@ import Testing
         let path = url.path
         let strip = FilmstripView(frame: NSRect(x: 0, y: 0, width: 400, height: FilmstripView.thickness))
         strip.layoutSubtreeIfNeeded()
-        strip.show([FilmstripItem(path: path, icon: IconEntry(path: path), tagColors: [])], current: 0)
+        strip.show([FilmstripItem(path: DiskPath(path), icon: IconEntry(path: path), tagColors: [])], current: 0)
         // Its last answer: one shown meanwhile (another test marking the shared store's files changed as this one is
         // made) is checked again, and may come once the sidecar below is there.
-        #expect(await waitUntil(timeout: .seconds(60)) { strip.finalPreviewPaths.contains(path) })
+        #expect(await waitUntil(timeout: .seconds(60)) { strip.finalPreviewPaths.contains(DiskPath(path)) })
         let upright = strip.drawnPicture(at: 0).size
         #expect(upright.width > upright.height, "\(upright)")
         try Data(
@@ -409,7 +409,7 @@ import Testing
         let store = FileIconStore()
         let strip = FilmstripView(frame: NSRect(x: 0, y: 0, width: 400, height: FilmstripView.thickness))
         strip.iconStore = store
-        strip.show([FilmstripItem(path: path, icon: entry, tagColors: [])], current: 0)
+        strip.show([FilmstripItem(path: DiskPath(path), icon: entry, tagColors: [])], current: 0)
         let request = IconRequest(entry: entry)
         func own() -> NSImage? {
             if case .image(let image) = store.lookup(request) { return image }

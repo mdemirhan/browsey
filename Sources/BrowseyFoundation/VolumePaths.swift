@@ -25,4 +25,15 @@ public enum VolumePaths {
     public static func isVolumeRootPath(_ path: String) -> Bool {
         volumeRootPath(path) == path
     }
+
+    public static func volumeRootPath(_ path: DiskPath) -> DiskPath {
+        let root = volumeRootPath(path.string)
+        // The root is the start of an absolute path: as long, it is the path itself.
+        let isWhole = path.string.utf8.first == UInt8(ascii: "/") && root.utf8.count == path.string.utf8.count
+        return isWhole ? path : DiskPath(root)
+    }
+
+    public static func isVolumeRootPath(_ path: DiskPath) -> Bool {
+        isVolumeRootPath(path.string)
+    }
 }

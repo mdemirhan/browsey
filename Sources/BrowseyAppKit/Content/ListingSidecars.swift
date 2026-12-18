@@ -253,13 +253,13 @@ struct ListingSidecars: Sendable {
     /// none already among `paths`. A sidecar several pictures share (a RAW's and its JPEG's `IMG_0138.xmp`) goes with
     /// any of them, but when `onlyWhenAllGo` (Move to Trash, a rename) only once every picture it belongs to goes,
     /// so the picture left keeps it.
-    func carried(with paths: [String], onlyWhenAllGo: Bool) -> [DirectoryEntry] {
+    func carried(with paths: [DiskPath], onlyWhenAllGo: Bool) -> [DirectoryEntry] {
         guard !isEmpty else { return [] }
-        let going = Set(paths.lazy.map(DiskPath.init))
+        let going = Set(paths)
         var seen = Set<DiskPath>()
         var carried: [DirectoryEntry] = []
         for path in paths {
-            for sidecar in byPicture[DiskPath(path)] ?? [] {
+            for sidecar in byPicture[path] ?? [] {
                 let key = sidecar.path
                 guard !going.contains(key), seen.insert(key).inserted else { continue }
                 if onlyWhenAllGo, let pictures = picturesOf[key], !pictures.allSatisfy(going.contains) { continue }
@@ -271,12 +271,12 @@ struct ListingSidecars: Sendable {
 
     /// Each sidecar of the pictures among `paths`, once, in their order, with every picture it belongs to, whether
     /// among `paths` or not; a sidecar among `paths` too is one of them.
-    func sidecarsWithPictures(of paths: [String]) -> [(sidecar: DirectoryEntry, pictures: [DiskPath])] {
+    func sidecarsWithPictures(of paths: [DiskPath]) -> [(sidecar: DirectoryEntry, pictures: [DiskPath])] {
         guard !isEmpty else { return [] }
         var seen = Set<DiskPath>()
         var found: [(sidecar: DirectoryEntry, pictures: [DiskPath])] = []
         for path in paths {
-            for sidecar in byPicture[DiskPath(path)] ?? [] {
+            for sidecar in byPicture[path] ?? [] {
                 let key = sidecar.path
                 guard seen.insert(key).inserted else { continue }
                 found.append((sidecar, picturesOf[key] ?? []))

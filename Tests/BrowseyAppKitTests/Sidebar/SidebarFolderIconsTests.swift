@@ -25,8 +25,8 @@ private final class Posts: @unchecked Sendable {
             try FileManager.default.createSymbolicLink(atPath: link, withDestinationPath: original.path)
             let neverDrawn = folder.appending("Never drawn").path
             let icons = SidebarFolderIcons(store: FileIconStore(pressure: MemoryPressure()))
-            _ = icons.icon(path: link, alias: true) { _ in }
-            #expect(await waitUntil { icons.icon(path: link, alias: true) { _ in } != nil })
+            _ = icons.icon(path: DiskPath(link), alias: true) { _ in }
+            #expect(await waitUntil { icons.icon(path: DiskPath(link), alias: true) { _ in } != nil })
 
             let posts = Posts()
             let observer = NotificationCenter.default.addObserver(
@@ -34,12 +34,12 @@ private final class Posts: @unchecked Sendable {
             ) { _ in posts.count += 1 }
             defer { NotificationCenter.default.removeObserver(observer) }
 
-            icons.forgetLinks([neverDrawn])
+            icons.forgetLinks([neverDrawn].map(DiskPath.init))
             #expect(posts.count == 0)
-            icons.forgetLinks([link, neverDrawn])
+            icons.forgetLinks([link, neverDrawn].map(DiskPath.init))
             #expect(posts.count == 1)
-            #expect(icons.icon(path: link, alias: true) { _ in } == nil)
-            #expect(await waitUntil { icons.icon(path: link, alias: true) { _ in } != nil })
+            #expect(icons.icon(path: DiskPath(link), alias: true) { _ in } == nil)
+            #expect(await waitUntil { icons.icon(path: DiskPath(link), alias: true) { _ in } != nil })
         }
     }
 }

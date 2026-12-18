@@ -13,15 +13,17 @@ struct WindowFolderSizesTrashTests {
     private let timers = TestTimers()
 
     private func sizes(home: String = "/Users/demo") -> WindowFolderSizes {
-        WindowFolderSizes(backend: jobs, owner: 1, homePath: home, scheduler: timers) { [timers] in timers.time }
+        WindowFolderSizes(backend: jobs, owner: 1, homePath: DiskPath(home), scheduler: timers) { [timers] in
+            timers.time
+        }
     }
 
     /// Everything of `known` cached and ready, and the questions so far forgotten.
     private func cached(_ sizes: WindowFolderSizes, _ known: [String: Int64]) async {
         jobs.known = known
-        for path in known.keys { _ = sizes.entry(path) }
+        for path in known.keys { _ = sizes.entry(DiskPath(path)) }
         await settle()
-        for path in known.keys { #expect(sizes.readySize(path) == known[path]) }
+        for path in known.keys { #expect(sizes.readySize(DiskPath(path)) == known[path]) }
         jobs.probes = []
     }
 

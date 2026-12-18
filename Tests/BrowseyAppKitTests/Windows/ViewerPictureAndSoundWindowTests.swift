@@ -132,7 +132,7 @@ extension ExplorerWindowlessTests {
 
             // Space with the keyboard in the picture is the picture's, not Quick Look's.
             var quickLooked: [String] = []
-            tab.showQuickLook = { quickLooked.append($0) }
+            tab.showQuickLook = { quickLooked.append($0.string) }
             window.makeFirstResponder(viewer.keyboardView)
             window.sendEvent(
                 try #require(

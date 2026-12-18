@@ -42,7 +42,7 @@ struct FolderWatchStreamTests {
             try FileManager.default.createDirectory(atPath: item, withIntermediateDirectories: true)
             let told = Told()
             let watches = FolderWatches(.app(cache: ResponseCache()) { _, change in told.changes.append(change) })
-            watches.watch(windowID: 1, path: root)
+            watches.watch(windowID: 1, path: DiskPath(root))
             defer { watches.stopAll() }
             // Once the stream runs, what was told before (the item being made, had it been) is over with.
             #expect(
@@ -75,7 +75,7 @@ struct FolderWatchStreamTests {
 
             let told = Told()
             let watches = FolderWatches(.app(cache: cache) { _, change in told.changes.append(change) })
-            watches.watch(windowID: 1, path: root, listedModifiedTime: listing.modifiedTime)
+            watches.watch(windowID: 1, path: DiskPath(root), listedModifiedTime: listing.modifiedTime)
             defer { watches.stopAll() }
             // Told as "anything may have changed" by the folder's time; or, where the stream itself still brings the
             // write (it starts "from now", and a write a moment before can come with it), by the file's name.
@@ -97,7 +97,7 @@ struct FolderWatchStreamTests {
             let listing = try await DirectoryService().snapshot(path: DiskPath(root))
             let told = Told()
             let watches = FolderWatches(.app(cache: ResponseCache()) { _, change in told.changes.append(change) })
-            watches.watch(windowID: 1, path: root, listedModifiedTime: listing.modifiedTime)
+            watches.watch(windowID: 1, path: DiskPath(root), listedModifiedTime: listing.modifiedTime)
             defer { watches.stopAll() }
             // Long enough for the stream to run and the folder's time to be read.
             #expect(await wait(seconds: 1) { !told.changes.isEmpty } == false)
@@ -111,7 +111,7 @@ struct FolderWatchStreamTests {
             let cache = ResponseCache()
             let told = Told()
             let watches = FolderWatches(.app(cache: cache) { _, change in told.changes.append(change) })
-            watches.watch(windowID: 1, path: directory.path)
+            watches.watch(windowID: 1, path: DiskPath(directory.path))
             defer { watches.stopAll() }
 
             let real = try NativeFileSystem().realpath(DiskPath(directory.path)).string
@@ -139,7 +139,7 @@ struct FolderWatchStreamTests {
                 atPath: directory.path + "/inner", withIntermediateDirectories: false)
             let told = Told()
             let watches = FolderWatches(.app(cache: ResponseCache()) { _, change in told.changes.append(change) })
-            watches.watch(windowID: 1, path: directory.path)
+            watches.watch(windowID: 1, path: DiskPath(directory.path))
             defer { watches.stopAll() }
             let root = directory.path
             @MainActor func named() -> [String] { told.changes.compactMap(\.changedPaths).flatMap { $0 }.map(\.string) }
@@ -168,7 +168,7 @@ struct FolderWatchStreamTests {
                     sizeSeen = cache.sizes.directorySnapshots
                     sizesWhenTold.changes.append(change)
                 })
-            watches.watch(windowID: 1, path: directory.path)
+            watches.watch(windowID: 1, path: DiskPath(directory.path))
             defer { watches.stopAll() }
             #expect(try await probe(directory.path + "/new.txt") { !sizesWhenTold.changes.isEmpty })
             #expect(sizeSeen == 0)
@@ -221,7 +221,7 @@ struct FolderWatchStreamTests {
         defer { directory.remove() }
         let told = Told()
         let watches = FolderWatches(.app(cache: ResponseCache()) { _, change in told.changes.append(change) })
-        watches.watch(windowID: 1, path: directory.path)
+        watches.watch(windowID: 1, path: DiskPath(directory.path))
         defer { watches.stopAll() }
         #expect(try await probe(directory.path + "/probe") { !told.changes.isEmpty })
         told.changes = []

@@ -16,7 +16,7 @@ final class AutoFolderSizeController {
     private let sizes: WindowFolderSizes
     private let delay: Double
     /// The folders it measures, in order.
-    private(set) var paths: [String] = []
+    private(set) var paths: [DiskPath] = []
     private let scheduler: any TimerScheduling
     private var timer: TimerToken?
     /// The folders have stayed the same for the moment: they are measured.
@@ -29,7 +29,7 @@ final class AutoFolderSizeController {
     /// While it starts or stops one of its own: what that repaints doesn't move it on, nor is its own stop taken for
     /// a Stop.
     private var starting = false
-    private var startedPath: String?
+    private var startedPath: DiskPath?
     private var startedJob: String?
 
     init(
@@ -43,14 +43,14 @@ final class AutoFolderSizeController {
     }
 
     /// The folder to measure now (nil: none).
-    func setPath(_ next: String?) { setPaths(next.map { [$0] } ?? []) }
+    func setPath(_ next: DiskPath?) { setPaths(next.map { [$0] } ?? []) }
 
     /// The folders to measure now, in order (empty: none). Called whenever they may have changed; only a change does
     /// anything.
-    func setPaths(_ next: [String]) {
+    func setPaths(_ next: [DiskPath]) {
         // Another folder by its path's bytes: one whose name differs only in how an accent is spelled is another.
-        let keys = next.map(DiskPath.init)
-        let before = paths.map(DiskPath.init)
+        let keys = next
+        let before = paths
         guard keys != before else { return }
         // The same folders in another order (another sort, or a size arriving in a list sorted by size): the rest are
         // measured in the new order, with no wait again, and what was stopped stays stopped.
@@ -60,7 +60,7 @@ final class AutoFolderSizeController {
         }
         timer?.cancel()
         timer = nil
-        if let startedPath, !keys.contains(DiskPath(startedPath)) { leave() }
+        if let startedPath, !keys.contains(startedPath) { leave() }
         paths = next
         due = false
         halted = false
@@ -90,7 +90,7 @@ final class AutoFolderSizeController {
         startedJob = nil
     }
 
-    private func isOwn(_ path: String, _ job: String) -> Bool {
+    private func isOwn(_ path: DiskPath, _ job: String) -> Bool {
         guard case .calculating(let running, _) = sizes.entry(path) else { return false }
         return running == job && !sizes.isAskedFor(path)
     }

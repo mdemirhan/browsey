@@ -8,28 +8,22 @@ import Foundation
 /// thirteen selected show the first eleven, or the last eleven once the lead is past them, never a page of two. Worked
 /// out again from the selection at every change: it holds nothing of its own.
 ///
-/// Paths are told apart by their bytes, as two names that differ only in how an accent is spelled are two files
-/// (`DiskPath`), never by `String`'s `==`, which takes them for one.
+/// Paths are told apart by their bytes, as two names that differ only in how an accent is spelled are two files.
 public struct SeveralState: Equatable, Sendable {
     /// The most places shown together, "and N more…" one of them past it.
     public static let places = 12
 
     /// Every item selected, in the list's order.
-    public let selected: [String]
+    public let selected: [DiskPath]
     /// The lead's place among `selected`.
     public let lead: Int
 
     /// The selection `selected` (in the list's order, two or more), led by `lead`, or by the first where `lead` isn't
     /// one of them. Nil for fewer than two, which show alone or not at all.
-    public init?(selected: [String], lead: String?) {
+    public init?(selected: [DiskPath], lead: DiskPath?) {
         guard selected.count >= 2 else { return nil }
         self.selected = selected
-        self.lead = lead.flatMap { lead in selected.firstIndex { ExactBytes.equal($0, lead) } } ?? 0
-    }
-
-    public static func == (left: SeveralState, right: SeveralState) -> Bool {
-        left.lead == right.lead && left.selected.count == right.selected.count
-            && zip(left.selected, right.selected).allSatisfy { ExactBytes.equal($0, $1) }
+        self.lead = lead.flatMap { lead in selected.firstIndex(of: lead) } ?? 0
     }
 
     /// How many items a page holds: all of them where the places hold them, else one fewer than the places, the last
@@ -42,7 +36,7 @@ public struct SeveralState: Equatable, Sendable {
     public var pageStart: Int { min((lead / pageSize) * pageSize, selected.count - pageSize) }
 
     /// The items shown, the lead's page, in the list's order.
-    public var shown: [String] { Array(selected[pageStart..<min(selected.count, pageStart + pageSize)]) }
+    public var shown: [DiskPath] { Array(selected[pageStart..<min(selected.count, pageStart + pageSize)]) }
 
     /// How many selected items aren't shown: "and N more…", 0 where all are.
     public var more: Int { selected.count - shown.count }
@@ -50,20 +44,20 @@ public struct SeveralState: Equatable, Sendable {
     /// The lead's place among `shown`.
     public var leadShown: Int { lead - pageStart }
 
-    public var leadPath: String { selected[lead] }
+    public var leadPath: DiskPath { selected[lead] }
 
     /// Whether `path` is one of the items shown.
-    public func shows(_ path: String) -> Bool { shown.contains { ExactBytes.equal($0, path) } }
+    public func shows(_ path: DiskPath) -> Bool { shown.contains(path) }
 
     /// The item the lead moves to by `step` in reading order across every page (→ and ←); nil at either end.
-    public func lead(by step: Int) -> String? {
+    public func lead(by step: Int) -> DiskPath? {
         let next = lead + step
         return selected.indices.contains(next) ? selected[next] : nil
     }
 
     /// The first item of the next page, round from the last to the first: what a click on "and N more…" leads with. The
     /// last page, filled from the end, may begin before it: the lead is then where it shows.
-    public var nextPage: String {
+    public var nextPage: DiskPath {
         let start = pageStart + pageSize
         return selected[start < selected.count ? start : 0]
     }
@@ -71,7 +65,7 @@ public struct SeveralState: Equatable, Sendable {
     /// The item the lead moves to a row up or down (↑ and ↓), `rows` holding how many places each row has, "and N
     /// more…" the last: the place nearest across, at the same share of its row's width, never "and N more…" itself
     /// (the last item before it in that row instead). Nil with no row that way, or one holding "and N more…" alone.
-    public func lead(down: Bool, rows: [Int]) -> String? {
+    public func lead(down: Bool, rows: [Int]) -> DiskPath? {
         var starts: [Int] = []
         var start = 0
         for count in rows {
@@ -93,17 +87,16 @@ public struct SeveralState: Equatable, Sendable {
 /// Viewer works out the items it shows together at each move of the lead, which leaves both as they were, and with
 /// thousands selected the sort is most of a step.
 public final class SeveralOrder {
-    private var kept: (selection: [DiskPath], list: [DiskPath], ordered: [String])?
+    private var kept: (selection: [DiskPath], list: [DiskPath], ordered: [DiskPath])?
 
     public init() {}
 
     /// `selection` in the order of `list`, `place` saying where each is in it; those it doesn't place are left out.
-    /// Paths are told apart by their bytes, as the list's are. The order is given as `SeveralState` holds its paths,
-    /// made once with it.
-    public func ordered(_ selection: [DiskPath], in list: [DiskPath], place: (DiskPath) -> Int?) -> [String] {
+    /// Paths are told apart by their bytes, as the list's are.
+    public func ordered(_ selection: [DiskPath], in list: [DiskPath], place: (DiskPath) -> Int?) -> [DiskPath] {
         if let kept, kept.selection == selection, kept.list == list { return kept.ordered }
         let ordered = selection.compactMap { path in place(path).map { (path: path, place: $0) } }
-            .sorted { $0.place < $1.place }.map(\.path.string)  // path-border
+            .sorted { $0.place < $1.place }.map(\.path)
         kept = (selection, list, ordered)
         return ordered
     }

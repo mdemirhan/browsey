@@ -128,15 +128,15 @@ protocol ExplorerWindowContext: AnyObject {
 
     // MARK: Folder and history
 
-    /// The folder on screen; empty once the tab has let go of it.
-    var shownFolderPath: String { get }
+    /// The folder on screen; nil once the tab has let go of it.
+    var shownFolderPath: DiskPath? { get }
     /// The home folder whose Trash the window calls "Trash".
-    var trashHomePath: String { get }
+    var trashHomePath: DiskPath { get }
     /// Opens the folder above the one on screen, as the toolbar's Enclosing Folder does.
     func goToParentFolder()
     /// Opens the folder at `path` in the tab, in a new tab or in a new window.
-    func navigate(to path: String, target: NavigationTarget)
-    var historyPaths: [String] { get }
+    func navigate(to path: DiskPath, target: NavigationTarget)
+    var historyPaths: [DiskPath] { get }
     var historyIndex: Int { get }
     var canGoBack: Bool { get }
     var canGoForward: Bool { get }
@@ -156,7 +156,7 @@ protocol ExplorerWindowContext: AnyObject {
 
     var selectedPaths: [DiskPath] { get }
     var focusedPane: ExplorerPane? { get }
-    var treeRootPath: String { get }
+    var treeRootPath: DiskPath { get }
 
     // MARK: View, panels, preferences
 
@@ -178,7 +178,7 @@ protocol ExplorerWindowContext: AnyObject {
 
     /// While the tab shows search results, the folder the search runs from (`searchRootPath` in search mode);
     /// nil otherwise.
-    var searchRootPath: String? { get }
+    var searchRootPath: DiskPath? { get }
 
     /// Tells `handler` of every change until the token goes.
     func observe(_ handler: @escaping @MainActor (ExplorerWindowChange) -> Void) -> ExplorerWindowObservation

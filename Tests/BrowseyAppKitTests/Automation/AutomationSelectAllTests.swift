@@ -36,7 +36,7 @@
                 tab.content.select(paths: [DiskPath(text)])
                 tab.perform(.viewAsViewer)
                 let viewer = try #require(tab.viewerInView)
-                #expect(await waitUntil { viewer.path == text && viewer.textView.string == "words\n" })
+                #expect(await waitUntil { viewer.path == DiskPath(text) && viewer.textView.string == "words\n" })
                 tab.focusPane(tab.activePane)
                 #expect(AutomationCommands.run("editSelectAll", controller: tab, window: window).status == .ok)
                 #expect(viewer.textView.selectedRange() == NSRange(location: 0, length: 6))

@@ -101,12 +101,24 @@ extension ExplorerWindowlessTests {
             // What was asked for during the scroll, by row, to say why a row went without its details.
             let rowOf = Dictionary(uniqueKeysWithValues: tab.content.entries.enumerated().map { ($1.path, $0) })
             var asked: [String] = []
+            // A row the scroll passes over. Its read is held until the scroll has come to rest, as a slow disk or a busy
+            // Mac can hold it, so the pane may stop it as the row leaves the screen: then the row is asked for again
+            // once it's back.
+            let passed = 120
+            var passedAsked = false
+            let (letGo, release) = AsyncStream.makeStream(of: Void.self)
             let real = tab.content.loaders.metadata
             tab.content.loaders.metadata = { folder, paths, listedAdded, listedKinds in
                 let rows = paths.compactMap { rowOf[$0] }
-                asked.append("\(rows.min() ?? -1)...\(rows.max() ?? -1)")
+                let span = "\(rows.min() ?? -1)...\(rows.max() ?? -1)"
+                asked.append(span)
+                if !passedAsked, rows.contains(passed) {
+                    passedAsked = true
+                    // Until let go, or until the read is stopped.
+                    for await _ in letGo {}
+                }
                 let answer = await real(folder, paths, listedAdded, listedKinds)
-                asked.append("answered \(rows.min() ?? -1)...\(rows.max() ?? -1): \(answer.count)")
+                asked.append("answered \(span): \(answer.count)")
                 return answer
             }
 
@@ -120,20 +132,29 @@ extension ExplorerWindowlessTests {
                 list.scroll.reflectScrolledClipView(list.scroll.contentView)
                 try? await Task.sleep(for: .milliseconds(10))
             }
-            // While live scroll is STILL active, mid-scroll rows must already have streamed metadata without waiting
-            // for didEndLiveScrollNotification.
-            let midEntry = tab.content.entries[120]
+            // The rows were asked for as the scroll passed them, not once it ended.
+            #expect(passedAsked, "asked \(asked)")
+            // While live scroll is STILL active, the rows it rests on have their details without waiting for
+            // didEndLiveScrollNotification.
+            let near = try #require(list.entriesNearScreen)
+            let restingEntry = tab.content.entries[near.upperBound - 1]
+            #expect(await waitUntil { tab.content.metadata(for: restingEntry.path) != nil }, "asked \(asked)")
+            release.finish()
+            // The row passed over has its details once it's back on screen, whether its read came back or was stopped.
+            let passedEntry = tab.content.entries[passed]
+            list.scroll.contentView.scroll(to: NSPoint(x: 0, y: Double(passed) * rowPitch))
+            list.scroll.reflectScrolledClipView(list.scroll.contentView)
             #expect(
-                await waitUntil { tab.content.metadata(for: midEntry.path) != nil },
+                await waitUntil { tab.content.metadata(for: passedEntry.path) != nil },
                 """
-                reading \(tab.content.readingMetadata.contains(midEntry.path.string)), \
-                stale \(tab.content.staleMetadata.contains(midEntry.path.string)), \
-                unanswered \(tab.content.unansweredMetadata.contains(midEntry.path.string)), \
+                reading \(tab.content.readingMetadata.contains(passedEntry.path.string)), \
+                stale \(tab.content.staleMetadata.contains(passedEntry.path.string)), \
+                unanswered \(tab.content.unansweredMetadata.contains(passedEntry.path.string)), \
                 near screen \(list.entriesNearScreen.map(String.init(describing:)) ?? "none"), asked \(asked)
                 """)
             #expect(tab.content.isActivelyScrolling)
 
-            // One final step right after the last tick, then end live scroll: the final resting viewport must load.
+            // One final step, then end live scroll: the final resting viewport must load.
             let finalY = Double(tab.content.entries.count - 5) * rowPitch
             list.scroll.contentView.scroll(to: NSPoint(x: 0, y: finalY))
             list.scroll.reflectScrolledClipView(list.scroll.contentView)
@@ -144,14 +165,14 @@ extension ExplorerWindowlessTests {
 
             // Navigating from the scrolled 300-item folder into a 3-item folder shrinks the table and clamps the clip
             // origin during reloadData(); suppression must prevent a spurious active-scrolling transition.
-            await tab.navigate(to: shortDir.path)
+            await tab.navigate(to: DiskPath(shortDir.path))
             #expect(await waitUntil { tab.content.entries.count == 3 })
             harness.layout(tab)
             #expect(!tab.content.isActivelyScrolling)
             #expect(await waitUntil { tab.content.metadata(for: tab.content.entries[0].path) != nil })
 
             // Verify Compact List (ItemGridPane) also streams tags during continuous scroll and stays idle on reload.
-            await tab.navigate(to: longDir.path)
+            await tab.navigate(to: DiskPath(longDir.path))
             tab.perform(.viewAsList)
             #expect(
                 await waitUntil { tab.content.entries.count == 300 && tab.content.pane is CompactListViewController })
@@ -176,7 +197,7 @@ extension ExplorerWindowlessTests {
             NotificationCenter.default.post(name: NSScrollView.didEndLiveScrollNotification, object: compact.scroll)
             #expect(await waitUntil { !tab.content.isActivelyScrolling })
 
-            await tab.navigate(to: shortDir.path)
+            await tab.navigate(to: DiskPath(shortDir.path))
             #expect(await waitUntil { tab.content.entries.count == 3 })
             harness.layout(tab)
             #expect(!tab.content.isActivelyScrolling)

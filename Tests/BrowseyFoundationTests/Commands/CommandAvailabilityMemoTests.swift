@@ -10,7 +10,7 @@ struct CommandAvailabilityMemoTests {
     /// A context over `entries`, all selected, in the list or the folder tree.
     private func context(_ entries: [CommandEntry], pane: FocusedPane = .content) -> CommandAvailabilityContext {
         CommandAvailabilityContext(
-            shortcutContext: ShortcutContext(focusedPane: pane), currentPath: folder,
+            shortcutContext: ShortcutContext(focusedPane: pane), currentPath: DiskPath(folder),
             selectedPathsInViewOrder: entries.map(\.path), activeContentEntries: entries, listShowsItems: true,
             hasSelectedEntry: !entries.isEmpty, homePath: "/Users/me")
     }

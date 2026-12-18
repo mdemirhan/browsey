@@ -15,7 +15,7 @@ public final class SettingsWindowController: PageWindowController, SettingsPageH
     var openColorPicker: ColorPicker = AccentSelector.openColorPanel
     /// Told the tab on screen, so the app can open Settings on it next time.
     public var onTabChange: (SettingsTab) -> Void = { _ in }
-    private var checkedAppPaths: [String]?
+    private var checkedAppPaths: [DiskPath]?
     private var focusObservation: NSKeyValueObservation?
 
     /// `load` reads the app's preferences (and throws when it can't); `update` changes them.
@@ -121,7 +121,7 @@ public final class SettingsWindowController: PageWindowController, SettingsPageH
     /// forward.
     private func checkMissingApps(force: Bool = false) {
         guard let store = loadedStore else { return }
-        let paths = store.preferences.openWithApplications.map(\.appPath.string)  // path-border
+        let paths = store.preferences.openWithApplications.map(\.appPath)
         guard force || paths != checkedAppPaths else { return }
         checkedAppPaths = paths
         guard !paths.isEmpty else {

@@ -73,10 +73,10 @@ private final class ScriptedPasteService: CoordinatorWriteService, @unchecked Se
 private final class PasteHost: WriteSessionHost {
     var isClosed = false
     var activeTabID: Int? = 1
-    var currentPath = "/Users/demo/Folder"
+    var currentPath: DiskPath? = "/Users/demo/Folder"
     var selectedPaths: [DiskPath] = []
     var isSearching = false
-    var selectedTreePath: String?
+    var selectedTreePath: DiskPath?
     private(set) var refreshes: [WriteEndRefresh] = []
 
     func applyWriteEnd(_ refresh: WriteEndRefresh) { refreshes.append(refresh) }
@@ -181,7 +181,7 @@ private func report(
         for (message, shown) in [(busy, WriteDialogs.busyMessage), (refused, refused)] {
             let fixture = PasteFixture(.report(report()))
             fixture.service.startRefusal = message
-            let outcome = await fixture.actions.pasteFromClipboard(into: PasteFixture.destination)
+            let outcome = await fixture.actions.pasteFromClipboard(into: DiskPath(PasteFixture.destination))
             #expect(outcome == .error(message: shown) || outcome == .blocked(message: shown))
             #expect(fixture.shown.map(\.message) == [shown])
             #expect(!fixture.session.isWriteLocked)
@@ -194,7 +194,7 @@ private func report(
             _ = coordinator.runWriteAlone { writing.wait() }
         }
         #expect(await waitUntil { coordinator.slotHolder != nil })
-        _ = await fixture.actions.pasteFromClipboard(into: PasteFixture.destination)
+        _ = await fixture.actions.pasteFromClipboard(into: DiskPath(PasteFixture.destination))
         writing.signal()
         #expect(await waitUntil { coordinator.slotHolder == nil })
         #expect(fixture.shown.map(\.message) == [WriteDialogs.busyMessage])
@@ -204,7 +204,7 @@ private func report(
     // The paste runs from the very report its review gave the window.
     @Test func aPasteRunsFromTheReportItsReviewGave() async throws {
         let fixture = PasteFixture(.report(report()))
-        let outcome = await fixture.actions.pasteFromClipboard(into: PasteFixture.destination)
+        let outcome = await fixture.actions.pasteFromClipboard(into: DiskPath(PasteFixture.destination))
         guard case .queued = outcome else {
             Issue.record("not started: \(outcome)")
             return
@@ -219,13 +219,13 @@ private func report(
     // A write's end says what it took out of its folder.
     @Test func aMovesEndSaysWhatLeft() async throws {
         let fixture = PasteFixture(.report(report(mode: .cut)), mode: .cut)
-        let outcome = await fixture.actions.pasteFromClipboard(into: PasteFixture.destination)
+        let outcome = await fixture.actions.pasteFromClipboard(into: DiskPath(PasteFixture.destination))
         guard case .queued(let operationId) = outcome else {
             Issue.record("not started: \(outcome)")
             return
         }
         fixture.end(operationId, .completed, mode: .cut, completed: 1)
-        #expect(await waitUntil { fixture.host.refreshes.last?.leftPaths == [PasteFixture.source] })
+        #expect(await waitUntil { fixture.host.refreshes.last?.leftPaths == [DiskPath(PasteFixture.source)] })
     }
 
     // A drop from another app that went through the review is still one when it starts.
@@ -233,7 +233,7 @@ private func report(
         let fixture = PasteFixture(.report(report()))
         let analysisId = "analysis-1"
         TabDragDrop.externalDropAnalyses.insert(analysisId)
-        let outcome = await fixture.actions.pasteFromClipboard(into: PasteFixture.destination)
+        let outcome = await fixture.actions.pasteFromClipboard(into: DiskPath(PasteFixture.destination))
         guard case .queued(let operationId) = outcome else {
             Issue.record("not started: \(outcome)")
             return
@@ -258,7 +258,7 @@ private func report(
             let fixture = PasteFixture(analysis)
             let before = fixture.clipboard.contents
             for attempt in 1...2 {
-                let outcome = await fixture.actions.pasteFromClipboard(into: PasteFixture.destination)
+                let outcome = await fixture.actions.pasteFromClipboard(into: DiskPath(PasteFixture.destination))
                 #expect(outcome == .error(message: message) || outcome == .blocked(message: message))
                 #expect(fixture.service.analyses == attempt)
                 #expect(fixture.shown.count == attempt)
@@ -279,7 +279,7 @@ private func report(
         for (status, failed, cancelled) in ends {
             let fixture = PasteFixture(.report(report(mode: .cut)), mode: .cut)
             let before = fixture.clipboard.contents
-            let outcome = await fixture.actions.pasteFromClipboard(into: PasteFixture.destination)
+            let outcome = await fixture.actions.pasteFromClipboard(into: DiskPath(PasteFixture.destination))
             guard case .queued(let operationId) = outcome else {
                 Issue.record("the paste didn't start: \(outcome)")
                 continue
@@ -288,7 +288,7 @@ private func report(
             #expect(await waitUntil { fixture.session.card == nil })
             #expect(fixture.clipboard.contents == before)
 
-            let again = await fixture.actions.pasteFromClipboard(into: PasteFixture.destination)
+            let again = await fixture.actions.pasteFromClipboard(into: DiskPath(PasteFixture.destination))
             guard case .queued(let second) = again else {
                 Issue.record("the second paste didn't start: \(again)")
                 continue
@@ -308,7 +308,7 @@ private func report(
     func whatWasPickedWhileAPasteRanStays(_ pickedMeanwhile: [String], _ picked: Bool) async throws {
         let fixture = PasteFixture(.report(report()))
         fixture.host.selectedPaths = ["/Users/demo/Folder/a.txt"]
-        let outcome = await fixture.actions.pasteFromClipboard(into: PasteFixture.destination)
+        let outcome = await fixture.actions.pasteFromClipboard(into: DiskPath(PasteFixture.destination))
         guard case .queued(let operationId) = outcome else {
             Issue.record("the paste didn't start: \(outcome)")
             return
@@ -316,7 +316,9 @@ private func report(
         fixture.host.selectedPaths = pickedMeanwhile.map(DiskPath.init)
         fixture.end(operationId, .completed, mode: .copy, completed: 1)
         #expect(await waitUntil { !fixture.host.refreshes.isEmpty })
-        #expect(fixture.host.refreshes.last?.selecting == (picked ? nil : [PasteFixture.destination + "/source.txt"]))
+        #expect(
+            fixture.host.refreshes.last?.selecting
+                == (picked ? nil : [DiskPath(PasteFixture.destination + "/source.txt")]))
     }
 
     // What an Undo brought back into the folder on screen is selected; what it put elsewhere isn't.
@@ -334,15 +336,15 @@ private func report(
         let here = "/Users/demo/Folder"
         #expect(
             AfterWrite.selection(
-                undo(to: here + "/a.txt"), currentPath: here, isSearching: false, selectionChanged: false)
-                == [here + "/a.txt"])
+                undo(to: here + "/a.txt"), currentPath: DiskPath(here), isSearching: false, selectionChanged: false)
+                == [DiskPath(here + "/a.txt")])
         #expect(
             AfterWrite.selection(
-                undo(to: "/elsewhere/a.txt"), currentPath: here, isSearching: false, selectionChanged: false)
+                undo(to: "/elsewhere/a.txt"), currentPath: DiskPath(here), isSearching: false, selectionChanged: false)
                 == nil)
         #expect(
             AfterWrite.selection(
-                undo(to: here + "/a.txt"), currentPath: here, isSearching: true, selectionChanged: false)
+                undo(to: here + "/a.txt"), currentPath: DiskPath(here), isSearching: true, selectionChanged: false)
                 == nil)
     }
 }
@@ -378,7 +380,7 @@ extension ExplorerWindowlessTests {
             window.select(["note.txt"])
             tab.perform(.copySelection)
             let capturedAt = tab.services.clipboard.contents.capturedAt
-            _ = await actions.rename(path(window, "note.txt"), to: "renamed.txt")
+            _ = await actions.rename(DiskPath(path(window, "note.txt")), to: "renamed.txt")
             #expect(
                 await waitUntil {
                     tab.services.clipboard.contents.sourcePaths == [DiskPath(path(window, "renamed.txt"))]
@@ -389,7 +391,7 @@ extension ExplorerWindowlessTests {
 
             tab.services.clipboard.set(
                 ClipboardRules.set(.cut, [path(window, "renamed.txt")].map(DiskPath.init), capturedAt: "t"), from: nil)
-            _ = await actions.rename(path(window, "renamed.txt"), to: "again.txt")
+            _ = await actions.rename(DiskPath(path(window, "renamed.txt")), to: "again.txt")
             #expect(
                 await waitUntil { tab.services.clipboard.contents.sourcePaths == [DiskPath(path(window, "again.txt"))] }
             )
@@ -407,8 +409,8 @@ extension ExplorerWindowlessTests {
             tab.services.clipboard.set(ClipboardRules.set(.copy, [DiskPath(note)], capturedAt: "t"), from: nil)
             tab.clipboardChanged()
             try FileManager.default.removeItem(atPath: note)
-            tab.go(to: window.folder.appendingPathComponent("Gamma").path)
-            #expect(await waitUntil { NodePath.basename(tab.folderPath) == "Gamma" })
+            tab.go(to: DiskPath(window.folder.appendingPathComponent("Gamma").path))
+            #expect(await waitUntil { NodePath.basename(tab.folderPath.string) == "Gamma" })
             tab.perform(.pasteSelection)
             #expect(await waitUntil { !window.recorder.shown.isEmpty })
             #expect(window.recorder.shown.first?.title == "Couldn\u{2019}t Paste")
@@ -430,7 +432,7 @@ extension ExplorerWindowlessTests {
             let engine = try await searching(window, finding: ["note.txt", "Alpha"])
             var searches = engine.starts.count
 
-            _ = await actions.trash([path(window, "note.txt")])
+            _ = await actions.trash([path(window, "note.txt")].map(DiskPath.init))
             #expect(await waitUntil { !tab.content.entries.contains { $0.name == "note.txt" } })
             #expect(await waitUntil { !tab.isWriteLocked })
             #expect(engine.starts.count == searches)
@@ -449,7 +451,7 @@ extension ExplorerWindowlessTests {
                     endedWithNothing = true
                 }
             }
-            _ = await actions.copyTo([locked], destination: path(window, "Gamma"))
+            _ = await actions.copyTo([DiskPath(locked)], destination: DiskPath(path(window, "Gamma")))
             #expect(
                 await waitUntil { endedWithNothing && !tab.isWriteLocked && !tab.activePane.hasPendingFolderChangeRead }
             )
@@ -460,15 +462,15 @@ extension ExplorerWindowlessTests {
             CopyPasteResultPresenter.shared.sheet?.buttons.last?.perform()
 
             let group = try #require(tab.group)
-            group.openTab(path: path(window, "Gamma"), from: tab)
+            group.openTab(path: DiskPath(path(window, "Gamma")), from: tab)
             #expect(await waitUntil { group.tabs.count == 2 })
             let other = try #require(group.tabs.first { $0 !== tab })
             other.servicesOverride = window.harness.services
             other.ensureLoaded()
-            #expect(await waitUntil { NodePath.basename(other.folderPath) == "Gamma" })
+            #expect(await waitUntil { NodePath.basename(other.folderPath.string) == "Gamma" })
             #expect(group.selected === other)
             let otherActions = try #require(other.writeActions)
-            _ = await otherActions.trash([path(window, "Beta")])
+            _ = await otherActions.trash([path(window, "Beta")].map(DiskPath.init))
             #expect(
                 await waitUntil {
                     !window.exists("Beta") && !other.isWriteLocked && !other.activePane.hasPendingFolderChangeRead
@@ -487,7 +489,7 @@ extension ExplorerWindowlessTests {
             let actions = try #require(tab.writeActions)
             tab.content.setFilter("note")
             #expect(await waitUntil { tab.content.entries.map(\.name) == ["note.txt"] })
-            _ = await actions.rename(path(window, "note.txt"), to: "zzz.txt")
+            _ = await actions.rename(DiskPath(path(window, "note.txt")), to: "zzz.txt")
             let made = path(window, "zzz.txt")
             #expect(await waitUntil { tab.content.selection.leadPath == DiskPath(made) })
             #expect(tab.content.listed.contains { $0.name == "zzz.txt" })
@@ -529,7 +531,7 @@ extension ExplorerWindowlessTests {
             try FileManager.default.createDirectory(at: trash, withIntermediateDirectories: false)
             let old = trash.appendingPathComponent("old.txt")
             try "o".write(to: old, atomically: true, encoding: .utf8)
-            tab.go(to: trash.path)
+            tab.go(to: DiskPath(trash.path))
             #expect(await waitUntil { tab.content.entries.map(\.name) == ["old.txt"] })
             let coordinator = WriteCoordinator(
                 writeService: ScriptedPasteService(.failed(nil)),

@@ -118,8 +118,8 @@ public enum CopyContents {
     }
 
     /// Whether the file at `path` is one of those names, by its name and the folder it is in.
-    public static func looksSecret(path: String) -> Bool {
-        looksSecret(NodePath.basename(path), inFolderNamed: NodePath.basename(NodePath.dirname(path)))
+    public static func looksSecret(path: DiskPath) -> Bool {
+        looksSecret(path.name, inFolderNamed: path.parent.name)
     }
 
     // MARK: Names

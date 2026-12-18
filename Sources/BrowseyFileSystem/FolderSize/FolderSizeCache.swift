@@ -167,7 +167,7 @@ public final class FolderSizeCache {
 
     /// Visits every path in `paths` that currently has a stored size, reusing the resolved parent node across
     /// consecutive siblings (the common pattern in folder-listing probes) without exposing internal node IDs.
-    func forEachPresent(in paths: [String], _ body: (String, FolderSizeStats) -> Void) {
+    func forEachPresent(in paths: [DiskPath], _ body: (DiskPath, FolderSizeStats) -> Void) {
         var cachedParentBytes: [UInt8] = []
         var cachedParentID: Int32 = -1
         var hasCachedParent = false
@@ -177,7 +177,7 @@ public final class FolderSizeCache {
             if hasCachedParent && structuralVersion != cachedVersion {
                 hasCachedParent = false
             }
-            var copy = path
+            var copy = path.string
             let id: Int32 = copy.withUTF8 { buf in
                 guard let base = buf.baseAddress else { return Self.absoluteRoot }
                 let count = buf.count
@@ -293,7 +293,8 @@ public final class FolderSizeCache {
     /// them, or going round, move each size once. Renames the sizes can't keep (`WriteEffects.areRenamesWithinFolders`)
     /// are forgotten at every path instead.
     public func rename(_ moves: [(from: String, to: String)]) {
-        guard WriteEffects.areRenamesWithinFolders(moves) else {
+        // path-border
+        guard WriteEffects.areRenamesWithinFolders(moves.map { (DiskPath($0.from), DiskPath($0.to)) }) else {
             forgetAtOrInside(moves.flatMap { [$0.from, $0.to] })
             return
         }

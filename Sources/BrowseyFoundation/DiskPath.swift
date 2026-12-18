@@ -137,6 +137,10 @@ extension DiskPath {
     /// a caller named, before it is compared with one the disk gave.
     public var resolved: DiskPath { DiskPath(NodePath.resolve(string)) }
 
+    /// Whether the path starts at the top of the disk: its first byte is "/", whatever follows it (a name may start
+    /// with an accent alone, which text would read as one character with the slash).
+    public var isAbsolute: Bool { string.utf8.first == Self.slash }
+
     /// Whether the path is "/", byte for byte: "//" and "" are not.
     public var isRoot: Bool { string.utf8.count == 1 && string.utf8.first == Self.slash }
 

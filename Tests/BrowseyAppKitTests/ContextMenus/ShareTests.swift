@@ -29,7 +29,7 @@ extension ExplorerWindowlessTests {
             var shared: [[String]] = []
             let anchors = Anchors()
             tab.showSharePicker = { paths, rect, view in
-                shared.append(paths)
+                shared.append(paths.map(\.string))
                 anchors.all.append((rect, view))
             }
             return (harness, tab, { shared }, anchors)
@@ -53,7 +53,7 @@ extension ExplorerWindowlessTests {
             let file = composed + "/na\u{EF}ve.txt"
             #expect(mkdir(composed, 0o755) == 0)
             #expect(close(Darwin.open(file, O_CREAT | O_WRONLY, 0o644)) == 0)
-            let items = SharePicker.items([composed, file]).map { $0 as URL }
+            let items = SharePicker.items([DiskPath(composed), DiskPath(file)]).map { $0 as URL }
             let spelled = items.map { url in
                 url.withUnsafeFileSystemRepresentation { $0.map { Array(String(cString: $0).utf8) } }
             }
@@ -110,7 +110,7 @@ extension ExplorerWindowlessTests {
             tab.perform(.shareSelection)
             let lead = try #require(tab.content.selection.leadPath)
             let frame = try #require(
-                QuickLookItemFrame.screenFrame(of: lead.string, entries: tab.content.entries, in: list))
+                QuickLookItemFrame.screenFrame(of: lead, entries: tab.content.entries, in: list))
             let window = try #require(tab.window)
             let row = list.convert(window.convertFromScreen(frame), from: nil)
             #expect(anchors.all.count == 1)
@@ -132,11 +132,11 @@ extension ExplorerWindowlessTests {
         // though its menu item is dimmed.
         @Test func nothingInTheTrashIsShared() async throws {
             let (harness, tab, shared) = try await open()
-            let home = tab.trashHomePath
-            tab.share([home + "/.Trash/gone.txt"])
-            tab.share([try path("note.txt", tab), home + "/.Trash/gone.txt"])
+            let home = tab.trashHomePath.string
+            tab.share([DiskPath(home + "/.Trash/gone.txt")])
+            tab.share([DiskPath(try path("note.txt", tab)), DiskPath(home + "/.Trash/gone.txt")])
             #expect(shared().isEmpty)
-            tab.share([try path("note.txt", tab)])
+            tab.share([DiskPath(try path("note.txt", tab))])
             #expect(shared().count == 1)
             await harness.close()
         }

@@ -9,19 +9,19 @@ public final class FolderVisitTracker {
     /// through folders on the way to another takes less.
     public static let stayDelay: TimeInterval = 5
 
-    private let record: (String, FolderVisitKind) -> Void
+    private let record: (DiskPath, FolderVisitKind) -> Void
     private let scheduler: any TimerScheduling
-    private var pending: (path: String, timer: TimerToken)?
+    private var pending: (path: DiskPath, timer: TimerToken)?
 
     public init(
-        scheduler: any TimerScheduling = TaskTimerScheduler(), record: @escaping (String, FolderVisitKind) -> Void
+        scheduler: any TimerScheduling = TaskTimerScheduler(), record: @escaping (DiskPath, FolderVisitKind) -> Void
     ) {
         self.record = record
         self.scheduler = scheduler
     }
 
     /// A folder was gone to; `viaGoTo` when it was picked in the Go To box.
-    public func arrive(_ path: String, viaGoTo: Bool) {
+    public func arrive(_ path: DiskPath, viaGoTo: Bool) {
         settle(.passThrough)
         if viaGoTo {
             record(path, .goTo)
@@ -33,9 +33,9 @@ public final class FolderVisitTracker {
         pending = (path, timer)
     }
 
-    /// The folder on screen is now `path` (Back, another tab…): a different one was left.
-    public func showing(_ path: String) {
-        if let pending, !JSString.equals(pending.path, path) {
+    /// The folder on screen is now `path` (Back, another tab…), nil for none: a different one was left.
+    public func showing(_ path: DiskPath?) {
+        if let pending, pending.path != path {
             settle(.passThrough)
         }
     }

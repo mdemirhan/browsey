@@ -13,7 +13,8 @@ import Testing
         var forgotten: [[String]] = []
         let coordinator = WriteCoordinator(
             writeService: service, fileSystem: TestLocalFileSystem.stub(),
-            options: WriteCoordinatorOptions(caches: WriteCaches(forget: { changed, _ in forgotten.append(changed) })))
+            options: WriteCoordinatorOptions(
+                caches: WriteCaches(forget: { changed, _ in forgotten.append(changed.map(\.string)) })))
         let window = TestWindow()
         try await Coordinators.startPaste(coordinator, window)
 
@@ -38,7 +39,8 @@ import Testing
         var forgotten: [[String]] = []
         let coordinator = WriteCoordinator(
             writeService: service, fileSystem: TestLocalFileSystem.stub(),
-            options: WriteCoordinatorOptions(caches: WriteCaches(forget: { changed, _ in forgotten.append(changed) })))
+            options: WriteCoordinatorOptions(
+                caches: WriteCaches(forget: { changed, _ in forgotten.append(changed.map(\.string)) })))
         try await Coordinators.startPaste(coordinator, TestWindow())
         var event = Coordinators.event(status, mode: mode, items: items)
         event.result?.merged = merged

@@ -15,8 +15,8 @@ public enum ContentStateText {
     public static let openPrivacySettings = "Open Privacy Settings"
 
     /// "Empty folder", with the hidden items a folder that lists nothing has when hidden files are off.
-    public static func empty(path: String, hiddenItemCount: Int) -> String {
-        if path.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return noFolder }
+    public static func empty(path: DiskPath?, hiddenItemCount: Int) -> String {
+        if path == nil { return noFolder }
         if hiddenItemCount > 0 {
             let count = FormatLocale.count(hiddenItemCount)
             return "Empty folder · \(count) hidden \(hiddenItemCount == 1 ? "item" : "items")"

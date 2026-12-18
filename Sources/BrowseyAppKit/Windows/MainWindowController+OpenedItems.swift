@@ -6,15 +6,15 @@ enum OpenedItem {
     /// The list gets the keyboard.
     case folder
     /// The items, of the tab's folder, are selected there, and the list gets the keyboard.
-    case selecting([String])
+    case selecting([DiskPath])
     /// What a write made, of the tab's folder: selected there even when another tab has been shown since, as several
     /// open at once, and the list gets the keyboard when the tab is the one shown.
-    case made([String])
+    case made([DiskPath])
     /// A folder Go To names in a new tab (⌘↩): the list gets the keyboard, and the visit counts as Go To's.
     case goToFolder
     /// A file Go To names in a new tab: selected there as Go To selects it, or a toast says why it isn't listed; the
     /// visit to its folder counts as Go To's.
-    case goToItem(String)
+    case goToItem(DiskPath)
 
     /// It shows items in their folder, rather than the folder alone: a tab or window opened for it keeps the Viewer.
     var showsAnItem: Bool {
@@ -54,20 +54,17 @@ extension MainWindowController {
     /// Each by its name in the folder opened, if not by its path: the listing gives its rows the folder's real path,
     /// which may be spelled otherwise than the one the other app sent (/private/tmp for /tmp). One item with no row
     /// (a hidden item, hidden items off) is selected all the same: the selection asks nothing of the listing, and the
-    /// Info panel describes it. Of several, those with rows are. The row spelled exactly as the item comes first,
-    /// where the folder holds the name with its accent spelled both ways; one spelled the other way only when no row
-    /// is spelled so.
-    private func selectOpenedItems(_ paths: [String]) {
+    /// Info panel describes it. Of several, those with rows are. The row spelled exactly as the item comes first; the
+    /// name is compared by its bytes too.
+    private func selectOpenedItems(_ paths: [DiskPath]) {
         let rows = paths.compactMap { path in
-            let name = NodePath.basename(path)
-            return content.listedEntry(at: DiskPath(path))  // path-border
-                ?? content.listed.first { $0.name.utf16.elementsEqual(name.utf16) }
-                ?? content.listed.first { $0.path.string == path }
+            let name = path.name
+            return content.listedEntry(at: path) ?? content.listed.first { $0.name.utf16.elementsEqual(name.utf16) }
         }
         if !rows.isEmpty {
             content.select(paths: rows.map(\.path))
         } else if paths.count == 1 {
-            content.selectionChanged(.single(DiskPath(paths[0])))  // path-border
+            content.selectionChanged(.single(paths[0]))
         }
     }
 }

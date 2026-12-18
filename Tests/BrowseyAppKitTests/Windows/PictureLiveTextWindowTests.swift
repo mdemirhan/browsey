@@ -109,7 +109,7 @@ extension ExplorerWindowlessTests {
             #expect(calls.turns == [0])
             // A picture with no text: looked at once, and nothing shows.
             try press(arrow(NSRightArrowFunctionKey), 124, in: tab)
-            #expect(await waitUntil { viewer.path == real(harness, "2.jpg") && slot.drawn != nil })
+            #expect(await waitUntil { viewer.path == DiskPath(real(harness, "2.jpg")) && slot.drawn != nil })
             await timers.advanceAndDrain(PictureSlot.scoringRest + .milliseconds(50))
             #expect(await waitUntil { calls.turns.count == 2 && !slot.isReadingText })
             #expect(slot.pictureText == nil && slot.panel.text.isHidden)
@@ -204,7 +204,9 @@ extension ExplorerWindowlessTests {
             // One picture again: its text shows again (its picture drawn anew, found again).
             tab.activePane.content.select(paths: [DiskPath(real(harness, "1.jpg"))])
             #expect(
-                await waitUntil { !viewer.showsSeveral && viewer.path == real(harness, "1.jpg") && slot.drawn != nil })
+                await waitUntil {
+                    !viewer.showsSeveral && viewer.path == DiskPath(real(harness, "1.jpg")) && slot.drawn != nil
+                })
             await timers.advanceAndDrain(PictureSlot.scoringRest + .milliseconds(50))
             #expect(await waitUntil { slot.pictureText != nil && !slot.panel.text.isHidden })
             #expect(viewer.pictureCommandApplies(.viewerLiveText))
@@ -278,7 +280,9 @@ extension ExplorerWindowlessTests {
             // A picture with no text, Live Text on: nothing to select, and ⌘A leaves the tool and the selection be.
             try press(arrow(NSRightArrowFunctionKey), 124, in: tab)
             #expect(
-                await waitUntil { viewer.path == real(harness, "2.jpg") && slot.drawn != nil && !slot.isReadingText })
+                await waitUntil {
+                    viewer.path == DiskPath(real(harness, "2.jpg")) && slot.drawn != nil && !slot.isReadingText
+                })
             #expect(tab.viewerSelectAll(in: pane) == ViewerSelectAll.nothing)
             #expect(tab.menuState.disabledCommands.contains(.editSelectAll))
             tab.perform(.editSelectAll)
@@ -317,7 +321,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { looks.images.count == 1 })
             for (index, name) in names.enumerated().dropFirst() {
                 try press(arrow(NSRightArrowFunctionKey), 124, in: tab)
-                #expect(await waitUntil { viewer.path == real(harness, name) && slot.drawn != nil })
+                #expect(await waitUntil { viewer.path == DiskPath(real(harness, name)) && slot.drawn != nil })
                 // Past its rest: its look is asked for, and waits.
                 #expect(await waitUntil { slot.textLooksAsked == index + 1 })
             }
@@ -355,7 +359,7 @@ extension ExplorerWindowlessTests {
             try press("t", 17, in: tab)
             #expect(await waitUntil { looks.images.count == 1 })
             try press(arrow(NSRightArrowFunctionKey), 124, in: tab)
-            #expect(await waitUntil { viewer.path == real(harness, "2.jpg") && slot.drawn != nil })
+            #expect(await waitUntil { viewer.path == DiskPath(real(harness, "2.jpg")) && slot.drawn != nil })
             // The first look ends as the picture is left; the second picture's begins, one at a time.
             #expect(await waitUntil { cancelled == 1 && looks.images.count == 2 })
             #expect(looks.mostAtOnce == 1)
@@ -617,10 +621,10 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { slot.pictureText != nil })
             window.makeFirstResponder(overlay)
             try press(arrow(NSRightArrowFunctionKey), 124, in: tab)
-            #expect(await waitUntil { viewer.path == real(harness, "2.jpg") })
+            #expect(await waitUntil { viewer.path == DiskPath(real(harness, "2.jpg")) })
             #expect(window.firstResponder === slot.imageView.keyboardView)
             try press(arrow(NSLeftArrowFunctionKey), 123, in: tab)
-            #expect(await waitUntil { viewer.path == real(harness, "1.jpg") && slot.pictureText != nil })
+            #expect(await waitUntil { viewer.path == DiskPath(real(harness, "1.jpg")) && slot.pictureText != nil })
             // Space pages the picture zoomed in, with the keyboard in the text as on the picture.
             #expect(viewer.zoom(to: 2))
             slot.imageView.move(middle: CGPoint(x: 0.5, y: 0.2))
@@ -852,7 +856,7 @@ extension ExplorerWindowlessTests {
             await timers.advanceAndDrain(PictureSlot.scoringRest + .milliseconds(50))
             #expect(await waitUntil { slot.pictureText != nil })
             for _ in 0..<3 { try press(arrow(NSRightArrowFunctionKey), 124, in: tab) }
-            #expect(await waitUntil { viewer.path == real(harness, "4.jpg") && slot.drawn != nil })
+            #expect(await waitUntil { viewer.path == DiskPath(real(harness, "4.jpg")) && slot.drawn != nil })
             await timers.advanceAndDrain(PictureSlot.scoringRest + .milliseconds(50))
             #expect(await waitUntil { slot.pictureText?.contains("4") == true })
             await timers.advanceAndDrain(.milliseconds(300))
@@ -900,24 +904,24 @@ extension ExplorerWindowlessTests {
 
             // Single-line picture: singular "1 line" status and Copied state resets.
             try press(arrow(NSRightArrowFunctionKey), 124, in: tab)
-            #expect(await waitUntil { viewer.path == real(harness, "2.jpg") && slot.pictureText != nil })
+            #expect(await waitUntil { viewer.path == DiskPath(real(harness, "2.jpg")) && slot.pictureText != nil })
             #expect(!bar.isHidden && bar.status == .found(lines: 1) && bar.statusText == "1 line")
             #expect(bar.copyButtonShown && !bar.isShowingCopied && bar.copyLink.title == "Copy All Text")
 
             // Picture with no text: No text status with no Copy All Text link.
             let calls = countingReader(slot)
             try press(arrow(NSRightArrowFunctionKey), 124, in: tab)
-            #expect(await waitUntil { viewer.path == real(harness, "3.jpg") && slot.drawn != nil })
+            #expect(await waitUntil { viewer.path == DiskPath(real(harness, "3.jpg")) && slot.drawn != nil })
             #expect(await waitUntil { calls.turns.count == 1 && !slot.isReadingText })
             #expect(!bar.isHidden && bar.status == .noText && !bar.copyButtonShown && !bar.isShowingCopied)
             #expect(bar.statusText == "No text")
 
             // Stepping to a non-picture clears and hides the banner; stepping back restores it.
             try press(arrow(NSRightArrowFunctionKey), 124, in: tab)
-            #expect(await waitUntil { viewer.path == real(harness, "note.txt") && viewer.isText })
+            #expect(await waitUntil { viewer.path == DiskPath(real(harness, "note.txt")) && viewer.isText })
             #expect(bar.isHidden && bar.status == nil)
             try press(arrow(NSLeftArrowFunctionKey), 123, in: tab)
-            #expect(await waitUntil { viewer.path == real(harness, "3.jpg") && bar.status == .noText })
+            #expect(await waitUntil { viewer.path == DiskPath(real(harness, "3.jpg")) && bar.status == .noText })
             #expect(!bar.isHidden)
 
             // Close button turns Live Text off, hides the banner, and restores the open-hand cursor.
@@ -1001,7 +1005,7 @@ extension ExplorerWindowlessTests {
 
             // Jump straight to 5.jpg (beyond read-ahead): banner stays shown as Scanning before 5.jpg is drawn.
             tab.activePane.content.select(paths: [DiskPath(real(harness, "5.jpg"))])
-            #expect(viewer.path == real(harness, "5.jpg"))
+            #expect(viewer.path == DiskPath(real(harness, "5.jpg")))
             #expect(!bar.isHidden && bar.status == .scanning)
             #expect(await waitUntil { slot.drawn != nil && bar.status == .found(lines: 1) })
             #expect(!bar.isHidden)

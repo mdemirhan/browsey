@@ -19,14 +19,14 @@ final class InfoActions {
     /// What opens files and apps; tests give their own, so nothing opens on this Mac.
     var opener: SystemOpener = .workspace
     /// Makes an app what a kind of file opens in; tests give their own, so they leave this Mac's defaults alone.
-    var setDefaultApplication: @MainActor (_ appPath: String, _ contentType: String) async -> OperationResult = {
-        await SystemActions.setDefaultApplication(applicationPath: $0, contentType: $1)
+    var setDefaultApplication: @MainActor (_ appPath: DiskPath, _ contentType: String) async -> OperationResult = {
+        await SystemActions.setDefaultApplication(applicationPath: $0.string, contentType: $1)  // path-border
     }
     /// The Other… picker, nil when nothing was chosen; tests give their own, so no panel opens.
-    var pickApplication: @MainActor (NSWindow?) async -> (path: String, name: String)? = { window in
+    var pickApplication: @MainActor (NSWindow?) async -> (path: DiskPath, name: String)? = { window in
         let choice = await SystemPickers.pickApplication(window: window)
         guard !choice.canceled, let path = choice.appPath, let name = choice.appName else { return nil }
-        return (path, name)
+        return (DiskPath(path), name)  // path-border
     }
     /// Where Copy Path and Copy Name put the text; tests give it a private pasteboard.
     var pasteboard: NSPasteboard = .general
@@ -59,30 +59,33 @@ final class InfoActions {
     // MARK: Open
 
     /// A failure is only logged.
-    func openExternally(_ path: String) {
+    func openExternally(_ path: DiskPath) {
         if host.noteUseAndOpenDiskImage(path) { return }
         let opener = opener
         Task { @MainActor in
-            ActionNoticeText.logOpenFailure(await SystemActions.openPath(path, opener: opener))
+            ActionNoticeText.logOpenFailure(await SystemActions.openPath(path.string, opener: opener))  // path-border
         }
     }
 
     // MARK: Open With
 
-    private func openPaths(_ paths: [String], app: (path: String, name: String)) async {
+    private func openPaths(_ paths: [DiskPath], app: (path: DiskPath, name: String)) async {
         liveHost?.onFolderUsed?()
-        let result = await SystemActions.openPaths(paths, withApplication: app.path, opener: opener)
+        // path-border
+        let result = await SystemActions.openPaths(
+            paths.map(\.string), withApplication: app.path.string, opener: opener)
         if !result.ok {
             notice(
                 ActionNoticeText.openFailureTitle(app.name),
                 ActionNoticeText.openFailureMessage(
-                    paths: paths, appName: app.name, detail: result.error ?? "\(app.name) didn’t answer."))
+                    paths: paths, appName: app.name,
+                    detail: result.error ?? "\(app.name) didn’t answer."))
         }
     }
 
-    private func chosenApp(_ action: OpenWithAction) async -> (path: String, name: String)? {
+    private func chosenApp(_ action: OpenWithAction) async -> (path: DiskPath, name: String)? {
         switch action {
-        case .application(_, _, let appPath, let appName, _): return (appPath, appName)
+        case .application(_, _, let appPath, let appName, _): return (DiskPath(appPath), appName)  // path-border
         case .other: return await pickApplication(liveHost?.window)
         }
     }
@@ -94,7 +97,7 @@ final class InfoActions {
     }
 
     /// Opens the items in the app chosen; Always Open With asks first.
-    func runOpenWith(_ action: OpenWithAction, paths: [String], kind: OpenWithKind?) {
+    func runOpenWith(_ action: OpenWithAction, paths: [DiskPath], kind: OpenWithKind?) {
         Task { @MainActor [weak self] in
             guard let self, !paths.isEmpty, let app = await self.chosenApp(action) else { return }
             if self.isAlways(action), let kind, !kind.isFolder {
@@ -114,7 +117,7 @@ final class InfoActions {
         }
     }
 
-    private func alwaysOpenWith(_ app: (path: String, name: String), kind: OpenWithKind, paths: [String]) async {
+    private func alwaysOpenWith(_ app: (path: DiskPath, name: String), kind: OpenWithKind, paths: [DiskPath]) async {
         guard await confirmAlways(app.name, kind.name) else { return }
         let result = await setDefaultApplication(app.path, kind.contentType)
         guard result.ok else {

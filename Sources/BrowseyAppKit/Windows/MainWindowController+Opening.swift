@@ -46,7 +46,7 @@ extension MainWindowController {
                 return
             }
             guard shows else { return self.open([lead]) }
-            if !self.viewFile(leading: lead.path.string) { NSSound.beep() }  // path-border
+            if !self.viewFile(leading: lead.path) { NSSound.beep() }
         }
     }
 
@@ -64,18 +64,19 @@ extension MainWindowController {
             }
         }
         Task {
-            let shows = await BlockingWork.run { Self.viewerShows(path.string) }  // path-border
+            let shows = await BlockingWork.run { Self.viewerShows(path) }
             then(shows)
         }
     }
 
     /// `whenTheViewerShows`, of the item at `path`, a link followed to its original: may wait on its disk.
-    nonisolated static func viewerShows(_ path: String) -> Bool {
-        guard let original = Links.original(of: path) else { return false }
-        let url = DiskPath(original).url(isDirectory: false)
+    nonisolated static func viewerShows(_ path: DiskPath) -> Bool {
+        // path-border
+        guard let original = Links.original(of: path.string).map(DiskPath.init) else { return false }
+        let url = original.url(isDirectory: false)
         let values = try? url.resourceValues(forKeys: [.isDirectoryKey, .isPackageKey])
         if values?.isDirectory == true, values?.isPackage != true { return false }
-        return ViewerContent.shows(name: NodePath.basename(original), isPackage: values?.isPackage == true) {
+        return ViewerContent.shows(name: original.name, isPackage: values?.isPackage == true) {
             guard let handle = try? FileHandle(forReadingFrom: url) else { return nil }
             defer { try? handle.close() }
             return try? handle.read(upToCount: TextDecoding.sniffLength)

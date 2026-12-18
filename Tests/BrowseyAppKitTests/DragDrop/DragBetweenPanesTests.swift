@@ -39,7 +39,7 @@ extension ExplorerWindowlessTests {
 
         /// The window's tab with a second pane on `name`, read, and the first pane active.
         private func twoPanes(_ window: WritingWindow, right name: String) async throws -> BrowserPane {
-            let right = window.tab.openSecondPane(at: url(window, name).path)
+            let right = window.tab.openSecondPane(at: DiskPath(url(window, name).path))
             #expect(await waitUntil { right.loaded && right.hasShownFolder && !right.isNavigating })
             window.harness.layout(window.tab)
             return right
@@ -109,7 +109,7 @@ extension ExplorerWindowlessTests {
             let disks = HeldDisks(id: id)
             let saved = TabDragDrop.readDiskIds
             let savedWait = TabDragDrop.diskAnswerWaitMs
-            TabDragDrop.readDiskIds = { disks.read($0) }
+            TabDragDrop.readDiskIds = { disks.read($0.map(\.string)) }
             // The drop waits for them as long as the test holds them, however busy the Mac is.
             TabDragDrop.diskAnswerWaitMs = 60_000
             return (
@@ -125,7 +125,8 @@ extension ExplorerWindowlessTests {
         /// A drag of search results from the tab's active pane.
         private func searchDrag(_ tab: MainWindowController, _ path: String) -> DragSession {
             let session = DragSession(
-                sourceSurface: .search, sourceItems: [DragItem(path: path, kind: .file)], leadPath: path,
+                sourceSurface: .search, sourceItems: [DragItem(path: DiskPath(path), kind: .file)],
+                leadPath: DiskPath(path),
                 leadKind: .file)
             TabDragDrop.ownDrag = TabDragDrop.OwnDrag(
                 session: session, windowNumber: tab.window?.windowNumber ?? 0, tab: tab, pane: tab.activePane)
@@ -207,7 +208,7 @@ extension ExplorerWindowlessTests {
             #expect(left.search.session.isSearchMode)
             let searches = engines.map(\.starts.count)
 
-            tab.sendToOtherPane([folder + "/note.txt"], copying: false)
+            tab.sendToOtherPane([DiskPath(folder + "/note.txt")], copying: false)
             #expect(await waitUntil { window.exists("Gamma/note.txt") && !window.exists("note.txt") })
             #expect(await waitUntil { left.search.session.results.isEmpty })
             #expect(right.search.session.results.isEmpty)
@@ -225,8 +226,9 @@ extension ExplorerWindowlessTests {
             let tab = window.tab
             let right = try await twoPanes(window, right: "Gamma")
             let session = DragSession(
-                sourceSurface: .search, sourceItems: [DragItem(path: url(window, "note.txt").path, kind: .file)],
-                leadPath: url(window, "note.txt").path, leadKind: .file)
+                sourceSurface: .search,
+                sourceItems: [DragItem(path: DiskPath(url(window, "note.txt").path), kind: .file)],
+                leadPath: DiskPath(url(window, "note.txt").path), leadKind: .file)
             TabDragDrop.ownDrag = TabDragDrop.OwnDrag(
                 session: session, windowNumber: tab.window?.windowNumber ?? 0, tab: tab, pane: tab.activePane)
 

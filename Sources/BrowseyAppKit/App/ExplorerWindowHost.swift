@@ -41,7 +41,7 @@ public protocol ExplorerWindowListing: AnyObject {
 public protocol ExplorerWindowHost: AnyObject {
     var windows: any ExplorerWindowListing { get }
     /// The windows the app opens with; the folder the app was launched with goes to the one in front.
-    func openStartupWindows(folder: String?)
+    func openStartupWindows(folder: DiskPath?)
     /// A window opened with none open (the Dock icon, New Window, a place of the Go menu): it starts where the
     /// window closed last was, and runs `initialCommand` once opened.
     func openDefaultWindow(initialCommand: AppCommand?)
@@ -53,5 +53,5 @@ public protocol ExplorerWindowHost: AnyObject {
     func openFromOtherApp(_ request: OpenRequest) -> Bool
     /// A window on one folder (a disk image's disk, or a folder or an item's folder from another app, opened with no window
     /// open). `selectPath`, an item in the folder, is selected once it has opened.
-    func openWindowOnFolder(_ path: String, selecting selectPath: String?)
+    func openWindowOnFolder(_ path: DiskPath, selecting selectPath: DiskPath?)
 }

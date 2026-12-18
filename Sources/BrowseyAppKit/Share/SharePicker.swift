@@ -15,16 +15,16 @@ final class SharePicker: NSObject, @preconcurrency NSSharingServicePickerDelegat
     /// Where the items are on screen, for the animation of a service that starts from them (Mail, Messages).
     private var sourceFrame: NSRect?
     private weak var sourceWindow: NSWindow?
-    private var firstPath: String?
+    private var firstPath: DiskPath?
 
     /// The items as a sharing service is handed them: each path's own bytes, so an accent reaches the service as
     /// the disk spells it.
-    static func items(_ paths: [String]) -> [NSURL] {
-        paths.map { DiskPath($0).fileURL() as NSURL }
+    static func items(_ paths: [DiskPath]) -> [NSURL] {
+        paths.map { $0.fileURL() as NSURL }
     }
 
     /// Shows the popover for `paths` by `rect` of `view`, below it where there is room.
-    func show(_ paths: [String], relativeTo rect: NSRect, of view: NSView, sourceFrame: NSRect? = nil) {
+    func show(_ paths: [DiskPath], relativeTo rect: NSRect, of view: NSView, sourceFrame: NSRect? = nil) {
         guard !paths.isEmpty, view.window != nil else { return }
         picker?.close()
         let picker = NSSharingServicePicker(items: Self.items(paths))
@@ -82,7 +82,7 @@ final class SharePicker: NSObject, @preconcurrency NSSharingServicePickerDelegat
         _ sharingService: NSSharingService, transitionImageForShareItem item: Any,
         contentRect: UnsafeMutablePointer<NSRect>
     ) -> NSImage? {
-        firstPath.map { NSWorkspace.shared.icon(forFile: $0) }
+        firstPath.map { NSWorkspace.shared.icon(forFile: $0.string) }  // path-border
     }
 
     func sharingService(
@@ -98,7 +98,7 @@ extension MainWindowController {
     /// panel's), else under the lead item of the selection in the list (the first of `paths` when the lead isn't
     /// among them), or at the top of the list when that item is not on screen. Nothing for items in the Trash,
     /// whichever way it was asked: a key set for Share… comes here though its menu item is dimmed.
-    func share(_ paths: [String], from button: NSView? = nil) {
+    func share(_ paths: [DiskPath], from button: NSView? = nil) {
         guard !paths.isEmpty, !paths.contains(where: { Paths.isInsideTrash($0, homePath: trashHomePath) }) else {
             return
         }
@@ -112,7 +112,7 @@ extension MainWindowController {
         let content = content
         let lead =
             content.selection.leadPath.flatMap { lead in
-                paths.contains { DiskPath($0) == lead } ? lead.string : nil  // path-border
+                paths.contains(lead) ? lead : nil
             } ?? paths[0]
         let itemFrame = QuickLookItemFrame.screenFrame(of: lead, entries: content.entries, in: content.view)
         if let button, button.window != nil {
@@ -135,6 +135,6 @@ extension MainWindowController {
 
     /// File ▸ Share…, its key and the toolbar's button: what the commands act on.
     func shareSelection(from button: NSView? = nil) {
-        share(selectedPaths.map(\.string), from: button)  // path-border
+        share(selectedPaths, from: button)
     }
 }

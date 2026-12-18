@@ -260,13 +260,13 @@ extension TabClipboard {
     /// and the list has the keyboard.
     func revealClipboardItem(_ path: DiskPath) {
         guard let tab else { return }
-        let parent = ClipboardRules.parentPath(path).string  // path-border
+        let parent = ClipboardRules.parentPath(path)
         let selectIt = { [weak tab] in
             guard let tab else { return }
             tab.content.select(paths: [path])
             tab.content.focusList()
         }
-        if samePath(parent, tab.shownFolderPath) {
+        if parent == tab.shownFolderPath {
             selectIt()
             return
         }
@@ -278,7 +278,7 @@ extension TabClipboard {
             guard change == .folder, let tab, let token = once.token, token.isValid else { return }
             token.invalidate()
             once.token = nil
-            if samePath(tab.folderPath, parent) { selectIt() }
+            if tab.folderPath == parent { selectIt() }
         }
         tab.go(to: parent)
     }
@@ -302,11 +302,12 @@ extension TabClipboard {
 
     /// Where a paste from the keyboard or the menu bar goes: the folder on screen, never search results
     /// or the Trash.
-    var pasteDestinationPath: String? {
+    var pasteDestinationPath: DiskPath? {
         guard let tab else { return nil }
         return PasteDestination.resolve(
             menu: nil, clipboardSourcePaths: tab.services.clipboard.contents.sourcePaths,
-            currentPath: tab.shownFolderPath, isSearchMode: tab.searchRootPath != nil, homePath: DiskPath.home.string)
+            currentPath: tab.shownFolderPath, isSearchMode: tab.searchRootPath != nil,
+            homePath: DiskPath.home)
     }
 }
 
@@ -325,9 +326,9 @@ extension TabClipboard {
             // What was copied last, in any app: files copied in Finder are taken in first.
             afterLookingAtSystemClipboard { [weak self] in
                 guard let tab = self?.tab else { return }
-                let home = DiskPath.home.string
                 let world = ContextMenuWorld(
-                    homePath: home, currentPath: tab.shownFolderPath, isSearchMode: tab.searchRootPath != nil,
+                    homePath: DiskPath.home, currentPath: tab.shownFolderPath,
+                    isSearchMode: tab.searchRootPath != nil,
                     writeLocked: tab.isWriteLocked)
                 guard
                     let destination = ContextMenuRules.pasteDestination(
@@ -360,7 +361,7 @@ extension TabClipboard {
                 with: paths, keptBy: contents.picks.filter { $0.mode == mode }.map(\.path))
             setClipboardMode(paths + carried.filter { !kept.contains($0) }, to: mode == .cut ? .copy : .cut)
         case .removeFromClipboard:
-            removeFromClipboard(subject.paths)  // path-border
+            removeFromClipboard(subject.paths)
         default:
             break
         }

@@ -64,7 +64,7 @@ struct ContentDragHooks {
 @MainActor
 protocol ContentPaneHost: AnyObject {
     var theme: Theme { get }
-    var folderPath: String { get }
+    var folderPath: DiskPath? { get }
     var entries: [DirectoryEntry] { get }
     var selection: ContentSelection { get }
     /// The paths of the entries shown, in order, as the disk spells them, one for each of `entries`: the selection
@@ -117,7 +117,7 @@ protocol ContentPaneHost: AnyObject {
     func requestViewportTags(for paths: [DiskPath])
     var isActivelyScrolling: Bool { get }
     func setActivelyScrolling(_ scrolling: Bool)
-    func folderSizeEntry(_ path: String) -> FolderSizeEntry
+    func folderSizeEntry(_ path: DiskPath) -> FolderSizeEntry
     /// The largest size among the folder's entries, while the folder is sorted by size and not searched; nil when the
     /// list draws no bars.
     var sizeBarScale: Int64? { get }
@@ -293,7 +293,7 @@ protocol FolderPane: NSViewController {
     /// The items on the clipboard were just copied or cut: their rows flash.
     func flashClipboardMarks()
     /// Where the rows of `paths` are drawn, in `dragView`'s coordinates, for the drag's images.
-    func dragPlacements(for paths: [String]) -> [DiskPath: FileDragPlacement]
+    func dragPlacements(for paths: [DiskPath]) -> [DiskPath: FileDragPlacement]
     /// The view a drag of items starts from.
     var dragView: NSView { get }
 }
@@ -324,7 +324,7 @@ extension FolderPane {
     func showPaneState(_ shown: Bool) {}
     func clipboardMarksChanged() { refresh(paths: nil) }
     func flashClipboardMarks() {}
-    func dragPlacements(for paths: [String]) -> [DiskPath: FileDragPlacement] { [:] }
+    func dragPlacements(for paths: [DiskPath]) -> [DiskPath: FileDragPlacement] { [:] }
     var dragView: NSView { focusView }
 }
 

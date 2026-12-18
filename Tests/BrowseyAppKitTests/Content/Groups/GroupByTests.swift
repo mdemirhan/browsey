@@ -97,8 +97,8 @@ extension ExplorerWindowlessTests {
             #expect(tab.openTab.groupBy == .kind)
             #expect(tab.snapshot.groupBy == .kind)
             #expect(tab.startupTab.groupBy == .kind)
-            tab.go(to: harness.folder.appending("Grouped/Folder").path)
-            #expect(await waitUntil { tab.shownFolderPath.hasSuffix("/Folder") })
+            tab.go(to: DiskPath(harness.folder.appending("Grouped/Folder").path))
+            #expect(await waitUntil { (tab.shownFolderPath?.string ?? "").hasSuffix("/Folder") })
             #expect(tab.activePane.shownGroupBy == .kind)
             tab.perform(.groupByNone)
             #expect(tab.openTab.groupBy == nil)
@@ -114,11 +114,12 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { tab.groupTitles == ["Today", "Yesterday", "2020"] })
             #expect(pane.folderView?.shown.groupBy == .modified && pane.groupBy == GroupByPreference.none)
             tab.perform(.updateFolderView)
-            let path = tab.shownFolderPath
-            #expect(pane.folderViews.views.own(DiskPath(path))?.keeps.groupBy == .modified)
+            let path = try #require(tab.shownFolderPath)
+            #expect(pane.folderViews.views.own(path)?.keeps.groupBy == .modified)
             // Another folder shows the pane's own grouping; coming back, the folder's.
-            tab.go(to: harness.folder.appending("Grouped/Folder").path)
-            #expect(await waitUntil { tab.shownFolderPath.hasSuffix("/Folder") && tab.groupTitles.isEmpty })
+            tab.go(to: DiskPath(harness.folder.appending("Grouped/Folder").path))
+            #expect(
+                await waitUntil { (tab.shownFolderPath?.string ?? "").hasSuffix("/Folder") && tab.groupTitles.isEmpty })
             tab.go(to: path)
             #expect(await waitUntil { tab.groupTitles == ["Today", "Yesterday", "2020"] })
             // Folder View Options has the row, first of every view's, before Sort By.
@@ -133,7 +134,7 @@ extension ExplorerWindowlessTests {
             let tab = try await opened(harness)
             #expect(!tab.commandAvailability()(.groupByFolder))
             #expect(tab.commandAvailability()(.groupBySize))
-            let root = tab.shownFolderPath
+            let root = (tab.shownFolderPath?.string ?? "")
             let results = [
                 SearchResults.item(rootPath: DiskPath(root), outputPath: root + "/a-today.pdf"),
                 SearchResults.item(rootPath: DiskPath(root), outputPath: root + "/b-today.txt"),
@@ -141,7 +142,7 @@ extension ExplorerWindowlessTests {
             ]
             tab.content.showSearch(
                 ContentSearchDisplay(
-                    rootPath: root, viewKey: "search:\(root):x", results: results, sortBy: .name,
+                    rootPath: DiskPath(root), viewKey: "search:\(root):x", results: results, sortBy: .name,
                     sortDirection: .asc, highlight: nil, isRunning: false, error: nil, errorIsQuiet: false))
             tab.content.setSearchGroupBy(.folder)
             #expect(tab.groupTitles == ["Grouped", "Folder"])
@@ -200,7 +201,7 @@ extension ExplorerWindowlessTests {
             let tab = try await opened(harness)
             tab.restoreSecondPane(
                 OpenPanePreference(
-                    path: DiskPath(tab.shownFolderPath), viewMode: .details, searchViewMode: .details, sortBy: .name,
+                    path: tab.shownFolderPath, viewMode: .details, searchViewMode: .details, sortBy: .name,
                     sortDirection: .asc, includeHidden: false, foldersFirst: true, searchGroupBy: .kind,
                     searchGroupReversed: true),
                 history: nil, active: false, split: nil)
@@ -216,7 +217,7 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             let tab = try await opened(harness)
             await tab.group(by: .groupByModified, expecting: ["Today", "Yesterday", "2020"])
-            let grouped = tab.activePane.shownFolderPath
+            let grouped = try #require(tab.activePane.shownFolderPath)
             let locked = harness.folder.appending("Locked").path
             try FileManager.default.createDirectory(atPath: locked, withIntermediateDirectories: false)
             #expect(chmod(locked, 0) == 0)
@@ -224,7 +225,8 @@ extension ExplorerWindowlessTests {
 
             // Opened as the sidebar's Trash is, from a location, which opens even when it can't be read.
             tab.activePane.go(
-                to: locked, open: SidebarOpen(origin: .location(.location(DiskPath(locked)))), cause: .command)
+                to: DiskPath(locked), open: SidebarOpen(origin: .location(.location(DiskPath(locked)))), cause: .command
+            )
             #expect(
                 await waitUntil {
                     if case .failed = tab.content.loadState { true } else { false }

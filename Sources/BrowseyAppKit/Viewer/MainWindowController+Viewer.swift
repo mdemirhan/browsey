@@ -6,19 +6,19 @@ import BrowseyFoundation
 import UniformTypeIdentifiers
 
 extension MainWindowController {
-    private func leadPath(of pane: BrowserPane) -> String? {
+    private func leadPath(of pane: BrowserPane) -> DiskPath? {
         let selection = pane.content.selection
-        return (selection.leadPath ?? selection.paths.first)?.string  // path-border
+        return selection.leadPath ?? selection.paths.first
     }
 
     /// The one file selected in the active pane, when it is one a viewer shows: what Open in Other Pane shows there.
-    var selectedViewableFile: String? { selectedFile(of: activePane) }
+    var selectedViewableFile: DiskPath? { selectedFile(of: activePane) }
 
     // MARK: Open in Viewer
 
     /// Reveal in Folder, from the Viewer view: the pane goes back to the view it was in before, the file selected in
     /// it (after asking about edits), its folder opened first where the pane shows search results.
-    func revealFileShown(_ path: String) {
+    func revealFileShown(_ path: DiskPath) {
         let pane = activePane
         guard pane.viewer != nil else { return revealSearchResult(path) }
         // Over search results the result's folder opens first, the Viewer view left there (`revealSearchResult`): left
@@ -26,18 +26,20 @@ extension MainWindowController {
         if pane.searchStore?.showsResults == true { return revealSearchResult(path, leavingViewer: true) }
         Task { [weak self] in
             guard let self, await self.closeViewer(in: pane) else { return }
-            guard pane.content.listedEntry(at: DiskPath(path)) != nil, pane.searchRootPath == nil else {  // path-border
+            guard pane.content.listedEntry(at: path) != nil, pane.searchRootPath == nil else {
                 activate(pane)
                 return revealSearchResult(path)
             }
-            pane.content.select(paths: [DiskPath(path)])  // path-border
+            pane.content.select(paths: [path])
             focusPane(pane)
         }
     }
 
     /// The tags of the file at `path`, as the lists know them now: the viewer's own pane's first.
-    private func tags(of path: String, in pane: BrowserPane) -> (colors: [FinderTagColor], names: [String]) {
-        ([pane] + panes.filter { $0 !== pane }).lazy.compactMap { $0.content.tagsNow(at: path) }.first ?? ([], [])
+    private func tags(of path: DiskPath, in pane: BrowserPane) -> (colors: [FinderTagColor], names: [String]) {
+        ([pane] + panes.filter { $0 !== pane }).lazy.compactMap { $0.content.tagsNow(at: path) }.first ?? (
+            [], []
+        )
     }
 
     /// Tags were read again in a pane: every viewer's bar says its file's as they are now.
@@ -52,9 +54,9 @@ extension MainWindowController {
     }
 
     /// Whether something is at `path` that isn't a folder.
-    private static func isFile(_ path: String) -> Bool {
+    private static func isFile(_ path: DiskPath) -> Bool {
         var isFolder: ObjCBool = false
-        return FileManager.default.fileExists(atPath: path, isDirectory: &isFolder) && !isFolder.boolValue
+        return FileManager.default.fileExists(atPath: path.string, isDirectory: &isFolder) && !isFolder.boolValue
     }
 
     // MARK: Links in Markdown's Preview
@@ -97,24 +99,26 @@ extension MainWindowController {
             // The file the link was clicked in: another one shown meanwhile, or the viewer put away, doesn't follow it.
             let showing = viewer.showingNumber
             Task { [weak self] in
-                let found = await BlockingWork.run { () -> (path: String, isFolder: Bool)? in
-                    let named = DiskPath(path).itemAsOnDisk().string
+                let found = await BlockingWork.run { () -> (path: DiskPath, isFolder: Bool)? in
+                    let named = path.itemAsOnDisk()
                     var isFolder: ObjCBool = false
-                    guard FileManager.default.fileExists(atPath: named, isDirectory: &isFolder) else { return nil }
+                    guard FileManager.default.fileExists(atPath: named.string, isDirectory: &isFolder) else {
+                        return nil
+                    }
                     return (named, isFolder.boolValue)
                 }
                 guard let self, pane.viewer === viewer, viewer.showingNumber == showing else { return }
                 guard let found else { return self.showLinkMissing(path) }
                 // A file in the folder shown that it doesn't list says so before the edits are asked about.
-                if !found.isFolder, samePath(DiskPath(found.path).parent.string, pane.shownFolderPath),
-                    // path-border
-                    pane.searchRootPath == nil, pane.content.listedEntry(at: DiskPath(found.path)) == nil
+                if !found.isFolder,
+                    found.path.parent == pane.shownFolderPath,
+                    pane.searchRootPath == nil, pane.content.listedEntry(at: found.path) == nil
                 {
                     return self.showLinkNotShown(found.path)
                 }
                 guard await viewer.confirmLeave(), pane.viewer === viewer else { return }
                 if self.activePane !== pane { self.activate(pane) }
-                if found.isFolder && NSWorkspace.shared.isFilePackage(atPath: found.path) {
+                if found.isFolder && NSWorkspace.shared.isFilePackage(atPath: found.path.string) {
                     self.revealOriginal(found.path)
                 } else if found.isFolder {
                     self.go(to: found.path)
@@ -126,13 +130,13 @@ extension MainWindowController {
     }
 
     private func showLinkedFile(
-        _ path: String, heading: String?, in viewer: ViewerController, of pane: BrowserPane
+        _ path: DiskPath, heading: String?, in viewer: ViewerController, of pane: BrowserPane
     ) async {
-        let parent = DiskPath(path).parent.string
+        let parent = path.parent
         // In its own folder, gone to first where the pane shows another, or search results: a step of Back, the Viewer
         // view staying there over the folder's own view; selected, and shown at its heading. Following the other pane
         // would take it away again.
-        guard samePath(parent, pane.shownFolderPath), pane.searchRootPath == nil else {
+        guard parent == pane.shownFolderPath, pane.searchRootPath == nil else {
             viewer.follows = false
             let notShown: () -> Void = { [weak self] in self?.showLinkNotShown(path) }
             let atHeading: () -> Void = { [weak self, weak pane] in
@@ -143,25 +147,25 @@ extension MainWindowController {
             return
         }
         viewer.follows = false
-        guard pane.content.listedEntry(at: DiskPath(path)) != nil else { return showLinkNotShown(path) }  // path-border
+        guard pane.content.listedEntry(at: path) != nil else { return showLinkNotShown(path) }
         viewer.show(path, focus: true, heading: heading)
-        pane.content.select(paths: [DiskPath(path)])  // path-border
+        pane.content.select(paths: [path])
     }
 
     /// The file a link leads to is there, but the folder doesn't list it: hidden, or a sidecar folded into its picture.
-    private func showLinkNotShown(_ path: String) {
+    private func showLinkNotShown(_ path: DiskPath) {
         showNotice(
             title: "The Linked File Isn\u{2019}t Shown",
             message:
-                "\u{201C}\(NodePath.basename(path))\u{201D} is in this folder, but the folder doesn\u{2019}t show it: it is hidden, or a sidecar shown with its picture."
+                "\u{201C}\(path.name)\u{201D} is in this folder, but the folder doesn\u{2019}t show it: it is hidden, or a sidecar shown with its picture."
         )
     }
 
-    private func showLinkMissing(_ path: String) {
+    private func showLinkMissing(_ path: DiskPath) {
         showNotice(
             title: "The Linked Item Can\u{2019}t Be Found",
             message:
-                "\u{201C}\(NodePath.basename(path))\u{201D} isn\u{2019}t there. It may have been moved or deleted, or be on a disk or a server that isn\u{2019}t connected."
+                "\u{201C}\(path.name)\u{201D} isn\u{2019}t there. It may have been moved or deleted, or be on a disk or a server that isn\u{2019}t connected."
         )
     }
 
@@ -169,7 +173,7 @@ extension MainWindowController {
     /// made of them is forgotten, whether or not a viewer shows them now (one being opened asked for them with the
     /// pairing before, and is asked again), and each viewer of the window that shows one of them, its filmstrip or the
     /// items it shows together show it anew, whichever pane's list told.
-    func sidecarsChanged(_ paths: [String]) {
+    func sidecarsChanged(_ paths: [DiskPath]) {
         for path in paths { PictureLoader.shared.forget(path) }
         for pane in panes { pane.viewer?.sidecarsChanged(paths) }
     }
@@ -184,8 +188,8 @@ extension MainWindowController {
         return other
     }
 
-    private func leads(_ path: String, in pane: BrowserPane) -> Bool {
-        leadPath(of: pane).map { samePath($0, path) } ?? false
+    private func leads(_ path: DiskPath, in pane: BrowserPane) -> Bool {
+        leadPath(of: pane).map { $0 == path } ?? false
     }
 
     /// Whether `follower` selects what `source` selects already, led by the same item: nothing to follow.
@@ -212,10 +216,10 @@ extension MainWindowController {
         let sameSet =
             paths.count == follower.content.selection.paths.count
             && Set(paths) == Set(follower.content.selection.paths)
-        if sameSet, let followed = follower.followedSourceLead, samePath(followed, lead) { return }
+        if sameSet, let followed = follower.followedSourceLead, followed == lead { return }
         follower.followedSourceLead = lead
         selectInViewerView(
-            lead, of: follower, following: true, along: paths.map(\.string),  // path-border
+            lead, of: follower, following: true, along: paths,
             leadsWithFirst: paths.count > SeveralState.places && !sameSet)
     }
 
@@ -239,12 +243,12 @@ extension MainWindowController {
     /// folder. The keyboard stays here. A path through a link is known by the folder the disk has it in, as the
     /// folder's listing names its items. A file there with edits not saved is asked about first, and Cancel leaves
     /// the pane as it was; an item the pane doesn't list (a sidecar its Viewer folds) beeps.
-    func openFileInOtherPane(_ path: String) {
+    func openFileInOtherPane(_ path: DiskPath) {
         let source = activePane
         let target = otherPane ?? openSecondPane(reopening: false)
         focusPane(source)
         Task { [weak self, weak target, weak source] in
-            let item = await BlockingWork.run { DiskPath(path).itemAsOnDisk().string }
+            let item = await BlockingWork.run { path.itemAsOnDisk() }
             guard let self, let target, self.panes.contains(where: { $0 === target }) else { return }
             if let viewer = self.viewerOfView(in: target), viewer.isDirty, !Self.isShown(item, in: viewer) {
                 guard await viewer.confirmLeave(), self.panes.contains(where: { $0 === target }) else { return }
@@ -268,19 +272,19 @@ extension MainWindowController {
     /// edits' question, a folder that couldn't be read). `following`: Follow takes it there, a step of Back of its own
     /// only the first time (`BrowserPane.followedTo`).
     private func selectInViewerView(
-        _ path: String, of pane: BrowserPane, following: Bool = false, along: [String] = [],
+        _ path: DiskPath, of pane: BrowserPane, following: Bool = false, along: [DiskPath] = [],
         leadsWithFirst: Bool = false, missing: (() -> Void)? = nil, then: (() -> Void)? = nil
     ) {
         let folder = ExplorerTabs.parentDirectoryPath(path) ?? pane.shownFolderPath
         var followsThere = false
-        if !samePath(folder, pane.shownFolderPath) || pane.searchRootPath != nil {
+        if let folder, folder != pane.shownFolderPath || pane.searchRootPath != nil {
             var history = HistoryMove.push
             if following {
-                pane.followingTo = DiskPath(folder)
-                if pane.followedTo == DiskPath(pane.folderPath), pane.searchRootPath == nil { history = .replace }
+                pane.followingTo = folder
+                if pane.followedTo == pane.folderPath, pane.searchRootPath == nil { history = .replace }
                 followsThere = true
             }
-            pane.showingFileIn = DiskPath(folder)
+            pane.showingFileIn = folder
             pane.go(to: folder, history: history, cause: .command)
         }
         // Nothing for a pane closed meanwhile (Two Panes), which may still finish its read.
@@ -290,27 +294,25 @@ extension MainWindowController {
             if following { pane?.followingTo = nil }
             pane?.showingFileIn = nil
             guard let self, let pane, self.panes.contains(where: { $0 === pane }), pane.searchRootPath == nil,
-                samePath(folder, pane.shownFolderPath)
+                folder == pane.shownFolderPath
             else { return }
             // Arrived where Follow took it: the next folder it follows to takes this one's place in Back.
-            if followsThere { pane.followedTo = DiskPath(folder) }
-            guard pane.content.listedEntry(at: DiskPath(path)) != nil else {  // path-border
+            if followsThere { pane.followedTo = folder }
+            guard pane.content.listedEntry(at: path) != nil else {
                 missing?()
                 return
             }
             // Following, an item the pane's filters hide leaves the pane on its own selection, its filters kept.
-            if following, pane.content.position(of: DiskPath(path)) == nil { return }  // path-border
+            if following, pane.content.position(of: path) == nil { return }
             let content = pane.content
-            // path-border
-            let others = along.filter { !samePath($0, path) && content.position(of: DiskPath($0)) != nil }
+            let others = along.filter { $0 != path && content.position(of: $0) != nil }
             if others.isEmpty {
-                content.select(paths: [DiskPath(path)])  // path-border
+                content.select(paths: [path])
             } else {
-                // path-border
-                let paths = Self.inListOrder(others + [path], in: content).map(DiskPath.init)
+                let paths = Self.inListOrder(others + [path], in: content)
                 content.selectionChanged(
                     ContentSelection(
-                        paths: paths, anchorPath: paths.first, leadPath: leadsWithFirst ? paths.first : DiskPath(path)))
+                        paths: paths, anchorPath: paths.first, leadPath: leadsWithFirst ? paths.first : path))
             }
             then?()
         }
@@ -341,10 +343,10 @@ extension MainWindowController {
     }
 
     /// The one file `pane` selects, when it is one a viewer shows.
-    private func selectedFile(of pane: BrowserPane) -> String? {
+    private func selectedFile(of pane: BrowserPane) -> DiskPath? {
         guard pane.content.selection.paths.count == 1, let path = leadPath(of: pane),
-            let entry = pane.content.listedEntry(at: DiskPath(path)),
-            AliasOriginals.shared.commandKind(entry).isViewerFile  // path-border
+            let entry = pane.content.listedEntry(at: path),
+            AliasOriginals.shared.commandKind(entry).isViewerFile
         else { return nil }
         return path
     }
@@ -390,7 +392,7 @@ extension MainWindowController {
     /// way to the view before first; the rest open the file
     /// as ⌘O does (an app launches, a disk image is mounted, a web link opens in the browser, any other file in its
     /// app).
-    func runCardAction(_ card: ViewerCard, on path: String) {
+    func runCardAction(_ card: ViewerCard, on path: DiskPath) {
         switch card {
         case .archive:
             // As ⌘O and a double-click extract it.
@@ -422,12 +424,11 @@ extension MainWindowController {
     }
 
     /// ⌘O, the card's button and the viewer's Open, on the file a pane shows: it opens as the list opens it.
-    func openFileShown(_ path: String) {
-        let listed = panes.lazy.compactMap { $0.content.listedEntry(at: DiskPath(path)) }.first  // path-border
+    func openFileShown(_ path: DiskPath) {
+        let listed = panes.lazy.compactMap { $0.content.listedEntry(at: path) }.first
         let entry =
-            // path-border
             listed.map { CommandEntry(path: $0.path, kind: AliasOriginals.shared.commandKind($0)) }
-            ?? CommandEntry(path: DiskPath(path), kind: Self.isFile(path) ? .file : .bundle)  // path-border
+            ?? CommandEntry(path: path, kind: Self.isFile(path) ? .file : .bundle)
         perform(OpenItems.openPlan([entry], limit: preferences.openItemLimit))
     }
 
@@ -442,7 +443,7 @@ extension MainWindowController {
         if let watchFolder = viewerCoordinator.watchFolder { viewer.watchFolder = watchFolder }
         _ = viewer.view
         viewer.filmstrip.iconStore = services.iconStore
-        viewer.pictures.listedSidecars = { [weak pane] in pane?.content.listedSidecars(of: DiskPath($0)) }
+        viewer.pictures.listedSidecars = { [weak pane] in pane?.content.listedSidecars(of: $0) }
         // Copy of Select Area's area says it is under way where it takes a while, then what it took, or that it
         // couldn't; the toast saying it was under way goes as it ends.
         var copyingToast: String?
@@ -635,10 +636,10 @@ extension MainWindowController {
         // once where it is kept, else its kind's while it is read.
         viewer.pictures.iconOf = { [weak self, weak pane] path, ready in
             let fallback = NSWorkspace.shared.icon(
-                for: UTType(filenameExtension: String(NodePath.extname(path).dropFirst())) ?? .data)
+                for: UTType(filenameExtension: String(path.ext.dropFirst())) ?? .data)
             guard let self, let store = self.services.iconStore,
-                let entry = pane?.content.listedEntry(at: DiskPath(path))
-            else {  // path-border
+                let entry = pane?.content.listedEntry(at: path)
+            else {
                 return fallback
             }
             // Always rasterize at least 2× Retina (`256 px` for 128 pt tiles) so a tile created on a 1× display stays
@@ -679,8 +680,7 @@ extension MainWindowController {
         viewer.pictures.lastPlace = { [weak pane] in pane?.viewerLastPlace }
         viewer.pictures.onPlaceRested = { [weak pane] middle in pane?.viewerLastPlace = middle }
         viewer.listedSize = { [weak pane] path in
-            // path-border
-            guard let content = pane?.content, let entry = content.listedEntry(at: DiskPath(path)) else { return nil }
+            guard let content = pane?.content, let entry = content.listedEntry(at: path) else { return nil }
             return content.sizeBytes(of: entry)
         }
         viewer.selectsTwoPictures = { [weak self, weak pane, weak viewer] in
@@ -711,8 +711,7 @@ extension MainWindowController {
             return self.filmstripDragged(index, event: event, wasSelected: selected, in: pane)
         }
         // Items cut or copied are marked in the strip as in the list.
-        // path-border
-        viewer.filmstrip.clipboardMark = { [weak pane] path in pane?.content.clipboardMark(for: DiskPath(path)) }
+        viewer.filmstrip.clipboardMark = { [weak pane] path in pane?.content.clipboardMark(for: path) }
         viewer.onFilmstripOpen = { [weak self, weak pane] index, option in
             guard let self, let pane else { return }
             self.filmstripOpened(index, option: option, in: pane)
@@ -733,8 +732,8 @@ extension MainWindowController {
             // The list's menu: for the selection, as a right-click on a selected item in a list, however many show,
             // Compare too; else for the item clicked.
             let content = pane.content
-            guard let clicked = content.listedEntry(at: DiskPath(path)) else { return own }  // path-border
-            let selected = content.selection.paths.contains(DiskPath(path))  // path-border
+            guard let clicked = content.listedEntry(at: path) else { return own }
+            let selected = content.selection.paths.contains(path)
             let entries = selected ? content.selectedEntries : [clicked]
             return self.contextMenus.viewerViewMenu(for: entries, target: path, adding: own, in: pane)
         }
@@ -744,7 +743,7 @@ extension MainWindowController {
             guard let self, let pane else { return ([], []) }
             return self.tags(of: path, in: pane)
         }
-        viewer.sizeOf = { [weak pane] path in pane?.content.listedEntry(at: DiskPath(path))?.sizeBytes }  // path-border
+        viewer.sizeOf = { [weak pane] path in pane?.content.listedEntry(at: path)?.sizeBytes }
         viewer.keyLabel = { [weak self] id in
             guard let self else { return nil }
             return self.windowShortcuts.display.label(id)
@@ -1008,8 +1007,8 @@ extension MainWindowController {
     }
 
     /// Opens `path` in the text editor chosen in Settings.
-    func openInTextEditor(_ path: String) {
-        perform(OpenItems.editPlan([DiskPath(path)], limit: preferences.openItemLimit))  // path-border
+    func openInTextEditor(_ path: DiskPath) {
+        perform(OpenItems.editPlan([path], limit: preferences.openItemLimit))
     }
 
     // MARK: Saved with the tab
@@ -1032,8 +1031,8 @@ extension MainWindowController {
         guard let viewer = pane.viewer else { return panesOwn }
         // Search results aren't brought back: nor is the Viewer view over them, whose file the folder may not list.
         if viewerOfView(in: pane) === viewer, pane.searchStore?.showsResults == true { return panesOwn }
-        // Come back and not read yet (a tab in the background): as it came back. Saying nothing is selected: with no
-        // file, so it comes back saying so, following as it did.
+        // Come back and not read yet (a tab in the background), or its file's row still asked of the disk: as it came
+        // back. Saying nothing is selected: with no file, so it comes back saying so, following as it did.
         if viewer.path == nil, let back = pane.viewerComingBack { return back }
         // Nothing shown yet (a pane just opened, its folder not read): the pane's own, following as it does.
         guard viewer.path != nil || viewer.showsNothing else {
@@ -1057,7 +1056,7 @@ extension MainWindowController {
         // A file an earlier version showed beside the other pane, in another folder than the pane's own: the pane goes
         // to it once it has read its own folder, the Viewer view staying over the other folder's own view.
         if let path = saved.path, let folder = ExplorerTabs.parentDirectoryPath(path),
-            !samePath(folder, pane.folderPath)
+            folder != pane.folderPath
         {
             pane.whenFirstReadFinished { [weak self, weak pane] _ in
                 guard let self, let pane, self.panes.contains(where: { $0 === pane }) else { return }
@@ -1092,16 +1091,99 @@ extension MainWindowController {
             viewer.editingWhenShown = (path, saved.editing)
             viewer.previewWhenShown = (path, saved.preview)
         }
-        pane.whenFirstReadFinished { [weak pane] read in
-            guard read, let pane, pane.content.listedEntry(at: DiskPath(path)) != nil else { return }  // path-border
-            let content = pane.content
-            guard content.selection.paths.contains(DiskPath(path)) else {  // path-border
-                return content.select(paths: [DiskPath(path)])  // path-border
+        let itemPath = services.directoryService.itemPath
+        // A file in another folder is gone to once the pane has read its own (`restoreViewer`): its own folder's rows
+        // aren't looked through for it.
+        let inOwnFolder = ExplorerTabs.parentDirectoryPath(path) == pane.folderPath
+        pane.whenFirstReadFinished { [weak self, weak pane] read in
+            guard read, let self, let pane else { return }
+            // The file by its bytes, at once, as the read finishes; the disk is asked only for one spelled otherwise.
+            if pane.content.listedEntry(at: path) != nil { return self.selectRestored(path, saved, in: pane) }
+            guard inOwnFolder, path.string.utf8.contains(where: { $0 >= 0x80 }) else { return }
+            // What is done while the disk is asked wins: another file chosen, the filter changed, another folder or a
+            // search shown, the Viewer view left, its file edited. The folder read again changes none of it.
+            let selection = pane.content.selection
+            let filter = (pane.content.filter, pane.content.filterMode)
+            let filters = pane.content.paneFilters
+            let folder = pane.shownFolderPath
+            let unchanged: @MainActor () -> Bool = { [weak self, weak pane] in
+                guard !Task.isCancelled, let self, let pane, self.panes.contains(where: { $0 === pane }) else {
+                    return false
+                }
+                return pane.content.selection == selection && pane.content.filter == filter.0
+                    && pane.content.filterMode == filter.1
+                    && pane.content.paneFilters == filters && pane.shownFolderPath == folder
+                    && !pane.opensAnotherFolder && pane.searchRootPath == nil && pane.viewMode == .viewer
+                    && self.viewerOfView(in: pane)?.isDirty != true
             }
-            var selection = content.selection
-            selection.leadPath = DiskPath(path)  // path-border
-            content.selectionChanged(selection)
+            guard unchanged() else { return }
+            // A session saved before the disk answers keeps the file the pane came back on, until the pane leaves its
+            // folder or the Viewer view (`letGoOfViewerComingBack`).
+            pane.viewerComingBack = saved
+            pane.restoredFileLook?.cancel()
+            pane.restoredFileLook = Task { [weak self, weak pane] in
+                let found = await Self.restoredFile(saved: path, in: pane?.content, itemPath: itemPath)
+                // The folder opened again meanwhile: decided once it is shown, whatever its arrival selects.
+                if let pane, pane.isNavigating, !pane.opensAnotherFolder { await Self.settled(pane) }
+                var selected = false
+                if let found, unchanged(), let self, let pane {
+                    self.selectRestored(found, saved, in: pane)
+                    selected = true
+                }
+                // A session saved meanwhile is saved again, without the file when none was selected.
+                if let pane, pane.viewerComingBack == saved {
+                    pane.viewerComingBack = nil
+                    self?.viewersChanged()
+                }
+                return selected
+            }
         }
+    }
+
+    /// Once `pane`'s navigations are over (`whenNavigationSettles`); at once if the pane lets go of the wait unrun.
+    private static func settled(_ pane: BrowserPane) async {
+        final class Resume {
+            var waiting: CheckedContinuation<Void, Never>?
+            func now() {
+                waiting?.resume()
+                waiting = nil
+            }
+            deinit { waiting?.resume() }
+        }
+        await withCheckedContinuation { continuation in
+            let resume = Resume()
+            resume.waiting = continuation
+            pane.whenNavigationSettles { resume.now() }
+        }
+    }
+
+    /// The row of the file a tab saved its Viewer view on: by its bytes, or, for a path with an accent that has none
+    /// (saved by a launch that spelled it otherwise, or a FAT disk holding the name the other way now), the row the
+    /// disk says the saved spelling is (`itemPath`, one look: its folder's real path and its name as the folder holds
+    /// it, so a link is the link, not where it leads). None when the disk names no row: a twin a disk keeps, whose
+    /// saved file went, isn't taken for it.
+    static func restoredFile(
+        saved path: DiskPath, in content: ContentPaneController?, itemPath: (DiskPath) async -> DiskPath?
+    ) async -> DiskPath? {
+        guard let content else { return nil }
+        if content.listedEntry(at: path) != nil { return path }
+        guard path.string.utf8.contains(where: { $0 >= 0x80 }), let item = await itemPath(path) else { return nil }
+        return content.listedEntry(at: item) != nil ? item : nil
+    }
+
+    /// The restored file selected, leading; saved under another spelling, shown first as its listing spells it.
+    private func selectRestored(_ path: DiskPath, _ saved: ViewerPreference, in pane: BrowserPane) {
+        if path != saved.path, let viewer = viewerOfView(in: pane) {
+            viewer.editingWhenShown = (path, saved.editing)
+            viewer.previewWhenShown = (path, saved.preview)
+        }
+        let content = pane.content
+        guard content.selection.paths.contains(path) else {
+            return content.select(paths: [path])
+        }
+        var selection = content.selection
+        selection.leadPath = path
+        content.selectionChanged(selection)
     }
 
     /// Browsey renamed or moved items: each pane's viewer follows its file (`ViewerController.follow`), and the
@@ -1117,18 +1199,15 @@ extension MainWindowController {
                 pane.searchRootPath != nil
                 ? moves
                 : moves.filter { move in
-                    !samePath(NodePath.dirname(move.from), folder) || samePath(NodePath.dirname(move.to), folder)
+                    move.from.parent != folder || move.to.parent == folder
                 }
             guard !moves.isEmpty else { continue }
             pane.viewer?.follow(moves)
             let selection = pane.content.selection
             var next = selection
-            // path-border
-            next.paths = selection.paths.map { DiskPath(ExplorerTabs.followMovedPath($0.string, moves)) }
-            // path-border
-            next.anchorPath = selection.anchorPath.map { DiskPath(ExplorerTabs.followMovedPath($0.string, moves)) }
-            // path-border
-            next.leadPath = selection.leadPath.map { DiskPath(ExplorerTabs.followMovedPath($0.string, moves)) }
+            next.paths = selection.paths.map { ExplorerTabs.followMovedPath($0, moves) }
+            next.anchorPath = selection.anchorPath.map { ExplorerTabs.followMovedPath($0, moves) }
+            next.leadPath = selection.leadPath.map { ExplorerTabs.followMovedPath($0, moves) }
             guard next != selection else { continue }
             // The names aren't listed until the folder is read again: the Viewer waits for that read to show them.
             pane.viewerWaitsForRead = true
@@ -1140,10 +1219,10 @@ extension MainWindowController {
 extension MainWindowController {
     /// Whether `viewer` shows the file at `path`, or shows nothing for nil: paths are told apart by their bytes, as
     /// two names that differ only in how an accent is spelled are two files.
-    static func isShown(_ path: String?, in viewer: ViewerController) -> Bool {
+    static func isShown(_ path: DiskPath?, in viewer: ViewerController) -> Bool {
         switch (path, viewer.path) {
         case (nil, nil): true
-        case (let path?, let shown?): samePath(path, shown)
+        case (let path?, let shown?): path == shown
         default: false
         }
     }

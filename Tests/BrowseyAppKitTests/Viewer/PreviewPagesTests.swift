@@ -8,9 +8,9 @@ import Testing
 struct PreviewPagesTests {
     @Test func anAddressNamesItsFileAndRelativeOnesResolveBesideIt() throws {
         let path = "/Users/me/My Site/Ünïcode #1/index.html"
-        let address = PreviewPages.address(of: path, page: false)
+        let address = PreviewPages.address(of: DiskPath(path), page: false)
         #expect(address.scheme == PreviewPages.scheme)
-        #expect(PreviewPages.path(of: address) == path)
+        #expect(PreviewPages.path(of: address) == DiskPath(path))
         // A style sheet or a picture named relative to the page is the file beside it, or above it.
         let sheet = try #require(URL(string: "css/site.css", relativeTo: address)?.absoluteURL)
         #expect(PreviewPages.path(of: sheet) == "/Users/me/My Site/Ünïcode #1/css/site.css")
@@ -32,20 +32,22 @@ struct PreviewPagesTests {
     @Test func aDrawingIsAskedForByItsNameWhateverItHolds() throws {
         for name in ["a&amp;b.svg", "a&copy;.svg", "a&copy.svg", "R&D.svg"] {
             let path = "/d/\(name)"
-            let page = PreviewPages.drawingPage(for: path, background: "rgb(1, 2, 3)")
+            let page = PreviewPages.drawingPage(for: DiskPath(path), background: "rgb(1, 2, 3)")
             let src = try #require(page.firstMatch(of: #/src="([^"]*)"/#)?.output.1)
             #expect(!src.contains("&"))
             let asked = try #require(
-                URL(string: String(src), relativeTo: PreviewPages.address(of: path, page: true))?.absoluteURL)
-            #expect(PreviewPages.path(of: asked) == path)
+                URL(string: String(src), relativeTo: PreviewPages.address(of: DiskPath(path), page: true))?.absoluteURL)
+            #expect(PreviewPages.path(of: asked) == DiskPath(path))
         }
     }
 
     @Test func aLinkLeadsToAFileTheWebOrNowhere() throws {
         let shown = "/Users/me/site/index.html"
-        let base = PreviewPages.address(of: shown, page: false)
+        let base = PreviewPages.address(of: DiskPath(shown), page: false)
         func target(_ link: String) -> MarkdownLink? {
-            URL(string: link, relativeTo: base).flatMap { ViewerWebPreview.target(of: $0.absoluteURL, shown: shown) }
+            URL(string: link, relativeTo: base).flatMap {
+                ViewerWebPreview.target(of: $0.absoluteURL, shown: DiskPath(shown))
+            }
         }
         #expect(target("other.html") == .disk(path: "/Users/me/site/other.html", heading: nil))
         #expect(target("notes/guide.md#install") == .disk(path: "/Users/me/site/notes/guide.md", heading: "install"))
@@ -88,11 +90,11 @@ struct PreviewPagesTests {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         try "p { color: red }".write(to: folder.appending(path: "site.css"), atomically: true, encoding: .utf8)
-        let read = try #require(PreviewPages.read(folder.appending(path: "site.css").path))
+        let read = try #require(PreviewPages.read(DiskPath(folder.appending(path: "site.css").path)))
         #expect(String(decoding: read.0, as: UTF8.self) == "p { color: red }")
         #expect(read.1 == "text/css")
         // A folder, and what isn't there, aren't read.
-        #expect(PreviewPages.read(folder.path) == nil)
-        #expect(PreviewPages.read(folder.appending(path: "gone.png").path) == nil)
+        #expect(PreviewPages.read(DiskPath(folder.path)) == nil)
+        #expect(PreviewPages.read(DiskPath(folder.appending(path: "gone.png").path)) == nil)
     }
 }

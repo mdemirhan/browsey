@@ -1,5 +1,6 @@
 import AppKit
 import BrowseyFoundation
+import BrowseyTestSupport
 import Foundation
 import Testing
 
@@ -41,6 +42,26 @@ extension ExplorerWindowlessTests {
             first.cameBack()
             await settle()
             #expect(!first.treeOutOfDate)
+            await harness.close()
+        }
+
+        // A folder opened, then left within the time it takes to stay for a tab on no folder, was only passed through.
+        @Test func aFolderLeftForATabOnNoFolderIsPassedThrough() async throws {
+            let harness = try ExplorerHarness.windowless()
+            let first = try await harness.open()
+            first.perform(.newTab)
+            let group = try #require(first.group)
+            #expect(await waitUntil { group.tabs.count == 2 })
+            let second = group.tabs[1]
+            second.sidebarController.model.clearSelection()
+            #expect(await waitUntil { second.shownFolderPath == nil })
+            var kinds: [FolderVisitKind] = []
+            first.activePane.visitTracker = FolderVisitTracker(scheduler: TestTimers()) { _, kind in kinds.append(kind)
+            }
+            let folder = DiskPath(harness.folder.appending("Alpha").path)
+            first.activePane.visitTracker.arrive(folder, viaGoTo: false)
+            first.wentToTheBack(for: second)
+            #expect(kinds == [.passThrough])
             await harness.close()
         }
 

@@ -6,14 +6,14 @@ import BrowseyFoundation
 
 extension MainWindowController {
     /// The pictures selected in the active pane, in the list's order.
-    var selectedPictures: [String] {
+    var selectedPictures: [DiskPath] {
         let content = activePane.content
         let selected = Set(content.selection.paths)
         guard !selected.isEmpty else { return [] }
         return content.entries.lazy.filter {
             !$0.isDirectoryLike && PictureReader.isPicture(extension: $0.fileExtension)
                 && selected.contains($0.path)
-        }.map(\.path.string)  // path-border
+        }.map(\.path)
     }
 
     /// Whether View ▸ Compare can act now: in the Viewer view, as its C can; from another view, two pictures among

@@ -32,7 +32,7 @@ extension ExplorerWindowlessTests {
             var mounted: [String] = []
             harness.windows.mountDiskImage = {
                 mounted.append($0)
-                return DiskImageOpenResponse(status: .opened, volumePath: volume)
+                return DiskImageOpenResponse(status: .opened, volumePath: DiskPath(volume))
             }
             let groups = harness.windows.allTabs.count
             tab.open([image])
@@ -47,12 +47,13 @@ extension ExplorerWindowlessTests {
         @Test func opensItsDiskInANewTabWhenSettingsSaySo() async throws {
             let (harness, tab, image, handedToMacOS) = try await openWithImage()
             let volume = harness.folder.appending("Beta").path
-            harness.windows.mountDiskImage = { _ in DiskImageOpenResponse(status: .opened, volumePath: volume) }
+            harness.windows.mountDiskImage = { _ in DiskImageOpenResponse(status: .opened, volumePath: DiskPath(volume))
+            }
             harness.channel.update(from: tab.windowID) { $0.diskImageOpensIn = .tab }
             let group = try #require(tab.group)
             tab.open([image])
             #expect(await waitUntil { group.tabs.count == 2 })
-            #expect(await waitUntil { group.tabs.last?.shownFolderPath == volume })
+            #expect(await waitUntil { group.tabs.last?.shownFolderPath == DiskPath(volume) })
             #expect(handedToMacOS.urls.isEmpty)
             await harness.close()
         }
@@ -123,7 +124,7 @@ extension ExplorerWindowlessTests {
             var mounted: [String] = []
             harness.windows.mountDiskImage = {
                 mounted.append($0)
-                return DiskImageOpenResponse(status: .opened, volumePath: volume)
+                return DiskImageOpenResponse(status: .opened, volumePath: DiskPath(volume))
             }
             let groups = harness.windows.allTabs.count
             try await pressOpenInTheInfoPanel(tab, harness, on: image)
@@ -139,12 +140,13 @@ extension ExplorerWindowlessTests {
         @Test func theInfoPanelsOpenFollowsTheSetting() async throws {
             let (harness, tab, image, _) = try await openWithImage()
             let volume = harness.folder.appending("Beta").path
-            harness.windows.mountDiskImage = { _ in DiskImageOpenResponse(status: .opened, volumePath: volume) }
+            harness.windows.mountDiskImage = { _ in DiskImageOpenResponse(status: .opened, volumePath: DiskPath(volume))
+            }
             harness.channel.update(from: tab.windowID) { $0.diskImageOpensIn = .tab }
             let group = try #require(tab.group)
             try await pressOpenInTheInfoPanel(tab, harness, on: image)
             #expect(await waitUntil { group.tabs.count == 2 })
-            #expect(await waitUntil { group.tabs.last?.shownFolderPath == volume })
+            #expect(await waitUntil { group.tabs.last?.shownFolderPath == DiskPath(volume) })
             await harness.close()
         }
 
@@ -178,7 +180,7 @@ extension ExplorerWindowlessTests {
             tab.contextMenus.contextMenu(
                 perform: .open,
                 subject: ContextMenuSubject(
-                    surface: .content, paths: [DiskPath(elsewhere)], targetPath: elsewhere,
+                    surface: .content, paths: [DiskPath(elsewhere)], targetPath: DiskPath(elsewhere),
                     entries: [CommandEntry(path: DiskPath(elsewhere), kind: .file)]))
             #expect(await waitUntil { mounted == [elsewhere] })
             #expect(spy.all.isEmpty)
@@ -216,7 +218,7 @@ struct RealDiskImageGUITests {
         tab.open([entry])
         let group = try #require(tab.group)
         let volume = "/Volumes/\(name)"
-        #expect(await waitUntil { group.tabs.last?.shownFolderPath == volume })
+        #expect(await waitUntil { group.tabs.last?.shownFolderPath == DiskPath(volume) })
         _ = await HdiutilProcess.run(["detach", volume, "-force"])
         await harness.close()
     }

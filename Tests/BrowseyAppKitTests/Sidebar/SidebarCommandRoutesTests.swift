@@ -37,14 +37,14 @@ extension ExplorerWindowlessTests {
 
             // The tree has heard of the folder (in a task of its own) before the row is put elsewhere.
             func onInner() async {
-                await tab.navigate(to: inner)
+                await tab.navigate(to: DiskPath(inner))
                 #expect(await waitUntil { controller.model.selected == .filesystem(DiskPath(inner)) })
             }
 
             await onInner()
             focusTree(on: beta, tab)
             tab.perform(.goEnclosingFolder)
-            #expect(await waitUntil { tab.shownFolderPath == root })
+            #expect(await waitUntil { tab.shownFolderPath == DiskPath(root) })
             #expect(await waitUntil { controller.model.selected == .filesystem(DiskPath(root)) })
 
             await onInner()
@@ -52,7 +52,7 @@ extension ExplorerWindowlessTests {
             tab.content.focusList()
             #expect(tab.focusedPane == .content)
             tab.perform(.goEnclosingFolder)
-            #expect(await waitUntil { tab.shownFolderPath == alpha })
+            #expect(await waitUntil { tab.shownFolderPath == DiskPath(alpha) })
             await harness.close()
         }
 
@@ -64,14 +64,16 @@ extension ExplorerWindowlessTests {
             let steps = tab.navigationHistory.paths.count
 
             tab.perform(.goHomeRootTree)
-            #expect(await waitUntil { tab.shownFolderPath == home && controller.model.rootPath == DiskPath(home) })
+            #expect(
+                await waitUntil { tab.shownFolderPath == DiskPath(home) && controller.model.rootPath == DiskPath(home) }
+            )
             #expect(await waitUntil { controller.model.currentPath == DiskPath(home) })
             #expect(tab.navigationHistory.paths.count == steps + 1)
 
             tab.perform(.goHomeRootTree)
             await settle()
             #expect(await waitUntil { !tab.isNavigating })
-            #expect(tab.shownFolderPath == home)
+            #expect(tab.shownFolderPath == DiskPath(home))
             #expect(controller.model.rootPath == DiskPath(home))
             #expect(tab.navigationHistory.paths.count == steps + 1)
             await harness.close()
@@ -93,7 +95,7 @@ extension ExplorerWindowlessTests {
             /// Back on the folder, with the tree rooted over it again.
             func backOnTheFolder() async {
                 model.rootTree(at: DiskPath(root))
-                #expect(await waitUntil { model.rootPath == DiskPath(root) && tab.shownFolderPath == root })
+                #expect(await waitUntil { model.rootPath == DiskPath(root) && tab.shownFolderPath == DiskPath(root) })
                 #expect(await waitUntil { model.currentPath == DiskPath(root) && model.nodes[DiskPath(beta)] != nil })
             }
 
@@ -106,9 +108,9 @@ extension ExplorerWindowlessTests {
 
             // The list's selection isn't one folder: the folder on screen. The tree is somewhere else first.
             model.rootTree(at: DiskPath(gamma))
-            #expect(await waitUntil { model.rootPath == DiskPath(gamma) && tab.shownFolderPath == gamma })
-            tab.go(to: root)
-            #expect(await waitUntil { tab.shownFolderPath == root && model.currentPath == DiskPath(root) })
+            #expect(await waitUntil { model.rootPath == DiskPath(gamma) && tab.shownFolderPath == DiskPath(gamma) })
+            tab.go(to: DiskPath(root))
+            #expect(await waitUntil { tab.shownFolderPath == DiskPath(root) && model.currentPath == DiskPath(root) })
             tab.content.select(paths: [DiskPath(note)])
             tab.content.focusList()
             tab.perform(.rootTreeAtSelection)
@@ -165,7 +167,7 @@ extension ExplorerWindowlessTests {
         @Test func removingTheFavoriteOnScreenFromItsRowSelectsItInTheTreeAndReplacesTheStep() async throws {
             let (harness, tab, controller, gamma) = try await withFavorite("Gamma")
             controller.model.selectItem(.favorite(DiskPath(gamma)))
-            #expect(await waitUntil { tab.shownFolderPath == gamma })
+            #expect(await waitUntil { tab.shownFolderPath == DiskPath(gamma) })
             let history = tab.navigationHistory.paths
             harness.layout(tab)
 
@@ -174,7 +176,7 @@ extension ExplorerWindowlessTests {
             #expect(controller.model.selected == .filesystem(DiskPath(gamma)))
             #expect(controller.model.subview == .tree)
             await settle()
-            #expect(tab.shownFolderPath == gamma)
+            #expect(tab.shownFolderPath == DiskPath(gamma))
             #expect(tab.navigationHistory.paths == history)
             await harness.close()
         }
@@ -187,7 +189,7 @@ extension ExplorerWindowlessTests {
             try choose("Remove from Favorites", in: try rightClick(try row(gamma, .favorite, in: controller), tab))
             #expect(!controller.isFavorite(DiskPath(gamma)))
             #expect(controller.model.selected == .filesystem(DiskPath(gamma)))
-            #expect(await waitUntil { tab.shownFolderPath == gamma })
+            #expect(await waitUntil { tab.shownFolderPath == DiskPath(gamma) })
             #expect(tab.navigationHistory.paths == history + [DiskPath(gamma)])
             await harness.close()
         }

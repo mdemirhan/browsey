@@ -4,7 +4,7 @@ import BrowseyFoundation
 /// A segment of the path bar (or the "…" that stands for hidden folders): 20 tall, padding 0 6, the label cut with an ellipsis.
 final class PathSegmentView: NSView, TextStyleSource {
     let label = TextBoxField(labelWithString: "")
-    var path = ""
+    var path: DiskPath?
     var isActive = false { didSet { applyColors() } }
     var isDisabled = false
     /// A press, with the keys held for it (⌘ opens the folder in a new tab).
@@ -31,13 +31,13 @@ final class PathSegmentView: NSView, TextStyleSource {
 
     override var isFlipped: Bool { true }
 
-    func configure(label text: String, path: String, tooltip: String, active: Bool) {
+    func configure(label text: String, path: DiskPath?, tooltip: String, active: Bool) {
         label.stringValue = text
         self.path = path
         toolTip = tooltip
         isActive = active
         setAccessibilityLabel(text)
-        isDisabled = path.isEmpty
+        isDisabled = path == nil
         applyColors()
     }
 
@@ -192,7 +192,7 @@ final class PathSeparatorView: NSView, TextStyleSource {
 final class PathBarView: NSView {
     /// What the separators call `/` and the Trash ("Folders in …"); set before `segments`.
     var startupDiskName = VolumePaths.defaultStartupDiskName
-    var homePath = ""
+    var homePath: DiskPath?
     var segments: [PathbarSegment] = [] {
         didSet {
             guard segments != oldValue else { return }
@@ -208,11 +208,12 @@ final class PathBarView: NSView {
     private var scrollToEnd = false
     private let clip = InfoFlippedView()
 
-    var onNavigate: (String) -> Void = { _ in }
-    var onOpenInNewTab: (String) -> Void = { _ in }
+    var onNavigate: (DiskPath) -> Void = { _ in }
+    var onOpenInNewTab: (DiskPath) -> Void = { _ in }
     var onEdit: () -> Void = {}
     /// The separator was pressed: its parent folder, the folder the path goes through, and the button.
-    var onSeparator: (_ parent: String, _ active: PathbarSegment, _ button: PathSeparatorView) -> Void = { _, _, _ in }
+    var onSeparator: (_ parent: DiskPath, _ active: PathbarSegment, _ button: PathSeparatorView) -> Void = { _, _, _ in
+    }
     var hasFolderMenus = true
     var onPress: () -> Void = {}
     var onExpandedChange: (Bool) -> Void = { _ in }
@@ -274,10 +275,12 @@ final class PathBarView: NSView {
         for (index, item) in items.enumerated() {
             if index > 0 {
                 var parentSegment: PathbarSegment?
-                if case .segment(let segment, _, _) = item, hasFolderMenus { parentSegment = segment }
+                if case .segment(let segment, _, _) = item, hasFolderMenus, segment.path != nil {
+                    parentSegment = segment
+                }
                 let separator = PathSeparatorView(isButton: parentSegment != nil)
-                if let segment = parentSegment {
-                    let parent = PathBarModel.parentPath(segment.path)
+                if let segment = parentSegment, let path = segment.path {
+                    let parent = PathBarModel.parentPath(path)
                     let label =
                         "Folders in \(PathBarModel.label(parent, homePath: homePath, startupDiskName: startupDiskName))"
                     separator.setAccessibilityLabel(label)
@@ -295,13 +298,13 @@ final class PathBarView: NSView {
             case .segment(let segment, let isActive, _):
                 view.configure(
                     label: segment.label, path: segment.path,
-                    tooltip: segment.path.isEmpty ? segment.label : segment.path,
+                    tooltip: segment.path?.string ?? segment.label,
                     active: isActive)
                 view.onClick = { [weak self] keys in self?.segmentClicked(segment, keys) }
                 view.onDoubleClick = { [weak self] in self?.segmentDoubleClicked() }
             case .collapsed(let hidden):
                 let title = PathBarModel.showHiddenLabel(hidden)
-                view.configure(label: "…", path: "", tooltip: title, active: false)
+                view.configure(label: "…", path: nil, tooltip: title, active: false)
                 view.isDisabled = false
                 view.setAccessibilityLabel(title)
                 view.onClick = { [weak self] _ in self?.setExpanded(true) }
@@ -362,9 +365,9 @@ final class PathBarView: NSView {
     // MARK: Pointer
 
     private func segmentClicked(_ segment: PathbarSegment, _ keys: NSEvent.ModifierFlags) {
-        guard !segment.path.isEmpty else { return }
+        guard let path = segment.path else { return }
         if keys.contains(.command) {
-            onOpenInNewTab(segment.path)
+            onOpenInNewTab(path)
             return
         }
         cancelPendingClick()
@@ -372,7 +375,7 @@ final class PathBarView: NSView {
             guard let self else { return }
             self.clickTimer = nil
             self.setExpanded(false)
-            self.onNavigate(segment.path)
+            self.onNavigate(path)
         }
     }
 

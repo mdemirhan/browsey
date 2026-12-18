@@ -48,7 +48,7 @@ final class ViewsWindowController: NSWindowController, NSWindowDelegate, NSOutli
 
     private let views: SharedFolderViews
     /// Opens a folder in the explorer window that asked last.
-    private var open: (String) -> Void
+    private var open: (DiskPath) -> Void
     private let table = FolderViewsTable()
     private let scroll = NSScrollView()
     private let empty = NSStackView()
@@ -115,7 +115,7 @@ final class ViewsWindowController: NSWindowController, NSWindowDelegate, NSOutli
         }
     }
 
-    init(views: SharedFolderViews, open: @escaping (String) -> Void) {
+    init(views: SharedFolderViews, open: @escaping (DiskPath) -> Void) {
         self.views = views
         self.open = open
         let window = FolderViewsPanel(
@@ -329,6 +329,7 @@ final class ViewsWindowController: NSWindowController, NSWindowDelegate, NSOutli
     /// the view keeps.
     struct Summary: Equatable {
         var name: String
+        /// The folder as the row says it, "~/…" under the home folder.
         var path: String
         var subfolders: Bool
         /// Why the folder isn't there; nil when it is.
@@ -338,19 +339,20 @@ final class ViewsWindowController: NSWindowController, NSWindowDelegate, NSOutli
     static func summary(_ view: FolderView) -> Summary {
         let missing =
             FolderIdentity.isFolder(view.path.string)  // path-border
-            ? nil : (view.path.string.hasPrefix("/Volumes/") ? "Disk Not Connected" : "Not Found")
+            ? nil : (view.path.isInside("/Volumes") ? "Disk Not Connected" : "Not Found")
         return Summary(
-            name: FolderViewText.name(view.path.string), path: shortPath(view.path.string),
-            subfolders: view.subfolders,  // path-border
+            name: FolderViewText.name(view.path), path: shortPath(view.path),
+            subfolders: view.subfolders,
             missing: missing)
     }
 
     /// A path under the home folder starts with ~.
-    static func shortPath(_ path: String) -> String {
+    static func shortPath(_ path: DiskPath) -> String {
         let home = DiskPath.home
-        if DiskPath(path) == home { return "~" }
-        guard DiskPath(path).isInside(home), home.string.utf8.count > 1 else { return path }
-        return "~" + path[path.utf8.index(path.utf8.startIndex, offsetBy: home.string.utf8.count)...]
+        if path == home { return "~" }
+        let text = path.string
+        guard path.isInside(home), home.string.utf8.count > 1 else { return text }
+        return "~" + text[text.utf8.index(text.utf8.startIndex, offsetBy: home.string.utf8.count)...]
     }
 
     // MARK: Actions
@@ -404,10 +406,10 @@ final class ViewsWindowController: NSWindowController, NSWindowDelegate, NSOutli
     @objc private func openSelected() {
         let row = table.clickedRow >= 0 ? table.clickedRow : table.selectedRow
         guard let node = table.item(atRow: row) as? FolderViewNode, FolderIdentity.isFolder(node.view.path.string)
-        else {  // path-border
+        else {
             return
         }
-        open(node.view.path.string)  // path-border
+        open(node.view.path)
     }
 
     /// Esc closes the window, as it does a panel.

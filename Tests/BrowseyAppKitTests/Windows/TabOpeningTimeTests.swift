@@ -20,8 +20,8 @@ extension ExplorerWindowlessTests {
             let observation = tab.observe(\.title) { _, _ in
                 MainActor.assumeIsolated { titlesSet += 1 }
             }
-            group.openTab(path: harness.folder.appending("Alpha").path, from: first)
-            group.openTab(path: harness.folder.appending("Beta").path, from: group.tabs[1])
+            group.openTab(path: DiskPath(harness.folder.appending("Alpha").path), from: first)
+            group.openTab(path: DiskPath(harness.folder.appending("Beta").path), from: group.tabs[1])
             observation.invalidate()
             #expect(group.tabs.count == 3)
             #expect(titlesSet == 0)
@@ -32,10 +32,10 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             let first = try await harness.open()
             let group = try #require(first.group)
-            group.openTab(path: harness.folder.appending("Alpha").path, from: first)
+            group.openTab(path: DiskPath(harness.folder.appending("Alpha").path), from: first)
             var told: [Int] = []
             harness.windows.onMenuState = { windowID, _ in told.append(windowID) }
-            group.openTab(path: harness.folder.appending("Beta").path, from: group.tabs[1])
+            group.openTab(path: DiskPath(harness.folder.appending("Beta").path), from: group.tabs[1])
             harness.windows.onMenuState = { _, _ in }
             #expect(told == [group.tabs[2].windowID])
             await harness.close()
