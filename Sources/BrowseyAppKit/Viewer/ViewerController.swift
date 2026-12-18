@@ -19,10 +19,15 @@ final class ViewerController: NSViewController, NSTextViewDelegate {
         }
     }
     private(set) var path: String?
-    private(set) var file: ViewerFile?
+    /// The file shown as the disk has it: watched, followed where it is moved or renamed, told of as it changes or
+    /// goes.
+    private let tracking: ViewerFileTracking
+    /// The text as a document: Read or Edit, its edits, its saves, the bar over it and Revert.
+    private let document: ViewerTextDocument
+    var file: ViewerFile? { tracking.file }
     /// How the file shown went while it was shown: moved to the Trash, or nowhere it can be found. Nil while it is
     /// there.
-    private(set) var gone: GoneFile?
+    var gone: GoneFile? { tracking.gone }
 
     enum GoneFile: Equatable, Sendable {
         /// Found in the Trash.
@@ -31,7 +36,7 @@ final class ViewerController: NSViewController, NSTextViewDelegate {
         /// where a file went (exFAT, FAT32). Which of these isn't known, and the viewer doesn't say.
         case missing
     }
-    private(set) var isEditing = false
+    var isEditing: Bool { document.isEditing }
     /// Text that may be edited: not one in the Trash, whose items are only put back or deleted.
     var canEdit: Bool {
         guard isText, let path else { return false }
@@ -39,14 +44,7 @@ final class ViewerController: NSViewController, NSTextViewDelegate {
     }
     /// The text differs from the file, or a save of it is under way: whatever would leave the file asks about it
     /// (`confirmLeave`), which waits for the save first.
-    private(set) var isDirty = false
-    /// The text as the file has it: Undo back to it leaves nothing to save.
-    private var savedText: NSString = "" {
-        didSet { textBase += 1 }
-    }
-    /// Counts what the edits are measured against changing: the text read or saved (`savedText`), or edits let go. A
-    /// save that finds it changed since it began leaves the edits as they are (`saveEnded`).
-    private var textBase = 0
+    var isDirty: Bool { document.isDirty }
     /// Markdown shows its preview while reading: as its pane opens Markdown (`opensPreview`), until Source or Preview
     /// is chosen.
     private(set) var showsPreview = true
@@ -232,30 +230,25 @@ final class ViewerController: NSViewController, NSTextViewDelegate {
     private var indentation: Indentation? {
         didSet { textView.editRules = TextEditRules(language: language, indentation: indentation) }
     }
-    private var knownModified: Date?
+    var knownModified: Date? { document.knownModified }
     private(set) var loadNumber = 0
     /// How the file is read: `ViewerFile.read`, or a test's, which changes the disk around a read.
     var readFile: @Sendable (String) async -> ViewerFile = { await ViewerFile.read($0) }
-    /// How Markdown's Preview is made, off the main actor: `MarkdownRendering.made`, or a test's, which takes its time.
-    var makePreview: @Sendable (String, ViewerTheme, Double, URL?, MarkdownImages) -> MarkdownPreview = {
-        MarkdownRendering.made($0, theme: $1, fontSize: $2, file: $3, images: $4)
+    /// How Markdown's Preview is made (`ViewerMarkdownPreview.make`).
+    var makePreview: @Sendable (String, ViewerTheme, Double, URL?, MarkdownImages) -> MarkdownPreview {
+        get { markdownPreview.make }
+        set { markdownPreview.make = newValue }
     }
-    /// How the text is written over its file, off the main thread (`BlockingWork`): `ViewerFile.save` (the text, its
-    /// format, the path, whether a file that went is put back, and the date of the version the edits were made to),
-    /// or a test's, which holds it as a disk that stopped answering would, or fails.
-    var writeFile: @Sendable (String, TextFormat, String, Bool, Date?) throws -> ViewerFile.Written = {
-        try ViewerFile.save($0, as: $1, to: $2, puttingBack: $3, expected: $4)
+    /// How the text is written over its file (`ViewerTextDocument.writeFile`).
+    var writeFile: @Sendable (String, TextFormat, String, Bool, Date?) throws -> ViewerFile.Written {
+        get { document.writeFile }
+        set { document.writeFile = newValue }
     }
-    /// How long a save runs before the bar says "Saving…": a save that ends sooner changes nothing on screen but the
-    /// edits it saved.
-    var slowSaveDelay: Duration = .milliseconds(500)
-    /// The save under way, one at a time (`startSave`).
-    private var saving: Saving?
-    /// Counts the saves begun: one let go of (another file shown) is told from the one under way.
-    private var savesBegun = 0
-    /// Counts what `changedOnDisk` asked of the disk: only the last answer is taken.
-    private var diskChecks = 0
-    private var stopWatching: (@Sendable () -> Void)?
+    /// How long a save runs before the bar says "Saving…" (`ViewerTextDocument.slowSaveDelay`).
+    var slowSaveDelay: Duration {
+        get { document.slowSaveDelay }
+        set { document.slowSaveDelay = newValue }
+    }
     private var themeObservation: AppearanceModel.Observation?
 
     private let header = ViewerHeaderView()
@@ -266,12 +259,10 @@ final class ViewerController: NSViewController, NSTextViewDelegate {
     var saveShown: (edited: String, button: Bool?) { (header.editedShown, header.saveButtonEnabled) }
     /// What the bar over the text says of the file on disk, while it shows: another app changed it, or it went.
     var conflictShown: ViewerConflictBar.Kind? {
-        guard let bar = conflictBarIfMade, !bar.isHidden else { return nil }
+        guard let bar = document.conflictBarIfMade, !bar.isHidden else { return nil }
         return bar.kind
     }
     private let body = ViewerBodyView()
-    /// The bar that says the file changed on disk or went while edited, made the first time it is needed.
-    private var conflictBarIfMade: ViewerConflictBar?
     /// The clock of this viewer and its pictures: the window's (`MainWindowController.clock`).
     var timers: any TimerScheduling = TaskTimerScheduler()
 
@@ -281,64 +272,32 @@ final class ViewerController: NSViewController, NSTextViewDelegate {
     }
 
     /// Watches a folder for file changes; tests inject a deterministic fake instead of real FSEvents.
-    var watchFolder:
-        (
-            String, @escaping @MainActor (String?) -> Void, @escaping @MainActor () -> Void,
-            @escaping @MainActor () -> Void
-        ) -> @Sendable () -> Void = { path, onChange, onFail, onStart in
-            FSEventsFolderWatcher.watchFolder(path: path, onChange: onChange, onFail: onFail, onStart: onStart)
-        }
+    var watchFolder: ViewerFileTracking.WatchFolder {
+        get { tracking.watchFolder }
+        set { tracking.watchFolder = newValue }
+    }
 
     let scrollView = ViewerTextScrollView()
     let textView: ViewerTextView
     private var ruler: LineNumberRuler!
     private var coloring: SyntaxColoring!
-    private let previewScroll = NSScrollView()
-    /// TextKit 1, as a Markdown table is drawn with `NSTextTable`, which TextKit 2 doesn't lay out. It takes the keys
-    /// of the text in Read: Return is Edit, and the page keys move it.
-    let previewView = ViewerTextView(usingTextLayoutManager: false)
+    /// Markdown's Preview: its view, made off the main thread, its pictures and its find.
+    let markdownPreview = ViewerMarkdownPreview()
+    private var previewScroll: NSScrollView { markdownPreview.scroll }
+    var previewView: ViewerTextView { markdownPreview.view }
     /// Finds in Markdown's Preview, which the system's find bar would leave for the source.
-    private(set) lazy var previewFind = TextViewFind { [weak self] in self?.previewView }
-    /// What waited for the Preview being shown searched it (`showPreview`).
-    private var previewSearchedAsShown = false
-    /// The pictures the Markdown names, read from the disk as the Preview finds them: the text shows first, and the
-    /// Preview is drawn again with them.
-    private var previewImages = MarkdownImages() {
-        didSet { imagesRead += 1 }
-    }
-    /// Counts the changes to `previewImages`, which a Preview made from them names (`PreviewMade`).
-    private var imagesRead = 0
-    /// What the Preview on screen was made from, nil for none: one asked for again from the same is shown already.
-    private var previewShows: PreviewMade?
-    /// The Preview being made off the main actor (`renderPreview`), and what waits for it to show (`whenPreviewShown`).
-    private var previewMaking: (made: PreviewMade, task: Task<Void, Never>, then: [() -> Void])?
-    /// Counts the Previews asked for: one made after another was asked for is let go.
-    private var previewsAsked = 0
-    /// The Preview of the file shown, made as the Viewer view came up (`show`), until it is asked for.
-    private var previewAhead: ViewerPreviewAhead?
-    /// The file was read again after it changed on disk: its pictures are read again too, and the ones read before
-    /// stay in the Preview until then, so it keeps its place.
-    private var previewImagesAreStale = false
+    var previewFind: TextViewFind { markdownPreview.find }
     /// Where the source and the Preview were after the last switch between them, and the text's changes then: one
     /// switched back to, with nothing scrolled or changed since, is where it was.
     private var switchPlace: (source: CGFloat, preview: CGFloat, changes: Int)?
     /// The text's changes, typed or read again.
-    private var changes = 0
-    /// The file whose pictures are being read (its `loadNumber`), so one read goes at a time.
-    private var readingImagesFor: Int?
-    /// That read, stopped between two pictures once another file is shown.
-    private var imagesReading: Task<Void, Never>?
-    /// The heading a link went to, and where the Preview was once there: pictures read after it move it down, and it
-    /// is gone to again while nothing has scrolled since.
-    private var headingShown: (name: String?, place: CGFloat)?
-    /// The heading to show once the file being read shows its Preview: a link to another file named one.
-    private var pendingHeading: String?
+    private(set) var changes = 0
     /// What the Markdown Preview shows.
-    var previewText: NSAttributedString { previewView.attributedString() }
+    var previewText: NSAttributedString { markdownPreview.text }
     let quickLook = QuickLookHost()
     private let message = ViewerMessageView()
     /// A file whose content the viewer doesn't show: its card (`ViewerContent`), made the first time one shows.
-    private(set) var cardIfMade: ViewerCardView?
+    var cardIfMade: ViewerCardView? { cardBody.ifMade }
     /// The card's button: what it names is run on the file, by the window (`MainWindowController.runCardAction`).
     var onCardAction: (ViewerCard, String) -> Void = { _, _ in }
     /// Why the card's button can't run now (an operation running for Extract); nil when it can.
@@ -349,28 +308,82 @@ final class ViewerController: NSViewController, NSTextViewDelegate {
     /// The picture shown, the select in Compare.
     var imageView: ViewerImageView { pictures.main.imageView }
     /// A PDF's view and a movie's or a sound's, made the first time one shows: most files never need them.
-    private(set) var pdfViewIfMade: ViewerPDFView?
+    var pdfViewIfMade: ViewerPDFView? { pdfBody.ifMade }
     /// The Preview of HTML, SVG, CSV and JSON (`ViewerRichPreview`), made the first time one shows.
-    private(set) var richPreviewIfMade: ViewerRichPreview?
-    private(set) var mediaViewIfMade: ViewerMediaView?
+    var richPreviewIfMade: ViewerRichPreview? { richPreviewBody.ifMade }
+    var mediaViewIfMade: ViewerMediaView? { mediaBody.ifMade }
     /// The find bar over a PDF, a document or the Preview, made the first time it opens; the text's own find bar finds
     /// in the text.
     private(set) var findBarIfMade: ViewerFindBar?
+    /// The ways of showing a file, one shown at a time (`showBody`), each made as the viewer first needs it.
+    private lazy var textBody = ViewerTextBody(scrollView: scrollView, textView: textView)
+    private lazy var richPreviewBody = ViewerRichPreviewBody { [unowned self] in makeRichPreview() }
+    private lazy var pictureBody = ViewerPictureBody(pictures: pictures)
+    private lazy var pdfBody = ViewerPDFBody { [unowned self] in makePDFView() }
+    private(set) lazy var quickLookBody = ViewerQuickLookBody(
+        quickLook: quickLook, item: { [unowned self] in filePath.map { DiskPath($0).url(isDirectory: false) } },
+        showsPictures: { [unowned self] in showsPictures })
+    private lazy var mediaBody = ViewerMediaBody { [unowned self] in makeMediaView() }
+    private lazy var cardBody = ViewerCardBody { [unowned self] in makeCard() }
+    private lazy var messageBody = ViewerMessageBody(message: message) { [unowned self] in messageGivenWay }
+    /// Every body, in the order `showBody` shows and hides them; made once, as a step to the next file shows one.
+    private lazy var bodies: [ViewerBody] = [
+        textBody, markdownPreview, messageBody, cardBody, pictureBody, pdfBody, richPreviewBody, mediaBody,
+        quickLookBody,
+    ]
     /// What the body shows now.
-    private var shownBody = Body.message
+    private var shownBody = ViewerBodyKind.message
+    /// The body shown now.
+    private var shown: ViewerBody { viewerBody(shownBody) }
     /// The zoom chosen last for each kind of file, which the next one of the kind opens at: a step through a folder of
     /// PDFs or photos keeps it. A viewer opened anew starts without.
-    private var keptZoom: [ZoomKind: KeptZoom] = [:]
-    private enum ZoomKind { case pdf, picture, document }
+    private var keptZoom: [ViewerBodyKind: KeptZoom] = [:]
     /// Where the middle of what showed was in the last picture left zoomed in, a share of its width and height upright:
     /// the next picture opened at its zoom opens on the same part, to compare two shots of one scene.
     private var keptMiddle: CGPoint?
-    /// Quick Look's document is at its page's width, as it opens, and stays so as the pane is resized.
-    private var documentFitsWidth = true
     /// The keyboard was given to Quick Look's preview of a file it hasn't loaded yet. Quick Look then takes away the
     /// view that had it, the last file's, and the window is left with the keyboard: it goes on into the preview once
     /// it has loaded, unless something else took it meanwhile.
     private var keyboardAwaitsQuickLook = false
+
+    var liveTextBarIfMade: ViewerLiveTextBar?
+
+    /// The pane says something in place of the items (a filter nothing matches, an empty folder): the viewer's
+    /// message gives way to it, rather than being drawn under it.
+    var messageGivenWay = false {
+        didSet {
+            guard messageGivenWay != oldValue else { return }
+            message.isHidden = shownBody != .message || messageGivenWay || awaitsRead
+        }
+    }
+
+    /// What the page asked last said of its selection, and the file it showed; nil where it couldn't say (a frame
+    /// without the app's script). The same web view shows the next HTML file: the file shown tells them apart.
+    private var pageSelected: (page: ObjectIdentifier, path: String?, selected: Bool)?
+
+    /// A file is being read in place of a message: the message is hidden meanwhile (`show`).
+    private var awaitsRead = false {
+        didSet {
+            guard awaitsRead != oldValue else { return }
+            message.isHidden = shownBody != .message || messageGivenWay || awaitsRead
+        }
+    }
+
+    /// How many times the viewer was put away: a call begun in one Viewer view (a tag key's step) checks it hasn't been,
+    /// as the viewer is the pane's next one too.
+    private(set) var timesPutAway = 0
+
+    /// Disk checks currently running off the main thread (`changedOnDisk`), for deterministic tests.
+    var diskChecksInFlight: Int { tracking.diskChecksInFlight }
+
+    /// The file whose folder's watch has begun (`watch`), for a test that changes the folder only once it has.
+    var watchBegun: String? { tracking.watchBegun }
+
+    /// The read whose wait holds the line, and whether that wait has run past `statusHoldTime`.
+    private var statusHold: (load: Int, over: Bool)?
+
+    /// The zoom the bars were last told, in whole percent.
+    private var zoomPercentShown: Int?
 
     /// `opensForEditing`: its pane's Read or Edit; `opensPreview`: its Source or Preview.
     init(settings: ViewerSettings, opensForEditing: Bool, opensPreview: Bool = true) {
@@ -385,118 +398,21 @@ final class ViewerController: NSViewController, NSTextViewDelegate {
         let container = NSTextContainer(size: NSSize(width: 0, height: CGFloat.greatestFiniteMagnitude))
         container.widthTracksTextView = true
         manager.addTextContainer(container)
-        textView = ViewerTextView(frame: .zero, textContainer: container)
+        let textView = ViewerTextView(frame: .zero, textContainer: container)
+        self.textView = textView
+        let tracking = ViewerFileTracking()
+        self.tracking = tracking
+        document = ViewerTextDocument(textView: textView, tracking: tracking)
         super.init(nibName: nil, bundle: nil)
+        tracking.host = self
+        document.host = self
+        markdownPreview.host = self
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
-    isolated deinit {
-        stopWatching?()
-    }
-
-    // MARK: Parts made when first needed
-
-    /// The parts few files need are made the first time one does, hidden, wired and in their place, as if made with
-    /// the viewer: a viewer made for pictures holds no PDF view, movie player, card, find bar or conflict bar.
-    /// Whatever only looks at them or hides them goes through their `…IfMade`, so as not to make them.
-    var pdfView: ViewerPDFView {
-        if let made = pdfViewIfMade { return made }
-        let made = ViewerPDFView()
-        made.setAccessibilityIdentifier("textViewer.pdf")
-        made.onChange = { [weak self] in self?.zoomChanged() }
-        made.onFindChange = { [weak self] in self?.findChanged() }
-        made.onMenu = { [weak self] own in self?.fileContextMenu(adding: own) ?? own }
-        pdfViewIfMade = made
-        placeInBody(made)
-        return made
-    }
-
-    var richPreview: ViewerRichPreview {
-        if let made = richPreviewIfMade { return made }
-        let made = ViewerRichPreview()
-        made.onEdit = { [weak self] in self?.setEditing(true, chosen: self?.keysChooseEditing(true) ?? false) }
-        made.onMenu = { [weak self] own in self?.fileContextMenu(adding: own) ?? own }
-        made.onLink = { [weak self] link in self?.onLink(link) }
-        made.onChange = { [weak self] in self?.richPreviewChanged() }
-        made.onFindChange = { [weak self] in self?.findChanged() }
-        made.applyLook(theme: currentTheme, textSize: settings.fontSize, pictureBackground: drawingBackground)
-        richPreviewIfMade = made
-        placeInBody(made)
-        return made
-    }
-
-    var mediaView: ViewerMediaView {
-        if let made = mediaViewIfMade { return made }
-        let made = ViewerMediaView()
-        mediaViewIfMade = made
-        placeInBody(made)
-        return made
-    }
-
-    var card: ViewerCardView {
-        if let made = cardIfMade { return made }
-        let made = ViewerCardView()
-        made.onAction = { [weak self] in self?.pressedCardButton() }
-        made.background = pictureBackground
-        cardIfMade = made
-        placeInBody(made)
-        return made
-    }
-
-    var findBar: ViewerFindBar {
-        if let made = findBarIfMade { return made }
-        let made = ViewerFindBar()
-        made.isHidden = true
-        made.onChange = { [weak self] text in self?.finder?.find(text) }
-        made.onStep = { [weak self] forward in self?.finder?.stepMatch(forward: forward) }
-        made.onClose = { [weak self] in self?.closeFind() }
-        // The bars' look, dark over a dark background behind pictures.
-        made.appearance = chromeDark == true ? NSAppearance(named: .darkAqua) : nil
-        findBarIfMade = made
-        view.addSubview(made, positioned: .below, relativeTo: body)
-        view.needsLayout = true
-        return made
-    }
-
-    var liveTextBarIfMade: ViewerLiveTextBar?
-
-    private var liveTextBar: ViewerLiveTextBar {
-        if let made = liveTextBarIfMade { return made }
-        let made = ViewerLiveTextBar()
-        made.isHidden = true
-        made.onCopyAll = { [weak self] in self?.pictures.main.copyAllText() ?? false }
-        made.onClose = { [weak self] in self?.choosePointerTool(.none) }
-        made.closeShortcut = keyLabel(.viewerLiveText)
-        made.appearance = chromeDark == true ? NSAppearance(named: .darkAqua) : nil
-        made.applyTheme(Theme.of(made))
-        liveTextBarIfMade = made
-        view.addSubview(made, positioned: .below, relativeTo: body)
-        view.needsLayout = true
-        return made
-    }
-
-    private var conflictBar: ViewerConflictBar {
-        if let made = conflictBarIfMade { return made }
-        let made = ViewerConflictBar()
-        made.isHidden = true
-        made.onKeepMine = { [weak self] in self?.keepMine() }
-        made.onUseDisk = { [weak self] in self?.useFileOnDisk() }
-        conflictBarIfMade = made
-        view.addSubview(made, positioned: .below, relativeTo: body)
-        view.needsLayout = true
-        return made
-    }
-
-    /// `part`, made now, in the body with the others, hidden until `showBody` shows it.
-    private func placeInBody(_ part: NSView) {
-        part.isHidden = true
-        part.frame = body.bounds
-        body.addSubview(part)
-    }
-
-    /// Whether the find bar shows: none made is none shown.
-    private var findBarShows: Bool { findBarIfMade?.isHidden == false }
+    // Empty, and kept: the viewer and its views are let go on the main actor wherever the last reference to it drops.
+    isolated deinit {}
 
     override func loadView() {
         let root = ViewerRootView()
@@ -666,31 +582,119 @@ final class ViewerController: NSViewController, NSTextViewDelegate {
         showMessage(.noFiles)
     }
 
-    /// Whether `point`, in the window's coordinates, is over the card shown (not the bar or the strip).
-    func cardContains(windowPoint point: NSPoint) -> Bool {
-        cardIfMade.map { !$0.isHidden && $0.bounds.contains($0.convert(point, from: nil)) } ?? false
+    override func viewDidDisappear() {
+        super.viewDidDisappear()
+        // The toolbar shows again once no picture has the screen.
+        if barsHidden || header.isHidden { Self.autoHidesToolbar(false) }
+    }
+}
+
+// MARK: Parts made when first needed
+
+extension ViewerController {
+    /// The parts few files need are made the first time one does, hidden, wired and in their place, as if made with
+    /// the viewer: a viewer made for pictures holds no PDF view, movie player, card, find bar or conflict bar.
+    /// Whatever only looks at them or hides them goes through their `…IfMade`, so as not to make them.
+    var pdfView: ViewerPDFView { pdfBody.pdfView }
+    var richPreview: ViewerRichPreview { richPreviewBody.preview }
+    var mediaView: ViewerMediaView { mediaBody.mediaView }
+    var card: ViewerCardView { cardBody.card }
+
+    private func makePDFView() -> ViewerPDFView {
+        let made = ViewerPDFView()
+        made.setAccessibilityIdentifier("textViewer.pdf")
+        made.onChange = { [weak self] in self?.zoomChanged() }
+        made.onFindChange = { [weak self] in self?.findChanged() }
+        made.onMenu = { [weak self] own in self?.fileContextMenu(adding: own) ?? own }
+        placeInBody(made)
+        return made
     }
 
-    /// A drag of files over the folder whose card shows, and what a drop would do: the card marks it; nil for none.
-    func showCardDrop(_ state: DropTargetState?) { cardIfMade?.dropState = shownCard == .folder ? state : nil }
-
-    /// The title of the message shown in place of a file ("No Files Here"); nil while a file shows, or while the
-    /// message gives way to the pane's.
-    var messageTitle: String? {
-        shownBody == .message && !messageGivenWay && !awaitsRead ? message.shownTitle : nil
+    private func makeRichPreview() -> ViewerRichPreview {
+        let made = ViewerRichPreview()
+        made.onEdit = { [weak self] in self?.setEditing(true, chosen: self?.keysChooseEditing(true) ?? false) }
+        made.onMenu = { [weak self] own in self?.fileContextMenu(adding: own) ?? own }
+        made.onLink = { [weak self] link in self?.onLink(link) }
+        made.onChange = { [weak self] in self?.richPreviewChanged() }
+        made.onFindChange = { [weak self] in self?.findChanged() }
+        made.applyLook(theme: currentTheme, textSize: settings.fontSize, pictureBackground: drawingBackground)
+        placeInBody(made)
+        return made
     }
 
-    /// The pane says something in place of the items (a filter nothing matches, an empty folder): the viewer's
-    /// message gives way to it, rather than being drawn under it.
-    var messageGivenWay = false {
-        didSet {
-            guard messageGivenWay != oldValue else { return }
-            message.isHidden = shownBody != .message || messageGivenWay || awaitsRead
+    private func makeMediaView() -> ViewerMediaView {
+        let made = ViewerMediaView()
+        placeInBody(made)
+        return made
+    }
+
+    private func makeCard() -> ViewerCardView {
+        let made = ViewerCardView()
+        made.onAction = { [weak self] in self?.pressedCardButton() }
+        made.background = pictureBackground
+        placeInBody(made)
+        return made
+    }
+
+    /// The body that shows a file as `kind` says.
+    private func viewerBody(_ kind: ViewerBodyKind) -> ViewerBody {
+        switch kind {
+        case .text: textBody
+        case .preview: markdownPreview
+        case .richPreview: richPreviewBody
+        case .quickLook: quickLookBody
+        case .image: pictureBody
+        case .pdf: pdfBody
+        case .media: mediaBody
+        case .message: messageBody
+        case .card: cardBody
         }
     }
 
-    // MARK: Showing a file
+    var findBar: ViewerFindBar {
+        if let made = findBarIfMade { return made }
+        let made = ViewerFindBar()
+        made.isHidden = true
+        made.onChange = { [weak self] text in self?.finder?.find(text) }
+        made.onStep = { [weak self] forward in self?.finder?.stepMatch(forward: forward) }
+        made.onClose = { [weak self] in self?.closeFind() }
+        // The bars' look, dark over a dark background behind pictures.
+        made.appearance = chromeDark == true ? NSAppearance(named: .darkAqua) : nil
+        findBarIfMade = made
+        view.addSubview(made, positioned: .below, relativeTo: body)
+        view.needsLayout = true
+        return made
+    }
 
+    private var liveTextBar: ViewerLiveTextBar {
+        if let made = liveTextBarIfMade { return made }
+        let made = ViewerLiveTextBar()
+        made.isHidden = true
+        made.onCopyAll = { [weak self] in self?.pictures.main.copyAllText() ?? false }
+        made.onClose = { [weak self] in self?.choosePointerTool(.none) }
+        made.closeShortcut = keyLabel(.viewerLiveText)
+        made.appearance = chromeDark == true ? NSAppearance(named: .darkAqua) : nil
+        made.applyTheme(Theme.of(made))
+        liveTextBarIfMade = made
+        view.addSubview(made, positioned: .below, relativeTo: body)
+        view.needsLayout = true
+        return made
+    }
+
+    /// `part`, made now, in the body with the others, hidden until `showBody` shows it.
+    private func placeInBody(_ part: NSView) {
+        part.isHidden = true
+        part.frame = body.bounds
+        body.addSubview(part)
+    }
+
+    /// Whether the find bar shows: none made is none shown.
+    private var findBarShows: Bool { findBarIfMade?.isHidden == false }
+}
+
+// MARK: The file shown
+
+extension ViewerController {
     var fileName: String? { path.map(NodePath.basename) }
 
     /// What is read, saved and watched: the file shown, or the original of a symbolic link or an alias shown.
@@ -698,590 +702,6 @@ final class ViewerController: NSViewController, NSTextViewDelegate {
     var isText: Bool {
         if case .text = file?.content { return true }
         return false
-    }
-    /// Whether the file's text has the keyboard, as its source or as Markdown's Preview.
-    var textHasKeyboard: Bool {
-        guard let responder = view.window?.firstResponder else { return false }
-        return responder === textView || responder === previewView
-    }
-    /// Whether the keyboard is anywhere in the viewer: its text, its preview, its find bar, or the viewer itself.
-    var hasKeyboard: Bool {
-        guard let responder = view.window?.firstResponder as? NSView else { return false }
-        return responder.isDescendant(of: view)
-    }
-    /// Whether the keyboard is in the viewer but not in its text, its preview or its find bar.
-    private var keyboardOutsideText: Bool {
-        guard let responder = view.window?.firstResponder as? NSView else { return false }
-        return responder === view || keyboardInPages || responder.isDescendant(of: pictures.stage)
-            || responder.isDescendant(of: message)
-    }
-
-    /// Whether the keyboard is in a PDF, a picture, a movie or Quick Look's preview, which take the page keys, ← and →
-    /// from the viewer.
-    var keyboardInPages: Bool {
-        guard let responder = view.window?.firstResponder as? NSView else { return false }
-        let parts: [NSView?] = [pdfViewIfMade, quickLook, pictures.stage, mediaViewIfMade, richPreviewIfMade]
-        return parts.contains { $0.map(responder.isDescendant(of:)) == true }
-    }
-
-    /// Whether Copy copies what is selected in the file shown rather than the file: the keyboard in text being read, a
-    /// PDF or Quick Look's text with some of it selected, in a picture with an area drawn on it (Select Area) or some
-    /// of its text selected (Live Text), in a table's or a tree's rows selected, or in a web page (HTML's Preview, a
-    /// document Quick Look shows) whose answer when asked last (`askPageSelection`) said so, or which hasn't said.
-    /// Where nothing is selected Copy copies the file, as Cut does; Copy Image copies a picture's pixels.
-    var copiesWhatIsSelected: Bool {
-        guard let responder = view.window?.firstResponder as? NSView else { return false }
-        if keyboardInReadText, let text = responder as? NSTextView { return text.selectedRange().length > 0 }
-        if responder.isDescendant(of: pictures.stage), pictures.hasAreaSelected || pictures.hasTextSelected {
-            return true
-        }
-        if let pdfView = pdfViewIfMade, responder.isDescendant(of: pdfView) {
-            return pdfView.currentSelection?.string?.isEmpty == false
-        }
-        // A page says what it has selected only when asked (`askPageSelection`): until then, its own Copy.
-        if let page = page(at: responder) {
-            let known = pageSelected.flatMap { $0.page == ObjectIdentifier(page) && $0.path == path ? $0 : nil }
-            return known?.selected ?? true
-        }
-        if let rich = richPreviewIfMade, responder.isDescendant(of: rich) { return rich.hasSelection }
-        if let text = quickLook.textView, responder.isDescendant(of: text) { return text.selectedRange().length > 0 }
-        return false
-    }
-
-    /// The web page `view` is in, whose selection only its own script can tell: HTML's Preview (a drawing has no
-    /// text to select), or a document Quick Look shows in a web view.
-    func page(at view: NSView) -> WKWebView? {
-        if let web = richPreviewIfMade?.webIfMade, !web.isHiddenOrHasHiddenAncestor, !web.isDrawing,
-            let page = web.webView, view.isDescendant(of: page)
-        {
-            return page
-        }
-        if let page = quickLook.webView, !quickLook.isHiddenOrHasHiddenAncestor, quickLook.letsTextBeSelected,
-            view.isDescendant(of: page)
-        {
-            return page
-        }
-        return nil
-    }
-
-    /// The page the keyboard is in, if it is in one (`page(at:)`).
-    var pageWithKeyboard: WKWebView? { (view.window?.firstResponder as? NSView).flatMap(page(at:)) }
-
-    /// What the page asked last said of its selection, and the file it showed; nil where it couldn't say (a frame
-    /// without the app's script). The same web view shows the next HTML file: the file shown tells them apart.
-    private var pageSelected: (page: ObjectIdentifier, path: String?, selected: Bool)?
-
-    /// Asks `page` whether text is selected in it, and keeps the answer for Copy's keys in the menus; nil where it
-    /// can't say.
-    func askPageSelection(_ page: WKWebView) async -> Bool? {
-        let shown = path
-        let selected = await QuickLookPageScript.selection(in: page)
-        // An answer for a file no longer shown leaves the answer for the one shown as it is.
-        if path == shown { pageSelected = selected.map { (ObjectIdentifier(page), shown, $0) } }
-        return selected
-    }
-
-    /// What the large area shows, for Select All (`ViewerSelectAll`), `selected` items being selected: one alone, what
-    /// it is; two or more together, Compare's two among them; or none.
-    func selectAllShown(selected: Int) -> ViewerSelectAll.Shown {
-        guard selected > 0 else { return .none }
-        if selected > 1 || pictures.showsSeveral || pictures.isComparing { return .several }
-        switch shownBody {
-        case .text: return .one(Self.hasText(textView) ? .text : .other)
-        case .preview: return .one(Self.hasText(previewView) ? .text : .other)
-        case .richPreview: return .one(richPreviewIfMade?.hasSomethingToSelect == true ? .text : .other)
-        case .pdf: return .one(pdfViewIfMade?.document != nil ? .text : .other)
-        case .quickLook: return .one(quickLookHasText ? .text : .other)
-        case .image: return .one(.picture(pictures.selectAllPicture))
-        case .media, .message, .card: return .one(.other)
-        }
-    }
-
-    /// Whether `text` has any: an empty file has nothing to select.
-    private static func hasText(_ text: NSTextView) -> Bool { (text.textStorage?.length ?? 0) > 0 }
-
-    /// Whether Quick Look shows the file as a document whose text can be selected, which Select All reaches: a page (a
-    /// Word document, HTML), loaded; not a spreadsheet, shown to look at, nor pictures (Keynote, Pages and Numbers
-    /// documents, slides), a font, nor RTF and OpenDocument text, which it shows as text that can't be selected (Find
-    /// finds in them all the same).
-    private var quickLookHasText: Bool {
-        guard !showsPictures, quickLook.letsTextBeSelected else { return false }
-        if quickLook.webView != nil { return true }
-        return quickLook.textView.map { $0.isSelectable && Self.hasText($0) } ?? false
-    }
-
-    /// Select All inside the file shown, as `target` says; `.items` is the window's to select. The keyboard goes to
-    /// what shows first, where it isn't there already, so Copy then copies what was selected. False where nothing was
-    /// selected, for the key to beep.
-    func selectAllInShown(_ target: ViewerSelectAll) -> Bool {
-        switch target {
-        case .items, .nothing:
-            return false
-        case .text:
-            giveKeyboardToShown()
-            return performEdit(.editSelectAll) && selectsSomeText
-        case .pictureText:
-            giveKeyboardToShown()
-            return pictures.selectAllPictureText()
-        case .pictureArea(let choosesTool):
-            if choosesTool { choosePointerTool(.selectArea) }
-            giveKeyboardToShown()
-            return pictures.selectWholePicture()
-        }
-    }
-
-    /// Whether Select All of the file's own selected some of it: a PDF with no text in it (a scan) selects none, as
-    /// text with none does. Quick Look's text is asked as the viewer's is; its page selects in a process of its own,
-    /// which can't be asked at once, and has text (`quickLookHasText`).
-    private var selectsSomeText: Bool {
-        switch shownBody {
-        case .text: textView.selectedRange().length > 0
-        case .preview: previewView.selectedRange().length > 0
-        case .richPreview: richPreviewIfMade?.hasSelection == true
-        case .pdf: pdfViewIfMade?.currentSelection?.string?.isEmpty == false
-        case .quickLook: quickLook.webView != nil || (quickLook.textView?.selectedRange().length ?? 0) > 0
-        case .image, .media, .message, .card: false
-        }
-    }
-
-    /// The view the file shown is in: its text, its Preview, the PDF, the view of Quick Look's document that takes the
-    /// keyboard (inside its preview, where the keyboard on the preview itself would reach no text), or the pictures;
-    /// nil for anything else.
-    private var shownBodyView: NSView? {
-        switch shownBody {
-        case .text: textView
-        case .preview: previewView
-        case .richPreview: richPreviewIfMade?.shownView
-        case .pdf: pdfViewIfMade
-        case .quickLook: quickLook.keyboardView
-        case .image: pictures.stage
-        case .media, .message, .card: nil
-        }
-    }
-
-    /// The keyboard to the file shown, where it isn't in it already: in Live Text's selection, Quick Look's document or
-    /// the PDF it stays where it is.
-    private func giveKeyboardToShown() {
-        guard let window = view.window else { return }
-        if let body = shownBodyView, let responder = window.firstResponder as? NSView,
-            responder === body || responder.isDescendant(of: body)
-        {
-            return
-        }
-        window.makeFirstResponder(keyboardView)
-    }
-
-    /// Whether the keyboard is in the text a press selected in the picture (Live Text).
-    var keyboardInPictureText: Bool {
-        (view.window?.firstResponder as? NSView)?.isDescendant(of: pictures.main.panel.text) == true
-    }
-
-    /// Whether the keyboard is in the text, or Markdown's Preview, being read, not edited: its own Select All and Copy
-    /// act there, and the window's keys as over any view.
-    var keyboardInReadText: Bool {
-        guard let text = view.window?.firstResponder as? ViewerTextView, !text.isEditable else { return false }
-        return text === textView || text === previewView
-    }
-
-    /// What takes the keyboard when the pane is focused: the text or its Preview while it shows, a PDF, Quick Look's
-    /// preview, else the viewer itself, so Esc and Tab still reach it over a picture or a message.
-    var keyboardView: NSView {
-        if !scrollView.isHidden { return textView }
-        if !previewScroll.isHidden { return previewView }
-        if let rich = richPreviewIfMade, !rich.isHidden { return rich.shownView ?? view }
-        if let pdfView = pdfViewIfMade, !pdfView.isHidden { return pdfView }
-        if !pictures.stage.isHidden {
-            // With several shown, the lead's where it is a picture, else the viewer's own: the picture shown alone
-            // before is hidden behind them.
-            if pictures.showsSeveral { return pictures.leadSlot?.imageView.keyboardView ?? view }
-            return imageView.keyboardView
-        }
-        if let mediaView = mediaViewIfMade, !mediaView.isHidden { return mediaView }
-        if !quickLook.isHidden, let preview = quickLook.keyboardView { return preview }
-        return view
-    }
-
-    /// Quick Look shows what it made of the file: the keyboard goes on into it if the viewer had it, and the zoom
-    /// commands say whether it zooms.
-    ///
-    /// Quick Look may say the file before has loaded after the next was asked for, on a busy Mac: the keyboard is in
-    /// its view then, which the next file's load takes away. So the keyboard waits for Quick Look until it is moved
-    /// into its view, or is somewhere else, not at the first load said.
-    private func quickLookLoaded() {
-        if !quickLook.isHidden, let window = view.window {
-            let responder = window.firstResponder
-            let lost = responder === window || (responder as? NSView)?.window == nil
-            if responder === view || responder === quickLook.preview || (keyboardAwaitsQuickLook && lost) {
-                window.makeFirstResponder(keyboardView)
-                keyboardAwaitsQuickLook = false
-            } else if (responder as? NSView)?.isDescendant(of: quickLook) != true {
-                keyboardAwaitsQuickLook = false
-            }
-        } else {
-            keyboardAwaitsQuickLook = false
-        }
-        // A document opens at its page's width, as a PDF does, or at the zoom the one before it was given.
-        switch keptZoom[.document] {
-        case nil:
-            documentFitsWidth = true
-            if let fit = quickLook.fitZoom { _ = quickLook.setZoom(fit) }
-        case .scale(let scale):
-            documentFitsWidth = false
-            _ = quickLook.setZoom(scale)
-        }
-        // The find bar stays open from one document to the next, and looks again; a file it can't look in closes it.
-        if findBarShows {
-            if let finder {
-                prepareFindBar()
-                finder.find(findBar.field.stringValue)
-            } else {
-                closeFind()
-            }
-        }
-        refreshChrome()
-    }
-
-    /// A page or part of one in what is shown: the source or the Preview, where in Edit the caret moves with it, a PDF,
-    /// or Quick Look's preview, where a presentation steps a slide. False when nothing shown scrolls.
-    @discardableResult
-    func page(_ pages: CGFloat) -> Bool {
-        if !scrollView.isHidden {
-            textView.page(pages)
-        } else if !previewScroll.isHidden {
-            previewView.page(pages)
-        } else if let rich = richPreviewIfMade, !rich.isHidden {
-            return rich.page(pages)
-        } else if let pdfView = pdfViewIfMade, !pdfView.isHidden {
-            pdfView.scroll(pages: pages)
-        } else if !pictures.stage.isHidden {
-            // Pictures shown together move by a drag only.
-            return !pictures.showsSeveral && zoomedPicture.scroll(pages: pages)
-        } else if !quickLook.isHidden {
-            return quickLook.scroll(pages: pages)
-        } else {
-            return false
-        }
-        return true
-    }
-
-    // MARK: Zoom
-
-    /// The picture the zoom commands, the bar's zoom and the arrows' glide act on, as Z does
-    /// (`ViewerPictures.zoomTarget`): the select, Compare's candidate following with Sync Pictures on, or the lead
-    /// among several shown, the others following; with it off, the lead, which is Compare's candidate.
-    private var zoomedPicture: ViewerImageView { pictures.zoomTarget?.imageView ?? imageView }
-
-    /// Which zoom commands would change what shows: a PDF's, a picture's, the text's size, or Quick Look's preview of a
-    /// document it draws as a web page or as text; with several shown, the lead's, the others following it with Sync
-    /// Pictures on. Nil for anything else, for which they are dimmed.
-    var zoomSteps: Set<ViewerZoom>? {
-        if pictures.showsSeveral, pictures.zoomTarget == nil { return nil }
-        var steps = Set<ViewerZoom>()
-        func add(_ zoom: ViewerZoom, _ allowed: Bool) { if allowed { steps.insert(zoom) } }
-        switch shownBody {
-        case .pdf where pdfView.document != nil:
-            add(.zoomIn, pdfView.canZoomInNow)
-            add(.zoomOut, pdfView.canZoomOutNow)
-            add(.actualSize, !pdfView.isActualSize)
-            add(.fit, !pdfView.fitsWidth)
-        case .image where zoomedPicture.image != nil:
-            let picture = zoomedPicture
-            add(.zoomIn, picture.canZoomIn)
-            add(.zoomOut, picture.canZoomOut)
-            add(.actualSize, !picture.isActualSize)
-            add(.fit, !picture.fits)
-        case .richPreview where richPreviewIfMade?.showsDrawing == true:
-            // A drawing zooms as a picture: from a tenth of its size fitted to the room, its own size where it gives one.
-            let web = richPreview.web
-            let scales = ViewerWebPreview.drawingScales
-            add(.zoomIn, web.drawingScale < scales.upperBound - 0.001)
-            add(.zoomOut, web.drawingScale > scales.lowerBound + 0.001)
-            add(.actualSize, web.drawingActualScale.map { abs(web.drawingScale - $0) > 0.001 } ?? false)
-            add(.fit, abs(web.drawingScale - 1) > 0.001)
-        case .text, .preview, .richPreview:
-            // The text's size, the pane's for every file it shows: a page, a table and a tree follow it.
-            add(.zoomIn, settings.fontSize < ViewerSettings.fontSizes.upperBound)
-            add(.zoomOut, settings.fontSize > ViewerSettings.fontSizes.lowerBound)
-            add(.actualSize, settings.fontSize != ViewerSettings().fontSize)
-        case .quickLook:
-            guard let zoom = quickLook.zoom, let fit = quickLook.fitZoom else { return nil }
-            let range = QuickLookHost.zooms
-            add(.zoomIn, zoom < range.upperBound - 0.001)
-            add(.zoomOut, zoom > range.lowerBound + 0.001)
-            add(.actualSize, abs(zoom - 1) > 0.001)
-            add(.fit, abs(zoom - fit) > 0.001)
-        default:
-            return nil
-        }
-        return steps
-    }
-
-    /// Zoom In, Zoom Out, Actual Size or Zoom to Fit on what shows; false when it doesn't zoom or is there already.
-    @discardableResult
-    func zoom(_ zoom: ViewerZoom) -> Bool {
-        guard zoomSteps?.contains(zoom) == true else { return false }
-        switch shownBody {
-        case .pdf:
-            switch zoom {
-            case .zoomIn: pdfView.zoomInStep()
-            case .zoomOut: pdfView.zoomOutStep()
-            case .actualSize: pdfView.actualSize()
-            case .fit: pdfView.fitWidth()
-            }
-        case .image:
-            let picture = zoomedPicture
-            switch zoom {
-            case .zoomIn: picture.zoomInStep()
-            case .zoomOut: picture.zoomOutStep()
-            case .actualSize: picture.actualSize()
-            case .fit: picture.fitToPane()
-            }
-        case .richPreview where richPreviewIfMade?.showsDrawing == true:
-            let web = richPreview.web
-            switch zoom {
-            case .zoomIn: web.zoomDrawing(to: web.drawingScale * ViewerWebPreview.drawingStep)
-            case .zoomOut: web.zoomDrawing(to: web.drawingScale / ViewerWebPreview.drawingStep)
-            case .actualSize: web.zoomDrawing(to: web.drawingActualScale ?? 1)
-            case .fit: web.zoomDrawing(to: 1)
-            }
-        case .text, .preview, .richPreview:
-            let size = settings.fontSize
-            let next: Double =
-                switch zoom {
-                case .zoomIn: size + 1
-                case .zoomOut: size - 1
-                case .actualSize, .fit: ViewerSettings().fontSize
-                }
-            perform(.settings { $0.fontSize = next })
-        default:
-            guard let current = quickLook.zoom, let fit = quickLook.fitZoom else { return false }
-            let step = QuickLookHost.zoomStep
-            let wanted: CGFloat =
-                switch zoom {
-                case .zoomIn: current * step
-                case .zoomOut: current / step
-                case .actualSize: 1
-                case .fit: fit
-                }
-            documentFitsWidth = zoom == .fit
-            _ = quickLook.setZoom(wanted)
-        }
-        zoomChanged()
-        return true
-    }
-
-    /// Zoom to 25%, 50%, 100% and 200% or to Fit, with the scale each toggles.
-    static let zoomPresets: [(command: ShortcutCommandID, scale: CGFloat)] = [
-        (.viewerZoom25, 0.25), (.viewerZoom50, 0.5), (.viewerZoomActual, 1), (.viewerZoom200, 2),
-    ]
-
-    /// Zoom to 25%, 50%, 100% and 200% or to Fit for the ⋯ menu, each dimmed where it wouldn't change what shows; nil
-    /// for a file that doesn't zoom so (text, a movie).
-    var zoomPresetsShown: [ShortcutCommandID: Bool]? {
-        // Several shown with no picture among them zoom nothing.
-        if pictures.showsSeveral, !pictures.picturesAmongSeveral { return nil }
-        return switch shownBody {
-        case .pdf, .image, .quickLook:
-            Dictionary(uniqueKeysWithValues: Self.zoomPresets.map { ($0.command, canZoom(to: $0.scale)) })
-        default: nil
-        }
-    }
-
-    /// Whether toggling between `scale` and fit would change what shows: disabled only when the view is already at
-    /// `scale` and fitted (or out of Quick Look's 50%–500% range). With several shown, acts on the picture Z zooms.
-    func canZoom(to scale: CGFloat) -> Bool {
-        if pictures.showsSeveral { return pictures.canZoomSeveral(to: scale) }
-        return switch shownBody {
-        case .pdf where pdfView.document != nil:
-            !(abs(pdfView.scaleFactor - scale) <= 0.005 && pdfView.fitsWidth)
-        case .image:
-            pictures.zoomTarget?.imageView.canToggleZoom(to: scale) ?? false
-        case .quickLook:
-            QuickLookHost.zooms.contains(scale)
-                && quickLook.zoom.flatMap { zoom in
-                    quickLook.fitZoom.map { fit in
-                        !(abs(zoom - scale) <= 0.001 && (documentFitsWidth || abs(zoom - fit) <= 0.001))
-                    }
-                } ?? false
-        default: false
-        }
-    }
-
-    /// Zoom to 25%, 50%, 100% or 200%, or back to Fit: toggles what shows between `scale` and fit; false where it
-    /// doesn't zoom so, or is already both at `scale` and fitted. With several shown, the picture Z zooms, the others
-    /// following it with Sync Pictures on.
-    @discardableResult
-    func zoom(to scale: CGFloat) -> Bool {
-        guard canZoom(to: scale) else { return false }
-        if pictures.showsSeveral {
-            pictures.zoomSeveral(to: scale)
-            refreshChrome()
-            return true
-        }
-        switch shownBody {
-        case .pdf:
-            if abs(pdfView.scaleFactor - scale) <= 0.005 {
-                pdfView.fitWidth()
-            } else {
-                pdfView.zoom(to: scale)
-            }
-        case .image:
-            guard let target = pictures.zoomTarget?.imageView else { return false }
-            target.presetToggle(to: scale)
-        case .quickLook:
-            guard let current = quickLook.zoom, let fit = quickLook.fitZoom else { return false }
-            if abs(current - scale) <= 0.001 {
-                documentFitsWidth = true
-                _ = quickLook.setZoom(fit)
-            } else {
-                documentFitsWidth = false
-                _ = quickLook.setZoom(scale)
-            }
-        default:
-            return false
-        }
-        zoomChanged()
-        return true
-    }
-
-    /// The zoom or the page changed: a chosen scale is kept for the next file of the kind, while Fit clears it so the
-    /// next file opens as its kind opens (pictures never carry an enlarged fit to the next picture). A zoom of several
-    /// shown is theirs, not kept for the next picture shown alone.
-    private func zoomChanged() {
-        if pictures.showsSeveral { return refreshChrome() }
-        switch shownBody {
-        case .pdf where pdfView.document != nil:
-            keptZoom[.pdf] = pdfView.keptZoom
-        case .image where imageView.image != nil:
-            switch imageView.fit {
-            case .opening, .fit: keptZoom[.picture] = nil
-            case .none: keptZoom[.picture] = .scale(imageView.scale)
-            }
-        case .quickLook:
-            guard let zoom = quickLook.zoom, let fit = quickLook.fitZoom else { break }
-            keptZoom[.document] = documentFitsWidth || abs(zoom - fit) < 0.001 ? nil : .scale(zoom)
-        default:
-            break
-        }
-        refreshChrome()
-    }
-
-    // MARK: Pages
-
-    /// The pages of a PDF, or the slides or pages Quick Look shows one after another; 0 for anything else.
-    var pageCount: Int {
-        switch shownBody {
-        case .pdf: pdfView.document?.pageCount ?? 0
-        case .quickLook: quickLook.pageCount
-        default: 0
-        }
-    }
-
-    /// The page shown, from 0.
-    var pageIndex: Int? {
-        switch shownBody {
-        case .pdf: pdfView.currentPage.flatMap { pdfView.document?.index(for: $0) }
-        case .quickLook: quickLook.currentPage
-        default: nil
-        }
-    }
-
-    /// Whether the pages are a presentation's slides.
-    var showsSlides: Bool { shownBody == .quickLook && file?.isPresentation == true }
-
-    /// Shows page `index`, from 0; false when there is no such page.
-    @discardableResult
-    func goToPage(_ index: Int) -> Bool {
-        guard (0..<pageCount).contains(index) else { return false }
-        switch shownBody {
-        case .pdf:
-            guard let page = pdfView.document?.page(at: index) else { return false }
-            pdfView.go(to: page)
-            return true
-        case .quickLook:
-            return quickLook.go(toPage: index)
-        default:
-            return false
-        }
-    }
-
-    // MARK: Copy and Select All
-
-    /// Edit ▸ Copy and Select All while the keyboard is in text being read, a PDF, a picture or Quick Look's preview:
-    /// the text or the picture selected there, never the file, which isn't what is in front. Up the responders as far
-    /// as the viewer, not to the window, whose Copy copies files. False when nothing there does it.
-    func performEdit(_ command: AppCommand) -> Bool {
-        let selector: Selector
-        switch command {
-        case .editCopy: selector = #selector(NSText.copy(_:))
-        case .editSelectAll: selector = #selector(NSResponder.selectAll(_:))
-        default: return false
-        }
-        // Live Text's selection is copied by the picture's own Copy, which writes the text selected there and then:
-        // a drag leaves the keyboard in VisionKit's selection view, whose own Copy didn't always copy it.
-        if command == .editCopy, pictures.hasTextSelected,
-            let responder = view.window?.firstResponder as? NSView, responder.isDescendant(of: pictures.stage)
-        {
-            return NSApp.sendAction(selector, to: pictures.main.panel.text, from: nil)
-        }
-        var responder = view.window?.firstResponder
-        while let each = responder, each !== view.nextResponder {
-            if each.responds(to: selector) { return NSApp.sendAction(selector, to: each, from: nil) }
-            responder = each.nextResponder
-        }
-        return false
-    }
-
-    /// Esc, which the window takes as it arrives, before the bar, the text or the viewer can make more of it
-    /// (`ExplorerTabWindow.sendEvent`): a plain Esc is never offered as a key equivalent. With the keyboard in the find
-    /// bar over the source, in Read or Edit, the bar closes and the keyboard goes back to the text, and that is all; the
-    /// next Esc is the viewer's. Held down with the keyboard anywhere in the viewer, it does what its press did and no
-    /// more: each repeat would step back again, to Read, then out of the viewer, asking about the edits. False for any
-    /// other key, and with the keyboard elsewhere.
-    func escapeKey(_ event: NSEvent) -> Bool {
-        let flags = event.modifierFlags.intersection([.command, .option, .shift, .control])
-        guard event.type == .keyDown, flags.isEmpty, event.charactersIgnoringModifiers == "\u{1B}" else {
-            return false
-        }
-        if event.isARepeat { return hasKeyboard }
-        return closeTextFind()
-    }
-
-    /// The find bar over the source closed, if the keyboard is in it, and the keyboard back in the text. The match found
-    /// stays selected, so typing replaces it, drawn in the theme's color of a match until the selection moves; in Edit
-    /// its line is marked as the caret's would be, so where the text was left shows.
-    private func closeTextFind() -> Bool {
-        guard scrollView.isFindBarVisible, let bar = scrollView.findBarView,
-            let responder = view.window?.firstResponder as? NSView, responder.isDescendant(of: bar)
-        else { return false }
-        let item = NSMenuItem()
-        item.tag = Int(NSTextFinder.Action.hideFindInterface.rawValue)
-        textView.performTextFinderAction(item)
-        view.window?.makeFirstResponder(textView)
-        textView.scrollRangeToVisible(textView.selectedRange())
-        textView.showFoundMatch()
-        return true
-    }
-
-    /// Esc. With the keyboard in the source's find bar it closes the bar only; with text selected in the picture (Live
-    /// Text) or an area drawn on it (Select Area) it clears the selection or the area only. In Edit it goes to Read,
-    /// keeping the keyboard, and the next file the pane opens opens in Read (`keysChooseEditing`); in Compare it ends
-    /// Compare.
-    /// Otherwise, one item shown or several, it leaves the Viewer view for the view before it, the selection kept:
-    /// several shown are no level of their own.
-    private func cancel() -> Bool {
-        if closeTextFind() { return true }
-        // Text selected in the picture (Live Text), or an area drawn on it (Select Area): cleared first, and that is
-        // all.
-        if shownBody == .image, pictures.clearTextSelection() || pictures.clearArea() { return true }
-        if pictures.isComparing {
-            endCompare()
-        } else if isEditing {
-            setEditing(false, chosen: keysChooseEditing(false))
-        } else {
-            onClose()
-        }
-        return true
     }
 
     /// Shows `path`, read off the main actor; nil shows nothing. A file already shown with edits is the caller's to ask
@@ -1315,9 +735,7 @@ final class ViewerController: NSViewController, NSTextViewDelegate {
             ?? opensPreview
         leaveSeveral()
         forgetFileShown()
-        previewAhead = preview
-        pendingHeading = heading
-        headingShown = nil
+        markdownPreview.willShow(ahead: preview, heading: heading)
         let number = loadNumber
         self.path = path
         guard let path else {
@@ -1367,11 +785,8 @@ final class ViewerController: NSViewController, NSTextViewDelegate {
     /// or Edit as `editing` says (nil for the pane's).
     private func received(_ file: ViewerFile, focus: Bool, editing chosen: Bool?) {
         apply(file, keepingPlace: false)
-        watch(file.path)
-        if let heading = pendingHeading {
-            pendingHeading = nil
-            whenPreviewShown { [weak self] in self?.showHeading(heading) }
-        }
+        tracking.watch(file.path)
+        markdownPreview.fileRead()
         // The text, or the viewer itself for a file that isn't text, so Esc and Tab reach it.
         if focus {
             view.window?.makeFirstResponder(keyboardView)
@@ -1380,14 +795,6 @@ final class ViewerController: NSViewController, NSTextViewDelegate {
         guard case .text = file.content else { return }
         // Read or Edit, as chosen last.
         if chosen ?? opensForEditing { setEditing(true, focus: focus) }
-    }
-
-    /// A file is being read in place of a message: the message is hidden meanwhile (`show`).
-    private var awaitsRead = false {
-        didSet {
-            guard awaitsRead != oldValue else { return }
-            message.isHidden = shownBody != .message || messageGivenWay || awaitsRead
-        }
     }
 
     /// The Viewer view went: its viewer is kept for the pane's next one (`MainWindowController.makeViewerPane`), put
@@ -1421,12 +828,11 @@ final class ViewerController: NSViewController, NSTextViewDelegate {
         format = TextFormat()
         indentation = nil
         setText("")
-        savedText = ""
-        previewView.textStorage?.setAttributedString(NSAttributedString())
-        previewShows = nil
+        document.putAway()
+        markdownPreview.putAway()
         keptZoom = [:]
         keptMiddle = nil
-        documentFitsWidth = true
+        quickLookBody.fitsWidth = true
         editingWhenShown = nil
         previewWhenShown = nil
         compareWhenShown = nil
@@ -1434,9 +840,6 @@ final class ViewerController: NSViewController, NSTextViewDelegate {
         nothingSaysNoSelection = false
         statusHold = nil
         zoomPercentShown = nil
-        knownModified = nil
-        headingShown = nil
-        pendingHeading = nil
         showsPreview = opensPreview
         messageGivenWay = false
         keyboardAwaitsQuickLook = false
@@ -1453,10 +856,6 @@ final class ViewerController: NSViewController, NSTextViewDelegate {
         refreshChrome()
         lastStatus = nil
     }
-
-    /// How many times the viewer was put away: a call begun in one Viewer view (a tag key's step) checks it hasn't been,
-    /// as the viewer is the pane's next one too.
-    private(set) var timesPutAway = 0
 
     /// Which file shown this is: it changes with each file shown, and as the viewer is put away. A call begun for the
     /// file shown (a link followed once the disk says where it goes) checks it is still the one.
@@ -1482,37 +881,25 @@ final class ViewerController: NSViewController, NSTextViewDelegate {
     /// read and its watch, its edits (asked about before), Compare waiting for it, a hold on its picture.
     func forgetFileShown() {
         showsNothing = false
-        // A look at the disk begun for the file before isn't this one's, even where it is the same file again.
-        diskChecks += 1
         textView.stopGliding()
         previewView.stopGliding()
         loadNumber += 1
-        stopWatching?()
-        stopWatching = nil
-        conflictBarIfMade?.isHidden = true
-        gone = nil
+        // Its watch stops, and a look at the disk begun for it isn't this one's, even where it is the same file again.
+        tracking.letGo()
+        document.conflictBarIfMade?.isHidden = true
         // A save still under way is no longer this file's to show: it ends on its own, and says so only if it fails.
-        letGoOfSave()
+        document.letGoOfSave()
         // The mouse held on the picture before lets go first, so the zoom kept for this file is the one from
         // before the hold, not its 100%.
         letGoOfHolds()
         keepMiddleOfPicture()
         compareWhenShown = nil
         // Nothing is known of the new file until it is read: the old one's kind isn't kept meanwhile.
-        file = nil
+        tracking.forgetFile()
         richPreviewIfMade?.clear()
-        previewImages = MarkdownImages()
-        previewImagesAreStale = false
-        // The Preview made for the file before, and what waited for it, aren't this file's.
-        letGoOfPreviewMaking()
-        previewAhead?.making.cancel()
-        previewAhead = nil
-        imagesReading?.cancel()
-        imagesReading = nil
+        markdownPreview.forgetFile()
         switchPlace = nil
-        isDirty = false
-        isEditing = false
-        textView.isEditable = false
+        document.letGoOfEdits()
     }
 
     /// Several items take the place of the file shown: the file is let go, unread from now on, the picture stage shows,
@@ -1544,34 +931,32 @@ final class ViewerController: NSViewController, NSTextViewDelegate {
     private func reload() {
         guard let path = filePath else { return }
         let number = loadNumber
-        let saves = savesBegun
+        let saves = document.savesBegun
         let readFile = readFile
         Task { [weak self] in
             let file = await readFile(path)
             guard let self, number == self.loadNumber else { return }
             // A save begun meanwhile, under way or ended, wrote the file over what was read: the disk is looked at again
             // once it ends (`saveEnded`).
-            guard saves == self.savesBegun else { return }
+            guard saves == self.document.savesBegun else { return }
             // Moved, renamed or deleted between the look that asked for this read and the read: the file shown stays,
             // with what it is known by, and the disk is asked where it is now.
-            guard file.wasThere else { return self.changedOnDisk() }
+            guard file.wasThere else { return self.tracking.changedOnDisk() }
             // Edited while it was read: the edits stay, and the change on disk is told of over them, as one found
             // while editing is.
             guard !self.isDirty else {
-                self.knownModified = file.modified
-                self.conflictBar.show(.changed)
-                self.view.needsLayout = true
+                self.document.otherVersionOnDisk(modified: file.modified)
                 return
             }
             self.apply(file, keepingPlace: true)
             // Read without its identity: it takes one at a look now, as a file shown does once its watch starts.
-            if file.identity == nil { self.changedOnDisk() }
+            if file.identity == nil { self.tracking.changedOnDisk() }
         }
     }
 
     private func apply(_ file: ViewerFile, keepingPlace: Bool) {
-        self.file = file
-        knownModified = file.modified
+        tracking.took(file)
+        document.fileRead(modified: file.modified)
         let compareWith = compareWhenShown
         compareWhenShown = nil
         switch file.content {
@@ -1580,10 +965,10 @@ final class ViewerController: NSViewController, NSTextViewDelegate {
             self.indentation = indentation
             self.language = language
             // Read again after the file: a picture changed on disk shows as it is now.
-            if keepingPlace { previewImagesAreStale = true }
+            if keepingPlace { markdownPreview.fileReadAgain() }
             let place = keepingPlace ? (textView.selectedRange(), scrollView.contentView.bounds.origin) : nil
             setText(text, lineStarts: file.lineStarts)
-            savedText = text as NSString
+            document.textRead(text)
             if let place {
                 textView.setSelectedRange(NSRange(location: min(place.0.location, text.utf16.count), length: 0))
                 scrollView.contentView.scroll(to: place.1)
@@ -1596,7 +981,7 @@ final class ViewerController: NSViewController, NSTextViewDelegate {
             showBody(previewBody.flatMap { showsPreview && !isEditing ? $0 : nil } ?? .text)
             if place == nil {
                 // Its Preview starts at its top too: drawn anew, it would stay where the last file's was scrolled to.
-                whenPreviewShown { [weak self] in
+                markdownPreview.whenShown { [weak self] in
                     self?.previewView.setSelectedRange(NSRange(location: 0, length: 0))
                     self?.previewView.scrollLineToTop(0)
                 }
@@ -1675,9 +1060,6 @@ final class ViewerController: NSViewController, NSTextViewDelegate {
         coloring.recolorAll()
     }
 
-    /// `preview`: Markdown's; `richPreview`: the Preview of HTML, SVG, CSV and JSON.
-    private enum Body { case text, preview, richPreview, quickLook, image, pdf, media, message, card }
-
     /// The file shown is a picture, a PDF or another file that isn't text: by what it was read as, or, before it is
     /// read, by a picture begun from the list (`show`), whose size and zoom the bar says from the first frame.
     private var isOtherContent: Bool {
@@ -1691,14 +1073,14 @@ final class ViewerController: NSViewController, NSTextViewDelegate {
     private func keepMiddleOfPicture() {
         guard shownBody == .image, imageView.image != nil else { return }
         if !pictures.showsSeveral {
-            keptZoom[.picture] = imageView.fit == .none ? .scale(imageView.scale) : nil
+            keptZoom[.image] = imageView.fit == .none ? .scale(imageView.scale) : nil
         }
         keptMiddle = imageView.fit == .none ? imageView.rotation.upright(imageView.place.middle) : nil
     }
 
     /// The zoom the next picture opens at: the scale the picture before was given, or as a picture opens.
     private var pictureZoom: (ViewerImageView.Fit, CGFloat) {
-        switch keptZoom[.picture] {
+        switch keptZoom[.image] {
         case nil: (.opening, 1)
         case .scale(let scale): (.none, scale)
         }
@@ -1712,16 +1094,10 @@ final class ViewerController: NSViewController, NSTextViewDelegate {
     var shownKind: ViewerFileKind {
         // Several shown are pictures' where a picture is among them, drawn yet or not; otherwise of no kind of their own.
         if pictures.showsSeveral, !pictures.picturesAmongSeveral { return .other }
-        return switch shownBody {
-        case .text, .preview, .richPreview: .text
-        case .image: .picture
-        case .pdf: .pdf
-        case .media: .media
-        case .quickLook, .message, .card: .other
-        }
+        return shown.fileKind
     }
 
-    private func showBody(_ shown: Body) {
+    private func showBody(_ shown: ViewerBodyKind) {
         let before = shownBody
         awaitsRead = false
         // Hiding the text, the Preview, a PDF or Quick Look's preview takes the keyboard from it: the viewer keeps it.
@@ -1729,33 +1105,16 @@ final class ViewerController: NSViewController, NSTextViewDelegate {
             view.window.map {
                 $0.firstResponder === textView || $0.firstResponder === previewView || $0.firstResponder === view
             } ?? false || keyboardInPages
-        scrollView.isHidden = shown != .text
-        previewScroll.isHidden = shown != .preview
-        message.isHidden = shown != .message || messageGivenWay
         // The body shown is made if it wasn't (the first PDF, movie or card); the others, made or not, are hidden.
-        if shown == .card { card.isHidden = false } else { cardIfMade?.isHidden = true }
+        let showing = viewerBody(shown)
+        for each in bodies { each.setShown(each === showing) }
         shownBody = shown
         updateFilmstripShown()
-        pictures.stage.isHidden = shown != .image
-        if shown != .image, pictures.main.path != nil { pictures.clear() }
-        if shown == .pdf { pdfView.isHidden = false } else { pdfViewIfMade?.isHidden = true }
-        if shown == .richPreview {
-            richPreview.isHidden = false
-            renderRichPreview()
-        } else {
-            richPreviewIfMade?.isHidden = true
-            // Its source keeps it, to switch back to at once; anything else lets it go.
-            if shown != .text { richPreviewIfMade?.clear() }
-        }
-        if shown != before { stopFinding(in: before) }
-        if shown != .pdf { pdfViewIfMade?.document = nil }
-        if shown == .media {
-            mediaView.isHidden = false
-        } else {
-            mediaViewIfMade?.isHidden = true
-            mediaViewIfMade?.show(nil)
-        }
-        if shown == .preview { renderPreview(keepingWhatShows: before == .preview) }
+        if shown != before { viewerBody(before).stopFinding() }
+        // What the others showed is let go, once their marks are.
+        for each in bodies where each !== showing { each.letGo(for: shown) }
+        if shown == .richPreview { renderRichPreview() }
+        if shown == .preview { markdownPreview.render(keepingWhatShows: before == .preview) }
         // The find bar goes on into a PDF, a document or the Preview, each looking again once it shows (a PDF and a
         // document as they load, the Preview once it is made); text has the system's own, and the rest have nothing
         // to find.
@@ -1765,10 +1124,9 @@ final class ViewerController: NSViewController, NSTextViewDelegate {
                 break
             case .preview:
                 prepareFindBar()
-                whenPreviewShown { [weak self] in
+                markdownPreview.whenShown { [weak self] in
                     guard let self, self.findBarShows, self.shownBody == .preview else { return }
-                    self.previewFind.find(self.findBar.field.stringValue)
-                    self.previewSearchedAsShown = true
+                    self.markdownPreview.findAsShown(self.findBar.field.stringValue)
                 }
             case .richPreview:
                 // It looks once what shows has been read (`richPreviewChanged`); a drawing has nothing to find.
@@ -1777,14 +1135,11 @@ final class ViewerController: NSViewController, NSTextViewDelegate {
                 closeFind()
             }
         }
-        let quickLookItem = shown == .quickLook ? filePath.map { DiskPath($0).url(isDirectory: false) } : nil
-        quickLook.item = quickLookItem
-        quickLook.isHidden = quickLookItem == nil
         // The keyboard follows what is shown, between the text and the viewer itself.
         if keyboard, let window = view.window, window.firstResponder !== keyboardView {
             window.makeFirstResponder(keyboardView)
         }
-        keyboardAwaitsQuickLook = keyboard && quickLookItem != nil
+        keyboardAwaitsQuickLook = keyboard && quickLook.item != nil
         view.needsLayout = true
         // In full screen the bars hide over a picture only: another file shown has them back.
         updateFullScreenBars()
@@ -1803,7 +1158,56 @@ final class ViewerController: NSViewController, NSTextViewDelegate {
         refreshChrome()
     }
 
-    // MARK: The card
+    /// Quick Look shows what it made of the file: the keyboard goes on into it if the viewer had it, and the zoom
+    /// commands say whether it zooms.
+    ///
+    /// Quick Look may say the file before has loaded after the next was asked for, on a busy Mac: the keyboard is in
+    /// its view then, which the next file's load takes away. So the keyboard waits for Quick Look until it is moved
+    /// into its view, or is somewhere else, not at the first load said.
+    private func quickLookLoaded() {
+        if !quickLook.isHidden, let window = view.window {
+            let responder = window.firstResponder
+            let lost = responder === window || (responder as? NSView)?.window == nil
+            if responder === view || responder === quickLook.preview || (keyboardAwaitsQuickLook && lost) {
+                window.makeFirstResponder(keyboardView)
+                keyboardAwaitsQuickLook = false
+            } else if (responder as? NSView)?.isDescendant(of: quickLook) != true {
+                keyboardAwaitsQuickLook = false
+            }
+        } else {
+            keyboardAwaitsQuickLook = false
+        }
+        // A document opens at its page's width, as a PDF does, or at the zoom the one before it was given.
+        quickLookBody.opens(at: keptZoom[.quickLook])
+        // The find bar stays open from one document to the next, and looks again; a file it can't look in closes it.
+        if findBarShows {
+            if let finder {
+                prepareFindBar()
+                finder.find(findBar.field.stringValue)
+            } else {
+                closeFind()
+            }
+        }
+        refreshChrome()
+    }
+}
+
+// MARK: The card and the message
+
+extension ViewerController {
+    /// Whether `point`, in the window's coordinates, is over the card shown (not the bar or the strip).
+    func cardContains(windowPoint point: NSPoint) -> Bool {
+        cardIfMade.map { !$0.isHidden && $0.bounds.contains($0.convert(point, from: nil)) } ?? false
+    }
+
+    /// A drag of files over the folder whose card shows, and what a drop would do: the card marks it; nil for none.
+    func showCardDrop(_ state: DropTargetState?) { cardIfMade?.dropState = shownCard == .folder ? state : nil }
+
+    /// The title of the message shown in place of a file ("No Files Here"); nil while a file shows, or while the
+    /// message gives way to the pane's.
+    var messageTitle: String? {
+        shownBody == .message && !messageGivenWay && !awaitsRead ? message.shownTitle : nil
+    }
 
     /// The file shown is a card's: its kind, or nil for any other file.
     var shownCard: ViewerCard? {
@@ -1843,186 +1247,317 @@ final class ViewerController: NSViewController, NSTextViewDelegate {
         message.show(kind)
         showBody(.message)
     }
+}
 
-    /// What a Preview is made from: the file and its text as typed or read (`changes`), the theme, the size and the
-    /// pictures read. The same again makes the same Preview.
-    private struct PreviewMade: Equatable {
-        let file: Int
-        let changes: Int
-        let theme: ViewerTheme
-        let fontSize: Double
-        let imagesRead: Int
+// MARK: The keyboard
+
+extension ViewerController {
+    /// Whether the file's text has the keyboard, as its source or as Markdown's Preview.
+    var textHasKeyboard: Bool {
+        guard let responder = view.window?.firstResponder else { return false }
+        return responder === textView || responder === previewView
+    }
+    /// Whether the keyboard is anywhere in the viewer: its text, its preview, its find bar, or the viewer itself.
+    var hasKeyboard: Bool {
+        guard let responder = view.window?.firstResponder as? NSView else { return false }
+        return responder.isDescendant(of: view)
+    }
+    /// Whether the keyboard is in the viewer but not in its text, its preview or its find bar.
+    private var keyboardOutsideText: Bool {
+        guard let responder = view.window?.firstResponder as? NSView else { return false }
+        return responder === view || keyboardInPages || responder.isDescendant(of: pictures.stage)
+            || responder.isDescendant(of: message)
     }
 
-    /// The Preview of the text as it is now, made off the main actor (`MarkdownRendering.made`): a megabyte of Markdown
-    /// takes about a second to parse and lay out in attributes, which would hold the window on every file shown and
-    /// every picture landing. What shows meanwhile: the same file's Preview as it was, until the new
-    /// one replaces it, so a picture landing, a theme or a size never blanks it; another file's, stepped from in the
-    /// Preview, for at most `MainWindowController.viewerOpeningLimit`, as the Viewer view coming up waits, then nothing;
-    /// what wasn't on screen (`keepingWhatShows` false), nothing at once. One asked for from what the Preview on screen
-    /// was made from is shown already. Once it shows, what waits for it runs (`whenPreviewShown`).
-    private func renderPreview(keepingWhatShows: Bool = true) {
-        let made = PreviewMade(
-            file: loadNumber, changes: changes, theme: currentTheme, fontSize: settings.fontSize,
-            imagesRead: imagesRead)
-        if previewMaking?.made == made { return }
-        let waiting = previewMaking?.then ?? []
-        previewMaking?.task.cancel()
-        previewMaking = nil
-        previewsAsked += 1
-        let asked = previewsAsked
-        if previewShows == made {
-            for work in waiting { work() }
-            return
-        }
-        if previewShows?.file != loadNumber {
-            if keepingWhatShows && previewShows != nil {
-                let limit = MainWindowController.viewerOpeningLimit
-                let timers = self.timers
-                Task { [weak self] in
-                    guard await timers.sleep(for: limit), let self, asked == self.previewsAsked,
-                        self.previewMaking != nil
-                    else { return }
-                    self.clearPreview()
-                }
-            } else {
-                clearPreview()
-            }
-        }
-        let markdown = textView.string
-        let fileURL = filePath.map { DiskPath($0).url(isDirectory: false) }
-        let images = previewImages
-        // Made as the Viewer view came up, from the same: shown now, in the frame it comes up in, or waited for.
-        let ahead = previewAhead
-        previewAhead = nil
-        if let ahead, ahead.theme == made.theme, ahead.fontSize == made.fontSize, ahead.file == fileURL,
-            !images.hasTried, ahead.text == markdown
+    /// Whether the keyboard is in a PDF, a picture, a movie or Quick Look's preview, which take the page keys, ← and →
+    /// from the viewer.
+    var keyboardInPages: Bool {
+        guard let responder = view.window?.firstResponder as? NSView else { return false }
+        let parts: [NSView?] = [pdfViewIfMade, quickLook, pictures.stage, mediaViewIfMade, richPreviewIfMade]
+        return parts.contains { $0.map(responder.isDescendant(of:)) == true }
+    }
+
+    /// The keyboard to the file shown, where it isn't in it already: in Live Text's selection, Quick Look's document or
+    /// the PDF it stays where it is.
+    private func giveKeyboardToShown() {
+        guard let window = view.window else { return }
+        if let body = shownBodyView, let responder = window.firstResponder as? NSView,
+            responder === body || responder.isDescendant(of: body)
         {
-            if let preview = ahead.made {
-                return showPreview(preview, madeFrom: made, fileURL: fileURL, then: waiting)
-            }
-            let task = Task { [weak self] in
-                // Another Preview asked for meanwhile takes this one back, and its making with it if not begun.
-                let making = ahead.making
-                let preview = await withTaskCancellationHandler {
-                    await making.value
-                } onCancel: {
-                    making.cancel()
-                }
-                guard let preview, let self, asked == self.previewsAsked, !Task.isCancelled else { return }
-                self.showPreview(preview, madeFrom: made, fileURL: fileURL)
-            }
-            previewMaking = (made, task, waiting)
             return
         }
-        // Made from other than the Preview is made from now (another theme or size, the text changed, a picture tried):
-        // it isn't made, if it hasn't begun.
-        ahead?.making.cancel()
-        let make = makePreview
-        let task = Task { [weak self] in
-            // One asked for since (the next file stepped onto, a picture landing) cancels this: still waiting for its
-            // turn, it is never made.
-            guard
-                let preview = await BlockingWork.runUnlessCancelled({
-                    make(markdown, made.theme, made.fontSize, fileURL, images)
-                }), let self, asked == self.previewsAsked, !Task.isCancelled
-            else { return }
-            self.showPreview(preview, madeFrom: made, fileURL: fileURL)
-        }
-        previewMaking = (made, task, waiting)
+        window.makeFirstResponder(keyboardView)
     }
 
-    /// A Preview made, shown in place of what the Preview showed, then the pictures it names that aren't read are read,
-    /// what waited for it runs (the place it is scrolled to among them), and what the find bar looks for is looked for
-    /// in it again, as the matches found in the text before would mark the wrong characters.
-    /// `then`: what waited for it besides what waits for the Preview being made, if one is.
-    private func showPreview(
-        _ preview: MarkdownPreview, madeFrom made: PreviewMade, fileURL: URL?, then: [() -> Void] = []
-    ) {
-        let waiting = (previewMaking?.then ?? []) + then
-        previewMaking = nil
-        previewView.textStorage?.setAttributedString(MarkdownRendering.dress(preview.text))
-        previewView.backgroundColor = NSColor(made.theme.background)
-        previewShows = made
-        if previewImagesAreStale, fileURL != nil {
-            readImages(preview.named, again: true)
+    /// Whether the keyboard is in the text a press selected in the picture (Live Text).
+    var keyboardInPictureText: Bool {
+        (view.window?.firstResponder as? NSView)?.isDescendant(of: pictures.main.panel.text) == true
+    }
+
+    /// Whether the keyboard is in the text, or Markdown's Preview, being read, not edited: its own Select All and Copy
+    /// act there, and the window's keys as over any view.
+    var keyboardInReadText: Bool {
+        guard let text = view.window?.firstResponder as? ViewerTextView, !text.isEditable else { return false }
+        return text === textView || text === previewView
+    }
+
+    /// What takes the keyboard when the pane is focused: the text or its Preview while it shows, a PDF, Quick Look's
+    /// preview, else the viewer itself, so Esc and Tab still reach it over a picture or a message.
+    var keyboardView: NSView { shown.keyboardView ?? view }
+}
+
+// MARK: Copy and Select All
+
+extension ViewerController {
+    /// Edit ▸ Copy and Select All while the keyboard is in text being read, a PDF, a picture or Quick Look's preview:
+    /// the text or the picture selected there, never the file, which isn't what is in front. Up the responders as far
+    /// as the viewer, not to the window, whose Copy copies files. False when nothing there does it.
+    func performEdit(_ command: AppCommand) -> Bool {
+        let selector: Selector
+        switch command {
+        case .editCopy: selector = #selector(NSText.copy(_:))
+        case .editSelectAll: selector = #selector(NSResponder.selectAll(_:))
+        default: return false
+        }
+        // Live Text's selection is copied by the picture's own Copy, which writes the text selected there and then:
+        // a drag leaves the keyboard in VisionKit's selection view, whose own Copy didn't always copy it.
+        if command == .editCopy, pictures.hasTextSelected,
+            let responder = view.window?.firstResponder as? NSView, responder.isDescendant(of: pictures.stage)
+        {
+            return NSApp.sendAction(selector, to: pictures.main.panel.text, from: nil)
+        }
+        var responder = view.window?.firstResponder
+        while let each = responder, each !== view.nextResponder {
+            if each.responds(to: selector) { return NSApp.sendAction(selector, to: each, from: nil) }
+            responder = each.nextResponder
+        }
+        return false
+    }
+
+    /// Whether Copy copies what is selected in the file shown rather than the file: the keyboard in text being read, a
+    /// PDF or Quick Look's text with some of it selected, in a picture with an area drawn on it (Select Area) or some
+    /// of its text selected (Live Text), in a table's or a tree's rows selected, or in a web page (HTML's Preview, a
+    /// document Quick Look shows) whose answer when asked last (`askPageSelection`) said so, or which hasn't said.
+    /// Where nothing is selected Copy copies the file, as Cut does; Copy Image copies a picture's pixels.
+    var copiesWhatIsSelected: Bool {
+        guard let responder = view.window?.firstResponder as? NSView else { return false }
+        if keyboardInReadText, let text = responder as? NSTextView { return text.selectedRange().length > 0 }
+        if responder.isDescendant(of: pictures.stage), pictures.hasAreaSelected || pictures.hasTextSelected {
+            return true
+        }
+        if let pdfView = pdfViewIfMade, responder.isDescendant(of: pdfView) {
+            return pdfView.currentSelection?.string?.isEmpty == false
+        }
+        // A page says what it has selected only when asked (`askPageSelection`): until then, its own Copy.
+        if let page = page(at: responder) {
+            let known = pageSelected.flatMap { $0.page == ObjectIdentifier(page) && $0.path == path ? $0 : nil }
+            return known?.selected ?? true
+        }
+        if let rich = richPreviewIfMade, responder.isDescendant(of: rich) { return rich.hasSelection }
+        if let text = quickLook.textView, responder.isDescendant(of: text) { return text.selectedRange().length > 0 }
+        return false
+    }
+
+    /// The web page `view` is in, whose selection only its own script can tell: HTML's Preview (a drawing has no
+    /// text to select), or a document Quick Look shows in a web view.
+    func page(at view: NSView) -> WKWebView? {
+        if let web = richPreviewIfMade?.webIfMade, !web.isHiddenOrHasHiddenAncestor, !web.isDrawing,
+            let page = web.webView, view.isDescendant(of: page)
+        {
+            return page
+        }
+        if let page = quickLook.webView, !quickLook.isHiddenOrHasHiddenAncestor, quickLook.letsTextBeSelected,
+            view.isDescendant(of: page)
+        {
+            return page
+        }
+        return nil
+    }
+
+    /// The page the keyboard is in, if it is in one (`page(at:)`).
+    var pageWithKeyboard: WKWebView? { (view.window?.firstResponder as? NSView).flatMap(page(at:)) }
+
+    /// Asks `page` whether text is selected in it, and keeps the answer for Copy's keys in the menus; nil where it
+    /// can't say.
+    func askPageSelection(_ page: WKWebView) async -> Bool? {
+        let shown = path
+        let selected = await QuickLookPageScript.selection(in: page)
+        // An answer for a file no longer shown leaves the answer for the one shown as it is.
+        if path == shown { pageSelected = selected.map { (ObjectIdentifier(page), shown, $0) } }
+        return selected
+    }
+
+    /// What the large area shows, for Select All (`ViewerSelectAll`), `selected` items being selected: one alone, what
+    /// it is; two or more together, Compare's two among them; or none.
+    func selectAllShown(selected: Int) -> ViewerSelectAll.Shown {
+        guard selected > 0 else { return .none }
+        if selected > 1 || pictures.showsSeveral || pictures.isComparing { return .several }
+        return .one(shown.selectAll)
+    }
+
+    /// Select All inside the file shown, as `target` says; `.items` is the window's to select. The keyboard goes to
+    /// what shows first, where it isn't there already, so Copy then copies what was selected. False where nothing was
+    /// selected, for the key to beep.
+    func selectAllInShown(_ target: ViewerSelectAll) -> Bool {
+        switch target {
+        case .items, .nothing:
+            return false
+        case .text:
+            giveKeyboardToShown()
+            return performEdit(.editSelectAll) && selectsSomeText
+        case .pictureText:
+            giveKeyboardToShown()
+            return pictures.selectAllPictureText()
+        case .pictureArea(let choosesTool):
+            if choosesTool { choosePointerTool(.selectArea) }
+            giveKeyboardToShown()
+            return pictures.selectWholePicture()
+        }
+    }
+
+    /// Whether Select All of the file's own selected some of it: a PDF with no text in it (a scan) selects none, as
+    /// text with none does. Quick Look's text is asked as the viewer's is; its page selects in a process of its own,
+    /// which can't be asked at once, and has text (`quickLookHasText`).
+    private var selectsSomeText: Bool { shown.selectsSomeText }
+
+    /// The view the file shown is in: its text, its Preview, the PDF, the view of Quick Look's document that takes the
+    /// keyboard (inside its preview, where the keyboard on the preview itself would reach no text), or the pictures;
+    /// nil for anything else.
+    private var shownBodyView: NSView? { shown.contentView }
+}
+
+// MARK: Pages
+
+extension ViewerController {
+    /// A page or part of one in what is shown: the source or the Preview, where in Edit the caret moves with it, a PDF,
+    /// or Quick Look's preview, where a presentation steps a slide. False when nothing shown scrolls.
+    @discardableResult
+    func page(_ pages: CGFloat) -> Bool { shown.page(pages) }
+
+    /// The pages of a PDF, or the slides or pages Quick Look shows one after another; 0 for anything else.
+    var pageCount: Int { shown.pageCount }
+
+    /// The page shown, from 0.
+    var pageIndex: Int? { shown.pageIndex }
+
+    /// Whether the pages are a presentation's slides.
+    var showsSlides: Bool { shownBody == .quickLook && file?.isPresentation == true }
+
+    /// Shows page `index`, from 0; false when there is no such page.
+    @discardableResult
+    func goToPage(_ index: Int) -> Bool {
+        guard (0..<pageCount).contains(index) else { return false }
+        return shown.goToPage(index)
+    }
+}
+
+// MARK: Zoom
+
+extension ViewerController {
+    /// The picture the zoom commands, the bar's zoom and the arrows' glide act on, as Z does
+    /// (`ViewerPictureBody.zoomedPicture`).
+    private var zoomedPicture: ViewerImageView { pictureBody.zoomedPicture }
+
+    /// Which zoom commands would change what shows: a PDF's, a picture's, the text's size, or Quick Look's preview of a
+    /// document it draws as a web page or as text; with several shown, the lead's, the others following it with Sync
+    /// Pictures on. Nil for anything else, for which they are dimmed.
+    var zoomSteps: Set<ViewerZoom>? {
+        if pictures.showsSeveral, pictures.zoomTarget == nil { return nil }
+        let shown = self.shown
+        // The text's size, the pane's for every file it shows: a page, a table and a tree follow it.
+        if shown.zoomsTextSize { return ViewerBodyZoom.textSizeSteps(settings.fontSize) }
+        return shown.zoomSteps
+    }
+
+    /// Zoom In, Zoom Out, Actual Size or Zoom to Fit on what shows; false when it doesn't zoom or is there already.
+    @discardableResult
+    func zoom(_ zoom: ViewerZoom) -> Bool {
+        guard zoomSteps?.contains(zoom) == true else { return false }
+        let shown = self.shown
+        if shown.zoomsTextSize {
+            let next = ViewerBodyZoom.textSize(after: zoom, from: settings.fontSize)
+            perform(.settings { $0.fontSize = next })
         } else {
-            readImages(preview.untried, again: false)
+            shown.zoom(zoom)
         }
-        previewSearchedAsShown = false
-        for work in waiting { work() }
-        // A find run as it showed (a file stepped onto with the find bar open) has looked in it already; else what is
-        // looked for is looked for again in the text drawn anew.
-        if !previewSearchedAsShown { previewFind.textChanged() }
+        zoomChanged()
+        return true
     }
 
-    /// The Preview empty, on the theme's background, while the file's own is made.
-    private func clearPreview() {
-        previewView.textStorage?.setAttributedString(NSAttributedString())
-        previewView.backgroundColor = NSColor(currentTheme.background)
-        previewShows = nil
+    /// Zoom to 25%, 50%, 100% and 200% or to Fit, with the scale each toggles.
+    static let zoomPresets: [(command: ShortcutCommandID, scale: CGFloat)] = [
+        (.viewerZoom25, 0.25), (.viewerZoom50, 0.5), (.viewerZoomActual, 1), (.viewerZoom200, 2),
+    ]
+
+    /// Zoom to 25%, 50%, 100% and 200% or to Fit for the ⋯ menu, each dimmed where it wouldn't change what shows; nil
+    /// for a file that doesn't zoom so (text, a movie).
+    var zoomPresetsShown: [ShortcutCommandID: Bool]? {
+        // Several shown with no picture among them zoom nothing.
+        if pictures.showsSeveral, !pictures.picturesAmongSeveral { return nil }
+        guard shown.hasZoomPresets else { return nil }
+        return Dictionary(uniqueKeysWithValues: Self.zoomPresets.map { ($0.command, canZoom(to: $0.scale)) })
     }
 
-    /// Runs `work` once the Preview shows the text as it is now: at once where it does, else once it is made.
-    private func whenPreviewShown(_ work: @escaping () -> Void) {
-        guard previewMaking != nil else { return work() }
-        previewMaking?.then.append(work)
+    /// Whether toggling between `scale` and fit would change what shows: disabled only when the view is already at
+    /// `scale` and fitted (or out of Quick Look's 50%–500% range). With several shown, acts on the picture Z zooms.
+    func canZoom(to scale: CGFloat) -> Bool {
+        if pictures.showsSeveral { return pictures.canZoomSeveral(to: scale) }
+        return shown.canZoom(to: scale)
     }
 
-    /// The Preview being made, and what waited for it, let go: another file is shown.
-    private func letGoOfPreviewMaking() {
-        previewMaking?.task.cancel()
-        previewMaking = nil
-        previewsAsked += 1
-    }
-
-    /// The pictures the Preview names and hasn't read, read off the main actor and out of Swift's shared threads
-    /// (`BlockingWork`), one read at a time, stopped once another file shows; the Preview is drawn again with them,
-    /// where it was, when it changes by them. `again`: every picture the file names, read in place of those read
-    /// before.
-    private func readImages(_ urls: [URL], again: Bool) {
-        guard readingImagesFor != loadNumber else { return }
-        if again { previewImagesAreStale = false }
-        guard !urls.isEmpty else {
-            if again { previewImages = MarkdownImages() }
-            return
+    /// Zoom to 25%, 50%, 100% or 200%, or back to Fit: toggles what shows between `scale` and fit; false where it
+    /// doesn't zoom so, or is already both at `scale` and fitted. With several shown, the picture Z zooms, the others
+    /// following it with Sync Pictures on.
+    @discardableResult
+    func zoom(to scale: CGFloat) -> Bool {
+        guard canZoom(to: scale) else { return false }
+        if pictures.showsSeveral {
+            pictures.zoomSeveral(to: scale)
+            refreshChrome()
+            return true
         }
-        let number = loadNumber
-        let spent = again ? 0 : previewImages.bytes
-        readingImagesFor = number
-        imagesReading = Task { [weak self] in
-            let cancel = ReadCancel()
-            let read = await withTaskCancellationHandler {
-                await BlockingWork.run { MarkdownImages.read(urls, spent: spent, cancel: cancel) }
-            } onCancel: {
-                cancel.cancel()
-            }
-            guard let self else { return }
-            if self.readingImagesFor == number {
-                self.readingImagesFor = nil
-                self.imagesReading = nil
-            }
-            guard number == self.loadNumber, !Task.isCancelled else { return }
-            // None read, and none shown before that these take the place of: the Preview would be drawn the same.
-            let changes = read.hasPictures || (again && self.previewImages.hasPictures)
-            if again { self.previewImages = read } else { self.previewImages.add(read) }
-            guard changes, !self.previewScroll.isHidden else { return }
-            let place = self.previewScroll.contentView.bounds.origin
-            self.renderPreview()
-            self.whenPreviewShown { [weak self] in
-                guard let self, !self.previewScroll.isHidden else { return }
-                if let shown = self.headingShown, shown.place == place.y {
-                    self.showHeading(shown.name)
-                    return
-                }
-                self.previewScroll.contentView.scroll(to: place)
-                self.previewScroll.reflectScrolledClipView(self.previewScroll.contentView)
-            }
-        }
+        guard shown.zoom(to: scale) else { return false }
+        zoomChanged()
+        return true
     }
 
-    // MARK: The Preview of HTML, SVG, CSV and JSON
+    /// The zoom or the page changed: a chosen scale is kept for the next file of the kind, while Fit clears it so the
+    /// next file opens as its kind opens (pictures never carry an enlarged fit to the next picture). A zoom of several
+    /// shown is theirs, not kept for the next picture shown alone.
+    private func zoomChanged() {
+        if pictures.showsSeveral { return refreshChrome() }
+        let kept = shown.zoomToKeep(keptZoom[shownBody])
+        if kept != keptZoom[shownBody] { keptZoom[shownBody] = kept }
+        refreshChrome()
+    }
+}
 
+// MARK: Markdown's Preview
+
+extension ViewerController: ViewerMarkdownPreviewHost {
+    var previewSource: String { textView.string }
+
+    var previewFileURL: URL? { filePath.map { DiskPath($0).url(isDirectory: false) } }
+
+    /// A link clicked in the Preview: one to a heading of this file goes there, any other is the window's to open. One
+    /// that leads nowhere, or to a heading the file doesn't have, beeps.
+    private func follow(link: Any) {
+        guard let target = MarkdownLink.target(of: link, shown: filePath) else { return NSSound.beep() }
+        guard case .heading(let name) = target else { return onLink(target) }
+        if !showHeading(name) { NSSound.beep() }
+    }
+
+    /// The heading named `name` at the top of the Preview, or its top for nil. False when the Preview isn't shown or
+    /// has no such heading.
+    @discardableResult
+    func showHeading(_ name: String?) -> Bool {
+        markdownPreview.showHeading(name)
+    }
+}
+
+// MARK: The Preview of HTML, SVG, CSV and JSON
+
+extension ViewerController {
     /// What the text's Preview shows it as, by its language and its name; nil for text with none, and for what isn't
     /// text.
     var previewKind: TextPreview? {
@@ -2031,7 +1566,7 @@ final class ViewerController: NSViewController, NSTextViewDelegate {
     }
 
     /// What shows the text's Preview: Markdown's own text view, or the others'.
-    private var previewBody: Body? {
+    private var previewBody: ViewerBodyKind? {
         previewKind.map { $0 == .markdown ? .preview : .richPreview }
     }
 
@@ -2062,42 +1597,11 @@ final class ViewerController: NSViewController, NSTextViewDelegate {
         }
         refreshChrome()
     }
+}
 
-    // MARK: Links
+// MARK: Read or Edit, and Source or Preview
 
-    /// A link clicked in the Preview: one to a heading of this file goes there, any other is the window's to open. One
-    /// that leads nowhere, or to a heading the file doesn't have, beeps.
-    private func follow(link: Any) {
-        guard let target = MarkdownLink.target(of: link, shown: filePath) else { return NSSound.beep() }
-        guard case .heading(let name) = target else { return onLink(target) }
-        if !showHeading(name) { NSSound.beep() }
-    }
-
-    /// The heading named `name` at the top of the Preview, or its top for nil. False when the Preview isn't shown or
-    /// has no such heading.
-    @discardableResult
-    func showHeading(_ name: String?) -> Bool {
-        guard !previewScroll.isHidden else { return false }
-        var location = 0
-        if let name {
-            guard let line = MarkdownLink.headingLine(name, in: textView.string) else { return false }
-            let preview = previewView.attributedString()
-            location =
-                MarkdownRendering.location(fromSourceLine: line, in: preview)
-                ?? MarkdownRendering.location(ofSourceLine: line, in: preview)
-        }
-        // Laid out whole, as it is drawn, so it is as tall as the way to the heading.
-        if let manager = previewView.layoutManager, let container = previewView.textContainer {
-            manager.ensureLayout(for: container)
-            previewView.sizeToFit()
-        }
-        previewView.scrollLineToTop(location)
-        headingShown = (name, previewScroll.contentView.bounds.origin.y)
-        return true
-    }
-
-    // MARK: Read and Edit
-
+extension ViewerController {
     /// Read or Edit. `chosen`: by the person (the bar's Read or Edit; Return and Esc from Edit, as
     /// `keysChooseEditing` says), so the next file the pane opens opens the same way; Edit only where this file can be
     /// edited.
@@ -2109,8 +1613,7 @@ final class ViewerController: NSViewController, NSTextViewDelegate {
         guard isText, editing != isEditing, !editing || canEdit else { return }
         textView.stopGliding()
         previewView.stopGliding()
-        isEditing = editing
-        textView.isEditable = editing
+        document.setEditing(editing)
         if let previewBody {
             let fromPreview = shownBody == .preview || shownBody == .richPreview
             showKeepingPlace(editing || !showsPreview ? .text : previewBody)
@@ -2136,7 +1639,7 @@ final class ViewerController: NSViewController, NSTextViewDelegate {
 
     /// The source or the Preview, the other one's place kept: the line at the top of the one shown is at the top of
     /// the other, by the lines of the Markdown each piece of the Preview comes from.
-    private func showKeepingPlace(_ shown: Body) {
+    private func showKeepingPlace(_ shown: ViewerBodyKind) {
         let fromSource = !scrollView.isHidden
         let fromPreview = !previewScroll.isHidden
         guard shown == .text && fromPreview || shown == .preview && fromSource else {
@@ -2153,7 +1656,7 @@ final class ViewerController: NSViewController, NSTextViewDelegate {
         showBody(shown)
         // The Preview placed once it shows the text: at once where it was made from the text as it is.
         guard fromPreview else {
-            whenPreviewShown { [weak self] in self?.place(atLine: line, before: before, fromSource: true) }
+            markdownPreview.whenShown { [weak self] in self?.place(atLine: line, before: before, fromSource: true) }
             return
         }
         place(atLine: line, before: before, fromSource: false)
@@ -2202,56 +1705,43 @@ final class ViewerController: NSViewController, NSTextViewDelegate {
     func textDidChange(_ notification: Notification) {
         let couldSave = canSave
         changes += 1
-        // While a save runs the file isn't as the text is yet, whatever is typed: leaving waits for it.
-        let dirty = saving != nil || textDiffersFromFile
-        if dirty != isDirty || canSave != couldSave {
-            isDirty = dirty
-            refreshChrome()
-        }
+        document.textChanged(couldSave: couldSave)
         refreshFooter()
-    }
-
-    /// The text differs from the file as it was read or last saved.
-    private var textDiffersFromFile: Bool {
-        let text = (textView.textStorage?.string ?? "") as NSString
-        return text.length != savedText.length || !text.isEqual(to: savedText as String)
     }
 
     func textViewDidChangeSelection(_ notification: Notification) {
         refreshFooter()
     }
+}
 
-    /// Save, from the bar, its menu or the key: writes the text over the file, off the main thread (`startSave`). Asked
-    /// for while a save runs, it saves once that one ends, if there are edits made meanwhile; otherwise it does
-    /// nothing. A file that went while shown is never written back unasked: the question says so, and Save there puts
-    /// it back where it was.
+// MARK: Saving
+
+extension ViewerController: ViewerTextDocumentHost {
+    /// Save, from the bar, its menu or the key (`ViewerTextDocument.save`).
     func save() {
-        guard let gone, saving == nil else {
-            startSave()
-            return
-        }
-        guard isText, let window = view.window else { return }
-        let title = Self.goneTitle(gone, fileName ?? "")
-        let number = loadNumber
-        Task { [weak self] in
-            let answer = await InWindowAlerts.ask(
-                title: title,
-                message: "Save makes a new file where it was, with your changes."
-                    + (gone == .trashed ? " The one in the Trash stays there." : ""),
-                buttons: [
-                    AlertButtonSpec("Cancel", .plain, answer: false),
-                    AlertButtonSpec("Save", .default, answer: true),
-                ], escape: false, in: window)
-            guard answer, let self, number == self.loadNumber, self.gone != nil else { return }
-            self.startSave(puttingBack: true)
-        }
+        document.save()
     }
 
     /// Saves the text as it is now and waits for it, after the save under way: true once the file has the text.
-    /// `puttingBack`: a file that went is put back where it was, as whatever asked said it would be.
     func saveAndWait(puttingBack: Bool = false) async -> Bool {
-        guard startSave(puttingBack: puttingBack) else { return false }
-        return await savesEnded() == .written
+        await document.saveAndWait(puttingBack: puttingBack)
+    }
+
+    var isSaving: Bool { document.isSaving }
+
+    /// Save would write what isn't written yet: edits, none of them being saved already or asked to be after it.
+    var canSave: Bool { document.canSave }
+
+    /// Whether the file may be left: true at once without edits; with edits, after Save or Don't Save
+    /// (`ViewerTextDocument.confirmLeave`).
+    func confirmLeave() async -> Bool {
+        await document.confirmLeave()
+    }
+
+    /// The file as it is on disk in place of the edits, as one change Undo takes back
+    /// (`ViewerTextDocument.revertToSaved`).
+    func revertToSaved() {
+        document.revertToSaved()
     }
 
     static func goneTitle(_ gone: GoneFile, _ name: String) -> String {
@@ -2261,261 +1751,44 @@ final class ViewerController: NSViewController, NSTextViewDelegate {
         }
     }
 
-    // MARK: Saving
+    var textFormat: TextFormat { format }
 
-    /// A save under way: written off the main thread, as a disk may not answer for long (a share that stopped), so
-    /// nothing else waits for it but what would leave the file.
-    private struct Saving {
-        /// Which save this is (`savesBegun`).
-        let number: Int
-        /// The text's `changes` as it began: a change since is an edit it doesn't write.
-        let changes: Int
-        /// Where the file was as it began, which it writes.
-        let startedAt: String
-        /// The file it writes, where Browsey moved it since (`fileMoved`): written before it was moved, the file the
-        /// viewer shows is the one with the text.
-        var path: String
-        /// It ran long enough for the bar to say "Saving…".
-        var shown = false
-        /// Save was asked for again meanwhile, for edits made since: once this one ends, the text is saved again.
-        var again = false
-        /// What it ends with, which leaving waits for (`savesEnded`).
-        let task: Task<SaveEnd, Never>
-        /// Says "Saving…" once `slowSaveDelay` has gone by.
-        let slow: Task<Void, Never>
+    var documentWindow: NSWindow? { view.window }
+
+    func placeBar(_ bar: NSView) {
+        view.addSubview(bar, positioned: .below, relativeTo: body)
+        view.needsLayout = true
     }
 
-    enum SaveEnd: Equatable, Sendable {
-        /// The file has the text it began with.
-        case written
-        /// It couldn't be written, which an alert says: the edits stay.
-        case failed
-        /// Written or not, it is no longer the text shown's: another file shows, or what the edits are measured against
-        /// changed meanwhile (the file read again, the edits let go, the file moved). The edits stay as they are.
-        case letGo
+    func barsChanged() {
+        view.needsLayout = true
     }
 
-    var isSaving: Bool { saving != nil }
-
-    /// Save would write what isn't written yet: edits, none of them being saved already or asked to be after it.
-    var canSave: Bool {
-        guard isDirty else { return false }
-        guard let saving else { return true }
-        return !saving.again && saving.changes != changes
-    }
-
-    /// Writes the text as it is now over the file, or where the file was if it went, off the main thread. One at a
-    /// time: asked for while one runs, the text is saved again once it ends, if it was changed since it began. The
-    /// edits count as unsaved while it runs, so whatever would leave the file waits for it (`confirmLeave`), and the
-    /// file's watch is held back meanwhile, the disk looked at once it ends: the app's own write is never taken for
-    /// another app's. A failure says why and keeps the edits.
-    /// False when there is nothing to save, a file with no text; true when a save began, or one under way is to save
-    /// what is asked.
-    /// `shown`: the bar says "Saving…" from the start, for a save that follows one that said so. `puttingBack`: a
-    /// file known to have gone is put back where it was, as the person was asked; otherwise one not where it was
-    /// isn't written anew (`ViewerFile.write`).
-    @discardableResult
-    private func startSave(shown: Bool = false, puttingBack: Bool = false) -> Bool {
-        guard let path = filePath, isText else { return false }
-        if saving != nil {
-            if canSave {
-                saving?.again = true
-                refreshChrome()
-            }
-            return true
-        }
-        // A copy of the text and of how many changes made it: what is typed meanwhile stays an edit.
-        let text = textView.string
-        let format = format
-        let base = textBase
-        let name = fileName ?? ""
-        let write = writeFile
-        // Put back where it was only once it was known to have gone, and asked for (`save`, `confirmLeave`).
-        let puttingBack = puttingBack && gone != nil
-        // The version the edits were made to: another written since, unseen (on a share), isn't replaced.
-        let expected = knownModified
-        savesBegun += 1
-        let number = savesBegun
-        // A look at the disk begun before isn't taken: the save's own write would answer it. One is taken after.
-        diskChecks += 1
-        let task = Task { [weak self] () -> SaveEnd in
-            let outcome = await BlockingWork.run { () -> Result<ViewerFile.Written, any Error> in
-                Result { try write(text, format, path, puttingBack, expected) }
-            }
-            guard let self else {
-                if case .success = outcome { return .written }
-                return .failed
-            }
-            return self.saveEnded(outcome, number: number, text: text, base: base, name: name)
-        }
-        let delay = slowSaveDelay
-        let timers = self.timers
-        let slow = Task { [weak self] in
-            guard await timers.sleep(for: delay), let self, self.saving?.number == number else { return }
-            self.saving?.shown = true
-            self.refreshChrome()
-        }
-        saving = Saving(
-            number: number, changes: changes, startedAt: path, path: path, shown: shown, task: task, slow: slow)
-        if !isDirty {
-            isDirty = true
-            refreshChrome()
-        }
-        return true
-    }
-
-    /// The save `number` ended with `outcome`, of `text`, begun with the edits measured against `base`.
-    private func saveEnded(
-        _ outcome: Result<ViewerFile.Written, any Error>, number: Int, text: String, base: Int, name: String
-    ) -> SaveEnd {
-        guard let ended = saving, ended.number == number else {
-            // Let go of as another file showed: it says only that it failed.
-            guard case .failure(let error) = outcome else { return .letGo }
-            tellSaveFailed(name, error)
-            return .failed
-        }
-        ended.slow.cancel()
-        saving = nil
-        // Still the text it began from, and the file it wrote: where Browsey moved it since (`fileMoved`). Written
-        // where it was, the file went before it was replaced, and the write said so.
-        let same = base == textBase && filePath.map { samePath($0, ended.path) } == true
-        let end: SaveEnd
-        switch outcome {
-        case .success(let written) where same:
-            knownModified = written.modified
-            savedText = NSString(string: text)
-            // What is written is the file from now on: put in place of the one there, or back where one was. Moved by
-            // Browsey since, it was known again where it went (`follow`), which a disk without file ids knows only by
-            // its path: the identity the write took where it was isn't that, nor, renamed before the write replaced it
-            // (a change of letter case on a disk that ignores it), the one taken then. It is taken again where the file
-            // is now, by the look at the disk after the save.
-            file?.identity = samePath(ended.startedAt, ended.path) ? written.identity : nil
-            gone = nil
-            conflictBarIfMade?.isHidden = true
-            end = .written
-        case .success:
-            end = .letGo
-        case .failure(let error):
-            // Named as the bar names it now: Browsey may have renamed it meanwhile.
-            tellSaveFailed(fileName ?? name, error)
-            end = .failed
-        }
-        // What was typed during the save stays an edit.
-        isDirty = textDiffersFromFile
-        if ended.again, end == .written, isDirty {
-            // Save asked for again meanwhile: the edits made since are saved now, the bar still saying so if it did. Not
-            // after a failure, which said so. The disk is looked at once that one ends.
-            startSave(shown: ended.shown)
-        } else {
-            // The disk looked at now, against what was written: what the watch told of meanwhile was held back for this.
-            changedOnDisk()
-        }
-        refreshChrome()
-        return end
-    }
-
-    /// The save under way is no longer the text shown's (another file shows): it goes on to its end on its own, as a
-    /// write once begun can't be called back, and says only that it failed.
-    private func letGoOfSave() {
-        saving?.slow.cancel()
-        saving = nil
-    }
-
-    /// Waits for the save under way and any asked for after it: how the last ended, `.written` with none.
-    private func savesEnded() async -> SaveEnd {
-        var end = SaveEnd.written
-        while let saving { end = await saving.task.value }
-        return end
-    }
-
-    private func tellSaveFailed(_ name: String, _ error: any Error) {
-        guard let window = view.window else { return }
-        InWindowAlerts.notice(
-            title: "Couldn’t Save “\(name)”", message: error.localizedDescription, in: window)
-    }
-
-    private enum LeaveAnswer: Equatable, Sendable { case save, discard, cancel }
-
-    /// The questions about edits open in each window, by the window: what they asked counts until each is answered.
-    /// One window's, whichever of its panes' viewers asks: two panes asking at once would put a second question over
-    /// the first, which a click meant for the first might answer.
-    private static var leaveQuestionsOpen: [ObjectIdentifier: Int] = [:]
-
-    /// Whether the file may be left: true at once without edits; with edits, after Save or Don't Save. A save under way
-    /// is waited for first: it may leave nothing to ask about, and one that fails keeps the file on screen, its alert
-    /// saying why. Edits typed while the question's own Save ran are asked about in turn: the text left on screen is
-    /// never let go unasked. Asked once at a time in a window: what asks while a question is on screen (a second click,
-    /// a key held, the other pane's file) is answered as Cancel, the first question's answer standing for what it was
-    /// asked for, and the other file staying on screen with its edits. Once it is gone from the screen another may be
-    /// asked, though the first's answer hasn't reached its asker yet.
-    func confirmLeave() async -> Bool {
-        while true {
-            if saving != nil, await savesEnded() == .failed { return false }
-            guard isDirty, let window = view.window else { return true }
-            // What the question says: a file that went is put back only where it said so, and the version on disk
-            // when it was asked is the one Save may replace.
-            let wasGone = gone != nil
-            let versionAsked = knownModified
-            guard let answer = await askToLeave(in: window) else { return false }
-            switch answer {
-            case .save:
-                // Gone while the question was open: asked again, saying so, before it is put back.
-                if gone != nil, !wasGone { continue }
-                // There again, or written by another app meanwhile: the answer was about another version than the one
-                // on disk now. The file stays, with the bar that offers the edits or the file on disk.
-                let cameBack = wasGone && gone == nil
-                let rewritten = !wasGone && knownModified != versionAsked
-                if cameBack || rewritten { return false }
-                guard await saveAndWait(puttingBack: wasGone) else { return false }
-            case .discard:
-                discardEdits()
-                return true
-            case .cancel: return false
-            }
-        }
-    }
-
-    /// Save, Don't Save or Cancel, asked of the edits; nil while the question asked before is still on screen.
-    private func askToLeave(in window: NSWindow) async -> LeaveAnswer? {
-        let id = ObjectIdentifier(window)
-        if Self.leaveQuestionsOpen[id, default: 0] > 0, DialogScrim.front(in: window) != nil { return nil }
-        Self.leaveQuestionsOpen[id, default: 0] += 1
-        defer {
-            let left = Self.leaveQuestionsOpen[id, default: 1] - 1
-            Self.leaveQuestionsOpen[id] = left > 0 ? left : nil
-        }
-        // A file that went says so: Save puts it back where it was.
-        let title = gone.map { Self.goneTitle($0, fileName ?? "") + " Save your changes where it was?" }
-        return await InWindowAlerts.ask(
-            title: title ?? "Save changes to “\(fileName ?? "")”?",
-            message: "Your changes will be lost if you don’t save them.",
-            buttons: [
-                AlertButtonSpec("Don’t Save", .plain, answer: LeaveAnswer.discard),
-                AlertButtonSpec("Cancel", .plain, answer: LeaveAnswer.cancel),
-                AlertButtonSpec("Save", .default, answer: LeaveAnswer.save),
-            ], escape: .cancel, in: window)
-    }
-
-    /// Don't Save: the edits go.
-    private func discardEdits() {
-        // The edits go, the text back as the file has it, its place kept: a viewer that stays on screen after
-        // all (a folder that couldn't be opened) never shows edits let go as if they were saved.
+    func showSavedText(_ text: String) {
         let place = (textView.selectedRange(), scrollView.contentView.bounds.origin)
-        setText(savedText as String)
-        textView.setSelectedRange(NSRange(location: min(place.0.location, savedText.length), length: 0))
+        setText(text)
+        textView.setSelectedRange(NSRange(location: min(place.0.location, (text as NSString).length), length: 0))
         scrollView.contentView.scroll(to: place.1)
         scrollView.reflectScrolledClipView(scrollView.contentView)
-        if !previewScroll.isHidden {
-            renderPreview()
-        }
-        if shownBody == .richPreview { renderRichPreview() }
-        textBase += 1
-        isDirty = false
-        refreshChrome()
     }
 
-    // MARK: The bar and the viewer's keys
+    func textFormatRead(_ format: TextFormat) {
+        self.format = format
+    }
 
+    func drawPreviewAgain() {
+        if !previewScroll.isHidden { markdownPreview.render() }
+        if shownBody == .richPreview { renderRichPreview() }
+    }
+
+    func showGone(_ how: GoneFile) {
+        showMessage(.gone(how, Self.goneTitle(how, fileName ?? "")))
+    }
+}
+
+// MARK: The bar and the viewer's keys
+
+extension ViewerController {
     private func perform(_ action: ViewerHeaderView.Action) {
         switch action {
         case .zoom(let change): zoom(change)
@@ -2855,25 +2128,75 @@ final class ViewerController: NSViewController, NSTextViewDelegate {
         }
     }
 
+    /// Edit in Text Editor applies: to text, and to RTF, which Quick Look shows as the document it is.
+    private var opensInEditor: Bool {
+        isText || fileType.map { $0.conforms(to: .rtf) || $0.conforms(to: .rtfd) } == true
+    }
+}
+
+// MARK: Esc
+
+extension ViewerController {
+    /// Esc, which the window takes as it arrives, before the bar, the text or the viewer can make more of it
+    /// (`ExplorerTabWindow.sendEvent`): a plain Esc is never offered as a key equivalent. With the keyboard in the find
+    /// bar over the source, in Read or Edit, the bar closes and the keyboard goes back to the text, and that is all; the
+    /// next Esc is the viewer's. Held down with the keyboard anywhere in the viewer, it does what its press did and no
+    /// more: each repeat would step back again, to Read, then out of the viewer, asking about the edits. False for any
+    /// other key, and with the keyboard elsewhere.
+    func escapeKey(_ event: NSEvent) -> Bool {
+        let flags = event.modifierFlags.intersection([.command, .option, .shift, .control])
+        guard event.type == .keyDown, flags.isEmpty, event.charactersIgnoringModifiers == "\u{1B}" else {
+            return false
+        }
+        if event.isARepeat { return hasKeyboard }
+        return closeTextFind()
+    }
+
+    /// The find bar over the source closed, if the keyboard is in it, and the keyboard back in the text. The match found
+    /// stays selected, so typing replaces it, drawn in the theme's color of a match until the selection moves; in Edit
+    /// its line is marked as the caret's would be, so where the text was left shows.
+    private func closeTextFind() -> Bool {
+        guard scrollView.isFindBarVisible, let bar = scrollView.findBarView,
+            let responder = view.window?.firstResponder as? NSView, responder.isDescendant(of: bar)
+        else { return false }
+        let item = NSMenuItem()
+        item.tag = Int(NSTextFinder.Action.hideFindInterface.rawValue)
+        textView.performTextFinderAction(item)
+        view.window?.makeFirstResponder(textView)
+        textView.scrollRangeToVisible(textView.selectedRange())
+        textView.showFoundMatch()
+        return true
+    }
+
+    /// Esc. With the keyboard in the source's find bar it closes the bar only; with text selected in the picture (Live
+    /// Text) or an area drawn on it (Select Area) it clears the selection or the area only. In Edit it goes to Read,
+    /// keeping the keyboard, and the next file the pane opens opens in Read (`keysChooseEditing`); in Compare it ends
+    /// Compare.
+    /// Otherwise, one item shown or several, it leaves the Viewer view for the view before it, the selection kept:
+    /// several shown are no level of their own.
+    private func cancel() -> Bool {
+        if closeTextFind() { return true }
+        // Text selected in the picture (Live Text), or an area drawn on it (Select Area): cleared first, and that is
+        // all.
+        if shownBody == .image, pictures.clearTextSelection() || pictures.clearArea() { return true }
+        if pictures.isComparing {
+            endCompare()
+        } else if isEditing {
+            setEditing(false, chosen: keysChooseEditing(false))
+        } else {
+            onClose()
+        }
+        return true
+    }
+}
+
+// MARK: Find
+
+extension ViewerController {
     /// What the find bar finds in: a PDF, or the page Quick Look shows a Word document, a spreadsheet or a web archive
     /// in. Nil for text, which has the system's find bar, and for what has no text to find (a picture, a presentation's
     /// slides).
-    var finder: ViewerFinding? {
-        switch shownBody {
-        case .pdf: pdfView.document != nil ? pdfView : nil
-        case .preview: previewFind
-        case .richPreview: richPreviewIfMade?.finder
-        case .quickLook: showsPictures ? nil : quickLookFinder
-        default: nil
-        }
-    }
-
-    /// Quick Look's page or text of a document, whichever it shows it in.
-    private var quickLookFinder: ViewerFinding? {
-        if quickLook.webView != nil { return quickLook.pageFind }
-        if quickLook.textView != nil { return quickLook.textFind }
-        return nil
-    }
+    var finder: ViewerFinding? { shown.finder }
 
     /// The file's type, by its extension.
     private var fileType: UTType? {
@@ -2884,11 +2207,6 @@ final class ViewerController: NSViewController, NSTextViewDelegate {
     /// to find.
     private var showsPictures: Bool { fileType?.identifier.hasPrefix("com.apple.iwork.") == true }
 
-    /// Edit in Text Editor applies: to text, and to RTF, which Quick Look shows as the document it is.
-    private var opensInEditor: Bool {
-        isText || fileType.map { $0.conforms(to: .rtf) || $0.conforms(to: .rtfd) } == true
-    }
-
     /// Whether ⌘F finds in what shows: the text, the Preview, a PDF or a document.
     var canFind: Bool { shownBody == .text || finder != nil }
 
@@ -2896,19 +2214,6 @@ final class ViewerController: NSViewController, NSTextViewDelegate {
     /// with the keyboard in the viewer.
     var findTakesKeyboard: Bool {
         shownBody == .text ? textHasKeyboard : finder != nil && hasKeyboard
-    }
-
-    /// The marks a finder left in what was shown go.
-    private func stopFinding(in body: Body) {
-        switch body {
-        case .pdf: pdfViewIfMade?.stopFinding()
-        case .preview: previewFind.stopFinding()
-        case .richPreview: richPreviewIfMade?.stopFinding()
-        case .quickLook:
-            quickLook.pageFind.stopFinding()
-            quickLook.textFind.stopFinding()
-        default: break
-        }
     }
 
     /// The find bar over a PDF or a document, its text selected so typing replaces it.
@@ -2927,12 +2232,7 @@ final class ViewerController: NSViewController, NSTextViewDelegate {
     private func prepareFindBar() {
         let isSpreadsheet = fileType?.conforms(to: .spreadsheet)
         findBar.field.placeholderString =
-            switch shownBody {
-            case .pdf: "Find in PDF"
-            case .preview: "Find in Preview"
-            case .richPreview: richPreviewIfMade?.findPlaceholder ?? "Find in Preview"
-            default: isSpreadsheet == true ? "Find in Spreadsheet" : "Find in Document"
-            }
+            shown.findPlaceholder ?? (isSpreadsheet == true ? "Find in Spreadsheet" : "Find in Document")
     }
 
     /// Done or Esc in the find bar: the marks go, and the keyboard goes back to the pages.
@@ -2941,7 +2241,7 @@ final class ViewerController: NSViewController, NSTextViewDelegate {
             findBarIfMade.map { (view.window?.firstResponder as? NSView)?.isDescendant(of: $0) == true }
             ?? false
         findBarIfMade?.isHidden = true
-        for body in [Body.pdf, .preview, .richPreview, .quickLook] { stopFinding(in: body) }
+        for each in bodies { each.stopFinding() }
         layoutViews()
         if hadKeyboard, [.pdf, .preview, .richPreview, .quickLook].contains(shownBody) {
             view.window?.makeFirstResponder(keyboardView)
@@ -2964,216 +2264,39 @@ final class ViewerController: NSViewController, NSTextViewDelegate {
         item.tag = Int(NSTextFinder.Action.showFindInterface.rawValue)
         textView.performTextFinderAction(item)
     }
+}
 
-    /// The file as it is on disk in place of the edits, as one change Undo takes back. Asked for while a save runs, it
-    /// goes back to the file as the save leaves it, once it ends.
-    func revertToSaved() {
-        guard isDirty else { return }
-        if saving != nil {
-            let number = loadNumber
-            Task { [weak self] in
-                // Held weakly while waiting: a save on a disk that stopped answering may take long.
-                while let pending = self?.saving?.task { _ = await pending.value }
-                guard let self, number == self.loadNumber else { return }
-                self.revertToSaved()
-            }
-            return
-        }
-        guard let gone else {
-            useFileOnDisk()
-            return
-        }
-        // Nothing on disk to go back to: the edits go, and the viewer says the file went.
-        isDirty = false
-        conflictBarIfMade?.isHidden = true
-        showMessage(.gone(gone, Self.goneTitle(gone, fileName ?? "")))
-        refreshChrome()
-    }
+// MARK: Changes on disk
 
-    // MARK: Changes on disk
+extension ViewerController: ViewerFileTrackingHost {
+    var showsSeveralItems: Bool { pictures.showsSeveral }
 
-    private func watch(_ path: String) {
-        // The original's real path, as the watch's events spell the folder's names. A name that differs only by its
-        // letter case or the way its accents are stored is let through: the file renamed to one is told of by its new
-        // name, and whether it is the file is found by asking the disk.
-        let folder = NodePath.dirname(path)
-        let name = Self.nameAnySpelling(NodePath.basename(path))
-        watchBegun = nil
-        stopWatching = watchFolder(
-            folder,
-            { [weak self] changed in
-                // One of the picture's sidecars: what it says is looked at, where nothing else may tell of it (a
-                // search's results, whose folders nothing else watches).
-                if changed.map({ Self.isSidecarName($0, of: name) }) ?? true { self?.sidecarMayHaveChanged() }
-                guard changed.map({ Self.nameAnySpelling($0) == name }) ?? true else { return }
-                self?.changedOnDisk()
-            },
-            {},
-            // The watch starts a moment after the file was read, and tells only of what changes from then on: a
-            // change made in that moment is found by the file's date.
-            { [weak self] in
-                self?.watchBegun = path
-                self?.changedOnDisk()
-            })
-    }
-
-    /// Disk checks currently running off the main thread (`changedOnDisk`), for deterministic tests.
-    private(set) var diskChecksInFlight = 0
-
-    /// The file whose folder's watch has begun (`watch`), for a test that changes the folder only once it has.
-    private(set) var watchBegun: String?
-
-    /// Whether `changed` may be a sidecar of the file named `name`, whatever their spellings: a sidecar's
-    /// extension (`SidecarIndex.extensions`) after the file's whole name or its name without its extension.
-    static func isSidecarName(_ changed: String, of name: String) -> Bool {
-        let (changed, name) = (nameAnySpelling(changed) as NSString, nameAnySpelling(name))
-        guard SidecarIndex.extensions.contains(changed.pathExtension) else { return false }
-        let base = changed.deletingPathExtension
-        return base == name || base == (name as NSString).deletingPathExtension
+    /// Browsey renamed or moved items, the file shown or a folder it is in perhaps among them (`ViewerFileTracking`).
+    func follow(_ moves: [PathMove]) {
+        tracking.follow(moves)
     }
 
     /// One of the picture shown's sidecars changed, or may have: the picture checks what they say now, where no
     /// listing tells of it (`PictureSlot.sidecarsMayHaveChanged`). Several shown are each told by their pane's
     /// listing, or checked as shown.
-    private func sidecarMayHaveChanged() {
+    func sidecarMayHaveChanged() {
         guard shownBody == .image, !pictures.showsSeveral else { return }
         pictures.main.sidecarsMayHaveChanged()
     }
 
-    /// A name with its letter case and the way its accents are stored set aside: what a disk that ignores them takes
-    /// for one name.
-    private static func nameAnySpelling(_ name: String) -> String {
-        name.precomposedStringWithCanonicalMapping.lowercased()
-    }
-
-    /// Something changed in the file's folder, or its watch began, as it does for each file shown: the file changed
-    /// where it is, was moved or renamed, or went. The disk is asked off the main thread, as a step through a
-    /// folder on a slow disk or a server would otherwise wait for it; only the last answer asked for is taken.
-    private func changedOnDisk() {
-        // Several shown have no file of their own to check: their pictures are each read as theirs change.
-        guard let path = filePath, !pictures.showsSeveral else { return }
-        // A save under way writes the file itself: the disk is looked at once it ends (`saveEnded`), against the date
-        // it wrote, so its own write is never taken for another app's change, nor its new file for the old one gone.
-        guard saving == nil else { return }
-        diskChecks += 1
-        diskChecksInFlight += 1
-        let number = diskChecks
-        let identity = file?.identity
-        let wasGone = gone != nil
-        let trash = Self.trash
-        Task { [weak self] in
-            let check = await BlockingWork.run {
-                DiskCheck(path, identity: identity, wasGone: wasGone, trash: trash)
-            }
-            guard let self else { return }
-            self.diskChecksInFlight -= 1
-            guard number == self.diskChecks, !self.pictures.showsSeveral,
-                self.filePath.map({ samePath($0, path) }) == true
-            else {
-                return
-            }
-            // Gone or back meanwhile, by a write of this app's (`follow`): asked again as it stands now.
-            guard (self.gone != nil) == wasGone else { return self.changedOnDisk() }
-            self.changedOnDisk(path, check)
-        }
-    }
-
-    /// What the disk says of the file shown, read off the main thread for `changedOnDisk`.
-    private struct DiskCheck: Sendable {
-        var exists: Bool
-        /// The name the disk has for it now, for one that is there.
-        var named: String?
-        var modified: Date?
-        /// For one no longer there, where it is found by what it is, and whether that is in the Trash.
-        var found: String?
-        var foundInTrash = false
-        /// For one there again after it went, what it is now; for one there whose identity couldn't be taken as it
-        /// was read, its identity taken now, so a move or a rename after is followed.
-        var identity: ViewerFileIdentity?
-
-        nonisolated init(_ path: String, identity: ViewerFileIdentity?, wasGone: Bool, trash: TrashFolders) {
-            exists = access(path, F_OK) == 0
-            guard exists else {
-                found = identity?.currentPath
-                foundInTrash = found.map(trash.holds) == true
-                return
-            }
-            if wasGone {
-                // There again: what it is, and its date, which a save of the edits over it then expects.
-                self.identity = ViewerFileIdentity(path: path)
-                modified =
-                    (try? DiskPath(path).url(isDirectory: false).resourceValues(forKeys: [
-                        .contentModificationDateKey
-                    ]))?
-                    .contentModificationDate
-                return
-            }
-            if identity == nil { self.identity = ViewerFileIdentity(path: path) }
-            // Renamed to another spelling of its name (its letter case, the way its accents are stored): the path
-            // still opens it on a disk that ignores those, so the disk is asked how it names the file now.
-            named = DiskPath(path).namedAsOnDisk().string
-            modified =
-                (try? DiskPath(path).url(isDirectory: false).resourceValues(forKeys: [.contentModificationDateKey]))?
-                .contentModificationDate
-        }
-    }
-
-    /// What `changedOnDisk` found of the file shown at `path`.
-    private func changedOnDisk(_ path: String, _ check: DiskCheck) {
-        guard check.exists else {
-            fileLeft(path, found: check.found, inTrash: check.foundInTrash)
-            return
-        }
-        if gone != nil {
-            // A file is there again (Undo of Move to Trash, another app writing it anew): it is the file shown, as
-            // the disk has it now.
-            gone = nil
-            file?.identity = check.identity
-            refreshChrome()
-            if isDirty {
-                // The one there now is the version Save replaces, once the person saw it there.
-                knownModified = check.modified
-                conflictBar.show(.changed)
-                view.needsLayout = true
-            } else {
-                reload()
-            }
-            return
-        }
-        if file?.identity == nil { file?.identity = check.identity }
-        if let named = check.named, !samePath(named, path) {
-            fileMoved(from: path, to: named)
-            return
-        }
-        guard check.modified != knownModified else { return }
+    func fileChangedOnDisk(modified: Date?) {
         if isDirty {
-            knownModified = check.modified
-            conflictBar.show(.changed)
-            view.needsLayout = true
+            document.otherVersionOnDisk(modified: modified)
         } else {
             reload()
         }
     }
 
-    /// The Trash folders, to tell a file moved to the Trash from one moved elsewhere.
-    private static let trash = TrashFolders()
-
-    /// Nothing is at the file's path any more: it is found where it was moved or renamed to (`found`, by what it is),
-    /// or it went. One that went keeps its edits on screen, if it has any; without, the viewer says so.
-    private func fileLeft(_ path: String, found: String?, inTrash: Bool) {
-        if let found, !samePath(found, path), !inTrash {
-            fileMoved(from: path, to: found)
-            return
-        }
-        // Several shown read no file of their own: the list's next read takes one that went out of the selection.
-        if pictures.showsSeveral { return }
-        let how: GoneFile = inTrash ? .trashed : .missing
-        guard gone != how else { return }
-        gone = how
+    /// One that went keeps its edits on screen, if it has any; without, the viewer says so.
+    func fileWent(_ how: GoneFile) {
         let title = Self.goneTitle(how, fileName ?? "")
         if isDirty {
-            conflictBar.show(.gone(title + " Your changes haven\u{2019}t been saved."))
-            view.needsLayout = true
+            document.showConflict(.gone(title + " Your changes haven\u{2019}t been saved."))
         } else {
             showMessage(.gone(how, title))
         }
@@ -3181,59 +2304,35 @@ final class ViewerController: NSViewController, NSTextViewDelegate {
         onGone()
     }
 
-    /// Browsey renamed or moved items, the file shown or a folder it is in perhaps among them: the viewer goes
-    /// along by what the write says, on any disk, with nothing asked of the disk. A file the watch already took for
-    /// gone, on a disk that can't tell where it went, is shown again.
-    func follow(_ moves: [PathMove]) {
-        followPicturesBeside(moves)
-        if pictures.showsSeveral {
-            // Several shown read no file of their own: they follow theirs where they are now, kept as they show, and the
-            // selection, read again there, shows them on.
-            if let shown = path { path = ExplorerTabs.followMovedPath(shown, moves) }
-            if let state = several {
-                several = SeveralState(
-                    selected: state.selected.map { ExplorerTabs.followMovedPath($0, moves) }, lead: path)
-            }
-            lookSeveral()
-            refreshChrome()
-            return
-        }
-        guard let old = filePath else { return }
-        let new = ExplorerTabs.followMovedPath(old, moves)
-        guard !samePath(new, old) else {
-            // A link or an alias shown was renamed itself: its original stayed.
-            if let shown = path, !samePath(shown, old) {
-                let renamed = ExplorerTabs.followMovedPath(shown, moves)
-                guard !samePath(renamed, shown) else { return }
-                path = renamed
-                refreshChrome()
-                onMoved(shown, renamed)
-            }
-            return
-        }
-        guard file != nil else {
-            // Still being read where it was: read where it is, the same file.
-            if path.map({ samePath($0, old) }) == true { show(new) }
-            return
-        }
-        let wasGone = gone != nil
-        gone = nil
-        fileMoved(from: old, to: new)
-        // The file's identity is asked for where it is now: a disk without file ids knows it by its path alone.
-        file?.identity = ViewerFileIdentity(path: new)
-        guard wasGone else { return }
+    func fileCameBack() {
         if isDirty {
-            conflictBarIfMade?.isHidden = true
-            view.needsLayout = true
+            document.keepMine()
         } else {
             reload()
         }
     }
 
+    func shownFileMoved(from old: String, to new: String) {
+        path = new
+        if shownBody == .image { pictures.moved(from: old, to: new) }
+    }
+
+    func shownLinkMoved(to new: String) {
+        path = new
+    }
+
+    func showMovedBeforeRead(_ path: String) {
+        show(path)
+    }
+
+    func saveTargetMoved(from old: String, to new: String) {
+        document.saveTargetMoved(from: old, to: new)
+    }
+
     /// The pictures shown beside the file (several shown together, Compare's candidate) renamed or moved by
     /// Browsey, or a folder they are in: each goes on where it is now, its zoom and place kept, its caption saying its
     /// new name. The window shows the selection under the new names next.
-    private func followPicturesBeside(_ moves: [PathMove]) {
+    func followPicturesBeside(_ moves: [PathMove]) {
         guard pictures.showsSeveral || pictures.isComparing else { return }
         pictures.follow { ExplorerTabs.followMovedPath($0, moves) }
         labelPicture()
@@ -3241,74 +2340,20 @@ final class ViewerController: NSViewController, NSTextViewDelegate {
         refreshChrome()
     }
 
-    /// The file was moved or renamed: it is shown, read, watched and saved where it is now, its edits kept. A link or
-    /// an alias shown keeps its own name: only its original moved.
-    private func fileMoved(from old: String, to new: String) {
-        let shownItself = path.map { samePath($0, old) } ?? false
-        file?.path = new
-        // A save under way writes the file where it was: written before the move, it is this file.
-        if let writing = saving?.path, samePath(writing, old) { saving?.path = new }
-        if shownItself {
-            path = new
-            if shownBody == .image { pictures.moved(from: old, to: new) }
+    func followSeveral(_ moves: [PathMove]) {
+        if let shown = path { path = ExplorerTabs.followMovedPath(shown, moves) }
+        if let state = several {
+            several = SeveralState(
+                selected: state.selected.map { ExplorerTabs.followMovedPath($0, moves) }, lead: path)
         }
-        stopWatching?()
-        stopWatching = nil
-        // Once it runs, the watch looks at the file's date: one changed meanwhile is read again.
-        watch(new)
+        lookSeveral()
         refreshChrome()
-        if shownItself { onMoved(old, new) }
     }
+}
 
-    private func keepMine() {
-        conflictBarIfMade?.isHidden = true
-        view.needsLayout = true
-    }
+// MARK: Look
 
-    /// The file's text in place of the edits, as one change Undo takes back, in Read as in Edit: as a save under way
-    /// leaves it, once it ends. The Preview, shown, is drawn again from it.
-    private func useFileOnDisk() {
-        conflictBarIfMade?.isHidden = true
-        view.needsLayout = true
-        let number = loadNumber
-        let readFile = readFile
-        Task { [weak self] in
-            // Held weakly while waiting: a save on a disk that stopped answering may take long.
-            while let pending = self?.saving?.task { _ = await pending.value }
-            guard let path = self?.filePath, number == self?.loadNumber, let saves = self?.savesBegun else { return }
-            let file = await readFile(path)
-            guard let self, number == self.loadNumber, case .text(let text, let format, _, _) = file.content else {
-                return
-            }
-            // A save begun during the read, under way or ended, wrote the edits over what was read: the file is read
-            // again after it.
-            guard saves == self.savesBegun else { return self.useFileOnDisk() }
-            self.format = format
-            self.knownModified = file.modified
-            self.savedText = NSString(string: text)
-            self.replaceWholeText(with: text)
-            self.isDirty = self.textDiffersFromFile
-            if !self.previewScroll.isHidden { self.renderPreview() }
-            if self.shownBody == .richPreview { self.renderRichPreview() }
-            self.refreshChrome()
-        }
-    }
-
-    /// `text` in place of the whole text, as typing would put it there: one change Undo takes back, the line numbers,
-    /// the colors and the edits told of as for one typed. The view refuses a change while it can't be edited, so in
-    /// Read it is let take this one alone.
-    private func replaceWholeText(with text: String) {
-        let editable = textView.isEditable
-        textView.isEditable = true
-        defer { textView.isEditable = editable }
-        let whole = NSRange(location: 0, length: (textView.string as NSString).length)
-        guard textView.shouldChangeText(in: whole, replacementString: text) else { return }
-        textView.replaceCharacters(in: whole, with: text)
-        textView.didChangeText()
-    }
-
-    // MARK: Look
-
+extension ViewerController {
     private var appAppearance: ThemeAppearance { ChromeColors.appearance(of: view) }
     var currentTheme: ViewerTheme { settings.theme(appAppearance: appAppearance) }
 
@@ -3358,7 +2403,7 @@ final class ViewerController: NSViewController, NSTextViewDelegate {
         filmstrip.themeChanged()
         coloring.theme = theme
         if !previewScroll.isHidden {
-            renderPreview()
+            markdownPreview.render()
         }
         richPreviewIfMade?.applyLook(theme: theme, textSize: settings.fontSize, pictureBackground: drawingBackground)
         refreshChrome()
@@ -3388,9 +2433,11 @@ final class ViewerController: NSViewController, NSTextViewDelegate {
         container.containerSize = NSSize(width: lineWidth, height: .greatestFiniteMagnitude)
         scrollView.tile()
     }
+}
 
-    // MARK: Header and footer
+// MARK: Header and footer
 
+extension ViewerController {
     /// Compare's candidate or the picture the zoom acts on among several shown zoomed, or moved: the bars follow once
     /// the zoom they say changed, not at every step of a drag or a pinch.
     private func toldPictureZoomed() {
@@ -3412,7 +2459,7 @@ final class ViewerController: NSViewController, NSTextViewDelegate {
             ViewerHeaderView.State(
                 name: name, follows: follows, isText: isText, canEdit: canEdit,
                 isEditing: isEditing, isDirty: isDirty,
-                saving: saving?.shown == true ? ViewerHeaderView.Saving(canSaveMore: canSave) : nil,
+                saving: document.savingShown ? ViewerHeaderView.Saving(canSaveMore: canSave) : nil,
                 hasPreview: previewBody != nil,
                 showsPreview: showsPreview, languageID: language.id,
                 position: position.map {
@@ -3445,8 +2492,6 @@ final class ViewerController: NSViewController, NSTextViewDelegate {
     /// How long what was said of the file before stays while the next is read: past it, a slow read leaves the line
     /// empty rather than saying what the file before was.
     static let statusHoldTime: Duration = .milliseconds(400)
-    /// The read whose wait holds the line, and whether that wait has run past `statusHoldTime`.
-    private var statusHold: (load: Int, over: Bool)?
 
     private func refreshFooter() {
         guard isViewLoaded else { return }
@@ -3521,30 +2566,15 @@ final class ViewerController: NSViewController, NSTextViewDelegate {
         }
     }
 
-    /// The zoom the bars were last told, in whole percent.
-    private var zoomPercentShown: Int?
-
     /// The zoom of a PDF, a picture or a document, for the bottom bar.
     private var zoomPercent: Int? {
-        // In Compare, the candidate's, whose name, pixels and size the bars say: the two are zoomed by the share of
-        // each picture, so their scales differ.
-        // Over several, the picture the zoom acts on: the lead, or the first drawn where the lead is no picture.
-        let picture =
-            pictures.showsSeveral
-            ? pictures.zoomTarget?.imageView ?? imageView
-            : comparePath == nil ? imageView : pictures.candidate.imageView
-        let scale: CGFloat? =
-            switch shownBody {
-            case .pdf: pdfView.document == nil ? nil : pdfView.scaleFactor
-            case .image: picture.image == nil ? nil : picture.scale
-            case .quickLook: quickLook.zoom
-            default: nil
-            }
-        return scale.map { Int(($0 * 100).rounded()) }
+        shown.zoomScale.map { Int(($0 * 100).rounded()) }
     }
+}
 
-    // MARK: Full screen
+// MARK: Full screen
 
+extension ViewerController {
     /// In full screen, a picture in a pane alone has the screen to itself: its bar and the filmstrip hide until the
     /// pointer nears the top, or the strip's side (the foot or the right), and the window's toolbar hides with the menu
     /// bar, as the system hides them. The keys work as ever.
@@ -3621,12 +2651,6 @@ final class ViewerController: NSViewController, NSTextViewDelegate {
         onChromeLookChange(dark)
     }
 
-    override func viewDidDisappear() {
-        super.viewDidDisappear()
-        // The toolbar shows again once no picture has the screen.
-        if barsHidden || header.isHidden { Self.autoHidesToolbar(false) }
-    }
-
     /// The system hides the toolbar of a window in full screen with the menu bar, while a picture has the screen.
     private static func autoHidesToolbar(_ hides: Bool) {
         var options = NSApp.presentationOptions
@@ -3636,13 +2660,17 @@ final class ViewerController: NSViewController, NSTextViewDelegate {
         if hides { options.insert(.autoHideToolbar) } else { options.remove(.autoHideToolbar) }
         NSApp.presentationOptions = options
     }
+}
 
+// MARK: Layout
+
+extension ViewerController {
     private func layoutViews() {
         let bounds = view.bounds
         let headerHeight = barsHidden ? 0 : ViewerHeaderView.height
         header.frame = NSRect(x: 0, y: 0, width: bounds.width, height: ViewerHeaderView.height)
         var top = headerHeight
-        if let conflictBar = conflictBarIfMade, !conflictBar.isHidden {
+        if let conflictBar = document.conflictBarIfMade, !conflictBar.isHidden {
             conflictBar.frame = NSRect(x: 0, y: top, width: bounds.width, height: ViewerConflictBar.height)
             top += ViewerConflictBar.height
         }
@@ -3668,21 +2696,12 @@ final class ViewerController: NSViewController, NSTextViewDelegate {
             body.frame = NSRect(x: 0, y: top, width: bounds.width, height: bodyHeight)
             filmstrip.frame = NSRect(x: 0, y: top + bodyHeight, width: bounds.width, height: thickness)
         }
-        let parts: [NSView?] = [
-            scrollView, previewScroll, message, quickLook, pdfViewIfMade, pictures.stage, mediaViewIfMade, cardIfMade,
-            richPreviewIfMade,
-        ]
-        for child in parts.compactMap({ $0 }) {
-            child.frame = body.bounds
+        for each in bodies {
+            each.viewIfMade?.frame = body.bounds
         }
         scrollView.tile()
         // A document at its page's width stays so, as a PDF's pages do.
-        if shownBody == .quickLook, documentFitsWidth, !quickLook.isHidden, let fit = quickLook.fitZoom,
-            let zoom = quickLook.zoom, abs(zoom - fit) > 0.001
-        {
-            _ = quickLook.setZoom(fit)
-            refreshChrome()
-        }
+        if shownBody == .quickLook, quickLookBody.keepsToWidth() { refreshChrome() }
         // What is on screen once the text has its size: a first layout may have shown none of it.
         coloring.colorVisible()
     }

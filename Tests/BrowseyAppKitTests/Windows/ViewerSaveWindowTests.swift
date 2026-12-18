@@ -108,6 +108,39 @@ private final class Ended<T> {
     var value: T?
 }
 
+/// Reads held as a disk that stopped answering holds them, until the test lets them go.
+private final class HeldReads: @unchecked Sendable {
+    private let lock = NSLock()
+    private var isOpen = false
+    private var waiting: [CheckedContinuation<Void, Never>] = []
+    private var _held = 0
+
+    /// How many reads were held.
+    var held: Int { lock.withLock { _held } }
+
+    func wait() async {
+        await withCheckedContinuation { continuation in
+            let goesOn = lock.withLock {
+                _held += 1
+                if isOpen { return true }
+                waiting.append(continuation)
+                return false
+            }
+            if goesOn { continuation.resume() }
+        }
+    }
+
+    /// Lets every read go, those to come too: no read is left held as a test ends.
+    func open() {
+        let held = lock.withLock {
+            isOpen = true
+            defer { waiting = [] }
+            return waiting
+        }
+        for continuation in held { continuation.resume() }
+    }
+}
+
 extension ExplorerWindowlessTests {
     @MainActor
     @Suite struct ViewerSaveWindowTests {
@@ -126,7 +159,7 @@ extension ExplorerWindowlessTests {
             try "let a = 1\n".write(to: harness.folder.appending("a.swift"), atomically: true, encoding: .utf8)
             try "{\"b\": 2}\n".write(to: harness.folder.appending("b.json"), atomically: true, encoding: .utf8)
             let tab = try await harness.open()
-            if let watch { tab.viewerWatchFolder = watch.watch }
+            if let watch { tab.viewerCoordinator.watchFolder = watch.watch }
             tab.perform(.refreshOrApplySearchSort)
             #expect(await waitUntil { tab.activePane.content.listedEntry(at: real(harness, "b.json")) != nil })
             let pane = tab.activePane
@@ -902,6 +935,83 @@ extension ExplorerWindowlessTests {
             try useTheirVersion(in: viewer)
             #expect(await previewShows("Theirs"))
             #expect(!viewer.isDirty && viewer.textView.string == "# Theirs\n")
+        }
+
+        // Another app renames the file while it is being saved, after the save wrote it: the file's watch, held back
+        // while the save runs, looks once it ends, and finds the file by what it is under its new name, saved, with no
+        // second file under the old one and no bar saying another app changed it.
+        @Test func aRenameByAnotherAppDuringASaveIsFollowedOnceTheSaveEnds() async throws {
+            let harness = try ExplorerHarness.windowless()
+            let held = HeldWrites(writesFirst: true)
+            let watch = FakeViewerWatch()
+            defer {
+                held.releaseAll()
+                Task { await harness.close() }
+            }
+            let (_, _, viewer) = try await editing(harness, through: held, watch: watch)
+            let a = real(harness, "a.swift")
+            let c = real(harness, "b.json").replacingOccurrences(of: "b.json", with: "c.swift")
+            type("1", in: viewer)
+            viewer.save()
+            #expect(await waitUntil { held.written == 1 })
+            try FileManager.default.moveItem(atPath: a, toPath: c)
+            watch.notify("a.swift")
+            watch.notify("c.swift")
+            #expect(viewer.isSaving && viewer.path == a && viewer.diskChecksInFlight == 0, "nothing asked meanwhile")
+            held.releaseNext()
+            #expect(await waitUntil { viewer.path == c }, "shows \(viewer.path ?? "nothing")")
+            #expect(await waitUntil { viewer.diskChecksInFlight == 0 })
+            await drainMainQueue()
+            #expect(!viewer.isSaving && !viewer.isDirty && viewer.gone == nil && viewer.conflictShown == nil)
+            #expect(try String(contentsOfFile: c, encoding: .utf8) == "1let a = 1\n")
+            #expect(!FileManager.default.fileExists(atPath: a), "no second file under the old name")
+        }
+
+        // Use Their Version reads the file again off the main thread. The next file, opened while that read is held
+        // (Don't Save asked as the arrow steps on), keeps its own text once the read ends: the read was the file
+        // before's, and is let go.
+        @Test func useTheirVersionReadAfterTheNextFileOpenedIsLetGo() async throws {
+            let harness = try ExplorerHarness.windowless()
+            let held = HeldWrites()
+            held.releaseAll()
+            let reads = HeldReads()
+            defer {
+                reads.open()
+                Task { await harness.close() }
+            }
+            let (tab, _, viewer) = try await editing(harness, through: held)
+            let a = real(harness, "a.swift")
+            let b = real(harness, "b.json")
+            type("X", in: viewer)
+            try "let a = 2\n".write(toFile: a, atomically: true, encoding: .utf8)
+            #expect(await waitUntil { viewer.conflictShown == .changed })
+            let read = viewer.readFile
+            // Read first, then held, and given back on the main actor: the viewer goes on with it in the same turn that
+            // notes it was given back, so once that is seen, what the viewer did with it is done.
+            let givenBack = Ended<Bool>()
+            viewer.readFile = { @MainActor path in
+                let file = await read(path)
+                guard path == a else { return file }
+                await reads.wait()
+                givenBack.value = true
+                return file
+            }
+
+            try useTheirVersion(in: viewer)
+            #expect(await waitUntil { reads.held == 1 })
+            #expect(viewer.isDirty && viewer.textView.string == "Xlet a = 1\n")
+            #expect(tab.stepFile(by: 1))
+            #expect(await waitUntil { tab.frontAlert != nil })
+            try #require(tab.frontAlert?.buttons.first { $0.title == "Don\u{2019}t Save" }).performClick(nil)
+            #expect(await waitUntil { viewer.path == b && viewer.textView.string == "{\"b\": 2}\n" })
+
+            reads.open()
+            #expect(await waitUntil { givenBack.value == true })
+            await drainMainQueue()
+            #expect(viewer.path == b && viewer.textView.string == "{\"b\": 2}\n" && !viewer.isDirty)
+            #expect(viewer.conflictShown == nil)
+            #expect(try onDisk(harness, "a.swift") == "let a = 2\n")
+            #expect(try onDisk(harness, "b.json") == "{\"b\": 2}\n")
         }
     }
 }

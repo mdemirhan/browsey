@@ -312,6 +312,10 @@ The MARKs don't match their code:
 The file is cut into extensions by real section, with no logic changed, so the following steps' diffs are readable.
 Small.
 
+As done: the extensions stay in `ViewerController.swift`, where `private` still reaches them, as files of their own would have opened about 120 private members to the module before 4.3 to 4.5 move them into types.
+The class keeps its stored properties (those that sat among the sections came up to the others), `init`, `loadView` and `viewDidDisappear`; 21 extensions follow, each under its own MARK: the parts made when first needed, the file shown, the card and the message, the keyboard, Copy and Select All, pages, zoom, Markdown's Preview and its links, the Preview of HTML, SVG, CSV and JSON, Read or Edit and Source or Preview, saving, the file on disk in place of the edits (Revert, Use File on Disk), the bar and the viewer's keys, Esc, find, changes on disk, look, header and footer, full screen, layout.
+Every line of the class is in it once, as before (checked line by line, the MARKs and braces aside).
+
 4.3 is two steps, as "Changes on disk" serves every kind of file, not only text.
 
 4.3a **`ViewerFileTracking`**, for every kind of file: `watch`, `changedOnDisk`, `DiskCheck`, `fileLeft`, `follow(_ moves:)`, `fileMoved`, `gone` and the file's identity (2974–3235).
@@ -324,6 +328,13 @@ Tests that move with it: a rename of a picture shown in Compare, a sidecar chang
 `main` (`d9fb4f78`) gave the controller a `watchFolder` seam and `diskChecksInFlight`; both move into `ViewerFileTracking`.
 Medium.
 
+As done (`Viewer/ViewerFileTracking.swift`): it holds the file shown as it was read (`file`, at the path it has now, with its identity), whether it went, its watch and the disk checks, and decides what a change on disk, a move by another app or by Browsey, or a file gone means.
+What it finds goes to the viewer through `ViewerFileTrackingHost`, the controller in its "Changes on disk" extension: another version (read again, or the bar over the edits), gone, back, moved (the path shown, the picture, a save under way through `saveTargetMoved`, the document's hook in 4.3b), a sidecar that may have changed, the pictures beside and several shown.
+The controller keeps forwards for what the window and tests read (`file`, `gone`, `watchFolder`, `diskChecksInFlight`, `watchBegun`, `follow`); `isSidecarName` is the tracking's, and its test says so.
+The saves tell it what they need: `setAsideChecksBegun` as one begins, `written(identity:)` as one ends, `changedOnDisk` after.
+The tests that move with it are new ones on the type itself, with a viewer of their own (`ViewerFileTrackingTests`): a sidecar changed beside a picture, a PDF deleted while shown, a rename by another app, a picture in Compare renamed by Browsey, several shown, a save holding the look back.
+The window's tests of the same (`ViewerPlaceTests`, `ViewerSaveWindowTests`, the sidecars' in `PictureToolsWindowTests`) stay where they are, as they check the window around it; `ViewerWindowTests` had none of these.
+
 4.3b **`ViewerTextDocument`**: editing, whether it is dirty, saving, the conflict bar and Revert (2180–2496, 3237–3282).
 - About 20 properties (`isEditing`, `isDirty`, `savedText`, `textBase`, `knownModified`, `saving`, `conflictBar`, `writeFile` …).
 - What a save shares with the rest crosses `await`s, and the split keeps it:
@@ -335,8 +346,31 @@ Medium.
   `ViewerSaveWindowTests` and `ViewerPlaceTests` cover it, and it gains a rename during a save and a Use File on Disk after the next file opened.
 - Large; **critical**, as a mistake loses an edit or writes the wrong file.
 
+As done (`Viewer/ViewerTextDocument.swift`): it holds Read or Edit (`isEditing`), whether there are edits, the text as saved and what the edits are measured against (`savedText`, `textBase`), the version on disk (`knownModified`), the save under way and the saves begun, `writeFile` and `slowSaveDelay`, the conflict bar, the questions open per window; and does Save, the leave question, Don't Save, Revert, Keep Mine and Use Their Version.
+- Every `await` it crosses checks the file is still the one shown as before: it reads the controller's `loadNumber` as `ViewerTextDocumentHost.showingNumber` where the controller read `loadNumber` (`save`'s question, `revertToSaved`'s wait, `useFileOnDisk`'s wait and read).
+- Where the file is and whether it went are the tracking's, which the document holds: a save sets its checks aside as it begins, says what it wrote as it ends (`written(identity:)`), and asks it to look after; the tracking's `saveTargetMoved` reaches the document's own hook while a save runs.
+- What it can't do itself goes through the host: the text put back with its place (`showSavedText`, as `setText` and the coloring are the text body's), the format read, the Preview drawn again, the message that the file went, the bar placed and laid out.
+- The controller keeps forwards for the window and the tests (`isEditing`, `isDirty`, `knownModified`, `isSaving`, `canSave`, `save`, `saveAndWait`, `confirmLeave`, `revertToSaved`, `writeFile`, `slowSaveDelay`); `textDidChange` stays its own, as the text view's delegate, and tells the document; `setEditing` stays with it too, as it switches what shows.
+- `ViewerSaveWindowTests` gains a rename by another app during a save, followed once the save ends, and a Use Their Version whose read ends after the next file opened, let go (it fails with the generation check taken out).
+- `ViewerWindowTests` had no test of the document alone: its tests of Edit and ⌘S check the keys and the window around them, and stay.
+
+Found in review of 4.3a and 4.3b (Gemini and Fable), fixed in a checkpoint of its own:
+- The controller had lost its `isolated deinit` with the watch's stop; it is back, empty, so the viewer and its views are still let go on the main actor.
+- `useTheirVersionReadAfterTheNextFileOpenedIsLetGo` could check before the viewer had the read under load: the read now comes back on the main actor, and the test waits for that (it fails with the generation check taken out).
+- The tracking test named for Compare and "nothing asked of the disk" checked neither: it is named for what it checks, a rename by Browsey followed by the write's word and the pictures beside told.
+- `setAsideChecksBegun` has a test on the type: a look at the disk under way as a save begins is set aside (it fails with the call made a no-op).
+- `ViewerFileTracking.watch` stops the watch before it, so a caller can't leave one running; today's callers had stopped it already.
+- `ViewerFileTrackingHost.isDirty` went, as the tracking never read it.
+
 4.4 **Markdown's Preview to a type of its own**: about 16 properties (`previewView`, `previewScroll`, `previewFind`, `previewImages`, `previewMaking` …) and 1847–2004.
 Medium.
+
+As done (`Viewer/ViewerMarkdownPreview.swift`): it holds the Preview's view and scroll view, its find, the `make` seam, the pictures read and their read, what shows and what is being made, the Preview made as the Viewer view came up, and the heading gone to or waited for; it makes the Preview off the main thread as before (`render`, `BlockingWork.runUnlessCancelled`), reads the pictures, and goes to a heading.
+- It is made with the viewer, as its views were, and set up in `loadView` as they were; nothing is made earlier or later.
+- What it asks of the viewer goes through `ViewerMarkdownPreviewHost`: which file shows (`showingNumber`, the old `loadNumber` checks), the text's changes, the theme and size, the clock, the source and the file's URL.
+- The viewer tells it as a file is to show (`willShow`), read (`fileRead`), read again (`fileReadAgain`), let go (`forgetFile`) and put away; it keeps forwards for the window and the tests (`previewView`, `previewFind`, `previewText`, `makePreview`, `showHeading`).
+- Kept in the controller, for 4.5: whether the Preview shows (`showBody`), the switch between the source and the Preview with its place (`showKeepingPlace`, `place(atLine:)`, `switchPlace`), and following a link (`follow(link:)`), which is the window's but for a heading.
+- The five tests of the Preview alone moved from `ViewerWindowTests` to `ViewerMarkdownPreviewWindowTests`, with their `PreviewGates`; the tests of its keys and of Source or Preview stay, as they check the window around it.
 
 4.5 **`ViewerBody`**, one protocol for what a kind of file shows.
 - The name `ViewerContent` is already a Foundation enum.
@@ -344,7 +378,16 @@ Medium.
 - Bodies: Text (with 4.3b and 4.4), RichPreview (wraps `ViewerRichPreview`), Picture (wraps `ViewerPictures`), Document (PDF, Quick Look), Media, Card.
 - `showBody`'s switch, `shownBody` (65 uses) and `*IfMade` (85) become dispatch.
 - It follows `ViewerFinding`, which does this already for find.
+- Once the text body's owner is settled, what 4.3 left writable across the module narrows: `tracking.file`, `document.isEditing`, `savedText` and `knownModified` set by the controller as plain properties, and the controller's `tracking` and `document` themselves.
 - Large, medium risk.
+
+As done (`Viewer/ViewerBody.swift`): `ViewerBody` is one protocol for a way of showing a file, with what doesn't apply answering no or nil, and `ViewerBodyKind` the old `Body` enum.
+- Bodies: text (`ViewerTextBody`), Markdown's Preview (`ViewerMarkdownPreview` itself), the Preview of HTML, SVG, CSV and JSON, pictures, PDF, Quick Look, movies and sounds, the card and the message; PDF and Quick Look are two bodies, not one Document, as they share no code.
+- The bodies made when first needed (PDF, rich Preview, media, card) hold their `ifMade` and make it as before, from a function of the controller's that wires it; the controller's `…IfMade` are forwards.
+- Dispatch now: `showBody` (each body shown or hidden in the order they were, then what the others showed let go once the find's marks are, in place of the switch), the keyboard's view, Select All, pages, find, the zoom commands and presets, the zoom kept for the next file (`keptZoom` keyed by the kind), the bars' zoom, the bar's kind and the layout of the parts. Quick Look's fit to width is its body's.
+- Kept as checks of the kind (`shownBody == .image` and the like, 51): what is a picture's or the text's own (picture tools, sidecars, the arrows' glide, the find bar's policy as a body shows, Read or Edit), where a protocol member would name one body.
+- Narrowed: the tracking takes and forgets its file by `took(_:)` and `forgetFile()`, the document sets Read or Edit, the text read and its date by methods, and `tracking` and `document` are private to the controller.
+- Tests: the PDF and Quick Look tests of `ViewerWindowTests` moved to `ViewerDocumentWindowTests` (14, with `PageServer` and the spreadsheet writer), the picture and sound tests to `ViewerPictureAndSoundWindowTests` (4); the files they write are in `ViewerTestFiles.swift`, which `ViewerWindowTests` uses too.
 
 4.6 **`ViewerCoordinator`, owned by the window**, takes from `MainWindowController+Viewer*.swift`:
 - `makeViewer`'s wiring (450–765, 49 callbacks);
@@ -368,6 +411,29 @@ What it leaves behind:
 - the question about unsaved edits when a window closes, which calls into the coordinator.
 
 Large, medium risk.
+
+Done in part, and stopped there, as the rest would have grown the step past twice its size:
+- `ViewerStrip` is in a file of its own.
+- `viewerPageRequest` is `ViewerPageRequests`, a token with `begin`, `invalidate` and `isCurrent`.
+- `ViewerCoordinator` (`Viewer/ViewerCoordinator.swift`), owned by the window as `viewerCoordinator`, holds the window's Viewer state (Follow's run and its timer, the folder watch the viewers use, the viewers kept with the tab, the second pane's viewer ⌘\ closed, the page requests) and Follow's scheduling; the window keeps `followSelection(of:)` and `followDelay` as forwards. Follow keeps its number beside its timer token: the token is cancelled as a new selection comes, and the number still stops a callback already on its way, which the token alone doesn't promise.
+Left, each to be a step of its own with the owner's yes:
+- the rest of `MainWindowController+Viewer*.swift` and `+Compare.swift` into the coordinator (`makeViewer`'s wiring, opening and read-ahead, keeping and restoring viewers, stepping, the filmstrip, Compare and Several): 88 functions and about 2,400 lines, which tests call 414 times; done with forwards first, as the plan says, it about doubles what moves;
+- `PaneViewerState` on the pane: 17 properties, 113 references in the sources and 55 in the tests, some by names another type has too (`viewBeforeViewer` of a folder's view's settings, `viewerOpening` of a scenario's step), so it can't be done by a search and replace.
+
+Found in review of the whole phase (round 2, Gemini and Fable), fixed in a checkpoint of its own:
+- Follow's timer outlived a window closed as a selection waited to be followed: `ViewerCoordinator.windowClosing()` lets go of it and of the page requests, and the coordinator's `isolated deinit` cancels the timer (a test arms Follow, closes, and nothing is followed; it fails without the fix).
+- Markdown's Preview went on being made, and its pictures read, off the main thread for a viewer gone: its `isolated deinit` cancels them, as showing another file does (a test closes over a Preview being made; it fails without the deinit). The pictures' read has no test of its own: holding one needs files read by `MarkdownImages` on a thread of its own, with no signal to wait on.
+- `layoutViews` makes no array of the bodies' views: it sets each made body's frame in the same loop.
+- `ViewerFileTracking.watch` clears the watch it stops before it sets the next, as `letGo()` does.
+- `ViewerCoordinator`'s comment named a type that isn't there.
+Left on purpose: `follower(of:)` doesn't check the pane is still the window's (the second pane closed and opened again within 80 ms), narrowed by the first fix; `showBody`'s loop reorders three steps no path reaches, and the keyboard's view and the pages go by the body shown, which its visibility always matches.
+
+**Speed, before and after (2026-12-18, optimized build with `DEBUG`, base and the last checkpoint run in turn, 5 runs each, medians):** nothing slower than base's own spread but noise, rerun to tell.
+- Opening the Viewer (Space), first and kept: a picture 225 / 59 ms before, 215 / 62 ms after; a 4 MB text 180 / 114 and 180 / 110; Markdown 140 / 67 and 139 / 71; a PDF 116 / 58 and 105 / 56; in the second pane 180 / 50 and 201 / 55, each within base's spread.
+- Next Item held 60 times every 33 ms: over pictures 23.7 ms a frame and 33.4 between frames, before and after; over texts 0.8 and 10.2, before and after; all 60 steps each time.
+- The filmstrip scrolled: 1.6 ms a frame, before and after. Follow, stepped 60 times: 9.5 ms between frames, before and after.
+- A kept viewer opening on a picture comes in one look or two (a frame of the view before slips in while the picture is made), as whether the display's frame falls before the main thread's work; both builds do both, the time the picture shows the same. The CPU-time tests of the Viewer pass as on base.
+- One allocation a step that 4.5 had added (the bodies' list, and the zoom steps' array) was taken out before the last runs.
 
 **Tests that move:**
 - 2,452 references to 141 members in 54 files.

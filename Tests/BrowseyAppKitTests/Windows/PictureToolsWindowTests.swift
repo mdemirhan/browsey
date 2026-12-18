@@ -975,11 +975,11 @@ extension ExplorerWindowlessTests {
             try rate(harness, "a.jpg.xmp", 3)
             #expect(
                 await waitUntil { slot.header?.rating == .stars(3) }, "\(String(describing: slot.header?.rating))")
-            #expect(ViewerController.isSidecarName("A.JPG.XMP", of: "a.jpg"))
-            #expect(ViewerController.isSidecarName("a.xmp", of: "A.JPG"))
-            #expect(ViewerController.isSidecarName("a.pp3", of: "a.jpg"))
-            #expect(!ViewerController.isSidecarName("a.txt", of: "a.jpg"))
-            #expect(!ViewerController.isSidecarName("ab.xmp", of: "a.jpg"))
+            #expect(ViewerFileTracking.isSidecarName("A.JPG.XMP", of: "a.jpg"))
+            #expect(ViewerFileTracking.isSidecarName("a.xmp", of: "A.JPG"))
+            #expect(ViewerFileTracking.isSidecarName("a.pp3", of: "a.jpg"))
+            #expect(!ViewerFileTracking.isSidecarName("a.txt", of: "a.jpg"))
+            #expect(!ViewerFileTracking.isSidecarName("ab.xmp", of: "a.jpg"))
         }
 
         // A picture made at its own size has no part made at its own pixels, however far it is zoomed: it would be

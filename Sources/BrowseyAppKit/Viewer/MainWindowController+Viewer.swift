@@ -176,7 +176,7 @@ extension MainWindowController {
     // MARK: In the other pane
 
     /// The pane that shows what `pane` selects: the other of two panes, in the Viewer view with Follow on.
-    private func follower(of pane: BrowserPane) -> BrowserPane? {
+    func follower(of pane: BrowserPane) -> BrowserPane? {
         guard showsTwoPanes, let other = panes.first(where: { $0 !== pane }),
             viewerOfView(in: other)?.follows == true
         else { return nil }
@@ -188,7 +188,7 @@ extension MainWindowController {
     }
 
     /// Whether `follower` selects what `source` selects already, led by the same item: nothing to follow.
-    private func mirrors(_ source: BrowserPane, in follower: BrowserPane) -> Bool {
+    func mirrors(_ source: BrowserPane, in follower: BrowserPane) -> Bool {
         let (from, to) = (source.content.selection, follower.content.selection)
         guard from.paths.count == to.paths.count else { return false }
         guard let lead = leadPath(of: source) else { return to.paths.isEmpty }
@@ -198,7 +198,7 @@ extension MainWindowController {
     /// `follower` shows what `source` selects, as the Viewer shows a selection: the same items, led by the same one, in
     /// their folder (gone to first); nothing, saying so, where `source` selects nothing. Edits
     /// not saved there are asked about first, as any change of its selection asks.
-    private func showFollowed(_ source: BrowserPane, in follower: BrowserPane) {
+    func showFollowed(_ source: BrowserPane, in follower: BrowserPane) {
         guard !mirrors(source, in: follower) else { return }
         guard let lead = leadPath(of: source) else {
             follower.followedSourceLead = nil
@@ -345,33 +345,13 @@ extension MainWindowController {
         return path
     }
 
-    /// How long after the last change of selection the Viewer view following it selects the same items: as long as
-    /// the Info panel waits (`InfoMetrics.fetchDelay`), so holding an arrow key reads only where it stops.
-    static let followDelay: TimeInterval = 0.08
+    /// How long after the last change of selection the Viewer view following it selects the same items
+    /// (`ViewerCoordinator.followDelay`).
+    static var followDelay: TimeInterval { ViewerCoordinator.followDelay }
 
-    /// The selection of `pane` changed: the other pane, in the Viewer view with Follow on, selects the same items
-    /// `followDelay` after the last change; in its own folder, gone to first (`showFollowed`). A file there with edits not saved
-    /// is asked about first, as any change of its selection asks; Cancel keeps it.
+    /// The selection of `pane` changed: the Viewer view following it follows (`ViewerCoordinator.followSelection`).
     func followSelection(of pane: BrowserPane) {
-        guard let follower = follower(of: pane), !mirrors(pane, in: follower) else { return }
-        viewerFollowNumber += 1
-        follow(pane, number: viewerFollowNumber)
-    }
-
-    /// The follow of `pane`'s selection numbered `number`, a moment from now, if no later one came meanwhile. While a
-    /// question is open (edits not saved), it waits for the answer, so no second question stacks on the first.
-    private func follow(_ pane: BrowserPane, number: Int) {
-        viewerFollowTimer?.cancel()
-        viewerFollowTimer = clock.schedule(after: Self.followDelay) { [weak self, weak pane] in
-            guard let self, let pane, number == self.viewerFollowNumber else { return }
-            self.viewerFollowTimer = nil
-            guard let follower = self.follower(of: pane) else { return }
-            // Either pane asking, or waiting for its save: the selection followed may still be taken back.
-            if follower.viewerAsking || pane.viewerAsking || self.isDialogOpen {
-                return self.follow(pane, number: number)
-            }
-            self.showFollowed(pane, in: follower)
-        }
+        viewerCoordinator.followSelection(of: pane)
     }
 
     /// Follow, in the bar of a Viewer view beside another pane: on shows what the other pane selects, from then on;
@@ -454,7 +434,7 @@ extension MainWindowController {
             settings: pane.viewerSettings(preferences), opensForEditing: pane.viewerDefaults.editing,
             opensPreview: pane.viewerOpensPreview)
         viewer.setTimers(clock)
-        if let viewerWatchFolder { viewer.watchFolder = viewerWatchFolder }
+        if let watchFolder = viewerCoordinator.watchFolder { viewer.watchFolder = watchFolder }
         _ = viewer.view
         viewer.filmstrip.iconStore = services.iconStore
         viewer.pictures.listedSidecars = { [weak pane] in pane?.content.listedSidecars(of: DiskPath($0)) }
@@ -1030,8 +1010,8 @@ extension MainWindowController {
     /// closed. Quitting doesn't save the windows again.
     func viewersChanged() {
         let now = panes.map { savedViewer(of: $0) }
-        guard now != keptViewers else { return }
-        keptViewers = now
+        guard now != viewerCoordinator.keptViewers else { return }
+        viewerCoordinator.keptViewers = now
         group?.saveSession()
     }
 

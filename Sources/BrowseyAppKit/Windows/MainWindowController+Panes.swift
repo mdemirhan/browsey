@@ -62,7 +62,7 @@ extension MainWindowController {
         var reopened = false
         if path == nil, reopening, let closed = closedSecondPane {
             reopened = true
-            viewer = closedSecondViewer
+            viewer = viewerCoordinator.closedSecondViewer
             start = closed.start
             history = (closed.history.paths, closed.history.index)
             view = closed.view
@@ -153,7 +153,7 @@ extension MainWindowController {
     /// evenly.
     func forgetClosedSecondPane() {
         closedSecondPane = nil
-        closedSecondViewer = nil
+        viewerCoordinator.closedSecondViewer = nil
         workspace.setPaneSplit(PaneSplit.even)
     }
 
@@ -166,7 +166,7 @@ extension MainWindowController {
         var start = startupTab(of: gone, path: gone.shownFolderPath)
         start.filterMode = gone.content.folderFilterMode
         closedSecondPane = (start, gone.navigationHistory, gone.closedView)
-        closedSecondViewer = savedViewer(of: gone)
+        viewerCoordinator.closedSecondViewer = savedViewer(of: gone)
         // Alone, the pane kept has no other pane to follow.
         viewerOfView(in: keep)?.follows = false
         closedPaneWatchID = gone.watchID

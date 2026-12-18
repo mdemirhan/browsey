@@ -39,13 +39,12 @@ extension MainWindowController {
         else { return false }
         // The pane and the viewer take the keyboard first, as a press there does, so the keys shown are theirs.
         viewerPressed(viewer.view)
-        viewerPageRequest += 1
+        let request = viewerCoordinator.pageRequests.begin()
         guard let page = viewer.page(at: hit) else {
             guard let menu = viewer.fileMenuInPlaceOfTheirs(at: hit) else { return false }
             popUpViewerMenu(menu, event, hit)
             return true
         }
-        let request = viewerPageRequest
         let shown = viewer.path
         Task { @MainActor [weak self, weak viewer, weak hit] in
             let selected = await viewer?.askPageSelection(page)
@@ -56,7 +55,8 @@ extension MainWindowController {
             let main = CFRunLoopGetMain()
             CFRunLoopPerformBlock(main, CFRunLoopMode.defaultMode.rawValue) {
                 MainActor.assumeIsolated {
-                    guard let self, let viewer, let hit, self.viewerPageRequest == request, viewer.path == shown,
+                    guard let self, let viewer, let hit, self.viewerCoordinator.pageRequests.isCurrent(request),
+                        viewer.path == shown,
                         viewer.page(at: hit) === page, hit.window === self.window, !self.blocksViewerMenu,
                         self.panes.contains(where: { $0.viewer === viewer }),
                         let menu = viewer.pageMenu(page, selected: selected)

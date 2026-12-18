@@ -704,7 +704,7 @@ extension ExplorerWindowlessTests {
             tab.applyTabView(id: "one")
             #expect(await waitUntil { tab.panes.count == 1 })
             #expect(tab.panes[0] === viewerPane && viewerPane.viewer?.follows == false)
-            #expect(tab.closedSecondPane == nil && tab.closedSecondViewer == nil)
+            #expect(tab.closedSecondPane == nil && tab.viewerCoordinator.closedSecondViewer == nil)
             tab.perform(.toggleTwoPanes)
             #expect(await waitUntil { tab.panes.count == 2 })
             #expect(tab.panes[1].viewMode == .viewer && tab.panes[1].viewer?.follows != true)

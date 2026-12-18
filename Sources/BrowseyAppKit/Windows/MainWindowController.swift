@@ -320,23 +320,17 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     var keepsWaiting: TabViewKeeps?
     /// The folder watch of a second pane just closed, for the window's watches to let go of.
     var closedPaneWatchID: Int?
-    /// Counts a Viewer view's following of the other pane, so only the last selection of a run is followed.
-    var viewerFollowNumber = 0
-    var viewerFollowTimer: TimerToken?
+    /// What the window keeps for its Viewer views, and Follow between its panes.
+    lazy var viewerCoordinator: ViewerCoordinator = {
+        let coordinator = ViewerCoordinator()
+        coordinator.tab = self
+        return coordinator
+    }()
     /// The clock every part of the window sets its timers on, read from `services` as each is set: the real one until
     /// services are installed, as a timer set then doesn't wait for them.
     lazy var clock = WindowClock { [weak self] in
         self?.servicesOverride?.timers ?? ExplorerServices.installed?.timers ?? TaskTimerScheduler()
     }
-    var viewerWatchFolder:
-        (
-            (
-                String, @escaping @MainActor (String?) -> Void, @escaping @MainActor () -> Void,
-                @escaping @MainActor () -> Void
-            ) -> @Sendable () -> Void
-        )?
-    /// What the window last saved of its panes' viewers (`viewersChanged`).
-    var keptViewers: [ViewerPreference?] = []
     /// Whether the Viewer view comes up once what it shows is ready (`openViewerWhenReady`): nil for while the
     /// window is on screen, true for a test's window, which never is.
     var holdsViewerOpening: Bool?
@@ -353,8 +347,6 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     /// The keys resolved from the overrides Settings → Shortcuts saved, with those overrides: resolved again only
     /// once they change (`windowShortcuts`).
     var keptShortcuts: (overrides: ShortcutOverrides, shortcuts: ResolvedShortcuts, display: ShortcutDisplay)?
-    /// The file the second pane showed when ⌘\ closed it, for ⌘\ to bring back with it.
-    var closedSecondViewer: ViewerPreference?
     var activePane: BrowserPane { panes[activePaneIndex] }
     var content: ContentPaneController { activePane.content }
     let folderSizes: WindowFolderSizes
@@ -364,9 +356,6 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     let explorerToolbar: ExplorerToolbar
     /// The system's clipboard, which Paste as File writes from.
     let systemClipboard = SystemClipboard()
-    /// The latest right-click on a web page in a viewer, and ⌘C over one: each waits for the page to say what it has
-    /// selected, and only the latest acts once it has. The window losing the keyboard or closing lets go of both.
-    var viewerPageRequest = 0
 
     /// Whether something over the window takes its presses and keys, so a viewer's menu doesn't open nor its Copy act:
     /// a sheet, a modal window, a dialog or its scrim, the toolbar being customized.
@@ -2336,7 +2325,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     }
 
     func windowWillClose(_ notification: Notification) {
-        viewerPageRequest += 1
+        viewerCoordinator.windowClosing()
         // Closing a tab stops its searches.
         for pane in panes { pane.searchStore?.session.close() }
         group?.tabWillClose(self)
@@ -2356,7 +2345,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         // Its key-ups and mouse-ups go to another window now: a Z or a mouse held in a viewer lets go.
         for pane in panes { pane.viewer?.letGoOfHolds() }
         // A page still answering a right-click or ⌘C answers a window no longer in front: nothing comes of it.
-        viewerPageRequest += 1
+        viewerCoordinator.pageRequests.invalidate()
     }
 
     func windowDidBecomeKey(_ notification: Notification) {
@@ -2582,12 +2571,12 @@ extension MainWindowController: ExplorerWindowHandle {
             if let page = viewer.pageWithKeyboard {
                 // The page answers in a process of its own: once it has, Copy acts if nothing changed meanwhile (the
                 // file, where the keyboard is, a sheet or a dialog opened) and no later ⌘C or right-click came.
-                viewerPageRequest += 1
-                let request = viewerPageRequest
+                let request = viewerCoordinator.pageRequests.begin()
                 let shown = viewer.path
                 Task { @MainActor [weak self, weak viewer] in
                     let selected = await viewer?.askPageSelection(page) ?? true
-                    guard let self, let viewer, self.viewerPageRequest == request, viewer.path == shown,
+                    guard let self, let viewer, self.viewerCoordinator.pageRequests.isCurrent(request),
+                        viewer.path == shown,
                         viewer.pageWithKeyboard === page, !self.blocksViewerMenu
                     else { return }
                     if selected {
