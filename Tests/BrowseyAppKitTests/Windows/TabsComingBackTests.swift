@@ -17,7 +17,7 @@ extension ExplorerWindowlessTests {
             #expect(first.searchField?.isActive == true)
             first.perform(.newTab)
             let group = try #require(first.group)
-            #expect(await waitUntil { group.tabs.count == 2 })
+            try #require(await waitUntil { group.tabs.count == 2 })
             group.select(group.tabs[1])
             group.select(first)
             #expect(first.searchField?.isActive == false)
@@ -31,7 +31,7 @@ extension ExplorerWindowlessTests {
             let first = try await harness.open()
             first.perform(.newTab)
             let group = try #require(first.group)
-            #expect(await waitUntil { group.tabs.count == 2 })
+            try #require(await waitUntil { group.tabs.count == 2 })
             first.treeOutOfDate = true
             first.cameBack()
             #expect(!first.treeOutOfDate)
@@ -51,7 +51,7 @@ extension ExplorerWindowlessTests {
             let first = try await harness.open()
             first.perform(.newTab)
             let group = try #require(first.group)
-            #expect(await waitUntil { group.tabs.count == 2 })
+            try #require(await waitUntil { group.tabs.count == 2 })
             let second = group.tabs[1]
             second.sidebarController.model.clearSelection()
             #expect(await waitUntil { second.shownFolderPath == nil })

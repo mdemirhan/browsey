@@ -689,7 +689,7 @@ extension ExplorerWindowlessTests {
             // Open a second pane in groupA, then pause groupA only.
             tabA.toggleTwoPanes()
             let secondLoaded = await waitUntil { tabA.panes.count == 2 && tabA.panes[1].loaded }
-            #expect(secondLoaded)
+            try #require(secondLoaded)
             let secondWatchID = tabA.panes[1].watchID
 
             let alphaKey = try #require(tabA.activePane.shownFolderPath)

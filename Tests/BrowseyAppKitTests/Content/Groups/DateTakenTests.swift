@@ -39,7 +39,7 @@ extension ExplorerWindowlessTests {
             try Data("notes".utf8).write(to: folder.appendingPathComponent("e.txt"))
             let tab = try await harness.open(folder.path)
             tab.perform(view)
-            #expect(await waitUntil { tab.content.entries.count == 5 })
+            try #require(await waitUntil { tab.content.entries.count == 5 })
             harness.layout(tab)
             return tab
         }

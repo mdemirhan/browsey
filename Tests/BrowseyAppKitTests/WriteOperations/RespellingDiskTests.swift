@@ -88,7 +88,7 @@ extension ExplorerWindowlessTests {
                 let folder = try #require(realpath(volume.path, nil).map { String(cString: $0) })
                 touch(folder + "/a.txt")
                 let window = try await WritingWindow.open(folder)
-                #expect(await waitUntil { window.tab.content.entries.count == 1 && !window.tab.isNavigating })
+                try #require(await waitUntil { window.tab.content.entries.count == 1 && !window.tab.isNavigating })
                 try await body(window, folder)
                 await window.close()
             }

@@ -64,7 +64,7 @@ extension ExplorerWindowlessTests {
             weak var content: ContentPaneController?
             do {
                 harness.windows.openWindowView(id: "w1")
-                #expect(await waitUntil { harness.windows.count == 2 })
+                try #require(await waitUntil { harness.windows.count == 2 })
                 let opened = try #require(harness.windows.newestGroup)
                 group = opened
                 front = opened.tabs[0]

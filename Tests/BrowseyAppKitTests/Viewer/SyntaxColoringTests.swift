@@ -509,7 +509,7 @@ struct SyntaxColoringTests {
         coloring.setLanguage(json, lineStarts: coloring.lineStarts)
         coloring.setLanguage(python, lineStarts: coloring.lineStarts)
         #expect(coloring.lineStarts == originalStarts)
-        #expect(await waitUntil(timeout: .seconds(15)) { coloring.states.count == originalStarts.count })
+        try #require(await waitUntil(timeout: .seconds(15)) { coloring.states.count == originalStarts.count })
         #expect(coloring.language.id == "python")
         #expect(coloring.states[1].mode == .string)
         coloring.setLanguage(plain, lineStarts: coloring.lineStarts)

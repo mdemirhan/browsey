@@ -45,7 +45,7 @@ extension ExplorerWindowlessTests {
                 await tab.navigate(to: shoot)
                 #expect(await waitUntil { !tab.isNavigating })
             }
-            #expect(await waitUntil { tab.content.entries.count == 10 + extra.count })
+            try #require(await waitUntil { tab.content.entries.count == 10 + extra.count })
             return window
         }
 
@@ -182,7 +182,7 @@ extension ExplorerWindowlessTests {
             #expect(sameListing(tab.content.listedWhole, read))
             // Back to files from the status bar's menu: they come back.
             try bar.previewOptions.choose("Show as Files")
-            #expect(await waitUntil { tab.content.entries.count == 10 })
+            try #require(await waitUntil { tab.content.entries.count == 10 })
             #expect(tab.preferences.previewSidecars.grid == .files)
             #expect(mark("IMG_0001.JPG") == nil)
             await window.close()
@@ -861,7 +861,7 @@ extension ExplorerWindowlessTests {
             _ = tab.openSecondPane(at: DiskPath(other.path))
             tab.focusPane(tab.panes[0])
             tab.openFileInOtherPane(DiskPath(other.appendingPathComponent("note.txt").path))
-            #expect(await waitUntil { tab.panes.count == 2 && tab.panes[1].viewer != nil })
+            try #require(await waitUntil { tab.panes.count == 2 && tab.panes[1].viewer != nil })
             tab.focusPane(tab.panes[0])
             tab.openFileInOtherPane(DiskPath(picture))
             #expect(await waitUntil { tab.panes[1].viewer?.path == DiskPath(picture) })
@@ -1267,7 +1267,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { window.exists("IMG_0003.JPG") && !inBeta("IMG_0003.xmp") })
             #expect(await waitUntil { !tab.isWriteLocked })
             #expect(window.exists("IMG_0003.xmp") && !inBeta("IMG_0003.JPG"))
-            #expect(await waitUntil { tab.content.entries.count == 7 })
+            try #require(await waitUntil { tab.content.entries.count == 7 })
             _ = await actions.moveTo(
                 [path(window, "IMG_0003.ARW"), path(window, "IMG_0003.JPG")].map(DiskPath.init),
                 destination: DiskPath(beta))
@@ -1838,7 +1838,7 @@ extension ExplorerWindowlessTests {
                 "IMG_0003.ARW > File 1.ARW", "  IMG_0003.xmp > File 1.xmp", "IMG_0003.JPG > File 2.JPG",
                 "  IMG_0003.xmp > File 2.xmp",
             ]
-            #expect(await waitUntil { rows(sheet) == expected }, "\(rows(sheet))")
+            try #require(await waitUntil { rows(sheet) == expected }, "\(rows(sheet))")
             #expect(sheet.preview.rows[1].note?.text == "A copy: \u{201C}File 2.JPG\u{201D} keeps the sidecar")
             #expect(sheet.preview.rows[3].note == nil)
             let request = try #require(sheet.model.request)
@@ -1869,7 +1869,7 @@ extension ExplorerWindowlessTests {
                 "IMG_0003.ARW > IMG_0003-old.ARW", "  IMG_0003.xmp > IMG_0003-old.xmp",
                 "IMG_0004.JPG > IMG_0004-old.JPG",
             ]
-            #expect(await waitUntil { rows(sheet) == expected }, "\(rows(sheet))")
+            try #require(await waitUntil { rows(sheet) == expected }, "\(rows(sheet))")
             #expect(sheet.preview.rows[1].note?.text == "A copy: \u{201C}IMG_0003.JPG\u{201D} keeps the sidecar")
             #expect(sheet.model.request?.copies.map(\.destinationName) == ["IMG_0003-old.xmp"])
             sheet.renameButton.perform()
@@ -1894,7 +1894,7 @@ extension ExplorerWindowlessTests {
                 "IMG_0003.ARW > IMG_0003-old.ARW", "IMG_0003.JPG > IMG_0003-old.JPG",
                 "  IMG_0003.xmp > IMG_0003-old.xmp",
             ]
-            #expect(await waitUntil { rows(sheet) == expected }, "\(rows(sheet))")
+            try #require(await waitUntil { rows(sheet) == expected }, "\(rows(sheet))")
             #expect(sheet.preview.rows[2].note?.text == "A copy: \u{201C}IMG_0003.HEIC\u{201D} keeps the sidecar")
             let request = try #require(sheet.model.request)
             #expect(request.copies.map(\.destinationName) == ["IMG_0003-old.xmp"])
@@ -1915,7 +1915,7 @@ extension ExplorerWindowlessTests {
                 "IMG_0003.ARW > IMG_0003-old 2.ARW", "  IMG_0003.xmp > IMG_0003-old 2.xmp",
                 "IMG_0004.JPG > IMG_0004-old.JPG",
             ]
-            #expect(await waitUntil { rows(sheet) == expected }, "\(rows(sheet))")
+            try #require(await waitUntil { rows(sheet) == expected }, "\(rows(sheet))")
             #expect(sheet.preview.rows[0].note?.text == "A sidecar\u{2019}s new name is taken: a number is added")
             sheet.onCancel()
             await window.close()
@@ -1930,7 +1930,7 @@ extension ExplorerWindowlessTests {
             let numbered = [
                 "IMG_0003.ARW > Trip_0003 2.ARW", "IMG_0003.JPG > Trip_0003 2.JPG", "  IMG_0003.xmp > Trip_0003 2.xmp",
             ]
-            #expect(await waitUntil { rows(sheet) == numbered }, "\(rows(sheet))")
+            try #require(await waitUntil { rows(sheet) == numbered }, "\(rows(sheet))")
             #expect(sheet.preview.rows[0].note?.text == "A sidecar\u{2019}s new name is taken: a number is added")
             #expect(sheet.model.sidecarRenameCount == 1)
             sheet.model.setSettings(
@@ -1972,7 +1972,7 @@ extension ExplorerWindowlessTests {
             let sheet = try await renameSheet(window, ["IMG_0001.JPG", "IMG_0004.JPG"])
             sheet.modeControl.choose(.add)
             batchRenameType(sheet.addTextField, "-old")
-            #expect(await waitUntil { sheet.preview.rows.count == 3 })
+            try #require(await waitUntil { sheet.preview.rows.count == 3 })
             let picture = sheet.preview.rows[0]
             let sidecar = sheet.preview.rows[1]
             // Numbered at first, as the sheet numbers a name taken.

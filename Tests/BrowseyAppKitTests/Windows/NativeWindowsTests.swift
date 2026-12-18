@@ -38,7 +38,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { first.loaded })
             first.perform(.newTab)
             let group = try #require(first.group)
-            #expect(await waitUntil { group.tabs.count == 2 })
+            try #require(await waitUntil { group.tabs.count == 2 })
             group.tabs[1].perform(.moveTabToNewWindow)
             #expect(await waitUntil { app.groupCount == 2 && group.tabs.count == 1 })
             let moved = try #require(app.frontTab)
@@ -85,7 +85,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { first.loaded })
             first.perform(.newTab)
             let group = try #require(first.group)
-            #expect(await waitUntil { group.tabs.count == 2 })
+            try #require(await waitUntil { group.tabs.count == 2 })
             group.tabs[1].perform(.moveTabToNewWindow)
             #expect(await waitUntil { app.groupCount == 2 && group.tabs.count == 1 })
             let other = try #require(app.frontTab)
@@ -153,7 +153,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { first.loaded })
             first.perform(.newTab)
             let group = try #require(first.group)
-            #expect(await waitUntil { group.tabs.count == 2 })
+            try #require(await waitUntil { group.tabs.count == 2 })
             group.tabs[1].go(to: DiskPath(folder.appending("Sub").path))
             #expect(await waitUntil { group.tabs[1].folderPath.name == "Sub" })
 
@@ -169,7 +169,7 @@ extension ExplorerWindowlessTests {
 
             // ⇧⌘T brings it back, at its folder, where it was in the row.
             first.perform(.reopenClosedTab)
-            #expect(await waitUntil { group.tabs.count == 2 })
+            try #require(await waitUntil { group.tabs.count == 2 })
             #expect(group.tabs[1].folderPath == DiskPath(folder.appending("Sub").path))
             #expect(group.selected === group.tabs[1])
 
@@ -197,7 +197,7 @@ extension ExplorerWindowlessTests {
             let menu = app.menuBar()
             menu.router.focusedWindow = { first.window }
             menu.router.choose(itemID: AppCommand.duplicateTab.rawValue)
-            #expect(await waitUntil { group.tabs.count == 3 })
+            try #require(await waitUntil { group.tabs.count == 3 })
             let copy = group.tabs[1]
             #expect(copy !== first)
             #expect(group.selected === copy)
@@ -229,7 +229,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { first.loaded })
             first.perform(.newTab)
             let group = try #require(first.group)
-            #expect(await waitUntil { group.tabs.count == 2 })
+            try #require(await waitUntil { group.tabs.count == 2 })
             let deep = group.tabs[1]
             deep.go(to: DiskPath(folder.appending("Sub").path))
             #expect(await waitUntil { deep.folderPath.name == "Sub" })
@@ -301,7 +301,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { first.loaded })
             let group = try #require(first.group)
             group.openTab(path: DiskPath(disk), from: first)
-            #expect(await waitUntil { group.tabs.count == 2 })
+            try #require(await waitUntil { group.tabs.count == 2 })
             group.openTab(path: DiskPath(disk + "/Inner"), from: group.tabs[1])
             #expect(await waitUntil { group.tabs.count == 3 && group.selected === group.tabs[2] })
             group.openNewWindow(from: first, path: DiskPath(disk))
@@ -361,7 +361,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { first.loaded })
             let group = try #require(first.group)
             first.perform(.newTab)
-            #expect(await waitUntil { group.tabs.count == 2 })
+            try #require(await waitUntil { group.tabs.count == 2 })
             let background = group.tabs[1]
             background.go(to: DiskPath(disk + "/Inner"))
             #expect(await waitUntil { background.folderPath.name == "Inner" })

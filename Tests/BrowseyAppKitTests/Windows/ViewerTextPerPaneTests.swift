@@ -192,7 +192,7 @@ extension ExplorerWindowlessTests {
             let again = try ExplorerHarness(onScreen: false, startingAgainOn: harness.folder)
             again.windows.home = harness.windows.home
             let restored = try await again.openWhatWasKept()
-            #expect(await waitUntil { restored.panes.count == 2 && restored.panes.allSatisfy(\.loaded) })
+            try #require(await waitUntil { restored.panes.count == 2 && restored.panes.allSatisfy(\.loaded) })
             #expect(restored.panes[0].viewSizes?.viewerText == ViewerTextLook())
             #expect(restored.panes[1].viewSizes?.viewerText == rightLook)
             #expect(restored.preferences.textViewerSettings.text == ViewerTextLook(fontSize: 10))

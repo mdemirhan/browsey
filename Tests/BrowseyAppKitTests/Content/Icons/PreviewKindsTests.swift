@@ -32,7 +32,7 @@ extension ExplorerWindowlessTests {
             let tab = try await harness.open(folder.path)
             tab.perform(view)
             let probe = GridProbe(tab: tab)
-            #expect(await waitUntil { tab.content.entries.count == 2 && probe.pane != nil })
+            try #require(await waitUntil { tab.content.entries.count == 2 && probe.pane != nil })
             harness.layout(tab)
             probe.layout()
             return (tab, probe)

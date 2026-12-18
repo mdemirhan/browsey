@@ -31,7 +31,7 @@ extension ExplorerWindowlessTests {
             let path = try harness.makeFolder(named: "Many", files: 400).path
             let tab = try await harness.open(path)
             tab.perform(view)
-            #expect(await waitUntil { tab.content.entries.count == 400 && tab.content.pane != nil })
+            try #require(await waitUntil { tab.content.entries.count == 400 && tab.content.pane != nil })
             harness.layout(tab)
             let mode = tab.content.mode
 

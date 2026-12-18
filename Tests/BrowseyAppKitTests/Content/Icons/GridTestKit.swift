@@ -127,7 +127,7 @@ extension ExplorerHarness {
         tab.perform(mode)
         let probe = GridProbe(tab: tab)
         let expected = count ?? 4
-        #expect(await waitUntil { tab.content.entries.count == expected && probe.pane != nil })
+        try #require(await waitUntil { tab.content.entries.count == expected && probe.pane != nil })
         layout(tab)
         probe.layout()
         return (tab, probe)

@@ -78,7 +78,7 @@ struct LatestReadTests {
 
     // Optional values that legitimately complete with nil are still delivered, and a re-entrant ask inside `answered`
     // is not cleared by the finishing request.
-    @Test func deliversNilOptionalValueAndPreservesReentrantAsk() async {
+    @Test func deliversNilOptionalValueAndPreservesReentrantAsk() async throws {
         let read = LatestRead<String, String?>()
         var answers: [String?] = []
         read.ask(
@@ -87,7 +87,7 @@ struct LatestReadTests {
                 answers.append(value)
                 read.ask("second", after: 0, read: { _ in "done" }, answered: { answers.append($0) })
             })
-        #expect(await waitUntil { answers.count == 2 })
+        try #require(await waitUntil { answers.count == 2 })
         #expect(answers[0] == nil)
         #expect(answers[1] == "done")
         #expect(!read.isAsking)

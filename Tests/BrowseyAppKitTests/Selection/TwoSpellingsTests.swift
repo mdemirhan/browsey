@@ -80,7 +80,7 @@ private struct TwoSpellingsWindow {
             iconStore: TestServices.icons, clipboard: harness.windows.clipboard, preferences: harness.channel)
         tab.perform(view.command)
         tab.go(to: DiskPath(folder))
-        #expect(await waitUntil { !tab.isNavigating && tab.content.entries.count == 3 && tab.content.pane != nil })
+        try #require(await waitUntil { !tab.isNavigating && tab.content.entries.count == 3 && tab.content.pane != nil })
         harness.layout(tab)
         let window = TwoSpellingsWindow(
             harness: harness, tab: tab, view: view, composed: folder + "/" + composedName,

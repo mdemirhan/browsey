@@ -483,7 +483,7 @@ extension ExplorerWindowlessTests {
             let twins = try await twins()
             twins.tab.content.select(paths: [DiskPath(twins.composed + "/two.txt")])
             _ = twins.tab.openSecondPane(at: DiskPath(twins.decomposed))
-            #expect(await waitUntil { twins.tab.panes.count == 2 && shows(twins.tab.panes[1], twins.decomposed) })
+            try #require(await waitUntil { twins.tab.panes.count == 2 && shows(twins.tab.panes[1], twins.decomposed) })
             #expect(twins.tab.panes[1].content.selection.paths.isEmpty)
             await close(twins.harness)
         }

@@ -168,7 +168,7 @@ extension ExplorerHarness {
     func openList(_ path: String? = nil) async throws -> (tab: MainWindowController, list: ListProbe) {
         let tab = try await open(path)
         tab.perform(.viewAsDetails)
-        #expect(await waitUntil { !tab.content.entries.isEmpty })
+        try #require(await waitUntil { !tab.content.entries.isEmpty })
         layout(tab)
         let list = ListProbe(tab: tab)
         #expect(await waitUntil { list.table != nil }, "the List has its table")

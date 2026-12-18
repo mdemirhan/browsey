@@ -14,7 +14,7 @@ extension ExplorerWindowlessTests {
         private func opened(_ harness: ExplorerHarness, view: AppCommand) async throws -> MainWindowController {
             let tab = try await harness.open(try harness.makeGroupedFolder().path)
             tab.perform(view)
-            #expect(await waitUntil { tab.content.entries.count == 6 })
+            try #require(await waitUntil { tab.content.entries.count == 6 })
             await tab.group(by: .groupByModified, expecting: ["Today", "Yesterday", "2020"])
             harness.layout(tab)
             return tab

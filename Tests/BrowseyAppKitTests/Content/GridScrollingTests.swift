@@ -92,7 +92,7 @@ extension ExplorerWindowlessTests {
             let shortDir = try harness.makeFolder(named: "ShortDetails", files: 3)
             let tab = try await harness.open(longDir.path)
             tab.perform(.viewAsDetails)
-            #expect(await waitUntil { tab.content.entries.count == 300 && tab.content.pane is ListViewController })
+            try #require(await waitUntil { tab.content.entries.count == 300 && tab.content.pane is ListViewController })
             harness.layout(tab)
             let list = try #require(tab.content.pane as? ListViewController)
 
@@ -166,7 +166,7 @@ extension ExplorerWindowlessTests {
             // Navigating from the scrolled 300-item folder into a 3-item folder shrinks the table and clamps the clip
             // origin during reloadData(); suppression must prevent a spurious active-scrolling transition.
             await tab.navigate(to: DiskPath(shortDir.path))
-            #expect(await waitUntil { tab.content.entries.count == 3 })
+            try #require(await waitUntil { tab.content.entries.count == 3 })
             harness.layout(tab)
             #expect(!tab.content.isActivelyScrolling)
             #expect(await waitUntil { tab.content.metadata(for: tab.content.entries[0].path) != nil })
@@ -174,7 +174,7 @@ extension ExplorerWindowlessTests {
             // Verify Compact List (ItemGridPane) also streams tags during continuous scroll and stays idle on reload.
             await tab.navigate(to: DiskPath(longDir.path))
             tab.perform(.viewAsList)
-            #expect(
+            try #require(
                 await waitUntil { tab.content.entries.count == 300 && tab.content.pane is CompactListViewController })
             harness.layout(tab)
             let compact = try #require(tab.content.pane as? CompactListViewController)

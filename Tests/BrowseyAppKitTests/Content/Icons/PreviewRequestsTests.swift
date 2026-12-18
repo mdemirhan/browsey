@@ -94,7 +94,7 @@ extension ExplorerWindowlessTests {
             let tab = try await harness.open(folder.path)
             tab.perform(view)
             let probe = GridProbe(tab: tab)
-            #expect(await waitUntil { tab.content.entries.count == names.count && probe.icons != nil })
+            try #require(await waitUntil { tab.content.entries.count == names.count && probe.icons != nil })
             let pane = try #require(probe.icons)
             pane.storeForTests = store
             // Its items ask the test's store from now on.

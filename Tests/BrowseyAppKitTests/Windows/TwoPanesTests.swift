@@ -527,7 +527,7 @@ extension ExplorerWindowlessTests {
         /// The tab the group opened after `tab`, read.
         private func opened(_ tab: MainWindowController, after count: Int) async throws -> MainWindowController {
             let group = try #require(tab.group)
-            #expect(await waitUntil { group.tabs.count == count + 1 })
+            try #require(await waitUntil { group.tabs.count == count + 1 })
             let index = try #require(group.tabs.firstIndex { $0 === tab })
             let new = group.tabs[index + 1]
             new.servicesOverride = tab.servicesOverride
@@ -671,7 +671,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { group.tabs.count == 2 })
             #expect(group.session.closedTabs.last?.index == 1)
             group.reopenClosedTab(from: last)
-            #expect(await waitUntil { group.tabs.count == 3 })
+            try #require(await waitUntil { group.tabs.count == 3 })
             #expect(group.tabs[1].panes[0].folderPath == DiskPath(real(harness, "Beta")))
             #expect(group.selected === group.tabs[1])
 
@@ -683,7 +683,7 @@ extension ExplorerWindowlessTests {
             group.reopenClosedTab(from: first)
             #expect(await waitUntil { group.tabs.count == 2 })
             group.reopenClosedTab(from: first)
-            #expect(await waitUntil { group.tabs.count == 3 })
+            try #require(await waitUntil { group.tabs.count == 3 })
             #expect(group.tabs[1].panes[0].folderPath == DiskPath(real(harness, "Beta")))
         }
         // ⌘\ to open or close the second pane leaves the keyboard in a list, so Tab goes on between the panes.

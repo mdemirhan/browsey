@@ -69,7 +69,7 @@ extension ExplorerWindowlessTests {
             let first = try await harness.open()
             let group = try #require(first.group)
             group.openTab(path: DiskPath(harness.folder.appending("Alpha").path), from: first)
-            #expect(await waitUntil { group.tabs.count == 2 })
+            try #require(await waitUntil { group.tabs.count == 2 })
             group.select(first)
             let window = try #require(first.window)
             window.firstResponder?.keyDown(with: try systemKeyEvent(30, [.maskCommand, .maskShift]))

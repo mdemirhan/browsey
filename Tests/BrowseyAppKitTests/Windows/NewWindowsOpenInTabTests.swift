@@ -18,7 +18,7 @@ extension ExplorerWindowlessTests {
 
         private func opened(_ tab: MainWindowController, after count: Int) async throws -> MainWindowController {
             let group = try #require(tab.group)
-            #expect(await waitUntil { group.tabs.count == count + 1 })
+            try #require(await waitUntil { group.tabs.count == count + 1 })
             let index = try #require(group.tabs.firstIndex { $0 === tab })
             let new = group.tabs[index + 1]
             new.servicesOverride = tab.servicesOverride

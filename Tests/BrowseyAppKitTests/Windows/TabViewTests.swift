@@ -502,7 +502,7 @@ extension ExplorerWindowlessTests {
             }
             tab.panes[0].content.select(paths: [DiskPath(note)])
             tab.applyTabView(id: "v")
-            #expect(
+            try #require(
                 await waitUntil {
                     tab.panes.count == 2 && tab.panes[1].viewer?.path.map { samePath($0, note) } == true
                 })
@@ -519,7 +519,7 @@ extension ExplorerWindowlessTests {
             sheet.onCancel()
 
             tab.applyTabView(id: "l")
-            #expect(await waitUntil { tab.panes.count == 2 && tab.panes[1].viewer == nil })
+            try #require(await waitUntil { tab.panes.count == 2 && tab.panes[1].viewer == nil })
             #expect(tab.panes[1].viewMode == .details)
         }
 
@@ -605,7 +605,7 @@ extension ExplorerWindowlessTests {
             }
             tab.panes[0].content.select(paths: [DiskPath(note)])
             tab.applyTabView(id: "v")
-            #expect(await waitUntil { tab.panes.count == 2 && tab.panes[1].viewer?.isEditing == true })
+            try #require(await waitUntil { tab.panes.count == 2 && tab.panes[1].viewer?.isEditing == true })
             let viewer = try #require(tab.panes[1].viewer)
             #expect(await waitUntil { viewer.textView.string == "x" })
             viewer.textView.insertText("y", replacementRange: NSRange(location: 1, length: 0))
@@ -652,7 +652,7 @@ extension ExplorerWindowlessTests {
                 ]
             }
             tab.applyTabView(id: "v")
-            #expect(await waitUntil { tab.panes[0].viewer?.follows == true })
+            try #require(await waitUntil { tab.panes.count == 2 && tab.panes[0].viewer?.follows == true })
             #expect(samePath(tab.panes[1].folderPath, beta) && tab.panes[0].viewMode == .viewer)
         }
 
@@ -697,7 +697,7 @@ extension ExplorerWindowlessTests {
             let tab = try await harness.open()
             let note = harness.folder.appending("note.txt").path
             tab.openFileInOtherPane(DiskPath(note))
-            #expect(await waitUntil { tab.panes.count == 2 && tab.panes[1].viewer != nil })
+            try #require(await waitUntil { tab.panes.count == 2 && tab.panes[1].viewer != nil })
             let viewerPane = tab.panes[1]
             tab.focusPane(viewerPane)
             #expect(tab.activePaneIndex == 1)
@@ -709,7 +709,7 @@ extension ExplorerWindowlessTests {
             #expect(tab.panes[0] === viewerPane && viewerPane.viewer?.follows == false)
             #expect(tab.closedSecondPane == nil && tab.viewerCoordinator.closedSecondViewer == nil)
             tab.perform(.toggleTwoPanes)
-            #expect(await waitUntil { tab.panes.count == 2 })
+            try #require(await waitUntil { tab.panes.count == 2 })
             #expect(tab.panes[1].viewMode == .viewer && tab.panes[1].viewer?.follows != true)
             #expect(tab.workspace.paneSplit == PaneSplit.even)
         }
@@ -729,7 +729,7 @@ extension ExplorerWindowlessTests {
             }
             tab.panes[0].content.select(paths: [DiskPath(note)])
             tab.applyTabView(id: "v")
-            #expect(await waitUntil { tab.panes.count == 2 && tab.panes[1].viewer?.isEditing == true })
+            try #require(await waitUntil { tab.panes.count == 2 && tab.panes[1].viewer?.isEditing == true })
             let viewer = try #require(tab.panes[1].viewer)
             #expect(await waitUntil { viewer.textView.string == "x" })
             viewer.textView.insertText("y", replacementRange: NSRange(location: 1, length: 0))
@@ -759,7 +759,7 @@ extension ExplorerWindowlessTests {
             let tab = try await harness.open()
             let note = harness.folder.appending("note.txt").path
             tab.openFileInOtherPane(DiskPath(note))
-            #expect(await waitUntil { tab.panes.count == 2 && tab.panes[1].viewer != nil })
+            try #require(await waitUntil { tab.panes.count == 2 && tab.panes[1].viewer != nil })
             tab.updatePreferences {
                 $0.tabViews = [viewerView("v", TabViewKeeps(panes: 2, left: PaneKeeps(opensViewer: true)))]
             }
@@ -820,7 +820,7 @@ extension ExplorerWindowlessTests {
                 ]
             }
             tab.applyTabView(id: "v")
-            #expect(await waitUntil { tab.panes.count == 2 && tab.panes[1].viewer != nil })
+            try #require(await waitUntil { tab.panes.count == 2 && tab.panes[1].viewer != nil })
             await settled(tab)
             let file = real(harness, "Beta") + "/Code.swift"
             try "let x = 1".write(toFile: file, atomically: true, encoding: .utf8)
@@ -835,7 +835,7 @@ extension ExplorerWindowlessTests {
             #expect(tab.closedSecondPane.map { samePath($0.start.path, real(harness, "Beta")) } == true)
 
             tab.applyTabView(id: "v")
-            #expect(await waitUntil { tab.panes.count == 2 })
+            try #require(await waitUntil { tab.panes.count == 2 })
             // The pane opened again reads the folder it was closed in, the file's, where it followed the list.
             let reopened = tab.panes[1]
             await withCheckedContinuation { done in reopened.whenFirstReadFinished { _ in done.resume() } }

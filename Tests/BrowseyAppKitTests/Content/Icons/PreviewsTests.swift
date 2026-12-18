@@ -290,7 +290,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { group.tabs.count == 2 })
             let copy = try #require(group.tabs.first { $0 !== tab })
             copy.servicesOverride = tab.servicesOverride
-            #expect(await waitUntil { copy.panes.count == 2 && copy.panes.allSatisfy { $0.viewSizes != nil } })
+            try #require(await waitUntil { copy.panes.count == 2 && copy.panes.allSatisfy { $0.viewSizes != nil } })
             #expect(copy.panes[0].viewSizes?.previewSizes == left.viewSizes?.previewSizes)
             #expect(copy.panes[1].viewSizes?.previewSizes == right.viewSizes?.previewSizes)
             await harness.close()

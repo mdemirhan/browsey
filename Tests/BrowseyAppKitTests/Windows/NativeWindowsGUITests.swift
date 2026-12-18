@@ -41,9 +41,9 @@ struct NativeWindowsGUITests {
         #expect(await waitUntil { first.window?.isVisible == true })
 
         first.perform(.newTab)
-        #expect(await waitUntil { first.window?.tabbedWindows?.count == 2 })
+        try #require(await waitUntil { first.window?.tabbedWindows?.count == 2 })
         let group = try #require(first.group)
-        #expect(group.tabs.count == 2)
+        try #require(group.tabs.count == 2)
         // The new tab is right after the one it came from, in front.
         #expect(group.selected === group.tabs[1])
         group.tabs[1].go(to: DiskPath(folder.appending("Sub").path))
@@ -82,7 +82,7 @@ struct NativeWindowsGUITests {
         #expect(await waitUntil { first.window?.isVisible == true })
         first.perform(.newTab)
         let group = try #require(first.group)
-        #expect(await waitUntil { group.tabs.count == 2 })
+        try #require(await waitUntil { group.tabs.count == 2 })
         group.tabs[1].perform(.moveTabToNewWindow)
         #expect(await waitUntil { app.groupCount == 2 && group.tabs.count == 1 })
         let moved = try #require(app.frontTab)
@@ -238,7 +238,7 @@ struct NativeWindowsGUITests {
 
         first.perform(.newTab)
         let group = try #require(first.group)
-        #expect(await waitUntil { group.tabs.count == 2 })
+        try #require(await waitUntil { group.tabs.count == 2 })
         let second = group.tabs[1]
         second.go(to: DiskPath(other.appending("Sub").path))
         #expect(await waitUntil { second.folderPath == DiskPath(other.appending("Sub").path) })
@@ -379,7 +379,7 @@ struct NativeWindowsGUITests {
 
         // The tab bar's "+" button: a tab on this folder, right after it, with a history of its own and its view.
         first.newWindowForTab(nil)
-        #expect(await waitUntil { group.tabs.count == 2 && first.window?.tabGroup?.isTabBarVisible == true })
+        try #require(await waitUntil { group.tabs.count == 2 && first.window?.tabGroup?.isTabBarVisible == true })
         let added = group.tabs[1]
         #expect(group.selected === added)
         #expect(added.folderPath == DiskPath(folder.path))
@@ -391,7 +391,7 @@ struct NativeWindowsGUITests {
         group.select(first)
         #expect(await waitUntil { group.selected === first })
         group.openTab(path: DiskPath(folder.appending("Sub").path), from: first)
-        #expect(await waitUntil { group.tabs.count == 3 })
+        try #require(await waitUntil { group.tabs.count == 3 })
         let opened = group.tabs[1]
         #expect(opened.folderPath == DiskPath(folder.appending("Sub").path))
         #expect(opened.snapshot.historyPaths == [DiskPath(folder.appending("Sub").path)])

@@ -29,7 +29,7 @@ extension ExplorerWindowlessTests {
             -> (GridProbe, PreviewsViewController)
         {
             let probe = GridProbe(tab: tab)
-            #expect(await waitUntil { tab.content.entries.count == count && probe.pane != nil })
+            try #require(await waitUntil { tab.content.entries.count == count && probe.pane != nil })
             harness.layout(tab)
             probe.layout()
             let pane = try #require(probe.pane as? PreviewsViewController)

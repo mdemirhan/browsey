@@ -168,7 +168,7 @@ extension ExplorerWindowlessTests {
             let folder = try harness.makeFolder(named: "Dated", files: 2)
             let tab = try await harness.open(folder.path)
             tab.perform(.viewAsDetails)
-            #expect(await waitUntil { tab.content.entries.count == 2 })
+            try #require(await waitUntil { tab.content.entries.count == 2 })
             let list = try #require(tab.content.pane as? ListViewController)
 
             let calendar = Calendar.current

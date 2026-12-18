@@ -238,7 +238,7 @@ extension ExplorerWindowlessTests {
             model.setSettings(takenSettings)
             #expect(await waitUntil { box.requests.count == 1 })
             await box.resolve(0, BatchRenameInspectBox.answer(paths: paths.map(\.string)))
-            #expect(await waitUntil { box.requests.count == 2 })
+            try #require(await waitUntil { box.requests.count == 2 })
             #expect(box.requests[1].includeDateTaken)
             #expect(model.sheet?.inspect == nil)
             // Switching away and back while they are read asks no more.

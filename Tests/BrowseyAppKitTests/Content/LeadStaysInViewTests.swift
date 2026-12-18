@@ -18,7 +18,7 @@ extension ExplorerWindowlessTests {
             let path = try harness.makeFolder(named: "Many", files: files).path
             let tab = try await harness.open(path)
             tab.perform(view)
-            #expect(await waitUntil { tab.content.entries.count == files && tab.content.pane != nil })
+            try #require(await waitUntil { tab.content.entries.count == files && tab.content.pane != nil })
             harness.layout(tab)
             return (harness, tab, path)
         }
@@ -48,7 +48,7 @@ extension ExplorerWindowlessTests {
                     toFile: (folder as NSString).appendingPathComponent(name), atomically: true, encoding: .utf8)
             }
             tab.perform(.refreshOrApplySearchSort)
-            #expect(await waitUntil { tab.content.entries.count == count + names.count })
+            try #require(await waitUntil { tab.content.entries.count == count + names.count })
         }
 
         // Items come before the lead: where the view is scrolled it would be out of view. By the route a refresh
@@ -260,7 +260,7 @@ extension ExplorerWindowlessTests {
             field.stringValue = "item"
             tab.search.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification, object: field))
             timers.advance(0.4)
-            #expect(await waitUntil { tab.content.search != nil && tab.content.entries.count == names.count })
+            try #require(await waitUntil { tab.content.search != nil && tab.content.entries.count == names.count })
             harness.layout(tab)
             let lead = tab.content.entries[0].path.string
             tab.content.select(paths: [DiskPath(lead)])
@@ -337,7 +337,7 @@ extension ExplorerWindowlessTests {
             tab.setSort(.name, .desc)
             tab.perform(.increaseSize)
             harness.layout(tab)
-            #expect(await waitUntil { tab.content.entries.first?.name == "item-399.txt" && !tab.isNavigating })
+            try #require(await waitUntil { tab.content.entries.first?.name == "item-399.txt" && !tab.isNavigating })
             harness.layout(tab)
             #expect(try position(of: lead, tab) == 249)
             #expect(try leadIsInView(tab))
@@ -426,7 +426,7 @@ extension ExplorerWindowlessTests {
             field.stringValue = "item"
             tab.search.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification, object: field))
             timers.advance(0.4)
-            #expect(await waitUntil { tab.content.search != nil && tab.content.entries.count == names.count })
+            try #require(await waitUntil { tab.content.search != nil && tab.content.entries.count == names.count })
             harness.layout(tab)
             tab.content.search?.requestSort(.name)
             let lead = tab.content.entries[200].path.string
@@ -458,7 +458,7 @@ extension ExplorerWindowlessTests {
                     leftPaths: [gone].map(DiskPath.init)))
             #expect(tab.content.selection.isEmpty)
             #expect(tab.content.selection.gapIndex == 3)
-            #expect(await waitUntil { tab.content.entries.count == 9 })
+            try #require(await waitUntil { tab.content.entries.count == 9 })
             #expect(tab.content.selection.gapIndex == 3)
             await harness.close()
         }

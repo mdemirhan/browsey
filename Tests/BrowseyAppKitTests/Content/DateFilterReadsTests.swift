@@ -116,14 +116,14 @@ extension ExplorerWindowlessTests {
             let reads = recording(tab)
             tab.content.setPaneFilters(
                 PaneFilters(isShown: true, chosen: [.date: [DateChoice.missing.id]], dateField: .dateTaken))
-            #expect(await waitUntil { reads.asked.count == 1 && !tab.content.readingDates })
+            try #require(await waitUntil { reads.asked.count == 1 && !tab.content.readingDates })
             #expect(reads.asked[0].contains { DiskPath($0) == DiskPath(link.path) })
 
             tab.content.show(
                 folder: try #require(tab.content.folderPath), entries: tab.content.listedWhole, selecting: nil,
                 keepingScroll: true,
                 changedPaths: nil)
-            #expect(await waitUntil { reads.asked.count == 2 && !tab.content.readingDates })
+            try #require(await waitUntil { reads.asked.count == 2 && !tab.content.readingDates })
             #expect(reads.asked[1].contains { DiskPath($0) == DiskPath(link.path) })
         }
 
@@ -711,7 +711,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { tab.content.foldsSidecars && !names(tab).contains("a.xmp") })
             let reads = recording(tab)
             tab.content.setPaneFilters(Self.neverOpened)
-            #expect(await waitUntil { reads.asked.count == 1 && !tab.content.readingDates })
+            try #require(await waitUntil { reads.asked.count == 1 && !tab.content.readingDates })
             #expect(!reads.asked[0].contains { $0.hasSuffix("a.xmp") })
 
             tab.perform(.viewAsDetails)

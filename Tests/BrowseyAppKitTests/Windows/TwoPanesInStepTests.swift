@@ -332,7 +332,7 @@ extension ExplorerWindowlessTests {
             group.duplicateTab(tab)
             #expect(await waitUntil { group.tabs.count == 2 && group.selected !== tab })
             let front = try #require(group.selected)
-            #expect(await waitUntil { front.panes.count == 2 && front.panes.allSatisfy { $0.loaded } })
+            try #require(await waitUntil { front.panes.count == 2 && front.panes.allSatisfy { $0.loaded } })
 
             harness.windows.disksUnmounted([DiskPath(disk)])
 
@@ -443,7 +443,7 @@ extension ExplorerWindowlessTests {
             let group = try #require(tab.group)
 
             tab.perform(.newTab)
-            #expect(await waitUntil { group.tabs.count == 2 })
+            try #require(await waitUntil { group.tabs.count == 2 })
             let new = group.tabs[1]
             #expect(new.panes.count == 1)
             #expect(await waitUntil { new.shownFolderPath == DiskPath(real(harness, "Beta")) })
@@ -531,7 +531,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { harness.windows.count == 2 && group.tabs.count == 1 })
             let moved = try #require(harness.windows.newestGroup?.selected)
             #expect(moved !== tab)
-            #expect(moved.panes.count == 2)
+            try #require(moved.panes.count == 2)
             #expect(moved.activePaneIndex == 1)
             #expect(moved.workspace.paneSplit == 0.6)
             #expect(await waitUntil { moved.panes.allSatisfy { $0.loaded && !$0.isNavigating } })
@@ -555,9 +555,9 @@ extension ExplorerWindowlessTests {
 
             group.mergeAllWindows(into: tab)
 
-            #expect(await waitUntil { harness.windows.count == 1 && group.tabs.count == 2 })
+            try #require(await waitUntil { harness.windows.count == 1 && group.tabs.count == 2 })
             let merged = group.tabs[1]
-            #expect(merged.panes.count == 2)
+            try #require(merged.panes.count == 2)
             #expect(merged.activePaneIndex == 1)
             #expect(merged.panes[0].folderPath == DiskPath(real(harness, "Alpha")))
             #expect(merged.panes[1].folderPath == DiskPath(real(harness, "Beta")))

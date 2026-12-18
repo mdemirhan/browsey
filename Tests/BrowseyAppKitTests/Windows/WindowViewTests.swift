@@ -84,9 +84,9 @@ extension ExplorerWindowlessTests {
             #expect(harness.windows.count == 1)
 
             harness.windows.openWindowView(slot: 0)
-            #expect(await waitUntil { harness.windows.count == 2 })
+            try #require(await waitUntil { harness.windows.count == 2 })
             let opened = try #require(harness.windows.newestGroup)
-            #expect(opened.tabs.count == 3)
+            try #require(opened.tabs.count == 3)
             // The tab in front takes its tab view once its first folder is read.
             let front = try #require(opened.selected)
             #expect(await waitUntil { front.activePane.folderPath == DiskPath(real(harness, "Alpha")) })
@@ -117,7 +117,7 @@ extension ExplorerWindowlessTests {
             tab.go(to: DiskPath(harness.folder.path))
             #expect(await waitUntil { tab.activePane.folderPath == DiskPath(real(harness)) && !tab.isNavigating })
             harness.windows.openWindowView(id: "w1")
-            #expect(await waitUntil { harness.windows.count == 2 })
+            try #require(await waitUntil { harness.windows.count == 2 })
             let opened = try #require(harness.windows.newestGroup)
             let front = try #require(opened.selected)
             #expect(await waitUntil { front.activePane.folderPath == DiskPath(real(harness, "Alpha")) })
@@ -139,7 +139,7 @@ extension ExplorerWindowlessTests {
                 $0.windowViews = [WindowView(id: "w1", name: "Work", tabs: [.plain, .own(beta)])]
             }
             harness.windows.openWindowView(id: "w1")
-            #expect(await waitUntil { harness.windows.count == 2 })
+            try #require(await waitUntil { harness.windows.count == 2 })
             let opened = try #require(harness.windows.newestGroup)
             let front = try #require(opened.selected)
             #expect(await waitUntil { front.loaded && !front.isNavigating })
@@ -211,7 +211,7 @@ extension ExplorerWindowlessTests {
                 $0.windowViews = [WindowView(id: "w1", name: "Work", tabs: [.plain, byTabView ? "t" : .own(kept)])]
             }
             harness.windows.openWindowView(id: "w1")
-            #expect(await waitUntil { harness.windows.count == 2 })
+            try #require(await waitUntil { harness.windows.count == 2 })
             let opened = try #require(harness.windows.newestGroup)
             #expect(opened.tabs[1].keepsWaiting == kept)
             var saved = opened.tabs.map(\.openTab)
@@ -238,7 +238,7 @@ extension ExplorerWindowlessTests {
             // other unread and watching nothing.
             let watches = fakeWatches(harness)
             #expect(harness.windows.controller.openWindowFrom(nil, tabs: saved, activeTabIndex: 0))
-            #expect(await waitUntil { harness.windows.count == 3 })
+            try #require(await waitUntil { harness.windows.count == 3 })
             let back = try #require(harness.windows.newestGroup)
             let first = back.tabs[0]
             let waiting = back.tabs[1]
@@ -295,7 +295,7 @@ extension ExplorerWindowlessTests {
                 $0.windowViews = [WindowView(id: "w1", name: "Work", tabs: [.plain, .own(kept), .plain])]
             }
             harness.windows.openWindowView(id: "w1")
-            #expect(await waitUntil { harness.windows.count == 2 })
+            try #require(await waitUntil { harness.windows.count == 2 })
             let opened = try #require(harness.windows.newestGroup)
             let front = try #require(opened.selected)
             #expect(await waitUntil { front.loaded && !front.isNavigating })
@@ -326,7 +326,7 @@ extension ExplorerWindowlessTests {
             var waiting = front
             waiting.keepsWaiting = TabViewKeeps(panes: 1, pane: PaneKeeps(folder: DiskPath(gone)))
             #expect(harness.windows.controller.openWindowFrom(nil, tabs: [front, waiting], activeTabIndex: 0))
-            #expect(await waitUntil { harness.windows.count == 2 })
+            try #require(await waitUntil { harness.windows.count == 2 })
             let back = try #require(harness.windows.newestGroup)
             let restored = back.tabs[1]
             #expect(restored.keepsWaiting != nil && !restored.panes[0].loaded)
@@ -361,9 +361,9 @@ extension ExplorerWindowlessTests {
                 ]
             }
             harness.windows.openWindowView(id: "w1", inPlaceOf: nil)
-            #expect(await waitUntil { harness.windows.count == 2 })
+            try #require(await waitUntil { harness.windows.count == 2 })
             let opened = try #require(harness.windows.newestGroup)
-            #expect(opened.tabs.count == 3)
+            try #require(opened.tabs.count == 3)
             // The tab in front takes its own once its first folder is read; the others wait for theirs.
             #expect(opened.tabs[0].keepsWaiting == alpha && opened.tabs[2].keepsWaiting == nil)
             let front = try #require(opened.selected)
@@ -389,18 +389,18 @@ extension ExplorerWindowlessTests {
                 $0.windowViews = [WindowView(id: "w1", name: "Work", tabs: [.plain, .own(two), .own(one)])]
             }
             harness.windows.openWindowView(id: "w1")
-            #expect(await waitUntil { harness.windows.count == 2 })
+            try #require(await waitUntil { harness.windows.count == 2 })
             let opened = try #require(harness.windows.newestGroup)
             let start = NodePath.basename(tab.activePane.folderPath.string)
             let titles = [start, "Beta | Alpha", "Gamma"]
             func shown(_ group: ExplorerTabGroup) -> [String] { group.tabs.map { $0.window?.tab.title ?? "" } }
-            #expect(await waitUntil { shown(opened) == titles }, "\(shown(opened))")
+            try #require(await waitUntil { shown(opened) == titles }, "\(shown(opened))")
             #expect(opened.tabs[2].tabDescription.label == "Gamma")
 
             #expect(harness.windows.controller.openWindowFrom(nil, tabs: opened.tabs.map(\.openTab), activeTabIndex: 0))
-            #expect(await waitUntil { harness.windows.count == 3 })
+            try #require(await waitUntil { harness.windows.count == 3 })
             let back = try #require(harness.windows.newestGroup)
-            #expect(await waitUntil { shown(back) == titles }, "\(shown(back))")
+            try #require(await waitUntil { shown(back) == titles }, "\(shown(back))")
             back.select(back.tabs[1])
             #expect(await waitUntil { back.tabs[1].panes.count == 2 && !back.tabs[1].isNavigating })
             #expect(await waitUntil { shown(back) == titles }, "\(shown(back))")
@@ -425,7 +425,7 @@ extension ExplorerWindowlessTests {
             var waiting = front
             waiting.keepsWaiting = kept
             #expect(harness.windows.controller.openWindowFrom(nil, tabs: [front, waiting], activeTabIndex: 0))
-            #expect(await waitUntil { harness.windows.count == 2 })
+            try #require(await waitUntil { harness.windows.count == 2 })
             let back = try #require(harness.windows.newestGroup)
             let restored = back.tabs[1]
             func titleNow() -> String {
@@ -459,7 +459,7 @@ extension ExplorerWindowlessTests {
             waiting.keepsWaiting = kept
             let before = harness.windows.count
             #expect(harness.windows.controller.openWindowFrom(nil, tabs: [front, waiting], activeTabIndex: 0))
-            #expect(await waitUntil { harness.windows.count == before + 1 })
+            try #require(await waitUntil { harness.windows.count == before + 1 })
             let group = try #require(harness.windows.newestGroup)
             return (group, group.tabs[1])
         }
@@ -491,7 +491,7 @@ extension ExplorerWindowlessTests {
             reading(files, restored, harness)
             #expect(await waitUntil { self.title(of: restored, in: group) == "Beta | Alpha" })
             group.select(restored)
-            #expect(
+            try #require(
                 await waitUntil {
                     restored.panes.count == 2 && restored.panes[0].folderPath == DiskPath(self.real(harness, "Beta"))
                         && !restored.panes[0].isNavigating && files.readsOfHeld > 0
@@ -664,7 +664,7 @@ extension ExplorerWindowlessTests {
             let kept = TabViewKeeps(panes: 1, pane: PaneKeeps(folder: DiskPath(real(harness, "Beta"))))
             tab.updatePreferences { $0.windowViews = [WindowView(id: "w1", name: "Work", tabs: [.plain, .own(kept)])] }
             harness.windows.openWindowView(id: "w1")
-            #expect(await waitUntil { harness.windows.count == 2 })
+            try #require(await waitUntil { harness.windows.count == 2 })
             let opened = try #require(harness.windows.newestGroup)
             #expect(await waitUntil { opened.tabs[1].keepsWaiting == kept })
             opened.moveTabToNewWindow(opened.tabs[1])
@@ -686,7 +686,7 @@ extension ExplorerWindowlessTests {
             let kept = TabViewKeeps(panes: 1, pane: PaneKeeps(folder: DiskPath(real(harness, "Beta"))))
             tab.updatePreferences { $0.windowViews = [WindowView(id: "w1", name: "Work", tabs: [.plain, .own(kept)])] }
             harness.windows.openWindowView(id: "w1")
-            #expect(await waitUntil { harness.windows.count == 2 })
+            try #require(await waitUntil { harness.windows.count == 2 })
             let opened = try #require(harness.windows.newestGroup)
             func saved() -> [TabViewKeeps?] {
                 harness.store.windowPreferences(opened.recordID).openTabs.map(\.keepsWaiting)
@@ -715,7 +715,7 @@ extension ExplorerWindowlessTests {
                 ]
             }
             harness.windows.openWindowView(id: "w1")
-            #expect(await waitUntil { harness.windows.count == 2 })
+            try #require(await waitUntil { harness.windows.count == 2 })
             let opened = try #require(harness.windows.newestGroup)
             #expect(opened.selected === opened.tabs[1])
             let front = try #require(opened.selected)

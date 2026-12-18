@@ -189,7 +189,7 @@ extension ExplorerWindowlessTests {
             await go(tab, to: twins.composed)
             tab.perform(.viewAsPreviewGrid)
             _ = tab.openSecondPane(at: DiskPath(twins.decomposed))
-            #expect(
+            try #require(
                 await waitUntil {
                     tab.panes.count == 2 && tab.panes[1].shownFolderPath == DiskPath(twins.decomposed)
                         && !tab.panes[1].isNavigating

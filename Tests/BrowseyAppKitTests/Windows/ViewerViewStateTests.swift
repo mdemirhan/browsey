@@ -81,7 +81,7 @@ extension ExplorerWindowlessTests {
             let before = (pane: pane.searchViewMode, app: tab.preferences.searchViewMode)
             #expect(before.pane != .viewer)
             tab.search.session.submit("p")
-            #expect(await waitUntil { pane.searchStore?.showsResults == true && !pane.content.entries.isEmpty })
+            try #require(await waitUntil { pane.searchStore?.showsResults == true && !pane.content.entries.isEmpty })
             pane.content.select(paths: [DiskPath(pane.content.entries[0].path.string)])
             #expect(tab.viewFile())
             #expect(tab.shownViewMode == .viewer && pane.searchViewMode == .viewer)
@@ -177,7 +177,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { tab.viewerInView?.isText == true })
             let group = try #require(tab.group)
             group.duplicateTab(tab)
-            #expect(await waitUntil { group.tabs.count == 2 })
+            try #require(await waitUntil { group.tabs.count == 2 })
             let copy = group.tabs[1]
             copy.servicesOverride = tab.servicesOverride
             let copied = copy.activePane
@@ -207,7 +207,7 @@ extension ExplorerWindowlessTests {
             #expect(saved.mode == .inPlace && saved.before == .icons && saved.editing)
             let group = try #require(tab.group)
             group.duplicateTab(tab)
-            #expect(await waitUntil { group.tabs.count == 2 })
+            try #require(await waitUntil { group.tabs.count == 2 })
             let copy = group.tabs[1]
             copy.servicesOverride = tab.servicesOverride
             let copied = copy.activePane
@@ -226,7 +226,7 @@ extension ExplorerWindowlessTests {
                     paths: chosen.map(DiskPath.init), anchorPath: DiskPath(chosen[0]), leadPath: DiskPath(chosen[1])))
             #expect(await waitUntil { viewer.showsSeveral && viewer.pictures.pathsShown == chosen.map(DiskPath.init) })
             group.duplicateTab(tab)
-            #expect(await waitUntil { group.tabs.count == 3 })
+            try #require(await waitUntil { group.tabs.count == 3 })
             let second = group.tabs[1]
             second.servicesOverride = tab.servicesOverride
             let secondPane = second.activePane
@@ -1001,7 +1001,7 @@ extension ExplorerWindowlessTests {
             engine.finds = { _ in (["p1.jpg", "q.jpg"], false, false) }
             let pane = tab.activePane
             tab.search.session.submit("p")
-            #expect(await waitUntil { pane.searchStore?.showsResults == true && pane.content.entries.count == 2 })
+            try #require(await waitUntil { pane.searchStore?.showsResults == true && pane.content.entries.count == 2 })
             pane.content.select(paths: [DiskPath(pane.content.entries[0].path.string)])
             #expect(tab.viewFile())
             harness.layout(tab)

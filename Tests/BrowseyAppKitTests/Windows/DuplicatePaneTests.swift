@@ -171,7 +171,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { tab.frontAlert != nil })
             let alert = try #require(tab.frontAlert)
             try #require(alert.buttons.first { $0.title == "Don\u{2019}t Save" }).performClick(nil)
-            #expect(await waitUntil { tab.panes.count == 2 && tab.panes[1] !== viewerPane })
+            try #require(await waitUntil { tab.panes.count == 2 && tab.panes[1] !== viewerPane })
             let copy = tab.panes[1]
             await arrived(copy)
             #expect(tab.panes[0] === list)

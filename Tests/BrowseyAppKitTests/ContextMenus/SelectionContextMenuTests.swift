@@ -16,7 +16,7 @@ extension ExplorerWindowlessTests {
     @Suite struct SelectionContextMenuTests {
         private func opened(_ harness: ExplorerHarness) async throws -> MainWindowController {
             let tab = try await harness.open()
-            #expect(await waitUntil { tab.content.entries.count >= 4 })
+            try #require(await waitUntil { tab.content.entries.count >= 4 })
             return tab
         }
 

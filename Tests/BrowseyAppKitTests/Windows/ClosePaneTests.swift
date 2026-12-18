@@ -38,7 +38,7 @@ extension ExplorerWindowlessTests {
             let group = try #require(tab.group)
             let count = group.tabs.count
             group.openNewTab(from: tab)
-            #expect(await waitUntil { group.tabs.count == count + 1 })
+            try #require(await waitUntil { group.tabs.count == count + 1 })
             let index = try #require(group.tabs.firstIndex { $0 === tab })
             let new = group.tabs[index + 1]
             new.servicesOverride = tab.servicesOverride

@@ -340,14 +340,14 @@ extension ExplorerWindowlessTests {
         @discardableResult
         private func resultsInTheViewer(
             _ tab: MainWindowController, from folderView: ExplorerViewMode = .icons
-        ) async -> ExplorerViewMode {
+        ) async throws -> ExplorerViewMode {
             let pane = tab.activePane
             let engine = FakeSearchEngine()
             tab.search.session.engine = engine
             tab.search.session.timers = TestTimers()
             engine.finds = { _ in (["Alpha/a.jpg", "Beta/b.jpg"], false, false) }
             tab.search.session.submit("jpg")
-            #expect(await waitUntil { pane.searchStore?.showsResults == true && pane.content.entries.count == 2 })
+            try #require(await waitUntil { pane.searchStore?.showsResults == true && pane.content.entries.count == 2 })
             let before = pane.searchViewMode
             pane.content.select(paths: [DiskPath(pane.content.entries[0].path.string)])
             tab.perform(.viewAsViewer)
@@ -363,7 +363,7 @@ extension ExplorerWindowlessTests {
             defer { Task { await harness.close() } }
             let tab = try await opened(harness)
             let pane = tab.activePane
-            await resultsInTheViewer(tab)
+            try await resultsInTheViewer(tab)
             tab.go(to: DiskPath(real(harness, "Beta")))
             #expect(await arrive(tab, at: real(harness, "Beta")))
             #expect(pane.searchStore?.showsResults == false && pane.content.mode == .icons && pane.viewMode == .icons)
@@ -382,7 +382,7 @@ extension ExplorerWindowlessTests {
             let tab = try await opened(harness)
             let pane = tab.activePane
             tab.perform(.viewAsList)
-            let before = await resultsInTheViewer(tab, from: .list)
+            let before = try await resultsInTheViewer(tab, from: .list)
             pane.content.select(paths: [real(harness, "Beta/b.jpg")].map(DiskPath.init))
             tab.go(to: DiskPath(real(harness, "Beta")))
             #expect(await arrive(tab, at: real(harness, "Beta")))
@@ -425,7 +425,7 @@ extension ExplorerWindowlessTests {
             defer { Task { await harness.close() } }
             let tab = try await opened(harness)
             let pane = tab.activePane
-            await resultsInTheViewer(tab)
+            try await resultsInTheViewer(tab)
             tab.search.session.clearCommittedSearch()
             #expect(await waitUntil { pane.searchStore?.showsResults == false })
             #expect(pane.content.mode == .icons && pane.viewMode == .icons && tab.viewerInView == nil)
@@ -444,7 +444,7 @@ extension ExplorerWindowlessTests {
             tab.search.session.timers = TestTimers()
             engine.finds = { _ in (["Beta/b.jpg"], false, false) }
             tab.search.session.submit("b")
-            #expect(await waitUntil { pane.searchStore?.showsResults == true && pane.content.entries.count == 1 })
+            try #require(await waitUntil { pane.searchStore?.showsResults == true && pane.content.entries.count == 1 })
             pane.content.select(paths: [DiskPath(pane.content.entries[0].path.string)])
             #expect(tab.viewFile())
             let appBefore = tab.preferences.searchViewMode
@@ -746,7 +746,7 @@ extension ExplorerWindowlessTests {
             tab.search.session.timers = TestTimers()
             engine.finds = { _ in (["p1.jpg"], false, false) }
             tab.search.session.submit("p")
-            #expect(await waitUntil { pane.searchStore?.showsResults == true && !pane.content.entries.isEmpty })
+            try #require(await waitUntil { pane.searchStore?.showsResults == true && !pane.content.entries.isEmpty })
             pane.content.select(paths: [DiskPath(pane.content.entries[0].path.string)])
             tab.perform(.viewAsViewer)
             #expect(pane.content.mode == .viewer && pane.viewMode == .icons)

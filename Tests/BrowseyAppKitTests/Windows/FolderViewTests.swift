@@ -250,7 +250,7 @@ extension ExplorerWindowlessTests {
             first.setMode(.icons)
             let group = try #require(first.group)
             group.duplicateTab(first)
-            #expect(await waitUntil { group.tabs.count == 2 })
+            try #require(await waitUntil { group.tabs.count == 2 })
             let second = group.tabs[1]
             second.servicesOverride = first.servicesOverride
             #expect(await waitUntil { second.activePane.loaded && !second.isNavigating })
@@ -495,7 +495,7 @@ extension ExplorerWindowlessTests {
             await go(first, harness, "Alpha")
             let group = try #require(first.group)
             group.duplicateTab(first)
-            #expect(await waitUntil { group.tabs.count == 2 })
+            try #require(await waitUntil { group.tabs.count == 2 })
             let second = group.tabs[1]
             second.servicesOverride = first.servicesOverride
             #expect(await waitUntil { second.activePane.loaded && !second.isNavigating })
@@ -1538,7 +1538,7 @@ extension ExplorerWindowlessTests {
         {
             let group = try #require(first.group)
             group.duplicateTab(first)
-            #expect(await waitUntil { group.tabs.count == 2 })
+            try #require(await waitUntil { group.tabs.count == 2 })
             let second = group.tabs[1]
             second.servicesOverride = first.servicesOverride
             // Its first folder shown: a folder opened before that would be replaced by it.

@@ -18,7 +18,7 @@ extension ExplorerWindowlessTests {
         {
             let tab = try await harness.open(try harness.makeGroupedFolder().path)
             tab.perform(view)
-            #expect(await waitUntil { tab.content.entries.count == 6 })
+            try #require(await waitUntil { tab.content.entries.count == 6 })
             return tab
         }
 

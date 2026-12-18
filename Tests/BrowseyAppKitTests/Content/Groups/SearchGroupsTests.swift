@@ -40,7 +40,7 @@ extension ExplorerWindowlessTests {
             field.stringValue = "zz"
             tab.search.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification, object: field))
             timers.advance(0.4)
-            #expect(await waitUntil { tab.content.entries.count == 3 })
+            try #require(await waitUntil { tab.content.entries.count == 3 })
             return (tab, reads)
         }
 

@@ -47,7 +47,7 @@ extension ExplorerWindowlessTests {
             // Names below, as these tests read where captions go; Preview Rows starts with none.
             tab.perform(.previewCaptionName)
             let probe = GridProbe(tab: tab)
-            #expect(await waitUntil { tab.content.entries.count == names.count && probe.pane != nil })
+            try #require(await waitUntil { tab.content.entries.count == names.count && probe.pane != nil })
             harness.layout(tab)
             probe.layout()
             let previews = try #require(probe.pane as? PreviewsViewController)
@@ -79,7 +79,7 @@ extension ExplorerWindowlessTests {
             tab.perform(.viewAsPreviewGrid)
             tab.perform(.viewAsPreviewRows)
             let probe = GridProbe(tab: tab)
-            #expect(await waitUntil { tab.content.entries.count == 2 && probe.pane != nil })
+            try #require(await waitUntil { tab.content.entries.count == 2 && probe.pane != nil })
             harness.layout(tab)
             let previews = try #require(probe.pane as? PreviewsViewController)
             #expect(
@@ -299,7 +299,7 @@ extension ExplorerWindowlessTests {
             let tab = try await harness.open(folder.path)
             tab.perform(.viewAsPreviewGrid)
             let probe = GridProbe(tab: tab)
-            #expect(await waitUntil { tab.content.entries.count == 1 && probe.pane != nil })
+            try #require(await waitUntil { tab.content.entries.count == 1 && probe.pane != nil })
             harness.layout(tab)
             probe.layout()
             let item = try #require(probe.previewItems["a.png"])
@@ -345,7 +345,7 @@ extension ExplorerWindowlessTests {
         @Test func aFilePutInGoesInPlaceKeepingTheShapes() async throws {
             let harness = try ExplorerHarness.windowless()
             let (tab, _, previews) = try await openPictures(harness, ["a.png", "b.png"], width: 900, height: 300)
-            #expect(
+            try #require(
                 await waitUntil {
                     abs(
                         (previews.places.place(ofItem: 0)?.width ?? 0)
@@ -470,7 +470,7 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             let names = (0..<12).map { String(format: "%02d.png", $0) }
             let (tab, probe, previews) = try await openPictures(harness, names, width: 600, height: 200, shown: 2)
-            #expect(previews.places.rows.count > 2)
+            try #require(previews.places.rows.count > 2)
             let secondTop = previews.places.rows[1].top
             func aspect() -> Double {
                 let places = previews.places
@@ -516,6 +516,14 @@ extension ExplorerWindowlessTests {
             harness.layout(tab)
             probe.layout()
             let previews = try #require(probe.pane as? PreviewsViewController)
+            // The shapes below stand in for a.bin's previews, so its own is held until they are checked: given between
+            // them, its answer would be the latest and take their place.
+            let provider = GatedPreviewProvider()
+            defer { provider.open() }
+            previews.storeForTests = ThumbnailStore(provider: provider, pressure: MemoryPressure())
+            previews.reload(scrollToTop: true)
+            harness.layout(tab)
+            probe.layout()
             func aspect(_ index: Int) -> Double {
                 let places = previews.places
                 guard let place = places.place(ofItem: index), let row = places.row(ofItem: index) else { return 0 }
@@ -564,11 +572,11 @@ extension ExplorerWindowlessTests {
             // The shapes are laid out for rows of 160, where no row a page on is too high to show whole in its place.
             tab.content.previewSizeChanged(160, save: true)
             let probe = GridProbe(tab: tab)
-            #expect(await waitUntil { tab.content.entries.count == names.count && probe.pane != nil })
+            try #require(await waitUntil { tab.content.entries.count == names.count && probe.pane != nil })
             harness.layout(tab)
             probe.layout()
             let previews = try #require(probe.pane as? PreviewsViewController)
-            #expect(
+            try #require(
                 await waitUntil {
                     probe.layout()
                     return !previews.hasUnplacedShapes && previews.places.rows.count > 20

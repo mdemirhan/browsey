@@ -113,7 +113,7 @@ extension ExplorerWindowlessTests {
             harness.windows.openWindowOnFolder(DiskPath(harness.folder.path), selecting: DiskPath(note))
 
             let tab = try #require(harness.windows.front as? MainWindowController)
-            #expect(await waitUntil { tab.content.selection.paths.count == 1 })
+            try #require(await waitUntil { tab.content.selection.paths.count == 1 })
             #expect(tab.content.selection.paths[0].name == "note.txt")
             #expect(tab.group?.tabs.count == 1)
             #expect(tab.focusedPane == .content)

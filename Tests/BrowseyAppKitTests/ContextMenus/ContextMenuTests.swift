@@ -65,7 +65,7 @@ extension ExplorerWindowlessTests {
     @Suite struct ContextMenuTests {
         func opened(_ harness: ExplorerHarness) async throws -> MainWindowController {
             let tab = try await harness.open()
-            #expect(await waitUntil { tab.content.entries.count >= 4 })
+            try #require(await waitUntil { tab.content.entries.count >= 4 })
             return tab
         }
 
@@ -507,7 +507,7 @@ extension ExplorerWindowlessTests {
                 entries: [CommandEntry(path: "/a/one.txt", kind: .file), CommandEntry(path: "/a/two.txt", kind: .file)])
             tab.contextMenus.contextMenu(perform: .open, subject: two)
             tab.contextMenus.contextMenu(perform: .edit, subject: two)
-            #expect(await waitUntil { notices.shown.count == 2 })
+            try #require(await waitUntil { notices.shown.count == 2 })
             #expect(notices.shown[0].title == "Too Many Items to Open")
             #expect(
                 notices.shown[0].message

@@ -292,10 +292,10 @@ extension ExplorerWindowlessTests {
 
             // Switch Taken -> Last Opened -> Taken before first finishes.
             tab.content.setFilterDateField(.lastOpened)
-            #expect(await waitUntil { pending.count == 2 })
+            try #require(await waitUntil { pending.count == 2 })
             #expect(pending[0].cancel.isCancelled)
             tab.content.setFilterDateField(.dateTaken)
-            #expect(await waitUntil { pending.count == 3 })
+            try #require(await waitUntil { pending.count == 3 })
             #expect(pending[1].cancel.isCancelled)
 
             // Resolving stale reads #0 and #1 does not populate dates; only #2 does.
@@ -313,7 +313,7 @@ extension ExplorerWindowlessTests {
             await tab.activePane.navigate(to: DiskPath(folderB), cause: .command)
             #expect(await waitUntil { tab.content.folderPath == DiskPath(folderB) && pending.count == 4 })
             await tab.activePane.navigate(to: DiskPath(folderA), cause: .command)
-            #expect(await waitUntil { tab.content.folderPath == DiskPath(folderA) && pending.count == 5 })
+            try #require(await waitUntil { tab.content.folderPath == DiskPath(folderA) && pending.count == 5 })
             #expect(pending[3].cancel.isCancelled)
             pending[3].resume([msUTC(2018, 1, 1)])
             pending[4].resume([msUTC(2019, 5, 10)])
@@ -633,7 +633,8 @@ extension ExplorerWindowlessTests {
             let targetURL = URL(fileURLWithPath: regular).appendingPathComponent("a.jpg")
             try FileManager.default.createSymbolicLink(atPath: linkURL.path, withDestinationPath: targetURL.path)
             tab.refresh()
-            #expect(await waitUntil { tab.content.listed.count == 2 && reads.count == 1 && !tab.content.datesUnread })
+            try #require(
+                await waitUntil { tab.content.listed.count == 2 && reads.count == 1 && !tab.content.datesUnread })
             #expect(reads[0].0 == .created && reads[0].1 == 1)
             let rows = tab.content.filterMenuRows(.date)
             #expect(!rows.contains { $0.value.id == DateChoice.missing.id })

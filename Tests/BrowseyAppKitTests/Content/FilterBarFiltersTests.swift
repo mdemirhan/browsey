@@ -290,7 +290,7 @@ extension ExplorerWindowlessTests {
             defer { Task { await harness.close() } }
             let path = try desk(harness)
             let tab = try await harness.open(path)
-            #expect(await waitUntil { tab.content.entries.count == 4 })
+            try #require(await waitUntil { tab.content.entries.count == 4 })
             let spy = SpyPane()
             tab.content.setPaneForTests(spy)
 

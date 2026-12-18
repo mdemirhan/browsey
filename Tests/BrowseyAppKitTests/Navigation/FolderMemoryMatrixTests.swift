@@ -25,7 +25,7 @@ extension ExplorerWindowlessTests {
             }
             let tab = try await harness.open(outer.path)
             tab.perform(view)
-            #expect(await waitUntil { tab.content.entries.count == 301 })
+            try #require(await waitUntil { tab.content.entries.count == 301 })
             harness.layout(tab)
             return (harness, tab, tab.folderPath.string, NodePath.join(tab.folderPath.string, "Sub"))
         }

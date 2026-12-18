@@ -24,7 +24,7 @@ extension ExplorerWindowlessTests {
                 try "x".write(to: harness.folder.appending(name), atomically: true, encoding: .utf8)
             }
             let tab = try await harness.open()
-            #expect(await waitUntil { tab.content.entries.filter { !$0.kind.isDirectoryKind }.count >= 4 })
+            try #require(await waitUntil { tab.content.entries.filter { !$0.kind.isDirectoryKind }.count >= 4 })
             try harness.keepWriteOperations()
             tab.content.focusList()
             return tab

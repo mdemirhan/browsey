@@ -125,7 +125,7 @@ struct AvailableSpaceTests {
     // A folder a status bar shows, read again, reads the room of every path shown again (two panes on one disk agree),
     // at most every `readAgainGap`; a folder no status bar shows, not at all. A new value tells the watcher; the same
     // value doesn't.
-    @Test func aFolderReadAgainReadsEveryRoomShownAfterTheGap() async {
+    @Test func aFolderReadAgainReadsEveryRoomShownAfterTheGap() async throws {
         let reads = Reads()
         let space = space(reads)
         let timers = TestTimers()
@@ -147,7 +147,7 @@ struct AvailableSpaceTests {
         space.folderReadAgain("/b")
         #expect(await waitUntil { reads.paths.count == 4 })
         await timers.advanceAndDrain(0.35)
-        #expect(await waitUntil { reads.paths.count == 6 && !space.isBusy }, "\(reads.paths)")
+        try #require(await waitUntil { reads.paths.count == 6 && !space.isBusy }, "\(reads.paths)")
         #expect(Set(reads.paths[2..<4]) == ["/a", "/b"] && Set(reads.paths[4..<6]) == ["/a", "/b"])
         #expect(await waitUntil { told == 2 && space.bytes(for: "/a") == 7 && space.bytes(for: "/b") == 7 })
         // Nothing more is asked: nothing more is read, and the same value again tells no one.

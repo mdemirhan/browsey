@@ -107,7 +107,7 @@ extension ExplorerWindowlessTests {
             let path = try harness.makeFolder(named: "Many", files: 600).path
             let tab = try await harness.open(path)
             tab.perform(view)
-            #expect(await waitUntil { tab.content.pane != nil && tab.content.entries.count == 600 })
+            try #require(await waitUntil { tab.content.pane != nil && tab.content.entries.count == 600 })
             harness.layout(tab)
             let grid = try #require(tab.content.pane as? ItemGridPane)
             #expect(tab.content.beginRename(path: DiskPath(tab.content.entries[0].path.string)))
