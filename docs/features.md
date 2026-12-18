@@ -376,6 +376,7 @@ How to use Browsey, with pictures, is in [the guide](https://browsey.app/) (Help
   Local images show in the page;
   web images are never fetched, for privacy, and show their description instead.
   HTML in README files shows formatted: bold and italic, keys, superscripts, links, centered headings, sized pictures, `<details>` sections (shown open), `<pre>` blocks and line breaks in table cells.
+  Task lists show their ☐ and ☑ boxes.
   HTML comments are hidden.
 - **HTML, SVG, CSV and JSON previews**: these also open in Preview, with Source a click away.
   An HTML page shows with its own style sheets, pictures and fonts from beside it, but nothing is fetched from the web and none of its scripts run; its links open local files in the app and web pages in your browser.

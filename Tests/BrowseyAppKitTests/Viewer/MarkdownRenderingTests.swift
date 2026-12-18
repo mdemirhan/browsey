@@ -656,4 +656,16 @@ struct MarkdownRenderingTests {
             "a line break's background would be painted to the end of its line")
     }
 
+    // A task's `[ ]` or `[x]` starting a list item is a box, in the bullet's place or after the number; brackets
+    // anywhere else, code starting an item among them, are text.
+    @Test func aTaskInAListShowsItsBox() {
+        let markdown =
+            "- [ ] todo **now**\n- [x] done\n- [X] Done\n\n1. [ ] first\n\n* plain [ ] text\n* [ ]\n* `[x] code`\n"
+        let rendered = MarkdownRendering.render(markdown, theme: ViewerTheme.light[0], fontSize: 13)
+        #expect(
+            paragraphs(rendered).map(\.text) == [
+                "☐\ttodo now", "☑\tdone", "☑\tDone", "1.\t☐ first", "•\tplain [ ] text", "•\t[ ]",
+                "•\t[x] code",
+            ])
+    }
 }

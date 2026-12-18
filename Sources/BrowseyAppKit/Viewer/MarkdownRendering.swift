@@ -171,7 +171,7 @@ enum MarkdownRendering {
 
         for run in parsed.runs {
             runNumber += 1
-            let piece = String(parsed[run.range].characters)
+            var piece = String(parsed[run.range].characters)
             let intent = run.presentationIntent
             let components = intent?.components ?? []
             let inlineHTML = run.inlinePresentationIntent?.contains(.inlineHTML) ?? false
@@ -204,6 +204,7 @@ enum MarkdownRendering {
             var listDepth = 0
             var cell: (table: Int, columns: [PresentationIntent.TableColumn], row: Int, column: Int)?
             var isCode = false
+            var isBullet = false
 
             // A run in a nested list is in each item around it, the innermost first: that one alone is its item, and
             // its bullet or number is the list right around it's.
@@ -231,6 +232,7 @@ enum MarkdownRendering {
                         let list = components.indices.contains(index + 1) ? components[index + 1].kind : nil
                         let ordered = if case .orderedList = list { true } else { false }
                         prefix = ordered ? "\(ordinal).\t" : "•\t"
+                        isBullet = !ordered
                     }
                 case .orderedList, .unorderedList:
                     listDepth += 1
@@ -248,6 +250,14 @@ enum MarkdownRendering {
                 default:
                     break
                 }
+            }
+            // A task's `[ ]` or `[x]` is a box, in the bullet's place or after the number; it can't be ticked here.
+            // In code it is what the code says.
+            let inCode = isCode || run.inlinePresentationIntent?.contains(.code) == true
+            if !prefix.isEmpty, html == nil, !inCode, let task = piece.prefixMatch(of: #/\[([ xX])\] /#) {
+                let box = task.output.1 == " " ? "☐" : "☑"
+                prefix = isBullet ? "\(box)\t" : prefix + "\(box) "
+                piece = String(piece[task.range.upperBound...])
             }
             if listDepth > 0 {
                 let indent = CGFloat(listDepth) * 22

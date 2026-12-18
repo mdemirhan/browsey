@@ -221,6 +221,11 @@ A tag of no HTML element, as `Vec<String>` written outside code, shows as writte
 A tag left open styles the rest of its paragraph and no further.
 `<details>` shows open.
 
+### A task in a Markdown list shows its box
+
+`- [ ]` and `- [x]` show ☐ and ☑ in the bullet's place, and after the number in a numbered list, as GitHub shows them.
+The box is ticked in the source, not in the Preview, which is for reading.
+
 ### Markdown's Preview is made off the main thread
 
 The window never waits on a long file's parse when a file is shown, a picture lands or the theme or size changes ([the previews' pipeline](../../records/previews-pipeline.md) has the timings).
