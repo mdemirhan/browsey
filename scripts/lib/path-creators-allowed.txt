@@ -1,0 +1,19 @@
+# FileManager's calls that make an item by its path in Sources/, for scripts/lib/path-conventions.sh (the
+# "path-creators" line of scripts/ci.sh). One `path/to/File.swift: the line` each, the line as it is written
+# without the spaces around it; a line is known by its file and its text, so it may move.
+#
+# `createDirectory(atPath:)`, `createFile(atPath:)` and `write(toFile:)` make a composed name decomposed, so they
+# make the app's own files only, never a person's item (docs/process/paths.md).
+#
+# By hand: bash -c 'source scripts/lib/path-conventions.sh; path_creators Sources scripts/lib/path-creators-allowed.txt'
+
+# The app's own files and folders: its state, log, stall log, write journal and icon samples, under Application
+# Support, the caches or a folder a test names; and the folder given at launch for them.
+Sources/BrowseyAppKit/App/AppDelegate.swift: try? FileManager.default.createDirectory(atPath: path, withIntermediateDirectories: true)
+Sources/BrowseyFileSystem/AppState/StateIO.swift: try FileManager.default.createDirectory(atPath: path.string, withIntermediateDirectories: true)
+Sources/BrowseyFileSystem/Icons/IconSamples.swift: try FileManager.default.createDirectory(atPath: folder.string, withIntermediateDirectories: true)
+Sources/BrowseyFileSystem/Icons/IconSamples.swift: try FileManager.default.createDirectory(atPath: path.string, withIntermediateDirectories: true)
+Sources/BrowseyFileSystem/Logging/AppLogger.swift: try FileManager.default.createDirectory(atPath: (filePath as NSString).deletingLastPathComponent, withIntermediateDirectories: true)
+Sources/BrowseyFileSystem/Logging/AppLogger.swift: guard FileManager.default.createFile(atPath: filePath, contents: nil) else {
+Sources/BrowseyFoundation/StallLog.swift: guard FileManager.default.createFile(atPath: path, contents: nil),
+Sources/BrowseyOperations/Journal/FileWriteJournal.swift: try? FileManager.default.createDirectory(atPath: file.parent.string, withIntermediateDirectories: true)

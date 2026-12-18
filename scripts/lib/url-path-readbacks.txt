@@ -1,18 +1,18 @@
-# The paths read back from a file URL in Sources/ today, for scripts/lib/path-readbacks.sh (the "url-paths" line of
+# The paths read back from a file URL in Sources/ today, for scripts/lib/path-conventions.sh (the "url-paths" line of
 # scripts/ci.sh). One `path/to/File.swift: the line` each, the line as it is written without the spaces around it; a
 # line is known by its file and its text, so it may move, and a new readback in its file is not covered by it.
 #
-# A path is kept as the disk spells it and never read back from a URL (the comment on `DiskPath` in
-# Sources/BrowseyFoundation/DiskPath.swift). These are the ones there were when the check was made. None is added
-# without its reason; one that is put right is taken out, and the check fails until it is.
+# A path is kept as the disk spells it and never read back from a URL (docs/process/paths.md). These are the ones
+# there were when the check was made. None is added without its reason; one that is put right is taken out, and the
+# check fails until it is.
 #
-# By hand: bash -c 'source scripts/lib/path-readbacks.sh; path_readbacks Sources scripts/lib/url-path-readbacks.txt'
+# By hand: bash -c 'source scripts/lib/path-conventions.sh; path_readbacks Sources scripts/lib/url-path-readbacks.txt'
 
 # The one place a URL's path is read (`DiskPath(urlSpelling:)`): what a URL holds is its `path`; its file-system
 # representation spells every accent decomposed when the URL was made from text.
 Sources/BrowseyFoundation/DiskPath+URL.swift: self.init(url.path)
 
-# Handed to the system, which finds an item by either spelling, or shown, and nothing else.
+# Written to the log, and nothing else.
 Sources/BrowseyAppKit/App/AppDelegate.swift: "userDataPath": .string(userData.path),
 
 # The app's own files and folders (under Application Support or a folder a test names), its bundle and source tree,

@@ -1,5 +1,5 @@
-// scripts/lib/path-readbacks.sh, the check scripts/ci.sh makes for a path read back from a file URL, over sources and
-// an allow-list made for each test
+// scripts/lib/path-conventions.sh's checks for a path read back from a file URL and for a file URL made from text,
+// which scripts/ci.sh makes, over sources and an allow-list made for each test
 import BrowseyTestSupport
 import Foundation
 import Testing
@@ -7,7 +7,7 @@ import Testing
 @Suite struct PathReadbackCheckTests {
     private static let library = URL(fileURLWithPath: #filePath)
         .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        .deletingLastPathComponent().appendingPathComponent("scripts/lib/path-readbacks.sh").path
+        .deletingLastPathComponent().appendingPathComponent("scripts/lib/path-conventions.sh").path
 
     /// Runs the check over `sources` (each file's lines, by its name under Sources/) with `allowed` as the lines of
     /// its allow-list: what it printed, and whether it passed.
@@ -48,7 +48,7 @@ import Testing
                 "Sources/BrowseyAppKit/Pane.swift:2: a path read back from a URL: let p = URL(fileURLWithPath: x).path")
         )
         #expect(result.output.contains("never read back from a URL"))
-        #expect(result.output.contains("Sources/BrowseyFoundation/DiskPath.swift"))
+        #expect(result.output.contains("(docs/process/paths.md)"))
         #expect(result.output.contains("add the line to allowed.txt with its reason"))
     }
 
@@ -66,6 +66,7 @@ import Testing
             "let j = selectedContentFolder?.path",
             "let k = target.comparablePath == other.comparablePath",
             "let l = pane.folder.path",
+            "let m = \"\\(url.path)/a\"",
         ]
         let result = try Self.check(["BrowseyAppKit/Readbacks.swift": readbacks], allowed: [])
         #expect(!result.passed)
@@ -77,7 +78,8 @@ import Testing
         }
     }
 
-    // A struct's own path, a URL that is only passed on, a comment, and `folder.path` outside BrowseyAppKit.
+    // A struct's own path, a URL that is only passed on, a comment, a string literal, and `folder.path` outside
+    // BrowseyAppKit; and what the check can't see, a URL held under a plain name.
     @Test func whatIsNotAReadbackPasses() throws {
         let result = try Self.check(
             [
@@ -85,6 +87,7 @@ import Testing
                     "let a = entry.path", "pane.go(to: row.path)",
                     "// never `folder.path`, nor URL(fileURLWithPath: x).path",
                     "    /// `url.path` gives an accent decomposed", "let name = url.lastPathComponent",
+                    "let home = home.path", "log(\"url.path\")", "let n = 1  // url.path",
                 ],
                 "BrowseyFoundation/Places.swift": ["let key = DiskPath(folder.path)"],
             ], allowed: [])
@@ -166,11 +169,14 @@ import Testing
         #expect(!result.passed)
         for line in 1...6 {
             #expect(
-                result.output.contains("Sources/BrowseyFileSystem/Reader.swift:\(line): direct file URL constructor:"))
+                result.output.contains("Sources/BrowseyFileSystem/Reader.swift:\(line): a file URL made from text:"))
         }
-        #expect(result.output.contains("DiskPath(path).url(isDirectory:)"))
+        #expect(result.output.contains("path.url(isDirectory:)"))
+        #expect(result.output.contains("(docs/process/paths.md)"))
     }
 
+    // And what the check can't see: a call broken over lines before its label, and a file URL made from text another
+    // way.
     @Test func diskPathURLsAndCommentsPassConstructorCheck() throws {
         let result = try Self.checkConstructors([
             "BrowseyFileSystem/Reader.swift": [
@@ -179,6 +185,8 @@ import Testing
                 "let a = DiskPath(path).url(isDirectory: false)",
                 "let b = DiskPath(path).fileURL()",
                 "let c = CustomURL(filePath: path)",
+                "let d = URL(", "    fileURLWithPath: path)",
+                "let e = URL(string: \"file://\" + path)",
             ]
         ])
         #expect(result.passed, "\(result.output)")

@@ -8,8 +8,8 @@ set -uo pipefail
 cd "$(dirname "$0")/.."
 # shellcheck source=lib/test-runs.sh
 source scripts/lib/test-runs.sh
-# shellcheck source=lib/path-readbacks.sh
-source scripts/lib/path-readbacks.sh
+# shellcheck source=lib/path-conventions.sh
+source scripts/lib/path-conventions.sh
 # shellcheck source=lib/old-name.sh
 source scripts/lib/old-name.sh
 # shellcheck source=lib/key-window-reads.sh
@@ -374,10 +374,15 @@ format_out="$logs/.ci-format-summary"
     out="$format_out"
     : >"$out"
     failed=0
-    # No new path read back from a file URL (scripts/lib/path-readbacks.sh). Over all of Sources/ in every run, a
-    # scoped or affected one too: it takes a tenth of a second, and its allow-list is checked whole.
+    # A path held as the disk spells it (scripts/lib/path-conventions.sh, docs/process/paths.md). Over all of Sources/
+    # in every run, a scoped or affected one too: each takes a tenth of a second or so, and its allow-list is checked
+    # whole.
     step url-paths '.' path_readbacks Sources scripts/lib/url-path-readbacks.txt
     step url-constructors '.' file_url_constructors Sources
+    step path-strings '.' path_strings Sources scripts/lib/path-strings-allowed.txt
+    step path-keys '.' path_string_keys Sources scripts/lib/path-string-keys-allowed.txt
+    step path-creators '.' path_creators Sources scripts/lib/path-creators-allowed.txt
+    step path-compares '.' path_string_compares Sources scripts/lib/path-string-compares-allowed.txt
     # The app's old name only in its history (scripts/lib/old-name.sh), over the whole repository in every run.
     step old-name '.' old_name_check scripts/lib/old-name-allowed.txt
     # The window with the keyboard read in one place, past an open menu's own (scripts/lib/key-window-reads.sh).

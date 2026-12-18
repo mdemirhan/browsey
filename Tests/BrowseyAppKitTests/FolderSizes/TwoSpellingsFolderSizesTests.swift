@@ -5,7 +5,9 @@ import Foundation
 import Testing
 
 // Two folders whose names differ only in how an accent is spelled, which a disk can keep side by side: each has its
-// own size, its own measurement and its own place in a run
+// own size, its own measurement and its own place in a run.
+// It guards that a path is told from another by its bytes (docs/process/paths.md): a new feature that touches a
+// path adds its case here, or in a suite like it.
 @testable import BrowseyAppKit
 
 private let composed = "/x/caf\u{E9}"

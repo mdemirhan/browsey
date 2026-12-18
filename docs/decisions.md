@@ -76,7 +76,7 @@ How to write an entry, and what is not one: [process/proposing-a-decision.md](pr
 - **One file operation runs at a time, for the whole app**, so Undo's history is in the order things happened and no two operations act on the same items;
   no paste review starts while a write runs, as a review describes the disk as its paste will find it.
 - **Every write is journalled before it starts**, so a crash part way is finished or undone at the next start and an item is never left under a hidden name with nothing to tell of it.
-- **Paths are compared byte for byte, as the disk spells them, and never read back from a URL**: a disk can keep two names that look the same, and a URL respells an accent ([the comment on `DiskPath`](../Sources/BrowseyFoundation/DiskPath.swift); `scripts/ci.sh` checks it).
+- **A path is a `DiskPath`, compared byte for byte as the disk spells it, and never read back from a URL**: a disk can keep two names that look the same, and a URL respells an accent ([paths.md](process/paths.md); `scripts/ci.sh` checks it).
 - **What a write made is named as the disk holds it**, so what reads the write's results never misses an item by its spelling: as made on APFS, and as the disk answers for a name with a character beyond ASCII on Mac OS Extended, exFAT and FAT32.
   exFAT and FAT32 hold each item by the spelling it was first made or looked up by since the disk was mounted, which differs from item to item, so only asking tells.
 - **Work in the background is for what the person is doing or is about to do.**

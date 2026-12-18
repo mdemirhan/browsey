@@ -1,4 +1,6 @@
-// Move To's checks of the folder chosen against items whose paths differ from it only in how an accent is stored
+// Move To's checks of the folder chosen against items whose paths differ from it only in how an accent is stored.
+// It guards that a path is told from another by its bytes (docs/process/paths.md): a new feature that touches a
+// path adds its case here, or in a suite like it.
 import BrowseyFoundation
 import Foundation
 import Testing

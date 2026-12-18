@@ -1,4 +1,6 @@
-// The selection in a folder that holds one name twice, its accent composed in one and decomposed in the other
+// The selection in a folder that holds one name twice, its accent composed in one and decomposed in the other.
+// It guards that a path is told from another by its bytes (docs/process/paths.md): a new feature that touches a
+// path adds its case here, or in a suite like it.
 import Testing
 
 @testable import BrowseyFoundation

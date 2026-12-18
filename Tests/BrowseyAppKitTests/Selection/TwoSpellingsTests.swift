@@ -1,5 +1,7 @@
 // A folder holding one name twice, its accent composed in one and decomposed in the other: two rows, each selected,
-// renamed and acted on by itself
+// renamed and acted on by itself.
+// It guards that a path is told from another by its bytes (docs/process/paths.md): a new feature that touches a
+// path adds its case here, or in a suite like it.
 import AppKit
 import BrowseyFileSystem
 import BrowseyFoundation

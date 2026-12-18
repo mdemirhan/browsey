@@ -1,30 +1,44 @@
 import Foundation
 
-/// A path as the disk spells it: equal to another, hashed and ordered by its UTF-8 bytes. Swift's `==` and hashing
-/// on `String` take the NFC and NFD spellings of a name as equal, and a disk can keep both as two names, so a path
-/// used as a key or compared with another is held in this type. It changes nothing in the text: no slash is taken
-/// out and no accent respelled. In JSON it is the bare string. A path comes from a listing or from `realpath`; one
-/// that came from a `URL`, was typed or was saved is respelled as its disk has it before it is compared with those
-/// (`asOnDisk()`, where the disk may be asked).
+/// A whole path as the disk spells it: equal to another, hashed and ordered by its UTF-8 bytes. It changes nothing in
+/// the text: no slash is taken out and no accent respelled. Swift's `==`, `hasPrefix` and hashing on `String` take the
+/// composed and decomposed spellings of a name (NFC, NFD) as one, and a disk can keep both as two items, so two paths
+/// taken as one act on the wrong file. The rule since 2026-12-18, in place of paths held as `String` and compared byte
+/// for byte by hand (how to follow it: `docs/process/paths.md`):
 ///
-/// Paths are compared byte for byte everywhere (`DiskPath`, `sameText`, `NameKeys.Exact`): compared as `String`s, two
-/// names a disk keeps apart would count as one item. A path is never read back from a `URL`:
-/// `URL(fileURLWithPath:).path` decomposes an accent whatever the disk stores, so a folder stored with a composed accent
-/// would match none of its own rows. A path becomes a `URL`, and a `URL` a path, only at this type's boundary:
-/// `url(isDirectory:)`, which keeps the bytes; `DiskPath(urlSpelling:)`, the one place a URL's `path` is read
-/// (`DiskPath+URL.swift`); and `asOnDisk()`, `itemAsOnDisk()` and `DiskPath.home`, which ask the disk for its spelling
-/// (`BrowseyFileSystem/System/DiskPath+Disk.swift`). `scripts/ci.sh` fails on a new readback
-/// (`scripts/lib/path-readbacks.sh`; today's, each with its reason, in `scripts/lib/url-path-readbacks.txt`).
+/// - Every path the app stores, passes, keys by or compares is a `DiskPath`. A name is a `String`, or a
+///   `NameKeys.Exact` where it is a key or compared; a path below a folder (`relativeParentPath`) is a `String`. What
+///   else stays text is typed or shown text, a leaf at a system call, or one of the app's own files.
+/// - A `DiskPath` is made where a path is born: a listing, `realpath`, `nameOnDisk`, the search walk, the mount table,
+///   the decoding of saved state and of the journal, another `DiskPath` (`appending`, `parent`), and a literal for a
+///   place the system names ("/", "/Volumes"). It gives up its `string` only at a leaf: a C or POSIX call, text shown
+///   or logged, a hand-written encoder, and `NodePath`'s own functions.
+/// - A path from anywhere else (typed, picked in a panel, dropped, given at launch or by another app, saved by an
+///   earlier version) is respelled as its disk has it once, where it enters (`asOnDisk()`, `itemAsOnDisk()`), and
+///   never matched loosely where it is looked up.
+/// - A path becomes a `URL`, and a `URL` a path, only at the boundary: `url(isDirectory:)`, which keeps the bytes, and
+///   `init?(urlSpelling:)`, the one place a URL's `path` is read (`DiskPath+URL.swift`); `asOnDisk()`,
+///   `itemAsOnDisk()`, `namedAsOnDisk()`, `fileURL()` and `home`, which ask the disk
+///   (`BrowseyFileSystem/System/DiskPath+Disk.swift`). `URL(fileURLWithPath:)`, `URL(filePath:)`,
+///   `standardizedFileURL` and `resolvingSymlinksInPath()` decompose an accent whatever the disk stores, and
+///   FileManager's `createDirectory(atPath:)`, `createFile(atPath:)` and `write(toFile:)` make a composed name
+///   decomposed: they are for the app's own files only.
+/// - Loose on purpose, each saying why where it stands: how a disk folds case and accents when it decides whether a
+///   name is taken (`NameKeys`' `placeKey`, `looseKey`, `nameKey`, `destinationPathKey`, `exactDestinationKey`,
+///   `namesMatchIgnoringCase`; `UndoPlan.placeKey` and `isInside`), a pasted item found under another spelling of its
+///   path (`CopyPasteFingerprint`'s path keys), the mount a told or kept path is on, however its accents are encoded
+///   (`NameKeys.pathsMatchIgnoringEncoding`, for `Volume.isMounted(at:)`, `ExplorerWindows.mountedSpelling` and the
+///   tree's kept root in `SidebarModel`), the mount that holds a path, ignoring case (`MountTable.mount(holding:in:)`,
+///   for `makeDiskHasTrash` and `PreviewDiskCache`), whether a path is in a Trash folder (`Paths`), a changed name
+///   against a watched folder's own (`FolderWatches`), and an app's key (`OpenWithMenu`, `OpenWithCatalog`).
 ///
-/// A path that didn't come from a listing (typed, picked, dropped, given at launch or by another app, saved by an
-/// earlier version) is respelled as its disk has it once, where it enters, and never matched loosely where it is looked
-/// up; the few loose comparisons on purpose (how a disk folds case, the Volumes folder) say why where they stand. On a
-/// disk that respells a name (HFS+), what a write made is found by the name the disk gave it. On FAT and exFAT, reading
-/// a folder gives every name decomposed while every call about one item takes the spelling it was made or first looked
-/// up by, the only one `rename` (FAT) and `unlink` (exFAT) accept, so whatever reads a folder there asks the disk for
-/// each accented name (`browsey_held_name`; `AccentSpellingSourcesTests` and `HeldNamesTests` hold the measured
-/// facts). Every whole path is a `DiskPath` (`docs/plans/one-path-type.md`); what stays text is typed or shown text,
-/// a relative path, a leaf at a system call, or the app's own files.
+/// `scripts/ci.sh` fails on what can be read of a break in the sources' text (`scripts/lib/path-conventions.sh`).
+///
+/// On a disk that respells a name (HFS+), what a write made is found by the name the disk gave it. On FAT and exFAT,
+/// reading a folder gives every name decomposed while every call about one item takes the spelling it was made or
+/// first looked up by, the only one `rename` (FAT) and `unlink` (exFAT) accept, so whatever reads a folder there asks
+/// the disk for each accented name (`browsey_held_name`; `AccentSpellingSourcesTests` and `HeldNamesTests` hold the
+/// measured facts).
 public struct DiskPath: Hashable, Comparable, Sendable {
     /// The path's text, held as contiguous UTF-8: what a C call and the screen are given.
     public let string: String

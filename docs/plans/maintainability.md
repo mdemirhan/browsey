@@ -22,7 +22,7 @@ Measured over the six weeks of history (2026-10-31 to 2026-12-16):
   About 20 helper types hold the concrete class; `performCommand` is 347 lines, `wireContent` 288, `BrowserPane.attemptNavigation` 319 with 13 parameters.
 - **The path type is half adopted.** `DiskPath` has 1,444 references, but 2,229 `String` path declarations remain.
   Operations, where exactness matters most, has 19 `DiskPath` references against 491 `String` path declarations (632 with fields named `from`, `to`, `folder` and the like) and about 243 hand-written exact comparisons.
-  [one-path-type.md](one-path-type.md) has been "not started" since 2026-11-21, and the loose `pathsMatchIgnoringEncoding` grew from 5 call sites to 9 in that time.
+  [one-path-type.md](../records/one-path-type.md) has been "not started" since 2026-11-21, and the loose `pathsMatchIgnoringEncoding` grew from 5 call sites to 9 in that time.
 - **Tests are tied to controller internals and to the clock.**
   Tests make 4,373 references to 201 members of `ContentPaneController`, 2,452 to 141 members of the Viewer, and 11,371 `tab.` references to 245 members of `MainWindowController`.
   There are 184 real fixed waits of 100 ms or more.
@@ -110,7 +110,7 @@ The smaller findings are folded into their steps:
 
 0.1 **`docs/state/tech-debt.md` gets the entries it lacks**, each with its measure and a pointer here:
 the three controllers (sizes, churn, what each split is);
-the path type (pointer to [one-path-type.md](one-path-type.md), the 9 loose matches, the 6 Character-based name helpers);
+the path type (pointer to [one-path-type.md](../records/one-path-type.md), the 9 loose matches, the 6 Character-based name helpers);
 the 6 timer abstractions (one each in Foundation, FileSystem, Operations and AppKit, and more) and the 10 hand-written test clocks;
 `JSString` and `NodePath` named after the port they came from;
 the thread-safety pattern of `NSLock` beside `nonisolated(unsafe) static var` (43 `@unchecked Sendable` and 17 `nonisolated(unsafe)` in the core), to move to `Mutex` when a file is touched;
@@ -576,7 +576,7 @@ The static seams are already restored by `WindowSeams` (2.5).
 
 A track of its own: it touches the core modules, not the controllers, so it can run beside Phases 3–5 (one test run at a time still holds).
 
-6.0 **[one-path-type.md](one-path-type.md) is brought up to date** before any code (done on 2026-12-17, counts taken again at `c7356b8e`):
+6.0 **[one-path-type.md](../records/one-path-type.md) is brought up to date** before any code (done on 2026-12-17, counts taken again at `c7356b8e`):
 - its counts (1,641 → 2,229 `String` declarations; 647 → 1,444 `DiskPath` references; `NodePath.` 356 → 540);
 - `pathsMatchIgnoringEncoding`, which it says is used only for the tree's kept root and is used in 9 places (CommandAvailability, SidebarModel, TabDragDrop ×2, MainWindowController+Writes ×2, MainWindowController+Sidecars, AfterWrite ×2);
 - about 15 test file systems, not five;

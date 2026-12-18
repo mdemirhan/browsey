@@ -15,9 +15,10 @@ Measured on 2026-12-16; the work for each is planned in [plans/maintainability.m
   - `ViewerController.swift` is about 3,800 lines, and about 2,700 more lines of Viewer code are in `MainWindowController+Viewer*.swift` (Phase 4).
   - `MainWindowController` is about 12,000 lines across 28 files, whose extensions share its state, so they are not seams (Phase 5).
 - **A few test kits still cut paths as text.**
-  Every whole path in `Sources/` is a `DiskPath`, but for about 110 `String` declarations kept on purpose: typed or shown text, relative paths, leaves at a system call, the app's own files ([plans/one-path-type.md](../plans/one-path-type.md)).
+  Every whole path in `Sources/` is a `DiskPath`, but for about 110 `String` declarations kept on purpose: typed or shown text, relative paths, leaves at a system call, the app's own files ([records/one-path-type.md](../records/one-path-type.md)).
   Three comparisons stay loose by design, each with its comment (`NameKeys.pathsMatchIgnoringEncoding`: the tree's kept root, `ExplorerWindows.mountedSpelling`, `Volume.isMounted(at:)`).
   The stand-ins of `BrowseyOperationsTests` give their hooks `DiskPath`; the path-set disks still split and join names as text, and many recorders keep a path's text to compare with a literal.
+  An unknown home folder is still an empty path, not `nil`, in places (`InfoPanelContent`, `InfoPreview`, `GoToBoxState`, `GoToFolderBox`, `BatchRenamePreviewView`, the Trash in `Places`).
 - **Six timer abstractions, and eight test clocks.**
   One each in Foundation, FileSystem, Operations and AppKit, and more;
   the three test clocks of `TimerScheduling` are one `TestTimers` in `BrowseyTestSupport`, and the seven others (for `StateTimer`, `FolderWatchScheduler`, the coordinator's clock and others) are to sit on it when their files are next touched (Phase 2).

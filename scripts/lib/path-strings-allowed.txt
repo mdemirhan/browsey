@@ -1,0 +1,155 @@
+# The declarations named as a path and typed `String`, `String?` or `[String]` in Sources/, for
+# scripts/lib/path-conventions.sh (the "path-strings" line of scripts/ci.sh). One `path/to/File.swift: the line`
+# each, the line as it is written without the spaces around it; a line is known by its file and its text, so it
+# may move, and a new declaration in its file is not covered by it.
+#
+# A whole path is a `DiskPath` (docs/process/paths.md). The lines kept are those that aren't a whole path on disk,
+# or are where a `DiskPath` gives up its text; each group says why. One that is put right is taken out, and the
+# check fails until it is.
+#
+# By hand: bash -c 'source scripts/lib/path-conventions.sh; path_strings Sources scripts/lib/path-strings-allowed.txt'
+# Today's lines in this form: bash -c 'source scripts/lib/path-conventions.sh; path_allow_lines path_strings_found Sources'
+
+# Text arithmetic: NodePath's own functions, behind DiskPath's members, which names and relative paths use too;
+# and an app's path tidied as text, by bytes, before it is checked as a bundle's (`ApplicationPaths.normalize`).
+Sources/BrowseyFileSystem/System/ApplicationPaths.swift: static func normalize(_ path: String) -> String {
+Sources/BrowseyFoundation/Names/NodePath.swift: public static func basename(_ path: String) -> String {
+Sources/BrowseyFoundation/Names/NodePath.swift: public static func dirname(_ path: String) -> String {
+Sources/BrowseyFoundation/Names/NodePath.swift: public static func extname(_ path: String) -> String {
+Sources/BrowseyFoundation/Names/NodePath.swift: public static func resolve(_ path: String) -> String {
+Sources/BrowseyFoundation/Names/NodePath.swift: public static func normalize(_ path: String) -> String {
+
+# Where a path enters from text and becomes a DiskPath: `realpath`'s answers, a pasteboard's file URLs and
+# old-style paths.
+Sources/BrowseyFileSystem/System/DiskPath+Disk.swift: private static func realPath(_ path: String) -> String? {
+Sources/BrowseyFileSystem/System/DiskPath+Disk.swift: private static func realPathWithError(_ path: String) -> (String?, Int32) {
+Sources/BrowseyFileSystem/System/DragPasteboard.swift: public static func paths(fileURLStrings: [String], legacyPaths: [String]) -> [DiskPath] {
+
+# A shorthand for tests: a search result made from its path as text. The one caller in the app could pass its
+# DiskPath.
+Sources/BrowseyFileSystem/Search/SearchResults.swift: rootPath: DiskPath, outputPath: String, isPackageType: (String) -> Bool = SystemPackages.isPackageType
+
+# Leaves: the text a C or POSIX call, a shell or a tool takes, and the text of an error.
+Sources/BrowseyAppKit/App/LaunchContext.swift: public static func isDirectoryOnDisk(_ path: String) -> Bool {
+Sources/BrowseyAppKit/Automation/WindowShot.swift: private nonisolated static func path(of file: URL) -> String {
+Sources/BrowseyFileSystem/Listing/ExplorerFileSystem.swift: private func systemStat(_ path: String, _ info: inout SystemStat) -> Int32 { stat(path, &info) }
+Sources/BrowseyFileSystem/Listing/ExplorerFileSystem.swift: private func systemLstat(_ path: String, _ info: inout SystemStat) -> Int32 { lstat(path, &info) }
+Sources/BrowseyFileSystem/Listing/ExplorerFileSystem.swift: private func systemRealpath(_ path: String, _ resolved: UnsafeMutablePointer<CChar>?) -> UnsafeMutablePointer<CChar>? {
+Sources/BrowseyFileSystem/Listing/ListingTypes.swift: case outsideDirectory(path: String, directory: String)
+Sources/BrowseyFileSystem/Listing/ListingTypes.swift: case system(code: Int32, path: String, call: String = "scandir")
+Sources/BrowseyFileSystem/Listing/ListingTypes.swift: private static func quoted(_ path: String) -> String {
+Sources/BrowseyFileSystem/System/ApplicationPaths.swift: public func formatPathForShell(_ path: String) -> String {
+Sources/BrowseyFileSystem/System/Links.swift: private static func isOnDiskNotConnected(_ path: String) -> Bool {
+
+# Relative paths: a path below a folder, no path on disk until it is joined to it (a review's samples are
+# below the existing item).
+Sources/BrowseyFileSystem/Search/SearchTypes.swift: public var relativeParentPath: String
+Sources/BrowseyFileSystem/Search/SearchTypes.swift: parentPath: DiskPath, relativeParentPath: String
+Sources/BrowseyFoundation/CopyPaste/CopyPasteReview.swift: public var samplePaths: [String]
+Sources/BrowseyFoundation/CopyPaste/CopyPasteReview.swift: public init(count: Int, samplePaths: [String]) {
+Sources/BrowseyFoundation/CopyPaste/CopyPasteReview.swift: public var relativePath: String
+Sources/BrowseyFoundation/CopyPaste/CopyPasteReview.swift: public static func dirname(_ path: String) -> String {
+Sources/BrowseyFoundation/Formatting/ListFilter.swift: var relativeParentPath: String { get }
+Sources/BrowseyFoundation/Sidebar/TreePaths.swift: private static func relativePath(_ path: DiskPath, under rootPath: DiskPath) -> String {
+Sources/BrowseyOperations/WriteService/WriteServiceTypes.swift: public var samplePaths: [String]
+Sources/BrowseyOperations/WriteService/WriteServiceTypes.swift: public init(count: Int, samplePaths: [String]) {
+
+# Text shown, "~/…" under the home folder, which the Views window's row also turns back into a path for
+# its icon.
+Sources/BrowseyAppKit/Windows/ViewsWindow.swift: var path: String
+Sources/BrowseyAppKit/Windows/ViewsWindow.swift: static func shortPath(_ path: DiskPath) -> String {
+
+# Text shown: a row's or a tooltip's path, "~/…" under the home folder, a leaf name to show.
+Sources/BrowseyAppKit/Settings/SettingsLists.swift: var path: String?
+Sources/BrowseyFoundation/CopyPaste/CopyPasteResultText.swift: public var path: String
+Sources/BrowseyFoundation/CopyPaste/CopyPasteResultText.swift: func displayPath(_ index: Int) -> String { rowTexts[index] }
+Sources/BrowseyFoundation/CopyPaste/CopyPasteResultText.swift: private static func displayPath(_ item: ResultItem, isTopLevel: Bool, _ topLevelPaths: Set<DiskPath>) -> String {
+Sources/BrowseyFoundation/CopyPaste/CopyPasteReview.swift: public static func leafName(_ path: String) -> String {
+Sources/BrowseyFoundation/Formatting/SizeText.swift: public static func leafName(_ path: String) -> String {
+Sources/BrowseyFoundation/Ranking/Places.swift: public var displayPath: String
+Sources/BrowseyFoundation/Ranking/Places.swift: path: DiskPath, name: String, displayPath: String, isFavorite: Bool, isVisited: Bool, score: Double,
+Sources/BrowseyFoundation/Ranking/Places.swift: public static func describeLocation(name: String, displayPath: String) -> String {
+Sources/BrowseyFoundation/Sidebar/Favorites.swift: private static func leafName(_ path: String) -> String {
+Sources/BrowseyOperations/Undo/UndoHistoryRows.swift: public var placePaths: String?
+Sources/BrowseyOperations/Undo/UndoHistoryRows.swift: static func place(_ places: Places, homePath: DiskPath) -> (names: String?, paths: String?) {
+
+# Not a path on disk: a menu's titles, an observed key path, an icon's drawing, a message about a path.
+Sources/BrowseyAppKit/Automation/AutomationMenus.swift: static func choose(_ path: [String], window: NSWindow) -> AutomationRunner.Outcome {
+Sources/BrowseyAppKit/Automation/AutomationMenus.swift: _ path: [String], in menu: NSMenu, appMenuFirst: Bool = false
+Sources/BrowseyAppKit/Automation/Scenario.swift: case menu(path: [String])
+Sources/BrowseyAppKit/Sidebar/SidebarIcons.swift: var path: String {
+Sources/BrowseyAppKit/Viewer/QuickLookHost.swift: forKeyPath keyPath: String?, of object: Any?, change: [NSKeyValueChangeKey: Any]?,
+Sources/BrowseyFileSystem/System/ApplicationPaths.swift: public static func invalidPathMessage(_ application: DiskPath) -> String {
+Sources/BrowseyFoundation/Commands/CommandPalette.swift: public static func place(_ menuPath: String?) -> String? {
+Sources/BrowseyFoundation/Commands/ShortcutCommands.swift: public var menuPath: String?
+Sources/BrowseyFoundation/Commands/ShortcutCommands.swift: id: ShortcutCommandID, label: String, group: ShortcutGroup, defaults: [String], menuPath: String? = nil,
+Sources/BrowseyFoundation/Settings/SettingsTab.swift: public var iconPath: String {
+
+# Typed or given text, before it is respelled where it enters: Go To's and the path bar's field, read against
+# home and the folder shown, and the folder given at launch, then made a DiskPath by `asOnDisk()`.
+Sources/BrowseyAppKit/App/LaunchContext.swift: argv: [String], cwd: String, homePath: DiskPath = .home, appPath: String? = nil,
+Sources/BrowseyAppKit/App/LaunchContext.swift: public static func launchFlagPath(_ given: String, currentDirectory: String) -> String? {
+Sources/BrowseyAppKit/App/LaunchContext.swift: private static func positionalFolderArgument(_ argv: [String], cwd: String, homePath: DiskPath, appPath: String?)
+Sources/BrowseyAppKit/App/LaunchContext.swift: private static func resolveLaunchPath(_ rawPath: String, cwd: String, homePath: DiskPath) -> String {
+Sources/BrowseyAppKit/Dialogs/MainWindowController+Dialogs.swift: _ submission: GoToSubmission, homePath: String, currentPath: String
+Sources/BrowseyAppKit/Dialogs/MainWindowController+Dialogs.swift: nonisolated static func literalIsAbsent(_ path: String) -> Bool {
+Sources/BrowseyAppKit/Dialogs/MainWindowController+Dialogs.swift: nonisolated static func shouldTryUnescapedCompletions(for literalPath: String) -> Bool {
+Sources/BrowseyAppKit/PathBar/PathBarWiring.swift: func resolvePath(_ raw: String) -> String {
+Sources/BrowseyFileSystem/Listing/DirectoryService.swift: inputPath: String, includeHidden: Bool = false, includeFiles: Bool = false, preserveWhitespace: Bool = false,
+Sources/BrowseyFileSystem/Listing/ExplorerListing.swift: inputPath: String, includeHidden: Bool, includeFiles: Bool = false, preserveWhitespace: Bool = false,
+Sources/BrowseyFileSystem/Listing/ExplorerListing.swift: _ inputPath: String, preserveWhitespace: Bool = false, _ fileSystem: any ExplorerFileSystem
+Sources/BrowseyFileSystem/Listing/ListingTypes.swift: public var inputPath: String
+Sources/BrowseyFoundation/Dialogs/GoToBoxState.swift: public var path: String {
+Sources/BrowseyFoundation/Dialogs/GoToBoxState.swift: public func fieldPath(for row: GoToRow) -> String {
+Sources/BrowseyFoundation/Dialogs/GoToBoxState.swift: public static func anchorExact(_ path: String, homePath: String, currentPath: String) -> String {
+Sources/BrowseyFoundation/Dialogs/GoToBoxState.swift: public static func anchor(_ text: String, homePath: String, currentPath: String) -> String {
+Sources/BrowseyFoundation/Dialogs/GoToBoxState.swift: public static func resolveExact(_ path: String, homePath: String, currentPath: String) -> String {
+Sources/BrowseyFoundation/Dialogs/GoToBoxState.swift: public static func resolve(_ text: String, homePath: String, currentPath: String) -> String {
+Sources/BrowseyFoundation/Dialogs/GoToBoxState.swift: public static func folderPathExact(_ path: String, homePath: String, currentPath: String) -> String {
+Sources/BrowseyFoundation/Dialogs/GoToBoxState.swift: public static func folderPath(_ text: String, homePath: String, currentPath: String) -> String {
+Sources/BrowseyFoundation/Dialogs/PathCompletionRequests.swift: public static func requestPath(_ input: String, homePath: String, currentPath: String = "") -> String {
+Sources/BrowseyFoundation/Dialogs/PathCompletionRequests.swift: public static func requestPathExact(_ path: String, homePath: String, currentPath: String = "") -> String {
+Sources/BrowseyFoundation/Info/PathBarModel.swift: public static func hasPathPrefix(_ path: String) -> Bool {
+Sources/BrowseyFoundation/Info/PathBarModel.swift: private static func hasQuotedPathPrefix(_ path: String) -> Bool {
+Sources/BrowseyFoundation/Info/PathBarModel.swift: public static func trimTypedPath(_ text: String) -> String {
+Sources/BrowseyFoundation/Info/PathBarModel.swift: public static func unwrapQuotedPath(_ text: String) -> String? {
+Sources/BrowseyFoundation/Info/PathBarModel.swift: public static func unquotedPath(_ text: String) -> String {
+Sources/BrowseyFoundation/Info/PathBarModel.swift: public static func unescapeShellPath(_ text: String) -> String? {
+Sources/BrowseyFoundation/Info/PathBarModel.swift: public static func expandHome(_ path: String, homePath: String) -> String {
+
+# The debug app's scenarios: the paths a scenario file names, for the debug app to open and click.
+Sources/BrowseyAppKit/Automation/AutomationRunner+Steps.swift: _ path: String, part: String, count: Int, more: Int?, still: Bool, sidebar: SidebarViewController,
+Sources/BrowseyAppKit/Automation/AutomationRunner.swift: func url(_ path: String) -> URL {
+Sources/BrowseyAppKit/Automation/AutomationSystemClipboard.swift: func systemClipboard(_ action: String, paths: [String], text: String?, controller: MainWindowController)
+Sources/BrowseyAppKit/Automation/Scenario.swift: case open(path: String)
+Sources/BrowseyAppKit/Automation/Scenario.swift: case rootTree(path: String)
+Sources/BrowseyAppKit/Automation/Scenario.swift: case clickTreeRow(path: String, part: String, count: Int, more: Int?, still: Bool)
+Sources/BrowseyAppKit/Automation/Scenario.swift: case systemClipboard(action: String, paths: [String], text: String?)
+Sources/BrowseyAppKit/Automation/Scenario.swift: func resolve(_ path: String, environment: [String: String] = ProcessInfo.processInfo.environment) -> String {
+
+# Keys loose on purpose: how a disk folds case and accents when it decides whether a name is taken, and whether
+# a path is in a Trash folder, whatever its case.
+Sources/BrowseyFoundation/Names/NameKeys.swift: public static func exactDestinationKey(_ path: String, caseSensitive: Bool = false) -> Exact {
+Sources/BrowseyFoundation/Names/NameKeys.swift: public static func destinationPathKey(_ path: String, caseSensitive: Bool = false) -> String {
+Sources/BrowseyFoundation/Names/NameKeys.swift: public static func placeKey(_ path: String) -> String {
+Sources/BrowseyFoundation/Paths.swift: private static func containsTrashMarker(_ path: String) -> Bool {
+Sources/BrowseyFoundation/Paths.swift: private static func comparable(_ path: String) -> Scalars {
+
+# The app's own files: its log, the write journal's file and the preview cache's entries, under Application
+# Support, the caches or a folder a test names, named by the app and with no accent in practice.
+Sources/BrowseyFileSystem/Icons/CacheFormats.swift: public var path: String
+Sources/BrowseyFileSystem/Icons/PreviewDiskCache.swift: func entryPath(_ source: Source, bucket: Int) -> String {
+Sources/BrowseyFileSystem/Logging/AppLogger.swift: private let filePath: String
+Sources/BrowseyFileSystem/Logging/AppLogger.swift: filePath: String, maxBytes: Int = AppLogger.defaultMaxBytes, maxFiles: Int = AppLogger.defaultMaxFiles,
+Sources/BrowseyFileSystem/Logging/LogRotation.swift: public static func fileSize(_ path: String) -> Int {
+Sources/BrowseyFileSystem/Logging/LogRotation.swift: public static func rotate(_ path: String, maxFiles: Int) {
+Sources/BrowseyFileSystem/Logging/LogRotation.swift: public static func rotatedPath(_ path: String, _ index: Int) -> String {
+Sources/BrowseyOperations/Journal/FileWriteJournal.swift: private let filePath: String
+Sources/BrowseyOperations/Journal/FileWriteJournal.swift: filePath: String, read: ReadEntries, diskId: (@Sendable (DiskPath) -> String?)? = nil,
+Sources/BrowseyOperations/Journal/FileWriteJournal.swift: public static func open(_ filePath: String) -> FileWriteJournal {
+Sources/BrowseyOperations/Journal/FileWriteJournal.swift: public static func open(_ filePath: String, diskId: @escaping @Sendable (DiskPath) -> String?) -> FileWriteJournal {
+Sources/BrowseyOperations/Journal/FileWriteJournal.swift: static func open(_ filePath: String, writeFile: @escaping (String, String) throws -> Void) -> FileWriteJournal {
+Sources/BrowseyOperations/Journal/FileWriteJournal.swift: static func open(_ filePath: String, writeFileFlushing writeFile: @escaping (String, String, Bool) throws -> Void)
+Sources/BrowseyOperations/Journal/FileWriteJournal.swift: static func readEntries(_ filePath: String) -> ReadEntries {
+Sources/BrowseyOperations/Journal/FileWriteJournal.swift: private static func readWhole(_ filePath: String) -> FileRead {
+Sources/BrowseyOperations/Journal/FileWriteJournal.swift: static func writeWhole(_ filePath: String, _ contents: String, flush: Bool) throws {

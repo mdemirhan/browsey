@@ -3,7 +3,9 @@ import Foundation
 import Testing
 
 // Two folders whose names differ only in how an accent is spelled, which a disk can keep side by side: a search's
-// results tell what is under one from what is under the other
+// results tell what is under one from what is under the other.
+// It guards that a path is told from another by its bytes (docs/process/paths.md): a new feature that touches a
+// path adds its case here, or in a suite like it.
 @testable import BrowseyFileSystem
 
 private let root = "/x"

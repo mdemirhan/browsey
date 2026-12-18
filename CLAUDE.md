@@ -9,6 +9,7 @@ A native macOS file browser and professional photo viewer in Swift and AppKit. I
 - `docs/behavior/`: how the app works today, by area. Read the part that covers what is being changed before changing it, and keep it true.
 - `docs/process/changes.md`: how a change is made, from `/change` to landing, and what `/away` changes.
 - `docs/process/code.md`: the rules for code, tests, commits and docs.
+- `docs/process/paths.md`: how code that touches a path holds it. Read it before writing any.
 - `docs/process/commands.md`: what a new command needs. Follow it for every command added.
 - `docs/process/releases.md`: how a release is made. Follow it for every release.
 
@@ -29,6 +30,12 @@ When the task needs them: `docs/process/reviews.md` (give it to any reviewer), `
 - A change lands as one commit, its review fixes folded in, never as the checkpoints made on the way (`docs/decisions.md`; how, `docs/process/changes.md`, "Landing").
 - A commit message is a short subject (about 72 characters at most) saying what is now true, a blank line, then the detail in the body (`docs/process/code.md`, "Commits").
 - For a long doc, list its headings first (`grep -n '^#' <file>`), then read only its part with an offset.
+
+## Paths
+
+- A whole path is a `DiskPath`, never a `String`, and is respelled as its disk has it once, where it enters: the rule is the comment on `DiskPath` (`Sources/BrowseyFoundation/DiskPath.swift`).
+- How to follow it, what to use for what, and how to test it: `docs/process/paths.md`.
+- `scripts/ci.sh` checks it (`docs/process/paths.md`, "The guards"); a line is allowed only with its reason.
 
 ## Commands
 

@@ -1,4 +1,4 @@
-// Tests of addNumberToName and the New Folder numbering, against the number-names golden
+// Tests of addNumberToName, against the number-names golden, and of how a number is written in a name
 import BrowseyTestSupport
 import Testing
 
@@ -29,35 +29,7 @@ struct NumberedNamesTests {
         }
     }
 
-    static func folder(_ name: String, taken: Set<String>) throws -> String {
-        try NumberedNames.nextFreeFolderPath(in: "/p", name: name, exists: { taken.contains($0) })
-    }
-
-    @Test func newFolderCountsUpFromTwo() throws {
-        #expect(try Self.folder("untitled folder", taken: []) == "/p/untitled folder 2")
-        #expect(try Self.folder("untitled folder", taken: ["/p/untitled folder 2"]) == "/p/untitled folder 3")
-    }
-
-    @Test func newFolderContinuesFromTheNumberItAlreadyEndsIn() throws {
-        #expect(try Self.folder("untitled folder 3", taken: []) == "/p/untitled folder 4")
-        #expect(try Self.folder("Photos 2024", taken: []) == "/p/Photos 2025")
-        #expect(try Self.folder("a 1 2", taken: []) == "/p/a 1 3")
-        #expect(try Self.folder("a 0", taken: []) == "/p/a 1")
-        #expect(try Self.folder("a 007", taken: []) == "/p/a 8")
-        #expect(try Self.folder("a 1x", taken: []) == "/p/a 1x 2")
-        #expect(try Self.folder(" 5", taken: []) == "/p/ 6")
-        #expect(try Self.folder("a\n 5", taken: []) == "/p/a\n 5 2")
-    }
-
-    @Test func newFolderGivesUpAfterTenThousandTries() {
-        let error = #expect(throws: NumberedNames.NameTaken.self) {
-            try NumberedNames.nextFreeFolderPath(in: "/p", name: "x", exists: { _ in true })
-        }
-        #expect(error?.description == "An item named \u{201C}x\u{201D} already exists.")
-    }
-
-    @Test func newFolderWritesNumbersInFullBelow1e21ThenWithAnExponent() throws {
-        #expect(try Self.folder("x 99999999999999999999", taken: []) == "/p/x 100000000000000000000")
+    @Test func integerTextWritesNumbersInFullBelow1e21ThenWithAnExponent() {
         #expect(JSText.integerText(1e21) == "1e+21")
         #expect(JSText.integerText(1.2345678901234568e20) == "123456789012345680000")
     }

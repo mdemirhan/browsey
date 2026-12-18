@@ -5,7 +5,9 @@ import Foundation
 import Testing
 
 // Two files whose names differ only in how an accent is spelled, which a disk can keep side by side: each has its own
-// preview and its own icon, asked for and kept apart
+// preview and its own icon, asked for and kept apart.
+// It guards that a path is told from another by its bytes (docs/process/paths.md): a new feature that touches a
+// path adds its case here, or in a suite like it.
 @testable import BrowseyFileSystem
 
 private let composed = "/x/caf\u{E9}.jpeg"

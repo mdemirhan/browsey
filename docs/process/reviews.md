@@ -75,6 +75,7 @@ Another model follows what it is told on the run more than what a page says, so 
   `--print-prompt` prints what a script would send, without running a model.
 - **The brief carries what is the change's own**: what to review, the plan, the parts at risk, what the owner has decided in the owner's words (taken as settled, unless the reviewer sees a cost the owner may not have known), and the subclasses, overrides and callers of what changed, found by whoever writes the brief, as a reviewer reading a part may not see who else calls it.
   Put what the brief needs in its text rather than naming a file elsewhere on the Mac: Gemini reads a copy of the repository, and its commands can't reach outside it.
+- **A change that touches a path is checked against [paths.md](paths.md)**, and its brief says so.
 - **What a reviewer reports is checked against the code and this page's bar before anything is fixed**: it is a reader, not a judge.
 
 Neon reviews every stage unless `/change` names another ([changes.md](changes.md)); for choosing another, Gemini's Neon reads best what breaks between parts of the code (two parts each right alone and wrong together), and ChatGPT's Astra a design or an algorithm (a layout done twice, an offset that isn't the one thought).

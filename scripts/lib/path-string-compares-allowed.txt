@@ -1,0 +1,20 @@
+# The comparisons of two paths by their `.string` in Sources/, for scripts/lib/path-conventions.sh (the
+# "path-compares" line of scripts/ci.sh). One `path/to/File.swift: the line` each, the line as it is written
+# without the spaces around it; a line is known by its file and its text, so it may move.
+#
+# Two paths are compared as `DiskPath`; one compared loosely on purpose goes through a named helper that says why
+# (docs/process/paths.md). The lines kept compare text that isn't a path. One that is put right is taken out, and
+# the check fails until it is.
+#
+# By hand: bash -c 'source scripts/lib/path-conventions.sh; path_string_compares Sources scripts/lib/path-string-compares-allowed.txt'
+
+# Not paths: the text in a text view, against the text the search field holds.
+Sources/BrowseyAppKit/Search/TabSearch.swift: guard let field, let editor = field.currentEditor() as? NSTextView, editor.string != text else { return }
+Sources/BrowseyAppKit/Search/TabSearch.swift: editor.string != text
+
+# Not paths: a thumbnail's version text, against the one known.
+Sources/BrowseyFileSystem/Icons/FileThumbnailService.swift: if knownVersion == resolved.string { return .unchanged(resolved.string) }
+
+# An order, not an identity: the order the folder views file has always been written in, `String`'s, with the
+# bytes to order two spellings of a name the disk keeps apart.
+Sources/BrowseyFoundation/Preferences/FolderViews.swift: left.path.string != right.path.string ? left.path.string < right.path.string : left.path < right.path

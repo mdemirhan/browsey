@@ -1,4 +1,6 @@
-// Two items whose paths differ only in how an accent is stored, on the clipboard and in a drag
+// Two items whose paths differ only in how an accent is stored, on the clipboard and in a drag.
+// It guards that a path is told from another by its bytes (docs/process/paths.md): a new feature that touches a
+// path adds its case here, or in a suite like it.
 import CoreGraphics
 import Foundation
 import Testing

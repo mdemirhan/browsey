@@ -1,5 +1,7 @@
 // A folder whose name holds an accent, stored either way, against a plainly named one: the app is to behave the
-// same in both
+// same in both.
+// It guards that every path the app holds is spelled as its disk spells it, wherever the path came from
+// (docs/process/paths.md): a new feature that touches a path adds its step to the run (AccentParityScenario.swift).
 import AppKit
 import BrowseyFileSystem
 import BrowseyFoundation

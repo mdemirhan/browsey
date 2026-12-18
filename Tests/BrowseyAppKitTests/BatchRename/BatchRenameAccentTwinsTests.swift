@@ -1,4 +1,6 @@
-// The Rename sheet on items whose paths differ only in how an accent is stored
+// The Rename sheet on items whose paths differ only in how an accent is stored.
+// It guards that a path is told from another by its bytes (docs/process/paths.md): a new feature that touches a
+// path adds its case here, or in a suite like it.
 import AppKit
 import BrowseyFileSystem
 import BrowseyFoundation

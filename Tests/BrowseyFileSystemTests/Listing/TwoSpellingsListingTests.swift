@@ -5,7 +5,9 @@ import Synchronization
 import Testing
 
 // Two folders whose names differ only in how an accent is spelled, which a disk can keep side by side (FAT, a share
-// from Linux): each has its own listing, its own details and its own place in what is forgotten
+// from Linux): each has its own listing, its own details and its own place in what is forgotten.
+// It guards that a path is told from another by its bytes (docs/process/paths.md): a new feature that touches a
+// path adds its case here, or in a suite like it.
 @testable import BrowseyFileSystem
 
 /// "/x/café" with the accent as one scalar, and with the accent apart: equal to `==` on text, two names on such a

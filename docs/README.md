@@ -6,7 +6,7 @@ A new file goes where what it is for fits.
 - [principles.md](principles.md): the few rules over everything. Read first.
 - [decisions.md](decisions.md): the owner's decisions; the only file that binds.
 - [behavior/](behavior/): how the app works today, by area; kept true by whoever changes it.
-- [process/](process/): how work is done (changes, code, commands, reviews, releases, debugging).
+- [process/](process/): how work is done (changes, code, paths, commands, reviews, releases, debugging).
 - [state/](state/): known issues, battery, tech debt.
 - [plans/](plans/): planned, under way or set aside; each says its status at the top. Built, it moves to records/.
 - [records/](records/): finished plans, measurements, reviews; read when a change returns to what one covers.

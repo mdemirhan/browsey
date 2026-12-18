@@ -1,8 +1,13 @@
 # Plan: every path is a `DiskPath`
 
-**Status:** the type is in place and widely used (`DiskPath` is in 196 source files; "What is already in place" below); the planned steps, converting the remaining `String` paths and deleting the bridges, are started by Phase 6 of [maintainability.md](maintainability.md), in the write engine: step 1 has `DiskPath`'s parts by bytes, `ext`, `isRoot`, the scalars in `debugDescription`, and the six name helpers that split by `Character` moved onto it;
-step 2 has the journal's entries as `DiskPath`, written from a closed set of JSON values (`JournalJSON.Value`), the Undo log and plan, Operations' file-system protocols, and the rest of the engine: its models, its calls and its own comparisons, with `// path-border` where it meets Foundation's text and AppKit (the engine names what it made as the disk spells it, `MadeNames`).
-Step 3 has listing and search as `DiskPath`: the models, `ExplorerFileSystem` and its stand-ins, the response cache, the folder watch's changes, the search walk and its results, and their readers in AppKit (the rows, the content pane's reads of details, tags and values, the search session), with `// path-border` where they meet Foundation's models and AppKit's panes and windows.
+**Status:** done (2026-12-18).
+Every whole path the app stores, passes, keys by or compares is a `DiskPath`, and the bridges are gone: steps 1 to 7 below, each with what was done.
+The conventions are persisted (step 8): the comment on `DiskPath` is the rule, [paths.md](../process/paths.md) the how-to, and `scripts/ci.sh` guards it (`scripts/lib/path-conventions.sh`, its allow-lists with no line left to convert).
+Left: the test kits that still cut paths as text ([tech-debt.md](../state/tech-debt.md), "A few test kits still cut paths as text"), and the comparisons loose on purpose, each with its comment ("Deliberately loose comparisons").
+Checked: the full `scripts/ci.sh`, the release's disk-image suites, the suites of real windows and the fuzz tests at the ends of steps 6 and 7.
+The frame times were not taken again: the end-of-6.F speed check was run instead (opening and search faster, the rest the same).
+The large-file tests, the hand check and the saved-state check are the owner's.
+The counts, borders and "remains" below are as they were when each step was planned.
 Written on 2026-11-21 for whoever carries it out, person or agent.
 It builds on the work described under "What is already in place";
 read that part against the code before starting, since the code is what is true.
@@ -62,7 +67,7 @@ names may have moved.
   The disk confirms it is the same folder;
   nothing is matched loosely at lookup.
 - **The lint guards.**
-  `scripts/lib/path-readbacks.sh`, run by `scripts/ci.sh` as the `url-paths` and `url-constructors` steps, fails on a new path read back from a file URL (today's few are in `scripts/lib/url-path-readbacks.txt`, each with its reason) and on any direct `URL(fileURLWithPath:)`, `URL(filePath:)`, or `NSURL(fileURLWithPath:)` call in `Sources/`.
+  `scripts/lib/path-conventions.sh` (then `path-readbacks.sh`), run by `scripts/ci.sh` as the `url-paths` and `url-constructors` steps, fails on a new path read back from a file URL (today's few are in `scripts/lib/url-path-readbacks.txt`, each with its reason) and on any direct `URL(fileURLWithPath:)`, `URL(filePath:)`, or `NSURL(fileURLWithPath:)` call in `Sources/`.
   Its own tests are `Tests/BrowseyFoundationTests/Release/PathReadbackCheckTests.swift`.
 - **Tests that guard all this.**
   `DiskPathTests`, `DiskPathURLTests`, `DiskPathOnDiskTests`;
@@ -85,7 +90,7 @@ names may have moved.
 2. **A name is a `String`.**
    A single name (what `basename` returns, what a person types in a rename) is not a path.
    Where names are keys or are compared exactly, they are `NameKeys.Exact`.
-   Do not introduce a type for names in this work ([file-name-type.md](file-name-type.md) asks whether one is worth having);
+   Do not introduce a type for names in this work ([file-name-type.md](../plans/file-name-type.md) asks whether one is worth having);
    note in the report where one would have helped or got in the way, as that plan's investigation will want it.
 3. **A relative path is not a `DiskPath`.**
    `relativeParentPath` and their kin stay `String`, with a comment saying so.
@@ -138,7 +143,7 @@ The measures:
 
 The models cross module boundaries, so a module cannot be converted alone and stay green.
 The write engine (BrowseyOperations) goes first, in steps of its own, then the other families.
-It is where two spellings taken as one could lose a file, its code is in the core modules rather than the window controllers that [maintainability.md](maintainability.md) splits at the same time, and what it hands out reaches AppKit at a few borders (results and events).
+It is where two spellings taken as one could lose a file, its code is in the core modules rather than the window controllers that [maintainability.md](../plans/maintainability.md) splits at the same time, and what it hands out reaches AppKit at a few borders (results and events).
 Each step ends with the build clean, the scoped suites green and a commit;
 the full check runs at the end of each step.
 Where a converted family meets one not yet converted, bridge with `.string` / `DiskPath(_:)` at that border only, mark the line with a `// path-border` comment, and remove it in the step that converts the other side.
@@ -217,11 +222,16 @@ As done (2026-12-18):
   `MockIdentityFileSystem` keys by folded text on purpose, as it is a disk that takes two spellings for one name.
 - Counts (the measures above): 546 declarations (62 stored fields) in 133 files before, 110 (18 stored fields) in 50 after (BrowseyFoundation 40 in 16, BrowseyFileSystem 25 in 13, BrowseyOperations 14 in 4, BrowseyAppKit 31 in 17);
   212 lines marked `// path-border` before, none after.
-  Part 8's guards over `Sources/`: `path-strings` 111, `path-string-keys` 0, `path-string-compares` 4 (two are a text field against its own text, one a thumbnail's version, one `folder-views.json`'s order rule), `path-readbacks` 8, `path-creators` 7, each kept with its reason.
+  Part 8's guards over `Sources/`: `path-strings` 111, `path-keys` 0, `path-compares` 4 (two are a text field against its own text, one a thumbnail's version, one `folder-views.json`'s order rule), `url-paths` 8, `path-creators` 7, each kept with its reason.
 
 **Step 8.
 The conventions, persisted** (see "Conventions to persist").
 Last, so the guards describe the finished state.
+
+As done (2026-12-18): items 1 to 7 of "Conventions to persist".
+The six guards are `url-paths`, `url-constructors`, `path-strings`, `path-keys`, `path-creators` and `path-compares`, each with its tests in `Tests/BrowseyFoundationTests/Release/` (`PathReadbackCheckTests`, `PathConventionCheckTests`).
+Their allow-lists hold only lines kept with a reason: `path-strings` 112, `path-keys` 0, `path-creators` 8, `path-compares` 4, `url-paths` 8.
+The comment heads `AccentParityTests` and the 14 `TwoSpellings…` and `…AccentTwins…` suites.
 
 Steps 3 to 6 may be reordered if a different order needs fewer borders;
 say why in the report.
@@ -529,7 +539,7 @@ nothing here is optional.
    how to test (the three folder kinds; `mkdir(2)`; a stand-in listing for twins);
    the facts about `URL` from this plan.
 3. **`CLAUDE.md`**: three lines under a "Paths" heading pointing to the two documents above and naming the guards.
-4. **Lint guards in `scripts/ci.sh`** (extend `scripts/lib/path-readbacks.sh` or add `scripts/lib/path-conventions.sh` beside it, each check with an allow-list file keyed by file and line text, as the existing one is, and with its own tests in `Tests/BrowseyFoundationTests/Release/`).
+4. **Lint guards in `scripts/ci.sh`** (`scripts/lib/path-conventions.sh`, which took in the readback check, each check with an allow-list file keyed by file and line text, as the existing one is, and with its own tests in `Tests/BrowseyFoundationTests/Release/`).
    Each fails naming file and line, says the rule in one sentence and points to `docs/process/paths.md`:
    - a path read back from a URL (exists);
    - `URL(fileURLWithPath:` or `URL(filePath:` outside the boundary files;
@@ -581,6 +591,6 @@ It is not complete if any step was landed with a failing or skipped test, if a g
 
 ## The owner's answers (2026-12-17)
 
-1. **Names stay `String`.** The investigation in [file-name-type.md](file-name-type.md) found 15 raw comparisons of names, one wrong; the faults were in how names fold, which a type wouldn't fix. Its findings were fixed directly (a rename decides "the item itself" by the file ids, inline rename compares by bytes, one byte key for names drawn).
+1. **Names stay `String`.** The investigation in [file-name-type.md](../plans/file-name-type.md) found 15 raw comparisons of names, one wrong; the faults were in how names fold, which a type wouldn't fix. Its findings were fixed directly (a rename decides "the item itself" by the file ids, inline rename compares by bytes, one byte key for names drawn).
 2. **The engine names what it made as the disk holds it** ([decisions.md](../decisions.md)): nothing to ask on APFS, decomposed on Mac OS Extended, and the disk asked on exFAT and FAT32, only for a name with a character beyond ASCII. The callers' own respelling of their misses goes once it does.
 3. **"No folder on screen" is `DiskPath?`**, nil, not an empty path: what builds a path inside the folder, or compares two folders, then says what it does without one.

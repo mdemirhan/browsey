@@ -2,7 +2,7 @@
 
 **Status:** not started, and not decided.
 Written on 2026-11-21 for whoever carries it out, person or agent.
-It comes after [one-path-type.md](one-path-type.md) is done;
+It comes after [one-path-type.md](../records/one-path-type.md) is done;
 read that plan and the code it left before this one.
 
 **This may not be worth doing.**
@@ -91,7 +91,7 @@ confirm each is still so, and say whether a name type would have prevented it, m
   Harmless or not?
 - `FolderWatches`' changed names, `changedNameSet`.
 - HFS+ stores an accent decomposed whatever was asked, so the name a write asked for is not the name on disk.
-- FAT and exFAT list every name decomposed but answer to an item by the spelling it was made or first looked up by since the disk was mounted ([one-path-type.md](one-path-type.md), "A disk whose listing and lookup disagree"): the name a folder's reading gives is asked of the disk, name by name.
+- FAT and exFAT list every name decomposed but answer to an item by the spelling it was made or first looked up by since the disk was mounted ([one-path-type.md](../records/one-path-type.md), "A disk whose listing and lookup disagree"): the name a folder's reading gives is asked of the disk, name by name.
 
 ### 4. What a type would cost
 
@@ -201,7 +201,7 @@ the investigation will correct it.
 
 ### Order, tests, conventions, done
 
-Follow [one-path-type.md](one-path-type.md): by family, each step green and committed, borders marked and removed, the full check at the end of each step, no golden changed.
+Follow [one-path-type.md](../records/one-path-type.md): by family, each step green and committed, borders marked and removed, the full check at the end of each step, no golden changed.
 Add to `docs/process/paths.md` a section on names (which question, which call), extend the lint guards to names, and keep the accent and twin suites green, adding to them: two names that differ only in case on a case-sensitive image;
 a case-only and an encoding-only rename on each disk image;
 a clash judged by each disk's rule against what the disk itself does.
@@ -210,6 +210,6 @@ It is done when no name is compared except through the type's named calls or a l
 
 ## How to work in this repository
 
-As in [one-path-type.md](one-path-type.md), "How to work in this repository": a worktree of its own, commits there and never on `main`, one test run at a time, goldens untouched, comments on the app's own terms, and the owner asked what is the owner's to say.
+As in [one-path-type.md](../records/one-path-type.md), "How to work in this repository": a worktree of its own, commits there and never on `main`, one test run at a time, goldens untouched, comments on the app's own terms, and the owner asked what is the owner's to say.
 Part 1 changes nothing in `Sources/`;
 if it writes scratch probes, they stay out of the repository.

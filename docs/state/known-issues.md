@@ -157,7 +157,7 @@ Each found by the file operations review on disk images, and still so ([records/
 ## Names with accents on FAT and exFAT disks
 
 Such a disk lists every name with its accents decomposed, but answers to an item by the spelling it was made or first looked up by since it was mounted, and FAT's rename and exFAT's delete find it only by that one.
-So wherever Browsey reads a folder there, it asks the disk for each name that has a letter outside ASCII ([plans/one-path-type.md](../plans/one-path-type.md), "A disk whose listing and lookup disagree").
+So wherever Browsey reads a folder there, it asks the disk for each name that has a letter outside ASCII ([records/one-path-type.md](../records/one-path-type.md), "A disk whose listing and lookup disagree").
 What that leaves:
 
 - **A large folder of such names opens later the first time.**

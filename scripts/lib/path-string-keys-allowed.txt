@@ -1,0 +1,9 @@
+# The sets and dictionaries of paths keyed by `String` in Sources/, for scripts/lib/path-conventions.sh (the
+# "path-keys" line of scripts/ci.sh). One `path/to/File.swift: the line` each, the line as it is written without
+# the spaces around it; a line is known by its file and its text, so it may move.
+#
+# Paths are kept in a `Set<DiskPath>` or keyed by `DiskPath` (docs/process/paths.md). One that is put right is
+# taken out, and the check fails until it is.
+#
+# By hand: bash -c 'source scripts/lib/path-conventions.sh; path_string_keys Sources scripts/lib/path-string-keys-allowed.txt'
+# Today's lines in this form: bash -c 'source scripts/lib/path-conventions.sh; path_allow_lines path_string_keys_found Sources'
