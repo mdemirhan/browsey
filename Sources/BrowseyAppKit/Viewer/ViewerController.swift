@@ -250,6 +250,8 @@ final class ViewerController: NSViewController, NSTextViewDelegate {
         set { document.slowSaveDelay = newValue }
     }
     private var themeObservation: AppearanceModel.Observation?
+    /// The theme the look was last applied in (`applyLook`).
+    private var lookTheme: ViewerTheme?
 
     private let header = ViewerHeaderView()
     /// The tags the bar shows after the file's name, as they read.
@@ -578,6 +580,12 @@ final class ViewerController: NSViewController, NSTextViewDelegate {
             self, selector: #selector(screenChanged(_:)), name: NSApplication.didChangeScreenParametersNotification,
             object: nil)
         themeObservation = AppearanceModel.shared.observe { [weak self] _ in self?.applyLook() }
+        // Out of its window (the pane showing its folder), the viewer's view keeps the look it had, which the theme's
+        // change above then reads: it is told the window's look as it goes back in.
+        root.onAppearanceChange = { [weak self] in
+            guard let self, currentTheme != lookTheme else { return }
+            applyLook()
+        }
         applyLook()
         showMessage(.noFiles)
     }
@@ -2370,6 +2378,7 @@ extension ViewerController {
     func applyLook() {
         guard isViewLoaded else { return }
         let theme = currentTheme
+        lookTheme = theme
         let textAppearance = NSAppearance(named: theme.appearance == .dark ? .darkAqua : .aqua)
         scrollView.appearance = textAppearance
         previewScroll.appearance = textAppearance
@@ -2760,12 +2769,18 @@ final class ViewerBodyView: NSView, @MainActor NSViewContentSelectionInfo {
 /// in the viewer, before the menu bar sees them.
 final class ViewerRootView: NSView {
     var onLayout: () -> Void = {}
+    var onAppearanceChange: () -> Void = {}
     var onKey: (NSEvent) -> Bool = { _ in false }
     var onShowContextMenu: ((Any?) -> Void)?
     /// The pointer moved over the viewer, to the point in it: bars hidden in full screen show near it.
     var onMouseMoved: (NSPoint) -> Void = { _ in }
     var onMouseExited: () -> Void = {}
     private var tracking: NSTrackingArea?
+
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        onAppearanceChange()
+    }
 
     override func updateTrackingAreas() {
         super.updateTrackingAreas()
