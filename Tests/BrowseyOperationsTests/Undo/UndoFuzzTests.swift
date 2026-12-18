@@ -127,21 +127,21 @@ final class UndoFuzzCase {
         let failOrStop = makeFailOrStop()
         fileSystem.renameExclusiveImpl = { from, to in
             _ = try failOrStop(from) {
-                try base.renameExclusive(from, to)
+                try base.renameExclusive(DiskPath(from), DiskPath(to))
                 return nil
             }
         }
         fileSystem.renameImpl = { from, to in
             _ = try failOrStop(from) {
-                try base.rename(from, to)
+                try base.rename(DiskPath(from), DiskPath(to))
                 return nil
             }
         }
-        fileSystem.trashImpl = { path in try failOrStop(path) { try base.trash(path) } }
+        fileSystem.trashImpl = { path in try failOrStop(path) { try base.trash(DiskPath(path))?.string } }
         coordinator = WriteCoordinator(
             writeService: StubWriteService(), fileSystem: fileSystem,
             options: WriteCoordinatorOptions(
-                homePath: root, recordUndo: { [history] in history.record($0) }, undoHistory: history))
+                homePath: DiskPath(root), recordUndo: { [history] in history.record($0) }, undoHistory: history))
         let remade = remade
         coordinator.undo.run = { units, options in
             let run = UndoExecution.runUndo(units, options)
@@ -369,7 +369,9 @@ final class UndoFuzzCase {
         let path = "\(trashDir)/\(random.pick(inTrash))"
         let before = ids()
         log.append("delete for good \(relative(path))")
-        _ = try await finish { try await coordinator.deleteImmediately(paths: [path], window: window) }
+        _ = try await finish {
+            try await coordinator.deleteImmediately(paths: [path].map(DiskPath.init), window: window)
+        }
         if history.menu().cantUndo { undoesToTheStart = false }
         return before.subtracting(ids())
     }
@@ -437,14 +439,15 @@ final class UndoFuzzCase {
             let name = random.chance(0.2) ? NodePath.basename(item.path).uppercased() : freshName()
             log.append("rename \(relative(item.path)) -> \(name)")
             _ = try await finish {
-                try await coordinator.rename(sourcePath: item.path, destinationName: name, window: window)
+                try await coordinator.rename(sourcePath: DiskPath(item.path), destinationName: name, window: window)
             }
         case .newFolder:
             let parent = random.pick(folders())
             let name = freshName()
             log.append("new folder \(relative("\(parent)/\(name)"))")
             _ = try await finish {
-                try await coordinator.createFolder(parentDirectoryPath: parent, folderName: name, window: window)
+                try await coordinator.createFolder(
+                    parentDirectoryPath: DiskPath(parent), folderName: name, window: window)
             }
         case .folderWithSelection:
             let folder = random.pick(folders())
@@ -456,13 +459,14 @@ final class UndoFuzzCase {
                 "new folder \(relative("\(folder)/\(name)")) with \(picked.map(relative).joined(separator: ", "))")
             _ = try await finish {
                 try await coordinator.newFolderWithSelection(
-                    parentDirectoryPath: folder, itemPaths: picked, folderName: name, window: window)
+                    parentDirectoryPath: DiskPath(folder), itemPaths: picked.map(DiskPath.init), folderName: name,
+                    window: window)
             }
         case .trash:
             guard !items.isEmpty else { return kind }
             let picked = Array(random.shuffle(items).prefix(random.integer(1, 2))).map(\.path)
             log.append("trash \(picked.map(relative).joined(separator: ", "))")
-            _ = try await finish { try await coordinator.trash(paths: picked, window: window) }
+            _ = try await finish { try await coordinator.trash(paths: picked.map(DiskPath.init), window: window) }
         case .batch:
             let folder = random.pick(folders())
             let children = items.filter { NodePath.dirname($0.path) == folder }
@@ -471,12 +475,13 @@ final class UndoFuzzCase {
             let swap = picked.count >= 2 && random.chance(0.5)
             let renames = picked.enumerated().map { index, each in
                 BatchRenameRequest.Item(
-                    sourcePath: each.path,
+                    sourcePath: DiskPath(each.path),
                     destinationName: swap ? NodePath.basename(picked[(index + 1) % picked.count].path) : freshName(),
                     isFolder: each.isFolder)
             }
             log.append(
-                "batch \(renames.map { "\(relative($0.sourcePath))->\($0.destinationName)" }.joined(separator: ", "))")
+                "batch \(renames.map { "\(relative($0.sourcePath.string))->\($0.destinationName)" }.joined(separator: ", "))"
+            )
             _ = try await finish {
                 try await coordinator.batchRename(
                     BatchRenameRequest(items: renames, onConflict: .number, numberSeparator: " "), window: window)
@@ -605,7 +610,7 @@ final class UndoFuzzCase {
             if random.chance(0.5) { tagsVisit = TagsVisit() }
             log.append("tags \(change) \(picked.map(relative).joined(separator: ", "))")
             let before = states()
-            _ = try await coordinator.changeTags(change, paths: picked, visit: tagsVisit)
+            _ = try await coordinator.changeTags(change, paths: picked.map(DiskPath.init), visit: tagsVisit)
             noteStrays(since: before, targets: picked)
         case .permissions:
             // A group's or everyone's read or write, Hidden, or a mode typed (files only, so every folder can still
@@ -624,7 +629,8 @@ final class UndoFuzzCase {
             if random.chance(0.5) { permissionsVisit = PermissionsVisit() }
             log.append("permissions \(change) \(picked.map(relative).joined(separator: ", "))")
             let before = states()
-            _ = try await coordinator.changePermissions(change, paths: picked, visit: permissionsVisit)
+            _ = try await coordinator.changePermissions(
+                change, paths: picked.map(DiskPath.init), visit: permissionsVisit)
             noteStrays(since: before, targets: picked)
         }
         return kind
@@ -712,7 +718,7 @@ final class UndoFuzzCase {
     /// What an Undo did to each item, for the log.
     func describe(_ result: WriteOperationEvent) -> String {
         (result.result?.items ?? []).map {
-            "[\($0.status.rawValue) \($0.sourcePath.map(relative) ?? "-") \($0.destinationPath.map(relative) ?? "-")]"
+            "[\($0.status.rawValue) \($0.sourcePath.map { relative($0.string) } ?? "-") \($0.destinationPath.map { relative($0.string) } ?? "-")]"
         }.joined(separator: " ")
     }
 }

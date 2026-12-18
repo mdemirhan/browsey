@@ -69,17 +69,17 @@ struct TrashURLTests {
             #expect(NativeFS.diskId(of: file) != nil)
             #expect(NativeFS.diskId(of: file) == NativeFS.diskId(of: root.path))
             #expect(NativeFS.diskId(of: folder + "/gone") == nil)
-            #expect(try PosixFileSystem().isPackage(app) == true)
-            #expect(try PosixFileSystem().isPackage(folder) == false)
-            #expect(try PosixFileSystem().isPackage(file) == false)
-            #expect(try PosixFileSystem().isPackage(folder + "/gone") == nil)
+            #expect(try PosixFileSystem().isPackage(DiskPath(app)) == true)
+            #expect(try PosixFileSystem().isPackage(DiskPath(folder)) == false)
+            #expect(try PosixFileSystem().isPackage(DiskPath(file)) == false)
+            #expect(try PosixFileSystem().isPackage(DiskPath(folder + "/gone")) == nil)
 
             // An archive is taken apart in the system's folder for the disk of a folder so named, or in the folder.
-            let staging = try Staging(near: folder, NativeWriteFileSystem())
+            let staging = try Staging(near: DiskPath(folder), NativeWriteFileSystem())
             var info = stat()
-            #expect(lstat(staging.work, &info) == 0)
+            #expect(lstat(staging.work.string, &info) == 0)
             staging.remove()
-            #expect(lstat(staging.root, &info) != 0)
+            #expect(lstat(staging.root.string, &info) != 0)
         }
     }
 }

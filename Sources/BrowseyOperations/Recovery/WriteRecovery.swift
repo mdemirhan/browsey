@@ -52,10 +52,10 @@ public struct RecoveryCaches: Sendable {
     public static let none = RecoveryCaches(clearListings: {}, forgetSizes: { _ in })
 
     /// Clears the listings, and forgets the sizes of `changedPaths` when there are any.
-    func clear(_ changedPaths: [String]) {
+    func clear(_ changedPaths: [DiskPath]) {
         clearListings()
         if !changedPaths.isEmpty {
-            forgetSizes(changedPaths)
+            forgetSizes(changedPaths.map(\.string))  // path-border
         }
     }
 }
@@ -123,7 +123,7 @@ private func putBackRenamedItems(
     if let ms = options.answerWithinMs {
         var seen = Set<DiskPath>()
         let folders = entry.items.map(\.temporaryPath.parent).filter { seen.insert($0).inserted }
-        if !allAnswerWithin(fileSystem, folders.map(\.string), ms, options.lookups) {  // path-border
+        if !allAnswerWithin(fileSystem, folders, ms, options.lookups) {
             return
         }
     }
@@ -155,9 +155,9 @@ private func putBackRenamedItems(
 /// old name. “b.txt” is named “c.txt”."
 func describePutBack(_ restored: [BatchRenameRecovery.Restored]) -> String {
     let said = restored.prefix(3).map { item in
-        sameText(item.path, item.originalPath)
-            ? "\u{201C}\(basenameOf(item.originalPath))\u{201D} is back under its old name"
-            : "\u{201C}\(basenameOf(item.originalPath))\u{201D} is named \u{201C}\(basenameOf(item.path))\u{201D}"
+        item.path == item.originalPath
+            ? "\u{201C}\(item.originalPath.name)\u{201D} is back under its old name"
+            : "\u{201C}\(item.originalPath.name)\u{201D} is named \u{201C}\(item.path.name)\u{201D}"
     }
     let more = restored.count - said.count
     let rest = more > 0 ? ["\(FormatLocale.count(more)) more \(more == 1 ? "item was" : "items were") put back"] : []
@@ -169,12 +169,12 @@ func describePutBack(_ restored: [BatchRenameRecovery.Restored]) -> String {
 private struct RecoveryBatchRenameFileSystem<Disk: WriteServiceFileSystem>: BatchRenameFileSystem {
     let disk: Disk
 
-    func lstat(_ path: String) throws -> WriteServiceStats { try disk.lstat(path) }
-    func renameExclusive(_ from: String, _ to: String) throws { try disk.renameExclusive(from, to) }
-    func rename(_ from: String, _ to: String) throws { try disk.renameExclusive(from, to) }
-    var readFolder: ((String) throws -> [String])? { nil }
-    var readFlags: ((String) throws -> UInt32)? { nil }
-    var caseSensitivity: ((String) throws -> Bool?)? { nil }
+    func lstat(_ path: DiskPath) throws -> WriteServiceStats { try disk.lstat(path) }
+    func renameExclusive(_ from: DiskPath, _ to: DiskPath) throws { try disk.renameExclusive(from, to) }
+    func rename(_ from: DiskPath, _ to: DiskPath) throws { try disk.renameExclusive(from, to) }
+    var readFolder: ((DiskPath) throws -> [String])? { nil }
+    var readFlags: ((DiskPath) throws -> UInt32)? { nil }
+    var caseSensitivity: ((DiskPath) throws -> Bool?)? { nil }
 }
 
 /// What a crash left of large files being copied: only part of a copy, its original in place. Removed quietly;
@@ -187,7 +187,7 @@ private func removePartialFiles(
     let outcomes = recoverPartialFiles(entries, fileSystem, options)
     let removed = outcomes.filter { $0.outcome == .removedCopy }
     if !removed.isEmpty {
-        caches.clear(removed.map(\.entry.partialPath.string))  // path-border
+        caches.clear(removed.map(\.entry.partialPath))
     }
     for outcome in outcomes {
         switch outcome.outcome {
@@ -218,14 +218,14 @@ private func recoverReplaces(
     let outcomes = recoverInterruptedReplaces(entries, fileSystem, options, journal: journal)
     // Where items were put in place, back, or taken away: folder listings and sizes read before (a retry runs
     // while the app is in use) are out of date there.
-    var changedPaths: [String] = []
+    var changedPaths: [DiskPath] = []
     for outcome in outcomes {
         switch outcome.outcome {
         case .removedCopy, .copyTrashed:
-            changedPaths.append(outcome.entry.stagingPath.string)  // path-border
+            changedPaths.append(outcome.entry.stagingPath)
         default:
             if let path = outcome.outcome.path {
-                changedPaths += [outcome.entry.stagingPath.string, path]  // path-border
+                changedPaths += [outcome.entry.stagingPath, path]
             }
         }
     }
@@ -276,7 +276,7 @@ private func recoverReplaces(
             if entry.moved && !retry {
                 // path-border: `diskName` takes text.
                 report.notices.append(
-                    "\u{201C}\(name)\u{201D} was being moved onto \u{201C}\(diskName(entry.stagingPath.string))\u{201D}, which isn\u{2019}t connected. Connect \u{201C}\(diskName(entry.stagingPath.string))\u{201D}, and Browsey puts \u{201C}\(name)\u{201D} in place. Until then, \u{201C}\(name)\u{201D} is on \u{201C}\(diskName(entry.stagingPath.string))\u{201D} under the hidden name \u{201C}\(entry.stagingPath.name)\u{201D}."
+                    "\u{201C}\(name)\u{201D} was being moved onto \u{201C}\(diskName(entry.stagingPath))\u{201D}, which isn\u{2019}t connected. Connect \u{201C}\(diskName(entry.stagingPath))\u{201D}, and Browsey puts \u{201C}\(name)\u{201D} in place. Until then, \u{201C}\(name)\u{201D} is on \u{201C}\(diskName(entry.stagingPath))\u{201D} under the hidden name \u{201C}\(entry.stagingPath.name)\u{201D}."
                 )
             }
             continue
@@ -289,19 +289,19 @@ private func recoverReplaces(
             // Neither of its places was free: it is under a name of its own beside where it went, said at start, as it
             // isn't where the person would look. (At a retry, the line below names it.)
             report.notices.append(
-                "\u{201C}\(name)\u{201D} was being moved into \u{201C}\(basenameOf(dirnameOf(path)))\u{201D} when Browsey stopped, and another item had its name there. It is in \u{201C}\(basenameOf(dirnameOf(path)))\u{201D} as \u{201C}\(basenameOf(path))\u{201D}."
+                "\u{201C}\(name)\u{201D} was being moved into \u{201C}\(path.parent.name)\u{201D} when Browsey stopped, and another item had its name there. It is in \u{201C}\(path.parent.name)\u{201D} as \u{201C}\(path.name)\u{201D}."
             )
         case .nothingLeft, .finished, .restored, .keptVisible, .foundInPlace, .removedCopy, .copyTrashed,
             .copyKeptAside:
             break
         }
         var details = ["outcome": outcomeName(outcome.outcome), "stagingPath": entry.stagingPath.string]
-        details["path"] = outcome.outcome.path
+        details["path"] = outcome.outcome.path?.string
         logger.info("[browsey] recovered an interrupted replace", details)
         if retry && entry.moved, let path = outcome.outcome.path {
             // Named as it is now: one kept beside its taken name has a name of its own.
             report.finished.append(
-                "\u{201C}\(basenameOf(path))\u{201D} is in place now, in \u{201C}\(basenameOf(dirnameOf(path)))\u{201D}."
+                "\u{201C}\(path.name)\u{201D} is in place now, in \u{201C}\(path.parent.name)\u{201D}."
             )
         }
         // An item moved to another disk by copy is never said to be in place: what its disk kept of the copy can't
@@ -340,7 +340,7 @@ private func movingCopyNotice(_ entry: ReplaceJournalEntry, _ outcome: ReplaceRe
     case .copyTrashed(let placeFree):
         return "\(notMoved) What had been copied is in the Trash.\(replaced(placeFree))"
     case .copyKeptAside(let path, let sourceThere, let placeFree):
-        let kept = "What had been copied is in \(into) as \u{201C}\(basenameOf(path))\u{201D}, and may not be complete."
+        let kept = "What had been copied is in \(into) as \u{201C}\(path.name)\u{201D}, and may not be complete."
         return sourceThere
             ? "\(notMoved) \(kept)\(replaced(placeFree))"
             : "\(cutShort), and couldn\u{2019}t be found in \(source). \(kept)\(replaced(placeFree))"
@@ -368,16 +368,16 @@ private func outcomeName(_ outcome: ReplaceRecoveryOutcome) -> String {
 }
 
 /// "/Volumes/Backup/x/.y" is on "Backup"; anything else on the disk that holds its folder.
-func diskName(_ path: String) -> String {
+func diskName(_ path: DiskPath) -> String {
     let prefix = "/Volumes/"
-    if startsWith(path, prefix) {
-        let rest = path.unicodeScalars.dropFirst(prefix.unicodeScalars.count)
+    if startsWith(path.string, prefix) {
+        let rest = path.string.unicodeScalars.dropFirst(prefix.unicodeScalars.count)
         let name = rest.prefix { $0 != "/" }
         if !name.isEmpty {
             return String(String.UnicodeScalarView(name))
         }
     }
-    return basenameOf(dirnameOf(path))
+    return path.parent.name
 }
 
 // MARK: Retry

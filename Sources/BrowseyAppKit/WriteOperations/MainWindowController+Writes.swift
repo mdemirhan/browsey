@@ -111,7 +111,7 @@ extension MainWindowController {
                 return true
             }
             let homePath = actions.session.coordinator.homePath
-            guard !Self.duplicatesInTrash(paths, destination: destination, homePath: homePath),
+            guard !Self.duplicatesInTrash(paths, destination: destination, homePath: homePath.string),  // path-border
                 !actions.refuseWhileBusy(.operation(.duplicate))
             else { return true }
             actions.session.pendingTreeSelectionPath = nil
@@ -151,9 +151,10 @@ extension MainWindowController {
         case .newFolder:
             // From the keyboard or the menu bar: in the folder on screen, whatever is selected.
             guard
+                // path-border
                 let target = LocalWriteRules.newFolderTargetPath(
                     currentPath: shownFolderPath, selectedEntry: nil, selectedPaths: selectedPaths,
-                    isSearchMode: searchRootPath != nil, homePath: actions.session.coordinator.homePath)
+                    isSearchMode: searchRootPath != nil, homePath: actions.session.coordinator.homePath.string)
             else { return true }
             Task { _ = await actions.newFolder(in: target) }
         case .saveAsTemplate:
@@ -171,7 +172,7 @@ extension MainWindowController {
             guard
                 let target = CommandAvailability.newFolderWithSelectionTarget(
                     currentPath: shownFolderPath, selectedPaths: paths, isSearchMode: searchRootPath != nil,
-                    homePath: actions.session.coordinator.homePath)
+                    homePath: actions.session.coordinator.homePath.string)  // path-border
             else { return true }
             afterEdits(of: paths, refusing: .newFolderWithSelection) {
                 Task { _ = await actions.newFolderWithSelection(paths, in: target) }
@@ -266,7 +267,7 @@ extension MainWindowController {
     private func pasteAsFileTargetPath(_ actions: WindowWriteActions) -> String? {
         LocalWriteRules.newFolderTargetPath(
             currentPath: shownFolderPath, selectedEntry: nil, selectedPaths: selectedPaths,
-            isSearchMode: searchRootPath != nil, homePath: actions.session.coordinator.homePath)
+            isSearchMode: searchRootPath != nil, homePath: actions.session.coordinator.homePath.string)  // path-border
     }
 
     /// The folder just made in `pane`'s folder is renamed in its row, now that the pane's own read has listed it (and
@@ -331,7 +332,7 @@ extension MainWindowController {
                 target = LocalWriteRules.newFolderTargetPath(
                     currentPath: shownFolderPath, selectedEntry: entry.map { ($0.path, $0.kind.isDirectoryLike) },
                     selectedPaths: paths, isSearchMode: searchRootPath != nil,
-                    homePath: actions.session.coordinator.homePath,
+                    homePath: actions.session.coordinator.homePath.string,  // path-border
                     scope: subject.scope == .selection ? .selection : .background)
             }
             guard let target else { return }
@@ -342,7 +343,7 @@ extension MainWindowController {
             guard
                 let target = CommandAvailability.newFolderWithSelectionTarget(
                     currentPath: shownFolderPath, selectedPaths: paths, isSearchMode: searchRootPath != nil,
-                    homePath: actions.session.coordinator.homePath)
+                    homePath: actions.session.coordinator.homePath.string)  // path-border
             else { return }
             afterEdits(of: paths, refusing: .newFolderWithSelection) {
                 Task { _ = await actions.newFolderWithSelection(paths, in: target) }
@@ -354,7 +355,7 @@ extension MainWindowController {
         case .pasteAsFileIntoFolder:
             // A folder's menu: into that folder, wherever it is; named in its row only when a pane shows it.
             let world = ContextMenuWorld(
-                homePath: actions.session.coordinator.homePath, currentPath: shownFolderPath,
+                homePath: actions.session.coordinator.homePath.string, currentPath: shownFolderPath,  // path-border
                 isSearchMode: searchRootPath != nil)
             guard let target = ContextMenuRules.pasteAsFileDestination(subject, world) else { return }
             Task { _ = await actions.pasteAsFile(in: target, from: systemClipboard) }
@@ -407,7 +408,7 @@ extension MainWindowController {
         }
         guard let destination, !paths.isEmpty, !destination.isEmpty else { return }
         let homePath = actions.session.coordinator.homePath
-        guard !Self.duplicatesInTrash(paths, destination: destination, homePath: homePath),
+        guard !Self.duplicatesInTrash(paths, destination: destination, homePath: homePath.string),  // path-border
             !actions.refuseWhileBusy(.operation(.duplicate))
         else { return }
         // The copy's name is known only once it is made: it is asked for by the folder it goes into, and

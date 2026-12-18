@@ -402,12 +402,13 @@ struct ExecutionReplaceRealFSTests {
             let fileSystem = TestFileSystem(NativeWriteFileSystem(trash: trashInto(trashDir)))
             fileSystem.rmImpl = { path, recursive, force in
                 rmPaths.mutate { $0.append(path) }
-                try NativeWriteFileSystem().rm(path, recursive: recursive, force: force)
+                try NativeWriteFileSystem().rm(DiskPath(path), recursive: recursive, force: force)
             }
             let report = try buildCopyPasteAnalysisReport(
                 analysisId: "analysis-realfs",
                 request: CopyPasteAnalysisRequest(
-                    mode: .cut, sourcePaths: [srcDir + "/data.txt"], destinationDirectoryPath: dstDir),
+                    mode: .cut, sourcePaths: [DiskPath(srcDir + "/data.txt")],
+                    destinationDirectoryPath: DiskPath(dstDir)),
                 fileSystem: fileSystem)
             let resolvedNodes = try resolveAnalysisWithPolicy(
                 report: report, policy: overwriteFilesAndMismatches, fileSystem: fileSystem)

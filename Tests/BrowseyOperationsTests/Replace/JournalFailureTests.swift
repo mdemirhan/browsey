@@ -120,13 +120,13 @@ struct JournalFailureTests {
                 if from == src + "/F" {
                     throw NativeError(message: "EXDEV: \(from)", code: .errno(EXDEV), path: from)
                 }
-                try fileSystem.base.renameExclusive(from, to)
+                try fileSystem.base.renameExclusive(DiskPath(from), DiskPath(to))
             }
             fileSystem.mkdirImpl = { path in
                 if NodePath.dirname(path) == dst, NodePath.basename(path).hasPrefix(".") {
                     throw NativeError(message: "EACCES: \(path)", code: .errno(EACCES), path: path)
                 }
-                try fileSystem.base.mkdir(path)
+                try fileSystem.base.mkdir(DiskPath(path))
             }
             let journal = MemoryJournal()
 

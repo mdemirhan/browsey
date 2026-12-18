@@ -67,7 +67,8 @@ private func runServicePaste(
         }
     }
     let report = try await service.analyze(
-        CopyPasteAnalysisRequest(mode: mode, sourcePaths: sources, destinationDirectoryPath: destination),
+        CopyPasteAnalysisRequest(
+            mode: mode, sourcePaths: sources.map(DiskPath.init), destinationDirectoryPath: DiskPath(destination)),
         signal: StopSignal())
     afterAnalysis?()
     let operationId = try service.startCopyPaste(report: report, policy: policy, overrides: overrides?(report))
@@ -141,11 +142,11 @@ struct WriteServiceRuntimeTests {
 
         // "Keep Both for the rest" answered "c", but said nothing about the changed "b".
         #expect(
-            run.asked.map { [$0.sourcePath, $0.reason.rawValue] } == [
+            run.asked.map { [$0.sourcePath.string, $0.reason.rawValue] } == [
                 ["/source/a.txt", "destination_created"], ["/source/b.txt", "source_changed"],
             ])
         #expect(
-            run.result?.items.map { [$0.destinationPath, $0.status.rawValue] } == [
+            run.result?.items.map { [$0.destinationPath.string, $0.status.rawValue] } == [
                 ["/target/a copy.txt", "completed"], ["/target/b.txt", "skipped"], ["/target/c copy.txt", "completed"],
             ])
     }
@@ -171,7 +172,7 @@ struct WriteServiceRuntimeTests {
 
         // With nothing left at "b.txt" there is nothing to keep both of: asked again.
         #expect(
-            run.asked.map { [$0.sourcePath, $0.reason.rawValue] } == [
+            run.asked.map { [$0.sourcePath.string, $0.reason.rawValue] } == [
                 ["/source/a.txt", "source_changed"], ["/source/b.txt", "source_changed"],
             ])
         #expect(run.result?.items.map(\.destinationPath) == ["/target/a copy.txt", "/target/b.txt"])
@@ -313,8 +314,8 @@ struct WriteServiceRuntimeCoordinationTests {
             }
             let report = try await service.analyze(
                 CopyPasteAnalysisRequest(
-                    mode: .copy, sourcePaths: ["a.txt", "b.txt", "c.txt"].map { source + "/" + $0 },
-                    destinationDirectoryPath: target),
+                    mode: .copy, sourcePaths: ["a.txt", "b.txt", "c.txt"].map { DiskPath(source + "/" + $0) },
+                    destinationDirectoryPath: DiskPath(target)),
                 signal: StopSignal())
             // All three names get taken after review, before the paste starts.
             for name in ["a.txt", "b.txt", "c.txt"] {

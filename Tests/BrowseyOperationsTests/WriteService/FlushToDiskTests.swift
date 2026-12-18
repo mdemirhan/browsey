@@ -67,7 +67,7 @@ struct FlushToDiskTests {
             let (calls, asked) = Self.calls(volumeAnswering: errnum)
 
             let error = #expect(throws: NativeError.self) {
-                try NativeWriteFileSystem(flushCalls: calls).flushToDisk(root.path, wholeDisk: true)
+                try NativeWriteFileSystem(flushCalls: calls).flushToDisk(DiskPath(root.path), wholeDisk: true)
             }
 
             #expect(error?.code == .errno(errnum))
@@ -82,7 +82,7 @@ struct FlushToDiskTests {
         try withTemporaryDirectory(prefix: "flush") { root in
             let (calls, asked) = Self.calls(volumeAnswering: errnum)
 
-            try NativeWriteFileSystem(flushCalls: calls).flushToDisk(root.path, wholeDisk: true)
+            try NativeWriteFileSystem(flushCalls: calls).flushToDisk(DiskPath(root.path), wholeDisk: true)
 
             #expect(asked.value == ["disk", "every disk", "folder"])
         }
@@ -94,7 +94,7 @@ struct FlushToDiskTests {
             let (calls, asked) = Self.calls(volumeAnswering: EIO)
             try Disk.write(root.path + "/a.txt", "a")
 
-            try NativeWriteFileSystem(flushCalls: calls).flushToDisk(root.path + "/a.txt", wholeDisk: false)
+            try NativeWriteFileSystem(flushCalls: calls).flushToDisk(DiskPath(root.path + "/a.txt"), wholeDisk: false)
 
             #expect(asked.value == ["folder"])
         }
@@ -116,13 +116,13 @@ struct FlushToDiskTests {
                 return calls.syncVolume(path)
             }
 
-            try NativeWriteFileSystem(flushCalls: noting).flushToDisk(file, wholeDisk: false)
+            try NativeWriteFileSystem(flushCalls: noting).flushToDisk(DiskPath(file), wholeDisk: false)
 
             #expect(asked.value == ["disk"])
             // The disk is named by the folder: the system refuses the file it may not read for that too.
             #expect(named.value == [root.path])
             // And so it works with the disk's own calls.
-            try NativeWriteFileSystem().flushToDisk(file, wholeDisk: false)
+            try NativeWriteFileSystem().flushToDisk(DiskPath(file), wholeDisk: false)
         }
     }
 
@@ -146,7 +146,7 @@ struct FlushToDiskTests {
             try #require(bound == 0, "bind \(errno)")
             let (calls, asked) = Self.calls(volumeAnswering: EIO)
 
-            try NativeWriteFileSystem(flushCalls: calls).flushToDisk(path, wholeDisk: false)
+            try NativeWriteFileSystem(flushCalls: calls).flushToDisk(DiskPath(path), wholeDisk: false)
 
             #expect(asked.value == ["folder"])
         }
@@ -161,7 +161,7 @@ struct FlushToDiskTests {
             defer { chmod(file, 0o644) }
             let (calls, asked) = Self.calls(volumeAnswering: ENOTSUP)
 
-            try NativeWriteFileSystem(flushCalls: calls).flushToDisk(file, wholeDisk: false)
+            try NativeWriteFileSystem(flushCalls: calls).flushToDisk(DiskPath(file), wholeDisk: false)
 
             #expect(asked.value == ["disk", "every disk", "folder"])
         }
@@ -174,7 +174,7 @@ struct FlushToDiskTests {
             let missing = root.path + "/gone.txt"
 
             let error = #expect(throws: NativeError.self) {
-                try NativeWriteFileSystem(flushCalls: calls).flushToDisk(missing, wholeDisk: false)
+                try NativeWriteFileSystem(flushCalls: calls).flushToDisk(DiskPath(missing), wholeDisk: false)
             }
 
             #expect(error?.code == .errno(ENOENT))
@@ -193,7 +193,7 @@ struct FlushToDiskTests {
             try Disk.write(file, "a")
 
             let error = #expect(throws: NativeError.self) {
-                try NativeWriteFileSystem(flushCalls: calls).flushToDisk(file, wholeDisk: false)
+                try NativeWriteFileSystem(flushCalls: calls).flushToDisk(DiskPath(file), wholeDisk: false)
             }
 
             #expect(error?.code == .errno(errnum))
@@ -210,7 +210,7 @@ struct FlushToDiskTests {
             let (calls, asked) = Self.calls(volumeAnswering: ENOTSUP, fullSyncAnswering: errnum, fsyncAnswering: 0)
 
             let error = #expect(throws: NativeError.self) {
-                try NativeWriteFileSystem(flushCalls: calls).flushToDisk(root.path, wholeDisk: true)
+                try NativeWriteFileSystem(flushCalls: calls).flushToDisk(DiskPath(root.path), wholeDisk: true)
             }
 
             #expect(error?.code == .errno(errnum))
@@ -227,13 +227,13 @@ struct FlushToDiskTests {
             try Disk.write(root.path + "/a.txt", "a")
             let (calls, asked) = Self.calls(fullSyncAnswering: errnum, fsyncAnswering: 0)
 
-            try NativeWriteFileSystem(flushCalls: calls).flushToDisk(root.path + "/a.txt", wholeDisk: false)
+            try NativeWriteFileSystem(flushCalls: calls).flushToDisk(DiskPath(root.path + "/a.txt"), wholeDisk: false)
 
             #expect(asked.value == ["full sync", "plain sync"])
             let (wholeCalls, wholeAsked) = Self.calls(
                 volumeAnswering: ENOTSUP, fullSyncAnswering: errnum, fsyncAnswering: 0)
 
-            try NativeWriteFileSystem(flushCalls: wholeCalls).flushToDisk(root.path, wholeDisk: true)
+            try NativeWriteFileSystem(flushCalls: wholeCalls).flushToDisk(DiskPath(root.path), wholeDisk: true)
 
             #expect(wholeAsked.value == ["disk", "every disk", "full sync", "plain sync"])
         }
@@ -248,7 +248,7 @@ struct FlushToDiskTests {
             try Disk.write(file, "a")
 
             let error = #expect(throws: NativeError.self) {
-                try NativeWriteFileSystem(flushCalls: calls).flushToDisk(file, wholeDisk: false)
+                try NativeWriteFileSystem(flushCalls: calls).flushToDisk(DiskPath(file), wholeDisk: false)
             }
 
             #expect(error?.code == .errno(errnum))
@@ -264,7 +264,7 @@ struct FlushToDiskTests {
             let (calls, asked) = Self.calls(fullSyncAnswering: ENOTTY, fsyncAnswering: errnum)
             try Disk.write(root.path + "/a.txt", "a")
 
-            try NativeWriteFileSystem(flushCalls: calls).flushToDisk(root.path + "/a.txt", wholeDisk: false)
+            try NativeWriteFileSystem(flushCalls: calls).flushToDisk(DiskPath(root.path + "/a.txt"), wholeDisk: false)
 
             #expect(asked.value == ["full sync", "plain sync"])
         }
@@ -284,7 +284,7 @@ struct FlushToDiskTests {
             #expect(
                 errnum == 0 || FlushCalls.noSuchCall.contains(errnum),
                 "sync_volume_np on \(kind.rawValue) answered \(errnum)")
-            try NativeWriteFileSystem().flushToDisk(folder.path, wholeDisk: true)
+            try NativeWriteFileSystem().flushToDisk(DiskPath(folder.path), wholeDisk: true)
 
             try Disk.write(folder.path + "/empty.txt", "")
             try Disk.write(folder.path + "/dir/in.txt", "in")
@@ -295,7 +295,8 @@ struct FlushToDiskTests {
             for name in ["a.txt", "empty.txt", "dir", "dir/empty", "link"] + pipe {
                 let (calls, answers) = Self.callsNotingFullSync()
 
-                try NativeWriteFileSystem(flushCalls: calls).flushToDisk(folder.path + "/" + name, wholeDisk: false)
+                try NativeWriteFileSystem(flushCalls: calls).flushToDisk(
+                    DiskPath(folder.path + "/" + name), wholeDisk: false)
 
                 let answer = try #require(answers.value.first)
                 #expect(
@@ -308,7 +309,7 @@ struct FlushToDiskTests {
             calls.syncVolume = { _ in ENOTSUP }
             calls.syncAll = {}
 
-            try NativeWriteFileSystem(flushCalls: calls).flushToDisk(folder.path, wholeDisk: true)
+            try NativeWriteFileSystem(flushCalls: calls).flushToDisk(DiskPath(folder.path), wholeDisk: true)
 
             #expect(noting.answers.value.count == 1)
         }
@@ -320,7 +321,7 @@ struct FlushToDiskTests {
     func aDeviceAndTheFolderOfDevicesHaveNoFullSync(path: String) throws {
         let (calls, answers) = Self.callsNotingFullSync()
 
-        try NativeWriteFileSystem(flushCalls: calls).flushToDisk(path, wholeDisk: false)
+        try NativeWriteFileSystem(flushCalls: calls).flushToDisk(DiskPath(path), wholeDisk: false)
 
         let answer = try #require(answers.value.first)
         #expect(answer == 0 || FlushCalls.noFullSync.contains(answer), "F_FULLFSYNC of \(path) answered \(answer)")

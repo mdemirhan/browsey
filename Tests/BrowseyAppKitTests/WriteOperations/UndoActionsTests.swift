@@ -79,7 +79,7 @@ private final class UndoFixture {
         coordinator = WriteCoordinator(
             writeService: NoPasteService(), fileSystem: fileSystem,
             options: WriteCoordinatorOptions(
-                homePath: home, recordUndo: { history.record($0) }, undoHistory: history))
+                homePath: DiskPath(home), recordUndo: { history.record($0) }, undoHistory: history))
         let host = UndoHost(currentPath: home)
         self.host = host
         session = ExplorerWriteSession(coordinator: coordinator, host: host, clipboard: nil)
@@ -345,7 +345,7 @@ private final class UndoFixture {
         try fixture.write("b.txt", "b")
         // Trashed, then one name taken; and a new folder that has something in it since.
         try await fixture.coordinator.createFolder(
-            parentDirectoryPath: fixture.root.path, folderName: "F", window: fixture.session)
+            parentDirectoryPath: DiskPath(fixture.root.path), folderName: "F", window: fixture.session)
         _ = try await UndoWaits.until { fixture.history.menu().undo == "New Folder" ? true : nil }
         try fixture.write("F/inside.txt")
         let undo = fixture.history.top(.undo)?.units ?? []
@@ -442,7 +442,7 @@ private final class UndoFixture {
         let fixture = try UndoFixture()
         try fixture.write("a.txt", "a")
         try await fixture.coordinator.createFolder(
-            parentDirectoryPath: fixture.root.path, folderName: "F", window: fixture.session)
+            parentDirectoryPath: DiskPath(fixture.root.path), folderName: "F", window: fixture.session)
         _ = try await UndoWaits.until { fixture.history.menu().undo == "New Folder" ? true : nil }
         let made = fixture.history.top(.undo)?.units ?? []
         try await fixture.rename("a.txt", to: "b.txt")

@@ -46,7 +46,8 @@ private func servicePaste(
         }
     }
     let report = try await service.analyze(
-        CopyPasteAnalysisRequest(mode: .copy, sourcePaths: sources, destinationDirectoryPath: destination),
+        CopyPasteAnalysisRequest(
+            mode: .copy, sourcePaths: sources.map(DiskPath.init), destinationDirectoryPath: DiskPath(destination)),
         signal: StopSignal())
     afterAnalysis?()
     let operationId = try service.startCopyPaste(report: report, policy: policy, overrides: overrides?(report))

@@ -17,24 +17,21 @@ func removeReplacedItem(
         let current = try assertReplacedItemUnchanged(context, node, destination)
         let records = recordsUndo(context, node)
         let id = itemIdOf(dev: current.dev, ino: current.ino)
-        let looks = records ? stampWithoutId(StampReader(fileSystem), node.destinationPath, id) : nil
+        let replaced = node.destinationPath
+        let looks = records ? stampWithoutId(StampReader(fileSystem), replaced, id) : nil
         // On a disk that ignores case, "X.TXT" replaces "x.txt": an Undo puts the item back under its own name, and
         // what was kept of the item replaced (its folder sizes) is kept under that name too.
         let replacedPath = pathAsOnDisk(node.destinationPath)
-        let trashPath = try fileSystem.trash(node.destinationPath)
+        let trashPath = try fileSystem.trash(replaced)
         noteChanged(context)
         noteReplaced(context, node.destinationPath, heldAs: replacedPath)
         if let trashPath {
             context.shared.trashedPaths.append(trashPath)
             if records {
-                let parentId = context.shared.folderIds.id(
-                    { try fileSystem.stat($0) }, dirnameOf(node.destinationPath))
+                let parentId = context.shared.folderIds.id({ try fileSystem.stat($0) }, replaced.parent)
                 recordUndoStep(
                     context, node,
-                    .step(
-                        .trashed(
-                            from: replacedPath, trashPath: trashPath, id: id, parentId: parentId,
-                            stamp: looks)))
+                    .step(.trashed(from: replacedPath, trashPath: trashPath, id: id, parentId: parentId, stamp: looks)))
             }
         } else {
             // In the Trash, but the Trash didn't say where: it can't be put back.
@@ -57,7 +54,7 @@ func removeReplacedItem(
             ?? countItemsInside(fileSystem, node.destinationPath, dev: destination.dev)) : nil
     if destination.kind == .directory && approvedCount == nil {
         throw OperationError(
-            "\u{201C}\(basenameOf(node.destinationPath))\u{201D} couldn\u{2019}t be looked through, so it wasn\u{2019}t deleted for good and nothing was replaced."
+            "\u{201C}\(node.destinationPath.name)\u{201D} couldn\u{2019}t be looked through, so it wasn\u{2019}t deleted for good and nothing was replaced."
         )
     }
     let conflict = CopyPasteRuntimeConflict(
@@ -97,7 +94,8 @@ func removeReplacedItem(
     noteChanged(context)
     // Named before deleting: a delete that fails part way has still removed some of it.
     noteReplaced(context, node.destinationPath, heldAs: pathAsOnDisk(node.destinationPath))
-    try fileSystem.rm(node.destinationPath, recursive: destination.kind == .directory, force: true)
+    let replaced = node.destinationPath
+    try fileSystem.rm(replaced, recursive: destination.kind == .directory, force: true)
     return .deletedForGood
 }
 
@@ -114,7 +112,7 @@ private func assertReplacedItemUnchanged(
     let current = captureFingerprint(context.fileSystem, node.destinationPath)
     if !counted || !isAsApproved(replaced, current) {
         throw OperationError(
-            "\u{201C}\(basenameOf(node.destinationPath))\u{201D} changed while it was being replaced, so it was kept and nothing was replaced."
+            "\u{201C}\(node.destinationPath.name)\u{201D} changed while it was being replaced, so it was kept and nothing was replaced."
         )
     }
     return current
@@ -123,12 +121,12 @@ private func assertReplacedItemUnchanged(
 /// How many items a folder holds at every depth, counted as the review counted them (`countDirectoryItems`); nil
 /// when some of it can't be read. `dev` is the disk the folder is on: a folder inside that another disk is mounted
 /// on counts as one item and is not gone into, as what is on that disk is not the folder's.
-func countItemsInside(_ fileSystem: some IdentityFileSystem, _ path: String, dev: Int64?) -> Int? {
+func countItemsInside(_ fileSystem: some IdentityFileSystem, _ path: DiskPath, dev: Int64?) -> Int? {
     guard let entries = try? fileSystem.readdir(path) else { return nil }
     var count = 0
     for entry in entries where !CopyPasteNames.isFolderViewFile(entry) {
         count += 1
-        let entryPath = NodePath.join(path, entry)
+        let entryPath = path.appending(entry)
         guard let stats = try? fileSystem.lstat(entryPath) else { return nil }
         if stats.isDirectory && !isMountPoint(dev: stats.dev, holderDev: dev) {
             guard let nested = countItemsInside(fileSystem, entryPath, dev: stats.dev) else { return nil }
@@ -140,19 +138,19 @@ func countItemsInside(_ fileSystem: some IdentityFileSystem, _ path: String, dev
 
 /// What a folder's delete for good would stop at part way, leaving the folder half deleted.
 private enum DeleteStop {
-    case locked(String)
+    case locked(DiskPath)
     /// A folder another disk is mounted on.
-    case anotherDisk(String)
+    case anotherDisk(DiskPath)
 }
 
 /// The first item inside a folder, at any depth, that its delete would stop at, or nil: a locked item, or a folder
 /// another disk is mounted on (it is on another disk than the folder it is in; `dev` is the disk `folderPath` is
 /// on), which is not looked into.
-private func findDeleteStopInside(_ context: ExecutionContext, _ folderPath: String, dev: Int64?) -> DeleteStop? {
+private func findDeleteStopInside(_ context: ExecutionContext, _ folderPath: DiskPath, dev: Int64?) -> DeleteStop? {
     let fileSystem = context.fileSystem
     let names = (try? fileSystem.readdir(folderPath)) ?? []
     for name in names {
-        let path = NodePath.join(folderPath, name)
+        let path = folderPath.appending(name)
         let stats = try? fileSystem.lstat(path)
         let isFolder = stats?.isDirectory == true
         if isFolder && isMountPoint(dev: stats?.dev, holderDev: dev) {
@@ -170,21 +168,23 @@ private func findDeleteStopInside(_ context: ExecutionContext, _ folderPath: Str
 
 /// Why a folder (`folderPath`) isn't deleted for good while another disk is mounted on a folder inside it
 /// (`mountedPath`), named by where it is in the folder.
-private func mountedInsideMessage(_ mountedPath: String, inside folderPath: String) -> String {
-    let folder = basenameOf(folderPath)
+private func mountedInsideMessage(_ mountedPath: DiskPath, inside folderPath: DiskPath) -> String {
+    let folder = folderPath.name
     let within =
-        startsWith(mountedPath, folderPath + "/")
-        ? String(String.UnicodeScalarView(mountedPath.unicodeScalars.dropFirst(folderPath.unicodeScalars.count + 1)))
-        : basenameOf(mountedPath)
+        mountedPath.isInside(folderPath)
+        ? String(
+            String.UnicodeScalarView(
+                mountedPath.string.unicodeScalars.dropFirst(folderPath.string.unicodeScalars.count + 1)))
+        : mountedPath.name
     return
         "\u{201C}\(within)\u{201D} is another disk, mounted inside \u{201C}\(folder)\u{201D}, so \u{201C}\(folder)\u{201D} wasn\u{2019}t deleted for good and nothing was replaced. Eject it and try again."
 }
 
 /// The item a Replace takes away, at the path the paste names (`path`) and, where the disk holds its name otherwise
 /// (another case or accent form), at that one too: whatever kept the old item by its name no longer stands for it.
-private func noteReplaced(_ context: ExecutionContext, _ path: String, heldAs held: String) {
+private func noteReplaced(_ context: ExecutionContext, _ path: DiskPath, heldAs held: DiskPath) {
     context.shared.replacedPaths.append(path)
-    if !held.utf8.elementsEqual(path.utf8) {
+    if held != path {
         context.shared.replacedPaths.append(held)
     }
 }

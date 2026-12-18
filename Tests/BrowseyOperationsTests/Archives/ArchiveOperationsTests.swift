@@ -68,12 +68,13 @@ import Testing
     static func extract(_ t: UndoTest, _ paths: [String], into folder: String? = nil) async throws
         -> WriteOperationEvent
     {
-        try await t.finish(t.coordinator.extractArchives(paths, into: folder, window: t.window))
+        try await t.finish(
+            t.coordinator.extractArchives(paths.map(DiskPath.init), into: folder.map(DiskPath.init), window: t.window))
     }
 
     @discardableResult
     static func compress(_ t: UndoTest, _ paths: [String]) async throws -> WriteOperationEvent {
-        try await t.finish(t.coordinator.compress(paths, window: t.window))
+        try await t.finish(t.coordinator.compress(paths.map(DiskPath.init), window: t.window))
     }
 
     // MARK: Extract
@@ -85,7 +86,7 @@ import Testing
             let end = try await Self.extract(t, [zip])
             #expect(end.action == .extract)
             #expect(end.status == .completed)
-            #expect(end.result?.targetPath == root)
+            #expect(end.result?.targetPath?.string == root)
             #expect(end.result?.items.map(\.destinationPath) == ["\(root)/Photos"])
             #expect(try Self.names(root) == ["Photos", "Photos.zip"])
             #expect(try Self.names("\(root)/Photos") == ["a.txt", "sub"])
@@ -271,13 +272,16 @@ import Testing
             // The disk as it stores names: FileManager leaves the "._name" files out of what it lists there.
             let disk = NativeWriteFileSystem()
             func everything(under path: String) -> [String] {
-                ((try? disk.readdir(path)) ?? []).flatMap { name -> [String] in
+                ((try? disk.readdir(DiskPath(path))) ?? []).flatMap { name -> [String] in
                     let item = "\(path)/\(name)"
-                    return [item] + ((try? disk.lstat(item))?.type == .directory ? everything(under: item) : [])
+                    return [item]
+                        + ((try? disk.lstat(DiskPath(item)))?.type == .directory ? everything(under: item) : [])
                 }
             }
             func extract(_ name: String) throws -> String {
-                try WriteCoordinator.extractOne("\(folder)/\(name)", into: folder, disk, NativeArchive.Control()).path
+                try WriteCoordinator.extractOne(
+                    "\(folder)/\(name)", into: DiskPath(folder), disk, NativeArchive.Control()
+                ).path.string
             }
 
             #expect(try extract("Report.pdf.zip") == "\(folder)/Report.pdf")
@@ -291,7 +295,7 @@ import Testing
 
             // Each item and archive with the file that keeps its attributes, and no more.
             let items = ["Album.zip", "Photos", "Report.pdf", "Report.pdf.zip"]
-            #expect(try disk.readdir(folder).sorted() == (items.map { "._\($0)" } + items).sorted())
+            #expect(try disk.readdir(DiskPath(folder)).sorted() == (items.map { "._\($0)" } + items).sorted())
             // Nothing of what was made out of sight is left anywhere on the disk.
             let made: Set = ["Extracted", "._Extracted", "Report.pdf", "._Report.pdf", "Photos", "._Photos", "a.txt"]
             let left = everything(under: volume.path).filter {
@@ -334,9 +338,10 @@ import Testing
             let disk = NativeWriteFileSystem()
             func everything(under path: String) -> Set<String> {
                 Set(
-                    ((try? disk.readdir(path)) ?? []).flatMap { name -> [String] in
+                    ((try? disk.readdir(DiskPath(path))) ?? []).flatMap { name -> [String] in
                         let item = "\(path)/\(name)"
-                        return [item] + ((try? disk.lstat(item))?.type == .directory ? everything(under: item) : [])
+                        return [item]
+                            + ((try? disk.lstat(DiskPath(item)))?.type == .directory ? everything(under: item) : [])
                     })
             }
             func free() -> Int64 {
@@ -352,7 +357,8 @@ import Testing
             let roomBefore = free()
 
             do {
-                let placed = try WriteCoordinator.extractOne(archive, into: folder, disk, NativeArchive.Control())
+                let placed = try WriteCoordinator.extractOne(
+                    DiskPath(archive), into: DiskPath(folder), disk, NativeArchive.Control())
                 Issue.record("extracted onto a full disk, to \(placed.path)")
             } catch {
                 #expect(errorCode(error) == .errno(ENOSPC), "\(error)")
@@ -362,9 +368,9 @@ import Testing
             }
             // Nothing it wrote is left: no item, no hidden folder, and the room is back (the disk's own records of
             // what changed take a little).
-            #expect(try disk.readdir(folder).isEmpty)
+            #expect(try disk.readdir(DiskPath(folder)).isEmpty)
             let left = ours(everything(under: volume.path)).subtracting(before).filter {
-                (try? disk.lstat($0))?.type != .directory
+                (try? disk.lstat(DiskPath($0)))?.type != .directory
             }
             #expect(left.isEmpty, "\(left.sorted())")
             #expect(!ours(everything(under: volume.path)).contains { $0.hasSuffix(".browsey-partial") })
@@ -508,7 +514,8 @@ import Testing
             let zip = try Self.finderZip(in: root)
             let t = UndoTest(root: root, trashDir: trashDir)
             await #expect(throws: (any Error).self) {
-                try await t.coordinator.extractArchives([zip], into: trashDir, window: t.window)
+                try await t.coordinator.extractArchives(
+                    [zip].map(DiskPath.init), into: DiskPath(trashDir), window: t.window)
             }
             #expect(try FileManager.default.contentsOfDirectory(atPath: trashDir).isEmpty)
             await t.shutDown()

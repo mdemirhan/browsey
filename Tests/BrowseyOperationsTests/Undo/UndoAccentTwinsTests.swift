@@ -23,7 +23,8 @@ struct UndoAccentTwinsTests {
     private var units: [UndoUnit] {
         [
             UndoUnit(steps: [
-                .created(path: composed, id: nil, stamp: nil), .created(path: decomposed, id: nil, stamp: nil),
+                .created(path: DiskPath(composed), id: nil, stamp: nil),
+                .created(path: DiskPath(decomposed), id: nil, stamp: nil),
             ])
         ]
     }
@@ -45,6 +46,6 @@ struct UndoAccentTwinsTests {
             units, UndoRunOptions(direction: .undo, fileSystem: fileSystem, changedAgreed: [DiskPath(decomposed)]))
         #expect(!bytes(fileSystem.calls.trash).contains(Array(composed.utf8)))
         let left = run.items.filter { $0.status == .failed }
-        #expect(bytes(left.compactMap(\.sourcePath)) == bytes([composed]))
+        #expect(bytes(left.compactMap(\.sourcePath?.string)) == bytes([composed]))
     }
 }

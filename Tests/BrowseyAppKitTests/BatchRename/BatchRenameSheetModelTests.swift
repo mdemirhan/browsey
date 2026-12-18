@@ -276,7 +276,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { model.sheet?.inspectHasDatesTaken == true })
             #expect(model.plan?.items.last == .noDateTaken)
             #expect(model.plan?.skippedCount == 1)
-            #expect(model.request?.items.map(\.sourcePath) == [paths[0]])
+            #expect(model.request?.items.map(\.sourcePath) == [DiskPath(paths[0])])
         }
 
         @Test func keepsTheNewestPresetsDroppingTheOldestWhenThereAreTooMany() async throws {
@@ -316,7 +316,8 @@ extension ExplorerWindowlessTests {
     private func item(
         _ source: String, _ destination: String?, _ status: CopyPasteItemResult.Status
     ) -> WriteOperationItem {
-        WriteOperationItem(sourcePath: source, destinationPath: destination, status: status)
+        WriteOperationItem(
+            sourcePath: DiskPath(source), destinationPath: destination.map(DiskPath.init), status: status)
     }
 
     private func targets(_ items: [WriteOperationItem], folders: [DiskPath: Bool] = [:]) -> [BatchRenameTarget] {

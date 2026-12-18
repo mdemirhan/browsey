@@ -10,12 +10,12 @@ extension NativeWriteFileSystem: UndoFileSystem {}
 
 /// One item of the batch an Undo renames back, as a rename of several items takes it.
 public struct UndoBatchRenameItem: Equatable, Sendable {
-    public var sourcePath: String
+    public var sourcePath: DiskPath
     public var destinationName: String
     /// Says where a number goes when the name is taken: a package's before its extension.
     public var isFolder: Bool
 
-    public init(sourcePath: String, destinationName: String, isFolder: Bool) {
+    public init(sourcePath: DiskPath, destinationName: String, isFolder: Bool) {
         self.sourcePath = sourcePath
         self.destinationName = destinationName
         self.isFolder = isFolder

@@ -27,8 +27,7 @@ final class TabUndoHistory {
     /// The history as the list shows it.
     private func content() -> UndoHistoryContent? {
         guard let history else { return nil }
-        let content = UndoHistoryRows.content(
-            history, homePath: DiskPath.home.string, cache: Self.rows)
+        let content = UndoHistoryRows.content(history, homePath: DiskPath.home, cache: Self.rows)
         return content.isEmpty ? nil : content
     }
 

@@ -8,15 +8,15 @@ import Testing
 struct UndoHistoryTests {
     static let id = ItemId(dev: 1, ino: 2)
 
-    static func moved(_ from: String, _ to: String) -> UndoStep {
+    static func moved(_ from: DiskPath, _ to: DiskPath) -> UndoStep {
         .moved(UndoStep.Moved(from: from, to: to, id: id, itemKind: .file, parentId: id))
     }
 
-    static func created(_ path: String) -> UndoStep {
+    static func created(_ path: DiskPath) -> UndoStep {
         .created(path: path, id: id, stamp: nil)
     }
 
-    static func trashed(_ from: String) -> UndoStep {
+    static func trashed(_ from: DiskPath) -> UndoStep {
         .trashed(from: from, trashPath: "/Users/demo/.Trash/x", id: id, parentId: id, stamp: nil)
     }
 
@@ -24,7 +24,7 @@ struct UndoHistoryTests {
         FinishedWrite(action: .write(action), log: .undoable(units: steps.map { UndoUnit(steps: $0) }), items: [])
     }
 
-    static func renamed(_ from: String, _ to: String) -> UndoStep {
+    static func renamed(_ from: DiskPath, _ to: DiskPath) -> UndoStep {
         .batchRenamed(items: [BatchRenamedItem(from: from, to: to, id: id, itemKind: .file)])
     }
 
@@ -33,9 +33,9 @@ struct UndoHistoryTests {
             items: (0..<count).map { BatchRenamedItem(from: "/a\($0)", to: "/b\($0)", id: id, itemKind: .file) })
     }
 
-    private func moved(_ from: String, _ to: String) -> UndoStep { Self.moved(from, to) }
-    private func created(_ path: String) -> UndoStep { Self.created(path) }
-    private func trashed(_ from: String) -> UndoStep { Self.trashed(from) }
+    private func moved(_ from: DiskPath, _ to: DiskPath) -> UndoStep { Self.moved(from, to) }
+    private func created(_ path: DiskPath) -> UndoStep { Self.created(path) }
+    private func trashed(_ from: DiskPath) -> UndoStep { Self.trashed(from) }
     private func units(_ steps: [UndoStep]...) -> [UndoUnit] { steps.map { UndoUnit(steps: $0) } }
     private func undoable(_ action: WriteOperationAction, _ steps: [UndoStep]...) -> FinishedWrite {
         FinishedWrite(action: .write(action), log: .undoable(units: steps.map { UndoUnit(steps: $0) }), items: [])

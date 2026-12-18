@@ -157,7 +157,8 @@ final class BatchRenameSheetModel {
     private func inspect(_ targets: [BatchRenameTarget], includeDateTaken: Bool) {
         inspectRequest += 1
         let requestId = inspectRequest
-        let request = BatchRenameInspectRequest(paths: targets.map(\.path), includeDateTaken: includeDateTaken)
+        let request = BatchRenameInspectRequest(
+            paths: targets.map { DiskPath($0.path) }, includeDateTaken: includeDateTaken)  // path-border
         let inspector = inspector
         Task { @MainActor [weak self] in
             let outcome: Result<BatchRenameInspection, any Error>
@@ -238,7 +239,7 @@ final class BatchRenameSheetModel {
     private func makePlan(_ sheet: Sheet, parted: Set<DiskPath>) -> BatchRenamePlan {
         let answer = sheet.inspect
         var itemsByPath: [DiskPath: BatchRenameInspection.Item] = [:]
-        for item in answer?.items ?? [] { itemsByPath[DiskPath(item.path)] = item }
+        for item in answer?.items ?? [] { itemsByPath[item.path] = item }
         var kept: [[Int]] = []
         let items = sheet.targets.map { target in
             let inspected = itemsByPath[DiskPath(target.path)]
@@ -254,7 +255,7 @@ final class BatchRenameSheetModel {
         }
         var cannotRename: [DiskPath: String] = [:]
         for item in answer?.items ?? [] {
-            if let reason = item.cannotRename { cannotRename[DiskPath(item.path)] = reason }
+            if let reason = item.cannotRename { cannotRename[item.path] = reason }
         }
         var made = BatchRename.planBatchRename(
             BatchRenamePlanInput(
@@ -269,7 +270,7 @@ final class BatchRenameSheetModel {
     private var folders: [DiskPath: BatchRenameFolder] {
         var folders: [DiskPath: BatchRenameFolder] = [:]
         for listed in sheet?.inspect?.folders ?? [] {
-            folders[DiskPath(listed.path)] = BatchRenameFolder(
+            folders[listed.path] = BatchRenameFolder(
                 names: listed.names, caseSensitive: listed.caseSensitive)
         }
         return folders
@@ -286,7 +287,8 @@ final class BatchRenameSheetModel {
                 return nil
             }
             let target = sheet.targets[index]
-            return BatchRenameRequest.Item(sourcePath: target.path, destinationName: name, isFolder: target.isFolder)
+            return BatchRenameRequest.Item(
+                sourcePath: DiskPath(target.path), destinationName: name, isFolder: target.isFolder)  // path-border
         }
         // Each picture's sidecars, after the items, under the names the preview shows them taking, and the copies.
         var sidecars: [BatchRenameRequest.Item] = []
@@ -297,8 +299,9 @@ final class BatchRenameSheetModel {
                 folders[DiskPath(NodePath.dirname(sheet.targets[index].path))]?.caseSensitive ?? false
             for (sidecar, outcome) in zip(sheet.targets[index].sidecars, sidecarNames(index)) {
                 switch outcome {
+                // path-border
                 case .renamed(let name):
-                    sidecars.append(.init(sourcePath: sidecar.path, destinationName: name, isFolder: false))
+                    sidecars.append(.init(sourcePath: DiskPath(sidecar.path), destinationName: name, isFolder: false))
                 case .copied(let name, _):
                     // Kept once any of the pictures giving it this name is renamed: each of them needs it.
                     let pictures = owners(of: sidecar, index).filter {
@@ -307,8 +310,8 @@ final class BatchRenameSheetModel {
                     }
                     copies.append(
                         .init(
-                            sourcePath: sidecar.path, destinationName: name,
-                            picturePaths: pictures.map { sheet.targets[$0].path }))
+                            sourcePath: DiskPath(sidecar.path), destinationName: name,  // path-border
+                            picturePaths: pictures.map { DiskPath(sheet.targets[$0].path) }))  // path-border
                 case .held, .keeps, .withAnother:
                     break
                 }

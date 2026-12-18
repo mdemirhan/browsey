@@ -189,3 +189,27 @@ public enum Paths {
         return afterName.dropFirst(trashes.count)
     }
 }
+
+// The same rules for the write engine's paths, which are `DiskPath`s; the rules themselves are by scalars and bytes
+// on the paths' text.
+extension Paths {
+    public static func withoutNestedPaths(_ paths: [DiskPath]) -> [DiskPath] {
+        withoutNestedPaths(paths.map(\.string)).map(DiskPath.init)
+    }
+
+    public static func isInsideTrash(_ path: DiskPath, homePath: DiskPath) -> Bool {
+        isInsideTrash(path.string, homePath: homePath.string)
+    }
+
+    public static func isTrashFolder(_ path: DiskPath, homePath: DiskPath) -> Bool {
+        isTrashFolder(path.string, homePath: homePath.string)
+    }
+
+    public static func protectedPaths(homePath: DiskPath) -> [DiskPath] {
+        protectedPaths(homePath: homePath.string).map(DiskPath.init)
+    }
+
+    public static func systemLocationRefusal(path: DiskPath, verb: String, homePath: DiskPath) -> String? {
+        systemLocationRefusal(path: path.string, verb: verb, homePath: homePath.string)
+    }
+}

@@ -52,7 +52,7 @@ struct CopyPasteVolumesTests {
 
             #expect(run.result?.status != .completed)
             let first = run.result?.items.first
-            #expect(first?.sourcePath == source + "/Docs")
+            #expect(first?.sourcePath.string == source + "/Docs")
             #expect(first?.status == .failed)
             #expect(
                 first?.error
@@ -89,8 +89,8 @@ struct CopyPasteVolumesTests {
                 let run = try await runPaste(mode: .cut, sources: [folder], into: root.path)
 
                 #expect(run.report.issues.map(\.code) == [.duplicateDestinationName])
-                #expect(run.report.issues.first?.sourcePath == folder + "/a.txt")
-                #expect(run.report.issues.first?.destinationPath == root.path + "/F/a.txt")
+                #expect(run.report.issues.first?.sourcePath?.string == folder + "/a.txt")
+                #expect(run.report.issues.first?.destinationPath?.string == root.path + "/F/a.txt")
                 #expect(run.result == nil)
                 #expect(visible(folder) == ["A.txt", "a.txt"])
                 #expect(visible(root.path) == [])

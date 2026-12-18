@@ -25,7 +25,7 @@ struct UndoLooksTests {
             // Every look takes 20 ms, and answers: well over 400 ms for all of them.
             t.fileSystem.lstatImpl = { [base = t.fileSystem.base] path in
                 usleep(20_000)
-                return try base.lstat(path)
+                return try base.lstat(DiskPath(path))
             }
             let prepared = try await t.prepare()
             #expect(prepared.ticket != nil)
@@ -56,7 +56,7 @@ struct UndoLooksTests {
                             looks.withLock { $0 += 1 }
                             gate.wait()
                         }
-                        return try base.lstat(path)
+                        return try base.lstat(DiskPath(path))
                     }
                 }, undoCheckWithinMs: 50)
             try await t.rename("\(root)/a.txt", "b.txt")
@@ -110,7 +110,7 @@ struct UndoLooksTests {
                     let base = fileSystem.base
                     fileSystem.lstatImpl = { path in
                         if hanging.isSet && path.hasSuffix("b.txt") { gate.wait() }
-                        return try base.lstat(path)
+                        return try base.lstat(DiskPath(path))
                     }
                 })
             try await t.rename("\(root)/a.txt", "b.txt")
@@ -209,7 +209,7 @@ struct UndoLooksTests {
 
 /// A batch whose items have no ids (FAT, exFAT), on a disk that ignores case: both spellings of a name find the item.
 struct UndoBatchWithoutIdsTests {
-    private func item(_ from: String, _ to: String, _ ino: UInt64? = nil) -> BatchRenamedItem {
+    private func item(_ from: DiskPath, _ to: DiskPath, _ ino: UInt64? = nil) -> BatchRenamedItem {
         BatchRenamedItem(from: from, to: to, id: ino.map { ItemId(dev: 1, ino: $0) }, itemKind: .file)
     }
 

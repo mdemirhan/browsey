@@ -53,7 +53,7 @@ public struct UndoRunOptions: Sendable {
     /// The batch rename a batch step runs (`runBatchRename`; tests give their own).
     public var batchRename: UndoBatchRenamer
     /// Told as each step starts, with how many items are done; from the thread the run is on.
-    public var onStepStart: (@Sendable (String, Int) -> Void)?
+    public var onStepStart: (@Sendable (DiskPath, Int) -> Void)?
     /// Whether an item moved or renamed back must be the very item, by its id (`UndoHistory.needsExactItems`): an
     /// Undo past an operation that can't be undone.
     public var exactItems: Bool
@@ -62,7 +62,7 @@ public struct UndoRunOptions: Sendable {
         direction: UndoDirection, fileSystem: any UndoFileSystem, signal: StopSignal = StopSignal(),
         homeDev: Int64? = nil, diskHasTrash: (@Sendable (String) -> Bool)? = nil, changedAgreed: Set<DiskPath> = [],
         journal: (any WriteJournal)? = nil, batchRename: @escaping UndoBatchRenamer = UndoBatchRename.runBatchRename,
-        onStepStart: (@Sendable (String, Int) -> Void)? = nil, exactItems: Bool = false
+        onStepStart: (@Sendable (DiskPath, Int) -> Void)? = nil, exactItems: Bool = false
     ) {
         self.direction = direction
         self.fileSystem = fileSystem
@@ -83,7 +83,10 @@ public enum UndoExecution {
     static let maxAddedNumber = 10_000
 
     enum StepOutcome {
-        case done(produced: UndoStep?, items: [WriteOperationItem], removed: [RemovedItem])
+        /// `unrecorded`: done in a way that can't be done again (an item the Trash took without saying where), so
+        /// nothing of its unit goes to the other list. A step done with nothing to do again (`produced` nil) is not
+        /// that.
+        case done(produced: UndoStep?, items: [WriteOperationItem], removed: [RemovedItem], unrecorded: Bool = false)
         /// Refused by the disk check, or something outside the app got in the way.
         case skipped(items: [WriteOperationItem], missing: Bool)
         /// The write failed: what it did (a batch may have renamed some of its items), and what is left of the step to
@@ -94,14 +97,16 @@ public enum UndoExecution {
 
         var items: [WriteOperationItem] {
             switch self {
-            case .done(_, let items, _), .skipped(let items, _), .failed(_, let items, _), .stopped(_, let items, _):
+            case .done(_, let items, _, _), .skipped(let items, _), .failed(_, let items, _),
+                .stopped(_, let items, _):
                 items
             }
         }
 
         func with(items: [WriteOperationItem]) -> StepOutcome {
             switch self {
-            case .done(let produced, _, let removed): .done(produced: produced, items: items, removed: removed)
+            case .done(let produced, _, let removed, let unrecorded):
+                .done(produced: produced, items: items, removed: removed, unrecorded: unrecorded)
             case .skipped(_, let missing): .skipped(items: items, missing: missing)
             case .failed(let produced, _, let leftover): .failed(produced: produced, items: items, leftover: leftover)
             case .stopped(let produced, _, let leftover): .stopped(produced: produced, items: items, leftover: leftover)
@@ -113,7 +118,9 @@ public enum UndoExecution {
     /// per run, and the places the run's items still go back to.
     final class RunContext: Sendable {
         let options: UndoRunOptions
-        private let folderIds = OSAllocatedUnfairLock(initialState: [NameKeys.Exact: ItemId?]())
+        private let folderIds = OSAllocatedUnfairLock(initialState: [DiskPath: ItemId?]())
+        /// What the run puts back and renames, named as the disk holds it.
+        let madeNames = RunMadeNames()
         /// The places items of this run are still to be moved back to, with how many go to each: an item put back
         /// with a number never takes one, or the item that goes there would find its own name taken by it.
         private let awaited: OSAllocatedUnfairLock<[NameKeys.Exact: Int]>
@@ -164,12 +171,12 @@ public enum UndoExecution {
         var completedCount: Int { completed.withLock { $0 } }
 
         /// Whether an item of the run is still to go back to `path`.
-        func isAwaited(at path: String) -> Bool {
+        func isAwaited(at path: DiskPath) -> Bool {
             awaited.withLock { $0[UndoPlan.placeKey(path)] != nil }
         }
 
         /// The step that goes back to `path` is over: done, or dropped.
-        func noLongerAwaited(at path: String) {
+        func noLongerAwaited(at path: DiskPath) {
             awaited.withLock { places in
                 let key = UndoPlan.placeKey(path)
                 guard let count = places[key] else { return }
@@ -179,14 +186,13 @@ public enum UndoExecution {
 
         var fileSystem: any UndoFileSystem { options.fileSystem }
 
-        func folderIdOf(_ path: String) -> ItemId? {
-            let key = NameKeys.Exact(path)
-            if let known = folderIds.withLock({ $0[key] }) {
+        func folderIdOf(_ path: DiskPath) -> ItemId? {
+            if let known = folderIds.withLock({ $0[path] }) {
                 return known
             }
             let fileSystem = fileSystem
             let id = readFolderId({ try fileSystem.stat($0) }, path)
-            folderIds.withLock { $0[key] = id }
+            folderIds.withLock { $0[path] = id }
             return id
         }
     }
@@ -240,12 +246,11 @@ public enum UndoExecution {
                 // A merged folder's items were counted as they were done.
                 if case .merge = planned {} else { context.noteCompleted(completed) }
                 switch outcome {
-                case .done(let produced, _, _), .failed(let produced, _, _), .stopped(let produced, _, _):
-                    if let produced {
-                        doneSteps.append(produced)
-                    } else if case .done = outcome {
-                        unrecorded = true
-                    }
+                case .done(let produced, _, _, let cantBeRedone):
+                    if let produced { doneSteps.append(produced) }
+                    if cantBeRedone { unrecorded = true }
+                case .failed(let produced, _, _), .stopped(let produced, _, _):
+                    if let produced { doneSteps.append(produced) }
                 case .skipped:
                     break
                 }
@@ -261,7 +266,7 @@ public enum UndoExecution {
                     failed.append(UndoUnit(steps: Array(unit.steps[0..<stepIndex]) + [leftover]))
                     pushDone(&run, doneSteps, unrecorded)
                     continue eachUnit
-                case .done(_, _, let removed):
+                case .done(_, _, let removed, _):
                     context.noteRemoved(removed)
                     noLongerAwaited(planned, context)
                 case .skipped(_, let missing):
@@ -290,7 +295,7 @@ public enum UndoExecution {
         }
     }
 
-    private static func firstPathOf(_ planned: PlannedStep) -> String {
+    private static func firstPathOf(_ planned: PlannedStep) -> DiskPath {
         switch planned {
         case .move(let move): move.from
         case .trash(let trash): trash.path
@@ -316,22 +321,29 @@ public enum UndoExecution {
 
     // MARK: Items and reasons
 
-    static func skippedItem(_ sourcePath: String, _ destinationPath: String?, _ reason: String) -> WriteOperationItem {
-        WriteOperationItem(sourcePath: sourcePath, destinationPath: destinationPath, status: .skipped, error: reason)
+    static func skippedItem(_ sourcePath: DiskPath, _ destinationPath: DiskPath?, _ reason: String)
+        -> WriteOperationItem
+    {
+        WriteOperationItem(
+            sourcePath: sourcePath, destinationPath: destinationPath, status: .skipped, error: reason)
     }
 
-    static func failedItem(_ sourcePath: String, _ destinationPath: String?, _ reason: String) -> WriteOperationItem {
-        WriteOperationItem(sourcePath: sourcePath, destinationPath: destinationPath, status: .failed, error: reason)
+    static func failedItem(_ sourcePath: DiskPath, _ destinationPath: DiskPath?, _ reason: String)
+        -> WriteOperationItem
+    {
+        WriteOperationItem(
+            sourcePath: sourcePath, destinationPath: destinationPath, status: .failed, error: reason)
     }
 
-    static func takenReason(_ path: String) -> String {
-        "An item named \u{201C}\(NodePath.basename(path))\u{201D} is already in \u{201C}\(NodePath.basename(NodePath.dirname(path)))\u{201D}."
+    static func takenReason(_ path: DiskPath) -> String {
+        "An item named \u{201C}\(path.name)\u{201D} is already in \u{201C}\(path.parent.name)\u{201D}."
     }
 
-    private static func describeFailure(_ fileSystem: some UndoFileSystem, _ error: any Error, _ paths: [String])
+    private static func describeFailure(_ fileSystem: some UndoFileSystem, _ error: any Error, _ paths: [DiskPath])
         -> String
     {
-        findLockedRefusal({ try fileSystem.getFlags($0) }, error, paths)?.message ?? describeCopyPasteError(error)
+        findLockedRefusal({ try fileSystem.getFlags($0) }, error, paths)?.message
+            ?? describeCopyPasteError(error)
     }
 
     /// How a failed write is taken (`classifyUndoWriteError`):
@@ -358,13 +370,14 @@ public enum UndoExecution {
     /// The code a failure of the write to the item at `path` counts as. "No Trash" only when the disk
     /// is known to have none: macOS said the Trash isn't supported there, or the disk is a network share; a Trash that
     /// failed without saying why may work next time.
-    static func failureCode(_ code: ErrorCode?, cause: (any Error)?, _ path: String, _ context: RunContext)
+    static func failureCode(_ code: ErrorCode?, cause: (any Error)?, _ path: DiskPath, _ context: RunContext)
         -> ErrorCode?
     {
         if code == .noTrash {
             let said = cause.flatMap(errorCode)
             let noTrash =
-                said == .errno(ENOTSUP) || said == .errno(EOPNOTSUPP) || context.options.diskHasTrash?(path) == false
+                said == .errno(ENOTSUP) || said == .errno(EOPNOTSUPP)
+                || context.options.diskHasTrash?(path.string) == false  // path-border
             return noTrash ? code : nil
         }
         return code
@@ -375,8 +388,8 @@ public enum UndoExecution {
     }
 
     /// Why a step can never be done, said about its item.
-    static func permanentReason(_ code: ErrorCode?, _ path: String) -> String {
-        let name = "\u{201C}\(NodePath.basename(path))\u{201D}"
+    static func permanentReason(_ code: ErrorCode?, _ path: DiskPath) -> String {
+        let name = "\u{201C}\(path.name)\u{201D}"
         switch code {
         case .noTrash:
             return "\(name) couldn\u{2019}t be moved to the Trash because its disk has no Trash."
@@ -391,8 +404,8 @@ public enum UndoExecution {
     /// kept to be tried again, as `classifyUndoWriteError` says. `putBackTo` is where an item put back from the Trash
     /// goes: it is told by that name, not the one the Trash gave it.
     private static func writeFailed(
-        _ error: any Error, original: UndoStep, from: String, to: String?, putBackTo: String? = nil,
-        around: [String], _ context: RunContext
+        _ error: any Error, original: UndoStep, from: DiskPath, to: DiskPath?, putBackTo: DiskPath? = nil,
+        around: [DiskPath], _ context: RunContext
     ) -> StepOutcome {
         let fileSystem = context.fileSystem
         let code = failureCode(errorCode(error), cause: causeOf(error), from, context)
@@ -405,11 +418,9 @@ public enum UndoExecution {
             reason = permanentReason(code, from)
         } else if code == .errno(EEXIST), let to {
             reason = takenReason(to)
-        } else if let to, (try? fileSystem.lstat(from)) != nil,
-            (try? fileSystem.stat(NodePath.dirname(to))) == nil
-        {
+        } else if let to, (try? fileSystem.lstat(from)) != nil, (try? fileSystem.stat(to.parent)) == nil {
             // The item is still there, and the folder it was going to is gone.
-            reason = "Its folder \u{201C}\(NodePath.basename(NodePath.dirname(to)))\u{201D} no longer exists."
+            reason = "Its folder \u{201C}\(to.parent.name)\u{201D} no longer exists."
         } else {
             reason = UndoPlan.missingReason(fileSystem, from, original: putBackTo)
         }
@@ -418,7 +429,7 @@ public enum UndoExecution {
 
     /// A step whose write failed: it stays to be tried again.
     private static func failedStep(
-        _ original: UndoStep, _ sourcePath: String, _ destinationPath: String?, _ reason: String
+        _ original: UndoStep, _ sourcePath: DiskPath, _ destinationPath: DiskPath?, _ reason: String
     )
         -> StepOutcome
     {
@@ -457,20 +468,20 @@ public enum UndoExecution {
             }
         }
         let renamed = renameInto(planned, found.nameTaken, found.renamesItself, found.isFolder, original, context)
-        let target: String
+        let target: DiskPath
         switch renamed {
         case .failure(let outcome):
             let restored = restoreRestrictions(fileSystem, planned.from, lifted)
             return restored ? outcome : outcome.with(items: notLockedAgain(outcome.items))
         case .success(let renamedTo):
-            target = renamedTo
+            target = context.madeNames.held(renamedTo, fileSystem)
         }
         let restored = restoreRestrictions(fileSystem, target, lifted)
         // A rename keeps the item's id: it is the one the check just read.
         let produced = UndoStep.moved(
             UndoStep.Moved(
                 from: planned.from, to: target, id: found.id, itemKind: found.kind,
-                parentId: context.folderIdOf(NodePath.dirname(planned.from)),
+                parentId: context.folderIdOf(planned.from.parent),
                 fromTrash: planned.putBack ? true : nil,
                 stamp: planned.putBack ? readItemStamp(StampReader(fileSystem), target) : nil,
                 locked: lifted.any && restored ? true : nil))
@@ -490,7 +501,7 @@ public enum UndoExecution {
         var any: Bool { flags != nil || mode != nil || acl != nil }
     }
 
-    private static func liftRestrictions(_ fileSystem: some UndoFileSystem, _ path: String) throws -> Lifted {
+    private static func liftRestrictions(_ fileSystem: some UndoFileSystem, _ path: DiskPath) throws -> Lifted {
         // A locked item's mode and access rules can't be changed: its lock comes off first.
         var lifted = Lifted(flags: try unlockForMove(fileSystem, path))
         do {
@@ -516,7 +527,7 @@ public enum UndoExecution {
 
     /// Puts back on the item at `path` what `liftRestrictions` took off; whether all of it could be (said in the
     /// result).
-    private static func restoreRestrictions(_ fileSystem: some UndoFileSystem, _ path: String, _ lifted: Lifted)
+    private static func restoreRestrictions(_ fileSystem: some UndoFileSystem, _ path: DiskPath, _ lifted: Lifted)
         -> Bool
     {
         var restored = true
@@ -534,14 +545,14 @@ public enum UndoExecution {
 
     /// An item an Undo moved that had its lock or permissions taken off, which couldn't be put back: said, though the
     /// move is done and nothing is left to do.
-    private static func lostLockNote(_ path: String) -> String {
-        "\u{201C}\(NodePath.basename(path))\u{201D} was moved, but its lock or permissions couldn\u{2019}t be put back. Set them in Get Info."
+    private static func lostLockNote(_ path: DiskPath) -> String {
+        "\u{201C}\(path.name)\u{201D} was moved, but its lock or permissions couldn\u{2019}t be put back. Set them in Get Info."
     }
 
     /// What to know about an item an Undo or Redo moved to the Trash: its lock or permissions that couldn't be put back,
     /// and a place in the Trash it couldn't be told.
     private static func trashNote(
-        _ path: String, restored: Bool, located: Bool, _ direction: UndoDirection
+        _ path: DiskPath, restored: Bool, located: Bool, _ direction: UndoDirection
     ) -> String? {
         let notes = [restored ? nil : lostLockNote(path), located ? nil : trashLocationUnknownNote(path, direction)]
         let said = notes.compactMap { $0 }
@@ -549,14 +560,14 @@ public enum UndoExecution {
     }
 
     /// An item in the Trash, but the Trash didn't say where: the other command has nothing to bring it back from.
-    static func trashLocationUnknownNote(_ path: String, _ direction: UndoDirection) -> String {
+    static func trashLocationUnknownNote(_ path: DiskPath, _ direction: UndoDirection) -> String {
         let other = direction == .undo ? "Redo" : "Undo"
-        let name = "\u{201C}\(NodePath.basename(path))\u{201D}"
+        let name = "\u{201C}\(path.name)\u{201D}"
         return "\(name) is in the Trash, but the Trash didn\u{2019}t say where, so \(other) can\u{2019}t bring it back."
     }
 
     /// A done item, with a note when there is something to know about it.
-    private static func doneItem(_ sourcePath: String?, _ destinationPath: String?, _ note: String?)
+    private static func doneItem(_ sourcePath: DiskPath?, _ destinationPath: DiskPath?, _ note: String?)
         -> WriteOperationItem
     {
         WriteOperationItem(
@@ -570,14 +581,14 @@ public enum UndoExecution {
             guard let sourcePath = item.sourcePath else { return item }
             var said = item
             said.error =
-                "\(item.error ?? "") \u{201C}\(NodePath.basename(sourcePath))\u{201D} couldn\u{2019}t be locked again. Lock it in Get Info."
+                "\(item.error ?? "") \u{201C}\(sourcePath.name)\u{201D} couldn\u{2019}t be locked again. Lock it in Get Info."
                 .trimmingCharacters(in: .whitespacesAndNewlines)
             return said
         }
     }
 
     enum Renamed {
-        case success(String)
+        case success(DiskPath)
         case failure(StepOutcome)
     }
 
@@ -598,7 +609,7 @@ public enum UndoExecution {
                 target = freeNumberedPath(context, planned.to, asFolder)
             }
             do {
-                if renamesItself && sameText(target, planned.to) {
+                if renamesItself && target == planned.to {
                     try fileSystem.rename(planned.from, target)
                 } else {
                     try fileSystem.renameExclusive(planned.from, target)
@@ -614,28 +625,29 @@ public enum UndoExecution {
                     writeFailed(
                         error, original: original, from: planned.from, to: target,
                         putBackTo: planned.putBack ? planned.to : nil,
-                        around: [NodePath.dirname(planned.from), NodePath.dirname(target)], context))
+                        around: [planned.from.parent, target.parent], context))
             }
         }
     }
 
     /// Whether the item at `path` takes a number at the end of its whole name ("Photos 2"): a
     /// folder does, a package ("Tool.app") takes it before its extension, as a file does.
-    static func numbersAsFolder(_ fileSystem: some UndoFileSystem, _ path: String, _ isFolder: Bool) -> Bool {
+    static func numbersAsFolder(_ fileSystem: some UndoFileSystem, _ path: DiskPath, _ isFolder: Bool) -> Bool {
         guard isFolder else { return false }
         let isPackage: Bool? = try? fileSystem.isPackage(path)
-        return !(isPackage ?? CopyPasteNames.isPackageName(NodePath.basename(path)))
+        return !(isPackage ?? CopyPasteNames.isPackageName(path.name))
     }
 
     /// "a 2.txt", "a 3.txt"… next to `path`: the first name that is free, and that no other item
     /// of the run is still to go back to.
-    private static func freeNumberedPath(_ context: RunContext, _ path: String, _ numberedAsFolder: Bool) -> String {
+    private static func freeNumberedPath(_ context: RunContext, _ path: DiskPath, _ numberedAsFolder: Bool)
+        -> DiskPath
+    {
         let fileSystem = context.fileSystem
-        let folder = NodePath.dirname(path)
-        let name = NodePath.basename(path)
+        let folder = path.parent
+        let name = path.name
         for number in 2...maxAddedNumber {
-            let candidate = NodePath.join(
-                folder,
+            let candidate = folder.appending(
                 NumberedNames.addNumberToName(name, isFolder: numberedAsFolder, separator: " ", number: number).name)
             if !context.isAwaited(at: candidate), (try? fileSystem.lstat(candidate)) == nil {
                 return candidate
@@ -665,13 +677,13 @@ public enum UndoExecution {
             changed = isChanged
             id = itemId
         }
-        if changed && !options.changedAgreed.contains(DiskPath(planned.path)) {
+        if changed && !options.changedAgreed.contains(planned.path) {
             return failedStep(
                 original, planned.path, nil,
-                "\u{201C}\(NodePath.basename(planned.path))\u{201D} was changed after \(options.direction.command) was chosen, so it was left as it is."
+                "\u{201C}\(planned.path.name)\u{201D} was changed after \(options.direction.command) was chosen, so it was left as it is."
             )
         }
-        let parentId = context.folderIdOf(NodePath.dirname(planned.path))
+        let parentId = context.folderIdOf(planned.path.parent)
         let looks = stampWithoutId(StampReader(fileSystem), planned.path, id)
         let before = try? fileSystem.itemSize(planned.path)
         // What an operation made is its own (its id was checked): a copy of a locked item is locked too, a copy of a
@@ -686,14 +698,13 @@ public enum UndoExecution {
                 return writeFailed(error, original: original, from: planned.path, to: nil, around: [], context)
             }
         }
-        let trashPath: String?
+        let trashPath: DiskPath?
         do {
             trashPath = try fileSystem.trash(planned.path)
         } catch {
             let restored = restoreRestrictions(fileSystem, planned.path, lifted)
             let outcome = writeFailed(
-                error, original: original, from: planned.path, to: nil, around: [NodePath.dirname(planned.path)],
-                context)
+                error, original: original, from: planned.path, to: nil, around: [planned.path.parent], context)
             return restored ? outcome : outcome.with(items: notLockedAgain(outcome.items))
         }
         // Where the Trash didn't say where it put the item, nothing taken off it can be put back.
@@ -710,9 +721,9 @@ public enum UndoExecution {
             ],
             removed: [
                 RemovedItem(
-                    path: planned.path, item: before,
+                    path: planned.path.string, item: before,  // path-border
                     intoHomeTrash: before.flatMap { before in options.homeDev.map { before.dev == $0 } })
-            ])
+            ], unrecorded: trashPath == nil)
     }
 
     // MARK: Batch rename
@@ -748,7 +759,7 @@ public enum UndoExecution {
                 running.append(check.item)
                 toRename.append(
                     UndoBatchRenameItem(
-                        sourcePath: check.item.from, destinationName: NodePath.basename(check.item.to),
+                        sourcePath: check.item.from, destinationName: check.item.to.name,
                         isFolder: numbersAsFolder(fileSystem, check.item.from, check.isFolder)))
             }
         }
@@ -762,9 +773,11 @@ public enum UndoExecution {
         struct Outcome {
             var item: BatchRenamedItem
             var result: WriteOperationItem
-            var from: String
-            var wanted: String
-            var at: String
+            var from: DiskPath
+            var wanted: DiskPath
+            var at: DiskPath
+            /// Where the batch said it put the item, before it is named as the disk holds it.
+            var askedAt: DiskPath
             /// Left to do, though it moved: numbered while it waits for another item.
             var waits = false
         }
@@ -772,21 +785,31 @@ public enum UndoExecution {
             let from = result.sourcePath ?? ""
             return Outcome(
                 item: running[index], result: result, from: from,
-                wanted: NodePath.join(NodePath.dirname(from), toRename[index].destinationName),
-                at: result.destinationPath ?? from)
+                wanted: from.parent.appending(toRename[index].destinationName),
+                at: result.destinationPath ?? from, askedAt: result.destinationPath ?? from)
+        }
+        // What the batch moved, named as the disk holds it: one that failed may have moved too (put back under a
+        // number, or taken along by its folder).
+        let named = context.madeNames.held(outcomes.map { $0.result.destinationPath == nil ? nil : $0.at }, fileSystem)
+        for (index, held) in named.enumerated() {
+            guard let held else { continue }
+            outcomes[index].at = held
+            outcomes[index].result.destinationPath = held
         }
         // The names still held by items that weren't renamed.
         var held: Set<NameKeys.Exact> = []
         for outcome in outcomes
         where outcome.result.status != .completed
-            && sameText(NodePath.basename(outcome.at), NodePath.basename(outcome.from))
+            && sameText(outcome.at.name, outcome.from.name)
         {
             held.insert(UndoPlan.placeKey(outcome.from))
         }
         for index in outcomes.indices {
             let outcome = outcomes[index]
+            // By the name the batch asked for, as "done in place" below: an item put back under its very name never
+            // waits.
             if outcome.result.status != .completed
-                || sameText(NodePath.basename(outcome.at), NodePath.basename(outcome.wanted))
+                || sameText(outcome.askedAt.name, outcome.wanted.name)
                 || !held.contains(UndoPlan.placeKey(outcome.wanted))
             {
                 continue
@@ -796,13 +819,16 @@ public enum UndoExecution {
             items.append(
                 failedItem(
                     outcome.from, outcome.at,
-                    "\u{201C}\(NodePath.basename(outcome.from))\u{201D} is named \u{201C}\(NodePath.basename(outcome.at))\u{201D} for now, because \u{201C}\(NodePath.basename(outcome.wanted))\u{201D} couldn\u{2019}t be renamed out of its way."
+                    "\u{201C}\(outcome.from.name)\u{201D} is named \u{201C}\(outcome.at.name)\u{201D} for now, because \u{201C}\(outcome.wanted.name)\u{201D} couldn\u{2019}t be renamed out of its way."
                 ))
         }
         var moves: [WriteOperationItem] = []
         var leftover: [BatchRenamedItem] = []
+        // An item the disk keeps under the name it had (HFS+ an accent's encoding), renamed to the very name asked for:
+        // done, with nothing to redo.
+        var doneInPlace = false
         for outcome in outcomes {
-            let moved = !sameText(NodePath.basename(outcome.at), NodePath.basename(outcome.from))
+            let moved = !sameText(outcome.at.name, outcome.from.name)
             if moved {
                 var move = outcome.result
                 move.destinationPath = outcome.at
@@ -810,6 +836,11 @@ public enum UndoExecution {
             }
             if outcome.result.status == .completed && moved && !outcome.waits {
                 items.append(outcome.result)
+                continue
+            }
+            if outcome.result.status == .completed && !moved && sameText(outcome.askedAt.name, outcome.wanted.name) {
+                items.append(outcome.result)
+                doneInPlace = true
                 continue
             }
             var left = outcome.item
@@ -849,7 +880,7 @@ public enum UndoExecution {
                 ? .stopped(produced: produced, items: items, leftover: left)
                 : .failed(produced: produced, items: items, leftover: left)
         }
-        if let produced {
+        if produced != nil || doneInPlace {
             return .done(produced: produced, items: items, removed: [])
         }
         return .skipped(items: items, missing: false)
@@ -864,22 +895,22 @@ public enum UndoExecution {
                 skippedItem(
                     move.from, move.to,
                     move.putBack
-                        ? "\u{201C}\(NodePath.basename(move.to))\u{201D} was left in the Trash, because the item in its place couldn\u{2019}t be moved away."
-                        : "\u{201C}\(NodePath.basename(move.from))\u{201D} was left as it is, because the step before it couldn\u{2019}t be \(verb)."
+                        ? "\u{201C}\(move.to.name)\u{201D} was left in the Trash, because the item in its place couldn\u{2019}t be moved away."
+                        : "\u{201C}\(move.from.name)\u{201D} was left as it is, because the step before it couldn\u{2019}t be \(verb)."
                 )
             ]
         case .trash(let trash):
             return [
                 skippedItem(
                     trash.path, nil,
-                    "\u{201C}\(NodePath.basename(trash.path))\u{201D} was left as it is, because the step before it couldn\u{2019}t be \(verb)."
+                    "\u{201C}\(trash.path.name)\u{201D} was left as it is, because the step before it couldn\u{2019}t be \(verb)."
                 )
             ]
         case .merge(let merge):
             return [
                 skippedItem(
                     merge.to, merge.from,
-                    "\u{201C}\(NodePath.basename(merge.to))\u{201D} was left as it is, because the step before it couldn\u{2019}t be \(verb)."
+                    "\u{201C}\(merge.to.name)\u{201D} was left as it is, because the step before it couldn\u{2019}t be \(verb)."
                 )
             ]
         case .batch, .permissions, .tags:
@@ -991,13 +1022,13 @@ public enum UndoExecution {
                 reason = UndoPlan.remakeTakenReason(folder.path)
             case .errno(ENOENT), .errno(ENOTDIR):
                 reason =
-                    "Its folder \u{201C}\(NodePath.basename(NodePath.dirname(folder.path)))\u{201D} no longer exists."
+                    "Its folder \u{201C}\(folder.path.parent.name)\u{201D} no longer exists."
             default:
                 if classifyUndoWriteError(code) == .retry {
                     return .outcome(
                         failedStep(
                             original, planned.to, folder.path,
-                            describeFailure(fileSystem, error, [NodePath.dirname(folder.path)])))
+                            describeFailure(fileSystem, error, [folder.path.parent])))
                 }
                 reason = permanentReason(code, folder.path)
             }
@@ -1017,21 +1048,22 @@ public enum UndoExecution {
         _ made: MadeFolder, _ attributes: FolderAttributes, _ context: RunContext
     ) -> Bool {
         let fileSystem = context.fileSystem
-        guard let stats = try? fileSystem.lstat(made.path), stats.isDirectory,
+        let path = made.path
+        guard let stats = try? fileSystem.lstat(path), stats.isDirectory,
             made.id == nil || itemIdOf(stats) == made.id
         else { return true }
         // The access rules go on after the mode and date: a rule that denies the owner a change of attributes would
         // otherwise keep the date from being put back. The flags go last, as a locked folder takes no change at all.
         var restored = true
-        restored = (try? FolderMetadata.preserveMode(made.path, attributes.mode, fileSystem.chmod)) != nil && restored
+        restored = (try? FolderMetadata.preserveMode(path, attributes.mode, fileSystem.chmod)) != nil && restored
         restored =
-            (try? FolderMetadata.preserveTimestamps(made.path, attributes.mtimeMs, fileSystem.utimes)) != nil
+            (try? FolderMetadata.preserveTimestamps(path, attributes.mtimeMs, fileSystem.utimes)) != nil
             && restored
         if let acl = attributes.acl {
-            restored = (try? fileSystem.setAcl(made.path, acl)) != nil && restored
+            restored = (try? fileSystem.setAcl(path, acl)) != nil && restored
         }
         if let flags = attributes.flags, flags != 0 {
-            restored = (try? fileSystem.setFlags(made.path, flags)) != nil && restored
+            restored = (try? fileSystem.setFlags(path, flags)) != nil && restored
         }
         return restored
     }
@@ -1047,8 +1079,8 @@ public enum UndoExecution {
     }
 
     /// A folder made again that didn't get all it had.
-    private static func lostAttributesNote(_ path: String) -> String {
-        "\u{201C}\(NodePath.basename(path))\u{201D} was made again, but its tags, permissions or date couldn\u{2019}t all be put back. Set its tags and permissions in Get Info."
+    private static func lostAttributesNote(_ path: DiskPath) -> String {
+        "\u{201C}\(path.name)\u{201D} was made again, but its tags, permissions or date couldn\u{2019}t all be put back. Set its tags and permissions in Get Info."
     }
 
     /// The folder an Undo made again for a merge's items, removed once they are out again, as the
@@ -1059,18 +1091,19 @@ public enum UndoExecution {
         RemovedFolder?, WriteOperationItem?
     ) {
         let fileSystem = context.fileSystem
-        guard let stats = try? fileSystem.lstat(folder.path), stats.isDirectory,
+        let path = folder.path
+        guard let stats = try? fileSystem.lstat(path), stats.isDirectory,
             folder.id == nil || itemIdOf(stats) == folder.id
         else { return (nil, nil) }
         let gone = RemovedFolder(
-            path: folder.path, id: itemIdOf(stats), parentId: context.folderIdOf(NodePath.dirname(folder.path)),
+            path: folder.path, id: itemIdOf(stats), parentId: context.folderIdOf(folder.path.parent),
             attributes: FolderAttributes(
-                mode: stats.mode & 0o7777, flags: try? fileSystem.getFlags(folder.path),
+                mode: stats.mode & 0o7777, flags: try? fileSystem.getFlags(path),
                 mtimeMs: folder.mtimeMs ?? stats.mtimeMs,
-                extendedAttributes: ownExtendedAttributes(fileSystem, folder.path),
-                acl: (try? fileSystem.getAcl(folder.path)) ?? nil))
+                extendedAttributes: ownExtendedAttributes(fileSystem, path),
+                acl: (try? fileSystem.getAcl(path)) ?? nil))
         do {
-            try fileSystem.rmdir(folder.path)
+            try fileSystem.rmdir(path)
         } catch {
             let code = errorCode(error)
             if code == .errno(ENOENT) { return (nil, nil) }
@@ -1079,18 +1112,18 @@ public enum UndoExecution {
                     nil,
                     skippedItem(
                         folder.path, nil,
-                        "\u{201C}\(NodePath.basename(folder.path))\u{201D} was left where it is, though its items were moved out of it. \(describeFailure(fileSystem, error, [folder.path, NodePath.dirname(folder.path)]))"
+                        "\u{201C}\(folder.path.name)\u{201D} was left where it is, though its items were moved out of it. \(describeFailure(fileSystem, error, [folder.path, folder.path.parent]))"
                     )
                 )
             }
             // Something is in it: left. Only Finder's view settings go with it.
-            guard let entries = try? fileSystem.readdir(folder.path), !entries.isEmpty,
+            guard let entries = try? fileSystem.readdir(path), !entries.isEmpty,
                 withoutFinderBookkeeping(entries).isEmpty
             else { return (nil, nil) }
             for entry in entries {
-                try? fileSystem.rm(NodePath.join(folder.path, entry), recursive: false, force: true)
+                try? fileSystem.rm(folder.path.appending(entry), recursive: false, force: true)
             }
-            guard (try? fileSystem.rmdir(folder.path)) != nil else { return (nil, nil) }
+            guard (try? fileSystem.rmdir(path)) != nil else { return (nil, nil) }
         }
         return (gone, doneItem(folder.path, nil, nil))
     }
@@ -1101,7 +1134,7 @@ public enum UndoExecution {
     /// with the step's items done so far counted, so a step of thousands of items moves as it goes (its first item is
     /// told with the step itself); then whether a Stop ends the step there, the items from it on left as they are for
     /// the next try.
-    private static func itemStopsHere(_ index: Int, _ path: String, _ doneSoFar: Int, _ context: RunContext) -> Bool {
+    private static func itemStopsHere(_ index: Int, _ path: DiskPath, _ doneSoFar: Int, _ context: RunContext) -> Bool {
         if index > 0 {
             context.options.onStepStart?(path, context.completedCount + doneSoFar)
         }
@@ -1137,12 +1170,12 @@ public enum UndoExecution {
             }
             allMissing = false
             do {
-                try FinderTags.write(TagsWrite.finderTags(item.after), to: item.path)
+                try FinderTags.write(TagsWrite.finderTags(item.after), to: item.path.string)  // path-border
                 done.append(item)
-                items.append(WriteOperationItem(sourcePath: item.path, destinationPath: item.path, status: .completed))
+                items.append(doneItem(item.path, item.path, nil))
             } catch {
                 let reason =
-                    "\u{201C}\(NodePath.basename(item.path))\u{201D} couldn\u{2019}t be changed: \(describeCopyPasteError(error))"
+                    "\u{201C}\(item.path.name)\u{201D} couldn\u{2019}t be changed: \(describeCopyPasteError(error))"
                 if classifyUndoWriteError(errorCode(error)) == .retry {
                     leftover.append(item.reversed)
                     items.append(failedItem(item.path, item.path, reason))
@@ -1200,9 +1233,9 @@ public enum UndoExecution {
                 try PermissionsWrite.write(
                     fileSystem, item.path, from: item.before, flags: flags, to: item.after, unlocking: true)
                 done.append(item)
-                items.append(WriteOperationItem(sourcePath: item.path, destinationPath: item.path, status: .completed))
+                items.append(doneItem(item.path, item.path, nil))
             } catch {
-                let name = NodePath.basename(item.path)
+                let name = item.path.name
                 let reason =
                     "\u{201C}\(name)\u{201D} couldn\u{2019}t be changed: \(PermissionsWrite.describe(error, item.path))"
                 if classifyUndoWriteError(errorCode(error)) == .retry {
@@ -1233,8 +1266,8 @@ public enum UndoExecution {
 final class RecordingErrorsFileSystem: BatchRenameFileSystem, @unchecked Sendable {
     private let base: any BatchRenameFileSystem
     private struct State {
-        var startedAt: [NameKeys.Exact: String] = [:]
-        var codes: [NameKeys.Exact: ErrorCode?] = [:]
+        var startedAt: [DiskPath: DiskPath] = [:]
+        var codes: [DiskPath: ErrorCode?] = [:]
     }
     private let state = OSAllocatedUnfairLock(initialState: State())
 
@@ -1242,34 +1275,33 @@ final class RecordingErrorsFileSystem: BatchRenameFileSystem, @unchecked Sendabl
         self.base = base
     }
 
-    func codeOf(_ path: String) -> ErrorCode? {
-        state.withLock { $0.codes[NameKeys.Exact(path)] ?? nil }
+    func codeOf(_ path: DiskPath) -> ErrorCode? {
+        state.withLock { $0.codes[path] ?? nil }
     }
 
-    private func recording(_ from: String, _ to: String, _ rename: () throws -> Void) throws {
-        let item = state.withLock { $0.startedAt[NameKeys.Exact(from)] } ?? from
+    private func recording(_ from: DiskPath, _ to: DiskPath, _ rename: () throws -> Void) throws {
+        let item = state.withLock { $0.startedAt[from] } ?? from
         do {
             try rename()
-            state.withLock { $0.startedAt[NameKeys.Exact(to)] = item }
+            state.withLock { $0.startedAt[to] = item }
         } catch {
             let code = errorCode(error)
             state.withLock { state in
-                let key = NameKeys.Exact(item)
-                if code != .errno(EEXIST) || state.codes[key] == nil {
-                    state.codes[key] = .some(code)
+                if code != .errno(EEXIST) || state.codes[item] == nil {
+                    state.codes[item] = .some(code)
                 }
             }
             throw error
         }
     }
 
-    func rename(_ from: String, _ to: String) throws { try recording(from, to) { try base.rename(from, to) } }
-    func renameExclusive(_ from: String, _ to: String) throws {
+    func rename(_ from: DiskPath, _ to: DiskPath) throws { try recording(from, to) { try base.rename(from, to) } }
+    func renameExclusive(_ from: DiskPath, _ to: DiskPath) throws {
         try recording(from, to) { try base.renameExclusive(from, to) }
     }
 
-    func lstat(_ path: String) throws -> WriteServiceStats { try base.lstat(path) }
-    var readFolder: ((String) throws -> [String])? { base.readFolder }
-    var readFlags: ((String) throws -> UInt32)? { base.readFlags }
-    var caseSensitivity: ((String) throws -> Bool?)? { base.caseSensitivity }
+    func lstat(_ path: DiskPath) throws -> WriteServiceStats { try base.lstat(path) }
+    var readFolder: ((DiskPath) throws -> [String])? { base.readFolder }
+    var readFlags: ((DiskPath) throws -> UInt32)? { base.readFlags }
+    var caseSensitivity: ((DiskPath) throws -> Bool?)? { base.caseSensitivity }
 }

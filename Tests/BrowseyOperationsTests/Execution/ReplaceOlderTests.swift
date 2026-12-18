@@ -47,7 +47,7 @@ struct ReplaceOlderTests {
             #expect(Disk.read(destination + "/Project/d.txt") == "added d")
             #expect(Disk.read(destination + "/Project/only-here.txt") == "kept")
             let skipped = first.result?.items.filter { $0.status == .skipped } ?? []
-            #expect(skipped.map(\.sourcePath) == [source + "/Project/b.txt"])
+            #expect(skipped.map(\.sourcePath.string) == [source + "/Project/b.txt"])
             #expect(skipped.map(\.skipReason) == [.notNewer])
             // The replaced files went to the Trash.
             #expect(Disk.list(trash).count == 2)
@@ -65,7 +65,7 @@ struct ReplaceOlderTests {
     /// The node of the review at `sourcePath`, wherever it is in the tree.
     private func node(at sourcePath: String, in nodes: [CopyPasteAnalysisNode]) -> CopyPasteAnalysisNode? {
         for node in nodes {
-            if node.sourcePath == sourcePath { return node }
+            if node.sourcePath == DiskPath(sourcePath) { return node }
             if let found = self.node(at: sourcePath, in: node.children) { return found }
         }
         return nil
@@ -127,7 +127,7 @@ struct ReplaceOlderTests {
             #expect(Disk.read(destination + "/a.txt") == "new a")
             #expect(Disk.read(destination + "/b.txt") == "new b")
             let skipped = run.result?.items.filter { $0.status == .skipped } ?? []
-            let reasons = Dictionary(uniqueKeysWithValues: skipped.map { ($0.sourcePath, $0.skipReason) })
+            let reasons = Dictionary(uniqueKeysWithValues: skipped.map { ($0.sourcePath.string, $0.skipReason) })
             #expect(
                 reasons == [
                     source + "/Work.sparsebundle": .packageNotCompared, source + "/Tool.app": .packageNotCompared,
@@ -178,7 +178,7 @@ struct ReplaceOlderTests {
             #expect(Disk.read(source + "/Work.sparsebundle/bands/0") == "new band")
             #expect(Disk.read(destination + "/Work.sparsebundle/bands/0") == "old band")
             let skipped = run.result?.items.filter { $0.status == .skipped } ?? []
-            let reasons = Dictionary(uniqueKeysWithValues: skipped.map { ($0.sourcePath, $0.skipReason) })
+            let reasons = Dictionary(uniqueKeysWithValues: skipped.map { ($0.sourcePath.string, $0.skipReason) })
             #expect(
                 reasons == [source + "/b.txt": .notNewer, source + "/Work.sparsebundle": .packageNotCompared])
             #expect(skipped.allSatisfy { $0.error == nil })
@@ -235,8 +235,12 @@ struct ReplaceOlderTests {
             try setModified(source + "/Old.app", 1_000_000)
             try setModified(destination + "/Old.app", 2_000_000)
             let disk = NativeWriteFileSystem()
-            #expect(isPackageFolder(disk, source + "/Marked") && !isPackageFolder(disk, destination + "/Marked"))
-            #expect(!isPackageFolder(disk, source + "/Plain") && isPackageFolder(disk, destination + "/Plain"))
+            #expect(
+                isPackageFolder(disk, DiskPath(source + "/Marked"))
+                    && !isPackageFolder(disk, DiskPath(destination + "/Marked")))
+            #expect(
+                !isPackageFolder(disk, DiskPath(source + "/Plain"))
+                    && isPackageFolder(disk, DiskPath(destination + "/Plain")))
 
             let trash = root.path + "/Trash"
             try FileManager.default.createDirectory(atPath: trash, withIntermediateDirectories: false)
@@ -262,7 +266,7 @@ struct ReplaceOlderTests {
             #expect(Disk.read(destination + "/Old.app") == "new file")
             #expect(Disk.list(trash).count == 1)
             let skipped = run.result?.items.filter { $0.status == .skipped } ?? []
-            let reasons = Dictionary(uniqueKeysWithValues: skipped.map { ($0.sourcePath, $0.skipReason) })
+            let reasons = Dictionary(uniqueKeysWithValues: skipped.map { ($0.sourcePath.string, $0.skipReason) })
             #expect(
                 reasons == [
                     // Left by Replace if Newer, not by a Skip the person chose: the result says so.

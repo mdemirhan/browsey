@@ -61,12 +61,12 @@ public struct ItemStamp: Equatable, Codable, Sendable {
 }
 
 public struct BatchRenamedItem: Equatable, Codable, Sendable {
-    public var from: String
-    public var to: String
+    public var from: DiskPath
+    public var to: DiskPath
     public var id: ItemId?
     public var itemKind: ItemKind?
 
-    public init(from: String, to: String, id: ItemId?, itemKind: ItemKind?) {
+    public init(from: DiskPath, to: DiskPath, id: ItemId?, itemKind: ItemKind?) {
         self.from = from
         self.to = to
         self.id = id
@@ -79,8 +79,8 @@ public struct BatchRenamedItem: Equatable, Codable, Sendable {
 
     public func encode(to encoder: any Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
-        try container.encode(from, forKey: .from)
-        try container.encode(to, forKey: .to)
+        try container.encode(from.string, forKey: .from)
+        try container.encode(to.string, forKey: .to)
         try container.encode(id, forKey: .id)
         try container.encode(itemKind, forKey: .itemKind)
     }
@@ -102,7 +102,7 @@ public struct PermissionsSetting: Equatable, Codable, Sendable {
 
 /// One item whose permissions were changed: how they were before and after.
 public struct PermissionsUndoItem: Equatable, Codable, Sendable {
-    public var path: String
+    public var path: DiskPath
     public var id: ItemId?
     public var before: PermissionsSetting
     public var after: PermissionsSetting
@@ -111,7 +111,7 @@ public struct PermissionsUndoItem: Equatable, Codable, Sendable {
     public var itemKind: ItemKind?
 
     public init(
-        path: String, id: ItemId?, before: PermissionsSetting, after: PermissionsSetting, itemKind: ItemKind? = nil
+        path: DiskPath, id: ItemId?, before: PermissionsSetting, after: PermissionsSetting, itemKind: ItemKind? = nil
     ) {
         self.path = path
         self.id = id
@@ -155,7 +155,7 @@ public struct UndoTag: Equatable, Codable, Sendable {
 
 /// One item whose tags were changed: its tags before and after, in their order.
 public struct TagsUndoItem: Equatable, Codable, Sendable {
-    public var path: String
+    public var path: DiskPath
     public var id: ItemId?
     public var before: [UndoTag]
     public var after: [UndoTag]
@@ -163,7 +163,7 @@ public struct TagsUndoItem: Equatable, Codable, Sendable {
     /// taken for it. Nil in a history written before it was kept.
     public var itemKind: ItemKind?
 
-    public init(path: String, id: ItemId?, before: [UndoTag], after: [UndoTag], itemKind: ItemKind? = nil) {
+    public init(path: DiskPath, id: ItemId?, before: [UndoTag], after: [UndoTag], itemKind: ItemKind? = nil) {
         self.path = path
         self.id = id
         self.before = before
@@ -177,7 +177,7 @@ public struct TagsUndoItem: Equatable, Codable, Sendable {
 
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        path = try container.decode(String.self, forKey: .path)
+        path = DiskPath(try container.decode(String.self, forKey: .path))
         id = try container.decodeIfPresent(ItemId.self, forKey: .id)
         before = try container.decode([UndoTag].self, forKey: .before)
         after = try container.decode([UndoTag].self, forKey: .after)
@@ -186,7 +186,7 @@ public struct TagsUndoItem: Equatable, Codable, Sendable {
 
     public func encode(to encoder: any Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
-        try container.encode(path, forKey: .path)
+        try container.encode(path.string, forKey: .path)
         try container.encode(id, forKey: .id)
         try container.encode(before, forKey: .before)
         try container.encode(after, forKey: .after)
@@ -247,12 +247,12 @@ public struct FolderAttributes: Equatable, Codable, Sendable {
 /// already there. Undo makes it again before its items go back. `id` is the folder as it was, which the steps of its
 /// items know it by (`parentId`); `parentId` is the folder it was in.
 public struct RemovedFolder: Equatable, Codable, Sendable {
-    public var path: String
+    public var path: DiskPath
     public var id: ItemId?
     public var parentId: ItemId?
     public var attributes: FolderAttributes
 
-    public init(path: String, id: ItemId?, parentId: ItemId?, attributes: FolderAttributes) {
+    public init(path: DiskPath, id: ItemId?, parentId: ItemId?, attributes: FolderAttributes) {
         self.path = path
         self.id = id
         self.parentId = parentId
@@ -265,7 +265,7 @@ public struct RemovedFolder: Equatable, Codable, Sendable {
 
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        path = try container.decode(String.self, forKey: .path)
+        path = DiskPath(try container.decode(String.self, forKey: .path))
         id = try container.decodeIfPresent(ItemId.self, forKey: .id)
         parentId = try container.decodeIfPresent(ItemId.self, forKey: .parentId)
         attributes = try container.decode(FolderAttributes.self, forKey: .attributes)
@@ -273,7 +273,7 @@ public struct RemovedFolder: Equatable, Codable, Sendable {
 
     public func encode(to encoder: any Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
-        try container.encode(path, forKey: .path)
+        try container.encode(path.string, forKey: .path)
         try container.encode(id, forKey: .id)
         try container.encode(parentId, forKey: .parentId)
         try container.encode(attributes, forKey: .attributes)
@@ -284,11 +284,11 @@ public struct RemovedFolder: Equatable, Codable, Sendable {
 /// and only when nothing else is in it. `mtimeMs` is the date it was given back, which its items leaving changes: it
 /// is the date it is made with again after that.
 public struct MadeFolder: Equatable, Codable, Sendable {
-    public var path: String
+    public var path: DiskPath
     public var id: ItemId?
     public var mtimeMs: Double?
 
-    public init(path: String, id: ItemId?, mtimeMs: Double?) {
+    public init(path: DiskPath, id: ItemId?, mtimeMs: Double?) {
         self.path = path
         self.id = id
         self.mtimeMs = mtimeMs
@@ -300,14 +300,14 @@ public struct MadeFolder: Equatable, Codable, Sendable {
 
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        path = try container.decode(String.self, forKey: .path)
+        path = DiskPath(try container.decode(String.self, forKey: .path))
         id = try container.decodeIfPresent(ItemId.self, forKey: .id)
         mtimeMs = try container.decodeIfPresent(Double.self, forKey: .mtimeMs)
     }
 
     public func encode(to encoder: any Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
-        try container.encode(path, forKey: .path)
+        try container.encode(path.string, forKey: .path)
         try container.encode(id, forKey: .id)
         try container.encode(mtimeMs, forKey: .mtimeMs)
     }
@@ -323,11 +323,11 @@ public enum UndoStep: Equatable, Sendable {
     /// is taken off again to go back to the Trash.
     case moved(Moved)
     /// An item the operation made: a copy, a duplicate, a new folder.
-    case created(path: String, id: ItemId?, stamp: ItemStamp?)
+    case created(path: DiskPath, id: ItemId?, stamp: ItemStamp?)
     /// An item moved to the Trash: what was asked for, or an item a Replace pushed out. `stamp` is how it looked
     /// when it went, kept only for an item without a usable id (FAT, exFAT): it is the one way to tell it is
     /// still what is at `trashPath`.
-    case trashed(from: String, trashPath: String, id: ItemId?, parentId: ItemId?, stamp: ItemStamp?)
+    case trashed(from: DiskPath, trashPath: DiskPath, id: ItemId?, parentId: ItemId?, stamp: ItemStamp?)
     /// Several items renamed at once, undone as one batch.
     case batchRenamed(items: [BatchRenamedItem])
     /// The permissions of items changed, all of one visit to the permissions popover: undone as one. Undo puts back
@@ -344,14 +344,14 @@ public enum UndoStep: Equatable, Sendable {
 
     public struct Merged: Equatable, Sendable {
         /// Where the items were, and the folder they were put in.
-        public var from: String
-        public var to: String
+        public var from: DiskPath
+        public var to: DiskPath
         public var units: [UndoUnit]
         public var removed: RemovedFolder?
         public var made: MadeFolder?
 
         public init(
-            from: String, to: String, units: [UndoUnit], removed: RemovedFolder? = nil, made: MadeFolder? = nil
+            from: DiskPath, to: DiskPath, units: [UndoUnit], removed: RemovedFolder? = nil, made: MadeFolder? = nil
         ) {
             self.from = from
             self.to = to
@@ -362,8 +362,8 @@ public enum UndoStep: Equatable, Sendable {
     }
 
     public struct Moved: Equatable, Sendable {
-        public var from: String
-        public var to: String
+        public var from: DiskPath
+        public var to: DiskPath
         public var id: ItemId?
         public var itemKind: ItemKind?
         public var parentId: ItemId?
@@ -373,7 +373,7 @@ public enum UndoStep: Equatable, Sendable {
         public var locked: Bool?
 
         public init(
-            from: String, to: String, id: ItemId?, itemKind: ItemKind?, parentId: ItemId?, fromTrash: Bool? = nil,
+            from: DiskPath, to: DiskPath, id: ItemId?, itemKind: ItemKind?, parentId: ItemId?, fromTrash: Bool? = nil,
             stamp: ItemStamp? = nil, locked: Bool? = nil
         ) {
             self.from = from
@@ -401,8 +401,8 @@ extension UndoStep: Codable {
         case "moved":
             self = .moved(
                 Moved(
-                    from: try container.decode(String.self, forKey: .from),
-                    to: try container.decode(String.self, forKey: .to),
+                    from: DiskPath(try container.decode(String.self, forKey: .from)),
+                    to: DiskPath(try container.decode(String.self, forKey: .to)),
                     id: try container.decodeIfPresent(ItemId.self, forKey: .id),
                     itemKind: try container.decodeIfPresent(ItemKind.self, forKey: .itemKind),
                     parentId: try container.decodeIfPresent(ItemId.self, forKey: .parentId),
@@ -411,13 +411,13 @@ extension UndoStep: Codable {
                     locked: try container.decodeIfPresent(Bool.self, forKey: .locked)))
         case "created":
             self = .created(
-                path: try container.decode(String.self, forKey: .path),
+                path: DiskPath(try container.decode(String.self, forKey: .path)),
                 id: try container.decodeIfPresent(ItemId.self, forKey: .id),
                 stamp: try container.decodeIfPresent(ItemStamp.self, forKey: .stamp))
         case "trashed":
             self = .trashed(
-                from: try container.decode(String.self, forKey: .from),
-                trashPath: try container.decode(String.self, forKey: .trashPath),
+                from: DiskPath(try container.decode(String.self, forKey: .from)),
+                trashPath: DiskPath(try container.decode(String.self, forKey: .trashPath)),
                 id: try container.decodeIfPresent(ItemId.self, forKey: .id),
                 parentId: try container.decodeIfPresent(ItemId.self, forKey: .parentId),
                 stamp: try container.decodeIfPresent(ItemStamp.self, forKey: .stamp))
@@ -430,8 +430,8 @@ extension UndoStep: Codable {
         case "merged":
             self = .merged(
                 Merged(
-                    from: try container.decode(String.self, forKey: .from),
-                    to: try container.decode(String.self, forKey: .to),
+                    from: DiskPath(try container.decode(String.self, forKey: .from)),
+                    to: DiskPath(try container.decode(String.self, forKey: .to)),
                     units: try container.decode([UndoUnit].self, forKey: .units),
                     removed: try container.decodeIfPresent(RemovedFolder.self, forKey: .removed),
                     made: try container.decodeIfPresent(MadeFolder.self, forKey: .made)))
@@ -447,8 +447,8 @@ extension UndoStep: Codable {
         switch self {
         case .moved(let moved):
             try container.encode("moved", forKey: .kind)
-            try container.encode(moved.from, forKey: .from)
-            try container.encode(moved.to, forKey: .to)
+            try container.encode(moved.from.string, forKey: .from)
+            try container.encode(moved.to.string, forKey: .to)
             try container.encode(moved.id, forKey: .id)
             try container.encode(moved.itemKind, forKey: .itemKind)
             try container.encode(moved.parentId, forKey: .parentId)
@@ -461,13 +461,13 @@ extension UndoStep: Codable {
             try container.encodeIfPresent(moved.locked, forKey: .locked)
         case .created(let path, let id, let stamp):
             try container.encode("created", forKey: .kind)
-            try container.encode(path, forKey: .path)
+            try container.encode(path.string, forKey: .path)
             try container.encode(id, forKey: .id)
             try container.encode(stamp, forKey: .stamp)
         case .trashed(let from, let trashPath, let id, let parentId, let stamp):
             try container.encode("trashed", forKey: .kind)
-            try container.encode(from, forKey: .from)
-            try container.encode(trashPath, forKey: .trashPath)
+            try container.encode(from.string, forKey: .from)
+            try container.encode(trashPath.string, forKey: .trashPath)
             try container.encode(id, forKey: .id)
             try container.encode(parentId, forKey: .parentId)
             try container.encodeIfPresent(stamp, forKey: .stamp)
@@ -482,8 +482,8 @@ extension UndoStep: Codable {
             try container.encode(items, forKey: .items)
         case .merged(let merged):
             try container.encode("merged", forKey: .kind)
-            try container.encode(merged.from, forKey: .from)
-            try container.encode(merged.to, forKey: .to)
+            try container.encode(merged.from.string, forKey: .from)
+            try container.encode(merged.to.string, forKey: .to)
             try container.encode(merged.units, forKey: .units)
             try container.encodeIfPresent(merged.removed, forKey: .removed)
             try container.encodeIfPresent(merged.made, forKey: .made)
@@ -557,7 +557,7 @@ public func itemIdOf(dev: Int64?, ino: UInt64?) -> ItemId? {
 }
 
 /// The id of the item at `path` now, or nil when it can't be read or has no usable id.
-public func readItemId(_ lstat: (String) throws -> WriteServiceStats, _ path: String) -> ItemId? {
+public func readItemId(_ lstat: (DiskPath) throws -> WriteServiceStats, _ path: DiskPath) -> ItemId? {
     guard let stats = try? lstat(path) else { return nil }
     return itemIdOf(stats)
 }
@@ -565,30 +565,29 @@ public func readItemId(_ lstat: (String) throws -> WriteServiceStats, _ path: St
 /// The id of the folder at `path`, a link to a folder followed (`stat`): a folder opened through a link keeps
 /// the link's path (~/Projects for /Volumes/Data/Projects), and the folder an item is in is the one the link
 /// leads to.
-public func readFolderId(_ stat: (String) throws -> WriteServiceStats, _ path: String) -> ItemId? {
+public func readFolderId(_ stat: (DiskPath) throws -> WriteServiceStats, _ path: DiskPath) -> ItemId? {
     readItemId(stat, path)
 }
 
 /// `readFolderId`, each folder read once for one operation: its items are mostly in one folder, and they then
 /// share one id.
 public struct FolderIds: Sendable {
-    private var known: [NameKeys.Exact: ItemId?] = [:]
+    private var known: [DiskPath: ItemId?] = [:]
 
     public init() {}
 
-    public mutating func id(_ stat: (String) throws -> WriteServiceStats, _ path: String) -> ItemId? {
-        let key = NameKeys.Exact(path)
-        if let id = known[key] {
+    public mutating func id(_ stat: (DiskPath) throws -> WriteServiceStats, _ path: DiskPath) -> ItemId? {
+        if let id = known[path] {
             return id
         }
         let id = readFolderId(stat, path)
-        known[key] = id
+        known[path] = id
         return id
     }
 }
 
 /// The id and kind of the item at `path` now; both nil when it can't be read.
-public func readItemRef(_ lstat: (String) throws -> WriteServiceStats, _ path: String) -> (
+public func readItemRef(_ lstat: (DiskPath) throws -> WriteServiceStats, _ path: DiskPath) -> (
     id: ItemId?, kind: ItemKind?
 ) {
     guard let stats = try? lstat(path) else { return (nil, nil) }
@@ -615,12 +614,12 @@ public func sameItemId(_ left: ItemId?, _ right: ItemId?) -> Bool {
 /// What stamping an item reads: `lstat`, and the names in a folder when it can (without, a folder's count is
 /// unknown).
 public struct StampReader: Sendable {
-    public var lstat: @Sendable (String) throws -> WriteServiceStats
-    public var readdir: (@Sendable (String) throws -> [String])?
+    public var lstat: @Sendable (DiskPath) throws -> WriteServiceStats
+    public var readdir: (@Sendable (DiskPath) throws -> [String])?
 
     public init(
-        lstat: @escaping @Sendable (String) throws -> WriteServiceStats,
-        readdir: (@Sendable (String) throws -> [String])? = nil
+        lstat: @escaping @Sendable (DiskPath) throws -> WriteServiceStats,
+        readdir: (@Sendable (DiskPath) throws -> [String])? = nil
     ) {
         self.lstat = lstat
         self.readdir = readdir
@@ -632,12 +631,12 @@ public struct StampReader: Sendable {
 }
 
 /// How the item at `path` looks now, or nil when it can't be read.
-public func readItemStamp(_ reader: StampReader, _ path: String) -> ItemStamp? {
+public func readItemStamp(_ reader: StampReader, _ path: DiskPath) -> ItemStamp? {
     readItemIdAndStamp(reader, path).stamp
 }
 
 /// The id of the item at `path` and how it looks now, from one look at it; both nil when it can't be read.
-public func readItemIdAndStamp(_ reader: StampReader, _ path: String) -> (id: ItemId?, stamp: ItemStamp?) {
+public func readItemIdAndStamp(_ reader: StampReader, _ path: DiskPath) -> (id: ItemId?, stamp: ItemStamp?) {
     guard let stats = try? reader.lstat(path) else { return (nil, nil) }
     let kind = kindOfStats(stats)
     var entries: [String]?
@@ -677,6 +676,6 @@ func digestOfNames(_ names: [String]) -> String {
 
 /// For a `trashed` step: how the item at `path` looks, when it has no usable `id` (FAT, exFAT), so it can be
 /// told apart in the Trash; nil when it has one, or can't be read.
-public func stampWithoutId(_ reader: StampReader, _ path: String, _ id: ItemId?) -> ItemStamp? {
+public func stampWithoutId(_ reader: StampReader, _ path: DiskPath, _ id: ItemId?) -> ItemStamp? {
     id == nil ? readItemStamp(reader, path) : nil
 }

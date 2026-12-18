@@ -26,7 +26,8 @@ struct CopyPasteMoveCleanupTests {
     {
         try buildCopyPasteAnalysisReport(
             analysisId: "analysis-1",
-            request: CopyPasteAnalysisRequest(mode: .cut, sourcePaths: sources, destinationDirectoryPath: "/target"),
+            request: CopyPasteAnalysisRequest(
+                mode: .cut, sourcePaths: sources.map(DiskPath.init), destinationDirectoryPath: "/target"),
             fileSystem: fileSystem)
     }
 
@@ -58,7 +59,7 @@ struct CopyPasteMoveCleanupTests {
         error: String? = nil
     ) -> Bool {
         result.items.contains {
-            $0.sourcePath == sourcePath && $0.status == status && (error == nil || $0.error == error)
+            $0.sourcePath == DiskPath(sourcePath) && $0.status == status && (error == nil || $0.error == error)
         }
     }
 
@@ -254,7 +255,7 @@ struct CopyPasteMoveCleanupTests {
 
     /// What the result says of the folder `path` the move kept.
     private func folderKept(_ result: CopyPasteOperationResult, _ path: String) -> String? {
-        result.items.first { $0.sourcePath == path && $0.error != nil }?.error
+        result.items.first { $0.sourcePath == DiskPath(path) && $0.error != nil }?.error
     }
 
     // Finder writes its view settings into the emptied folder as it is removed, and again once they are cleared away:

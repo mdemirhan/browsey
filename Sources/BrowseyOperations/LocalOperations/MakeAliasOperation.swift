@@ -4,7 +4,7 @@ import Foundation
 
 /// How making one alias went, on the disk.
 private enum MadeAlias: Sendable {
-    case made(String)
+    case made(DiskPath)
     case failed(String)
 }
 
@@ -24,15 +24,17 @@ struct MadeLinkKind: Sendable {
 extension WriteCoordinator {
     /// What writes an alias of an item at a path: the system's bookmark file, as Finder's Make Alias writes, unless a
     /// test gives its own.
-    public typealias AliasWriter = @Sendable (_ original: String, _ aliasPath: String) throws -> Void
+    public typealias AliasWriter = @Sendable (_ original: DiskPath, _ aliasPath: DiskPath) throws -> Void
 
     /// Make Alias: an alias of each item beside it, named as Finder names one ("Report.pdf alias", then "Report.pdf
     /// alias 2"); nothing is replaced and the items are left as they are. One item that can't have one doesn't keep
     /// the others from theirs; only stopping stops the rest. One Undo moves the aliases to the Trash.
     @discardableResult
     public func makeAliases(
-        paths requested: [String], window: any WriteOperationWindow,
-        write: @escaping AliasWriter = { original, aliasPath in try Links.writeAlias(of: original, at: aliasPath) }
+        paths requested: [DiskPath], window: any WriteOperationWindow,
+        write: @escaping AliasWriter = { original, aliasPath in
+            try Links.writeAlias(of: original.string, at: aliasPath.string)  // path-border
+        }
     ) async throws -> WriteOperationHandle {
         try await makeLinks(.alias, paths: requested, window: window, write: write)
     }
@@ -42,21 +44,23 @@ extension WriteCoordinator {
     /// Alias in all else.
     @discardableResult
     public func makeSymbolicLinks(
-        paths requested: [String], window: any WriteOperationWindow,
-        write: @escaping AliasWriter = { original, linkPath in try Links.writeSymbolicLink(to: original, at: linkPath) }
+        paths requested: [DiskPath], window: any WriteOperationWindow,
+        write: @escaping AliasWriter = { original, linkPath in
+            try Links.writeSymbolicLink(to: original.string, at: linkPath.string)  // path-border
+        }
     ) async throws -> WriteOperationHandle {
         try await makeLinks(.symbolicLink, paths: requested, window: window, write: write)
     }
 
     private func makeLinks(
-        _ kind: MadeLinkKind, paths requested: [String], window: any WriteOperationWindow,
+        _ kind: MadeLinkKind, paths requested: [DiskPath], window: any WriteOperationWindow,
         write: @escaping AliasWriter
     ) async throws -> WriteOperationHandle {
-        let paths = requested.map(NodePath.resolve)
+        let paths = requested.map(\.resolved)
         guard !paths.isEmpty else { throw WriteCoordinatorError("There are no items to make links to.") }
-        var folders: [String] = []
+        var folders: [DiskPath] = []
         // By the folders' bytes: two names that differ only in how an accent is spelled are two folders.
-        for folder in paths.map(NodePath.dirname) where !folders.contains(where: { DiskPath($0) == DiskPath(folder) }) {
+        for folder in paths.map(\.parent) where !folders.contains(folder) {
             try WriteGuards.assertNotIntoTrash(folder, verb: "made in", homePath: homePath)
             folders.append(folder)
         }
@@ -79,7 +83,7 @@ extension WriteCoordinator {
     }
 
     static func executeMakeLinks(
-        _ kind: MadeLinkKind, _ paths: [String], targetPath: String?, _ operation: LocalWriteOperation,
+        _ kind: MadeLinkKind, _ paths: [DiskPath], targetPath: DiskPath?, _ operation: LocalWriteOperation,
         _ fileSystem: any LocalWriteFileSystem, write: @escaping AliasWriter, undoable: @MainActor () -> Bool
     ) async {
         let startedAt = Date()
@@ -131,28 +135,28 @@ extension WriteCoordinator {
     /// One alias or link, on the disk: written under a hidden name, then given the first free one of its own, so a
     /// half written alias never shows.
     private nonisolated static func makeOne(
-        _ path: String, _ naming: (String) -> String, _ fileSystem: any LocalWriteFileSystem, _ write: AliasWriter
+        _ path: DiskPath, _ naming: (String) -> String, _ fileSystem: any LocalWriteFileSystem, _ write: AliasWriter
     ) -> MadeAlias {
-        let folder = NodePath.dirname(path)
+        let folder = path.parent
         do {
             try fileSystem.canModifyFolder(folder)
         } catch {
-            return .failed(LocalOperations.describeWriteError(error, missing: NodePath.basename(folder)))
+            return .failed(LocalOperations.describeWriteError(error, missing: folder.name))
         }
         // The item is still there: a symbolic link is written whether its original is or not, and would be one that
         // leads nowhere. Looked at as it is, so a link to a link that leads nowhere is still made.
         do {
             _ = try fileSystem.lstat(path)
         } catch {
-            return .failed(LocalOperations.describeWriteError(error, missing: NodePath.basename(path)))
+            return .failed(LocalOperations.describeWriteError(error, missing: path.name))
         }
-        let name = naming(NodePath.basename(path))
-        let partial = partialFilePath(for: NodePath.join(folder, name))
+        let name = naming(path.name)
+        let partial = partialFilePath(for: folder.appending(name))
         do {
             try write(path, partial)
         } catch {
             try? fileSystem.rm(partial, recursive: false, force: true)
-            return .failed(LocalOperations.describeWriteError(error, missing: NodePath.basename(path)))
+            return .failed(LocalOperations.describeWriteError(error, missing: path.name))
         }
         do {
             // Numbered after the whole name, as Finder numbers aliases: "Report.pdf alias 2", "Report.pdf symlink 2".
@@ -160,7 +164,7 @@ extension WriteCoordinator {
         } catch {
             try? fileSystem.rm(partial, recursive: false, force: true)
             return .failed(
-                LocalOperations.describeWriteError(error, missing: NodePath.basename(folder), existing: name))
+                LocalOperations.describeWriteError(error, missing: folder.name, existing: name))
         }
     }
 }

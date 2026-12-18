@@ -6,11 +6,11 @@ import Foundation
 /// What the Rename sheet asks about the items it renames: their paths, and whether to read when the pictures and
 /// movies among them were taken.
 public struct BatchRenameInspectRequest: Equatable, Sendable {
-    public var paths: [String]
+    public var paths: [DiskPath]
     /// Whether to read when each picture or movie was taken: only the date settings that use it ask.
     public var includeDateTaken: Bool
 
-    public init(paths: [String], includeDateTaken: Bool) {
+    public init(paths: [DiskPath], includeDateTaken: Bool) {
         self.paths = paths
         self.includeDateTaken = includeDateTaken
     }
@@ -20,7 +20,7 @@ public struct BatchRenameInspectRequest: Equatable, Sendable {
 /// than one disk.
 public struct BatchRenameInspection: Equatable, Sendable {
     public struct Item: Equatable, Sendable {
-        public var path: String
+        public var path: DiskPath
         public var createdAt: LocalDateTime?
         public var modifiedAt: LocalDateTime?
         public var takenAt: LocalDateTime?
@@ -28,7 +28,7 @@ public struct BatchRenameInspection: Equatable, Sendable {
         public var cannotRename: String?
 
         public init(
-            path: String, createdAt: LocalDateTime?, modifiedAt: LocalDateTime?, takenAt: LocalDateTime?,
+            path: DiskPath, createdAt: LocalDateTime?, modifiedAt: LocalDateTime?, takenAt: LocalDateTime?,
             cannotRename: String?
         ) {
             self.path = path
@@ -40,12 +40,12 @@ public struct BatchRenameInspection: Equatable, Sendable {
     }
 
     public struct Folder: Equatable, Sendable {
-        public var path: String
+        public var path: DiskPath
         /// Every name in it, hidden ones included; none when it can't be read.
         public var names: [String]
         public var caseSensitive: Bool
 
-        public init(path: String, names: [String], caseSensitive: Bool) {
+        public init(path: DiskPath, names: [String], caseSensitive: Bool) {
             self.path = path
             self.names = names
             self.caseSensitive = caseSensitive
@@ -68,31 +68,31 @@ public struct BatchRenameInspection: Equatable, Sendable {
 /// What the Rename sheet's checks need of the file system and the native module. Each
 /// disk call blocks; `inspect` makes them off the caller's thread.
 public struct BatchRenameInspectDeps: Sendable {
-    public var lstat: @Sendable (String) throws -> WriteServiceStats
-    public var readdir: @Sendable (String) throws -> [String]
+    public var lstat: @Sendable (DiskPath) throws -> WriteServiceStats
+    public var readdir: @Sendable (DiskPath) throws -> [String]
     /// Whether names in the folder differ by case; nil when the disk doesn't say.
-    public var isCaseSensitive: @Sendable (String) throws -> Bool?
+    public var isCaseSensitive: @Sendable (DiskPath) throws -> Bool?
     /// The disk the folder is on (its device), a link to the folder followed; nil when the disk doesn't say.
-    public var folderDisk: @Sendable (String) throws -> Int64?
-    public var getFlags: (@Sendable (String) throws -> UInt32)?
+    public var folderDisk: @Sendable (DiskPath) throws -> Int64?
+    public var getFlags: (@Sendable (DiskPath) throws -> UInt32)?
     /// Whether items in the folder can be renamed: it can be written to.
-    public var canWriteFolder: @Sendable (String) throws -> Bool
+    public var canWriteFolder: @Sendable (DiskPath) throws -> Bool
     /// When each picture or movie was taken, from its own metadata, on this Mac's clock (`DatesTaken`); nil for one
     /// without, and anything else.
-    public var readDatesTaken: @Sendable ([String]) async throws -> [String?]
+    public var readDatesTaken: @Sendable ([DiskPath]) async throws -> [String?]
     /// Refuses the folders that are never renamed (the startup disk, the home folder…).
-    public var assertRenamable: @Sendable (String) throws -> Void
-    public var homePath: String
+    public var assertRenamable: @Sendable (DiskPath) throws -> Void
+    public var homePath: DiskPath
 
     public init(
-        lstat: @escaping @Sendable (String) throws -> WriteServiceStats,
-        readdir: @escaping @Sendable (String) throws -> [String],
-        isCaseSensitive: @escaping @Sendable (String) throws -> Bool?,
-        folderDisk: @escaping @Sendable (String) throws -> Int64?,
-        getFlags: (@Sendable (String) throws -> UInt32)?,
-        canWriteFolder: @escaping @Sendable (String) throws -> Bool,
-        readDatesTaken: @escaping @Sendable ([String]) async throws -> [String?],
-        assertRenamable: @escaping @Sendable (String) throws -> Void, homePath: String
+        lstat: @escaping @Sendable (DiskPath) throws -> WriteServiceStats,
+        readdir: @escaping @Sendable (DiskPath) throws -> [String],
+        isCaseSensitive: @escaping @Sendable (DiskPath) throws -> Bool?,
+        folderDisk: @escaping @Sendable (DiskPath) throws -> Int64?,
+        getFlags: (@Sendable (DiskPath) throws -> UInt32)?,
+        canWriteFolder: @escaping @Sendable (DiskPath) throws -> Bool,
+        readDatesTaken: @escaping @Sendable ([DiskPath]) async throws -> [String?],
+        assertRenamable: @escaping @Sendable (DiskPath) throws -> Void, homePath: DiskPath
     ) {
         self.lstat = lstat
         self.readdir = readdir
@@ -107,20 +107,20 @@ public struct BatchRenameInspectDeps: Sendable {
 
     /// The disk itself. The app refuses the same folders as for a rename of
     /// one (`assertNotSystemLocation`).
-    public static func native(homePath: String, assertRenamable: @escaping @Sendable (String) throws -> Void)
+    public static func native(homePath: DiskPath, assertRenamable: @escaping @Sendable (DiskPath) throws -> Void)
         -> BatchRenameInspectDeps
     {
         let disk = NativeWriteFileSystem()
         return BatchRenameInspectDeps(
             lstat: { try disk.lstat($0) }, readdir: { try disk.readdir($0) },
             isCaseSensitive: { try disk.isCaseSensitive($0) }, folderDisk: { try disk.stat($0).dev },
-            getFlags: { try disk.getFlags($0) },
-            canWriteFolder: { access($0, W_OK) == 0 }, readDatesTaken: { await DatesTaken.read($0) },
+            getFlags: { try disk.getFlags($0) }, canWriteFolder: { access($0.string, W_OK) == 0 },
+            readDatesTaken: { await DatesTaken.read($0.map(\.string)) },  // path-border
             assertRenamable: assertRenamable, homePath: homePath)
     }
 
     /// The app's own: the disk, refusing what the write coordinator refuses to rename.
-    public static func native(homePath: String) -> BatchRenameInspectDeps {
+    public static func native(homePath: DiskPath) -> BatchRenameInspectDeps {
         let disk = NativeWriteFileSystem()
         return native(homePath: homePath) { path in
             try WriteGuards.assertNotSystemLocation([path], verb: "renamed", fileSystem: disk, homePath: homePath)
@@ -134,7 +134,7 @@ public enum BatchRenameInspect {
     public static func inspect(_ request: BatchRenameInspectRequest, _ deps: BatchRenameInspectDeps) async
         -> BatchRenameInspection
     {
-        let paths = request.paths.map(NodePath.resolve)
+        let paths = request.paths.map(\.resolved)
         let datesTaken: [String?]
         if request.includeDateTaken {
             datesTaken = (try? await deps.readDatesTaken(paths)) ?? paths.map { _ in nil }
@@ -152,12 +152,12 @@ public enum BatchRenameInspect {
         var locked: Bool
     }
 
-    private static func inspectOnDisk(_ paths: [String], _ datesTaken: [String?], _ deps: BatchRenameInspectDeps)
+    private static func inspectOnDisk(_ paths: [DiskPath], _ datesTaken: [String?], _ deps: BatchRenameInspectDeps)
         -> BatchRenameInspection
     {
-        var seen = Set<NameKeys.Exact>()
-        let folderPaths = paths.map(NodePath.dirname).filter { seen.insert(NameKeys.Exact($0)).inserted }
-        let trashPath = lowercased(NodePath.resolve(NodePath.join(deps.homePath, ".Trash")))
+        var seen = Set<DiskPath>()
+        let folderPaths = paths.map(\.parent).filter { seen.insert($0).inserted }
+        let trashPath = lowercased(deps.homePath.appending(".Trash").resolved.string)
         let folders = folderPaths.map { path in
             FolderLook(
                 folder: .init(
@@ -166,23 +166,23 @@ public enum BatchRenameInspect {
                 disk: (try? deps.folderDisk(path)) ?? nil, writable: (try? deps.canWriteFolder(path)) ?? false,
                 locked: isLocked(deps.getFlags, path))
         }
-        var folderByPath: [NameKeys.Exact: FolderLook] = [:]
+        var folderByPath: [DiskPath: FolderLook] = [:]
         for folder in folders {
-            folderByPath[NameKeys.Exact(folder.folder.path)] = folder
+            folderByPath[folder.folder.path] = folder
         }
         let items = paths.enumerated().map { index, path -> BatchRenameInspection.Item in
             let stats = try? deps.lstat(path)
-            let folder = folderByPath[NameKeys.Exact(NodePath.dirname(path))]
+            let folder = folderByPath[path.parent]
             var cannotRename: String?
             if stats == nil {
-                cannotRename = "\u{201C}\(NodePath.basename(path))\u{201D} no longer exists."
-            } else if lowercased(path).unicodeScalars.elementsEqual(trashPath.unicodeScalars) {
+                cannotRename = "\u{201C}\(path.name)\u{201D} no longer exists."
+            } else if lowercased(path.string).unicodeScalars.elementsEqual(trashPath.unicodeScalars) {
                 cannotRename = "The Trash can\u{2019}t be renamed."
             } else if folder?.locked == true {
-                cannotRename = lockedMessage(NodePath.dirname(path))
+                cannotRename = lockedMessage(path.parent)
             } else if let folder, !folder.writable {
                 cannotRename =
-                    "You don\u{2019}t have permission to rename items in \u{201C}\(NodePath.basename(NodePath.dirname(path)))\u{201D}."
+                    "You don\u{2019}t have permission to rename items in \u{201C}\(path.parent.name)\u{201D}."
             } else if isLocked(deps.getFlags, path) {
                 cannotRename = lockedMessage(path)
             } else {

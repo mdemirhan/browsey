@@ -19,7 +19,7 @@ final class FinishedWrites {
 @Suite(.localOperationHang)
 struct UndoRecordingCoordinatorTests {
     private func idOf(_ path: String) throws -> ItemId? {
-        itemIdOf(try PosixFileSystem().lstat(path))
+        itemIdOf(try PosixFileSystem().lstat(DiskPath(path)))
     }
 
     /// `setUp`: a coordinator on the disk, with a folder Trash, whose history is a list.
@@ -33,7 +33,7 @@ struct UndoRecordingCoordinatorTests {
         let coordinator = WriteCoordinator(
             writeService: writeService, fileSystem: fileSystem,
             options: WriteCoordinatorOptions(
-                homePath: root, recordUndo: { finished.all.append($0) }, diskHasTrash: diskHasTrash))
+                homePath: DiskPath(root), recordUndo: { finished.all.append($0) }, diskHasTrash: diskHasTrash))
         return (coordinator, finished, TestWindow())
     }
 
@@ -86,9 +86,10 @@ struct UndoRecordingCoordinatorTests {
         try await withUndoFolder { root, trashDir in
             let (coordinator, finished, window) = setUp(root, trashDir)
             _ = try await end(
-                coordinator.createFolder(parentDirectoryPath: root, folderName: "New", window: window), window)
+                coordinator.createFolder(parentDirectoryPath: DiskPath(root), folderName: "New", window: window), window
+            )
             let folder = "\(root)/New"
-            let stats = try PosixFileSystem().lstat(folder)
+            let stats = try PosixFileSystem().lstat(DiskPath(folder))
             guard case .undoable(let units) = finished.logs.first,
                 case .created(let path, let id, let stamp) =
                     units.first?.steps.first, units.count == 1
@@ -96,7 +97,7 @@ struct UndoRecordingCoordinatorTests {
                 Issue.record("expected one made folder, got \(finished.logs)")
                 return
             }
-            #expect(path == folder)
+            #expect(path == DiskPath(folder))
             #expect(id == itemIdOf(stats))
             #expect(stamp?.kind == .directory)
             #expect(stamp?.size == nil)
@@ -117,7 +118,8 @@ struct UndoRecordingCoordinatorTests {
                     return false
                 })
             _ = try await end(
-                coordinator.createFolder(parentDirectoryPath: root, folderName: "New", window: window), window)
+                coordinator.createFolder(parentDirectoryPath: DiskPath(root), folderName: "New", window: window), window
+            )
             #expect(finished.logs == [.notUndoable(reason: .noTrash)])
             #expect(asked.paths == [root])
             await coordinator.shutDown()
@@ -129,7 +131,8 @@ struct UndoRecordingCoordinatorTests {
             let (coordinator, finished, window) = setUp(
                 root, trashDir, diskHasTrash: { _ in throw OperationError("The mount table couldn’t be read.") })
             let ended = try await end(
-                coordinator.createFolder(parentDirectoryPath: root, folderName: "New", window: window), window)
+                coordinator.createFolder(parentDirectoryPath: DiskPath(root), folderName: "New", window: window), window
+            )
             #expect(ended.status == .completed)
             #expect(finished.logs == [.notUndoable(reason: .noTrash)])
             await coordinator.shutDown()
@@ -210,14 +213,14 @@ struct UndoRecordingCoordinatorTests {
                 let base = fileSystem.base
                 fileSystem.lstatImpl = { path in
                     looks.add("lstat \(path)")
-                    return try base.lstat(path)
+                    return try base.lstat(DiskPath(path))
                 }
                 fileSystem.statImpl = { path in
                     looks.add("stat \(path)")
-                    return try base.stat(path)
+                    return try base.stat(DiskPath(path))
                 }
             }
-            _ = try await end(coordinator.trash(paths: paths, window: window), window)
+            _ = try await end(coordinator.trash(paths: paths.map(DiskPath.init), window: window), window)
             // Each item once by the check that refuses system folders, and once to be moved.
             #expect(
                 looks.paths.sorted() == (paths.flatMap { ["lstat \($0)", "lstat \($0)"] } + ["stat \(root)"]).sorted())
@@ -271,7 +274,7 @@ struct UndoRecordingCoordinatorTests {
                 fileSystem.trashImpl = { _ in throw codedError(.noTrash, "no Trash") }
                 // Measured just before deleting: something else is put in its place then.
                 fileSystem.itemSizeImpl = { target in
-                    let size = try NativeItemSize.of(target)
+                    let size = try NativeItemSize.of(DiskPath(target))
                     if target == path, swapWhenMeasured.take() {
                         try UndoDisk.move(path, "\(root)/moved.txt")
                         try UndoDisk.write(path, "never asked about")
@@ -279,9 +282,10 @@ struct UndoRecordingCoordinatorTests {
                     return size
                 }
             }
-            _ = try await end(coordinator.trash(paths: [path], window: window), window)
+            _ = try await end(coordinator.trash(paths: [path].map(DiskPath.init), window: window), window)
             swapWhenMeasured.set(true)
-            let terminal = try await end(coordinator.deleteImmediately(paths: [path], window: window), window)
+            let terminal = try await end(
+                coordinator.deleteImmediately(paths: [path].map(DiskPath.init), window: window), window)
             #expect(terminal.result?.items.first?.status == .failed)
             #expect(
                 terminal.result?.items.first?.error
@@ -301,9 +305,10 @@ struct UndoRecordingCoordinatorTests {
             let (coordinator, finished, window) = setUp(root, trashDir) { fileSystem in
                 fileSystem.trashImpl = { _ in throw codedError(.noTrash, "no Trash") }
             }
-            _ = try await end(coordinator.trash(paths: [path], window: window), window)
+            _ = try await end(coordinator.trash(paths: [path].map(DiskPath.init), window: window), window)
             try UndoDisk.move(path, "\(root)/moved.txt")
-            let terminal = try await end(coordinator.deleteImmediately(paths: [path], window: window), window)
+            let terminal = try await end(
+                coordinator.deleteImmediately(paths: [path].map(DiskPath.init), window: window), window)
             #expect(terminal.status == .completed)
             #expect(try UndoDisk.read("\(root)/moved.txt") == "asked about")
             #expect(finished.all.isEmpty)
@@ -375,7 +380,7 @@ struct UndoRecordingCoordinatorTests {
             let coordinator = WriteCoordinator(
                 writeService: StubWriteService(), fileSystem: UndoTestFileSystem(trashDir: trashDir),
                 options: WriteCoordinatorOptions(
-                    homePath: root,
+                    homePath: DiskPath(root),
                     recordUndo: { entry in
                         box.finished.append(entry)
                         box.slotFreeWhenRecorded = box.coordinator?.activeOperation == nil
@@ -443,7 +448,7 @@ struct UndoRecordingCoordinatorTests {
 
     @Test func asksWhetherADiskHasATrashOncePerFolderTheCopiesAreIn() async throws {
         // Each answer reads the mount table.
-        func created(_ path: String, _ ino: UInt64) -> UndoUnit {
+        func created(_ path: DiskPath, _ ino: UInt64) -> UndoUnit {
             UndoUnit(steps: [.created(path: path, id: ItemId(dev: 9, ino: ino), stamp: nil)])
         }
         let log = UndoLog.undoable(units: [
@@ -500,7 +505,7 @@ struct UndoRecordingCoordinatorTests {
                 writeService: WriteService(WriteServiceDependencies(fileSystem: NativeWriteFileSystem())),
                 fileSystem: fileSystem,
                 options: WriteCoordinatorOptions(
-                    homePath: root, recordUndo: { history.record($0) }, undoHistory: history))
+                    homePath: DiskPath(root), recordUndo: { history.record($0) }, undoHistory: history))
             let window = TestWindow()
             _ = try await end(
                 coordinator.rename(sourcePath: "\(root)/a.txt", destinationName: "b.txt", window: window), window)

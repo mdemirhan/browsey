@@ -17,13 +17,14 @@ private func makeFolder(_ path: String) throws {
 private func analyze(_ sourcePaths: [String], into destination: String) throws -> CopyPasteAnalysisReport {
     try buildCopyPasteAnalysisReport(
         analysisId: "analysis-review",
-        request: CopyPasteAnalysisRequest(mode: .copy, sourcePaths: sourcePaths, destinationDirectoryPath: destination),
+        request: CopyPasteAnalysisRequest(
+            mode: .copy, sourcePaths: sourcePaths.map(DiskPath.init), destinationDirectoryPath: DiskPath(destination)),
         fileSystem: PosixFileSystem())
 }
 
 private func findNode(_ nodes: [CopyPasteAnalysisNode], _ name: String) -> CopyPasteAnalysisNode? {
     for node in nodes {
-        if node.sourcePath.hasSuffix("/\(name)") {
+        if node.sourcePath.string.hasSuffix("/\(name)") {
             return node
         }
         if let nested = findNode(node.children, name) {
@@ -46,12 +47,13 @@ struct CopyPasteAnalysisRealFSTests {
             try makeFolder(directory.path + "/A/sub")
             let destination = Self.dataVolume + directory.path + "/A/sub"
             // The case this is about: the two real paths don't show one holds the other.
-            #expect(try PosixFileSystem().realpath(destination) == destination)
+            #expect(try PosixFileSystem().realpath(DiskPath(destination)) == DiskPath(destination))
 
             let report = try buildCopyPasteAnalysisReport(
                 analysisId: "analysis-1",
                 request: CopyPasteAnalysisRequest(
-                    mode: .copy, sourcePaths: [directory.path + "/A"], destinationDirectoryPath: destination),
+                    mode: .copy, sourcePaths: [directory.path + "/A"].map(DiskPath.init),
+                    destinationDirectoryPath: DiskPath(destination)),
                 fileSystem: PosixFileSystem())
 
             #expect(report.issues.map(\.code) == [.parentIntoChild])
@@ -88,11 +90,13 @@ struct CopyPasteReviewDataTests {
             let report = try analyze(
                 ["a.txt", "a copy.txt", "photos"].map { places.source + "/" + $0 }, into: places.target)
 
-            #expect(findNode(report.nodes, "a.txt")?.keepBothDestinationPath == places.target + "/a copy 2.txt")
+            #expect(findNode(report.nodes, "a.txt")?.keepBothDestinationPath?.string == places.target + "/a copy 2.txt")
             #expect(findNode(report.nodes, "a copy.txt")?.keepBothDestinationPath == nil)
-            #expect(findNode(report.nodes, "photos")?.keepBothDestinationPath == places.target + "/photos copy")
+            #expect(findNode(report.nodes, "photos")?.keepBothDestinationPath?.string == places.target + "/photos copy")
             // Inside a folder that will be merged, nested conflicts get their names too.
-            #expect(findNode(report.nodes, "x.jpg")?.keepBothDestinationPath == places.target + "/photos/x copy.jpg")
+            #expect(
+                findNode(report.nodes, "x.jpg")?.keepBothDestinationPath?.string == places.target + "/photos/x copy.jpg"
+            )
         }
     }
 
@@ -164,7 +168,7 @@ struct CopyPasteReviewDataTests {
                 ], fileSystem: PosixFileSystem())
 
             #expect(resolved.map(\.action) == [.overwrite, .skip, .keepBoth])
-            #expect(resolved.last?.destinationPath == places.target + "/c copy.txt")
+            #expect(resolved.last?.destinationPath.string == places.target + "/c copy.txt")
         }
     }
 }
@@ -217,8 +221,8 @@ struct CopyPastePackageReviewTests {
             try makeFolder(directory.path + "/Foo.app")
             try makeFolder(directory.path + "/plain.d")
 
-            #expect(isPackageFolder(PosixFileSystem(), directory.path + "/Foo.app"))
-            #expect(!isPackageFolder(PosixFileSystem(), directory.path + "/plain.d"))
+            #expect(isPackageFolder(PosixFileSystem(), DiskPath(directory.path + "/Foo.app")))
+            #expect(!isPackageFolder(PosixFileSystem(), DiskPath(directory.path + "/plain.d")))
         }
     }
 
@@ -233,13 +237,13 @@ struct CopyPastePackageReviewTests {
             self.answer = answer
         }
 
-        func lstat(_ path: String) throws -> WriteServiceStats { try disk.lstat(path) }
-        func stat(_ path: String) throws -> WriteServiceStats { try disk.stat(path) }
-        func realpath(_ path: String) throws -> String { try disk.realpath(path) }
-        func readdir(_ path: String) throws -> [String] { try disk.readdir(path) }
-        func readlink(_ path: String) throws -> String { try disk.readlink(path) }
+        func lstat(_ path: DiskPath) throws -> WriteServiceStats { try disk.lstat(path) }
+        func stat(_ path: DiskPath) throws -> WriteServiceStats { try disk.stat(path) }
+        func realpath(_ path: DiskPath) throws -> DiskPath { try disk.realpath(path) }
+        func readdir(_ path: DiskPath) throws -> [String] { try disk.readdir(path) }
+        func readlink(_ path: DiskPath) throws -> String { try disk.readlink(path) }
 
-        func isPackage(_ path: String) throws -> Bool? {
+        func isPackage(_ path: DiskPath) throws -> Bool? {
             switch answer {
             case .none, .unknown: return nil
             case .failing: throw OperationError("Launch Services didn't answer")
@@ -250,8 +254,8 @@ struct CopyPastePackageReviewTests {
     @Test func isPackageFolderGoesByTheExtensionWhenMacOSCantBeAskedOrDoesntKnow() throws {
         try withTemporaryDirectory(prefix: "browsey-packages") { directory in
             for fileSystem in [PackageAnswer(.none), PackageAnswer(.unknown), PackageAnswer(.failing)] {
-                #expect(isPackageFolder(fileSystem, directory.path + "/Talk.key"))
-                #expect(!isPackageFolder(fileSystem, directory.path + "/Notes"))
+                #expect(isPackageFolder(fileSystem, DiskPath(directory.path + "/Talk.key")))
+                #expect(!isPackageFolder(fileSystem, DiskPath(directory.path + "/Notes")))
             }
         }
     }

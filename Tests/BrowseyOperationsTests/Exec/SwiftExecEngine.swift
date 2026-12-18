@@ -41,8 +41,8 @@ struct SwiftExecEngine: ExecEngine {
         do {
             report = try await service.analyze(
                 CopyPasteAnalysisRequest(
-                    mode: mode, sourcePaths: scenario.paste.sources.map(places.resolve),
-                    destinationDirectoryPath: places.resolve(scenario.paste.destination)),
+                    mode: mode, sourcePaths: scenario.paste.sources.map(places.resolve).map(DiskPath.init),
+                    destinationDirectoryPath: DiskPath(places.resolve(scenario.paste.destination))),
                 signal: StopSignal())
         } catch {
             log.append(.object(["kind": .string("error"), "message": .string(errorMessage(error))]))
@@ -244,7 +244,7 @@ struct SwiftExecEngine: ExecEngine {
         let mounts = [Mount(path: "/", isLocal: true)] + places.volumes.map { Mount(path: $0.mount, isLocal: true) }
         let disk = PosixFileSystem()
         let trashItem = TrashItem(
-            trash: folderTrash, lstat: { try disk.lstat($0) }, getFlags: NativeFS.getFlags,
+            trash: folderTrash, lstat: { try disk.lstat(DiskPath($0)) }, getFlags: NativeFS.getFlags,
             homePath: NSHomeDirectory(), diskHasTrash: makeDiskHasTrash(listMounts: { mounts }))
         return { try trashItem($0) }
     }
@@ -388,113 +388,113 @@ struct RecordedWriteFileSystem: UndoFileSystem {
         if killed() { throw Killed() }
     }
 
-    func lstat(_ path: String) throws -> WriteServiceStats {
+    func lstat(_ path: DiskPath) throws -> WriteServiceStats {
         try alive()
         return try disk.lstat(path)
     }
-    func stat(_ path: String) throws -> WriteServiceStats {
+    func stat(_ path: DiskPath) throws -> WriteServiceStats {
         try alive()
         return try disk.stat(path)
     }
-    func realpath(_ path: String) throws -> String {
+    func realpath(_ path: DiskPath) throws -> DiskPath {
         try alive()
         return try reader.realpath(path)
     }
-    func readdir(_ path: String) throws -> [String] {
+    func readdir(_ path: DiskPath) throws -> [String] {
         try alive()
         return try disk.readdir(path)
     }
-    func readlink(_ path: String) throws -> String {
+    func readlink(_ path: DiskPath) throws -> String {
         try alive()
         return try disk.readlink(path)
     }
-    func isCaseSensitive(_ path: String) throws -> Bool? {
+    func isCaseSensitive(_ path: DiskPath) throws -> Bool? {
         try alive()
         return try disk.isCaseSensitive(path)
     }
-    func isPackage(_ path: String) throws -> Bool? {
+    func isPackage(_ path: DiskPath) throws -> Bool? {
         try alive()
         return try disk.isPackage(path)
     }
-    func isAppleDouble(_ path: String) -> Bool { disk.isAppleDouble(path) }
-    func renameExclusive(_ from: String, _ to: String) throws {
+    func isAppleDouble(_ path: DiskPath) -> Bool { disk.isAppleDouble(path) }
+    func renameExclusive(_ from: DiskPath, _ to: DiskPath) throws {
         try alive()
         try disk.renameExclusive(from, to)
     }
-    func mkdir(_ path: String) throws {
+    func mkdir(_ path: DiskPath) throws {
         try alive()
         try disk.mkdir(path)
     }
-    func writeNewFile(_ path: String, _ contents: Data) throws {
+    func writeNewFile(_ path: DiskPath, _ contents: Data) throws {
         try alive()
         try disk.writeNewFile(path, contents)
     }
-    func openArchive(_ path: String) throws -> Int32 {
+    func openArchive(_ path: DiskPath) throws -> Int32 {
         try alive()
         return try disk.openArchive(path)
     }
-    func rm(_ path: String, recursive: Bool, force: Bool) throws {
+    func rm(_ path: DiskPath, recursive: Bool, force: Bool) throws {
         try alive()
         try disk.rm(path, recursive: recursive, force: force)
     }
-    func rmdir(_ path: String) throws {
+    func rmdir(_ path: DiskPath) throws {
         try alive()
         try disk.rmdir(path)
     }
     func copyFile(
-        _ source: String, _ destination: String, stop: StopSignal?, onProgress: (@Sendable (Int64) -> Void)?
+        _ source: DiskPath, _ destination: DiskPath, stop: StopSignal?, onProgress: (@Sendable (Int64) -> Void)?
     ) throws {
         try alive()
         try disk.copyFile(source, destination, stop: stop, onProgress: onProgress)
     }
-    func getFlags(_ path: String) throws -> UInt32 {
+    func getFlags(_ path: DiskPath) throws -> UInt32 {
         try alive()
         return try disk.getFlags(path)
     }
-    func setFlags(_ path: String, _ flags: UInt32) throws {
+    func setFlags(_ path: DiskPath, _ flags: UInt32) throws {
         try alive()
         try disk.setFlags(path, flags)
     }
-    func chmod(_ path: String, _ mode: UInt32) throws {
+    func chmod(_ path: DiskPath, _ mode: UInt32) throws {
         try alive()
         try disk.chmod(path, mode)
     }
-    func utimes(_ path: String, _ atimeMs: Double, _ mtimeMs: Double) throws {
+    func utimes(_ path: DiskPath, _ atimeMs: Double, _ mtimeMs: Double) throws {
         try alive()
         try disk.utimes(path, atimeMs, mtimeMs)
     }
-    func copyMetadata(_ source: String, _ destination: String) throws {
+    func copyMetadata(_ source: DiskPath, _ destination: DiskPath) throws {
         try alive()
         try disk.copyMetadata(source, destination)
     }
-    func copyMetadataToRunInPlace(_ source: String, _ destination: String) throws {
+    func copyMetadataToRunInPlace(_ source: DiskPath, _ destination: DiskPath) throws {
         try alive()
         try disk.copyMetadataToRunInPlace(source, destination)
     }
-    func setAcl(_ path: String, _ acl: String?) throws {
+    func setAcl(_ path: DiskPath, _ acl: String?) throws {
         try alive()
         try disk.setAcl(path, acl)
     }
-    func trash(_ path: String) throws -> String? {
+    func trash(_ path: DiskPath) throws -> DiskPath? {
         try alive()
         return try disk.trash(path)
     }
-    func canModifyFolder(_ path: String) throws {
+    func canModifyFolder(_ path: DiskPath) throws {
         try alive()
         try disk.canModifyFolder(path)
     }
     /// Not a step of the recordings: the disk here keeps what it is given at once.
-    func flushToDisk(_ path: String, wholeDisk: Bool) throws {}
+    func flushToDisk(_ path: DiskPath, wholeDisk: Bool) throws {}
     // What Undo asks besides, as the app's own.
-    func rename(_ from: String, _ to: String) throws {
+    func rename(_ from: DiskPath, _ to: DiskPath) throws {
         try alive()
         try disk.rename(from, to)
     }
-    func itemSize(_ path: String) throws -> ItemSize {
+    func itemSize(_ path: DiskPath) throws -> ItemSize {
         try alive()
         return try disk.itemSize(path)
     }
-    func getAcl(_ path: String) throws -> String? {
+    func getAcl(_ path: DiskPath) throws -> String? {
         try alive()
         return try disk.getAcl(path)
     }
@@ -504,6 +504,7 @@ struct RecordedWriteFileSystem: UndoFileSystem {
 enum EngineJSON {
     private static func optional(_ text: String?) -> JSONValue { text.map { .string($0) } ?? .null }
     private static func optional(_ number: Int64?) -> JSONValue { number.map { .int(Int($0)) } ?? .null }
+    private static func optional(_ path: DiskPath?) -> JSONValue { optional(path?.string) }
 
     static func issue(_ issue: CopyPasteAnalysisIssue) -> JSONValue {
         .object([
@@ -537,8 +538,8 @@ enum EngineJSON {
         .object([
             "conflictId": .string(conflict.conflictId),
             "analysisId": .string(conflict.analysisId),
-            "sourcePath": .string(conflict.sourcePath),
-            "destinationPath": .string(conflict.destinationPath),
+            "sourcePath": .string(conflict.sourcePath.string),
+            "destinationPath": .string(conflict.destinationPath.string),
             "sourceKind": .string(conflict.sourceKind.rawValue),
             "destinationKind": .string(conflict.destinationKind.rawValue),
             "conflictClass": .string(conflict.conflictClass.rawValue),
@@ -558,7 +559,7 @@ enum EngineJSON {
             "operationId": .string(result.operationId),
             "mode": .string(result.mode.rawValue),
             "status": .string(result.status.rawValue),
-            "destinationDirectoryPath": .string(result.destinationDirectoryPath),
+            "destinationDirectoryPath": .string(result.destinationDirectoryPath.string),
             "startedAt": .string(ISO8601DateFormatter().string(from: result.startedAt)),
             "finishedAt": .string(ISO8601DateFormatter().string(from: result.finishedAt)),
             "summary": .object([
@@ -575,10 +576,10 @@ enum EngineJSON {
             "error": optional(result.error),
         ]
         if let trashedPaths = result.trashedPaths {
-            object["trashedPaths"] = .array(trashedPaths.map { .string($0) })
+            object["trashedPaths"] = .array(trashedPaths.map { .string($0.string) })
         }
         if let replacedPaths = result.replacedPaths {
-            object["replacedPaths"] = .array(replacedPaths.map { .string($0) })
+            object["replacedPaths"] = .array(replacedPaths.map { .string($0.string) })
         }
         if let undoLog = result.undoLog {
             object["undoLog"] = (try? JSONValue.of(undoLog)) ?? .null
@@ -588,8 +589,8 @@ enum EngineJSON {
 
     private static func item(item: CopyPasteItemResult, withSkipReason: Bool) -> JSONValue {
         var object: [String: JSONValue] = [
-            "sourcePath": .string(item.sourcePath),
-            "destinationPath": .string(item.destinationPath),
+            "sourcePath": .string(item.sourcePath.string),
+            "destinationPath": .string(item.destinationPath.string),
             "sourceKind": .string(item.sourceKind.rawValue),
             "status": .string(item.status.rawValue),
             "error": optional(item.error),

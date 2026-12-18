@@ -40,7 +40,7 @@ func stageThenPlace(
     let isDirectory = currentNode.node.sourceKind == .directory
     let appMovedByCopy = movesAppByCopy(context, currentNode)
     // Before the source is moved under a hidden name there, or anything is copied there under one.
-    try assertItemsCanLeave(context, dirnameOf(finalPath))
+    try assertItemsCanLeave(context, finalPath.parent)
     // A folder that is copied gets a name of its own below, made for it.
     var temporaryPath =
         placement.movesOnItsDisk || !isDirectory ? try temporarySiblingPath(fileSystem, finalPath) : finalPath
@@ -48,13 +48,13 @@ func stageThenPlace(
     // start finishes or undoes it.
     let journal = context.writeJournal
     var journalEntry = ReplaceJournalEntry(
-        id: randomHex(bytes: 8), stagingPath: DiskPath(temporaryPath), finalPath: DiskPath(finalPath),  // path-border
-        sourcePath: DiskPath(currentNode.node.sourcePath), moved: false, staged: false)
+        id: randomHex(bytes: 8), stagingPath: temporaryPath, finalPath: finalPath,
+        sourcePath: currentNode.node.sourcePath, moved: false, staged: false)
     // Whether what is at the hidden name is this paste's own: only then is it ever removed. A folder is made
     // there first, under a name nothing else had; a file is its own once copied there.
     var stagingIsOurs = false
     var movedByRename = false
-    var movedFrom: String?
+    var movedFrom: DiskPath?
     if placement.movesOnItsDisk {
         var moved = journalEntry
         moved.moved = true
@@ -84,13 +84,13 @@ func stageThenPlace(
             // Made now, under a hidden name nothing else had: what is there is this paste's own.
             temporaryPath = try reserveStagingFolder(fileSystem, finalPath)
             stagingIsOurs = true
-            journalEntry.stagingPath = DiskPath(temporaryPath)  // path-border
+            journalEntry.stagingPath = temporaryPath
         } else if placement.movesOnItsDisk {
             // A file that was to be moved by a rename, on another disk after all: its copy gets a hidden name of its
             // own, as the flushed record of the move may outlast its removal and would take a copy under that name
             // for the moved item itself.
             temporaryPath = try temporarySiblingPath(fileSystem, finalPath)
-            journalEntry.stagingPath = DiskPath(temporaryPath)  // path-border
+            journalEntry.stagingPath = temporaryPath
         }
         // An item moved by copying keeps its record until its originals are gone: a crash in between leaves it in
         // both places, and the next start says so. Its copy is never put in place by the next start: whole as written
@@ -126,7 +126,7 @@ func stageThenPlace(
         } else if stagingIsOurs {
             if !recordIncomplete(journal, journalEntry, recordedComplete) {
                 throw OperationError(
-                    "The copy of \u{201C}\(basenameOf(finalPath))\u{201D} couldn\u{2019}t be cleared away yet.")
+                    "The copy of \u{201C}\(finalPath.name)\u{201D} couldn\u{2019}t be cleared away yet.")
             }
             recordedComplete = false
             try removeOwnStaging(fileSystem, temporaryPath)
@@ -226,7 +226,7 @@ func stageThenPlace(
             }
         }
         // A copy may carry its source's rule against deleting it, which refuses the rename (`moveCopyExclusive`).
-        func place(_ path: String) throws {
+        func place(_ path: DiskPath) throws {
             if movedByRename {
                 try moveExclusive(fileSystem, temporaryPath, path)
             } else {
@@ -242,7 +242,7 @@ func stageThenPlace(
             // The old item is in the Trash already: the new one must not be thrown away too. It is kept under a
             // visible name next to where it was going.
             let visiblePath = try resolveDuplicateName(
-                basenameOf(finalPath), in: dirnameOf(finalPath), fileSystem, reserved: context.shared.reservedPaths,
+                finalPath.name, in: finalPath.parent, fileSystem, reserved: context.shared.reservedPaths,
                 options: .init(
                     isDirectory: isDirectory,
                     isPackage: isDirectory && isPackageFolder(fileSystem, currentNode.node.sourcePath),
@@ -258,7 +258,7 @@ func stageThenPlace(
             return ExecuteNodeResult(
                 itemStatus: .failed, skipReason: nil,
                 error:
-                    "The old \u{201C}\(basenameOf(finalPath))\u{201D} \(oldItemWent), but the new one couldn\u{2019}t take its name, so it was saved as \u{201C}\(basenameOf(visiblePath))\u{201D}. \(describeCopyPasteError(error))",
+                    "The old \u{201C}\(finalPath.name)\u{201D} \(oldItemWent), but the new one couldn\u{2019}t take its name, so it was saved as \u{201C}\(visiblePath.name)\u{201D}. \(describeCopyPasteError(error))",
                 destinationPath: visiblePath, childItems: stagedChildItems.map { .item($0) })
         }
         restoreAfterMove(fileSystem, finalPath, stagedMode, stagedFlags)
@@ -272,7 +272,7 @@ func stageThenPlace(
             // cleared away now, or by the next start if it can't be.
             try? undoStaging()
             throw OperationError(
-                "The old \u{201C}\(basenameOf(finalPath))\u{201D} \(oldItemWent), but the new one couldn\u{2019}t be put in its place, so \u{201C}\(basenameOf(currentNode.node.sourcePath))\u{201D} wasn\u{2019}t moved. \(describeCopyPasteError(error))",
+                "The old \u{201C}\(finalPath.name)\u{201D} \(oldItemWent), but the new one couldn\u{2019}t be put in its place, so \u{201C}\(currentNode.node.sourcePath.name)\u{201D} wasn\u{2019}t moved. \(describeCopyPasteError(error))",
                 cause: error)
         }
         if oldItemRemoved && journal != nil && errorCode(error) != .errno(EEXIST) {
@@ -280,7 +280,7 @@ func stageThenPlace(
             // back its lock and mode first, which the next start then carries over.
             restoreAfterMove(fileSystem, temporaryPath, stagedMode, stagedFlags)
             throw OperationError(
-                "The old \u{201C}\(basenameOf(finalPath))\u{201D} \(oldItemWent), but the new one couldn\u{2019}t be put in its place. It will be put there the next time Browsey starts. \(describeCopyPasteError(error))"
+                "The old \u{201C}\(finalPath.name)\u{201D} \(oldItemWent), but the new one couldn\u{2019}t be put in its place. It will be put there the next time Browsey starts. \(describeCopyPasteError(error))"
             )
         }
         do {
@@ -293,9 +293,9 @@ func stageThenPlace(
             restoreAfterMove(fileSystem, temporaryPath, stagedMode, stagedFlags)
             let oldTrashed =
                 oldItemRemoved
-                ? " The old \u{201C}\(basenameOf(finalPath))\u{201D} \(oldItemWent)." : ""
+                ? " The old \u{201C}\(finalPath.name)\u{201D} \(oldItemWent)." : ""
             throw OperationError(
-                "\u{201C}\(basenameOf(currentNode.node.sourcePath))\u{201D} wasn\u{2019}t replaced, and couldn\u{2019}t be put back where it was, so it is under the hidden name \u{201C}\(basenameOf(temporaryPath))\u{201D} in \u{201C}\(dirnameOf(temporaryPath))\u{201D} until Browsey starts again.\(oldTrashed) \(describeCopyPasteError(undoError))",
+                "\u{201C}\(currentNode.node.sourcePath.name)\u{201D} wasn\u{2019}t replaced, and couldn\u{2019}t be put back where it was, so it is under the hidden name \u{201C}\(temporaryPath.name)\u{201D} in \u{201C}\(temporaryPath.parent)\u{201D} until Browsey starts again.\(oldTrashed) \(describeCopyPasteError(undoError))",
                 cause: undoError)
         } catch {
             // A copy this paste made that can't be cleared away now is written down, and cleared at the next start.
@@ -328,7 +328,7 @@ func stageThenPlace(
 /// A folder built under a hidden name gets its own metadata once it has its name (see metadataLaterFor); one
 /// moved there on its disk kept its own.
 private func applyStagedFolderMetadata(
-    _ context: ExecutionContext, _ node: ResolvedCopyPasteNode, _ path: String, _ movedByRename: Bool
+    _ context: ExecutionContext, _ node: ResolvedCopyPasteNode, _ path: DiskPath, _ movedByRename: Bool
 ) {
     if movedByRename || node.node.sourceKind != .directory {
         return
@@ -341,8 +341,8 @@ private func applyStagedFolderMetadata(
 
 /// The new item now in place, for Undo: moved there on its disk (from `movedFrom`, its own name), or copied there.
 private func recordPlaced(
-    _ context: ExecutionContext, _ node: ResolvedCopyPasteNode, _ path: String, _ movedByRename: Bool,
-    _ source: NodeFingerprint, _ movedFrom: String?
+    _ context: ExecutionContext, _ node: ResolvedCopyPasteNode, _ path: DiskPath, _ movedByRename: Bool,
+    _ source: NodeFingerprint, _ movedFrom: DiskPath?
 ) {
     if movedByRename {
         recordMoved(context, node, path, source, from: movedFrom)

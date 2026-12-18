@@ -173,7 +173,8 @@ enum Coordinators {
         destination: String = "/Users/demo/b", mode: CopyPasteMode = .copy, signal: StopSignal = StopSignal()
     ) async throws -> CopyPasteAnalysisReport {
         try await coordinator.analyze(
-            CopyPasteAnalysisRequest(mode: mode, sourcePaths: sources, destinationDirectoryPath: destination),
+            CopyPasteAnalysisRequest(
+                mode: mode, sourcePaths: sources.map(DiskPath.init), destinationDirectoryPath: DiskPath(destination)),
             window: window, signal: signal)
     }
 
@@ -223,7 +224,7 @@ enum Coordinators {
         let result =
             terminal
             ? CopyPasteOperationResult(
-                operationId: operationId, mode: mode, status: status, destinationDirectoryPath: destination,
+                operationId: operationId, mode: mode, status: status, destinationDirectoryPath: DiskPath(destination),
                 startedAt: Date(timeIntervalSince1970: 1_773_144_000),
                 finishedAt: Date(timeIntervalSince1970: 1_773_144_000.05),
                 summary: CopyPasteOperationSummary(
@@ -231,7 +232,7 @@ enum Coordinators {
                     completedItemCount: status == .completed ? max(items.count, 1) : 0, failedItemCount: 0,
                     skippedItemCount: 0, cancelledItemCount: status == .cancelled ? 1 : 0, completedByteCount: 0,
                     totalBytes: nil),
-                items: items, trashedPaths: trashedPaths, error: nil, undoLog: undoLog) : nil
+                items: items, trashedPaths: trashedPaths?.map(DiskPath.init), error: nil, undoLog: undoLog) : nil
         return CopyPasteProgressEvent(
             operationId: operationId, analysisId: "analysis-1", mode: mode, status: status,
             completedItemCount: completedItemCount, totalItemCount: totalItemCount, completedByteCount: 0,
@@ -268,13 +269,14 @@ enum Coordinators {
             let status: WriteOperationStatus = stopped ? .cancelled : .completed
             let now = Date()
             let item = WriteOperationItem(
-                sourcePath: "/Users/demo/source.txt", destinationPath: changedPath,
+                sourcePath: "/Users/demo/source.txt", destinationPath: DiskPath(changedPath),
                 status: stopped ? .cancelled : .completed)
             operation.emit(
                 operation.progress(
                     status, completedItemCount: stopped ? 0 : 1, totalItemCount: 1,
                     result: LocalWriteResults.result(
-                        operationId: operation.operationId, action: action, targetPath: changedPath, startedAt: now,
+                        operationId: operation.operationId, action: action, targetPath: DiskPath(changedPath),
+                        startedAt: now,
                         finishedAt: now, totalItemCount: 1, completedItemCount: stopped ? 0 : 1, items: [item],
                         status: status, error: stopped ? "Stopped before anything was changed." : nil)),
                 undoLog: stopped ? nil : undoLog)

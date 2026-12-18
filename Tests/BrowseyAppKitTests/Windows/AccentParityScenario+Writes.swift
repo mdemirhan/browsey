@@ -25,8 +25,8 @@ extension AccentScenario {
         var made: [String] = []
         var movedTo: [String] = []
         for step in steps {
-            if case .created(let path, _, _) = step { made.append(path) }
-            if case .moved(let move) = step { movedTo.append(move.to) }
+            if case .created(let path, _, _) = step { made.append(path.string) }
+            if case .moved(let move) = step { movedTo.append(move.to.string) }
         }
         return (made, movedTo)
     }

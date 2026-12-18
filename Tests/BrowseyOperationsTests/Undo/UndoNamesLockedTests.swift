@@ -78,7 +78,7 @@ struct UndoNamesLockedTests {
                 let base = fileSystem.base
                 // The ids FAT and exFAT give empty files, too large to go by.
                 fileSystem.lstatImpl = { path in
-                    var stats = try base.lstat(path)
+                    var stats = try base.lstat(DiskPath(path))
                     if NodePath.basename(path).lowercased() == "notes.txt" { stats.ino = UInt64.max }
                     return stats
                 }

@@ -1,3 +1,4 @@
+import BrowseyFoundation
 import Foundation
 import Testing
 
@@ -118,13 +119,13 @@ struct PastedItemsTests {
     @Test func findsAnItemPastedInsideAFolderReachedByAnotherSpelling() {
         let fileSystem = firmlinkedHome()
         let pasted = ["/System/Volumes/Data/Users/me/d/keep.txt"]
-        let items = PastedItems(realPaths: pasted)
+        let items = PastedItems(realPaths: pasted.map(DiskPath.init))
 
         #expect(holdsAnyOf(fileSystem, "/Users/me/d", items))
         #expect(holdsAnyOf(fileSystem, "/Users/me", items))
         // Moved out already (earlier in the same move): no longer at risk.
         fileSystem.delete("/System/Volumes/Data/Users/me/d/keep.txt")
-        #expect(!holdsAnyOf(fileSystem, "/Users/me/d", PastedItems(realPaths: pasted)))
+        #expect(!holdsAnyOf(fileSystem, "/Users/me/d", PastedItems(realPaths: pasted.map(DiskPath.init))))
     }
 
     @Test func findsAnItemThatIsItselfPastedByAnotherSpelling() {
@@ -193,7 +194,7 @@ struct PastedItemsTests {
             fileSystem.addDirectory("/dst/item-\(index)")
             pasted.append("/src/item-\(index).txt")
         }
-        let items = PastedItems(realPaths: pasted)
+        let items = PastedItems(realPaths: pasted.map(DiskPath.init))
         let before = fileSystem.lstatCount
 
         for index in 0..<count {
@@ -216,7 +217,7 @@ struct PastedItemsTests {
             if path == "/d/sub/x.txt" {
                 throw MockWriteServiceFileSystem.error(EIO, path)
             }
-            return try disk.lstat(path)
+            return try disk.lstat(DiskPath(path))
         }
 
         #expect(holdsAnyOf(fileSystem, "/d/sub", items))
@@ -232,7 +233,7 @@ struct PastedItemsTests {
             if path == "/d/a.txt" {
                 throw MockWriteServiceFileSystem.error(EIO, path)
             }
-            return try disk.lstat(path)
+            return try disk.lstat(DiskPath(path))
         }
 
         #expect(isAnyOf(fileSystem, "/d/a.txt", items))

@@ -283,7 +283,7 @@ final class ExplorerWriteSession: WriteOperationWindow {
                 noteForeign(
                     ForeignWriteOperation(
                         operationId: event.operationId, action: event.action,
-                        currentSourcePath: event.currentSourcePath))
+                        currentSourcePath: event.currentSourcePath?.string))  // path-border
             }
             if activeOperationId == nil {
                 early.note(event)
@@ -297,13 +297,14 @@ final class ExplorerWriteSession: WriteOperationWindow {
                 case .awaitingResolution: .awaitingResolution
                 default: event.finishing ? .finishing : .running
                 }
+            // path-border
             applyCard(
                 WriteOperationCardState(
                     action: event.action, stage: stage,
-                    targetPath: event.result?.targetPath ?? card?.targetPath ?? host?.currentPath,
+                    targetPath: event.result?.targetPath?.string ?? card?.targetPath ?? host?.currentPath,
                     completedItemCount: event.completedItemCount, totalItemCount: event.totalItemCount,
                     completedByteCount: event.completedByteCount, totalBytes: event.totalBytes,
-                    currentSourcePath: event.currentSourcePath))
+                    currentSourcePath: event.currentSourcePath?.string))  // path-border
             notify(.progress(event))
             return
         }
@@ -327,7 +328,7 @@ final class ExplorerWriteSession: WriteOperationWindow {
             if let clipboard, let result = event.result {
                 let write = ClipboardWrite(
                     action: result.action, mode: result.mode, items: result.items.map(\.effect),
-                    replacedPaths: result.replacedPaths ?? [])
+                    replacedPaths: (result.replacedPaths ?? []).map(\.string))  // path-border
                 if let capturedAt = clipboard.contents.capturedAt, JSString.equals(capturedAt, clear.capturedAt) {
                     clipboard.set(
                         ClipboardRules.afterItsPaste(clipboard.contents, write), follows: capturedAt, from: nil)
@@ -346,13 +347,14 @@ final class ExplorerWriteSession: WriteOperationWindow {
         }
         // The folder or file made in its row may have been given the next free name.
         if [.newFolder, .pasteAsFile, .newFile].contains(event.action), pendingInlineRenamePath != nil {
-            let madePath = event.result?.items.first?.destinationPath
+            let madePath = event.result?.items.first?.destinationPath?.string  // path-border
             pendingInlineRenamePath = event.status == .completed ? madePath : nil
         }
         // New Folder with Selection's folder is there once anything went into it.
         if event.action == .newFolderWithSelection, pendingInlineRenamePath != nil {
+            // path-border
             pendingInlineRenamePath =
-                event.status == .completed || event.status == .partial ? event.result?.targetPath : nil
+                event.status == .completed || event.status == .partial ? event.result?.targetPath?.string : nil
         }
         activeOperationId = nil
         let selectionChanged = selectionChangedSinceWriteStarted()
@@ -362,7 +364,7 @@ final class ExplorerWriteSession: WriteOperationWindow {
         let currentPath = host.currentPath
         let refresh: WriteEndRefresh
         if let result = event.result {
-            let replaced = Set(result.replacedPaths ?? [])
+            let replaced = Set((result.replacedPaths ?? []).map(\.string))  // path-border
             let place = AfterWrite.refreshPlace(result, currentPath: currentPath)
             refresh = WriteEndRefresh(
                 path: place.path, followsMove: place.followsMove,
@@ -373,12 +375,13 @@ final class ExplorerWriteSession: WriteOperationWindow {
                 treeSelectionPath: completedTreeSelectionPath(event, result),
                 treeReloadPaths: AfterWrite.treeReloadPaths(result),
                 // What a Replace removed has another item at its path, which stays selected.
+                // path-border
                 leftPaths: AfterWrite.pathsLeftByWrite(result).filter { !replaced.contains($0) },
                 arrived: startedInTabOnScreen ? AfterWrite.arrived(result) : nil,
                 extracted: startedInTabOnScreen && result.action == .extract
-                    ? result.items.compactMap { $0.status == .completed ? $0.destinationPath : nil } : [],
+                    ? result.items.compactMap { $0.status == .completed ? $0.destinationPath?.string : nil } : [],
                 pastedAsFile: startedInTabOnScreen && result.action == .pasteAsFile
-                    ? result.items.first { $0.status == .completed }?.destinationPath : nil,
+                    ? result.items.first { $0.status == .completed }?.destinationPath?.string : nil,  // path-border
                 touched: AfterWrite.touched(result))
         } else {
             refresh = WriteEndRefresh(path: currentPath, selecting: nil, treeSelectionPath: nil, treeReloadPaths: [])
@@ -389,14 +392,18 @@ final class ExplorerWriteSession: WriteOperationWindow {
 
     private func completedTreeSelectionPath(_ event: WriteOperationEvent, _ result: WriteOperationResult) -> String? {
         if let explicit = pendingTreeSelectionPath, event.status == .completed || event.status == .partial {
-            if result.items.contains(where: { $0.status == .completed && $0.destinationPath == explicit }) {
-                return explicit
+            // By the write's own path, which names it as the disk holds it (HFS+ decomposes what was asked for).
+            // path-border
+            let made = result.items.first { $0.status == .completed && $0.destinationPath?.string == explicit }
+            if let path = made?.destinationPath {
+                return path.string
             }
             // A duplicate's name ("Folder copy") is only known once it is made; it was asked for by the folder it
             // goes into, and the copy is what is selected, as in Finder.
-            if event.action == .duplicate, explicit == result.targetPath,
+            // path-border
+            if event.action == .duplicate, explicit == result.targetPath?.string,
                 let duplicate = result.items.first(where: { $0.status == .completed && $0.destinationPath != nil })?
-                    .destinationPath
+                    .destinationPath?.string
             {
                 return duplicate
             }
@@ -422,6 +429,7 @@ final class ExplorerWriteSession: WriteOperationWindow {
     /// inside it), in place in its history.
     private func followForeignMoveOnScreen(_ event: WriteOperationEvent) {
         guard let result = event.result, AfterWrite.movedItems(result) else { return }
-        host?.followMovesOnScreen(ExplorerTabs.collectFollowedMoves(result.action, items: result.items))
+        // path-border
+        host?.followMovesOnScreen(ExplorerTabs.collectFollowedMoves(result.action, items: result.items.map(\.effect)))
     }
 }

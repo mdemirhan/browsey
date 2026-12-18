@@ -53,7 +53,7 @@ struct RuntimeSafetyReplaceTests {
 
             let item = run.result?.items.first
             #expect(item?.status == .failed)
-            #expect(item?.destinationPath == dst + "/f copy.txt")
+            #expect(item?.destinationPath.string == dst + "/f copy.txt")
             #expect(
                 item?.error?.contains(
                     "The old \u{201C}f.txt\u{201D} was moved to the Trash, but the new one couldn’t take its name, so it was saved as \u{201C}f copy.txt\u{201D}."
@@ -75,7 +75,7 @@ struct RuntimeSafetyReplaceTests {
                 mode: .copy, sources: [src + "/Doc.key"], into: dst, policy: NativePaste.replaceAll,
                 fileSystem: NativePaste.withTrash(trash),
                 beforeExecute: {
-                    try NativeWriteFileSystem().rm(src + "/Doc.key", recursive: true, force: true)
+                    try NativeWriteFileSystem().rm(DiskPath(src + "/Doc.key"), recursive: true, force: true)
                     try Disk.write(src + "/Doc.key/Index.zip", "index")
                 },
                 resolve: { _ in .overwrite })
@@ -97,7 +97,7 @@ struct RuntimeSafetyReplaceTests {
             let withTrash = NativePaste.withTrash(trash)
             let fileSystem = TestFileSystem(withTrash)
             fileSystem.copyFileImpl = { [self] from, to, stop, progress in
-                try withTrash.copyFile(from, to, stop: stop, onProgress: progress)
+                try withTrash.copyFile(DiskPath(from), DiskPath(to), stop: stop, onProgress: progress)
                 try Disk.write(root + "/saved.tmp", "saved meanwhile")
                 try rename(root + "/saved.tmp", dst + "/a.txt")
             }
@@ -125,7 +125,7 @@ struct RuntimeSafetyReplaceTests {
             try Disk.write(dst + "/F/old.txt", "old")
             let fileSystem = noTrash()
             fileSystem.copyFileImpl = { from, to, stop, progress in
-                try NativeWriteFileSystem().copyFile(from, to, stop: stop, onProgress: progress)
+                try NativeWriteFileSystem().copyFile(DiskPath(from), DiskPath(to), stop: stop, onProgress: progress)
                 try Disk.write(dst + "/F/new work.txt", "unsaved elsewhere")
             }
 

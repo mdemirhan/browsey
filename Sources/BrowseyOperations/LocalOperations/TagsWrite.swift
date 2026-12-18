@@ -38,7 +38,7 @@ public final class TagsVisit {
     public private(set) var entryId: Int?
     /// Each item changed, by path, with its tags before the visit's first change of it and its newest ones.
     private var items: [TagsUndoItem] = []
-    private var places: [NameKeys.Exact: Int] = [:]
+    private var places: [DiskPath: Int] = [:]
 
     public init() {}
 
@@ -49,8 +49,7 @@ public final class TagsVisit {
             places = [:]
         }
         for item in changed {
-            let key = NameKeys.Exact(item.path)
-            if let index = places[key] {
+            if let index = places[item.path] {
                 // Another kind of item in its place since (a folder where the file was) is another item: its change
                 // starts from its own setting, and the one that went isn't Undo's to put back on it.
                 if let was = items[index].itemKind, let now = item.itemKind, was != now {
@@ -60,14 +59,14 @@ public final class TagsVisit {
                     items[index].id = item.id
                 }
             } else {
-                places[key] = items.count
+                places[item.path] = items.count
                 items.append(item)
             }
         }
         if items.contains(where: { $0.before == $0.after }) {
             items.removeAll { $0.before == $0.after }
             places = Dictionary(
-                items.enumerated().map { (NameKeys.Exact($0.element.path), $0.offset) },
+                items.enumerated().map { ($0.element.path, $0.offset) },
                 uniquingKeysWith: { first, _ in first })
         }
         return items
@@ -86,15 +85,16 @@ public enum TagsWrite {
     }
 
     /// `change` made to the items at `paths`. Reads and writes the disk: call it off the main actor.
-    public static func change(_ change: TagsChange, paths: [String], fileSystem: some IdentityFileSystem)
+    public static func change(_ change: TagsChange, paths: [DiskPath], fileSystem: some IdentityFileSystem)
         -> TagsWriteRun
     {
+        let tagged = paths.map(\.string)  // path-border
         let written =
             switch change {
-            case .color(let color, let name): FinderTags.toggle(color, name: name, on: paths)
-            case .tag(let tag): FinderTags.toggle(tag, on: paths)
-            case .add(let tag): FinderTags.add(tag, to: paths)
-            case .removeAll: FinderTags.removeAll(from: paths)
+            case .color(let color, let name): FinderTags.toggle(color, name: name, on: tagged)
+            case .tag(let tag): FinderTags.toggle(tag, on: tagged)
+            case .add(let tag): FinderTags.add(tag, to: tagged)
+            case .removeAll: FinderTags.removeAll(from: tagged)
             }
         // A link and its original, both chosen, are one item with one set of tags: kept once, by the first path, or
         // Undo would find it changed once it put the tags back through the other.
@@ -102,11 +102,13 @@ public enum TagsWrite {
         var items: [TagsUndoItem] = []
         for changed in written.changed {
             // Its id and its kind from one look, its link followed, as its tags are.
-            let (id, kind) = readItemRef({ try fileSystem.stat($0) }, changed.path)
+            let path = DiskPath(changed.path)  // path-border
+            let (id, kind) = readItemRef({ try fileSystem.stat($0) }, path)
             if let id, !seen.insert(id).inserted { continue }
             items.append(
                 TagsUndoItem(
-                    path: changed.path, id: id, before: undoTags(changed.before), after: undoTags(changed.after),
+                    path: path, id: id, before: undoTags(changed.before),
+                    after: undoTags(changed.after),
                     itemKind: kind))
         }
         return TagsWriteRun(items: items, failures: written.failures)
@@ -116,7 +118,7 @@ public enum TagsWrite {
 extension WriteCoordinator {
     /// A change of tags: written with the write slot held (refused while another operation runs, as every write is),
     /// and kept for Undo as part of `visit`'s one entry.
-    public func changeTags(_ change: TagsChange, paths: [String], visit: TagsVisit) async throws -> TagsWriteRun {
+    public func changeTags(_ change: TagsChange, paths: [DiskPath], visit: TagsVisit) async throws -> TagsWriteRun {
         let fileSystem = self.fileSystem
         return try await prepareWithReservedSlot {
             options.caches.writeStarting()
@@ -124,14 +126,14 @@ extension WriteCoordinator {
             // counts (FAT, exFAT, most shares), or one that doesn't say: asked once for each folder the items are in.
             let (run, besideFiles) = await LocalOperations.onDisk {
                 let run = TagsWrite.change(change, paths: paths, fileSystem: fileSystem)
-                let folders = Set(run.items.map { DiskPath(NodePath.dirname($0.path)) })
+                let folders = Set(run.items.map(\.path.parent))
                 return (run, folders.contains { (try? NativeFS.usesAppleDouble($0.string)) != false })
             }
             let changed = run.items.map(\.path)
             options.caches.writeEnded()
             if !run.items.isEmpty {
                 if besideFiles {
-                    options.caches.forget(changed, [])
+                    forgetCachedResponses(changed)
                 } else {
                     forgetListings(changed: changed)
                 }

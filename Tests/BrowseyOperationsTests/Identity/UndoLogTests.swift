@@ -1,3 +1,4 @@
+import BrowseyFoundation
 import BrowseyTestSupport
 import Foundation
 import Testing
@@ -25,7 +26,7 @@ struct ItemIdTests {
 
     @Test func isNullForAnItemThatCantBeRead() throws {
         try withTemporaryDirectory(prefix: "browsey-undo-ids") { root in
-            #expect(readItemId(disk.lstat, root.appending("gone").path) == nil)
+            #expect(readItemId(disk.lstat, DiskPath(root.appending("gone").path)) == nil)
         }
     }
 
@@ -41,12 +42,12 @@ struct ItemIdTests {
         try withTemporaryDirectory(prefix: "browsey-undo-ids") { root in
             var ids = FolderIds()
             var reads = 0
-            let stat: (String) throws -> WriteServiceStats = { path in
+            let stat: (DiskPath) throws -> WriteServiceStats = { path in
                 reads += 1
                 return try disk.stat(path)
             }
-            let first = ids.id(stat, root.path)
-            let second = ids.id(stat, root.path)
+            let first = ids.id(stat, DiskPath(root.path))
+            let second = ids.id(stat, DiskPath(root.path))
             #expect(first != nil)
             #expect(first == second)
             #expect(reads == 1)
@@ -63,13 +64,13 @@ struct ReadItemStampTests {
             try FileManager.default.createSymbolicLink(
                 atPath: root.appending("link").path, withDestinationPath: "a.txt")
 
-            let file = try #require(readItemStamp(reader, root.appending("a.txt").path))
+            let file = try #require(readItemStamp(reader, DiskPath(root.appending("a.txt").path)))
             #expect(file.kind == .file && file.size == 3 && file.mtimeMs != nil && file.entryCount == nil)
             #expect(file.entryNames == nil)
-            let folder = try #require(readItemStamp(reader, root.appending("Folder").path))
+            let folder = try #require(readItemStamp(reader, DiskPath(root.appending("Folder").path)))
             #expect(folder.kind == .directory && folder.size == nil && folder.mtimeMs != nil && folder.entryCount == 1)
             #expect(folder.entryNames != nil)
-            let link = try #require(readItemStamp(reader, root.appending("link").path))
+            let link = try #require(readItemStamp(reader, DiskPath(root.appending("link").path)))
             #expect(link.kind == .symlink && link.size == nil && link.mtimeMs != nil && link.entryCount == nil)
             #expect(link.entryNames == nil)
         }
@@ -86,7 +87,7 @@ struct ReadItemStampTests {
             // An item of its own: there is no "notes" beside it.
             try write(folder.appendingPathComponent("._notes"), "")
 
-            #expect(readItemStamp(reader, folder.path)?.entryCount == 3)
+            #expect(readItemStamp(reader, DiskPath(folder.path))?.entryCount == 3)
         }
     }
 
@@ -96,18 +97,18 @@ struct ReadItemStampTests {
             let folder = root.appending("Folder")
             try makeFolder(folder)
             try write(folder.appendingPathComponent("a.txt"), "")
-            let before = readItemStamp(reader, folder.path)
+            let before = readItemStamp(reader, DiskPath(folder.path))
             try write(folder.appendingPathComponent(".DS_Store"), "")
-            #expect(readItemStamp(reader, folder.path)?.entryNames == before?.entryNames)
+            #expect(readItemStamp(reader, DiskPath(folder.path))?.entryNames == before?.entryNames)
             try FileManager.default.moveItem(
                 at: folder.appendingPathComponent("a.txt"), to: folder.appendingPathComponent("b.txt"))
-            #expect(readItemStamp(reader, folder.path)?.entryNames != before?.entryNames)
+            #expect(readItemStamp(reader, DiskPath(folder.path))?.entryNames != before?.entryNames)
         }
     }
 
     @Test func isNullForAnItemThatCantBeRead() throws {
         try withTemporaryDirectory(prefix: "browsey-undo-ids") { root in
-            #expect(readItemStamp(reader, root.appending("gone").path) == nil)
+            #expect(readItemStamp(reader, DiskPath(root.appending("gone").path)) == nil)
         }
     }
 
@@ -137,10 +138,10 @@ struct StampWithoutIdTests {
         try withTemporaryDirectory(prefix: "browsey-undo-ids") { root in
             try write(root.appending("a.txt"), "abc")
             let path = root.appending("a.txt").path
-            #expect(stampWithoutId(reader, path, ItemId(dev: 1, ino: 2)) == nil)
-            let stamp = try #require(stampWithoutId(reader, path, nil))
+            #expect(stampWithoutId(reader, DiskPath(path), ItemId(dev: 1, ino: 2)) == nil)
+            let stamp = try #require(stampWithoutId(reader, DiskPath(path), nil))
             #expect(stamp.kind == .file && stamp.size == 3)
-            #expect(stampWithoutId(reader, root.appending("gone").path, nil) == nil)
+            #expect(stampWithoutId(reader, DiskPath(root.appending("gone").path), nil) == nil)
         }
     }
 }
@@ -210,5 +211,41 @@ struct UndoLogCodingTests {
             ))
         #expect(text.contains(#""made":{"id":{"dev":1,"ino":2},"mtimeMs":null,"path":"/src/F/Sub"}"#))
         #expect(try JSONDecoder().decode(UndoLog.self, from: try encoder.encode(log)) == log)
+    }
+
+    // A disk can keep "café" composed and decomposed as two items: a step about one is not a step about the other, and
+    // each path is written and read back with its own bytes.
+    @Test func keepsEachSpellingOfANameAndTellsTwinsApart() throws {
+        func log(_ name: String) -> UndoLog {
+            let path = DiskPath("/D/\(name)")
+            let setting = PermissionsSetting(mode: 0o644, locked: false, hidden: false)
+            let folder = RemovedFolder(
+                path: path, id: nil, parentId: nil,
+                attributes: FolderAttributes(mode: nil, flags: nil, mtimeMs: nil, extendedAttributes: nil, acl: nil))
+            return .undoable(units: [
+                UndoUnit(steps: [
+                    .moved(.init(from: path, to: path, id: nil, itemKind: nil, parentId: nil)),
+                    .created(path: path, id: nil, stamp: nil),
+                    .trashed(from: path, trashPath: path, id: nil, parentId: nil, stamp: nil),
+                    .batchRenamed(items: [BatchRenamedItem(from: path, to: path, id: nil, itemKind: nil)]),
+                    .permissions(items: [PermissionsUndoItem(path: path, id: nil, before: setting, after: setting)]),
+                    .tags(items: [
+                        TagsUndoItem(path: path, id: nil, before: [], after: [UndoTag(name: "Red", color: 6)])
+                    ]),
+                    .merged(
+                        .init(
+                            from: path, to: path, units: [], removed: folder,
+                            made: MadeFolder(path: path, id: nil, mtimeMs: nil))),
+                ])
+            ])
+        }
+        let (composed, decomposed) = ("caf\u{E9}", "cafe\u{301}")
+        #expect(log(composed) != log(decomposed))
+        for (name, twin) in [(composed, decomposed), (decomposed, composed)] {
+            let data = try JSONEncoder().encode(log(name))
+            #expect(data.firstRange(of: Data(name.utf8)) != nil)
+            #expect(data.firstRange(of: Data(twin.utf8)) == nil)
+            #expect(try JSONDecoder().decode(UndoLog.self, from: data) == log(name))
+        }
     }
 }

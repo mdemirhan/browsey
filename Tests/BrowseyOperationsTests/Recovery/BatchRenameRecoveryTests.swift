@@ -20,34 +20,34 @@ private final class CrashableDisk: BatchRenameFileSystem, @unchecked Sendable {
         if hasCrashed { throw OperationError("The app is gone.", code: .errno(ECANCELED)) }
     }
 
-    func lstat(_ path: String) throws -> WriteServiceStats {
+    func lstat(_ path: DiskPath) throws -> WriteServiceStats {
         try alive()
         return try disk.lstat(path)
     }
 
-    func renameExclusive(_ from: String, _ to: String) throws {
+    func renameExclusive(_ from: DiskPath, _ to: DiskPath) throws {
         try alive()
-        if crashesAt(from, to) {
+        if crashesAt(from.string, to.string) {
             lock.withLock { crashed = true }
             try alive()
         }
         try disk.renameExclusive(from, to)
     }
 
-    func rename(_ from: String, _ to: String) throws {
+    func rename(_ from: DiskPath, _ to: DiskPath) throws {
         try alive()
         try disk.rename(from, to)
     }
 
-    var readFolder: ((String) throws -> [String])? {
+    var readFolder: ((DiskPath) throws -> [String])? {
         { [self] in
             try alive()
             return try disk.readFolder?($0) ?? []
         }
     }
 
-    var readFlags: ((String) throws -> UInt32)? { disk.readFlags }
-    var caseSensitivity: ((String) throws -> Bool?)? { disk.caseSensitivity }
+    var readFlags: ((DiskPath) throws -> UInt32)? { disk.readFlags }
+    var caseSensitivity: ((DiskPath) throws -> Bool?)? { disk.caseSensitivity }
 }
 
 /// The journal file as a killed process leaves it: what it wrote before, nothing after.

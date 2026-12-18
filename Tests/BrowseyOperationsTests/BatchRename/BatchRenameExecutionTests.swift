@@ -34,7 +34,7 @@ private func run(
 }
 
 private func completed(_ from: String, _ to: String) -> WriteOperationItem {
-    WriteOperationItem(sourcePath: from, destinationPath: to, status: .completed)
+    WriteOperationItem(sourcePath: DiskPath(from), destinationPath: DiskPath(to), status: .completed)
 }
 
 @Suite struct BatchRenameExecutionTests {
@@ -43,7 +43,7 @@ private func completed(_ from: String, _ to: String) -> WriteOperationItem {
         var started: [(String, Int)] = []
         let result = run(
             disk, request([("a.jpg", "Lisbon 1.jpg"), ("b.jpg", "Lisbon 2.jpg")]),
-            onItemStart: { source, _, done in started.append((source, done)) })
+            onItemStart: { source, _, done in started.append((source.string, done)) })
         #expect(disk.names() == ["Lisbon 1.jpg", "Lisbon 2.jpg"])
         #expect(started.map(\.0) == ["/trip/a.jpg", "/trip/b.jpg"])
         #expect(started.map(\.1) == [0, 1])
@@ -239,7 +239,8 @@ private func completed(_ from: String, _ to: String) -> WriteOperationItem {
         let result = BatchRenameExecution.run(
             BatchRenameRequest(
                 items: ["/trip/a.txt", "/trip/b.txt", "/home/c.txt"].map {
-                    .init(sourcePath: $0, destinationName: NodePath.basename($0).uppercased(), isFolder: false)
+                    .init(
+                        sourcePath: DiskPath($0), destinationName: NodePath.basename($0).uppercased(), isFolder: false)
                 }), fileSystem: disk, signal: StopSignal())
         #expect(result.completedItemCount == 3)
         #expect(disk.names() == ["A.TXT", "B.TXT"])
@@ -316,7 +317,7 @@ private func completed(_ from: String, _ to: String) -> WriteOperationItem {
         var started: [String] = []
         let result = run(
             disk, request([("sub", "Day 1"), ("sub/x.jpg", "y.jpg"), ("sub/deeper/z.jpg", "w.jpg")], folders: ["sub"]),
-            onItemStart: { source, _, _ in started.append(source) })
+            onItemStart: { source, _, _ in started.append(source.string) })
         #expect(started == ["/trip/sub/deeper/z.jpg", "/trip/sub/x.jpg", "/trip/sub"])
         #expect(disk.names() == ["Day 1"])
         #expect(disk.names("/trip/Day 1") == ["y.jpg"])

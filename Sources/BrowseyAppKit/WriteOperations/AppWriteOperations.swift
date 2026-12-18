@@ -73,7 +73,7 @@ final class AppWriteOperations {
         coordinator = WriteCoordinator(
             writeService: service, fileSystem: fileSystem,
             options: WriteCoordinatorOptions(
-                homePath: homePath, recordUndo: { [undoHistory] in undoHistory.record($0) },
+                homePath: DiskPath(homePath), recordUndo: { [undoHistory] in undoHistory.record($0) },  // path-border
                 diskHasTrash: { diskHasTrash($0) }, undoHistory: undoHistory, writeJournal: journal,
                 broadcastProgress: { event, owner in weakSelf?.broadcast(event, owner: owner) },
                 successorOf: { window in weakSelf?.successor(of: window) },
@@ -210,7 +210,7 @@ final class AppWriteOperations {
                     guard item.status == .completed, let source = item.sourcePath,
                         let destination = item.destinationPath
                     else { return false }
-                    return DiskPath(source) == DiskPath(destination)
+                    return source == destination
                 }
             for tab in windows.allTabs {
                 // Before a size order puts what left at the end: its place is kept for the arrow keys.

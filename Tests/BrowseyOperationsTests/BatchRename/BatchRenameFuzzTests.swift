@@ -98,7 +98,7 @@ private func makeCase(_ rng: inout Mulberry32, nested: Bool) -> FuzzCase {
             let sourcePath = "\(folder)/\(name)"
             items.append(
                 .init(
-                    sourcePath: sourcePath, destinationName: destinationName,
+                    sourcePath: DiskPath(sourcePath), destinationName: destinationName,
                     isFolder: parents.contains(Array(sourcePath.utf8))))
         }
     }
@@ -177,7 +177,7 @@ private func snapshot(_ fuzz: FuzzCase) -> Before {
     let entries = fuzz.disk.entries()
     return Before(
         inos: entries.map(\.ino).sorted(), pathByIno: Dictionary(entries.map { ($0.ino, $0.path) }) { _, last in last },
-        sourceInos: fuzz.request.items.map { fuzz.disk.inoOf($0.sourcePath) })
+        sourceInos: fuzz.request.items.map { fuzz.disk.inoOf($0.sourcePath.string) })
 }
 
 /// What is wrong after a run, as sentences; none when all is well. Each result's path must be exactly where its item
@@ -191,7 +191,9 @@ private func problems(_ fuzz: FuzzCase, _ before: Before, _ run: BatchRenameRun)
         found.append("items lost or replaced: \(before.inos) became \(inos)")
     }
     let order = run.items.map { $0.sourcePath ?? "" }
-    if !zip(order, fuzz.request.items.map(\.sourcePath)).allSatisfy(same) || order.count != fuzz.request.items.count {
+    if !zip(order.map(\.string), fuzz.request.items.map(\.sourcePath.string)).allSatisfy(same)
+        || order.count != fuzz.request.items.count
+    {
         found.append("results out of the order asked for: \(order)")
     }
     let completed = run.items.filter { $0.status == .completed }.count
@@ -208,7 +210,7 @@ private func problems(_ fuzz: FuzzCase, _ before: Before, _ run: BatchRenameRun)
         if result.status == .completed && result.destinationPath == nil {
             found.append("\(result.sourcePath ?? "") completed without a new path")
         }
-        if now.map({ same($0, said) }) != true {
+        if now.map({ same($0, said.string) }) != true {
             found.append("\(result) is really at \(now ?? "nowhere")")
         }
     }
@@ -217,7 +219,7 @@ private func problems(_ fuzz: FuzzCase, _ before: Before, _ run: BatchRenameRun)
     var reportedByIno: [Int: String?] = [:]
     for (index, item) in run.items.enumerated() {
         if let ino = before.sourceInos[index] {
-            reportedByIno[ino] = item.destinationPath
+            reportedByIno[ino] = item.destinationPath?.string
         }
     }
     for entry in after {
@@ -255,7 +257,7 @@ private func fuzz(nested: Bool) -> (failure: String?, outcomes: Set<String>) {
         for result in run.items {
             outcomes.insert(result.status.rawValue)
             if result.status == .failed, let destinationPath = result.destinationPath {
-                let hidden = NodePath.basename(destinationPath).hasPrefix(".tmp-")
+                let hidden = destinationPath.name.hasPrefix(".tmp-")
                 outcomes.insert(hidden ? "left hidden" : "put back with a number")
             }
         }

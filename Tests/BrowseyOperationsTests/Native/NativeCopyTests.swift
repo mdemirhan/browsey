@@ -1,3 +1,4 @@
+import BrowseyFoundation
 import BrowseyTestSupport
 import CBrowsey
 import Foundation
@@ -70,10 +71,10 @@ struct NativeCopyMetadataTests {
             try NativeFS.copyMetadata(source, destination)
 
             #expect(Files.xattrNames(destination).contains("com.apple.metadata:_kMDItemUserTags"))
-            let stats = try PosixFileSystem().stat(destination)
+            let stats = try PosixFileSystem().stat(DiskPath(destination))
             #expect(stats.mode & 0o777 == 0o555)
             #expect(stats.mtimeMs == date * 1000)
-            #expect(try PosixFileSystem().readdir(destination).isEmpty)
+            #expect(try PosixFileSystem().readdir(DiskPath(destination)).isEmpty)
         }
     }
 
@@ -316,7 +317,7 @@ struct NativeCopyStopFlagTests {
                 #expect(truncate(source, 1024 * 1024 * 1024) == 0)
                 let destination = volume.path + "/sparse.img"
                 try NativeFS.copyFile(source, destination, control: CopyControl())
-                #expect(try PosixFileSystem().stat(destination).size == 1024 * 1024 * 1024)
+                #expect(try PosixFileSystem().stat(DiskPath(destination)).size == 1024 * 1024 * 1024)
                 let handle = try FileHandle(forReadingFrom: URL(fileURLWithPath: destination))
                 defer { try? handle.close() }
                 #expect(try handle.read(upToCount: 5) == Data("start".utf8))

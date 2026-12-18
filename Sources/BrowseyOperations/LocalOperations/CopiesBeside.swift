@@ -19,8 +19,9 @@ extension LocalOperations {
     /// touched. `stop` stops it part way. `journal` writes a large copy down while it is under its hidden name, so
     /// the next start removes one a crash left. Blocks on the disk: call it off the main thread.
     static func copyFile(
-        _ source: String, to destination: String, _ fileSystem: any LocalWriteFileSystem, stop: StopSignal? = nil,
-        journal: (any WriteJournal)? = nil, foldersChecked: FoldersChecked = FoldersChecked()
+        _ source: DiskPath, to destination: DiskPath, _ fileSystem: any LocalWriteFileSystem, stop: StopSignal? = nil,
+        journal: (any WriteJournal)? = nil, foldersChecked: FoldersChecked = FoldersChecked(),
+        madeNames: RunMadeNames = RunMadeNames()
     ) -> MadeCopy {
         do {
             try copyUnderHiddenName(
@@ -33,34 +34,35 @@ extension LocalOperations {
                 item: WriteOperationItem(
                     sourcePath: source, destinationPath: destination, status: .failed,
                     error: describeWriteError(
-                        error, missing: NodePath.basename(source), existing: NodePath.basename(destination)),
+                        error, missing: source.name, existing: destination.name),
                     mode: .copy),
                 step: nil)
         }
         // Read under its new name: Undo knows the copy as the item that took it.
-        let made = readItemIdAndStamp(StampReader(fileSystem), destination)
+        let copy = madeNames.held(destination, fileSystem)
+        let made = readItemIdAndStamp(StampReader(fileSystem), copy)
         return MadeCopy(
             item: WriteOperationItem(
-                sourcePath: source, destinationPath: destination, status: .completed, mode: .copy),
-            step: UndoStep.created(path: destination, id: made.id, stamp: made.stamp))
+                sourcePath: source, destinationPath: copy, status: .completed, mode: .copy),
+            step: UndoStep.created(path: copy, id: made.id, stamp: made.stamp))
     }
 
     /// Copies `source` under a hidden name beside `destination` (`temporarySiblingPath`), then renames it to
     /// `destination`, failing with EEXIST where an item has that name. Whatever fails, the hidden copy is removed.
     private static func copyUnderHiddenName(
-        _ source: String, to destination: String, _ fileSystem: some LocalWriteFileSystem, stop: StopSignal?,
+        _ source: DiskPath, to destination: DiskPath, _ fileSystem: some LocalWriteFileSystem, stop: StopSignal?,
         journal: (any WriteJournal)?, foldersChecked: FoldersChecked
     ) throws {
         // A name taken already is said at once, as a paste's is, with no copy made only to be cleared away again (on
         // a disk near full, the copy would fail first and say so in place of the name taken). The rename below still
         // refuses one taken meanwhile.
         if (try? fileSystem.lstat(destination)) != nil {
-            throw NativeError(message: "EEXIST: \(destination)", code: .errno(EEXIST), path: destination)
+            throw NativeError(message: "EEXIST: \(destination)", code: .errno(EEXIST), path: destination.string)
         }
         // A folder that takes items but lets none be renamed or removed (a drop box) would keep the hidden copy for
         // good: nothing is made there. Two lookups of the folder, once for a run's copies into it: each a trip on a
         // share.
-        try foldersChecked.assertItemsCanLeave(NodePath.dirname(destination), fileSystem)
+        try foldersChecked.assertItemsCanLeave(destination.parent, fileSystem)
         let hidden = try temporarySiblingPath(fileSystem, destination)
         // A large file is written down first, as a paste's is: cut short by a crash, the copy would take up space
         // under a hidden name, unseen, until the next start removes it. Small ones (a sidecar is a few kilobytes)
@@ -69,11 +71,10 @@ extension LocalOperations {
             journal != nil && ((try? fileSystem.lstat(source))?.size ?? 0) >= journaledFileBytes
             ? randomHex(bytes: 8) : nil
         if let journal, let journalId {
-            // path-border
             try journal.add(
                 .partialFile(
                     PartialFileJournalEntry(
-                        id: journalId, partialPath: DiskPath(hidden), finalPath: DiskPath(destination))))
+                        id: journalId, partialPath: hidden, finalPath: destination)))
         }
         defer {
             // Under its name, or cleared away: nothing is left to recover. One that couldn't be cleared away (its
@@ -117,8 +118,8 @@ extension LocalOperations {
         case move
 
         /// Why a copy made for `pictures` was left out: none of them was renamed, or went.
-        func notMade(_ pictures: [String]) -> String {
-            let names = pictures.map { "\u{201C}\(NodePath.basename($0))\u{201D}" }.joined(separator: ", ")
+        func notMade(_ pictures: [DiskPath]) -> String {
+            let names = pictures.map { "\u{201C}\($0.name)\u{201D}" }.joined(separator: ", ")
             switch self {
             case .rename:
                 if pictures.isEmpty { return "This copy wasn\u{2019}t made, because nothing was renamed." }
@@ -139,11 +140,11 @@ extension LocalOperations {
     /// source's twin, and said not made in the words of `write`, with no step of Undo. One that can't be removed is
     /// kept, with its step. Blocks on the disk.
     static func keptCopy(
-        _ copy: MadeCopy, for pictures: [String], done: Set<NameKeys.Exact>, _ write: CopiedFor,
+        _ copy: MadeCopy, for pictures: [DiskPath], done: Set<DiskPath>, _ write: CopiedFor,
         _ fileSystem: any LocalWriteFileSystem
     ) -> MadeCopy {
         guard case .created(let destination, let id, _) = copy.step, !pictures.isEmpty,
-            !pictures.contains(where: { done.contains(NameKeys.Exact($0)) }),
+            !pictures.contains(where: { done.contains($0) }),
             (try? removeMadeCopy(fileSystem, destination, id: id)) != nil
         else { return copy }
         var item = copy.item
@@ -156,9 +157,9 @@ extension LocalOperations {
     /// (put there since by someone else, or one whose id can't be read) is left alone. A copy of a locked file is
     /// locked too, and has its source's rule against deleting it where it has one: refused, the lock and the rule
     /// come off for the removal, and go back on if it is refused again. Blocks on the disk.
-    private static func removeMadeCopy(_ fileSystem: some LocalWriteFileSystem, _ path: String, id: ItemId?) throws {
+    private static func removeMadeCopy(_ fileSystem: some LocalWriteFileSystem, _ path: DiskPath, id: ItemId?) throws {
         guard let id, readItemId({ try fileSystem.lstat($0) }, path) == id else {
-            throw OperationError("\u{201C}\(NodePath.basename(path))\u{201D} isn\u{2019}t the copy made.")
+            throw OperationError("\u{201C}\(path.name)\u{201D} isn\u{2019}t the copy made.")
         }
         let refusal: any Error
         do {
@@ -197,11 +198,13 @@ extension LocalOperations {
     /// Each of `copies` (a source and the path of its copy) made in turn, until `signal` stops them; those not begun
     /// are said so. `journal` as for `copyFile`.
     static func copyFiles(
-        _ copies: [(source: String, destination: String)], _ fileSystem: any LocalWriteFileSystem, signal: StopSignal,
+        _ copies: [(source: DiskPath, destination: DiskPath)], _ fileSystem: any LocalWriteFileSystem,
+        signal: StopSignal,
         journal: (any WriteJournal)? = nil
     ) -> [MadeCopy] {
         var made: [MadeCopy] = []
         let foldersChecked = FoldersChecked()
+        let madeNames = RunMadeNames()
         for (index, copy) in copies.enumerated() {
             if signal.isStopped {
                 made += stoppedCopies(copies[index...].map(\.source))
@@ -210,7 +213,7 @@ extension LocalOperations {
             made.append(
                 copyFile(
                     copy.source, to: copy.destination, fileSystem, stop: signal, journal: journal,
-                    foldersChecked: foldersChecked))
+                    foldersChecked: foldersChecked, madeNames: madeNames))
         }
         return made
     }
@@ -218,18 +221,17 @@ extension LocalOperations {
     /// The folders a run of copies found to let items be renamed and removed (`assertItemsCanLeave`), each asked once
     /// for the run. Used on the run's one thread.
     final class FoldersChecked {
-        private var checked = Set<NameKeys.Exact>()
+        private var checked = Set<DiskPath>()
 
-        func assertItemsCanLeave(_ folder: String, _ fileSystem: some LocalWriteFileSystem) throws {
-            let key = NameKeys.Exact(folder)
-            guard !checked.contains(key) else { return }
+        func assertItemsCanLeave(_ folder: DiskPath, _ fileSystem: some LocalWriteFileSystem) throws {
+            guard !checked.contains(folder) else { return }
             try fileSystem.assertItemsCanLeave(folder)
-            checked.insert(key)
+            checked.insert(folder)
         }
     }
 
     /// The copies of `sources` a stop kept from being made: nothing of them is left.
-    private static func stoppedCopies(_ sources: [String]) -> [MadeCopy] {
+    private static func stoppedCopies(_ sources: [DiskPath]) -> [MadeCopy] {
         LocalWriteResults.notStartedItems(sources).map {
             var item = $0
             item.mode = .copy

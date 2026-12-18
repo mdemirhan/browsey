@@ -498,26 +498,61 @@ The 9 loose matches and the 6 Character-based helpers are unchanged.
 - A new test reads a frozen journal from today's build (composed, decomposed and astral names, an unknown kind) and checks that recovery acts on it.
 - Medium; critical.
 
-6.C **The Undo log and plan become `DiskPath`**: `UndoStep` and its kin, `Planned*`, `ChangedItem`, `TakenName`, `UndoBatchRenameItem`.
+6.C **The Undo log and plan become `DiskPath`** (done on 2026-12-17): `UndoStep` and its kin, `Planned*`, `ChangedItem`, `TakenName`, `UndoBatchRenameItem`.
 - Undo's 11 `sameText` and 21 `Exact` become `==`.
 - The borders are at `UndoQuestion.ChangedItem` (Foundation) and where AppKit shows `UndoHistoryRow`, which is in Operations (`Undo/UndoHistoryRows.swift:6`) and can convert in this step.
 - Not saved to disk: kept in memory, with hand-written coding only so the `exec-*` goldens keep their keys, which stay.
 - Checked by the `exec-undo` golden, `UndoFuzzTests` at a fixed seed before and after, and `UndoAccentTwins`.
 - Medium; critical.
+- As done:
+  - Neither border carries a path: `UndoQuestion.ChangedItem` holds a name, and `UndoHistoryRow` text. The history's rows take the home folder as `DiskPath`, so AppKit passes `DiskPath.home` where it gave its string.
+  - Every comparison converted was by bytes already (`sameText` compares scalars, `NameKeys.Exact` bytes), so none became stricter; the names Undo compares (`listsTwoItems`, a batch item's name, Finder's own files) stay `sameText`, and the place keys that model a disk's folding (`placeKey`, `isInside`) stay loose through `.string`, said in their comments.
+  - `PermissionsVisit` and `TagsVisit` key their items by `DiskPath`; the Undo log's own types were equal across two spellings before, and are two steps now (`UndoLogCodingTests`).
+  - Found in review: `UndoPlan.isInside` compared its folded keys by `Character`, so an item of a removed folder whose name starts with a combining mark wasn't inside it, and its name-taken question wasn't asked (the item was still numbered, so nothing was lost). It compares by bytes now.
+  - Left for 6.D, as they take the file system's closures: the id and stamp helpers in `UndoLog.swift` (`readItemId`, `readFolderId`, `FolderIds`, `readItemRef`, `StampReader`, `readItemStamp`, `stampWithoutId`), and `UndoRunOptions`' `diskHasTrash` and `onStepStart`.
+  - 84 lines marked `// path-border`: most where Undo calls the file system (6.D), the others where the engine's other parts make a step from text (6.D, 6.E) or a result reaches AppKit (`TagsWriteRun` and `PermissionsWriteRun` hold the Undo items: two lines).
 
-6.D **Operations' file-system protocols take `DiskPath`.**
+6.D **Operations' file-system protocols take `DiskPath`** (done on 2026-12-17).
 - 40 requirements: 37 methods (Identity 5, Analysis 5, WriteService 20, LocalWrite 4, BatchRename 3), plus `BatchRenameFileSystem`'s three closures that take a path (`readFolder`, `readFlags`, `caseSensitivity`, `BatchRenameExecution.swift:62–66`).
   About 15 test file systems conform to them.
 - `IdentityFileSystem.readlink` returns a link's target, which may be relative, so it stays `String`, as one-path-type.md:88 says.
 - B's and C's borders go.
 - A test file system keyed by `String` would hide twins, so each one is checked holding both spellings through paste, rename, Trash and Undo.
 - Large, mechanical; critical.
+- As done:
+  - `realpath` answers a `DiskPath`, as it is where a path is born, and so does `trash` (the Trash's own answer). The system calls under the native file systems (`NativeFS`, `NativeRemoval`, `NativeArchive`, `NativeItemSize`, `StoppableCopy`, the errors' text) are leaves: they take `.string`, unmarked.
+  - Converted with the protocols, as they take the file system's calls: the id and stamp helpers in `UndoLog.swift`, `FolderMetadata`, `removeEmptyFolder` and `PermissionsWrite`'s `read` and `write`. Left for 6.E, as their callers hold text: `isLocked`, `findLockedRefusal`, `folderIsGoneForGood`, `isPathTaken`, `isPackageFolder`, `TrashItem`'s calls, `BatchRenameInspect`'s and `ExecutionContext.getFlags`. `CopyPasteNames.CaseProbingFileSystem` is Foundation's (6.F).
+  - The borders of 6.B and 6.C at the file system went (15 are left in `Undo/`: its results and events, Finder's tags, and the paste's `unlockForMove`, `ownExtendedAttributes` and `findLockedRefusal`); the engine's other parts now bridge at each call into the file system, by a `let` naming the path on a line of its own where a function asks several times. 213 lines are marked in `Sources/`, 2 of them in AppKit.
+  - The test file systems: the forwarders over the disk and the ones the tests answer for by closure take `DiskPath` and hand their hooks text (the hooks are set in about 400 places); those that keep items by path keep them by `DiskPath` (`PlanDisk`, the two `PathSet…` disks, `LargeFolderFileSystem`, `MockAnalysisFileSystem`'s real paths, `MemoryDisk`'s locked and folder paths). `MockIdentityFileSystem` and `MockWriteServiceFileSystem` were exact already and fold names as APFS does; `MemoryDisk`'s failures stay keyed by the call's text.
+  - `TwinsThroughTheWritesTests` holds both spellings on `MockWriteServiceFileSystem`, folding nothing, through a paste, a rename and a Trash, each undone: only the item asked for moves, and Undo puts back only it.
 
-6.E **The rest of Operations**: Execution, Analysis, Policy, BatchRename, WriteService and Coordinator.
+6.E **The rest of Operations**: Execution, Analysis, Policy, BatchRename, WriteService and Coordinator (done on 2026-12-17).
 - The last `sameText`, `startsWith` and `Exact(path)` go.
 - The borders are where results and events reach AppKit.
 - Checked by the `exec` and `analysis` goldens and by the release-only 150,000-file paste and accent parity runs on disk images.
 - Large; critical.
+- As done:
+  - First, the owner's answer that the engine names what it made as the disk spells it (`MadeNames`, in `docs/behavior/file-operations.md`): on APFS as made, on HFS+ decomposed (Foundation's file-system representation, checked on the image to match what HFS+ lists), on FAT32 and exFAT asked of the disk; a name of only ASCII is never looked at, and each folder's kind of disk is read once per write. Measured on a paste of top-level files, with and without it: APFS 3,000 files, 1.30–1.40 s both ways; 300 files on HFS+ 0.20–0.22 s, FAT32 2.5–3.2 s, exFAT 1.27–1.43 s, the same with or without, plain or accented. The pane's own respelling at a write's end (`BrowserPane.nameOnDisk`) goes; drops and the Viewer still call `namedAsOnDisk()`, as they read what another app wrote.
+  - The models and the coordinator's API hold `DiskPath`: the review's request, report, nodes and issues, the runtime question, the items, results and events of a paste and of a local write, the rename of several (request, inspection, recovery), `NewFolderCopy`, and every `WriteCoordinator` call that takes a path. `DiskPath` codes as a bare string, so the `exec-*` and `analysis-*` goldens are as they were.
+  - The engine's own comparisons: `sameText` 57 → 18, `startsWith` 14 → 6, `NameKeys.Exact` 191 → 78. Those left compare names, ids, link targets and the keys built on purpose (`exactDestinationKey`, `placeKey`, `looseKey`). `dirnameOf`, `basenameOf` and the walk's `joinChildPath` go: `DiskPath`'s `parent`, `name` and `appending` cut the bytes the same way (their tests now test those).
+  - Foundation gains `DiskPath.resolved` and `DiskPath` forms of five `Paths` rules (`withoutNestedPaths`, `isInsideTrash`, `isTrashFolder`, `protectedPaths`, `systemLocationRefusal`), which hand the text to the same rules.
+  - 143 lines are marked `// path-border` in `Sources/` (213 before): 47 in Operations, where it calls Foundation's text APIs (`WriteEffects`, `ClipboardWrite`'s inputs, `CopyPasteNames`, `FinderTags`, `DatesTaken`, `ImageConverter`, `Links`), tells AppKit's caches (`WriteCaches`, `RecoveryCaches.forgetSizes`, `RemovedItem` and `AddedItem`, which are Foundation's) and where a native leaf hands a name back; 96 in AppKit, where results and events are read and the coordinator is called.
+  - Two lookups keyed by `String`, which `==` matched across spellings, are byte-exact now: a paste's cache of which folders' disks have a Trash, and Convert Images' list of the folders it writes into. Both only ask the disk once per spelling: a folder written two ways would be asked twice, never treated as another folder's answer.
+  - The type costs nothing measured: a paste of 3,000 files on APFS took 1.05–1.27 s after this step and 1.27–1.53 s before it, plain names or accented, three rounds each.
+  - Found in review (Gemini, Fable), each shown by a test first:
+    - A rename of several that HFS+ kept as it was (only how an accent is encoded changed) was recorded for Undo from and to the same path; its Undo left it on top of the history for good, and every earlier step behind it. Undo now counts an item that ends at its own name as done.
+    - Three folders renamed together, each respelled: the item two levels down kept the middle folder's spelling as asked. Each item now takes the spelling of every folder above it (looked up by the paths as made), and an item that failed but moved is named too.
+    - A folder merged into one the disk spells otherwise ("Photos" into "photos"; "café" into an exFAT or FAT32 folder held decomposed) was named, with what went into it, as the paste asked. The disk is asked once for the folder merged into, and the merge goes on under its answer.
+    - Foundation decomposes two letters HFS+ keeps whole (U+1B06, U+1109A), so a name with one of them was given a spelling the disk doesn't have. One look at the worked-out spelling keeps the name as made when nothing is there.
+    - The tree selected a folder it made by the path asked for, not the write's own; and the pane's ask of the disk for a written path with no row is back, for disks taken at their word (a network share).
+    - Round 2, each shown by a test first:
+      - The first fix's "done, nothing to redo" counted as "can't be done again", so Redo of the whole unit was lost (a sidecar copy Undo took to the Trash stayed there). That is a flag of its own now, set only where the Trash didn't say where it put an item.
+      - HFS+'s look-up proved only that some item had the worked-out spelling: beside an item named U+1B05 U+1B35, a write making U+1B06 (kept whole) was named as that other item, and Undo renamed it. HFS+ is asked now, as exFAT and FAT32 are: a paste of 300 accented names took 0.128–0.140 s against 0.126–0.128 s, the same within the noise. A name with both kinds of letter ("café" and U+1B06) is named as the disk holds it too.
+      - The pane asked the disk for every item inside a pasted folder; it asks only for what is in its folder.
+      - A rename of several given a path spelled otherwise than HFS+ holds it, to the disk's own spelling, still stuck at Undo: "done in place" compares the name the batch asked for, before it is named as the disk holds it.
+    - Round 3: an item put back under its very name, spelled otherwise by HFS+, beside a locked item of the step whose name was its own once both were decomposed, was said to wait for that item; "waits" compares the name the batch asked for too, as "done in place" does, so the two never both hold.
+    - Left as they are: the results of the items inside a pasted folder keep the spelling they were made by; a failed paste item's path isn't respelled; FAT's answer is taken only when it is another spelling of the same name, not a case-only one; `mountedInsideMessage`'s "/" (a mount point is never inside "/" there); a rename of several takes its paths as given (`BatchRenameOperation:43`); `pathAsOnDisk`'s case compare and a mount point's own name; New Folder with Selection's sidecar copies making a second `RunMadeNames`; `RunMadeNames` holding its lock across the disk's answer; the pane's ask for a path whose folder is spelled otherwise than the pane's (`BrowserPane.writeEndShown`), which names the item but keeps that folder's spelling.
+  - Known limits of the test kits, left as they are: `PathSetFileSystem`, `PathSetWriteFileSystem` and `LargeFolderFileSystem` split and join names as `String`; `PlanDisk.counts` is keyed by `String` and `PlanDisk.readdir` returns whole paths; `MemoryDisk`'s failures are keyed by the call's text.
 
 6.F **Later, each its own plan step:** listing and search, Foundation's models, saved state, the rest of AppKit, then the cleanup and the guards, as one-path-type.md has them.
 The 9 loose matches are where its "reverse hazard" (a forgiving comparison made strict) is most likely to show.

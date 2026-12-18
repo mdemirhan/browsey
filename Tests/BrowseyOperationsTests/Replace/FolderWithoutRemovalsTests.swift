@@ -39,16 +39,18 @@ struct FolderWithoutRemovalsTests {
     @Test func tellsAFolderThatRefusesRemovalsFromOneThatTakesThemAndOneThatTakesNothing() async throws {
         try await withDropBox(holding: []) { source, destination in
             let fileSystem = NativeWriteFileSystem()
-            try fileSystem.assertItemsCanLeave(source)
-            let refused = #expect(throws: NativeError.self) { try fileSystem.assertItemsCanLeave(destination) }
+            try fileSystem.assertItemsCanLeave(DiskPath(source))
+            let refused = #expect(throws: NativeError.self) {
+                try fileSystem.assertItemsCanLeave(DiskPath(destination))
+            }
             #expect(
                 refused?.message
                     == "Items can be added to “dst” but not renamed or removed there, so nothing was put in it.")
             // A folder nothing can be added to fails with its own reason when written to.
             try chmod("555", source)
             defer { try? chmod("755", source) }
-            try fileSystem.assertItemsCanLeave(source)
-            try fileSystem.assertItemsCanLeave(source + "/gone")
+            try fileSystem.assertItemsCanLeave(DiskPath(source))
+            try fileSystem.assertItemsCanLeave(DiskPath(source + "/gone"))
         }
     }
 

@@ -1,4 +1,5 @@
 // A Trash of the tests' own, so that no test run can leave anything in the user's
+import BrowseyFoundation
 import BrowseyOperations
 import BrowseyTestSupport
 import Foundation
@@ -21,7 +22,7 @@ extension TrashItem {
                 try manager.moveItem(atPath: path, toPath: target.path)
                 return target.path
             },
-            lstat: { try fileSystem.lstat($0) }, getFlags: NativeFS.getFlags,
+            lstat: { try fileSystem.lstat(DiskPath($0)) }, getFlags: NativeFS.getFlags,
             homePath: FileManager.default.homeDirectoryForCurrentUser.path)
     }
 }

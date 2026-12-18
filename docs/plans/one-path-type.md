@@ -1,7 +1,7 @@
 # Plan: every path is a `DiskPath`
 
 **Status:** the type is in place and widely used (`DiskPath` is in 196 source files; "What is already in place" below); the planned steps, converting the remaining `String` paths and deleting the bridges, are started by Phase 6 of [maintainability.md](maintainability.md), in the write engine: step 1 has `DiskPath`'s parts by bytes, `ext`, `isRoot`, the scalars in `debugDescription`, and the six name helpers that split by `Character` moved onto it;
-step 2 has the journal's entries as `DiskPath`, written from a closed set of JSON values (`JournalJSON.Value`), with `// path-border` where the rest of the engine still takes text.
+step 2 has the journal's entries as `DiskPath`, written from a closed set of JSON values (`JournalJSON.Value`), the Undo log and plan, Operations' file-system protocols, and the rest of the engine: its models, its calls and its own comparisons, with `// path-border` where it meets Foundation's text and AppKit (the engine names what it made as the disk spells it, `MadeNames`).
 Written on 2026-11-21 for whoever carries it out, person or agent.
 It builds on the work described under "What is already in place";
 read that part against the code before starting, since the code is what is true.
@@ -101,6 +101,8 @@ names may have moved.
 
 Counts were taken again at commit c7356b8e (2026-12-17) over `Sources/`, and have grown since the first count (at cd15ef9f: about 2,000 declarations in 292 of 536 files, 647 lines naming `DiskPath`, 356 `NodePath.` calls);
 take them again before each step.
+After the write engine (Phase 6.E of maintainability.md, 2026-12-17): 1,807 declarations (360 stored fields) in 296 files (BrowseyFoundation 500 in 78, BrowseyFileSystem 505 in 75, BrowseyOperations 59 in 15, BrowseyAppKit 743 in 128), 2,219 lines naming `DiskPath` in 252 files, 242 `NodePath.` calls.
+Operations' 59 are the native calls' leaves, the journal's own file, and what it hands Foundation and AppKit as text (the caches' callbacks, `WriteEffects`' items, a review's sample paths, the history's text).
 The measures:
 `grep -rnE '\b[a-zA-Z]*[pP]ath[s]?: \[?String' Sources --include='*.swift' | wc -l` for the declarations, the same with `\b(var|let) ` before the name for the stored fields, `grep -rn DiskPath Sources --include='*.swift' | wc -l` for the lines naming `DiskPath` (1,461 in 196 files), and `grep -ro 'NodePath\.' Sources --include='*.swift' | wc -l` for `NodePath`'s calls.
 

@@ -181,7 +181,7 @@ final class CopyPasteResultPresenter: WriteResultPresenting {
         // A paste of cut items, or one that moved some and copied others.
         let moves = result.mode == .cut || result.items.contains { $0.mode == .cut }
         let text = CopyPasteResultText(
-            action: event.action, targetPath: result.targetPath, error: result.error,
+            action: event.action, targetPath: result.targetPath?.string, error: result.error,  // path-border
             items: result.items.map(ResultItem.init), canRetry: canRetry, moves: moves)
         let sheet = CopyPasteResultSheet(text: text)
         let scrim = CopyPasteDialogs.present(sheet, placement: .sheet, on: tab, in: window)
@@ -227,7 +227,8 @@ final class CopyPasteResultPresenter: WriteResultPresenting {
         guard !paths.isEmpty else { return }
         // The items of a write that copied some and moved others go again as each went: a paste of both, or a move
         // that copied a sidecar a picture left behind shares.
-        let moved = Set(result.items.filter { $0.mode == .cut }.compactMap(\.sourcePath).map(PathBox.init))
+        // path-border
+        let moved = Set(result.items.filter { $0.mode == .cut }.compactMap { $0.sourcePath.map { PathBox($0.string) } })
         let byItem = result.items.contains { $0.mode != nil }
         let movesAll = event.action == .moveTo && !byItem
         let cutSources = movesAll ? nil : paths.filter { moved.contains(PathBox($0)) }
@@ -239,7 +240,7 @@ final class CopyPasteResultPresenter: WriteResultPresenting {
         {
             retriedCut = capturedAt
         }
-        let destination = result.targetPath ?? tab.shownFolderPath
+        let destination = result.targetPath?.string ?? tab.shownFolderPath  // path-border
         let action = event.action
         Task { @MainActor in
             let outcome = await actions.copyLike(

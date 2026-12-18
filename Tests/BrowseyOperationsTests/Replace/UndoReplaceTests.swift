@@ -53,9 +53,11 @@ struct CopyUndoReplaceTests {
             #expect(
                 unit.first
                     == .trashed(
-                        from: dst + "/a.txt", trashPath: trash + "/1-a.txt", id: oldId, parentId: dstId, stamp: nil))
+                        from: DiskPath(dst + "/a.txt"), trashPath: DiskPath(trash + "/1-a.txt"), id: oldId,
+                        parentId: dstId,
+                        stamp: nil))
             if case .created(let path, let id, _)? = unit.last {
-                #expect(path == dst + "/a.txt")
+                #expect(path == DiskPath(dst + "/a.txt"))
                 #expect(id == idOf(dst + "/a.txt"))
             } else {
                 Issue.record("Not a created step: \(String(describing: unit.last))")
@@ -77,7 +79,7 @@ struct CopyUndoReplaceTests {
                 mode: .copy, sources: [src + "/a.txt", src + "/b.txt"], into: dst, policy: NativePaste.replaceAll,
                 fileSystem: NativePaste.withTrash(trash))
 
-            #expect(run.result?.trashedPaths == [trash + "/1-a.txt"])
+            #expect(run.result?.trashedPaths == [trash + "/1-a.txt"].map(DiskPath.init))
         }
     }
 
@@ -102,14 +104,14 @@ struct CopyUndoReplaceTests {
             let unit = merge.units.first?.steps ?? []
             #expect(unit.count == 2)
             if case .trashed(let from, let trashPath, let id, _, _)? = unit.first {
-                #expect(from == dst + "/Folder/a.txt")
-                #expect(trashPath == trash + "/1-a.txt")
+                #expect(from == DiskPath(dst + "/Folder/a.txt"))
+                #expect(trashPath == DiskPath(trash + "/1-a.txt"))
                 #expect(id == oldId)
             } else {
                 Issue.record("Not a trashed step: \(String(describing: unit.first))")
             }
             if case .created(let path, let id, _)? = unit.last {
-                #expect(path == dst + "/Folder/a.txt")
+                #expect(path == DiskPath(dst + "/Folder/a.txt"))
                 #expect(id == idOf(dst + "/Folder/a.txt"))
             } else {
                 Issue.record("Not a created step: \(String(describing: unit.last))")
@@ -151,13 +153,13 @@ struct MoveUndoReplaceTests {
             let unit = units.first ?? []
             #expect(unit.count == 2)
             if case .trashed(let from, _, _, _, _)? = unit.first {
-                #expect(from == dst + "/a.txt")
+                #expect(from == DiskPath(dst + "/a.txt"))
             } else {
                 Issue.record("Not a trashed step: \(String(describing: unit.first))")
             }
             if case .moved(let moved)? = unit.last {
-                #expect(moved.from == src + "/a.txt")
-                #expect(moved.to == dst + "/a.txt")
+                #expect(moved.from == DiskPath(src + "/a.txt"))
+                #expect(moved.to == DiskPath(dst + "/a.txt"))
                 #expect(moved.id == movedId)
             } else {
                 Issue.record("Not a moved step: \(String(describing: unit.last))")
@@ -186,13 +188,13 @@ struct MoveUndoReplaceTests {
             let unit = merge.units.first?.steps ?? []
             #expect(unit.count == 2)
             if case .trashed(let from, _, _, _, _)? = unit.first {
-                #expect(from == dst + "/Folder/a.txt")
+                #expect(from == DiskPath(dst + "/Folder/a.txt"))
             } else {
                 Issue.record("Not a trashed step: \(String(describing: unit.first))")
             }
             if case .moved(let moved)? = unit.last {
-                #expect(moved.from == src + "/Folder/a.txt")
-                #expect(moved.to == dst + "/Folder/a.txt")
+                #expect(moved.from == DiskPath(src + "/Folder/a.txt"))
+                #expect(moved.to == DiskPath(dst + "/Folder/a.txt"))
                 #expect(moved.id == movedId)
                 #expect(moved.parentId == folderId)
             } else {

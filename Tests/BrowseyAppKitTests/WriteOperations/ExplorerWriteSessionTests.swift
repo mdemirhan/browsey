@@ -247,9 +247,11 @@ private func gatheredPasteEnded(lockedMoved: Bool) -> WriteOperationEvent {
             WriteOperationCardState(
                 action: .newFolder, stage: .starting, targetPath: "/Users/demo/Folder", totalItemCount: 1))
         let result = LocalWriteResults.result(
-            operationId: "folder-op", action: .newFolder, targetPath: made, startedAt: Date(timeIntervalSince1970: 0),
+            operationId: "folder-op", action: .newFolder, targetPath: DiskPath(made),
+            startedAt: Date(timeIntervalSince1970: 0),
             finishedAt: Date(timeIntervalSince1970: 1), totalItemCount: 1, completedItemCount: 1,
-            items: [WriteOperationItem(sourcePath: nil, destinationPath: made, status: .completed)], status: .completed,
+            items: [WriteOperationItem(sourcePath: nil, destinationPath: DiskPath(made), status: .completed)],
+            status: .completed,
             error: nil)
         let operationId = await session.early.whileStarting {
             session.handleProgress(
@@ -291,10 +293,10 @@ private func gatheredPasteEnded(lockedMoved: Bool) -> WriteOperationEvent {
             WriteOperationEvent(
                 operationId: "folder-op", action: .newFolder, status: .completed, totalItemCount: 1,
                 result: LocalWriteResults.result(
-                    operationId: "folder-op", action: .newFolder, targetPath: made,
+                    operationId: "folder-op", action: .newFolder, targetPath: DiskPath(made),
                     startedAt: Date(timeIntervalSince1970: 0), finishedAt: Date(timeIntervalSince1970: 1),
                     totalItemCount: 1, completedItemCount: 1,
-                    items: [WriteOperationItem(sourcePath: nil, destinationPath: made, status: .completed)],
+                    items: [WriteOperationItem(sourcePath: nil, destinationPath: DiskPath(made), status: .completed)],
                     status: .completed, error: nil)))
         #expect(session.activeOperationId == nil)
 
@@ -749,7 +751,10 @@ private func gatheredPasteEnded(lockedMoved: Bool) -> WriteOperationEvent {
                 operationId: "copy-op", action: .copyTo, targetPath: "/Users/demo/Other",
                 startedAt: Date(timeIntervalSince1970: 0), finishedAt: Date(timeIntervalSince1970: 1),
                 totalItemCount: 1, completedItemCount: 1,
-                items: [WriteOperationItem(sourcePath: source, destinationPath: made, status: .completed)],
+                items: [
+                    WriteOperationItem(
+                        sourcePath: DiskPath(source), destinationPath: DiskPath(made), status: .completed)
+                ],
                 status: .completed, error: nil)
             fixture.session.handleProgress(
                 WriteOperationEvent(
@@ -759,5 +764,28 @@ private func gatheredPasteEnded(lockedMoved: Bool) -> WriteOperationEvent {
             #expect(refresh?.path == "/Users/demo/Other", "picks: \(picks)")
             #expect(refresh?.selecting == (picks ? nil : [made]), "picks: \(picks)")
         }
+    }
+    // A folder made from the tree, its name spelled otherwise by the disk (HFS+ decomposes "café"): the tree selects it
+    // by the write's own path, the disk's spelling, not by the one asked for.
+    @Test func theTreeSelectsWhatWasMadeByTheDisksSpelling() {
+        let fixture = Fixture()
+        let asked = "/Volumes/HFS/caf\u{E9}"
+        let made = "/Volumes/HFS/cafe\u{301}"
+        fixture.session.pendingTreeSelectionPath = asked
+        fixture.session.applyCard(
+            WriteOperationCardState(action: .newFolder, stage: .starting, targetPath: "/Volumes/HFS", totalItemCount: 1)
+        )
+        fixture.session.adoptWriteOperation("folder-op")
+        let result = LocalWriteResults.result(
+            operationId: "folder-op", action: .newFolder, targetPath: "/Volumes/HFS",
+            startedAt: Date(timeIntervalSince1970: 0), finishedAt: Date(timeIntervalSince1970: 1),
+            totalItemCount: 1, completedItemCount: 1,
+            items: [WriteOperationItem(sourcePath: nil, destinationPath: DiskPath(made), status: .completed)],
+            status: .completed, error: nil)
+        fixture.session.handleProgress(
+            WriteOperationEvent(
+                operationId: "folder-op", action: .newFolder, status: .completed, totalItemCount: 1, result: result))
+
+        #expect(fixture.host.refreshes.last?.treeSelectionPath.map { Array($0.utf8) } == Array(made.utf8))
     }
 }

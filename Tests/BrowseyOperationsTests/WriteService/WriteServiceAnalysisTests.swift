@@ -21,7 +21,8 @@ private final class Gate: Sendable {
 private func request(_ sources: [String], into destination: String, mode: CopyPasteMode = .copy)
     -> CopyPasteAnalysisRequest
 {
-    CopyPasteAnalysisRequest(mode: mode, sourcePaths: sources, destinationDirectoryPath: destination)
+    CopyPasteAnalysisRequest(
+        mode: mode, sourcePaths: sources.map(DiskPath.init), destinationDirectoryPath: DiskPath(destination))
 }
 
 struct WriteServiceAnalysisTests {
@@ -93,7 +94,7 @@ struct WriteServiceAnalysisTests {
             if path.hasPrefix("/target/file copy") {
                 throw codedError(.errno(EACCES), "EACCES: permission denied")
             }
-            return try base.stat(path)
+            return try base.stat(DiskPath(path))
         }
         let service = WriteService(.init(fileSystem: fileSystem))
 
@@ -118,12 +119,12 @@ struct WriteServiceAnalysisTests {
 
 /// Items by path, with no ids or dates.
 private struct PathSetFileSystem: ReadOnlyWriteFileSystem {
-    var existingPaths: Set<String>
-    var directoryPaths: Set<String> = []
-    var fileSizes: [String: Int64] = [:]
-    var realPathMap: [String: String] = [:]
+    var existingPaths: Set<DiskPath>
+    var directoryPaths: Set<DiskPath> = []
+    var fileSizes: [DiskPath: Int64] = [:]
+    var realPathMap: [DiskPath: DiskPath] = [:]
 
-    private func stats(_ path: String) throws -> WriteServiceStats {
+    private func stats(_ path: DiskPath) throws -> WriteServiceStats {
         guard existingPaths.contains(path) else {
             throw codedError(.errno(ENOENT), "ENOENT: \(path)")
         }
@@ -132,22 +133,24 @@ private struct PathSetFileSystem: ReadOnlyWriteFileSystem {
             type: directory ? .directory : .file, size: fileSizes[path] ?? 0, mode: directory ? 0o755 : 0o644)
     }
 
-    func lstat(_ path: String) throws -> WriteServiceStats { try stats(path) }
-    func stat(_ path: String) throws -> WriteServiceStats { try stats(path) }
-    func realpath(_ path: String) throws -> String { realPathMap[path] ?? path }
+    func lstat(_ path: DiskPath) throws -> WriteServiceStats { try stats(path) }
+    func stat(_ path: DiskPath) throws -> WriteServiceStats { try stats(path) }
+    func realpath(_ path: DiskPath) throws -> DiskPath { realPathMap[path] ?? path }
 
-    func readdir(_ path: String) throws -> [String] {
+    func readdir(_ path: DiskPath) throws -> [String] {
         var children = Set<String>()
         for existing in existingPaths {
-            let segments = existing.split(separator: "/").map(String.init)
-            for index in 1..<max(segments.count, 1) where "/" + segments[0..<index].joined(separator: "/") == path {
+            let segments = existing.string.split(separator: "/").map(String.init)
+            for index in 1..<max(segments.count, 1)
+            where DiskPath("/" + segments[0..<index].joined(separator: "/")) == path {
                 children.insert(segments[index])
             }
         }
         return children.sorted()
     }
 
-    func readlink(_ path: String) throws -> String {
+    func readlink(_ path: DiskPath) throws -> String {
+        let path = path.string
         throw codedError(.errno(EINVAL), "EINVAL: \(path)")
     }
 }

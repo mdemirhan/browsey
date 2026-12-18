@@ -13,9 +13,9 @@ public struct ArchiveError: CodedError, Equatable, Sendable {
     public var message: String
     public var code: ErrorCode? { nil }
 
-    init(_ reason: Reason, archivePath: String) {
+    init(_ reason: Reason, archivePath: DiskPath) {
         self.reason = reason
-        let name = NodePath.basename(archivePath)
+        let name = archivePath.name
         message =
             switch reason {
             case .unreadable:
@@ -67,14 +67,14 @@ enum NativeArchive {
     /// The archive at `archivePath` open to be read from its start; the caller closes it. Only a file is taken: a
     /// pipe or a device named as an archive (or reached through a link named as one) is refused as unreadable, and
     /// never waited on, as opening a pipe to read waits for something to write to it, and Stop can't end that wait.
-    static func open(_ archivePath: String) throws -> Int32 {
-        let fd = Darwin.open(archivePath, O_RDONLY | O_NONBLOCK | O_CLOEXEC)
-        guard fd >= 0 else { throw NativeError.errno(errno, syscall: "open", path: archivePath) }
+    static func open(_ archivePath: DiskPath) throws -> Int32 {
+        let fd = Darwin.open(archivePath.string, O_RDONLY | O_NONBLOCK | O_CLOEXEC)
+        guard fd >= 0 else { throw NativeError.errno(errno, syscall: "open", path: archivePath.string) }
         var info = Darwin.stat()
         if fstat(fd, &info) != 0 {
             let failure = errno
             Darwin.close(fd)
-            throw NativeError.errno(failure, syscall: "fstat", path: archivePath)
+            throw NativeError.errno(failure, syscall: "fstat", path: archivePath.string)
         }
         guard info.st_mode & S_IFMT == S_IFREG else {
             Darwin.close(fd)
@@ -85,7 +85,7 @@ enum NativeArchive {
         if flags < 0 || fcntl(fd, F_SETFL, flags & ~O_NONBLOCK) != 0 {
             let failure = errno
             Darwin.close(fd)
-            throw NativeError.errno(failure, syscall: "fcntl", path: archivePath)
+            throw NativeError.errno(failure, syscall: "fcntl", path: archivePath.string)
         }
         return fd
     }
@@ -95,16 +95,16 @@ enum NativeArchive {
     /// Throws `StopError` when stopped, `ArchiveError` for the archive's own trouble, and the disk's errors as
     /// `NativeError`.
     static func extract(
-        _ archive: Int32, named archivePath: String, into folder: String, rawName: String?, quarantine: Bool,
+        _ archive: Int32, named archivePath: DiskPath, into folder: DiskPath, rawName: String?, quarantine: Bool,
         control: Control
     ) throws {
-        let code = browsey_archive_extract(archive, folder, rawName, quarantine ? 1 : 0, control.raw)
+        let code = browsey_archive_extract(archive, folder.string, rawName, quarantine ? 1 : 0, control.raw)
         try throwIfFailed(code, path: archivePath, syscall: "extract")
     }
 
     /// Takes the archive at `archivePath`, which must be a file, apart into `folder`, as `extract(_:named:…)` does.
     static func extract(
-        _ archivePath: String, into folder: String, rawName: String?, quarantine: Bool, control: Control
+        _ archivePath: DiskPath, into folder: DiskPath, rawName: String?, quarantine: Bool, control: Control
     ) throws {
         let archive = try open(archivePath)
         defer { Darwin.close(archive) }
@@ -114,20 +114,20 @@ enum NativeArchive {
 
     /// Makes the zip `zipPath` (which must not exist) of the items `names` of `folder`, as Finder's Compress does.
     /// A zip left partly written by a failure or a stop is the caller's to remove.
-    static func compressZip(_ names: [String], in folder: String, to zipPath: String, control: Control) throws {
+    static func compressZip(_ names: [String], in folder: DiskPath, to zipPath: DiskPath, control: Control) throws {
         let pointers = names.map { strdup($0) }
         defer {
             for pointer in pointers { free(pointer) }
         }
         let code = pointers.map { UnsafePointer($0) }.withUnsafeBufferPointer { buffer in
-            browsey_archive_compress_zip(folder, buffer.baseAddress, buffer.count, zipPath, control.raw)
+            browsey_archive_compress_zip(folder.string, buffer.baseAddress, buffer.count, zipPath.string, control.raw)
         }
         // The item it failed on is the one to name, not the zip that was being made.
         let failed = browsey_archive_control_failed_path(control.raw).map { String(cString: $0) }
-        try throwIfFailed(code, path: failed ?? zipPath, syscall: "compress")
+        try throwIfFailed(code, path: failed.map(DiskPath.init) ?? zipPath, syscall: "compress")  // path-border
     }
 
-    private static func throwIfFailed(_ code: Int32, path: String, syscall: String) throws {
+    private static func throwIfFailed(_ code: Int32, path: DiskPath, syscall: String) throws {
         switch code {
         case 0: return
         case ECANCELED: throw StopError()
@@ -135,7 +135,7 @@ enum NativeArchive {
         case Int32(BROWSEY_ARCHIVE_NEEDS_PASSWORD): throw ArchiveError(.needsPassword, archivePath: path)
         case Int32(BROWSEY_ARCHIVE_EMPTY): throw ArchiveError(.empty, archivePath: path)
         case Int32(BROWSEY_ARCHIVE_NOT_QUARANTINED): throw ArchiveError(.notQuarantined, archivePath: path)
-        default: throw NativeError.errno(code, syscall: syscall, path: path)
+        default: throw NativeError.errno(code, syscall: syscall, path: path.string)
         }
     }
 }

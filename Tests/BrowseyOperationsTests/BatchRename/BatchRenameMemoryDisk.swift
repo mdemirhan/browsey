@@ -54,9 +54,9 @@ final class MemoryDisk: BatchRenameFileSystem, @unchecked Sendable {
     private(set) var caseCalls: [String] = []
     /// "rename:/from->/to" or "renameExclusive:/from->/to", or "lstat:/path": the error to fail with.
     var failures: [String: any Error] = [:]
-    var lockedPaths: Set<String> = []
+    var lockedPaths: Set<DiskPath> = []
     /// Paths lstat finds as folders, outside the tree (`withFolders`).
-    var folderPaths: Set<String> = []
+    var folderPaths: Set<DiskPath> = []
     var listing: Listing = .normal
     var caseAnswer: CaseAnswer = .none
     /// Asked before every rename: an error to fail it with, or nil to let it go ahead.
@@ -133,57 +133,59 @@ final class MemoryDisk: BatchRenameFileSystem, @unchecked Sendable {
 
     // MARK: BatchRenameFileSystem
 
-    func lstat(_ path: String) throws -> WriteServiceStats {
+    func lstat(_ path: DiskPath) throws -> WriteServiceStats {
         try locked {
             calls.append("lstat:\(path)")
             if let failure = failures["lstat:\(path)"] {
                 throw failure
             }
-            if folderPaths.contains(where: { sameText($0, path) }) {
+            if folderPaths.contains(path) {
                 return WriteServiceStats(type: .directory, ino: 1, dev: 1)
             }
-            guard let entry = find(path) else { throw errno(ENOENT) }
+            guard let entry = find(path.string) else { throw errno(ENOENT) }
             return WriteServiceStats(type: .file, ino: UInt64(entry.ino), dev: 1)
         }
     }
 
-    var readFolder: ((String) throws -> [String])? {
+    var readFolder: ((DiskPath) throws -> [String])? {
         switch listing {
         case .none: return nil
         case .failing(let error):
             return { [self] folder in
-                locked { readdirCalls.append(folder) }
+                locked { readdirCalls.append(folder.string) }
                 throw error
             }
         case .normal:
             return { [self] folder in
-                locked { readdirCalls.append(folder) }
-                return names(folder)
+                locked { readdirCalls.append(folder.string) }
+                return names(folder.string)
             }
         }
     }
 
-    var readFlags: ((String) throws -> UInt32)? {
+    var readFlags: ((DiskPath) throws -> UInt32)? {
         { [self] path in locked { lockedPaths.contains(path) ? 0x2 : 0 } }
     }
 
-    var caseSensitivity: ((String) throws -> Bool?)? {
+    var caseSensitivity: ((DiskPath) throws -> Bool?)? {
         switch caseAnswer {
         case .none: return nil
         case .answer(let answer):
             return { [self] folder in
-                locked { caseCalls.append(folder) }
+                locked { caseCalls.append(folder.string) }
                 return answer
             }
         case .failing(let error):
             return { [self] folder in
-                locked { caseCalls.append(folder) }
+                locked { caseCalls.append(folder.string) }
                 throw error
             }
         }
     }
 
-    func renameExclusive(_ from: String, _ to: String) throws {
+    func renameExclusive(_ from: DiskPath, _ to: DiskPath) throws {
+        let from = from.string
+        let to = to.string
         if let renameExclusiveOverride {
             try renameExclusiveOverride(from, to) { try self.diskRenameExclusive($0, $1) }
         } else {
@@ -207,7 +209,9 @@ final class MemoryDisk: BatchRenameFileSystem, @unchecked Sendable {
         afterMove(call)
     }
 
-    func rename(_ from: String, _ to: String) throws {
+    func rename(_ from: DiskPath, _ to: DiskPath) throws {
+        let from = from.string
+        let to = to.string
         let call = MemoryDiskCall(op: "rename", from: from, to: to)
         try locked {
             calls.append("rename:\(from)->\(to)")

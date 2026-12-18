@@ -21,7 +21,8 @@ import Testing
     ) async throws -> WriteOperationEvent {
         try await t.finish(
             t.coordinator.createFile(
-                parentDirectoryPath: t.root, fileName: name, contents: Data(text.utf8), nextFreeName: nextFreeName,
+                parentDirectoryPath: DiskPath(t.root), fileName: name, contents: Data(text.utf8),
+                nextFreeName: nextFreeName,
                 window: t.window))
     }
 
@@ -88,7 +89,7 @@ import Testing
             let t = UndoTest(root: root, trashDir: trashDir)
             await #expect(throws: (any Error).self) {
                 try await t.coordinator.createFile(
-                    parentDirectoryPath: trash, fileName: "Pasted Text.txt", contents: Data("x".utf8),
+                    parentDirectoryPath: DiskPath(trash), fileName: "Pasted Text.txt", contents: Data("x".utf8),
                     window: t.window)
             }
             let inTrash = try FileManager.default.contentsOfDirectory(atPath: trash)

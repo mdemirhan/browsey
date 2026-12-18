@@ -61,7 +61,7 @@ public enum UndoHistoryRows {
     /// it holds are used again, and it is left holding the rows of this content.
     @MainActor
     public static func content(
-        _ history: UndoHistory, homePath: String, limit: Int = maxRows, cache: UndoHistoryRowCache? = nil
+        _ history: UndoHistory, homePath: DiskPath, limit: Int = maxRows, cache: UndoHistoryRowCache? = nil
     ) -> UndoHistoryContent {
         let redo = history.entries(.redo)
         let undo = history.undoItems()
@@ -118,19 +118,19 @@ public enum UndoHistoryRows {
     /// What one item of an operation did, as the person did it. An entry on the Redo list holds what its Undo did, the
     /// other way round.
     enum Change: Equatable {
-        case moved(from: String, to: String)
-        case made(String)
-        case trashed(String)
-        case putBack(String)
+        case moved(from: DiskPath, to: DiskPath)
+        case made(DiskPath)
+        case trashed(DiskPath)
+        case putBack(DiskPath)
         /// Its permissions changed: what changed, as the line says it ("644 → 600, locked").
-        case permissions(String, what: String)
+        case permissions(DiskPath, what: String)
         /// Its tags changed: what changed, as the line says it ("+Red, −Work").
-        case tags(String, what: String)
+        case tags(DiskPath, what: String)
     }
 
     /// The entry of the `direction` list, its folders written with `homePath` as "~". Where it happened is
     /// read from its first `maxItemsRead` items; the items past those are counted, and nothing of them is read.
-    public static func row(_ entry: UndoEntry, _ direction: UndoDirection, homePath: String) -> UndoHistoryRow {
+    public static func row(_ entry: UndoEntry, _ direction: UndoDirection, homePath: DiskPath) -> UndoHistoryRow {
         var count = 0
         // The items the tooltip's lines are about.
         var first: [(change: Change, replacing: Bool)] = []
@@ -295,16 +295,16 @@ public enum UndoHistoryRows {
     }
 
     /// Where the items were, by folder name and by whole path; both nil for no items.
-    static func place(_ places: Places, homePath: String) -> (names: String?, paths: String?) {
+    static func place(_ places: Places, homePath: DiskPath) -> (names: String?, paths: String?) {
         guard !places.isEmpty else { return (nil, nil) }
         let (sources, destinations) = (places.sources, places.destinations)
         let (allMoved, allTrashed) = (places.allMoved, places.allTrashed)
-        func both(_ word: String, _ folder: String) -> (String?, String?) {
+        func both(_ word: String, _ folder: DiskPath) -> (String?, String?) {
             ("\(word) \(folderName(folder))", "\(word) \(tilde(folder, homePath: homePath))")
         }
         if allMoved, sources.count == 1, destinations.count == 1 {
             let (from, to) = (sources.list[0], destinations.list[0])
-            if sameText(from, to) { return both("in", from) }
+            if from == to { return both("in", from) }
             return (
                 "\(folderName(from)) → \(folderName(to))",
                 "\(tilde(from, homePath: homePath)) → \(tilde(to, homePath: homePath))"
@@ -324,27 +324,27 @@ public enum UndoHistoryRows {
 
     /// An item's line: its name, or its old and new names when it has a new one; with its folders when the row's
     /// items are in several.
-    static func line(_ change: Change, replacing: Bool, withFolders: Bool, homePath: String) -> String {
+    static func line(_ change: Change, replacing: Bool, withFolders: Bool, homePath: DiskPath) -> String {
         var text: String
         var folders: String
         switch change {
         case .moved(let from, let to):
-            let (old, new) = (NodePath.basename(from), NodePath.basename(to))
+            let (old, new) = (from.name, to.name)
             text = sameText(old, new) ? new : "\(old) → \(new)"
-            let (source, destination) = (NodePath.dirname(from), NodePath.dirname(to))
+            let (source, destination) = (from.parent, to.parent)
             folders =
-                sameText(source, destination)
+                source == destination
                 ? "in \(tilde(source, homePath: homePath))"
                 : "\(tilde(source, homePath: homePath)) → \(tilde(destination, homePath: homePath))"
         case .made(let path), .putBack(let path):
-            text = NodePath.basename(path)
-            folders = "in \(tilde(NodePath.dirname(path), homePath: homePath))"
+            text = path.name
+            folders = "in \(tilde(path.parent, homePath: homePath))"
         case .trashed(let path):
-            text = NodePath.basename(path)
-            folders = "from \(tilde(NodePath.dirname(path), homePath: homePath))"
+            text = path.name
+            folders = "from \(tilde(path.parent, homePath: homePath))"
         case .permissions(let path, let what), .tags(let path, let what):
-            text = what.isEmpty ? NodePath.basename(path) : "\(NodePath.basename(path)): \(what)"
-            folders = "in \(tilde(NodePath.dirname(path), homePath: homePath))"
+            text = what.isEmpty ? path.name : "\(path.name): \(what)"
+            folders = "in \(tilde(path.parent, homePath: homePath))"
         }
         if replacing { text += ", replacing the one there" }
         return withFolders ? "\(text) (\(folders))" : text
@@ -437,42 +437,42 @@ public enum UndoHistoryRows {
     // MARK: Folders
 
     /// A folder's own name; "/" for the top of the startup disk.
-    static func folderName(_ path: String) -> String {
-        let name = NodePath.basename(path)
+    static func folderName(_ path: DiskPath) -> String {
+        let name = path.name
         return name.isEmpty ? "/" : name
     }
 
     /// `path` with the home folder written "~".
-    static func tilde(_ path: String, homePath: String) -> String {
-        guard !homePath.isEmpty else { return path }
-        if sameText(path, homePath) { return "~" }
-        let prefix = homePath.hasSuffix("/") ? homePath : homePath + "/"
-        guard path.utf8.starts(with: prefix.utf8) else { return path }
-        return "~/" + String(decoding: path.utf8.dropFirst(prefix.utf8.count), as: UTF8.self)
+    static func tilde(_ path: DiskPath, homePath: DiskPath) -> String {
+        guard !homePath.string.isEmpty else { return path.string }
+        if path == homePath { return "~" }
+        let (text, home) = (path.string, homePath.string)
+        let prefix = home.utf8.last == UInt8(ascii: "/") ? home : home + "/"
+        guard text.utf8.starts(with: prefix.utf8) else { return text }
+        return "~/" + String(decoding: text.utf8.dropFirst(prefix.utf8.count), as: UTF8.self)
     }
 
     /// Folders, each once, in the order they were added, up to `maxFolders` of them: past that they are no longer
-    /// told apart (`isOver`). Two are the same when their text is, scalar for scalar (`sameText`), which their UTF-8
-    /// bytes tell too.
+    /// told apart (`isOver`).
     struct Folders {
-        private(set) var list: [String] = []
-        private var seen: Set<[UInt8]> = []
+        private(set) var list: [DiskPath] = []
+        private var seen: Set<DiskPath> = []
         private(set) var isOver = false
 
         var count: Int { list.count }
 
         /// The folder `path` is in.
-        mutating func add(parentOf path: String) {
+        mutating func add(parentOf path: DiskPath) {
             guard !isOver else { return }
             // The items of an operation are mostly in one folder after another: nothing is made for those.
             if let last = list.last, Self.isDirectly(path, in: last) { return }
-            add(NodePath.dirname(path))
+            add(path.parent)
         }
 
-        mutating func add(_ folder: String) {
+        mutating func add(_ folder: DiskPath) {
             guard !isOver else { return }
-            if let last = list.last, sameText(last, folder) { return }
-            guard seen.insert(Array(folder.utf8)).inserted else { return }
+            if let last = list.last, last == folder { return }
+            guard seen.insert(folder).inserted else { return }
             if list.count == maxFolders {
                 isOver = true
             } else {
@@ -481,8 +481,8 @@ public enum UndoHistoryRows {
         }
 
         /// Whether `path` is `folder`, a "/" and one name: `folder` is then what `NodePath.dirname` gives for it.
-        static func isDirectly(_ path: String, in folder: String) -> Bool {
-            let (path, folder) = (path.utf8, folder.utf8)
+        static func isDirectly(_ path: DiskPath, in folder: DiskPath) -> Bool {
+            let (path, folder) = (path.string.utf8, folder.string.utf8)
             let slash = UInt8(ascii: "/")
             guard folder.last != slash, path.count > folder.count + 1, path.starts(with: folder) else { return false }
             let rest = path.dropFirst(folder.count)

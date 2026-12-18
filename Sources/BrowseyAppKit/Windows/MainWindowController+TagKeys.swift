@@ -138,8 +138,8 @@ extension MainWindowController {
     /// After a tag key that didn't move on: when the bar's filters are to hide what it tagged, the next item is shown
     /// in its place, as long as what was tagged is still what the list selects or the viewer shows.
     private func leaveWhatTheFiltersHide(_ run: TagsWriteRun, target: TagKeyTarget) {
-        guard let pane = target.pane,
-            run.items.contains(where: { pane.content.filtersHide($0.path, withTags: $0.after.map(\.name)) })
+        let changed = run.items.map { (path: $0.path.string, tags: $0.after.map(\.name)) }  // path-border
+        guard let pane = target.pane, changed.contains(where: { pane.content.filtersHide($0.path, withTags: $0.tags) })
         else { return }
         let tagged = Set(target.paths.map(DiskPath.init))
         if let viewer = target.viewer {

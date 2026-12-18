@@ -44,15 +44,19 @@ private func deps(
     assertRenamable: @escaping @Sendable (String) throws -> Void = { _ in }
 ) -> BatchRenameInspectDeps {
     BatchRenameInspectDeps(
-        lstat: lstat, readdir: readdir, isCaseSensitive: isCaseSensitive, folderDisk: folderDisk, getFlags: getFlags,
-        canWriteFolder: canWriteFolder, readDatesTaken: readDatesTaken, assertRenamable: assertRenamable,
-        homePath: home)
+        lstat: { try lstat($0.string) }, readdir: { try readdir($0.string) },
+        isCaseSensitive: { try isCaseSensitive($0.string) }, folderDisk: { try folderDisk($0.string) },
+        getFlags: { try getFlags($0.string) }, canWriteFolder: { try canWriteFolder($0.string) },
+        readDatesTaken: { try await readDatesTaken($0.map(\.string)) },
+        assertRenamable: { try assertRenamable($0.string) },
+        homePath: DiskPath(home))
 }
 
 private func inspect(_ paths: [String], dateTaken: Bool = false, _ deps: BatchRenameInspectDeps) async
     -> BatchRenameInspection
 {
-    await BatchRenameInspect.inspect(BatchRenameInspectRequest(paths: paths, includeDateTaken: dateTaken), deps)
+    await BatchRenameInspect.inspect(
+        BatchRenameInspectRequest(paths: paths.map(DiskPath.init), includeDateTaken: dateTaken), deps)
 }
 
 @Suite struct BatchRenameInspectTests {
@@ -60,7 +64,7 @@ private func inspect(_ paths: [String], dateTaken: Bool = false, _ deps: BatchRe
         let answer = await inspect(["/trip/a.jpg", "/trip/b.jpg"], deps())
         let dated = { (path: String) in
             BatchRenameInspection.Item(
-                path: path, createdAt: "2026-09-30T10:12:40", modifiedAt: "2026-10-01T08:30:15", takenAt: nil,
+                path: DiskPath(path), createdAt: "2026-09-30T10:12:40", modifiedAt: "2026-10-01T08:30:15", takenAt: nil,
                 cannotRename: nil)
         }
         #expect(
@@ -165,7 +169,7 @@ private func inspect(_ paths: [String], dateTaken: Bool = false, _ deps: BatchRe
 
 @Suite struct BatchRenameInspectRealDiskTests {
     private func realDeps() -> BatchRenameInspectDeps {
-        BatchRenameInspectDeps.native(homePath: home) { _ in }
+        BatchRenameInspectDeps.native(homePath: DiskPath(home)) { _ in }
     }
 
     @Test func readsNamesDatesAndTheDateAPhotoWasTaken() async throws {
@@ -176,7 +180,8 @@ private func inspect(_ paths: [String], dateTaken: Bool = false, _ deps: BatchRe
             let notesPath = root.appending("notes.txt").path
             let answer = await BatchRenameInspect.inspect(
                 BatchRenameInspectRequest(
-                    paths: [root.appending("photo.jpg").path, notesPath], includeDateTaken: true), realDeps())
+                    paths: [root.appending("photo.jpg").path, notesPath].map(DiskPath.init), includeDateTaken: true),
+                realDeps())
             #expect(answer.items.first?.takenAt == "2021-07-04T09:15:30")
             #expect(answer.items.first?.cannotRename == nil)
             var info = Darwin.stat()
@@ -187,7 +192,8 @@ private func inspect(_ paths: [String], dateTaken: Bool = false, _ deps: BatchRe
             #expect(
                 answer.items.last
                     == .init(
-                        path: notesPath, createdAt: local(info.st_birthtimespec), modifiedAt: local(info.st_mtimespec),
+                        path: DiskPath(notesPath), createdAt: local(info.st_birthtimespec),
+                        modifiedAt: local(info.st_mtimespec),
                         takenAt: nil, cannotRename: nil))
             #expect(answer.folders.first?.names.sorted() == [".hidden", "notes.txt", "photo.jpg"])
             #expect(!answer.severalDisks)
@@ -207,7 +213,7 @@ private func inspect(_ paths: [String], dateTaken: Bool = false, _ deps: BatchRe
                 #expect(symlink(there, "\(here)/link") == 0)
                 let severalDisks = { (paths: [String]) in
                     await BatchRenameInspect.inspect(
-                        BatchRenameInspectRequest(paths: paths, includeDateTaken: false), realDeps()
+                        BatchRenameInspectRequest(paths: paths.map(DiskPath.init), includeDateTaken: false), realDeps()
                     ).severalDisks
                 }
                 #expect(await severalDisks(["\(here)/a.txt", "\(there)/b.txt"]))
@@ -233,7 +239,8 @@ private func inspect(_ paths: [String], dateTaken: Bool = false, _ deps: BatchRe
                 chmod(readOnly, 0o755)
             }
             let answer = await BatchRenameInspect.inspect(
-                BatchRenameInspectRequest(paths: [locked, readOnly + "/a.txt"], includeDateTaken: false), realDeps())
+                BatchRenameInspectRequest(
+                    paths: [locked, readOnly + "/a.txt"].map(DiskPath.init), includeDateTaken: false), realDeps())
             #expect(
                 answer.items.map(\.cannotRename) == [
                     "“locked.txt” is locked. Unlock it in Get Info and try again.",

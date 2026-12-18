@@ -73,9 +73,10 @@ final class WindowWriteUI {
         let fromExternalDrop = TabDragDrop.externalDropOperations.remove(event.operationId) != nil
         // The clipboard follows what the write did before anything is said about it.
         if let result = event.result, let clipboard = session?.clipboard {
+            // path-border
             let write = ClipboardWrite(
                 action: result.action, mode: result.mode,
-                items: result.items.map(\.effect), replacedPaths: result.replacedPaths ?? [])
+                items: result.items.map(\.effect), replacedPaths: (result.replacedPaths ?? []).map(\.string))
             let followed = ClipboardRules.followThroughWrite(clipboard.contents, write)
             clipboard.followKept { ClipboardRules.followThroughWrite($0, write) }
             if followed != clipboard.contents {
@@ -96,17 +97,17 @@ final class WindowWriteUI {
         case .queued, .running, .awaitingResolution: return
         }
         let summary = WriteEndSummary(
-            action: event.action, status: status, targetPath: result.targetPath,
+            action: event.action, status: status, targetPath: result.targetPath?.string,  // path-border
             topLevelItemCount: result.summary.topLevelItemCount, completedItemCount: result.summary.completedItemCount,
             failedItemCount: result.summary.failedItemCount, skippedItemCount: result.summary.skippedItemCount,
             cancelledItemCount: result.summary.cancelledItemCount,
             items: result.items.map {
                 WriteEndSummary.Item(
-                    sourcePath: $0.sourcePath, destinationPath: $0.destinationPath,
+                    sourcePath: $0.sourcePath?.string, destinationPath: $0.destinationPath?.string,  // path-border
                     status: $0.status,
                     skipReason: $0.skipReason.map(WriteSkipReason.init), note: $0.note)
-            }, totalItemCount: event.totalItemCount, currentSourcePath: event.currentSourcePath,
-            currentDestinationPath: event.currentDestinationPath,
+            }, totalItemCount: event.totalItemCount, currentSourcePath: event.currentSourcePath?.string,  // path-border
+            currentDestinationPath: event.currentDestinationPath?.string,  // path-border
             movedItemCount: result.items.contains { $0.mode != nil }
                 ? result.items.filter { $0.mode == .cut && $0.status == .completed }.count : nil)
         if WriteEndNotices.needsResultSheet(summary) {

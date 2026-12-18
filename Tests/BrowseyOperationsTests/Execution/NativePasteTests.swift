@@ -38,7 +38,8 @@ struct NativePasteTests {
         let fileSystem = NativeWriteFileSystem()
         let report = try buildCopyPasteAnalysisReport(
             analysisId: "analysis-native",
-            request: CopyPasteAnalysisRequest(mode: .copy, sourcePaths: sources, destinationDirectoryPath: destination),
+            request: CopyPasteAnalysisRequest(
+                mode: .copy, sourcePaths: sources.map(DiskPath.init), destinationDirectoryPath: DiskPath(destination)),
             fileSystem: fileSystem)
         let resolvedNodes = try resolveAnalysisWithPolicy(report: report, policy: addMissing, fileSystem: fileSystem)
         return await execute(fileSystem, (report, resolvedNodes), operationId: "op-native").last?.result
@@ -95,7 +96,7 @@ struct NativePasteTests {
                 fileSystem: NativePaste.asOnAnotherDisk(source))
 
             #expect(run.result?.status == .completed)
-            #expect(try PosixFileSystem().readlink(destination + "/folder/link") == "nowhere.txt")
+            #expect(try PosixFileSystem().readlink(DiskPath(destination + "/folder/link")) == "nowhere.txt")
             #expect(Attributes.read(destination + "/folder/link", "com.example.tag") == "red")
             if mode == .cut {
                 #expect(Disk.list(root.path) == ["dst", "src"])

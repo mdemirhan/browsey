@@ -91,7 +91,8 @@ enum LocalWriteRules {
         guard event.action == .trash, let result = event.result else { return [] }
         let failed = result.items.filter { $0.status == .failed }
         if failed.isEmpty || failed.contains(where: { !$0.noTrash }) { return [] }
-        return failed.compactMap { item in item.sourcePath.flatMap { $0.isEmpty ? nil : $0 } }
+        // path-border
+        return failed.compactMap { item in item.sourcePath.flatMap { $0.string.isEmpty ? nil : $0.string } }
     }
 
     /// `needsDotNameConfirmation`: like Finder, a name that begins with a dot hides the item, so while hidden files

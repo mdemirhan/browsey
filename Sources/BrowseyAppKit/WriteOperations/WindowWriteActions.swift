@@ -152,8 +152,11 @@ final class WindowWriteActions {
             outcome = .success(
                 try await coordinator.analyze(
                     CopyPasteAnalysisRequest(
-                        mode: mode, sourcePaths: sources, destinationDirectoryPath: destination,
-                        cutSourcePaths: cutSources, renamedIfSharedSourcePaths: renamedIfShared),
+                        // path-border
+                        mode: mode, sourcePaths: sources.map(DiskPath.init),
+                        destinationDirectoryPath: DiskPath(destination),
+                        cutSourcePaths: cutSources?.map(DiskPath.init),
+                        renamedIfSharedSourcePaths: renamedIfShared?.map(DiskPath.init)),
                     window: session, signal: signal
                 ) {
                     // "Preparing to Paste…" if this takes a while.
@@ -217,9 +220,9 @@ final class WindowWriteActions {
     ) async -> CopyLikeOutcome {
         session.applyCard(
             WriteOperationCardState(
-                action: action, stage: .starting, targetPath: report.destinationDirectoryPath,
+                action: action, stage: .starting, targetPath: report.destinationDirectoryPath.string,  // path-border
                 totalItemCount: report.summary.totalNodeCount, totalBytes: report.summary.totalBytes,
-                currentSourcePath: report.sourcePaths.first))
+                currentSourcePath: report.sourcePaths.first?.string))  // path-border
         // What the paste moves leaves the clipboard it was made from, not one made since (while the review was open).
         let clears = report.mode == .cut || report.isMixed ? clearsCutClipboard : nil
         do {
@@ -238,11 +241,12 @@ final class WindowWriteActions {
             }
             session.adoptWriteOperation(handle.operationId)
             if session.activeOperationId == handle.operationId, session.card?.stage == .starting {
+                // path-border
                 session.applyCard(
                     WriteOperationCardState(
-                        action: action, stage: .queued, targetPath: report.destinationDirectoryPath,
+                        action: action, stage: .queued, targetPath: report.destinationDirectoryPath.string,
                         totalItemCount: report.summary.totalNodeCount, totalBytes: report.summary.totalBytes,
-                        currentSourcePath: report.sourcePaths.first))
+                        currentSourcePath: report.sourcePaths.first?.string))  // path-border
             }
             return .queued(operationId: handle.operationId)
         } catch {
@@ -324,7 +328,8 @@ final class WindowWriteActions {
                 action: .rename, stage: .starting, targetPath: path, totalItemCount: 1, currentSourcePath: path),
             showsRefusal: false
         ) { [coordinator, session] in
-            try await coordinator.rename(sourcePath: path, destinationName: name, window: session)
+            // path-border
+            try await coordinator.rename(sourcePath: DiskPath(path), destinationName: name, window: session)
         }
     }
 
@@ -412,7 +417,10 @@ final class WindowWriteActions {
             (tab?.sidecarsWithPictures(of: items) ?? []).map { (DiskPath($0.sidecar.path), $0.pictures) }
         ) { first, _ in first }
         let copies = copied.map { path in
-            NewFolderCopy(path: path, pictures: (owners[DiskPath(path)] ?? []).filter(going.contains).map(\.string))
+            // path-border
+            NewFolderCopy(
+                path: DiskPath(path),
+                pictures: (owners[DiskPath(path)] ?? []).filter(going.contains))
         }
         let items = items + moved
         let name = LocalWriteRules.freeNewFolderName(listedNames)
@@ -426,8 +434,10 @@ final class WindowWriteActions {
                 totalItemCount: items.count + copied.count),
             showsRefusal: false,
             start: { [coordinator, session] in
+                // path-border
                 try await coordinator.newFolderWithSelection(
-                    parentDirectoryPath: folder, itemPaths: items, copies: copies, folderName: name,
+                    parentDirectoryPath: DiskPath(folder), itemPaths: items.map(DiskPath.init), copies: copies,
+                    folderName: name,
                     window: session)
             })
         if case .queued = outcome { return outcome }
@@ -481,7 +491,7 @@ final class WindowWriteActions {
             }
         }
         let item = ended.result?.items.first
-        if let made = item?.destinationPath, item?.status == .completed { return .made(made) }
+        if let made = item?.destinationPath, item?.status == .completed { return .made(made.string) }  // path-border
         return .failed(item?.error ?? "The folder couldn\u{2019}t be made.")
     }
 
@@ -497,7 +507,7 @@ final class WindowWriteActions {
             },
             start: { [coordinator, session] in
                 try await coordinator.createFolder(
-                    parentDirectoryPath: folder, folderName: name, nextFreeName: nextFreeName,
+                    parentDirectoryPath: DiskPath(folder), folderName: name, nextFreeName: nextFreeName,  // path-border
                     preserveExactName: preserveExactName, window: session)
             })
     }
@@ -548,8 +558,9 @@ final class WindowWriteActions {
             beforeAdopting: { [weak self] _ in self?.session.pendingTreeSelectionPath = nil },
             start: { [coordinator, session] in
                 // The listing may not know of an "untitled.txt" made elsewhere meanwhile.
+                // path-border
                 try await coordinator.createFile(
-                    parentDirectoryPath: folder, fileName: free, contents: contents, nextFreeName: true,
+                    parentDirectoryPath: DiskPath(folder), fileName: free, contents: contents, nextFreeName: true,
                     action: .newFile, window: session)
             })
         if case .queued = outcome { return outcome }
@@ -604,8 +615,10 @@ final class WindowWriteActions {
             beforeAdopting: { [weak self] _ in self?.session.pendingTreeSelectionPath = nil },
             start: { [coordinator, session, data] in
                 // The listing may not know of a "Pasted Image.png" made elsewhere meanwhile.
+                // path-border
                 try await coordinator.createFile(
-                    parentDirectoryPath: folder, fileName: free, contents: data, nextFreeName: true, window: session)
+                    parentDirectoryPath: DiskPath(folder), fileName: free, contents: data, nextFreeName: true,
+                    window: session)
             })
         if case .queued = outcome { return outcome }
         // The file won't be made, so nothing is waiting to be renamed in its row.
@@ -622,12 +635,14 @@ final class WindowWriteActions {
     func compress(_ paths: [String]) async -> CopyLikeOutcome {
         guard let first = paths.first else { return .cancelled }
         let paths = withSidecars(paths)
+        // path-border
         return await startLocal(
             .compress,
             card: WriteOperationCardState(
                 action: .compress, stage: .starting, targetPath: NodePath.dirname(first), totalItemCount: paths.count),
             showsRefusal: true, beforeAdopting: { [weak self] _ in self?.session.pendingTreeSelectionPath = nil },
-            start: { [coordinator, session] in try await coordinator.compress(paths, window: session) })
+            start: { [coordinator, session] in try await coordinator.compress(paths.map(DiskPath.init), window: session)
+            })
     }
 
     /// The archives `paths` taken apart, each next to itself, or into `folder` (Extract To); what they gave is
@@ -642,7 +657,8 @@ final class WindowWriteActions {
             showsRefusal: reportsRefusals,
             beforeAdopting: { [weak self] _ in self?.session.pendingTreeSelectionPath = nil },
             start: { [coordinator, session] in
-                try await coordinator.extractArchives(paths, into: folder, window: session)
+                try await coordinator.extractArchives(
+                    paths.map(DiskPath.init), into: folder.map(DiskPath.init), window: session)  // path-border
             })
     }
 
@@ -677,7 +693,8 @@ final class WindowWriteActions {
     private func remove(_ paths: [String], _ action: WriteOperationAction) async -> CopyLikeOutcome {
         // What is already in the Trash isn't moved there again: Move to Trash does nothing there, and Delete
         // Immediately is in its menu.
-        if action == .trash, paths.contains(where: { Paths.isInsideTrash($0, homePath: coordinator.homePath) }) {
+        let homePath = coordinator.homePath.string  // path-border
+        if action == .trash, paths.contains(where: { Paths.isInsideTrash($0, homePath: homePath) }) {
             return .cancelled
         }
         return await startLocal(
@@ -690,9 +707,10 @@ final class WindowWriteActions {
                 if action == .trash { self?.offerDeleteWhenNoTrash(operationId) }
             },
             start: { [coordinator, session] in
+                // path-border
                 action == .trash
-                    ? try await coordinator.trash(paths: paths, window: session)
-                    : try await coordinator.deleteImmediately(paths: paths, window: session)
+                    ? try await coordinator.trash(paths: paths.map(DiskPath.init), window: session)
+                    : try await coordinator.deleteImmediately(paths: paths.map(DiskPath.init), window: session)
             })
     }
 
@@ -738,7 +756,8 @@ final class WindowWriteActions {
             return .error(message: notice.message)
         }
         dropTrashedFromClipboard()
-        if let host = session.host, Paths.isInsideTrash(host.currentPath, homePath: coordinator.homePath) {
+        // path-border
+        if let host = session.host, Paths.isInsideTrash(host.currentPath, homePath: coordinator.homePath.string) {
             tab?.readAgain()
         }
         return .queued(operationId: "")
@@ -752,7 +771,7 @@ final class WindowWriteActions {
     /// The clipboard lets go of items now in a Trash, each on its own, naming the cut ones in a notification.
     private func dropTrashedFromClipboard() {
         guard let clipboard = session.clipboard, let capturedAt = clipboard.contents.capturedAt else { return }
-        let homePath = coordinator.homePath
+        let homePath = coordinator.homePath.string  // path-border
         let before = clipboard.contents
         let trashed = before.sourcePaths.filter { Paths.isInsideTrash($0, homePath: homePath) }
         guard !trashed.isEmpty else { return }
@@ -928,10 +947,12 @@ final class WindowWriteActions {
         func newName(_ sidecar: DirectoryEntry) -> String {
             SidecarNames.renamed(sidecar.name, picture: oldName, to: name, caseSensitive: caseSensitive)
         }
+        // path-border
         let items =
-            [BatchRenameRequest.Item(sourcePath: path, destinationName: name, isFolder: false)]
+            [BatchRenameRequest.Item(sourcePath: DiskPath(path), destinationName: name, isFolder: false)]
             + sidecars.map {
-                BatchRenameRequest.Item(sourcePath: $0.path, destinationName: newName($0), isFolder: false)
+                // path-border
+                BatchRenameRequest.Item(sourcePath: DiskPath($0.path), destinationName: newName($0), isFolder: false)
             }
         // A new name that leaves a shared sidecar its own (only the picture's extension changed, or only its case on a
         // disk that ignores case, where the sidecar still matches the picture) makes no copy.
@@ -940,14 +961,16 @@ final class WindowWriteActions {
             guard !copyName.utf8.elementsEqual(sidecar.name.utf8),
                 caseSensitive || !NameKeys.namesMatchIgnoringCase(copyName, sidecar.name)
             else { return nil }
-            return BatchRenameRequest.Copy(sourcePath: sidecar.path, destinationName: copyName, picturePaths: [path])
+            // path-border
+            return BatchRenameRequest.Copy(
+                sourcePath: DiskPath(sidecar.path), destinationName: copyName, picturePaths: [DiskPath(path)])
         }
         // A name taken by another item refuses it before anything is renamed: whatever is there, a link that leads
         // nowhere too, unless it is the item itself under a name that differs only in case or accents, as the disk
         // finds it. Looked up off the main thread, as every read of the disk is: a share that is slow to answer
         // doesn't hold the window.
         let wanted =
-            items.map { (current: NodePath.basename($0.sourcePath), name: $0.destinationName) }
+            items.map { (current: $0.sourcePath.name, name: $0.destinationName) }
             + copies.map { (current: "", name: $0.destinationName) }
         let taken = await BlockingWork.run {
             wanted.first { Self.nameIsTaken($0.name, in: folder, byOtherThan: $0.current) }?.name
@@ -975,11 +998,12 @@ final class WindowWriteActions {
         let request = withSidecars(request)
         let first = request.items.first?.sourcePath
         if refuseWhileBusy(.operation(.batchRename)) { return .cancelled }
+        // path-border
         return await startLocal(
             .batchRename,
             card: WriteOperationCardState(
-                action: .batchRename, stage: .starting, targetPath: first,
-                totalItemCount: request.items.count + request.copies.count, currentSourcePath: first),
+                action: .batchRename, stage: .starting, targetPath: first?.string,
+                totalItemCount: request.items.count + request.copies.count, currentSourcePath: first?.string),
             showsRefusal: true
         ) { [coordinator, session] in
             try await coordinator.batchRename(request, window: session)
@@ -1003,8 +1027,10 @@ final class WindowWriteActions {
                 totalItemCount: paths.count, currentSourcePath: first),
             showsRefusal: true
         ) { [coordinator, session] in
+            // path-border
             try await coordinator.convertImages(
-                paths: paths, options: options, destination: destination, window: session)
+                paths: paths.map(DiskPath.init), options: options, destination: destination.map(DiskPath.init),
+                window: session)
         }
     }
 
@@ -1013,14 +1039,14 @@ final class WindowWriteActions {
     /// Make Alias: an alias of each item beside it, selected once made.
     func makeAliases(_ paths: [String]) async -> CopyLikeOutcome {
         await makeLinks(.makeAlias, paths) { [coordinator, session] in
-            try await coordinator.makeAliases(paths: paths, window: session)
+            try await coordinator.makeAliases(paths: paths.map(DiskPath.init), window: session)  // path-border
         }
     }
 
     /// Make Symbolic Link: a symbolic link to each item beside it, selected once made.
     func makeSymbolicLinks(_ paths: [String]) async -> CopyLikeOutcome {
         await makeLinks(.makeSymbolicLink, paths) { [coordinator, session] in
-            try await coordinator.makeSymbolicLinks(paths: paths, window: session)
+            try await coordinator.makeSymbolicLinks(paths: paths.map(DiskPath.init), window: session)  // path-border
         }
     }
 
@@ -1084,13 +1110,13 @@ final class WindowWriteActions {
         guard let tab else { return request }
         let caseSensitive = tab.content.sidecars.caseSensitive
         var next = request
-        let handled = Set((request.items.map(\.sourcePath) + request.copies.map(\.sourcePath)).map(DiskPath.init))
+        let handled = Set(request.items.map(\.sourcePath) + request.copies.map(\.sourcePath))
         let pictures = request.items.filter { !$0.isFolder }
         var renamedTo: [DiskPath: (place: Int, name: String)] = [:]
         for (place, item) in pictures.enumerated() {
-            renamedTo[DiskPath(item.sourcePath)] = (place, item.destinationName)
+            renamedTo[item.sourcePath] = (place, item.destinationName)
         }
-        for (sidecar, owners) in tab.sidecarsWithPictures(of: pictures.map(\.sourcePath))
+        for (sidecar, owners) in tab.sidecarsWithPictures(of: pictures.map(\.sourcePath.string))  // path-border
         where !handled.contains(DiskPath(sidecar.path)) {
             let renamed = owners.compactMap { owner in renamedTo[owner].map { (owner: owner, $0.place, $0.name) } }
                 .sorted { $0.1 < $1.1 }
@@ -1106,16 +1132,19 @@ final class WindowWriteActions {
             next.copies += parting.copiedTo.map { copyName in
                 let pictures = renamed.filter { owner in
                     SidecarNames.renamed(
-                        sidecar.name, picture: NodePath.basename(owner.owner.string), to: owner.2,
+                        sidecar.name, picture: owner.owner.name, to: owner.2,
                         caseSensitive: caseSensitive
                     ).utf8.elementsEqual(copyName.utf8)
                 }
+                // path-border
                 return BatchRenameRequest.Copy(
-                    sourcePath: sidecar.path, destinationName: copyName, picturePaths: pictures.map(\.owner.string))
+                    sourcePath: DiskPath(sidecar.path), destinationName: copyName,
+                    picturePaths: pictures.map(\.owner))
             }
             if let name = parting.renamedTo {
+                // path-border
                 next.items.append(
-                    BatchRenameRequest.Item(sourcePath: sidecar.path, destinationName: name, isFolder: false))
+                    BatchRenameRequest.Item(sourcePath: DiskPath(sidecar.path), destinationName: name, isFolder: false))
             }
         }
         return next

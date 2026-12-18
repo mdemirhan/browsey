@@ -19,7 +19,7 @@ public struct LocalWriteOperation {
     /// out when it changed nothing), and frees the slot.
     public func emit(
         _ event: WriteOperationEvent, removedItems: [RemovedItem] = [], addedItems: [AddedItem] = [],
-        undoLog: UndoLog? = nil, changedWhole: [String] = []
+        undoLog: UndoLog? = nil, changedWhole: [DiskPath] = []
     ) {
         coordinator?.emitLocalWriteOperationEvent(
             event, removedItems: removedItems, addedItems: addedItems, undoLog: undoLog, changedWhole: changedWhole)
@@ -28,7 +28,7 @@ public struct LocalWriteOperation {
     /// The event of this operation with `status` and the given counts (`queued`, `running`).
     public func progress(
         _ status: WriteOperationStatus, completedItemCount: Int = 0, totalItemCount: Int = 0,
-        currentSourcePath: String? = nil, currentDestinationPath: String? = nil, result: WriteOperationResult? = nil
+        currentSourcePath: DiskPath? = nil, currentDestinationPath: DiskPath? = nil, result: WriteOperationResult? = nil
     ) -> WriteOperationEvent {
         WriteOperationEvent(
             operationId: operationId, action: action, status: status, completedItemCount: completedItemCount,
@@ -104,7 +104,7 @@ extension WriteCoordinator {
     /// put items back out of), whose folder sizes are forgotten at and inside.
     func emitLocalWriteOperationEvent(
         _ event: WriteOperationEvent, removedItems: [RemovedItem] = [], addedItems: [AddedItem] = [],
-        undoLog: UndoLog? = nil, changedWhole: [String] = []
+        undoLog: UndoLog? = nil, changedWhole: [DiskPath] = []
     ) {
         let operationId = event.operationId
         let sender = senders[operationId]
@@ -132,7 +132,7 @@ extension WriteCoordinator {
     /// within folders keeps the sizes under the new names, and those of the folders above; a write that made new items
     /// and changed nothing else takes them into the sizes above.
     private func forgetWritten(
-        _ event: WriteOperationEvent, removedItems: [RemovedItem], addedItems: [AddedItem], changedWhole: [String]
+        _ event: WriteOperationEvent, removedItems: [RemovedItem], addedItems: [AddedItem], changedWhole: [DiskPath]
     ) {
         guard let result = event.result else {
             forgetCachedResponses(changedWhole, removedItems)
@@ -140,7 +140,7 @@ extension WriteCoordinator {
         }
         if removedItems.isEmpty, changedWhole.isEmpty {
             if addedItems.isEmpty,
-                let moves = WriteEffects.renamesWithinFolders(action: event.action, items: result.items)
+                let moves = WriteEffects.renamesWithinFolders(action: event.action, items: result.items.map(\.effect))
             {
                 options.caches.renamed(moves)
                 return
@@ -152,23 +152,25 @@ extension WriteCoordinator {
         }
         // A path an item went from is taken off the sizes, not forgotten; unless another item came to it (an Undo of a
         // Replace takes the new item away and puts the old one back there).
-        let arrived = Set(result.items.compactMap { $0.destinationPath.map { Array($0.utf8) } })
-        let removedPaths = Set(removedItems.map { Array($0.path.utf8) }).subtracting(arrived)
+        let arrived = Set(result.items.compactMap(\.destinationPath))
+        let removedPaths = Set(removedItems.map { DiskPath($0.path) }).subtracting(arrived)  // path-border
+        // path-border
         let changed = WriteEffects.pathsChangedForFolderSizes(
-            action: event.action, targetPath: result.targetPath, items: result.items,
-            trashedPaths: result.trashedPaths ?? [])
-        forgetCachedResponses(changed.filter { !removedPaths.contains(Array($0.utf8)) } + changedWhole, removedItems)
+            action: event.action, targetPath: result.targetPath?.string, items: result.items.map(\.effect),
+            trashedPaths: (result.trashedPaths ?? []).map(\.string)
+        ).map(DiskPath.init)
+        forgetCachedResponses(changed.filter { !removedPaths.contains($0) } + changedWhole, removedItems)
     }
 }
 
 extension WriteCoordinator {
     /// Whether a write's items are the new items it says it made and nothing else: each finished, with no old path.
     nonisolated static func madeOnly(_ added: [AddedItem], _ items: [WriteOperationItem]) -> Bool {
-        let made = Set(added.map { Array($0.path.utf8) })
+        let made = Set(added.map { DiskPath($0.path) })  // path-border
         return items.count == made.count && added.count == made.count
             && items.allSatisfy { item in
-                item.status == .completed && (item.sourcePath ?? "").isEmpty
-                    && item.destinationPath.map { made.contains(Array($0.utf8)) } == true
+                item.status == .completed && (item.sourcePath?.string ?? "").isEmpty
+                    && item.destinationPath.map { made.contains($0) } == true
             }
     }
 }
@@ -176,7 +178,7 @@ extension WriteCoordinator {
 /// How a local operation's result is put together.
 public enum LocalWriteResults {
     public static func result(
-        operationId: String, action: WriteOperationAction, targetPath: String?, startedAt: Date, finishedAt: Date,
+        operationId: String, action: WriteOperationAction, targetPath: DiskPath?, startedAt: Date, finishedAt: Date,
         totalItemCount: Int, completedItemCount: Int, items: [WriteOperationItem], status: WriteOperationStatus,
         error: String?
     ) -> WriteOperationResult {
@@ -215,7 +217,7 @@ public enum LocalWriteResults {
 
     /// The items a stopped Trash or delete never reached, each listed, so the result counts
     /// everything that was left alone.
-    public static func notStartedItems(_ paths: [String]) -> [WriteOperationItem] {
+    public static func notStartedItems(_ paths: [DiskPath]) -> [WriteOperationItem] {
         paths.map {
             WriteOperationItem(
                 sourcePath: $0, destinationPath: nil, status: .cancelled,

@@ -384,7 +384,7 @@ final class AccentScenario: SidebarTesting, ListTesting {
                     guard rename(path, target) == 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
                     return target
                 },
-                lstat: { try fileSystem.lstat($0) }, getFlags: NativeFS.getFlags,
+                lstat: { try fileSystem.lstat(DiskPath($0)) }, getFlags: NativeFS.getFlags,
                 homePath: FileManager.default.homeDirectoryForCurrentUser.path),
             emptyTrash: { (true, nil) }, log: { _ in })
         let recorder = DialogRecorder()

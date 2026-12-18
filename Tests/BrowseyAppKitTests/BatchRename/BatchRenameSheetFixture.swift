@@ -51,7 +51,7 @@ final class BatchRenameInspectBox {
         switch mode {
         case .answer:
             var answer = Self.answer(
-                paths: request.paths, folderNames: folderNames, cannotRename: cannotRename,
+                paths: request.paths.map(\.string), folderNames: folderNames, cannotRename: cannotRename,
                 takenAt: request.includeDateTaken ? takenAt : nil, undated: undated)
             answer.severalDisks = severalDisks
             return answer
@@ -77,10 +77,13 @@ final class BatchRenameInspectBox {
         return BatchRenameInspection(
             items: paths.map {
                 .init(
-                    path: $0, createdAt: created, modifiedAt: modified, takenAt: undated.contains($0) ? nil : takenAt,
+                    path: DiskPath($0), createdAt: created, modifiedAt: modified,
+                    takenAt: undated.contains($0) ? nil : takenAt,
                     cannotRename: cannotRename[$0])
             },
-            folders: [.init(path: folder, names: folderNames ?? paths.map(NodePath.basename), caseSensitive: false)])
+            folders: [
+                .init(path: DiskPath(folder), names: folderNames ?? paths.map(NodePath.basename), caseSensitive: false)
+            ])
     }
 }
 

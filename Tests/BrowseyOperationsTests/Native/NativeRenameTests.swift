@@ -1,3 +1,4 @@
+import BrowseyFoundation
 import BrowseyTestSupport
 import Foundation
 import Testing
@@ -165,8 +166,8 @@ struct NativeAppleDoubleTests {
             #expect(symlink("/System/Library", intoSystem) == 0)
             let fileSystem = PosixFileSystem()
 
-            #expect(fileSystem.fileSystemType(broken) == fileSystem.fileSystemType(root.path))
-            #expect(fileSystem.fileSystemType(root.path) != nil)
+            #expect(fileSystem.fileSystemType(DiskPath(broken)) == fileSystem.fileSystemType(DiskPath(root.path)))
+            #expect(fileSystem.fileSystemType(DiskPath(root.path)) != nil)
             #expect(TrashItem.isOnReadOnlyDisk("/System/Library"))
             #expect(!TrashItem.isOnReadOnlyDisk(intoSystem))
             #expect(!TrashItem.isOnReadOnlyDisk(broken))

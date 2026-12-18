@@ -1,4 +1,5 @@
 import BrowseyFileSystem
+import BrowseyFoundation
 import Darwin
 import Foundation
 import os
@@ -64,14 +65,14 @@ public func describeCopyPasteError(_ error: any Error) -> String {
 
 /// Whether the item is locked (Finder's "Locked", or a flag that refuses the same things). False when it can't be
 /// told: the item is then treated as unlocked.
-public func isLocked(_ getFlags: ((String) throws -> UInt32)?, _ path: String) -> Bool {
+public func isLocked(_ getFlags: ((DiskPath) throws -> UInt32)?, _ path: DiskPath) -> Bool {
     guard let getFlags, let flags = try? getFlags(path) else { return false }
     return flags & CopyPasteErrors.lockFlags != 0
 }
 
 /// A refusal (EPERM/EACCES) explained by one of `paths` being locked: an error naming the locked item, or nil when
 /// none of them is.
-public func findLockedRefusal(_ getFlags: ((String) throws -> UInt32)?, _ error: any Error, _ paths: [String])
+public func findLockedRefusal(_ getFlags: ((DiskPath) throws -> UInt32)?, _ error: any Error, _ paths: [DiskPath])
     -> OperationError?
 {
     let code = errorCode(error)
@@ -82,8 +83,9 @@ public func findLockedRefusal(_ getFlags: ((String) throws -> UInt32)?, _ error:
     return nil
 }
 
-public func lockedMessage(_ path: String) -> String {
-    let scalars = Array(path.unicodeScalars)
-    let name = scalars.lastIndex(of: "/").map { String(String.UnicodeScalarView(scalars[($0 + 1)...])) } ?? path
-    return "“\(name.isEmpty ? path : name)” is locked. Unlock it in Get Info and try again."
+public func lockedMessage(_ path: DiskPath) -> String {
+    // What follows the last "/", or the whole path when nothing does ("/d/" says itself, as `name` gives "d").
+    let scalars = Array(path.string.unicodeScalars)
+    let name = scalars.lastIndex(of: "/").map { String(String.UnicodeScalarView(scalars[($0 + 1)...])) } ?? path.string
+    return "“\(name.isEmpty ? path.string : name)” is locked. Unlock it in Get Info and try again."
 }

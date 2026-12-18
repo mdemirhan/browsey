@@ -27,7 +27,8 @@ import Testing
     @discardableResult
     static func extract(_ archive: String, into folder: String) throws -> Int64 {
         let control = NativeArchive.Control()
-        try NativeArchive.extract(archive, into: folder, rawName: nil, quarantine: true, control: control)
+        try NativeArchive.extract(
+            DiskPath(archive), into: DiskPath(folder), rawName: nil, quarantine: true, control: control)
         return control.skipped
     }
 
@@ -170,7 +171,8 @@ import Testing
         ArchiveOperationsTests.setAttribute(folders.archive, "com.apple.quarantine", Self.quarantine)
         let control = NativeArchive.Control()
         control.takeDiskAsKeepingNoAttributes()
-        try NativeArchive.extract(folders.archive, into: folders.out, rawName: nil, quarantine: true, control: control)
+        try NativeArchive.extract(
+            DiskPath(folders.archive), into: DiskPath(folders.out), rawName: nil, quarantine: true, control: control)
         #expect(try Self.names(folders.out) == ["first.txt", "sub"])
         for item in ["", "first.txt", "sub", "sub/second.txt"] {
             let path = "\(folders.out)/\(item)"
@@ -202,7 +204,7 @@ import Testing
                 #expect(try String(contentsOfFile: "\(out)/a.txt", encoding: .utf8) == "a")
                 #expect(ArchiveOperationsTests.attribute("\(out)/a.txt", "com.apple.quarantine") == Self.quarantine)
                 // What is beside it is the file the disk keeps its quarantine in, not the zip's.
-                #expect(try NativeWriteFileSystem().readdir(out).sorted() == ["._a.txt", "a.txt"])
+                #expect(try NativeWriteFileSystem().readdir(DiskPath(out)).sorted() == ["._a.txt", "a.txt"])
                 #expect(NativeFS.isAppleDoubleOnItsVolume("\(out)/._a.txt"))
             }
         }
@@ -434,7 +436,8 @@ import Testing
         zip.add(name: [0xCB, 0xB5, 0xC3, 0xF7, 0xCE, 0xC4, 0xB5, 0xB5] + Array(".txt".utf8), contents: "notes")
         try zip.write(to: zipPath)
         let control = NativeArchive.Control()
-        try NativeArchive.extract(zipPath, into: folders.out, rawName: nil, quarantine: true, control: control)
+        try NativeArchive.extract(
+            DiskPath(zipPath), into: DiskPath(folders.out), rawName: nil, quarantine: true, control: control)
         #expect(control.skipped == 0)
         #expect(control.nameEncodingsAsked == 1)
         #expect(try Self.names(folders.out) == ["目录", "说明文档.txt"].sorted())
@@ -490,7 +493,8 @@ import Testing
         zip.add(name: Array("Café.txt".utf8), contents: "latin")
         try zip.write(to: zipPath)
         let control = NativeArchive.Control()
-        try NativeArchive.extract(zipPath, into: folders.out, rawName: nil, quarantine: true, control: control)
+        try NativeArchive.extract(
+            DiskPath(zipPath), into: DiskPath(folders.out), rawName: nil, quarantine: true, control: control)
         #expect(control.nameEncodingsAsked == 0)
         #expect(try Self.names(folders.out) == ["Café.txt", "日本"])
         #expect(try String(contentsOfFile: "\(folders.out)/日本/ğüş.txt", encoding: .utf8) == "utf-8")
@@ -505,7 +509,8 @@ import Testing
         let out = "\(folders.root)/out2"
         try FileManager.default.createDirectory(atPath: out, withIntermediateDirectories: false)
         let second = NativeArchive.Control()
-        try NativeArchive.extract(zipPath, into: out, rawName: nil, quarantine: true, control: second)
+        try NativeArchive.extract(
+            DiskPath(zipPath), into: DiskPath(out), rawName: nil, quarantine: true, control: second)
         #expect(second.nameEncodingsAsked == 1)
         #expect(try Self.names(out) == ["ス.txt", "テ.txt"])
     }
@@ -563,7 +568,7 @@ import Testing
         control.stop()
         #expect(throws: StopError.self) {
             try NativeArchive.extract(
-                folders.archive, into: "\(folders.root)", rawName: nil, quarantine: true, control: control)
+                DiskPath(folders.archive), into: "\(folders.root)", rawName: nil, quarantine: true, control: control)
         }
         #expect(try Self.names(folders.root) == ["out", "test.tar"])
     }
@@ -595,7 +600,8 @@ import Testing
                 let fd = try ArchivePipe.openToRead(pipe)
                 defer { close(fd) }
                 try NativeArchive.extract(
-                    fd, named: pipe, into: folders.out, rawName: nil, quarantine: true, control: control)
+                    fd, named: DiskPath(pipe), into: DiskPath(folders.out), rawName: nil, quarantine: true,
+                    control: control)
             }
             outcome.withLock { $0 = result }
         }
@@ -622,7 +628,7 @@ import Testing
         DispatchQueue.global().async(group: compressing) {
             let result = Result {
                 try NativeArchive.compressZip(
-                    ["Big"], in: folders.root, to: "\(folders.root)/Big.zip", control: control)
+                    ["Big"], in: DiskPath(folders.root), to: "\(folders.root)/Big.zip", control: control)
             }
             outcome.withLock { $0 = result }
         }
@@ -643,7 +649,8 @@ import Testing
         let control = NativeArchive.Control()
         control.stop()
         #expect(throws: StopError.self) {
-            try NativeArchive.compressZip(["Box"], in: folders.root, to: "\(folders.root)/Box.zip", control: control)
+            try NativeArchive.compressZip(
+                ["Box"], in: DiskPath(folders.root), to: "\(folders.root)/Box.zip", control: control)
         }
         #expect(!FileManager.default.fileExists(atPath: "\(folders.root)/Box.zip"))
     }
@@ -663,7 +670,8 @@ import Testing
             DispatchQueue.global().async(group: extracting) {
                 let result = Result {
                     try NativeArchive.extract(
-                        path, into: folders.out, rawName: nil, quarantine: true, control: NativeArchive.Control())
+                        DiskPath(path), into: DiskPath(folders.out), rawName: nil, quarantine: true,
+                        control: NativeArchive.Control())
                 }
                 outcome.withLock { $0 = result }
             }
@@ -676,7 +684,9 @@ import Testing
                 extracting.wait()
                 continue
             }
-            #expect(throws: ArchiveError(.unreadable, archivePath: path)) { try outcome.withLock { $0 }?.get() }
+            #expect(throws: ArchiveError(.unreadable, archivePath: DiskPath(path))) {
+                try outcome.withLock { $0 }?.get()
+            }
         }
         #expect(try Self.names(folders.out).isEmpty)
     }
@@ -754,7 +764,7 @@ import Testing
         let control = NativeArchive.Control()
         let zip = "\(folders.root)/Log.zip"
         let compressed = Result {
-            try NativeArchive.compressZip(["Log"], in: folders.root, to: zip, control: control)
+            try NativeArchive.compressZip(["Log"], in: DiskPath(folders.root), to: DiskPath(zip), control: control)
         }
         writing.store(false, ordering: .relaxed)
         appending.wait()
@@ -777,7 +787,8 @@ import Testing
         ArchiveOperationsTests.setAttribute("\(folders.root)/Photos/a.txt", "com.example.tag", "kept")
         for (index, base) in [folders.root, folders.root + "/", folders.root + "//"].enumerated() {
             let zip = "\(folders.root)/made\(index).zip"
-            try NativeArchive.compressZip(["Photos"], in: base, to: zip, control: NativeArchive.Control())
+            try NativeArchive.compressZip(
+                ["Photos"], in: DiskPath(base), to: DiskPath(zip), control: NativeArchive.Control())
             // The folder may carry attributes of the system's own, which then have a `._Photos` too.
             let listed = try ArchiveOperationsTests.run("/usr/bin/zipinfo", ["-1", zip])
                 .split(separator: "\n").map(String.init).filter { $0 != "__MACOSX/._Photos" }.sorted()
@@ -800,7 +811,8 @@ import Testing
         try double.write(to: URL(fileURLWithPath: "\(folders.root)/Photos/._a.txt"))
         try Data("alone".utf8).write(to: URL(fileURLWithPath: "\(folders.root)/Photos/._alone"))
         let zip = "\(folders.root)/made.zip"
-        try NativeArchive.compressZip(["Photos"], in: folders.root, to: zip, control: NativeArchive.Control())
+        try NativeArchive.compressZip(
+            ["Photos"], in: DiskPath(folders.root), to: DiskPath(zip), control: NativeArchive.Control())
         let listed = try ArchiveOperationsTests.run("/usr/bin/zipinfo", ["-1", zip])
             .split(separator: "\n").map(String.init).filter { !$0.hasPrefix("__MACOSX/") }.sorted()
         #expect(listed == ["Photos/", "Photos/._a.txt", "Photos/._alone", "Photos/a.txt"])
@@ -826,7 +838,8 @@ import Testing
             let folders = try Folders()
             defer { folders.directory.remove() }
             let zip = "\(folders.root)/made.zip"
-            try NativeArchive.compressZip(["Photos"], in: root, to: zip, control: NativeArchive.Control())
+            try NativeArchive.compressZip(
+                ["Photos"], in: DiskPath(root), to: DiskPath(zip), control: NativeArchive.Control())
             let listed = try ArchiveOperationsTests.run("/usr/bin/zipinfo", ["-1", zip])
                 .split(separator: "\n").map(String.init)
             #expect(
@@ -855,7 +868,7 @@ import Testing
         DispatchQueue.global().async(group: compressing) {
             for round in 0..<2 {
                 try? NativeArchive.compressZip(
-                    ["Photos"], in: folders.root, to: "\(folders.root)/made\(round).zip",
+                    ["Photos"], in: DiskPath(folders.root), to: "\(folders.root)/made\(round).zip",
                     control: NativeArchive.Control())
             }
         }
@@ -882,11 +895,11 @@ import Testing
         tar.add("locked/inside.txt", mode: 0o444, contents: "inside")
         tar.add("locked/hidden/", .folder, mode: 0o000)
         try tar.write(to: folders.archive)
-        let staging = try Staging(near: folders.out, NativeWriteFileSystem())
-        try Self.extract(folders.archive, into: staging.work)
+        let staging = try Staging(near: DiskPath(folders.out), NativeWriteFileSystem())
+        try Self.extract(folders.archive, into: staging.work.string)
         #expect(try Self.mode("\(staging.work)/locked") == 0o555)
         staging.remove()
-        #expect(!FileManager.default.fileExists(atPath: staging.root))
+        #expect(!FileManager.default.fileExists(atPath: staging.root.string))
         #expect(try Self.names(folders.out).isEmpty)
     }
 

@@ -16,33 +16,33 @@ final class LargeFolderFileSystem: WriteServiceFileSystem, @unchecked Sendable {
     }
 
     private let lock = NSLock()
-    private var nodes: [String: Node] = [:]
-    private var children: [String: [String]] = [:]
+    private var nodes: [DiskPath: Node] = [:]
+    private var children: [DiskPath: [String]] = [:]
     private var nextIno: UInt64 = 10
-    private var readCounts: [String: Int] = [:]
+    private var readCounts: [DiskPath: Int] = [:]
 
     init(fileCount: Int, fileName: (Int) -> String) {
-        for folder in ["/", "/source", "/source/project", "/source/project/files"] {
+        for folder: DiskPath in ["/", "/source", "/source/project", "/source/project/files"] {
             add(folder, isDirectory: true)
         }
         for index in 0..<fileCount {
-            add("/source/project/files/\(fileName(index))", isDirectory: false, size: 1)
+            add(DiskPath("/source/project/files/\(fileName(index))"), isDirectory: false, size: 1)
         }
         add("/target", isDirectory: true)
     }
 
-    private func add(_ path: String, isDirectory: Bool, size: Int64 = 0) {
+    private func add(_ path: DiskPath, isDirectory: Bool, size: Int64 = 0) {
         nodes[path] = Node(isDirectory: isDirectory, ino: nextIno, size: size)
         nextIno += 1
         if isDirectory {
             children[path] = []
         }
-        if path != "/" {
-            children[dirnameOf(path)]?.append(basenameOf(path))
+        if !path.isRoot {
+            children[path.parent]?.append(path.name)
         }
     }
 
-    private func lookUp(_ path: String) throws -> Node {
+    private func lookUp(_ path: DiskPath) throws -> Node {
         guard let node = nodes[path] else { throw codedError(.errno(ENOENT), "ENOENT: \(path)") }
         readCounts[path, default: 0] += 1
         return node
@@ -50,15 +50,15 @@ final class LargeFolderFileSystem: WriteServiceFileSystem, @unchecked Sendable {
 
     /// How many times an item under `folder` was looked at, at most.
     func mostReads(under folder: String) -> Int {
-        withLock { readCounts.filter { $0.key.hasPrefix(folder + "/") }.values.max() ?? 0 }
+        withLock { readCounts.filter { $0.key.isInside(DiskPath(folder)) }.values.max() ?? 0 }
     }
 
-    private func create(_ path: String, isDirectory: Bool, size: Int64 = 0) throws {
+    private func create(_ path: DiskPath, isDirectory: Bool, size: Int64 = 0) throws {
         try withLock {
             if nodes[path] != nil {
                 throw codedError(.errno(EEXIST), "EEXIST: \(path)")
             }
-            _ = try lookUp(dirnameOf(path))
+            _ = try lookUp(path.parent)
             add(path, isDirectory: isDirectory, size: size)
         }
     }
@@ -69,53 +69,57 @@ final class LargeFolderFileSystem: WriteServiceFileSystem, @unchecked Sendable {
         return try body()
     }
 
-    func lstat(_ path: String) throws -> WriteServiceStats {
+    func lstat(_ path: DiskPath) throws -> WriteServiceStats {
         let node = try withLock { try lookUp(path) }
         return WriteServiceStats(
             type: node.isDirectory ? .directory : .file, size: node.size, mode: node.isDirectory ? 0o755 : 0o644,
             mtimeMs: 1_000, ino: node.ino, dev: 1)
     }
 
-    func stat(_ path: String) throws -> WriteServiceStats { try lstat(path) }
+    func stat(_ path: DiskPath) throws -> WriteServiceStats { try lstat(path) }
 
-    func realpath(_ path: String) throws -> String {
+    func realpath(_ path: DiskPath) throws -> DiskPath {
         _ = try withLock { try lookUp(path) }
         return path
     }
 
-    func readdir(_ path: String) throws -> [String] { withLock { children[path] ?? [] } }
-    func readlink(_ path: String) throws -> String { throw codedError(.errno(EINVAL), "EINVAL: \(path)") }
-    func isCaseSensitive(_ path: String) throws -> Bool? { true }
-    func mkdir(_ path: String) throws { try create(path, isDirectory: true) }
-    func rm(_ path: String, recursive: Bool, force: Bool) throws {}
-    func rmdir(_ path: String) throws {}
-    func getFlags(_ path: String) throws -> UInt32 { 0 }
-    func setFlags(_ path: String, _ flags: UInt32) throws {}
+    func readdir(_ path: DiskPath) throws -> [String] { withLock { children[path] ?? [] } }
+    func readlink(_ path: DiskPath) throws -> String { throw codedError(.errno(EINVAL), "EINVAL: \(path)") }
+    func isCaseSensitive(_ path: DiskPath) throws -> Bool? { true }
+    func mkdir(_ path: DiskPath) throws { try create(path, isDirectory: true) }
+    func rm(_ path: DiskPath, recursive: Bool, force: Bool) throws {}
+    func rmdir(_ path: DiskPath) throws {}
+    func getFlags(_ path: DiskPath) throws -> UInt32 { 0 }
+    func setFlags(_ path: DiskPath, _ flags: UInt32) throws {}
     // Items keep no mode, dates or ACLs here, every folder can be written to, and there is no Trash.
-    func chmod(_ path: String, _ mode: UInt32) throws {}
-    func utimes(_ path: String, _ atimeMs: Double, _ mtimeMs: Double) throws {}
-    func copyMetadata(_ source: String, _ destination: String) throws {}
-    func copyMetadataToRunInPlace(_ source: String, _ destination: String) throws {}
-    func setAcl(_ path: String, _ acl: String?) throws {}
-    func trash(_ path: String) throws -> String? { throw noTrashHere() }
-    func canModifyFolder(_ path: String) throws {}
-    func flushToDisk(_ path: String, wholeDisk: Bool) throws {}
+    func chmod(_ path: DiskPath, _ mode: UInt32) throws {}
+    func utimes(_ path: DiskPath, _ atimeMs: Double, _ mtimeMs: Double) throws {}
+    func copyMetadata(_ source: DiskPath, _ destination: DiskPath) throws {}
+    func copyMetadataToRunInPlace(_ source: DiskPath, _ destination: DiskPath) throws {}
+    func setAcl(_ path: DiskPath, _ acl: String?) throws {}
+    func trash(_ path: DiskPath) throws -> DiskPath? {
+        throw noTrashHere()
+    }
+    func canModifyFolder(_ path: DiskPath) throws {}
+    func flushToDisk(_ path: DiskPath, wholeDisk: Bool) throws {}
 
     func copyFile(
-        _ source: String, _ destination: String, stop: StopSignal?, onProgress: (@Sendable (Int64) -> Void)?
+        _ source: DiskPath, _ destination: DiskPath, stop: StopSignal?, onProgress: (@Sendable (Int64) -> Void)?
     ) throws {
         let size = try withLock { try lookUp(source).size }
         try create(destination, isDirectory: false, size: size)
     }
 
     /// A folder copied is built under a hidden name, then given its own.
-    func renameExclusive(_ from: String, _ to: String) throws {
+    func renameExclusive(_ from: DiskPath, _ to: DiskPath) throws {
         try withLock {
             if nodes[to] != nil {
                 throw codedError(.errno(EEXIST), "EEXIST: \(to)")
             }
-            func moved(_ path: String) -> String? {
-                path == from ? to : path.hasPrefix(from + "/") ? to + path.dropFirst(from.count) : nil
+            func moved(_ path: DiskPath) -> DiskPath? {
+                guard path == from || path.isInside(from) else { return nil }
+                let rest = path.string.utf8.dropFirst(from.string.utf8.count)
+                return DiskPath(to.string + String(decoding: rest, as: UTF8.self))
             }
             for (path, node) in nodes {
                 if let target = moved(path) {
@@ -129,8 +133,8 @@ final class LargeFolderFileSystem: WriteServiceFileSystem, @unchecked Sendable {
                     children[target] = names
                 }
             }
-            children[dirnameOf(from)]?.removeAll { $0 == basenameOf(from) }
-            children[dirnameOf(to)]?.append(basenameOf(to))
+            children[from.parent]?.removeAll { $0 == from.name }
+            children[to.parent]?.append(to.name)
         }
     }
 }

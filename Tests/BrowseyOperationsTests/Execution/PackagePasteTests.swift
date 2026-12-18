@@ -115,7 +115,7 @@ struct PackageCopyNameTests {
             let run = try await runPaste(
                 mode: .copy, sources: [src + "/Model.custompkg"], into: dst, policy: keepAll, fileSystem: fileSystem)
 
-            #expect(run.report.nodes.first?.keepBothDestinationPath == dst + "/Model copy.custompkg")
+            #expect(run.report.nodes.first?.keepBothDestinationPath?.string == dst + "/Model copy.custompkg")
             #expect(Disk.list(dst) == ["Model copy.custompkg", "Model.custompkg"])
         }
     }

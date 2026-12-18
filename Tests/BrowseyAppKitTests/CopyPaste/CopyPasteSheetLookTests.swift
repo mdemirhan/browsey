@@ -228,12 +228,12 @@ extension ExplorerWindowlessTests {
             let started = Date(timeIntervalSince1970: 0)
             let path = window.folder.appendingPathComponent("Avatar.jsx").path
             let items = [
-                WriteOperationItem(sourcePath: "/src/Avatar.jsx", destinationPath: path, status: .completed),
+                WriteOperationItem(sourcePath: "/src/Avatar.jsx", destinationPath: DiskPath(path), status: .completed),
                 WriteOperationItem(
                     sourcePath: "/src/Other.jsx", destinationPath: nil, status: .failed, error: "No permission."),
             ]
             let result = WriteOperationResult(
-                operationId: "op-1", action: .paste, status: .partial, targetPath: window.folder.path,
+                operationId: "op-1", action: .paste, status: .partial, targetPath: DiskPath(window.folder.path),
                 startedAt: started, finishedAt: started,
                 summary: CopyPasteOperationSummary(
                     topLevelItemCount: 2, totalItemCount: 2, completedItemCount: 1, failedItemCount: 1,

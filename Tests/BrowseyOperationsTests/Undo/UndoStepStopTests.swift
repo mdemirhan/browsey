@@ -19,7 +19,7 @@ struct UndoStepStopTests {
             direction: .undo, fileSystem: NativeWriteFileSystem(), signal: signal,
             onStepStart: { path, done in
                 let count = told.withLock { told in
-                    told.append((path, done))
+                    told.append((path.string, done))
                     return told.count
                 }
                 // The step itself is told first, then each item after its first.
@@ -38,7 +38,7 @@ struct UndoStepStopTests {
             }
             let items = paths.map {
                 PermissionsUndoItem(
-                    path: $0, id: nil, before: PermissionsSetting(mode: 0o644, locked: false, hidden: false),
+                    path: DiskPath($0), id: nil, before: PermissionsSetting(mode: 0o644, locked: false, hidden: false),
                     after: PermissionsSetting(mode: 0o600, locked: false, hidden: false))
             }
 
@@ -46,7 +46,7 @@ struct UndoStepStopTests {
 
             #expect(run.cancelled)
             #expect(paths.map { Disk.lstat($0).map { $0.mode & 0o777 } } == [0o644, 0o644, 0o600, 0o600, 0o600])
-            #expect(run.items.map(\.sourcePath) == Array(paths.prefix(2)))
+            #expect(run.items.map(\.sourcePath?.string) == Array(paths.prefix(2)))
             #expect(run.leftover == [UndoUnit(steps: [.permissions(items: Array(items.suffix(3)))])])
             #expect(run.done == [UndoUnit(steps: [.permissions(items: items.prefix(2).map(\.reversed))])])
             #expect(told.map(\.0) == [paths[0], paths[1], paths[2]])
@@ -63,7 +63,7 @@ struct UndoStepStopTests {
                 try FinderTags.write([work], to: path)
             }
             let items = paths.map {
-                TagsUndoItem(path: $0, id: nil, before: [], after: TagsWrite.undoTags([work]))
+                TagsUndoItem(path: DiskPath($0), id: nil, before: [], after: TagsWrite.undoTags([work]))
             }
 
             let (run, told) = undoStopped(.tags(items: items), at: 2)

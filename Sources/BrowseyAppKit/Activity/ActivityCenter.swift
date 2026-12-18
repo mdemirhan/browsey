@@ -62,10 +62,10 @@ final class ActivityCenter {
             operation = (
                 event.operationId,
                 WriteOperationCardState(
-                    action: event.action, stage: stage, targetPath: event.result?.targetPath,
+                    action: event.action, stage: stage, targetPath: event.result?.targetPath?.string,  // path-border
                     completedItemCount: event.completedItemCount, totalItemCount: event.totalItemCount,
                     completedByteCount: event.completedByteCount, totalBytes: event.totalBytes,
-                    currentSourcePath: event.currentSourcePath)
+                    currentSourcePath: event.currentSourcePath?.string)  // path-border
             )
             operationOwner = owner
         }

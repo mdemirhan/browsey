@@ -4,8 +4,8 @@ import Foundation
 
 /// A rename checked and ready to run.
 struct PreparedRename: Sendable {
-    var sourcePath: String
-    var destinationPath: String
+    var sourcePath: DiskPath
+    var destinationPath: DiskPath
     /// The new name differs from the old one only in case (or in how an accented letter is encoded), and the disk
     /// treats both as the same name.
     var renamesItself: Bool
@@ -15,7 +15,7 @@ extension WriteCoordinator {
     /// Renames one item in its folder. What the name and the disk allow is checked while the write slot is held for
     /// it, so nothing starts meanwhile; a refusal throws with the sentence to show.
     @discardableResult
-    public func rename(sourcePath: String, destinationName: String, window: any WriteOperationWindow) async throws
+    public func rename(sourcePath: DiskPath, destinationName: String, window: any WriteOperationWindow) async throws
         -> WriteOperationHandle
     {
         // A name no item can have (empty, holding a "/", too long) is refused before the slot is taken.
@@ -32,10 +32,10 @@ extension WriteCoordinator {
         }
     }
 
-    func prepareRename(sourcePath rawSourcePath: String, destinationName rawName: String) async throws
+    func prepareRename(sourcePath rawSourcePath: DiskPath, destinationName rawName: String) async throws
         -> PreparedRename
     {
-        let sourcePath = NodePath.resolve(rawSourcePath)
+        let sourcePath = rawSourcePath.resolved
         try WriteGuards.assertNotProtectedPath([sourcePath], homePath: homePath)
         try await assertNotSystemLocation([sourcePath], verb: "renamed")
         let fileSystem = self.fileSystem
@@ -46,18 +46,18 @@ extension WriteCoordinator {
     }
 
     private nonisolated static func checkRename(
-        sourcePath: String, destinationName: String, _ fileSystem: any LocalWriteFileSystem
+        sourcePath: DiskPath, destinationName: String, _ fileSystem: any LocalWriteFileSystem
     ) throws -> PreparedRename {
-        let sourceName = NodePath.basename(sourcePath)
-        let folder = NodePath.dirname(sourcePath)
-        let destinationPath = NodePath.join(folder, destinationName)
+        let sourceName = sourcePath.name
+        let folder = sourcePath.parent
+        let destinationPath = folder.appending(destinationName)
         let sourceStats: WriteServiceStats
         do {
             sourceStats = try fileSystem.lstat(sourcePath)
         } catch {
             throw WriteCoordinatorError(LocalOperations.describeWriteError(error, missing: sourceName))
         }
-        if sameText(destinationPath, sourcePath) {
+        if destinationPath == sourcePath {
             throw WriteCoordinatorError("Choose a different name.")
         }
         let destinationStats = LocalOperations.lstatOrNull(fileSystem, destinationPath)
@@ -83,7 +83,7 @@ extension WriteCoordinator {
     /// Whether the folder holds an entry spelled exactly like `name` apart from the item being
     /// renamed, listed as `sourceName` (another item: a hard link). Unknown (false) when the folder can't be read.
     private nonisolated static func listsSeparateEntry(
-        _ fileSystem: any LocalWriteFileSystem, _ folder: String, _ sourceName: String, _ name: String
+        _ fileSystem: any LocalWriteFileSystem, _ folder: DiskPath, _ sourceName: String, _ name: String
     ) -> Bool {
         guard let entries = try? fileSystem.readdir(folder) else { return false }
         return UndoPlan.listsTwoItems(entries, sourceName, name)
@@ -106,13 +106,14 @@ extension WriteCoordinator {
             let renamesItself = prepared.renamesItself
             // Read before the rename: Undo renames the item back to its own name, however it was spelled when chosen.
             ownSourcePath = await LocalOperations.onDisk { pathAsOnDisk(sourcePath) }
+            let (from, to) = (sourcePath, destinationPath)
             try await LocalOperations.onDisk {
                 if renamesItself {
-                    try fileSystem.rename(sourcePath, destinationPath)
+                    try fileSystem.rename(from, to)
                 } else {
                     // The name was free when it was checked, but something may have taken it since: this fails
                     // then, instead of replacing that item.
-                    try fileSystem.renameExclusive(sourcePath, destinationPath)
+                    try fileSystem.renameExclusive(from, to)
                 }
             }
         } catch {
@@ -121,15 +122,14 @@ extension WriteCoordinator {
             if cancelled {
                 message = "Stopped before anything was changed."
             } else {
+                let flags = { @Sendable (path: DiskPath) in try fileSystem.getFlags(path) }
                 let locked = await LocalOperations.onDisk {
-                    findLockedRefusal(
-                        { try fileSystem.getFlags($0) }, error, [sourcePath, NodePath.dirname(sourcePath)]
-                    )?.message
+                    findLockedRefusal(flags, error, [sourcePath, sourcePath.parent])?.message
                 }
                 message =
                     locked
                     ?? LocalOperations.describeWriteError(
-                        error, missing: NodePath.basename(sourcePath), existing: NodePath.basename(destinationPath))
+                        error, missing: sourcePath.name, existing: destinationPath.name)
             }
             emitSingleItemResult(
                 operation, startedAt: startedAt, sourcePath: sourcePath, destinationPath: destinationPath,
@@ -138,22 +138,24 @@ extension WriteCoordinator {
         }
         // Outside the do: the item has been renamed, and nothing that goes wrong while reporting it may turn that
         // into a failure (reading its id never throws).
-        let recordedSource = ownSourcePath
-        let step = await LocalOperations.onDisk { () -> UndoStep in
-            let renamed = readItemRef({ try fileSystem.lstat($0) }, destinationPath)
-            return .moved(
+        let (recordedSource, source) = (ownSourcePath, sourcePath)
+        let (destination, step) = await LocalOperations.onDisk { () -> (DiskPath, UndoStep) in
+            let destination = MadeNames.held(destinationPath, fileSystem)
+            let renamed = readItemRef({ try fileSystem.lstat($0) }, destination)
+            let step = UndoStep.moved(
                 UndoStep.Moved(
-                    from: recordedSource, to: destinationPath, id: renamed.id, itemKind: renamed.kind,
-                    parentId: readFolderId({ try fileSystem.stat($0) }, NodePath.dirname(sourcePath))))
+                    from: recordedSource, to: destination, id: renamed.id, itemKind: renamed.kind,
+                    parentId: readFolderId({ try fileSystem.stat($0) }, source.parent)))
+            return (destination, step)
         }
         emitSingleItemResult(
-            operation, startedAt: startedAt, sourcePath: sourcePath, destinationPath: destinationPath,
+            operation, startedAt: startedAt, sourcePath: sourcePath, destinationPath: destination,
             status: .completed, error: nil, undoLog: .undoable(units: [UndoUnit(steps: [step])]))
     }
 
     /// The end of a rename or new folder, which each change a single item.
     static func emitSingleItemResult(
-        _ operation: LocalWriteOperation, startedAt: Date, sourcePath: String?, destinationPath: String,
+        _ operation: LocalWriteOperation, startedAt: Date, sourcePath: DiskPath?, destinationPath: DiskPath,
         status: WriteOperationStatus, error: String?, undoLog: UndoLog? = nil, addedItems: [AddedItem] = []
     ) {
         let completedItemCount = status == .completed ? 1 : 0

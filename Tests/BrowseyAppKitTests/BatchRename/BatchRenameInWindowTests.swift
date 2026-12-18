@@ -108,10 +108,12 @@ extension ExplorerWindowlessTests {
                 cancelledItemCount: count(.cancelled),
                 completedByteCount: 0, totalBytes: nil)
             let result = WriteOperationResult(
-                operationId: "rename-1", action: .batchRename, status: status, targetPath: items.first?.0,
+                operationId: "rename-1", action: .batchRename, status: status,
+                targetPath: items.first.map { DiskPath($0.0) },
                 startedAt: Date(), finishedAt: Date(), summary: summary,
                 items: items.map {
-                    WriteOperationItem(sourcePath: $0.0, destinationPath: $0.1, status: $0.2, error: $0.3)
+                    WriteOperationItem(
+                        sourcePath: DiskPath($0.0), destinationPath: $0.1.map(DiskPath.init), status: $0.2, error: $0.3)
                 }, error: nil)
             return WriteOperationEvent(operationId: "rename-1", action: .batchRename, status: status, result: result)
         }
@@ -162,8 +164,12 @@ extension ExplorerWindowlessTests {
                 opened.requests.all == [
                     BatchRenameRequest(
                         items: [
-                            .init(sourcePath: opened.path("a.txt"), destinationName: "a-old.txt", isFolder: false),
-                            .init(sourcePath: opened.path("b.txt"), destinationName: "b-old.txt", isFolder: false),
+                            .init(
+                                sourcePath: DiskPath(opened.path("a.txt")), destinationName: "a-old.txt",
+                                isFolder: false),
+                            .init(
+                                sourcePath: DiskPath(opened.path("b.txt")), destinationName: "b-old.txt",
+                                isFolder: false),
                         ], onConflict: .number, numberSeparator: " ")
                 ])
             #expect(tab.batchRenameSheet == nil)
@@ -413,8 +419,12 @@ extension ExplorerWindowlessTests {
                 opened.requests.all.last
                     == BatchRenameRequest(
                         items: [
-                            .init(sourcePath: opened.path("b.txt"), destinationName: "b-old.txt", isFolder: false),
-                            .init(sourcePath: opened.path("c.txt"), destinationName: "c-old.txt", isFolder: false),
+                            .init(
+                                sourcePath: DiskPath(opened.path("b.txt")), destinationName: "b-old.txt",
+                                isFolder: false),
+                            .init(
+                                sourcePath: DiskPath(opened.path("c.txt")), destinationName: "c-old.txt",
+                                isFolder: false),
                         ], onConflict: .number, numberSeparator: " "))
             await close(opened)
         }
@@ -443,7 +453,7 @@ extension ExplorerWindowlessTests {
             // A folder's whole name is its name: "-old" goes at the end, not before an extension.
             #expect(
                 opened.requests.all.last?.items == [
-                    .init(sourcePath: opened.path("Alpha 2"), destinationName: "Alpha 2-old", isFolder: true)
+                    .init(sourcePath: DiskPath(opened.path("Alpha 2")), destinationName: "Alpha 2-old", isFolder: true)
                 ])
             await close(opened)
         }
@@ -462,9 +472,15 @@ extension ExplorerWindowlessTests {
                 opened.requests.all == [
                     BatchRenameRequest(
                         items: [
-                            .init(sourcePath: opened.path("a.txt"), destinationName: "File 1.txt", isFolder: false),
-                            .init(sourcePath: opened.path("b.txt"), destinationName: "File 2.txt", isFolder: false),
-                            .init(sourcePath: opened.path("c.txt"), destinationName: "File 3.txt", isFolder: false),
+                            .init(
+                                sourcePath: DiskPath(opened.path("a.txt")), destinationName: "File 1.txt",
+                                isFolder: false),
+                            .init(
+                                sourcePath: DiskPath(opened.path("b.txt")), destinationName: "File 2.txt",
+                                isFolder: false),
+                            .init(
+                                sourcePath: DiskPath(opened.path("c.txt")), destinationName: "File 3.txt",
+                                isFolder: false),
                         ], onConflict: .number, numberSeparator: " ")
                 ])
             await close(opened)
@@ -530,7 +546,7 @@ extension ExplorerWindowlessTests {
             MainWindowController.batchRenameInspector = { home in
                 let inner = native(home)
                 return { request in
-                    await inspected.add(request.paths)
+                    await inspected.add(request.paths.map(\.string))
                     return try await inner(request)
                 }
             }
@@ -556,11 +572,11 @@ extension ExplorerWindowlessTests {
                     == BatchRenameRequest(
                         items: [
                             .init(
-                                sourcePath: deep, destinationName: "deep-old.txt",
+                                sourcePath: DiskPath(deep), destinationName: "deep-old.txt",
                                 isFolder: false
                             ),
                             .init(
-                                sourcePath: source, destinationName: "source-old.txt",
+                                sourcePath: DiskPath(source), destinationName: "source-old.txt",
                                 isFolder: false),
                         ], onConflict: .number, numberSeparator: " "))
             await close(opened)

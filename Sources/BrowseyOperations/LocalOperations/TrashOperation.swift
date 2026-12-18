@@ -8,7 +8,7 @@ import Foundation
 @MainActor
 final class ItemsWithoutTrash {
     weak var window: (any WriteOperationWindow)?
-    var items: [NameKeys.Exact: AskedItem] = [:]
+    var items: [DiskPath: AskedItem] = [:]
 
     init(window: any WriteOperationWindow) {
         self.window = window
@@ -29,7 +29,7 @@ extension WriteCoordinator {
     /// Moves the items to the Trash, one by one, going on past one that can't go. The Trash folders, what is already
     /// in the Trash, and the system's and the home folder's own folders are refused before anything starts.
     @discardableResult
-    public func trash(paths: [String], window: any WriteOperationWindow) async throws -> WriteOperationHandle {
+    public func trash(paths: [DiskPath], window: any WriteOperationWindow) async throws -> WriteOperationHandle {
         try WriteGuards.assertNotProtectedPath(paths, homePath: homePath)
         try WriteGuards.assertNotAlreadyInTrash(paths, homePath: homePath)
         let homePath = homePath
@@ -67,11 +67,11 @@ extension WriteCoordinator {
     }
 
     static func executeTrash(
-        _ requested: [String], _ operation: LocalWriteOperation, _ fileSystem: any LocalWriteFileSystem,
-        homePath: String, withoutTrash: ItemsWithoutTrash?
+        _ requested: [DiskPath], _ operation: LocalWriteOperation, _ fileSystem: any LocalWriteFileSystem,
+        homePath: DiskPath, withoutTrash: ItemsWithoutTrash?
     ) async {
         // A folder and an item inside it are one item to remove (the folder takes the item).
-        let paths = Paths.withoutNestedPaths(requested.map(NodePath.resolve))
+        let paths = Paths.withoutNestedPaths(requested.map(\.resolved))
         let startedAt = Date()
         var items: [WriteOperationItem] = []
         var completedItemCount = 0
@@ -110,7 +110,7 @@ extension WriteCoordinator {
                 // offered for deletion.
                 let noTrash = failure.noTrash && outcome.tried?.canBeToldApart == true
                 if noTrash, let tried = outcome.tried {
-                    withoutTrash?.items[NameKeys.Exact(path)] = tried
+                    withoutTrash?.items[path] = tried
                 }
                 items.append(
                     WriteOperationItem(
@@ -123,10 +123,11 @@ extension WriteCoordinator {
             switch outcome.before {
             case nil: break
             case .missing:
-                removedItems.append(RemovedItem(path: path, item: nil, intoHomeTrash: false))
+                removedItems.append(RemovedItem(path: path.string, item: nil, intoHomeTrash: false))  // path-border
             case .unreadable:
-                removedItems.append(RemovedItem(path: path, item: nil, intoHomeTrash: nil))
+                removedItems.append(RemovedItem(path: path.string, item: nil, intoHomeTrash: nil))  // path-border
             case .size(let before):
+                let path = path.string  // path-border
                 removedItems.append(
                     RemovedItem(path: path, item: before, intoHomeTrash: homeDev.map { before.dev == $0 }))
             }
@@ -157,7 +158,7 @@ extension WriteCoordinator {
 
     /// One item to the Trash, on the disk.
     private nonisolated static func trashOne(
-        _ path: String, _ fileSystem: any LocalWriteFileSystem, _ folderIds: inout FolderIds
+        _ path: DiskPath, _ fileSystem: any LocalWriteFileSystem, _ folderIds: inout FolderIds
     ) -> TrashedItem {
         var outcome = TrashedItem()
         // The item the Trash is asked to take, for a no-Trash question about it.
@@ -171,7 +172,7 @@ extension WriteCoordinator {
             } else {
                 var id: ItemId?
                 if case .found(let found) = stats { id = itemIdOf(found) }
-                let parentId = folderIds.id({ try fileSystem.stat($0) }, NodePath.dirname(path))
+                let parentId = folderIds.id({ try fileSystem.stat($0) }, path.parent)
                 let looks = stampWithoutId(StampReader(fileSystem), path, id)
                 tried = AskedItem(id: id, stamp: looks)
                 // Read before it goes: Undo puts it back under its own name, however it was spelled when chosen.

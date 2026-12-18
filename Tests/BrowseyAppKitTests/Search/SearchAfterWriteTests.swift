@@ -13,7 +13,7 @@ private let root = "/Users/demo/Project"
 private func item(
     _ from: String?, _ to: String?, _ status: CopyPasteItemResult.Status = .completed
 ) -> WriteOperationItem {
-    WriteOperationItem(sourcePath: from, destinationPath: to, status: status)
+    WriteOperationItem(sourcePath: from.map(DiskPath.init), destinationPath: to.map(DiskPath.init), status: status)
 }
 
 private func write(
@@ -22,13 +22,14 @@ private func write(
 ) -> SearchAfterWrite {
     let started = Date(timeIntervalSince1970: 0)
     let result = WriteOperationResult(
-        operationId: "op", action: action, mode: mode, status: .completed, targetPath: target, startedAt: started,
+        operationId: "op", action: action, mode: mode, status: .completed, targetPath: target.map(DiskPath.init),
+        startedAt: started,
         finishedAt: started,
         summary: CopyPasteOperationSummary(
             topLevelItemCount: items.count, totalItemCount: items.count,
             completedItemCount: items.filter { $0.status == .completed }.count, failedItemCount: 0,
             skippedItemCount: 0, cancelledItemCount: 0, completedByteCount: 0, totalBytes: nil),
-        items: items, replacedPaths: replaced, error: nil)
+        items: items, replacedPaths: replaced?.map(DiskPath.init), error: nil)
     return SearchAfterWrite(result, homePath: home)
 }
 

@@ -1,3 +1,4 @@
+import BrowseyFoundation
 import BrowseyTestSupport
 // Removing folders on the disk: what a removal reaches and what it leaves
 import Darwin
@@ -23,7 +24,7 @@ struct NativeRemovalTests {
             try files.createSymbolicLink(atPath: folder + "/sub/to-file", withDestinationPath: outside + "/file.txt")
             try files.createSymbolicLink(atPath: folder + "/sub/to-nothing", withDestinationPath: root.path + "/gone")
 
-            try NativeWriteFileSystem().rm(folder, recursive: true, force: false)
+            try NativeWriteFileSystem().rm(DiskPath(folder), recursive: true, force: false)
 
             #expect(!files.fileExists(atPath: folder))
             #expect(try files.contentsOfDirectory(atPath: outside).sorted() == ["file.txt", "inner"])
@@ -64,7 +65,7 @@ struct NativeRemovalTests {
             }
             // Stopped before it starts, nothing is removed.
             #expect(throws: StopError()) {
-                try NativeWriteFileSystem().rm(folder, recursive: true, force: true, stop: stop)
+                try NativeWriteFileSystem().rm(DiskPath(folder), recursive: true, force: true, stop: stop)
             }
             #expect(Disk.list(folder) == left)
         }
@@ -83,7 +84,7 @@ struct NativeRemovalTests {
             try files.createSymbolicLink(atPath: root.path + "/to-folder", withDestinationPath: folder)
 
             for link in ["to-file", "to-folder"] {
-                try NativeWriteFileSystem().rm(root.path + "/" + link, recursive: true, force: false)
+                try NativeWriteFileSystem().rm(DiskPath(root.path + "/" + link), recursive: true, force: false)
             }
 
             #expect(try files.contentsOfDirectory(atPath: root.path).sorted() == ["Folder", "original.txt"])
@@ -131,7 +132,7 @@ struct NativeRemovalTests {
             // "level-0/level-1/…": some 2,700 bytes.
             try Self.makeChain(tree, depth: 300)
 
-            try NativeWriteFileSystem().rm(tree, recursive: true, force: false)
+            try NativeWriteFileSystem().rm(DiskPath(tree), recursive: true, force: false)
 
             #expect(!Disk.exists(tree))
         }
@@ -238,7 +239,7 @@ struct NativeRemovalTests {
             try Disk.makeDirectories(folder + "/sub/listed-only")
             Disk.chmod(folder + "/sub/listed-only", 0o444)
 
-            try NativeWriteFileSystem().rm(folder, recursive: true, force: false)
+            try NativeWriteFileSystem().rm(DiskPath(folder), recursive: true, force: false)
 
             #expect(!Disk.exists(folder))
         }
@@ -255,7 +256,7 @@ struct NativeRemovalTests {
             try Disk.makeDirectories(folder + "/a/empty")
             try Disk.write(folder + "/top.txt", "top")
 
-            try NativeWriteFileSystem().rm(folder, recursive: true, force: false)
+            try NativeWriteFileSystem().rm(DiskPath(folder), recursive: true, force: false)
 
             #expect(!Disk.exists(folder))
             #expect(Disk.list(volume.path) == [])
@@ -273,8 +274,8 @@ struct NativeRemovalTests {
             try files.createDirectory(atPath: holding, withIntermediateDirectories: false)
             try Data("someone's".utf8).write(to: URL(fileURLWithPath: holding + "/._notes"))
 
-            try NativeWriteFileSystem().rmdir(empty)
-            let error = #expect(throws: NativeError.self) { try NativeWriteFileSystem().rmdir(holding) }
+            try NativeWriteFileSystem().rmdir(DiskPath(empty))
+            let error = #expect(throws: NativeError.self) { try NativeWriteFileSystem().rmdir(DiskPath(holding)) }
 
             #expect(!files.fileExists(atPath: empty))
             #expect(error?.code == .errno(ENOTEMPTY))
@@ -297,7 +298,7 @@ struct NativeRemovalTests {
             #expect(lstat(around, &parent) == 0 && lstat(volume.path, &mounted) == 0)
             #expect(parent.st_dev != mounted.st_dev)
             let refused = #expect(throws: NativeError.self) {
-                try NativeWriteFileSystem().rm(around, recursive: true, force: true)
+                try NativeWriteFileSystem().rm(DiskPath(around), recursive: true, force: true)
             }
             #expect(refused?.message.contains("is another disk") == true)
             #expect(refused?.path == volume.path)

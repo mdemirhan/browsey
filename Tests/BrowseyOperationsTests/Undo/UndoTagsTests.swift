@@ -23,9 +23,10 @@ struct UndoTagsTests {
             try UndoDisk.write(a, "a")
             try FinderTags.write([work], to: a)
             let t = UndoTest(root: root, trashDir: trashDir)
-            let run = try await t.coordinator.changeTags(.color(.red, name: "Red"), paths: [a], visit: TagsVisit())
+            let run = try await t.coordinator.changeTags(
+                .color(.red, name: "Red"), paths: [a].map(DiskPath.init), visit: TagsVisit())
             #expect(run.failures.isEmpty)
-            #expect(run.items.map(\.path) == [a])
+            #expect(run.items.map(\.path) == [DiskPath(a)])
             #expect(tags(a) == [work, red])
             #expect(t.history.menu().undo == "Tags of \u{201C}a.txt\u{201D}")
 
@@ -45,8 +46,10 @@ struct UndoTagsTests {
             let a = "\(root)/a.txt"
             try UndoDisk.write(a, "a")
             let t = UndoTest(root: root, trashDir: trashDir)
-            _ = try await t.coordinator.changeTags(.color(.red, name: "Red"), paths: [a], visit: TagsVisit())
-            _ = try await t.coordinator.changeTags(.color(.blue, name: "Blue"), paths: [a], visit: TagsVisit())
+            _ = try await t.coordinator.changeTags(
+                .color(.red, name: "Red"), paths: [a].map(DiskPath.init), visit: TagsVisit())
+            _ = try await t.coordinator.changeTags(
+                .color(.blue, name: "Blue"), paths: [a].map(DiskPath.init), visit: TagsVisit())
             #expect(t.history.entries(.undo).count == 2)
             #expect(try await t.undo().status == .completed)
             #expect(tags(a) == [red])
@@ -66,11 +69,11 @@ struct UndoTagsTests {
             try FinderTags.write([red], to: a)
             let t = UndoTest(root: root, trashDir: trashDir)
             let visit = TagsVisit()
-            _ = try await t.coordinator.changeTags(.tag(work), paths: [a, b], visit: visit)
+            _ = try await t.coordinator.changeTags(.tag(work), paths: [a, b].map(DiskPath.init), visit: visit)
             #expect(tags(a) == [red, work])
             #expect(tags(b) == [work])
-            _ = try await t.coordinator.changeTags(.removeAll, paths: [a], visit: visit)
-            _ = try await t.coordinator.changeTags(.tag(red), paths: [b], visit: visit)
+            _ = try await t.coordinator.changeTags(.removeAll, paths: [a].map(DiskPath.init), visit: visit)
+            _ = try await t.coordinator.changeTags(.tag(red), paths: [b].map(DiskPath.init), visit: visit)
             #expect(tags(a) == [])
             #expect(tags(b) == [work, red])
             #expect(t.history.entries(.undo).count == 1)
@@ -93,9 +96,9 @@ struct UndoTagsTests {
             try UndoDisk.write(a, "a")
             let t = UndoTest(root: root, trashDir: trashDir)
             let visit = TagsVisit()
-            _ = try await t.coordinator.changeTags(.tag(work), paths: [a], visit: visit)
+            _ = try await t.coordinator.changeTags(.tag(work), paths: [a].map(DiskPath.init), visit: visit)
             #expect(t.history.entries(.undo).count == 1)
-            _ = try await t.coordinator.changeTags(.tag(work), paths: [a], visit: visit)
+            _ = try await t.coordinator.changeTags(.tag(work), paths: [a].map(DiskPath.init), visit: visit)
             #expect(tags(a) == [])
             #expect(t.history.entries(.undo).isEmpty)
             await t.shutDown()
@@ -109,9 +112,9 @@ struct UndoTagsTests {
             try UndoDisk.write(a, "a")
             let t = UndoTest(root: root, trashDir: trashDir)
             let visit = TagsVisit()
-            _ = try await t.coordinator.changeTags(.tag(work), paths: [a], visit: visit)
+            _ = try await t.coordinator.changeTags(.tag(work), paths: [a].map(DiskPath.init), visit: visit)
             #expect(try await t.undo().status == .completed)
-            _ = try await t.coordinator.changeTags(.tag(red), paths: [a], visit: visit)
+            _ = try await t.coordinator.changeTags(.tag(red), paths: [a].map(DiskPath.init), visit: visit)
             #expect(tags(a) == [red])
             #expect(t.history.entries(.undo).count == 1)
             #expect(t.history.top(.redo) == nil)
@@ -130,9 +133,9 @@ struct UndoTagsTests {
             try UndoDisk.write(b, "b")
             let t = UndoTest(root: root, trashDir: trashDir)
             let visit = TagsVisit()
-            _ = try await t.coordinator.changeTags(.tag(work), paths: [a], visit: visit)
+            _ = try await t.coordinator.changeTags(.tag(work), paths: [a].map(DiskPath.init), visit: visit)
             try await t.rename(b, "c.txt")
-            _ = try await t.coordinator.changeTags(.tag(red), paths: [a], visit: visit)
+            _ = try await t.coordinator.changeTags(.tag(red), paths: [a].map(DiskPath.init), visit: visit)
             #expect(t.history.entries(.undo).count == 3)
             #expect(try await t.undo().status == .completed)
             #expect(tags(a) == [work])
@@ -151,7 +154,7 @@ struct UndoTagsTests {
             try UndoDisk.write(a, "a")
             try FileManager.default.createSymbolicLink(atPath: link, withDestinationPath: a)
             let t = UndoTest(root: root, trashDir: trashDir)
-            _ = try await t.coordinator.changeTags(.tag(work), paths: [link], visit: TagsVisit())
+            _ = try await t.coordinator.changeTags(.tag(work), paths: [link].map(DiskPath.init), visit: TagsVisit())
             #expect(tags(a) == [work])
             #expect(try await t.undo().status == .completed)
             #expect(tags(a) == [])
@@ -169,8 +172,9 @@ struct UndoTagsTests {
             try UndoDisk.write(a, "a")
             try FileManager.default.createSymbolicLink(atPath: link, withDestinationPath: a)
             let t = UndoTest(root: root, trashDir: trashDir)
-            let run = try await t.coordinator.changeTags(.tag(work), paths: [a, link], visit: TagsVisit())
-            #expect(run.items.map(\.path) == [a])
+            let run = try await t.coordinator.changeTags(
+                .tag(work), paths: [a, link].map(DiskPath.init), visit: TagsVisit())
+            #expect(run.items.map(\.path) == [DiskPath(a)])
             #expect(t.history.menu().undo == "Tags of \u{201C}a.txt\u{201D}")
             let undone = try await t.undo()
             #expect(undone.status == .completed)
@@ -186,7 +190,8 @@ struct UndoTagsTests {
             try UndoDisk.write(a, "a")
             try UndoDisk.write(b, "b")
             let t = UndoTest(root: root, trashDir: trashDir)
-            _ = try await t.coordinator.changeTags(.color(.red, name: "Red"), paths: [a, b], visit: TagsVisit())
+            _ = try await t.coordinator.changeTags(
+                .color(.red, name: "Red"), paths: [a, b].map(DiskPath.init), visit: TagsVisit())
             try FinderTags.write([red, work], to: b)
 
             let undone = try await t.undo()
@@ -207,7 +212,7 @@ struct UndoTagsTests {
             let a = "\(root)/a.txt"
             try UndoDisk.write(a, "a")
             let t = UndoTest(root: root, trashDir: trashDir)
-            _ = try await t.coordinator.changeTags(.tag(work), paths: [a], visit: TagsVisit())
+            _ = try await t.coordinator.changeTags(.tag(work), paths: [a].map(DiskPath.init), visit: TagsVisit())
             try UndoDisk.remove(a)
             try FileManager.default.createDirectory(atPath: a, withIntermediateDirectories: false)
             try FinderTags.write([work], to: a)
@@ -237,7 +242,7 @@ struct UndoTagsTests {
             try UndoDisk.write(a, "a")
             try UndoDisk.write(b, "b")
             let t = UndoTest(root: root, trashDir: trashDir)
-            _ = try await t.coordinator.changeTags(.tag(work), paths: [a, b], visit: TagsVisit())
+            _ = try await t.coordinator.changeTags(.tag(work), paths: [a, b].map(DiskPath.init), visit: TagsVisit())
             try UndoDisk.remove(a)
 
             let undone = try await t.undo()
@@ -245,7 +250,7 @@ struct UndoTagsTests {
             #expect(tags(b) == [])
             #expect(
                 undone.result?.items.filter { $0.status == .skipped }.map(\.error)
-                    == [UndoPlan.missingReason(NativeWriteFileSystem(), a)])
+                    == [UndoPlan.missingReason(NativeWriteFileSystem(), DiskPath(a))])
             await t.shutDown()
         }
     }
@@ -258,7 +263,7 @@ struct UndoTagsTests {
             let before = [FinderTag(name: "Project", color: .purple), red, FinderTag(name: "Plain", color: nil)]
             try FinderTags.write(before, to: a)
             let t = UndoTest(root: root, trashDir: trashDir)
-            _ = try await t.coordinator.changeTags(.removeAll, paths: [a], visit: TagsVisit())
+            _ = try await t.coordinator.changeTags(.removeAll, paths: [a].map(DiskPath.init), visit: TagsVisit())
             #expect(tags(a) == [])
             #expect(try await t.undo().status == .completed)
             #expect(tags(a) == before)
@@ -278,13 +283,15 @@ struct UndoTagsTests {
             DispatchQueue.global().async { _ = coordinator.runWriteAlone { held.hold() } }
             _ = try await Coordinators.waitFor { held.hasBegun ? true : nil }
             await #expect(throws: (any Error).self) {
-                try await coordinator.changeTags(.color(.red, name: "Red"), paths: [a], visit: TagsVisit())
+                try await coordinator.changeTags(
+                    .color(.red, name: "Red"), paths: [a].map(DiskPath.init), visit: TagsVisit())
             }
             #expect(tags(a) == [])
             #expect(t.history.entries(.undo).isEmpty)
             held.release()
             _ = try await Coordinators.waitFor { coordinator.slotHolder == nil ? true : nil }
-            _ = try await coordinator.changeTags(.color(.red, name: "Red"), paths: [a], visit: TagsVisit())
+            _ = try await coordinator.changeTags(
+                .color(.red, name: "Red"), paths: [a].map(DiskPath.init), visit: TagsVisit())
             #expect(tags(a) == [red])
             await t.shutDown()
         }
@@ -296,14 +303,15 @@ struct UndoTagsTests {
             try UndoDisk.write(a, "a")
             try FinderTags.write([work], to: a)
             let t = UndoTest(root: root, trashDir: trashDir)
-            _ = try await t.coordinator.changeTags(.color(.red, name: "Red"), paths: [a], visit: TagsVisit())
-            _ = try await t.coordinator.changeTags(.removeAll, paths: [a], visit: TagsVisit())
-            let rows = UndoHistoryRows.content(t.history, homePath: root)
+            _ = try await t.coordinator.changeTags(
+                .color(.red, name: "Red"), paths: [a].map(DiskPath.init), visit: TagsVisit())
+            _ = try await t.coordinator.changeTags(.removeAll, paths: [a].map(DiskPath.init), visit: TagsVisit())
+            let rows = UndoHistoryRows.content(t.history, homePath: DiskPath(root))
             #expect(rows.undo.map(\.items) == [["a.txt: \u{2212}Work, \u{2212}Red"], ["a.txt: +Red"]])
             #expect(rows.undo.map(\.title) == ["Tags of \u{201C}a.txt\u{201D}", "Tags of \u{201C}a.txt\u{201D}"])
             #expect(try await t.undo().status == .completed)
             // On the Redo list, as it was done.
-            let after = UndoHistoryRows.content(t.history, homePath: root)
+            let after = UndoHistoryRows.content(t.history, homePath: DiskPath(root))
             #expect(after.redo.map(\.items) == [["a.txt: \u{2212}Work, \u{2212}Red"]])
             await t.shutDown()
         }
@@ -316,7 +324,7 @@ struct UndoTagsTests {
             let a = "\(root)/a.txt"
             try UndoDisk.write(a, "a")
             let t = UndoTest(root: root, trashDir: trashDir)
-            _ = try await t.coordinator.changeTags(.tag(work), paths: [a], visit: TagsVisit())
+            _ = try await t.coordinator.changeTags(.tag(work), paths: [a].map(DiskPath.init), visit: TagsVisit())
             #expect(Darwin.chflags(a, UInt32(UF_IMMUTABLE)) == 0)
             defer { Darwin.chflags(a, 0) }
             let failed = try await t.undo()

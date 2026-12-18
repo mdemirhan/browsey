@@ -1105,8 +1105,12 @@ extension ExplorerWindowlessTests {
             let tab = window.tab
             await fold(window)
             let request = BatchRenameRequest(items: [
-                .init(sourcePath: path(window, "IMG_0003.ARW"), destinationName: "Trip_0003.ARW", isFolder: false),
-                .init(sourcePath: path(window, "IMG_0003.JPG"), destinationName: "Trip_0003.JPG", isFolder: false),
+                .init(
+                    sourcePath: DiskPath(path(window, "IMG_0003.ARW")), destinationName: "Trip_0003.ARW",
+                    isFolder: false),
+                .init(
+                    sourcePath: DiskPath(path(window, "IMG_0003.JPG")), destinationName: "Trip_0003.JPG",
+                    isFolder: false),
             ])
             _ = await tab.writeActions?.batchRename(request)
             #expect(await waitUntil { window.exists("Trip_0003.ARW") && window.exists("Trip_0003.xmp") })
@@ -1120,8 +1124,8 @@ extension ExplorerWindowlessTests {
                         == ["Trip_0003.xmp"]
                 })
             let apart = BatchRenameRequest(items: [
-                .init(sourcePath: path(window, "Trip_0003.ARW"), destinationName: "A.ARW", isFolder: false),
-                .init(sourcePath: path(window, "Trip_0003.JPG"), destinationName: "B.JPG", isFolder: false),
+                .init(sourcePath: DiskPath(path(window, "Trip_0003.ARW")), destinationName: "A.ARW", isFolder: false),
+                .init(sourcePath: DiskPath(path(window, "Trip_0003.JPG")), destinationName: "B.JPG", isFolder: false),
             ])
             _ = await tab.writeActions?.batchRename(apart)
             #expect(await waitUntil { window.exists("A.ARW") && window.exists("B.JPG") })
@@ -1784,7 +1788,7 @@ extension ExplorerWindowlessTests {
                     NameSegment(text: ".JPG", changed: false), NameSegment(text: ".xmp", changed: false),
                 ])
             #expect(
-                sheet.model.request?.items.map { NodePath.basename($0.sourcePath) }.sorted() == [
+                sheet.model.request?.items.map { $0.sourcePath.name }.sorted() == [
                     "IMG_0001.JPG", "IMG_0001.xmp", "IMG_0002.JPG", "IMG_0002.JPG.xmp", "IMG_0003.ARW", "IMG_0003.JPG",
                     "IMG_0003.xmp", "IMG_0004.JPG",
                 ])
@@ -1809,7 +1813,7 @@ extension ExplorerWindowlessTests {
             #expect(sheet.preview.rows[3].note == nil)
             let request = try #require(sheet.model.request)
             #expect(
-                request.items.filter { $0.sourcePath.hasSuffix("/IMG_0003.xmp") }.map(\.destinationName) == [
+                request.items.filter { $0.sourcePath.string.hasSuffix("/IMG_0003.xmp") }.map(\.destinationName) == [
                     "File 2.xmp"
                 ])
             #expect(request.copies.map(\.destinationName) == ["File 1.xmp"])
@@ -1865,7 +1869,7 @@ extension ExplorerWindowlessTests {
             let request = try #require(sheet.model.request)
             #expect(request.copies.map(\.destinationName) == ["IMG_0003-old.xmp"])
             #expect(
-                request.copies.map { $0.picturePaths.map(NodePath.basename) } == [["IMG_0003.ARW", "IMG_0003.JPG"]])
+                request.copies.map { $0.picturePaths.map(\.name) } == [["IMG_0003.ARW", "IMG_0003.JPG"]])
             await window.close()
         }
 
@@ -1927,7 +1931,7 @@ extension ExplorerWindowlessTests {
                     "IMG_0002.JPG > IMG_0002.jpg", "  IMG_0002.JPG.xmp > IMG_0002.jpg.xmp",
                 ])
             #expect(sheet.model.sidecarRenameCount == 1)
-            #expect(sheet.model.request?.items.contains { $0.sourcePath.hasSuffix("/IMG_0001.xmp") } == false)
+            #expect(sheet.model.request?.items.contains { $0.sourcePath.string.hasSuffix("/IMG_0001.xmp") } == false)
             sheet.onCancel()
             await window.close()
         }

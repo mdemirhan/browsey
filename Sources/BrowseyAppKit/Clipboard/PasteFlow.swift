@@ -187,11 +187,13 @@ extension WindowWriteActions {
     ) async -> CopyLikeOutcome {
         let issues = report.issues.map {
             ClipboardTexts.Issue(
-                code: $0.code.rawValue, sourcePath: $0.sourcePath, destinationPath: $0.destinationPath,
-                message: $0.message, otherSourcePath: $0.otherSourcePath)
+                code: $0.code.rawValue, sourcePath: $0.sourcePath?.string,
+                destinationPath: $0.destinationPath?.string,  // path-border
+                message: $0.message, otherSourcePath: $0.otherSourcePath?.string)  // path-border
         }
+        // path-border
         let message = ClipboardTexts.issueMessage(
-            issues, destinationDirectoryPath: report.destinationDirectoryPath, cut: report.mode == .cut)
+            issues, destinationDirectoryPath: report.destinationDirectoryPath.string, cut: report.mode == .cut)
         guard
             let leftOut = ClipboardTexts.leftOutSourcePaths(
                 issues, sourcePaths: sources,

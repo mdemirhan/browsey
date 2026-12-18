@@ -10,25 +10,27 @@ import os
 /// Items by path, with no ids or dates; writes add and remove paths, and copies can be replaced.
 private final class PathSetWriteFileSystem: WriteServiceFileSystem, @unchecked Sendable {
     private struct State {
-        var existingPaths: Set<String>
-        var directoryPaths: Set<String>
+        var existingPaths: Set<DiskPath>
+        var directoryPaths: Set<DiskPath>
     }
 
     private let state: OSAllocatedUnfairLock<State>
-    private let fileSizes: [String: Int64]
-    private let childrenByDirectory: [String: [String]]
+    private let fileSizes: [DiskPath: Int64]
+    private let childrenByDirectory: [DiskPath: [String]]
     var copyFileImpl: ((String, String, StopSignal?) throws -> Void)?
     var chmodImpl: ((String, UInt32) throws -> Void)?
 
     init(existingPaths: [String], directoryPaths: [String] = [], fileSizes: [String: Int64] = [:]) {
         state = OSAllocatedUnfairLock(
-            initialState: State(existingPaths: Set(existingPaths), directoryPaths: Set(directoryPaths)))
-        self.fileSizes = fileSizes
-        var children: [String: [String]] = [:]
+            initialState: State(
+                existingPaths: Set(existingPaths.map(DiskPath.init)),
+                directoryPaths: Set(directoryPaths.map(DiskPath.init))))
+        self.fileSizes = Dictionary(uniqueKeysWithValues: fileSizes.map { (DiskPath($0.key), $0.value) })
+        var children: [DiskPath: [String]] = [:]
         for path in existingPaths {
             let segments = path.split(separator: "/").map(String.init)
             for index in 1..<max(segments.count, 1) {
-                let parent = "/" + segments[0..<index].joined(separator: "/")
+                let parent = DiskPath("/" + segments[0..<index].joined(separator: "/"))
                 if !(children[parent] ?? []).contains(segments[index]) {
                     children[parent, default: []].append(segments[index])
                 }
@@ -37,73 +39,81 @@ private final class PathSetWriteFileSystem: WriteServiceFileSystem, @unchecked S
         childrenByDirectory = children
     }
 
-    private func stats(_ path: String) throws -> WriteServiceStats {
+    private func stats(_ path: DiskPath) throws -> WriteServiceStats {
         let (exists, directory) = state.withLock { ($0.existingPaths.contains(path), $0.directoryPaths.contains(path)) }
         guard exists else { throw codedError(.errno(ENOENT), "ENOENT: \(path)") }
         return WriteServiceStats(
             type: directory ? .directory : .file, size: fileSizes[path] ?? 0, mode: directory ? 0o755 : 0o644)
     }
 
-    func lstat(_ path: String) throws -> WriteServiceStats { try stats(path) }
-    func stat(_ path: String) throws -> WriteServiceStats { try stats(path) }
-    func realpath(_ path: String) throws -> String { path }
-    func readdir(_ path: String) throws -> [String] { (childrenByDirectory[path] ?? []).sorted() }
-    func readlink(_ path: String) throws -> String { throw codedError(.errno(EINVAL), "EINVAL: \(path)") }
+    func lstat(_ path: DiskPath) throws -> WriteServiceStats { try stats(path) }
+    func stat(_ path: DiskPath) throws -> WriteServiceStats { try stats(path) }
+    func realpath(_ path: DiskPath) throws -> DiskPath { path }
+    func readdir(_ path: DiskPath) throws -> [String] { (childrenByDirectory[path] ?? []).sorted() }
+    func readlink(_ path: DiskPath) throws -> String { throw codedError(.errno(EINVAL), "EINVAL: \(path)") }
 
-    func chmod(_ path: String, _ mode: UInt32) throws { try chmodImpl?(path, mode) }
-    /// Nothing keeps dates here.
-    func utimes(_ path: String, _ atimeMs: Double, _ mtimeMs: Double) throws {}
+    func chmod(_ path: DiskPath, _ mode: UInt32) throws {
+        try chmodImpl?(path.string, mode)
+    }
+    func utimes(_ path: DiskPath, _ atimeMs: Double, _ mtimeMs: Double) throws {}
     /// Only the mode goes over, as on a disk that keeps nothing else.
-    func copyMetadata(_ source: String, _ destination: String) throws {
+    func copyMetadata(_ source: DiskPath, _ destination: DiskPath) throws {
         try FolderMetadata.preserveMode(destination, try stats(source).mode, chmod)
     }
-    func copyMetadataToRunInPlace(_ source: String, _ destination: String) throws {
+    func copyMetadataToRunInPlace(_ source: DiskPath, _ destination: DiskPath) throws {
         try copyMetadata(source, destination)
     }
-    func setAcl(_ path: String, _ acl: String?) throws {}
-    func trash(_ path: String) throws -> String? { throw noTrashHere() }
-    func canModifyFolder(_ path: String) throws {}
-    func flushToDisk(_ path: String, wholeDisk: Bool) throws {}
+    func setAcl(_ path: DiskPath, _ acl: String?) throws {}
+    func trash(_ path: DiskPath) throws -> DiskPath? {
+        throw noTrashHere()
+    }
+    func canModifyFolder(_ path: DiskPath) throws {}
+    func flushToDisk(_ path: DiskPath, wholeDisk: Bool) throws {}
 
-    func mkdir(_ path: String) throws {
+    func mkdir(_ path: DiskPath) throws {
         state.withLock {
             $0.existingPaths.insert(path)
             $0.directoryPaths.insert(path)
         }
     }
 
-    func rm(_ path: String, recursive: Bool, force: Bool) throws {
+    func rm(_ path: DiskPath, recursive: Bool, force: Bool) throws {
         state.withLock {
             $0.existingPaths.remove(path)
             $0.directoryPaths.remove(path)
         }
     }
 
-    func rmdir(_ path: String) throws {
+    func rmdir(_ path: DiskPath) throws {
         try rm(path, recursive: false, force: false)
     }
 
-    func renameExclusive(_ from: String, _ to: String) throws {
+    func renameExclusive(_ from: DiskPath, _ to: DiskPath) throws {
         try state.withLock { state in
             if state.existingPaths.contains(to) {
                 throw codedError(.errno(EEXIST), "EEXIST: \(to)")
             }
-            func moved(_ paths: Set<String>) -> Set<String> {
-                Set(paths.map { $0 == from || $0.hasPrefix(from + "/") ? to + $0.dropFirst(from.count) : $0 })
+            func moved(_ paths: Set<DiskPath>) -> Set<DiskPath> {
+                Set(
+                    paths.map { path in
+                        guard path == from || path.isInside(from) else { return path }
+                        let rest = path.string.utf8.dropFirst(from.string.utf8.count)
+                        return DiskPath(to.string + String(decoding: rest, as: UTF8.self))
+                    })
             }
             state.existingPaths = moved(state.existingPaths)
             state.directoryPaths = moved(state.directoryPaths)
         }
     }
 
-    func getFlags(_ path: String) throws -> UInt32 { 0 }
-    func setFlags(_ path: String, _ flags: UInt32) throws {}
+    func getFlags(_ path: DiskPath) throws -> UInt32 { 0 }
+    func setFlags(_ path: DiskPath, _ flags: UInt32) throws {}
 
     func copyFile(
-        _ source: String, _ destination: String, stop: StopSignal?, onProgress: (@Sendable (Int64) -> Void)?
+        _ source: DiskPath, _ destination: DiskPath, stop: StopSignal?, onProgress: (@Sendable (Int64) -> Void)?
     ) throws {
         if let copyFileImpl {
-            return try copyFileImpl(source, destination, stop)
+            return try copyFileImpl(source.string, destination.string, stop)
         }
         _ = state.withLock { $0.existingPaths.insert(destination) }
     }
@@ -132,7 +142,8 @@ private func startPaste(_ service: WriteService, _ mode: CopyPasteMode, _ source
     async throws -> CopyPasteOperationHandle
 {
     let report = try await service.analyze(
-        CopyPasteAnalysisRequest(mode: mode, sourcePaths: sources, destinationDirectoryPath: destination),
+        CopyPasteAnalysisRequest(
+            mode: mode, sourcePaths: sources.map(DiskPath.init), destinationDirectoryPath: DiskPath(destination)),
         signal: StopSignal())
     return try service.startCopyPaste(report: report, policy: .defaultCopyPaste)
 }
@@ -156,7 +167,7 @@ struct WriteServicePasteTests {
             _ = try await startPaste(service, .copy, [root.path + "/source/alias.txt"], into: root.path + "/target")
 
             _ = await events.waitForTerminal("symlink-op")
-            #expect(try PosixFileSystem().readlink(root.path + "/target/alias.txt") == "actual.txt")
+            #expect(try PosixFileSystem().readlink(DiskPath(root.path + "/target/alias.txt")) == "actual.txt")
         }
     }
 
@@ -282,13 +293,13 @@ struct WriteServicePasteTests {
                     }))
             let firstReport = try await service.analyze(
                 CopyPasteAnalysisRequest(
-                    mode: .copy, sourcePaths: [root.path + "/source/first.txt"],
-                    destinationDirectoryPath: root.path + "/target"),
+                    mode: .copy, sourcePaths: [root.path + "/source/first.txt"].map(DiskPath.init),
+                    destinationDirectoryPath: DiskPath(root.path + "/target")),
                 signal: StopSignal())
             let secondReport = try await service.analyze(
                 CopyPasteAnalysisRequest(
-                    mode: .copy, sourcePaths: [root.path + "/source/second.txt"],
-                    destinationDirectoryPath: root.path + "/target"),
+                    mode: .copy, sourcePaths: [root.path + "/source/second.txt"].map(DiskPath.init),
+                    destinationDirectoryPath: DiskPath(root.path + "/target")),
                 signal: StopSignal())
 
             let events = Events()

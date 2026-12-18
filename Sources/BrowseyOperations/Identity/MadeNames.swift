@@ -1,0 +1,96 @@
+import BrowseyFileSystem
+import BrowseyFoundation
+import Foundation
+
+/// What a write made, named as its disk holds it: what reads the write's results (the selection it leaves, Undo) then
+/// finds each item by the spelling its row has. APFS keeps a name as it was made. The disk is asked for the rest: Mac OS
+/// Extended (HFS+) decomposes accents by a table of its own, older than Unicode's (it keeps U+1B06 whole, so the
+/// spelling Unicode gives can be another item's name), and exFAT and FAT32 hold each item by the spelling it was first
+/// made or looked up by since the disk was mounted. A name with nothing beyond ASCII has one spelling and is never
+/// looked at, and the disk's kind is read once for each folder a write makes something in. Any other disk is taken at
+/// its word.
+struct MadeNames: Sendable {
+    private enum Rule: Sendable {
+        case asMade, asked
+    }
+
+    private var rules: [DiskPath: Rule] = [:]
+    /// What the disk names the item at a path (`getattrlist`), nil when it can't say; tests give their own.
+    private let nameOnDisk: @Sendable (DiskPath) -> String?
+
+    init(nameOnDisk: @escaping @Sendable (DiskPath) -> String? = { DiskPath.nameOnDisk($0.string) }) {
+        self.nameOnDisk = nameOnDisk
+    }
+
+    /// `path` with its name as its disk holds it; `path` itself when the disk keeps it as made, or can't say.
+    mutating func held(_ path: DiskPath, _ fileSystem: some AnalysisFileSystem) -> DiskPath {
+        let name = path.name
+        guard name.utf8.contains(where: { $0 >= 0x80 }) else { return path }
+        let folder = path.parent
+        let rule = rules[folder] ?? Self.rule(fileSystem.fileSystemType(folder))
+        rules[folder] = rule
+        switch rule {
+        case .asMade:
+            return path
+        case .asked:
+            // Taken only when it is another spelling of the same name.
+            guard let onDisk = nameOnDisk(path), onDisk == name else { return path }
+            return folder.appending(onDisk)
+        }
+    }
+
+    /// The paths of what one write made, each named as its disk holds it, a folder's own spelling taken into the paths
+    /// of what is inside it (a folder renamed in the same batch as its items). Nil stays nil.
+    mutating func held(_ paths: [DiskPath?], _ fileSystem: some AnalysisFileSystem) -> [DiskPath?] {
+        var named = paths
+        // Each path that comes out otherwise than it was made, by the path as made: the nearest of them above an item
+        // gives it the spelling of every folder above it.
+        var respelled: [DiskPath: DiskPath] = [:]
+        let slash = UInt8(ascii: "/")
+        let depths = paths.map { $0.map { $0.string.utf8.count { $0 == slash } } ?? 0 }
+        for index in paths.indices.sorted(by: { depths[$0] < depths[$1] }) {
+            guard let made = paths[index] else { continue }
+            var path = made
+            if !respelled.isEmpty {
+                var above = made.parent
+                while above != above.parent, respelled[above] == nil { above = above.parent }
+                if let folder = respelled[above] {
+                    let rest = made.string.utf8.dropFirst(above.string.utf8.count)
+                    path = DiskPath(folder.string + String(decoding: rest, as: UTF8.self))
+                }
+            }
+            let onDisk = held(path, fileSystem)
+            if onDisk != made { respelled[made] = onDisk }
+            named[index] = onDisk
+        }
+        return named
+    }
+
+    /// One path made by a write of a single item.
+    static func held(_ path: DiskPath, _ fileSystem: some AnalysisFileSystem) -> DiskPath {
+        var names = MadeNames()
+        return names.held(path, fileSystem)
+    }
+
+    private static func rule(_ type: String?) -> Rule {
+        switch type {
+        case "hfs", "msdos", "exfat": .asked
+        default: .asMade
+        }
+    }
+}
+
+/// One `MadeNames` for the steps of a run that names what it made item by item: each folder's disk is looked at once
+/// for the whole run.
+final class RunMadeNames: @unchecked Sendable {
+    private let lock = NSLock()
+    private var names = MadeNames()
+
+    func held(_ path: DiskPath, _ fileSystem: some AnalysisFileSystem) -> DiskPath {
+        lock.withLock { names.held(path, fileSystem) }
+    }
+
+    func held(_ paths: [DiskPath?], _ fileSystem: some AnalysisFileSystem) -> [DiskPath?] {
+        lock.withLock { names.held(paths, fileSystem) }
+    }
+}

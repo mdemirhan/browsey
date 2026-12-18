@@ -6,6 +6,14 @@ Copy, move and Replace, what protects files while they run, Undo, folder sizes, 
 
 ## Copies, moves and Replace
 
+### What a write made is named as its disk holds it
+
+A paste, a rename, a rename of several, New Folder, New Folder with Selection, New File, Paste as File, Duplicate, Make Alias, Convert Images, Compress, Extract and Undo name each item they made as its disk keeps the name: as made on APFS; on Mac OS Extended (HFS+), exFAT and FAT32 as the disk answers for that item (HFS+ decomposes accents by a table of its own; exFAT and FAT32 keep the spelling the item was made by).
+So what a write made is selected and named in its row, and Undo finds it, however its disk stores an accent.
+A name with nothing beyond ASCII is never looked at again, and on APFS nothing is asked; on HFS+, exFAT and FAT32 the disk is asked once for each such name (`MadeNames`).
+A folder merged into one already there that the disk spells otherwise (another case, another encoding of an accent) is named, with what went into it, as the disk spells it: the disk is asked once for each folder merged into.
+A disk of any other kind (a network share) is taken at its word; the pane then asks the disk what it names a path the write gave in its folder that no row is spelled as, so it is still selected.
+
 ### A full disk ends a paste
 
 The first "no space" error stops the run, the rest is "Not started", and a partly copied folder is not put in place.

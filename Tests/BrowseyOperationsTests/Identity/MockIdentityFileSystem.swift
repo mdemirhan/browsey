@@ -176,12 +176,14 @@ final class MockIdentityFileSystem: IdentityFileSystem, @unchecked Sendable {
             type: type, size: node.size, mode: node.mode, mtimeMs: node.mtimeMs, ino: node.ino, dev: node.dev)
     }
 
-    func lstat(_ path: String) throws -> WriteServiceStats {
+    func lstat(_ path: DiskPath) throws -> WriteServiceStats {
+        let path = path.string
         counts.withLock { $0 += 1 }
         return Self.stats(try nodeOrThrow(path))
     }
 
-    func stat(_ path: String) throws -> WriteServiceStats {
+    func stat(_ path: DiskPath) throws -> WriteServiceStats {
+        let path = path.string
         let node = try nodeOrThrow(path)
         if node.kind == .symlink {
             guard let target = node.target else {
@@ -192,12 +194,14 @@ final class MockIdentityFileSystem: IdentityFileSystem, @unchecked Sendable {
         return Self.stats(node)
     }
 
-    func realpath(_ path: String) throws -> String {
+    func realpath(_ path: DiskPath) throws -> DiskPath {
+        let path = path.string
         _ = try nodeOrThrow(path)
-        return existingKey(path)
+        return DiskPath(existingKey(path))
     }
 
-    func readdir(_ path: String) throws -> [String] {
+    func readdir(_ path: DiskPath) throws -> [String] {
+        let path = path.string
         let node = try nodeOrThrow(path)
         guard node.kind == .directory else {
             throw NativeError(message: "ENOTDIR: \(path)", code: .errno(ENOTDIR), path: path)
@@ -216,7 +220,8 @@ final class MockIdentityFileSystem: IdentityFileSystem, @unchecked Sendable {
         return children.sorted { $0.utf16.lexicographicallyPrecedes($1.utf16) }
     }
 
-    func readlink(_ path: String) throws -> String {
+    func readlink(_ path: DiskPath) throws -> String {
+        let path = path.string
         if let readlinkImpl {
             return try readlinkImpl(path)
         }

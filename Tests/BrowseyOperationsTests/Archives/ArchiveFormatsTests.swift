@@ -38,7 +38,9 @@ import Testing
 
     /// Takes `archive` apart as Extract does, into `folder`: what it gave.
     static func extract(_ archive: String, into folder: String) throws -> String {
-        try WriteCoordinator.extractOne(archive, into: folder, NativeWriteFileSystem(), NativeArchive.Control()).path
+        try WriteCoordinator.extractOne(
+            DiskPath(archive), into: DiskPath(folder), NativeWriteFileSystem(), NativeArchive.Control()
+        ).path.string
     }
 
     static func text(_ path: String) throws -> String { try String(contentsOfFile: path, encoding: .utf8) }
@@ -255,7 +257,8 @@ import Testing
         }
         let archive = try folders.archive("Many.zip", ["-c", "--format", "zip"], of: ["Photos"])
         let control = NativeArchive.Control()
-        _ = try WriteCoordinator.extractOne(archive, into: folders.out, NativeWriteFileSystem(), control)
+        _ = try WriteCoordinator.extractOne(
+            DiskPath(archive), into: DiskPath(folders.out), NativeWriteFileSystem(), control)
         #expect(control.total > 0)
         #expect(control.done == control.total)
     }
@@ -270,7 +273,8 @@ import Testing
         chmod("\(folders.source)/Photos/sub", 0o000)
         #expect {
             try NativeArchive.compressZip(
-                ["Photos"], in: folders.source, to: "\(folders.root)/Photos.zip", control: NativeArchive.Control())
+                ["Photos"], in: DiskPath(folders.source), to: "\(folders.root)/Photos.zip",
+                control: NativeArchive.Control())
         } throws: { error in
             errorMessage(error).contains("\(folders.source)/Photos/sub")
         }

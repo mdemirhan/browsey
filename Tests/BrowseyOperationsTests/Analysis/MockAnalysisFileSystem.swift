@@ -13,7 +13,7 @@ final class MockAnalysisFileSystem: AnalysisFileSystem, @unchecked Sendable {
     let base: MockIdentityFileSystem
     private let calls = OSAllocatedUnfairLock(initialState: 0)
 
-    var realpathOverrides: [String: String] = [:]
+    var realpathOverrides: [DiskPath: DiskPath] = [:]
     var lstatImpl: ((String) throws -> WriteServiceStats)?
     var readdirImpl: ((String) throws -> [String])?
     var realpathImpl: ((String) throws -> String)?
@@ -49,45 +49,38 @@ final class MockAnalysisFileSystem: AnalysisFileSystem, @unchecked Sendable {
     }
 
     func setRealpath(_ path: String, _ realPath: String) {
-        realpathOverrides[path] = realPath
+        realpathOverrides[DiskPath(path)] = DiskPath(realPath)
     }
 
-    func lstat(_ path: String) throws -> WriteServiceStats {
+    func lstat(_ path: DiskPath) throws -> WriteServiceStats {
         calls.withLock { $0 += 1 }
         if let lstatImpl {
-            return try lstatImpl(path)
+            return try lstatImpl(path.string)
         }
         return try base.lstat(path)
     }
 
-    func stat(_ path: String) throws -> WriteServiceStats {
-        try base.stat(path)
-    }
+    func stat(_ path: DiskPath) throws -> WriteServiceStats { try base.stat(path) }
 
-    func realpath(_ path: String) throws -> String {
+    func realpath(_ path: DiskPath) throws -> DiskPath {
         if let realpathImpl {
-            return try realpathImpl(path)
+            return try DiskPath(realpathImpl(path.string))
         }
-        if let override = realpathOverrides[path] {
-            return override
-        }
-        return try base.realpath(path)
+        return try realpathOverrides[path] ?? base.realpath(path)
     }
 
-    func readdir(_ path: String) throws -> [String] {
+    func readdir(_ path: DiskPath) throws -> [String] {
         if let readdirImpl {
-            return try readdirImpl(path)
+            return try readdirImpl(path.string)
         }
         return try base.readdir(path)
     }
 
-    func readlink(_ path: String) throws -> String {
-        try base.readlink(path)
-    }
+    func readlink(_ path: DiskPath) throws -> String { try base.readlink(path) }
 
-    func isCaseSensitive(_ path: String) throws -> Bool? {
+    func isCaseSensitive(_ path: DiskPath) throws -> Bool? {
         if let isCaseSensitiveImpl {
-            return try isCaseSensitiveImpl(path)
+            return try isCaseSensitiveImpl(path.string)
         }
         return answersCase ? caseSensitive : nil
     }

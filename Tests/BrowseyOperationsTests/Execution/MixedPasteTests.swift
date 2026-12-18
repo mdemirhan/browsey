@@ -57,11 +57,12 @@ struct MixedPasteTests {
         let nfd = "/a/cafe\u{301}.txt"
         let request = normalizeCopyPasteAnalysisRequest(
             CopyPasteAnalysisRequest(
-                mode: .copy, sourcePaths: [nfc, nfd], destinationDirectoryPath: "/d", cutSourcePaths: [nfd]))
-        #expect(request.movedSourcePaths.map { Array($0.utf8) } == [Array(nfd.utf8)])
+                mode: .copy, sourcePaths: [nfc, nfd].map(DiskPath.init), destinationDirectoryPath: "/d",
+                cutSourcePaths: [DiskPath(nfd)]))
+        #expect(request.movedSourcePaths.map { Array($0.string.utf8) } == [Array(nfd.utf8)])
         let modes = CopyPasteItemModes(request)
-        #expect(modes.mode(of: nfc) == .copy)
-        #expect(modes.mode(of: nfd) == .cut)
+        #expect(modes.mode(of: DiskPath(nfc)) == .copy)
+        #expect(modes.mode(of: DiskPath(nfd)) == .cut)
     }
 
     // MARK: The review
@@ -75,11 +76,11 @@ struct MixedPasteTests {
                 mode: .copy, sources: [root.path + "/a/copied.txt", root.path + "/b/moved.txt"],
                 into: root.path + "/d", cut: [root.path + "/b/moved.txt"])
             #expect(run.report.isMixed)
-            #expect(run.report.cutSourcePaths == [root.path + "/b/moved.txt"])
+            #expect(run.report.cutSourcePaths == [root.path + "/b/moved.txt"].map(DiskPath.init))
             #expect(run.report.nodes.map(\.mode) == [.copy, .cut])
             #expect(run.report.nodes.map { run.report.mode(of: $0) } == [.copy, .cut])
-            #expect(run.report.mode(ofSourcePath: root.path + "/b/moved.txt") == .cut)
-            #expect(run.report.mode(ofSourcePath: root.path + "/a/copied.txt") == .copy)
+            #expect(run.report.mode(ofSourcePath: DiskPath(root.path + "/b/moved.txt")) == .cut)
+            #expect(run.report.mode(ofSourcePath: DiskPath(root.path + "/a/copied.txt")) == .copy)
         }
     }
 
@@ -91,7 +92,8 @@ struct MixedPasteTests {
                 let report = try buildCopyPasteAnalysisReport(
                     analysisId: "one-kind",
                     request: CopyPasteAnalysisRequest(
-                        mode: mode, sourcePaths: [root.path + "/a/x.txt"], destinationDirectoryPath: root.path + "/d"),
+                        mode: mode, sourcePaths: [root.path + "/a/x.txt"].map(DiskPath.init),
+                        destinationDirectoryPath: DiskPath(root.path + "/d")),
                     fileSystem: NativeWriteFileSystem())
                 #expect(!report.isMixed)
                 #expect(report.cutSourcePaths == nil)
@@ -111,8 +113,8 @@ struct MixedPasteTests {
                 mode: .copy, sources: [root.path + "/d/copied.txt", root.path + "/d/moved.txt"],
                 into: root.path + "/d", cut: [root.path + "/d/moved.txt"])
             #expect(run.report.issues.map(\.code) == [.samePath])
-            #expect(run.report.issues.first?.sourcePath == root.path + "/d/moved.txt")
-            #expect(run.report.nodes.map(\.destinationPath) == [root.path + "/d/copied copy.txt"])
+            #expect(run.report.issues.first?.sourcePath?.string == root.path + "/d/moved.txt")
+            #expect(run.report.nodes.map(\.destinationPath.string) == [root.path + "/d/copied copy.txt"])
         }
     }
 
@@ -169,9 +171,9 @@ struct MixedPasteTests {
                 cut: [root.path + "/b/moved.txt"])
             let result = try #require(run.result)
             let modes = Dictionary(uniqueKeysWithValues: result.items.map { ($0.sourcePath, $0.mode) })
-            #expect(modes[root.path + "/a/Copied"] == .copy)
-            #expect(modes[root.path + "/a/Copied/one.txt"] == .copy)
-            #expect(modes[root.path + "/b/moved.txt"] == .cut)
+            #expect(modes[DiskPath(root.path + "/a/Copied")] == .copy)
+            #expect(modes[DiskPath(root.path + "/a/Copied/one.txt")] == .copy)
+            #expect(modes[DiskPath(root.path + "/b/moved.txt")] == .cut)
             #expect(Disk.lstat(root.path + "/a/Copied/one.txt")?.type == .file)
             #expect(Disk.lstat(root.path + "/d/Copied/one.txt")?.type == .file)
         }
@@ -187,8 +189,8 @@ struct MixedPasteTests {
                 mode: .copy, sources: [root.path + "/a/copied.txt", root.path + "/b/moved.txt"],
                 into: root.path + "/d", cut: [root.path + "/b/moved.txt"])
             let byItem = run.events.filter { $0.result == nil && $0.currentSourcePath != nil }
-            #expect(byItem.contains { $0.currentSourcePath == root.path + "/a/copied.txt" && $0.mode == .copy })
-            #expect(byItem.contains { $0.currentSourcePath == root.path + "/b/moved.txt" && $0.mode == .cut })
+            #expect(byItem.contains { $0.currentSourcePath?.string == root.path + "/a/copied.txt" && $0.mode == .copy })
+            #expect(byItem.contains { $0.currentSourcePath?.string == root.path + "/b/moved.txt" && $0.mode == .cut })
             #expect(run.events.last?.mode == .copy)
         }
     }
@@ -381,7 +383,7 @@ struct MixedPasteTests {
                 into: root.path + "/d", renamedIfShared: [root.path + "/b/notes.txt", root.path + "/c/notes.txt"])
             #expect(run.report.issues.isEmpty)
             #expect(
-                run.report.nodes.map { NodePath.basename($0.destinationPath) } == [
+                run.report.nodes.map { $0.destinationPath.name } == [
                     "notes.txt", "notes copy 2.txt", "notes copy 3.txt",
                 ])
             #expect(try String(contentsOfFile: root.path + "/d/notes copy.txt", encoding: .utf8) == "already")
@@ -396,7 +398,7 @@ struct MixedPasteTests {
             let run = try await runPaste(
                 mode: .copy, sources: [root.path + "/web/README.md"], into: root.path + "/d",
                 renamedIfShared: [root.path + "/web/README.md"])
-            #expect(run.report.nodes.map(\.destinationPath) == [root.path + "/d/README.md"])
+            #expect(run.report.nodes.map(\.destinationPath.string) == [root.path + "/d/README.md"])
         }
     }
 
@@ -411,7 +413,7 @@ struct MixedPasteTests {
                 into: root.path + "/d", renamedIfShared: [root.path + "/web/Readme.md"])
             guard !run.report.destinationCaseSensitive else { return }
             #expect(run.report.issues.isEmpty)
-            #expect(run.report.nodes.map { NodePath.basename($0.destinationPath) } == ["README.md", "Readme copy.md"])
+            #expect(run.report.nodes.map { $0.destinationPath.name } == ["README.md", "Readme copy.md"])
         }
     }
 
@@ -425,7 +427,7 @@ struct MixedPasteTests {
                 mode: .copy, sources: [root.path + "/web/README.md"], into: root.path + "/d",
                 renamedIfShared: [root.path + "/web/README.md"])
             #expect(run.report.nodes.first?.conflictClass == .fileConflict)
-            #expect(run.report.nodes.first?.destinationPath == root.path + "/d/README.md")
+            #expect(run.report.nodes.first?.destinationPath.string == root.path + "/d/README.md")
         }
     }
 

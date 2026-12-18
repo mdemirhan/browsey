@@ -5,18 +5,18 @@ import Foundation
 /// renamed when their name is shared are kept only among the items left; a paste whose every item is moved is a
 /// move, and one with none a copy.
 public func normalizeCopyPasteAnalysisRequest(_ request: CopyPasteAnalysisRequest) -> CopyPasteAnalysisRequest {
-    var seen = Set<NameKeys.Exact>()
-    var unique: [String] = []
-    for path in request.sourcePaths.map(NodePath.resolve) where seen.insert(NameKeys.Exact(path)).inserted {
+    var seen = Set<DiskPath>()
+    var unique: [DiskPath] = []
+    for path in request.sourcePaths.map(\.resolved) where seen.insert(path).inserted {
         unique.append(path)
     }
     let sources = Paths.withoutNestedPaths(unique)
-    func amongSources(_ paths: [String]?) -> [String] {
-        let named = Set((paths ?? []).map { NameKeys.Exact(NodePath.resolve($0)) })
-        return sources.filter { named.contains(NameKeys.Exact($0)) }
+    func amongSources(_ paths: [DiskPath]?) -> [DiskPath] {
+        let named = Set((paths ?? []).map(\.resolved))
+        return sources.filter { named.contains($0) }
     }
     var mode = request.mode
-    var cut: [String]?
+    var cut: [DiskPath]?
     if mode == .copy {
         let moved = amongSources(request.cutSourcePaths)
         if !sources.isEmpty && moved.count == sources.count {
@@ -27,7 +27,7 @@ public func normalizeCopyPasteAnalysisRequest(_ request: CopyPasteAnalysisReques
     }
     let renamed = amongSources(request.renamedIfSharedSourcePaths)
     return CopyPasteAnalysisRequest(
-        mode: mode, sourcePaths: sources, destinationDirectoryPath: NodePath.resolve(request.destinationDirectoryPath),
+        mode: mode, sourcePaths: sources, destinationDirectoryPath: request.destinationDirectoryPath.resolved,
         cutSourcePaths: cut, renamedIfSharedSourcePaths: renamed.isEmpty ? nil : renamed)
 }
 
@@ -46,12 +46,12 @@ public func buildCopyPasteAnalysisReport(
 /// "name" holds "name"'s attributes, and with hidden files shown both can be picked (Select All). "name" carries them
 /// along; "._name" moved as an item of its own, before "name", would take them away from it. As for the items in a
 /// pasted folder (`withoutAppleDoubleFiles`). Only a name that starts with "._" is looked at on disk.
-func withoutPickedAppleDoubleFiles(_ sourcePaths: [String], _ fileSystem: some AnalysisFileSystem) -> [String] {
-    let picked = Set(sourcePaths.map(NameKeys.Exact.init))
+func withoutPickedAppleDoubleFiles(_ sourcePaths: [DiskPath], _ fileSystem: some AnalysisFileSystem) -> [DiskPath] {
+    let picked = Set(sourcePaths)
     return sourcePaths.filter { path in
-        let folder = NodePath.dirname(path)
-        let isCompanion = CopyPasteNames.isAppleDoubleCompanionName(NodePath.basename(path)) { sibling in
-            picked.contains(NameKeys.Exact(joinChildPath(folder, sibling)))
+        let folder = path.parent
+        let isCompanion = CopyPasteNames.isAppleDoubleCompanionName(path.name) { sibling in
+            picked.contains(folder.appending(sibling))
         }
         return !(isCompanion && fileSystem.isAppleDouble(path))
     }
@@ -61,7 +61,8 @@ func withoutPickedAppleDoubleFiles(_ sourcePaths: [String], _ fileSystem: some A
 /// (a file saved as a package, a package saved anew) and the person chose to go on, so what is pasted is what is
 /// there, not what was there. Throws when the item now holds two names the destination can't tell apart.
 public func analyzeItemAgain(
-    id: String, sourcePath: String, destinationPath: String, fileSystem: some AnalysisFileSystem, caseSensitive: Bool,
+    id: String, sourcePath: DiskPath, destinationPath: DiskPath, fileSystem: some AnalysisFileSystem,
+    caseSensitive: Bool,
     signal: StopSignal? = nil
 ) throws -> CopyPasteAnalysisNode {
     let walker = NodeWalker(
@@ -69,7 +70,7 @@ public func analyzeItemAgain(
     let node = try walker.analyzeNode(id: id, sourcePath: sourcePath, destinationPath: destinationPath)
     if let collision = walker.cache.nameCollisions.first {
         throw OperationError(
-            "\u{201C}\(NodePath.basename(collision.sourcePath))\u{201D} and \u{201C}\(NodePath.basename(collision.otherSourcePath))\u{201D} would both end up as one item, because the destination doesn\u{2019}t tell upper and lower case apart."
+            "\u{201C}\(collision.sourcePath.name)\u{201D} and \u{201C}\(collision.otherSourcePath.name)\u{201D} would both end up as one item, because the destination doesn\u{2019}t tell upper and lower case apart."
         )
     }
     return node
@@ -79,8 +80,8 @@ public func analyzeItemAgain(
 /// package (an app, a Keynote document): those are replaced or kept beside each other whole, like files, since
 /// mixing two versions breaks them.
 public func classifyConflict(
-    _ fileSystem: some AnalysisFileSystem, source: (path: String, kind: CopyPasteNodeKind),
-    destination: (path: String, kind: CopyPasteNodeKind)
+    _ fileSystem: some AnalysisFileSystem, source: (path: DiskPath, kind: CopyPasteNodeKind),
+    destination: (path: DiskPath, kind: CopyPasteNodeKind)
 ) -> ConflictClass? {
     if destination.kind == .missing {
         return nil
@@ -112,12 +113,13 @@ private struct ReportBuilder<FileSystem: AnalysisFileSystem> {
         let caseSensitive =
             destinationFingerprint.kind == .directory
             ? detectCaseSensitivity(fileSystem, in: destinationDirectory) : false
-        let pathKey = { (path: String) in NameKeys.exactDestinationKey(path, caseSensitive: caseSensitive) }
+        let pathKey = { (path: DiskPath) in NameKeys.exactDestinationKey(path.string, caseSensitive: caseSensitive) }
+        let nameKey = { (name: String) in NameKeys.exactDestinationKey(name, caseSensitive: caseSensitive) }
         let walker = NodeWalker(
             fileSystem: fileSystem, cache: DestinationScanCache(caseSensitive: caseSensitive), signal: signal)
         // APFS is case- and normalization-insensitive by default, so "report.pdf" from one folder and
         // "Report.pdf" from another land on the same entry.
-        var claimedDestinationNames: [NameKeys.Exact: String] = [:]
+        var claimedDestinationNames: [NameKeys.Exact: DiskPath] = [:]
         // The same, as whole destination paths, for picking free names.
         var plannedDestinationKeys = Set<NameKeys.Exact>()
 
@@ -135,17 +137,16 @@ private struct ReportBuilder<FileSystem: AnalysisFileSystem> {
 
         // The destination folder may be reached through another path (a symlinked folder or a different letter
         // case), so "same folder" compares identities, not just strings.
-        var sameDirectoryCache: [NameKeys.Exact: Bool] = [:]
-        func isDestinationDirectory(_ directoryPath: String) -> Bool {
-            if sameText(directoryPath, destinationDirectory) {
+        var sameDirectoryCache: [DiskPath: Bool] = [:]
+        func isDestinationDirectory(_ directoryPath: DiskPath) -> Bool {
+            if directoryPath == destinationDirectory {
                 return true
             }
-            let key = NameKeys.Exact(directoryPath)
-            if let cached = sameDirectoryCache[key] {
+            if let cached = sameDirectoryCache[directoryPath] {
                 return cached
             }
             let same = isSameExistingItem(captureFolderFingerprint(fileSystem, directoryPath), destinationFingerprint)
-            sameDirectoryCache[key] = same
+            sameDirectoryCache[directoryPath] = same
             return same
         }
 
@@ -154,7 +155,7 @@ private struct ReportBuilder<FileSystem: AnalysisFileSystem> {
         // of a folder in Home can still start with the firmlinked "/System/Volumes/Data", and the copied
         // folder's with "/Users".
         var destinationHolderIds: Set<String>?
-        func holdsDestination(_ source: NodeFingerprint, _ destinationRealPath: String) -> Bool {
+        func holdsDestination(_ source: NodeFingerprint, _ destinationRealPath: DiskPath) -> Bool {
             guard let dev = source.dev, let ino = source.ino else { return false }
             let ids = destinationHolderIds ?? folderIdsHolding(fileSystem, destinationRealPath)
             destinationHolderIds = ids
@@ -166,32 +167,32 @@ private struct ReportBuilder<FileSystem: AnalysisFileSystem> {
         // Items that keep their own name claim it first, so a " copy" name picked for an item copied into its
         // own folder, or for an item renamed because another item of the paste has its name, never takes it,
         // whatever order the items come in.
-        var keptNameOwners: [NameKeys.Exact: [String]] = [:]
+        var keptNameOwners: [NameKeys.Exact: [DiskPath]] = [:]
         for sourcePath in request.sourcePaths where !modes.isRenamedIfShared(sourcePath) {
-            let pastingIntoSourceFolder = isDestinationDirectory(NodePath.dirname(sourcePath))
+            let pastingIntoSourceFolder = isDestinationDirectory(sourcePath.parent)
             if modes.mode(of: sourcePath) == .copy && pastingIntoSourceFolder { continue }
-            let destinationPath = NodePath.join(destinationDirectory, NodePath.basename(sourcePath))
+            let destinationPath = destinationDirectory.appending(sourcePath.name)
             plannedDestinationKeys.insert(pathKey(destinationPath))
-            keptNameOwners[pathKey(NodePath.basename(destinationPath)), default: []].append(sourcePath)
+            keptNameOwners[nameKey(destinationPath.name), default: []].append(sourcePath)
         }
         /// Whether an item other than `sourcePath` keeps the name `nameKey` in this paste.
-        func nameKeptByAnother(_ nameKey: NameKeys.Exact, _ sourcePath: String) -> Bool {
-            (keptNameOwners[nameKey] ?? []).contains { !sameText($0, sourcePath) }
+        func nameKeptByAnother(_ nameKey: NameKeys.Exact, _ sourcePath: DiskPath) -> Bool {
+            (keptNameOwners[nameKey] ?? []).contains { $0 != sourcePath }
         }
 
         for (index, sourcePath) in request.sourcePaths.enumerated() {
             try signal?.throwIfStopped()
             let sourceFingerprint = captureFingerprint(fileSystem, sourcePath)
             let itemMode = modes.mode(of: sourcePath)
-            var destinationPath = NodePath.join(destinationDirectory, NodePath.basename(sourcePath))
-            let pastingIntoSourceFolder = isDestinationDirectory(NodePath.dirname(sourcePath))
+            var destinationPath = destinationDirectory.appending(sourcePath.name)
+            let pastingIntoSourceFolder = isDestinationDirectory(sourcePath.parent)
 
             if itemMode == .copy && pastingIntoSourceFolder {
                 // Duplicating "a.txt" and "a copy.txt" together gives "a copy 2.txt" and "a copy 3.txt": a name
                 // an earlier item took is skipped, like Finder.
                 let isDirectory = sourceFingerprint.kind == .directory
                 destinationPath = try resolveDuplicateName(
-                    NodePath.basename(sourcePath), in: destinationDirectory, fileSystem,
+                    sourcePath.name, in: destinationDirectory, fileSystem,
                     reserved: plannedDestinationKeys,
                     options: .init(
                         isDirectory: isDirectory, isPackage: isDirectory && isPackageFolder(fileSystem, sourcePath),
@@ -206,7 +207,7 @@ private struct ReportBuilder<FileSystem: AnalysisFileSystem> {
                 continue
             }
 
-            if sameText(sourcePath, destinationPath) || (itemMode == .cut && pastingIntoSourceFolder)
+            if sourcePath == destinationPath || (itemMode == .cut && pastingIntoSourceFolder)
                 || isSameExistingItem(sourceFingerprint, captureFingerprint(fileSystem, destinationPath))
             {
                 issues.append(
@@ -222,10 +223,7 @@ private struct ReportBuilder<FileSystem: AnalysisFileSystem> {
                 do {
                     let sourceRealPath = try fileSystem.realpath(sourcePath)
                     let destinationRealPath = try fileSystem.realpath(destinationDirectory)
-                    // "/" holds everything: its own path already ends with the separator.
-                    let sourcePrefix =
-                        sourceRealPath.unicodeScalars.last == "/" ? sourceRealPath : sourceRealPath + "/"
-                    if sameText(destinationRealPath, sourceRealPath) || startsWith(destinationRealPath, sourcePrefix)
+                    if destinationRealPath.isAtOrInside(sourceRealPath)
                         || holdsDestination(sourceFingerprint, destinationRealPath)
                     {
                         issues.append(
@@ -243,7 +241,7 @@ private struct ReportBuilder<FileSystem: AnalysisFileSystem> {
                 }
             }
 
-            var destinationNameKey = pathKey(NodePath.basename(destinationPath))
+            var destinationNameKey = nameKey(destinationPath.name)
             // Two items of one name the person chose to keep both of: the one marked takes a name of its own, as
             // Keep Both names one, free here and among what this paste puts here.
             if modes.isRenamedIfShared(sourcePath) && !(itemMode == .copy && pastingIntoSourceFolder)
@@ -252,19 +250,19 @@ private struct ReportBuilder<FileSystem: AnalysisFileSystem> {
             {
                 let isDirectory = sourceFingerprint.kind == .directory
                 destinationPath = try resolveDuplicateName(
-                    NodePath.basename(sourcePath), in: destinationDirectory, fileSystem,
+                    sourcePath.name, in: destinationDirectory, fileSystem,
                     reserved: plannedDestinationKeys,
                     options: .init(
                         isDirectory: isDirectory, isPackage: isDirectory && isPackageFolder(fileSystem, sourcePath),
                         caseSensitive: caseSensitive))
-                destinationNameKey = pathKey(NodePath.basename(destinationPath))
+                destinationNameKey = nameKey(destinationPath.name)
             }
             if let claimingSourcePath = claimedDestinationNames[destinationNameKey] {
                 issues.append(
                     CopyPasteAnalysisIssue(
                         code: .duplicateDestinationName,
                         message:
-                            "\(sourcePath) and \(claimingSourcePath) would both end up as \(NodePath.basename(destinationPath)).",
+                            "\(sourcePath) and \(claimingSourcePath) would both end up as \(destinationPath.name).",
                         sourcePath: sourcePath, destinationPath: destinationPath, otherSourcePath: claimingSourcePath))
                 continue
             }
@@ -296,7 +294,7 @@ private struct ReportBuilder<FileSystem: AnalysisFileSystem> {
                     CopyPasteAnalysisIssue(
                         code: .sourceUnreadable,
                         message:
-                            "\u{201C}\(NodePath.basename(sourcePath))\u{201D} can\u{2019}t be moved because a disk is mounted inside it (\u{201C}\(NodePath.basename(mountPoint))\u{201D}).",
+                            "\u{201C}\(sourcePath.name)\u{201D} can\u{2019}t be moved because a disk is mounted inside it (\u{201C}\(mountPoint.name)\u{201D}).",
                         sourcePath: sourcePath, destinationPath: destinationPath))
                 continue
             }
@@ -308,7 +306,7 @@ private struct ReportBuilder<FileSystem: AnalysisFileSystem> {
                 CopyPasteAnalysisIssue(
                     code: .duplicateDestinationName,
                     message:
-                        "\(collision.sourcePath) and \(collision.otherSourcePath) would both end up as \(NodePath.basename(collision.destinationPath)), because the destination doesn\u{2019}t tell upper and lower case apart.",
+                        "\(collision.sourcePath) and \(collision.otherSourcePath) would both end up as \(collision.destinationPath.name), because the destination doesn\u{2019}t tell upper and lower case apart.",
                     sourcePath: collision.sourcePath, destinationPath: collision.destinationPath,
                     otherSourcePath: collision.otherSourcePath))
         }
@@ -347,16 +345,16 @@ private struct ReportBuilder<FileSystem: AnalysisFileSystem> {
 /// Folders at the destination read once per analysis, and what the walk found that the destination can't hold.
 final class DestinationScanCache {
     struct NameCollision {
-        var sourcePath: String
-        var otherSourcePath: String
-        var destinationPath: String
+        var sourcePath: DiskPath
+        var otherSourcePath: DiskPath
+        var destinationPath: DiskPath
     }
 
     let caseSensitive: Bool
     /// Item counts of existing folders (nil when unreadable).
-    var counts: [NameKeys.Exact: Int?] = [:]
+    var counts: [DiskPath: Int?] = [:]
     /// Sorted folder listings, so each existing folder is read once per analysis.
-    var entries: [NameKeys.Exact: [String]] = [:]
+    var entries: [DiskPath: [String]] = [:]
     /// Items inside pasted folders whose names the destination can't tell apart.
     var nameCollisions: [NameCollision] = []
 
@@ -365,8 +363,12 @@ final class DestinationScanCache {
     }
 
     /// How names are compared on the destination volume (see `NameKeys.destinationPathKey`).
-    func pathKey(_ path: String) -> NameKeys.Exact {
-        NameKeys.exactDestinationKey(path, caseSensitive: caseSensitive)
+    func pathKey(_ path: DiskPath) -> NameKeys.Exact {
+        NameKeys.exactDestinationKey(path.string, caseSensitive: caseSensitive)
+    }
+
+    func nameKey(_ name: String) -> NameKeys.Exact {
+        NameKeys.exactDestinationKey(name, caseSensitive: caseSensitive)
     }
 }
 
@@ -379,7 +381,7 @@ private struct NodeWalker<FileSystem: AnalysisFileSystem> {
     /// anew, so nothing at the destination is looked at. `renameIfFree`: a folder that, with nothing at its
     /// destination, is renamed there, so it isn't read inside.
     func analyzeNode(
-        id: String, sourcePath: String, destinationPath: String, insideWholePackage: Bool = false,
+        id: String, sourcePath: DiskPath, destinationPath: DiskPath, insideWholePackage: Bool = false,
         renameIfFree: Bool = false
     ) throws -> CopyPasteAnalysisNode {
         try signal?.throwIfStopped()
@@ -414,8 +416,8 @@ private struct NodeWalker<FileSystem: AnalysisFileSystem> {
             var claimedChildNames: [NameKeys.Exact: String] = [:]
             for childName in sourceChildren {
                 try signal?.throwIfStopped()
-                let childSourcePath = joinChildPath(sourcePath, childName)
-                let childDestinationPath = joinChildPath(destinationPath, childName)
+                let childSourcePath = sourcePath.appending(childName)
+                let childDestinationPath = destinationPath.appending(childName)
                 // Merging into a folder that has its own view settings (.DS_Store): they are kept, and the pasted
                 // folder's are left out rather than asked about as a clash.
                 if conflictClass == .directoryConflict && !wholePackage
@@ -424,11 +426,11 @@ private struct NodeWalker<FileSystem: AnalysisFileSystem> {
                 {
                     continue
                 }
-                let childKey = cache.pathKey(childName)
+                let childKey = cache.nameKey(childName)
                 if let claimedBy = claimedChildNames[childKey] {
                     cache.nameCollisions.append(
                         .init(
-                            sourcePath: childSourcePath, otherSourcePath: joinChildPath(sourcePath, claimedBy),
+                            sourcePath: childSourcePath, otherSourcePath: sourcePath.appending(claimedBy),
                             destinationPath: childDestinationPath))
                 } else {
                     claimedChildNames[childKey] = childName
@@ -470,18 +472,18 @@ private struct NodeWalker<FileSystem: AnalysisFileSystem> {
     /// "name" carries its attributes, and "._name" copied as a file of its own would only be clutter (and counted
     /// as an item). On APFS a "._name" file is an item like any other (its contents go nowhere else), so it is
     /// kept (see `isAppleDouble`).
-    private func withoutAppleDoubleFiles(_ folderPath: String, _ names: [String]) -> [String] {
+    private func withoutAppleDoubleFiles(_ folderPath: DiskPath, _ names: [String]) -> [String] {
         let siblings = Set(names.map(NameKeys.Exact.init))
         return names.filter { name in
             !(CopyPasteNames.isAppleDoubleCompanionName(name, hasSibling: { siblings.contains(NameKeys.Exact($0)) })
-                && fileSystem.isAppleDouble(joinChildPath(folderPath, name)))
+                && fileSystem.isAppleDouble(folderPath.appending(name)))
         }
     }
 
     private static var destinationOnlySampleLimit: Int { 5 }
 
     private func summarizeDestinationOnly(
-        _ destinationPath: String, dev: Int64?, sourceChildren: [CopyPasteAnalysisNode]
+        _ destinationPath: DiskPath, dev: Int64?, sourceChildren: [CopyPasteAnalysisNode]
     ) throws -> CopyPasteDestinationOnlySummary? {
         var summary = CopyPasteDestinationOnlySummary(count: 0, samplePaths: [])
         let complete = try collectDestinationOnly(
@@ -493,7 +495,7 @@ private struct NodeWalker<FileSystem: AnalysisFileSystem> {
     /// counterpart (or a pasted file standing in for a folder) exist only at the destination; folders present on
     /// both sides are compared recursively. Returns false when unreadable.
     private func collectDestinationOnly(
-        _ destinationPath: String, dev: Int64?, _ sourceChildren: [CopyPasteAnalysisNode], prefix: String,
+        _ destinationPath: DiskPath, dev: Int64?, _ sourceChildren: [CopyPasteAnalysisNode], prefix: String,
         into summary: inout CopyPasteDestinationOnlySummary
     ) throws -> Bool {
         let entries: [String]
@@ -504,7 +506,7 @@ private struct NodeWalker<FileSystem: AnalysisFileSystem> {
         }
         var sourceByName: [NameKeys.Exact: CopyPasteAnalysisNode] = [:]
         for child in sourceChildren {
-            sourceByName[cache.pathKey(NodePath.basename(child.sourcePath))] = child
+            sourceByName[cache.nameKey(child.sourcePath.name)] = child
         }
         let limit = Self.destinationOnlySampleLimit
         for entry in entries {
@@ -512,8 +514,8 @@ private struct NodeWalker<FileSystem: AnalysisFileSystem> {
             if CopyPasteNames.isFolderViewFile(entry) {
                 continue
             }
-            let entryPath = joinChildPath(destinationPath, entry)
-            let counterpart = sourceByName[cache.pathKey(entry)]
+            let entryPath = destinationPath.appending(entry)
+            let counterpart = sourceByName[cache.nameKey(entry)]
             if let counterpart, counterpart.sourceKind == .directory && counterpart.destinationKind == .directory {
                 // A package on both sides is one item, kept or replaced whole: nothing inside it is only there.
                 if counterpart.conflictClass == .fileConflict { continue }
@@ -557,14 +559,13 @@ private struct NodeWalker<FileSystem: AnalysisFileSystem> {
         return true
     }
 
-    private func readDestinationEntries(_ directoryPath: String) throws -> [String] {
-        let key = NameKeys.Exact(directoryPath)
-        if let cached = cache.entries[key] {
+    private func readDestinationEntries(_ directoryPath: DiskPath) throws -> [String] {
+        if let cached = cache.entries[directoryPath] {
             return cached
         }
         let names = try fileSystem.readdir(directoryPath)
         let entries = sortedJS(names)
-        cache.entries[key] = entries
+        cache.entries[directoryPath] = entries
         return entries
     }
 
@@ -572,9 +573,8 @@ private struct NodeWalker<FileSystem: AnalysisFileSystem> {
     /// it can't be read. `dev` is the disk the folder is on: a folder inside that another disk is mounted on counts
     /// as one item and is not gone into, as what is on that disk is not the folder's (a Replace sends the folder to
     /// the Trash with the disk still mounted in it, and never deletes it for good while it is).
-    func countDirectoryItems(_ directoryPath: String, dev: Int64?) throws -> Int? {
-        let key = NameKeys.Exact(directoryPath)
-        if let cached = cache.counts[key] {
+    func countDirectoryItems(_ directoryPath: DiskPath, dev: Int64?) throws -> Int? {
+        if let cached = cache.counts[directoryPath] {
             return cached
         }
         do {
@@ -583,22 +583,22 @@ private struct NodeWalker<FileSystem: AnalysisFileSystem> {
             var count = entries.count
             for entry in entries {
                 try signal?.throwIfStopped()
-                let entryPath = joinChildPath(directoryPath, entry)
+                let entryPath = directoryPath.appending(entry)
                 let stats = try fileSystem.lstat(entryPath)
                 if stats.isDirectory && !isMountPoint(dev: stats.dev, holderDev: dev) {
                     guard let nestedCount = try countDirectoryItems(entryPath, dev: stats.dev) else {
-                        cache.counts[key] = .some(nil)
+                        cache.counts[directoryPath] = .some(nil)
                         return nil
                     }
                     count += nestedCount
                 }
             }
-            cache.counts[key] = count
+            cache.counts[directoryPath] = count
             return count
         } catch let error as StopError {
             throw error
         } catch {
-            cache.counts[key] = .some(nil)
+            cache.counts[directoryPath] = .some(nil)
             return nil
         }
     }
@@ -618,20 +618,20 @@ private func annotateKeepBothNames(
     signal: StopSignal?
 ) throws {
     var reservedPaths = Set(
-        nodes.map { NameKeys.exactDestinationKey($0.destinationPath, caseSensitive: caseSensitive) })
+        nodes.map { NameKeys.exactDestinationKey($0.destinationPath.string, caseSensitive: caseSensitive) })
     for index in nodes.indices {
         try signal?.throwIfStopped()
         if nodes[index].conflictClass != nil {
             let node = nodes[index]
             let isDirectory = node.sourceKind == .directory
             let keepBoth = try resolveDuplicateName(
-                NodePath.basename(node.sourcePath), in: NodePath.dirname(node.destinationPath), fileSystem,
+                node.sourcePath.name, in: node.destinationPath.parent, fileSystem,
                 reserved: reservedPaths,
                 options: .init(
                     isDirectory: isDirectory, isPackage: isDirectory && isPackageFolder(fileSystem, node.sourcePath),
                     caseSensitive: caseSensitive))
             nodes[index].keepBothDestinationPath = keepBoth
-            reservedPaths.insert(NameKeys.exactDestinationKey(keepBoth, caseSensitive: caseSensitive))
+            reservedPaths.insert(NameKeys.exactDestinationKey(keepBoth.string, caseSensitive: caseSensitive))
         }
         if nodes[index].conflictClass == .directoryConflict {
             try annotateKeepBothNames(&nodes[index].children, fileSystem, caseSensitive: caseSensitive, signal: signal)
@@ -675,7 +675,7 @@ private func findReplaceBlockedReason(
 /// would copy it rather than rename it along with its folder: always on the way to another disk, and on the same
 /// disk inside folders merged into others, whose items are moved one by one (each folder that isn't merged is
 /// renamed whole).
-private func findMountPointMovedByCopy(_ node: CopyPasteAnalysisNode, toAnotherDisk: Bool) -> String? {
+private func findMountPointMovedByCopy(_ node: CopyPasteAnalysisNode, toAnotherDisk: Bool) -> DiskPath? {
     if !toAnotherDisk && node.conflictClass != .directoryConflict {
         return nil
     }
@@ -694,7 +694,7 @@ private func findMountPointMovedByCopy(_ node: CopyPasteAnalysisNode, toAnotherD
 
 /// The identities ("dev:ino") of the folder at `realPath` and of every folder holding it. A real path has no
 /// symlinks left in it, so its ancestors are the folders that really hold it (as findSourceRelation walks them).
-private func folderIdsHolding(_ fileSystem: some AnalysisFileSystem, _ realPath: String) -> Set<String> {
+private func folderIdsHolding(_ fileSystem: some AnalysisFileSystem, _ realPath: DiskPath) -> Set<String> {
     var ids = Set<String>()
     var folder = realPath
     while true {
@@ -702,8 +702,8 @@ private func folderIdsHolding(_ fileSystem: some AnalysisFileSystem, _ realPath:
         if let dev = fingerprint.dev, let ino = fingerprint.ino {
             ids.insert("\(dev):\(ino)")
         }
-        let parent = NodePath.dirname(folder)
-        if sameText(parent, folder) {
+        let parent = folder.parent
+        if parent == folder {
             return ids
         }
         folder = parent
@@ -735,52 +735,4 @@ private func summarizeAnalysis(_ nodes: [CopyPasteAnalysisNode]) -> CopyPasteAna
     }
     summary.totalBytes = bytesKnown ? totalBytes : nil
     return summary
-}
-
-/// The path of a name a folder listed, as the walk builds one for every item it reads. When the
-/// folder is already normalized and absolute and the name is a plain one, the join is the two put together with a
-/// "/" between, so that is what is built: normalizing every path again cost more than reading the items. Anything
-/// else goes through `NodePath.join`.
-func joinChildPath(_ folder: String, _ name: String) -> String {
-    guard isPlainEntryName(name) && isNormalizedAbsolutePath(folder) else {
-        return NodePath.join(folder, name)
-    }
-    return folder.utf8.count == 1 ? "/" + name : folder + "/" + name
-}
-
-private let slash = UInt8(ascii: "/")
-private let dot = UInt8(ascii: ".")
-
-/// Not empty, not "." or "..", and no "/" in it.
-private func isPlainEntryName(_ name: String) -> Bool {
-    var count = 0
-    var allDots = true
-    for byte in name.utf8 {
-        if byte == slash { return false }
-        allDots = allDots && byte == dot
-        count += 1
-    }
-    return count > 0 && !(allDots && count <= 2)
-}
-
-/// "/" or "/a/b": absolute, and with no empty, "." or ".." part and no "/" at the end.
-private func isNormalizedAbsolutePath(_ path: String) -> Bool {
-    var bytes = path.utf8.makeIterator()
-    guard bytes.next() == slash else { return false }
-    var partLength = 0
-    var partAllDots = true
-    var length = 1
-    while let byte = bytes.next() {
-        length += 1
-        if byte == slash {
-            if partLength == 0 || (partAllDots && partLength <= 2) { return false }
-            partLength = 0
-            partAllDots = true
-        } else {
-            partLength += 1
-            partAllDots = partAllDots && byte == dot
-        }
-    }
-    if length == 1 { return true }
-    return partLength > 0 && !(partAllDots && partLength <= 2)
 }

@@ -22,12 +22,14 @@ struct SearchAfterWrite: Equatable {
     private var targets: [String] = []
 
     init(_ result: WriteOperationResult, homePath: String) {
-        let completed = result.items.filter { $0.status == .completed }
+        // path-border: the search results keep their paths as text.
+        let effects = result.items.map(\.effect)
+        let completed = effects.filter { $0.status == .completed }
         var renamedTo = Set<ExactPath>()
         if AfterWrite.movedItems(result) {
             // The shallowest first: a folder renamed with items inside it is known before they are, so an item
             // whose folder took it along under its new name is renamed (or stays as it is) rather than moved away.
-            let moves = WriteEffects.followedMoves(result.action, items: result.items)
+            let moves = WriteEffects.followedMoves(result.action, items: effects)
                 .sorted { $0.from.utf8.count < $1.from.utf8.count }
             var renames = SearchResultRenames()
             for move in moves {
@@ -44,16 +46,16 @@ struct SearchAfterWrite: Equatable {
             }
         }
         // What a Replace removed has another item at its path now: its result stays.
-        removed += WriteEffects.removedPaths(result.action, items: result.items, replacedPaths: [])
+        removed += WriteEffects.removedPaths(result.action, items: effects, replacedPaths: [])
         arrived = completed.compactMap { item in
             guard let path = item.destinationPath, !path.isEmpty, !renamedTo.contains(ExactPath(path)),
                 !Paths.isInsideTrash(path, homePath: homePath)
             else { return nil }
             return path
         }
-        items = result.items.compactMap { $0.sourcePath.flatMap { $0.isEmpty ? nil : $0 } }
+        items = effects.compactMap { $0.sourcePath.flatMap { $0.isEmpty ? nil : $0 } }
         targets = completed.compactMap { $0.destinationPath.flatMap { $0.isEmpty ? nil : NodePath.dirname($0) } }
-        if let target = result.targetPath, !target.isEmpty { targets.append(target) }
+        if let target = result.targetPath, !target.string.isEmpty { targets.append(target.string) }  // path-border
     }
 
     /// What another app took away from a drag out of the results, or that was gone after it.

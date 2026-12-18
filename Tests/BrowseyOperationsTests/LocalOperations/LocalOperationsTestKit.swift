@@ -79,13 +79,14 @@ final class TestLocalFileSystem: UndoFileSystem, @unchecked Sendable {
     static func real() -> TestLocalFileSystem {
         let disk = NativeWriteFileSystem()
         let fileSystem = TestLocalFileSystem(
-            lstat: { try disk.lstat($0) }, stat: { try disk.stat($0) }, mkdir: { try disk.mkdir($0) },
-            rename: { try disk.rename($0, $1) }, renameExclusive: { try disk.renameExclusive($0, $1) },
-            rm: { try disk.rm($0, recursive: $1, force: $2) }, trash: { inTrash($0) },
-            readdir: { try disk.readdir($0) }, realpath: { try disk.realpath($0) },
-            getFlags: { try disk.getFlags($0) })
-        fileSystem.itemSizeImpl = { try NativeItemSize.of($0) }
-        fileSystem.writeNewFileImpl = { try disk.writeNewFile($0, $1) }
+            lstat: { try disk.lstat(DiskPath($0)) }, stat: { try disk.stat(DiskPath($0)) },
+            mkdir: { try disk.mkdir(DiskPath($0)) }, rename: { try disk.rename(DiskPath($0), DiskPath($1)) },
+            renameExclusive: { try disk.renameExclusive(DiskPath($0), DiskPath($1)) },
+            rm: { try disk.rm(DiskPath($0), recursive: $1, force: $2) }, trash: { inTrash($0) },
+            readdir: { try disk.readdir(DiskPath($0)) }, realpath: { try disk.realpath(DiskPath($0)).string },
+            getFlags: { try disk.getFlags(DiskPath($0)) })
+        fileSystem.itemSizeImpl = { try NativeItemSize.of(DiskPath($0)) }
+        fileSystem.writeNewFileImpl = { try disk.writeNewFile(DiskPath($0), $1) }
         return fileSystem
     }
 
@@ -95,88 +96,90 @@ final class TestLocalFileSystem: UndoFileSystem, @unchecked Sendable {
         lock.withLock { change(&recorded) }
     }
 
-    func lstat(_ path: String) throws -> WriteServiceStats {
-        record { $0.lstat.append(path) }
-        return try lstatImpl(path)
+    func lstat(_ path: DiskPath) throws -> WriteServiceStats {
+        record { $0.lstat.append(path.string) }
+        return try lstatImpl(path.string)
     }
 
-    func stat(_ path: String) throws -> WriteServiceStats {
-        record { $0.stat.append(path) }
-        return try statImpl(path)
+    func stat(_ path: DiskPath) throws -> WriteServiceStats {
+        record { $0.stat.append(path.string) }
+        return try statImpl(path.string)
     }
 
-    func realpath(_ path: String) throws -> String { try realpathImpl(path) }
+    func realpath(_ path: DiskPath) throws -> DiskPath { DiskPath(try realpathImpl(path.string)) }
 
-    func readdir(_ path: String) throws -> [String] {
-        record { $0.readdir.append(path) }
-        return try readdirImpl(path)
+    func readdir(_ path: DiskPath) throws -> [String] {
+        record { $0.readdir.append(path.string) }
+        return try readdirImpl(path.string)
     }
 
-    func readlink(_ path: String) throws -> String { try PosixFileSystem().readlink(path) }
+    func readlink(_ path: DiskPath) throws -> String { try PosixFileSystem().readlink(path) }
 
-    func rename(_ from: String, _ to: String) throws {
-        record { $0.rename.append((from, to)) }
-        try renameImpl(from, to)
+    func rename(_ from: DiskPath, _ to: DiskPath) throws {
+        record { $0.rename.append((from.string, to.string)) }
+        try renameImpl(from.string, to.string)
     }
 
-    func renameExclusive(_ from: String, _ to: String) throws {
-        record { $0.renameExclusive.append((from, to)) }
-        try renameExclusiveImpl(from, to)
+    func renameExclusive(_ from: DiskPath, _ to: DiskPath) throws {
+        record { $0.renameExclusive.append((from.string, to.string)) }
+        try renameExclusiveImpl(from.string, to.string)
     }
 
-    func mkdir(_ path: String) throws {
-        record { $0.mkdir.append(path) }
-        try mkdirImpl(path)
+    func mkdir(_ path: DiskPath) throws {
+        record { $0.mkdir.append(path.string) }
+        try mkdirImpl(path.string)
     }
 
-    func writeNewFile(_ path: String, _ contents: Data) throws {
-        record { $0.writeNewFile.append(path) }
-        try writeNewFileImpl(path, contents)
+    func writeNewFile(_ path: DiskPath, _ contents: Data) throws {
+        record { $0.writeNewFile.append(path.string) }
+        try writeNewFileImpl(path.string, contents)
     }
 
     /// The archive as the disk opens it: no test of these doubles extracts one.
-    func openArchive(_ path: String) throws -> Int32 { try NativeArchive.open(path) }
+    func openArchive(_ path: DiskPath) throws -> Int32 { try NativeArchive.open(path) }
 
-    func rm(_ path: String, recursive: Bool, force: Bool) throws {
-        record { $0.rm.append((path, recursive, force)) }
-        try rmImpl(path, recursive, force)
+    func rm(_ path: DiskPath, recursive: Bool, force: Bool) throws {
+        record { $0.rm.append((path.string, recursive, force)) }
+        try rmImpl(path.string, recursive, force)
     }
 
-    func rmdir(_ path: String) throws { throw OperationError("rmdir isn't used by these operations") }
+    func rmdir(_ path: DiskPath) throws { throw OperationError("rmdir isn't used by these operations") }
 
     func copyFile(
-        _ source: String, _ destination: String, stop: StopSignal?, onProgress: (@Sendable (Int64) -> Void)?
+        _ source: DiskPath, _ destination: DiskPath, stop: StopSignal?, onProgress: (@Sendable (Int64) -> Void)?
     ) throws {
         throw OperationError("copyFile isn't used by these operations")
     }
 
-    func getFlags(_ path: String) throws -> UInt32 { try getFlagsImpl(path) }
-    func setFlags(_ path: String, _ flags: UInt32) throws {}
+    func getFlags(_ path: DiskPath) throws -> UInt32 { try getFlagsImpl(path.string) }
+    func setFlags(_ path: DiskPath, _ flags: UInt32) throws {}
 
-    func chmod(_ path: String, _ mode: UInt32) throws { throw OperationError("chmod isn't used by these operations") }
-    func utimes(_ path: String, _ atimeMs: Double, _ mtimeMs: Double) throws {
+    func chmod(_ path: DiskPath, _ mode: UInt32) throws { throw OperationError("chmod isn't used by these operations") }
+    func utimes(_ path: DiskPath, _ atimeMs: Double, _ mtimeMs: Double) throws {
         throw OperationError("utimes isn't used by these operations")
     }
-    func copyMetadata(_ source: String, _ destination: String) throws {
+    func copyMetadata(_ source: DiskPath, _ destination: DiskPath) throws {
         throw OperationError("copyMetadata isn't used by these operations")
     }
-    func copyMetadataToRunInPlace(_ source: String, _ destination: String) throws {
+    func copyMetadataToRunInPlace(_ source: DiskPath, _ destination: DiskPath) throws {
         throw OperationError("copyMetadataToRunInPlace isn't used by these operations")
     }
-    func setAcl(_ path: String, _ acl: String?) throws { throw OperationError("setAcl isn't used by these operations") }
-    func getAcl(_ path: String) throws -> String? { throw OperationError("getAcl isn't used by these operations") }
-    func canModifyFolder(_ path: String) throws { try canModifyFolderImpl(path) }
-    func flushToDisk(_ path: String, wholeDisk: Bool) throws {}
+    func setAcl(_ path: DiskPath, _ acl: String?) throws {
+        throw OperationError("setAcl isn't used by these operations")
+    }
+    func getAcl(_ path: DiskPath) throws -> String? { throw OperationError("getAcl isn't used by these operations") }
+    func canModifyFolder(_ path: DiskPath) throws { try canModifyFolderImpl(path.string) }
+    func flushToDisk(_ path: DiskPath, wholeDisk: Bool) throws {}
 
-    func trash(_ path: String) throws -> String? {
-        record { $0.trash.append(path) }
-        return try trashImpl(path)
+    func trash(_ path: DiskPath) throws -> DiskPath? {
+        record { $0.trash.append(path.string) }
+        return try trashImpl(path.string).map(DiskPath.init)
     }
 
     /// Through `itemSizeImpl`; without it no size can be read, so the folders that held the item are measured again.
-    func itemSize(_ path: String) throws -> ItemSize {
+    func itemSize(_ path: DiskPath) throws -> ItemSize {
         guard let itemSizeImpl else { throw OperationError("No item size here.") }
-        return try itemSizeImpl(path)
+        return try itemSizeImpl(path.string)
     }
 }
 
@@ -248,7 +251,7 @@ extension WriteCoordinator {
         options: WriteCoordinatorOptions? = nil
     ) -> WriteCoordinator {
         var options = options ?? WriteCoordinatorOptions()
-        options.homePath = homePath
+        options.homePath = DiskPath(homePath)
         return WriteCoordinator(writeService: StubWriteService(), fileSystem: fileSystem, options: options)
     }
 }

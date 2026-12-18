@@ -340,7 +340,7 @@ struct AddedAfterTheReviewTests {
 
             #expect(run.result?.status == .partial)
             #expect(
-                run.result?.items.first { $0.sourcePath == f.src + "/F" }?.error
+                run.result?.items.first { $0.sourcePath == DiskPath(f.src + "/F") }?.error
                     == "\u{201C}late.txt\u{201D} was added to \u{201C}F\u{201D} after the copy began, so it wasn’t copied."
             )
             #expect(Disk.list(f.dst + "/F") == ["a.txt"])
@@ -375,7 +375,7 @@ struct AddedAfterTheReviewTests {
 
             #expect(run.report.summary.fileConflictCount == 0)
             #expect(run.report.summary.directoryConflictCount == 1)
-            #expect(run.report.nodes.first?.children.map { NodePath.basename($0.sourcePath) } == ["a.txt"])
+            #expect(run.report.nodes.first?.children.map { $0.sourcePath.name } == ["a.txt"])
             #expect(run.result?.status == .completed)
             #expect(Disk.list(f.dst + "/F") == [".DS_Store", "a.txt", "b.txt"])
             #expect(Disk.read(f.dst + "/F/.DS_Store") == "own view")
@@ -477,7 +477,7 @@ struct WhatIsPickedTests {
                 if NodePath.basename(path) == "dst" && !Disk.exists(f.dst) {
                     throw NativeError(message: "EIO: \(path)", code: .errno(EIO), path: path)
                 }
-                return try base.lstat(path)
+                return try base.lstat(DiskPath(path))
             }
 
             let run = try await runPaste(

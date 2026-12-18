@@ -13,7 +13,7 @@ let copyReplacedMessage =
 /// A move's copy written out to the disk before its original goes: nil when it is, else why the original is kept.
 /// Copied, the item may still be only in memory or in the drive's cache; deleted then, a power cut leaves it
 /// nowhere.
-func flushMovedCopy(_ fileSystem: some WriteServiceFileSystem, _ path: String, wholeDisk: Bool) -> String? {
+func flushMovedCopy(_ fileSystem: some WriteServiceFileSystem, _ path: DiskPath, wholeDisk: Bool) -> String? {
     do {
         try fileSystem.flushToDisk(path, wholeDisk: wholeDisk)
         return nil
@@ -41,16 +41,16 @@ func removeOriginalsLeftToTheEnd(_ context: ExecutionContext, _ itemResults: ino
     let fileSystem = context.fileSystem
     // The disk each copy is on, by the folder it is in, and for each disk why it couldn't write out what it was
     // given (nil when it did): asked once.
-    var diskOfFolder: [NameKeys.Exact: Int64?] = [:]
+    var diskOfFolder: [DiskPath: Int64?] = [:]
     var notWrittenOut: [Int64?: String?] = [:]
-    func writeOutDisk(of copyPath: String) -> String? {
-        let folder = dirnameOf(copyPath)
+    func writeOutDisk(of copyPath: DiskPath) -> String? {
+        let folder = copyPath.parent
         let disk: Int64?
-        if let known = diskOfFolder[NameKeys.Exact(folder)] {
+        if let known = diskOfFolder[folder] {
             disk = known
         } else {
             disk = (try? fileSystem.stat(folder))?.dev
-            diskOfFolder.updateValue(disk, forKey: NameKeys.Exact(folder))
+            diskOfFolder.updateValue(disk, forKey: folder)
         }
         if let known = notWrittenOut[disk] {
             return known
@@ -61,9 +61,9 @@ func removeOriginalsLeftToTheEnd(_ context: ExecutionContext, _ itemResults: ino
     }
     var notRemoved: [NotRemoved] = []
     // What stays in each folder, by the folder's path: it then stays too, and so does every folder above it.
-    var staysIn: [NameKeys.Exact: Set<NameKeys.Exact>] = [:]
-    func stays(_ sourcePath: String) {
-        staysIn[NameKeys.Exact(dirnameOf(sourcePath)), default: []].insert(NameKeys.Exact(basenameOf(sourcePath)))
+    var staysIn: [DiskPath: Set<NameKeys.Exact>] = [:]
+    func stays(_ sourcePath: DiskPath) {
+        staysIn[sourcePath.parent, default: []].insert(NameKeys.Exact(sourcePath.name))
     }
     for original in left {
         switch original {
@@ -77,7 +77,7 @@ func removeOriginalsLeftToTheEnd(_ context: ExecutionContext, _ itemResults: ino
             }
         case .folder(let node, let keptNames):
             let sourcePath = node.node.sourcePath
-            let stayed = staysIn[NameKeys.Exact(sourcePath)] ?? []
+            let stayed = staysIn[sourcePath] ?? []
             let error =
                 metadataKeptMessage(context, node)
                 ?? tryRemoveEmptySourceDirectory(node, fileSystem, keptNames.union(stayed))
@@ -96,7 +96,7 @@ func removeOriginalsLeftToTheEnd(_ context: ExecutionContext, _ itemResults: ino
 
 /// An original the end of the paste left in place, and why; `folder` for a merged folder.
 private struct NotRemoved {
-    var sourcePath: String
+    var sourcePath: DiskPath
     var error: String
     var folder: ResolvedCopyPasteNode?
 }
@@ -107,20 +107,20 @@ private struct NotRemoved {
 private func markNotRemoved(
     _ context: ExecutionContext, _ notRemoved: [NotRemoved], _ itemResults: inout [CopyPasteItemResult]
 ) {
-    var indexBySource: [NameKeys.Exact: Int] = [:]
+    var indexBySource: [DiskPath: Int] = [:]
     for (index, item) in itemResults.enumerated() {
-        indexBySource[NameKeys.Exact(item.sourcePath)] = index
+        indexBySource[item.sourcePath] = index
     }
-    let picked = Set(context.report.nodes.map { NameKeys.Exact($0.sourcePath) })
+    let picked = Set(context.report.nodes.map { $0.sourcePath })
     var listed: [(before: Int, item: CopyPasteItemResult)] = []
     for stayed in notRemoved {
         // The picked item it is, or is in.
         var top = stayed.sourcePath
-        while !picked.contains(NameKeys.Exact(top)), !sameText(dirnameOf(top), top) {
-            top = dirnameOf(top)
+        while !picked.contains(top), top.parent != top {
+            top = top.parent
         }
-        let topIndex = indexBySource[NameKeys.Exact(top)]
-        if let index = indexBySource[NameKeys.Exact(stayed.sourcePath)] {
+        let topIndex = indexBySource[top]
+        if let index = indexBySource[stayed.sourcePath] {
             if itemResults[index].status == .failed && itemResults[index].error == nil {
                 // A picked folder that failed only for what is in it: it has its own reason now.
                 itemResults[index].error = stayed.error
@@ -133,16 +133,15 @@ private func markNotRemoved(
         } else if let folder = stayed.folder {
             var item = itemResult(folder, .failed, stayed.error)
             item.mode = topIndex.flatMap { itemResults[$0].mode }
-            let inside = stayed.sourcePath + "/"
             let before =
-                itemResults.firstIndex { startsWith($0.sourcePath, inside) }
+                itemResults.firstIndex { $0.sourcePath.isInside(stayed.sourcePath) }
                 ?? topIndex.map { $0 + 1 } ?? itemResults.count
             listed.append((before, item))
         } else {
             continue
         }
         let topStatus = topIndex.map { itemResults[$0].status }
-        if let topIndex, !sameText(top, stayed.sourcePath), topStatus == .completed || topStatus == .failed {
+        if let topIndex, top != stayed.sourcePath, topStatus == .completed || topStatus == .failed {
             itemResults[topIndex].status = .failed
             itemResults[topIndex].childFailureCount = (itemResults[topIndex].childFailureCount ?? 0) + 1
         }
@@ -162,7 +161,7 @@ private func markNotRemoved(
 /// does an original whose copy went away, changed or was cut short since it was written.
 func removeMovedSources(
     _ context: ExecutionContext, _ node: ResolvedCopyPasteNode, _ childItems: [CopyPasteItemResult],
-    _ stagingPath: String, _ finalPath: String
+    _ stagingPath: DiskPath, _ finalPath: DiskPath
 ) -> (error: String?, childItems: [CopyPasteItemResult]) {
     let fileSystem = context.fileSystem
     // Everything it copied is written out before any of its originals goes: a folder's in one go, the whole disk; a
@@ -170,7 +169,7 @@ func removeMovedSources(
     let wholeDisk = node.node.sourceKind == .directory
     if let kept = flushMovedCopy(fileSystem, finalPath, wholeDisk: wholeDisk) { return (kept, childItems) }
     func removeCopied(_ current: ResolvedCopyPasteNode) -> String? {
-        let copied = context.shared.copiedForMove.removeValue(forKey: NameKeys.Exact(current.node.sourcePath))
+        let copied = context.shared.copiedForMove.removeValue(forKey: current.node.sourcePath)
         guard let copied,
             copyStillWhole(fileSystem, rebasePath(copied.path, stagingPath, finalPath), copied.source)
         else {
@@ -181,15 +180,15 @@ func removeMovedSources(
     if node.node.sourceKind != .directory {
         return (removeCopied(node), childItems)
     }
-    var itemsBySource: [NameKeys.Exact: CopyPasteItemResult] = [:]
+    var itemsBySource: [DiskPath: CopyPasteItemResult] = [:]
     for item in childItems {
-        itemsBySource[NameKeys.Exact(item.sourcePath)] = item
+        itemsBySource[item.sourcePath] = item
     }
-    var updatedItems: [NameKeys.Exact: CopyPasteItemResult] = [:]
+    var updatedItems: [DiskPath: CopyPasteItemResult] = [:]
     var nestedFolderFailures: [CopyPasteItemResult] = []
     func removeTree(_ reviewed: ResolvedCopyPasteNode) -> String? {
         let current = asExecuted(context, reviewed)
-        let key = NameKeys.Exact(current.node.sourcePath)
+        let key = current.node.sourcePath
         if current.node.sourceKind != .directory {
             if itemsBySource[key]?.status != .completed {
                 return nil
@@ -205,9 +204,9 @@ func removeMovedSources(
         var keptNames = Set<NameKeys.Exact>()
         for reviewedChild in current.children {
             let child = asExecuted(context, reviewedChild)
-            let name = NameKeys.Exact(basenameOf(child.node.sourcePath))
+            let name = NameKeys.Exact(child.node.sourcePath.name)
             // A folder skipped (or stopped) wasn't copied: it and everything in it stay.
-            let childStatus = itemsBySource[NameKeys.Exact(child.node.sourcePath)]?.status
+            let childStatus = itemsBySource[child.node.sourcePath]?.status
             if child.node.sourceKind == .directory && (childStatus == .skipped || childStatus == .cancelled) {
                 keptNames.insert(name)
                 continue
@@ -224,7 +223,7 @@ func removeMovedSources(
     }
     let error = removeTree(node)
     return (
-        error, childItems.map { updatedItems[NameKeys.Exact($0.sourcePath)] ?? $0 } + nestedFolderFailures
+        error, childItems.map { updatedItems[$0.sourcePath] ?? $0 } + nestedFolderFailures
     )
 }
 
@@ -254,13 +253,13 @@ private func copyMatchesSource(_ copy: NodeFingerprint, _ source: NodeFingerprin
 }
 
 /// Whether the copy at `path`, where it is now, matches its original (`source`).
-func copyStillWhole(_ fileSystem: some IdentityFileSystem, _ path: String, _ source: NodeFingerprint) -> Bool {
+func copyStillWhole(_ fileSystem: some IdentityFileSystem, _ path: DiskPath, _ source: NodeFingerprint) -> Bool {
     copyMatchesSource(captureFingerprint(fileSystem, path), source)
 }
 
 /// Deletes the source of a move once it is copied: nil when done (or gone already), else why it was kept.
 func tryDeleteMovedSource(
-    _ sourcePath: String, _ originalFingerprint: NodeFingerprint, _ fileSystem: some WriteServiceFileSystem
+    _ sourcePath: DiskPath, _ originalFingerprint: NodeFingerprint, _ fileSystem: some WriteServiceFileSystem
 ) -> String? {
     let currentFingerprint: NodeFingerprint
     do {
@@ -288,9 +287,9 @@ func tryDeleteMovedSource(
 /// A moved folder whose copy couldn't take all of its own metadata (its tags, say) is kept where it was, so
 /// nothing of it is lost: the message saying so, or nil.
 func metadataKeptMessage(_ context: ExecutionContext, _ node: ResolvedCopyPasteNode) -> String? {
-    guard context.shared.metadataNotCopied.contains(NameKeys.Exact(node.node.sourcePath)) else { return nil }
+    guard context.shared.metadataNotCopied.contains(node.node.sourcePath) else { return nil }
     return
-        "Its items were moved, but the folder’s own information (such as its tags) couldn’t all be copied, so the original “\(basenameOf(node.node.sourcePath))” was kept."
+        "Its items were moved, but the folder’s own information (such as its tags) couldn’t all be copied, so the original “\(node.node.sourcePath.name)” was kept."
 }
 
 /// Removes an empty source folder once its items were moved: nil when done (or left on purpose), else why it
@@ -314,7 +313,7 @@ func tryRemoveEmptySourceDirectory(
         // Its permissions changed, or it was swapped for another folder: it isn't removed, and "moved" mustn't
         // hide that it is still there.
         return
-            "Its items were moved, but the original “\(basenameOf(sourcePath))” changed during the move, so it was kept."
+            "Its items were moved, but the original “\(sourcePath.name)” changed during the move, so it was kept."
     }
     do {
         // rmdir only removes an empty folder, so anything left inside (skipped items, or something added in the
@@ -340,7 +339,7 @@ private func couldntRemoveMovedFolder(_ error: any Error) -> String {
 }
 
 private func plannedNames(_ node: ResolvedCopyPasteNode) -> Set<NameKeys.Exact> {
-    Set(node.children.map { NameKeys.Exact(basenameOf($0.node.sourcePath)) })
+    Set(node.children.map { NameKeys.Exact($0.node.sourcePath.name) })
 }
 
 /// A moved folder that isn't empty afterwards: items this move left on purpose (skipped, failed) are reported on
@@ -351,10 +350,10 @@ private func describeLeftInMovedFolder(
     _ onRemoved: () -> Void
 ) -> String? {
     let planned = plannedNames(node)
-    let sourcePath = node.node.sourcePath
+    let folder = node.node.sourcePath
     let entries: [String]
     do {
-        entries = try fileSystem.readdir(sourcePath)
+        entries = try fileSystem.readdir(folder)
     } catch {
         // Gone meanwhile is gone. Otherwise what keeps it can't be seen: it stays, and is said to.
         return errorCode(error) == .errno(ENOENT) ? nil : couldntRemoveMovedFolder(error)
@@ -370,7 +369,7 @@ private func describeLeftInMovedFolder(
         }
         if CopyPasteNames.isFolderViewFile(entry)
             || (CopyPasteNames.isAppleDoubleCompanionName(entry) { planned.contains(NameKeys.Exact($0)) }
-                && !planned.contains(key) && fileSystem.isAppleDouble(NodePath.join(sourcePath, entry)))
+                && !planned.contains(key) && fileSystem.isAppleDouble(folder.appending(entry)))
         {
             leftovers.insert(key)
         }
@@ -380,10 +379,10 @@ private func describeLeftInMovedFolder(
         // They go with the folder. Only when nothing else keeps it: a folder that stays (skipped or failed items
         // in it) keeps its view settings too.
         for entry in entries {
-            try? fileSystem.rm(NodePath.join(sourcePath, entry), recursive: false, force: true)
+            try? fileSystem.rm(folder.appending(entry), recursive: false, force: true)
         }
         do {
-            try fileSystem.rmdir(sourcePath)
+            try fileSystem.rmdir(folder)
             onRemoved()
             return nil
         } catch {
@@ -395,13 +394,13 @@ private func describeLeftInMovedFolder(
     if newItems.isEmpty {
         return nil
     }
-    let folder = basenameOf(sourcePath)
+    let name = folder.name
     let named =
         newItems.count == 1
         ? "“\(newItems[0])” was" : "\(FormatLocale.count(newItems.count)) items were"
     let left = newItems.count == 1 ? "it was" : "they were"
     return
-        "\(named) added to “\(folder)” while it was being moved, so \(left) left in the original “\(folder)”."
+        "\(named) added to “\(name)” while it was being moved, so \(left) left in the original “\(name)”."
 }
 
 /// Items put into a folder after the review were never part of the copy: they are named, as for a move, so
@@ -411,7 +410,7 @@ func describeAddedDuringCopy(_ node: ResolvedCopyPasteNode, _ fileSystem: some W
     if newItems.isEmpty {
         return nil
     }
-    let folder = basenameOf(node.node.sourcePath)
+    let folder = node.node.sourcePath.name
     let named =
         newItems.count == 1
         ? "“\(newItems[0])” was" : "\(FormatLocale.count(newItems.count)) items were"
@@ -436,7 +435,7 @@ private func findItemsAddedSinceReview(_ node: ResolvedCopyPasteNode, _ fileSyst
         // A planned item's attributes on a disk that keeps them in "._name" files went with the item; any other
         // "._name" file is an item of its own.
         if CopyPasteNames.isAppleDoubleCompanionName(entry, hasSibling: { planned.contains(NameKeys.Exact($0)) })
-            && fileSystem.isAppleDouble(NodePath.join(node.node.sourcePath, entry))
+            && fileSystem.isAppleDouble(node.node.sourcePath.appending(entry))
         {
             continue
         }
@@ -504,8 +503,8 @@ func createOperationResult(
     // The items picked, not what is inside the folders among them ("Photos", not "Photos and 3 more" for one
     // folder holding three files).
     // Byte-exact keys, comparing strings code unit by code unit.
-    let pickedPaths = Set(report.nodes.map { NameKeys.Exact($0.sourcePath) })
-    let topLevelItemCount = items.filter { pickedPaths.contains(NameKeys.Exact($0.sourcePath)) }.count
+    let pickedPaths = Set(report.nodes.map { $0.sourcePath })
+    let topLevelItemCount = items.filter { pickedPaths.contains($0.sourcePath) }.count
     return CopyPasteOperationResult(
         operationId: operationId, mode: mode, status: status, destinationDirectoryPath: report.destinationDirectoryPath,
         startedAt: startedAt, finishedAt: finishedAt,

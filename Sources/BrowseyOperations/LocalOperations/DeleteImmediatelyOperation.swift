@@ -19,7 +19,7 @@ extension WriteCoordinator {
     /// Deletes the items for good. Only what is in a Trash may be, or what a Move to Trash of this window just found
     /// has no Trash to go to, and is still the item it was.
     @discardableResult
-    public func deleteImmediately(paths: [String], window: any WriteOperationWindow) async throws
+    public func deleteImmediately(paths: [DiskPath], window: any WriteOperationWindow) async throws
         -> WriteOperationHandle
     {
         try WriteGuards.assertNotProtectedPath(paths, homePath: homePath)
@@ -40,7 +40,7 @@ extension WriteCoordinator {
 
     /// The folder an item is in is looked up through any symlinks, so a link inside
     /// the Trash can't lead the deletion out of it.
-    func assertDeletableImmediately(_ paths: [String], window: any WriteOperationWindow) async throws {
+    func assertDeletableImmediately(_ paths: [DiskPath], window: any WriteOperationWindow) async throws {
         let fileSystem = self.fileSystem
         let homePath = homePath
         let asked = recordOfItemsWithoutTrash(window)?.items ?? [:]
@@ -48,8 +48,8 @@ extension WriteCoordinator {
             // The home folder as it really is, to compare real paths with.
             let realHomePath = (try? fileSystem.realpath(homePath)) ?? homePath
             for path in paths {
-                let resolved = NodePath.resolve(path)
-                if let item = asked[NameKeys.Exact(resolved)] {
+                let resolved = path.resolved
+                if let item = asked[resolved] {
                     _ = try Self.assertStillAskedItem(resolved, item, fileSystem)
                     continue
                 }
@@ -58,7 +58,7 @@ extension WriteCoordinator {
                     throw WriteCoordinatorError(WriteGuards.trashFolderRefusal)
                 case .outside:
                     throw WriteCoordinatorError(
-                        "\u{201C}\(NodePath.basename(resolved))\u{201D} isn\u{2019}t in the Trash, so it can\u{2019}t be deleted immediately."
+                        "\u{201C}\(resolved.name)\u{201D} isn\u{2019}t in the Trash, so it can\u{2019}t be deleted immediately."
                     )
                 case .inside:
                     break
@@ -70,10 +70,10 @@ extension WriteCoordinator {
     /// Inside a Trash, a Trash folder itself (a link to one leads to the folder), or outside, its
     /// folder looked up through any symlinks. A folder that can't be looked up counts as outside.
     private nonisolated static func placeInTrash(
-        _ path: String, _ fileSystem: any LocalWriteFileSystem, homePath: String, realHomePath: String
+        _ path: DiskPath, _ fileSystem: any LocalWriteFileSystem, homePath: DiskPath, realHomePath: DiskPath
     ) -> PlaceInTrash {
-        guard let folder = try? fileSystem.realpath(NodePath.dirname(path)) else { return .outside }
-        let realPath = NodePath.join(folder, NodePath.basename(path))
+        guard let folder = try? fileSystem.realpath(path.parent) else { return .outside }
+        let realPath = folder.appending(path.name)
         if Paths.isTrashFolder(realPath, homePath: realHomePath) {
             return .trashFolder
         }
@@ -84,7 +84,7 @@ extension WriteCoordinator {
     /// The item a no-Trash question was about is still at its path (or nothing is: there is
     /// nothing to delete then; true). Anything else there was never asked about.
     nonisolated static func assertStillAskedItem(
-        _ path: String, _ asked: AskedItem, _ fileSystem: any LocalWriteFileSystem
+        _ path: DiskPath, _ asked: AskedItem, _ fileSystem: any LocalWriteFileSystem
     ) throws -> Bool {
         let now = LocalOperations.lstatUnlessMissing(fileSystem, path)
         var id: ItemId?
@@ -103,18 +103,18 @@ extension WriteCoordinator {
         }
         if !same {
             throw WriteCoordinatorError(
-                "\u{201C}\(NodePath.basename(path))\u{201D} changed after you were asked about it, so it wasn\u{2019}t deleted."
+                "\u{201C}\(path.name)\u{201D} changed after you were asked about it, so it wasn\u{2019}t deleted."
             )
         }
         return false
     }
 
     static func executeDeleteImmediately(
-        _ requested: [String], _ operation: LocalWriteOperation, _ fileSystem: any LocalWriteFileSystem,
+        _ requested: [DiskPath], _ operation: LocalWriteOperation, _ fileSystem: any LocalWriteFileSystem,
         asked: ItemsWithoutTrash?
     ) async {
         // A folder and an item inside it are one item to remove (the folder takes the item).
-        let paths = Paths.withoutNestedPaths(requested.map(NodePath.resolve))
+        let paths = Paths.withoutNestedPaths(requested.map(\.resolved))
         let startedAt = Date()
         var items: [WriteOperationItem] = []
         var completedItemCount = 0
@@ -134,7 +134,7 @@ extension WriteCoordinator {
                 operation.progress(
                     .running, completedItemCount: completedItemCount, totalItemCount: paths.count,
                     currentSourcePath: path))
-            let askedItem = asked?.items[NameKeys.Exact(path)]
+            let askedItem = asked?.items[path]
             let outcome = await LocalOperations.onDisk { deleteOne(path, askedItem, fileSystem) }
             if outcome.began { deletingBegan = true }
             if let failure = outcome.failure {
@@ -142,13 +142,13 @@ extension WriteCoordinator {
                     WriteOperationItem(sourcePath: path, destinationPath: nil, status: .failed, error: failure))
                 continue
             }
-            asked?.items[NameKeys.Exact(path)] = nil
+            asked?.items[path] = nil
             switch outcome.before {
             case nil: break
             case .missing, .unreadable:
-                removedItems.append(RemovedItem(path: path, item: nil, intoHomeTrash: false))
+                removedItems.append(RemovedItem(path: path.string, item: nil, intoHomeTrash: false))  // path-border
             case .size(let before):
-                removedItems.append(RemovedItem(path: path, item: before, intoHomeTrash: false))
+                removedItems.append(RemovedItem(path: path.string, item: before, intoHomeTrash: false))  // path-border
             }
             completedItemCount += 1
             items.append(WriteOperationItem(sourcePath: path, destinationPath: nil, status: .completed))
@@ -173,7 +173,7 @@ extension WriteCoordinator {
 
     /// One item deleted for good, on the disk.
     private nonisolated static func deleteOne(
-        _ path: String, _ asked: AskedItem?, _ fileSystem: any LocalWriteFileSystem
+        _ path: DiskPath, _ asked: AskedItem?, _ fileSystem: any LocalWriteFileSystem
     ) -> DeletedItem {
         var outcome = DeletedItem()
         do {
@@ -203,8 +203,8 @@ extension WriteCoordinator {
             outcome.before = before
         } catch {
             // What couldn't be deleted may be an item inside the folder (the error names it).
-            let failedPath = (error as? NativeError)?.path
-            let candidates = (failedPath.map { [$0, NodePath.dirname($0)] } ?? []) + [path, NodePath.dirname(path)]
+            let failedPath = ((error as? NativeError)?.path).map(DiskPath.init)  // path-border
+            let candidates = (failedPath.map { [$0, $0.parent] } ?? []) + [path, path.parent]
             let locked = findLockedRefusal({ try fileSystem.getFlags($0) }, error, candidates)
             outcome.failure = locked?.message ?? describeCopyPasteError(error)
         }

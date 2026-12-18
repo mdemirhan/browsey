@@ -9,7 +9,8 @@ import Testing
 private func analyze(_ fileSystem: MockAnalysisFileSystem, _ sourcePaths: [String]) throws -> CopyPasteAnalysisReport {
     try buildCopyPasteAnalysisReport(
         analysisId: "analysis-review",
-        request: CopyPasteAnalysisRequest(mode: .copy, sourcePaths: sourcePaths, destinationDirectoryPath: "/target"),
+        request: CopyPasteAnalysisRequest(
+            mode: .copy, sourcePaths: sourcePaths.map(DiskPath.init), destinationDirectoryPath: "/target"),
         fileSystem: fileSystem)
 }
 
@@ -48,7 +49,7 @@ struct CopyPasteReviewEdgesTests {
         let noIds = withoutNativeAnswer(MockAnalysisFileSystem([("/target/Readme", .file())]))
         let noIdsBase = noIds.base
         noIds.lstatImpl = { path in
-            var stats = try noIdsBase.lstat(path)
+            var stats = try noIdsBase.lstat(DiskPath(path))
             stats.ino = nil
             return stats
         }
@@ -60,7 +61,7 @@ struct CopyPasteReviewEdgesTests {
             if path.hasSuffix("rEADME") {
                 throw codedError(.errno(EIO))
             }
-            return try failingBase.lstat(path)
+            return try failingBase.lstat(DiskPath(path))
         }
         #expect(detectCaseSensitivity(failing, in: "/target") == false)
     }
@@ -77,7 +78,7 @@ struct CopyPasteReviewEdgesTests {
             if path == "/target/Docs/Private" {
                 throw codedError(.errno(EACCES))
             }
-            return try base.readdir(path)
+            return try base.readdir(DiskPath(path))
         }
 
         let report = try analyze(fileSystem, ["/source/Docs"])

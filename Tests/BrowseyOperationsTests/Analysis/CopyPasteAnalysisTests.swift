@@ -17,12 +17,13 @@ private func analyze(
 ) throws -> CopyPasteAnalysisReport {
     try buildCopyPasteAnalysisReport(
         analysisId: "analysis-1",
-        request: CopyPasteAnalysisRequest(mode: mode, sourcePaths: sourcePaths, destinationDirectoryPath: destination),
+        request: CopyPasteAnalysisRequest(
+            mode: mode, sourcePaths: sourcePaths.map(DiskPath.init), destinationDirectoryPath: DiskPath(destination)),
         fileSystem: fileSystem, signal: signal)
 }
 
 private func findChild(_ node: CopyPasteAnalysisNode?, endingWith suffix: String) -> CopyPasteAnalysisNode? {
-    node?.children.first { $0.sourcePath.hasSuffix(suffix) }
+    node?.children.first { $0.sourcePath.string.hasSuffix(suffix) }
 }
 
 struct CopyPasteAnalysisTests {
@@ -173,7 +174,7 @@ struct CopyPasteAnalysisTests {
         let base = fileSystem.base
         fileSystem.readdirImpl = { path in
             read.paths.append(path)
-            return try base.readdir(path)
+            return try base.readdir(DiskPath(path))
         }
         return (fileSystem, read)
     }
@@ -319,7 +320,7 @@ struct CopyPasteAnalysisTests {
             if path == "/target/folder" {
                 throw codedError(.errno(EACCES), "EACCES: permission denied")
             }
-            return try base.readdir(path)
+            return try base.readdir(DiskPath(path))
         }
 
         let report = try analyze(fileSystem, ["/source/folder"], into: "/target")
@@ -367,7 +368,7 @@ struct CopyPasteAnalysisTests {
             if path.hasPrefix("/target/") {
                 reads.paths.append(path)
             }
-            return try base.readdir(path)
+            return try base.readdir(DiskPath(path))
         }
 
         let report = try analyze(fileSystem, ["/source/root"], into: "/target")

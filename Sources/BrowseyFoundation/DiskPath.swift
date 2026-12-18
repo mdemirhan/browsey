@@ -133,6 +133,10 @@ extension DiskPath {
     /// (`NodePath.extname`).
     public var ext: String { NodePath.extname(string) }
 
+    /// The path with its "." and ".." parts and doubled slashes taken out, as `NodePath.resolve` takes them: for a path
+    /// a caller named, before it is compared with one the disk gave.
+    public var resolved: DiskPath { DiskPath(NodePath.resolve(string)) }
+
     /// Whether the path is "/", byte for byte: "//" and "" are not.
     public var isRoot: Bool { string.utf8.count == 1 && string.utf8.first == Self.slash }
 

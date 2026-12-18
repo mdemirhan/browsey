@@ -31,16 +31,16 @@ import Testing
             let disk = NativeWriteFileSystem()
             fileSystem.renameImpl = { from, to in
                 try "someone else's file".write(toFile: destination, atomically: false, encoding: .utf8)
-                try disk.rename(from, to)
+                try disk.rename(DiskPath(from), DiskPath(to))
             }
             fileSystem.renameExclusiveImpl = { from, to in
                 try "someone else's file".write(toFile: destination, atomically: false, encoding: .utf8)
-                try disk.renameExclusive(from, to)
+                try disk.renameExclusive(DiskPath(from), DiskPath(to))
             }
             let coordinator = WriteCoordinator.local(fileSystem)
             let window = TestWindow()
 
-            try await coordinator.rename(sourcePath: source, destinationName: "b.txt", window: window)
+            try await coordinator.rename(sourcePath: DiskPath(source), destinationName: "b.txt", window: window)
             let end = await window.ended("write-op-1")
 
             #expect(end.status == .failed)
@@ -61,7 +61,7 @@ import Testing
             let window = TestWindow()
 
             try await coordinator.rename(
-                sourcePath: volume.path + "/notes.txt", destinationName: "Notes.txt", window: window)
+                sourcePath: DiskPath(volume.path + "/notes.txt"), destinationName: "Notes.txt", window: window)
             let end = await window.ended("write-op-1")
 
             #expect(end.status == .completed)
@@ -83,11 +83,11 @@ import Testing
             let window = TestWindow()
 
             try await coordinator.rename(
-                sourcePath: volume.path + "/" + decomposed, destinationName: composed, window: window)
+                sourcePath: DiskPath(volume.path + "/" + decomposed), destinationName: composed, window: window)
             let end = await window.ended("write-op-1")
 
             #expect(end.status == .completed)
-            let listed = try PosixFileSystem().readdir(volume.path)
+            let listed = try PosixFileSystem().readdir(DiskPath(volume.path))
             #expect(listed.count == 1)
             #expect(listed.first.map { Array($0.unicodeScalars) } == Array(composed.unicodeScalars))
             await coordinator.shutDown(maxWaitMs: 0)
@@ -159,7 +159,7 @@ import Testing
 
             await #expect(throws: WriteCoordinatorError("An item named \u{201C}B.txt\u{201D} already exists.")) {
                 try await coordinator.rename(
-                    sourcePath: folder + "/a.txt", destinationName: "B.txt", window: TestWindow())
+                    sourcePath: DiskPath(folder + "/a.txt"), destinationName: "B.txt", window: TestWindow())
             }
             #expect(try names(folder) == ["a.txt", "b.txt"])
             await coordinator.shutDown(maxWaitMs: 0)
@@ -179,11 +179,11 @@ import Testing
             let coordinator = WriteCoordinator.local(.real())
             let window = TestWindow()
             try await coordinator.rename(
-                sourcePath: folder + "/stra\u{DF}e.txt", destinationName: "STRASSE.txt", window: window)
+                sourcePath: DiskPath(folder + "/stra\u{DF}e.txt"), destinationName: "STRASSE.txt", window: window)
             #expect(await window.ended("write-op-1").status == .completed)
             #expect(try names(folder) == ["STRASSE.txt"])
             try await coordinator.rename(
-                sourcePath: folder + "/STRASSE.txt", destinationName: "stra\u{DF}e.txt", window: window)
+                sourcePath: DiskPath(folder + "/STRASSE.txt"), destinationName: "stra\u{DF}e.txt", window: window)
             #expect(await window.ended("write-op-2").status == .completed)
             #expect(try names(folder) == ["stra\u{DF}e.txt"])
             await coordinator.shutDown(maxWaitMs: 0)
@@ -198,7 +198,7 @@ import Testing
 
             await #expect(throws: WriteCoordinatorError("An item named “b.txt” already exists.")) {
                 try await coordinator.rename(
-                    sourcePath: root.appending("a.txt").path, destinationName: "b.txt", window: TestWindow())
+                    sourcePath: DiskPath(root.appending("a.txt").path), destinationName: "b.txt", window: TestWindow())
             }
             #expect(try names(root.path) == ["a.txt", "b.txt"])
             await coordinator.shutDown(maxWaitMs: 0)
@@ -216,7 +216,7 @@ import Testing
 
             await #expect(throws: WriteCoordinatorError("An item named “H.txt” already exists.")) {
                 try await coordinator.rename(
-                    sourcePath: volume.path + "/h.txt", destinationName: "H.txt", window: TestWindow())
+                    sourcePath: DiskPath(volume.path + "/h.txt"), destinationName: "H.txt", window: TestWindow())
             }
             await coordinator.shutDown(maxWaitMs: 0)
         }
@@ -230,7 +230,7 @@ import Testing
             let window = TestWindow()
 
             try await coordinator.rename(
-                sourcePath: volume.path + "/notes.txt", destinationName: "Notes.txt", window: window)
+                sourcePath: DiskPath(volume.path + "/notes.txt"), destinationName: "Notes.txt", window: window)
             let end = await window.ended("write-op-1")
 
             #expect(end.status == .completed)
@@ -250,7 +250,7 @@ import Testing
             let window = TestWindow()
 
             try await coordinator.rename(
-                sourcePath: volume.path + "/empty.txt", destinationName: "Empty.txt", window: window)
+                sourcePath: DiskPath(volume.path + "/empty.txt"), destinationName: "Empty.txt", window: window)
             let end = await window.ended("write-op-1")
 
             #expect(end.status == .completed)
@@ -258,7 +258,8 @@ import Testing
             // Another empty file isn't mistaken for the item itself.
             await #expect(throws: WriteCoordinatorError("An item named “other.txt” already exists.")) {
                 try await coordinator.rename(
-                    sourcePath: volume.path + "/Empty.txt", destinationName: "other.txt", window: TestWindow())
+                    sourcePath: DiskPath(volume.path + "/Empty.txt"), destinationName: "other.txt", window: TestWindow()
+                )
             }
             await coordinator.shutDown(maxWaitMs: 0)
         }
@@ -270,11 +271,13 @@ import Testing
 
             await #expect(throws: WriteCoordinatorError("“gone.txt” no longer exists.")) {
                 try await coordinator.rename(
-                    sourcePath: root.appending("gone.txt").path, destinationName: "b.txt", window: TestWindow())
+                    sourcePath: DiskPath(root.appending("gone.txt").path), destinationName: "b.txt",
+                    window: TestWindow())
             }
             await #expect(throws: WriteCoordinatorError("“Missing” no longer exists.")) {
                 try await coordinator.createFolder(
-                    parentDirectoryPath: root.appending("Missing").path, folderName: "New", window: TestWindow())
+                    parentDirectoryPath: DiskPath(root.appending("Missing").path), folderName: "New",
+                    window: TestWindow())
             }
             await coordinator.shutDown(maxWaitMs: 0)
         }
@@ -308,7 +311,7 @@ import Testing
             let window = TestWindow()
 
             try await coordinator.rename(
-                sourcePath: root.appending("notes.txt").path, destinationName: "renamed.txt", window: window)
+                sourcePath: DiskPath(root.appending("notes.txt").path), destinationName: "renamed.txt", window: window)
             let end = await window.ended("write-op-1")
 
             #expect(end.result?.error == "“notes.txt” is locked. Unlock it in Get Info and try again.")
@@ -326,7 +329,7 @@ import Testing
             let coordinator = WriteCoordinator.local(.real(), homePath: root.path)
             let window = TestWindow()
 
-            try await coordinator.deleteImmediately(paths: [trash + "/Folder"], window: window)
+            try await coordinator.deleteImmediately(paths: [trash + "/Folder"].map(DiskPath.init), window: window)
             let end = await window.ended("write-op-1")
 
             #expect(

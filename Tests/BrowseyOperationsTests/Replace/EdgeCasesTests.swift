@@ -54,7 +54,8 @@ func edgePaste(
 ) async throws -> (result: CopyPasteOperationResult, conflicts: [CopyPasteRuntimeConflict]) {
     let report = try buildCopyPasteAnalysisReport(
         analysisId: "analysis-edge",
-        request: CopyPasteAnalysisRequest(mode: mode, sourcePaths: sources, destinationDirectoryPath: destination),
+        request: CopyPasteAnalysisRequest(
+            mode: mode, sourcePaths: sources.map(DiskPath.init), destinationDirectoryPath: DiskPath(destination)),
         fileSystem: fileSystem)
     let resolvedNodes = try resolveAnalysisWithPolicy(report: report, policy: policy, fileSystem: fileSystem)
     beforeExecute?()
@@ -73,7 +74,7 @@ func edgePaste(
 }
 
 func itemFor(_ result: CopyPasteOperationResult, _ sourcePath: String) -> CopyPasteItemResult? {
-    result.items.first { $0.sourcePath == sourcePath }
+    result.items.first { $0.sourcePath == DiskPath(sourcePath) }
 }
 
 struct EdgeCasesTests {
@@ -243,7 +244,7 @@ struct EdgeCasesTests {
             action: .paste, targetPath: "/target", error: result.error,
             items: result.items.map {
                 ResultItem(
-                    sourcePath: $0.sourcePath, destinationPath: $0.destinationPath,
+                    sourcePath: $0.sourcePath.string, destinationPath: $0.destinationPath.string,
                     status: ResultItem.Status(rawValue: $0.status.rawValue) ?? .failed, error: $0.error)
             }, canRetry: true)
         #expect(sheet.message == "1 item couldn’t be copied. 2 items weren’t started because the disk is full.")
@@ -538,7 +539,7 @@ struct EdgeCasesTests {
         // copyfile(3) carries the lock to the copy.
         fileSystem.copyFileImpl = { source, destination, stop, _ in
             try fileSystem.copyDirectly(source, destination, stop: stop)
-            try fileSystem.setFlags(destination, locked)
+            try fileSystem.setFlags(DiskPath(destination), locked)
         }
         fileSystem.renameImpl = { from, to in
             if !to.contains(".browsey-") {

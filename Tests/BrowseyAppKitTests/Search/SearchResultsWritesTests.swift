@@ -196,9 +196,13 @@ extension ExplorerWindowlessTests {
 
             _ = await actions.batchRename(
                 BatchRenameRequest(items: [
-                    .init(sourcePath: path(window, "Alpha"), destinationName: "Omega", isFolder: true),
-                    .init(sourcePath: path(window, "Alpha/inner.txt"), destinationName: "renamed.txt", isFolder: false),
-                    .init(sourcePath: path(window, "Alpha/other.txt"), destinationName: "other.txt", isFolder: false),
+                    .init(sourcePath: DiskPath(path(window, "Alpha")), destinationName: "Omega", isFolder: true),
+                    .init(
+                        sourcePath: DiskPath(path(window, "Alpha/inner.txt")), destinationName: "renamed.txt",
+                        isFolder: false),
+                    .init(
+                        sourcePath: DiskPath(path(window, "Alpha/other.txt")), destinationName: "other.txt",
+                        isFolder: false),
                 ]))
             #expect(await waitUntil { window.exists("Omega/renamed.txt") })
             await idle(window)

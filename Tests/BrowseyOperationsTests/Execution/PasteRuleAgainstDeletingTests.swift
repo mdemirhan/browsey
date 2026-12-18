@@ -131,7 +131,7 @@ struct PasteRuleAgainstDeletingTests {
                         sourcePath: DiskPath(source + "/kept.txt"), moved: false, staged: true)
                 ], NativeWriteFileSystem())
 
-            #expect(outcomes.map(\.outcome) == [.finished(path: destination + "/kept.txt")])
+            #expect(outcomes.map(\.outcome) == [.finished(path: DiskPath(destination + "/kept.txt"))])
             #expect(Disk.read(destination + "/kept.txt") == "new")
             #expect(hasRule(destination + "/kept.txt"))
             #expect(hiddenLeft(destination) == [])
@@ -210,7 +210,7 @@ struct PasteRuleAgainstDeletingTests {
             }
 
             #expect {
-                try moveCopyExclusive(fileSystem, copy, destination + "/kept.txt")
+                try moveCopyExclusive(fileSystem, DiskPath(copy), DiskPath(destination + "/kept.txt"))
             } throws: { errorCode($0) == .errno(EACCES) }
             #expect(hasRule(copy))
             #expect(!Disk.exists(destination + "/kept.txt"))
@@ -228,7 +228,7 @@ struct PasteRuleAgainstDeletingTests {
             }
 
             #expect {
-                try moveCopyExclusive(fileSystem, copy, destination + "/kept.txt")
+                try moveCopyExclusive(fileSystem, DiskPath(copy), DiskPath(destination + "/kept.txt"))
             } throws: { errorCode($0) == .errno(EACCES) }
             #expect(hasRule(copy))
             #expect(!Disk.exists(destination + "/kept.txt"))

@@ -10,13 +10,13 @@ private enum EncodedImage: Sendable {
 
 /// How placing one picture's new bytes went, on the disk.
 private enum PlacedImage: Sendable {
-    case made(String)
+    case made(DiskPath)
     case failed(String)
 }
 
 extension WriteCoordinator {
     /// What makes a picture's new bytes: ImageIO's, unless a test gives its own.
-    public typealias ImageEncoder = @Sendable (String, ImageConversionOptions) throws -> Data
+    public typealias ImageEncoder = @Sendable (DiskPath, ImageConversionOptions) throws -> Data
 
     /// Makes a converted copy of each picture beside it, or in `destination` where one is given, under its name with
     /// the new format's extension, numbered when that is taken; nothing is replaced and the originals are left as they
@@ -24,15 +24,17 @@ extension WriteCoordinator {
     /// Undo moves the new files to the Trash.
     @discardableResult
     public func convertImages(
-        paths requested: [String], options: ImageConversionOptions, destination requestedDestination: String? = nil,
+        paths requested: [DiskPath], options: ImageConversionOptions, destination requestedDestination: DiskPath? = nil,
         window: any WriteOperationWindow,
-        encode: @escaping ImageEncoder = { path, options in try ImageConverter.convert(path, options) }
+        encode: @escaping ImageEncoder = { path, options in
+            try ImageConverter.convert(path.string, options)  // path-border
+        }
     ) async throws -> WriteOperationHandle {
-        let paths = requested.map(NodePath.resolve)
+        let paths = requested.map(\.resolved)
         guard !paths.isEmpty else { throw WriteCoordinatorError("There are no images to convert.") }
-        let destination = requestedDestination.map(NodePath.resolve)
-        var folders: [String] = []
-        for folder in destination.map({ [$0] }) ?? paths.map(NodePath.dirname) where !folders.contains(folder) {
+        let destination = requestedDestination.map(\.resolved)
+        var folders: [DiskPath] = []
+        for folder in destination.map({ [$0] }) ?? paths.map(\.parent) where !folders.contains(folder) {
             try WriteGuards.assertNotIntoTrash(folder, verb: "made in", homePath: homePath)
             folders.append(folder)
         }
@@ -43,7 +45,7 @@ extension WriteCoordinator {
                 try await LocalOperations.onDisk { try fileSystem.canModifyFolder(destination) }
             } catch {
                 throw WriteCoordinatorError(
-                    LocalOperations.describeWriteError(error, missing: NodePath.basename(destination)))
+                    LocalOperations.describeWriteError(error, missing: destination.name))
             }
         }
         // The folder the new files are selected in once they are made, when they are all in one.
@@ -73,12 +75,12 @@ extension WriteCoordinator {
     /// Whether the picture at `path` is a camera's RAW, which is converted with no other RAW beside it:
     /// macOS's RAW decoder crashed the app with several RAWs read at once, and a RAW's rendering takes
     /// near a gigabyte while it runs. Pictures of other kinds go on beside it.
-    nonisolated static func isRaw(_ path: String) -> Bool {
-        PicturePreviewRenderer.isRaw(extension: String(NodePath.extname(path).dropFirst()))
+    nonisolated static func isRaw(_ path: DiskPath) -> Bool {
+        PicturePreviewRenderer.isRaw(extension: String(path.ext.dropFirst()))
     }
 
     static func executeConvertImages(
-        _ paths: [String], _ options: ImageConversionOptions, destination: String? = nil, targetPath: String?,
+        _ paths: [DiskPath], _ options: ImageConversionOptions, destination: DiskPath? = nil, targetPath: DiskPath?,
         _ operation: LocalWriteOperation,
         _ fileSystem: any LocalWriteFileSystem, encode: @escaping ImageEncoder, undoable: @MainActor () -> Bool
     ) async {
@@ -119,7 +121,7 @@ extension WriteCoordinator {
                         operation.progress(
                             .running, completedItemCount: completedItemCount, totalItemCount: paths.count,
                             currentSourcePath: path))
-                    let folder = destination ?? NodePath.dirname(path)
+                    let folder = destination ?? path.parent
                     // On a queue of its own, never on Swift's cooperative threads: ImageIO's AV1 encoder (AVIF) does
                     // its work on those, so holding one while it waits could leave it none.
                     group.addTask {
@@ -148,7 +150,7 @@ extension WriteCoordinator {
                             items += LocalWriteResults.notStartedItems([path])
                             continue
                         }
-                        let folder = destination ?? NodePath.dirname(path)
+                        let folder = destination ?? path.parent
                         let placed = await LocalOperations.onDisk {
                             placeOne(data, from: path, into: folder, options, fileSystem)
                         }
@@ -159,7 +161,7 @@ extension WriteCoordinator {
                                     sourcePath: path, destinationPath: nil, status: .failed, error: message))
                         case .made(let destinationPath):
                             let created = await LocalOperations.onDisk { () -> UndoStep in
-                                .created(
+                                return .created(
                                     path: destinationPath,
                                     id: readItemId({ try fileSystem.lstat($0) }, destinationPath),
                                     stamp: readItemStamp(StampReader(fileSystem), destinationPath))
@@ -206,35 +208,36 @@ extension WriteCoordinator {
     /// One picture encoded for `folder`. A folder that takes no new file says so before the picture is encoded,
     /// which can take long for a large one.
     private nonisolated static func encodeOne(
-        _ path: String, into folder: String, _ options: ImageConversionOptions, _ fileSystem: any LocalWriteFileSystem,
+        _ path: DiskPath, into folder: DiskPath, _ options: ImageConversionOptions,
+        _ fileSystem: any LocalWriteFileSystem,
         _ encode: ImageEncoder
     ) -> EncodedImage {
         do {
             try fileSystem.canModifyFolder(folder)
         } catch {
-            return .failed(LocalOperations.describeWriteError(error, missing: NodePath.basename(folder)))
+            return .failed(LocalOperations.describeWriteError(error, missing: folder.name))
         }
         do {
             return .encoded(try encode(path, options))
         } catch let failure as ImageConverter.Failure {
             return .failed(message(failure, options.format))
         } catch {
-            return .failed(LocalOperations.describeWriteError(error, missing: NodePath.basename(path)))
+            return .failed(LocalOperations.describeWriteError(error, missing: path.name))
         }
     }
 
     /// One picture's new bytes put into `folder`, on the disk: filled under a hidden name, then given the first free
     /// one of its own.
     private nonisolated static func placeOne(
-        _ data: Data, from path: String, into folder: String, _ options: ImageConversionOptions,
+        _ data: Data, from path: DiskPath, into folder: DiskPath, _ options: ImageConversionOptions,
         _ fileSystem: any LocalWriteFileSystem
     ) -> PlacedImage {
-        let name = ImageConversion.newName(for: NodePath.basename(path), format: options.format)
-        let partial = partialFilePath(for: NodePath.join(folder, name))
+        let name = ImageConversion.newName(for: path.name, format: options.format)
+        let partial = partialFilePath(for: folder.appending(name))
         do {
             try fileSystem.writeNewFile(partial, data)
         } catch {
-            return .failed(LocalOperations.describeWriteError(error, missing: NodePath.basename(folder)))
+            return .failed(LocalOperations.describeWriteError(error, missing: folder.name))
         }
         do {
             // The first free name; when something takes it between the look and the rename, the next one. The
@@ -245,7 +248,7 @@ extension WriteCoordinator {
             try? fileSystem.rm(partial, recursive: false, force: true)
             return .failed(
                 LocalOperations.describeWriteError(
-                    error, missing: NodePath.basename(folder), existing: name))
+                    error, missing: folder.name, existing: name))
         }
     }
 

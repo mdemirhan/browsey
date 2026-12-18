@@ -11,7 +11,7 @@ private func result(
     mode: BrowseyOperations.CopyPasteMode? = nil
 ) -> WriteOperationResult {
     WriteOperationResult(
-        operationId: "op-1", action: action, mode: mode, status: .completed, targetPath: targetPath,
+        operationId: "op-1", action: action, mode: mode, status: .completed, targetPath: targetPath.map(DiskPath.init),
         startedAt: Date(timeIntervalSince1970: 0), finishedAt: Date(timeIntervalSince1970: 1),
         summary: CopyPasteOperationSummary(
             topLevelItemCount: 1, totalItemCount: items.count, completedItemCount: items.count, failedItemCount: 0,
@@ -22,7 +22,8 @@ private func result(
 private func item(
     _ sourcePath: String?, _ destinationPath: String?, _ status: CopyPasteItemResult.Status = .completed
 ) -> WriteOperationItem {
-    WriteOperationItem(sourcePath: sourcePath, destinationPath: destinationPath, status: status)
+    WriteOperationItem(
+        sourcePath: sourcePath.map(DiskPath.init), destinationPath: destinationPath.map(DiskPath.init), status: status)
 }
 
 @Suite struct AfterWriteTests {
@@ -188,7 +189,7 @@ private func item(
     }
 
     private func moves(_ result: WriteOperationResult) -> [PathMove] {
-        ExplorerTabs.collectFollowedMoves(result.action, items: result.items)
+        ExplorerTabs.collectFollowedMoves(result.action, items: result.items.map(\.effect))
     }
 
     // Every path the items name, the folders above them, and a few inside them.

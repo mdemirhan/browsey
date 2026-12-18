@@ -24,18 +24,19 @@ public enum CopyPastePlanIssueCode: String, Codable, Sendable {
 public struct CopyPasteAnalysisRequest: Codable, Equatable, Sendable {
     /// What every item does, but those in `cutSourcePaths`.
     public var mode: CopyPasteMode
-    public var sourcePaths: [String]
-    public var destinationDirectoryPath: String
+    public var sourcePaths: [DiskPath]
+    public var destinationDirectoryPath: DiskPath
     /// In a paste of items put on the clipboard some to copy and some to move (`mode` is `.copy`): the ones moved.
     /// Nil when every item goes as `mode` says.
-    public var cutSourcePaths: [String]?
+    public var cutSourcePaths: [DiskPath]?
     /// Items that take a name of their own ("a copy.txt", as Keep Both names one) when another item of this paste
     /// has their name: two items of one name on the clipboard that the person chose to keep both of. Nil for none.
-    public var renamedIfSharedSourcePaths: [String]?
+    public var renamedIfSharedSourcePaths: [DiskPath]?
 
     public init(
-        mode: CopyPasteMode, sourcePaths: [String], destinationDirectoryPath: String, cutSourcePaths: [String]? = nil,
-        renamedIfSharedSourcePaths: [String]? = nil
+        mode: CopyPasteMode, sourcePaths: [DiskPath], destinationDirectoryPath: DiskPath,
+        cutSourcePaths: [DiskPath]? = nil,
+        renamedIfSharedSourcePaths: [DiskPath]? = nil
     ) {
         self.mode = mode
         self.sourcePaths = sourcePaths
@@ -48,26 +49,26 @@ public struct CopyPasteAnalysisRequest: Codable, Equatable, Sendable {
     public var isMixed: Bool { mode == .copy && !(cutSourcePaths ?? []).isEmpty }
 
     /// The items moved: all of them after Cut, those in `cutSourcePaths` in a mixed paste, none after Copy.
-    public var movedSourcePaths: [String] {
+    public var movedSourcePaths: [DiskPath] {
         if mode == .cut { return sourcePaths }
         guard let cutSourcePaths, !cutSourcePaths.isEmpty else { return [] }
         // As the review matches them: a path spelled another way is the same item, and is guarded as one moved.
-        let cut = Set(cutSourcePaths.map { NameKeys.Exact(NodePath.resolve($0)) })
-        return sourcePaths.filter { cut.contains(NameKeys.Exact(NodePath.resolve($0))) }
+        let cut = Set(cutSourcePaths.map(\.resolved))
+        return sourcePaths.filter { cut.contains($0.resolved) }
     }
 }
 
-/// What each item of a paste does, looked up by its path as the disk spells it (`NameKeys.Exact`): two paths that
-/// differ only in how an accented letter is stored are two items.
+/// What each item of a paste does, looked up by its path as the disk spells it: two paths that differ only in how an
+/// accented letter is stored are two items.
 struct CopyPasteItemModes: Sendable {
     let mode: CopyPasteMode
-    private let cut: Set<NameKeys.Exact>
-    private let renamedIfShared: Set<NameKeys.Exact>
+    private let cut: Set<DiskPath>
+    private let renamedIfShared: Set<DiskPath>
 
-    init(mode: CopyPasteMode, cutSourcePaths: [String]?, renamedIfSharedSourcePaths: [String]?) {
+    init(mode: CopyPasteMode, cutSourcePaths: [DiskPath]?, renamedIfSharedSourcePaths: [DiskPath]?) {
         self.mode = mode
-        cut = Set((cutSourcePaths ?? []).map(NameKeys.Exact.init))
-        renamedIfShared = Set((renamedIfSharedSourcePaths ?? []).map(NameKeys.Exact.init))
+        cut = Set(cutSourcePaths ?? [])
+        renamedIfShared = Set(renamedIfSharedSourcePaths ?? [])
     }
 
     init(_ request: CopyPasteAnalysisRequest) {
@@ -78,12 +79,12 @@ struct CopyPasteItemModes: Sendable {
 
     var isMixed: Bool { mode == .copy && !cut.isEmpty }
 
-    func mode(of sourcePath: String) -> CopyPasteMode {
-        mode == .copy && cut.contains(NameKeys.Exact(sourcePath)) ? .cut : mode
+    func mode(of sourcePath: DiskPath) -> CopyPasteMode {
+        mode == .copy && cut.contains(sourcePath) ? .cut : mode
     }
 
-    func isRenamedIfShared(_ sourcePath: String) -> Bool {
-        renamedIfShared.contains(NameKeys.Exact(sourcePath))
+    func isRenamedIfShared(_ sourcePath: DiskPath) -> Bool {
+        renamedIfShared.contains(sourcePath)
     }
 }
 
@@ -101,14 +102,14 @@ public struct CopyPasteNodeOverride: Codable, Equatable, Sendable {
 public struct CopyPasteAnalysisIssue: Codable, Equatable, Sendable {
     public var code: CopyPastePlanIssueCode
     public var message: String
-    public var sourcePath: String?
-    public var destinationPath: String?
+    public var sourcePath: DiskPath?
+    public var destinationPath: DiskPath?
     /// For two items that would land on one name: the other item, whose name is the same or differs only in case.
-    public var otherSourcePath: String?
+    public var otherSourcePath: DiskPath?
 
     public init(
-        code: CopyPastePlanIssueCode, message: String, sourcePath: String?, destinationPath: String?,
-        otherSourcePath: String? = nil
+        code: CopyPastePlanIssueCode, message: String, sourcePath: DiskPath?, destinationPath: DiskPath?,
+        otherSourcePath: DiskPath? = nil
     ) {
         self.code = code
         self.message = message
@@ -132,8 +133,8 @@ public struct CopyPasteDestinationOnlySummary: Codable, Equatable, Sendable {
 
 public struct CopyPasteAnalysisNode: Codable, Equatable, Sendable {
     public var id: String
-    public var sourcePath: String
-    public var destinationPath: String
+    public var sourcePath: DiskPath
+    public var destinationPath: DiskPath
     /// Never `.missing`.
     public var sourceKind: CopyPasteNodeKind
     public var destinationKind: CopyPasteNodeKind
@@ -147,7 +148,7 @@ public struct CopyPasteAnalysisNode: Codable, Equatable, Sendable {
     public var conflictNodeCount: Int
     public var destinationTotalNodeCount: Int?
     /// The name "Keep Both" would give this item (conflicts only).
-    public var keepBothDestinationPath: String?
+    public var keepBothDestinationPath: DiskPath?
     /// What exists only in the existing folder: kept by Merge, removed by Replace.
     public var destinationOnly: CopyPasteDestinationOnlySummary?
     /// Why this item can't be replaced, when Replace would destroy the item being pasted.
@@ -160,11 +161,11 @@ public struct CopyPasteAnalysisNode: Codable, Equatable, Sendable {
     public var mode: CopyPasteMode?
 
     public init(
-        id: String, sourcePath: String, destinationPath: String, sourceKind: CopyPasteNodeKind,
+        id: String, sourcePath: DiskPath, destinationPath: DiskPath, sourceKind: CopyPasteNodeKind,
         destinationKind: CopyPasteNodeKind, conflictClass: ConflictClass?,
         sourceFingerprint: NodeFingerprint, destinationFingerprint: NodeFingerprint, children: [CopyPasteAnalysisNode],
         issueCode: CopyPastePlanIssueCode? = nil, issueMessage: String? = nil, totalNodeCount: Int,
-        conflictNodeCount: Int, destinationTotalNodeCount: Int? = nil, keepBothDestinationPath: String? = nil,
+        conflictNodeCount: Int, destinationTotalNodeCount: Int? = nil, keepBothDestinationPath: DiskPath? = nil,
         destinationOnly: CopyPasteDestinationOnlySummary? = nil, replaceBlockedReason: String? = nil,
         renameOnly: Bool = false, mode: CopyPasteMode? = nil
     ) {
@@ -215,8 +216,8 @@ public struct CopyPasteAnalysisSummary: Codable, Equatable, Sendable {
 public struct CopyPasteAnalysisReport: Codable, Equatable, Sendable {
     public var analysisId: String
     public var mode: CopyPasteMode
-    public var sourcePaths: [String]
-    public var destinationDirectoryPath: String
+    public var sourcePaths: [DiskPath]
+    public var destinationDirectoryPath: DiskPath
     public var nodes: [CopyPasteAnalysisNode]
     public var issues: [CopyPasteAnalysisIssue]
     public var summary: CopyPasteAnalysisSummary
@@ -227,7 +228,7 @@ public struct CopyPasteAnalysisReport: Codable, Equatable, Sendable {
     public var newerToleranceMs: Double?
     /// In a paste that copies some items and moves others (`mode` is `.copy`): the ones moved, as the request
     /// named them. Nil when every item goes as `mode` says.
-    public var cutSourcePaths: [String]?
+    public var cutSourcePaths: [DiskPath]?
     /// The disk of the folder pasted into, which a move to it must be on for Undo to take a Replace back; nil when it
     /// couldn't be read.
     public var destinationDev: Int64?
@@ -235,9 +236,9 @@ public struct CopyPasteAnalysisReport: Codable, Equatable, Sendable {
     public var destinationHasTrash: Bool?
 
     public init(
-        analysisId: String, mode: CopyPasteMode, sourcePaths: [String], destinationDirectoryPath: String,
+        analysisId: String, mode: CopyPasteMode, sourcePaths: [DiskPath], destinationDirectoryPath: DiskPath,
         nodes: [CopyPasteAnalysisNode], issues: [CopyPasteAnalysisIssue], summary: CopyPasteAnalysisSummary,
-        destinationCaseSensitive: Bool = false, newerToleranceMs: Double? = nil, cutSourcePaths: [String]? = nil,
+        destinationCaseSensitive: Bool = false, newerToleranceMs: Double? = nil, cutSourcePaths: [DiskPath]? = nil,
         destinationDev: Int64? = nil, destinationHasTrash: Bool? = nil
     ) {
         self.destinationDev = destinationDev
@@ -263,7 +264,7 @@ public struct CopyPasteAnalysisReport: Codable, Equatable, Sendable {
     }
 
     /// What the item picked at `sourcePath` does: for an issue, which has no node.
-    public func mode(ofSourcePath sourcePath: String) -> CopyPasteMode {
+    public func mode(ofSourcePath sourcePath: DiskPath) -> CopyPasteMode {
         CopyPasteItemModes(mode: mode, cutSourcePaths: cutSourcePaths, renamedIfSharedSourcePaths: nil)
             .mode(of: sourcePath)
     }
@@ -272,8 +273,8 @@ public struct CopyPasteAnalysisReport: Codable, Equatable, Sendable {
 public struct CopyPasteRuntimeConflict: Codable, Equatable, Sendable {
     public var conflictId: String
     public var analysisId: String
-    public var sourcePath: String
-    public var destinationPath: String
+    public var sourcePath: DiskPath
+    public var destinationPath: DiskPath
     /// Never `.missing`.
     public var sourceKind: CopyPasteNodeKind
     public var destinationKind: CopyPasteNodeKind
@@ -287,7 +288,7 @@ public struct CopyPasteRuntimeConflict: Codable, Equatable, Sendable {
     public var currentDestinationFingerprint: NodeFingerprint
 
     public init(
-        conflictId: String, analysisId: String, sourcePath: String, destinationPath: String,
+        conflictId: String, analysisId: String, sourcePath: DiskPath, destinationPath: DiskPath,
         sourceKind: CopyPasteNodeKind, destinationKind: CopyPasteNodeKind, conflictClass: ConflictClass,
         reason: RuntimeConflictReason, sourceFingerprint: NodeFingerprint, destinationFingerprint: NodeFingerprint,
         currentSourceFingerprint: NodeFingerprint, currentDestinationFingerprint: NodeFingerprint
@@ -324,8 +325,8 @@ public struct CopyPasteItemResult: Codable, Equatable, Sendable {
         case addMissing = "add_missing"
     }
 
-    public var sourcePath: String
-    public var destinationPath: String
+    public var sourcePath: DiskPath
+    public var destinationPath: DiskPath
     /// Never `.missing`.
     public var sourceKind: CopyPasteNodeKind
     public var status: Status
@@ -339,7 +340,7 @@ public struct CopyPasteItemResult: Codable, Equatable, Sendable {
     public var mode: CopyPasteMode?
 
     public init(
-        sourcePath: String, destinationPath: String, sourceKind: CopyPasteNodeKind, status: Status,
+        sourcePath: DiskPath, destinationPath: DiskPath, sourceKind: CopyPasteNodeKind, status: Status,
         error: String?, skipReason: SkipReason? = nil, childFailureCount: Int? = nil, mode: CopyPasteMode? = nil
     ) {
         self.mode = mode
@@ -383,16 +384,16 @@ public struct CopyPasteOperationResult: Equatable, Sendable {
     public var mode: CopyPasteMode
     /// Never `.queued`, `.running` or `.awaitingResolution`.
     public var status: CopyPasteOperationStatus
-    public var destinationDirectoryPath: String
+    public var destinationDirectoryPath: DiskPath
     public var startedAt: Date
     public var finishedAt: Date
     public var summary: CopyPasteOperationSummary
     public var items: [CopyPasteItemResult]
     /// Where the items a Replace moved out of the way went in the Trash, which they changed.
-    public var trashedPaths: [String]?
+    public var trashedPaths: [DiskPath]?
     /// Where the items a Replace removed (to the Trash or for good) were: another item is at each path now,
     /// so whatever pointed at the old one there no longer does.
-    public var replacedPaths: [String]?
+    public var replacedPaths: [DiskPath]?
     public var error: String?
     /// What the paste did, for Undo.
     public var undoLog: UndoLog?
@@ -401,9 +402,9 @@ public struct CopyPasteOperationResult: Equatable, Sendable {
     public var merged = false
 
     public init(
-        operationId: String, mode: CopyPasteMode, status: CopyPasteOperationStatus, destinationDirectoryPath: String,
+        operationId: String, mode: CopyPasteMode, status: CopyPasteOperationStatus, destinationDirectoryPath: DiskPath,
         startedAt: Date, finishedAt: Date, summary: CopyPasteOperationSummary, items: [CopyPasteItemResult],
-        trashedPaths: [String]? = nil, replacedPaths: [String]? = nil, error: String?, undoLog: UndoLog? = nil
+        trashedPaths: [DiskPath]? = nil, replacedPaths: [DiskPath]? = nil, error: String?, undoLog: UndoLog? = nil
     ) {
         self.operationId = operationId
         self.mode = mode
@@ -429,8 +430,8 @@ public struct CopyPasteProgressEvent: Equatable, Sendable {
     public var totalItemCount: Int
     public var completedByteCount: Int64
     public var totalBytes: Int64?
-    public var currentSourcePath: String?
-    public var currentDestinationPath: String?
+    public var currentSourcePath: DiskPath?
+    public var currentDestinationPath: DiskPath?
     public var runtimeConflict: CopyPasteRuntimeConflict?
     public var result: CopyPasteOperationResult?
     /// The paste has copied all it will and is still running: it writes the copies of a move to another disk out to
@@ -440,7 +441,7 @@ public struct CopyPasteProgressEvent: Equatable, Sendable {
     public init(
         operationId: String, analysisId: String?, mode: CopyPasteMode, status: CopyPasteOperationStatus,
         completedItemCount: Int, totalItemCount: Int, completedByteCount: Int64, totalBytes: Int64?,
-        currentSourcePath: String?, currentDestinationPath: String?, runtimeConflict: CopyPasteRuntimeConflict?,
+        currentSourcePath: DiskPath?, currentDestinationPath: DiskPath?, runtimeConflict: CopyPasteRuntimeConflict?,
         result: CopyPasteOperationResult?, finishing: Bool = false
     ) {
         self.finishing = finishing

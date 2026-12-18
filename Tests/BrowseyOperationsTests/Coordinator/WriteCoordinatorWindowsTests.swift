@@ -14,15 +14,17 @@ import Testing
 private struct StuckFileSystem: ReadOnlyWriteFileSystem {
     let release: DispatchSemaphore
 
-    func lstat(_ path: String) throws -> WriteServiceStats {
+    func lstat(_ path: DiskPath) throws -> WriteServiceStats {
         release.wait()
         release.signal()
-        throw NativeError.errno(ENOENT, syscall: "lstat", path: path)
+        throw NativeError.errno(ENOENT, syscall: "lstat", path: path.string)
     }
-    func stat(_ path: String) throws -> WriteServiceStats { try lstat(path) }
-    func realpath(_ path: String) throws -> String { path }
-    func readdir(_ path: String) throws -> [String] { [] }
-    func readlink(_ path: String) throws -> String { throw NativeError.errno(EINVAL, syscall: "readlink", path: path) }
+    func stat(_ path: DiskPath) throws -> WriteServiceStats { try lstat(path) }
+    func realpath(_ path: DiskPath) throws -> DiskPath { path }
+    func readdir(_ path: DiskPath) throws -> [String] { [] }
+    func readlink(_ path: DiskPath) throws -> String {
+        throw NativeError.errno(EINVAL, syscall: "readlink", path: path.string)
+    }
 }
 
 @MainActor
@@ -540,7 +542,7 @@ private struct StuckFileSystem: ReadOnlyWriteFileSystem {
                     let base = fileSystem.base
                     fileSystem.lstatImpl = { path in
                         if hanging.isSet && path.hasSuffix("b.txt") { gate.wait() }
-                        return try base.lstat(path)
+                        return try base.lstat(DiskPath(path))
                     }
                 }, undoCheckWithinMs: 50)
             try await t.rename("\(root)/a.txt", "b.txt")

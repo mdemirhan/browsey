@@ -1,3 +1,4 @@
+import BrowseyFoundation
 import CBrowsey
 import Darwin
 import Foundation
@@ -74,52 +75,54 @@ public struct WriteServiceStats: Equatable, Sendable {
 /// What reading items for fingerprints, ids and stamps needs of the disk. The write service's file system
 /// adds the writing calls to it.
 public protocol IdentityFileSystem: Sendable {
-    func lstat(_ path: String) throws -> WriteServiceStats
-    func stat(_ path: String) throws -> WriteServiceStats
-    func realpath(_ path: String) throws -> String
-    func readdir(_ path: String) throws -> [String]
-    func readlink(_ path: String) throws -> String
+    func lstat(_ path: DiskPath) throws -> WriteServiceStats
+    func stat(_ path: DiskPath) throws -> WriteServiceStats
+    func realpath(_ path: DiskPath) throws -> DiskPath
+    func readdir(_ path: DiskPath) throws -> [String]
+    /// What the link at `path` holds: a path that may be relative to the link's folder, so text rather than a
+    /// `DiskPath`.
+    func readlink(_ path: DiskPath) throws -> String
 }
 
 /// The disk itself, through system calls; errors carry fixed syscall names ("scandir" for a listing).
 public struct PosixFileSystem: IdentityFileSystem {
     public init() {}
 
-    public func lstat(_ path: String) throws -> WriteServiceStats {
+    public func lstat(_ path: DiskPath) throws -> WriteServiceStats {
         var info = Darwin.stat()
-        if Darwin.lstat(path, &info) != 0 {
-            throw NativeError.errno(errno, syscall: "lstat", path: path)
+        if Darwin.lstat(path.string, &info) != 0 {
+            throw NativeError.errno(errno, syscall: "lstat", path: path.string)
         }
         return WriteServiceStats(info)
     }
 
-    public func stat(_ path: String) throws -> WriteServiceStats {
+    public func stat(_ path: DiskPath) throws -> WriteServiceStats {
         var info = Darwin.stat()
         if statFollowingLinks(path, &info) != 0 {
-            throw NativeError.errno(errno, syscall: "stat", path: path)
+            throw NativeError.errno(errno, syscall: "stat", path: path.string)
         }
         return WriteServiceStats(info)
     }
 
-    public func realpath(_ path: String) throws -> String {
-        guard let resolved = Darwin.realpath(path, nil) else {
-            throw NativeError.errno(errno, syscall: "realpath", path: path)
+    public func realpath(_ path: DiskPath) throws -> DiskPath {
+        guard let resolved = Darwin.realpath(path.string, nil) else {
+            throw NativeError.errno(errno, syscall: "realpath", path: path.string)
         }
         defer { free(resolved) }
-        return String(cString: resolved)
+        return DiskPath(String(cString: resolved))
     }
 
     /// The names in the folder, as the disk holds them, without "." and "..".
-    public func readdir(_ path: String) throws -> [String] {
-        guard let directory = opendir(path) else {
-            throw NativeError.errno(errno, syscall: "scandir", path: path)
+    public func readdir(_ path: DiskPath) throws -> [String] {
+        guard let directory = opendir(path.string) else {
+            throw NativeError.errno(errno, syscall: "scandir", path: path.string)
         }
         defer { closedir(directory) }
         return try Self.names(in: directory, path: path)
     }
 
     /// The names the open folder `directory` lists from where it is, without "." and ".."; `path` is for the error.
-    static func names(in directory: UnsafeMutablePointer<DIR>, path: String) throws -> [String] {
+    static func names(in directory: UnsafeMutablePointer<DIR>, path: DiskPath) throws -> [String] {
         // A disk that lists a name otherwise than it answers to it (FAT, exFAT) is asked for each such name.
         let folder = dirfd(directory)
         let respells = browsey_listing_respells_names(folder) != 0
@@ -131,7 +134,7 @@ public struct PosixFileSystem: IdentityFileSystem {
             errno = 0
             guard let entry = Darwin.readdir(directory) else {
                 if errno != 0 {
-                    throw NativeError.errno(errno, syscall: "scandir", path: path)
+                    throw NativeError.errno(errno, syscall: "scandir", path: path.string)
                 }
                 return names
             }
@@ -158,17 +161,17 @@ public struct PosixFileSystem: IdentityFileSystem {
         return String(decoding: held.prefix { $0 != 0 }, as: UTF8.self)
     }
 
-    public func readlink(_ path: String) throws -> String {
+    public func readlink(_ path: DiskPath) throws -> String {
         var buffer = [CChar](repeating: 0, count: Int(PATH_MAX) + 1)
-        let length = Darwin.readlink(path, &buffer, buffer.count - 1)
+        let length = Darwin.readlink(path.string, &buffer, buffer.count - 1)
         if length < 0 {
-            throw NativeError.errno(errno, syscall: "readlink", path: path)
+            throw NativeError.errno(errno, syscall: "readlink", path: path.string)
         }
         return String(decoding: buffer.prefix(length).map { UInt8(bitPattern: $0) }, as: UTF8.self)
     }
 }
 
 /// `stat(2)`, which a method named `stat` can't call by its own name.
-private func statFollowingLinks(_ path: String, _ info: UnsafeMutablePointer<stat>) -> Int32 {
-    stat(path, info)
+private func statFollowingLinks(_ path: DiskPath, _ info: UnsafeMutablePointer<stat>) -> Int32 {
+    stat(path.string, info)
 }

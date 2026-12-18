@@ -16,22 +16,21 @@ func executeReplace(
     try assertDestinationDoesNotContainSource(currentNode, destination, fileSystem)
     if destination.kind == .directory && holdsAnyOf(fileSystem, finalPath, pastedItems(context)) {
         throw OperationError(
-            "Can’t replace “\(basenameOf(finalPath))” because it contains another item being copied or moved.")
+            "Can’t replace “\(finalPath.name)” because it contains another item being copied or moved.")
     }
     // Pasting "/x/a.txt" over "/d/a.txt" while "/d/a.txt" is pasted too (search results): replacing it would take
     // away an item this paste still has to paste, or just pasted.
     if isAnyOf(fileSystem, finalPath, pastedItems(context)) {
         throw OperationError(
-            "Can’t replace “\(basenameOf(finalPath))” because it is another item being copied or moved.")
+            "Can’t replace “\(finalPath.name)” because it is another item being copied or moved.")
     }
     // A folder a disk is mounted on, perhaps only since the review: what would go to the Trash, or be deleted for
     // good where there is no Trash, is everything on that disk. Refused before the pasted item is moved aside. The
     // folder holding it is looked at through a link to it, as pasting into a link pastes into its folder.
-    if destination.kind == .directory,
-        isMountPoint(destination, holderDev: (try? fileSystem.stat(dirnameOf(finalPath)))?.dev)
-    {
+    let holder = finalPath.parent
+    if destination.kind == .directory, isMountPoint(destination, holderDev: (try? fileSystem.stat(holder))?.dev) {
         throw OperationError(
-            "Can’t replace “\(basenameOf(finalPath))” because it is a disk mounted here.")
+            "Can’t replace “\(finalPath.name)” because it is a disk mounted here.")
     }
     // A locked item can't go to the Trash; found out now, before anything is written.
     if isLocked(context.getFlags, finalPath) {
@@ -41,7 +40,7 @@ func executeReplace(
     // last looked at is looked at, and asked about, again.
     if !isAsApproved(currentNode.node.destinationFingerprint, destination) {
         throw DestinationTakenError(
-            original: OperationError("“\(basenameOf(finalPath))” changed before it could be replaced."))
+            original: OperationError("“\(finalPath.name)” changed before it could be replaced."))
     }
 
     // A move that copies (to another disk) removes the originals only after the swap, and the copy is staged as a
@@ -63,7 +62,7 @@ func executeReplace(
                     return ExecuteNodeResult(
                         itemStatus: .failed, skipReason: nil,
                         error:
-                            "“\(basenameOf(finalPath))” wasn’t replaced because some items inside couldn’t be copied.",
+                            "“\(finalPath.name)” wasn’t replaced because some items inside couldn’t be copied.",
                         destinationPath: finalPath,
                         // Only the failures: everything else went away with the hidden copy.
                         childItems: items.filter { $0.status == .failed }.map { .item($0) })
@@ -76,7 +75,7 @@ func executeReplace(
                 return ExecuteNodeResult(
                     itemStatus: .failed, skipReason: nil,
                     error:
-                        "“\(basenameOf(finalPath))” wasn’t replaced because “\(basenameOf(skippedInside.sourcePath))” in it changed and was skipped.",
+                        "“\(finalPath.name)” wasn’t replaced because “\(skippedInside.sourcePath.name)” in it changed and was skipped.",
                     destinationPath: finalPath, childItems: [])
             }))
 }
@@ -98,7 +97,7 @@ private func pastedItems(_ context: ExecutionContext) -> PastedItems {
 private func assertDestinationDoesNotContainSource(
     _ currentNode: ResolvedCopyPasteNode, _ destination: NodeFingerprint, _ fileSystem: some WriteServiceFileSystem
 ) throws {
-    let name = basenameOf(currentNode.destinationPath)
+    let name = currentNode.destinationPath.name
     switch findSourceRelation(
         fileSystem, sourcePath: currentNode.node.sourcePath, destinationPath: currentNode.destinationPath,
         destination: destination)

@@ -10,8 +10,8 @@ import os
 /// `parentId` is the folder `to` must still be the one it was. `stamp` is how an item without a usable id looked when
 /// it went to the Trash.
 public struct PlannedMove: Equatable, Sendable {
-    public var from: String
-    public var to: String
+    public var from: DiskPath
+    public var to: DiskPath
     public var id: ItemId?
     public var itemKind: ItemKind?
     public var parentId: ItemId?
@@ -19,7 +19,7 @@ public struct PlannedMove: Equatable, Sendable {
     public var stamp: ItemStamp?
 
     public init(
-        from: String, to: String, id: ItemId?, itemKind: ItemKind?, parentId: ItemId?, putBack: Bool,
+        from: DiskPath, to: DiskPath, id: ItemId?, itemKind: ItemKind?, parentId: ItemId?, putBack: Bool,
         stamp: ItemStamp? = nil
     ) {
         self.from = from
@@ -36,13 +36,13 @@ public struct PlannedMove: Equatable, Sendable {
 /// `unlock`: it may be locked by the app's own doing (a copy of a locked item, or one put back locked), and is
 /// unlocked to go.
 public struct PlannedTrash: Equatable, Sendable {
-    public var path: String
+    public var path: DiskPath
     public var id: ItemId?
     public var stamp: ItemStamp?
     public var putBack: Bool
     public var unlock: Bool
 
-    public init(path: String, id: ItemId?, stamp: ItemStamp?, putBack: Bool, unlock: Bool) {
+    public init(path: DiskPath, id: ItemId?, stamp: ItemStamp?, putBack: Bool, unlock: Bool) {
         self.path = path
         self.id = id
         self.stamp = stamp
@@ -55,13 +55,13 @@ public struct PlannedTrash: Equatable, Sendable {
 /// (`remake`) when the merge removed it, and removing the folder they go back out of last (`remove`) when an Undo
 /// made it again. `from` and `to` are as the merge recorded them: the items go back from `to` to `from`.
 public struct PlannedMerge: Equatable, Sendable {
-    public var from: String
-    public var to: String
+    public var from: DiskPath
+    public var to: DiskPath
     public var units: [UndoUnit]
     public var remake: RemovedFolder?
     public var remove: MadeFolder?
 
-    public init(from: String, to: String, units: [UndoUnit], remake: RemovedFolder?, remove: MadeFolder?) {
+    public init(from: DiskPath, to: DiskPath, units: [UndoUnit], remake: RemovedFolder?, remove: MadeFolder?) {
         self.from = from
         self.to = to
         self.units = units
@@ -157,7 +157,7 @@ public struct UnitChanges: Sendable {
 
     public init() {}
 
-    mutating func noteMovedAway(_ path: String, _ id: ItemId?) {
+    mutating func noteMovedAway(_ path: DiskPath, _ id: ItemId?) {
         if let id { movedAwayIds.insert(id) }
         movedAwayPaths.insert(UndoPlan.placeKey(path))
         filledPlaces.remove(UndoPlan.placeKey(path))
@@ -177,11 +177,11 @@ public struct BatchItemCheck: Equatable, Sendable {
 /// that name in another folder.
 public struct ChangedItem: Equatable, Sendable {
     public var name: String
-    public var path: String
+    public var path: DiskPath
     public var putBack: Bool
     public var replaced: Bool
 
-    public init(name: String, path: String, putBack: Bool, replaced: Bool) {
+    public init(name: String, path: DiskPath, putBack: Bool, replaced: Bool) {
         self.name = name
         self.path = path
         self.putBack = putBack
@@ -192,9 +192,9 @@ public struct ChangedItem: Equatable, Sendable {
 /// A place an item goes back to that another item has taken.
 public struct TakenName: Equatable, Sendable {
     public var name: String
-    public var path: String
+    public var path: DiskPath
 
-    public init(name: String, path: String) {
+    public init(name: String, path: DiskPath) {
         self.name = name
         self.path = path
     }
@@ -216,14 +216,14 @@ public enum UndoPlan {
 
     /// A place compared as a disk that ignores case and accent encoding does, as the Mac's disks do: on
     /// one that minds case, two names that differ only in case are at worst asked about though only one of them is
-    /// taken.
-    public static func placeKey(_ path: String) -> NameKeys.Exact {
-        NameKeys.Exact(NameKeys.placeKey(path))
+    /// taken. Loose on purpose: it says whether a name is taken, not which item is there.
+    public static func placeKey(_ path: DiskPath) -> NameKeys.Exact {
+        NameKeys.Exact(NameKeys.placeKey(path.string))
     }
 
     /// The item at `path` leaves before the step runs. It is found by id, so "x.txt" finds the "X.TXT"
     /// a step before moved away, on a disk that takes them for one name.
-    static func leavesBefore(_ stats: WriteServiceStats, _ path: String, _ changes: UnitChanges) -> Bool {
+    static func leavesBefore(_ stats: WriteServiceStats, _ path: DiskPath, _ changes: UnitChanges) -> Bool {
         if let id = itemIdOf(stats) {
             return changes.movedAwayIds.contains(id)
         }
@@ -237,7 +237,7 @@ public enum UndoPlan {
         case unreadable(Refusal)
     }
 
-    static func lookUp(_ path: String, _ look: (String) throws -> WriteServiceStats) -> LookedUp {
+    static func lookUp(_ path: DiskPath, _ look: (DiskPath) throws -> WriteServiceStats) -> LookedUp {
         do {
             return .found(try look(path))
         } catch {
@@ -248,7 +248,7 @@ public enum UndoPlan {
             return .unreadable(
                 Refusal(
                     reason:
-                        "“\(NodePath.basename(path))” couldn’t be checked: \(describeCopyPasteError(error))",
+                        "“\(path.name)” couldn’t be checked: \(describeCopyPasteError(error))",
                     missing: false, retry: true))
         }
     }
@@ -274,22 +274,22 @@ public enum UndoPlan {
     /// An item that isn't where it was: gone, or on a disk that is no longer connected. An item to
     /// be put back from the Trash goes by the name it had before (`original`, the place it goes back to), not its
     /// name in the Trash's own folders (".Trash", ".Trashes/501").
-    public static func missingReason(_ fileSystem: some IdentityFileSystem, _ path: String, original: String? = nil)
-        -> String
-    {
-        let name = NodePath.basename(original ?? path)
+    public static func missingReason(
+        _ fileSystem: some IdentityFileSystem, _ path: DiskPath, original: DiskPath? = nil
+    ) -> String {
+        let name = (original ?? path).name
         if let disk = volumeName(path), (try? fileSystem.lstat("/Volumes/\(disk)")) == nil {
             return "“\(name)” is on “\(disk)”, which isn’t connected."
         }
         if original != nil {
             return "“\(name)” isn’t in the Trash anymore."
         }
-        return "“\(name)” is no longer in “\(NodePath.basename(NodePath.dirname(path)))”."
+        return "“\(name)” is no longer in “\(path.parent.name)”."
     }
 
     /// The name of the disk under /Volumes that `path` is inside (not the disk's own path); nil for any other path.
-    private static func volumeName(_ path: String) -> String? {
-        let scalars = Array(path.unicodeScalars)
+    private static func volumeName(_ path: DiskPath) -> String? {
+        let scalars = Array(path.string.unicodeScalars)
         let prefix = Array("/Volumes/".unicodeScalars)
         guard scalars.starts(with: prefix) else { return nil }
         let rest = scalars[prefix.count...]
@@ -300,10 +300,10 @@ public enum UndoPlan {
     /// The item at `path` isn't the one a step was about (`expected`): another item, or the same
     /// one on a disk that was ejected and connected again, which gives it another device number (and Undo can't tell
     /// it is the same disk). `original` as for `missingReason`.
-    static func replacedReason(_ path: String, _ expected: ItemId?, _ stats: WriteServiceStats, original: String? = nil)
-        -> String
-    {
-        let name = NodePath.basename(original ?? path)
+    static func replacedReason(
+        _ path: DiskPath, _ expected: ItemId?, _ stats: WriteServiceStats, original: DiskPath? = nil
+    ) -> String {
+        let name = (original ?? path).name
         if reconnected(expected, itemIdOf(stats)) {
             return "“\(name)” is on a disk that was disconnected since, so it is left as it is."
         }
@@ -311,7 +311,7 @@ public enum UndoPlan {
             return "The “\(name)” in the Trash is another item now."
         }
         return
-            "The “\(name)” in “\(NodePath.basename(NodePath.dirname(path)))” is another item now."
+            "The “\(name)” in “\(path.parent.name)” is another item now."
     }
 
     /// The same file id on another device number: the disk was ejected and connected again.
@@ -350,7 +350,7 @@ public enum UndoPlan {
             guard let now, !(now.kind == .directory && now.entryCount == nil && stamp.entryCount != nil) else {
                 return .refused(
                     Refusal(
-                        reason: "“\(NodePath.basename(step.from))” couldn’t be checked.", missing: false,
+                        reason: "“\(step.from.name)” couldn’t be checked.", missing: false,
                         retry: true))
             }
             if !sameStamp(stamp, now) {
@@ -358,7 +358,7 @@ public enum UndoPlan {
                     Refusal(reason: replacedReason(step.from, nil, item, original: original), missing: false))
             }
         }
-        let folderPath = NodePath.dirname(step.to)
+        let folderPath = step.to.parent
         // Through a link, as when the step was recorded (see readFolderId).
         var folder: WriteServiceStats?
         switch lookUp(folderPath, { try fileSystem.stat($0) }) {
@@ -369,12 +369,12 @@ public enum UndoPlan {
         guard let folder, folder.isDirectory else {
             return .refused(
                 Refusal(
-                    reason: "Its folder “\(NodePath.basename(folderPath))” no longer exists.",
+                    reason: "Its folder “\(folderPath.name)” no longer exists.",
                     missing: false))
         }
         let folderId = itemIdOf(folder)
         if let parentId = step.parentId, let folderId, parentId != folderId {
-            let name = NodePath.basename(folderPath)
+            let name = folderPath.name
             return .refused(
                 Refusal(
                     reason: reconnected(parentId, folderId)
@@ -415,8 +415,8 @@ public enum UndoPlan {
         if let itemId, let thereId, itemId != thereId {
             return false
         }
-        guard let entries = try? fileSystem.readdir(NodePath.dirname(step.to)) else { return true }
-        return !listsTwoItems(entries, NodePath.basename(step.from), NodePath.basename(step.to))
+        guard let entries = try? fileSystem.readdir(step.to.parent) else { return true }
+        return !listsTwoItems(entries, step.from.name, step.to.name)
     }
 
     /// Whether a folder lists `from` and `to`, two spellings of one name, as two items. Listed under `to` alone, the
@@ -455,7 +455,7 @@ public enum UndoPlan {
                 lstat: { try fileSystem.lstat($0) },
                 readdir: { folder in
                     // An item leaving takes its AppleDouble file ("._name") with it.
-                    func leaves(_ name: String) -> Bool { leaving.contains(placeKey(NodePath.join(folder, name))) }
+                    func leaves(_ name: String) -> Bool { leaving.contains(placeKey(folder.appending(name))) }
                     return try fileSystem.readdir(folder).filter { name in
                         !leaves(name)
                             && !(startsWith(name, "._") && name.utf16.count > 2
@@ -519,12 +519,12 @@ public enum UndoPlan {
         }
         // Places the batch's own items leave, as they are spelled, and the items themselves: on a disk that ignores
         // case, "B" finds the batch's own item now at "b".
-        let vacated = Set(goingBack.map { NameKeys.Exact($0.from) })
+        let vacated = Set(goingBack.map(\.from))
         // Each item of the batch by id, with where it is: found under another spelling of that place it is the item
         // itself; elsewhere (a hard link to it) it is another entry.
         var ownPlaces: [ItemId: NameKeys.Exact] = [:]
         // An item without an id (FAT, exFAT) goes by its place alone, with how it is spelled there.
-        var placesWithoutId: [NameKeys.Exact: String] = [:]
+        var placesWithoutId: [NameKeys.Exact: DiskPath] = [:]
         for item in goingBack {
             if let id = item.id {
                 ownPlaces[id] = placeKey(item.from)
@@ -543,9 +543,9 @@ public enum UndoPlan {
             defer { progress?.answered() }
             // The name it goes back to, in the folder it is in now (its folder may be renamed back in the same batch,
             // after it).
-            let target = NodePath.join(NodePath.dirname(item.from), NodePath.basename(item.to))
+            let target = item.from.parent.appending(item.to.name)
             var there: WriteServiceStats?
-            if !vacated.contains(NameKeys.Exact(target)) {
+            if !vacated.contains(target) {
                 switch lookUp(target, { try fileSystem.lstat($0) }) {
                 case .unreadable(let refusal):
                     checks.append(BatchItemCheck(item: item, refusal: refusal, nameTaken: false, isFolder: false))
@@ -570,7 +570,7 @@ public enum UndoPlan {
     /// The items of a batch that go back, by where they are now: by id, and by place for those without one.
     private struct OwnItems {
         var places: [ItemId: NameKeys.Exact]
-        var placesWithoutId: [NameKeys.Exact: String]
+        var placesWithoutId: [NameKeys.Exact: DiskPath]
     }
 
     /// Whether the item found where a batch item goes back is the batch's own: the item itself, or another
@@ -578,14 +578,14 @@ public enum UndoPlan {
     /// id to go by (FAT, exFAT), it is the batch's item at that place under another spelling, unless the folder lists
     /// both spellings as two items (as `findsItself` takes a single rename).
     private static func isOwn(
-        _ fileSystem: some IdentityFileSystem, _ there: WriteServiceStats, _ target: String, _ own: OwnItems
+        _ fileSystem: some IdentityFileSystem, _ there: WriteServiceStats, _ target: DiskPath, _ own: OwnItems
     ) -> Bool {
         if let thereId = itemIdOf(there) {
             return own.places[thereId] == placeKey(target)
         }
         guard let from = own.placesWithoutId[placeKey(target)] else { return false }
-        guard let entries = try? fileSystem.readdir(NodePath.dirname(target)) else { return true }
-        return !listsTwoItems(entries, NodePath.basename(from), NodePath.basename(target))
+        guard let entries = try? fileSystem.readdir(target.parent) else { return true }
+        return !listsTwoItems(entries, from.name, target.name)
     }
 
     /// Whether the item a change of permissions is about is still there, and still has the
@@ -595,7 +595,7 @@ public enum UndoPlan {
     public static func checkPermissions(
         _ fileSystem: some WriteServiceFileSystem, _ item: PermissionsUndoItem, exactItems: Bool = false
     ) -> Refusal? {
-        let name = NodePath.basename(item.path)
+        let name = item.path.name
         switch lookUp(item.path, { try fileSystem.lstat($0) }) {
         case .unreadable(let refusal): return refusal
         case .missing: return Refusal(reason: missingReason(fileSystem, item.path), missing: true)
@@ -634,7 +634,7 @@ public enum UndoPlan {
     public static func checkTags(_ fileSystem: some IdentityFileSystem, _ item: TagsUndoItem, exactItems: Bool = false)
         -> Refusal?
     {
-        let name = NodePath.basename(item.path)
+        let name = item.path.name
         switch lookUp(item.path, { try fileSystem.stat($0) }) {
         case .unreadable(let refusal): return refusal
         case .missing: return Refusal(reason: missingReason(fileSystem, item.path), missing: true)
@@ -648,7 +648,7 @@ public enum UndoPlan {
         }
         let now: [FinderTag]
         do {
-            now = try FinderTags.read(item.path)
+            now = try FinderTags.read(item.path.string)  // path-border
         } catch {
             return Refusal(
                 reason: "\u{201C}\(name)\u{201D} couldn\u{2019}t be checked: \(describeCopyPasteError(error))",
@@ -724,7 +724,7 @@ public enum UndoPlan {
     /// nothing in its way there, and its folder isn't there yet to be looked at.
     private static func unitQuestions(
         _ fileSystem: some IdentityFileSystem, _ unit: UndoUnit, _ progress: AnswerProgress?, _ exactItems: Bool,
-        remade: [String] = []
+        remade: [DiskPath] = []
     ) -> UndoQuestions {
         var questions = UndoQuestions()
         var changes = UnitChanges()
@@ -755,7 +755,7 @@ public enum UndoPlan {
                     break steps
                 case .ok(let nameTaken, _, _, let id, _):
                     if nameTaken {
-                        questions.nameTaken.append(TakenName(name: NodePath.basename(planned.to), path: planned.to))
+                        questions.nameTaken.append(TakenName(name: planned.to.name, path: planned.to))
                     }
                     changes.noteMovedAway(planned.from, id)
                     changes.filledPlaces.insert(placeKey(planned.to))
@@ -769,7 +769,7 @@ public enum UndoPlan {
                     if changed {
                         questions.changed.append(
                             ChangedItem(
-                                name: NodePath.basename(planned.path), path: planned.path, putBack: planned.putBack,
+                                name: planned.path.name, path: planned.path, putBack: planned.putBack,
                                 // A Replace's unit also has its old item's trip to the Trash.
                                 replaced: !planned.putBack
                                     && unit.steps.contains {
@@ -799,9 +799,8 @@ public enum UndoPlan {
             case .batch(let items):
                 for check in checkBatch(fileSystem, items, progress: progress, exactItems: exactItems)
                 where check.nameTaken {
-                    let target = NodePath.join(
-                        NodePath.dirname(check.item.from), NodePath.basename(check.item.to))
-                    questions.nameTaken.append(TakenName(name: NodePath.basename(target), path: target))
+                    let target = check.item.from.parent.appending(check.item.to.name)
+                    questions.nameTaken.append(TakenName(name: target.name, path: target))
                 }
             }
         }
@@ -828,16 +827,18 @@ extension UndoPlan {
         return ids
     }
 
-    /// Whether `path` is inside the folder `folder`, as a disk that ignores case takes it.
-    static func isInside(_ path: String, _ folder: String) -> Bool {
-        let (place, inside) = (NameKeys.placeKey(path), NameKeys.placeKey(folder))
-        return place.utf8.count > inside.utf8.count + 1 && place.hasPrefix(inside + "/")
+    /// Whether `path` is inside the folder `folder`, as a disk that ignores case takes it: loose on purpose, as
+    /// `placeKey`. The folded keys are compared by bytes: by `Character`, a name that starts with a combining mark
+    /// would join the slash before it, and not be found inside its folder.
+    static func isInside(_ path: DiskPath, _ folder: DiskPath) -> Bool {
+        let (place, inside) = (NameKeys.placeKey(path.string), NameKeys.placeKey(folder.string) + "/")
+        return place.utf8.count > inside.utf8.count && place.utf8.starts(with: inside.utf8)
     }
 
     /// Whether the folder a merge removed can be made again where it was: its folder is still the one it
     /// was in, and nothing has its name. Nil when it can be.
     public static func checkRemake(_ fileSystem: some IdentityFileSystem, _ folder: RemovedFolder) -> Refusal? {
-        let parentPath = NodePath.dirname(folder.path)
+        let parentPath = folder.path.parent
         let parent: WriteServiceStats?
         // Through a link, as when it was recorded (see readFolderId).
         switch lookUp(parentPath, { try fileSystem.stat($0) }) {
@@ -847,10 +848,10 @@ extension UndoPlan {
         }
         guard let parent, parent.isDirectory else {
             return Refusal(
-                reason: "Its folder \u{201C}\(NodePath.basename(parentPath))\u{201D} no longer exists.", missing: false)
+                reason: "Its folder \u{201C}\(parentPath.name)\u{201D} no longer exists.", missing: false)
         }
         if let parentId = folder.parentId, let parentNow = itemIdOf(parent), parentId != parentNow {
-            let name = NodePath.basename(parentPath)
+            let name = parentPath.name
             return Refusal(
                 reason: reconnected(parentId, parentNow)
                     ? "Its folder \u{201C}\(name)\u{201D} is on a disk that was disconnected since, so it is left as it is."
@@ -866,10 +867,10 @@ extension UndoPlan {
     }
 
     /// The folder a merge removed can't be made again: another item has its name.
-    static func remakeTakenReason(_ path: String) -> String {
-        let name = NodePath.basename(path)
+    static func remakeTakenReason(_ path: DiskPath) -> String {
+        let name = path.name
         return
-            "\u{201C}\(name)\u{201D} couldn\u{2019}t be made again to take its items back, because another item named \u{201C}\(name)\u{201D} is in \u{201C}\(NodePath.basename(NodePath.dirname(path)))\u{201D} now."
+            "\u{201C}\(name)\u{201D} couldn\u{2019}t be made again to take its items back, because another item named \u{201C}\(name)\u{201D} is in \u{201C}\(path.parent.name)\u{201D} now."
     }
 
     /// `units` with every step that knew an item by an id in `ids` (an item itself, or the folder it is in) knowing it

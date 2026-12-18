@@ -68,7 +68,7 @@ private final class Encoded: @unchecked Sendable {
             let end = try await Self.convert(t, ["a.png", "b.png"])
             #expect(end.action == .convertImages)
             #expect(end.status == .completed)
-            #expect(end.result?.targetPath == root)
+            #expect(end.result?.targetPath?.string == root)
             #expect(end.result?.items.map(\.destinationPath) == ["\(root)/a.heic", "\(root)/b.heic"])
             #expect(try Self.names(root) == ["a.heic", "a.png", "b.heic", "b.png"])
             #expect(Self.type("\(root)/a.heic") == UTType.heic.identifier)
@@ -199,7 +199,7 @@ private final class Encoded: @unchecked Sendable {
                     paths: ["\(root)/one/a.png", "\(root)/two/a.png"], options: ImageConversionOptions(format: .heic),
                     destination: "\(root)/out", window: t.window))
             #expect(end.status == .completed)
-            #expect(end.result?.targetPath?.hasSuffix("/out") == true)
+            #expect(end.result?.targetPath?.string.hasSuffix("/out") == true)
             #expect(try Self.names("\(root)/out") == ["a 2.heic", "a.heic"])
             #expect(try Self.names("\(root)/one") == ["a.png"])
             #expect(try Self.names("\(root)/two") == ["a.png"])
@@ -224,7 +224,7 @@ private final class Encoded: @unchecked Sendable {
                 paths: ["/Users/demo/a.png"], options: ImageConversionOptions(), destination: "/Volumes/Card/out",
                 window: window,
                 encode: { path, _ in
-                    encoded.add(path)
+                    encoded.add(path.string)
                     return Data([1, 2, 3])
                 })
         }
@@ -276,7 +276,7 @@ private final class Encoded: @unchecked Sendable {
             paths: ["/Users/demo/locked/a.png", "/Users/demo/open/b.png"], options: ImageConversionOptions(),
             window: window,
             encode: { path, _ in
-                encoded.add(path)
+                encoded.add(path.string)
                 return Data([1, 2, 3])
             })
         let end = await window.ended("write-op-1")
@@ -353,9 +353,9 @@ private final class Encoded: @unchecked Sendable {
         let encoding = DispatchSemaphore(value: 0)
         let gate = DispatchSemaphore(value: 0)
         let handle = try await coordinator.convertImages(
-            paths: paths, options: ImageConversionOptions(), window: window,
+            paths: paths.map(DiskPath.init), options: ImageConversionOptions(), window: window,
             encode: { path, _ in
-                if path == last {
+                if path == DiskPath(last) {
                     // Once the pictures before it have their names.
                     try NativeTestFiles.waitUntil { fileSystem.calls.renameExclusive.count == count - 1 }
                     encoding.signal()
@@ -371,7 +371,7 @@ private final class Encoded: @unchecked Sendable {
         #expect(end.status == (count == 1 ? .cancelled : .partial))
         let items = try #require(end.result?.items)
         #expect(items.filter { $0.status == .completed }.count == count - 1)
-        #expect(items.last?.sourcePath == last)
+        #expect(items.last?.sourcePath == DiskPath(last))
         #expect(items.last?.status != .completed)
         #expect(items.last?.destinationPath == nil)
         #expect(fileSystem.calls.writeNewFile.count == count - 1)
@@ -388,13 +388,13 @@ private final class Encoded: @unchecked Sendable {
         let inFlight = InFlight()
         let paths = (0..<10).map { "/Users/demo/\($0).png" }
         let handle = try await coordinator.convertImages(
-            paths: paths, options: ImageConversionOptions(format: format), window: window,
+            paths: paths.map(DiskPath.init), options: ImageConversionOptions(format: format), window: window,
             encode: { path, _ in
                 inFlight.enter()
                 defer { inFlight.leave() }
                 // The first pictures are held until as many as may be are encoded at once: the most at once is then
                 // reached whatever the Mac is doing, and never passed.
-                if let place = paths.firstIndex(of: path), place < most {
+                if let place = paths.firstIndex(of: path.string), place < most {
                     try NativeTestFiles.waitUntil { inFlight.most >= most }
                 }
                 return Data([1])
@@ -415,7 +415,7 @@ private final class Encoded: @unchecked Sendable {
         let raws = InFlight()
         let paths = ["a.arw", "b.dng", "c.nef", "d.cr2", "e.arw", "f.dng"].map { "/Users/demo/\($0)" }
         let handle = try await coordinator.convertImages(
-            paths: paths, options: ImageConversionOptions(format: .jpeg), window: window,
+            paths: paths.map(DiskPath.init), options: ImageConversionOptions(format: .jpeg), window: window,
             encode: { _, _ in
                 raws.enter()
                 defer { raws.leave() }
@@ -426,7 +426,7 @@ private final class Encoded: @unchecked Sendable {
         let end = await window.ended(handle.operationId)
         #expect(end.status == .completed)
         #expect(raws.most == 1)
-        #expect(end.result?.items.map(\.sourcePath) == paths.map(Optional.some))
+        #expect(end.result?.items.map(\.sourcePath?.string) == paths.map(Optional.some))
         await coordinator.shutDown(maxWaitMs: 0)
     }
 
@@ -439,13 +439,13 @@ private final class Encoded: @unchecked Sendable {
         let others = InFlight()
         let paths = ["a.arw", "b.png", "c.png", "d.arw", "e.png", "f.arw"].map { "/Users/demo/\($0)" }
         let handle = try await coordinator.convertImages(
-            paths: paths, options: ImageConversionOptions(format: .jpeg), window: window,
+            paths: paths.map(DiskPath.init), options: ImageConversionOptions(format: .jpeg), window: window,
             encode: { path, _ in
                 if WriteCoordinator.isRaw(path) {
                     raws.enter()
                     defer { raws.leave() }
                     // The first RAW is held until a picture after it is encoded beside it.
-                    if path == paths[0] { try NativeTestFiles.waitUntil { others.most >= 1 } }
+                    if path == DiskPath(paths[0]) { try NativeTestFiles.waitUntil { others.most >= 1 } }
                     return Data([1])
                 }
                 others.enter()
@@ -457,7 +457,7 @@ private final class Encoded: @unchecked Sendable {
         #expect(raws.most == 1)
         #expect(others.most >= 1)
         let made = paths.map { NodePath.dirname($0) + "/" + NodePath.basename($0).split(separator: ".")[0] + ".jpg" }
-        #expect(end.result?.items.map(\.destinationPath) == made.map(Optional.some))
+        #expect(end.result?.items.map(\.destinationPath?.string) == made.map(Optional.some))
         await coordinator.shutDown(maxWaitMs: 0)
     }
 
@@ -469,10 +469,10 @@ private final class Encoded: @unchecked Sendable {
         let window = TestWindow()
         let paths = (0..<7).map { "/Users/demo/\($0).png" }
         let handle = try await coordinator.convertImages(
-            paths: paths, options: ImageConversionOptions(format: .jpeg), window: window,
+            paths: paths.map(DiskPath.init), options: ImageConversionOptions(format: .jpeg), window: window,
             encode: { path, _ in
                 // The earlier in the selection, the longer it takes.
-                let place = paths.firstIndex(of: path) ?? 0
+                let place = paths.firstIndex(of: path.string) ?? 0
                 usleep(UInt32((paths.count - place) * 15_000))
                 return Data([1])
             })
@@ -480,8 +480,8 @@ private final class Encoded: @unchecked Sendable {
         let made = paths.map { $0.replacingOccurrences(of: ".png", with: ".jpg") }
         #expect(end.status == .completed)
         let items = try #require(end.result?.items)
-        #expect(items.map(\.sourcePath) == paths.map(Optional.some))
-        #expect(items.map(\.destinationPath) == made.map(Optional.some))
+        #expect(items.map(\.sourcePath?.string) == paths.map(Optional.some))
+        #expect(items.map(\.destinationPath?.string) == made.map(Optional.some))
         #expect(fileSystem.calls.renameExclusive.map(\.1) == made)
         #expect(fileSystem.calls.writeNewFile.count == paths.count)
         // Progress never goes back, and counts each picture made.
@@ -506,11 +506,11 @@ private final class Encoded: @unchecked Sendable {
                     window: t.window,
                     encode: { path, options in
                         // The first is encoded last, once the three after it are.
-                        if path == first {
+                        if path == DiskPath(first) {
                             try NativeTestFiles.waitUntil { othersEncoded.most >= names.count - 1 }
-                            return try ImageConverter.convert(path, options)
+                            return try ImageConverter.convert(path.string, options)
                         }
-                        let data = try ImageConverter.convert(path, options)
+                        let data = try ImageConverter.convert(path.string, options)
                         othersEncoded.enter()
                         return data
                     }))
@@ -534,10 +534,10 @@ private final class Encoded: @unchecked Sendable {
         let paths = (0..<6).map { "/Users/demo/\($0).png" }
         let failing = paths[2]
         let handle = try await coordinator.convertImages(
-            paths: paths, options: ImageConversionOptions(format: .jpeg), window: window,
+            paths: paths.map(DiskPath.init), options: ImageConversionOptions(format: .jpeg), window: window,
             encode: { path, _ in
                 usleep(10_000)
-                if path == failing { throw ImageConverter.Failure.notAnImage }
+                if path == DiskPath(failing) { throw ImageConverter.Failure.notAnImage }
                 return Data([1])
             })
         let end = await window.ended(handle.operationId)
@@ -562,11 +562,11 @@ private final class Encoded: @unchecked Sendable {
         let started = DispatchSemaphore(value: 0)
         let gate = DispatchSemaphore(value: 0)
         let handle = try await coordinator.convertImages(
-            paths: paths, options: ImageConversionOptions(format: .jpeg), window: window,
+            paths: paths.map(DiskPath.init), options: ImageConversionOptions(format: .jpeg), window: window,
             encode: { path, _ in
-                begun.add(path)
+                begun.add(path.string)
                 // The first two are made at once; the next four wait for the gate.
-                guard !quick.contains(path) else { return Data([1]) }
+                guard !quick.contains(path.string) else { return Data([1]) }
                 started.signal()
                 gate.wait()
                 return Data([1])
@@ -581,7 +581,7 @@ private final class Encoded: @unchecked Sendable {
         let end = await window.ended(handle.operationId)
         #expect(end.status == .partial)
         let items = try #require(end.result?.items)
-        #expect(items.map(\.sourcePath) == paths.map(Optional.some))
+        #expect(items.map(\.sourcePath?.string) == paths.map(Optional.some))
         #expect(items.map(\.status) == [.completed, .completed] + Array(repeating: .cancelled, count: 6))
         #expect(Set(begun.paths) == Set(paths.prefix(6)))
         #expect(fileSystem.calls.writeNewFile.count == 2)

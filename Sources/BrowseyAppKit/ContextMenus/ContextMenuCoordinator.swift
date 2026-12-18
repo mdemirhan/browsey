@@ -422,7 +422,8 @@ final class ContextMenuCoordinator: ContextMenuResponder {
         // though Tags… closes): it is looked for again after (`liveTab`).
         weak let window = liveTab?.window
         do {
-            let run = try await coordinator.changeTags(change, paths: paths, visit: visit)
+            // path-border
+            let run = try await coordinator.changeTags(change, paths: paths.map(DiskPath.init), visit: visit)
             liveTab?.content.tagsChanged(paths)
             showTagFailures(run.failures, in: window)
             return run
@@ -450,7 +451,8 @@ final class ContextMenuCoordinator: ContextMenuResponder {
         weak let window = liveTab?.window
         let run: PermissionsWriteRun
         do {
-            run = try await coordinator.changePermissions(change, paths: paths, visit: visit)
+            // path-border
+            run = try await coordinator.changePermissions(change, paths: paths.map(DiskPath.init), visit: visit)
         } catch {
             let message = errorMessage(error)
             notices.show(
@@ -459,11 +461,11 @@ final class ContextMenuCoordinator: ContextMenuResponder {
                 in: window)
             return await BlockingWork.run(qos: .userInitiated) { PermissionsReader.read(paths) }
         }
-        if !run.items.isEmpty { liveTab?.permissionsChanged(run.items.map(\.path)) }
+        if !run.items.isEmpty { liveTab?.permissionsChanged(run.items.map(\.path.string)) }  // path-border
         if let first = run.failures.first {
             notices.show(
                 title: Self.permissionsFailureTitle,
-                message: "\(ClipboardSummary.leafName(first.path)): \(first.message)"
+                message: "\(ClipboardSummary.leafName(first.path.string)): \(first.message)"  // path-border
                     + (run.failures.count > 1
                         ? " \(FormatLocale.count(run.failures.count - 1)) more couldn’t be changed." : ""),
                 in: window)

@@ -58,32 +58,32 @@ private struct RecordedRenameDisk: BatchRenameFileSystem {
         }
     }
 
-    func lstat(_ path: String) throws -> WriteServiceStats {
+    func lstat(_ path: DiskPath) throws -> WriteServiceStats {
         try alive()
         return try disk.lstat(path)
     }
 
-    func renameExclusive(_ from: String, _ to: String) throws {
+    func renameExclusive(_ from: DiskPath, _ to: DiskPath) throws {
         try alive()
         try disk.renameExclusive(from, to)
-        moved("renameExclusive", from, to)
+        moved("renameExclusive", from.string, to.string)
     }
 
-    func rename(_ from: String, _ to: String) throws {
+    func rename(_ from: DiskPath, _ to: DiskPath) throws {
         try alive()
         try disk.rename(from, to)
-        moved("rename", from, to)
+        moved("rename", from.string, to.string)
     }
 
-    var readFolder: ((String) throws -> [String])? {
+    var readFolder: ((DiskPath) throws -> [String])? {
         { [disk, recorder] in
             if recorder.crashed { throw OperationError("The engine was killed.", code: .errno(ECANCELED)) }
             return try disk.readFolder?($0) ?? []
         }
     }
 
-    var readFlags: ((String) throws -> UInt32)? { disk.readFlags }
-    var caseSensitivity: ((String) throws -> Bool?)? { disk.caseSensitivity }
+    var readFlags: ((DiskPath) throws -> UInt32)? { disk.readFlags }
+    var caseSensitivity: ((DiskPath) throws -> Bool?)? { disk.caseSensitivity }
 }
 
 /// The app's journal file, each write recorded as the file then says (the engine's `wrote`).
@@ -129,8 +129,9 @@ enum SwiftBatchRenameRun {
         if let inspect = scenario.inspect {
             let answer = await BatchRenameInspect.inspect(
                 BatchRenameInspectRequest(
-                    paths: inspect.paths.map(places.resolve), includeDateTaken: inspect.includeDateTaken),
-                .native(homePath: NSHomeDirectory()))
+                    paths: inspect.paths.map(places.resolve).map(DiskPath.init),
+                    includeDateTaken: inspect.includeDateTaken),
+                .native(homePath: DiskPath(NSHomeDirectory())))
             inspected = ExecBatchRenameScenario.maskInspection(json(answer))
         }
         let recorder = Recorder()
@@ -144,7 +145,9 @@ enum SwiftBatchRenameRun {
             crashAfterJournalWrite: scenario.crashAt?.journalWrite)
         let request = BatchRenameRequest(
             items: scenario.batchRename.items.map {
-                .init(sourcePath: places.resolve($0.path), destinationName: $0.destinationName, isFolder: $0.isFolder)
+                .init(
+                    sourcePath: DiskPath(places.resolve($0.path)), destinationName: $0.destinationName,
+                    isFolder: $0.isFolder)
             },
             onConflict: BatchRenameOnConflict(rawValue: scenario.batchRename.onConflict) ?? .number,
             numberSeparator: scenario.batchRename.numberSeparator)
@@ -158,8 +161,8 @@ enum SwiftBatchRenameRun {
                 request, fileSystem: disk, signal: signal,
                 onItemStart: { source, destination, completed in
                     recorder.record([
-                        "kind": .string("itemStart"), "sourcePath": .string(source),
-                        "destinationPath": .string(destination), "completed": .int(completed),
+                        "kind": .string("itemStart"), "sourcePath": .string(source.string),
+                        "destinationPath": .string(destination.string), "completed": .int(completed),
                     ])
                     if completed == stopAtItemStart {
                         recorder.record(["kind": .string("stop")])
@@ -223,7 +226,8 @@ enum SwiftBatchRenameRun {
             "items": .array(
                 run.items.map { item in
                     .object([
-                        "sourcePath": optional(item.sourcePath), "destinationPath": optional(item.destinationPath),
+                        "sourcePath": optional(item.sourcePath?.string),
+                        "destinationPath": optional(item.destinationPath?.string),
                         "status": .string(item.status.rawValue), "error": optional(item.error),
                         "skipReason": optional(item.skipReason?.rawValue),
                     ])
@@ -235,7 +239,7 @@ enum SwiftBatchRenameRun {
 
     private static func json(_ item: BatchRenamedItem) -> JSONValue {
         .object([
-            "from": .string(item.from), "to": .string(item.to),
+            "from": .string(item.from.string), "to": .string(item.to.string),
             "id": item.id.map { .object(["dev": .int(Int($0.dev)), "ino": .int(Int($0.ino))]) } ?? .null,
             "itemKind": optional(item.itemKind?.rawValue),
         ])
@@ -246,7 +250,7 @@ enum SwiftBatchRenameRun {
             "items": .array(
                 answer.items.map { item in
                     .object([
-                        "path": .string(item.path), "createdAt": optional(item.createdAt),
+                        "path": .string(item.path.string), "createdAt": optional(item.createdAt),
                         "modifiedAt": optional(item.modifiedAt), "takenAt": optional(item.takenAt),
                         "cannotRename": optional(item.cannotRename),
                     ])
@@ -254,7 +258,7 @@ enum SwiftBatchRenameRun {
             "folders": .array(
                 answer.folders.map { folder in
                     .object([
-                        "path": .string(folder.path), "names": .array(folder.names.map { .string($0) }),
+                        "path": .string(folder.path.string), "names": .array(folder.names.map { .string($0) }),
                         "caseSensitive": .bool(folder.caseSensitive),
                     ])
                 }),

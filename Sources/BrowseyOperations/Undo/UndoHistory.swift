@@ -348,14 +348,14 @@ public final class UndoHistory {
             guard count == 1, let path = units.first.flatMap({ mainPathOf($0.steps) }) else {
                 return "Permissions of \(FormatLocale.count(count)) Items"
             }
-            let name = NodePath.basename(path)
+            let name = path.name
             return "Permissions of \(inMenu ? MenuName.quoted(name) : "\u{201C}\(name)\u{201D}")"
         case .changeTags:
             let count = itemStepCount(units)
             guard count == 1, let path = units.first.flatMap({ mainPathOf($0.steps) }) else {
                 return "Tags of \(FormatLocale.count(count)) Items"
             }
-            let name = NodePath.basename(path)
+            let name = path.name
             return "Tags of \(inMenu ? MenuName.quoted(name) : "\u{201C}\(name)\u{201D}")"
         case .trash:
             return "Move to Trash of \(itemsName(units, inMenu: inMenu))"
@@ -408,12 +408,12 @@ public final class UndoHistory {
     private nonisolated static func itemsName(_ units: [UndoUnit], inMenu: Bool) -> String {
         guard units.count == 1 else { return "\(FormatLocale.count(units.count)) Items" }
         guard let path = mainPathOf(units[0].steps) else { return "1 Item" }
-        let name = NodePath.basename(path)
+        let name = path.name
         return inMenu ? MenuName.quoted(name) : "\u{201C}\(name)\u{201D}"
     }
 
     /// The item a unit is about: what was made or moved, or else what went to the Trash.
-    private nonisolated static func mainPathOf(_ steps: [UndoStep]) -> String? {
+    private nonisolated static func mainPathOf(_ steps: [UndoStep]) -> DiskPath? {
         for step in steps.reversed() {
             switch step {
             case .created(let path, _, _): return path

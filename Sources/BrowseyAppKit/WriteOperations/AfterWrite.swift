@@ -27,7 +27,7 @@ enum AfterWrite {
         {
             return ExplorerTabs.parentDirectoryPath(first)
         }
-        return result.targetPath
+        return result.targetPath?.string  // path-border
     }
 
     /// The folder on screen after a write: where a folder renamed or moved went,
@@ -78,11 +78,12 @@ enum AfterWrite {
     /// `pathsLeftByWrite`: what a write took out of the folder it was in: what it moved to the Trash or deleted, and
     /// what it moved into another folder (not what it renamed in place).
     static func pathsLeftByWrite(_ result: WriteOperationResult) -> [String] {
+        // path-border
         var left = WriteEffects.removedPaths(
-            result.action, items: result.items, replacedPaths: result.replacedPaths ?? [])
+            result.action, items: result.items.map(\.effect), replacedPaths: (result.replacedPaths ?? []).map(\.string))
         var inLeft = Set(left.map(NameKeys.Exact.init))
         if movedItems(result) {
-            for move in WriteEffects.followedMoves(result.action, items: result.items)
+            for move in WriteEffects.followedMoves(result.action, items: result.items.map(\.effect))  // path-border
             where ExplorerTabs.parentDirectoryPath(move.from) != ExplorerTabs.parentDirectoryPath(move.to)
                 && inLeft.insert(NameKeys.Exact(move.from)).inserted
             {
@@ -94,14 +95,15 @@ enum AfterWrite {
 
     /// What an Undo or Redo moved to the Trash, a Replace's aside.
     private static func trashedByUndo(_ result: WriteOperationResult) -> [String] {
-        WriteEffects.removedPaths(result.action, items: result.items, replacedPaths: [])
+        WriteEffects.removedPaths(result.action, items: result.items.map(\.effect), replacedPaths: [])  // path-border
     }
 
     /// The parents of what a write took and made, and what it made.
     static func treeReloadPaths(_ result: WriteOperationResult) -> [String] {
         let completed = result.items.filter { $0.status == .completed }
-        let sourceRoots = collapseNestedPaths(completed.compactMap { nonEmpty($0.sourcePath) })
-        let destinationRoots = collapseNestedPaths(completed.compactMap { nonEmpty($0.destinationPath) })
+        let sourceRoots = collapseNestedPaths(completed.compactMap { nonEmpty($0.sourcePath?.string) })  // path-border
+        // path-border
+        let destinationRoots = collapseNestedPaths(completed.compactMap { nonEmpty($0.destinationPath?.string) })
         let parents = uniqued((sourceRoots + destinationRoots).compactMap(ExplorerTabs.parentDirectoryPath))
         return uniqued(parents + destinationRoots).sorted(by: shorterFirst)
     }
@@ -124,14 +126,17 @@ enum AfterWrite {
     /// What the write made and the folder it is in, when it made something; nil for a write with nothing to select.
     static func arrived(_ result: WriteOperationResult) -> Arrived? {
         let made = result.items.compactMap { $0.status == .completed ? $0.destinationPath : nil }
-        guard !made.isEmpty, let folder = selectionDirectoryPath(result, selectedPaths: made) else { return nil }
-        return Arrived(folder: folder, paths: made)
+        // path-border
+        guard !made.isEmpty, let folder = selectionDirectoryPath(result, selectedPaths: made.map(\.string)) else {
+            return nil
+        }
+        return Arrived(folder: folder, paths: made.map(\.string))  // path-border
     }
 
     /// What a write took and made, as a pane that didn't start it asks: whether its folder was touched.
     struct Touched: Equatable, Sendable {
         var targetPath: String?
-        var items: [WriteOperationItem]
+        var items: [WriteEffectItem]
         /// What a Replace put aside, and where.
         var aside: [String]
 
@@ -154,8 +159,8 @@ enum AfterWrite {
     static func touched(_ result: WriteOperationResult) -> Touched? {
         if result.action == .trash || isUndoOrRedo(result.action) { return nil }
         return Touched(
-            targetPath: result.targetPath, items: result.items,
-            aside: (result.replacedPaths ?? []) + (result.trashedPaths ?? []))
+            targetPath: result.targetPath?.string, items: result.items.map(\.effect),  // path-border
+            aside: ((result.replacedPaths ?? []) + (result.trashedPaths ?? [])).map(\.string))  // path-border
     }
 
     /// The selection a write leaves: the items it made or moved, when they are in the
@@ -163,22 +168,22 @@ enum AfterWrite {
     ///
     /// The folder on screen may encode an accent otherwise than the folder the write names, which is spelled as
     /// the rows it was started on (`NameKeys.pathsMatchIgnoringEncoding`): they are the one folder, and what was
-    /// made is given by the write's own spelling. That is the rows' on a disk that keeps a name as it was asked for; on
-    /// one that respells it (HFS+ stores an accent decomposed), the pane asks the disk for the name of what found no
-    /// row (`BrowserPane.writeEndShown`).
+    /// made is given by the write's own spelling, which is the disk's: the write names what it made as the disk holds
+    /// it (`MadeNames`; HFS+ stores an accent decomposed).
     static func selection(
         _ result: WriteOperationResult, currentPath: String, isSearching: Bool, selectionChanged: Bool
     ) -> [String]? {
         // New Folder with Selection selects the folder it made, not what went into it.
         if result.action == .newFolderWithSelection {
             guard !isSearching, !selectionChanged, result.status == .completed || result.status == .partial,
-                let folder = nonEmpty(result.targetPath),
+                let folder = nonEmpty(result.targetPath?.string),  // path-border
                 ExplorerTabs.parentDirectoryPath(folder).map({ NameKeys.pathsMatchIgnoringEncoding(currentPath, $0) })
                     == true
             else { return nil }
             return [folder]
         }
-        let made = result.items.compactMap { $0.status == .completed ? $0.destinationPath : nil }
+        // path-border
+        let made = result.items.compactMap { $0.status == .completed ? $0.destinationPath?.string : nil }
         guard !isSearching, let folder = selectionDirectoryPath(result, selectedPaths: made),
             NameKeys.pathsMatchIgnoringEncoding(currentPath, folder), !selectionChanged, !made.isEmpty
         else { return nil }
@@ -190,7 +195,7 @@ enum AfterWrite {
     }
 
     private static func sourcePaths(_ items: [WriteOperationItem]) -> [String] {
-        items.compactMap { nonEmpty($0.sourcePath) }
+        items.compactMap { nonEmpty($0.sourcePath?.string) }  // path-border
     }
 
     private static func deepestMatchingPath(_ paths: [String], _ currentPath: String) -> String? {
@@ -201,7 +206,9 @@ enum AfterWrite {
         -> (source: String, destination: String)?
     {
         items.compactMap { item -> (source: String, destination: String)? in
-            guard let source = nonEmpty(item.sourcePath), let destination = nonEmpty(item.destinationPath),
+            // path-border
+            guard let source = nonEmpty(item.sourcePath?.string),
+                let destination = nonEmpty(item.destinationPath?.string),
                 isAtOrInside(currentPath, source)
             else { return nil }
             return (source, destination)

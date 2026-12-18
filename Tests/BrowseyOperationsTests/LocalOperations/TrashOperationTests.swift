@@ -85,10 +85,10 @@ import Testing
         for path in refused {
             let deleting = await #expect(throws: WriteCoordinatorError.self, "\(path)") {
                 try await coordinator.deleteImmediately(
-                    paths: ["/Users/demo/.Trash/fine.txt", path], window: TestWindow())
+                    paths: ["/Users/demo/.Trash/fine.txt", path].map(DiskPath.init), window: TestWindow())
             }
             let trashing = await #expect(throws: WriteCoordinatorError.self, "\(path)") {
-                try await coordinator.trash(paths: [path], window: TestWindow())
+                try await coordinator.trash(paths: [path].map(DiskPath.init), window: TestWindow())
             }
             if path.hasPrefix("/") {
                 #expect(deleting?.message.hasSuffix(" can’t be deleted.") == true, "\(path)")
@@ -117,10 +117,11 @@ import Testing
 
         await #expect(throws: WriteCoordinatorError(WriteGuards.trashFolderRefusal)) {
             try await coordinator.deleteImmediately(
-                paths: [NodePath.join(NSHomeDirectory(), ".trash")], window: TestWindow())
+                paths: [NodePath.join(NSHomeDirectory(), ".trash")].map(DiskPath.init), window: TestWindow())
         }
         await #expect(throws: WriteCoordinatorError(WriteGuards.trashFolderRefusal)) {
-            try await coordinator.trash(paths: [NodePath.join(NSHomeDirectory(), ".TRASH")], window: TestWindow())
+            try await coordinator.trash(
+                paths: [NodePath.join(NSHomeDirectory(), ".TRASH")].map(DiskPath.init), window: TestWindow())
         }
         await coordinator.shutDown(maxWaitMs: 0)
     }
@@ -133,13 +134,13 @@ import Testing
         for path in ["/Volumes/Backup/.Trashes", "/Volumes/Backup/.Trashes/501", "/volumes/backup/.TRASHES/501/"] {
             let refusal = WriteCoordinatorError(WriteGuards.trashFolderRefusal)
             await #expect(throws: refusal, "\(path)") {
-                try await coordinator.deleteImmediately(paths: [path], window: TestWindow())
+                try await coordinator.deleteImmediately(paths: [path].map(DiskPath.init), window: TestWindow())
             }
             await #expect(throws: refusal, "\(path)") {
-                try await coordinator.trash(paths: [path], window: TestWindow())
+                try await coordinator.trash(paths: [path].map(DiskPath.init), window: TestWindow())
             }
             await #expect(throws: refusal, "\(path)") {
-                try await coordinator.rename(sourcePath: path, destinationName: "Old", window: TestWindow())
+                try await coordinator.rename(sourcePath: DiskPath(path), destinationName: "Old", window: TestWindow())
             }
         }
         #expect(fileSystem.calls.rm.isEmpty)
@@ -155,7 +156,8 @@ import Testing
         let coordinator = WriteCoordinator.local(fileSystem)
 
         await #expect(throws: WriteCoordinatorError(WriteGuards.trashFolderRefusal)) {
-            try await coordinator.deleteImmediately(paths: [homeTrash + "/link/501"], window: TestWindow())
+            try await coordinator.deleteImmediately(
+                paths: [homeTrash + "/link/501"].map(DiskPath.init), window: TestWindow())
         }
         #expect(fileSystem.calls.rm.isEmpty)
         await coordinator.shutDown(maxWaitMs: 0)
@@ -172,13 +174,15 @@ import Testing
             "/System/Volumes/Data",
         ] {
             let error = #expect(throws: WriteCoordinatorError.self, "\(path)") {
-                try WriteGuards.assertNotSystemLocation([path], verb: "deleted", fileSystem: disk, homePath: home)
+                try WriteGuards.assertNotSystemLocation(
+                    [DiskPath(path)], verb: "deleted", fileSystem: disk, homePath: DiskPath(home))
             }
             #expect(error?.message.contains("can’t be deleted") == true, "\(path)")
         }
         // An ordinary folder is fine, however it is reached.
         try withTemporaryDirectory(prefix: "browsey-guard") { folder in
-            try WriteGuards.assertNotSystemLocation([folder.path], verb: "deleted", fileSystem: disk, homePath: home)
+            try WriteGuards.assertNotSystemLocation(
+                [DiskPath(folder.path)], verb: "deleted", fileSystem: disk, homePath: DiskPath(home))
         }
     }
 
@@ -187,8 +191,8 @@ import Testing
         try await DiskImage.withVolume(.apfs, ownMountPoint: true) { volume in
             let error = #expect(throws: WriteCoordinatorError.self) {
                 try WriteGuards.assertNotSystemLocation(
-                    [volume.path], verb: "moved to the Trash", fileSystem: NativeWriteFileSystem(),
-                    homePath: NSHomeDirectory())
+                    [DiskPath(volume.path)], verb: "moved to the Trash", fileSystem: NativeWriteFileSystem(),
+                    homePath: DiskPath(NSHomeDirectory()))
             }
             #expect(error?.message.hasSuffix("is a disk, so it can’t be moved to the Trash.") == true)
         }
@@ -207,12 +211,12 @@ import Testing
                 let fileSystem = NativeWriteFileSystem()
 
                 try WriteGuards.assertNotSystemLocation(
-                    [link + "/Photos"], verb: "moved to the Trash", fileSystem: fileSystem,
-                    homePath: NSHomeDirectory())
+                    [DiskPath(link + "/Photos")], verb: "moved to the Trash", fileSystem: fileSystem,
+                    homePath: DiskPath(NSHomeDirectory()))
                 let error = #expect(throws: WriteCoordinatorError.self) {
                     try WriteGuards.assertNotSystemLocation(
-                        [volume.path], verb: "moved to the Trash", fileSystem: fileSystem,
-                        homePath: NSHomeDirectory())
+                        [DiskPath(volume.path)], verb: "moved to the Trash", fileSystem: fileSystem,
+                        homePath: DiskPath(NSHomeDirectory()))
                 }
                 #expect(error?.message.hasSuffix("is a disk, so it can’t be moved to the Trash.") == true)
             }
@@ -225,7 +229,8 @@ import Testing
         let coordinator = WriteCoordinator(writeService: service, fileSystem: TestLocalFileSystem.stub())
         func request(_ mode: CopyPasteMode) -> CopyPasteAnalysisRequest {
             CopyPasteAnalysisRequest(
-                mode: mode, sourcePaths: [NSHomeDirectory()], destinationDirectoryPath: "/Volumes/Backup")
+                mode: mode, sourcePaths: [NSHomeDirectory()].map(DiskPath.init),
+                destinationDirectoryPath: "/Volumes/Backup")
         }
 
         let error = await #expect(throws: WriteCoordinatorError.self) {
@@ -273,7 +278,7 @@ import Testing
 
         await #expect(throws: WriteCoordinatorError("“Desktop” can’t be renamed.")) {
             try await coordinator.rename(
-                sourcePath: NodePath.join(NSHomeDirectory(), "Desktop"), destinationName: "Old Desktop",
+                sourcePath: DiskPath(NodePath.join(NSHomeDirectory(), "Desktop")), destinationName: "Old Desktop",
                 window: TestWindow())
         }
         await coordinator.shutDown(maxWaitMs: 0)
@@ -301,18 +306,18 @@ import Testing
         let service = StubWriteService()
         let coordinator = WriteCoordinator(
             writeService: service, fileSystem: TestLocalFileSystem.stub(),
-            options: WriteCoordinatorOptions(homePath: home))
+            options: WriteCoordinatorOptions(homePath: DiskPath(home)))
 
         for destination in ["/Users/demo/.Trash", "/Users/demo/.Trash/Old", "/Volumes/USB/.Trashes/501"] {
             await #expect(throws: WriteCoordinatorError("Nothing can be pasted into the Trash."), "\(destination)") {
                 try await coordinator.analyze(
                     CopyPasteAnalysisRequest(
-                        mode: .cut, sourcePaths: ["/Users/demo/a.txt"], destinationDirectoryPath: destination),
+                        mode: .cut, sourcePaths: ["/Users/demo/a.txt"], destinationDirectoryPath: DiskPath(destination)),
                     window: TestWindow(), signal: StopSignal())
             }
             await #expect(throws: WriteCoordinatorError("Nothing can be made in the Trash."), "\(destination)") {
                 try await coordinator.createFolder(
-                    parentDirectoryPath: destination, folderName: "New Folder", window: TestWindow())
+                    parentDirectoryPath: DiskPath(destination), folderName: "New Folder", window: TestWindow())
             }
         }
         #expect(service.calls.analyze.isEmpty)
@@ -340,7 +345,7 @@ import Testing
         ] {
             let error = await #expect(throws: WriteCoordinatorError.self, "\(path)") {
                 try await coordinator.deleteImmediately(
-                    paths: ["/Users/demo/.Trash/old.txt", path], window: TestWindow())
+                    paths: ["/Users/demo/.Trash/old.txt", path].map(DiskPath.init), window: TestWindow())
             }
             #expect(error?.message.hasSuffix("isn’t in the Trash, so it can’t be deleted immediately.") == true)
         }
@@ -455,7 +460,7 @@ import Testing
             "/Volumes/USB/full.txt", "/Volumes/Share/b.txt",
         ]
 
-        try await coordinator.trash(paths: paths, window: window)
+        try await coordinator.trash(paths: paths.map(DiskPath.init), window: window)
         let end = await window.ended("write-op-1")
 
         #expect(end.result?.items.map(\.status) == [.completed, .failed, .failed, .failed, .failed, .failed])
@@ -469,13 +474,13 @@ import Testing
         // What the Trash refused for a reason of its own can't be deleted for good this way.
         for path in ["/Users/demo/busy.txt", "/Volumes/USB/full.txt"] {
             let error = await #expect(throws: WriteCoordinatorError.self) {
-                try await coordinator.deleteImmediately(paths: [path], window: window)
+                try await coordinator.deleteImmediately(paths: [path].map(DiskPath.init), window: window)
             }
             #expect(error?.message.hasSuffix("isn’t in the Trash, so it can’t be deleted immediately.") == true)
         }
         let noTrash = ["/Volumes/USB/a.txt", "/Volumes/Share/b.txt"]
         #expect(
-            try await coordinator.deleteImmediately(paths: noTrash, window: window)
+            try await coordinator.deleteImmediately(paths: noTrash.map(DiskPath.init), window: window)
                 == WriteOperationHandle(operationId: "write-op-2", status: .queued))
         _ = await window.ended("write-op-2")
         #expect(fileSystem.calls.rm.map(\.0) == noTrash)
@@ -493,7 +498,7 @@ import Testing
             let coordinator = WriteCoordinator.local(fileSystem, homePath: home)
             let window = TestWindow()
             try await coordinator.trash(
-                paths: [root.appending("a.txt").path, root.appending("b.txt").path], window: window)
+                paths: [root.appending("a.txt").path, root.appending("b.txt").path].map(DiskPath.init), window: window)
             _ = await window.ended("write-op-1")
 
             #expect(Darwin.rename(root.appending("a.txt").path, root.appending("moved.txt").path) == 0)
@@ -502,12 +507,14 @@ import Testing
             await #expect(
                 throws: WriteCoordinatorError("“a.txt” changed after you were asked about it, so it wasn’t deleted.")
             ) {
-                try await coordinator.deleteImmediately(paths: [root.appending("a.txt").path], window: window)
+                try await coordinator.deleteImmediately(
+                    paths: [root.appending("a.txt").path].map(DiskPath.init), window: window)
             }
             #expect(try read(root.appending("a.txt").path) == "never asked about")
 
             // The item still there is deleted as asked.
-            try await coordinator.deleteImmediately(paths: [root.appending("b.txt").path], window: window)
+            try await coordinator.deleteImmediately(
+                paths: [root.appending("b.txt").path].map(DiskPath.init), window: window)
             _ = await window.ended("write-op-2")
             #expect(try FileManager.default.contentsOfDirectory(atPath: root.path).sorted() == ["a.txt", "moved.txt"])
             await coordinator.shutDown()
@@ -554,7 +561,7 @@ import Testing
 
             let error = await #expect(throws: WriteCoordinatorError.self) {
                 try await coordinator.deleteImmediately(
-                    paths: [root.appending(".Trash/link/report.txt").path], window: TestWindow())
+                    paths: [root.appending(".Trash/link/report.txt").path].map(DiskPath.init), window: TestWindow())
             }
             #expect(error?.message.contains("isn’t in the Trash") == true)
             #expect(try read(root.appending("Work/report.txt").path) == "keep")
@@ -575,19 +582,19 @@ import Testing
             let window = TestWindow()
 
             try await coordinator.createFolder(
-                parentDirectoryPath: root.path, folderName: "New Folder", nextFreeName: true, window: window)
+                parentDirectoryPath: DiskPath(root.path), folderName: "New Folder", nextFreeName: true, window: window)
             let made = await window.ended("write-op-1")
-            #expect(made.result?.items.first?.destinationPath == root.appending("New Folder 3").path)
+            #expect(made.result?.items.first?.destinationPath?.string == root.appending("New Folder 3").path)
 
             try await coordinator.createFolder(
-                parentDirectoryPath: root.path, folderName: "Untitled 3", nextFreeName: true, window: window)
+                parentDirectoryPath: DiskPath(root.path), folderName: "Untitled 3", nextFreeName: true, window: window)
             let second = await window.ended("write-op-2")
-            #expect(second.result?.items.first?.destinationPath == root.appending("Untitled 4").path)
+            #expect(second.result?.items.first?.destinationPath?.string == root.appending("Untitled 4").path)
 
             // A name the person typed is never changed: it is refused.
             await #expect(throws: WriteCoordinatorError("An item named “New Folder” already exists.")) {
                 try await coordinator.createFolder(
-                    parentDirectoryPath: root.path, folderName: "New Folder", window: window)
+                    parentDirectoryPath: DiskPath(root.path), folderName: "New Folder", window: window)
             }
             await coordinator.shutDown(maxWaitMs: 0)
         }

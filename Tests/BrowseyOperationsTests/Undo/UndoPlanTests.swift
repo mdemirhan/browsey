@@ -15,7 +15,7 @@ final class PlanDisk: IdentityFileSystem, @unchecked Sendable {
         case link(to: String)
     }
 
-    let items: [String: Item]
+    let items: [DiskPath: Item]
     /// Each look is answered by `fails` first, which names the error it throws, if any. Counted per kind
     /// of look and path, from 1.
     var fails: ((_ look: String, _ path: String, _ count: Int) -> Int32?)?
@@ -23,7 +23,7 @@ final class PlanDisk: IdentityFileSystem, @unchecked Sendable {
     var onLstat: ((String) -> Void)?
     private let counts = OSAllocatedUnfairLock(initialState: [String: Int]())
 
-    init(_ items: [String: Item]) {
+    init(_ items: [DiskPath: Item]) {
         self.items = items
     }
 
@@ -38,7 +38,7 @@ final class PlanDisk: IdentityFileSystem, @unchecked Sendable {
         }
     }
 
-    private func stats(_ path: String) throws -> WriteServiceStats {
+    private func stats(_ path: DiskPath) throws -> WriteServiceStats {
         switch items[path] {
         case nil:
             throw OperationError("ENOENT", code: .errno(ENOENT))
@@ -51,42 +51,52 @@ final class PlanDisk: IdentityFileSystem, @unchecked Sendable {
         }
     }
 
-    func lstat(_ path: String) throws -> WriteServiceStats {
-        try check("lstat", path)
-        onLstat?(path)
+    func lstat(_ path: DiskPath) throws -> WriteServiceStats {
+        try check("lstat", path.string)
+        onLstat?(path.string)
         return try stats(path)
     }
 
-    func stat(_ path: String) throws -> WriteServiceStats {
-        try check("stat", path)
+    func stat(_ path: DiskPath) throws -> WriteServiceStats {
+        try check("stat", path.string)
         if case .link(let to) = items[path] {
-            return try stats(to)
+            return try stats(DiskPath(to))
         }
         return try stats(path)
     }
 
-    func readdir(_ path: String) throws -> [String] {
-        try check("readdir", path)
-        let prefix = path + "/"
-        return items.keys.filter { $0.hasPrefix(prefix) && !$0.dropFirst(prefix.count).contains("/") }.sorted()
+    func readdir(_ path: DiskPath) throws -> [String] {
+        try check("readdir", path.string)
+        return items.keys.filter { !$0.isRoot && $0.parent == path }.map(\.string).sorted()
     }
 
-    func realpath(_ path: String) throws -> String { path }
-    func readlink(_ path: String) throws -> String { throw OperationError("EINVAL", code: .errno(EINVAL)) }
+    func realpath(_ path: DiskPath) throws -> DiskPath { path }
+    func readlink(_ path: DiskPath) throws -> String {
+        throw OperationError("EINVAL", code: .errno(EINVAL))
+    }
 }
 
 struct UndoPlanTests {
     static func id(_ ino: UInt64) -> ItemId { ItemId(dev: 1, ino: ino) }
     private func id(_ ino: UInt64) -> ItemId { Self.id(ino) }
 
-    private let docs: [String: PlanDisk.Item] = ["/Docs": .dir(ino: 1)]
+    // An item of a merged folder whose name starts with a combining mark is inside that folder: the mark is a scalar
+    // of its own after the slash, which taken by Character would join the slash.
+    @Test func findsANameStartingWithACombiningMarkInsideItsFolder() {
+        #expect(UndoPlan.isInside("/src/F/\u{301}note.txt", "/src/F"))
+        #expect(UndoPlan.isInside("/SRC/f/\u{301}note.txt", "/src/F"))
+        #expect(!UndoPlan.isInside("/src/F", "/src/F"))
+        #expect(!UndoPlan.isInside("/src/Fa/\u{301}note.txt", "/src/F"))
+    }
 
-    private func disk(_ parts: [String: PlanDisk.Item]...) -> PlanDisk {
+    private let docs: [DiskPath: PlanDisk.Item] = ["/Docs": .dir(ino: 1)]
+
+    private func disk(_ parts: [DiskPath: PlanDisk.Item]...) -> PlanDisk {
         PlanDisk(parts.reduce(into: [:]) { $0.merge($1) { _, new in new } })
     }
 
     private func moveBack(
-        from: String = "/Docs/b.txt", to: String = "/Docs/a.txt", id: ItemId? = UndoPlanTests.id(10),
+        from: DiskPath = "/Docs/b.txt", to: DiskPath = "/Docs/a.txt", id: ItemId? = UndoPlanTests.id(10),
         itemKind: ItemKind? = .file, parentId: ItemId? = UndoPlanTests.id(1), putBack: Bool = false,
         stamp: ItemStamp? = nil
     ) -> PlannedMove {
@@ -152,7 +162,7 @@ struct UndoPlanTests {
 
     @Test func putsBackFromTheTrashOnlyTheVeryItem() {
         let step = moveBack(from: "/T/b.txt", itemKind: nil, putBack: true)
-        let trash: [String: PlanDisk.Item] = ["/T": .dir(ino: 2)]
+        let trash: [DiskPath: PlanDisk.Item] = ["/T": .dir(ino: 2)]
         #expect(refusal(UndoPlan.checkMove(disk(docs, trash, ["/T/b.txt": .file(ino: 99)]), step))?.missing == false)
         #expect(isOK(UndoPlan.checkMove(disk(docs, trash, ["/T/b.txt": .file(ino: 10)]), step)))
     }
@@ -167,7 +177,7 @@ struct UndoPlanTests {
                     Refusal(
                         reason: "Its folder “Docs” is on a disk that was disconnected since, so it is left as it is.",
                         missing: false)))
-        let trash: [String: PlanDisk.Item] = ["/T": .dir(ino: 2)]
+        let trash: [DiskPath: PlanDisk.Item] = ["/T": .dir(ino: 2)]
         #expect(
             UndoPlan.checkMove(
                 disk(docs, trash, ["/T/b.txt": .file(ino: 10)]),
@@ -201,7 +211,7 @@ struct UndoPlanTests {
             Issue.record("A trashed step is undone by a move.")
             return
         }
-        let trash: [String: PlanDisk.Item] = ["/T": .dir(ino: nil)]
+        let trash: [DiskPath: PlanDisk.Item] = ["/T": .dir(ino: nil)]
         #expect(
             refusal(UndoPlan.checkMove(disk(docs, trash, ["/T/a.txt": .file(ino: nil)]), step))?.reason
                 == "The “a.txt” in the Trash is another item now.")
@@ -218,7 +228,7 @@ struct UndoPlanTests {
     @Test func namesAnItemGoneFromTheTrashAsItWasBeforeAndTellsADisconnectedDiskApart() {
         // Put back from a disk's own Trash folder (".Trashes/501"), under the name it had there.
         let step = moveBack(from: "/Volumes/Stick/.Trashes/501/1-a.txt", to: "/Volumes/Stick/a.txt", putBack: true)
-        let stick: [String: PlanDisk.Item] = [
+        let stick: [DiskPath: PlanDisk.Item] = [
             "/Volumes/Stick": .dir(ino: 1), "/Volumes/Stick/.Trashes/501": .dir(ino: 2),
         ]
         #expect(
@@ -233,7 +243,7 @@ struct UndoPlanTests {
     }
 
     @Test func refusesAFolderThatIsNowAFileAndGoesByTheFoldersNameWithoutItsId() {
-        let item: [String: PlanDisk.Item] = ["/Docs/b.txt": .file(ino: 10)]
+        let item: [DiskPath: PlanDisk.Item] = ["/Docs/b.txt": .file(ino: 10)]
         #expect(
             refusal(UndoPlan.checkMove(disk(["/Docs": .file(ino: 1)], item), moveBack()))?.reason
                 == "Its folder “Docs” no longer exists.")
@@ -311,11 +321,11 @@ struct UndoPlanTests {
         #expect(checks.map(\.nameTaken) == [false, false, false, false])
     }
 
-    private func created(_ path: String, _ size: Int64) -> UndoStep {
-        .created(path: path, id: id(UInt64(path.count)), stamp: fileStamp(size: size))
+    private func created(_ path: DiskPath, _ size: Int64) -> UndoStep {
+        .created(path: path, id: id(UInt64(path.string.count)), stamp: fileStamp(size: size))
     }
 
-    private func trashed(_ from: String, _ trashPath: String, _ ino: UInt64) -> UndoStep {
+    private func trashed(_ from: DiskPath, _ trashPath: DiskPath, _ ino: UInt64) -> UndoStep {
         .trashed(from: from, trashPath: trashPath, id: id(ino), parentId: id(1), stamp: nil)
     }
 
@@ -346,7 +356,7 @@ struct UndoPlanTests {
     // way, but what a Replace inside it replaced goes back where the merge put the new item, and is asked about there.
     // A folder that can't be made again asks nothing: its items stay where they are.
     @Test func asksAboutWhatGoesBackOutsideAFolderAMergeMakesAgain() {
-        let parts: [String: PlanDisk.Item] = [
+        let parts: [DiskPath: PlanDisk.Item] = [
             "/S": .dir(ino: 2), "/D": .dir(ino: 3), "/D/F": .dir(ino: 1), "/D/F/a": .file(ino: 10),
             "/D/F/b": .file(ino: 11), "/T": .dir(ino: 4), "/T/a": .file(ino: 20), "/T/b": .file(ino: 21),
         ]
@@ -472,7 +482,7 @@ struct UndoPlanTests {
     }
 
     @Test func looksAtSeveralUnitsAtOnceAndAnswersInTheirOrder() {
-        var items: [String: PlanDisk.Item] = ["/D": .dir(ino: 1)]
+        var items: [DiskPath: PlanDisk.Item] = ["/D": .dir(ino: 1)]
         var units: [UndoUnit] = []
         for index in 0..<40 {
             // Every item came back from the Trash and changed since; every third one's old name is taken too.
@@ -509,7 +519,7 @@ struct UndoPlanTests {
 
     // MARK: A disk that can't be read
 
-    private var inTrashItems: [String: PlanDisk.Item] {
+    private var inTrashItems: [DiskPath: PlanDisk.Item] {
         ["/Docs": .dir(ino: 1), "/T": .dir(ino: nil), "/T/a.txt": .file(ino: nil, size: 5)]
     }
 

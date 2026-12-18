@@ -7,17 +7,17 @@ import Testing
 
 @MainActor
 struct UndoHistoryRowsTests {
-    static let home = "/Users/demo"
+    static let home: DiskPath = "/Users/demo"
     static let id = ItemId(dev: 1, ino: 2)
 
-    private func moved(_ from: String, _ to: String, fromTrash: Bool? = nil) -> UndoStep {
+    private func moved(_ from: DiskPath, _ to: DiskPath, fromTrash: Bool? = nil) -> UndoStep {
         .moved(
             UndoStep.Moved(from: from, to: to, id: Self.id, itemKind: .file, parentId: Self.id, fromTrash: fromTrash))
     }
 
-    private func created(_ path: String) -> UndoStep { .created(path: path, id: Self.id, stamp: nil) }
+    private func created(_ path: DiskPath) -> UndoStep { .created(path: path, id: Self.id, stamp: nil) }
 
-    private func trashed(_ from: String) -> UndoStep {
+    private func trashed(_ from: DiskPath) -> UndoStep {
         .trashed(from: from, trashPath: "/Users/demo/.Trash/x", id: Self.id, parentId: Self.id, stamp: nil)
     }
 
@@ -126,7 +126,7 @@ struct UndoHistoryRowsTests {
     @Test func listsWhatRedoWouldDoAboveWhatUndoWould() throws {
         var now = Date(timeIntervalSince1970: 0)
         let history = UndoHistory(clock: { now })
-        let rename = { (from: String, to: String) in
+        let rename = { (from: DiskPath, to: DiskPath) in
             FinishedWrite(
                 action: .write(.rename), log: .undoable(units: [UndoUnit(steps: [moved(from, to)])]), items: [])
         }

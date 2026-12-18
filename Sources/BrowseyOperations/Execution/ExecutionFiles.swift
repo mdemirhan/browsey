@@ -19,7 +19,7 @@ func randomHex(bytes count: Int) -> String {
 /// quitting, a crash or a disk that stops answering part way never leaves a cut-short file under the real name,
 /// where it would pass for the whole one.
 func copyFileContents(
-    _ context: ExecutionContext, _ sourcePath: String, _ targetPath: String,
+    _ context: ExecutionContext, _ sourcePath: DiskPath, _ targetPath: DiskPath,
     onProgress: (@Sendable (Int64) -> Void)? = nil
 ) throws {
     let fileSystem = context.fileSystem
@@ -30,15 +30,15 @@ func copyFileContents(
     // A file being built under a hidden name itself (a Replace's new file, see stageThenPlace) is written straight
     // there: that name is hidden, written down, and takes the real one only once the file is whole, so a second
     // hidden name under it would guard nothing more.
-    if sameText(targetPath, context.metadataLaterFor) {
+    if targetPath == context.metadataLaterFor {
         try writeFileContents(context, sourcePath, targetPath, onProgress)
         return
     }
     if captureFingerprint(fileSystem, targetPath).exists {
         throw DestinationTakenError(
-            original: NativeError(message: "EEXIST: \(targetPath)", code: .errno(EEXIST), path: targetPath))
+            original: NativeError(message: "EEXIST: \(targetPath)", code: .errno(EEXIST), path: targetPath.string))
     }
-    try assertItemsCanLeave(context, dirnameOf(targetPath))
+    try assertItemsCanLeave(context, targetPath.parent)
     let partialPath = try temporarySiblingPath(fileSystem, targetPath)
     // A large file is written down first: cut short by a crash, the part copied would take up space under a
     // hidden name, unseen, until the next start removes it. Small ones aren't, for speed (two writes to the
@@ -49,11 +49,10 @@ func copyFileContents(
         journal != nil && ((try? fileSystem.lstat(sourcePath))?.size ?? 0) >= journaledFileBytes
         ? randomHex(bytes: 8) : nil
     if let journal, let journalId {
-        // path-border
         try journal.add(
             .partialFile(
                 PartialFileJournalEntry(
-                    id: journalId, partialPath: DiskPath(partialPath), finalPath: DiskPath(targetPath))))
+                    id: journalId, partialPath: partialPath, finalPath: targetPath)))
     }
     defer {
         // Complete under its name, or cleared away: nothing is left to recover. A part that couldn't be cleared
@@ -83,7 +82,7 @@ func copyFileContents(
 /// any of it stay (the disk refused, or can't say), the folder isn't put in place either, or the cut-short file
 /// would pass for the whole one.
 private func writeIntoHiddenFolder(
-    _ context: ExecutionContext, _ sourcePath: String, _ targetPath: String,
+    _ context: ExecutionContext, _ sourcePath: DiskPath, _ targetPath: DiskPath,
     _ onProgress: (@Sendable (Int64) -> Void)?
 ) throws {
     do {
@@ -105,7 +104,7 @@ private func writeIntoHiddenFolder(
 
 /// Whether nothing is at `path` for certain: not merely unreadable, and not on a disk gone away (its folder is
 /// still there).
-func isGone(_ fileSystem: some IdentityFileSystem, _ path: String) -> Bool {
+func isGone(_ fileSystem: some IdentityFileSystem, _ path: DiskPath) -> Bool {
     do {
         _ = try fileSystem.lstat(path)
         return false
@@ -114,17 +113,18 @@ func isGone(_ fileSystem: some IdentityFileSystem, _ path: String) -> Bool {
             return false
         }
     }
-    return (try? fileSystem.lstat(dirnameOf(path)).isDirectory) ?? false
+    return (try? fileSystem.lstat(path.parent).isDirectory) ?? false
 }
 
 private func writeFileContents(
-    _ context: ExecutionContext, _ sourcePath: String, _ targetPath: String,
+    _ context: ExecutionContext, _ sourcePath: DiskPath, _ targetPath: DiskPath,
     _ onProgress: (@Sendable (Int64) -> Void)?
 ) throws {
     let fileSystem = context.fileSystem
     let before = captureFingerprint(fileSystem, targetPath)
     do {
-        try fileSystem.copyFile(sourcePath, targetPath, stop: context.signal, onProgress: onProgress)
+        try fileSystem.copyFile(
+            sourcePath, targetPath, stop: context.signal, onProgress: onProgress)
     } catch {
         let code = errorCode(error)
         if code == .errno(EEXIST) {
@@ -133,11 +133,12 @@ private func writeFileContents(
         if code == .errno(ENOENT) {
             throw explainMissingFolder(fileSystem, targetPath, error)
         }
-        if code == .errno(ENOTSUP) || code == .errno(EOPNOTSUPP), let source = try? fileSystem.lstat(sourcePath),
+        if code == .errno(ENOTSUP) || code == .errno(EOPNOTSUPP),
+            let source = try? fileSystem.lstat(sourcePath),
             source.type == .other
         {
             throw OperationError(
-                "\u{201C}\(basenameOf(sourcePath))\u{201D} is a special file (such as a pipe or a socket), which can\u{2019}t be copied."
+                "\u{201C}\(sourcePath.name)\u{201D} is a special file (such as a pipe or a socket), which can\u{2019}t be copied."
             )
         }
         // Leave no half-written file behind, but only one this copy created: an item that was already there, or
@@ -156,11 +157,10 @@ private func writeFileContents(
 /// Before anything is built under a hidden name in `folder`: the folder must let items be renamed and removed, or
 /// the hidden item could be neither put in place nor cleared away (and a moved item would stay hidden for good).
 /// Asked once per folder for a paste.
-func assertItemsCanLeave(_ context: ExecutionContext, _ folder: String) throws {
-    let key = NameKeys.Exact(folder)
-    if context.shared.foldersItemsCanLeave.contains(key) { return }
+func assertItemsCanLeave(_ context: ExecutionContext, _ folder: DiskPath) throws {
+    if context.shared.foldersItemsCanLeave.contains(folder) { return }
     try context.fileSystem.assertItemsCanLeave(folder)
-    context.shared.foldersItemsCanLeave.insert(key)
+    context.shared.foldersItemsCanLeave.insert(folder)
 }
 
 /// A hidden name for building the item `name` under (`tag`: ".browsey-" and 8 hex digits), within the volume's name
@@ -173,21 +173,21 @@ func temporaryName(for name: String, tag: String) -> String {
 }
 
 /// A hidden name next to `finalPath` for building an item under (`temporaryName`).
-func temporarySiblingPath(_ fileSystem: some IdentityFileSystem, _ finalPath: String) throws -> String {
+func temporarySiblingPath(_ fileSystem: some IdentityFileSystem, _ finalPath: DiskPath) throws -> DiskPath {
     for _ in 0..<10 {
         let tag = ".browsey-\(randomHex(bytes: 4))"
-        let candidate = NodePath.join(dirnameOf(finalPath), temporaryName(for: basenameOf(finalPath), tag: tag))
+        let candidate = finalPath.parent.appending(temporaryName(for: finalPath.name, tag: tag))
         if !captureFingerprint(fileSystem, candidate).exists {
             return candidate
         }
     }
     throw OperationError(
-        "Couldn\u{2019}t find a free temporary name next to \u{201C}\(basenameOf(finalPath))\u{201D}.")
+        "Couldn\u{2019}t find a free temporary name next to \u{201C}\(finalPath.name)\u{201D}.")
 }
 
 /// A folder made under a hidden name next to `finalPath` for an item to be built in: made exclusively (a name
 /// found taken is passed over), so what is at that name is this paste's.
-func reserveStagingFolder(_ fileSystem: some WriteServiceFileSystem, _ finalPath: String) throws -> String {
+func reserveStagingFolder(_ fileSystem: some WriteServiceFileSystem, _ finalPath: DiskPath) throws -> DiskPath {
     for _ in 0..<10 {
         let path = try temporarySiblingPath(fileSystem, finalPath)
         do {
@@ -200,7 +200,7 @@ func reserveStagingFolder(_ fileSystem: some WriteServiceFileSystem, _ finalPath
         }
     }
     throw OperationError(
-        "Couldn\u{2019}t find a free temporary name next to \u{201C}\(basenameOf(finalPath))\u{201D}.")
+        "Couldn\u{2019}t find a free temporary name next to \u{201C}\(finalPath.name)\u{201D}.")
 }
 
 /// A hidden copy written down as complete is put in place at the next start: before any of it is removed, its
@@ -220,7 +220,7 @@ func recordIncomplete(_ journal: (any WriteJournal)?, _ entry: ReplaceJournalEnt
 }
 
 /// Removes what a paste built under a hidden name; nothing when it is gone already.
-func removeOwnStaging(_ fileSystem: some WriteServiceFileSystem, _ path: String) throws {
+func removeOwnStaging(_ fileSystem: some WriteServiceFileSystem, _ path: DiskPath) throws {
     if isGone(fileSystem, path) {
         return
     }
@@ -234,7 +234,7 @@ func removeOwnStaging(_ fileSystem: some WriteServiceFileSystem, _ path: String)
 /// first when that is what stopped it. `stop` stops it between items (`StopError`), what is left of the copy staying
 /// where it is.
 public func removeStagedItem(
-    _ fileSystem: some WriteServiceFileSystem, _ path: String, stop: StopSignal? = nil
+    _ fileSystem: some WriteServiceFileSystem, _ path: DiskPath, stop: StopSignal? = nil
 ) throws {
     do {
         try fileSystem.rm(path, recursive: true, force: true, stop: stop)
@@ -253,7 +253,7 @@ public func removeStagedItem(
 /// rules against deleting them (a copy of ~/Documents has one) taken off, and read-only folders made writable.
 /// `stop` is looked at before each item.
 private func makeFoldersWritable(
-    _ fileSystem: some WriteServiceFileSystem, _ path: String, _ stop: StopSignal?
+    _ fileSystem: some WriteServiceFileSystem, _ path: DiskPath, _ stop: StopSignal?
 ) throws {
     try stop?.throwIfStopped()
     let flags = (try? fileSystem.getFlags(path)) ?? 0
@@ -264,14 +264,14 @@ private func makeFoldersWritable(
     guard captureFingerprint(fileSystem, path).kind == .directory else { return }
     try? fileSystem.chmod(path, 0o700)
     for entry in (try? fileSystem.readdir(path)) ?? [] {
-        try makeFoldersWritable(fileSystem, NodePath.join(path, entry), stop)
+        try makeFoldersWritable(fileSystem, path.appending(entry), stop)
     }
 }
 
 /// Clears the lock (Finder's "Locked") on an item about to be renamed, and returns the flags to put back once it
 /// has its new name; nil when it wasn't locked. An item locked in a way its owner can't undo is refused here,
 /// before anything else changes.
-public func unlockForMove(_ fileSystem: some WriteServiceFileSystem, _ path: String) throws -> UInt32? {
+public func unlockForMove(_ fileSystem: some WriteServiceFileSystem, _ path: DiskPath) throws -> UInt32? {
     let flags = (try? fileSystem.getFlags(path)) ?? 0
     if flags & CopyPasteErrors.lockFlags == 0 {
         return nil
@@ -285,7 +285,7 @@ public func unlockForMove(_ fileSystem: some WriteServiceFileSystem, _ path: Str
 
 /// A folder that can't be written to can't always be renamed: macOS 14 refuses it. The hidden copy of a
 /// read-only folder is made writable for the move, and given its mode back by restoreAfterMove.
-func openForMove(_ fileSystem: some WriteServiceFileSystem, _ path: String) throws -> UInt32? {
+func openForMove(_ fileSystem: some WriteServiceFileSystem, _ path: DiskPath) throws -> UInt32? {
     let fingerprint = captureFingerprint(fileSystem, path)
     guard fingerprint.kind == .directory, let fullMode = fingerprint.mode else { return nil }
     let mode = fullMode & 0o7777
@@ -298,7 +298,7 @@ func openForMove(_ fileSystem: some WriteServiceFileSystem, _ path: String) thro
 
 /// Puts back what openForMove and unlockForMove took off, the mode before the lock (a locked item can't have its
 /// mode changed).
-func restoreAfterMove(_ fileSystem: some WriteServiceFileSystem, _ path: String, _ mode: UInt32?, _ flags: UInt32?) {
+func restoreAfterMove(_ fileSystem: some WriteServiceFileSystem, _ path: DiskPath, _ mode: UInt32?, _ flags: UInt32?) {
     if let mode {
         try? fileSystem.chmod(path, mode)
     }
@@ -307,7 +307,7 @@ func restoreAfterMove(_ fileSystem: some WriteServiceFileSystem, _ path: String,
     }
 }
 
-func rebaseResolvedNode(_ node: ResolvedCopyPasteNode, _ fromPath: String, _ toPath: String)
+func rebaseResolvedNode(_ node: ResolvedCopyPasteNode, _ fromPath: DiskPath, _ toPath: DiskPath)
     -> ResolvedCopyPasteNode
 {
     let destinationPath = rebasePath(node.destinationPath, fromPath, toPath)
@@ -321,7 +321,18 @@ func rebaseResolvedNode(_ node: ResolvedCopyPasteNode, _ fromPath: String, _ toP
     return rebased
 }
 
-func rebaseItemResults(_ items: [CopyPasteItemResult], _ fromPath: String, _ toPath: String)
+/// `node` and what is in it headed for `toPath` instead of `fromPath`, all else as planned: a folder merged into, named
+/// as the disk holds it.
+func respelledNode(_ node: ResolvedCopyPasteNode, _ fromPath: DiskPath, _ toPath: DiskPath) -> ResolvedCopyPasteNode {
+    var respelled = node
+    respelled.destinationPath = rebasePath(node.destinationPath, fromPath, toPath)
+    respelled.node.destinationPath = respelled.destinationPath
+    respelled.node.keepBothDestinationPath = node.node.keepBothDestinationPath.map { rebasePath($0, fromPath, toPath) }
+    respelled.children = node.children.map { respelledNode($0, fromPath, toPath) }
+    return respelled
+}
+
+func rebaseItemResults(_ items: [CopyPasteItemResult], _ fromPath: DiskPath, _ toPath: DiskPath)
     -> [CopyPasteItemResult]
 {
     items.map { item in
@@ -333,14 +344,14 @@ func rebaseItemResults(_ items: [CopyPasteItemResult], _ fromPath: String, _ toP
 
 /// `path` under `toPath` instead of `fromPath`, compared byte for byte (scalar for scalar, so the NFC and NFD
 /// spellings of a name differ): a folder of 100,000 items has each of their paths rebased.
-func rebasePath(_ path: String, _ fromPath: String, _ toPath: String) -> String {
-    let bytes = path.utf8
-    let from = fromPath.utf8
+func rebasePath(_ path: DiskPath, _ fromPath: DiskPath, _ toPath: DiskPath) -> DiskPath {
+    let bytes = path.string.utf8
+    let from = fromPath.string.utf8
     if bytes.elementsEqual(from) {
         return toPath
     }
     guard bytes.count > from.count, bytes.starts(with: from),
         bytes[bytes.index(bytes.startIndex, offsetBy: from.count)] == UInt8(ascii: "/")
     else { return path }
-    return toPath + String(decoding: bytes.dropFirst(from.count), as: UTF8.self)
+    return DiskPath(toPath.string + String(decoding: bytes.dropFirst(from.count), as: UTF8.self))
 }

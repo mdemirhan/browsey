@@ -13,8 +13,9 @@ struct SwiftAnalysisEngine: ExecAnalysisEngine {
         let before = try JSONValue.of(try places.snapshotTree())
         let request = normalizeCopyPasteAnalysisRequest(
             CopyPasteAnalysisRequest(
-                mode: try Self.mode(scenario.paste.mode), sourcePaths: scenario.paste.sources.map(places.resolve),
-                destinationDirectoryPath: places.resolve(scenario.paste.destination)))
+                mode: try Self.mode(scenario.paste.mode),
+                sourcePaths: scenario.paste.sources.map(places.resolve).map(DiskPath.init),
+                destinationDirectoryPath: DiskPath(places.resolve(scenario.paste.destination))))
         let report = try buildCopyPasteAnalysisReport(
             analysisId: "analysis-test", request: request, fileSystem: fileSystem)
         var overrideChoices: [String: CopyPasteChoice] = [:]
@@ -94,13 +95,17 @@ struct SwiftAnalysisEngine: ExecAnalysisEngine {
         .object([
             "id": .string(node.node.id),
             "action": .string(node.action.rawValue),
-            "destinationPath": .string(node.destinationPath),
+            "destinationPath": .string(node.destinationPath.string),
             "children": .array(node.children.map(compact)),
         ])
     }
 
     private static func optional(_ text: String?) -> JSONValue {
         text.map { .string($0) } ?? .null
+    }
+
+    private static func optional(_ path: DiskPath?) -> JSONValue {
+        optional(path?.string)
     }
 
     private static func optional(_ number: Int?) -> JSONValue {
@@ -115,8 +120,8 @@ struct SwiftAnalysisEngine: ExecAnalysisEngine {
         .object([
             "analysisId": .string(report.analysisId),
             "mode": .string(report.mode.rawValue),
-            "sourcePaths": .array(report.sourcePaths.map { .string($0) }),
-            "destinationDirectoryPath": .string(report.destinationDirectoryPath),
+            "sourcePaths": .array(report.sourcePaths.map { .string($0.string) }),
+            "destinationDirectoryPath": .string(report.destinationDirectoryPath.string),
             "nodes": .array(report.nodes.map(json)),
             "issues": .array(
                 report.issues.map { issue in
@@ -125,7 +130,7 @@ struct SwiftAnalysisEngine: ExecAnalysisEngine {
                         "sourcePath": optional(issue.sourcePath), "destinationPath": optional(issue.destinationPath),
                     ]
                     // The other item that claims the name, kept only where there is one.
-                    if let other = issue.otherSourcePath { fields["otherSourcePath"] = .string(other) }
+                    if let other = issue.otherSourcePath { fields["otherSourcePath"] = .string(other.string) }
                     return .object(fields)
                 }),
             "warnings": .array(warnings(report)),
@@ -167,8 +172,8 @@ struct SwiftAnalysisEngine: ExecAnalysisEngine {
     static func json(_ node: CopyPasteAnalysisNode) -> JSONValue {
         .object([
             "id": .string(node.id),
-            "sourcePath": .string(node.sourcePath),
-            "destinationPath": .string(node.destinationPath),
+            "sourcePath": .string(node.sourcePath.string),
+            "destinationPath": .string(node.destinationPath.string),
             "sourceKind": .string(node.sourceKind.rawValue),
             "destinationKind": .string(node.destinationKind.rawValue),
             // New, or in conflict with what is at the destination.
@@ -211,18 +216,18 @@ struct SwiftAnalysisEngine: ExecAnalysisEngine {
 struct RecordedFileSystem: AnalysisFileSystem {
     private let disk = PosixFileSystem()
 
-    func lstat(_ path: String) throws -> WriteServiceStats { try disk.lstat(path) }
-    func stat(_ path: String) throws -> WriteServiceStats { try disk.stat(path) }
-    func readdir(_ path: String) throws -> [String] { try disk.readdir(path) }
-    func readlink(_ path: String) throws -> String { try disk.readlink(path) }
-    func isCaseSensitive(_ path: String) throws -> Bool? { try disk.isCaseSensitive(path) }
-    func isPackage(_ path: String) throws -> Bool? { try disk.isPackage(path) }
-    func isAppleDouble(_ path: String) -> Bool { disk.isAppleDouble(path) }
+    func lstat(_ path: DiskPath) throws -> WriteServiceStats { try disk.lstat(path) }
+    func stat(_ path: DiskPath) throws -> WriteServiceStats { try disk.stat(path) }
+    func readdir(_ path: DiskPath) throws -> [String] { try disk.readdir(path) }
+    func readlink(_ path: DiskPath) throws -> String { try disk.readlink(path) }
+    func isCaseSensitive(_ path: DiskPath) throws -> Bool? { try disk.isCaseSensitive(path) }
+    func isPackage(_ path: DiskPath) throws -> Bool? { try disk.isPackage(path) }
+    func isAppleDouble(_ path: DiskPath) -> Bool { disk.isAppleDouble(path) }
 
-    func realpath(_ path: String) throws -> String {
-        let descriptor = open(path, O_RDONLY | O_CLOEXEC)
+    func realpath(_ path: DiskPath) throws -> DiskPath {
+        let descriptor = open(path.string, O_RDONLY | O_CLOEXEC)
         guard descriptor >= 0 else {
-            throw NativeError.errno(errno, syscall: "realpath", path: path)
+            throw NativeError.errno(errno, syscall: "realpath", path: path.string)
         }
         close(descriptor)
         return try disk.realpath(path)

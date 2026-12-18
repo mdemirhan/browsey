@@ -13,7 +13,8 @@ private func analyze(
 ) throws -> CopyPasteAnalysisReport {
     try buildCopyPasteAnalysisReport(
         analysisId: "analysis-1",
-        request: CopyPasteAnalysisRequest(mode: mode, sourcePaths: sources, destinationDirectoryPath: destination),
+        request: CopyPasteAnalysisRequest(
+            mode: mode, sourcePaths: sources.map(DiskPath.init), destinationDirectoryPath: DiskPath(destination)),
         fileSystem: fileSystem)
 }
 

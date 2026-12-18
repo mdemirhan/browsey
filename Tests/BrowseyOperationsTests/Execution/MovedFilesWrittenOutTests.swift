@@ -41,11 +41,11 @@ struct MovedFilesWrittenOutTests {
     }
 
     private func list(_ fileSystem: MockWriteServiceFileSystem, _ path: String) -> [String] {
-        (try? fileSystem.readdir(path)) ?? []
+        (try? fileSystem.readdir(DiskPath(path))) ?? []
     }
 
     private func named(_ result: CopyPasteOperationResult) -> [String] {
-        result.items.map { "\(NodePath.basename($0.sourcePath)) \($0.status.rawValue)" }
+        result.items.map { "\($0.sourcePath.name) \($0.status.rawValue)" }
     }
 
     // One flush of the disk for the whole paste, with every copy made and every original still there; then the
@@ -388,7 +388,7 @@ struct MovedFilesWrittenOutTests {
             }
             let native = NativeWriteFileSystem()
             fileSystem.copyFileImpl = { from, to, stop, onProgress in
-                try native.copyFile(from, to, stop: stop, onProgress: onProgress)
+                try native.copyFile(DiskPath(from), DiskPath(to), stop: stop, onProgress: onProgress)
                 // Once the last is copied, the first copy is replaced the way a program saves: written aside, then
                 // renamed over it.
                 if from == source + "/d.txt" {
@@ -435,7 +435,7 @@ struct MovedFilesWrittenOutTests {
             #expect(Disk.list(destination) == Self.names + ["dir"])
             // The file inside the folder counts as copied; nothing picked was moved.
             #expect(run.result?.status == .partial)
-            let picked = run.result?.items.filter { NodePath.dirname($0.sourcePath) == source } ?? []
+            let picked = run.result?.items.filter { $0.sourcePath.parent == DiskPath(source) } ?? []
             #expect(picked.count == Self.names.count + 1)
             #expect(
                 picked.allSatisfy {
@@ -499,7 +499,7 @@ struct MovedFilesWrittenOutTests {
         // only others may read, which keeps that mode.
         let base = fileSystem.base
         fileSystem.renameExclusiveImpl = { from, to in
-            try base.renameExclusive(from, to)
+            try base.renameExclusive(DiskPath(from), DiskPath(to))
             if to == destination + "/a.txt" { Disk.chmod(to, 0o000) }
         }
 

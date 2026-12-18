@@ -5,13 +5,13 @@ import Foundation
 /// found taken while renaming.
 public struct BatchRenameRequest: Equatable, Sendable {
     public struct Item: Equatable, Sendable {
-        public var sourcePath: String
+        public var sourcePath: DiskPath
         public var destinationName: String
         /// Says where a number goes when the name is taken: at the end of a folder's name, before a file's (or a
         /// package's) extension.
         public var isFolder: Bool
 
-        public init(sourcePath: String, destinationName: String, isFolder: Bool) {
+        public init(sourcePath: DiskPath, destinationName: String, isFolder: Bool) {
             self.sourcePath = sourcePath
             self.destinationName = destinationName
             self.isFolder = isFolder
@@ -21,13 +21,13 @@ public struct BatchRenameRequest: Equatable, Sendable {
     /// A file copied beside itself under another name, never over an item there, before anything is renamed: a
     /// sidecar two pictures share when only one of them takes a new name, so each keeps one.
     public struct Copy: Equatable, Sendable {
-        public var sourcePath: String
+        public var sourcePath: DiskPath
         public var destinationName: String
         /// The pictures of the request whose new name the copy takes: it is kept only where one of them was renamed,
         /// and taken away again where none was. Empty for a copy kept whatever becomes of the items.
-        public var picturePaths: [String]
+        public var picturePaths: [DiskPath]
 
-        public init(sourcePath: String, destinationName: String, picturePaths: [String] = []) {
+        public init(sourcePath: DiskPath, destinationName: String, picturePaths: [DiskPath] = []) {
             self.sourcePath = sourcePath
             self.destinationName = destinationName
             self.picturePaths = picturePaths
@@ -53,17 +53,17 @@ public struct BatchRenameRequest: Equatable, Sendable {
 
 /// What renaming several items needs of the file system. The calls a disk may not have are nil.
 public protocol BatchRenameFileSystem: Sendable {
-    func lstat(_ path: String) throws -> WriteServiceStats
+    func lstat(_ path: DiskPath) throws -> WriteServiceStats
     /// rename(2) that fails with EEXIST rather than replace anything.
-    func renameExclusive(_ from: String, _ to: String) throws
+    func renameExclusive(_ from: DiskPath, _ to: DiskPath) throws
     /// rename(2): only for a name that changes nothing but its case on a disk that ignores case.
-    func rename(_ from: String, _ to: String) throws
+    func rename(_ from: DiskPath, _ to: DiskPath) throws
     /// Every name in a folder.
-    var readFolder: ((String) throws -> [String])? { get }
+    var readFolder: ((DiskPath) throws -> [String])? { get }
     /// The item's BSD flags, to tell a locked item.
-    var readFlags: ((String) throws -> UInt32)? { get }
+    var readFlags: ((DiskPath) throws -> UInt32)? { get }
     /// Whether the folder's disk tells names apart by case; nil when it doesn't say.
-    var caseSensitivity: ((String) throws -> Bool?)? { get }
+    var caseSensitivity: ((DiskPath) throws -> Bool?)? { get }
 }
 
 /// The local operations' file system as a batch rename uses it.
@@ -74,12 +74,12 @@ public struct LocalBatchRenameFileSystem: BatchRenameFileSystem {
         self.disk = disk
     }
 
-    public func lstat(_ path: String) throws -> WriteServiceStats { try disk.lstat(path) }
-    public func renameExclusive(_ from: String, _ to: String) throws { try disk.renameExclusive(from, to) }
-    public func rename(_ from: String, _ to: String) throws { try disk.rename(from, to) }
-    public var readFolder: ((String) throws -> [String])? { { [disk] in try disk.readdir($0) } }
-    public var readFlags: ((String) throws -> UInt32)? { { [disk] in try disk.getFlags($0) } }
-    public var caseSensitivity: ((String) throws -> Bool?)? { { [disk] in try disk.isCaseSensitive($0) } }
+    public func lstat(_ path: DiskPath) throws -> WriteServiceStats { try disk.lstat(path) }
+    public func renameExclusive(_ from: DiskPath, _ to: DiskPath) throws { try disk.renameExclusive(from, to) }
+    public func rename(_ from: DiskPath, _ to: DiskPath) throws { try disk.rename(from, to) }
+    public var readFolder: ((DiskPath) throws -> [String])? { { [disk] in try disk.readdir($0) } }
+    public var readFlags: ((DiskPath) throws -> UInt32)? { { [disk] in try disk.getFlags($0) } }
+    public var caseSensitivity: ((DiskPath) throws -> Bool?)? { { [disk] in try disk.isCaseSensitive($0) } }
 }
 
 /// What a batch rename did: every item has a result, in the order asked for.
@@ -98,10 +98,10 @@ public struct BatchRenameRun: Equatable, Sendable {
 /// Where the items a crash left under hidden names went.
 public struct BatchRenameRecovery: Equatable, Sendable {
     public struct Restored: Equatable, Sendable {
-        public var originalPath: String
-        public var path: String
+        public var originalPath: DiskPath
+        public var path: DiskPath
 
-        public init(originalPath: String, path: String) {
+        public init(originalPath: DiskPath, path: DiskPath) {
             self.originalPath = originalPath
             self.path = path
         }
@@ -127,18 +127,18 @@ public enum BatchRenameExecution {
     public static let severalDisksRefusal = "These items are on more than one disk. Rename them one disk at a time."
 
     /// Told as each item starts: where it is, where it goes, and how many are done. A throw is ignored.
-    public typealias ItemStart = (_ sourcePath: String, _ destinationPath: String, _ completed: Int) throws -> Void
+    public typealias ItemStart = (_ sourcePath: DiskPath, _ destinationPath: DiskPath, _ completed: Int) throws -> Void
 
     private struct PlannedItem {
         var index: Int
-        var sourcePath: String
-        var folder: String
+        var sourcePath: DiskPath
+        var folder: DiskPath
         var sourceName: String
         var destinationName: String
-        var destinationPath: String
+        var destinationPath: DiskPath
         var isFolder: Bool
         /// Where the item waits while another item takes its name (a swap or a chain).
-        var temporaryPath: String?
+        var temporaryPath: DiskPath?
     }
 
     /// Renames items to the names asked for, each in its own folder, one after another.
@@ -155,36 +155,36 @@ public enum BatchRenameExecution {
     ) -> BatchRenameRun {
         let makeTemporaryName = temporaryName ?? defaultTemporaryName
         var planned = request.items.enumerated().map { index, item -> PlannedItem in
-            let sourcePath = NodePath.resolve(item.sourcePath)
-            let folder = NodePath.dirname(sourcePath)
+            let sourcePath = item.sourcePath.resolved
+            let folder = sourcePath.parent
             let destinationName = InlineRenameRules.trimmedName(item.destinationName)
             return PlannedItem(
-                index: index, sourcePath: sourcePath, folder: folder, sourceName: NodePath.basename(sourcePath),
-                destinationName: destinationName, destinationPath: NodePath.join(folder, destinationName),
+                index: index, sourcePath: sourcePath, folder: folder, sourceName: sourcePath.name,
+                destinationName: destinationName, destinationPath: folder.appending(destinationName),
                 isFolder: item.isFolder, temporaryPath: nil)
         }
         var results: [WriteOperationItem?] = Array(repeating: nil, count: planned.count)
         var completedItemCount = 0
         // Whether each folder's disk tells names apart by case, asked once per folder.
-        var caseSensitivity: [NameKeys.Exact: Bool?] = [:]
-        let isCaseSensitive = { (folder: String) -> Bool? in
-            if let known = caseSensitivity[NameKeys.Exact(folder)] {
+        var caseSensitivity: [DiskPath: Bool?] = [:]
+        let isCaseSensitive = { (folder: DiskPath) -> Bool? in
+            if let known = caseSensitivity[folder] {
                 return known
             }
             let answer = fileSystem.caseSensitivity.flatMap { ask in try? ask(folder) }
-            caseSensitivity[NameKeys.Exact(folder)] = .some(answer)
+            caseSensitivity[folder] = .some(answer)
             return answer
         }
         // The folders that hold other items of the batch: only their renames take paths along.
-        var holdsItems = Set<NameKeys.Exact>()
+        var holdsItems = Set<DiskPath>()
         for item in planned {
             var folder = item.folder
-            while holdsItems.insert(NameKeys.Exact(folder)).inserted {
-                folder = NodePath.dirname(folder)
+            while holdsItems.insert(folder).inserted {
+                folder = folder.parent
             }
         }
         func followRenamed(_ item: PlannedItem) {
-            if holdsItems.contains(NameKeys.Exact(item.sourcePath)) {
+            if holdsItems.contains(item.sourcePath) {
                 followFolderRename(&results, from: item.sourcePath, to: results[item.index]?.destinationPath)
             }
         }
@@ -206,7 +206,7 @@ public enum BatchRenameExecution {
         // level.
         var levels: [Int: [Int]] = [:]
         for item in planned {
-            let depth = item.sourcePath.unicodeScalars.filter { $0 == "/" }.count + 1
+            let depth = item.sourcePath.string.utf8.count { $0 == UInt8(ascii: "/") } + 1
             levels[depth, default: []].append(item.index)
         }
         let deepestFirst = levels.keys.sorted(by: >).map { levels[$0] ?? [] }
@@ -214,9 +214,9 @@ public enum BatchRenameExecution {
         // Items still under hidden names once their depth was done, as written down: the folder holding one isn't
         // renamed, so the next start finds it where it is written down.
         var stillWritten: [BatchRenameJournalEntry] = []
-        func holdsHiddenItem(_ folder: String) -> Bool {
+        func holdsHiddenItem(_ folder: DiskPath) -> Bool {
             stillWritten.contains { entry in
-                entry.items.contains { startsWith($0.temporaryPath.string, folder + "/") }  // path-border
+                entry.items.contains { $0.temporaryPath.isInside(folder) }
             }
         }
         for allOfLevel in deepestFirst {
@@ -236,15 +236,14 @@ public enum BatchRenameExecution {
             }
             // The hidden names the items in the way will wait under, written down before any moves.
             let blockers = level.filter { isBlocker(planned[$0]) }.map { index in
-                (index: index, temporaryPath: NodePath.join(planned[index].folder, makeTemporaryName()))
+                (index: index, temporaryPath: planned[index].folder.appending(makeTemporaryName()))
             }
             var entry = BatchRenameJournalEntry(
                 id: randomHex(bytes: 8),
                 items: blockers.map {
-                    // path-border
                     .init(
-                        temporaryPath: DiskPath($0.temporaryPath), originalPath: DiskPath(planned[$0.index].sourcePath),
-                        newPath: DiskPath(planned[$0.index].destinationPath))
+                        temporaryPath: $0.temporaryPath, originalPath: planned[$0.index].sourcePath,
+                        newPath: planned[$0.index].destinationPath)
                 })
             if let journal, !blockers.isEmpty {
                 do {
@@ -275,7 +274,8 @@ public enum BatchRenameExecution {
                 let item = planned[blocker.index]
                 do {
                     // Never onto anything: a hidden name found taken fails the item like any other error.
-                    try fileSystem.renameExclusive(item.sourcePath, blocker.temporaryPath)
+                    let (from, aside) = (item.sourcePath, blocker.temporaryPath)
+                    try fileSystem.renameExclusive(from, aside)
                     planned[blocker.index].temporaryPath = blocker.temporaryPath
                 } catch {
                     // Still under its name: an item waiting for it can't finish a swap after a stop.
@@ -322,10 +322,9 @@ public enum BatchRenameExecution {
             if let journal, !blockers.isEmpty {
                 var stillHidden = Set<DiskPath>()
                 for index in level {
-                    if let at = results[index]?.destinationPath, let waited = planned[index].temporaryPath,
-                        sameText(at, waited)
+                    if let at = results[index]?.destinationPath, let waited = planned[index].temporaryPath, at == waited
                     {
-                        stillHidden.insert(DiskPath(at))  // path-border
+                        stillHidden.insert(at)
                     }
                 }
                 entry.items = entry.items.filter { stillHidden.contains($0.temporaryPath) }
@@ -349,25 +348,24 @@ public enum BatchRenameExecution {
     /// A folder that just changed its name (renamed, or put back under another) takes along
     /// the items inside it, which were all settled before it: their paths say where they are now, under the folder's
     /// new name, renamed or not.
-    private static func followFolderRename(_ results: inout [WriteOperationItem?], from: String, to: String?) {
-        guard let to, !sameText(to, from) else { return }
-        let prefix = from + "/"
+    private static func followFolderRename(_ results: inout [WriteOperationItem?], from: DiskPath, to: DiskPath?) {
+        guard let to, to != from else { return }
         for index in results.indices {
             // Only what was inside this very item: another item may have its old name by now, with items of its own
             // under it. Only this item has moved them since they were settled, and a folder's items stay in it, so
             // their paths still start where it was.
             guard let result = results[index], let sourcePath = result.sourcePath else { continue }
             let at = result.destinationPath ?? sourcePath
-            if startsWith(sourcePath, prefix) && startsWith(at, prefix) {
-                let rest = String(String.UnicodeScalarView(at.unicodeScalars.dropFirst(prefix.unicodeScalars.count)))
-                results[index]?.destinationPath = to + "/" + rest
+            if sourcePath.isInside(from) && at.isInside(from) {
+                let rest = at.string.utf8.dropFirst(from.string.utf8.count)
+                results[index]?.destinationPath = DiskPath(to.string + String(decoding: rest, as: UTF8.self))
             }
         }
     }
 
     private static func renameItem(
         _ fileSystem: some BatchRenameFileSystem, _ item: PlannedItem, _ request: BatchRenameRequest,
-        _ isCaseSensitive: (String) -> Bool?
+        _ isCaseSensitive: (DiskPath) -> Bool?
     ) -> WriteOperationItem {
         let from = item.temporaryPath ?? item.sourcePath
         if item.temporaryPath == nil && renamesItself(fileSystem, item, isCaseSensitive) {
@@ -388,8 +386,7 @@ public enum BatchRenameExecution {
             } catch {
                 let taken = errorCode(error) == .errno(EEXIST)
                 if taken && request.onConflict == .number && number <= maxAddedNumber {
-                    destinationPath = NodePath.join(
-                        item.folder,
+                    destinationPath = item.folder.appending(
                         numberedName(
                             item.destinationName, isFolder: item.isFolder, separator: request.numberSeparator,
                             number: number))
@@ -399,13 +396,13 @@ public enum BatchRenameExecution {
                 if taken && request.onConflict == .skip {
                     return leaveUnrenamed(
                         fileSystem, item, status: .skipped,
-                        error: "An item named \u{201C}\(NodePath.basename(destinationPath))\u{201D} already exists.",
+                        error: "An item named \u{201C}\(destinationPath.name)\u{201D} already exists.",
                         skipReason: .runtimeConflictResolution)
                 }
                 return leaveUnrenamed(
                     fileSystem, item, status: .failed,
                     error: describeRenameError(
-                        fileSystem, error, item, from: from, takenName: NodePath.basename(destinationPath)),
+                        fileSystem, error, item, from: from, takenName: destinationPath.name),
                     skipReason: nil)
             }
         }
@@ -420,13 +417,13 @@ public enum BatchRenameExecution {
     ) -> WriteOperationItem {
         if let temporaryPath = item.temporaryPath {
             let restoredPath = restoreFromTemporaryName(fileSystem, item, temporaryPath)
-            if !sameText(restoredPath, item.sourcePath) {
-                let hidden = sameText(restoredPath, temporaryPath) ? " (hidden)" : ""
+            if restoredPath != item.sourcePath {
+                let hidden = restoredPath == temporaryPath ? " (hidden)" : ""
                 return WriteOperationItem(
                     sourcePath: item.sourcePath, destinationPath: restoredPath,
                     status: status == .skipped ? .failed : status,
                     error:
-                        "\(error) Another item has its old name now, so it is named \u{201C}\(NodePath.basename(restoredPath))\u{201D}\(hidden)."
+                        "\(error) Another item has its old name now, so it is named \u{201C}\(restoredPath.name)\u{201D}\(hidden)."
                 )
             }
         }
@@ -437,8 +434,8 @@ public enum BatchRenameExecution {
     /// Where an item moved aside ends up: its old path, else its old name with the first
     /// free number, else (nothing else could be done) the temporary path it is still at.
     private static func restoreFromTemporaryName(
-        _ fileSystem: some BatchRenameFileSystem, _ item: PlannedItem, _ temporaryPath: String
-    ) -> String {
+        _ fileSystem: some BatchRenameFileSystem, _ item: PlannedItem, _ temporaryPath: DiskPath
+    ) -> DiskPath {
         var candidate = item.sourcePath
         var number = 2
         while true {
@@ -449,8 +446,8 @@ public enum BatchRenameExecution {
                 if errorCode(error) != .errno(EEXIST) || number > maxAddedNumber {
                     return temporaryPath
                 }
-                candidate = NodePath.join(
-                    item.folder, numberedName(item.sourceName, isFolder: item.isFolder, separator: " ", number: number))
+                candidate = item.folder.appending(
+                    numberedName(item.sourceName, isFolder: item.isFolder, separator: " ", number: number))
                 number += 1
             }
         }
@@ -461,7 +458,7 @@ public enum BatchRenameExecution {
     /// exactly so; or the disk finds, by its id, the file whose only name it is, whatever it folds ("straße" and
     /// "STRASSE" on APFS).
     private static func renamesItself(
-        _ fileSystem: some BatchRenameFileSystem, _ item: PlannedItem, _ isCaseSensitive: (String) -> Bool?
+        _ fileSystem: some BatchRenameFileSystem, _ item: PlannedItem, _ isCaseSensitive: (DiskPath) -> Bool?
     ) -> Bool {
         guard let source = try? fileSystem.lstat(item.sourcePath),
             let destination = try? fileSystem.lstat(item.destinationPath)
@@ -485,7 +482,8 @@ public enum BatchRenameExecution {
         if onlyCaseChanges && isCaseSensitive(item.folder) == false {
             return true
         }
-        guard let entries = fileSystem.readFolder.flatMap({ read in try? read(item.folder) }) else { return true }
+        let folder = item.folder
+        guard let entries = fileSystem.readFolder.flatMap({ read in try? read(folder) }) else { return true }
         return !UndoPlan.listsTwoItems(entries, item.sourceName, item.destinationName)
     }
 
@@ -494,7 +492,7 @@ public enum BatchRenameExecution {
         NumberedNames.addNumberToName(name, isFolder: isFolder, separator: separator, number: number).name
     }
 
-    private static func completed(_ item: PlannedItem, _ destinationPath: String) -> WriteOperationItem {
+    private static func completed(_ item: PlannedItem, _ destinationPath: DiskPath) -> WriteOperationItem {
         WriteOperationItem(sourcePath: item.sourcePath, destinationPath: destinationPath, status: .completed)
     }
 
@@ -504,11 +502,11 @@ public enum BatchRenameExecution {
     }
 
     private static func describeRenameError(
-        _ fileSystem: some BatchRenameFileSystem, _ error: any Error, _ item: PlannedItem, from: String,
+        _ fileSystem: some BatchRenameFileSystem, _ error: any Error, _ item: PlannedItem, from: DiskPath,
         takenName: String? = nil
     ) -> String {
         let code = errorCode(error)
-        if code == .errno(ENOENT) && sameText(from, item.sourcePath) {
+        if code == .errno(ENOENT) && from == item.sourcePath {
             return "\u{201C}\(item.sourceName)\u{201D} no longer exists."
         }
         if code == .errno(EEXIST) {
@@ -526,7 +524,7 @@ public enum BatchRenameExecution {
 
     /// The key of a name wanted in a folder: the folder, and the name as a disk that ignores case and accent
     /// encoding takes it (`looseKey`).
-    private static func wantKey(_ folder: String, _ name: String) -> NameKeys.Exact {
+    private static func wantKey(_ folder: DiskPath, _ name: String) -> NameKeys.Exact {
         NameKeys.Exact("\(folder)\0\(NameKeys.looseKey(name))")
     }
 
@@ -547,12 +545,13 @@ public enum BatchRenameExecution {
         var moved: [BatchRenamedItem] = []
         for item in items {
             guard let sourcePath = item.sourcePath, let destinationPath = item.destinationPath,
-                !sameText(destinationPath, sourcePath),
-                !sameText(NodePath.basename(destinationPath), NodePath.basename(sourcePath))
+                destinationPath != sourcePath,
+                !sameText(destinationPath.name, sourcePath.name)
             else { continue }
-            let now = readItemRef({ try fileSystem.lstat($0) }, destinationPath)
+            let (from, to) = (sourcePath, destinationPath)
+            let now = readItemRef({ try fileSystem.lstat($0) }, to)
             if let kind = now.kind {
-                moved.append(BatchRenamedItem(from: sourcePath, to: destinationPath, id: now.id, itemKind: kind))
+                moved.append(BatchRenamedItem(from: from, to: to, id: now.id, itemKind: kind))
             }
         }
         return moved
@@ -587,48 +586,44 @@ public enum BatchRenameExecution {
         // An entry written by a version that renamed search results across disks may hold items of other disks,
         // and still keeps only the one. The first item's folder decides for those too: on the disk written down, an
         // item not found is done with wherever it is.
-        // path-border
         let anotherDiskThere =
-            entry.items.first.map { folderIsOnAnotherDisk($0.temporaryPath.string, disk: entry.disk, diskId) } ?? false
+            entry.items.first.map { folderIsOnAnotherDisk($0.temporaryPath, disk: entry.disk, diskId) } ?? false
         for written in entry.items {
-            // path-border: the file system takes paths as text.
-            let (temporaryPath, originalPath, newPath) =
-                (written.temporaryPath.string, written.originalPath.string, written.newPath.string)
-            if !isTemporaryName(NodePath.basename(temporaryPath)) {
+            let (temporaryPath, originalPath, newPath) = (written.temporaryPath, written.originalPath, written.newPath)
+            if !isTemporaryName(temporaryPath.name) {
                 continue
             }
             let isFolder: Bool
             do {
-                isFolder = try fileSystem.lstat(temporaryPath).isDirectory
+                isFolder = try fileSystem.lstat(written.temporaryPath).isDirectory
             } catch {
                 // Gone: it took its name before the crash. Unreadable: its disk may be away.
-                let folderThere = (try? fileSystem.lstat(NodePath.dirname(temporaryPath)).isDirectory) ?? false
-                let goneForGood = folderIsGoneForGood(
-                    { try fileSystem.lstat($0) }, temporaryPath, disk: entry.disk, diskId)
+                let folderThere = (try? fileSystem.lstat(written.temporaryPath.parent).isDirectory) ?? false
+                let lstat = { (path: DiskPath) in try fileSystem.lstat(path) }
+                let goneForGood = folderIsGoneForGood(lstat, temporaryPath, disk: entry.disk, diskId)
                 if errorCode(error) != .errno(ENOENT) || !((folderThere && !anotherDiskThere) || goneForGood) {
                     recovery.remaining.append(written)
                 }
                 continue
             }
             // Its old name, its new one, then its old one numbered.
-            var path: String?
+            var path: DiskPath?
             var candidates = [originalPath, newPath].makeIterator()
             var number = 1
             while true {
-                let candidate: String
+                let candidate: DiskPath
                 if let next = candidates.next() {
                     candidate = next
                 } else {
                     number += 1
                     if number > maxAddedNumber { break }
-                    candidate = NodePath.join(
-                        NodePath.dirname(originalPath),
+                    candidate = originalPath.parent.appending(
                         numberedName(
-                            NodePath.basename(originalPath), isFolder: isFolder, separator: " ", number: number
+                            originalPath.name, isFolder: isFolder, separator: " ", number: number
                         ))
                 }
                 do {
-                    try fileSystem.renameExclusive(temporaryPath, candidate)
+                    try fileSystem.renameExclusive(written.temporaryPath, candidate)
                     path = candidate
                     break
                 } catch {
@@ -669,8 +664,8 @@ extension BatchRenameRequest {
         var renamed: [Item] = []
         for (index, planItem) in plan.items.enumerated() where index < items.count {
             if case .rename(let name, _, _, _, _) = planItem {
-                renamed.append(
-                    Item(sourcePath: items[index].path, destinationName: name, isFolder: items[index].isFolder))
+                let path = DiskPath(items[index].path)  // path-border
+                renamed.append(Item(sourcePath: path, destinationName: name, isFolder: items[index].isFolder))
             }
         }
         let separator = settings.mode == .format ? settings.separator : .space

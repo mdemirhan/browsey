@@ -1,4 +1,5 @@
 import BrowseyFileSystem
+import BrowseyFoundation
 import BrowseyTestSupport
 import Foundation
 import Testing
@@ -21,7 +22,7 @@ struct CopyPasteErrorsTests {
         #expect(!isLocked(nil, "/a"))
 
         let refusal = OperationError("EPERM: operation not permitted", code: .errno(EPERM))
-        let flags: (String) throws -> UInt32 = { $0 == "/d/locked.txt" ? 0x2 : 0 }
+        let flags: (DiskPath) throws -> UInt32 = { $0 == "/d/locked.txt" ? 0x2 : 0 }
         #expect(
             findLockedRefusal(flags, refusal, ["/d/free.txt", "/d/locked.txt"])?.message
                 == "“locked.txt” is locked. Unlock it in Get Info and try again.")

@@ -31,8 +31,8 @@ struct NativeTrashTests {
             try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: false)
             try Files.write(folder + "/inside.txt", "inside")
             let disk = PosixFileSystem()
-            let fileIno = try disk.stat(file).ino
-            let folderIno = try disk.stat(folder).ino
+            let fileIno = try disk.stat(DiskPath(file)).ino
+            let folderIno = try disk.stat(DiskPath(folder)).ino
 
             // Fails whenever the Trash can't move the item; then says whether the Mac gave the disk a volume
             // reference at all (see TrashProbe.volumeReference).
@@ -48,8 +48,8 @@ struct NativeTrashTests {
 
             #expect(fileInTrash.hasPrefix(volume.path + "/.Trashes"))
             #expect(!Files.exists(file))
-            #expect(try disk.stat(fileInTrash).ino == fileIno)
-            #expect(try disk.stat(folderInTrash).ino == folderIno)
+            #expect(try disk.stat(DiskPath(fileInTrash)).ino == fileIno)
+            #expect(try disk.stat(DiskPath(folderInTrash)).ino == folderIno)
             #expect(Files.read(folderInTrash + "/inside.txt") == Array("inside".utf8))
 
             // A second "a.txt" can't take the first one's name in the Trash.

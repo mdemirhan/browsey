@@ -73,7 +73,7 @@ public final class WriteCoordinator {
     /// with.
     public let fileSystem: any UndoFileSystem
     public let options: WriteCoordinatorOptions
-    public var homePath: String { options.homePath }
+    public var homePath: DiskPath { options.homePath }
 
     // The window each running operation answers to, and the operations that listen for it to close.
     var senders: [String: any WriteOperationWindow] = [:]
@@ -273,13 +273,13 @@ public final class WriteCoordinator {
 
     /// The listings and folder sizes forget what an operation changed. It reads nothing from
     /// disk.
-    func forgetCachedResponses(_ changedPaths: [String], _ removedItems: [RemovedItem] = []) {
-        options.caches.forget(changedPaths, removedItems)
+    func forgetCachedResponses(_ changedPaths: [DiskPath], _ removedItems: [RemovedItem] = []) {
+        options.caches.forget(changedPaths.map(\.string), removedItems)  // path-border
     }
 
     /// A write that changed no folder's size (a tag, Locked): the listings are forgotten, and no size.
-    func forgetListings(changed paths: [String]) {
-        options.caches.forgetListings(paths)
+    func forgetListings(changed paths: [DiskPath]) {
+        options.caches.forgetListings(paths.map(\.string))  // path-border
     }
 
     /// The Undo history is told what an operation did.
@@ -294,8 +294,8 @@ public final class WriteCoordinator {
         if units.isEmpty { return nil }
         // Asked once per folder: each answer reads the mount table, and a paste's copies are all in one folder or
         // a few.
-        var answers: [String: Bool] = [:]
-        func hasTrash(_ folder: String) -> Bool {
+        var answers: [DiskPath: Bool] = [:]
+        func hasTrash(_ folder: DiskPath) -> Bool {
             if let known = answers[folder] { return known }
             let answer = canBeTrashed(in: folder)
             answers[folder] = answer
@@ -306,7 +306,7 @@ public final class WriteCoordinator {
             units.contains { unit in
                 unit.steps.contains { step in
                     switch step {
-                    case .created(let path, _, _): !hasTrash(NodePath.dirname(path))
+                    case .created(let path, _, _): !hasTrash(path.parent)
                     case .merged(let merged): copiesOntoDiskWithoutTrash(merged.units)
                     case .moved, .trashed, .batchRenamed, .permissions, .tags: false
                     }
@@ -317,9 +317,9 @@ public final class WriteCoordinator {
     }
 
     /// Not knowing (the mount table couldn't be read) counts as no.
-    public func canBeTrashed(in folder: String) -> Bool {
+    public func canBeTrashed(in folder: DiskPath) -> Bool {
         do {
-            return try options.diskHasTrash?(folder) ?? true
+            return try options.diskHasTrash?(folder.string) ?? true  // path-border
         } catch {
             options.logError("[browsey] couldn't tell whether a disk has a Trash", error)
             return false
@@ -327,11 +327,29 @@ public final class WriteCoordinator {
     }
 
     /// `canBeTrashed(in:)` away from the coordinator, for the review: not knowing counts as no, unlogged.
-    nonisolated static func canBeTrashed(in folder: String, _ hasTrash: (@Sendable (String) throws -> Bool)?) -> Bool {
-        (try? hasTrash?(folder) ?? true) ?? false
+    nonisolated static func canBeTrashed(in folder: DiskPath, _ hasTrash: (@Sendable (String) throws -> Bool)?) -> Bool
+    {
+        (try? hasTrash?(folder.string) ?? true) ?? false  // path-border
     }
 
     // MARK: The write service's events
+
+    /// `WriteEffects.pathsChangedForFolderSizes` of a paste.
+    private nonisolated static func pathsChanged(by result: CopyPasteOperationResult, action: WriteOperationAction)
+        -> [DiskPath]
+    {
+        let items = result.items.map { item in
+            WriteEffectItem(
+                sourcePath: item.sourcePath.string, destinationPath: item.destinationPath.string, status: item.status,
+                mode: item.mode)
+        }
+        // path-border
+        let changed = WriteEffects.pathsChangedForFolderSizes(
+            action: action, cut: result.mode == .cut, targetPath: result.destinationDirectoryPath.string, items: items,
+            trashedPaths: (result.trashedPaths ?? []).map(\.string),
+            replacedPaths: (result.replacedPaths ?? []).map(\.string), merged: result.merged)
+        return changed.map(DiskPath.init)
+    }
 
     private func writeServiceEvent(_ event: CopyPasteProgressEvent) {
         let operationId = event.operationId
@@ -342,18 +360,7 @@ public final class WriteCoordinator {
             copyPasteModes[operationId] = nil
             // Folder listings read before the operation finished may show the old contents (they are all let go),
             // and the folder sizes of what it changed.
-            let changed =
-                event.result.map { result in
-                    WriteEffects.pathsChangedForFolderSizes(
-                        action: action, cut: result.mode == .cut, targetPath: result.destinationDirectoryPath,
-                        items: result.items.map { item in
-                            WriteEffectItem(
-                                sourcePath: item.sourcePath, destinationPath: item.destinationPath,
-                                status: item.status, mode: item.mode)
-                        },
-                        trashedPaths: result.trashedPaths ?? [], replacedPaths: result.replacedPaths ?? [],
-                        merged: result.merged)
-                } ?? []
+            let changed = event.result.map { Self.pathsChanged(by: $0, action: action) } ?? []
             forgetCachedResponses(changed)
             options.caches.writeEnded()
             if let undoLog = pasteUndoLog(event) {
@@ -513,7 +520,7 @@ public final class WriteCoordinator {
     }
 
     /// `assertNotSystemLocation`, with the disk read off the main actor.
-    public func assertNotSystemLocation(_ paths: [String], verb: String) async throws {
+    public func assertNotSystemLocation(_ paths: [DiskPath], verb: String) async throws {
         let fileSystem = fileSystem
         let homePath = homePath
         try await LocalOperations.onDisk {
@@ -549,7 +556,7 @@ public final class WriteCoordinator {
                 FinishedWrite(action: .emptyTrash, log: .notUndoable(reason: .deletedForGood), items: []))
         }
         // The Trash's listing (and anything shown from it) is out of date now.
-        forgetCachedResponses([NodePath.join(NodePath.resolve(homePath), ".Trash")])
+        forgetCachedResponses([homePath.resolved.appending(".Trash")])
         options.caches.writeEnded()
         emptyTrashOperationId = nil
         freeWriteSlot(.operation(operationId))

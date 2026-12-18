@@ -164,7 +164,7 @@ struct QuarantinedAppPasteTests {
                 if path.hasSuffix("/Downloads/Foo.app") && Disk.exists(applications + "/Foo.app") {
                     throw NativeError(message: "EIO: \(path)", code: .errno(EIO), path: path)
                 }
-                return try base.lstat(path)
+                return try base.lstat(DiskPath(path))
             }
 
             let run = try await runPaste(
@@ -179,7 +179,7 @@ struct QuarantinedAppPasteTests {
             let steps = units.flatMap(\.steps)
             #expect(steps.count == 1)
             if case .created(let path, _, _)? = steps.first {
-                #expect(path.hasSuffix("/Applications/Foo.app"))
+                #expect(path.string.hasSuffix("/Applications/Foo.app"))
             } else {
                 Issue.record("Not recorded as made: \(steps)")
             }

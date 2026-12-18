@@ -437,7 +437,8 @@ extension ExplorerWindowlessTests {
         ) -> WriteOperationEvent {
             let started = Date(timeIntervalSince1970: 0)
             let result = WriteOperationResult(
-                operationId: "op-1", action: action, status: status, targetPath: target, startedAt: started,
+                operationId: "op-1", action: action, status: status, targetPath: target.map(DiskPath.init),
+                startedAt: started,
                 finishedAt: started,
                 summary: CopyPasteOperationSummary(
                     topLevelItemCount: items.count, totalItemCount: items.count,
@@ -572,9 +573,10 @@ extension ExplorerWindowlessTests {
                 .moveTo,
                 [
                     WriteOperationItem(
-                        sourcePath: jpeg, destinationPath: nil, status: .cancelled, error: "Not reached.", mode: .cut),
+                        sourcePath: DiskPath(jpeg), destinationPath: nil, status: .cancelled, error: "Not reached.",
+                        mode: .cut),
                     WriteOperationItem(
-                        sourcePath: sidecar, destinationPath: nil, status: .cancelled, error: "Not reached.",
+                        sourcePath: DiskPath(sidecar), destinationPath: nil, status: .cancelled, error: "Not reached.",
                         mode: .copy),
                 ], status: .cancelled, target: beta)
             results.present(event, in: tab)
@@ -601,9 +603,10 @@ extension ExplorerWindowlessTests {
                 .copyTo,
                 [
                     WriteOperationItem(
-                        sourcePath: source, destinationPath: nil, status: .failed, childFailureCount: 1),
+                        sourcePath: DiskPath(source), destinationPath: nil, status: .failed, childFailureCount: 1),
                     WriteOperationItem(
-                        sourcePath: source + "/Inner/y.txt", destinationPath: nil, status: .failed, error: "Gone."),
+                        sourcePath: DiskPath(source + "/Inner/y.txt"), destinationPath: nil, status: .failed,
+                        error: "Gone."),
                 ], status: .failed, target: window.folder.appendingPathComponent("Beta").path)
             results.present(event, in: tab)
             let sheet = try #require(results.sheet)

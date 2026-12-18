@@ -1,4 +1,5 @@
 import BrowseyFileSystem
+import BrowseyFoundation
 import Darwin
 import Foundation
 import os
@@ -213,7 +214,8 @@ public final class FileWriteJournal: WriteJournal, @unchecked Sendable {
         let temporaryPath = "\(filePath).tmp"
         var descriptor = Darwin.open(temporaryPath, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0o666)
         if descriptor < 0, errno == ENOENT {
-            try? FileManager.default.createDirectory(atPath: dirnameOf(filePath), withIntermediateDirectories: true)
+            let folder = DiskPath(filePath).parent.string
+            try? FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
             descriptor = Darwin.open(temporaryPath, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0o666)
         }
         guard descriptor >= 0 else {
@@ -244,7 +246,7 @@ public final class FileWriteJournal: WriteJournal, @unchecked Sendable {
         }
         if flush {
             // The rename is in the folder: it goes to the drive too.
-            let folder = dirnameOf(filePath)
+            let folder = DiskPath(filePath).parent.string
             let folderDescriptor = Darwin.open(folder, O_RDONLY | O_CLOEXEC)
             guard folderDescriptor >= 0 else {
                 throw NativeError.errno(errno, syscall: "open", path: folder)

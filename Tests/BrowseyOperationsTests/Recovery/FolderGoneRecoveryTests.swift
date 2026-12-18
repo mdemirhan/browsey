@@ -9,9 +9,9 @@ import Testing
 
 struct FolderGoneRecoveryTests {
     /// A disk of the folders in `folders`; everything else isn't there.
-    private func lstat(_ folders: Set<String>, failing: Int32 = ENOENT) -> (String) throws -> WriteServiceStats {
+    private func lstat(_ folders: Set<String>, failing: Int32 = ENOENT) -> (DiskPath) throws -> WriteServiceStats {
         { path in
-            guard folders.contains(path) else { throw OperationError("gone: \(path)", code: .errno(failing)) }
+            guard folders.contains(path.string) else { throw OperationError("gone: \(path)", code: .errno(failing)) }
             return WriteServiceStats(type: .directory, ino: 1, dev: 1)
         }
     }
@@ -22,24 +22,28 @@ struct FolderGoneRecoveryTests {
         let disk: (String) -> String? = { $0.hasPrefix("/Volumes/Stick") ? "stick-1" : "startup" }
         // "Trip" is gone, "Photos" is there, on the disk the entry was written for.
         let there = lstat(["/", "/Volumes", "/Volumes/Stick", "/Volumes/Stick/Photos"])
-        #expect(folderIsGoneForGood(there, hidden, disk: "stick-1", disk))
+        #expect(folderIsGoneForGood(there, DiskPath(hidden), disk: "stick-1", disk))
         // The item's own folder is there: only the item is gone from it, which is another matter.
         let whole = lstat(["/", "/Volumes", "/Volumes/Stick", "/Volumes/Stick/Photos", "/Volumes/Stick/Photos/Trip"])
-        #expect(!folderIsGoneForGood(whole, hidden, disk: "stick-1", disk))
+        #expect(!folderIsGoneForGood(whole, DiskPath(hidden), disk: "stick-1", disk))
     }
 
     @Test func aDiskThatIsAwayOrAnotherOfItsNameOrUnknownIsNot() {
         let disk: (String) -> String? = { $0.hasPrefix("/Volumes/Stick") ? "stick-2" : "startup" }
         // The disk isn't connected: the nearest folder still there is on the startup disk.
-        #expect(!folderIsGoneForGood(lstat(["/", "/Volumes"]), hidden, disk: "stick-1", disk))
+        #expect(!folderIsGoneForGood(lstat(["/", "/Volumes"]), DiskPath(hidden), disk: "stick-1", disk))
         // Another disk of the same name is in its place.
-        #expect(!folderIsGoneForGood(lstat(["/", "/Volumes", "/Volumes/Stick"]), hidden, disk: "stick-1", disk))
+        #expect(
+            !folderIsGoneForGood(lstat(["/", "/Volumes", "/Volumes/Stick"]), DiskPath(hidden), disk: "stick-1", disk))
         // An entry from before the disk was kept, or a disk that has no id.
-        #expect(!folderIsGoneForGood(lstat(["/", "/Volumes", "/Volumes/Stick"]), hidden, disk: nil, disk))
-        #expect(!folderIsGoneForGood(lstat(["/", "/Volumes", "/Volumes/Stick"]), hidden, disk: "stick-2") { _ in nil })
+        #expect(!folderIsGoneForGood(lstat(["/", "/Volumes", "/Volumes/Stick"]), DiskPath(hidden), disk: nil, disk))
+        #expect(
+            !folderIsGoneForGood(lstat(["/", "/Volumes", "/Volumes/Stick"]), DiskPath(hidden), disk: "stick-2") { _ in
+                nil
+            })
         // A disk that can't be read says nothing.
         let unreadable = lstat(["/", "/Volumes", "/Volumes/Stick"], failing: EIO)
-        #expect(!folderIsGoneForGood(unreadable, hidden, disk: "stick-2", disk))
+        #expect(!folderIsGoneForGood(unreadable, DiskPath(hidden), disk: "stick-2", disk))
     }
 
     @Test func theAppsJournalWritesEachEntrysDiskAndKeepsItWhenTheEntryIsAddedAgain() throws {

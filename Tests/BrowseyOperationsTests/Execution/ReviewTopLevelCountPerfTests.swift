@@ -21,12 +21,13 @@ struct ReviewTopLevelCountPerfTests {
             }
             report.nodes = paths.map {
                 var n = template
-                n.sourcePath = $0
+                n.sourcePath = DiskPath($0)
                 return n
             }
             let items = paths.map {
                 CopyPasteItemResult(
-                    sourcePath: $0, destinationPath: $0, sourceKind: .file, status: .completed, error: nil)
+                    sourcePath: DiskPath($0), destinationPath: DiskPath($0), sourceKind: .file, status: .completed,
+                    error: nil)
             }
             // CPU time of this thread, not wall time, so a busy machine does not fail it.
             let (result, seconds) = CPUTime.measureThread {

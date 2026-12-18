@@ -32,73 +32,73 @@ final class TestFileSystem: WriteServiceFileSystem, @unchecked Sendable {
         self.base = base
     }
 
-    func lstat(_ path: String) throws -> WriteServiceStats { try lstatImpl?(path) ?? base.lstat(path) }
-    func stat(_ path: String) throws -> WriteServiceStats { try statImpl?(path) ?? base.stat(path) }
-    func realpath(_ path: String) throws -> String { try base.realpath(path) }
-    func readdir(_ path: String) throws -> [String] { try base.readdir(path) }
-    func readlink(_ path: String) throws -> String { try base.readlink(path) }
-    func isCaseSensitive(_ path: String) throws -> Bool? { try base.isCaseSensitive(path) }
-    func isPackage(_ path: String) throws -> Bool? {
-        if let isPackageImpl { return try isPackageImpl(path) }
+    func lstat(_ path: DiskPath) throws -> WriteServiceStats { try lstatImpl?(path.string) ?? base.lstat(path) }
+    func stat(_ path: DiskPath) throws -> WriteServiceStats { try statImpl?(path.string) ?? base.stat(path) }
+    func realpath(_ path: DiskPath) throws -> DiskPath { try base.realpath(path) }
+    func readdir(_ path: DiskPath) throws -> [String] { try base.readdir(path) }
+    func readlink(_ path: DiskPath) throws -> String { try base.readlink(path) }
+    func isCaseSensitive(_ path: DiskPath) throws -> Bool? { try base.isCaseSensitive(path) }
+    func isPackage(_ path: DiskPath) throws -> Bool? {
+        if let isPackageImpl { return try isPackageImpl(path.string) }
         return try base.isPackage(path)
     }
-    func isAppleDouble(_ path: String) -> Bool { base.isAppleDouble(path) }
-    func isQuarantined(_ path: String) -> Bool { base.isQuarantined(path) }
-    func fileSystemType(_ path: String) -> String? { base.fileSystemType(path) }
-    func chmod(_ path: String, _ mode: UInt32) throws {
-        if let chmodImpl { return try chmodImpl(path, mode) }
+    func isAppleDouble(_ path: DiskPath) -> Bool { base.isAppleDouble(path) }
+    func isQuarantined(_ path: DiskPath) -> Bool { base.isQuarantined(path) }
+    func fileSystemType(_ path: DiskPath) -> String? { base.fileSystemType(path) }
+    func chmod(_ path: DiskPath, _ mode: UInt32) throws {
+        if let chmodImpl { return try chmodImpl(path.string, mode) }
         try base.chmod(path, mode)
     }
-    func utimes(_ path: String, _ atimeMs: Double, _ mtimeMs: Double) throws {
-        if let utimesImpl { return try utimesImpl(path, atimeMs, mtimeMs) }
+    func utimes(_ path: DiskPath, _ atimeMs: Double, _ mtimeMs: Double) throws {
+        if let utimesImpl { return try utimesImpl(path.string, atimeMs, mtimeMs) }
         try base.utimes(path, atimeMs, mtimeMs)
     }
-    func copyMetadata(_ source: String, _ destination: String) throws { try base.copyMetadata(source, destination) }
-    func copyMetadataToRunInPlace(_ source: String, _ destination: String) throws {
+    func copyMetadata(_ source: DiskPath, _ destination: DiskPath) throws { try base.copyMetadata(source, destination) }
+    func copyMetadataToRunInPlace(_ source: DiskPath, _ destination: DiskPath) throws {
         try base.copyMetadataToRunInPlace(source, destination)
     }
-    func setAcl(_ path: String, _ acl: String?) throws {
-        if let setAclImpl { return try setAclImpl(path, acl) }
+    func setAcl(_ path: DiskPath, _ acl: String?) throws {
+        if let setAclImpl { return try setAclImpl(path.string, acl) }
         try base.setAcl(path, acl)
     }
-    func trash(_ path: String) throws -> String? {
-        if let trashImpl { return try trashImpl(path) }
+    func trash(_ path: DiskPath) throws -> DiskPath? {
+        if let trashImpl { return try trashImpl(path.string).map(DiskPath.init) }
         return try base.trash(path)
     }
-    func canModifyFolder(_ path: String) throws { try base.canModifyFolder(path) }
-    func flushToDisk(_ path: String, wholeDisk: Bool) throws { try base.flushToDisk(path, wholeDisk: wholeDisk) }
-    func renameExclusive(_ from: String, _ to: String) throws {
-        if let renameExclusiveImpl { return try renameExclusiveImpl(from, to) }
+    func canModifyFolder(_ path: DiskPath) throws { try base.canModifyFolder(path) }
+    func flushToDisk(_ path: DiskPath, wholeDisk: Bool) throws { try base.flushToDisk(path, wholeDisk: wholeDisk) }
+    func renameExclusive(_ from: DiskPath, _ to: DiskPath) throws {
+        if let renameExclusiveImpl { return try renameExclusiveImpl(from.string, to.string) }
         try base.renameExclusive(from, to)
     }
-    func mkdir(_ path: String) throws {
-        if let mkdirImpl { return try mkdirImpl(path) }
+    func mkdir(_ path: DiskPath) throws {
+        if let mkdirImpl { return try mkdirImpl(path.string) }
         try base.mkdir(path)
     }
-    func rm(_ path: String, recursive: Bool, force: Bool) throws {
-        if let rmImpl { return try rmImpl(path, recursive, force) }
+    func rm(_ path: DiskPath, recursive: Bool, force: Bool) throws {
+        if let rmImpl { return try rmImpl(path.string, recursive, force) }
         try base.rm(path, recursive: recursive, force: force)
     }
-    func rm(_ path: String, recursive: Bool, force: Bool, stop: StopSignal?) throws {
-        if let rmStoppingImpl { return try rmStoppingImpl(path, stop) }
+    func rm(_ path: DiskPath, recursive: Bool, force: Bool, stop: StopSignal?) throws {
+        if let rmStoppingImpl { return try rmStoppingImpl(path.string, stop) }
         if let rmImpl {
             try stop?.throwIfStopped()
-            return try rmImpl(path, recursive, force)
+            return try rmImpl(path.string, recursive, force)
         }
         try base.rm(path, recursive: recursive, force: force, stop: stop)
     }
-    func rmdir(_ path: String) throws {
-        if let rmdirImpl { return try rmdirImpl(path) }
+    func rmdir(_ path: DiskPath) throws {
+        if let rmdirImpl { return try rmdirImpl(path.string) }
         try base.rmdir(path)
     }
     func copyFile(
-        _ source: String, _ destination: String, stop: StopSignal?, onProgress: (@Sendable (Int64) -> Void)?
+        _ source: DiskPath, _ destination: DiskPath, stop: StopSignal?, onProgress: (@Sendable (Int64) -> Void)?
     ) throws {
-        if let copyFileImpl { return try copyFileImpl(source, destination, stop, onProgress) }
+        if let copyFileImpl { return try copyFileImpl(source.string, destination.string, stop, onProgress) }
         try base.copyFile(source, destination, stop: stop, onProgress: onProgress)
     }
-    func getFlags(_ path: String) throws -> UInt32 { try getFlagsImpl?(path) ?? base.getFlags(path) }
-    func setFlags(_ path: String, _ flags: UInt32) throws { try base.setFlags(path, flags) }
+    func getFlags(_ path: DiskPath) throws -> UInt32 { try getFlagsImpl?(path.string) ?? base.getFlags(path) }
+    func setFlags(_ path: DiskPath, _ flags: UInt32) throws { try base.setFlags(path, flags) }
 }
 
 enum NativePaste {
@@ -137,13 +137,13 @@ enum NativePaste {
             }
             return stats
         }
-        fileSystem.lstatImpl = { path in onItsDisk(path, try base.lstat(path)) }
-        fileSystem.statImpl = { path in onItsDisk(path, try base.stat(path)) }
+        fileSystem.lstatImpl = { path in onItsDisk(path, try base.lstat(DiskPath(path))) }
+        fileSystem.statImpl = { path in onItsDisk(path, try base.stat(DiskPath(path))) }
         fileSystem.renameExclusiveImpl = { from, to in
             if isOnIt(from) != isOnIt(to) {
                 throw NativeError(message: "EXDEV: \(from)", code: .errno(EXDEV), path: from)
             }
-            try base.renameExclusive(from, to)
+            try base.renameExclusive(DiskPath(from), DiskPath(to))
         }
         return fileSystem
     }
@@ -217,8 +217,8 @@ func runPaste(
 ) async throws -> PasteRun {
     let request = normalizeCopyPasteAnalysisRequest(
         CopyPasteAnalysisRequest(
-            mode: mode, sourcePaths: sources, destinationDirectoryPath: destination, cutSourcePaths: cut,
-            renamedIfSharedSourcePaths: renamedIfShared))
+            mode: mode, sourcePaths: sources.map(DiskPath.init), destinationDirectoryPath: DiskPath(destination),
+            cutSourcePaths: cut?.map(DiskPath.init), renamedIfSharedSourcePaths: renamedIfShared?.map(DiskPath.init)))
     let report = try await WriteService.withRoomForDepth(name: "test review") {
         try buildCopyPasteAnalysisReport(
             analysisId: "analysis-test", request: request, fileSystem: fileSystem)
@@ -255,7 +255,8 @@ func createResolvedOperation(
 ) throws -> (report: CopyPasteAnalysisReport, resolvedNodes: [ResolvedCopyPasteNode]) {
     let report = try buildCopyPasteAnalysisReport(
         analysisId: "analysis-1",
-        request: CopyPasteAnalysisRequest(mode: mode, sourcePaths: sources, destinationDirectoryPath: destination),
+        request: CopyPasteAnalysisRequest(
+            mode: mode, sourcePaths: sources.map(DiskPath.init), destinationDirectoryPath: DiskPath(destination)),
         fileSystem: fileSystem)
     let resolvedNodes = try resolveAnalysisWithPolicy(
         report: report, policy: policy, overrides: overrides, fileSystem: fileSystem)
@@ -366,7 +367,7 @@ enum Disk {
 
     /// The names in a folder, sorted by UTF-16 code unit; [] when it can't be read.
     static func list(_ path: String) -> [String] {
-        ((try? PosixFileSystem().readdir(path)) ?? []).sorted { $0.utf16.lexicographicallyPrecedes($1.utf16) }
+        ((try? PosixFileSystem().readdir(DiskPath(path))) ?? []).sorted { $0.utf16.lexicographicallyPrecedes($1.utf16) }
     }
 
     static func symlink(_ target: String, _ path: String) throws {
@@ -388,7 +389,7 @@ enum Disk {
     }
 
     static func lstat(_ path: String) -> WriteServiceStats? {
-        try? PosixFileSystem().lstat(path)
+        try? PosixFileSystem().lstat(DiskPath(path))
     }
 
     // The same for a path already typed, as the journal's entries hold theirs.

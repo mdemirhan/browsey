@@ -38,7 +38,8 @@ struct SafetyPaste {
     func run(_ fileSystem: any WriteServiceFileSystem) async throws -> PasteRun {
         let report = try buildCopyPasteAnalysisReport(
             analysisId: "analysis-safety",
-            request: CopyPasteAnalysisRequest(mode: mode, sourcePaths: sources, destinationDirectoryPath: destination),
+            request: CopyPasteAnalysisRequest(
+                mode: mode, sourcePaths: sources.map(DiskPath.init), destinationDirectoryPath: DiskPath(destination)),
             fileSystem: fileSystem)
         let resolvedNodes =
             replaceEach
@@ -81,7 +82,7 @@ struct ConflictSafetyTests {
     }
 
     private func names(_ items: [CopyPasteItemResult]?) -> [[String]] {
-        (items ?? []).map { [NodePath.basename($0.sourcePath), $0.status.rawValue] }
+        (items ?? []).map { [$0.sourcePath.name, $0.status.rawValue] }
     }
 
     @Test(arguments: [CopyPasteMode.copy, .cut])
@@ -245,10 +246,12 @@ struct ConflictSafetyTests {
             ).run(withTrash(trashDir))
 
             #expect(run.conflicts.map(\.reason) == [.sourceChanged])
-            let shown = run.events.flatMap { [$0.currentDestinationPath, $0.runtimeConflict?.destinationPath] }
+            let shown = run.events.flatMap {
+                [$0.currentDestinationPath?.string, $0.runtimeConflict?.destinationPath.string]
+            }
             #expect(shown.compactMap { $0 }.filter { $0.contains(".browsey-") } == [])
             #expect(
-                run.events.first { $0.runtimeConflict != nil }?.runtimeConflict?.destinationPath
+                run.events.first { $0.runtimeConflict != nil }?.runtimeConflict?.destinationPath.string
                     == target + "/photos/a.jpg")
             #expect(run.result?.status == .completed)
             #expect(Disk.list(target + "/photos") == ["a.jpg"])
@@ -266,7 +269,7 @@ struct ConflictSafetyTests {
                 mode: .copy, sources: [source + "/x"], destination: target,
                 // Between review and paste, "x" became a folder with new work in it.
                 beforeExecute: {
-                    try NativeWriteFileSystem().rm(target + "/x", recursive: false, force: false)
+                    try NativeWriteFileSystem().rm(DiskPath(target + "/x"), recursive: false, force: false)
                     try Disk.write(target + "/x/important.doc", "new work")
                 },
                 resolve: { _ in .skip }
@@ -319,7 +322,7 @@ struct ConflictSafetyTests {
                 .run(withTrash(trashDir))
 
             #expect(run.result?.items.first?.status == .failed)
-            let failed = (run.result?.items ?? []).filter { $0.status == .failed }.map(\.sourcePath)
+            let failed = (run.result?.items ?? []).filter { $0.status == .failed }.map(\.sourcePath.string)
             #expect(failed.contains(source + "/docs/a.txt"))
             #expect(Disk.read(target + "/docs/b.txt") == "b")
         }
@@ -437,7 +440,7 @@ struct ConflictSafetyTests {
             fileSystem.copyFileImpl = { from, to, stop, onProgress in
                 asked.mutate { $0.append(NodePath.basename(from)) }
                 if from == source + "/docs/b.txt" { throw NativeError.errno(EIO, syscall: "copyfile", path: from) }
-                try NativeWriteFileSystem().copyFile(from, to, stop: stop, onProgress: onProgress)
+                try NativeWriteFileSystem().copyFile(DiskPath(from), DiskPath(to), stop: stop, onProgress: onProgress)
             }
 
             let run = try await SafetyPaste(mode: mode, sources: [source + "/docs"], destination: target)
@@ -652,7 +655,7 @@ struct ConflictSafetyTests {
             let run = try await SafetyPaste(
                 mode: .copy, sources: [source + "/docs"], destination: target,
                 onEvent: { event, signal in
-                    if event.status == .running && event.currentSourcePath?.hasSuffix("a.txt") == true {
+                    if event.status == .running && event.currentSourcePath?.string.hasSuffix("a.txt") == true {
                         signal.stop()
                     }
                 }

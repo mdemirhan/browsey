@@ -44,13 +44,13 @@ enum LocalOperations {
     }
 
     /// What `lstat` says of the item at `path`, or nil when it can't be read (whatever the reason).
-    static func lstatOrNull(_ fileSystem: some IdentityFileSystem, _ path: String) -> WriteServiceStats? {
+    static func lstatOrNull(_ fileSystem: some IdentityFileSystem, _ path: DiskPath) -> WriteServiceStats? {
         try? fileSystem.lstat(path)
     }
 
     /// True only when the item is certainly gone; any other trouble reading it is left for the
     /// operation itself to report.
-    static func lstatUnlessMissing(_ fileSystem: some IdentityFileSystem, _ path: String) -> LstatLook {
+    static func lstatUnlessMissing(_ fileSystem: some IdentityFileSystem, _ path: DiskPath) -> LstatLook {
         do {
             return .found(try fileSystem.lstat(path))
         } catch {
@@ -59,7 +59,7 @@ enum LocalOperations {
     }
 
     /// The item as a folder's measurement counts it, or that it is gone or can't be read.
-    static func readItemSize(_ fileSystem: some LocalWriteFileSystem, _ path: String) -> ItemSizeLook {
+    static func readItemSize(_ fileSystem: some LocalWriteFileSystem, _ path: DiskPath) -> ItemSizeLook {
         do {
             return .size(try fileSystem.itemSize(path))
         } catch {
@@ -67,14 +67,16 @@ enum LocalOperations {
         }
     }
 
-    /// An item New Folder or New File just made, read on the disk: its step for Undo, and its size for the folder sizes
-    /// above it (none when it can't be read).
-    static func readMade(_ fileSystem: some LocalWriteFileSystem, _ path: String) -> (UndoStep, [AddedItem]) {
+    /// An item New Folder or New File just made, read on the disk: its path as the disk holds it (`MadeNames`), its
+    /// step for Undo, and its size for the folder sizes above it (none when it can't be read).
+    static func readMade(_ fileSystem: some LocalWriteFileSystem, _ path: DiskPath) -> (DiskPath, UndoStep, [AddedItem])
+    {
+        let made = MadeNames.held(path, fileSystem)
         let step = UndoStep.created(
-            path: path, id: readItemId({ try fileSystem.lstat($0) }, path),
-            stamp: readItemStamp(StampReader(fileSystem), path))
-        guard case .size(let item) = readItemSize(fileSystem, path) else { return (step, []) }
-        return (step, [AddedItem(path: path, item: item)])
+            path: made, id: readItemId({ try fileSystem.lstat($0) }, made),
+            stamp: readItemStamp(StampReader(fileSystem), made))
+        guard case .size(let item) = readItemSize(fileSystem, made) else { return (made, step, []) }
+        return (made, step, [AddedItem(path: made.string, item: item)])  // path-border
     }
 
     /// Whether the two are one item: the same disk and the same file id, when the id can be trusted.
@@ -102,8 +104,8 @@ enum LocalOperations {
 
     /// The Trash gives its reasons as sentences (see `TrashItem`). On a disk with no Trash the
     /// window then offers to delete the item immediately, as Finder does.
-    static func describeTrashError(_ error: any Error, _ path: String) -> String {
-        let name = NodePath.basename(path)
+    static func describeTrashError(_ error: any Error, _ path: DiskPath) -> String {
+        let name = path.name
         if errorCode(error) == .noTrash {
             return "\u{201C}\(name)\u{201D} couldn\u{2019}t be moved to the Trash because its disk has no Trash."
         }

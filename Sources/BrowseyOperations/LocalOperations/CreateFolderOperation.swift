@@ -8,7 +8,7 @@ extension WriteCoordinator {
     /// is used. A name the person typed is never changed: it is refused.
     @discardableResult
     public func createFolder(
-        parentDirectoryPath: String, folderName: String, nextFreeName: Bool = false, preserveExactName: Bool = false,
+        parentDirectoryPath: DiskPath, folderName: String, nextFreeName: Bool = false, preserveExactName: Bool = false,
         window: any WriteOperationWindow
     ) async throws -> WriteOperationHandle {
         if let refusal = ItemNames.error(for: folderName, preserveWhitespace: preserveExactName) {
@@ -22,7 +22,7 @@ extension WriteCoordinator {
             let fileSystem = self.fileSystem
             // As for a copy: undoing it would mean deleting it, on a disk without a Trash.
             let undoable: @MainActor () -> Bool = { [weak self] in
-                self?.canBeTrashed(in: NodePath.dirname(destinationPath)) ?? false
+                self?.canBeTrashed(in: destinationPath.parent) ?? false
             }
             return try queueLocalWriteOperation(action: .newFolder, window: window, reservation: reservation) { local in
                 await Self.executeCreateFolder(destinationPath, local, fileSystem, undoable: undoable)
@@ -32,26 +32,26 @@ extension WriteCoordinator {
 
     /// The new folder's or file's path. `nextFree` gives the next free name when it is only a suggestion.
     func prepareNewItem(
-        parentDirectoryPath rawParent: String, name rawName: String, nextFreeName: Bool,
+        parentDirectoryPath rawParent: DiskPath, name rawName: String, nextFreeName: Bool,
         preserveExactName: Bool = false,
-        nextFree: @escaping @Sendable (String, String, any LocalWriteFileSystem) throws -> String
-    ) async throws -> String {
-        let parentDirectoryPath = NodePath.resolve(rawParent)
+        nextFree: @escaping @Sendable (DiskPath, String, any LocalWriteFileSystem) throws -> DiskPath
+    ) async throws -> DiskPath {
+        let parentDirectoryPath = rawParent.resolved
         try WriteGuards.assertNotIntoTrash(parentDirectoryPath, verb: "made in", homePath: homePath)
         let fileSystem = self.fileSystem
         let itemName = preserveExactName ? rawName : InlineRenameRules.trimmedName(rawName)
         return try await LocalOperations.onDisk {
-            let destinationPath = NodePath.join(parentDirectoryPath, itemName)
+            let destinationPath = parentDirectoryPath.appending(itemName)
             let parentStats: WriteServiceStats
             do {
                 parentStats = try fileSystem.stat(parentDirectoryPath)
             } catch {
                 throw WriteCoordinatorError(
-                    LocalOperations.describeWriteError(error, missing: NodePath.basename(parentDirectoryPath)))
+                    LocalOperations.describeWriteError(error, missing: parentDirectoryPath.name))
             }
             if !parentStats.isDirectory {
                 throw WriteCoordinatorError(
-                    "\u{201C}\(NodePath.basename(parentDirectoryPath))\u{201D} isn\u{2019}t a folder, so nothing can be made in it."
+                    "\u{201C}\(parentDirectoryPath.name)\u{201D} isn\u{2019}t a folder, so nothing can be made in it."
                 )
             }
             if LocalOperations.lstatOrNull(fileSystem, destinationPath) != nil {
@@ -67,12 +67,12 @@ extension WriteCoordinator {
     /// "untitled folder" taken: "untitled folder 2", "untitled folder 3"… (from
     /// "untitled folder 3", the next).
     nonisolated static func nextFreeFolderPath(
-        _ parentDirectoryPath: String, _ name: String, _ fileSystem: any LocalWriteFileSystem
-    ) throws -> String {
+        _ parentDirectoryPath: DiskPath, _ name: String, _ fileSystem: any LocalWriteFileSystem
+    ) throws -> DiskPath {
         let (base, first) = numberedBase(name)
         var number = first
         while number < first + 10_000 {
-            let candidate = NodePath.join(parentDirectoryPath, "\(base) \(number)")
+            let candidate = parentDirectoryPath.appending("\(base) \(number)")
             if LocalOperations.lstatOrNull(fileSystem, candidate) == nil {
                 return candidate
             }
@@ -99,7 +99,7 @@ extension WriteCoordinator {
     }
 
     static func executeCreateFolder(
-        _ destinationPath: String, _ operation: LocalWriteOperation, _ fileSystem: any LocalWriteFileSystem,
+        _ destinationPath: DiskPath, _ operation: LocalWriteOperation, _ fileSystem: any LocalWriteFileSystem,
         undoable: @MainActor () -> Bool
     ) async {
         let startedAt = Date()
@@ -117,14 +117,16 @@ extension WriteCoordinator {
                 error: cancelled
                     ? "Stopped before anything was changed."
                     : LocalOperations.describeWriteError(
-                        error, missing: NodePath.basename(NodePath.dirname(destinationPath)),
-                        existing: NodePath.basename(destinationPath)))
+                        error, missing: destinationPath.parent.name,
+                        existing: destinationPath.name))
             return
         }
         // Outside the do, for the same reason as a rename's.
-        let (created, added) = await LocalOperations.onDisk { LocalOperations.readMade(fileSystem, destinationPath) }
+        let (made, created, added) = await LocalOperations.onDisk {
+            LocalOperations.readMade(fileSystem, destinationPath)
+        }
         emitSingleItemResult(
-            operation, startedAt: startedAt, sourcePath: nil, destinationPath: destinationPath, status: .completed,
+            operation, startedAt: startedAt, sourcePath: nil, destinationPath: made, status: .completed,
             error: nil,
             undoLog: undoable() ? .undoable(units: [UndoUnit(steps: [created])]) : .notUndoable(reason: .noTrash),
             addedItems: added)

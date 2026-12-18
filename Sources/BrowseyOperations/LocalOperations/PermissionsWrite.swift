@@ -6,10 +6,10 @@ import Foundation
 
 /// An item whose permissions couldn't be changed, and why.
 public struct PermissionsFailure: Equatable, Sendable {
-    public var path: String
+    public var path: DiskPath
     public var message: String
 
-    public init(path: String, message: String) {
+    public init(path: DiskPath, message: String) {
         self.path = path
         self.message = message
     }
@@ -38,7 +38,7 @@ public final class PermissionsVisit {
     private var items: [PermissionsUndoItem] = []
     /// Where each item is in `items`, by its path: a change of thousands of items finds each at once, where looking
     /// through the list for each one took seconds a click.
-    private var places: [NameKeys.Exact: Int] = [:]
+    private var places: [DiskPath: Int] = [:]
 
     public init() {}
 
@@ -49,8 +49,7 @@ public final class PermissionsVisit {
             places = [:]
         }
         for item in changed {
-            let key = NameKeys.Exact(item.path)
-            if let index = places[key] {
+            if let index = places[item.path] {
                 // Another kind of item in its place since (a folder where the file was) is another item: its change
                 // starts from its own setting, and the one that went isn't Undo's to put back on it.
                 if let was = items[index].itemKind, let now = item.itemKind, was != now {
@@ -60,14 +59,14 @@ public final class PermissionsVisit {
                     items[index].id = item.id
                 }
             } else {
-                places[key] = items.count
+                places[item.path] = items.count
                 items.append(item)
             }
         }
         if items.contains(where: { $0.before == $0.after }) {
             items.removeAll { $0.before == $0.after }
             places = Dictionary(
-                items.enumerated().map { (NameKeys.Exact($0.element.path), $0.offset) },
+                items.enumerated().map { ($0.element.path, $0.offset) },
                 uniquingKeysWith: { first, _ in first })
         }
         return items
@@ -83,7 +82,7 @@ public enum PermissionsWrite {
 
     /// The item at `path` as it is now: its setting, its flags as they are and its id; nil for a link, which isn't
     /// changed. Throws when it can't be read.
-    static func read(_ fileSystem: some WriteServiceFileSystem, _ path: String) throws -> (
+    static func read(_ fileSystem: some WriteServiceFileSystem, _ path: DiskPath) throws -> (
         setting: PermissionsSetting, flags: UInt32, id: ItemId?, kind: ItemKind
     )? {
         let stats = try fileSystem.lstat(path)
@@ -99,7 +98,7 @@ public enum PermissionsWrite {
     /// and then its flags; otherwise the refusal is the answer. Should the mode fail once unlocked, the lock goes
     /// back on.
     static func write(
-        _ fileSystem: some WriteServiceFileSystem, _ path: String, from current: PermissionsSetting, flags: UInt32,
+        _ fileSystem: some WriteServiceFileSystem, _ path: DiskPath, from current: PermissionsSetting, flags: UInt32,
         to target: PermissionsSetting, unlocking: Bool
     ) throws {
         var flagsNow = flags
@@ -129,7 +128,7 @@ public enum PermissionsWrite {
     struct NotKeptError: Error {}
 
     /// Why the write to the item at `path` failed, said about it.
-    static func describe(_ error: any Error, _ path: String) -> String {
+    static func describe(_ error: any Error, _ path: DiskPath) -> String {
         if error is LockedError { return "It is locked. Turn off Locked to change its permissions." }
         if error is NotKeptError { return "Its disk doesn\u{2019}t keep these permissions." }
         if errorCode(error) == .errno(ENOENT) { return "It no longer exists." }
@@ -141,7 +140,7 @@ public enum PermissionsWrite {
     /// each item's other bits stay. A link is left as it is, and so is an item the change leaves as it was. Reads
     /// and writes the disk: call it off the main actor.
     public static func change(
-        _ change: PermissionsChange, paths: [String], fileSystem: some WriteServiceFileSystem
+        _ change: PermissionsChange, paths: [DiskPath], fileSystem: some WriteServiceFileSystem
     ) -> PermissionsWriteRun {
         var run = PermissionsWriteRun()
         for path in paths {
@@ -173,7 +172,7 @@ public enum PermissionsWrite {
 extension WriteCoordinator {
     /// A change of the permissions popover: written with the write slot held (refused while another operation runs,
     /// as every write is), each item after the one before it, and kept for Undo as part of `visit`'s one entry.
-    public func changePermissions(_ change: PermissionsChange, paths: [String], visit: PermissionsVisit) async throws
+    public func changePermissions(_ change: PermissionsChange, paths: [DiskPath], visit: PermissionsVisit) async throws
         -> PermissionsWriteRun
     {
         let fileSystem = self.fileSystem
@@ -187,7 +186,7 @@ extension WriteCoordinator {
                 switch change {
                 // Locked and Hidden change no size; the read and write settings may make a folder readable or not.
                 case .locked, .hidden: forgetListings(changed: run.items.map(\.path))
-                case .bit, .mode: options.caches.forget(run.items.map(\.path), [])
+                case .bit, .mode: forgetCachedResponses(run.items.map(\.path))
                 }
                 recordPermissions(run.items, visit: visit)
             }

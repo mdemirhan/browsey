@@ -14,7 +14,8 @@ func realOperation(
 ) throws -> (report: CopyPasteAnalysisReport, resolvedNodes: [ResolvedCopyPasteNode]) {
     let report = try buildCopyPasteAnalysisReport(
         analysisId: "analysis-realfs",
-        request: CopyPasteAnalysisRequest(mode: mode, sourcePaths: sources, destinationDirectoryPath: destination),
+        request: CopyPasteAnalysisRequest(
+            mode: mode, sourcePaths: sources.map(DiskPath.init), destinationDirectoryPath: DiskPath(destination)),
         fileSystem: fileSystem)
     return (report, try resolveAnalysisWithPolicy(report: report, policy: policy, fileSystem: fileSystem))
 }
@@ -65,7 +66,7 @@ struct CopyPasteExecutionRealFSTests {
                     value += 1
                     return value
                 }
-                try native.copyFile(from, to, stop: stop, onProgress: progress)
+                try native.copyFile(DiskPath(from), DiskPath(to), stop: stop, onProgress: progress)
                 if count == 3 {
                     signal.stop()
                 }
@@ -119,7 +120,7 @@ struct CopyPasteExecutionRealFSTests {
             let fileSystem = NativePaste.asOnAnotherDisk(source)
             let native = NativeWriteFileSystem()
             fileSystem.copyFileImpl = { from, to, stop, progress in
-                try native.copyFile(from, to, stop: stop, onProgress: progress)
+                try native.copyFile(DiskPath(from), DiskPath(to), stop: stop, onProgress: progress)
                 // The source changes once it is copied.
                 try Disk.write(from, "modified after copy")
             }
@@ -237,7 +238,7 @@ struct CopyPasteExecutionRealFSTests {
             let native = NativeWriteFileSystem()
             let madeLocked = OSAllocatedUnfairLock(initialState: false)
             fileSystem.copyFileImpl = { from, to, stop, progress in
-                try native.copyFile(from, to, stop: stop, onProgress: progress)
+                try native.copyFile(DiskPath(from), DiskPath(to), stop: stop, onProgress: progress)
                 madeLocked.withLock { $0 = Disk.flags(to) & UInt32(UF_IMMUTABLE) != 0 }
                 throw NativeError.errno(EIO, syscall: "copyfile", path: from, dest: to)
             }

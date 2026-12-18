@@ -139,13 +139,14 @@ import Testing
         let trashPath = NodePath.join(NSHomeDirectory(), ".Trash")
 
         await #expect(throws: WriteCoordinatorError(WriteGuards.trashFolderRefusal)) {
-            try await coordinator.rename(sourcePath: trashPath, destinationName: "Renamed Trash", window: TestWindow())
+            try await coordinator.rename(
+                sourcePath: DiskPath(trashPath), destinationName: "Renamed Trash", window: TestWindow())
         }
         await #expect(throws: WriteCoordinatorError(WriteGuards.trashFolderRefusal)) {
-            try await coordinator.trash(paths: [trashPath], window: TestWindow())
+            try await coordinator.trash(paths: [trashPath].map(DiskPath.init), window: TestWindow())
         }
         await #expect(throws: WriteCoordinatorError(WriteGuards.trashFolderRefusal)) {
-            try await coordinator.deleteImmediately(paths: [trashPath], window: TestWindow())
+            try await coordinator.deleteImmediately(paths: [trashPath].map(DiskPath.init), window: TestWindow())
         }
         #expect(coordinator.activeOperation == nil)
         await coordinator.shutDown(maxWaitMs: 0)
@@ -162,7 +163,7 @@ import Testing
         let window = TestWindow()
         let paths = ["a", "b", "c", "d", "e"].map { "/Users/demo/\($0).txt" }
 
-        try await coordinator.trash(paths: paths, window: window)
+        try await coordinator.trash(paths: paths.map(DiskPath.init), window: window)
         await held.begun()
         #expect(coordinator.cancel("write-op-1", window: window))
         held.release()
@@ -192,7 +193,7 @@ import Testing
     private func trashEnd(
         _ coordinator: WriteCoordinator, _ window: TestWindow, _ path: String
     ) async throws -> WriteOperationEvent {
-        let handle = try await coordinator.trash(paths: [path], window: window)
+        let handle = try await coordinator.trash(paths: [DiskPath(path)], window: window)
         return await window.ended(handle.operationId)
     }
 

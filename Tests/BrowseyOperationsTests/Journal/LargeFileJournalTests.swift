@@ -18,7 +18,8 @@ struct LargeFileJournalTests {
         }
         let report = try buildCopyPasteAnalysisReport(
             analysisId: "analysis-1",
-            request: CopyPasteAnalysisRequest(mode: .copy, sourcePaths: sources, destinationDirectoryPath: "/target"),
+            request: CopyPasteAnalysisRequest(
+                mode: .copy, sourcePaths: sources.map(DiskPath.init), destinationDirectoryPath: "/target"),
             fileSystem: fileSystem)
         let policy = CopyPastePolicy(file: .skip, directory: .skip, mismatch: .skip)
         let resolvedNodes = try resolveAnalysisWithPolicy(report: report, policy: policy, fileSystem: fileSystem)

@@ -373,7 +373,7 @@ struct UndoMergeTests {
             let t = UndoTest(root: root, trashDir: trashDir) { fileSystem in
                 let base = fileSystem.base
                 fileSystem.renameExclusiveImpl = { from, to in
-                    try base.renameExclusive(from, to)
+                    try base.renameExclusive(DiskPath(from), DiskPath(to))
                     if stopping.take() { stop.press() }
                 }
             }
@@ -404,7 +404,7 @@ struct UndoMergeTests {
             let t = UndoTest(root: root, trashDir: trashDir) { fileSystem in
                 let base = fileSystem.base
                 fileSystem.renameExclusiveImpl = { from, to in
-                    try base.renameExclusive(from, to)
+                    try base.renameExclusive(DiskPath(from), DiskPath(to))
                     if stopping.take() { stop.press() }
                 }
             }
@@ -440,7 +440,7 @@ struct UndoMergeTests {
                     if NodePath.basename(from) == "a.txt", failing.take() {
                         throw codedError(.errno(EACCES), "EACCES: permission denied")
                     }
-                    try base.renameExclusive(from, to)
+                    try base.renameExclusive(DiskPath(from), DiskPath(to))
                 }
             }
             try await t.paste(.cut, ["\(src)/F"], into: dst)
@@ -461,7 +461,7 @@ struct UndoMergeTests {
             let t = UndoTest(root: root, trashDir: trashDir)
             try await t.paste(.cut, ["\(src)/F"], into: dst)
             let entry = try #require(t.history.top(.undo))
-            let row = UndoHistoryRows.row(entry, .undo, homePath: root)
+            let row = UndoHistoryRows.row(entry, .undo, homePath: DiskPath(root))
             #expect(row.title == "Move of \u{201C}F\u{201D}")
             #expect(row.items == ["F"])
             #expect(row.place == "src \u{2192} dst")

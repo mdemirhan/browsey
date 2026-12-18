@@ -14,14 +14,14 @@ extension WriteCoordinator {
     /// the Trash. An archive that fails doesn't stop the others.
     @discardableResult
     public func extractArchives(
-        _ archivePaths: [String], into destinationFolder: String? = nil, window: any WriteOperationWindow
+        _ archivePaths: [DiskPath], into destinationFolder: DiskPath? = nil, window: any WriteOperationWindow
     ) async throws -> WriteOperationHandle {
         guard !archivePaths.isEmpty else { throw WriteCoordinatorError("Choose an archive to extract.") }
-        for folder in Set(archivePaths.map { destinationFolder ?? NodePath.dirname($0) }) {
+        for folder in Set(archivePaths.map { destinationFolder ?? $0.parent }) {
             try WriteGuards.assertNotIntoTrash(folder, verb: "extracted into", homePath: homePath)
         }
         let fileSystem = self.fileSystem
-        let undoable: @MainActor (String) -> Bool = { [weak self] folder in
+        let undoable: @MainActor (DiskPath) -> Bool = { [weak self] folder in
             self?.canBeTrashed(in: folder) ?? false
         }
         return try queueLocalWriteOperation(action: .extract, window: window) { operation in
@@ -33,10 +33,10 @@ extension WriteCoordinator {
     /// Compress: one zip of `paths`, items of one folder, next to them, as Finder's Compress makes it
     /// ("Photos.zip", "Archive.zip" for several; the next number when taken). Undo moves it to the Trash.
     @discardableResult
-    public func compress(_ paths: [String], window: any WriteOperationWindow) async throws -> WriteOperationHandle {
+    public func compress(_ paths: [DiskPath], window: any WriteOperationWindow) async throws -> WriteOperationHandle {
         guard let first = paths.first else { throw WriteCoordinatorError("Choose the items to compress.") }
-        let folder = NodePath.dirname(first)
-        guard paths.allSatisfy({ NodePath.dirname($0).utf16.elementsEqual(folder.utf16) }) else {
+        let folder = first.parent
+        guard paths.allSatisfy({ $0.parent == folder }) else {
             throw WriteCoordinatorError("Compress items from one folder at a time.")
         }
         try WriteGuards.assertNotIntoTrash(folder, verb: "compressed in", homePath: homePath)
@@ -50,8 +50,8 @@ extension WriteCoordinator {
     // MARK: Extract
 
     static func executeExtract(
-        _ archivePaths: [String], into destinationFolder: String?, _ operation: LocalWriteOperation,
-        _ fileSystem: any LocalWriteFileSystem, undoable: @MainActor (String) -> Bool
+        _ archivePaths: [DiskPath], into destinationFolder: DiskPath?, _ operation: LocalWriteOperation,
+        _ fileSystem: any LocalWriteFileSystem, undoable: @MainActor (DiskPath) -> Bool
     ) async {
         let startedAt = Date()
         let sizes = await LocalOperations.onDisk { archivePaths.map { (try? fileSystem.stat($0))?.size ?? 0 } }
@@ -67,7 +67,7 @@ extension WriteCoordinator {
                 items += LocalWriteResults.notStartedItems(Array(archivePaths[index...]))
                 break
             }
-            let folder = destinationFolder ?? NodePath.dirname(archivePath)
+            let folder = destinationFolder ?? archivePath.parent
             let before = doneBytes
             do {
                 let placed = try await runWithProgress(
@@ -115,7 +115,7 @@ extension WriteCoordinator {
             default: nil
             }
         emitEnd(
-            operation, startedAt: startedAt, targetPath: destinationFolder ?? archivePaths.first.map(NodePath.dirname),
+            operation, startedAt: startedAt, targetPath: destinationFolder ?? archivePaths.first.map(\.parent),
             items: items, totalItemCount: archivePaths.count, status: status, error: error,
             undoLog: endUndoLog(steps, anyMade: completed > 0, madeWithoutTrash: madeWithoutTrash))
     }
@@ -123,10 +123,10 @@ extension WriteCoordinator {
     /// One archive taken apart in a hidden folder and its result put in `folder`: its path, and how many of its
     /// items were left out.
     nonisolated static func extractOne(
-        _ archivePath: String, into folder: String, _ fileSystem: any LocalWriteFileSystem,
+        _ archivePath: DiskPath, into folder: DiskPath, _ fileSystem: any LocalWriteFileSystem,
         _ control: NativeArchive.Control
-    ) throws -> (path: String, skipped: Int64) {
-        let archiveName = NodePath.basename(archivePath)
+    ) throws -> (path: DiskPath, skipped: Int64) {
+        let archiveName = archivePath.name
         let kind = ArchiveNames.kind(of: archiveName) ?? .items
         let rawName = kind == .singleFile ? ArchiveNames.extractedName(archiveName) : nil
         // A folder that takes nothing new says so now, not once the whole archive has been taken apart elsewhere.
@@ -143,11 +143,11 @@ extension WriteCoordinator {
         let siblings = Set(listed.map(NameKeys.Exact.init))
         let children = listed.filter { name in
             !(CopyPasteNames.isAppleDoubleCompanionName(name, hasSibling: { siblings.contains(NameKeys.Exact($0)) })
-                && fileSystem.isAppleDouble(NodePath.join(staging.work, name)))
+                && fileSystem.isAppleDouble(staging.work.appending(name)))
         }
-        let placed: String
+        let placed: DiskPath
         if children.count == 1, let only = children.first {
-            let source = NodePath.join(staging.work, only)
+            let source = staging.work.appending(only)
             let stats = try? fileSystem.lstat(source)
             let isFolder = stats?.type == .directory
             // A folder its owner can't write to can't be moved into another folder (the move changes what its
@@ -156,8 +156,7 @@ extension WriteCoordinator {
             if let lockedMode { try fileSystem.chmod(source, lockedMode | 0o200) }
             // A package ("App.app") is numbered as a file is, "App 2.app", as Finder numbers one: "App.app 2" would
             // be a plain folder.
-            let isPackage =
-                isFolder && CopyPasteNames.isPackage(folderAt: source) { (try? fileSystem.isPackage($0)) ?? nil }
+            let isPackage = isFolder && isPackageFolder(fileSystem, source)
             placed = try place(source, in: folder, named: only, isFolder: isFolder && !isPackage, fileSystem)
             if let lockedMode { try? fileSystem.chmod(placed, lockedMode) }
         } else {
@@ -170,23 +169,23 @@ extension WriteCoordinator {
     // MARK: Compress
 
     static func executeCompress(
-        _ paths: [String], in folder: String, _ operation: LocalWriteOperation,
+        _ paths: [DiskPath], in folder: DiskPath, _ operation: LocalWriteOperation,
         _ fileSystem: any LocalWriteFileSystem, undoable: @MainActor () -> Bool
     ) async {
         let startedAt = Date()
-        let names = paths.map(NodePath.basename)
+        let names = paths.map(\.name)
         let zipName = ArchiveNames.zipName(for: names)
         do {
             let placed = try await runWithProgress(
                 operation, completedItemCount: 0, totalItemCount: paths.count, totalBytes: nil,
                 currentSourcePath: paths.count == 1 ? paths[0] : nil,
-                currentDestinationPath: NodePath.join(folder, zipName), doneBefore: 0
+                currentDestinationPath: folder.appending(zipName), doneBefore: 0
             ) { control in
                 // A folder that takes no new file says so before everything is compressed elsewhere.
                 try fileSystem.canModifyFolder(folder)
                 let staging = try Staging(near: folder, fileSystem)
                 defer { staging.remove() }
-                let partial = NodePath.join(staging.work, zipName)
+                let partial = staging.work.appending(zipName)
                 try NativeArchive.compressZip(names, in: folder, to: partial, control: control)
                 let placed = try place(partial, in: folder, named: zipName, isFolder: false, fileSystem)
                 return (path: placed, skipped: control.skipped)
@@ -205,7 +204,7 @@ extension WriteCoordinator {
                 operation, startedAt: startedAt, targetPath: folder,
                 items: [
                     WriteOperationItem(
-                        sourcePath: nil, destinationPath: NodePath.join(folder, zipName),
+                        sourcePath: nil, destinationPath: folder.appending(zipName),
                         status: cancelled ? .cancelled : .failed, error: message)
                 ], totalItemCount: 1, status: cancelled ? .cancelled : .failed, error: message, undoLog: nil)
         }
@@ -217,7 +216,7 @@ extension WriteCoordinator {
     /// every quarter of a second. No progress is sent once this returns.
     static func runWithProgress<T: Sendable>(
         _ operation: LocalWriteOperation, completedItemCount: Int, totalItemCount: Int, totalBytes: Int64?,
-        currentSourcePath: String?, currentDestinationPath: String?, doneBefore: Int64,
+        currentSourcePath: DiskPath?, currentDestinationPath: DiskPath?, doneBefore: Int64,
         _ work: @escaping @Sendable (NativeArchive.Control) throws -> T
     ) async throws -> T {
         try operation.signal.throwIfStopped()
@@ -249,13 +248,14 @@ extension WriteCoordinator {
         return try outcome.get()
     }
 
-    /// Puts `source` in `folder` as `name`, or the next free name when it is taken, never replacing anything.
+    /// Puts `source` in `folder` as `name`, or the next free name when it is taken, never replacing anything; where it
+    /// went, named as the disk holds it (`MadeNames`).
     /// `numbering` is how a file's taken name gets its number.
     nonisolated static func place(
-        _ source: String, in folder: String, named name: String, isFolder: Bool,
+        _ source: DiskPath, in folder: DiskPath, named name: String, isFolder: Bool,
         numbering: TakenNameNumbering = .countingOn, _ fileSystem: any LocalWriteFileSystem
-    ) throws -> String {
-        var destination = NodePath.join(folder, name)
+    ) throws -> DiskPath {
+        var destination = folder.appending(name)
         // Something may take the free name between the look and the rename: the next one is tried then.
         for _ in 0..<5 {
             if LocalOperations.lstatOrNull(fileSystem, destination) != nil {
@@ -266,7 +266,8 @@ extension WriteCoordinator {
             }
             do {
                 try fileSystem.renameExclusive(source, destination)
-                return destination
+                // Named as the disk holds it, for what reads the write's results.
+                return MadeNames.held(destination, fileSystem)
             } catch {
                 guard errorCode(error) == .errno(EEXIST) else { throw error }
             }
@@ -274,7 +275,7 @@ extension WriteCoordinator {
         throw WriteCoordinatorError("An item named \u{201C}\(name)\u{201D} already exists.")
     }
 
-    static func createdStep(_ path: String, _ fileSystem: any LocalWriteFileSystem) async -> UndoStep {
+    static func createdStep(_ path: DiskPath, _ fileSystem: any LocalWriteFileSystem) async -> UndoStep {
         await LocalOperations.onDisk { () -> UndoStep in
             .created(
                 path: path, id: readItemId({ try fileSystem.lstat($0) }, path),
@@ -294,7 +295,7 @@ extension WriteCoordinator {
     }
 
     static func emitEnd(
-        _ operation: LocalWriteOperation, startedAt: Date, targetPath: String?, items: [WriteOperationItem],
+        _ operation: LocalWriteOperation, startedAt: Date, targetPath: DiskPath?, items: [WriteOperationItem],
         totalItemCount: Int, status: WriteOperationStatus, error: String?, undoLog: UndoLog?
     ) {
         let completed = items.filter { $0.status == .completed }.count
@@ -325,20 +326,20 @@ extension WriteCoordinator {
 /// hidden folder in the destination.
 struct Staging {
     /// What is removed afterwards, whatever is left in it.
-    let root: String
+    let root: DiskPath
     /// Where the work is done, inside `root`.
-    let work: String
+    let work: DiskPath
 
-    init(near folder: String, _ fileSystem: any LocalWriteFileSystem) throws {
+    init(near folder: DiskPath, _ fileSystem: any LocalWriteFileSystem) throws {
         let folderDisk = (try fileSystem.stat(folder)).dev
         // The system's folder by its URL's own bytes: on another disk it is under the disk's own path, whose name
         // may have an accent.
         if let url = try? FileManager.default.url(
             for: .itemReplacementDirectory, in: .userDomainMask,
-            appropriateFor: DiskPath(folder).url(isDirectory: true), create: true),
-            let made = DiskPath(urlSpelling: url)?.string
+            appropriateFor: folder.url(isDirectory: true), create: true),
+            let made = DiskPath(urlSpelling: url)
         {
-            let work = NodePath.join(made, "Extracted")
+            let work = made.appending("Extracted")
             let sameDisk = folderDisk != nil && (try? fileSystem.stat(made))?.dev == folderDisk
             if sameDisk, (try? fileSystem.mkdir(work)) != nil {
                 root = made
@@ -347,7 +348,7 @@ struct Staging {
             }
             try? fileSystem.rm(made, recursive: true, force: true)
         }
-        root = NodePath.join(folder, ".\(UUID().uuidString).browsey-partial")
+        root = folder.appending(".\(UUID().uuidString).browsey-partial")
         work = root
         try fileSystem.mkdir(root)
     }
@@ -356,6 +357,6 @@ struct Staging {
     /// stopped extraction had written so far. An archive's read-only folders can be among that (when its result
     /// couldn't be put in place), so folders are made their owner's to change on the way down.
     func remove() {
-        try? NativeRemoval.rm(root, recursive: true, force: true, unlockingFolders: true)
+        try? NativeRemoval.rm(root.string, recursive: true, force: true, unlockingFolders: true)
     }
 }

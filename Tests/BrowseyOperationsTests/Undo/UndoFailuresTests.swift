@@ -31,7 +31,7 @@ struct UndoFailuresTests {
                 let base = fileSystem.base
                 fileSystem.lstatImpl = { path in
                     if unreadable.isSet && path == "\(root)/b.txt" { throw denied }
-                    return try base.lstat(path)
+                    return try base.lstat(DiskPath(path))
                 }
             }
             try await t.rename("\(root)/a.txt", "b.txt")
@@ -177,7 +177,7 @@ struct UndoFailuresTests {
                 fileSystem.renameExclusiveImpl = { from, to in
                     // The item now named "a.txt" can't be moved aside, once.
                     if from == "\(root)/a.txt", failOnce.take() { throw error }
-                    try base.renameExclusive(from, to)
+                    try base.renameExclusive(DiskPath(from), DiskPath(to))
                 }
             }
             let before = snapshot(t)
@@ -217,7 +217,7 @@ struct UndoFailuresTests {
                 fileSystem.renameExclusiveImpl = { from, to in
                     // The item now named "a.txt" can't be moved aside.
                     if failing.isSet && from == "\(root)/a.txt" { throw error }
-                    try base.renameExclusive(from, to)
+                    try base.renameExclusive(DiskPath(from), DiskPath(to))
                 }
             }
             let before = snapshot(t)
@@ -257,7 +257,7 @@ struct UndoFailuresTests {
                 let base = fileSystem.base
                 fileSystem.renameExclusiveImpl = { from, to in
                     if failing.isSet && from == "\(root)/A" { throw error }
-                    try base.renameExclusive(from, to)
+                    try base.renameExclusive(DiskPath(from), DiskPath(to))
                 }
             }
             let before = snapshot(t)
@@ -333,7 +333,7 @@ struct UndoFailuresTests {
             let t = UndoTest(root: root, trashDir: trashDir) { fileSystem in
                 let base = fileSystem.base
                 fileSystem.trashImpl = { path in
-                    let trashPath = try base.trash(path)
+                    let trashPath = try base.trash(DiskPath(path))?.string
                     return unsaid.isSet ? nil : trashPath
                 }
             }
@@ -457,7 +457,7 @@ struct UndoFailuresTests {
             let t = UndoTest(root: root, trashDir: trashDir) { fileSystem in
                 let base = fileSystem.base
                 fileSystem.renameExclusiveImpl = { from, to in
-                    try base.renameExclusive(from, to)
+                    try base.renameExclusive(DiskPath(from), DiskPath(to))
                     if stopping.isSet && to == "\(root)/b.txt" { stop.press() }
                 }
             }
@@ -482,7 +482,7 @@ struct UndoFailuresTests {
             let t = UndoTest(root: root, trashDir: trashDir) { fileSystem in
                 let base = fileSystem.base
                 fileSystem.renameExclusiveImpl = { from, to in
-                    try base.renameExclusive(from, to)
+                    try base.renameExclusive(DiskPath(from), DiskPath(to))
                     // Once "a" has taken "b.txt", another app makes a new "a.txt": "b" can't take it, and its own old
                     // name is taken, so it is left as "b 2.txt".
                     if to == "\(root)/b.txt" { try UndoDisk.write("\(root)/a.txt", "outside") }
@@ -736,7 +736,7 @@ struct UndoFailuresTests {
                 let base = fileSystem.base
                 fileSystem.renameExclusiveImpl = { from, to in
                     if removing.isSet && from == "\(root)/x.txt" { try UndoDisk.remove(from) }
-                    try base.renameExclusive(from, to)
+                    try base.renameExclusive(DiskPath(from), DiskPath(to))
                 }
             }
             try await t.batchRename([("\(root)/a.txt", "x.txt"), ("\(root)/b.txt", "y.txt")])

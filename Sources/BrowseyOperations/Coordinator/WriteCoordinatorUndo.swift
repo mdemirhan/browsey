@@ -178,7 +178,7 @@ extension WriteCoordinator {
             }
             let direction = started.look.direction
             let entry = started.entry
-            let changedAgreed = Set(asked.changed.map { DiskPath($0.path) })
+            let changedAgreed = Set(asked.changed.map(\.path))
             return try queueLocalWriteOperation(
                 action: direction == .undo ? .undo : .redo, window: window, reservation: reservation
             ) { [weak self] operation in
@@ -278,10 +278,10 @@ extension WriteCoordinator {
     /// pasted were, and the folder merged into may be stored under another spelling (`photos` into `Photos`, on a disk
     /// that doesn't tell case apart): undone or done again, its folder sizes are forgotten whole, as a paste that
     /// merged forgets the folder it pasted into.
-    nonisolated static func foldersHoldingMerges(_ units: [UndoUnit]) -> [String] {
-        units.flatMap(\.steps).flatMap { step -> [String] in
+    nonisolated static func foldersHoldingMerges(_ units: [UndoUnit]) -> [DiskPath] {
+        units.flatMap(\.steps).flatMap { step -> [DiskPath] in
             guard case .merged(let merged) = step else { return [] }
-            return [NodePath.dirname(merged.to)] + foldersHoldingMerges(merged.units)
+            return [merged.to.parent] + foldersHoldingMerges(merged.units)
         }
     }
 
@@ -305,13 +305,13 @@ extension WriteCoordinator {
         let command = direction.command
         let changed = now.changed.first { item in
             !asked.changed.contains {
-                sameText($0.path, item.path) && $0.putBack == item.putBack && $0.replaced == item.replaced
+                $0.path == item.path && $0.putBack == item.putBack && $0.replaced == item.replaced
             }
         }
         if let changed {
             return "\u{201C}\(changed.name)\u{201D} was changed after \(command) was chosen. Choose \(command) again."
         }
-        let taken = now.nameTaken.first { item in !asked.nameTaken.contains { sameText($0.path, item.path) } }
+        let taken = now.nameTaken.first { item in !asked.nameTaken.contains { $0.path == item.path } }
         if let taken {
             return
                 "Another item took the name \u{201C}\(taken.name)\u{201D} after \(command) was chosen. Choose \(command) again."

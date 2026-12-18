@@ -19,7 +19,7 @@ extension WriteCoordinator {
     /// first and then given its own, so a file half written never shows, and nothing already there is replaced.
     @discardableResult
     public func createFile(
-        parentDirectoryPath: String, fileName: String, contents: Data, nextFreeName: Bool = false,
+        parentDirectoryPath: DiskPath, fileName: String, contents: Data, nextFreeName: Bool = false,
         action: WriteOperationAction = .pasteAsFile, window: any WriteOperationWindow
     ) async throws -> WriteOperationHandle {
         if let refusal = ItemNames.error(for: fileName) {
@@ -33,7 +33,7 @@ extension WriteCoordinator {
             let fileSystem = self.fileSystem
             // As for a copy: undoing it would mean deleting it, on a disk without a Trash.
             let undoable: @MainActor () -> Bool = { [weak self] in
-                self?.canBeTrashed(in: NodePath.dirname(destinationPath)) ?? false
+                self?.canBeTrashed(in: destinationPath.parent) ?? false
             }
             return try queueLocalWriteOperation(action: action, window: window, reservation: reservation) {
                 local in
@@ -44,23 +44,22 @@ extension WriteCoordinator {
 
     /// "Pasted Image.png" taken: "Pasted Image 2.png", "Pasted Image 3.png"… (from "Pasted Image 3.png", the next).
     nonisolated static func nextFreeFilePath(
-        _ parentDirectoryPath: String, _ name: String, _ fileSystem: any LocalWriteFileSystem
-    ) throws -> String {
+        _ parentDirectoryPath: DiskPath, _ name: String, _ fileSystem: any LocalWriteFileSystem
+    ) throws -> DiskPath {
         try nextFreeFilePath(parentDirectoryPath, name, numbering: .countingOn, fileSystem)
     }
 
     /// The first free name for a file whose name is taken, numbered as `numbering` says.
     nonisolated static func nextFreeFilePath(
-        _ parentDirectoryPath: String, _ name: String, numbering: TakenNameNumbering,
+        _ parentDirectoryPath: DiskPath, _ name: String, numbering: TakenNameNumbering,
         _ fileSystem: any LocalWriteFileSystem
-    ) throws -> String {
+    ) throws -> DiskPath {
         let split = NumberedNames.splitItemName(name, isFolder: false)
         let (stem, first) = numbering == .countingOn ? numberedBase(split.stem) : (split.stem, 2)
         let unnumbered = stem + (split.extension.map { ".\($0)" } ?? "")
         var number = first
         while number < first + 10_000 {
-            let candidate = NodePath.join(
-                parentDirectoryPath,
+            let candidate = parentDirectoryPath.appending(
                 NumberedNames.addNumberToName(unnumbered, isFolder: false, separator: " ", number: number).name)
             if LocalOperations.lstatOrNull(fileSystem, candidate) == nil {
                 return candidate
@@ -71,12 +70,12 @@ extension WriteCoordinator {
     }
 
     /// The hidden name a file is filled under, next to where it goes.
-    nonisolated static func partialFilePath(for destinationPath: String) -> String {
-        NodePath.join(NodePath.dirname(destinationPath), ".\(UUID().uuidString).browsey-partial")
+    nonisolated static func partialFilePath(for destinationPath: DiskPath) -> DiskPath {
+        destinationPath.parent.appending(".\(UUID().uuidString).browsey-partial")
     }
 
     static func executeCreateFile(
-        _ destinationPath: String, _ contents: Data, _ operation: LocalWriteOperation,
+        _ destinationPath: DiskPath, _ contents: Data, _ operation: LocalWriteOperation,
         _ fileSystem: any LocalWriteFileSystem, undoable: @MainActor () -> Bool
     ) async {
         let startedAt = Date()
@@ -103,14 +102,16 @@ extension WriteCoordinator {
                 error: cancelled
                     ? "Stopped before anything was changed."
                     : LocalOperations.describeWriteError(
-                        error, missing: NodePath.basename(NodePath.dirname(destinationPath)),
-                        existing: NodePath.basename(destinationPath)))
+                        error, missing: destinationPath.parent.name,
+                        existing: destinationPath.name))
             return
         }
         // Outside the do, for the same reason as a rename's.
-        let (created, added) = await LocalOperations.onDisk { LocalOperations.readMade(fileSystem, destinationPath) }
+        let (made, created, added) = await LocalOperations.onDisk {
+            LocalOperations.readMade(fileSystem, destinationPath)
+        }
         emitSingleItemResult(
-            operation, startedAt: startedAt, sourcePath: nil, destinationPath: destinationPath, status: .completed,
+            operation, startedAt: startedAt, sourcePath: nil, destinationPath: made, status: .completed,
             error: nil,
             undoLog: undoable() ? .undoable(units: [UndoUnit(steps: [created])]) : .notUndoable(reason: .noTrash),
             addedItems: added)

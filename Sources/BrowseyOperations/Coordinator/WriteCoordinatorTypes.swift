@@ -221,7 +221,7 @@ public struct CoordinatorClock {
 @MainActor
 public struct WriteCoordinatorOptions {
     /// Where the home folder and its Trash are (tests use their own).
-    public var homePath: String
+    public var homePath: DiskPath
     /// Told what each operation did, before the next one can start, so they are kept in the order they happened.
     /// Operations that changed nothing aren't told. The app fills it with the Undo history.
     public var recordUndo: ((FinishedWrite) -> Void)?
@@ -250,7 +250,7 @@ public struct WriteCoordinatorOptions {
     public var logError: (_ message: String, _ error: (any Error)?) -> Void
 
     public init(
-        homePath: String = DiskPath.home.string, recordUndo: ((FinishedWrite) -> Void)? = nil,
+        homePath: DiskPath = DiskPath.home, recordUndo: ((FinishedWrite) -> Void)? = nil,
         diskHasTrash: (@Sendable (String) throws -> Bool)? = nil, undoHistory: UndoHistory? = nil,
         undoCheckWithinMs: Double = WriteCoordinator.undoCheckWithinMs,
         undoBatchRename: @escaping UndoBatchRenamer = UndoBatchRename.runBatchRename,

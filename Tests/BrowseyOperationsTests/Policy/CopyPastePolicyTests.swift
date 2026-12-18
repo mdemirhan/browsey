@@ -10,7 +10,7 @@ func makeNode(
     children: [CopyPasteAnalysisNode] = []
 ) -> CopyPasteAnalysisNode {
     CopyPasteAnalysisNode(
-        id: id, sourcePath: sourcePath, destinationPath: destinationPath, sourceKind: sourceKind,
+        id: id, sourcePath: DiskPath(sourcePath), destinationPath: DiskPath(destinationPath), sourceKind: sourceKind,
         destinationKind: destinationKind, conflictClass: conflictClass,
         sourceFingerprint: NodeFingerprint(
             exists: true, kind: sourceKind, size: 1, mtimeMs: 1, mode: 0o644, ino: 1, dev: 1),

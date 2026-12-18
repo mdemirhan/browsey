@@ -18,7 +18,7 @@ final class SwiftUndoRun {
         coordinator = WriteCoordinator(
             writeService: service, fileSystem: fileSystem,
             options: WriteCoordinatorOptions(
-                homePath: NSHomeDirectory(), recordUndo: { history.record($0) },
+                homePath: DiskPath(NSHomeDirectory()), recordUndo: { history.record($0) },
                 // A disk without a Trash has none for Undo too, nor has any without the scenario's Trash.
                 diskHasTrash: { hasTrash && places.hasTrash($0) }, undoHistory: history))
     }
@@ -128,7 +128,8 @@ final class SwiftUndoRun {
             "items": .array(
                 (end.result?.items ?? []).map {
                     .object([
-                        "sourcePath": optional($0.sourcePath), "destinationPath": optional($0.destinationPath),
+                        "sourcePath": optional($0.sourcePath?.string),
+                        "destinationPath": optional($0.destinationPath?.string),
                         "status": .string($0.status.rawValue), "error": optional($0.error), "note": .bool($0.note),
                     ])
                 }),

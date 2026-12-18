@@ -150,6 +150,138 @@ struct UndoRealDiskTests {
         }
     }
 
+    // A rename HFS+ keeps as it was (only how an accent is encoded changes) is undone once, alone or with others: the
+    // next Undo goes on to what was done before it.
+    @Test(arguments: [false, true])
+    func aRenameTheDiskKeptAsItWasLeavesUndoToWhatCameBefore(ofSeveral: Bool) async throws {
+        let nfc = "caf\u{E9}.txt"
+        let nfd = "cafe\u{301}.txt"
+        try await onDisk(.hfs) { t, disk in
+            try UndoDisk.write("\(disk)/a.txt", "a")
+            try UndoDisk.write("\(disk)/\(nfd)", "c")
+            try await t.rename("\(disk)/a.txt", "b.txt")
+            let before = try #require(t.history.top(.undo))
+            if ofSeveral {
+                try await t.batchRename([("\(disk)/\(nfd)", nfc)])
+            } else {
+                try await t.rename("\(disk)/\(nfd)", nfc)
+            }
+            #expect(try await t.undo().status == .completed)
+            #expect(t.history.top(.undo)?.id == before.id)
+            #expect(try await t.undo().status == .completed)
+            #expect(visible(disk).contains("a.txt"))
+            #expect(!visible(disk).contains("b.txt"))
+            #expect(t.history.top(.undo) == nil)
+        }
+    }
+
+    // A rename of several that HFS+ keeps as it was, made with a sidecar copied beside it: Undo takes the copy to the
+    // Trash, and Redo puts it back.
+    @Test func redoPutsBackACopyMadeBesideARenameTheDiskKeptAsItWas() async throws {
+        let nfc = "caf\u{E9}.txt"
+        let nfd = "cafe\u{301}.txt"
+        try await onDisk(.hfs) { t, disk in
+            try UndoDisk.write("\(disk)/\(nfd)", "c")
+            try UndoDisk.write("\(disk)/a.xmp", "x")
+            try await t.batchRename(
+                BatchRenameRequest(
+                    items: [.init(sourcePath: DiskPath("\(disk)/\(nfd)"), destinationName: nfc, isFolder: false)],
+                    onConflict: .number, numberSeparator: " ",
+                    copies: [.init(sourcePath: DiskPath("\(disk)/a.xmp"), destinationName: "b.xmp")]))
+            #expect(visible(disk).contains("b.xmp"))
+            #expect(try await t.undo().status == .completed)
+            #expect(!visible(disk).contains("b.xmp"))
+            #expect(t.history.top(.redo) != nil)
+            #expect(try await t.undo(.redo).status == .completed)
+            #expect(try UndoDisk.read("\(disk)/b.xmp") == "x")
+        }
+    }
+
+    // A rename of several given the path spelled otherwise than HFS+ holds it, to the name the disk holds: Undo puts
+    // the name back as asked, which HFS+ keeps as it was, and goes on to what was done before.
+    @Test func undoGoesOnPastARenameOfSeveralGivenAnotherSpellingOfThePath() async throws {
+        let nfc = "caf\u{E9}.txt"
+        let nfd = "cafe\u{301}.txt"
+        try await onDisk(.hfs) { t, disk in
+            try UndoDisk.write("\(disk)/a.txt", "a")
+            try UndoDisk.write("\(disk)/\(nfd)", "c")
+            try await t.rename("\(disk)/a.txt", "b.txt")
+            let before = try #require(t.history.top(.undo))
+            try await t.batchRename([("\(disk)/\(nfc)", nfd)])
+            #expect(try await t.undo().status == .completed)
+            #expect(t.history.top(.undo)?.id == before.id)
+        }
+    }
+
+    // HFS+ keeps a letter newer than its own table whole (U+1B06), so its decomposed spelling is another item's name:
+    // what a write made is named as itself, and Undo leaves that other item alone. A name with that letter and an
+    // accent HFS+ decomposes is named as the disk holds both.
+    @Test func namesWhatWasMadeAsItselfBesideAnItemOfItsDecomposedSpelling() async throws {
+        let whole = "\u{1B06}.txt"
+        let split = "\u{1B05}\u{1B35}.txt"
+        let mixed = "caf\u{E9}\u{1B06}.txt"
+        try await onDisk(.hfs) { t, disk in
+            try NativeTestFiles.write("\(disk)/\(split)", "bystander")
+            try UndoDisk.write("\(disk)/a.txt", "mine")
+            let renamed = try await t.rename("\(disk)/a.txt", whole)
+            #expect(renamed.result?.items.first?.destinationPath == DiskPath("\(disk)/\(whole)"))
+            #expect(try await t.undo().status == .completed)
+            #expect(try UndoDisk.read("\(disk)/a.txt") == "mine")
+            #expect(NativeTestFiles.read("\(disk)/\(split)") == Array("bystander".utf8))
+
+            let again = try await t.rename("\(disk)/a.txt", mixed)
+            let held = try #require(visible(disk).first { $0 == mixed })
+            #expect(again.result?.items.first?.destinationPath == DiskPath("\(disk)/\(held)"))
+            #expect(try await t.undo().status == .completed)
+            #expect(try UndoDisk.read("\(disk)/a.txt") == "mine")
+        }
+    }
+
+    // An item put back under a name HFS+ spells otherwise, beside an item of the same step that can't be put back (it
+    // is locked) and whose name is that name once both are decomposed: the item is back, not said to wait for the
+    // other.
+    @Test func anItemPutBackIsntSaidToWaitForAnotherOfTheSameNameDecomposed() async throws {
+        let asked = "caf\u{E9}\u{1B06}.txt"
+        let stored = "cafe\u{301}\u{1B06}.txt"
+        let split = "cafe\u{301}\u{1B05}\u{1B35}.txt"
+        try await onDisk(.hfs) { t, disk in
+            try NativeTestFiles.write("\(disk)/\(stored)", "a")
+            try UndoDisk.write("\(disk)/x.txt", "x")
+            try await t.batchRename([("\(disk)/\(asked)", "a.txt"), ("\(disk)/x.txt", split)])
+            #expect(chflags("\(disk)/\(split)", UInt32(UF_IMMUTABLE)) == 0)
+            defer { _ = chflags("\(disk)/\(split)", 0) }
+            let undone = try await t.undo()
+            #expect(!visible(disk).contains("a.txt"))
+            let back = undone.result?.items.filter { $0.sourcePath?.name == "a.txt" } ?? []
+            #expect(back.map(\.status) == [.completed])
+        }
+    }
+
+    // A folder merged into one already there that the disk spells otherwise (another case on APFS; another encoding
+    // of an accent on exFAT and FAT32, which find it by either): the paste names the folder, and what went into it, as
+    // the disk does, and Undo takes those items back out of it.
+    @Test(arguments: [DiskImage.Kind.apfs, .exfat, .fat32])
+    func namesAFolderMergedIntoAsTheDiskSpellsIt(kind: DiskImage.Kind) async throws {
+        let (pasted, there) = kind == .apfs ? ("Photos", "photos") : ("caf\u{E9}", "cafe\u{301}")
+        try await onDisk(kind) { t, disk in
+            #expect(Darwin.mkdir("\(disk)/src", 0o755) == 0 && Darwin.mkdir("\(disk)/dst", 0o755) == 0)
+            // Made by `mkdir` and `open`, which keep the names' bytes.
+            #expect(Darwin.mkdir("\(disk)/src/\(pasted)", 0o755) == 0)
+            #expect(Darwin.mkdir("\(disk)/dst/\(there)", 0o755) == 0)
+            try NativeTestFiles.write("\(disk)/src/\(pasted)/new.txt", "n")
+            try NativeTestFiles.write("\(disk)/dst/\(there)/old.txt", "o")
+            let result = try await t.paste(.copy, ["\(disk)/src/\(pasted)"], into: "\(disk)/dst")
+            #expect(result.items.first?.destinationPath == DiskPath("\(disk)/dst/\(there)"))
+            let inside = result.items.dropFirst().compactMap(\.destinationPath)
+            #expect(inside == [DiskPath("\(disk)/dst/\(there)/new.txt")])
+            #expect(visible("\(disk)/dst").map { Array($0.utf8) } == [Array(there.utf8)])
+
+            #expect(try await t.undo().status == .completed)
+            #expect(visible("\(disk)/dst/\(there)") == ["old.txt"])
+            #expect(t.history.top(.undo) == nil)
+        }
+    }
+
     @Test func keepsBothOnlyWhenTheVeryNameIsTakenOnADiskThatMindsCase() async throws {
         try await onDisk(.apfsCaseSensitive) { t, disk in
             try UndoDisk.write("\(disk)/a.txt", "a")

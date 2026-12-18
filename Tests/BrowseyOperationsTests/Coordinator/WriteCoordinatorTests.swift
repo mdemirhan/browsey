@@ -347,10 +347,10 @@ import Testing
             let window = TestWindow()
             let report = try await coordinator.analyze(
                 CopyPasteAnalysisRequest(
-                    mode: .copy, sourcePaths: [source + "/album", source + "/shared"],
-                    destinationDirectoryPath: destination), window: window, signal: StopSignal())
+                    mode: .copy, sourcePaths: [DiskPath(source + "/album"), DiskPath(source + "/shared")],
+                    destinationDirectoryPath: DiskPath(destination)), window: window, signal: StopSignal())
             func names(_ nodes: [CopyPasteAnalysisNode]) -> [String] {
-                nodes.map { NodePath.basename($0.sourcePath) }.sorted()
+                nodes.map { $0.sourcePath.name }.sorted()
             }
 
             // The window gets everything: inside the new folder, and inside the new folder within the clashing one.
@@ -359,7 +359,7 @@ import Testing
             #expect(report.nodes[0].totalNodeCount == 6)
             #expect(report.nodes[1].conflictClass == .directoryConflict)
             #expect(names(report.nodes[1].children) == ["clash.txt", "deep", "new.txt"])
-            #expect(report.nodes[1].children.first { $0.sourcePath.hasSuffix("deep") }?.children.count == 2)
+            #expect(report.nodes[1].children.first { $0.sourcePath.string.hasSuffix("deep") }?.children.count == 2)
 
             let started = try coordinator.startCopyPaste(
                 CopyPasteStart(

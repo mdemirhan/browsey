@@ -247,6 +247,14 @@ extension ExplorerWindowlessTests {
                 })
             await drainMainQueue()
             #expect(bytes(tab.content.selection.paths) == bytes([folder + "/z.txt"]))
+
+            // A folder pasted here: what is inside it has no row here, and the disk isn't asked for any of it.
+            let source = NodePath.join(NodePath.dirname(folder), "Album")
+            #expect(mkdir(source, 0o755) == 0)
+            for index in 0..<20 { touch(source + "/photo \(index).jpg") }
+            _ = await tab.writeActions?.copyLike(mode: .copy, sources: [source], destination: folder, action: .paste)
+            #expect(await waitUntil { isSelected("Album", in: tab) })
+            #expect(asked.paths.count == 3)
             #expect(recorder.shown.isEmpty)
             withExtendedLifetime(operations) {}
             await harness.close()

@@ -25,7 +25,7 @@ private func bytes(_ names: [String]) -> [[UInt8]] {
 
 /// The folder's names without the "._name" files FAT and exFAT keep a file's attributes in, which go with their file.
 private func names(in folder: String) throws -> [String] {
-    try PosixFileSystem().readdir(folder).filter { !$0.utf8.starts(with: "._".utf8) }
+    try PosixFileSystem().readdir(DiskPath(folder)).filter { !$0.utf8.starts(with: "._".utf8) }
 }
 
 /// FAT and exFAT list a name with its accents decomposed. Asked about the one item they answer with the spelling it
@@ -48,7 +48,7 @@ private func names(in folder: String) throws -> [String] {
             // HFS+ stores every name decomposed; the others hold a name as it was made.
             let held = kind == .hfs ? composed.decomposedStringWithCanonicalMapping : composed
             #expect(bytes(read) == bytes([held, decomposed, "plain.txt"]))
-            try NativeWriteFileSystem().rm(folder, recursive: true, force: false)
+            try NativeWriteFileSystem().rm(DiskPath(folder), recursive: true, force: false)
         }
     }
 
@@ -62,16 +62,16 @@ private func names(in folder: String) throws -> [String] {
             let disk = NativeWriteFileSystem()
 
             for name in try names(in: folder) {
-                try disk.renameExclusive(folder + "/" + name, folder + "/x-" + name)
+                try disk.renameExclusive(DiskPath(folder + "/" + name), DiskPath(folder + "/x-" + name))
             }
             let renamed = try names(in: folder)
             #expect(renamed.count == 2 && renamed.allSatisfy { $0.utf8.starts(with: "x-".utf8) })
             for name in renamed {
-                try disk.rm(folder + "/" + name, recursive: false, force: false)
+                try disk.rm(DiskPath(folder + "/" + name), recursive: false, force: false)
             }
 
             #expect(try names(in: folder).isEmpty)
-            try disk.rm(folder, recursive: true, force: false)
+            try disk.rm(DiskPath(folder), recursive: true, force: false)
         }
     }
 
@@ -87,7 +87,7 @@ private func names(in folder: String) throws -> [String] {
             }
             make(folder + "/" + composed)
 
-            try NativeWriteFileSystem().rm(folder, recursive: true, force: false)
+            try NativeWriteFileSystem().rm(DiskPath(folder), recursive: true, force: false)
 
             var info = stat()
             #expect(lstat(folder, &info) != 0)
@@ -113,7 +113,7 @@ private func names(in folder: String) throws -> [String] {
             try await DiskImage.remount(volume)
 
             let disk = NativeWriteFileSystem()
-            let all = try disk.readdir(folder)
+            let all = try disk.readdir(DiskPath(folder))
             let read = all.filter { !$0.utf8.starts(with: "._".utf8) }
             #expect(bytes(read) == bytes(made.map(\.decomposedStringWithCanonicalMapping)))
             // Each "._" file is beside a file of its own name, byte for byte.
@@ -131,8 +131,8 @@ private func names(in folder: String) throws -> [String] {
                         .elementsEqual(name.utf8))
             }
             // And each is renamed and removed by the name read.
-            try disk.renameExclusive(folder + "/cafe\u{301}.txt", folder + "/moved.txt")
-            try disk.rm(folder + "/e\u{301}te\u{301}.txt", recursive: false, force: false)
+            try disk.renameExclusive(DiskPath(folder + "/cafe\u{301}.txt"), DiskPath(folder + "/moved.txt"))
+            try disk.rm(DiskPath(folder + "/e\u{301}te\u{301}.txt"), recursive: false, force: false)
             #expect(
                 bytes(try names(in: folder))
                     == bytes(
@@ -158,9 +158,9 @@ private func names(in folder: String) throws -> [String] {
 
             let disk = NativeWriteFileSystem()
             #expect(bytes(try names(in: folder)) == bytes([typed, "re\u{301}sume\u{301}.txt"]))
-            try disk.renameExclusive(folder + "/" + typed, folder + "/moved.txt")
-            try disk.rm(folder + "/moved.txt", recursive: false, force: false)
-            try disk.rm(folder + "/re\u{301}sume\u{301}.txt", recursive: false, force: false)
+            try disk.renameExclusive(DiskPath(folder + "/" + typed), DiskPath(folder + "/moved.txt"))
+            try disk.rm(DiskPath(folder + "/moved.txt"), recursive: false, force: false)
+            try disk.rm(DiskPath(folder + "/re\u{301}sume\u{301}.txt"), recursive: false, force: false)
             #expect(try names(in: folder).isEmpty)
         }
     }

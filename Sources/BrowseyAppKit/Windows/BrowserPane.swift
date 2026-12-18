@@ -763,11 +763,10 @@ final class BrowserPane {
     /// A listing of `path` is on screen: what waited for the write's end is done, unless this read began before the
     /// write ended and the one asked for is still waiting. Another folder's listing ends the wait.
     ///
-    /// A write names what it made as it was asked to, and a disk may store the name otherwise: HFS+ keeps an accent
-    /// in two parts whatever was typed, so the row of a file renamed to "café" is spelled another way than the
-    /// rename's own path. A path that has no row spelled as it is has the disk asked what it names the item, once
-    /// and off the main thread, and is selected by that name. The disk is not asked when every path has its row, as
-    /// on a disk that keeps names as given and for every name without an accent.
+    /// The engine names what a write made as the disk holds it (`MadeNames`), so each path has its row. A disk the
+    /// engine takes at its word (a network share) may still list a name otherwise: a path that has no row spelled as
+    /// it is has the disk asked what it names the item, once and off the main thread, and is selected by that name.
+    /// Nothing is asked when every path has its row.
     private func writeEndShown(in path: String) {
         guard let waiting = writeEndRead else { return }
         guard samePath(path, waiting.folder) else {
@@ -777,7 +776,12 @@ final class BrowserPane {
         if let pending = folderChanges.pending, pending.path == DiskPath(path) { return }
         writeEndRead = nil
         let made = (waiting.selecting ?? []) + (waiting.naming.map { [$0] } ?? [])
-        let unlisted = Array(Set(made.lazy.map(DiskPath.init)).filter { content.listedEntry(at: $0.string) == nil })
+        // Only what is in the folder can have a row: the items inside a pasted folder are never asked for.
+        let unlisted = Array(
+            Set(made.lazy.map(DiskPath.init)).filter {
+                NameKeys.pathsMatchIgnoringEncoding($0.parent.string, waiting.folder)
+                    && content.listedEntry(at: $0.string) == nil
+            })
         guard !unlisted.isEmpty else {
             if let selecting = waiting.selecting { selectWritten(selecting) }
             waiting.finish?(true, [:])

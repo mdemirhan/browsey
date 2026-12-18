@@ -34,7 +34,7 @@ struct LockedRecoveryTests {
                 [entry("1", staging: staged, final: dst + "/f.txt", source: src + "/f.txt", staged: true)],
                 NativeWriteFileSystem())
 
-            #expect(outcomes.map(\.outcome) == [.finished(path: dst + "/f.txt")])
+            #expect(outcomes.map(\.outcome) == [.finished(path: DiskPath(dst + "/f.txt"))])
             #expect(Disk.read(dst + "/f.txt") == "new")
             #expect(Disk.flags(dst + "/f.txt") & UInt32(UF_IMMUTABLE) != 0)
         }

@@ -144,7 +144,7 @@ extension ExplorerWindowlessTests {
                 path: real(harness), selecting: nil, treeSelectionPath: nil, treeReloadPaths: [])
             refresh.touched = AfterWrite.Touched(
                 targetPath: real(harness),
-                items: [WriteOperationItem(sourcePath: nil, destinationPath: made, status: .completed)], aside: [])
+                items: [WriteEffectItem(sourcePath: nil, destinationPath: made, status: .completed)], aside: [])
 
             tab.applyWriteEnd(refresh)
             #expect(

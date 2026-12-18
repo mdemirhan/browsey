@@ -15,7 +15,9 @@ extension ExplorerWindowlessTests {
                 action: .write(.rename),
                 log: .undoable(units: [
                     UndoUnit(steps: [
-                        .moved(UndoStep.Moved(from: from, to: to, id: nil, itemKind: .file, parentId: nil))
+                        .moved(
+                            UndoStep.Moved(
+                                from: DiskPath(from), to: DiskPath(to), id: nil, itemKind: .file, parentId: nil))
                     ])
                 ]), items: [])
         }

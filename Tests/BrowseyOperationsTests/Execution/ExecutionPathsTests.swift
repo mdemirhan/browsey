@@ -1,4 +1,4 @@
-// The engine's dirname and basename answer as NodePath does (Sources/BrowseyOperations/Execution/ExecutionPaths.swift)
+// The paths the engine writes find their folder and name as NodePath does (Sources/BrowseyFoundation/DiskPath.swift)
 import BrowseyFoundation
 import Testing
 
@@ -10,7 +10,7 @@ struct ExecutionPathsTests {
         "/🎉/👩‍👩‍👧‍👦.txt", "///", "/a/b//",
     ])
     func answersAsNodePathDoes(path: String) {
-        #expect(dirnameOf(path).unicodeScalars.elementsEqual(NodePath.dirname(path).unicodeScalars))
-        #expect(basenameOf(path).unicodeScalars.elementsEqual(NodePath.basename(path).unicodeScalars))
+        #expect(DiskPath(path).parent.string.unicodeScalars.elementsEqual(NodePath.dirname(path).unicodeScalars))
+        #expect(DiskPath(path).name.unicodeScalars.elementsEqual(NodePath.basename(path).unicodeScalars))
     }
 }

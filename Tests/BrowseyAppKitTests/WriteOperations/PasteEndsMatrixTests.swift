@@ -126,7 +126,8 @@ private final class PasteFixture {
     ) {
         let items = (0..<completed).map { _ in
             CopyPasteItemResult(
-                sourcePath: Self.source, destinationPath: Self.destination + "/source.txt", sourceKind: .file,
+                sourcePath: DiskPath(Self.source), destinationPath: DiskPath(Self.destination + "/source.txt"),
+                sourceKind: .file,
                 status: .completed, error: nil)
         }
         service.emit(
@@ -135,7 +136,8 @@ private final class PasteFixture {
                 completedItemCount: completed, totalItemCount: 1, completedByteCount: 0, totalBytes: nil,
                 currentSourcePath: nil, currentDestinationPath: nil, runtimeConflict: nil,
                 result: CopyPasteOperationResult(
-                    operationId: operationId, mode: mode, status: status, destinationDirectoryPath: Self.destination,
+                    operationId: operationId, mode: mode, status: status,
+                    destinationDirectoryPath: DiskPath(Self.destination),
                     startedAt: Date(), finishedAt: Date(),
                     summary: CopyPasteOperationSummary(
                         topLevelItemCount: 1, totalItemCount: 1, completedItemCount: completed,
@@ -151,13 +153,14 @@ private func report(
 ) -> CopyPasteAnalysisReport {
     let absent = NodeFingerprint(exists: false, kind: .missing)
     let node = CopyPasteAnalysisNode(
-        id: "item-1", sourcePath: PasteFixture.source, destinationPath: PasteFixture.destination + "/source.txt",
+        id: "item-1", sourcePath: DiskPath(PasteFixture.source),
+        destinationPath: DiskPath(PasteFixture.destination + "/source.txt"),
         sourceKind: .file, destinationKind: .missing, conflictClass: nil,
         sourceFingerprint: NodeFingerprint(exists: true, kind: .file, size: 1), destinationFingerprint: absent,
         children: [], totalNodeCount: 1, conflictNodeCount: 0)
     return CopyPasteAnalysisReport(
-        analysisId: "analysis-1", mode: mode, sourcePaths: [PasteFixture.source],
-        destinationDirectoryPath: PasteFixture.destination, nodes: [node], issues: issues,
+        analysisId: "analysis-1", mode: mode, sourcePaths: [DiskPath(PasteFixture.source)],
+        destinationDirectoryPath: DiskPath(PasteFixture.destination), nodes: [node], issues: issues,
         summary: CopyPasteAnalysisSummary(
             topLevelItemCount: 1, totalNodeCount: 1, totalBytes: 1, fileConflictCount: 0, directoryConflictCount: 0,
             mismatchConflictCount: 0))
@@ -243,7 +246,7 @@ private func report(
         let refused = "The disk went away."
         let blocked = CopyPasteAnalysisIssue(
             code: .destinationNotDirectory, message: "Destination must be an existing folder.", sourcePath: nil,
-            destinationPath: PasteFixture.destination)
+            destinationPath: DiskPath(PasteFixture.destination))
         let cases: [(ScriptedPasteService.Analysis, String)] = [
             (.failed(refused), refused),
             (.failed("  It broke.  "), "It broke."),
@@ -324,7 +327,8 @@ private func report(
                 finishedAt: Date(timeIntervalSince1970: 1), totalItemCount: 1, completedItemCount: 1,
                 items: [
                     WriteOperationItem(
-                        sourcePath: "/Users/demo/.Trash/a.txt", destinationPath: destination, status: .completed)
+                        sourcePath: "/Users/demo/.Trash/a.txt", destinationPath: DiskPath(destination),
+                        status: .completed)
                 ], status: .completed, error: nil)
         }
         let here = "/Users/demo/Folder"
@@ -526,7 +530,7 @@ extension ExplorerWindowlessTests {
             let coordinator = WriteCoordinator(
                 writeService: ScriptedPasteService(.failed(nil)),
                 fileSystem: NativeWriteFileSystem(),
-                options: WriteCoordinatorOptions(homePath: window.folder.path))
+                options: WriteCoordinatorOptions(homePath: DiskPath(window.folder.path)))
             let session = ExplorerWriteSession(coordinator: coordinator, host: group, clipboard: nil)
             var dialogs = window.recorder.dialogs
             dialogs.confirm = { _, _ in true }

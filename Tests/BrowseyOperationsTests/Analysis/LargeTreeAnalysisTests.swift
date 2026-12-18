@@ -17,50 +17,46 @@ private final class LargeTreeFileSystem: ReadOnlyWriteFileSystem, @unchecked Sen
         var children: [String] = []
     }
 
-    private var nodes: [String: Node] = [:]
+    private var nodes: [DiskPath: Node] = [:]
     private var nextIno: UInt64 = 10
 
     init() {
         add("/", isDirectory: true)
     }
 
-    func add(_ path: String, isDirectory: Bool) {
+    func add(_ path: DiskPath, isDirectory: Bool) {
         nodes[path] = Node(isDirectory: isDirectory, ino: nextIno)
         nextIno += 1
-        if path != "/" {
-            nodes[NodePath.dirname(path)]?.children.append(NodePath.basename(path))
+        if !path.isRoot {
+            nodes[path.parent]?.children.append(path.name)
         }
     }
 
-    private func node(_ path: String) throws -> Node {
+    private func node(_ path: DiskPath) throws -> Node {
         guard let node = nodes[path] else {
             throw codedError(.errno(ENOENT), "ENOENT: \(path)")
         }
         return node
     }
 
-    private func stats(_ path: String) throws -> WriteServiceStats {
+    private func stats(_ path: DiskPath) throws -> WriteServiceStats {
         let node = try node(path)
         return WriteServiceStats(
             type: node.isDirectory ? .directory : .file, size: node.isDirectory ? 0 : 1,
             mode: node.isDirectory ? 0o755 : 0o644, mtimeMs: 1_000, ino: node.ino, dev: 1)
     }
 
-    func lstat(_ path: String) throws -> WriteServiceStats { try stats(path) }
-    func stat(_ path: String) throws -> WriteServiceStats { try stats(path) }
+    func lstat(_ path: DiskPath) throws -> WriteServiceStats { try stats(path) }
+    func stat(_ path: DiskPath) throws -> WriteServiceStats { try stats(path) }
 
-    func realpath(_ path: String) throws -> String {
+    func realpath(_ path: DiskPath) throws -> DiskPath {
         _ = try node(path)
         return path
     }
 
-    func readdir(_ path: String) throws -> [String] {
-        try node(path).children
-    }
+    func readdir(_ path: DiskPath) throws -> [String] { try node(path).children }
 
-    func readlink(_ path: String) throws -> String {
-        throw codedError(.errno(EINVAL), "EINVAL: \(path)")
-    }
+    func readlink(_ path: DiskPath) throws -> String { throw codedError(.errno(EINVAL), "EINVAL: \(path)") }
 }
 
 struct LargeTreeAnalysisTests {
@@ -90,7 +86,7 @@ struct LargeTreeAnalysisTests {
         var path = "/source"
         for _ in 0..<depth {
             path += "/d"
-            fileSystem.add(path, isDirectory: true)
+            fileSystem.add(DiskPath(path), isDirectory: true)
         }
         #expect(path.utf8.count < 1024)
         let resolvedDepth = OSAllocatedUnfairLock<Int?>(initialState: nil)
@@ -125,7 +121,7 @@ struct LargeTreeAnalysisSpeedTests {
 
     @Test func reviewsABigFolderInFewTimesTheCostOfLookingUpItsItems() throws {
         let fileSystem = LargeTreeFileSystem()
-        for folder in ["/source", "/source/project", "/source/project/files", "/target"] {
+        for folder: DiskPath in ["/source", "/source/project", "/source/project/files", "/target"] {
             fileSystem.add(folder, isDirectory: true)
         }
         var names: [String] = []
@@ -144,8 +140,8 @@ struct LargeTreeAnalysisSpeedTests {
                 lookups,
                 CPUTime.measureThread {
                     for name in names {
-                        _ = try? fileSystem.lstat("/source/project/files/" + name)
-                        _ = try? fileSystem.lstat("/target/project/files/" + name)
+                        _ = try? fileSystem.lstat(DiskPath("/source/project/files/" + name))
+                        _ = try? fileSystem.lstat(DiskPath("/target/project/files/" + name))
                     }
                 }.seconds)
             review = min(
@@ -160,7 +156,8 @@ struct LargeTreeAnalysisSpeedTests {
         #expect(review < lookups * 12, "review \(review), lookups \(lookups)")
     }
 
-    // A child's path is its folder's and its name put together only where `NodePath.join` would give just that.
+    // The walk joins each name it reads with `appending`: its folder's and its name put together only where
+    // `NodePath.join` would give just that.
     @Test func joinsAChildPathAsNodePathJoinDoes() {
         let folders = [
             "/", "/a", "/a/b", "/a b/c.d", "/.hidden", "/a/..b", "/a/b..", "/...", "/a/...", "/\u{0301}e", "/e\u{0301}",
@@ -172,7 +169,8 @@ struct LargeTreeAnalysisSpeedTests {
         ]
         for folder in folders {
             for name in names {
-                #expect(joinChildPath(folder, name) == NodePath.join(folder, name), "\(folder) + \(name)")
+                #expect(
+                    DiskPath(folder).appending(name) == DiskPath(NodePath.join(folder, name)), "\(folder) + \(name)")
             }
         }
     }

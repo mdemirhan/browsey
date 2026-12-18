@@ -14,7 +14,9 @@ import Testing
     /// Takes `archive` apart into `folder` as Extract does (in a hidden folder first, removed whatever happens): how
     /// many items were left out.
     static func extract(_ archive: String, into folder: String) throws -> Int64 {
-        try WriteCoordinator.extractOne(archive, into: folder, NativeWriteFileSystem(), NativeArchive.Control()).skipped
+        try WriteCoordinator.extractOne(
+            DiskPath(archive), into: DiskPath(folder), NativeWriteFileSystem(), NativeArchive.Control()
+        ).skipped
     }
 
     static func names(_ folder: String) throws -> [String] {

@@ -203,7 +203,7 @@ extension ExplorerWindowlessTests {
             #expect(tab.content.inlineRename.map { bytes([$0.path]) } == bytes([folder]))
             let steps = window.operations.undoHistory.top(.undo)?.units.flatMap(\.steps) ?? []
             var recorded: [String] = []
-            for case .created(let path, _, _) in steps { recorded.append(path) }
+            for case .created(let path, _, _) in steps { recorded.append(path.string) }
             #expect(bytes(recorded) == bytes([folder]))
             tab.content.renameCancelled()
             #expect(window.recorder.shown.isEmpty)

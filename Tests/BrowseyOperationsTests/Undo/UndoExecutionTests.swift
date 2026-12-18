@@ -202,7 +202,7 @@ struct UndoExecutionTests {
             let before = t.snapshot()
             let made = try await t.finish(
                 t.coordinator.newFolderWithSelection(
-                    parentDirectoryPath: root, itemPaths: ["\(root)/IMG_1.JPG"],
+                    parentDirectoryPath: DiskPath(root), itemPaths: ["\(root)/IMG_1.JPG"],
                     copies: [.init(path: "\(root)/IMG_1.xmp")],
                     folderName: "untitled folder", window: t.window))
             #expect(made.status == .completed)
@@ -231,14 +231,14 @@ struct UndoExecutionTests {
             let t = UndoTest(root: root, trashDir: trashDir) { fileSystem in
                 // The first copy is made, and the Stop comes before the second begins.
                 fileSystem.copyFileImpl = { source, destination, stop in
-                    try fileSystem.base.copyFile(source, destination, stop: stop, onProgress: nil)
+                    try fileSystem.base.copyFile(DiskPath(source), DiskPath(destination), stop: stop, onProgress: nil)
                     stop?.stop()
                 }
             }
             let before = t.snapshot()
             let made = try await t.finish(
                 t.coordinator.newFolderWithSelection(
-                    parentDirectoryPath: root, itemPaths: ["\(root)/IMG_1.JPG", "\(root)/IMG_2.JPG"],
+                    parentDirectoryPath: DiskPath(root), itemPaths: ["\(root)/IMG_1.JPG", "\(root)/IMG_2.JPG"],
                     copies: [
                         .init(path: "\(root)/IMG_1.xmp", pictures: ["\(root)/IMG_1.JPG"]),
                         .init(path: "\(root)/IMG_2.xmp", pictures: ["\(root)/IMG_2.JPG"]),
@@ -267,13 +267,13 @@ struct UndoExecutionTests {
             let t = UndoTest(root: root, trashDir: trashDir) { fileSystem in
                 fileSystem.renameExclusiveImpl = { from, to in
                     if from.hasSuffix("/IMG_1.JPG") { throw codedError(.errno(EACCES), "EACCES: permission denied") }
-                    try disk.renameExclusive(from, to)
+                    try disk.renameExclusive(DiskPath(from), DiskPath(to))
                 }
             }
             let before = t.snapshot()
             let made = try await t.finish(
                 t.coordinator.newFolderWithSelection(
-                    parentDirectoryPath: root, itemPaths: ["\(root)/IMG_1.JPG", "\(root)/IMG_2.JPG"],
+                    parentDirectoryPath: DiskPath(root), itemPaths: ["\(root)/IMG_1.JPG", "\(root)/IMG_2.JPG"],
                     copies: [
                         .init(path: "\(root)/IMG_1.xmp", pictures: ["\(root)/IMG_1.JPG"]),
                         .init(path: "\(root)/IMG_2.xmp", pictures: ["\(root)/IMG_2.JPG"]),
@@ -298,7 +298,7 @@ struct UndoExecutionTests {
             }
             let made = try await t.finish(
                 t.coordinator.newFolderWithSelection(
-                    parentDirectoryPath: root, itemPaths: ["\(root)/IMG_1.JPG"],
+                    parentDirectoryPath: DiskPath(root), itemPaths: ["\(root)/IMG_1.JPG"],
                     copies: [.init(path: "\(root)/IMG_1.xmp", pictures: ["\(root)/IMG_1.JPG"])],
                     folderName: "untitled folder", window: t.window))
             #expect(made.status == .failed)
@@ -322,7 +322,7 @@ struct UndoExecutionTests {
             let before = t.snapshot()
             let made = try await t.finish(
                 t.coordinator.newFolderWithSelection(
-                    parentDirectoryPath: root, itemPaths: ["\(root)/IMG_1.JPG"],
+                    parentDirectoryPath: DiskPath(root), itemPaths: ["\(root)/IMG_1.JPG"],
                     copies: [
                         .init(path: "\(root)/IMG_1.xmp", pictures: ["\(root)/IMG_1.JPG"]),
                         .init(path: "\(root)/notes.txt"),
@@ -365,7 +365,7 @@ struct UndoExecutionTests {
             let t = UndoTest(root: root, trashDir: trashDir) { fileSystem in
                 fileSystem.renameExclusiveImpl = { from, to in
                     if from.hasSuffix("/b.txt") { throw codedError(.errno(EACCES), "EACCES: permission denied") }
-                    try fileSystem.base.renameExclusive(from, to)
+                    try fileSystem.base.renameExclusive(DiskPath(from), DiskPath(to))
                 }
             }
             let before = t.snapshot()
@@ -404,7 +404,8 @@ struct UndoExecutionTests {
             let t = UndoTest(root: root, trashDir: trashDir)
             await #expect(throws: WriteCoordinatorError.self) {
                 try await t.coordinator.newFolderWithSelection(
-                    parentDirectoryPath: root, itemPaths: ["\(root)/sub/a.txt"], folderName: "untitled folder",
+                    parentDirectoryPath: DiskPath(root), itemPaths: ["\(root)/sub/a.txt"],
+                    folderName: "untitled folder",
                     window: t.window)
             }
             #expect(!UndoDisk.exists("\(root)/untitled folder"))
@@ -841,7 +842,7 @@ struct UndoExecutionTests {
             let t = UndoTest(root: root, trashDir: trashDir) { fileSystem in
                 fileSystem.renameExclusiveImpl = { from, to in
                     if from.hasSuffix("/IMG_1.ARW") { throw codedError(.errno(EACCES), "EACCES: permission denied") }
-                    try disk.renameExclusive(from, to)
+                    try disk.renameExclusive(DiskPath(from), DiskPath(to))
                 }
             }
             let renamed = try await t.batchRename(
@@ -886,7 +887,7 @@ struct UndoExecutionTests {
             let t = UndoTest(root: root, trashDir: trashDir) { fileSystem in
                 fileSystem.renameExclusiveImpl = { from, to in
                     if from.hasSuffix("/IMG.JPG") { throw codedError(.errno(EACCES), "EACCES: permission denied") }
-                    try disk.renameExclusive(from, to)
+                    try disk.renameExclusive(DiskPath(from), DiskPath(to))
                 }
             }
             let renamed = try await t.batchRename(

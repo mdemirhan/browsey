@@ -29,10 +29,14 @@ import os
         _ action: WriteOperationAction, _ moves: [(String?, String?)], target: String? = nil
     ) -> SearchAfterWrite {
         let started = Date(timeIntervalSince1970: 0)
-        let items = moves.map { WriteOperationItem(sourcePath: $0.0, destinationPath: $0.1, status: .completed) }
+        let items = moves.map {
+            WriteOperationItem(
+                sourcePath: $0.0.map(DiskPath.init), destinationPath: $0.1.map(DiskPath.init), status: .completed)
+        }
         return SearchAfterWrite(
             WriteOperationResult(
-                operationId: "op", action: action, status: .completed, targetPath: target, startedAt: started,
+                operationId: "op", action: action, status: .completed, targetPath: target.map(DiskPath.init),
+                startedAt: started,
                 finishedAt: started,
                 summary: CopyPasteOperationSummary(
                     topLevelItemCount: items.count, totalItemCount: items.count, completedItemCount: items.count,

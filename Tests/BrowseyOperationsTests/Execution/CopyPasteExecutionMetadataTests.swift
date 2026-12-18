@@ -127,7 +127,7 @@ struct CopyPasteExecutionMetadataTests {
     @Test func utimesEOPNOTSUPPSilentlyIgnored() throws {
         var tried: [String] = []
         try FolderMetadata.preserveTimestamps("/target/dir", 7777) { path, _, _ in
-            tried.append(path)
+            tried.append(path.string)
             throw codedError(.errno(EOPNOTSUPP))
         }
         #expect(tried == ["/target/dir"])

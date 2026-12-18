@@ -43,13 +43,13 @@ struct UndoPermissionsTests {
             let t = UndoTest(root: root, trashDir: trashDir, configure: { $0.chmodImpl = { _, _ in } })
             let visit = PermissionsVisit()
             var run = try await t.coordinator.changePermissions(
-                .bit(who: 1, what: 1, on: true), paths: [a], visit: visit)
+                .bit(who: 1, what: 1, on: true), paths: [a].map(DiskPath.init), visit: visit)
             #expect(run.items.isEmpty)
             let said = "Its disk doesn\u{2019}t keep these permissions."
-            #expect(run.failures == [PermissionsFailure(path: a, message: said)])
+            #expect(run.failures == [PermissionsFailure(path: DiskPath(a), message: said)])
             #expect(mode(a) == 0o644)
             #expect(t.history.entries(.undo).isEmpty)
-            run = try await t.coordinator.changePermissions(.hidden(true), paths: [a], visit: visit)
+            run = try await t.coordinator.changePermissions(.hidden(true), paths: [a].map(DiskPath.init), visit: visit)
             #expect(run.failures.isEmpty)
             #expect(hidden(a))
             #expect(t.history.entries(.undo).count == 1)
@@ -93,13 +93,15 @@ struct UndoPermissionsTests {
             let t = UndoTest(root: root, trashDir: trashDir)
             let visit = PermissionsVisit()
             var run = try await t.coordinator.changePermissions(
-                .bit(who: 1, what: 1, on: true), paths: [a, b], visit: visit)
+                .bit(who: 1, what: 1, on: true), paths: [a, b].map(DiskPath.init), visit: visit)
             #expect(run.failures.isEmpty)
             #expect(mode(a) == 0o664)
             #expect(mode(b) == 0o775)
-            run = try await t.coordinator.changePermissions(.hidden(true), paths: [a, b], visit: visit)
+            run = try await t.coordinator.changePermissions(
+                .hidden(true), paths: [a, b].map(DiskPath.init), visit: visit)
             #expect(hidden(a) && hidden(b))
-            run = try await t.coordinator.changePermissions(.mode(0o600), paths: [a, b], visit: visit)
+            run = try await t.coordinator.changePermissions(
+                .mode(0o600), paths: [a, b].map(DiskPath.init), visit: visit)
             #expect(mode(a) == 0o600)
             #expect(mode(b) == 0o600)
             #expect(t.history.entries(.undo).count == 1)
@@ -125,16 +127,19 @@ struct UndoPermissionsTests {
             try file(a, mode: 0o644)
             let t = UndoTest(root: root, trashDir: trashDir)
             let first = PermissionsVisit()
-            _ = try await t.coordinator.changePermissions(.bit(who: 2, what: 0, on: false), paths: [a], visit: first)
+            _ = try await t.coordinator.changePermissions(
+                .bit(who: 2, what: 0, on: false), paths: [a].map(DiskPath.init), visit: first)
             #expect(t.history.menu().undo == "Permissions of \u{201C}a.txt\u{201D}")
             let second = PermissionsVisit()
-            _ = try await t.coordinator.changePermissions(.bit(who: 1, what: 0, on: false), paths: [a], visit: second)
+            _ = try await t.coordinator.changePermissions(
+                .bit(who: 1, what: 0, on: false), paths: [a].map(DiskPath.init), visit: second)
             #expect(mode(a) == 0o600)
             #expect(t.history.entries(.undo).count == 2)
             #expect(try await t.undo().status == .completed)
             #expect(mode(a) == 0o640)
             // The second visit goes on: its entry was undone, so this is a new one, from where the item is now.
-            _ = try await t.coordinator.changePermissions(.bit(who: 0, what: 2, on: true), paths: [a], visit: second)
+            _ = try await t.coordinator.changePermissions(
+                .bit(who: 0, what: 2, on: true), paths: [a].map(DiskPath.init), visit: second)
             #expect(mode(a) == 0o740)
             #expect(t.history.entries(.undo).count == 2)
             #expect(t.history.top(.redo) == nil)
@@ -153,9 +158,11 @@ struct UndoPermissionsTests {
             try file(a, mode: 0o644)
             let t = UndoTest(root: root, trashDir: trashDir)
             let visit = PermissionsVisit()
-            _ = try await t.coordinator.changePermissions(.bit(who: 1, what: 1, on: true), paths: [a], visit: visit)
+            _ = try await t.coordinator.changePermissions(
+                .bit(who: 1, what: 1, on: true), paths: [a].map(DiskPath.init), visit: visit)
             #expect(t.history.entries(.undo).count == 1)
-            _ = try await t.coordinator.changePermissions(.bit(who: 1, what: 1, on: false), paths: [a], visit: visit)
+            _ = try await t.coordinator.changePermissions(
+                .bit(who: 1, what: 1, on: false), paths: [a].map(DiskPath.init), visit: visit)
             #expect(mode(a) == 0o644)
             #expect(t.history.entries(.undo).isEmpty)
             await t.shutDown()
@@ -173,13 +180,14 @@ struct UndoPermissionsTests {
             let t = UndoTest(root: root, trashDir: trashDir)
             let visit = PermissionsVisit()
             let refused = try await t.coordinator.changePermissions(
-                .bit(who: 0, what: 2, on: true), paths: [a], visit: visit)
+                .bit(who: 0, what: 2, on: true), paths: [a].map(DiskPath.init), visit: visit)
             #expect(refused.items.isEmpty)
             #expect(refused.failures.map(\.message) == ["It is locked. Turn off Locked to change its permissions."])
             #expect(t.history.entries(.undo).isEmpty)
-            _ = try await t.coordinator.changePermissions(.locked(false), paths: [a], visit: visit)
+            _ = try await t.coordinator.changePermissions(.locked(false), paths: [a].map(DiskPath.init), visit: visit)
             #expect(!locked(a))
-            _ = try await t.coordinator.changePermissions(.bit(who: 0, what: 2, on: true), paths: [a], visit: visit)
+            _ = try await t.coordinator.changePermissions(
+                .bit(who: 0, what: 2, on: true), paths: [a].map(DiskPath.init), visit: visit)
             #expect(mode(a) == 0o744)
             #expect(try await t.undo().status == .completed)
             #expect(mode(a) == 0o644)
@@ -199,7 +207,7 @@ struct UndoPermissionsTests {
             try file(b, mode: 0o644)
             let t = UndoTest(root: root, trashDir: trashDir)
             _ = try await t.coordinator.changePermissions(
-                .mode(0o600), paths: [a, b], visit: PermissionsVisit())
+                .mode(0o600), paths: [a, b].map(DiskPath.init), visit: PermissionsVisit())
             #expect(Darwin.chmod(a, 0o700) == 0)
             let end = try await t.undo()
             #expect(mode(a) == 0o700)
@@ -225,7 +233,8 @@ struct UndoPermissionsTests {
             try file(a, mode: 0o644)
             try file(b, mode: 0o644)
             let t = UndoTest(root: root, trashDir: trashDir)
-            _ = try await t.coordinator.changePermissions(.mode(0o600), paths: [a, b], visit: PermissionsVisit())
+            _ = try await t.coordinator.changePermissions(
+                .mode(0o600), paths: [a, b].map(DiskPath.init), visit: PermissionsVisit())
             try UndoDisk.remove(a)
             #expect(Darwin.mkdir(a, 0o700) == 0)
             #expect(Darwin.chmod(a, 0o600) == 0)
@@ -250,12 +259,12 @@ struct UndoPermissionsTests {
             try file(a, mode: 0o644)
             let t = UndoTest(root: root, trashDir: trashDir)
             let visit = PermissionsVisit()
-            _ = try await t.coordinator.changePermissions(.mode(0o600), paths: [a], visit: visit)
+            _ = try await t.coordinator.changePermissions(.mode(0o600), paths: [a].map(DiskPath.init), visit: visit)
             try UndoDisk.remove(a)
             #expect(Darwin.mkdir(a, 0o755) == 0)
             // Whatever the umask took off.
             #expect(Darwin.chmod(a, 0o755) == 0)
-            _ = try await t.coordinator.changePermissions(.mode(0o700), paths: [a], visit: visit)
+            _ = try await t.coordinator.changePermissions(.mode(0o700), paths: [a].map(DiskPath.init), visit: visit)
 
             #expect(try await t.undo().status == .completed)
 
@@ -272,7 +281,7 @@ struct UndoPermissionsTests {
             #expect(Darwin.symlink(a, link) == 0)
             let t = UndoTest(root: root, trashDir: trashDir)
             let run = try await t.coordinator.changePermissions(
-                .mode(0o600), paths: [link, "\(root)/gone.txt"], visit: PermissionsVisit())
+                .mode(0o600), paths: [link, "\(root)/gone.txt"].map(DiskPath.init), visit: PermissionsVisit())
             #expect(run.items.isEmpty)
             #expect(run.failures.map(\.message) == ["It no longer exists."])
             #expect(mode(a) == 0o644)
@@ -288,8 +297,8 @@ struct UndoPermissionsTests {
             try file(a, mode: 0o644)
             let t = UndoTest(root: root, trashDir: trashDir)
             let visit = PermissionsVisit()
-            _ = try await t.coordinator.changePermissions(.mode(0o600), paths: [a], visit: visit)
-            _ = try await t.coordinator.changePermissions(.hidden(true), paths: [a], visit: visit)
+            _ = try await t.coordinator.changePermissions(.mode(0o600), paths: [a].map(DiskPath.init), visit: visit)
+            _ = try await t.coordinator.changePermissions(.hidden(true), paths: [a].map(DiskPath.init), visit: visit)
             let content = UndoHistoryRows.content(t.history, homePath: "/nowhere")
             let row = try #require(content.undo.first)
             #expect(row.title == "Permissions of \u{201C}a.txt\u{201D}")

@@ -35,7 +35,7 @@ private func failingCopy(
         if when(from, count) {
             throw codedError(code, "\(code.name): \(from)")
         }
-        try base.copyFile(from, to, stop: stop, onProgress: progress)
+        try base.copyFile(DiskPath(from), DiskPath(to), stop: stop, onProgress: progress)
     }
 }
 
@@ -63,7 +63,7 @@ struct WholeFolderTests {
                 if NodePath.basename(path) == "Talk.key" {
                     throw codedError(.errno(EACCES), "EACCES: permission denied")
                 }
-                try base.rm(path, recursive: recursive, force: force)
+                try base.rm(DiskPath(path), recursive: recursive, force: force)
             }
 
             let run = try await runPaste(mode: .copy, sources: [f.src + "/F"], into: f.dst, fileSystem: fileSystem)
@@ -117,7 +117,7 @@ struct WholeFolderTests {
             // The folder, and the file in it that couldn't be written.
             let failed = run.result?.items.filter { $0.status == .failed } ?? []
             #expect(failed.count == 2)
-            #expect(failed.first?.sourcePath == f.src + "/Talk")
+            #expect(failed.first?.sourcePath.string == f.src + "/Talk")
             #expect(failed.first?.childFailureCount == 1)
             #expect(failed.last?.error == "A disk error occurred.")
             #expect(Disk.list(f.dst) == ["Talk"])
@@ -196,7 +196,7 @@ struct WholeFolderTests {
                 },
                 resolve: { _ in .skip })
 
-            #expect(run.result?.items.first { $0.sourcePath == f.src + "/F/E" }?.status == .skipped)
+            #expect(run.result?.items.first { $0.sourcePath == DiskPath(f.src + "/F/E") }?.status == .skipped)
             #expect(Disk.list(f.dst + "/F") == ["a.txt"])
             #expect(Disk.list(f.src + "/F") == ["E"])
         }
@@ -215,7 +215,7 @@ struct WholeFolderTests {
 
             #expect(Disk.list(f.dst + "/F") == ["readme.txt"])
             #expect(
-                run.result?.items.first { $0.sourcePath == f.src + "/F/Tool.app" }?.error
+                run.result?.items.first { $0.sourcePath == DiskPath(f.src + "/F/Tool.app") }?.error
                     == "\u{201C}Tool.app\u{201D} wasn’t copied because some items in it were skipped or couldn’t be copied."
             )
         }
@@ -243,7 +243,7 @@ struct WholeFolderTests {
             let fileSystem = f.withoutRenameAtAll()
             let base = fileSystem.base
             fileSystem.copyFileImpl = { from, to, stop, progress in
-                try base.copyFile(from, to, stop: stop, onProgress: progress)
+                try base.copyFile(DiskPath(from), DiskPath(to), stop: stop, onProgress: progress)
                 signal.stop()
             }
 
@@ -269,7 +269,7 @@ struct WholeFolderTests {
                 if path.contains(".F.browsey-") {
                     throw codedError(.errno(EIO), "EIO: i/o error")
                 }
-                try base.rm(path, recursive: recursive, force: force)
+                try base.rm(DiskPath(path), recursive: recursive, force: force)
             }
             let journal = MemoryJournal()
 
@@ -295,7 +295,7 @@ struct WholeFolderTests {
             let fileSystem = f.withoutRenameAtAll()
             let base = fileSystem.base
             fileSystem.copyFileImpl = { from, to, stop, progress in
-                try base.copyFile(from, to, stop: stop, onProgress: progress)
+                try base.copyFile(DiskPath(from), DiskPath(to), stop: stop, onProgress: progress)
                 if from.hasSuffix("b.txt") {
                     signal.stop()
                 }
@@ -346,7 +346,7 @@ struct WholeFolderTests {
             let left = Locked<[WriteJournalEntry]?>(nil)
             fileSystem.rmImpl = { path, recursive, force in
                 guard path.hasPrefix(f.src + "/") else {
-                    return try base.rm(path, recursive: recursive, force: force)
+                    return try base.rm(DiskPath(path), recursive: recursive, force: force)
                 }
                 if left.value == nil {
                     left.mutate { $0 = journal.entries }
@@ -387,7 +387,7 @@ extension WholeFolderTests {
             let left = Locked<[WriteJournalEntry]?>(nil)
             fileSystem.rmImpl = { path, recursive, force in
                 guard path.hasPrefix(f.src + "/") else {
-                    return try base.rm(path, recursive: recursive, force: force)
+                    return try base.rm(DiskPath(path), recursive: recursive, force: force)
                 }
                 if left.value == nil {
                     left.mutate { $0 = journal.entries }
@@ -523,7 +523,7 @@ struct AppleDoubleLookalikeTests {
                 beforeExecute: { try self.writeBytes(f.src + "/F/._a.txt", appleDoubleData) })
 
             #expect(
-                run.result?.items.first { $0.sourcePath == f.src + "/F" }?.error
+                run.result?.items.first { $0.sourcePath == DiskPath(f.src + "/F") }?.error
                     == "\u{201C}._a.txt\u{201D} was added to \u{201C}F\u{201D} while it was being moved, so it was left in the original \u{201C}F\u{201D}."
             )
             #expect(Disk.list(f.src + "/F") == ["._a.txt"])
@@ -540,7 +540,7 @@ struct AppleDoubleLookalikeTests {
                 beforeExecute: { try Disk.write(f.src + "/F/._new", "an ordinary file") })
 
             #expect(
-                run.result?.items.first { $0.sourcePath == f.src + "/F" }?.error
+                run.result?.items.first { $0.sourcePath == DiskPath(f.src + "/F") }?.error
                     == "\u{201C}._new\u{201D} was added to \u{201C}F\u{201D} after the copy began, so it wasn’t copied."
             )
         }
@@ -619,7 +619,7 @@ struct SmallerCasesTests {
 
             let run = try await runPaste(mode: .copy, sources: [f.src + "/x/a.txt", f.dst + "/a.txt"], into: f.dst)
 
-            let node = run.report.nodes.first { $0.sourcePath == f.src + "/x/a.txt" }
+            let node = run.report.nodes.first { $0.sourcePath == DiskPath(f.src + "/x/a.txt") }
             #expect(node?.replaceBlockedReason == "It is another item being copied or moved.")
         }
     }
@@ -631,7 +631,7 @@ struct SmallerCasesTests {
 
             let run = try await runPaste(mode: .cut, sources: [f.src + "/F", f.dst + "/F/inner/keep.txt"], into: f.dst)
 
-            let inner = run.report.nodes.first?.children.first { $0.sourcePath.hasSuffix("inner") }
+            let inner = run.report.nodes.first?.children.first { $0.sourcePath.string.hasSuffix("inner") }
             #expect(inner?.replaceBlockedReason == "It contains another item being copied or moved.")
         }
     }
@@ -662,7 +662,7 @@ struct SmallerCasesTests {
             fileSystem.copyFileImpl = { from, to, stop, progress in
                 writtenAs.append(to)
                 #expect(!Disk.list(f.dst).contains("report.pdf"))
-                try base.copyFile(from, to, stop: stop, onProgress: progress)
+                try base.copyFile(DiskPath(from), DiskPath(to), stop: stop, onProgress: progress)
             }
 
             let run = try await runPaste(

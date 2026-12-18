@@ -73,7 +73,10 @@ func executeCopyPasteFromAnalysisHere(_ run: CopyPasteRun) {
             }
         }
         do {
-            let outcome = try executeResolvedNode(context, node)
+            var outcome = try executeResolvedNode(context, node)
+            if outcome.itemStatus != .failed {
+                outcome.destinationPath = heldAs(context, outcome.destinationPath)
+            }
             itemResults.append(outcomeItemResult(asExecuted(context, node), outcome))
             // Surface children (files, and folders that failed) in the result.
             appendItems(&itemResults, outcome.childItems)
@@ -183,24 +186,25 @@ func openMergedItemUnit(_ context: ExecutionContext) {
 /// The folder being merged is done: its items' units become one step of the item it belongs to. `from` is where its
 /// items were (`ownSourcePath`), `removed` the folder itself when a move took everything out of it and removed it.
 /// A merge that put nothing in and removed nothing adds no step.
-func endMerge(_ context: ExecutionContext, _ node: ResolvedCopyPasteNode, from: String, removed: RemovedFolder?) {
+func endMerge(_ context: ExecutionContext, _ node: ResolvedCopyPasteNode, from: DiskPath, removed: RemovedFolder?) {
     guard let frame = context.shared.undo.merges.popLast() else { return }
     let units = context.shared.undo.units
     context.shared.undo.unit = frame.unit
     context.shared.undo.units = frame.units
     context.shared.undo.pendingCantUndo = frame.pendingCantUndo
     if !units.isEmpty || removed != nil {
-        context.shared.undo.unit?.append(
-            .step(.merged(.init(from: from, to: node.destinationPath, units: units, removed: removed))))
+        let (from, to) = (from, node.destinationPath)
+        context.shared.undo.unit?.append(.step(.merged(.init(from: from, to: to, units: units, removed: removed))))
     }
 }
 
 /// The folder a move merged into another, as it is just before it is removed: what Undo makes it again with. Its date
 /// is the one it had before its items were taken out.
-func removedFolderOf(_ context: ExecutionContext, _ node: ResolvedCopyPasteNode, path: String) -> RemovedFolder? {
+func removedFolderOf(_ context: ExecutionContext, _ node: ResolvedCopyPasteNode, path: DiskPath) -> RemovedFolder? {
     let fileSystem = context.fileSystem
-    guard let stats = try? fileSystem.lstat(node.node.sourcePath), stats.isDirectory else { return nil }
-    let parentId = context.shared.folderIds.id({ try fileSystem.stat($0) }, dirnameOf(path))
+    let source = node.node.sourcePath
+    guard let stats = try? fileSystem.lstat(source), stats.isDirectory else { return nil }
+    let parentId = context.shared.folderIds.id({ try fileSystem.stat($0) }, path.parent)
     return RemovedFolder(
         path: path, id: itemIdOf(stats), parentId: parentId,
         attributes: FolderAttributes(
@@ -219,8 +223,8 @@ private let extendedAttributesTheSystemKeeps: Set<String> = [
 
 /// The item's extended attributes a folder made again is given (its tags, Finder's information), without those the
 /// system keeps to itself; nil when they can't be read.
-func ownExtendedAttributes(_ fileSystem: some WriteServiceFileSystem, _ path: String) -> [String: Data]? {
-    (try? fileSystem.extendedAttributes(path))?.filter { !extendedAttributesTheSystemKeeps.contains($0.key) }
+func ownExtendedAttributes(_ fileSystem: some WriteServiceFileSystem, _ path: DiskPath) -> [String: Data]? {
+    return (try? fileSystem.extendedAttributes(path))?.filter { !extendedAttributesTheSystemKeeps.contains($0.key) }
 }
 
 func markCantUndo(_ context: ExecutionContext, _ reason: CantUndoReason) {
@@ -251,7 +255,7 @@ func recordsUndo(_ context: ExecutionContext, _ node: ResolvedCopyPasteNode) -> 
 
 /// The item's place with its name as the disk keeps it, read before it is moved, for Undo to move it
 /// back under its own name however it was spelled when chosen. Read only for an item Undo records.
-func ownSourcePath(_ context: ExecutionContext, _ node: ResolvedCopyPasteNode) -> String {
+func ownSourcePath(_ context: ExecutionContext, _ node: ResolvedCopyPasteNode) -> DiskPath {
     recordsUndo(context, node) ? pathAsOnDisk(node.node.sourcePath) : node.node.sourcePath
 }
 
@@ -263,36 +267,42 @@ func recordUndoStep(_ context: ExecutionContext, _ node: ResolvedCopyPasteNode, 
     }
 }
 
-func recordCreated(_ context: ExecutionContext, _ node: ResolvedCopyPasteNode, _ path: String) {
+func recordCreated(_ context: ExecutionContext, _ node: ResolvedCopyPasteNode, _ path: DiskPath) {
     guard recordsUndo(context, node) else { return }
     let fileSystem = context.fileSystem
+    let made = heldAs(context, path)
     // A folder's id is read now: filling it can take long, and what is at its path once it is done may by then
     // be another item. A file is done right away.
     recordUndoStep(
         context, node,
         node.node.sourceKind == .directory
-            ? .step(.created(path: path, id: readItemId({ try fileSystem.lstat($0) }, path), stamp: nil))
-            : .createdFile(path: path))
+            ? .step(.created(path: made, id: readItemId({ try fileSystem.lstat($0) }, made), stamp: nil))
+            : .createdFile(path: made))
+}
+
+/// `path`, which the paste made, named as its disk holds it (`MadeNames`).
+func heldAs(_ context: ExecutionContext, _ path: DiskPath) -> DiskPath {
+    context.shared.madeNames.held(path, context.fileSystem)
 }
 
 /// `moved` is the item as the check just before the move saw it: a move on one disk keeps the item's id, so it
 /// isn't read again at its new place.
 /// `from` is where the item was, its name as the disk kept it (`ownSourcePath`, read before the move).
 func recordMoved(
-    _ context: ExecutionContext, _ node: ResolvedCopyPasteNode, _ to: String, _ moved: NodeFingerprint,
-    from: String? = nil
+    _ context: ExecutionContext, _ node: ResolvedCopyPasteNode, _ to: DiskPath, _ moved: NodeFingerprint,
+    from: DiskPath? = nil
 ) {
     guard recordsUndo(context, node) else { return }
     let from = from ?? node.node.sourcePath
     let fileSystem = context.fileSystem
-    let parentId = context.shared.folderIds.id({ try fileSystem.stat($0) }, dirnameOf(from))
+    let parentId = context.shared.folderIds.id({ try fileSystem.stat($0) }, from.parent)
     recordUndoStep(
         context, node,
         .step(
             .moved(
                 .init(
-                    from: from, to: to, id: fingerprintId(moved), itemKind: fingerprintItemKind(moved),
-                    parentId: parentId))))
+                    from: from, to: heldAs(context, to), id: fingerprintId(moved),
+                    itemKind: fingerprintItemKind(moved), parentId: parentId))))
 }
 
 func fingerprintId(_ fingerprint: NodeFingerprint) -> ItemId? {
@@ -316,7 +326,7 @@ func fingerprintItemKind(_ fingerprint: NodeFingerprint) -> ItemKind? {
 
 func itemResult(
     _ node: ResolvedCopyPasteNode, _ status: CopyPasteItemResult.Status, _ error: String?,
-    _ skipReason: CopyPasteItemResult.SkipReason? = nil, _ destinationPath: String? = nil
+    _ skipReason: CopyPasteItemResult.SkipReason? = nil, _ destinationPath: DiskPath? = nil
 ) -> CopyPasteItemResult {
     CopyPasteItemResult(
         sourcePath: node.node.sourcePath, destinationPath: destinationPath ?? node.destinationPath,
@@ -326,7 +336,7 @@ func itemResult(
 /// The item as it was copied: the one the person went on with when its original changed after the review,
 /// otherwise the one the review saw.
 func asExecuted(_ context: ExecutionContext, _ node: ResolvedCopyPasteNode) -> ResolvedCopyPasteNode {
-    context.shared.acceptedNodes[NameKeys.Exact(node.node.sourcePath)] ?? node
+    context.shared.acceptedNodes[node.node.sourcePath] ?? node
 }
 
 func outcomeItemResult(_ node: ResolvedCopyPasteNode, _ outcome: ExecuteNodeResult) -> CopyPasteItemResult {
@@ -400,7 +410,7 @@ func executeResolvedNode(_ context: ExecutionContext, _ resolvedNode: ResolvedCo
         while let runtimeConflict = check.conflict {
             if question > maxRuntimeAttempts {
                 throw OperationError(
-                    "\u{201C}\(basenameOf(currentNode.node.sourcePath))\u{201D} kept changing, so it was left.")
+                    "\u{201C}\(currentNode.node.sourcePath.name)\u{201D} kept changing, so it was left.")
             }
             try assertNotWrittenByThisPaste(context, currentNode, runtimeConflict)
             // Whatever the answer, it would copy or merge a folder whose items weren't read.
@@ -418,7 +428,7 @@ func executeResolvedNode(_ context: ExecutionContext, _ resolvedNode: ResolvedCo
                 return .skipped(.runtimeConflictResolution, currentNode.destinationPath)
             }
             if aboutSource {
-                context.shared.acceptedNodes[NameKeys.Exact(currentNode.node.sourcePath)] = currentNode
+                context.shared.acceptedNodes[currentNode.node.sourcePath] = currentNode
             }
             check = detectRuntimeConflict(currentNode, context.report.analysisId, fileSystem)
             question += 1
@@ -427,8 +437,8 @@ func executeResolvedNode(_ context: ExecutionContext, _ resolvedNode: ResolvedCo
             let outcome = try performNode(context, currentNode, check.source)
             if outcome.itemStatus != .skipped {
                 context.shared.writtenPaths.insert(
-                    NameKeys.exactDestinationKey(outcome.destinationPath, caseSensitive: context.caseSensitive))
-                context.shared.writtenByFolder[NameKeys.Exact(dirnameOf(outcome.destinationPath)), default: []]
+                    NameKeys.exactDestinationKey(outcome.destinationPath.string, caseSensitive: context.caseSensitive))
+                context.shared.writtenByFolder[outcome.destinationPath.parent, default: []]
                     .append(outcome.destinationPath)
             }
             return outcome
@@ -448,8 +458,8 @@ func executeResolvedNode(_ context: ExecutionContext, _ resolvedNode: ResolvedCo
                         context.getFlags, root,
                         [
                             currentNode.node.sourcePath, currentNode.destinationPath,
-                            dirnameOf(currentNode.destinationPath),
-                            dirnameOf(currentNode.node.sourcePath),
+                            currentNode.destinationPath.parent,
+                            currentNode.node.sourcePath.parent,
                         ]) ?? error
                 throw PlacedError.placed(explained, at: currentNode.destinationPath)
             }
@@ -510,13 +520,13 @@ private func assertNotWrittenByThisPaste(
         return
     }
     if context.shared.writtenPaths.contains(
-        NameKeys.exactDestinationKey(node.destinationPath, caseSensitive: context.caseSensitive))
+        NameKeys.exactDestinationKey(node.destinationPath.string, caseSensitive: context.caseSensitive))
     {
         throw OperationError(sameNameMessage(node))
     }
     let there = conflict.currentDestinationFingerprint
     guard there.ino != nil else { return }
-    for path in context.shared.writtenByFolder[NameKeys.Exact(dirnameOf(node.destinationPath))] ?? [] {
+    for path in context.shared.writtenByFolder[node.destinationPath.parent] ?? [] {
         let written = captureFingerprint(context.fileSystem, path)
         if written.ino == there.ino && written.dev == there.dev {
             throw OperationError(sameNameMessage(node))
@@ -525,7 +535,7 @@ private func assertNotWrittenByThisPaste(
 }
 
 private func sameNameMessage(_ node: ResolvedCopyPasteNode) -> String {
-    "\u{201C}\(basenameOf(node.node.sourcePath))\u{201D} wasn\u{2019}t pasted because another item of this paste has the same name on this disk, which doesn\u{2019}t tell upper and lower case apart."
+    "\u{201C}\(node.node.sourcePath.name)\u{201D} wasn\u{2019}t pasted because another item of this paste has the same name on this disk, which doesn\u{2019}t tell upper and lower case apart."
 }
 
 /// Continues from what is on disk now, which is what the person just decided on. After a question about the
@@ -556,7 +566,7 @@ private func resolveWithRuntimeAnswer(
         : nil
     if resolution == .merge && conflictClass != .directoryConflict {
         throw OperationError(
-            "\u{201C}\(basenameOf(node.node.sourcePath))\u{201D} is no longer a folder, so it can\u{2019}t be merged and was left."
+            "\u{201C}\(node.node.sourcePath.name)\u{201D} is no longer a folder, so it can\u{2019}t be merged and was left."
         )
     }
     source.destinationPath = node.destinationPath
@@ -600,11 +610,11 @@ private func keepPlannedDestinations(
     var plannedChildren: [NameKeys.Exact: CopyPasteAnalysisNode] = [:]
     for child in planned.children {
         // A Map keeps the last item of a name.
-        plannedChildren[NameKeys.Exact(basenameOf(child.sourcePath))] = child
+        plannedChildren[NameKeys.Exact(child.sourcePath.name)] = child
     }
     var node = fresh
     node.children = fresh.children.map { child in
-        guard let plannedChild = plannedChildren[NameKeys.Exact(basenameOf(child.sourcePath))] else {
+        guard let plannedChild = plannedChildren[NameKeys.Exact(child.sourcePath.name)] else {
             return child
         }
         return keepPlannedDestinations(context, child, plannedChild)
@@ -625,8 +635,8 @@ private func keepPlannedDestinations(
 /// The clash an item has with what is at its destination, as the review would classify it (two packages are
 /// replaced whole, never merged).
 func conflictClassFor(
-    _ fileSystem: some AnalysisFileSystem, source: (path: String, kind: CopyPasteNodeKind),
-    destination: (path: String, kind: CopyPasteNodeKind)
+    _ fileSystem: some AnalysisFileSystem, source: (path: DiskPath, kind: CopyPasteNodeKind),
+    destination: (path: DiskPath, kind: CopyPasteNodeKind)
 ) -> ConflictClass {
     classifyConflict(fileSystem, source: source, destination: destination) ?? .typeMismatch
 }

@@ -102,7 +102,8 @@ private final class Fixture {
             return destination
         })
         coordinator = WriteCoordinator(
-            writeService: IdleWriteService(), fileSystem: fileSystem, options: WriteCoordinatorOptions(homePath: home))
+            writeService: IdleWriteService(), fileSystem: fileSystem,
+            options: WriteCoordinatorOptions(homePath: DiskPath(home)))
         host = Host(currentPath: home)
         session = ExplorerWriteSession(coordinator: coordinator, host: host, clipboard: clipboard)
         observation = session.observe { [weak self] in self?.events.append($0) }
@@ -636,9 +637,9 @@ private final class Fixture {
 
         let outcome = await actions.batchRename(
             BatchRenameRequest(items: [
-                .init(sourcePath: fixture.path("a.txt"), destinationName: "b.txt", isFolder: false),
-                .init(sourcePath: fixture.path("b.txt"), destinationName: "a.txt", isFolder: false),
-                .init(sourcePath: fixture.path("sub"), destinationName: "Day 1", isFolder: true),
+                .init(sourcePath: DiskPath(fixture.path("a.txt")), destinationName: "b.txt", isFolder: false),
+                .init(sourcePath: DiskPath(fixture.path("b.txt")), destinationName: "a.txt", isFolder: false),
+                .init(sourcePath: DiskPath(fixture.path("sub")), destinationName: "Day 1", isFolder: true),
             ]))
         guard case .queued = outcome else {
             Issue.record("not started: \(outcome)")
@@ -658,7 +659,7 @@ private final class Fixture {
 
         let outcome = await fixture.actions.batchRename(
             BatchRenameRequest(items: [
-                .init(sourcePath: fixture.path("a.txt"), destinationName: "a.txt", isFolder: false)
+                .init(sourcePath: DiskPath(fixture.path("a.txt")), destinationName: "a.txt", isFolder: false)
             ]))
 
         #expect(outcome == .error(message: "Nothing would be renamed."))
@@ -675,7 +676,7 @@ private final class Fixture {
 
         let outcome = await fixture.actions.batchRename(
             BatchRenameRequest(items: [
-                .init(sourcePath: fixture.path("a.txt"), destinationName: "b.txt", isFolder: false)
+                .init(sourcePath: DiskPath(fixture.path("a.txt")), destinationName: "b.txt", isFolder: false)
             ]))
 
         #expect(outcome == .cancelled)

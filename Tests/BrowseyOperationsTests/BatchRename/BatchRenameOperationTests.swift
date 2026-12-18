@@ -50,7 +50,7 @@ private func request(
 
 /// A request for files at these paths, each with its new name.
 private func paths(_ pairs: [(String, String)]) -> BatchRenameRequest {
-    BatchRenameRequest(items: pairs.map { .init(sourcePath: $0.0, destinationName: $0.1, isFolder: false) })
+    BatchRenameRequest(items: pairs.map { .init(sourcePath: DiskPath($0.0), destinationName: $0.1, isFolder: false) })
 }
 
 private let severalDisks = "These items are on more than one disk. Rename them one disk at a time."
@@ -59,15 +59,17 @@ private let severalDisks = "These items are on more than one disk. Rename them o
 private func realDisk(sayingIsOnAnotherDisk other: String) -> TestLocalFileSystem {
     let disk = NativeWriteFileSystem()
     return TestLocalFileSystem(
-        lstat: { try disk.lstat($0) },
+        lstat: { try disk.lstat(DiskPath($0)) },
         stat: { path in
-            var stats = try disk.stat(path)
+            var stats = try disk.stat(DiskPath(path))
             if path == other { stats.dev = (stats.dev ?? 0) + 1 }
             return stats
-        }, mkdir: { try disk.mkdir($0) }, rename: { try disk.rename($0, $1) },
-        renameExclusive: { try disk.renameExclusive($0, $1) }, rm: { try disk.rm($0, recursive: $1, force: $2) },
-        trash: { inTrash($0) }, readdir: { try disk.readdir($0) }, realpath: { try disk.realpath($0) },
-        getFlags: { try disk.getFlags($0) })
+        }, mkdir: { try disk.mkdir(DiskPath($0)) }, rename: { try disk.rename(DiskPath($0), DiskPath($1)) },
+        renameExclusive: { try disk.renameExclusive(DiskPath($0), DiskPath($1)) },
+        rm: { try disk.rm(DiskPath($0), recursive: $1, force: $2) },
+        trash: { inTrash($0) }, readdir: { try disk.readdir(DiskPath($0)) },
+        realpath: { try disk.realpath(DiskPath($0)).string },
+        getFlags: { try disk.getFlags(DiskPath($0)) })
 }
 
 private func write(_ path: String, _ text: String) throws {
@@ -127,7 +129,7 @@ private func rename(
             #expect(end.completedItemCount == 2)
             #expect(end.totalItemCount == 2)
             #expect(end.result?.action == .batchRename)
-            #expect(end.result?.targetPath == root)
+            #expect(end.result?.targetPath?.string == root)
             #expect(end.result?.error == nil)
             #expect(end.result?.summary.completedItemCount == 2)
             #expect(end.result?.summary.failedItemCount == 0)
@@ -225,7 +227,7 @@ private func rename(
                 if !to.contains(".browsey-rename-") && heldOnce.setOnce() {
                     gate.wait()
                 }
-                try disk.renameExclusive(from, to)
+                try disk.renameExclusive(DiskPath(from), DiskPath(to))
             }
             let coordinator = WriteCoordinator.local(fileSystem, homePath: nobodyHome)
             let window = TestWindow()
@@ -429,7 +431,7 @@ private func rename(
             try FileManager.default.createDirectory(atPath: "\(home)/.Trash", withIntermediateDirectories: false)
             try FileManager.default.createDirectory(atPath: "\(home)/Documents", withIntermediateDirectories: false)
             let one = { (path: String, name: String) in
-                BatchRenameRequest(items: [.init(sourcePath: path, destinationName: name, isFolder: true)])
+                BatchRenameRequest(items: [.init(sourcePath: DiskPath(path), destinationName: name, isFolder: true)])
             }
             #expect(
                 await refusal(one("\(home)/.Trash", "x"), home: home)
@@ -547,7 +549,7 @@ private func rename(
             let disk = NativeWriteFileSystem()
             fileSystem.renameExclusiveImpl = { from, to in
                 gate.wait()
-                try disk.renameExclusive(from, to)
+                try disk.renameExclusive(DiskPath(from), DiskPath(to))
             }
             let coordinator = WriteCoordinator.local(fileSystem, homePath: nobodyHome)
             let window = TestWindow()
@@ -593,7 +595,7 @@ private func rename(
             let disk = NativeWriteFileSystem()
             fileSystem.renameExclusiveImpl = { from, to in
                 gate.wait()
-                try disk.renameExclusive(from, to)
+                try disk.renameExclusive(DiskPath(from), DiskPath(to))
             }
             let coordinator = WriteCoordinator.local(fileSystem, homePath: nobodyHome)
             let window = TestWindow()

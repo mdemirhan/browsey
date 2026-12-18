@@ -46,7 +46,7 @@ public struct NodeFingerprint: Equatable, Codable, Sendable {
 
 /// An item's fingerprint, read with `lstat` (a symlink is fingerprinted as the link); a missing fingerprint
 /// when it can't be read.
-public func captureFingerprint(_ fileSystem: some IdentityFileSystem, _ path: String) -> NodeFingerprint {
+public func captureFingerprint(_ fileSystem: some IdentityFileSystem, _ path: DiskPath) -> NodeFingerprint {
     guard let stats = try? fileSystem.lstat(path) else { return .missing }
     let kind = detectKind(stats)
     return NodeFingerprint(
@@ -58,7 +58,7 @@ public func captureFingerprint(_ fileSystem: some IdentityFileSystem, _ path: St
 /// `captureFingerprint`, but missing only when nothing is there for certain (ENOENT, ENOTDIR). Any other failure
 /// to read the item (a disk error, no permission, a network disk not answering) is thrown: it doesn't say the
 /// item is gone.
-func captureFingerprintStrictly(_ fileSystem: some IdentityFileSystem, _ path: String) throws -> NodeFingerprint {
+func captureFingerprintStrictly(_ fileSystem: some IdentityFileSystem, _ path: DiskPath) throws -> NodeFingerprint {
     let stats: WriteServiceStats
     do {
         stats = try fileSystem.lstat(path)
@@ -76,10 +76,15 @@ func captureFingerprintStrictly(_ fileSystem: some IdentityFileSystem, _ path: S
         symlinkTarget: kind == .symlink ? try? fileSystem.readlink(path) : nil)
 }
 
+/// `realpath` of `path`, or `path` itself when it can't be resolved.
+func realPathOrAsGiven(_ fileSystem: some IdentityFileSystem, _ path: DiskPath) -> DiskPath {
+    (try? fileSystem.realpath(path)) ?? path
+}
+
 /// A folder that may be given by a symlink to it (a link to Desktop, say): pasting into the link pastes into
 /// the folder, so it is that folder's fingerprint, followed through the link. Anything else is fingerprinted as
 /// it is.
-public func captureFolderFingerprint(_ fileSystem: some IdentityFileSystem, _ path: String) -> NodeFingerprint {
+public func captureFolderFingerprint(_ fileSystem: some IdentityFileSystem, _ path: DiskPath) -> NodeFingerprint {
     let fingerprint = captureFingerprint(fileSystem, path)
     guard fingerprint.kind == .symlink, let stats = try? fileSystem.stat(path), stats.isDirectory else {
         return fingerprint
@@ -136,37 +141,36 @@ public enum SourceRelation: String, Sendable {
 /// replacing it would destroy the source. Compares where both really are on disk: the source may be reached
 /// through a symlinked folder or a different letter case ("L/X" where "L" links to "X" lives inside "X").
 public func findSourceRelation(
-    _ fileSystem: some IdentityFileSystem, sourcePath: String, destinationPath: String,
+    _ fileSystem: some IdentityFileSystem, sourcePath: DiskPath, destinationPath: DiskPath,
     destination: NodeFingerprint
 ) -> SourceRelation? {
     let source = captureFingerprint(fileSystem, sourcePath)
-    if sameText(sourcePath, destinationPath) || isSameExistingItem(source, destination) {
+    if sourcePath == destinationPath || isSameExistingItem(source, destination) {
         return .same
     }
     if destination.kind != .directory {
         return nil
     }
-    if startsWith(sourcePath, destinationPath + "/") {
+    if !destinationPath.isRoot && sourcePath.isInside(destinationPath) {
         return .contains
     }
     let realSourcePath = realItemPath(fileSystem, sourcePath)
-    let realDestinationPath = (try? fileSystem.realpath(destinationPath)) ?? destinationPath
-    if sameText(realSourcePath, realDestinationPath) {
+    let realDestinationPath = realPathOrAsGiven(fileSystem, destinationPath)
+    if realSourcePath == realDestinationPath {
         return .same
     }
-    let destinationPrefix = realDestinationPath.hasSuffix("/") ? realDestinationPath : realDestinationPath + "/"
-    if startsWith(realSourcePath, destinationPrefix) {
+    if realSourcePath.isInside(realDestinationPath) {
         return .contains
     }
     // The real path has no symlinks left in it, so its ancestors are the folders that really hold the
     // source. Comparing identities also catches names that differ only by case.
-    var ancestor = NodePath.dirname(realSourcePath)
+    var ancestor = realSourcePath.parent
     while true {
         if isSameExistingItem(captureFingerprint(fileSystem, ancestor), destination) {
             return .contains
         }
-        let parent = NodePath.dirname(ancestor)
-        if sameText(parent, ancestor) {
+        let parent = ancestor.parent
+        if parent == ancestor {
             return nil
         }
         ancestor = parent
@@ -175,24 +179,24 @@ public func findSourceRelation(
 
 /// Where the items of a paste really are (see `realItemPath`), to tell whether replacing a folder would
 /// destroy one of them.
-public func realItemPaths(_ fileSystem: some IdentityFileSystem, _ paths: [String]) -> [String] {
+public func realItemPaths(_ fileSystem: some IdentityFileSystem, _ paths: [DiskPath]) -> [DiskPath] {
     paths.map { realItemPath(fileSystem, $0) }
 }
 
 /// The items of a paste (by their real paths) and the folders holding them, read once for the whole review
 /// or paste, so asking about one more item costs a look at that item alone, not at every item pasted.
 public final class PastedItems: Sendable {
-    public let realPaths: [String]
+    public let realPaths: [DiskPath]
     private let index = OSAllocatedUnfairLock<Index?>(initialState: nil)
 
     struct Index: Sendable {
         /// Each item's real path, by the item's identity and by its real path.
-        var items: [NameKeys.Exact: String] = [:]
+        var items: [NameKeys.Exact: DiskPath] = [:]
         /// The items' real paths, by the identity and the path of each item and of every folder holding it.
-        var holders: [NameKeys.Exact: [String]] = [:]
+        var holders: [NameKeys.Exact: [DiskPath]] = [:]
     }
 
-    public init(realPaths: [String]) {
+    public init(realPaths: [DiskPath]) {
         self.realPaths = realPaths
     }
 
@@ -211,16 +215,15 @@ public final class PastedItems: Sendable {
     }
 
     // An item's real path has no symlinks left in it, so its folders are the ones that really hold it.
-    private static func build(_ fileSystem: some IdentityFileSystem, _ realPaths: [String]) -> Index {
+    private static func build(_ fileSystem: some IdentityFileSystem, _ realPaths: [DiskPath]) -> Index {
         // Items side by side share their folders: each folder is read once.
-        var folderIds: [NameKeys.Exact: NameKeys.Exact?] = [:]
-        func idOf(_ path: String) -> NameKeys.Exact? {
-            let key = NameKeys.Exact(path)
-            if let known = folderIds[key] {
+        var folderIds: [DiskPath: NameKeys.Exact?] = [:]
+        func idOf(_ path: DiskPath) -> NameKeys.Exact? {
+            if let known = folderIds[path] {
                 return known
             }
             let id = idKey(captureFingerprint(fileSystem, path))
-            folderIds[key] = id
+            folderIds[path] = id
             return id
         }
         var index = Index()
@@ -237,8 +240,8 @@ public final class PastedItems: Sendable {
                         index.holders[key, default: []].append(realPath)
                     }
                 }
-                let parent = NodePath.dirname(path)
-                if sameText(parent, path) {
+                let parent = path.parent
+                if parent == path {
                     break
                 }
                 path = parent
@@ -253,13 +256,13 @@ public final class PastedItems: Sendable {
 /// "/System/Volumes/Data/Users/…" for "/Users/…"), so the folder is looked for among each item's own folders.
 /// On a disk that gives no identities, paths are compared ignoring case: such disks (FAT, exFAT) don't tell case
 /// apart, while ignoring it elsewhere would take "/d/Sub" for "/d/sub" on a disk that does.
-public func holdsAnyOf(_ fileSystem: some IdentityFileSystem, _ destinationPath: String, _ pasted: PastedItems)
+public func holdsAnyOf(_ fileSystem: some IdentityFileSystem, _ destinationPath: DiskPath, _ pasted: PastedItems)
     -> Bool
 {
-    let realDestination = (try? fileSystem.realpath(destinationPath)) ?? destinationPath
+    let realDestination = realPathOrAsGiven(fileSystem, destinationPath)
     let id = idKey(captureFingerprint(fileSystem, destinationPath))
     let holders = pasted.read(fileSystem).holders
-    let held: [String] =
+    let held: [DiskPath] =
         if let id {
             (holders[id] ?? []) + (holders[pathKey(realDestination)] ?? [])
         } else {
@@ -273,13 +276,13 @@ public func holdsAnyOf(_ fileSystem: some IdentityFileSystem, _ destinationPath:
 /// Whether the item at `path` is one of the pasted items, as the review tells "another item being pasted":
 /// replacing it would destroy that item. Told by identity too, as for `holdsAnyOf`, so a hard link to an item
 /// counts. One already moved away (earlier in the same move) no longer is: what is at `path` now is looked up.
-public func isAnyOf(_ fileSystem: some IdentityFileSystem, _ path: String, _ pasted: PastedItems) -> Bool {
+public func isAnyOf(_ fileSystem: some IdentityFileSystem, _ path: DiskPath, _ pasted: PastedItems) -> Bool {
     let id = idKey(captureFingerprint(fileSystem, path))
     let items = pasted.read(fileSystem).items
     if let id, items[id] != nil {
         return true
     }
-    let spellings = [realItemPath(fileSystem, path), (try? fileSystem.realpath(path)) ?? path]
+    let spellings = [realItemPath(fileSystem, path), realPathOrAsGiven(fileSystem, path)]
     if id != nil {
         return spellings.contains { items[pathKey($0)] != nil }
     }
@@ -293,18 +296,19 @@ public func isAnyOf(_ fileSystem: some IdentityFileSystem, _ path: String, _ pas
 
 /// Whether a pasted item may still be where it was: one that can't be read just now (a disk error, a network disk
 /// not answering) may be, so it counts as there.
-private func mayStillBeThere(_ fileSystem: some IdentityFileSystem, _ path: String) -> Bool {
+private func mayStillBeThere(_ fileSystem: some IdentityFileSystem, _ path: DiskPath) -> Bool {
     (try? captureFingerprintStrictly(fileSystem, path))?.exists ?? true
 }
 
 // Keys for the items of a paste and the folders holding them: an identity ("dev:ino"), a path, or a path
-// ignoring case, each spelled so that no two kinds can meet.
-private func pathKey(_ path: String) -> NameKeys.Exact {
-    NameKeys.Exact("=" + path.decomposedStringWithCanonicalMapping)
+// ignoring case, each spelled so that no two kinds can meet. Both path keys take an accent however it is stored, on
+// purpose: they find a pasted item under another spelling of its path, as the disk would.
+private func pathKey(_ path: DiskPath) -> NameKeys.Exact {
+    NameKeys.Exact("=" + path.string.decomposedStringWithCanonicalMapping)
 }
 
-private func foldedPathKey(_ path: String) -> NameKeys.Exact {
-    NameKeys.Exact("~" + NameKeys.placeKey(path))
+private func foldedPathKey(_ path: DiskPath) -> NameKeys.Exact {
+    NameKeys.Exact("~" + NameKeys.placeKey(path.string))
 }
 
 private func idKey(_ fingerprint: NodeFingerprint) -> NameKeys.Exact? {
@@ -314,9 +318,9 @@ private func idKey(_ fingerprint: NodeFingerprint) -> NameKeys.Exact? {
 
 /// Where an item really is: its folder resolved, but not the item itself (a pasted symlink is the link, not
 /// what it points to).
-func realItemPath(_ fileSystem: some IdentityFileSystem, _ path: String) -> String {
-    guard let folder = try? fileSystem.realpath(NodePath.dirname(path)) else { return path }
-    return NodePath.join(folder, NodePath.basename(path))
+func realItemPath(_ fileSystem: some IdentityFileSystem, _ path: DiskPath) -> DiskPath {
+    guard let folder = try? fileSystem.realpath(path.parent) else { return path }
+    return folder.appending(path.name)
 }
 
 /// The first id that is treated as unknown: 2^53, past which a JSON number (a double) can't hold every id exactly.

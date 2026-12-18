@@ -169,7 +169,7 @@ struct WriteRecoveryTests {
             fileSystem.lstatImpl = { path in
                 gate.wait()
                 gate.signal()
-                return try NativeWriteFileSystem().lstat(path)
+                return try NativeWriteFileSystem().lstat(DiskPath(path))
             }
             let started = Date()
 
@@ -301,7 +301,7 @@ struct WriteRecoveryTests {
             watching.lstatImpl = { path in
                 let now = writing.value
                 seenWhileWriting.mutate { $0.append(now) }
-                return try NativeWriteFileSystem().lstat(path)
+                return try NativeWriteFileSystem().lstat(DiskPath(path))
             }
             let retried = recoverWrites(
                 journal, watching, logger: log.logger, entryIds: [waiting.id], answerWithinMs: 1_000, retry: true,
@@ -354,7 +354,7 @@ struct WriteRecoveryTests {
                     let fileSystem = TestFileSystem()
                     fileSystem.rmImpl = { path, recursive, force in
                         removedWhile.mutate { $0 = (holding.value, Thread.isMainThread) }
-                        try NativeWriteFileSystem().rm(path, recursive: recursive, force: force)
+                        try NativeWriteFileSystem().rm(DiskPath(path), recursive: recursive, force: force)
                     }
                     defer { tried.signal() }
                     return recoverWrites(
@@ -638,7 +638,7 @@ struct WriteRecoveryTests {
             let fileSystem = TestFileSystem()
             fileSystem.lstatImpl = { path in
                 if path == entry.finalPath.string { throw codedError(.errno(EIO), "EIO: i/o error") }
-                return try NativeWriteFileSystem().lstat(path)
+                return try NativeWriteFileSystem().lstat(DiskPath(path))
             }
 
             let report = recoverWrites(journal, fileSystem, logger: RecordingLogger().logger)

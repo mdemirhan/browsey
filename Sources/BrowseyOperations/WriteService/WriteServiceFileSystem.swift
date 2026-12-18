@@ -7,78 +7,78 @@ import Foundation
 public protocol WriteServiceFileSystem: AnalysisFileSystem {
     /// rename(2) that fails with EEXIST instead of replacing an item at `to` (`renamex_np(RENAME_EXCL)`, checking
     /// first on a volume that can't do that).
-    func renameExclusive(_ from: String, _ to: String) throws
+    func renameExclusive(_ from: DiskPath, _ to: DiskPath) throws
     /// Makes one folder; never its parents, and fails (EEXIST) when anything is at `path`.
-    func mkdir(_ path: String) throws
+    func mkdir(_ path: DiskPath) throws
     /// Removes the item at `path`: `force` ignores an item that isn't there; a folder needs `recursive`.
-    func rm(_ path: String, recursive: Bool, force: Bool) throws
+    func rm(_ path: DiskPath, recursive: Bool, force: Bool) throws
     /// `rm`, stopped by `stop` between items: once it is stopped, nothing more is removed, what is left stays, and
     /// `StopError` is thrown. A file system that can't stop part way looks at `stop` only before it starts.
-    func rm(_ path: String, recursive: Bool, force: Bool, stop: StopSignal?) throws
+    func rm(_ path: DiskPath, recursive: Bool, force: Bool, stop: StopSignal?) throws
     /// Removes an empty folder; fails (ENOTEMPTY or EEXIST) when anything is inside, "._name" files included
     /// (see `removeEmptyFolder`).
-    func rmdir(_ path: String) throws
+    func rmdir(_ path: DiskPath) throws
     /// Copies a file, or a symlink as a link, with its metadata (mode, flags, dates, xattrs), never replacing
     /// an item at `destination` (copyfile(3)). `stop` stops it part way through the file (`StopError`), leaving
     /// no partial file. `onProgress` is told the bytes copied so far, every quarter second or so while a large
     /// file is copied.
     func copyFile(
-        _ source: String, _ destination: String, stop: StopSignal?, onProgress: (@Sendable (Int64) -> Void)?
+        _ source: DiskPath, _ destination: DiskPath, stop: StopSignal?, onProgress: (@Sendable (Int64) -> Void)?
     ) throws
     /// The item's BSD flags (a symlink not followed); `UF_IMMUTABLE` is Finder's "Locked".
-    func getFlags(_ path: String) throws -> UInt32
+    func getFlags(_ path: DiskPath) throws -> UInt32
     /// Sets the item's BSD flags (a symlink not followed).
-    func setFlags(_ path: String, _ flags: UInt32) throws
+    func setFlags(_ path: DiskPath, _ flags: UInt32) throws
 
     /// `chmod(path, mode)`.
-    func chmod(_ path: String, _ mode: UInt32) throws
+    func chmod(_ path: DiskPath, _ mode: UInt32) throws
     /// `utimes(path, atimeMs, mtimeMs)` (follows symlinks): timestamps of folders and files after they are made.
-    func utimes(_ path: String, _ atimeMs: Double, _ mtimeMs: Double) throws
+    func utimes(_ path: DiskPath, _ atimeMs: Double, _ mtimeMs: Double) throws
     /// A folder's own metadata (mode, flags, dates, xattrs such as tags, ACLs) onto an existing folder, without
     /// its contents. When it fails, only the mode and dates are carried over.
-    func copyMetadata(_ source: String, _ destination: String) throws
+    func copyMetadata(_ source: DiskPath, _ destination: DiskPath) throws
     /// `copyMetadata` for the folder of an app copied on its own, which then runs from where it is put even when
     /// it is in quarantine.
-    func copyMetadataToRunInPlace(_ source: String, _ destination: String) throws
+    func copyMetadataToRunInPlace(_ source: DiskPath, _ destination: DiskPath) throws
     /// Gives the item the ACL `acl` (acl_to_text(3) text), or none at all for nil (a symlink not followed).
-    func setAcl(_ path: String, _ acl: String?) throws
+    func setAcl(_ path: DiskPath, _ acl: String?) throws
     /// The item's ACL as text, nil for none (a symlink not followed).
-    func getAcl(_ path: String) throws -> String?
+    func getAcl(_ path: DiskPath) throws -> String?
     /// The item's extended attributes by name (its tags, Finder's information; a symlink's own): what a folder a move
     /// emptied and removed is made again with by Undo.
-    func extendedAttributes(_ path: String) throws -> [String: Data]
+    func extendedAttributes(_ path: DiskPath) throws -> [String: Data]
     /// Sets the item's extended attribute `name` (a symlink's own).
-    func setExtendedAttribute(_ path: String, _ name: String, _ value: Data) throws
+    func setExtendedAttribute(_ path: DiskPath, _ name: String, _ value: Data) throws
     /// Moves an item to the Trash and returns the path it has there (nil when the Trash didn't say). When it fails
     /// because the disk has no Trash (the code `.noTrash`), the person is asked before anything is
     /// deleted for good.
-    func trash(_ path: String) throws -> String?
+    func trash(_ path: DiskPath) throws -> DiskPath?
     /// Whether items can be added to or removed from a folder (access(2) with W_OK; throws when not). A move to
     /// another disk asks before copying anything, so it never copies what it then can't remove.
-    func canModifyFolder(_ path: String) throws
+    func canModifyFolder(_ path: DiskPath) throws
     /// Has the disk write out what a move copied to it, the drive's own cache too, before the original is deleted:
     /// until then the copy may be only in memory, and a power cut would leave neither. For a file, the file at
     /// `path` (`F_FULLFSYNC`); `wholeDisk`, for a folder put in place or the files a paste moved one by one into the
     /// folder `path`, everything waiting for the disk `path` is on, in one go. A disk that can't be told to (some network disks) is left to itself; any other failure throws.
-    func flushToDisk(_ path: String, wholeDisk: Bool) throws
+    func flushToDisk(_ path: DiskPath, wholeDisk: Bool) throws
     /// Throws when items can be added to a folder but not renamed or removed there (an access rule against it, as
     /// on a drop box): what a paste builds there under a hidden name could then be neither put in place nor cleared
     /// away. A folder nothing can be added to passes: writing to it fails with its own reason.
-    func assertItemsCanLeave(_ folder: String) throws
+    func assertItemsCanLeave(_ folder: DiskPath) throws
 }
 
 extension WriteServiceFileSystem {
-    public func assertItemsCanLeave(_ folder: String) throws {}
-    public func rm(_ path: String, recursive: Bool, force: Bool, stop: StopSignal?) throws {
+    public func assertItemsCanLeave(_ folder: DiskPath) throws {}
+    public func rm(_ path: DiskPath, recursive: Bool, force: Bool, stop: StopSignal?) throws {
         try stop?.throwIfStopped()
         try rm(path, recursive: recursive, force: force)
     }
-    public func getAcl(_ path: String) throws -> String? { try NativeFS.getAcl(path) }
-    public func extendedAttributes(_ path: String) throws -> [String: Data] {
-        try NativeFS.extendedAttributes(path)
+    public func getAcl(_ path: DiskPath) throws -> String? { try NativeFS.getAcl(path.string) }
+    public func extendedAttributes(_ path: DiskPath) throws -> [String: Data] {
+        try NativeFS.extendedAttributes(path.string)
     }
-    public func setExtendedAttribute(_ path: String, _ name: String, _ value: Data) throws {
-        try NativeFS.setExtendedAttribute(path, name, value)
+    public func setExtendedAttribute(_ path: DiskPath, _ name: String, _ value: Data) throws {
+        try NativeFS.setExtendedAttribute(path.string, name, value)
     }
 }
 
@@ -87,11 +87,11 @@ extension WriteServiceFileSystem {
 /// may be someone's item, so a folder is removed only when it lists nothing at all. One put there between the
 /// look and the removal can still go: no call removes a folder only if it is empty of those too.
 public func removeEmptyFolder(
-    readFolder: (String) throws -> [String], removeFolder: (String) throws -> Void, _ path: String
+    readFolder: (DiskPath) throws -> [String], removeFolder: (DiskPath) throws -> Void, _ path: DiskPath
 ) throws {
     if try !readFolder(path).isEmpty {
         throw NativeError(
-            message: "ENOTEMPTY: directory not empty, rmdir '\(path)'", code: .errno(ENOTEMPTY), path: path)
+            message: "ENOTEMPTY: directory not empty, rmdir '\(path)'", code: .errno(ENOTEMPTY), path: path.string)
     }
     try removeFolder(path)
 }
@@ -117,88 +117,90 @@ public struct NativeWriteFileSystem: WriteServiceFileSystem {
         self.flushCalls = flushCalls
     }
 
-    public func lstat(_ path: String) throws -> WriteServiceStats { try disk.lstat(path) }
-    public func stat(_ path: String) throws -> WriteServiceStats { try disk.stat(path) }
-    public func realpath(_ path: String) throws -> String { try disk.realpath(path) }
-    public func readdir(_ path: String) throws -> [String] { try disk.readdir(path) }
-    public func readlink(_ path: String) throws -> String { try disk.readlink(path) }
-    public func isCaseSensitive(_ path: String) throws -> Bool? { try disk.isCaseSensitive(path) }
-    public func isPackage(_ path: String) throws -> Bool? { try disk.isPackage(path) }
-    public func isAppleDouble(_ path: String) -> Bool { disk.isAppleDouble(path) }
-    public func isQuarantined(_ path: String) -> Bool { disk.isQuarantined(path) }
-    public func fileSystemType(_ path: String) -> String? { disk.fileSystemType(path) }
+    public func lstat(_ path: DiskPath) throws -> WriteServiceStats { try disk.lstat(path) }
+    public func stat(_ path: DiskPath) throws -> WriteServiceStats { try disk.stat(path) }
+    public func realpath(_ path: DiskPath) throws -> DiskPath { try disk.realpath(path) }
+    public func readdir(_ path: DiskPath) throws -> [String] { try disk.readdir(path) }
+    public func readlink(_ path: DiskPath) throws -> String { try disk.readlink(path) }
+    public func isCaseSensitive(_ path: DiskPath) throws -> Bool? { try disk.isCaseSensitive(path) }
+    public func isPackage(_ path: DiskPath) throws -> Bool? { try disk.isPackage(path) }
+    public func isAppleDouble(_ path: DiskPath) -> Bool { disk.isAppleDouble(path) }
+    public func isQuarantined(_ path: DiskPath) -> Bool { disk.isQuarantined(path) }
+    public func fileSystemType(_ path: DiskPath) -> String? { disk.fileSystemType(path) }
 
-    public func renameExclusive(_ from: String, _ to: String) throws {
-        try NativeFS.renameExclusive(from, to)
+    public func renameExclusive(_ from: DiskPath, _ to: DiskPath) throws {
+        try NativeFS.renameExclusive(from.string, to.string)
     }
 
-    public func mkdir(_ path: String) throws {
-        if Darwin.mkdir(path, 0o777) != 0 {
-            throw NativeError.errno(errno, syscall: "mkdir", path: path)
+    public func mkdir(_ path: DiskPath) throws {
+        if Darwin.mkdir(path.string, 0o777) != 0 {
+            throw NativeError.errno(errno, syscall: "mkdir", path: path.string)
         }
     }
 
-    public func rm(_ path: String, recursive: Bool, force: Bool) throws {
-        try NativeRemoval.rm(path, recursive: recursive, force: force)
+    public func rm(_ path: DiskPath, recursive: Bool, force: Bool) throws {
+        try NativeRemoval.rm(path.string, recursive: recursive, force: force)
     }
 
-    public func rm(_ path: String, recursive: Bool, force: Bool, stop: StopSignal?) throws {
-        try NativeRemoval.rm(path, recursive: recursive, force: force, stop: stop)
+    public func rm(_ path: DiskPath, recursive: Bool, force: Bool, stop: StopSignal?) throws {
+        try NativeRemoval.rm(path.string, recursive: recursive, force: force, stop: stop)
     }
 
-    public func rmdir(_ path: String) throws {
-        try removeEmptyFolder(readFolder: { try disk.readdir($0) }, removeFolder: NativeRemoval.rmdir, path)
+    public func rmdir(_ path: DiskPath) throws {
+        try removeEmptyFolder(readFolder: disk.readdir, removeFolder: { try NativeRemoval.rmdir($0.string) }, path)
     }
 
     public func copyFile(
-        _ source: String, _ destination: String, stop: StopSignal?, onProgress: (@Sendable (Int64) -> Void)?
+        _ source: DiskPath, _ destination: DiskPath, stop: StopSignal?, onProgress: (@Sendable (Int64) -> Void)?
     ) throws {
-        try copier.copyFile(source, to: destination, stop: stop, onProgress: onProgress)
+        try copier.copyFile(source.string, to: destination.string, stop: stop, onProgress: onProgress)
     }
 
-    public func getFlags(_ path: String) throws -> UInt32 { try NativeFS.getFlags(path) }
-    public func setFlags(_ path: String, _ flags: UInt32) throws { try NativeFS.setFlags(path, flags) }
+    public func getFlags(_ path: DiskPath) throws -> UInt32 { try NativeFS.getFlags(path.string) }
+    public func setFlags(_ path: DiskPath, _ flags: UInt32) throws { try NativeFS.setFlags(path.string, flags) }
 
-    public func chmod(_ path: String, _ mode: UInt32) throws { try NativeFS.chmod(path, mode) }
-    public func utimes(_ path: String, _ atimeMs: Double, _ mtimeMs: Double) throws {
-        try NativeFS.utimes(path, atimeMs: atimeMs, mtimeMs: mtimeMs)
+    public func chmod(_ path: DiskPath, _ mode: UInt32) throws { try NativeFS.chmod(path.string, mode) }
+    public func utimes(_ path: DiskPath, _ atimeMs: Double, _ mtimeMs: Double) throws {
+        try NativeFS.utimes(path.string, atimeMs: atimeMs, mtimeMs: mtimeMs)
     }
-    public func copyMetadata(_ source: String, _ destination: String) throws {
-        try NativeFS.copyMetadata(source, destination)
+    public func copyMetadata(_ source: DiskPath, _ destination: DiskPath) throws {
+        try NativeFS.copyMetadata(source.string, destination.string)
     }
-    public func copyMetadataToRunInPlace(_ source: String, _ destination: String) throws {
-        try NativeFS.copyMetadataToRunInPlace(source, destination)
+    public func copyMetadataToRunInPlace(_ source: DiskPath, _ destination: DiskPath) throws {
+        try NativeFS.copyMetadataToRunInPlace(source.string, destination.string)
     }
-    public func setAcl(_ path: String, _ acl: String?) throws { try NativeFS.setAcl(path, acl) }
+    public func setAcl(_ path: DiskPath, _ acl: String?) throws { try NativeFS.setAcl(path.string, acl) }
 
     /// Fails as on a disk without a Trash when it was given none.
-    public func trash(_ path: String) throws -> String? {
+    public func trash(_ path: DiskPath) throws -> DiskPath? {
         guard let trashItem else {
             throw OperationError(
-                "\u{201C}\(NodePath.basename(path))\u{201D} couldn\u{2019}t be moved to the Trash. This disk may not have a Trash.",
+                "\u{201C}\(path.name)\u{201D} couldn\u{2019}t be moved to the Trash. This disk may not have a Trash.",
                 code: .noTrash)
         }
-        return try trashItem(path)
+        return try trashItem(path.string).map(DiskPath.init)  // path-border
     }
 
-    public func assertItemsCanLeave(_ folder: String) throws {
+    public func assertItemsCanLeave(_ item: DiskPath) throws {
+        let folder = item.string
         // `_RMFILE_OK`: removing an item from the folder, which a rename of one in it needs too.
         let removeFromFolder: Int32 = 1 << 14
         guard access(folder, W_OK) == 0, access(folder, removeFromFolder) != 0, errno == EACCES || errno == EPERM
         else { return }
         throw NativeError(
             message:
-                "Items can be added to \u{201C}\(NodePath.basename(folder))\u{201D} but not renamed or removed there, so nothing was put in it.",
+                "Items can be added to \u{201C}\(item.name)\u{201D} but not renamed or removed there, so nothing was put in it.",
             path: folder)
     }
 
-    public func canModifyFolder(_ path: String) throws {
-        if access(path, W_OK) != 0 {
-            throw NativeError.errno(errno, syscall: "access", path: path)
+    public func canModifyFolder(_ path: DiskPath) throws {
+        if access(path.string, W_OK) != 0 {
+            throw NativeError.errno(errno, syscall: "access", path: path.string)
         }
     }
 
-    public func flushToDisk(_ path: String, wholeDisk: Bool) throws {
+    public func flushToDisk(_ item: DiskPath, wholeDisk: Bool) throws {
+        let path = item.string
         if wholeDisk, try writeOutWholeDisk(path) { return }
         // A link has nothing of its own to write out: the folder it is in is flushed. (A pipe or a device is opened as
         // it is, and answers for itself.)
@@ -415,8 +417,9 @@ enum NativeRemoval {
                 throw NativeError.errno(errnum, syscall: "scandir", path: path)
             }
             defer { closedir(listing) }
+            // path-border
             return OpenFolder(
-                descriptor: descriptor, info: info, names: try PosixFileSystem.names(in: listing, path: path))
+                descriptor: descriptor, info: info, names: try PosixFileSystem.names(in: listing, path: DiskPath(path)))
         } catch {
             close(descriptor)
             throw error

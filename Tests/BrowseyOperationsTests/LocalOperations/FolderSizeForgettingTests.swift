@@ -35,9 +35,9 @@ struct FolderSizeForgettingTests {
             let t = UndoTest(root: root, trashDir: trashDir, caches: told.caches)
             let visit = PermissionsVisit()
 
-            _ = try await t.coordinator.changePermissions(.hidden(true), paths: [a], visit: visit)
+            _ = try await t.coordinator.changePermissions(.hidden(true), paths: [a].map(DiskPath.init), visit: visit)
             #expect(told.listingsOnly == 1 && told.forgot.isEmpty)
-            _ = try await t.coordinator.changePermissions(.mode(0o600), paths: [a], visit: visit)
+            _ = try await t.coordinator.changePermissions(.mode(0o600), paths: [a].map(DiskPath.init), visit: visit)
             #expect(told.forgot == [[a]])
             await t.shutDown()
         }
@@ -50,7 +50,8 @@ struct FolderSizeForgettingTests {
             let told = Told()
             let t = UndoTest(root: root, trashDir: trashDir, caches: told.caches)
 
-            _ = try await t.coordinator.changeTags(.color(.red, name: "Red"), paths: [a], visit: TagsVisit())
+            _ = try await t.coordinator.changeTags(
+                .color(.red, name: "Red"), paths: [a].map(DiskPath.init), visit: TagsVisit())
 
             // The temporary folder is on the startup disk, which keeps a tag with the file, in no "._" file.
             #expect(told.listingsOnly == 1 && told.forgot.isEmpty)

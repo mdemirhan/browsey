@@ -5,11 +5,11 @@ import Foundation
 /// A file copied into the new folder beside the items moved: a sidecar two pictures share when only one of them goes
 /// in, so each keeps one. It is made only once one of the pictures it is copied for went in.
 public struct NewFolderCopy: Equatable, Sendable {
-    public var path: String
+    public var path: DiskPath
     /// The items moved it goes in with; empty for a copy made whenever anything went in.
-    public var pictures: [String]
+    public var pictures: [DiskPath]
 
-    public init(path: String, pictures: [String] = []) {
+    public init(path: DiskPath, pictures: [DiskPath] = []) {
         self.path = path
         self.pictures = pictures
     }
@@ -18,8 +18,8 @@ public struct NewFolderCopy: Equatable, Sendable {
 /// A New Folder with Selection checked and ready to run: the folder to make and the items to move into it, all in
 /// the folder that holds them.
 struct PreparedFolderWithSelection: Sendable {
-    var folderPath: String
-    var itemPaths: [String]
+    var folderPath: DiskPath
+    var itemPaths: [DiskPath]
     /// Files of that folder copied into the new one, after the moves.
     var copies: [NewFolderCopy] = []
 }
@@ -31,23 +31,21 @@ extension WriteCoordinator {
     /// moves them back out, takes the copies away and the folder.
     @discardableResult
     public func newFolderWithSelection(
-        parentDirectoryPath: String, itemPaths: [String], copies: [NewFolderCopy] = [], folderName: String,
+        parentDirectoryPath: DiskPath, itemPaths: [DiskPath], copies: [NewFolderCopy] = [], folderName: String,
         window: any WriteOperationWindow
     ) async throws -> WriteOperationHandle {
         if let refusal = ItemNames.error(for: folderName) {
             throw WriteCoordinatorError(refusal)
         }
-        let parent = NodePath.resolve(parentDirectoryPath)
-        let items = Paths.withoutNestedPaths(itemPaths.map(NodePath.resolve))
+        let parent = parentDirectoryPath.resolved
+        let items = Paths.withoutNestedPaths(itemPaths.map(\.resolved))
         guard !items.isEmpty else { throw WriteCoordinatorError("Select the items to put in the new folder.") }
         // Each a rename in the one folder, so one disk: never a copy.
-        let moved = Set(items.map(NameKeys.Exact.init))
-        let copies = copies.map {
-            NewFolderCopy(path: NodePath.resolve($0.path), pictures: $0.pictures.map(NodePath.resolve))
-        }
-        .filter { !moved.contains(NameKeys.Exact($0.path)) }
+        let moved = Set(items)
+        let copies = copies.map { NewFolderCopy(path: $0.path.resolved, pictures: $0.pictures.map(\.resolved)) }
+            .filter { !moved.contains($0.path) }
         let copied = copies.map(\.path)
-        guard (items + copied).allSatisfy({ sameText(NodePath.dirname($0), parent) }) else {
+        guard (items + copied).allSatisfy({ $0.parent == parent }) else {
             throw WriteCoordinatorError("The items have to be in the folder the new folder is made in.")
         }
         try WriteGuards.assertNotProtectedPath(items + copied, homePath: homePath)
@@ -62,7 +60,7 @@ extension WriteCoordinator {
             let journal = self.options.writeJournal
             // As for New Folder: undoing it puts the folder in the Trash.
             let undoable: @MainActor () -> Bool = { [weak self] in
-                self?.canBeTrashed(in: NodePath.dirname(prepared.folderPath)) ?? false
+                self?.canBeTrashed(in: prepared.folderPath.parent) ?? false
             }
             return try queueLocalWriteOperation(
                 action: .newFolderWithSelection, window: window, reservation: reservation
@@ -92,8 +90,8 @@ extension WriteCoordinator {
                 cancelled
                 ? "Stopped before anything was changed."
                 : LocalOperations.describeWriteError(
-                    error, missing: NodePath.basename(NodePath.dirname(folderPath)),
-                    existing: NodePath.basename(folderPath))
+                    error, missing: folderPath.parent.name,
+                    existing: folderPath.name)
             // Not begun, the copies with the items; the folder that couldn't be made fails them all, and the write
             // with them, rather than ending as if it had done what it was asked.
             var items = LocalWriteResults.notStartedItems(paths) + notMade(prepared.copies.map(\.path))
@@ -110,19 +108,21 @@ extension WriteCoordinator {
         }
         // How the folder looked empty: Undo takes it away once the items are back out of it, and asks first when
         // something else was put in it since.
-        let created = await LocalOperations.onDisk { () -> UndoStep in
-            .created(
-                path: folderPath, id: readItemId({ try fileSystem.lstat($0) }, folderPath),
-                stamp: readItemStamp(StampReader(fileSystem), folderPath))
+        let asked = folderPath
+        let madeNames = RunMadeNames()
+        let (folder, created) = await LocalOperations.onDisk { () -> (DiskPath, UndoStep) in
+            let folder = madeNames.held(asked, fileSystem)
+            let created = UndoStep.created(
+                path: folder, id: readItemId({ try fileSystem.lstat($0) }, folder),
+                stamp: readItemStamp(StampReader(fileSystem), folder))
+            return (folder, created)
         }
-        let parentId = await LocalOperations.onDisk {
-            readFolderId({ try fileSystem.stat($0) }, NodePath.dirname(folderPath))
-        }
+        let parentId = await LocalOperations.onDisk { readFolderId({ try fileSystem.stat($0) }, folder.parent) }
         var steps: [UndoStep] = [created]
         var items: [WriteOperationItem] = []
         var completedItemCount = 0
         var cancelled = false
-        var went = Set<NameKeys.Exact>()
+        var went = Set<DiskPath>()
         // One item that can't be moved doesn't keep the others out; only stopping stops the rest.
         for (index, path) in paths.enumerated() {
             if operation.signal.isStopped {
@@ -133,37 +133,36 @@ extension WriteCoordinator {
             operation.emit(
                 operation.progress(
                     .running, completedItemCount: completedItemCount, totalItemCount: totalItemCount,
-                    currentSourcePath: path, currentDestinationPath: folderPath))
-            let destinationPath = NodePath.join(folderPath, NodePath.basename(path))
-            let moved = await LocalOperations.onDisk { () -> Result<UndoStep, WriteCoordinatorError> in
+                    currentSourcePath: path, currentDestinationPath: folder))
+            let destinationPath = folder.appending(path.name)
+            let moved = await LocalOperations.onDisk { () -> Result<(UndoStep, DiskPath), WriteCoordinatorError> in
                 // Read before the move: Undo puts it back under its own name, however it was spelled when chosen.
                 let ownPath = pathAsOnDisk(path)
+                let (from, to) = (path, destinationPath)
                 do {
-                    try fileSystem.renameExclusive(path, destinationPath)
+                    try fileSystem.renameExclusive(from, to)
                 } catch {
-                    let locked = findLockedRefusal(
-                        { try fileSystem.getFlags($0) }, error, [path, NodePath.dirname(path)])?.message
+                    let flags = { @Sendable (path: DiskPath) in try fileSystem.getFlags(path) }
+                    let locked = findLockedRefusal(flags, error, [path, path.parent])?.message
                     return .failure(
                         WriteCoordinatorError(
                             locked
                                 ?? LocalOperations.describeWriteError(
-                                    error, missing: NodePath.basename(path),
-                                    existing: NodePath.basename(destinationPath))))
+                                    error, missing: path.name,
+                                    existing: destinationPath.name)))
                 }
-                let item = readItemRef({ try fileSystem.lstat($0) }, destinationPath)
-                return .success(
-                    .moved(
-                        UndoStep.Moved(
-                            from: ownPath, to: destinationPath, id: item.id, itemKind: item.kind,
-                            parentId: parentId)))
+                let made = madeNames.held(to, fileSystem)
+                let item = readItemRef({ try fileSystem.lstat($0) }, made)
+                let step = UndoStep.moved(
+                    UndoStep.Moved(from: ownPath, to: made, id: item.id, itemKind: item.kind, parentId: parentId))
+                return .success((step, made))
             }
             switch moved {
-            case .success(let step):
+            case .success(let (step, made)):
                 steps.append(step)
                 completedItemCount += 1
-                went.insert(NameKeys.Exact(path))
-                items.append(
-                    WriteOperationItem(sourcePath: path, destinationPath: destinationPath, status: .completed))
+                went.insert(path)
+                items.append(WriteOperationItem(sourcePath: path, destinationPath: made, status: .completed))
             case .failure(let failure):
                 items.append(
                     WriteOperationItem(
@@ -178,7 +177,7 @@ extension WriteCoordinator {
         } else if !prepared.copies.isEmpty {
             let wanted = prepared.copies.filter { copy in
                 completedItemCount > 0
-                    && (copy.pictures.isEmpty || copy.pictures.contains { went.contains(NameKeys.Exact($0)) })
+                    && (copy.pictures.isEmpty || copy.pictures.contains { went.contains($0) })
             }
             for copy in prepared.copies where !wanted.contains(copy) {
                 items.append(
@@ -187,7 +186,7 @@ extension WriteCoordinator {
                         error: LocalOperations.CopiedFor.move.notMade(copy.pictures), mode: .copy))
             }
             let copies = wanted.map {
-                (source: $0.path, destination: NodePath.join(folderPath, NodePath.basename($0.path)))
+                (source: $0.path, destination: folder.appending($0.path.name))
             }
             let signal = operation.signal
             let made = await LocalOperations.onDisk {
@@ -208,12 +207,12 @@ extension WriteCoordinator {
         }
         // Nothing went in: the empty folder goes too, so nothing has changed.
         if completedItemCount == 0 {
-            let removed = await LocalOperations.onDisk { (try? fileSystem.rmdir(folderPath)) != nil }
+            let removed = await LocalOperations.onDisk { (try? fileSystem.rmdir(folder)) != nil }
             if removed {
                 let error =
                     cancelled ? "Stopped before anything was changed." : (items.first { $0.status == .failed }?.error)
                 finish(
-                    operation, startedAt: startedAt, folderPath: folderPath, totalItemCount: totalItemCount,
+                    operation, startedAt: startedAt, folderPath: folder, totalItemCount: totalItemCount,
                     items: items, completedItemCount: 0, cancelled: cancelled, error: error, undoLog: nil)
                 return
             }
@@ -224,13 +223,13 @@ extension WriteCoordinator {
             ? LocalWriteResults.stoppedMessage(completedItemCount, "moved into the new folder")
             : failedItemCount > 0 ? items.first { $0.status == .failed }?.error : nil
         finish(
-            operation, startedAt: startedAt, folderPath: folderPath, totalItemCount: totalItemCount, items: items,
+            operation, startedAt: startedAt, folderPath: folder, totalItemCount: totalItemCount, items: items,
             completedItemCount: completedItemCount, cancelled: cancelled, error: error,
             undoLog: undoable() ? .undoable(units: [UndoUnit(steps: steps)]) : .notUndoable(reason: .noTrash))
     }
 
     /// The copies a write didn't come to, said as items not begun.
-    private static func notMade(_ paths: [String]) -> [WriteOperationItem] {
+    private static func notMade(_ paths: [DiskPath]) -> [WriteOperationItem] {
         LocalWriteResults.notStartedItems(paths).map {
             var item = $0
             item.mode = .copy
@@ -239,7 +238,7 @@ extension WriteCoordinator {
     }
 
     private static func finish(
-        _ operation: LocalWriteOperation, startedAt: Date, folderPath: String, totalItemCount: Int,
+        _ operation: LocalWriteOperation, startedAt: Date, folderPath: DiskPath, totalItemCount: Int,
         items: [WriteOperationItem], completedItemCount: Int, cancelled: Bool, error: String?, undoLog: UndoLog?
     ) {
         let failedItemCount = items.filter { $0.status == .failed }.count

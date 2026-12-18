@@ -28,12 +28,13 @@ struct MoveToAnotherDiskTests {
             let fileSystem = NativePaste.asOnAnotherDisk(src)
             fileSystem.copyFileImpl = { source, destination, stop, onProgress in
                 if source == src + "/F/b.txt" { throw NativeError.errno(EIO, syscall: "copyfile", path: source) }
-                try NativeWriteFileSystem().copyFile(source, destination, stop: stop, onProgress: onProgress)
+                try NativeWriteFileSystem().copyFile(
+                    DiskPath(source), DiskPath(destination), stop: stop, onProgress: onProgress)
             }
 
             let run = try await runPaste(mode: .cut, sources: [src + "/F"], into: dst, fileSystem: fileSystem)
 
-            let item = run.result?.items.first { $0.sourcePath == src + "/F" }
+            let item = run.result?.items.first { $0.sourcePath == DiskPath(src + "/F") }
             #expect(item?.status == .failed)
             #expect(
                 item?.error
@@ -53,7 +54,8 @@ struct MoveToAnotherDiskTests {
         fileSystem.copyFileImpl = { source, destination, stop, onProgress in
             asked.mutate { $0.append(String(source.dropFirst(src.count + 1))) }
             if source == failing { throw NativeError.errno(EIO, syscall: "copyfile", path: source) }
-            try NativeWriteFileSystem().copyFile(source, destination, stop: stop, onProgress: onProgress)
+            try NativeWriteFileSystem().copyFile(
+                DiskPath(source), DiskPath(destination), stop: stop, onProgress: onProgress)
         }
         return (fileSystem, asked)
     }
@@ -71,7 +73,7 @@ struct MoveToAnotherDiskTests {
 
             #expect(asked.value == ["F/a.txt", "F/b.txt"])
             let items = run.result?.items ?? []
-            let named = items.map { [NodePath.basename($0.sourcePath), $0.status.rawValue] }
+            let named = items.map { [$0.sourcePath.name, $0.status.rawValue] }
             #expect(named == [["F", "failed"], ["b.txt", "failed"]])
             #expect(items.last?.error == "A disk error occurred.")
             #expect(run.result?.summary.completedByteCount == 0)
@@ -92,7 +94,7 @@ struct MoveToAnotherDiskTests {
             let run = try await runPaste(mode: .cut, sources: [src + "/F"], into: dst, fileSystem: fileSystem)
 
             #expect(asked.value == ["F/a/deep/x.txt"])
-            let failed = (run.result?.items ?? []).filter { $0.status == .failed }.map(\.sourcePath)
+            let failed = (run.result?.items ?? []).filter { $0.status == .failed }.map(\.sourcePath.string)
             #expect(failed.contains(src + "/F") && failed.contains(src + "/F/a/deep/x.txt"))
             #expect(Disk.list(dst) == [])
             #expect(Disk.read(src + "/F/b.txt") == "b.txt")
@@ -111,7 +113,7 @@ struct MoveToAnotherDiskTests {
 
             #expect(asked.value == ["F/a.txt", "F/b.txt", "F/c.txt", "F/sub/d.txt"])
             let failed = run.result?.items.filter { $0.status == .failed }.map(\.sourcePath)
-            #expect(failed == [src + "/F", src + "/F/b.txt"])
+            #expect(failed == [src + "/F", src + "/F/b.txt"].map(DiskPath.init))
             #expect(Disk.list(dst + "/F") == ["a.txt", "c.txt", "sub"])
         }
     }
@@ -126,7 +128,8 @@ struct MoveToAnotherDiskTests {
             let signal = StopSignal()
             let fileSystem = NativePaste.asOnAnotherDisk(src)
             fileSystem.copyFileImpl = { source, destination, stop, onProgress in
-                try NativeWriteFileSystem().copyFile(source, destination, stop: stop, onProgress: onProgress)
+                try NativeWriteFileSystem().copyFile(
+                    DiskPath(source), DiskPath(destination), stop: stop, onProgress: onProgress)
                 signal.stop()
             }
 
@@ -137,7 +140,7 @@ struct MoveToAnotherDiskTests {
             #expect(run.result?.status == .partial)
             #expect(Disk.read(dst + "/a.txt") == "a's data")
             #expect(!Disk.exists(src + "/a.txt"))
-            #expect(run.result?.items.first { $0.sourcePath == src + "/a.txt" }?.status == .completed)
+            #expect(run.result?.items.first { $0.sourcePath == DiskPath(src + "/a.txt") }?.status == .completed)
             #expect(Disk.read(src + "/b.txt") == "b's data")
             #expect(!Disk.exists(dst + "/b.txt"))
         }

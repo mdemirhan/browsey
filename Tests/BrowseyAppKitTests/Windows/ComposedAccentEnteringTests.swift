@@ -140,7 +140,7 @@ extension ExplorerWindowlessTests {
             // The write was sent there by the disk's spelling: Undo's record has it.
             let steps = window.operations.undoHistory.top(.undo)?.units.flatMap(\.steps) ?? []
             var recorded: [String] = []
-            for case .moved(let step) in steps { recorded.append(step.to) }
+            for case .moved(let step) in steps { recorded.append(step.to.string) }
             #expect(bytes(recorded) == bytes([moved]))
             #expect(bytes(made.harness.store.destinations().map(\.path)) == bytes([made.folder]))
             #expect(group.tabs.count == 1)

@@ -67,7 +67,7 @@ private final class FlushRecordingJournal: WriteJournal {
 
 /// A Trash that keeps nothing: only where things went matters, not what they were.
 let trashThatKeepsNothing: @Sendable (String) throws -> String? = { path in
-    try NativeWriteFileSystem().rm(path, recursive: true, force: true)
+    try NativeWriteFileSystem().rm(DiskPath(path), recursive: true, force: true)
     return path
 }
 
@@ -79,7 +79,8 @@ struct FolderSafetyReplaceTests {
     ) async throws -> CopyPasteOperationResult {
         let report = try buildCopyPasteAnalysisReport(
             analysisId: "analysis-folder-safety",
-            request: CopyPasteAnalysisRequest(mode: mode, sourcePaths: sources, destinationDirectoryPath: destination),
+            request: CopyPasteAnalysisRequest(
+                mode: mode, sourcePaths: sources.map(DiskPath.init), destinationDirectoryPath: DiskPath(destination)),
             fileSystem: fileSystem)
         #expect(report.issues.isEmpty)
         let resolvedNodes = try resolveAnalysisWithPolicy(report: report, policy: policy, fileSystem: fileSystem)
@@ -210,11 +211,11 @@ struct FolderSafetyReplaceTests {
             }
             fileSystem.lstatImpl = { path in
                 if gone(path) { throw codedError(.errno(ENOENT), "ENOENT: \(path)") }
-                return try NativeWriteFileSystem().lstat(path)
+                return try NativeWriteFileSystem().lstat(DiskPath(path))
             }
             fileSystem.renameExclusiveImpl = { from, to in
                 if gone(from) || gone(to) { throw codedError(.errno(ENOENT), "ENOENT: \(from)") }
-                try NativeWriteFileSystem().renameExclusive(from, to)
+                try NativeWriteFileSystem().renameExclusive(DiskPath(from), DiskPath(to))
             }
 
             let result = try await paste(

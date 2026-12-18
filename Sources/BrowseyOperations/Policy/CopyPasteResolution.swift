@@ -20,7 +20,7 @@ public enum ResolvedCopyPasteAction: String, Codable, Equatable, Sendable {
 public struct ResolvedCopyPasteNode: Equatable, Sendable {
     public var node: CopyPasteAnalysisNode
     public var action: ResolvedCopyPasteAction
-    public var destinationPath: String
+    public var destinationPath: DiskPath
     public var children: [ResolvedCopyPasteNode]
     /// Skipped by Replace if Newer, and why: the item there is as new or newer, or the two are packages, which it
     /// doesn't compare.
@@ -29,7 +29,7 @@ public struct ResolvedCopyPasteNode: Equatable, Sendable {
     public var leftByAddMissing: Bool
 
     public init(
-        node: CopyPasteAnalysisNode, action: ResolvedCopyPasteAction, destinationPath: String,
+        node: CopyPasteAnalysisNode, action: ResolvedCopyPasteAction, destinationPath: DiskPath,
         children: [ResolvedCopyPasteNode], replaceOlderSkip: ReplaceOlderSkip? = nil, leftByAddMissing: Bool = false
     ) {
         self.leftByAddMissing = leftByAddMissing
@@ -77,7 +77,7 @@ public func collectDestinationPathKeys(
 ) {
     var stack = nodes
     while let node = stack.popLast() {
-        keys.insert(NameKeys.exactDestinationKey(node.destinationPath, caseSensitive: caseSensitive))
+        keys.insert(NameKeys.exactDestinationKey(node.destinationPath.string, caseSensitive: caseSensitive))
         stack.append(contentsOf: node.children)
     }
 }
@@ -108,16 +108,16 @@ private struct PolicyResolver<FileSystem: AnalysisFileSystem> {
     /// each folder's items on their own.
     let operationReservedPaths: ReservedPaths?
 
-    private func key(_ path: String) -> NameKeys.Exact {
-        NameKeys.exactDestinationKey(path, caseSensitive: caseSensitive)
+    private func key(_ path: DiskPath) -> NameKeys.Exact {
+        NameKeys.exactDestinationKey(path.string, caseSensitive: caseSensitive)
     }
 
     /// Resolves the items of one destination folder. Items keeping their own name claim it first, so a Keep Both
     /// copy never picks a name another item of this paste will use.
     func resolveSiblings(
-        _ nodes: [CopyPasteAnalysisNode], explicitAction: ResolvedCopyPasteAction?, parentDestinationPath: String?
+        _ nodes: [CopyPasteAnalysisNode], explicitAction: ResolvedCopyPasteAction?, parentDestinationPath: DiskPath?
     ) throws -> [ResolvedCopyPasteNode] {
-        func destinationPathFor(_ node: CopyPasteAnalysisNode) -> String {
+        func destinationPathFor(_ node: CopyPasteAnalysisNode) -> DiskPath {
             guard let parentDestinationPath else { return node.destinationPath }
             return joinChildDestinationPath(parentDestinationPath, node.sourcePath)
         }
@@ -135,7 +135,7 @@ private struct PolicyResolver<FileSystem: AnalysisFileSystem> {
 
     func resolveNode(
         _ node: CopyPasteAnalysisNode, reservedPaths: ReservedPaths, explicitAction: ResolvedCopyPasteAction?,
-        destinationPathOverride: String? = nil
+        destinationPathOverride: DiskPath? = nil
     ) throws -> ResolvedCopyPasteNode {
         let baseDestinationPath = destinationPathOverride ?? node.destinationPath
         let action: ResolvedCopyPasteAction
@@ -170,7 +170,7 @@ private struct PolicyResolver<FileSystem: AnalysisFileSystem> {
         if action == .keepBoth {
             let isDirectory = node.sourceKind == .directory
             destinationPath = try resolveDuplicateName(
-                NodePath.basename(node.sourcePath), in: NodePath.dirname(baseDestinationPath), fileSystem,
+                node.sourcePath.name, in: baseDestinationPath.parent, fileSystem,
                 reserved: reservedPaths.keys,
                 options: .init(
                     isDirectory: isDirectory, isPackage: isDirectory && isPackageFolder(fileSystem, node.sourcePath),
@@ -182,7 +182,7 @@ private struct PolicyResolver<FileSystem: AnalysisFileSystem> {
         // before anything is replaced.
         let shouldNormalizeDestination =
             action == .create || action == .keepBoth
-            || (action != .overwrite && !sameText(destinationPath, node.destinationPath))
+            || (action != .overwrite && destinationPath != node.destinationPath)
         var normalizedNode = node
         normalizedNode.destinationPath = destinationPath
         if shouldNormalizeDestination {
@@ -216,8 +216,8 @@ private struct PolicyResolver<FileSystem: AnalysisFileSystem> {
     }
 }
 
-private func joinChildDestinationPath(_ parentDestinationPath: String, _ childSourcePath: String) -> String {
-    sameText(parentDestinationPath, "/")
-        ? "/" + NodePath.basename(childSourcePath)
-        : parentDestinationPath + "/" + NodePath.basename(childSourcePath)
+private func joinChildDestinationPath(_ parentDestinationPath: DiskPath, _ childSourcePath: DiskPath) -> DiskPath {
+    DiskPath(
+        parentDestinationPath.isRoot
+            ? "/" + childSourcePath.name : parentDestinationPath.string + "/" + childSourcePath.name)
 }

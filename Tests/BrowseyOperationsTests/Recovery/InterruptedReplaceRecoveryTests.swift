@@ -35,7 +35,7 @@ struct RecoveringInterruptedReplacesTests {
 
             let outcomes = recoverInterruptedReplaces([interrupted], NativeWriteFileSystem())
 
-            #expect(outcomes.map(\.outcome) == [.finished(path: interrupted.finalPath.string)])
+            #expect(outcomes.map(\.outcome) == [.finished(path: interrupted.finalPath)])
             #expect(Disk.read(interrupted.finalPath.string) == "moved")
             #expect(!Disk.exists(interrupted.stagingPath.string))
         }
@@ -73,7 +73,7 @@ struct RecoveringInterruptedReplacesTests {
                     return true
                 }))
 
-            #expect(outcomes.map(\.outcome) == [.finished(path: interrupted.finalPath.string)])
+            #expect(outcomes.map(\.outcome) == [.finished(path: interrupted.finalPath)])
             #expect(stagingGoneInside.value)
             #expect(!inside.value)
             #expect(Disk.read(interrupted.finalPath.string) == "moved")
@@ -88,7 +88,7 @@ struct RecoveringInterruptedReplacesTests {
 
             let outcomes = recoverInterruptedReplaces([interrupted], NativeWriteFileSystem())
 
-            #expect(outcomes.map(\.outcome) == [.restored(path: interrupted.sourcePath.string)])
+            #expect(outcomes.map(\.outcome) == [.restored(path: interrupted.sourcePath)])
             #expect(Disk.read(interrupted.sourcePath.string) == "moved")
             #expect(Disk.read(interrupted.finalPath.string) == "old")
         }
@@ -103,7 +103,7 @@ struct RecoveringInterruptedReplacesTests {
 
             let outcomes = recoverInterruptedReplaces([interrupted], NativeWriteFileSystem())
 
-            #expect(outcomes.map(\.outcome) == [.keptVisible(path: root + "/dst/report copy.txt")])
+            #expect(outcomes.map(\.outcome) == [.keptVisible(path: DiskPath(root + "/dst/report copy.txt"))])
             #expect(Disk.read(root + "/dst/report copy.txt") == "moved")
         }
     }
@@ -119,7 +119,7 @@ struct RecoveringInterruptedReplacesTests {
 
             let outcomes = recoverInterruptedReplaces([interrupted], NativeWriteFileSystem())
 
-            #expect(outcomes.map(\.outcome) == [.keptVisible(path: root + "/dst/report copy.txt")])
+            #expect(outcomes.map(\.outcome) == [.keptVisible(path: DiskPath(root + "/dst/report copy.txt"))])
             #expect(Disk.read(root + "/dst/report copy.txt") == "moved")
             #expect(Disk.read(interrupted.finalPath.string) == "old")
         }
@@ -133,7 +133,7 @@ struct RecoveringInterruptedReplacesTests {
 
             let outcomes = recoverInterruptedReplaces([interrupted], NativeWriteFileSystem())
 
-            #expect(outcomes.map(\.outcome) == [.finished(path: interrupted.finalPath.string)])
+            #expect(outcomes.map(\.outcome) == [.finished(path: interrupted.finalPath)])
             #expect(Disk.read(interrupted.finalPath.string) == "copy")
         }
     }

@@ -42,8 +42,9 @@ public struct TrashItem: Sendable {
     /// have a Trash (`makeDiskHasTrash`).
     public static func live(homePath: String = DiskPath.home.string) -> TrashItem {
         let fileSystem = PosixFileSystem()
+        let lstat = { @Sendable (path: String) in try fileSystem.lstat(DiskPath(path)) }  // path-border
         return TrashItem(
-            trash: NativeFS.trashItem, lstat: { try fileSystem.lstat($0) }, getFlags: NativeFS.getFlags,
+            trash: NativeFS.trashItem, lstat: lstat, getFlags: NativeFS.getFlags,
             homePath: homePath, diskHasTrash: makeDiskHasTrash(), isReadOnly: Self.isOnReadOnlyDisk)
     }
 
@@ -59,8 +60,9 @@ public struct TrashItem: Sendable {
         do {
             return try trash(path)
         } catch {
-            if isLocked(getFlags, path) {
-                throw OperationError(lockedMessage(path))
+            let named = DiskPath(path)  // path-border
+            if isLocked(getFlags.map { flags in { try flags($0.string) } }, named) {
+                throw OperationError(lockedMessage(named))
             }
             let message = errorMessage(error)
             let reason = message.isEmpty ? nil : message

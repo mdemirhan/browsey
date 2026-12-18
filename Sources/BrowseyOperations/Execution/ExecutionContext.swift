@@ -101,7 +101,7 @@ public struct CopyPasteRun: Sendable {
 /// same look as its stamp (see closeUndoUnit).
 enum RecordingStep {
     case step(UndoStep)
-    case createdFile(path: String)
+    case createdFile(path: DiskPath)
 }
 
 /// Steps are kept only for the items the person picked, and for the items put one by one into a folder merged into
@@ -134,7 +134,7 @@ struct UndoRecorder {
 /// only): a file copied on its own must still be that very file at the end of the paste (see
 /// removeOriginalsLeftToTheEnd).
 struct CopiedItem {
-    var path: String
+    var path: DiskPath
     var source: NodeFingerprint
     var copiedId: ItemId? = nil
 }
@@ -143,7 +143,7 @@ struct CopiedItem {
 /// copied on its own, not inside a folder built under a hidden name, or a folder merged into another that holds
 /// such files, removed once they are gone (`keptNames`: the items the move left in it).
 enum OriginalLeftToTheEnd {
-    case file(sourcePath: String, copy: CopiedItem)
+    case file(sourcePath: DiskPath, copy: CopiedItem)
     case folder(ResolvedCopyPasteNode, keptNames: Set<NameKeys.Exact>)
 }
 
@@ -155,7 +155,7 @@ final class ExecutionShared {
     /// Every destination this paste has written so far (`destinationPathKey`), and the same by folder as written
     /// (see assertNotWrittenByThisPaste).
     var writtenPaths: Set<NameKeys.Exact> = []
-    var writtenByFolder: [NameKeys.Exact: [String]] = [:]
+    var writtenByFolder: [DiskPath: [DiskPath]] = [:]
     /// Shared by every step so progress survives an item that fails half way.
     var completedItemCount = 0
     var completedByteCount: Int64 = 0
@@ -163,27 +163,29 @@ final class ExecutionShared {
     var undo: UndoRecorder
     /// The ids of the folders items were in, read once per paste.
     var folderIds = FolderIds()
+    /// What the paste made, named as the disk holds it (`MadeNames`), each folder's disk looked at once per paste.
+    var madeNames = MadeNames()
     /// The destination folders found to let items leave (`assertItemsCanLeave`), each asked once per paste.
-    var foldersItemsCanLeave = Set<NameKeys.Exact>()
+    var foldersItemsCanLeave = Set<DiskPath>()
     /// Where the items a Replace moved out of the way went in the Trash, which they changed.
-    var trashedPaths: [String] = []
-    var replacedPaths: [String] = []
+    var trashedPaths: [DiskPath] = []
+    var replacedPaths: [DiskPath] = []
     /// Whether a folder was merged into one already there.
     var merged = false
     /// The files and links a move to another disk copied under a hidden name, by the path of their original:
     /// each original is removed only once its copy is checked (see removeMovedSources).
-    var copiedForMove: [NameKeys.Exact: CopiedItem] = [:]
+    var copiedForMove: [DiskPath: CopiedItem] = [:]
     /// The originals of the files a move to another disk copied one by one, and the merged folders that hold them,
     /// in the order they were done (a folder after what is in it): they go at the end of the paste, once each disk
     /// has written out what it was given, in one go.
     var originalsLeftToTheEnd: [OriginalLeftToTheEnd] = []
     /// The folders a move copied whose own metadata (tags, flags, ACLs) the copy couldn't take, by the path of
     /// their original: the original keeps it, so it isn't removed.
-    var metadataNotCopied: Set<NameKeys.Exact> = []
+    var metadataNotCopied: Set<DiskPath> = []
     /// Items whose original changed after the review and that the person went on with, as they were copied then,
     /// by path: a move removes the originals it copied (a folder saved anew holds other items), not the ones the
     /// review saw.
-    var acceptedNodes: [NameKeys.Exact: ResolvedCopyPasteNode] = [:]
+    var acceptedNodes: [DiskPath: ResolvedCopyPasteNode] = [:]
     /// The first error that said the destination disk is full (ENOSPC): the paste ends there, what was being built
     /// under a hidden name goes as it does for a Stop, and the items after it aren't started.
     var diskFull: (any Error)?
@@ -217,7 +219,7 @@ final class ExecutionContext: @unchecked Sendable {
     let shared: ExecutionShared
     /// Maps a path being written to the path people know it by: while an item is built under a hidden name,
     /// progress and questions still show the final name.
-    var displayPath: ((String) -> String)?
+    var displayPath: ((DiskPath) -> DiskPath)?
     /// False while a Replace builds its new item under a hidden name: that isn't a step anyone could undo, only
     /// the swap that follows is.
     var recordsUndo = true
@@ -228,10 +230,10 @@ final class ExecutionContext: @unchecked Sendable {
     /// The hidden name an item is being built under. A folder's own metadata waits until it has its real name: a
     /// copied rule against deleting it (a copy of ~/Documents has one) would keep it from being renamed into place.
     /// A file is written straight under it (see copyFileContents).
-    var metadataLaterFor: String?
+    var metadataLaterFor: DiskPath?
     /// The folder made already, under a name of its own reserved for it (see reserveStagingFolder): it is
     /// filled, not made again.
-    var folderMadeAt: String?
+    var folderMadeAt: DiskPath?
     /// While an item is built under a hidden name that is cleared away should anything in it fail (a folder moving
     /// to another disk, a Replace's new folder): the first item that fails ends the copying, as nothing copied
     /// after it would be kept. Not a plain copy, which is put in place with its failures named.
@@ -293,7 +295,7 @@ final class ExecutionContext: @unchecked Sendable {
     }
 
     /// `getFlags` as the lock checks take it.
-    var getFlags: (String) throws -> UInt32 {
+    var getFlags: (DiskPath) throws -> UInt32 {
         let fileSystem = fileSystem
         return { try fileSystem.getFlags($0) }
     }
@@ -329,11 +331,11 @@ struct CancelledWithItemsError: CodedError {
 /// Both" picked another name). Once set, the place isn't changed.
 struct PlacedError: CodedError {
     let underlying: any Error
-    let destinationPath: String
+    let destinationPath: DiskPath
     var code: ErrorCode? { errorCode(underlying) }
     var message: String { errorMessage(underlying) }
 
-    static func placed(_ error: any Error, at destinationPath: String) -> any Error {
+    static func placed(_ error: any Error, at destinationPath: DiskPath) -> any Error {
         error is PlacedError ? error : PlacedError(underlying: error, destinationPath: destinationPath)
     }
 }
@@ -344,7 +346,7 @@ func rootError(_ error: any Error) -> any Error {
 }
 
 /// Where a failed item was headed, when that was noted.
-func failedDestination(_ error: any Error) -> String? {
+func failedDestination(_ error: any Error) -> DiskPath? {
     (error as? PlacedError)?.destinationPath
 }
 
@@ -413,11 +415,11 @@ struct ExecuteNodeResult {
     var skipReason: CopyPasteItemResult.SkipReason?
     var error: String?
     /// Where the item ended up (or was headed), after any runtime answer.
-    var destinationPath: String
+    var destinationPath: DiskPath
     /// Children to surface in the result (files, and folders that failed themselves).
     var childItems: ItemList
 
-    static func skipped(_ reason: CopyPasteItemResult.SkipReason, _ destinationPath: String) -> ExecuteNodeResult {
+    static func skipped(_ reason: CopyPasteItemResult.SkipReason, _ destinationPath: DiskPath) -> ExecuteNodeResult {
         ExecuteNodeResult(
             itemStatus: .skipped, skipReason: reason, error: nil, destinationPath: destinationPath, childItems: [])
     }

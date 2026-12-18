@@ -45,7 +45,7 @@ struct PartialFileTests {
         let report = try buildCopyPasteAnalysisReport(
             analysisId: "analysis-1",
             request: CopyPasteAnalysisRequest(
-                mode: mode, sourcePaths: [Self.source], destinationDirectoryPath: "/target"),
+                mode: mode, sourcePaths: [Self.source].map(DiskPath.init), destinationDirectoryPath: "/target"),
             fileSystem: fileSystem)
         let resolvedNodes = try resolveAnalysisWithPolicy(report: report, policy: Self.skip, fileSystem: fileSystem)
         let journal = MemoryJournal()
@@ -106,7 +106,7 @@ struct PartialFileTests {
         let run = try await paste(fileSystem, mode)
 
         #expect(run.result.status == .failed)
-        #expect(run.result.items.map(\.sourcePath) == [Self.source])
+        #expect(run.result.items.map(\.sourcePath.string) == [Self.source])
         #expect(run.result.items.map(\.status) == [.failed])
         #expect(run.result.items.first?.error?.isEmpty == false)
         #expect(!fileSystem.exists(Self.final))
@@ -121,8 +121,8 @@ struct PartialFileTests {
 
         let run = try await paste(fileSystem, mode, answer: .skip)
 
-        #expect(run.questions.map(\.sourcePath) == [Self.source])
-        #expect(run.questions.map(\.destinationPath) == [Self.final])
+        #expect(run.questions.map(\.sourcePath.string) == [Self.source])
+        #expect(run.questions.map(\.destinationPath.string) == [Self.final])
         #expect(run.result.items.map(\.status) == [.skipped])
         // The other app's file is untouched.
         #expect(fileSystem.readNode(Self.final)?.size == 3)

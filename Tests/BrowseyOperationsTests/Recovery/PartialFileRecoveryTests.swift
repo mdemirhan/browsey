@@ -24,7 +24,7 @@ struct PartialFileRecoveryTests {
         let report = try buildCopyPasteAnalysisReport(
             analysisId: "analysis-1",
             request: CopyPasteAnalysisRequest(
-                mode: mode, sourcePaths: [Self.source], destinationDirectoryPath: "/target"),
+                mode: mode, sourcePaths: [Self.source].map(DiskPath.init), destinationDirectoryPath: "/target"),
             fileSystem: fileSystem)
         return (report, try resolveAnalysisWithPolicy(report: report, policy: Self.skip, fileSystem: fileSystem))
     }

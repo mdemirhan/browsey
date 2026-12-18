@@ -33,17 +33,18 @@ struct CopiesBesideTests {
             #expect(Files.setXattr(source, "com.apple.metadata:_kMDItemUserTags", "(\"Red\n6\")") == 0)
             #expect(chmod(source, 0o640) == 0)
             let mtimeMs = 1_600_000_000_000.0
-            try NativeWriteFileSystem().utimes(source, mtimeMs, mtimeMs)
+            try NativeWriteFileSystem().utimes(DiskPath(source), mtimeMs, mtimeMs)
             let destination = root + "/Trip.xmp"
             let t = UndoTest(root: root, trashDir: trashDir)
 
-            let made = LocalOperations.copyFile(source, to: destination, t.fileSystem, stop: StopSignal())
+            let made = LocalOperations.copyFile(
+                DiskPath(source), to: DiskPath(destination), t.fileSystem, stop: StopSignal())
 
             #expect(made.item.status == .completed)
-            #expect(made.item.destinationPath == destination)
+            #expect(made.item.destinationPath?.string == destination)
             #expect(Files.read(destination) == Array("sidecar".utf8))
             #expect(Files.xattrNames(destination).contains("com.apple.metadata:_kMDItemUserTags"))
-            let stats = try PosixFileSystem().lstat(destination)
+            let stats = try PosixFileSystem().lstat(DiskPath(destination))
             #expect(stats.mode & 0o7777 == 0o640)
             #expect(stats.mtimeMs == mtimeMs)
             #expect(hiddenLeft(root) == [])
@@ -52,7 +53,7 @@ struct CopiesBesideTests {
                 Issue.record("Not a step of a file made: \(step)")
                 return
             }
-            #expect(path == destination)
+            #expect(path == DiskPath(destination))
             #expect(id == itemIdOf(stats))
             #expect(stamp?.size == 7)
 
@@ -77,12 +78,13 @@ struct CopiesBesideTests {
             #expect(chflags(source, UInt32(UF_IMMUTABLE)) == 0)
             let destination = root.path + "/Trip.xmp"
 
-            let made = LocalOperations.copyFile(source, to: destination, NativeWriteFileSystem(), stop: StopSignal())
+            let made = LocalOperations.copyFile(
+                DiskPath(source), to: DiskPath(destination), NativeWriteFileSystem(), stop: StopSignal())
 
             #expect(made.item.status == .completed)
             #expect(made.step != nil)
             #expect(Files.read(destination) == Array("sidecar".utf8))
-            #expect(try NativeWriteFileSystem().getFlags(destination) & UInt32(UF_IMMUTABLE) != 0)
+            #expect(try NativeWriteFileSystem().getFlags(DiskPath(destination)) & UInt32(UF_IMMUTABLE) != 0)
             #expect(hiddenLeft(root.path) == [])
         }
     }
@@ -97,7 +99,8 @@ struct CopiesBesideTests {
             defer { try? runChmod("-R", "-N", root.path) }
             let destination = root.path + "/Trip.xmp"
 
-            let made = LocalOperations.copyFile(source, to: destination, NativeWriteFileSystem(), stop: StopSignal())
+            let made = LocalOperations.copyFile(
+                DiskPath(source), to: DiskPath(destination), NativeWriteFileSystem(), stop: StopSignal())
 
             #expect(made.item.status == .completed)
             #expect(made.step != nil)
@@ -121,7 +124,8 @@ struct CopiesBesideTests {
                 let destination = volume.path + "/shared copy.xmp"
 
                 let made = LocalOperations.copyFile(
-                    source, to: destination, NativeWriteFileSystem(), stop: stoppable ? StopSignal() : nil)
+                    DiskPath(source), to: DiskPath(destination), NativeWriteFileSystem(),
+                    stop: stoppable ? StopSignal() : nil)
 
                 #expect(made.item.status == .failed)
                 #expect(made.step == nil)
@@ -147,7 +151,7 @@ struct CopiesBesideTests {
                 [
                     (source, root.path + "/a.xmp"), (source, root.path + "/b.xmp"), (source, root.path + "/c.xmp"),
                     (source, root.path + "/other/d.xmp"),
-                ], disk, signal: StopSignal())
+                ].map { (DiskPath($0), DiskPath($1)) }, disk, signal: StopSignal())
 
             #expect(made.map(\.item.status) == [.completed, .completed, .completed, .completed])
             #expect(asked.value == [NodePath.basename(root.path), "other"])
@@ -162,13 +166,15 @@ struct CopiesBesideTests {
             let signal = StopSignal()
             signal.stop()
 
-            let one = LocalOperations.copyFile(source, to: root.path + "/a.xmp", NativeWriteFileSystem(), stop: signal)
+            let one = LocalOperations.copyFile(
+                DiskPath(source), to: DiskPath(root.path + "/a.xmp"), NativeWriteFileSystem(), stop: signal)
             #expect(one.item.status == .cancelled)
             #expect(one.step == nil)
             #expect(one.item.mode == .copy)
 
             let made = LocalOperations.copyFiles(
-                [(source, root.path + "/a.xmp"), (source, root.path + "/b.xmp")], NativeWriteFileSystem(),
+                [(source, root.path + "/a.xmp"), (source, root.path + "/b.xmp")].map { (DiskPath($0), DiskPath($1)) },
+                NativeWriteFileSystem(),
                 signal: signal)
 
             #expect(made.map(\.item.status) == [.cancelled, .cancelled])
@@ -196,10 +202,10 @@ struct CopiesBesideTests {
             let disk = UndoTestFileSystem(trashDir: root.path)
             disk.copyFileImpl = { source, hidden, stop in
                 try Files.write(destination, "theirs")
-                try disk.base.copyFile(source, hidden, stop: stop, onProgress: nil)
+                try disk.base.copyFile(DiskPath(source), DiskPath(hidden), stop: stop, onProgress: nil)
             }
 
-            let made = LocalOperations.copyFile(source, to: destination, disk, stop: signal)
+            let made = LocalOperations.copyFile(DiskPath(source), to: DiskPath(destination), disk, stop: signal)
 
             #expect(made.item.status == (stopped ? .cancelled : .failed))
             #expect(made.step == nil)
@@ -220,16 +226,16 @@ struct CopiesBesideTests {
             if atTheRename {
                 disk.renameExclusiveImpl = { from, to in
                     try Files.write(to, "theirs")
-                    try disk.base.renameExclusive(from, to)
+                    try disk.base.renameExclusive(DiskPath(from), DiskPath(to))
                 }
             } else {
                 disk.copyFileImpl = { source, hidden, stop in
                     try Files.write(destination, "theirs")
-                    try disk.base.copyFile(source, hidden, stop: stop, onProgress: nil)
+                    try disk.base.copyFile(DiskPath(source), DiskPath(hidden), stop: stop, onProgress: nil)
                 }
             }
 
-            let made = LocalOperations.copyFile(source, to: destination, disk, stop: StopSignal())
+            let made = LocalOperations.copyFile(DiskPath(source), to: DiskPath(destination), disk, stop: StopSignal())
 
             #expect(made.item.status == .failed)
             #expect(made.item.error == "An item named \u{201C}raced.xmp\u{201D} already exists.")
@@ -250,7 +256,7 @@ struct CopiesBesideTests {
                 throw NativeError.errno(EIO, syscall: "rename", path: from, dest: to)
             }
 
-            let made = LocalOperations.copyFile(source, to: destination, disk, stop: StopSignal())
+            let made = LocalOperations.copyFile(DiskPath(source), to: DiskPath(destination), disk, stop: StopSignal())
 
             #expect(made.item.status == .failed)
             #expect(made.step == nil)
@@ -268,12 +274,12 @@ struct CopiesBesideTests {
             let destination = root.path + "/locked.xmp"
             let disk = UndoTestFileSystem(trashDir: root.path)
             disk.copyFileImpl = { source, hidden, stop in
-                try disk.base.copyFile(source, hidden, stop: stop, onProgress: nil)
-                try disk.base.setFlags(hidden, UInt32(UF_IMMUTABLE))
+                try disk.base.copyFile(DiskPath(source), DiskPath(hidden), stop: stop, onProgress: nil)
+                try disk.base.setFlags(DiskPath(hidden), UInt32(UF_IMMUTABLE))
                 throw NativeError.errno(EIO, syscall: "copyfile", path: source, dest: hidden)
             }
 
-            let made = LocalOperations.copyFile(source, to: destination, disk, stop: StopSignal())
+            let made = LocalOperations.copyFile(DiskPath(source), to: DiskPath(destination), disk, stop: StopSignal())
 
             #expect(made.item.status == .failed)
             #expect(!Files.exists(destination))
@@ -292,10 +298,10 @@ struct CopiesBesideTests {
             let copies = Locked(0)
             disk.copyFileImpl = { source, hidden, stop in
                 copies.mutate { $0 += 1 }
-                try disk.base.copyFile(source, hidden, stop: stop, onProgress: nil)
+                try disk.base.copyFile(DiskPath(source), DiskPath(hidden), stop: stop, onProgress: nil)
             }
 
-            let made = LocalOperations.copyFile(source, to: destination, disk, stop: StopSignal())
+            let made = LocalOperations.copyFile(DiskPath(source), to: DiskPath(destination), disk, stop: StopSignal())
 
             #expect(made.item.status == .failed)
             #expect(made.item.error == "An item named \u{201C}taken.xmp\u{201D} already exists.")
@@ -318,7 +324,7 @@ struct CopiesBesideTests {
             defer { try? runChmod("-a", "everyone deny delete_child", folder) }
 
             let made = LocalOperations.copyFile(
-                source, to: folder + "/Trip.xmp", NativeWriteFileSystem(), stop: StopSignal())
+                DiskPath(source), to: DiskPath(folder + "/Trip.xmp"), NativeWriteFileSystem(), stop: StopSignal())
 
             #expect(made.item.status == .failed)
             #expect(
@@ -336,7 +342,8 @@ struct CopiesBesideTests {
             try Files.write(source, "sidecar")
 
             let made = LocalOperations.copyFile(
-                source, to: root.path + "/gone/Trip.xmp", NativeWriteFileSystem(), stop: StopSignal())
+                DiskPath(source), to: DiskPath(root.path + "/gone/Trip.xmp"), NativeWriteFileSystem(),
+                stop: StopSignal())
 
             #expect(made.item.status == .failed)
             #expect(made.item.error == "The folder \u{201C}gone\u{201D} no longer exists.")
@@ -381,10 +388,11 @@ struct CopiesBesideTests {
             defer { unguard(root.path) }
             let destination = root.path + "/Trip.xmp"
             let disk = NativeWriteFileSystem()
-            let made = LocalOperations.copyFile(source, to: destination, disk, stop: StopSignal())
+            let made = LocalOperations.copyFile(DiskPath(source), to: DiskPath(destination), disk, stop: StopSignal())
             #expect(made.step != nil)
 
-            let kept = LocalOperations.keptCopy(made, for: [root.path + "/IMG_1.JPG"], done: [], .rename, disk)
+            let kept = LocalOperations.keptCopy(
+                made, for: [root.path + "/IMG_1.JPG"].map(DiskPath.init), done: [], .rename, disk)
 
             #expect(kept.step == nil)
             #expect(kept.item.status == .skipped)
@@ -404,10 +412,11 @@ struct CopiesBesideTests {
             let destination = root.path + "/Trip.xmp"
             let picture = root.path + "/IMG_1.JPG"
             let disk = NativeWriteFileSystem()
-            let made = LocalOperations.copyFile(source, to: destination, disk, stop: StopSignal())
+            let made = LocalOperations.copyFile(DiskPath(source), to: DiskPath(destination), disk, stop: StopSignal())
 
             let kept = LocalOperations.keptCopy(
-                made, for: [picture, root.path + "/IMG_2.JPG"], done: [NameKeys.Exact(picture)], .rename, disk)
+                made, for: [picture, root.path + "/IMG_2.JPG"].map(DiskPath.init), done: [DiskPath(picture)], .rename,
+                disk)
 
             #expect(kept.step != nil)
             #expect(kept.item.status == .completed)
@@ -424,19 +433,20 @@ struct CopiesBesideTests {
             try Files.write(source, "sidecar")
             let destination = root.path + "/Trip.xmp"
             let disk = NativeWriteFileSystem()
-            let made = LocalOperations.copyFile(source, to: destination, disk, stop: StopSignal())
-            try disk.rm(destination, recursive: false, force: false)
+            let made = LocalOperations.copyFile(DiskPath(source), to: DiskPath(destination), disk, stop: StopSignal())
+            try disk.rm(DiskPath(destination), recursive: false, force: false)
             try Files.write(destination, "theirs")
             if locked {
                 #expect(chflags(destination, UInt32(UF_IMMUTABLE)) == 0)
             }
 
-            let kept = LocalOperations.keptCopy(made, for: [root.path + "/IMG_1.JPG"], done: [], .rename, disk)
+            let kept = LocalOperations.keptCopy(
+                made, for: [root.path + "/IMG_1.JPG"].map(DiskPath.init), done: [], .rename, disk)
 
             #expect(kept.step != nil)
             #expect(kept.item.status == .completed)
             #expect(Files.read(destination) == Array("theirs".utf8))
-            #expect((try disk.getFlags(destination) & UInt32(UF_IMMUTABLE) != 0) == locked)
+            #expect((try disk.getFlags(DiskPath(destination)) & UInt32(UF_IMMUTABLE) != 0) == locked)
         }
     }
 
@@ -451,16 +461,17 @@ struct CopiesBesideTests {
             defer { unguard(root.path) }
             let destination = root.path + "/Trip.xmp"
             let disk = UndoTestFileSystem(trashDir: root.path)
-            let made = LocalOperations.copyFile(source, to: destination, disk, stop: StopSignal())
+            let made = LocalOperations.copyFile(DiskPath(source), to: DiskPath(destination), disk, stop: StopSignal())
             #expect(made.step != nil)
             disk.rmImpl = { path, _, _ in throw NativeError.errno(EPERM, syscall: "unlink", path: path) }
 
-            let kept = LocalOperations.keptCopy(made, for: [root.path + "/IMG_1.JPG"], done: [], .rename, disk)
+            let kept = LocalOperations.keptCopy(
+                made, for: [root.path + "/IMG_1.JPG"].map(DiskPath.init), done: [], .rename, disk)
 
             #expect(kept.step != nil)
             #expect(kept.item.status == .completed)
             #expect(Files.read(destination) == Array("sidecar".utf8))
-            #expect((try disk.getFlags(destination) & UInt32(UF_IMMUTABLE) != 0) == guarded.locked)
+            #expect((try disk.getFlags(DiskPath(destination)) & UInt32(UF_IMMUTABLE) != 0) == guarded.locked)
             #expect((try NativeFS.getAcl(destination)?.contains("deny") == true) == guarded.rule)
         }
     }
@@ -483,7 +494,8 @@ struct CopiesBesideTests {
             let journal = MemoryJournal()
 
             let made = LocalOperations.copyFile(
-                source, to: root.path + "/Trip.xmp", NativeWriteFileSystem(), stop: StopSignal(), journal: journal)
+                DiskPath(source), to: DiskPath(root.path + "/Trip.xmp"), NativeWriteFileSystem(), stop: StopSignal(),
+                journal: journal)
 
             #expect(made.item.status == .completed)
             #expect(journal.writes == [])
@@ -507,10 +519,11 @@ struct CopiesBesideTests {
                 #expect(entries.map(\.partialPath.string) == [from])
                 #expect(entries.map(\.finalPath.string) == [destination])
                 #expect(isStagingName(NodePath.basename(from)))
-                try disk.base.renameExclusive(from, to)
+                try disk.base.renameExclusive(DiskPath(from), DiskPath(to))
             }
 
-            let made = LocalOperations.copyFile(source, to: destination, disk, stop: StopSignal(), journal: journal)
+            let made = LocalOperations.copyFile(
+                DiskPath(source), to: DiskPath(destination), disk, stop: StopSignal(), journal: journal)
 
             #expect(made.item.status == .completed)
             #expect(Files.size(destination) == Int(journaledFileBytes))
@@ -538,12 +551,13 @@ struct CopiesBesideTests {
                 }
             } else {
                 disk.copyFileImpl = { source, hidden, stop in
-                    try disk.base.copyFile(source, hidden, stop: stop, onProgress: nil)
+                    try disk.base.copyFile(DiskPath(source), DiskPath(hidden), stop: stop, onProgress: nil)
                     throw NativeError.errno(EIO, syscall: "copyfile", path: source, dest: hidden)
                 }
             }
 
-            let made = LocalOperations.copyFile(source, to: destination, disk, stop: StopSignal(), journal: journal)
+            let made = LocalOperations.copyFile(
+                DiskPath(source), to: DiskPath(destination), disk, stop: StopSignal(), journal: journal)
 
             #expect(made.item.status == .failed)
             #expect(journal.writes.count == 2)
@@ -571,10 +585,11 @@ struct CopiesBesideTests {
                 if !removalWorks.value {
                     throw NativeError.errno(EIO, syscall: "unlink", path: path)
                 }
-                try disk.base.rm(path, recursive: recursive, force: force)
+                try disk.base.rm(DiskPath(path), recursive: recursive, force: force)
             }
 
-            let made = LocalOperations.copyFile(source, to: destination, disk, stop: StopSignal(), journal: journal)
+            let made = LocalOperations.copyFile(
+                DiskPath(source), to: DiskPath(destination), disk, stop: StopSignal(), journal: journal)
 
             #expect(made.item.status == .failed)
             let entries = partialEntries(journal)
@@ -606,10 +621,11 @@ struct CopiesBesideTests {
                 recovered.mutate { $0 = outcomes.map(\.outcome) }
                 #expect(!Files.exists(from))
                 #expect(!Files.exists(to))
-                try disk.base.renameExclusive(from, to)
+                try disk.base.renameExclusive(DiskPath(from), DiskPath(to))
             }
 
-            let made = LocalOperations.copyFile(source, to: destination, disk, stop: StopSignal(), journal: journal)
+            let made = LocalOperations.copyFile(
+                DiskPath(source), to: DiskPath(destination), disk, stop: StopSignal(), journal: journal)
 
             #expect(recovered.value == [.removedCopy])
             #expect(made.item.status == .failed)

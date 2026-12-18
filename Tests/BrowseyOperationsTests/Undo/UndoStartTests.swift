@@ -146,7 +146,7 @@ struct UndoStartTests {
                 let base = fileSystem.base
                 fileSystem.lstatImpl = { path in
                     if holding.isSet && path.hasSuffix("/b.txt") { held.hold() }
-                    return try base.lstat(path)
+                    return try base.lstat(DiskPath(path))
                 }
             }
             try await t.rename("\(root)/a.txt", "b.txt")
@@ -177,7 +177,7 @@ struct UndoStartTests {
                     let base = fileSystem.base
                     fileSystem.lstatImpl = { path in
                         if hanging.isSet && path.hasSuffix("b.txt") { gate.wait() }
-                        return try base.lstat(path)
+                        return try base.lstat(DiskPath(path))
                     }
                 }, undoCheckWithinMs: 50)
             defer { gate.open() }

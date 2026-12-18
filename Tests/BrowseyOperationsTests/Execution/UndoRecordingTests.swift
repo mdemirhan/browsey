@@ -29,7 +29,7 @@ private func steps(_ log: UndoLog) throws -> [[UndoStep]] {
 
 /// The path of a `created` step, or nil.
 private func createdPath(_ step: UndoStep?) -> String? {
-    if case .created(let path, _, _)? = step { return path }
+    if case .created(let path, _, _)? = step { return path.string }
     return nil
 }
 
@@ -64,11 +64,11 @@ private final class CountingFileSystem: Sendable {
         let counts = counts
         fileSystem.lstatImpl = { path in
             counts.withLock { $0.lstat += 1 }
-            return try base.lstat(path)
+            return try base.lstat(DiskPath(path))
         }
         fileSystem.statImpl = { path in
             counts.withLock { $0.stat += 1 }
-            return try base.stat(path)
+            return try base.stat(DiskPath(path))
         }
     }
 
@@ -103,10 +103,10 @@ struct CopyUndoRecordingTests {
                 return
             }
             #expect(units.map(\.count) == [1, 1])
-            #expect(filePath == dst + "/a.txt")
+            #expect(filePath == DiskPath(dst + "/a.txt"))
             #expect(fileId == idOf(dst + "/a.txt"))
             #expect(fileStamp?.kind == .file && fileStamp?.size == 1 && fileStamp?.entryCount == nil)
-            #expect(folderPath == dst + "/Folder")
+            #expect(folderPath == DiskPath(dst + "/Folder"))
             #expect(folderId == idOf(dst + "/Folder"))
             #expect(folderStamp?.kind == .directory && folderStamp?.size == nil && folderStamp?.entryCount == 1)
             // Taken once the folder was complete, its date included.
@@ -182,7 +182,7 @@ struct CopyUndoRecordingTests {
                 if call == 2 {
                     throw codedError(.errno(EIO), "EIO: i/o error")
                 }
-                try native.copyFile(from, to, stop: stop, onProgress: progress)
+                try native.copyFile(DiskPath(from), DiskPath(to), stop: stop, onProgress: progress)
             }
 
             let run = try await runPaste(mode: .copy, sources: [src + "/Folder"], into: dst, fileSystem: fileSystem)
@@ -228,14 +228,14 @@ struct CopyUndoRecordingTests {
             let units = try steps(try undoLog(run.result))
             #expect(units.count == 1)
             guard let merge = merged(units.first) else { return }
-            #expect(merge.from == src + "/Folder")
-            #expect(merge.to == dst + "/Folder")
+            #expect(merge.from == DiskPath(src + "/Folder"))
+            #expect(merge.to == DiskPath(dst + "/Folder"))
             #expect(merge.removed == nil && merge.made == nil)
             // A folder that wasn't there is copied whole: one unit, as for any copied folder.
             var made: [String: ItemId?] = [:]
             for unit in merge.units {
                 #expect(unit.steps.count == 1)
-                if case .created(let path, let id, _)? = unit.steps.first { made[path] = id }
+                if case .created(let path, let id, _)? = unit.steps.first { made[path.string] = id }
             }
             let expected: [String: ItemId?] = [
                 dst + "/Folder/Inside": idOf(dst + "/Folder/Inside"),
@@ -254,7 +254,7 @@ struct CopyUndoRecordingTests {
 
             let run = try await runPaste(mode: .copy, sources: [src + "/Folder"], into: dst)
 
-            #expect(try PosixFileSystem().readlink(dst + "/Folder/link") == "/nowhere")
+            #expect(try PosixFileSystem().readlink(DiskPath(dst + "/Folder/link")) == "/nowhere")
             let merge = merged(try steps(try undoLog(run.result)).first)
             #expect(merge?.units.map { $0.steps.map(createdPath) } == [[dst + "/Folder/link"]])
         }
@@ -273,8 +273,8 @@ struct CopyUndoRecordingTests {
             let outer = merged(try steps(try undoLog(run.result)).first)
             #expect(outer?.units.count == 1)
             let inner = merged(outer?.units.first?.steps)
-            #expect(inner?.from == src + "/Folder/Sub")
-            #expect(inner?.to == dst + "/Folder/Sub")
+            #expect(inner?.from == DiskPath(src + "/Folder/Sub"))
+            #expect(inner?.to == DiskPath(dst + "/Folder/Sub"))
             #expect(
                 inner?.units.map { $0.steps.map(createdPath) } == [
                     [dst + "/Folder/Sub/a.txt"], [dst + "/Folder/Sub/b.txt"],
@@ -352,12 +352,14 @@ struct MoveUndoRecordingTests {
                     [
                         .moved(
                             .init(
-                                from: src + "/a.txt", to: dst + "/a.txt", id: fileId, itemKind: .file, parentId: srcId))
+                                from: DiskPath(src + "/a.txt"), to: DiskPath(dst + "/a.txt"), id: fileId,
+                                itemKind: .file, parentId: srcId))
                     ],
                     [
                         .moved(
                             .init(
-                                from: src + "/Folder", to: dst + "/Folder", id: folderId, itemKind: .directory,
+                                from: DiskPath(src + "/Folder"), to: DiskPath(dst + "/Folder"), id: folderId,
+                                itemKind: .directory,
                                 parentId: srcId))
                     ],
                 ])
@@ -426,18 +428,19 @@ struct MoveUndoRecordingTests {
             let units = try steps(try undoLog(run.result))
             #expect(units.count == 1)
             guard let merge = merged(units.first) else { return }
-            #expect(merge.from == src + "/Folder")
-            #expect(merge.to == dst + "/Folder")
+            #expect(merge.from == DiskPath(src + "/Folder"))
+            #expect(merge.to == DiskPath(dst + "/Folder"))
             #expect(
                 merge.units == [
                     UndoUnit(steps: [
                         .moved(
                             .init(
-                                from: src + "/Folder/new.txt", to: dst + "/Folder/new.txt", id: fileId, itemKind: .file,
+                                from: DiskPath(src + "/Folder/new.txt"), to: DiskPath(dst + "/Folder/new.txt"),
+                                id: fileId, itemKind: .file,
                                 parentId: folderId))
                     ])
                 ])
-            #expect(merge.removed?.path == src + "/Folder")
+            #expect(merge.removed?.path == DiskPath(src + "/Folder"))
             #expect(merge.removed?.id == folderId)
             #expect(merge.removed?.parentId == srcId)
             #expect(merge.removed?.attributes.mode == 0o755)
@@ -507,7 +510,8 @@ struct MoveUndoRecordingTests {
                     [
                         .moved(
                             .init(
-                                from: src + "/Folder/b.txt", to: dst + "/Folder/b.txt", id: fileId, itemKind: .file,
+                                from: DiskPath(src + "/Folder/b.txt"), to: DiskPath(dst + "/Folder/b.txt"), id: fileId,
+                                itemKind: .file,
                                 parentId: idOf(src + "/Folder")))
                     ]
                 ])
@@ -525,7 +529,7 @@ struct MoveUndoRecordingTests {
             let fileSystem = TestFileSystem()
             fileSystem.rmdirImpl = { path in
                 if path == src + "/Folder" { unlink(src + "/Folder/a.txt") }
-                try NativeWriteFileSystem().rmdir(path)
+                try NativeWriteFileSystem().rmdir(DiskPath(path))
             }
 
             let run = try await runPaste(mode: .cut, sources: [src + "/Folder"], into: dst, fileSystem: fileSystem)
@@ -550,7 +554,7 @@ struct MoveUndoRecordingTests {
             let outer = merged(try steps(try undoLog(run.result)).first)
             #expect(outer?.removed?.id == folderId)
             let inner = merged(outer?.units.first?.steps)
-            #expect(inner?.removed?.path == src + "/Folder/Sub")
+            #expect(inner?.removed?.path == DiskPath(src + "/Folder/Sub"))
             #expect(inner?.removed?.id == subId)
             // Known by the folder it was in, which is made again first.
             #expect(inner?.removed?.parentId == folderId)
@@ -574,7 +578,8 @@ struct MoveUndoRecordingTests {
                     [
                         .moved(
                             .init(
-                                from: src + "/Folder/New", to: dst + "/Folder/New", id: newId, itemKind: .directory,
+                                from: DiskPath(src + "/Folder/New"), to: DiskPath(dst + "/Folder/New"), id: newId,
+                                itemKind: .directory,
                                 parentId: folderId))
                     ]
                 ])
@@ -676,7 +681,7 @@ struct OtherDiskUndoRecordingTests {
             let native = NativeWriteFileSystem()
             let fileSystem = TestFileSystem(native)
             fileSystem.mkdirImpl = { path in
-                try native.mkdir(path)
+                try native.mkdir(DiskPath(path))
                 if path.hasPrefix(dst + "/") {
                     signal.stop()
                 }

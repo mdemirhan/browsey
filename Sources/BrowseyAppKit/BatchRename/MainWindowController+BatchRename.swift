@@ -5,7 +5,7 @@ import BrowseyOperations
 
 extension MainWindowController {
     /// How the items' checks are made for a home folder: on the disk, off the main thread. A test gives its own.
-    static var batchRenameInspector: @MainActor (_ homePath: String) -> BatchRenameSheetModel.Inspector = { home in
+    static var batchRenameInspector: @MainActor (_ homePath: DiskPath) -> BatchRenameSheetModel.Inspector = { home in
         let deps = BatchRenameInspectDeps.native(homePath: home)
         return { request in await BatchRenameInspect.inspect(request, deps) }
     }
@@ -68,7 +68,7 @@ extension MainWindowController {
         if let actions, actions.refuseWhileBusy(.operation(.batchRename)) { return }
         guard !targets.isEmpty, let window, batchRenameSheet == nil else { return }
         sidebarController.model.clearTypeahead()
-        let home = actions?.session.coordinator.homePath ?? DiskPath.home.string
+        let home = actions?.session.coordinator.homePath ?? DiskPath.home
         let model = BatchRenameSheetModel(
             inspector: Self.batchRenameInspector(home),
             readSaved: { [weak self] in
@@ -139,7 +139,7 @@ extension MainWindowController {
         guard let actions = writeActions else { return }
         if actions.refuseWhileBusy(.operation(.batchRename)) { return }
         Self.batchRenameFolders[batchRenameWindowKey] = Dictionary(
-            request.items.map { (DiskPath($0.sourcePath), $0.isFolder) }, uniquingKeysWith: { _, last in last })
+            request.items.map { ($0.sourcePath, $0.isFolder) }, uniquingKeysWith: { _, last in last })
         let run = Self.runBatchRename
         Task { await run(actions, request) }
     }
@@ -158,12 +158,12 @@ extension MainWindowController {
         result.items.compactMap { item in
             // A copy of a sidecar that wasn't made: its sidecar is where it was, with its pictures.
             guard item.status != .completed, item.mode != .copy, let path = item.destinationPath ?? item.sourcePath,
-                !path.isEmpty
+                !path.string.isEmpty
             else {
                 return nil
             }
-            let isFolder = folders[DiskPath(item.sourcePath ?? path)] ?? false
-            return BatchRenameTarget(path: path, name: NodePath.basename(path), isFolder: isFolder)
+            let isFolder = folders[item.sourcePath ?? path] ?? false
+            return BatchRenameTarget(path: path.string, name: path.name, isFolder: isFolder)  // path-border
         }
     }
 }

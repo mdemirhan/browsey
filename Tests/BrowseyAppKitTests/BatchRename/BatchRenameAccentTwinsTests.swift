@@ -40,9 +40,9 @@ extension ExplorerWindowlessTests {
             let model = model(box)
             model.open(targets)
             #expect(await waitUntil { model.sheet?.inspect != nil })
-            #expect(bytes(box.requests.flatMap(\.paths)) == bytes(targets.map(\.path)))
+            #expect(bytes(box.requests.flatMap(\.paths).map(\.string)) == bytes(targets.map(\.path)))
             let request = try #require(model.request)
-            #expect(bytes(request.items.map(\.sourcePath)) == bytes(targets.map(\.path)))
+            #expect(bytes(request.items.map(\.sourcePath.string)) == bytes(targets.map(\.path)))
             #expect(request.items.count == targets.count)
         }
 
@@ -56,10 +56,10 @@ extension ExplorerWindowlessTests {
                 BatchRenameInspection(
                     items: [
                         .init(
-                            path: "/f/" + composed, createdAt: nil, modifiedAt: nil, takenAt: nil,
+                            path: DiskPath("/f/" + composed), createdAt: nil, modifiedAt: nil, takenAt: nil,
                             cannotRename: "The first is locked."),
                         .init(
-                            path: "/f/" + decomposed, createdAt: nil, modifiedAt: nil, takenAt: nil,
+                            path: DiskPath("/f/" + decomposed), createdAt: nil, modifiedAt: nil, takenAt: nil,
                             cannotRename: "The second is locked."),
                     ],
                     folders: [.init(path: "/f", names: [composed, decomposed], caseSensitive: true)]))
@@ -75,8 +75,8 @@ extension ExplorerWindowlessTests {
         @Test func tryAgainKnowsWhichOfTheTwoWasAFolder() {
             let folders = [DiskPath("/f/" + composed): true, DiskPath("/f/" + decomposed): false]
             let items = [
-                WriteOperationItem(sourcePath: "/f/" + composed, destinationPath: nil, status: .failed),
-                WriteOperationItem(sourcePath: "/f/" + decomposed, destinationPath: nil, status: .failed),
+                WriteOperationItem(sourcePath: DiskPath("/f/" + composed), destinationPath: nil, status: .failed),
+                WriteOperationItem(sourcePath: DiskPath("/f/" + decomposed), destinationPath: nil, status: .failed),
             ]
             let result = WriteOperationResult(
                 operationId: "rename-1", action: .batchRename, status: .partial, targetPath: nil, startedAt: Date(),

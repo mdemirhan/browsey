@@ -7,15 +7,15 @@ public enum ReplaceRecoveryOutcome: Equatable, Sendable {
     /// The Replace had finished, or had been undone: nothing was left behind.
     case nothingLeft
     /// The old item was already in the Trash, so the new one was put in its place.
-    case finished(path: String)
+    case finished(path: DiskPath)
     /// A moved item went back where it came from.
-    case restored(path: String)
+    case restored(path: DiskPath)
     /// Both places were taken: the item was given a visible name next to the old one.
-    case keptVisible(path: String)
+    case keptVisible(path: DiskPath)
     /// An item moved to another disk by copy has something at its place, its original still at its source: what is
     /// at the place may be the copy, whole or cut short by a disk that lost its last writes, or the item it was to
     /// replace, and the original may have lost some of its items. Nothing is moved, and the person is told.
-    case foundInPlace(path: String)
+    case foundInPlace(path: DiskPath)
     /// An item moved to another disk by copy, written down as copied whole but not yet given its name: its original
     /// is in place, so it wasn't moved, and the copy (which a disk that lost its last writes may have cut short) went
     /// to the Trash, never put in place.
@@ -24,7 +24,7 @@ public enum ReplaceRecoveryOutcome: Equatable, Sendable {
     /// Such a copy kept beside its place under a visible name (" copy"), never its own: the Trash refused it, or its
     /// original is no longer at its source, and the copy may then hold what is left of it. `sourceThere`: the
     /// original is in place.
-    case copyKeptAside(path: String, sourceThere: Bool, placeFree: Bool)
+    case copyKeptAside(path: DiskPath, sourceThere: Bool, placeFree: Bool)
     /// An unfinished copy was removed; the original is untouched.
     case removedCopy
     /// An unfinished copy, its original in place, left at start for the retry to remove (see
@@ -41,7 +41,7 @@ public enum ReplaceRecoveryOutcome: Equatable, Sendable {
     case failed(error: String)
 
     /// Where the item is now, for the outcomes that put it somewhere.
-    public var path: String? {
+    public var path: DiskPath? {
         switch self {
         case .finished(let path), .restored(let path), .keptVisible(let path), .foundInPlace(let path),
             .copyKeptAside(let path, _, _):
@@ -180,9 +180,9 @@ private func removeLeftCopy(
     let removed = runAlone(options.runWriteAlone, givingWay: givingWay) { () -> ReplaceRecoveryOutcome in
         // Read for certain first, as the removal takes an item that isn't there for one removed: its disk may have
         // gone away since it was decided, or the item been taken away. The next try tells which.
-        guard (try? fileSystem.lstat(entry.stagingPath.string)) != nil else { return .deferred }  // path-border
+        guard (try? fileSystem.lstat(entry.stagingPath)) != nil else { return .deferred }
         do {
-            try removeStagedItem(fileSystem, entry.stagingPath.string, stop: givingWay)  // path-border
+            try removeStagedItem(fileSystem, entry.stagingPath, stop: givingWay)
             return .removedCopy
         } catch is StopError {
             return .deferred
@@ -212,7 +212,7 @@ public func recoverPartialFiles(
             continue
         }
         if let ms = options.answerWithinMs,
-            !answersWithin(fileSystem, entry.partialPath.parent.string, ms, options.lookups)  // path-border
+            !answersWithin(fileSystem, entry.partialPath.parent, ms, options.lookups)
         {
             outcomes.append(PartialFileRecovery(entry: entry, outcome: .unreachable(error: didntAnswer)))
             continue
@@ -241,24 +241,23 @@ func runAlone<T>(_ runWriteAlone: RunWriteAlone?, givingWay: StopSignal? = nil, 
 private func removePartialFile(
     _ entry: PartialFileJournalEntry, _ fileSystem: some WriteServiceFileSystem, _ options: RecoveryOptions
 ) throws -> PartialFileRecoveryOutcome {
-    let path = entry.partialPath.string  // path-border
+    let path = entry.partialPath
     do {
-        _ = try fileSystem.lstat(path)
+        _ = try fileSystem.lstat(entry.partialPath)
     } catch {
         if errorCode(error) == .errno(ENOENT) && folderIsThere(fileSystem, path) {
             // Gone from its folder, unless that folder is another disk's: it may then still be on its own.
             return folderIsOnAnotherDisk(path, disk: entry.disk, options.diskId)
-                ? .unreachable(error: diskNotConnected(entry.finalPath.string)) : .nothingLeft  // path-border
+                ? .unreachable(error: diskNotConnected(entry.finalPath)) : .nothingLeft
         }
-        if errorCode(error) == .errno(ENOENT),
-            folderIsGoneForGood({ try fileSystem.lstat($0) }, path, disk: entry.disk, options.diskId)
-        {
+        let lstat = { (path: DiskPath) in try fileSystem.lstat(path) }
+        if errorCode(error) == .errno(ENOENT), folderIsGoneForGood(lstat, path, disk: entry.disk, options.diskId) {
             return .nothingLeft
         }
         return .unreachable(error: describeCopyPasteError(error))
     }
     // Only what this app names its partial files (see isStagingName).
-    if !isStagingName(basenameOf(path)) {
+    if !isStagingName(path.name) {
         return .nothingLeft
     }
     // A copy is locked, or carries a rule against deleting it, as its original does: those go on as it is
@@ -283,7 +282,7 @@ func isStagingName(_ name: String) -> Bool {
 
 /// Every folder recovering `entry` looks in: the hidden item's, its final place's, and for a moved item its
 /// original's (on another disk, maybe), which may not answer either.
-private func foldersReadFor(_ entry: ReplaceJournalEntry) -> [String] {
+private func foldersReadFor(_ entry: ReplaceJournalEntry) -> [DiskPath] {
     var folders = [entry.stagingPath.parent, entry.finalPath.parent]
     // Only a moved item may go back where it came from; a plain copy never looks there. An item moving to another
     // disk by copy is looked for at its source too, written down as whole or not (the journal may have lost that
@@ -292,12 +291,12 @@ private func foldersReadFor(_ entry: ReplaceJournalEntry) -> [String] {
         folders.append(entry.sourcePath.parent)
     }
     var seen = Set<DiskPath>()
-    return folders.filter { seen.insert($0).inserted }.map(\.string)  // path-border
+    return folders.filter { seen.insert($0).inserted }.map { $0 }
 }
 
 /// Whether looking up each of `paths` comes back within `ms`, all looked up at once.
 func allAnswerWithin(
-    _ fileSystem: some WriteServiceFileSystem, _ paths: [String], _ ms: Int, _ lookups: DiskLookups
+    _ fileSystem: some WriteServiceFileSystem, _ paths: [DiskPath], _ ms: Int, _ lookups: DiskLookups
 ) -> Bool {
     let deadline = DispatchTime.now() + .milliseconds(ms)
     let started = paths.map { lookups.lookUp(fileSystem, $0) }
@@ -305,7 +304,7 @@ func allAnswerWithin(
 }
 
 /// Whether looking up `path` comes back (found or not) within `ms`.
-func answersWithin(_ fileSystem: some IdentityFileSystem, _ path: String, _ ms: Int, _ lookups: DiskLookups) -> Bool {
+func answersWithin(_ fileSystem: some IdentityFileSystem, _ path: DiskPath, _ ms: Int, _ lookups: DiskLookups) -> Bool {
     lookups.lookUp(fileSystem, path)?.wait(timeout: .now() + .milliseconds(ms)) == .success
 }
 
@@ -324,13 +323,12 @@ public final class DiskLookups: Sendable {
 
     /// Looks `path` up on a thread of its own; the semaphore is signalled once it comes back. Nil when an earlier
     /// lookup of it hasn't come back: it doesn't answer.
-    fileprivate func lookUp(_ fileSystem: some IdentityFileSystem, _ path: String) -> DispatchSemaphore? {
-        let key = DiskPath(path)
-        guard out.withLock({ $0.insert(key).inserted }) else { return nil }
+    fileprivate func lookUp(_ fileSystem: some IdentityFileSystem, _ path: DiskPath) -> DispatchSemaphore? {
+        guard out.withLock({ $0.insert(path).inserted }) else { return nil }
         let answered = DispatchSemaphore(value: 0)
         let thread = Thread { [out] in
             _ = try? fileSystem.lstat(path)
-            out.withLock { _ = $0.remove(key) }
+            out.withLock { _ = $0.remove(path) }
             answered.signal()
         }
         thread.name = "Browsey disk lookup"
@@ -344,15 +342,12 @@ private func recoverEntry(
 ) throws
     -> ReplaceRecoveryOutcome
 {
-    // path-border: the file system and the outcomes take paths as text.
-    let (stagingPath, finalPath, sourcePath) = (
-        entry.stagingPath.string, entry.finalPath.string, entry.sourcePath.string
-    )
+    let (stagingPath, finalPath, sourcePath) = (entry.stagingPath, entry.finalPath, entry.sourcePath)
     // Only an item that is really gone counts as gone. A disk that isn't connected, or a folder that can't be
     // read, hides an item that may be the only copy of someone's data.
     let isDirectory: Bool
     do {
-        isDirectory = try fileSystem.lstat(stagingPath).isDirectory
+        isDirectory = try fileSystem.lstat(entry.stagingPath).isDirectory
     } catch {
         if errorCode(error) == .errno(ENOENT) && folderIsThere(fileSystem, stagingPath) {
             // The folder there is another disk's: the item may still be under its hidden name on its own disk, the
@@ -388,13 +383,13 @@ private func recoverEntry(
                 if !folderIsThere(fileSystem, sourcePath) {
                     // Its source's disk isn't connected: whether the original is there is said once it is.
                     return .unreachable(
-                        error: "The disk of \u{201C}\(basenameOf(sourcePath))\u{201D} isn\u{2019}t connected.")
+                        error: "The disk of \u{201C}\(sourcePath.name)\u{201D} isn\u{2019}t connected.")
                 }
             }
             return .nothingLeft
         }
-        if errorCode(error) == .errno(ENOENT),
-            folderIsGoneForGood({ try fileSystem.lstat($0) }, stagingPath, disk: entry.disk, options.diskId)
+        let lstat = { (path: DiskPath) in try fileSystem.lstat(path) }
+        if errorCode(error) == .errno(ENOENT), folderIsGoneForGood(lstat, stagingPath, disk: entry.disk, options.diskId)
         {
             // A copy went with its folder, and its original is where it was. A moved item was the only one, and a
             // move's copy may be (its original may have gone since): the person is told where to look.
@@ -403,7 +398,7 @@ private func recoverEntry(
         return .unreachable(error: describeCopyPasteError(error))
     }
     // The hidden name was made for this Replace alone (see isStagingName): what is there is its.
-    if !isStagingName(basenameOf(stagingPath)) {
+    if !isStagingName(stagingPath.name) {
         return .nothingLeft
     }
     let finalTaken = captureFingerprint(fileSystem, finalPath).exists
@@ -420,7 +415,7 @@ private func recoverEntry(
             return .restored(path: sourcePath)
         }
         let visiblePath = try resolveDuplicateName(
-            basenameOf(finalPath), in: dirnameOf(finalPath), fileSystem,
+            finalPath.name, in: finalPath.parent, fileSystem,
             options: .init(
                 isDirectory: isDirectory,
                 // The staged item's hidden name has no package extension: its source tells.
@@ -457,10 +452,7 @@ private func recoverEntry(
 private func setAsideMovingCopy(
     _ entry: ReplaceJournalEntry, _ isDirectory: Bool, _ finalTaken: Bool, _ fileSystem: some WriteServiceFileSystem
 ) throws -> ReplaceRecoveryOutcome {
-    // path-border: the file system and the outcomes take paths as text.
-    let (stagingPath, finalPath, sourcePath) = (
-        entry.stagingPath.string, entry.finalPath.string, entry.sourcePath.string
-    )
+    let (stagingPath, finalPath, sourcePath) = (entry.stagingPath, entry.finalPath, entry.sourcePath)
     let source: NodeFingerprint
     do {
         source = try captureFingerprintStrictly(fileSystem, sourcePath)
@@ -484,11 +476,11 @@ private func setAsideMovingCopy(
     // written down, and the person is told, never shown to others.
     if isDirectory {
         _ = try unlockForMove(fileSystem, stagingPath)
-        try? fileSystem.setAcl(stagingPath, nil)
-        try fileSystem.chmod(stagingPath, 0o700)
+        try? fileSystem.setAcl(entry.stagingPath, nil)
+        try fileSystem.chmod(entry.stagingPath, 0o700)
     }
     let asidePath = try resolveDuplicateName(
-        basenameOf(finalPath), in: dirnameOf(finalPath), fileSystem,
+        finalPath.name, in: finalPath.parent, fileSystem,
         options: .init(
             isDirectory: isDirectory,
             // The copy's hidden name has no package extension: its source tells.
@@ -510,28 +502,28 @@ private func setAsideMovingCopy(
 /// Whether the folder a source was in may be on a disk that isn't connected, rather than gone from one that is: only
 /// for a path on a disk under /Volumes whose own folder there is missing. Anywhere else (the startup disk, a disk that
 /// is mounted) the folder was taken away, and a copy waiting for it would wait, unseen, for good.
-private func sourceDiskMayBeAway(_ path: String, _ fileSystem: some IdentityFileSystem) -> Bool {
-    let parts = path.split(separator: "/", omittingEmptySubsequences: true)
+private func sourceDiskMayBeAway(_ path: DiskPath, _ fileSystem: some IdentityFileSystem) -> Bool {
+    let parts = path.string.split(separator: "/", omittingEmptySubsequences: true)
     guard parts.count >= 3, parts[0] == "Volumes" else { return false }
     return (try? fileSystem.lstat("/Volumes/\(parts[1])")) == nil
 }
 
-private func folderIsThere(_ fileSystem: some IdentityFileSystem, _ path: String) -> Bool {
-    (try? fileSystem.lstat(dirnameOf(path)).isDirectory) ?? false
+private func folderIsThere(_ fileSystem: some IdentityFileSystem, _ path: DiskPath) -> Bool {
+    (try? fileSystem.lstat(path.parent).isDirectory) ?? false
 }
 
 /// Whether the folder that held the hidden item at `path` is now on another disk than the one the entry was written
 /// for (`disk`): a second disk of the same name is where the first was, or a folder was left where it was mounted.
 /// What isn't found in it may still be on its own disk, which is away. Not so when either disk isn't known (an entry
 /// from before it was kept, a disk without an id).
-func folderIsOnAnotherDisk(_ path: String, disk: String?, _ diskId: (String) -> String?) -> Bool {
-    guard let disk, let found = diskId(dirnameOf(path)) else { return false }
+func folderIsOnAnotherDisk(_ path: DiskPath, disk: String?, _ diskId: (String) -> String?) -> Bool {
+    guard let disk, let found = diskId(path.parent.string) else { return false }  // path-border
     return found != disk
 }
 
 /// What is said of an item whose own disk is away.
-private func diskNotConnected(_ path: String) -> String {
-    "The disk of \u{201C}\(basenameOf(path))\u{201D} isn\u{2019}t connected."
+private func diskNotConnected(_ path: DiskPath) -> String {
+    "The disk of \u{201C}\(path.name)\u{201D} isn\u{2019}t connected."
 }
 
 /// Whether the folder that held the hidden item at `path` is gone though its disk is connected: nothing is at the
@@ -541,18 +533,18 @@ private func diskNotConnected(_ path: String) -> String {
 /// same name is in its place, or when a disk mounted somewhere of its own is away (what is found there is then on
 /// the disk around it).
 func folderIsGoneForGood(
-    _ lstat: (String) throws -> WriteServiceStats, _ path: String, disk: String?, _ diskId: (String) -> String?
+    _ lstat: (DiskPath) throws -> WriteServiceStats, _ path: DiskPath, disk: String?, _ diskId: (String) -> String?
 ) -> Bool {
     guard let disk else { return false }
-    var folder = dirnameOf(path)
+    var folder = path.parent
     while true {
         do {
             // The first one looked at is the item's own folder: there, the item is only gone from it.
-            guard try lstat(folder).isDirectory, !sameText(folder, dirnameOf(path)) else { return false }
-            return diskId(folder) == disk
+            guard try lstat(folder).isDirectory, folder != path.parent else { return false }
+            return diskId(folder.string) == disk  // path-border
         } catch {
-            let above = dirnameOf(folder)
-            guard errorCode(error) == .errno(ENOENT), !sameText(above, folder) else { return false }
+            let above = folder.parent
+            guard errorCode(error) == .errno(ENOENT), above != folder else { return false }
             folder = above
         }
     }
@@ -562,7 +554,7 @@ func folderIsGoneForGood(
 /// after. `aCopy`: the item is a copy, whose rule against deleting it, from its source, comes off for the move too
 /// (`moveCopyExclusive`); a moved item's rule is its owner's.
 private func moveUnlocked(
-    _ fileSystem: some WriteServiceFileSystem, _ from: String, _ to: String, aCopy: Bool = false
+    _ fileSystem: some WriteServiceFileSystem, _ from: DiskPath, _ to: DiskPath, aCopy: Bool = false
 ) throws {
     let flags = try unlockForMove(fileSystem, from)
     // A read-only folder is opened for the move, as the paste opens it (a disk may refuse to rename it otherwise).

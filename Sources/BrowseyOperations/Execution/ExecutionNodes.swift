@@ -90,7 +90,7 @@ private func executeStagedDirectory(
                     itemStatus: .failed, skipReason: nil,
                     error: isPackage
                         ? incompletePackageMessage(currentNode, mode)
-                        : "“\(basenameOf(finalPath))” wasn’t moved because some items in it couldn’t be copied. Nothing in it was moved.",
+                        : "“\(finalPath.name)” wasn’t moved because some items in it couldn’t be copied. Nothing in it was moved.",
                     destinationPath: finalPath,
                     // Only what wasn't done: everything else went away with the hidden copy.
                     childItems: incompleteItems.map { .item($0) })
@@ -104,7 +104,7 @@ private func executeStagedDirectory(
 func assertRemovableAfterCopy(_ context: ExecutionContext, _ node: ResolvedCopyPasteNode, deep: Bool) throws {
     let fileSystem = context.fileSystem
     let sourcePath = node.node.sourcePath
-    let parentPath = dirnameOf(sourcePath)
+    let parentPath = sourcePath.parent
     for path in [sourcePath, parentPath] where isLocked(context.getFlags, path) {
         throw OperationError(lockedMessage(path))
     }
@@ -118,21 +118,23 @@ func assertRemovableAfterCopy(_ context: ExecutionContext, _ node: ResolvedCopyP
     }
 }
 
-private func assertCanRemoveFrom(_ fileSystem: some WriteServiceFileSystem, _ folderPath: String, _ itemPath: String)
+private func assertCanRemoveFrom(
+    _ fileSystem: some WriteServiceFileSystem, _ folderPath: DiskPath, _ itemPath: DiskPath
+)
     throws
 {
     do {
         try fileSystem.canModifyFolder(folderPath)
     } catch {
         let code = errorCode(error)
-        let item = basenameOf(itemPath)
+        let item = itemPath.name
         if code == .errno(EROFS) {
             throw OperationError("“\(item)” wasn’t moved, because its disk is read-only.")
         }
         if code == .errno(EACCES) || code == .errno(EPERM) {
             let what =
-                sameText(folderPath, itemPath)
-                ? "what is inside it" : "it from “\(basenameOf(folderPath))”"
+                folderPath == itemPath
+                ? "what is inside it" : "it from “\(folderPath.name)”"
             throw OperationError(
                 "“\(item)” wasn’t moved, because you don’t have permission to remove \(what).")
         }
@@ -141,7 +143,7 @@ private func assertCanRemoveFrom(_ fileSystem: some WriteServiceFileSystem, _ fo
 }
 
 func renameOnlyMessage(_ node: ResolvedCopyPasteNode) -> String {
-    "“\(basenameOf(node.node.sourcePath))” wasn’t moved because its destination changed after the move began. Try moving it again."
+    "“\(node.node.sourcePath.name)” wasn’t moved because its destination changed after the move began. Try moving it again."
 }
 
 private func unreadableFolderMessage(_ mode: CopyPasteMode, _ reason: String?) -> String {
@@ -165,12 +167,13 @@ private func isMoveOnOneDisk(_ context: ExecutionContext, _ node: ResolvedCopyPa
 /// folder the review didn't read (it wasn't in quarantine then): its items aren't known, so it can only be renamed.
 func movesAppByCopy(_ context: ExecutionContext, _ node: ResolvedCopyPasteNode) -> Bool {
     isMoveOnOneDisk(context, node) && !node.node.renameOnly && node.node.sourceKind == .directory
-        && isAppPastedOnItsOwn(context, node.node.sourcePath) && context.fileSystem.isQuarantined(node.node.sourcePath)
+        && isAppPastedOnItsOwn(context, node.node.sourcePath)
+        && context.fileSystem.isQuarantined(node.node.sourcePath)
 }
 
 /// Undo's step for an app movesAppByCopy moved: a move back from its new id, or, with its original still there
 /// (it couldn't be removed) or maybe there (it can't be read), the copy that was made.
-func recordAppMovedByCopy(_ context: ExecutionContext, _ node: ResolvedCopyPasteNode, _ path: String) {
+func recordAppMovedByCopy(_ context: ExecutionContext, _ node: ResolvedCopyPasteNode, _ path: DiskPath) {
     let fileSystem = context.fileSystem
     if (try? captureFingerprintStrictly(fileSystem, node.node.sourcePath))?.exists ?? true {
         recordCreated(context, node, path)
@@ -192,7 +195,7 @@ private func executeLeafNode(_ context: ExecutionContext, _ currentNode: Resolve
     let copied = CopiedItem(
         path: currentNode.destinationPath, source: currentNode.node.sourceFingerprint, copiedId: copiedId)
     if context.stagingFor == .cut {
-        context.shared.copiedForMove[NameKeys.Exact(currentNode.node.sourcePath)] = copied
+        context.shared.copiedForMove[currentNode.node.sourcePath] = copied
     }
     if context.mode == .cut {
         // Moved to another disk on its own: its original goes at the end of the paste, with those of the other
@@ -214,7 +217,7 @@ private func countLeafProgress(_ context: ExecutionContext, _ node: ResolvedCopy
 }
 
 /// Writes the file or link `node` at `targetPath`: for a file, the id its copy has there, when the disk gives one.
-private func writeLeaf(_ context: ExecutionContext, _ node: ResolvedCopyPasteNode, _ targetPath: String) throws
+private func writeLeaf(_ context: ExecutionContext, _ node: ResolvedCopyPasteNode, _ targetPath: DiskPath) throws
     -> ItemId?
 {
     let fileSystem = context.fileSystem
@@ -222,7 +225,8 @@ private func writeLeaf(_ context: ExecutionContext, _ node: ResolvedCopyPasteNod
         // copyfile(3) makes the link itself (never what it points to), with its tags, flags and dates: a link
         // made anew would have none of them, and a move would lose them.
         do {
-            try fileSystem.copyFile(node.node.sourcePath, targetPath, stop: context.signal, onProgress: nil)
+            let (source, target) = (node.node.sourcePath, targetPath)
+            try fileSystem.copyFile(source, target, stop: context.signal, onProgress: nil)
         } catch {
             throw errorCode(error) == .errno(EEXIST)
                 ? DestinationTakenError(original: error) : explainMissingFolder(fileSystem, targetPath, error)
@@ -241,7 +245,7 @@ private func writeLeaf(_ context: ExecutionContext, _ node: ResolvedCopyPasteNod
 /// too), and a copy that worked is never reported as failed over its metadata. Gives the copy's id, read in the
 /// same look, when the disk gives one: setting the mode and dates doesn't change it.
 private func restoreDroppedFileMetadata(
-    _ fileSystem: some WriteServiceFileSystem, _ targetPath: String, _ source: NodeFingerprint
+    _ fileSystem: some WriteServiceFileSystem, _ targetPath: DiskPath, _ source: NodeFingerprint
 ) -> ItemId? {
     let copied = captureFingerprint(fileSystem, targetPath)
     if let mode = source.mode, copied.mode != mode {
@@ -256,6 +260,15 @@ private func restoreDroppedFileMetadata(
 func executeDirectoryNode(_ context: ExecutionContext, _ currentNode: ResolvedCopyPasteNode) throws
     -> ExecuteNodeResult
 {
+    // A folder merged into one already there that the disk spells otherwise (another case; another encoding of an
+    // accent): it, what goes into it and their Undo steps are named as the disk holds it. One look, at a merge only.
+    var currentNode = currentNode
+    if currentNode.action == .merge {
+        let onDisk = pathAsOnDisk(currentNode.destinationPath)
+        if onDisk != currentNode.destinationPath {
+            currentNode = respelledNode(currentNode, currentNode.destinationPath, onDisk)
+        }
+    }
     let fileSystem = context.fileSystem
     let createsDirectory =
         currentNode.action == .create || currentNode.action == .keepBoth || currentNode.action == .overwrite
@@ -263,7 +276,7 @@ func executeDirectoryNode(_ context: ExecutionContext, _ currentNode: ResolvedCo
         do {
             // Not recursive: a folder that appeared in the meantime must not be merged into without asking, and
             // one that was deleted (the folder pasted into) isn't made again.
-            if !sameText(currentNode.destinationPath, context.folderMadeAt) {
+            if currentNode.destinationPath != context.folderMadeAt {
                 try fileSystem.mkdir(currentNode.destinationPath)
             }
         } catch {
@@ -350,7 +363,7 @@ func executeDirectoryNode(_ context: ExecutionContext, _ currentNode: ResolvedCo
         }
         if childResult.itemStatus != .completed {
             hasIncomplete = true
-            keptNames.insert(NameKeys.Exact(basenameOf(child.node.sourcePath)))
+            keptNames.insert(NameKeys.Exact(child.node.sourcePath.name))
         } else if hasItemNotDone(childResult.childItems) {
             // A folder inside done, with something deeper in it not done (skipped).
             hasIncomplete = true
@@ -384,7 +397,7 @@ func executeDirectoryNode(_ context: ExecutionContext, _ currentNode: ResolvedCo
     // never dropped. A package (an app, a Keynote document) inside a folder built under a hidden name is whole or
     // not at all: an incomplete copy of one would look whole, and not open.
     if hasIncomplete && context.stagingFor != nil && createsDirectory
-        && !sameText(currentNode.destinationPath, context.folderMadeAt)
+        && currentNode.destinationPath != context.folderMadeAt
         && isPackageFolder(fileSystem, currentNode.node.sourcePath)
     {
         // Should it stay (the disk refused), the folder it is in isn't put in place either: the error goes up and
@@ -399,7 +412,7 @@ func executeDirectoryNode(_ context: ExecutionContext, _ currentNode: ResolvedCo
             destinationPath: currentNode.destinationPath,
             childItems: flattenItems(bubbledChildItems).filter { $0.status != .completed }.map { .item($0) })
     }
-    if createsDirectory && !sameText(currentNode.destinationPath, context.metadataLaterFor) {
+    if createsDirectory && currentNode.destinationPath != context.metadataLaterFor {
         try? applyDirectoryMetadata(context, currentNode)
     }
     var dirDeleteError: String?
@@ -435,10 +448,11 @@ func applyDirectoryMetadata(_ context: ExecutionContext, _ node: ResolvedCopyPas
     let moving = context.mode == .cut || context.stagingFor == .cut
     do {
         // Tags, the custom-icon flag, ACLs and flags along with the mode and dates.
+        let (source, destination) = (sourcePath, node.destinationPath)
         if isAppPastedOnItsOwn(context, sourcePath) {
-            try fileSystem.copyMetadataToRunInPlace(sourcePath, node.destinationPath)
+            try fileSystem.copyMetadataToRunInPlace(source, destination)
         } else {
-            try fileSystem.copyMetadata(sourcePath, node.destinationPath)
+            try fileSystem.copyMetadata(source, destination)
         }
         if moving {
             // Moving the items out (or anything written into it meanwhile, as Finder's view settings) changed
@@ -451,7 +465,7 @@ func applyDirectoryMetadata(_ context: ExecutionContext, _ node: ResolvedCopyPas
         // For example a volume that refuses some attribute: carry over what can be. A move keeps the original
         // folder then, with what its copy couldn't take.
         if moving {
-            context.shared.metadataNotCopied.insert(NameKeys.Exact(sourcePath))
+            context.shared.metadataNotCopied.insert(sourcePath)
         }
     }
     try preserveModeIfSupported(fileSystem, node.destinationPath, sourceFingerprint.mode)
@@ -462,13 +476,13 @@ func applyDirectoryMetadata(_ context: ExecutionContext, _ node: ResolvedCopyPas
 /// downloaded disk image) runs from where it is put, as an app moved on its own in Finder does. macOS translocates
 /// any other copy, and fails to open one that replaced an app it translocated before. An app arriving in a folder
 /// or with other items stays translocated: that keeps it from reaching files planted next to it.
-private func isAppPastedOnItsOwn(_ context: ExecutionContext, _ sourcePath: String) -> Bool {
+private func isAppPastedOnItsOwn(_ context: ExecutionContext, _ sourcePath: DiskPath) -> Bool {
     let items = context.report.nodes
-    return items.count == 1 && sameText(items[0].sourcePath, sourcePath) && hasAppExtension(sourcePath)
+    return items.count == 1 && items[0].sourcePath == sourcePath && hasAppExtension(sourcePath)
 }
 
 /// Gives the folder at `destinationPath` the mode it was copied with, unless the disk can't keep it.
-func preserveModeIfSupported(_ fileSystem: some WriteServiceFileSystem, _ destinationPath: String, _ mode: UInt32?)
+func preserveModeIfSupported(_ fileSystem: some WriteServiceFileSystem, _ destinationPath: DiskPath, _ mode: UInt32?)
     throws
 {
     try FolderMetadata.preserveMode(destinationPath, mode, fileSystem.chmod)
@@ -476,13 +490,13 @@ func preserveModeIfSupported(_ fileSystem: some WriteServiceFileSystem, _ destin
 
 /// Gives the folder at `destinationPath` the modification date it was copied with, unless the disk can't keep it.
 func preserveTimestampsIfSupported(
-    _ fileSystem: some WriteServiceFileSystem, _ destinationPath: String, _ mtimeMs: Double?
+    _ fileSystem: some WriteServiceFileSystem, _ destinationPath: DiskPath, _ mtimeMs: Double?
 ) throws {
     try FolderMetadata.preserveTimestamps(destinationPath, mtimeMs, fileSystem.utimes)
 }
 
 func incompletePackageMessage(_ node: ResolvedCopyPasteNode, _ mode: CopyPasteMode = .copy) -> String {
-    let name = basenameOf(node.node.sourcePath)
+    let name = node.node.sourcePath.name
     return mode == .cut
         ? "“\(name)” wasn’t moved because some items in it were skipped or couldn’t be copied. Nothing in it was moved."
         : "“\(name)” wasn’t copied because some items in it were skipped or couldn’t be copied."
@@ -517,26 +531,27 @@ func tryRenameForCut(_ context: ExecutionContext, _ currentNode: ResolvedCopyPas
 
 /// ENOENT while writing an item can mean the item being pasted is gone, or the folder it was going into is
 /// (deleted while the paste ran; it is never made again). The second is said as such, naming the folder.
-func explainMissingFolder(_ fileSystem: some IdentityFileSystem, _ targetPath: String, _ error: any Error) -> any Error
+func explainMissingFolder(_ fileSystem: some IdentityFileSystem, _ targetPath: DiskPath, _ error: any Error)
+    -> any Error
 {
     guard errorCode(error) == .errno(ENOENT) else { return error }
     let folder: NodeFingerprint
     do {
-        folder = try captureFingerprintStrictly(fileSystem, dirnameOf(targetPath))
+        folder = try captureFingerprintStrictly(fileSystem, targetPath.parent)
     } catch let readError {
         // Not readable just now: it may well still be there.
         return OperationError(
-            "The folder “\(basenameOf(dirnameOf(targetPath)))” couldn’t be read. \(describeCopyPasteError(readError))"
+            "The folder “\(targetPath.parent.name)” couldn’t be read. \(describeCopyPasteError(readError))"
         )
     }
     return folder.exists
         ? error
         : OperationError(
-            "The folder “\(basenameOf(dirnameOf(targetPath)))” no longer exists.")
+            "The folder “\(targetPath.parent.name)” no longer exists.")
 }
 
 /// rename(2) that never replaces anything at `to`: fails with EEXIST instead.
-func moveExclusive(_ fileSystem: some WriteServiceFileSystem, _ from: String, _ to: String) throws {
+func moveExclusive(_ fileSystem: some WriteServiceFileSystem, _ from: DiskPath, _ to: DiskPath) throws {
     try fileSystem.renameExclusive(from, to)
 }
 
@@ -545,7 +560,7 @@ func moveExclusive(_ fileSystem: some WriteServiceFileSystem, _ from: String, _ 
 /// off for the rename and goes back on under the new name, or back on the copy if the rename is refused again; the
 /// rename's refusal is what is said. Only a refused rename reads the rules. Never for an item moved by a rename: its
 /// rule is its owner's, and refuses the move, as in Finder.
-func moveCopyExclusive(_ fileSystem: some WriteServiceFileSystem, _ from: String, _ to: String) throws {
+func moveCopyExclusive(_ fileSystem: some WriteServiceFileSystem, _ from: DiskPath, _ to: DiskPath) throws {
     do {
         try fileSystem.renameExclusive(from, to)
         return

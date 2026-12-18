@@ -333,7 +333,7 @@ extension ExplorerWindowlessTests {
             #expect(broughtForward == 1)
             func ended(_ operationId: String, _ status: WriteOperationStatus) -> WindowWriteEvent {
                 let result = LocalWriteResults.result(
-                    operationId: operationId, action: .copyTo, targetPath: window.folder.path,
+                    operationId: operationId, action: .copyTo, targetPath: DiskPath(window.folder.path),
                     startedAt: Date(timeIntervalSince1970: 0), finishedAt: Date(timeIntervalSince1970: 1),
                     totalItemCount: 1, completedItemCount: status == .completed ? 1 : 0, items: [], status: status,
                     error: status == .failed ? "The disk is full." : nil)

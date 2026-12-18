@@ -13,7 +13,8 @@ struct FolderSafetyTests {
         let fileSystem = NativeWriteFileSystem()
         let report = try buildCopyPasteAnalysisReport(
             analysisId: "analysis-folder-safety",
-            request: CopyPasteAnalysisRequest(mode: mode, sourcePaths: sources, destinationDirectoryPath: destination),
+            request: CopyPasteAnalysisRequest(
+                mode: mode, sourcePaths: sources.map(DiskPath.init), destinationDirectoryPath: DiskPath(destination)),
             fileSystem: fileSystem)
         #expect(report.issues.isEmpty)
         let resolvedNodes = try resolveAnalysisWithPolicy(report: report, policy: addMissing, fileSystem: fileSystem)
@@ -51,7 +52,7 @@ struct FolderSafetyTests {
             Disk.chmod(staged + "/inner", 0o555)
             Disk.chmod(staged, 0o555)
 
-            try removeStagedItem(NativeWriteFileSystem(), staged)
+            try removeStagedItem(NativeWriteFileSystem(), DiskPath(staged))
 
             #expect(!Disk.exists(staged))
         }
@@ -73,9 +74,9 @@ struct FolderSafetyTests {
             #expect(Disk.read(root.path + "/dst/project/readme.txt") == "readme")
             #expect(!Disk.exists(root.path + "/dst/project/locked"))
             let failed = (result?.items ?? []).filter { $0.status == .failed }
-            #expect(failed.map(\.sourcePath).contains(source + "/locked"))
+            #expect(failed.map(\.sourcePath.string).contains(source + "/locked"))
             #expect(
-                failed.first { $0.sourcePath == source + "/locked" }?.error
+                failed.first { $0.sourcePath == DiskPath(source + "/locked") }?.error
                     == "This folder couldn’t be read, so it wasn’t copied. You don’t have permission to access this item."
             )
         }

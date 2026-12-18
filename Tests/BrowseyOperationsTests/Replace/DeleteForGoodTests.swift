@@ -1,3 +1,4 @@
+import BrowseyFoundation
 import BrowseyTestSupport
 // A Replace on a disk without a Trash deletes the old item for good only as counted when it was agreed to
 import Darwin
@@ -40,7 +41,7 @@ struct DeleteForGoodTests {
                 },
                 resolve: { _ in .overwrite })
 
-            let item = run.result?.items.first { $0.sourcePath == src + "/F" }
+            let item = run.result?.items.first { $0.sourcePath == DiskPath(src + "/F") }
             #expect(item?.status == .failed)
             #expect(
                 item?.error
@@ -63,9 +64,9 @@ struct DeleteForGoodTests {
             let fileSystem = noTrash()
             fileSystem.rmImpl = { path, recursive, force in
                 guard path == dst + "/F" else {
-                    return try NativeWriteFileSystem().rm(path, recursive: recursive, force: force)
+                    return try NativeWriteFileSystem().rm(DiskPath(path), recursive: recursive, force: force)
                 }
-                try NativeWriteFileSystem().rm(path + "/one.txt", recursive: false, force: false)
+                try NativeWriteFileSystem().rm(DiskPath(path + "/one.txt"), recursive: false, force: false)
                 throw NativeError.errno(EIO, syscall: "rm", path: path + "/two.txt")
             }
 
@@ -74,9 +75,9 @@ struct DeleteForGoodTests {
                 fileSystem: fileSystem, resolve: { _ in .overwrite })
 
             #expect(run.conflicts.map(\.reason) == [.trashUnavailable])
-            let item = run.result?.items.first { $0.sourcePath == src + "/F" }
+            let item = run.result?.items.first { $0.sourcePath == DiskPath(src + "/F") }
             #expect(item?.status == .failed)
-            #expect(run.result?.replacedPaths == [dst + "/F"])
+            #expect(run.result?.replacedPaths == [dst + "/F"].map(DiskPath.init))
             #expect(Disk.list(dst) == ["F"])
             #expect(Disk.list(dst + "/F") == ["two.txt"])
             #expect(Disk.read(src + "/F/a.txt") == "new")

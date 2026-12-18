@@ -1,3 +1,4 @@
+import BrowseyFoundation
 import CBrowsey
 import Darwin
 import Foundation
@@ -104,7 +105,7 @@ extension timespec {
 /// written into afterwards).
 public enum FolderMetadata {
     /// Gives the folder `mode`, unless the disk can't keep it (ENOTSUP).
-    static func preserveMode(_ path: String, _ mode: UInt32?, _ chmod: (String, UInt32) throws -> Void) throws {
+    static func preserveMode(_ path: DiskPath, _ mode: UInt32?, _ chmod: (DiskPath, UInt32) throws -> Void) throws {
         guard let mode else { return }
         do {
             try chmod(path, mode)
@@ -113,7 +114,7 @@ public enum FolderMetadata {
 
     /// Gives the folder `mtimeMs` as its access and modification dates, unless the disk can't keep them (ENOTSUP).
     static func preserveTimestamps(
-        _ path: String, _ mtimeMs: Double?, _ utimes: (String, Double, Double) throws -> Void
+        _ path: DiskPath, _ mtimeMs: Double?, _ utimes: (DiskPath, Double, Double) throws -> Void
     ) throws {
         guard let mtimeMs else { return }
         do {
