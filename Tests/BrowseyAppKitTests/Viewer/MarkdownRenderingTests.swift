@@ -612,4 +612,48 @@ struct MarkdownRenderingTests {
         let location = try #require(MarkdownRendering.location(fromSourceLine: line, in: made))
         #expect(string.substring(from: location).hasPrefix("Setup"))
     }
+
+    // `<br>` starts its line at the line's start: the Markdown's own line break after it is a space to the parser, and
+    // the next line doesn't start with it.
+    @Test func aLineAfterALineBreakTagStartsAtItsStart() {
+        let markdown = "<code>/away [note]<br>\n/change <request><br>\nR = default\n</code>\n\nOne<br>\ntwo\n"
+        let rendered = MarkdownRendering.render(markdown, theme: ViewerTheme.light[0], fontSize: 13)
+        #expect(
+            paragraphs(rendered).map { $0.text.trimmingCharacters(in: .whitespaces) } == [
+                "/away [note]\u{2028}/change <request>\u{2028}R = default", "One\u{2028}two",
+            ])
+    }
+
+    // `<pre>` keeps its spaces and its lines, blank ones too, in the code's font, leaving out the line break after its
+    // opening tag and the space before its closing one; `<code>` in it is no smaller; its line breaks carry no
+    // background.
+    @Test func preformattedHTMLKeepsItsSpacesAndLines() throws {
+        var open: [MarkdownHTML.Tag] = []
+        let pre = MarkdownHTML.Tag(name: "pre")
+        #expect(
+            MarkdownHTML.parts(of: "<pre>\n  fn main() {\n\n      go(a  b)\n  }\n</pre>\n", file: nil, open: &open) == [
+                .text("  fn main() {\u{2028}\u{2028}      go(a  b)\u{2028}  }", [pre])
+            ])
+        #expect(open.isEmpty)
+        let markdown = "<pre>\nfirst\n\n  second\n</pre>\n\n<pre><code>\nthird\n</code></pre>\n\nAfter\n"
+        #expect(
+            MarkdownHTML.parts(of: "<pre><code>\r\nthird\r\n</code></pre>", file: nil, open: &open) == [
+                .text("third", [pre, MarkdownHTML.Tag(name: "code")])
+            ])
+        let rendered = MarkdownRendering.render(markdown, theme: ViewerTheme.light[0], fontSize: 13)
+        #expect(paragraphs(rendered).map(\.text) == ["first\u{2028}\u{2028}  second", "third", "After"])
+        let string = rendered.string as NSString
+        func font(_ word: String) throws -> NSFont {
+            try #require(rendered.attribute(.font, at: string.range(of: word).location, effectiveRange: nil) as? NSFont)
+        }
+        #expect(try font("second").isFixedPitch && font("third").isFixedPitch)
+        #expect(try font("second").pointSize == font("third").pointSize)
+        #expect(try !font("After").isFixedPitch)
+        let lineBreak = NSMaxRange(string.range(of: "first"))
+        #expect(rendered.attribute(.backgroundColor, at: lineBreak - 1, effectiveRange: nil) != nil)
+        #expect(
+            rendered.attribute(.backgroundColor, at: lineBreak, effectiveRange: nil) == nil,
+            "a line break's background would be painted to the end of its line")
+    }
+
 }

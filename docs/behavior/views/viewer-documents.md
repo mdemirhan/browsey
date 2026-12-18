@@ -214,6 +214,7 @@ The tags of HTML's elements are left out.
 `<b>` and `<strong>`, `<i>` and `<em>`, `<code>` and `<kbd>`, `<sup>`, `<sub>`, `<s>` and `<del>`, `<u>` and `<ins>`, and `<mark>` style the text they hold;
 `<h1>` to `<h6>` make it a heading, `<summary>` makes it bold, and `<a href>` makes it a link, followed as a Markdown link is.
 `<br>` breaks the line, in a table's cell too, and a block element (`<p>`, `<div>`, `<details>`, a table's row) starts a paragraph.
+`<pre>` keeps its spaces and its lines, in the code's font.
 `align="center"` and `<center>` center a block of HTML.
 Comments, and `<script>` and `<style>` with what they hold, show nothing, and take no place.
 A tag of no HTML element, as `Vec<String>` written outside code, shows as written: it is more likely text than a tag.

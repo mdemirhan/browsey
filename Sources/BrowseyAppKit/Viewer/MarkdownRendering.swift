@@ -133,8 +133,9 @@ enum MarkdownRendering {
                 switch tag.name {
                 case "b", "strong", "summary": styled[.font] = withTrait(.bold, of: font)
                 case "i", "em": styled[.font] = withTrait(.italic, of: font)
-                case "code", "kbd", "samp", "tt":
-                    styled[.font] = ThemeFonts.mono(Double(font.pointSize) - 1)
+                case "code", "kbd", "samp", "tt", "pre":
+                    // `<pre><code>` is one code font, not one smaller again.
+                    if !font.isFixedPitch { styled[.font] = ThemeFonts.mono(Double(font.pointSize) - 1) }
                     styled[.foregroundColor] = NSColor(theme.color(for: .code))
                     styled[.backgroundColor] = codeBackground
                 case "s", "del", "strike": styled[.strikethroughStyle] = NSUnderlineStyle.single.rawValue
@@ -187,6 +188,12 @@ enum MarkdownRendering {
             let html = inlineHTML || blockHTML ? MarkdownHTML.parts(of: piece, file: file, open: &openTags) : nil
             if html?.isEmpty == true {
                 lineDue = lineDue || (inlineHTML && MarkdownHTML.startsParagraph(piece))
+                continue
+            }
+            // The Markdown's own line break after a `<br>` is a space, which would start the next line.
+            if run.inlinePresentationIntent?.contains(.softBreak) == true, result.length > 0,
+                result.mutableString.character(at: result.length - 1) == 0x2028
+            {
                 continue
             }
             var attributes: [NSAttributedString.Key: Any] = [.foregroundColor: text, .font: body]
@@ -323,8 +330,14 @@ enum MarkdownRendering {
                 for part in html {
                     switch part {
                     case .text(let words, let tags):
-                        result.append(
-                            NSAttributedString(string: lead + words, attributes: styled(attributes, by: tags)))
+                        let shown = NSMutableAttributedString(
+                            string: lead + words, attributes: styled(attributes, by: tags))
+                        // HTML's line breaks (`<br>`, a `<pre>`'s lines) carry none of `notOnLineBreaks` either.
+                        for found in (lead + words).ranges(of: "\u{2028}") {
+                            let range = NSRange(found, in: lead + words)
+                            for key in notOnLineBreaks { shown.removeAttribute(key, range: range) }
+                        }
+                        result.append(shown)
                     case .paragraphBreak:
                         var lineBreak = attributes
                         for key in notOnLineBreaks { lineBreak[key] = nil }

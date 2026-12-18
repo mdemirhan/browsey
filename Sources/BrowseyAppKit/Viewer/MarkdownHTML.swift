@@ -3,9 +3,9 @@ import AppKit
 /// The HTML a Markdown file holds, as READMEs write it, read as a browser shows it rather than as written: a tag of an
 /// HTML element is left out, and the few that style text (`<b>`, `<kbd>`, `<sup>`, `<a href>`, `<h1>`…) style the text
 /// they hold; `<br>` breaks the line, a block element (`<p>`, `<div>`, `<details>`…) starts a paragraph, and `<img>` is
-/// a picture, at the size it gives. Comments, and `<script>` and `<style>` with what they hold, show nothing. A tag
-/// of no HTML element, such as `Vec<String>` written outside code, stays as written. Not a browser: what a README
-/// needs, no more.
+/// a picture, at the size it gives; `<pre>` keeps its spaces and lines, in the code's font. Comments, and `<script>`
+/// and `<style>` with what they hold, show nothing. A tag of no HTML element, such as `Vec<String>` written outside
+/// code, stays as written. Not a browser: what a README needs, no more.
 enum MarkdownHTML {
     struct Picture: Equatable {
         /// Where `src` points, read from the Markdown file's folder; nil when it can't be told.
@@ -44,7 +44,7 @@ enum MarkdownHTML {
     /// The elements whose tags style the text they hold.
     static let styling: Set<String> = [
         "a", "b", "strong", "i", "em", "code", "kbd", "samp", "tt", "s", "del", "strike", "u", "ins", "sup", "sub",
-        "mark", "h1", "h2", "h3", "h4", "h5", "h6", "summary",
+        "mark", "h1", "h2", "h3", "h4", "h5", "h6", "summary", "pre",
     ]
     /// The elements that start a paragraph of their own.
     private static let blocks: Set<String> = [
@@ -81,7 +81,7 @@ enum MarkdownHTML {
             guard hidden == 0 else { return }
             var words = asWritten ? text : text.replacing(/\s+/, with: " ")
             // Spaces in a row are one across tags too, and none follows a line break.
-            if words.hasPrefix(" "), case .text(let before, _)? = parts.last,
+            if !asWritten, words.hasPrefix(" "), case .text(let before, _)? = parts.last,
                 before.hasSuffix(" ") || before.hasSuffix("\u{2028}")
             {
                 words.removeFirst()
@@ -94,15 +94,32 @@ enum MarkdownHTML {
             }
         }
         var start = html.startIndex
+        /// Whether no text has come since a `<pre>`'s opening tag, whose line break a browser leaves out.
+        var preStart = false
+        /// The text before a tag, or the HTML's end: in a `<pre>` as written, its lines as line breaks, but for the
+        /// line break after its opening tag and the space before its closing one (`</code></pre>` too).
+        func addText(upTo end: String.Index, closesPre: Bool) {
+            let text = decoded(String(html[start..<end]))
+            guard isPre(open) else { return add(text) }
+            let written = text.replacingOccurrences(of: "\r\n", with: "\n")
+            let lines = preStart && written.hasPrefix("\n") ? String(written.dropFirst()) : written
+            add(lines.replacingOccurrences(of: "\n", with: "\u{2028}"), asWritten: true)
+            guard closesPre, case .text(let last, let tags)? = parts.last, isPre(tags) else { return }
+            let kept = String(last.reversed().drop(while: \.isWhitespace).reversed())
+            parts.removeLast()
+            if !kept.isEmpty { parts.append(.text(kept, tags)) }
+        }
         for match in html.matches(of: token) {
-            add(decoded(String(html[start..<match.range.lowerBound])))
+            let name = match.output.2?.lowercased()
+            let closing = match.output.1?.isEmpty == false
+            addText(upTo: match.range.lowerBound, closesPre: name == "pre" && closing)
+            preStart = (name == "pre" && !closing) || (preStart && match.range.lowerBound == start)
             start = match.range.upperBound
-            guard let name = match.output.2?.lowercased() else { continue }  // a comment
+            guard let name else { continue }  // a comment
             guard elements.contains(name) else {
                 add(String(match.output.0))
                 continue
             }
-            let closing = match.output.1?.isEmpty == false
             let tag = String(match.output.0)
             switch name {
             case "script", "style":
@@ -126,7 +143,7 @@ enum MarkdownHTML {
                 }
             }
         }
-        add(decoded(String(html[start...])))
+        addText(upTo: html.endIndex, closesPre: true)
         return trimmed(parts)
     }
 
@@ -134,7 +151,7 @@ enum MarkdownHTML {
     private nonisolated static func trimmed(_ parts: [Part]) -> [Part] {
         var result: [Part] = []
         func dropTrailingSpace() {
-            guard case .text(let text, let tags)? = result.last, text.hasSuffix(" ") else { return }
+            guard case .text(let text, let tags)? = result.last, text.hasSuffix(" "), !isPre(tags) else { return }
             result.removeLast()
             if text.count > 1 { result.append(.text(String(text.dropLast()), tags)) }
         }
@@ -144,7 +161,7 @@ enum MarkdownHTML {
                 dropTrailingSpace()
                 if let last = result.last, last != .paragraphBreak { result.append(part) }
             case .text(let text, let tags)
-            where text.hasPrefix(" ") && (result.last ?? .paragraphBreak) == .paragraphBreak:
+            where text.hasPrefix(" ") && !isPre(tags) && (result.last ?? .paragraphBreak) == .paragraphBreak:
                 if text.count > 1 { result.append(.text(String(text.dropFirst()), tags)) }
             default:
                 result.append(part)
@@ -153,6 +170,10 @@ enum MarkdownHTML {
         dropTrailingSpace()
         if result.last == .paragraphBreak { result.removeLast() }
         return result
+    }
+
+    private nonisolated static func isPre(_ tags: [Tag]) -> Bool {
+        tags.contains { $0.name == "pre" }
     }
 
     /// Whether `html` holds a block element's tag (`<p>`, `<li>`…), which starts a line of its own.
