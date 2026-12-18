@@ -451,6 +451,13 @@ Goal: helpers depend on narrow protocols rather than the class, and the three lo
 `TabUndoHistory.swift:94–103` also holds an `extension MainWindowController` (`performFileUndo`), which stays on the window.
 Small.
 
+As done (`Toolbar/ToolbarListHost.swift`): `ToolbarListHost` is what the two lists use of their tab: its window, its preferences, the history the toolbar follows (`toolbarUndoHistory`), and the clipboard's and the Undo History's lists to close (`closeClipboardList`, `closeUndoHistoryList`);
+the window conforms.
+- Which list closes which is as it was: the Undo History closes the clipboard's, Activity both.
+- `TabActivity` takes its `ActivityCenter` (the app's own unless a test gives one), so a test lists what it likes without touching the app's.
+- `ToolbarListHostTests` open each list over a stand-in for the tab, a window never shown: nothing opens with nothing to list, each closes the lists it closed before, the Undo History follows the history, Escape closes them.
+- It cost a protocol of five members, two lines in each list and the center's seam.
+
 5.2 **Clipboard methods to where they belong.**
 - The clipboard methods now written as `extension MainWindowController` inside `TabClipboard.swift` and `ClipboardShelfActions.swift` move into `TabClipboard`, with the state they use (`clipboardSidecars`, `settlingSidecarIntents`).
 - The gates stay three: helpers need different subsets.
@@ -459,6 +466,12 @@ Small.
   `TabUndoHistory.swift:47` closes the clipboard list but not Activity, while `TabActivity.swift:33–34` closes both.
   Making them alike would change what people see, so it is the owner's to say, as a change of its own.
 - Small.
+
+As done: `TabClipboard` holds the clipboard's commands as well as its marks and list: the look at the system's clipboard before a Paste, an Add or the list (`afterLookingAtSystemClipboard`, `clipboardTookIn`), Paste's destination and what Copy records of each item (`pasteDestinationPath`, `clipboardSourceEntries`), Paste's keys as the menus show them, Clear, Reveal, Copy Again for Other Apps, the right-click menu's Copy, Cut, Paste and clipboard commands (`TabClipboard.swift`);
+the Adds, Remove, the switch between copied and cut, Use This One Instead, Put Back and the toast of a list replaced, with the sidecars a clipboard command takes along (`clipboardSidecars`, `settlingSidecarIntents`, `ClipboardShelfActions.swift`).
+- They were functions, not state: what holds the sidecars stays with the window (`sidecarsCarried`, `sidecarsWithPictures`, which the writes use too), and the clipboard asks it.
+- No forwards are left on the window: its callers (the command switch, the write commands, the context menus, the write actions, the app's look at the system's clipboard, a scenario's) and the tests (`tab.clipboardUI.…`, 16 lines in 8 files) call the clipboard's own.
+- The three gates and the lists' `.close()` calls are as they were.
 
 5.3 **`TabContext`** for `TabClipboard`, `TabDragDrop` and `TabSearch`, after 5.2.
 It is not small: about 25 members.
@@ -478,6 +491,13 @@ What it buys is helpers testable without a window, and a list of what they depen
 It doesn't make the window smaller.
 `BrowserPane` (24 members) and `ContextMenuCoordinator` (53; it holds an `unowned` and a `weak liveTab` both) come after, or are left if the gain is small.
 Large; weigh it after 5.1 shows what the pattern costs.
+
+Not done, weighed after 5.1 and 5.2:
+- A `TabContext` would still hand out the window's concrete parts: the panes and their content, the sidebar, the toolbar, the write actions and the tab group (`TabClipboard` tells each pane's content its marks, `TabDragDrop` gives the tab and its pane to the drag under way and reads every window's tabs, `TabSearch` holds its `BrowserPane` and uses it 52 times), none of which can be made without a window, so the helpers would stay untestable without one.
+- Making them testable needs protocols for those parts too, well past twice this step's size.
+- Growing `ExplorerWindowContext` would widen what every pane that holds it sees of the window, where this phase narrows it.
+- The one form that would buy testability is a narrow host for `TabClipboard` alone, its needs of the panes turned into members that give values ("show these marks", "the selected entries"): about 150 lines and its tests, not covering drags or search.
+  It is the owner's to choose, later.
 
 5.4 **`performCommand` by area.**
 - 92 case labels over all 181 `AppCommand`s become handlers by area:
@@ -507,6 +527,22 @@ Large; weigh it after 5.1 shows what the pattern costs.
   8. `performWriteCommand`'s first refusal.
 - Medium.
 
+As done: `CommandArea` (`Windows/CommandArea.swift`) maps each command to its area in one switch with no `default`, so a command added doesn't build without one;
+`performCommand` switches over the area and calls its handler, each switching over its own commands, their cases moved as they were (checked line by line).
+- The areas: view and look (71), panes and panels (21), navigation (18), tabs and windows (14, `closePane` among them), items (10), selection and edit (7, Rename and Edit among them), search (5), the app (4, Customize Toolbar among them), the Viewer and the clipboard (4) and the writes (27).
+- What runs before and around the switch is untouched: the eight steps above, in their order, in `perform` and at the head of `performCommand`.
+- The writes' handler sends Cut, Copy and Paste up the responder chain through `sendEditAction`, a seam tests replace.
+  Undo and Redo never reach it while the toolbar is customized: the keys' policy holds them back under the sheet (`locationSheetOpen`), as every command but Cut, Copy, Paste and Select All.
+- Tests: `CommandAreaTests` (the writes' area is what `performWriteCommand` takes, but Rename; every area has commands) and `CustomizingToolbarCommandsTests`: under the real Customize Toolbar sheet, ⌘Z waits and undoes nothing, ⌘C goes up the responder chain and leaves the clipboard as it was, and once the sheet ends ⌘C copies.
+  It fails with the toolbar gate taken out of step 8, and with the writes' handler sending nothing.
+
+Found in review of 5.1 to 5.4 (Neon and Fable), fixed in a checkpoint of its own; neither found anything that changes what people see:
+- A handler's `default: break` let a command given an area but no case in that area's handler build and do nothing, where the one switch had failed the build.
+  Each `default:` is an `assertionFailure` naming the command and the handler, and a test reads the window's source and checks that each handler has a case for every command of its area and for no other (it fails with Go ▸ Trash taken out of the navigation handler); running every command for real to find a gap would open windows, sheets and Settings.
+- Rename has a case in the selection handler that can't be reached today: `performWriteCommand` always takes it, and while the toolbar is customized `perform` stops it at its gate.
+  The case is kept, and the test's comment says so.
+- `TabActivity` hears what runs change from its own center only (`object: center`), so a test's center and the app's don't reach each other's lists.
+
 5.5 **`NavigationRequest`.**
 `attemptNavigation`'s 13 parameters (6 Bools and 3 optionals used as flags) become a struct:
 - path, `history`, `open`, `cause`, `readFailure`, `goToFailure`, `arrivalID`;
@@ -516,6 +552,21 @@ Large; weigh it after 5.1 shows what the pattern costs.
 Its 319 lines split into the first read, the arrival and the failure paths.
 Tests call `go(to:)` and `navigate(to:)` 254 times; those signatures stay.
 Medium.
+
+As done (`Windows/NavigationRequest.swift`): `attemptNavigation(_ request: NavigationRequest)` takes the struct and options above, each option saying what it keeps;
+the presets are `followDisk` (the pane follows the disk or reads its folder again: the startup folder, Home in its place, the folder above one gone), `reloadInPlace` (a pane come back reads its folder where it stands), `reorder` (an order, hidden files, Folders First) and `comeBack(to:)` (a drag's springs undone, a command).
+- `navigate(to:)` builds its request from its own parameters, and `go(to:)` and `navigate(to:)` keep their signatures;
+  so does `openNearestExistingFolder`, which builds a `followDisk`.
+- The body is four functions of the pane, their lines moved as they were (checked line by line): `attemptNavigation` (the first read of a pane not yet read, the question about unsaved edits, the token, the window view's arrival, and the `defer` that ends `isNavigating`, which still wraps all of it), `readToNavigate` (the history moved for Back and Forward, the folder left remembered, the read, the saved spellings taken over, the read again in the view's order; nil when a newer navigation took over), `navigationFailed` (Go To's message, the folder on screen left showing why, or the folder opened with the error) and `arrive` (all the rest).
+  What the first read noted for the arrival is a `NavigationRead`.
+- A navigation reads, waits and arrives as before: no new hop, the same reads, nothing new per item.
+- `NavigationRequestTests` pin each preset's history, options, read failure and cause.
+
+**Speed, before and after (2026-12-17, optimized build with `DEBUG`, base and the last checkpoint run in turn, medians):** nothing slower.
+- Three runs each of a scenario over the window's paths (files-3000 opened, ↓ held, Page Down and Up held, size held, Copy of 300 files held and pasted, Back and Forward held 24 times, into and out of a folder, Next Tab held, a search typed) and of `scripts/stalls.sh` in Icons, List and Compact List: the same within base's spread, or flagged only where a block fewer moved a median or the runner's 40 ms settle split a step's time.
+- Back into files-3000 alone, 60 a side: drawn 58.1 ms before, 55.8 after; the main thread's busy 106.5 and 105.6; its biggest block 59.2 and 59.8.
+- Copy of 300 files held 20 times: busy 300 and 286 ms; Back held: 824 and 802; launch drawn 602 to 659 ms by view, before and after alike.
+- The CPU-time tests that reach the window (sidecars, the selection's size, search, what a write leaves) take the same time; one search test that was slower in a run beside its suite took 0.142 to 0.145 s alone, before and after.
 
 **Tests that move:** 11,371 `tab.` references to 245 members in 217 files.
 `perform`, `canPerform` and `content` are 39% of them and go through the driver (2.4).

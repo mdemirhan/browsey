@@ -212,7 +212,7 @@ extension ExplorerWindowlessTests {
             let taken = try #require(await clipboard.lookAtSystem())
             #expect(taken.kept != nil && clipboard.offersPutBack)
             clipboard.set(.empty, from: nil)
-            tab.clipboardTookIn(taken)
+            tab.clipboardUI.clipboardTookIn(taken)
             #expect(tab.notifications?.toasts.entries.contains { $0.actionTitle == "Put Back" } != true)
             await bridged.close()
         }

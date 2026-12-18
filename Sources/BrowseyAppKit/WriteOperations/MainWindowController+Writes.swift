@@ -59,19 +59,19 @@ extension MainWindowController {
         }
         switch command {
         case .copySelection, .editCopy:
-            actions.putOnClipboard(.copy, paths: clipboardSourcePaths, entries: clipboardSourceEntries)
+            actions.putOnClipboard(.copy, paths: clipboardSourcePaths, entries: clipboardUI.clipboardSourceEntries)
         case .cutSelection, .editCut:
-            actions.putOnClipboard(.cut, paths: clipboardSourcePaths, entries: clipboardSourceEntries)
+            actions.putOnClipboard(.cut, paths: clipboardSourcePaths, entries: clipboardUI.clipboardSourceEntries)
         case .addToCopied, .addToCut:
             // Added to what was copied last, in any app: files copied in Finder are taken in first.
             let mode: ClipboardMode = command == .addToCut ? .cut : .copy
             let paths = clipboardSourcePaths
-            let entries = clipboardSourceEntries
-            afterLookingAtSystemClipboard { [weak self] in
-                self?.addToClipboard(mode, paths: paths, entries: entries)
+            let entries = clipboardUI.clipboardSourceEntries
+            clipboardUI.afterLookingAtSystemClipboard { [weak self] in
+                self?.clipboardUI.addToClipboard(mode, paths: paths, entries: entries)
             }
         case .removeFromClipboard:
-            removeFromClipboard(clipboardSourcePaths)
+            clipboardUI.removeFromClipboard(clipboardSourcePaths)
         case .pasteSelection, .editPaste, .moveItemsHere:
             // Pastes into the folder on screen from the keyboard or menu bar, whatever is selected; never into
             // search results or the Trash. Move Items Here moves every item, as Finder's does after Copy.
@@ -80,15 +80,16 @@ extension MainWindowController {
             // an image or text instead of files, Paste and Paste Selection say Paste as File saves it, or beep where
             // no notification can show.
             let moveAll = command == .moveItemsHere
-            afterLookingAtSystemClipboard { [weak self] in
+            clipboardUI.afterLookingAtSystemClipboard { [weak self] in
                 guard let self else { return }
-                guard let destination = pasteDestinationPath, !services.clipboard.contents.sourcePaths.isEmpty
-                else {
-                    let hint = moveAll || pasteDestinationPath == nil ? nil : systemClipboard.kind
+                let destination = clipboardUI.pasteDestinationPath
+                guard let destination, !services.clipboard.contents.sourcePaths.isEmpty else {
+                    let hint = moveAll || destination == nil ? nil : systemClipboard.kind
                     let told =
                         hint.map {
                             NotificationOverlay.pushOnce(
-                                .info, title: PasteAsFile.pasteHintTitle($0, pasteAsFileKey: pasteAsFileKeyLabel),
+                                .info,
+                                title: PasteAsFile.pasteHintTitle($0, pasteAsFileKey: clipboardUI.pasteAsFileKeyLabel),
                                 in: window)
                         } ?? false
                     if !told { NSSound.beep() }

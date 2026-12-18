@@ -963,7 +963,8 @@ extension ExplorerWindowlessTests {
             viewer.setEditing(true)
             viewer.textView.insertText("more ", replacementRange: NSRange(location: 0, length: 0))
             #expect(viewer.isDirty)
-            let going = Task { await pane.attemptNavigation(to: real(harness, "Alpha"), cause: .command) }
+            let request = NavigationRequest(path: real(harness, "Alpha"), cause: .command)
+            let going = Task { await pane.attemptNavigation(request) }
             #expect(await waitUntil { tab.frontAlert != nil })
             try #require(tab.frontAlert?.buttons.first { $0.title == "Don\u{2019}t Save" }).performClick(nil)
             _ = await going.value

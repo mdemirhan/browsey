@@ -70,11 +70,11 @@ final class WindowWriteActions {
         let paths = paths + (tab?.sidecarsCarried(with: paths, onlyWhenAllGo: false).map(\.path) ?? [])
         let stamp = Self.clipboardStamp()
         var next = ClipboardRules.set(mode, paths, capturedAt: stamp, entries: entries)
-        if mode == .cut, let tab { next = tab.settlingSidecarIntents(next, of: pictures, at: stamp) }
+        if mode == .cut, let tab { next = tab.clipboardUI.settlingSidecarIntents(next, of: pictures, at: stamp) }
         let kept = clipboard.replace(with: next, from: tab?.windowID)
         tab?.clipboardChanged()
         // A clipboard built with Add can be put back.
-        if let kept { tab?.clipboardReplaced(keeping: kept) }
+        if let kept { tab?.clipboardUI.clipboardReplaced(keeping: kept) }
     }
 
     /// When something is put on the clipboard, in the form `capturedAt` and `markedAt` keep.
@@ -579,7 +579,7 @@ final class WindowWriteActions {
     func pasteAsFile(in folder: String, from clipboard: SystemClipboard) async -> CopyLikeOutcome {
         let contents = await clipboard.read()
         if contents.choice == .files {
-            dialogs.toast(PasteAsFile.filesTitle(pasteKey: tab?.pasteKeyLabel), nil, window)
+            dialogs.toast(PasteAsFile.filesTitle(pasteKey: tab?.clipboardUI.pasteKeyLabel), nil, window)
             return .cancelled
         }
         guard let name = PasteAsFile.fileName(contents.choice), var data = contents.data else {

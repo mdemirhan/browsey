@@ -572,7 +572,7 @@ final class AccentScenario: SidebarTesting, ListTesting {
 
         // In the folder on screen: selected where it is.
         tab.content.select(paths: [])
-        tab.revealClipboardItem(item.path)
+        tab.clipboardUI.revealClipboardItem(item.path)
         note("in place: selected", await arrives { self.selects([item.path]) })
         await settle()
         note("in place: the history is as it was", names.told(tab.historyPaths) + " at \(tab.historyIndex)" == history)
@@ -590,7 +590,7 @@ final class AccentScenario: SidebarTesting, ListTesting {
         // From the folder above: the folder opens, and the item is selected in it.
         tab.go(to: names.parent)
         _ = await arrives { self.shows(self.names.parent) }
-        tab.revealClipboardItem(item.path)
+        tab.clipboardUI.revealClipboardItem(item.path)
         let revealed = await arrives { self.shows(self.names.folder) && self.selects([item.path]) }
         note("from above: the folder opens with it selected", revealed)
         note("from above: the folder on screen", told: tab.folderPath)

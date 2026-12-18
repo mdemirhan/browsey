@@ -156,7 +156,7 @@ extension ExplorerWindowlessTests {
             let item = made.folder + "/two.txt"
             tab.services.clipboard.set(ClipboardRules.set(.copy, [item], capturedAt: "t"), from: nil)
 
-            tab.revealClipboardItem(item)
+            tab.clipboardUI.revealClipboardItem(item)
 
             #expect(bytes(tab.content.selection.paths) == bytes([item]))
             #expect(!tab.isNavigating)
@@ -231,7 +231,7 @@ extension ExplorerWindowlessTests {
             #expect(store.folders().last?.visits.count == 1)
             // And a write started on its rows ends in it.
             let item = made.folder + "/one.txt"
-            tab.revealClipboardItem(item)
+            tab.clipboardUI.revealClipboardItem(item)
             #expect(bytes(tab.content.selection.paths) == bytes([item]))
             _ = await tab.writeActions?.rename(item, to: "uno.txt")
             #expect(await waitUntil { bytes(tab.content.selection.paths) == bytes([made.folder + "/uno.txt"]) })

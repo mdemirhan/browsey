@@ -4,11 +4,12 @@ import BrowseyFileSystem
 import BrowseyFoundation
 import BrowseyOperations
 
-/// One tab's clipboard: the marks on its rows and their flash, the list under the toolbar's button, and what Copy
-/// takes from its panes.
+/// One tab's clipboard: the marks on its rows and their flash, the list under the toolbar's button, what Copy takes
+/// from its panes and where Paste puts it, Clear, Reveal and the right-click menu's clipboard commands; the gathering
+/// commands are in ClipboardShelfActions.swift.
 @MainActor
 final class TabClipboard {
-    private weak var tab: MainWindowController?
+    private(set) weak var tab: MainWindowController?
     private var flash = ClipboardFlashTracker()
     private(set) var menu: ClipboardMenuView?
     private var list: ToolbarListPopover?
@@ -62,7 +63,7 @@ final class TabClipboard {
             close()
         } else {
             // What another app copied since is taken in first, so the list shows what ⌘V pastes.
-            tab?.afterLookingAtSystemClipboard { [weak self, weak button] in
+            afterLookingAtSystemClipboard { [weak self, weak button] in
                 guard let self, let button, !isOpen else { return }
                 open(from: button)
                 openedByClick = isOpen
@@ -73,8 +74,8 @@ final class TabClipboard {
     /// Show Clipboard: only while the clipboard holds something. With the button taken off the toolbar, the list
     /// opens under the top right of the window.
     func show() {
-        guard let tab, !isOpen else { return }
-        tab.afterLookingAtSystemClipboard { [weak self] in
+        guard tab != nil, !isOpen else { return }
+        afterLookingAtSystemClipboard { [weak self] in
             guard let self, let tab = self.tab, !isOpen else { return }
             open(from: tab.explorerToolbar.button(.clipboard) ?? NSView())
         }
@@ -86,7 +87,7 @@ final class TabClipboard {
         else { return }
         tab.undoHistoryUI.close()
         AppMenuPresenter.shared.close()
-        let hint = tab.pasteKeyLabel.map { "Paste with \($0)" } ?? "Ready to paste"
+        let hint = pasteKeyLabel.map { "Paste with \($0)" } ?? "Ready to paste"
         let view = ClipboardMenuView(
             summary: summary, pasteHint: hint, putBackCount: putBackCount,
             offersCopyAgain: tab.services.clipboard.isOnlyHere)
@@ -94,14 +95,14 @@ final class TabClipboard {
         view.showsPutBackDot = tab.services.clipboard.offersPutBack
         view.onReveal = { [weak self] path in
             self?.close()
-            self?.tab?.revealClipboardItem(path)
+            self?.revealClipboardItem(path)
         }
         view.onRemove = { [weak self] path in self?.remove(path) }
-        view.onClear = { [weak self] in self?.tab?.clearClipboard() }
-        view.onPutBack = { [weak self] in self?.tab?.putBackClipboard() }
-        view.onCopyAgain = { [weak self] in self?.tab?.copyClipboardAgainForOtherApps() }
-        view.onSetMode = { [weak self] path, mode in self?.tab?.setClipboardMode([path], to: mode) }
-        view.onKeepName = { [weak self] path in self?.tab?.keepClipboardName(of: path) }
+        view.onClear = { [weak self] in self?.clearClipboard() }
+        view.onPutBack = { [weak self] in self?.putBackClipboard() }
+        view.onCopyAgain = { [weak self] in self?.copyClipboardAgainForOtherApps() }
+        view.onSetMode = { [weak self] path, mode in self?.setClipboardMode([path], to: mode) }
+        view.onKeepName = { [weak self] path in self?.keepClipboardName(of: path) }
         menu = view
         let list = ToolbarListPopover(
             content: view, size: view.fittingSize(viewportWidth: Double(host.bounds.width)),
@@ -147,19 +148,19 @@ final class TabClipboard {
             return false
         case .reveal(let path):
             close()
-            tab?.revealClipboardItem(path)
+            revealClipboardItem(path)
             return true
         case .remove(let path):
             remove(path)
             return true
         case .clear:
-            tab?.clearClipboard()
+            clearClipboard()
             return true
         case .putBack:
-            tab?.putBackClipboard()
+            putBackClipboard()
             return true
         case .copyAgain:
-            tab?.copyClipboardAgainForOtherApps()
+            copyClipboardAgainForOtherApps()
             return true
         }
     }
@@ -181,20 +182,20 @@ final class TabClipboard {
     }
 }
 
-extension MainWindowController {
+extension TabClipboard {
     /// Runs `then` once the clipboard holds what was copied last, in any app: at once when nothing was copied since the
     /// last look, as almost always (Browsey looks each time it becomes the active app); otherwise once files another
     /// app copied are taken in. Paste, Move Items Here, the Adds and the clipboard's list go through it; Clear looks
     /// too, quietly (`clearClipboard`).
     func afterLookingAtSystemClipboard(_ then: @escaping @MainActor () -> Void) {
-        let clipboard = services.clipboard
+        guard let clipboard = tab?.services.clipboard else { return }
         guard clipboard.hasUnlookedChange else {
             then()
             return
         }
         Task { @MainActor [weak self] in
             let taken = await clipboard.lookAtSystem()
-            guard let self else { return }
+            guard let self, tab != nil else { return }
             if let taken { clipboardTookIn(taken) }
             then()
         }
@@ -204,15 +205,16 @@ extension MainWindowController {
     /// unless they replaced a list built with Add: the toast says so, with Put Back, while that list can still be put
     /// back (a Clear or a Copy while the look went on let it go).
     func clipboardTookIn(_ taken: SharedClipboard.TakenIn) {
-        let clipboard = services.clipboard
+        guard let tab else { return }
+        let clipboard = tab.services.clipboard
         guard let kept = taken.kept, clipboard.offersPutBack, clipboard.previous == kept else { return }
         NotificationOverlay.push(
             .success, title: ClipboardTexts.takenInMessage(count: taken.count, replaced: kept.picks.count),
-            in: window, action: (ClipboardTexts.putBackButton, { [weak self] in self?.putBackClipboard() }))
+            in: tab.window, action: (ClipboardTexts.putBackButton, { [weak self] in self?.putBackClipboard() }))
     }
 
     func copyClipboardAgainForOtherApps() {
-        services.clipboard.copyAgainForOtherApps()
+        tab?.services.clipboard.copyAgainForOtherApps()
     }
 
     /// Paste's key as the menus show it ("⌘V"), or nil when it has none.
@@ -223,18 +225,11 @@ extension MainWindowController {
     var pasteAsFileKeyLabel: String? { shortcutLabel(.pasteAsFile) }
 
     private func shortcutLabel(_ id: ShortcutCommandID) -> String? {
-        ShortcutDisplay(
+        guard let preferences = tab?.preferences else { return nil }
+        return ShortcutDisplay(
             shortcuts: ShortcutCommands.resolve(preferences.shortcutOverrides),
             returnKeyAction: preferences.returnKeyAction
         ).label(id)
-    }
-
-    func clipboardMarksChanged() {
-        clipboardUI.marksChanged()
-    }
-
-    func showClipboard() {
-        clipboardUI.show()
     }
 
     /// `clearClipboard`: the clipboard is emptied, in every window: what was copied last, files another app copied
@@ -242,7 +237,7 @@ extension MainWindowController {
     /// list Clear is about to let go of. Something put on the clipboard while it looked (a Copy, an Add) is what was
     /// done last, and isn't cleared.
     func clearClipboard() {
-        let clipboard = services.clipboard
+        guard let clipboard = tab?.services.clipboard else { return }
         guard clipboard.hasUnlookedChange else {
             clearNow()
             return
@@ -256,20 +251,22 @@ extension MainWindowController {
     }
 
     private func clearNow() {
-        services.clipboard.set(.empty, from: windowID)
-        clipboardChanged()
+        guard let tab else { return }
+        tab.services.clipboard.set(.empty, from: tab.windowID)
+        tab.clipboardChanged()
     }
 
     /// `revealClipboardItem`: the item's folder opens (in place when it is on screen already) with the item selected,
     /// and the list has the keyboard.
     func revealClipboardItem(_ path: String) {
+        guard let tab else { return }
         let parent = ClipboardRules.parentPath(path)
-        let selectIt = { [weak self] in
-            guard let self else { return }
-            self.content.select(paths: [path])
-            self.content.focusList()
+        let selectIt = { [weak tab] in
+            guard let tab else { return }
+            tab.content.select(paths: [path])
+            tab.content.focusList()
         }
-        if samePath(parent, shownFolderPath) {
+        if samePath(parent, tab.shownFolderPath) {
             selectIt()
             return
         }
@@ -277,25 +274,26 @@ extension MainWindowController {
             var token: ExplorerWindowObservation?
         }
         let once = Once()
-        once.token = observe { [weak self, once] change in
-            guard change == .folder, let self, let token = once.token, token.isValid else { return }
+        once.token = tab.observe { [weak tab, once] change in
+            guard change == .folder, let tab, let token = once.token, token.isValid else { return }
             token.invalidate()
             once.token = nil
-            if samePath(self.folderPath, parent) { selectIt() }
+            if samePath(tab.folderPath, parent) { selectIt() }
         }
-        go(to: parent)
+        tab.go(to: parent)
     }
 
     /// What Copy records of each item: from the list, its kind, link and executable flags; from the tree,
     /// a folder.
     var clipboardSourceEntries: [DiskPath: ClipboardSourceEntry] {
-        if focusedPane == .tree {
-            guard let path = sidebarController.selectedTreeTargetPath else { return [:] }
+        guard let tab else { return [:] }
+        if tab.focusedPane == .tree {
+            guard let path = tab.sidebarController.selectedTreeTargetPath else { return [:] }
             return [DiskPath(path): ClipboardSourceEntry(kind: .directory, isSymlink: false)]
         }
         var entries: [DiskPath: ClipboardSourceEntry] = [:]
-        let selected = Set(selectedPaths.map(PathBox.init))
-        for entry in content.entries where selected.contains(PathBox(entry.path)) {
+        let selected = Set(tab.selectedPaths.map(PathBox.init))
+        for entry in tab.content.entries where selected.contains(PathBox(entry.path)) {
             entries[DiskPath(entry.path)] = ClipboardSourceEntry(
                 kind: entry.kind.rules, isSymlink: entry.isSymlink, isExecutable: entry.isExecutable)
         }
@@ -305,18 +303,19 @@ extension MainWindowController {
     /// Where a paste from the keyboard or the menu bar goes: the folder on screen, never search results
     /// or the Trash.
     var pasteDestinationPath: String? {
-        PasteDestination.resolve(
-            menu: nil, clipboardSourcePaths: services.clipboard.contents.sourcePaths, currentPath: shownFolderPath,
-            isSearchMode: searchRootPath != nil, homePath: DiskPath.home.string)
+        guard let tab else { return nil }
+        return PasteDestination.resolve(
+            menu: nil, clipboardSourcePaths: tab.services.clipboard.contents.sourcePaths,
+            currentPath: tab.shownFolderPath, isSearchMode: tab.searchRootPath != nil, homePath: DiskPath.home.string)
     }
 }
 
-extension MainWindowController {
+extension TabClipboard {
     /// A file operation chosen in a right-click menu: Copy and Cut take the menu's items
     /// (the folder of a tree row or favorite), Paste goes where the menu says (into its folder, or the folder on
     /// screen from the background); the others are the matching commands.
     func contextMenuFileOperation(_ action: ContextMenuActionID, _ subject: ContextMenuSubject) {
-        guard let actions = writeActions else { return }
+        guard let actions = tab?.writeActions else { return }
         switch action {
         case .copy, .cut:
             guard !subject.paths.isEmpty else { return }
@@ -325,27 +324,25 @@ extension MainWindowController {
         case .paste:
             // What was copied last, in any app: files copied in Finder are taken in first.
             afterLookingAtSystemClipboard { [weak self] in
-                guard let self else { return }
+                guard let tab = self?.tab else { return }
                 let home = DiskPath.home.string
                 let world = ContextMenuWorld(
-                    homePath: home, currentPath: shownFolderPath, isSearchMode: searchRootPath != nil,
-                    writeLocked: isWriteLocked)
+                    homePath: home, currentPath: tab.shownFolderPath, isSearchMode: tab.searchRootPath != nil,
+                    writeLocked: tab.isWriteLocked)
                 guard
                     let destination = ContextMenuRules.pasteDestination(
-                        subject, world, clipboardSourcePaths: services.clipboard.contents.sourcePaths)
+                        subject, world, clipboardSourcePaths: tab.services.clipboard.contents.sourcePaths)
                 else { return }
                 Task { await actions.pasteFromClipboard(into: destination) }
             }
         default: break
         }
     }
-}
 
-extension MainWindowController {
     /// What the right-click menu does with the clipboard: the Adds take the menu's items (the folder of a tree row),
     /// the other intent and Remove act on those of them on the clipboard.
     func contextMenuClipboardAction(_ action: ContextMenuActionID, _ subject: ContextMenuSubject) {
-        guard !subject.paths.isEmpty else { return }
+        guard let tab, !subject.paths.isEmpty else { return }
         switch action {
         case .addToCopied, .addToCut:
             let mode: ClipboardMode = action == .addToCut ? .cut : .copy
@@ -355,7 +352,7 @@ extension MainWindowController {
                 self?.addToClipboard(mode, paths: paths, entries: entries)
             }
         case .switchClipboardMode:
-            let contents = services.clipboard.contents
+            let contents = tab.services.clipboard.contents
             guard let mode = subject.paths.compactMap({ contents.pick(at: $0)?.mode }).first else { return }
             // A picture's folded sidecars switch with it, unless another of their pictures keeps the intent they had.
             let (carried, kept) = clipboardSidecars(
@@ -377,9 +374,9 @@ extension MainWindowController {
             entries[DiskPath(entry.path)] = ClipboardSourceEntry(
                 kind: tree ? .directory : entry.kind, isSymlink: false)
         }
-        if !tree {
+        if !tree, let tab {
             let listed = Set(subject.paths.map(PathBox.init))
-            for entry in content.entries where listed.contains(PathBox(entry.path)) {
+            for entry in tab.content.entries where listed.contains(PathBox(entry.path)) {
                 entries[DiskPath(entry.path)] = ClipboardSourceEntry(
                     kind: entry.kind.rules, isSymlink: entry.isSymlink, isExecutable: entry.isExecutable)
             }

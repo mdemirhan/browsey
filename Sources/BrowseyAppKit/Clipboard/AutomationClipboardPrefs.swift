@@ -12,7 +12,7 @@
                 guard let controller = context.controller else { return .unsupported("markClipboardItems") }
                 guard case .bool(let enabled) = value else { return .failed("markClipboardItems \(value)") }
                 controller.updatePreferences { $0.markClipboardItems = enabled }
-                controller.clipboardMarksChanged()
+                controller.clipboardUI.marksChanged()
                 return .applied
             }
         }

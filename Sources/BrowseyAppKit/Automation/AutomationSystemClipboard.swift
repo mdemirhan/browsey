@@ -25,7 +25,7 @@
             case "clear":
                 pasteboard.clearContents()
             case "look":
-                if let taken = await clipboard.lookAtSystem() { controller.clipboardTookIn(taken) }
+                if let taken = await clipboard.lookAtSystem() { controller.clipboardUI.clipboardTookIn(taken) }
             default:
                 break
             }

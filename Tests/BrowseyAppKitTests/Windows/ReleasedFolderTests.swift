@@ -28,7 +28,7 @@ extension ExplorerWindowlessTests {
             tab.search.session.timers = timers
             engine.finds = { _ in (["note.txt"], false, false) }
             #expect(tab.dragDrop.contentDragUpdated(info, entry: nil) != [])
-            #expect(tab.pasteDestinationPath != nil)
+            #expect(tab.clipboardUI.pasteDestinationPath != nil)
             #expect(tab.contextMenus.contentMenu(for: nil) != nil)
 
             tab.sidebarController.model.clearSelection()
@@ -36,7 +36,7 @@ extension ExplorerWindowlessTests {
             #expect(tab.shownFolderPath.isEmpty)
             #expect(tab.dragDrop.contentDragUpdated(info, entry: nil) == [])
             #expect(tab.dragDrop.contentPerformDrop(info, entry: nil) == false)
-            #expect(tab.pasteDestinationPath == nil)
+            #expect(tab.clipboardUI.pasteDestinationPath == nil)
             #expect(tab.contextMenus.contentMenu(for: nil) == nil)
 
             let field = try #require(tab.searchField)

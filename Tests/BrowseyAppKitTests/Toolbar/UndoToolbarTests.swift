@@ -266,7 +266,7 @@ extension ExplorerWindowlessTests {
             let historyButton = try #require(tab.explorerToolbar.undoHistoryButton)
             tab.undoHistoryUI.toggle(from: historyButton)
             #expect(tab.undoHistoryUI.isOpen)
-            tab.showClipboard()
+            tab.clipboardUI.show()
             #expect(tab.clipboardUI.isOpen)
             #expect(!tab.undoHistoryUI.isOpen)
             #expect(!historyButton.isOn)

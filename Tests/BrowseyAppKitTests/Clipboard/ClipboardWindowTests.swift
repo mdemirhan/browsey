@@ -118,7 +118,7 @@ extension ExplorerWindowlessTests {
             #expect(row()?.nameCell.markGlyph.mark == .cut)
             #expect(row()?.nameLabel.alphaValue == CGFloat(ClipboardLayout.Mark.cutLabelAlpha))
             tab.updatePreferences { $0.markClipboardItems = false }
-            tab.clipboardMarksChanged()
+            tab.clipboardUI.marksChanged()
             #expect(row()?.nameCell.markGlyph.mark == nil)
             #expect(row()?.nameLabel.alphaValue == 1)
             await window.close()
@@ -174,7 +174,7 @@ extension ExplorerWindowlessTests {
             let inner = window.folder.appendingPathComponent("Alpha/Inner").path
             tab.services.clipboard.set(ClipboardRules.set(.copy, [inner], capturedAt: "t"), from: nil)
             tab.clipboardChanged()
-            tab.revealClipboardItem(inner)
+            tab.clipboardUI.revealClipboardItem(inner)
             #expect(await waitUntil { tab.folderPath.hasSuffix("/Alpha") && tab.selectedPaths == [inner] })
             await window.close()
         }
@@ -300,9 +300,9 @@ extension ExplorerWindowlessTests {
             let tab = window.tab
             window.select(["note.txt"])
             tab.perform(.copySelection)
-            #expect(tab.pasteDestinationPath == tab.folderPath)
+            #expect(tab.clipboardUI.pasteDestinationPath == tab.folderPath)
             tab.searchRootPath = window.folder.path
-            #expect(tab.pasteDestinationPath == nil)
+            #expect(tab.clipboardUI.pasteDestinationPath == nil)
             #expect(!tab.canPerform(.pasteSelection))
             tab.searchRootPath = nil
             await window.close()
@@ -355,13 +355,13 @@ extension ExplorerWindowlessTests {
             let tab = window.tab
             let note = path(window, "note.txt")
             let alpha = path(window, "Alpha")
-            tab.contextMenuFileOperation(
+            tab.clipboardUI.contextMenuFileOperation(
                 .copy,
                 ContextMenuSubject(
                     surface: .content, scope: .selection, paths: [note], targetPath: note,
                     entries: [CommandEntry(path: note, kind: .file)]))
             #expect(tab.services.clipboard.contents.sourcePaths == [note])
-            tab.contextMenuFileOperation(
+            tab.clipboardUI.contextMenuFileOperation(
                 .paste,
                 ContextMenuSubject(
                     surface: .content, scope: .selection, paths: [alpha], targetPath: alpha,

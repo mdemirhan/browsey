@@ -369,7 +369,7 @@ final class ExplorerWindows: ExplorerWindowHost, ExplorerWindowListing {
         guard clipboard.hasUnlookedChange else { return }
         Task { [weak self] in
             guard let taken = await self?.clipboard.lookAtSystem() else { return }
-            self?.controller.frontWindow()?.selected?.clipboardTookIn(taken)
+            self?.controller.frontWindow()?.selected?.clipboardUI.clipboardTookIn(taken)
         }
     }
 

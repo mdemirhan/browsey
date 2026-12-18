@@ -568,7 +568,7 @@ final class ContextMenuCoordinator: ContextMenuResponder {
             .saveAsTemplate:
             fileOperation(action, subject)
         case .addToCopied, .addToCut, .switchClipboardMode, .removeFromClipboard:
-            tab.contextMenuClipboardAction(action, subject)
+            tab.clipboardUI.contextMenuClipboardAction(action, subject)
         case .openWith, .viewAs, .sortBy, .otherPane, .newFile, .folderView, .groupBy:
             break
         }

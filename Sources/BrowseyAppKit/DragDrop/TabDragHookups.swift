@@ -11,7 +11,7 @@ extension MainWindowController {
             over: { [weak drags] row, info in drags?.sidebarDragUpdated(info, row: row) ?? [] },
             drop: { [weak drags] row, info in drags?.sidebarPerformDrop(info, row: row) ?? false })
         sidebarController.installFileDrops()
-        clipboardMarksChanged()
+        clipboardUI.marksChanged()
     }
 
     /// The drags out of a pane's list and over it.

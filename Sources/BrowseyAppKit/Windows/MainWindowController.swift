@@ -381,7 +381,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         let menus = ContextMenuCoordinator(tab: self)
         menus.fileOperation = { [weak self] action, subject in
             switch action {
-            case .copy, .cut, .paste: self?.contextMenuFileOperation(action, subject)
+            case .copy, .cut, .paste: self?.clipboardUI.contextMenuFileOperation(action, subject)
             default: self?.performContextFileOperation(action, subject)
             }
         }
@@ -422,6 +422,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     var linkApp: @MainActor (URL) -> String? = { ViewerCardFacts.appName(toOpen: $0) }
     /// The event being handled, which says whether a key is held down; tests give their own.
     var currentEvent: @MainActor () -> NSEvent? = { NSApp.currentEvent }
+    /// Sends an editing command up the responder chain, as the menu bar's item would; tests give their own.
+    var sendEditAction: @MainActor (Selector) -> Void = { NSApp.sendAction($0, to: nil, from: nil) }
     /// The seven colors' names as macOS gives them (the Mac's language, a color renamed in Finder), which name the tag
     /// keys' default tags; tests give their own.
     var tagColorNames: @MainActor () -> TagColorNames = { FinderTagColor.systemNames }
@@ -2460,7 +2462,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     /// What Copy or Cut put on the app's clipboard changed (every window hears it from the shared clipboard): the
     /// marks, the toolbar's button and its list follow.
     func clipboardChanged() {
-        clipboardMarksChanged()
+        clipboardUI.marksChanged()
         notify(.clipboard)
     }
 
@@ -2475,7 +2477,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         }
         if areas.contains(.sidebar) { sidebar.applyPreferences() }
         if areas.contains(.columns) { refreshColumns() }
-        if areas.contains(.clipboardMarks) { clipboardMarksChanged() }
+        if areas.contains(.clipboardMarks) { clipboardUI.marksChanged() }
         if areas.contains(.previews) {
             // The Previews view's budgets are the app's: the same in every window.
             PreviewThumbnails.apply(preferences.memoryForSpeed)
@@ -2594,27 +2596,30 @@ extension MainWindowController: ExplorerWindowHandle {
         }
         // Cut, Copy, Paste and the file operations go to the write coordinator (WriteOperations/).
         if !isCustomizingToolbar, performWriteCommand(command) { return }
+        switch CommandArea.of(command) {
+        case .viewAndLook: performViewCommand(command)
+        case .panesAndPanels: performPaneCommand(command)
+        case .navigation: performNavigationCommand(command)
+        case .tabsAndWindows: performTabCommand(command)
+        case .items: performItemCommand(command)
+        case .selectionAndEdit: performSelectionCommand(command)
+        case .search: performSearchCommand(command)
+        case .app: performAppCommand(command)
+        case .viewerAndClipboard: performViewerOrClipboardCommand(command)
+        case .writes: sendWriteCommandToResponders(command)
+        }
+    }
+
+    /// How the pane shows its folder: the view and its look, sizes, groups, order, filters, columns, the folder's own
+    /// view and hidden files.
+    private func performViewCommand(_ command: AppCommand) {
         switch command {
-        case .openLocationSheet: openLocationSheet()
-        case .goToPage: goToPage()
-        case .goBack: goBack(nil)
-        case .goForward: goForward(nil)
-        case .goEnclosingFolder:
-            // With the sidebar focused, the parent row of the selected folder.
-            if focusedPane == .tree {
-                _ = sidebar.selectParent()
-            } else {
-                goToEnclosingFolder(nil)
-            }
-        case .openSelection:
-            if focusedPane == .tree { _ = sidebar.openSelectedFolder() } else { openSelection(nil) }
         case .viewAsIcons: setMode(.icons)
         case .viewAsDetails: setMode(.details)
         case .viewAsList: setMode(.list)
         case .viewAsPreviewGrid: setMode(.previewGrid)
         case .viewAsPreviewRows: setMode(.previewRows)
         case .viewAsViewer: setMode(.viewer)
-        case .compare: compareSelection()
         case .filmstripCaptionNone, .filmstripCaptionsOneLine, .filmstripCaptionsTwoLines, .filmstripAtBottom,
             .filmstripOnRight:
             // The Viewer view's filmstrip's own.
@@ -2714,70 +2719,19 @@ extension MainWindowController: ExplorerWindowHandle {
                 pane.viewChanged(keepingTree: pane !== activePane || keepingTree, reordered: false)
                 pane.searchStore?.session.hiddenFilesChanged(includeHidden)
             }
-        case .refreshOrApplySearchSort:
-            // In search mode ⌘R runs the same search again.
-            if let session = searchStore?.session, session.isSearchMode { session.rerun() } else { refresh() }
-        case .showLastSearchResults:
-            if searchStore?.session.hasCachedSearch == true { search.showLastResults() }
-        case .advancedSearch:
-            search.openAdvancedSearch()
-        case .clearSearchConditions:
-            search.clearConditions()
-        case .revealInFolder:
-            // In the Viewer view, what its commands act on, in the view before (a search result in its folder); else
-            // the lead result's folder, or the first selected's when there is no lead.
-            if viewerInView != nil, let path = viewerLead(of: activePane) {
-                revealFileShown(path)
-            } else if searchRootPath != nil, let path = content.selection.leadPath ?? selectedPaths.first {
-                revealSearchResult(path)
-            }
-        case .customizeToolbar: beginCustomizingToolbar()
-        // The places of the Go menu: the startup disk and the Trash act exactly as a click on their Locations
-        // rows, the folders as Go To opens them.
-        case .goDocuments, .goDesktop, .goDownloads, .goLibrary, .goMacintoshHD, .goApplications, .goTrash:
-            let home = DiskPath.home.string
-            if let place = GoMenuPlaceCommand(rawValue: command.rawValue)?.place(homePath: home) {
-                if place.asLocation {
-                    sidebar.openLocation(place.path)
-                } else {
-                    go(to: place.path)
-                }
-            }
-        case .goHomeRootTree: sidebar.rootTree(at: DiskPath.home.string)
-        case .rootTreeAtSelection:
-            if let target = sidebar.rootTreeTarget(
-                focusedPane: focusedPane, lastFocusedPane: lastFocusedPane,
-                selectedContentFolder: selectedContentFolder, currentPath: shownFolderPath)
-            {
-                sidebar.rootTree(at: target)
-            }
-        case .toggleFavorite:
-            if let target = favoriteTargetPath { sidebar.toggleFavorite(target) }
+        default: assertionFailure("\(command) has no case in performViewCommand, its area's handler")
+        }
+    }
+
+    /// The two panes, the folder tree and the Info panel, and which pane has the keyboard.
+    private func performPaneCommand(_ command: AppCommand) {
+        switch command {
         case .focusTreePane:
             // A hidden tree comes back first.
             if !panels.folderTreeOpen { updatePanels { $0.folderTreeOpen = true } }
             sidebar.focusTree()
-        case .ejectVolume:
-            if let target = ejectTargetPath { ejectCoordinator.requestEject(path: target) }
-        case .newTab: group?.openNewTab(from: self)
-        case .closePane: closePane()
-        case .closeTab: group?.closeTab(self)
-        case .reopenClosedTab: group?.reopenClosedTab(from: self)
-        case .duplicateTab: group?.duplicateTab(self)
-        case .selectNextTab: group?.selectAdjacentTab(from: self, .next)
-        case .selectPreviousTab: group?.selectAdjacentTab(from: self, .previous)
-        case .openSelectionInNewTab:
-            if let target = selectedFolder { openSelectedFolder(target, place: .tab) }
-        case .newWindow: group?.openNewWindow(from: self, path: nil)
-        case .openSelectionInNewWindow:
-            if let target = selectedFolder { openSelectedFolder(target, place: .window) }
-        case .moveTabToNewWindow: group?.moveTabToNewWindow(self)
-        case .mergeAllWindows: group?.mergeAllWindows(into: self)
-        case .saveTabView: presentTabViewOptions()
-        case .saveWindowView: group?.saveWindowView(from: self)
         case .toggleTwoPanes: afterLeavingViewer(of: { $0.otherPane }, { $0.toggleTwoPanes() })
         case .duplicatePane: afterLeavingViewer(of: { $0.paneDuplicatePaneReplaces }, { $0.duplicatePane() })
-        case .viewFile: viewFile()
         case .switchToOtherPane: switchToOtherPane()
         case .openSelectionInOtherPane:
             if let target = selectedFolder {
@@ -2802,56 +2756,91 @@ extension MainWindowController: ExplorerWindowHandle {
             .toggleTreeBackButton, .toggleTreeSingleClickExpand, .toggleTreeFavoritesApart:
             if let option = FolderTreeOption(command: command) { sidebar.toggleOption(option) }
         case .focusContentPane: content.focusList()
-        case .renameSelection: renameSelected()
-        case .editSelection:
-            // Anything but files among the items and Edit does nothing, over the limit too.
-            guard commandEntries.count == selectedPaths.count, commandEntries.allSatisfy(\.kind.isEditableFile)
-            else { return }
-            let prefs = preferences
-            self.perform(OpenItems.editPlan(selectedPaths, limit: prefs.openItemLimit))
-        case .focusFileSearch: if !findInViewer() { focusFileSearch() }
+        default: assertionFailure("\(command) has no case in performPaneCommand, its area's handler")
+        }
+    }
+
+    /// Where the pane goes: the history, the enclosing folder, the places of the Go menu, the tree's root.
+    private func performNavigationCommand(_ command: AppCommand) {
+        switch command {
+        case .openLocationSheet: openLocationSheet()
+        case .goToPage: goToPage()
+        case .goBack: goBack(nil)
+        case .goForward: goForward(nil)
+        case .goEnclosingFolder:
+            // With the sidebar focused, the parent row of the selected folder.
+            if focusedPane == .tree {
+                _ = sidebar.selectParent()
+            } else {
+                goToEnclosingFolder(nil)
+            }
+        case .openSelection:
+            if focusedPane == .tree { _ = sidebar.openSelectedFolder() } else { openSelection(nil) }
+        case .revealInFolder:
+            // In the Viewer view, what its commands act on, in the view before (a search result in its folder); else
+            // the lead result's folder, or the first selected's when there is no lead.
+            if viewerInView != nil, let path = viewerLead(of: activePane) {
+                revealFileShown(path)
+            } else if searchRootPath != nil, let path = content.selection.leadPath ?? selectedPaths.first {
+                revealSearchResult(path)
+            }
+        // The places of the Go menu: the startup disk and the Trash act exactly as a click on their Locations
+        // rows, the folders as Go To opens them.
+        case .goDocuments, .goDesktop, .goDownloads, .goLibrary, .goMacintoshHD, .goApplications, .goTrash:
+            let home = DiskPath.home.string
+            if let place = GoMenuPlaceCommand(rawValue: command.rawValue)?.place(homePath: home) {
+                if place.asLocation {
+                    sidebar.openLocation(place.path)
+                } else {
+                    go(to: place.path)
+                }
+            }
+        case .goHomeRootTree: sidebar.rootTree(at: DiskPath.home.string)
+        case .rootTreeAtSelection:
+            if let target = sidebar.rootTreeTarget(
+                focusedPane: focusedPane, lastFocusedPane: lastFocusedPane,
+                selectedContentFolder: selectedContentFolder, currentPath: shownFolderPath)
+            {
+                sidebar.rootTree(at: target)
+            }
+        case .toggleFavorite:
+            if let target = favoriteTargetPath { sidebar.toggleFavorite(target) }
+        case .ejectVolume:
+            if let target = ejectTargetPath { ejectCoordinator.requestEject(path: target) }
+        default: assertionFailure("\(command) has no case in performNavigationCommand, its area's handler")
+        }
+    }
+
+    /// Tabs and windows, and the tab's and the window's saved views.
+    private func performTabCommand(_ command: AppCommand) {
+        switch command {
+        case .newTab: group?.openNewTab(from: self)
+        case .closePane: closePane()
+        case .closeTab: group?.closeTab(self)
+        case .reopenClosedTab: group?.reopenClosedTab(from: self)
+        case .duplicateTab: group?.duplicateTab(self)
+        case .selectNextTab: group?.selectAdjacentTab(from: self, .next)
+        case .selectPreviousTab: group?.selectAdjacentTab(from: self, .previous)
+        case .openSelectionInNewTab:
+            if let target = selectedFolder { openSelectedFolder(target, place: .tab) }
+        case .newWindow: group?.openNewWindow(from: self, path: nil)
+        case .openSelectionInNewWindow:
+            if let target = selectedFolder { openSelectedFolder(target, place: .window) }
+        case .moveTabToNewWindow: group?.moveTabToNewWindow(self)
+        case .mergeAllWindows: group?.mergeAllWindows(into: self)
+        case .saveTabView: presentTabViewOptions()
+        case .saveWindowView: group?.saveWindowView(from: self)
+        default: assertionFailure("\(command) has no case in performTabCommand, its area's handler")
+        }
+    }
+
+    /// What is done with the selected items besides the file operations: Quick Look, sizes, the original, Terminal,
+    /// Finder, their paths or contents copied, Convert Images, Share; and the Templates folder opened.
+    private func performItemCommand(_ command: AppCommand) {
+        switch command {
         case .quickLookSelection: quickLookSelection()
-        case .editSelectAll:
-            // The Viewer view's: what is in front, inside the one item shown or every item. Every entry while the
-            // file list has the keyboard, sent to the pane and not up a responder chain that needs the window to be
-            // key; any other view does its own Select All.
-            if focusedPane == .content, viewerInView != nil {
-                // A key held down selects once: the same again would only redo the work, or beep at each repeat.
-                guard !Self.isKeyRepeat(currentEvent()) else { return }
-                selectAllInViewer(of: activePane)
-            } else if focusedPane == .content {
-                content.selectAllEntries()
-            } else {
-                _ = window?.firstResponder?.tryToPerform(#selector(NSResponder.selectAll(_:)), with: nil)
-            }
         case .openTemplatesFolder: openTemplatesFolder()
-        case .deselectAll:
-            if viewerInView != nil { deselectAllInViewer(of: activePane) } else { content.deselectAllEntries() }
-        case .invertSelection:
-            if viewerInView != nil { invertSelectionInViewer(of: activePane) } else { content.invertSelection() }
         case .calculateSize: infoController?.calculateSizeCommand()
-        case .showClipboard: showClipboard()
-        case .clearClipboard: clearClipboard()
-        case .openSettings:
-            if let openSettings {
-                openSettings()
-            } else {
-                (NSApp.delegate as? AppDelegate)?.pageWindows?.openSettings()
-            }
-        case .openHelp:
-            // Browsey Help is the guide on the web.
-            if let openOnlineHelp {
-                openOnlineHelp()
-            } else {
-                (NSApp.delegate as? AppDelegate)?.pageWindows?.openOnlineHelp()
-            }
-        case .openKeyboardShortcuts:
-            // The Help window, always on the page of the keys.
-            if let openHelp {
-                openHelp(.shortcuts)
-            } else {
-                (NSApp.delegate as? AppDelegate)?.pageWindows?.openHelp(topic: .shortcuts)
-            }
         case .openInTerminal:
             let paths = ShortcutTargets.openInTerminalPaths(
                 .init(
@@ -2886,23 +2875,106 @@ extension MainWindowController: ExplorerWindowHandle {
             if viewerInView != nil { runCardAction(.link, on: path) } else { showOriginal(of: path) }
         case .shareSelection:
             shareSelection()
+        default: assertionFailure("\(command) has no case in performItemCommand, its area's handler")
+        }
+    }
+
+    /// The selection, and what edits an item in place: its name, its tags, the file opened to edit.
+    private func performSelectionCommand(_ command: AppCommand) {
+        switch command {
+        case .renameSelection: renameSelected()
+        case .editSelection:
+            // Anything but files among the items and Edit does nothing, over the limit too.
+            guard commandEntries.count == selectedPaths.count, commandEntries.allSatisfy(\.kind.isEditableFile)
+            else { return }
+            let prefs = preferences
+            self.perform(OpenItems.editPlan(selectedPaths, limit: prefs.openItemLimit))
+        case .editSelectAll:
+            // The Viewer view's: what is in front, inside the one item shown or every item. Every entry while the
+            // file list has the keyboard, sent to the pane and not up a responder chain that needs the window to be
+            // key; any other view does its own Select All.
+            if focusedPane == .content, viewerInView != nil {
+                // A key held down selects once: the same again would only redo the work, or beep at each repeat.
+                guard !Self.isKeyRepeat(currentEvent()) else { return }
+                selectAllInViewer(of: activePane)
+            } else if focusedPane == .content {
+                content.selectAllEntries()
+            } else {
+                _ = window?.firstResponder?.tryToPerform(#selector(NSResponder.selectAll(_:)), with: nil)
+            }
+        case .deselectAll:
+            if viewerInView != nil { deselectAllInViewer(of: activePane) } else { content.deselectAllEntries() }
+        case .invertSelection:
+            if viewerInView != nil { invertSelectionInViewer(of: activePane) } else { content.invertSelection() }
         case .editTags:
             editTags()
         case .removeAllTags:
             removeAllTagsByKey()
-        case .undo, .redo, .editCut, .editCopy, .editPaste, .moveSelection, .duplicateSelection, .makeAlias,
-            .makeSymbolicLink,
-            .newFolder,
-            .newFolderWithSelection, .newTextFile, .saveAsTemplate, .pasteAsFile, .trashSelection, .deleteImmediately,
-            .emptyTrash,
-            .copySelection,
-            .cutSelection,
-            .pasteSelection, .addToCopied, .addToCut, .moveItemsHere, .removeFromClipboard,
-            .compressSelection, .extractSelection, .extractSelectionTo:
-            // The write commands: `performWriteCommand` took them, unless the toolbar is being customized.
-            if let selector = MenuCommandRouter.nativeEditSelector(command) {
-                NSApp.sendAction(selector, to: nil, from: nil)
+        default: assertionFailure("\(command) has no case in performSelectionCommand, its area's handler")
+        }
+    }
+
+    private func performSearchCommand(_ command: AppCommand) {
+        switch command {
+        case .refreshOrApplySearchSort:
+            // In search mode ⌘R runs the same search again.
+            if let session = searchStore?.session, session.isSearchMode { session.rerun() } else { refresh() }
+        case .showLastSearchResults:
+            if searchStore?.session.hasCachedSearch == true { search.showLastResults() }
+        case .advancedSearch:
+            search.openAdvancedSearch()
+        case .clearSearchConditions:
+            search.clearConditions()
+        case .focusFileSearch: if !findInViewer() { focusFileSearch() }
+        default: assertionFailure("\(command) has no case in performSearchCommand, its area's handler")
+        }
+    }
+
+    /// The app's own windows and the toolbar's customizing.
+    private func performAppCommand(_ command: AppCommand) {
+        switch command {
+        case .customizeToolbar: beginCustomizingToolbar()
+        case .openSettings:
+            if let openSettings {
+                openSettings()
+            } else {
+                (NSApp.delegate as? AppDelegate)?.pageWindows?.openSettings()
             }
+        case .openHelp:
+            // Browsey Help is the guide on the web.
+            if let openOnlineHelp {
+                openOnlineHelp()
+            } else {
+                (NSApp.delegate as? AppDelegate)?.pageWindows?.openOnlineHelp()
+            }
+        case .openKeyboardShortcuts:
+            // The Help window, always on the page of the keys.
+            if let openHelp {
+                openHelp(.shortcuts)
+            } else {
+                (NSApp.delegate as? AppDelegate)?.pageWindows?.openHelp(topic: .shortcuts)
+            }
+        default: assertionFailure("\(command) has no case in performAppCommand, its area's handler")
+        }
+    }
+
+    /// The Viewer's own commands of the window, and the clipboard's list.
+    private func performViewerOrClipboardCommand(_ command: AppCommand) {
+        switch command {
+        case .compare: compareSelection()
+        case .viewFile: viewFile()
+        case .showClipboard: clipboardUI.show()
+        case .clearClipboard: clipboardUI.clearClipboard()
+        default: assertionFailure("\(command) has no case in performViewerOrClipboardCommand, its area's handler")
+        }
+    }
+
+    /// The write commands, which reach here only while the toolbar is being customized, when `performWriteCommand`
+    /// doesn't take them: an editing command among them (Cut, Copy and Paste; the keys' policy holds back the others
+    /// under the sheet) goes up the responder chain, to a field that may have the keyboard.
+    private func sendWriteCommandToResponders(_ command: AppCommand) {
+        if let selector = MenuCommandRouter.nativeEditSelector(command) {
+            sendEditAction(selector)
         }
     }
 
@@ -2988,7 +3060,7 @@ extension MainWindowController: ExplorerWindowContext {
             selectedTreeTargetPath: sidebar.selectedTreeTargetPath,
             clipboardHasItems: services.clipboard.contents.hasItems || services.clipboard.mayHaveFilesToTakeIn,
             selectionOnClipboard: services.clipboard.contents.holdsAny(of: clipboardSourcePaths),
-            pasteDestinationPath: pasteDestinationPath,
+            pasteDestinationPath: clipboardUI.pasteDestinationPath,
             isSearchMode: searchRootPath != nil, openItemLimit: preferences.openItemLimit,
             writeOperationLocked: isWriteLocked, canGoBack: canGoBack,
             canGoForward: canGoForward, hasCachedSearch: searchStore?.session.hasCachedSearch ?? false,

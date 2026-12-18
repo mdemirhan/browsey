@@ -386,7 +386,7 @@ extension ExplorerWindowlessTests {
             window.select(["note.txt"])
             tab.perform(.cutSelection)
             #expect(tab.canPerform(.removeFromClipboard))
-            tab.setClipboardMode([path(window, "note.txt")], to: .copy)
+            tab.clipboardUI.setClipboardMode([path(window, "note.txt")], to: .copy)
             #expect(tab.services.clipboard.contents.mode == .copy)
             tab.perform(.removeFromClipboard)
             #expect(!tab.services.clipboard.contents.hasItems)

@@ -6,13 +6,15 @@ import BrowseyFoundation
 /// press outside it. What ends while it is open keeps its row, so it stays open with nothing left running.
 @MainActor
 final class TabActivity {
-    private weak var tab: MainWindowController?
+    private weak var tab: (any ToolbarListHost)?
     private(set) var view: ActivityView?
     private var list: ToolbarListPopover?
     private var observer: NSObjectProtocol?
+    private let center: ActivityCenter
 
-    init(tab: MainWindowController) {
+    init(tab: any ToolbarListHost, center: ActivityCenter = .shared) {
         self.tab = tab
+        self.center = center
     }
 
     var isOpen: Bool { view != nil }
@@ -26,15 +28,14 @@ final class TabActivity {
     }
 
     private func open(from button: NSView) {
-        let center = ActivityCenter.shared
         center.refresh()
         guard let tab, let window = tab.window, !center.items.isEmpty else { return }
-        tab.clipboardUI.close()
-        tab.undoHistoryUI.close()
+        tab.closeClipboardList()
+        tab.closeUndoHistoryList()
         AppMenuPresenter.shared.close()
         let view = ActivityView(items: center.items)
-        view.onStop = { item in ActivityCenter.shared.stop(item) }
-        view.outcome = { item in ActivityCenter.shared.outcome(of: item) }
+        view.onStop = { [center] item in center.stop(item) }
+        view.outcome = { [center] item in center.outcome(of: item) }
         self.view = view
         let list = ToolbarListPopover(
             content: view, size: view.listSize, key: { [weak self] event in self?.key(event) ?? false },
@@ -42,7 +43,7 @@ final class TabActivity {
         self.list = list
         list.show(from: button, in: window)
         observer = NotificationCenter.default.addObserver(
-            forName: ActivityCenter.changed, object: nil, queue: .main
+            forName: ActivityCenter.changed, object: center, queue: .main
         ) { [weak self] _ in MainActor.assumeIsolated { self?.changed() } }
     }
 
@@ -58,7 +59,7 @@ final class TabActivity {
     /// What runs changed: the list shows it, each row where it was.
     private func changed() {
         guard let view else { return }
-        view.update(ActivityCenter.shared.items)
+        view.update(center.items)
         view.layoutSubtreeIfNeeded()
         list?.setSize(view.listSize)
     }

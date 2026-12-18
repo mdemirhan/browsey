@@ -8,21 +8,20 @@ import BrowseyOperations
 /// with ⌘Z shows in it at once), and closes on Escape, a press outside it, or once there is nothing left to list.
 @MainActor
 final class TabUndoHistory {
-    private weak var tab: MainWindowController?
+    private weak var tab: (any ToolbarListHost)?
     private(set) var view: UndoHistoryView?
     private var list: ToolbarListPopover?
     private var stopListening: (@MainActor () -> Void)?
     /// The rows built so far, for every tab's list: opening the list again goes over no operation twice.
     private static let rows = UndoHistoryRowCache()
 
-    init(tab: MainWindowController) {
+    init(tab: any ToolbarListHost) {
         self.tab = tab
     }
 
     var isOpen: Bool { view != nil }
 
-    /// The history the tab's toolbar follows.
-    private var history: UndoHistory? { tab?.explorerToolbar.undoHistory() }
+    private var history: UndoHistory? { tab?.toolbarUndoHistory }
 
     /// The history as the list shows it.
     private func content() -> UndoHistoryContent? {
@@ -43,7 +42,7 @@ final class TabUndoHistory {
     private func open(from button: NSView) {
         guard let tab, let window = tab.window, let host = window.contentView, let history, let content = content()
         else { return }
-        tab.clipboardUI.close()
+        tab.closeClipboardList()
         AppMenuPresenter.shared.close()
         let display = ShortcutDisplay(
             shortcuts: ShortcutCommands.resolve(tab.preferences.shortcutOverrides),

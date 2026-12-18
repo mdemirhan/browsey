@@ -1460,7 +1460,7 @@ extension ExplorerWindowlessTests {
         /// The right-click menu's Copy Instead of Moving (or Move Instead of Copying) on one item.
         private func switchMode(_ window: WritingWindow, _ name: String) {
             let path = path(window, name)
-            window.tab.contextMenuClipboardAction(
+            window.tab.clipboardUI.contextMenuClipboardAction(
                 .switchClipboardMode,
                 ContextMenuSubject(surface: .content, scope: .selection, paths: [path], targetPath: path, entries: []))
         }
