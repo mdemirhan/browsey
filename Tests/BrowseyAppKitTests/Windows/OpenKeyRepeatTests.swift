@@ -86,16 +86,16 @@ extension ExplorerWindowlessTests {
 
             tab.currentEvent = { returnKey(repeating: false) }
             tab.open([image])
-            #expect(await waitUntil { mounted == [image.path] })
+            #expect(await waitUntil { mounted == [image.path.string] })
             tab.currentEvent = { returnKey(repeating: true) }
             for _ in 0..<3 { tab.open([image]) }
             await tab.settled()
-            #expect(mounted == [image.path])
+            #expect(mounted == [image.path.string])
 
             // The key let go of and pressed again opens it again.
             tab.currentEvent = { returnKey(repeating: false) }
             tab.open([image])
-            #expect(await waitUntil { mounted == [image.path, image.path] })
+            #expect(await waitUntil { mounted == [image.path.string, image.path.string] })
             #expect(handedToMacOS.isEmpty)
             await harness.close()
         }
@@ -139,7 +139,7 @@ extension ExplorerWindowlessTests {
             tab.open([file])
             tab.currentEvent = { returnKey(repeating: true) }
             for _ in 0..<2 { tab.open([file]) }
-            #expect(handedToMacOS.map(\.path) == Array(repeating: file.path, count: 3))
+            #expect(handedToMacOS.map(\.path) == Array(repeating: file.path.string, count: 3))
             await harness.close()
         }
 

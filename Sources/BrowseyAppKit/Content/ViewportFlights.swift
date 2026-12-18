@@ -9,7 +9,7 @@ struct ViewportFlights {
     private struct Flight {
         var id: Int
         var task: Task<Void, Never>
-        var paths: [String]
+        var paths: [DiskPath]
         var keys: Set<DiskPath>
         var generation: Int
     }
@@ -25,8 +25,8 @@ struct ViewportFlights {
         return lastID
     }
 
-    mutating func add(_ id: Int, task: Task<Void, Never>, paths: [String], keys: Set<DiskPath>, generation: Int) {
-        flights.append(Flight(id: id, task: task, paths: paths, keys: keys, generation: generation))
+    mutating func add(_ id: Int, task: Task<Void, Never>, paths: [DiskPath], generation: Int) {
+        flights.append(Flight(id: id, task: task, paths: paths, keys: Set(paths), generation: generation))
     }
 
     /// The read `id` came back: true, and it is under way no longer, unless it was stopped meanwhile.
@@ -37,7 +37,7 @@ struct ViewportFlights {
     }
 
     /// Every read stops; `cancel` tells its cache, with the paths, their keys and the generation they were read for.
-    mutating func stopAll(_ cancel: (_ paths: [String], _ keys: Set<DiskPath>, _ generation: Int) -> Void) {
+    mutating func stopAll(_ cancel: (_ paths: [DiskPath], _ keys: Set<DiskPath>, _ generation: Int) -> Void) {
         let stopped = flights
         flights = []
         for flight in stopped {
@@ -50,7 +50,7 @@ struct ViewportFlights {
     /// says no. The others go on, so reads that overlap aren't made twice.
     mutating func stop(
         sharingNoneOf wanted: Set<DiskPath>, unless stillNeeded: (Set<DiskPath>) -> Bool,
-        cancel: (_ paths: [String], _ generation: Int) -> Void
+        cancel: (_ paths: [DiskPath], _ generation: Int) -> Void
     ) {
         var kept: [Flight] = []
         for flight in flights {
@@ -66,11 +66,11 @@ struct ViewportFlights {
 
     /// `paths` by the folder each is in, folders in the order they first come: search results and the Trash span
     /// several, and each is read on its own, so a slow one keeps only its own rows waiting.
-    static func byFolder(_ paths: [String]) -> [(folder: DiskPath, paths: [String])] {
-        var byFolder: [DiskPath: [String]] = [:]
+    static func byFolder(_ paths: [DiskPath]) -> [(folder: DiskPath, paths: [DiskPath])] {
+        var byFolder: [DiskPath: [DiskPath]] = [:]
         var order: [DiskPath] = []
         for path in paths {
-            let parent = DiskPath(path).parent
+            let parent = path.parent
             if byFolder[parent] == nil { order.append(parent) }
             byFolder[parent, default: []].append(path)
         }

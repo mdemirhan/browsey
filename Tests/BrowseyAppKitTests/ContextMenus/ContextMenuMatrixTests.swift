@@ -105,7 +105,7 @@ extension ExplorerWindowlessTests {
             }
             let note = try #require(tab.content.listed.first { $0.name == "note.txt" })
             tab.contextMenus.contextMenu(
-                open: [note.path],
+                open: [note.path.string],
                 with: .application(
                     id: "zed", label: "Zed", appPath: "/Applications/Zed.app", appName: "Zed", always: true),
                 kind: OpenWithKind(contentType: "public.plain-text", name: "Plain Text Document", isFolder: false))

@@ -292,7 +292,8 @@ final class DetailsBarView: NSView, NSViewToolTipOwner {
         sizeBarFraction = nil
         for column in columnSet.columns where column != .name {
             let content = ListCellText.content(
-                column: column, entry: entry, metadata: metadata, folderSize: host.folderSizeEntry(entry.path),
+                // path-border
+                column: column, entry: entry, metadata: metadata, folderSize: host.folderSizeEntry(entry.path.string),
                 now: now, tags: column == .tags ? host.tags(for: entry) : nil,
                 dateTaken: column == .dateTaken ? host.dateTaken(of: entry) : nil, includeTooltips: false)
             switch column {
@@ -572,7 +573,7 @@ final class DetailsBarView: NSView, NSViewToolTipOwner {
         for region in columnToolTipRegions where region.rect.contains(point) {
             switch region.column {
             case .folder:
-                return NodePath.dirname(entry.path)
+                return entry.path.parent.string
             case .tags:
                 if let tip = ListCellText.tags(host.tags(for: entry)).tooltip { return tip }
             case .permissions:
@@ -603,7 +604,7 @@ final class DetailsBarView: NSView, NSViewToolTipOwner {
                 break
             }
         }
-        return entry.path
+        return entry.path.string
     }
 
     func view(

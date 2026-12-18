@@ -202,7 +202,7 @@ import os
         let session = searched(["no.jpg", "nobody.md"])
         let listed = OSAllocatedUnfairLock(initialState: [String]())
         session.listFolder = { folder in
-            listed.withLock { $0.append(folder) }
+            listed.withLock { $0.append(folder.string) }
             return ["trip.jpg", "trip.xmp", "trip.ARW", "nobody.md"].map { DirectoryRecord(name: $0, type: .file) }
         }
         let demo = DiskPath("/demo")

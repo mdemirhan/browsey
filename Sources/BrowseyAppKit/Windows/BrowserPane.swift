@@ -638,9 +638,9 @@ final class BrowserPane {
 
     /// Reads the folder on screen again, quietly: something changed in it. `changedPaths` are the items the change
     /// touched (nil: anything in it may have).
-    func reload(changedPaths: [String]? = nil) {
+    func reload(changedPaths: [DiskPath]? = nil) {
         guard loaded, !folderLetGo else { return }
-        updateFolderChanges { $0.changed(DiskPath(folderPath), changedPaths?.map(DiskPath.init), $1) }
+        updateFolderChanges { $0.changed(DiskPath(folderPath), changedPaths, $1) }  // path-border
     }
 
     /// Refresh (⌘R): the folder read again in full, as the person asked for everything to be. Every row's details are
@@ -851,15 +851,14 @@ final class BrowserPane {
             }
         case .read(let changedPaths):
             holdingTab { pane in
-                // The paths become text here, where the folder is read.
-                await pane.quietRead(changedPaths.map { $0.map(\.string) })
+                await pane.quietRead(changedPaths.map(Array.init))
                 pane.updateFolderChanges { $0.readEnded($1) }
             }
         }
     }
 
     /// A folder read again in place: the selection, scroll and details stay; the error clears when the answer arrives.
-    private func quietRead(_ changedPaths: [String]?) async {
+    private func quietRead(_ changedPaths: [DiskPath]?) async {
         let path = folderPath
         let readNumber = beginRead()
         quietReadUnderWay = readNumber
@@ -965,7 +964,7 @@ final class BrowserPane {
         guard hasShownFolder, !isNavigating, !folderLetGo else { return }
         // No watch kept the folder current meanwhile: its listing is read from the disk, not a cached one, and what a
         // read of it can't tell is read again when wanted.
-        tab.services.directoryService.cache.forgetFolderListings(folderPath, changedPaths: [])
+        tab.services.directoryService.cache.forgetFolderListings(DiskPath(folderPath), changedPaths: [])  // path-border
         content.folderWasUnwatched()
         readAgainAfterDrawing(refreshingTree: refreshingTree)
     }
@@ -1106,13 +1105,14 @@ final class BrowserPane {
         let tagNames = content.wantsTagNames(forFolder: path)
         let read = await Result {
             try await service.snapshot(
-                path: path, includeHidden: hidden, sortBy: key, sortDirection: direction, foldersFirst: first,
+                // path-border
+                path: DiskPath(path), includeHidden: hidden, sortBy: key, sortDirection: direction, foldersFirst: first,
                 groupRead: groupRead, tagNames: tagNames)
         }
         // Which items are sidecars of which pictures, worked out with the listing and away from the main thread.
         if case .success(let snapshot) = read {
             let found = await ListingSidecars.make(
-                snapshot.entries, hidden: snapshot.hiddenSidecars ?? [], folder: snapshot.path,
+                snapshot.entries, hidden: snapshot.hiddenSidecars ?? [], folder: snapshot.path.string,  // path-border
                 holdsEverySidecar: snapshot.holdsEverySidecar)
             readSidecars.append((snapshot.entries, found))
             if readSidecars.count > 4 { readSidecars.removeFirst() }
@@ -1177,8 +1177,8 @@ final class BrowserPane {
             reopenBarByTyping: carried.filterBarOpenedByTyping)
         // Something selected outside the filter shows the whole list again.
         if let lead = content.selection.leadPath.map(DiskPath.init), !content.filter.isEmpty,
-            !content.entries.contains(where: { DiskPath($0.path) == lead }),
-            content.listed.contains(where: { DiskPath($0.path) == lead })
+            !content.entries.contains(where: { $0.path == lead }),
+            content.listed.contains(where: { $0.path == lead })
         {
             content.clearFilter()
         }
@@ -1355,17 +1355,21 @@ final class BrowserPane {
         // view isn't the one the folder was read with, it is the one shown, and where its order is another the folder
         // is read once more, in that order, before anything shows.
         if opensAnotherFolder, case .success(let snapshot) = read,
-            takenOver.views || !samePath(snapshot.path, path)
+            takenOver.views || !samePath(snapshot.path.string, path)  // path-border
         {
-            let isOnScreen = hasShownFolder && !folderLetGo && !placeTaken && samePath(snapshot.path, folderPath)
+            let isOnScreen =
+                // path-border
+                hasShownFolder && !folderLetGo && !placeTaken && samePath(snapshot.path.string, folderPath)
             if isOnScreen { opensAnotherFolder = false }
-            let real = isOnScreen ? folderView : folderViewUse(for: snapshot.path).map(FolderViewOnScreen.init)
+            // path-border
+            let real = isOnScreen ? folderView : folderViewUse(for: snapshot.path.string).map(FolderViewOnScreen.init)
             if real != view {
-                let sameOrder = readOrder(real, at: snapshot.path) == readOrder(view, at: snapshot.path)
+                // path-border
+                let sameOrder = readOrder(real, at: snapshot.path.string) == readOrder(view, at: snapshot.path.string)
                 view = real
                 if !sameOrder {
                     readNumber = beginRead()
-                    read = await readFolder(snapshot.path, view: real)
+                    read = await readFolder(snapshot.path.string, view: real)  // path-border
                     guard token == navigationToken else { return nil }
                 }
             }
@@ -1442,7 +1446,7 @@ final class BrowserPane {
         switch read {
         case .success(let snapshot):
             entries = snapshot.entries
-            shownPath = snapshot.path
+            shownPath = snapshot.path.string  // path-border
             listedModifiedTime = snapshot.modifiedTime
         case .failure:
             break
@@ -1969,6 +1973,7 @@ final class BrowserPane {
             return
         }
         let selected = content.selectedEntries
-        bar.path = content.selection.paths.count == 1 && selected.count == 1 ? selected[0].path : searchRootPath
+        // path-border
+        bar.path = content.selection.paths.count == 1 && selected.count == 1 ? selected[0].path.string : searchRootPath
     }
 }

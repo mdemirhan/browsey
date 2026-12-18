@@ -144,7 +144,7 @@ final class TabDragDrop {
         // would draw it with the arrow an alias has.
         if let icons = tab.services.iconStore {
             let links = Dictionary(
-                entries.filter(\.isSymlink).map { (DiskPath($0.path), $0) }, uniquingKeysWith: { first, _ in first })
+                entries.filter(\.isSymlink).map { ($0.path, $0) }, uniquingKeysWith: { first, _ in first })
             for image in images where thumbnails[image.index] == nil && paths.indices.contains(image.index) {
                 guard let link = links[DiskPath(paths[image.index])],
                     case .image(let icon) = icons.lookup(IconRequest(entry: link.iconEntry))
@@ -193,10 +193,11 @@ final class TabDragDrop {
     private func makeSession(_ entries: [DirectoryEntry]) -> DragSession? {
         guard let tab, let lead = entries.first else { return nil }
         var kinds: [PathBox: BrowseyFoundation.EntryKind] = [:]
-        for entry in entries { kinds[PathBox(entry.path)] = entry.kind.rules }
+        for entry in entries { kinds[entry.path] = entry.kind.rules }
         return DragRules.session(
-            sourceSurface: tab.searchRootPath != nil ? .search : .content, draggedPath: lead.path,
-            selectedPathsInViewOrder: entries.map(\.path), kindOf: { kinds[PathBox($0)] })
+            // path-border
+            sourceSurface: tab.searchRootPath != nil ? .search : .content, draggedPath: lead.path.string,
+            selectedPathsInViewOrder: entries.map(\.path.string), kindOf: { kinds[PathBox($0)] })  // path-border
     }
 
     /// The app's own drag ended. Dropped elsewhere with a move or a delete (the Dock's Trash), the
@@ -257,7 +258,8 @@ final class TabDragDrop {
             each.reload(changedPaths: cleared)
         }
         let shown = tab.group?.selected ?? tab
-        for pane in shown.panes { pane.searchStore?.applyWrite(SearchAfterWrite(draggedAway: gone)) }
+        // path-border
+        for pane in shown.panes { pane.searchStore?.applyWrite(SearchAfterWrite(draggedAway: gone.map(DiskPath.init))) }
     }
 
     // MARK: Drags over the tab
@@ -341,18 +343,19 @@ final class TabDragDrop {
         let home = DiskPath.home.string
         let anotherList = fromTheOtherPane(session, into: pane)
         if let entry {
-            let isSelected = session.facts.sourcePaths.contains { samePath($0, entry.path) }
+            let path = entry.path.string  // path-border
+            let isSelected = session.facts.sourcePaths.contains { samePath($0, path) }
             let real = entry.kind == .directory && !entry.isSymlink
             guard !real, entry.kind.isDirectoryKind else {
                 return Target(
-                    surface: .content, path: entry.path,
-                    supportsMove: real && !Paths.isInsideTrash(entry.path, homePath: home), isSelected: isSelected,
+                    surface: .content, path: path,
+                    supportsMove: real && !Paths.isInsideTrash(path, homePath: home), isSelected: isSelected,
                     isAnotherList: anotherList)
             }
-            guard let original = original(session, of: entry.path) else { return nil }
+            guard let original = original(session, of: path) else { return nil }
             return Target(
-                surface: .content, path: original ?? entry.path,
-                supportsMove: original.map { Self.takesDrops(link: entry.path, original: $0, homePath: home) } ?? false,
+                surface: .content, path: original ?? path,
+                supportsMove: original.map { Self.takesDrops(link: path, original: $0, homePath: home) } ?? false,
                 isSelected: isSelected, isAnotherList: anotherList)
         }
         // Search results have no background to drop on.
@@ -400,7 +403,7 @@ final class TabDragDrop {
         if let entry, let target {
             let point = info.draggingLocation
             let step = spring.over(
-                entry.path,
+                entry.path.string,  // path-border
                 canSpring: canSpring(session, into: entry, target: target, refusal: decision.refusal),
                 at: (Double(point.x), Double(point.y)), now: now())
             switch step {
@@ -423,7 +426,8 @@ final class TabDragDrop {
     /// not saved, which going there would ask about in the middle of the drag.
     func canSpring(_ session: DragSession, into entry: DirectoryEntry, target: Target, refusal: DropRefusal?) -> Bool {
         guard let pane = listPane, pane.searchRootPath == nil, pane.viewer?.isDirty != true else { return false }
-        return refusal == nil && target.supportsMove && !isBlocked && !samePath(entry.path, pane.folderPath)
+        // path-border
+        return refusal == nil && target.supportsMove && !isBlocked && !samePath(entry.path.string, pane.folderPath)
             && !samePath(target.path, pane.folderPath) && session.sourceSurface != .search
     }
 
@@ -764,10 +768,12 @@ final class TabDragDrop {
     static func sidecars(of paths: [String], foldedIn pane: BrowserPane) -> [String] {
         let content = pane.content
         guard content.foldsSidecars else { return [] }
-        if pane.showsSearchResults { return content.sidecarsCarried(with: paths, onlyWhenAllGo: false).map(\.path) }
+        if pane.showsSearchResults {
+            return content.sidecarsCarried(with: paths, onlyWhenAllGo: false).map(\.path.string)  // path-border
+        }
         let shown = paths.filter { NameKeys.pathsMatchIgnoringEncoding(NodePath.dirname($0), content.folderPath) }
         guard !shown.isEmpty else { return [] }
-        return content.sidecarsCarried(with: shown, onlyWhenAllGo: false).map(\.path)
+        return content.sidecarsCarried(with: shown, onlyWhenAllGo: false).map(\.path.string)  // path-border
     }
 
     /// The sidecars a drag's pictures take from the pane it came from (`sidecars(of:foldedIn:)`), and those of them
@@ -785,7 +791,7 @@ final class TabDragDrop {
             pane.showsSearchResults
             ? paths
             : paths.filter { NameKeys.pathsMatchIgnoringEncoding(NodePath.dirname($0), pane.content.folderPath) }
-        let whole = pane.content.sidecarsCarried(with: shown, onlyWhenAllGo: true).map { DiskPath($0.path) }
+        let whole = pane.content.sidecarsCarried(with: shown, onlyWhenAllGo: true).map { $0.path }
         return DraggedSidecars(carried: carried, movedWhole: Set(whole))
     }
 
@@ -843,7 +849,7 @@ final class TabDragDrop {
 
     /// Why `path` can't take a drop (not a folder, or a link to one), or nil.
     static func destinationRefusal(_ path: String, _ service: DirectoryService) async -> String? {
-        let item = await service.itemProperties(path: path)
+        let item = await service.itemProperties(path: DiskPath(path))  // path-border
         return item.kind != .directory || item.isSymlink ? "Destination must be an existing folder." : nil
     }
 

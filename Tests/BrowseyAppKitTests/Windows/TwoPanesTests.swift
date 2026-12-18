@@ -133,8 +133,8 @@ extension ExplorerWindowlessTests {
 
             // A name being renamed is the pane's keyboard too.
             let item = try #require(tab.content.entries.first)
-            tab.content.select(paths: [item.path])
-            #expect(tab.content.beginRename(path: item.path))
+            tab.content.select(paths: [item.path.string])
+            #expect(tab.content.beginRename(path: item.path.string))
             harness.layout(tab)
             #expect(line.look == expectedLook(tab, lit: true))
             tab.content.renameCancelled()
@@ -278,9 +278,10 @@ extension ExplorerWindowlessTests {
             harness.services.directoryService.cache.clear()
 
             harness.windows.folderChanged(
-                windowID: right.watchID, FolderChange(path: real(harness, "Alpha"), changedPaths: [made]))
-            #expect(await waitUntil { right.content.listed.contains { $0.path == made } })
-            #expect(!left.content.listed.contains { $0.path == made })
+                windowID: right.watchID,
+                FolderChange(path: DiskPath(real(harness, "Alpha")), changedPaths: [DiskPath(made)]))
+            #expect(await waitUntil { right.content.listed.contains { $0.path == DiskPath(made) } })
+            #expect(!left.content.listed.contains { $0.path == DiskPath(made) })
         }
         // MARK: Across the panes
 
@@ -312,7 +313,7 @@ extension ExplorerWindowlessTests {
             #expect(tab.activePane === left)
             // The other pane shows what arrived, selected, without waiting for a folder watch.
             #expect(await waitUntil { right.content.selection.paths == [copied] })
-            #expect(right.content.listed.contains { $0.path == copied })
+            #expect(right.content.listed.contains { $0.path == DiskPath(copied) })
 
             try FileManager.default.removeItem(atPath: copied)
             #expect(await waitUntil { !tab.isWriteLocked })
@@ -322,7 +323,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { !FileManager.default.fileExists(atPath: note) })
             #expect(await waitUntil { right.content.selection.paths == [copied] })
             // The pane it left lets go of it at once.
-            #expect(await waitUntil { !left.content.listed.contains { $0.path == note } })
+            #expect(await waitUntil { !left.content.listed.contains { $0.path == DiskPath(note) } })
         }
 
         @Test func copyAndMoveToOtherPaneWaitForASecondPaneOnAnotherFolder() async throws {
@@ -747,16 +748,16 @@ extension ExplorerWindowlessTests {
             tab.contextMenus.contextMenu(
                 otherPane: .copyToOtherPane,
                 subject: ContextMenuSubject(
-                    surface: .content, scope: .selection, paths: [note.path], targetPath: note.path,
+                    surface: .content, scope: .selection, paths: [note.path.string], targetPath: note.path.string,
                     entries: [ContextMenuCoordinator.commandEntry(note)]))
             let copied = real(harness, "Beta") + "/note.txt"
             #expect(await waitUntil { FileManager.default.fileExists(atPath: copied) })
-            #expect(await waitUntil { right.content.listed.contains { $0.path == copied } })
+            #expect(await waitUntil { right.content.listed.contains { $0.path == DiskPath(copied) } })
 
             tab.contextMenus.contextMenu(
                 otherPane: .openSelectionInOtherPane,
                 subject: ContextMenuSubject(
-                    surface: .content, scope: .selection, paths: [alpha.path], targetPath: alpha.path,
+                    surface: .content, scope: .selection, paths: [alpha.path.string], targetPath: alpha.path.string,
                     entries: [ContextMenuCoordinator.commandEntry(alpha)]))
             #expect(await waitUntil { right.shownFolderPath == real(harness, "Alpha") })
         }

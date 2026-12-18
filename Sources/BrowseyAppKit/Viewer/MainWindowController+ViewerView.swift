@@ -78,7 +78,7 @@ extension MainWindowController {
         guard content.entries.indices.contains(index) else { return false }
         let entry = content.entries[index]
         let carried =
-            wasSelected && content.selection.paths.contains { samePath($0, entry.path) }
+            wasSelected && content.selection.paths.contains { samePath($0, entry.path.string) }  // path-border
             ? content.selectedEntries : [entry]
         return content.dragHooks.beginDrag?(carried, event, viewer.filmstrip) ?? false
     }
@@ -336,7 +336,9 @@ extension MainWindowController {
             content.position(of: target.path).map { ($0, target.state) }
         }
         viewer.showCardDrop(
-            drop.flatMap { target in viewer.path.map { samePath($0, target.path) } == true ? target.state : nil })
+            // path-border
+            drop.flatMap { target in viewer.path.map { samePath($0, target.path.string) } == true ? target.state : nil }
+        )
         viewer.refreshChrome()
         viewer.labelPicture()
         viewer.lookSeveral()
@@ -632,7 +634,7 @@ extension MainWindowController {
         let content = pane.content
         let entries = content.entries
         guard entries.indices.contains(index) else { return }
-        let chosen = entries[index].path
+        let chosen = entries[index].path.string  // path-border
         defer { if pane === activePane { window?.makeFirstResponder(viewer.keyboardView) } }
         let paths = content.entryPaths
         let selection = content.selection
@@ -659,7 +661,7 @@ extension MainWindowController {
         whenTheViewerShows(entry) { [weak self, weak pane] shows in
             // Still where it was double-clicked, the item leading still: a link's original read meanwhile.
             guard !shows, let self, let pane, pane === self.activePane, pane.navigationCount == navigations,
-                self.viewerLead(of: pane).map({ samePath($0, entry.path) }) == true
+                self.viewerLead(of: pane).map({ samePath($0, entry.path.string) }) == true  // path-border
             else { return }
             // A folder gone into asks about edits not saved first, as any way to another folder does.
             self.open([entry])
@@ -674,13 +676,13 @@ extension MainWindowController {
         let entries = content.entries
         guard entries.indices.contains(index) else { return nil }
         let chosen = entries[index]
-        if !content.selection.paths.contains(where: { samePath($0, chosen.path) }) {
+        if !content.selection.paths.contains(where: { samePath($0, chosen.path.string) }) {  // path-border
             // A file with edits not saved is asked about first, and the menu waits for another right-click.
             if viewer.isDirty {
-                changeViewerSelection(in: pane, to: .single(chosen.path))
+                changeViewerSelection(in: pane, to: .single(chosen.path.string))  // path-border
                 return nil
             }
-            content.selectionChanged(.single(chosen.path))
+            content.selectionChanged(.single(chosen.path.string))  // path-border
         }
         return contextMenus.filmstripMenu(for: chosen, in: pane)
     }

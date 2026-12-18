@@ -3,10 +3,10 @@ import BrowseyFoundation
 
 /// A renamed item: where it was and where it is.
 public struct SearchResultRename: Equatable, Sendable {
-    public var from: String
-    public var to: String
+    public var from: DiskPath
+    public var to: DiskPath
 
-    public init(from: String, to: String) {
+    public init(from: DiskPath, to: DiskPath) {
         self.from = from
         self.to = to
     }
@@ -24,19 +24,18 @@ public struct SearchResultRenames: Sendable {
 
     /// Of two renames of one path the first is kept.
     public mutating func add(_ rename: SearchResultRename) {
-        let key = DiskPath(rename.from)
-        if destinations[key] == nil { destinations[key] = rename.to }
+        if destinations[rename.from] == nil { destinations[rename.from] = rename.to.string }
     }
 
     /// Where `path` is after the renames, when it is a renamed item or inside one; nil when it didn't move. Only
     /// renames of the item itself and of folders holding it apply, the deepest first, so items that swapped names
     /// each take the other's. A rename inside a renamed folder finds the item where it was, and the folder then takes
     /// it along, whichever path the write gave the item.
-    public func path(_ path: String) -> String? {
+    public func path(_ path: DiskPath) -> DiskPath? {
         guard !destinations.isEmpty else { return nil }
-        let units = Array(path.utf8)
+        let units = Array(path.string.utf8)
         let slash = UInt8(ascii: "/")
-        var current = path
+        var current = path.string
         var moved = false
         var end = units.count
         while end > 0 {
@@ -51,7 +50,7 @@ public struct SearchResultRenames: Sendable {
             guard let above = units[..<end].lastIndex(of: slash), above > 0 else { break }
             end = above
         }
-        return moved ? current : nil
+        return moved ? DiskPath(current) : nil
     }
 }
 
@@ -60,10 +59,10 @@ extension SearchResults {
     /// their new paths, found as the search would have found them there; nil when no result is one of them. A renamed item
     /// stays though its new name may not match the search. Paths are compared byte for byte.
     public static func afterWrite(
-        _ results: [SearchResultItem], rootPath: String, removed: [String], renamed: [SearchResultRename]
+        _ results: [SearchResultItem], rootPath: DiskPath, removed: [DiskPath], renamed: [SearchResultRename]
     ) -> [SearchResultItem]? {
         guard !removed.isEmpty || !renamed.isEmpty else { return nil }
-        let gone = Set(removed.map(DiskPath.init))
+        let gone = Set(removed)
         let renames = SearchResultRenames(renamed)
         var changed = false
         var kept: [SearchResultItem] = []
@@ -84,16 +83,16 @@ extension SearchResults {
     }
 
     /// Where `path` is after `renamed` (`SearchResultRenames.path`); for many paths, make the renames once.
-    public static func path(_ path: String, after renamed: [SearchResultRename]) -> String? {
+    public static func path(_ path: DiskPath, after renamed: [SearchResultRename]) -> DiskPath? {
         SearchResultRenames(renamed).path(path)
     }
 
     /// Whether `path` is one of `paths` or inside one: each folder above it is looked up, so the cost grows with the
     /// path's depth, not with how many paths there are.
-    public static func isAtOrInsideAny(_ path: String, _ paths: Set<DiskPath>) -> Bool {
+    public static func isAtOrInsideAny(_ path: DiskPath, _ paths: Set<DiskPath>) -> Bool {
         guard !paths.isEmpty else { return false }
-        if paths.contains(DiskPath(path)) { return true }
-        let units = Array(path.utf16)
+        if paths.contains(path) { return true }
+        let units = Array(path.string.utf16)
         let slash = UInt16(UInt8(ascii: "/"))
         var index = 1
         while index < units.count {
@@ -106,8 +105,11 @@ extension SearchResults {
         return false
     }
 
-    /// Whether `path` is `folder` or inside it, byte for byte.
-    public static func isAtOrInside(_ path: String, _ folder: String) -> Bool {
+    /// Whether `path` is `folder` or inside it, byte for byte. Unlike `DiskPath.isAtOrInside`, a folder spelled with a
+    /// slash at its end holds what is in it.
+    public static func isAtOrInside(_ path: DiskPath, _ folder: DiskPath) -> Bool {
+        let path = path.string
+        let folder = folder.string
         if path.utf8.elementsEqual(folder.utf8) { return true }
         let prefix = folder.hasSuffix("/") ? folder : folder + "/"
         return path.utf8.starts(with: prefix.utf8)
@@ -123,11 +125,11 @@ extension SearchResults {
     /// `item` at `path`: its name, extension, hidden mark and folders as the search would give them there; a folder
     /// stays a folder, or a package, while its extension stays (an item inside a renamed folder keeps its name), and
     /// one renamed to another extension is a package as its new name tells; a file stays a file, a link a link.
-    private static func moved(_ item: SearchResultItem, to path: String, rootPath: String) -> SearchResultItem {
+    private static func moved(_ item: SearchResultItem, to path: DiskPath, rootPath: DiskPath) -> SearchResultItem {
         let isFolder = item.kind == .directory || item.kind == .bundle
-        let keepsExtension = SearchResults.extensionOf(NodePath.basename(path)) == item.fileExtension
+        let keepsExtension = SearchResults.extensionOf(path.name) == item.fileExtension
         var next = SearchResults.item(
-            rootPath: rootPath, outputPath: isFolder ? path + "/" : path,
+            rootPath: rootPath, outputPath: isFolder ? path.string + "/" : path.string,
             isPackageType: { keepsExtension ? item.kind == .bundle : SystemPackages.isPackageType($0) })
         if !isFolder { next.kind = item.kind }
         next.isSymlink = item.isSymlink

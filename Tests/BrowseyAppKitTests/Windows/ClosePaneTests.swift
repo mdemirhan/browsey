@@ -111,7 +111,7 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
             let (tab, left, _) = try await twoPanes(harness)
-            let note = try #require(left.content.entries.first { $0.name == "note.txt" }?.path)
+            let note = try #require(left.content.entries.first { $0.name == "note.txt" }?.path.string)
             #expect(left.content.beginRename(path: note))
 
             tab.perform(.closePane)

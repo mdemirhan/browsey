@@ -11,7 +11,7 @@ extension ExplorerWindowlessTests {
     @MainActor
     @Suite struct RenameFieldMatrixTests {
         private func path(_ tab: MainWindowController, _ name: String) throws -> String {
-            try #require(tab.content.listed.first { $0.name == name }?.path)
+            try #require(tab.content.listed.first { $0.name == name }?.path.string)
         }
 
         private func field(_ tab: MainWindowController) throws -> InlineRenameField {

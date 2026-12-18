@@ -100,7 +100,7 @@ extension MainWindowController {
         }
         guard selectionAllows(.editTags) else { return nil }
         let paths = content.selection.paths
-        let neighbors = Self.neighbors(of: paths, in: content.entries.map(\.path))
+        let neighbors = Self.neighbors(of: paths, in: content.entries.map(\.path.string))  // path-border
         return TagKeyTarget(paths: paths, pane: activePane, after: neighbors.after, before: neighbors.before)
     }
 

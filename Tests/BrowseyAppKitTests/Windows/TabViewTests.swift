@@ -667,7 +667,7 @@ extension ExplorerWindowlessTests {
             let pane = tab.activePane
             #expect(await waitUntil { pane.searchStore?.showsResults == true })
             let note = try #require(pane.content.entries.first { $0.name == "note.txt" })
-            pane.content.select(paths: [note.path])
+            pane.content.select(paths: [note.path.string])
             #expect(tab.viewFile())
             let viewer = try #require(tab.viewerInView)
             #expect(await waitUntil { viewer.isText })

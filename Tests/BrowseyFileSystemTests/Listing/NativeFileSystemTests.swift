@@ -26,7 +26,7 @@ struct NativeFileSystemTests {
             mkfifo(path + "/pipe", 0o644)
             try "é".write(toFile: path + "/Café Zoë 日本語 🎉.txt", atomically: true, encoding: .utf8)
 
-            let records = try native.readDirectory(path).sorted { $0.name < $1.name }
+            let records = try native.readDirectory(DiskPath(path)).sorted { $0.name < $1.name }
             #expect(
                 records.map(\.name)
                     == [
@@ -34,7 +34,7 @@ struct NativeFileSystemTests {
                         "pipe", "run",
                     ].sorted())
             for record in records {
-                let expected = try native.lstat(path + "/" + record.name)
+                let expected = try native.lstat(DiskPath(path + "/" + record.name))
                 let got = try #require(record.lstat, "\(record.name)")
                 #expect(record.type == expected.type, "\(record.name) type")
                 #expect(got.type == expected.type, "\(record.name) stats type")
@@ -63,7 +63,7 @@ struct NativeFileSystemTests {
                 FileManager.default.createFile(
                     atPath: directory.path + "/file number \(index) \(padding).txt", contents: nil)
             }
-            let records = try native.readDirectory(directory.path)
+            let records = try native.readDirectory(DiskPath(directory.path))
             #expect(records.count == count)
             #expect(Set(records.map(\.name)).count == count)
         }
@@ -76,7 +76,7 @@ struct NativeFileSystemTests {
         let compared = try native.readDirectory("/dev").filter { $0.type != .symlink }
         #expect(!compared.isEmpty)
         for record in compared {
-            guard let real = try? native.lstat("/dev/" + record.name) else { continue }
+            guard let real = try? native.lstat(DiskPath("/dev/" + record.name)) else { continue }
             let read = record.lstat ?? real
             #expect(read.mode & 0o7777 == real.mode & 0o7777, "\(record.name)")
             // A folder has no size from the read, on any disk.
@@ -112,11 +112,11 @@ struct NativeFileSystemTests {
                 }
                 return found.sorted()
             }
-            let records = try native.readDirectory(folder)
+            let records = try native.readDirectory(DiskPath(folder))
             #expect(records.map(\.name).sorted() == names(folder))
             #expect(records.contains { $0.name == "five.txt" } && records.contains { $0.name == "inner" })
             for record in records {
-                let real = try native.lstat(folder + "/" + record.name)
+                let real = try native.lstat(DiskPath(folder + "/" + record.name))
                 let read = record.lstat ?? real
                 #expect(read.mode & 0o170000 == real.mode & 0o170000, "\(record.name)")
                 if record.type != .directory { #expect(read.size == real.size, "\(record.name)") }
@@ -128,7 +128,7 @@ struct NativeFileSystemTests {
             var folders = 0
             func count(_ path: String) throws {
                 for name in names(path) {
-                    let stats = try native.lstat(path + "/" + name)
+                    let stats = try native.lstat(DiskPath(path + "/" + name))
                     if stats.mode & 0o170000 == 0o040000 {
                         folders += 1
                         try count(path + "/" + name)
@@ -174,10 +174,10 @@ struct NativeFileSystemTests {
         try withTemporaryDirectory { directory in
             let file = directory.url.appendingPathComponent("a.txt").path
             FileManager.default.createFile(atPath: file, contents: Data("a".utf8))
-            let listed = try #require(try native.readDirectory(directory.path).first { $0.name == "a.txt" })
+            let listed = try #require(try native.readDirectory(DiskPath(directory.path)).first { $0.name == "a.txt" })
             let added = try #require(listed.addedMs)
             #expect(FileTimes.addedMs(file) == added)
-            #expect(native.addedMs(file) == added)
+            #expect(native.addedMs(DiskPath(file)) == added)
             // The disk's clock moves on, so the date the move gives is a later one, in milliseconds.
             Thread.sleep(forTimeInterval: 0.02)
             let other = directory.url.appendingPathComponent("sub")
@@ -202,7 +202,7 @@ struct NativeFileSystemTests {
             }
             #expect(written == 0)
             #expect(FileTimes.lastOpenedMs(file) == 1_700_000_000_250)
-            #expect(native.lastOpenedMs(file) == 1_700_000_000_250)
+            #expect(native.lastOpenedMs(DiskPath(file)) == 1_700_000_000_250)
             #expect(FileTimes.lastOpenedMs(NSHomeDirectory() + "/Downloads") == nil)
         }
     }
@@ -243,8 +243,8 @@ struct NativeFileSystemTests {
             // the ones made here, outside it, are all read.
             let real = native.lastOpenedReader()
             for name in guarded {
-                #expect(real(NSHomeDirectory() + "/" + name) == nil, "\(name)")
-                #expect(real(home + "/" + name) == 1_700_000_000_250, "\(name)")
+                #expect(real(DiskPath(NSHomeDirectory() + "/" + name)) == nil, "\(name)")
+                #expect(real(DiskPath(home + "/" + name)) == 1_700_000_000_250, "\(name)")
                 #expect(FileTimes.lastOpenedMs(home + "/" + name) == 1_700_000_000_250, "\(name)")
             }
         }
@@ -279,7 +279,7 @@ struct NativeFileSystemTests {
 
     @Test func readsAnEmptyFolder() throws {
         try withTemporaryDirectory { directory in
-            let records = try native.readDirectory(directory.path)
+            let records = try native.readDirectory(DiskPath(directory.path))
             #expect(records.isEmpty)
         }
     }
@@ -287,8 +287,8 @@ struct NativeFileSystemTests {
     @Test func failsOnAFileAndOnAMissingFolder() throws {
         try withTemporaryDirectory { directory in
             try "x".write(toFile: directory.path + "/file", atomically: true, encoding: .utf8)
-            #expect(throws: ExplorerError.self) { try native.readDirectory(directory.path + "/file") }
-            #expect(throws: ExplorerError.self) { try native.readDirectory(directory.path + "/missing") }
+            #expect(throws: ExplorerError.self) { try native.readDirectory(DiskPath(directory.path + "/file")) }
+            #expect(throws: ExplorerError.self) { try native.readDirectory(DiskPath(directory.path + "/missing")) }
         }
     }
 
@@ -301,13 +301,13 @@ struct NativeFileSystemTests {
             defer { chmod(closed, 0o755) }
             func message(_ path: String) async -> String {
                 do {
-                    _ = try await DirectoryService().snapshot(path: path)
+                    _ = try await DirectoryService().snapshot(path: DiskPath(path))
                     return ""
                 } catch {
                     return String(describing: error)
                 }
             }
-            let real = try native.realpath(closed)
+            let real = try native.realpath(DiskPath(closed))
             #expect(await message(closed) == "EACCES: permission denied, scandir '\(real)'")
             let gone = directory.path + "/gone"
             #expect(await message(gone) == "ENOENT: no such file or directory, stat '\(gone)'")
@@ -322,7 +322,7 @@ struct NativeFileSystemTests {
         try await withTemporaryDirectory { directory in
             try "x".write(toFile: directory.path + "/file", atomically: true, encoding: .utf8)
             await #expect(throws: ExplorerError.notADirectory(directory.path + "/file")) {
-                try await DirectoryService().snapshot(path: directory.path + "/file")
+                try await DirectoryService().snapshot(path: DiskPath(directory.path + "/file"))
             }
         }
     }
@@ -332,10 +332,10 @@ struct NativeFileSystemTests {
             try FileManager.default.createDirectory(
                 atPath: directory.path + "/real", withIntermediateDirectories: false)
             try FileManager.default.createSymbolicLink(atPath: directory.path + "/alias", withDestinationPath: "real")
-            let snapshot = try await DirectoryService().snapshot(path: directory.path + "/alias")
-            let real = try native.realpath(directory.path + "/real")
+            let snapshot = try await DirectoryService().snapshot(path: DiskPath(directory.path + "/alias"))
+            let real = try native.realpath(DiskPath(directory.path + "/real"))
             #expect(snapshot.path == real)
-            #expect(snapshot.parentPath == NSString(string: real).deletingLastPathComponent)
+            #expect(snapshot.parentPath == DiskPath(NSString(string: real.string).deletingLastPathComponent))
         }
     }
 
@@ -353,7 +353,7 @@ struct NativeFileSystemTests {
                     atPath: directory.path + "/" + name, withIntermediateDirectories: false)
             }
             let service = DirectoryService()
-            let snapshot = try await service.snapshot(path: directory.path)
+            let snapshot = try await service.snapshot(path: DiskPath(directory.path))
             let kinds = Dictionary(uniqueKeysWithValues: snapshot.entries.map { ($0.name, $0.kind) })
             // A Keynote document is a package as much as an app is; a folder whose extension is no package's is a folder.
             #expect(
@@ -363,7 +363,7 @@ struct NativeFileSystemTests {
                 ])
             // A bundle sorts with the files.
             #expect(snapshot.entries.map(\.name) == ["Notes.d", "Plain", "Kit.framework", "Sample.app", "Slides.key"])
-            let tree = try await service.treeChildren(path: directory.path)
+            let tree = try await service.treeChildren(path: DiskPath(directory.path))
             #expect(tree.children.map(\.name) == ["Notes.d", "Plain"])
         }
     }
@@ -381,7 +381,7 @@ struct NativeFileSystemTests {
             try "x".write(toFile: path + "/notes.txt", atomically: true, encoding: .utf8)
             let disk = AskedDisk()
             let service = DirectoryService(fileSystem: disk, kinds: .system)
-            let snapshot = try await service.snapshot(path: path)
+            let snapshot = try await service.snapshot(path: DiskPath(path))
             let kinds = Dictionary(uniqueKeysWithValues: snapshot.entries.map { ($0.name, $0.kind) })
             #expect(
                 kinds == [
@@ -400,35 +400,35 @@ struct NativeFileSystemTests {
                 ])
             // The read gives the bundle bit. The system's types are asked once for each extension that isn't on the
             // list, however many folders have it, and no folder is looked into but the one the link named so leads to.
-            let root = try native.realpath(path)
+            let root = try native.realpath(DiskPath(path))
             let records = try native.readDirectory(root)
             #expect(Set(records.filter(\.hasBundleBit).map(\.name)) == ["Machine.utm"])
             #expect(disk.askedTypes.sorted() == ["d", "scptd", "utm"])
-            #expect(disk.askedPaths == [root + "/Machine.utm"])
+            #expect(disk.askedPaths == [root.string + "/Machine.utm"])
             // The tree doesn't open a package.
-            let tree = try await service.treeChildren(path: path)
+            let tree = try await service.treeChildren(path: DiskPath(path))
             #expect(tree.children.map(\.name) == ["Notes.d", "Other.d", "Plain", "Plain.utm"])
             // A package's kind is the one the system gives it, as for the packages of the list.
             let details = try await service.metadata(
-                directoryPath: path, paths: [root + "/Script.scptd", root + "/Plain.utm"])
+                directoryPath: DiskPath(path), paths: [root.appending("Script.scptd"), root.appending("Plain.utm")])
             let labels = details.items.map(\.kindLabel)
             #expect(labels.count == 2 && labels[1] == "Folder")
             #expect(labels.first.map { !["Folder", "Bundle"].contains($0) } == true, "\(labels)")
             // The details of a row say what its listing made of it: the folder isn't asked again.
             let asked = disk.askedPaths
             let listed = try await service.metadata(
-                directoryPath: path, paths: [root + "/Notes.d", root + "/Machine.utm"],
-                listedKinds: [DiskPath(root + "/Notes.d"): .directory, DiskPath(root + "/Machine.utm"): .bundle])
+                directoryPath: DiskPath(path), paths: [root.appending("Notes.d"), root.appending("Machine.utm")],
+                listedKinds: [root.appending("Notes.d"): .directory, root.appending("Machine.utm"): .bundle])
             #expect(disk.askedPaths == asked)
             #expect(listed.items.map(\.kindLabel).first == "Folder")
             #expect(listed.items.map(\.kindLabel).last.map { $0 != "Folder" } == true)
             // A search result is a package as the listing says, by its type: a search doesn't look into its results, so a
             // folder known only by its bundle bit is a folder there.
-            #expect(SearchResults.item(rootPath: root, outputPath: root + "/Script.scptd/").kind == .bundle)
-            #expect(SearchResults.item(rootPath: root, outputPath: root + "/Plain.utm/").kind == .directory)
+            #expect(SearchResults.item(rootPath: root, outputPath: root.string + "/Script.scptd/").kind == .bundle)
+            #expect(SearchResults.item(rootPath: root, outputPath: root.string + "/Plain.utm/").kind == .directory)
             // An alias's original is not a folder to open in place when it is such a package.
-            #expect(Links.originalItem(of: root + "/Link.utm")?.isFolder == false)
-            #expect(Links.originalItem(of: root + "/Plain.utm")?.isFolder == true)
+            #expect(Links.originalItem(of: root.string + "/Link.utm")?.isFolder == false)
+            #expect(Links.originalItem(of: root.string + "/Plain.utm")?.isFolder == true)
         }
     }
 
@@ -450,16 +450,16 @@ struct NativeFileSystemTests {
         var askedTypes: [String] { lock.withLock { types } }
         var askedPaths: [String] { lock.withLock { paths } }
 
-        func readDirectory(_ path: String) throws -> [DirectoryRecord] { try disk.readDirectory(path) }
-        func stat(_ path: String) throws -> FileStats { try disk.stat(path) }
-        func lstat(_ path: String) throws -> FileStats { try disk.lstat(path) }
-        func realpath(_ path: String) throws -> String { try disk.realpath(path) }
+        func readDirectory(_ path: DiskPath) throws -> [DirectoryRecord] { try disk.readDirectory(path) }
+        func stat(_ path: DiskPath) throws -> FileStats { try disk.stat(path) }
+        func lstat(_ path: DiskPath) throws -> FileStats { try disk.lstat(path) }
+        func realpath(_ path: DiskPath) throws -> DiskPath { try disk.realpath(path) }
         func isPackageType(_ fileExtension: String) -> Bool {
             lock.withLock { types.append(fileExtension) }
             return disk.isPackageType(fileExtension)
         }
-        func isPackage(_ path: String) -> Bool? {
-            lock.withLock { paths.append(path) }
+        func isPackage(_ path: DiskPath) -> Bool? {
+            lock.withLock { paths.append(path.string) }
             return disk.isPackage(path)
         }
     }
@@ -470,9 +470,9 @@ struct NativeFileSystemTests {
                 try "x".write(toFile: directory.path + "/" + name, atomically: true, encoding: .utf8)
             }
             let service = DirectoryService()
-            let shown = try await service.snapshot(path: directory.path, includeHidden: false)
+            let shown = try await service.snapshot(path: DiskPath(directory.path), includeHidden: false)
             #expect(shown.entries.map(\.name) == ["visible.txt"])
-            let all = try await service.snapshot(path: directory.path, includeHidden: true)
+            let all = try await service.snapshot(path: DiskPath(directory.path), includeHidden: true)
             #expect(all.entries.filter(\.isHidden).map(\.name).sorted() == ["..double", ".config"])
             // The extension of "..double" is "double".
             #expect(all.entries.first { $0.name == "..double" }?.fileExtension == "double")
@@ -483,9 +483,10 @@ struct NativeFileSystemTests {
         try await withTemporaryDirectory { directory in
             try "x".write(toFile: directory.path + "/a.txt", atomically: true, encoding: .utf8)
             let service = DirectoryService()
-            let root = try native.realpath(directory.path)
-            async let metadata = service.metadata(directoryPath: directory.path, paths: [root + "/a.txt"])
-            async let snapshot = service.snapshot(path: directory.path)
+            let root = try native.realpath(DiskPath(directory.path))
+            async let metadata = service.metadata(
+                directoryPath: DiskPath(directory.path), paths: [root.appending("a.txt")])
+            async let snapshot = service.snapshot(path: DiskPath(directory.path))
             let (details, listing) = try await (metadata, snapshot)
             #expect(details.items.count == 1)
             #expect(listing.entries.count == 1)

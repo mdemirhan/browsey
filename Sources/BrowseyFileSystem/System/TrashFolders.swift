@@ -46,7 +46,8 @@ public struct TrashFolders: Sendable {
 
     /// Whether `path` is a disk's ".Trashes", which holds one Trash per user. macOS makes it so that no one can list
     /// it, Full Disk Access or not (mode d-wx--x--t); only this user's folder in it can be read.
-    func isTrashesOfDisk(_ path: String) -> Bool {
+    func isTrashesOfDisk(_ path: DiskPath) -> Bool {
+        let path = path.string
         let parts = path.split(separator: "/")
         return path.hasPrefix("/") && parts.count == 3 && parts[0] == "Volumes" && parts[1] != "."
             && parts[1] != ".." && parts[2] == ".Trashes"
@@ -55,41 +56,40 @@ public struct TrashFolders: Sendable {
     /// The Trash folders, which are never listed, with hidden files shown or not, as in Finder: the Trash is reached by
     /// its own row. A folder of that name anywhere else is a folder like any other. The name is looked at first, as
     /// this is asked of every item of every folder.
-    func isAlwaysHidden(_ name: String, in folder: String) -> Bool {
+    func isAlwaysHidden(_ name: String, in folder: DiskPath) -> Bool {
         switch name {
         case ".Trash":
-            return isHome(NodePath.join(folder, name))
+            return isHome(folder.appending(name))
         case ".Trashes":
-            return isTrashesOfDisk(NodePath.join(folder, name))
+            return isTrashesOfDisk(folder.appending(name))
         default:
             return false
         }
     }
 
     /// This user's Trash in the disk's ".Trashes" `path`; any other path as it is.
-    func ownFolder(for path: String) -> String {
-        isTrashesOfDisk(path) ? "\(path)/\(uid)" : path
+    func ownFolder(for path: DiskPath) -> DiskPath {
+        isTrashesOfDisk(path) ? path.appending(String(uid)) : path
     }
 
     /// The folder that is listed for `path`: a disk's own Trash is shown as part of the one Trash, as is its ".Trashes"
     /// when its path is typed.
-    func listedFolder(for path: String) -> String {
-        DiskPath(path) == DiskPath(homeAsSpelled) || isOnOtherDisk(path) || isTrashesOfDisk(path) ? home : path
+    func listedFolder(for path: DiskPath) -> DiskPath {
+        path == DiskPath(homeAsSpelled) || isOnOtherDisk(path.string) || isTrashesOfDisk(path) ? DiskPath(home) : path
     }
 
     /// The folders listed along with `path`.
-    public func listedWith(_ path: String) -> [String] {
-        isHome(path) && !isOnOtherDisk(path) && !isTrashesOfDisk(path) ? onOtherDisks : []
+    public func listedWith(_ path: DiskPath) -> [DiskPath] {
+        isHome(path) && !isOnOtherDisk(path.string) && !isTrashesOfDisk(path) ? onOtherDisks.map(DiskPath.init) : []
     }
 
     /// Whether `path` is the home folder's Trash, by either of its two paths, byte for byte.
-    private func isHome(_ path: String) -> Bool {
-        let path = DiskPath(path)
-        return path == DiskPath(home) || path == DiskPath(homeAsSpelled)
+    private func isHome(_ path: DiskPath) -> Bool {
+        path == DiskPath(home) || path == DiskPath(homeAsSpelled)
     }
 
     /// The disk a Trash from `onOtherDisks` is on.
-    static func disk(of trash: String) -> String {
-        NodePath.dirname(NodePath.dirname(trash))
+    static func disk(of trash: DiskPath) -> DiskPath {
+        trash.parent.parent
     }
 }

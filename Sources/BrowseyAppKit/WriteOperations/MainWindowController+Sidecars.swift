@@ -29,8 +29,11 @@ extension MainWindowController {
     func sidecarsCarriedByMove(_ paths: [String]) -> (moved: [String], copied: [String]) {
         let carried = sidecarsCarried(with: paths, onlyWhenAllGo: false).map(\.path)
         guard !carried.isEmpty else { return ([], []) }
-        let whole = Set(sidecarsCarried(with: paths, onlyWhenAllGo: true).map { DiskPath($0.path) })
-        return (carried.filter { whole.contains(DiskPath($0)) }, carried.filter { !whole.contains(DiskPath($0)) })
+        let whole = Set(sidecarsCarried(with: paths, onlyWhenAllGo: true).map(\.path))
+        // path-border
+        return (
+            carried.filter { whole.contains($0) }.map(\.string), carried.filter { !whole.contains($0) }.map(\.string)
+        )
     }
 
     /// `ask` of the pane that decides for each folder `paths` are in, given that folder's paths, the answers in the

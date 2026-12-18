@@ -52,9 +52,9 @@ extension MainWindowController {
     /// The sheet's items for `entries`: those of `listed` at their paths, in the order the list shows them. An item
     /// beside one of them whose path differs only in how an accent is stored is another item, and stays out.
     static func batchRenameTargets(for entries: [DirectoryEntry], listed: [DirectoryEntry]) -> [BatchRenameTarget] {
-        let wanted = Set(entries.map { DiskPath($0.path) })
-        return listed.filter { wanted.contains(DiskPath($0.path)) }.map {
-            BatchRenameTarget(path: $0.path, name: $0.name, isFolder: $0.isDirectoryLike)
+        let wanted = Set(entries.map(\.path))
+        return listed.filter { wanted.contains($0.path) }.map {
+            BatchRenameTarget(path: $0.path.string, name: $0.name, isFolder: $0.isDirectoryLike)  // path-border
         }
     }
 
@@ -120,13 +120,13 @@ extension MainWindowController {
             for owner in here {
                 ofPicture[owner, default: []].append(
                     BatchRenameTarget.Sidecar(
-                        path: sidecar.path, name: sidecar.name,
+                        path: sidecar.path.string, name: sidecar.name,  // path-border
                         sharedWith: here.filter { $0 != owner }.map(\.string), keptBy: outside))
             }
         }
-        let listed = Set(found.map { DiskPath($0.sidecar.path) })
+        let listed = Set(found.map(\.sidecar.path))
         return targets.compactMap { target in
-            guard !listed.contains(DiskPath(target.path)) else { return nil }
+            guard !listed.contains(DiskPath(target.path)) else { return nil }  // path-border
             var target = target
             if !target.isFolder { target.sidecars = ofPicture[DiskPath(target.path)] ?? [] }
             return target

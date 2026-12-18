@@ -17,7 +17,7 @@ import Testing
         #expect(!parsed.hasUnfinished, "\(text) has a word that can't be read")
         let (update, items) = try runWalk(
             runtime,
-            SearchRequest(rootPath: top + "/" + folder, query: parsed.text, conditions: parsed.conditions))
+            SearchRequest(rootPath: DiskPath(top + "/" + folder), query: parsed.text, conditions: parsed.conditions))
         #expect(update.status == .complete, "\(text): \(update.error ?? "")")
         return Set(items.map(\.name))
     }

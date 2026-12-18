@@ -48,7 +48,7 @@ extension ItemGridPane {
         let clickCount = host.pressCount(on: entry.path, systemCount: event.clickCount, at: event.timestamp)
         let selected = host.selection.paths.contains { DiskPath($0) == key }
         if let next = host.selection.afterPress(
-            entryPaths: host.entryPaths, path: entry.path, selected: selected, modifiers: held)
+            entryPaths: host.entryPaths, path: entry.path.string, selected: selected, modifiers: held)  // path-border
         {
             host.selectionChanged(next)
         }
@@ -107,7 +107,7 @@ extension ItemGridPane {
         if let index = itemIndex(at: point) {
             let key = keys[index]
             if !host.selection.paths.contains(where: { DiskPath($0) == key }) {
-                host.selectionChanged(.single(entries[index].path))
+                host.selectionChanged(.single(entries[index].path.string))  // path-border
             }
             return host.contextMenu(for: selectedEntries)
         }

@@ -55,7 +55,7 @@ extension ExplorerWindowlessTests {
             _ name: String, _ harness: ExplorerHarness, _ tab: MainWindowController, option: Bool = false
         ) throws {
             let item = try entry(name, harness, tab)
-            tab.activePane.content.select(paths: [item.path])
+            tab.activePane.content.select(paths: [item.path.string])
             tab.activePane.content.doubleClicked(item, newTab: false, option: option)
         }
 
@@ -160,9 +160,9 @@ extension ExplorerWindowlessTests {
             let b = try entry("b.txt", harness, tab)
             _ = content.pressCount(on: b.path, systemCount: 1, at: 0)
             content.narrowSelection(to: b)
-            #expect(content.selection.paths == [b.path])
+            #expect(content.selection.paths == [b.path.string])
             content.doubleClicked(b, newTab: false, option: false)
-            #expect(content.selection.paths == paths && content.selection.leadPath == b.path)
+            #expect(content.selection.paths == paths && content.selection.leadPath == b.path.string)
             #expect(await waitUntil { Set(box.opened) == Set(paths) })
 
             tab.perform(.viewAsPreviewGrid)
@@ -172,8 +172,8 @@ extension ExplorerWindowlessTests {
             content.doubleClicked(b, newTab: false, option: false)
             let viewer = try #require(await waitUntil { tab.activePane.viewer != nil } ? tab.activePane.viewer : nil)
             #expect(tab.shownViewMode == .viewer)
-            #expect(viewer.path == b.path && viewer.positionIsOfSelection)
-            #expect(content.selection.paths == paths && content.selection.leadPath == b.path)
+            #expect(viewer.path == b.path.string && viewer.positionIsOfSelection)
+            #expect(content.selection.paths == paths && content.selection.leadPath == b.path.string)
             // A click of its own in between forgets the selection narrowed: a double-click then acts on one.
             await reset(harness, tab)
             tab.perform(.viewAsIcons)
@@ -182,7 +182,7 @@ extension ExplorerWindowlessTests {
             content.narrowSelection(to: b)
             _ = content.pressCount(on: b.path, systemCount: 1, at: 0)
             content.doubleClicked(b, newTab: false, option: false)
-            #expect(await waitUntil { box.opened == [b.path] })
+            #expect(await waitUntil { box.opened == [b.path.string] })
         }
 
         // Space (Open in Viewer) on several items shows them all together in the Viewer view: the

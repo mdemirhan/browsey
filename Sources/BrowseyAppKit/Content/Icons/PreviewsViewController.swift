@@ -325,14 +325,16 @@ final class PreviewsViewController: IconViewController {
                     case .read(let facts):
                         aspect = facts?.aspect
                         size = pixelSize(of: entry, facts)
-                        if kind == .picture { takeTurn(of: facts, path: entry.path, key: key, stamp: read.stamp) }
+                        if kind == .picture {
+                            takeTurn(of: facts, path: entry.path.string, key: key, stamp: read.stamp)
+                        }  // path-border
                     case .forNow(let facts):
                         // In iCloud only, it has no shape to come for now, or its own without a sidecar in iCloud
                         // only, or the one read of a link: its row doesn't wait for it, and it is read again.
                         aspect = facts?.aspect
                         size = pixelSize(of: entry, facts)
                         if kind == .picture, let facts {
-                            takeTurn(of: facts, path: entry.path, key: key, stamp: read.stamp)
+                            takeTurn(of: facts, path: entry.path.string, key: key, stamp: read.stamp)  // path-border
                         }
                         wanted.append((index, read))
                     case .unknown:
@@ -900,14 +902,15 @@ final class PreviewsViewController: IconViewController {
             guard isPicture(entry) else { continue }
             guard !sidecars.isEmpty else {
                 // No sidecar now: a turn one gave before goes.
-                if PreviewThumbnails.sidecarTurns.set(nil, forPath: entry.path) { turned.insert(key) }
+                // path-border
+                if PreviewThumbnails.sidecarTurns.set(nil, forPath: entry.path.string) { turned.insert(key) }
                 continue
             }
             let stamp = PreviewFactsCache.Stamp(entry, sidecars: sidecars)
             guard let known = cache.facts(of: key, stamp) else { continue }
             turnsTaken[key] = stamp
             let facts = known
-            if PreviewThumbnails.sidecarTurns.set(facts?.sidecarTurn, forPath: entry.path) {
+            if PreviewThumbnails.sidecarTurns.set(facts?.sidecarTurn, forPath: entry.path.string) {  // path-border
                 turned.insert(key)
             } else {
                 waited.insert(key)
@@ -1515,7 +1518,8 @@ final class PreviewsViewController: IconViewController {
                 continue
             }
             prefetched[key] = thumbnailStore.prefetch(
-                path: entry.path, kind: entry.iconEntry.kind, size: size, shownIn: space, listing: listing)
+                // path-border
+                path: entry.path.string, kind: entry.iconEntry.kind, size: size, shownIn: space, listing: listing)
         }
         for handle in outdated.values { handle.cancel() }
         outdated = [:]
@@ -1694,12 +1698,14 @@ final class PreviewsViewController: IconViewController {
                     case .read(let facts):
                         aspect = facts?.aspect ?? aspect
                         size = pixelSize(of: entry, facts)
-                        if isPicture(entry) { takeTurn(of: facts, path: entry.path, key: key, stamp: read.stamp) }
+                        if isPicture(entry) {
+                            takeTurn(of: facts, path: entry.path.string, key: key, stamp: read.stamp)
+                        }  // path-border
                     case .forNow(let facts):
                         aspect = facts?.aspect ?? aspect
                         size = pixelSize(of: entry, facts)
                         if isPicture(entry), let facts {
-                            takeTurn(of: facts, path: entry.path, key: key, stamp: read.stamp)
+                            takeTurn(of: facts, path: entry.path.string, key: key, stamp: read.stamp)  // path-border
                         }
                         wanted.append(read)
                     case .unknown:

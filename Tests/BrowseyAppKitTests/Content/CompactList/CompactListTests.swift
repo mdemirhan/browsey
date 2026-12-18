@@ -75,7 +75,7 @@ extension ExplorerWindowlessTests {
             let (tab, probe) = try await harness.openGrid(.viewAsList, files: 4)
             let compact = try #require(probe.compact)
             let entry = tab.content.entries[1]
-            defer { try? FinderTags.write([], to: entry.path) }
+            defer { try? FinderTags.write([], to: entry.path.string) }
             // The name as its label draws it, in whole points.
             let nameWidth = MarkedName.nameWidth(entry.name, marks: [], font: compact.nameFont)
             let plainWidth = nameWidth + 50
@@ -84,7 +84,7 @@ extension ExplorerWindowlessTests {
                 [
                     FinderTag(name: "Red", color: .red), FinderTag(name: "Blue", color: .blue),
                     FinderTag(name: "Green", color: .green), FinderTag(name: "Gray", color: .gray),
-                ], to: entry.path)
+                ], to: entry.path.string)
             tab.content.tagsChanged([entry.path])
             // Three of the four dots show: 10 wide, each next one 4 further, 5 after the name.
             let dots = TagDotsView.gap + TagDotsView.diameter + 2 * TagDotsView.step
@@ -97,7 +97,7 @@ extension ExplorerWindowlessTests {
             #expect(abs(item.tagDots.frame.minX - (item.label.frame.maxX + TagDotsView.gap)) < 0.01)
             #expect(abs(item.tagDots.frame.maxX - (item.view.bounds.width - 12)) < 0.01)
 
-            try FinderTags.write([], to: entry.path)
+            try FinderTags.write([], to: entry.path.string)
             tab.content.tagsChanged([entry.path])
             #expect(await waitUntil { abs(width() - plainWidth) < 0.01 })
             await harness.close()
@@ -204,8 +204,8 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             let (tab, probe) = try await harness.openGrid(.viewAsList)
             let note = try #require(tab.content.entries.first { $0.name == "note.txt" })
-            tab.content.select(paths: [note.path])
-            #expect(tab.content.beginRename(path: note.path))
+            tab.content.select(paths: [note.path.string])
+            #expect(tab.content.beginRename(path: note.path.string))
             probe.layout()
             let compact = try #require(probe.compact)
             let field = try #require(compact.renameField)
@@ -229,7 +229,7 @@ extension ExplorerWindowlessTests {
             let layout = DesignTokens.flowList
             let columnsInView = Int((Double(compact.viewport.width) - 20) / layout.columnStep)
             let lead = max(0, columnsInView * compact.rowsPerColumn - 1)
-            tab.content.select(paths: [tab.content.entries[lead].path])
+            tab.content.select(paths: [tab.content.entries[lead].path.string])
             probe.layout()
             #expect(compact.isWhollyInView(index: lead))
             let rows = compact.rowsPerColumn
@@ -250,7 +250,7 @@ extension ExplorerWindowlessTests {
             let compact = try #require(probe.compact)
             // Far to the right: selecting it scrolls the list to it.
             let lead = 20 * compact.rowsPerColumn
-            tab.content.select(paths: [tab.content.entries[lead].path])
+            tab.content.select(paths: [tab.content.entries[lead].path.string])
             probe.layout()
             #expect(compact.isWhollyInView(index: lead))
             #expect(compact.scroll.contentView.bounds.minX > 0)

@@ -17,7 +17,7 @@ extension ExplorerWindowlessTests {
             }
             let tab = try await harness.open()
             let group = try #require(tab.group)
-            let paths = tab.content.entries.filter { $0.name.hasSuffix(".txt") }.map(\.path)
+            let paths = tab.content.entries.filter { $0.name.hasSuffix(".txt") }.map(\.path.string)
             tab.openBatchRenameSheet(
                 paths.map { BatchRenameTarget(path: $0, name: NodePath.basename($0), isFolder: false) })
             #expect(tab.batchRenameSheet != nil)

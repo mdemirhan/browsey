@@ -198,17 +198,21 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
             self.updatePreferences { $0.favorites = favorites }
         }
         model.hasHiddenFlag = { [weak self] path in
-            await self?.directoryService().hasHiddenFlag(path: path) ?? false
+            await self?.directoryService().hasHiddenFlag(path: DiskPath(path)) ?? false  // path-border
         }
         model.readChildren = { [weak self] path, includeHidden in
             guard let self else { return [] }
-            let read = try await self.directoryService().treeChildren(path: path, includeHidden: includeHidden)
+            // path-border
+            let read = try await self.directoryService().treeChildren(
+                path: DiskPath(path), includeHidden: includeHidden)
             return read.children.map {
-                TreePaths.Child(path: $0.path, name: $0.name, isHidden: $0.isHidden, isSymlink: $0.isSymlink)
+                // path-border
+                TreePaths.Child(path: $0.path.string, name: $0.name, isHidden: $0.isHidden, isSymlink: $0.isSymlink)
             }
         }
         model.listedPath = { [weak self] path in
-            try? await self?.directoryService().treeChildren(path: path, includeHidden: false).path
+            // path-border
+            try? await self?.directoryService().treeChildren(path: DiskPath(path), includeHidden: false).path.string
         }
         applyPreferences()
         // The "Folders" heading has its font from the first layout: the label's height is measured from it, so a

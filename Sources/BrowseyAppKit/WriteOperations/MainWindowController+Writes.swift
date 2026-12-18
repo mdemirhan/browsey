@@ -291,10 +291,10 @@ extension MainWindowController {
         if pane.content.viewerPane != nil {
             guard let actions = writeActions else { return }
             let hidden = pane.includeHidden
-            Task { await actions.renameInDialog(row.path, hiddenFilesShown: hidden) }
+            Task { await actions.renameInDialog(row.path.string, hiddenFilesShown: hidden) }  // path-border
             return
         }
-        pane.content.beginRename(path: row.path)
+        pane.content.beginRename(path: row.path.string)  // path-border
     }
 
     /// The file operations of the right-click menus: Rename, New Folder, Move to Trash,
@@ -314,7 +314,8 @@ extension MainWindowController {
                 let entries = paths.compactMap { content.listedEntry(at: $0) }
                 if !entries.isEmpty, !actions.refuseWhileBusy(.operation(.batchRename)) { openBatchRename?(entries) }
             } else if fromTree || activePane.viewer != nil
-                || paths.count == 1 && !content.listed.contains(where: { $0.path == paths[0] })
+                // path-border
+                || paths.count == 1 && !content.listed.contains(where: { $0.path.string == paths[0] })
             {
                 if paths.count == 1, !actions.refuseWhileBusy(.operation(.rename)) {
                     Task { await actions.renameInDialog(paths[0], hiddenFilesShown: includeHidden) }
@@ -559,7 +560,7 @@ extension MainWindowController {
             // A link is opened as a file, in its folder: what it points to isn't looked at, which may be on a disk
             // that has to be reached first, or anywhere else.
             let kinds = await BlockingWork.run {
-                made.map { (try? NativeFileSystem().lstat($0))?.isDirectory ?? false }
+                made.map { (try? NativeFileSystem().lstat(DiskPath($0)))?.isDirectory ?? false }  // path-border
             }
             guard let self else { return }
             for opening in Self.extractedOpenings(made, isFolder: kinds, shown: shown) {

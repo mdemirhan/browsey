@@ -7,7 +7,7 @@ extension DirectoryEntry: ListFilterEntry {}
 extension DirectoryEntry {
     /// The item's file URL, spelled as its path is; whether it is a folder is what its listing found, a link to one
     /// counting as one.
-    var url: URL { DiskPath(path).url(isDirectory: kind.isDirectoryKind || kind == .bundle) }
+    var url: URL { path.url(isDirectory: kind.isDirectoryKind || kind == .bundle) }
 
     /// A folder, or a link to one: what opens in place, and what Folders First puts ahead.
     var isDirectoryLike: Bool { kind.isDirectoryKind }
@@ -30,14 +30,16 @@ extension DirectoryEntry {
         case .other: iconKind = .other
         }
         return IconEntry(
-            path: path, name: name, extension: fileExtension, kind: iconKind, isExecutable: isExecutable,
+            // path-border
+            path: path.string, name: name, extension: fileExtension, kind: iconKind, isExecutable: isExecutable,
             hasCustomIcon: hasCustomIcon == true, tagColor: tagColor, isEmptyFolder: isEmptyFolder == true,
             isSymlink: isSymlink)
     }
 
     var sizeSortKey: SizeSortKey {
         SizeSortKey(
-            path: path, name: name, isDirectoryKind: isDirectoryLike, isFolderSizeEligible: isFolderSizeEligible,
+            // path-border
+            path: path.string, name: name, isDirectoryKind: isDirectoryLike, isFolderSizeEligible: isFolderSizeEligible,
             listedSize: sizeBytes)
     }
 }
@@ -147,7 +149,7 @@ struct FolderContents {
 
     /// A file's size from the listing, a folder's or bundle's once it is calculated.
     static func sizeBytes(of entry: DirectoryEntry, folderSizeBytes: (String) -> Int64?) -> Int64? {
-        entry.isFolderSizeEligible ? folderSizeBytes(entry.path) : entry.sizeBytes
+        entry.isFolderSizeEligible ? folderSizeBytes(entry.path.string) : entry.sizeBytes  // path-border
     }
 
     /// The largest size among all of the folder's entries, not only those on screen; nil when there is

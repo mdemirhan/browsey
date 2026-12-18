@@ -54,7 +54,7 @@ struct ListProbe {
 
     var selectedNames: [String] {
         let paths = tab.content.selection.paths
-        return tab.content.entries.filter { paths.contains($0.path) }.map(\.name)
+        return tab.content.entries.filter { paths.contains($0.path.string) }.map(\.name)
     }
 
     var rowNames: [String] { tab.content.entries.map(\.name) }

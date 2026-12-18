@@ -16,19 +16,19 @@ private final class ListingsCounted: ExplorerFileSystem, @unchecked Sendable {
     private var counts: [DiskPath: Int] = [:]
 
     func listings(of path: String) -> Int {
-        let key = DiskPath((try? real.realpath(path)) ?? path)
+        let key = (try? real.realpath(DiskPath(path))) ?? DiskPath(path)
         return lock.withLock { counts[key] ?? 0 }
     }
 
-    func readDirectory(_ path: String) throws -> [DirectoryRecord] {
-        let key = DiskPath((try? real.realpath(path)) ?? path)
+    func readDirectory(_ path: DiskPath) throws -> [DirectoryRecord] {
+        let key = (try? real.realpath(path)) ?? path
         lock.withLock { counts[key, default: 0] += 1 }
         return try real.readDirectory(path)
     }
 
-    func stat(_ path: String) throws -> FileStats { try real.stat(path) }
-    func lstat(_ path: String) throws -> FileStats { try real.lstat(path) }
-    func realpath(_ path: String) throws -> String { try real.realpath(path) }
+    func stat(_ path: DiskPath) throws -> FileStats { try real.stat(path) }
+    func lstat(_ path: DiskPath) throws -> FileStats { try real.lstat(path) }
+    func realpath(_ path: DiskPath) throws -> DiskPath { try real.realpath(path) }
 }
 
 /// Puts a window on screen and minimizes it: only with BROWSEY_GUI_TESTS=1. Nothing takes the keyboard: the window is
@@ -65,7 +65,7 @@ struct FolderWatchPauseGUITests {
         let group = try #require(tab.group)
         let groupID = ObjectIdentifier(group)
         let window = try #require(tab.window)
-        let notePath = try #require(pane.content.listed.first { $0.name == "note.txt" }?.path)
+        let notePath = try #require(pane.content.listed.first { $0.name == "note.txt" }?.path.string)
         #expect(await waitUntil { windows.folderWatches?.watchedPaths[pane.watchID] != nil })
         #expect(await waitUntil { pane.folderChangeGateIsIdle })
 

@@ -113,7 +113,7 @@ extension ExplorerWindowlessTests {
             tab.updatePreferences { $0.memoryForSpeed = .more }
             tab.perform(.viewAsPreviewGrid)
             _ = try await previews(harness, tab, count: 6)
-            let paths = tab.content.entries.map { DiskPath($0.path) }
+            let paths = tab.content.entries.map { DiskPath($0.path.string) }
             await tab.navigate(to: second.path)
             #expect(await waitUntil { NodePath.basename(tab.folderPath) == "Second" })
             let kept = PreviewThumbnails.store.keptFolderPaths
@@ -146,9 +146,10 @@ extension ExplorerWindowlessTests {
 
             try TestPictures.writeJPEG(width: 300, height: 200, color: .blue, exif: nil, to: file)
             tab.services.directoryService.cache.clear()
-            let path = tab.content.entries[0].path
+            let path = tab.content.entries[0].path.string
             harness.windows.folderChanged(
-                windowID: tab.windowID, FolderChange(path: tab.folderPath, changedPaths: [path]))
+                windowID: tab.windowID,
+                FolderChange(path: DiskPath(tab.folderPath), changedPaths: [path].map(DiskPath.init)))
             func isBlue() -> Bool {
                 probe.layout()
                 guard

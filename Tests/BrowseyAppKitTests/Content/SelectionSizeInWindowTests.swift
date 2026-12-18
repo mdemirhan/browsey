@@ -27,7 +27,7 @@ extension ExplorerWindowlessTests {
             window.select(["notes.txt"])
             #expect(await waitUntil { bar.statusLine.size == .size(sizeBytes: 26, canRefresh: false) })
             // Its details read, as the List's row on screen reads them.
-            tab.content.requestMetadata(for: [note.path])
+            tab.content.requestMetadata(for: [note.path].map(DiskPath.init))
             #expect(await waitUntil { !tab.content.isReadingDetails })
             window.select(["other.txt"])
             tab.perform(.viewAsViewer)
@@ -35,7 +35,8 @@ extension ExplorerWindowlessTests {
             try String(repeating: "b", count: 58).write(to: note, atomically: true, encoding: .utf8)
             tab.services.directoryService.cache.clear()
             window.harness.windows.folderChanged(
-                windowID: tab.windowID, FolderChange(path: tab.folderPath, changedPaths: [note.path]))
+                windowID: tab.windowID,
+                FolderChange(path: DiskPath(tab.folderPath), changedPaths: [note.path].map(DiskPath.init)))
             #expect(await waitUntil { tab.content.entries.first { $0.name == "notes.txt" }?.sizeBytes == 58 })
             window.select(["notes.txt"])
             #expect(
@@ -60,9 +61,10 @@ extension ExplorerWindowlessTests {
             let tab = window.tab
             let info = try #require(tab.infoController)
             // Their details read, as the List's rows on screen read them.
-            tab.content.requestMetadata(for: [changed.path, folder.appendingPathComponent("B").path])
+            tab.content.requestMetadata(
+                for: [changed.path, folder.appendingPathComponent("B").path].map(DiskPath.init))
             #expect(await waitUntil { !tab.content.isReadingDetails })
-            #expect(tab.content.metadata(for: changed.path)?.modifiedAt == before)
+            #expect(tab.content.metadata(for: DiskPath(changed.path))?.modifiedAt == before)
             // The Icons view, whose items on screen read no details.
             tab.perform(.viewAsIcons)
             #expect(await waitUntil { tab.content.mode == .icons })
@@ -73,7 +75,8 @@ extension ExplorerWindowlessTests {
             try FileManager.default.setAttributes([.modificationDate: after], ofItemAtPath: changed.path)
             tab.services.directoryService.cache.clear()
             window.harness.windows.folderChanged(
-                windowID: tab.windowID, FolderChange(path: tab.folderPath, changedPaths: [written.path]))
+                windowID: tab.windowID,
+                FolderChange(path: DiskPath(tab.folderPath), changedPaths: [written.path].map(DiskPath.init)))
             #expect(await waitUntil { tab.content.listedEntry(at: changed.path)?.listedModifiedAt == after })
             window.select(["A", "B"])
             let facts = try #require(info.selectionFactsShown)
@@ -94,14 +97,15 @@ extension ExplorerWindowlessTests {
             let window = try await WritingWindow.open(folder.path, in: harness)
             let tab = window.tab
             let info = try #require(tab.infoController)
-            tab.content.requestMetadata(for: [a.path, b.path])
+            tab.content.requestMetadata(for: [a.path, b.path].map(DiskPath.init))
             #expect(await waitUntil { !tab.content.isReadingDetails })
             tab.perform(.viewAsIcons)
             #expect(await waitUntil { tab.content.mode == .icons })
             try String(repeating: "c", count: 58).write(to: a, atomically: true, encoding: .utf8)
             tab.services.directoryService.cache.clear()
             window.harness.windows.folderChanged(
-                windowID: tab.windowID, FolderChange(path: tab.folderPath, changedPaths: [a.path]))
+                windowID: tab.windowID,
+                FolderChange(path: DiskPath(tab.folderPath), changedPaths: [a.path].map(DiskPath.init)))
             #expect(await waitUntil { tab.content.listedEntry(at: a.path)?.sizeBytes == 58 })
             window.select(["a.txt", "b.txt"])
             #expect(info.selectionSizeShown?.totalBytes == 68, "\(String(describing: info.selectionSizeShown))")
@@ -126,7 +130,7 @@ extension ExplorerWindowlessTests {
             // Gone with no word of it to the pane, as before its folder is read again.
             try FileManager.default.removeItem(at: a)
             tab.services.directoryService.cache.clear()
-            tab.content.requestMetadata(for: [a.path, b.path])
+            tab.content.requestMetadata(for: [a.path, b.path].map(DiskPath.init))
             #expect(await waitUntil { !tab.content.isReadingDetails })
             window.select(["a.txt", "b.txt"])
             #expect(info.selectionSizeShown?.totalBytes != 150, "\(String(describing: info.selectionSizeShown))")
@@ -150,7 +154,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil(timeout: .seconds(30)) { tab.content.searchDisplay?.isRunning == false })
             #expect(await waitUntil { tab.content.entries.contains { $0.name == "notes.txt" } })
             tab.content.select(paths: [note.path])
-            tab.content.requestMetadata(for: [note.path])
+            tab.content.requestMetadata(for: [note.path].map(DiskPath.init))
             #expect(await waitUntil { !tab.content.isReadingDetails })
             #expect(await waitUntil { bar.statusLine.size == .size(sizeBytes: 26, canRefresh: false) })
             try String(repeating: "b", count: 58).write(to: note, atomically: true, encoding: .utf8)
@@ -165,8 +169,8 @@ extension ExplorerWindowlessTests {
             #expect(
                 await waitUntil { bar.statusLine.size == .size(sizeBytes: 58, canRefresh: false) },
                 "\(String(describing: bar.statusLine.size))")
-            tab.content.requestMetadata(for: [note.path])
-            #expect(await waitUntil { tab.content.metadata(for: note.path)?.sizeBytes == 58 })
+            tab.content.requestMetadata(for: [note.path].map(DiskPath.init))
+            #expect(await waitUntil { tab.content.metadata(for: DiskPath(note.path))?.sizeBytes == 58 })
             await window.close()
         }
 
@@ -184,7 +188,7 @@ extension ExplorerWindowlessTests {
             let reads = OSAllocatedUnfairLock(initialState: 0)
             let read = tab.content.loaders.metadata
             tab.content.loaders.metadata = { folder, paths, added, kinds in
-                if paths.contains(where: { DiskPath($0) == DiskPath(first.path) }) { reads.withLock { $0 += 1 } }
+                if paths.contains(where: { $0 == DiskPath(first.path) }) { reads.withLock { $0 += 1 } }
                 return await read(folder, paths, added, kinds)
             }
             let engine = ScriptedEngine()
@@ -194,9 +198,9 @@ extension ExplorerWindowlessTests {
             field.stringValue = "txt"
             tab.search.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification, object: field))
             #expect(await waitUntil { tab.content.entries.count == 1 })
-            tab.content.requestMetadata(for: [first.path])
+            tab.content.requestMetadata(for: [first.path].map(DiskPath.init))
             #expect(await waitUntil { !tab.content.isReadingDetails })
-            #expect(tab.content.metadata(for: first.path) != nil)
+            #expect(tab.content.metadata(for: DiskPath(first.path)) != nil)
             let readsBefore = reads.withLock { $0 }
             let run = tab.content.searchDisplay?.run
             engine.items.append(second.path)
@@ -226,7 +230,7 @@ extension ExplorerWindowlessTests {
             let read = tab.content.loaders.metadata
             tab.content.loaders.metadata = { folder, paths, added, kinds in
                 let found = await read(folder, paths, added, kinds)
-                if paths.contains(where: { DiskPath($0) == DiskPath(note.path) }) {
+                if paths.contains(where: { $0 == DiskPath(note.path) }) {
                     while held.withLock({ $0 }) { try? await Task.sleep(for: .milliseconds(10)) }
                 }
                 return found
@@ -236,10 +240,10 @@ extension ExplorerWindowlessTests {
             tab.search.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification, object: field))
             #expect(await waitUntil(timeout: .seconds(30)) { tab.content.searchDisplay?.isRunning == false })
             #expect(await waitUntil { tab.content.entries.contains { $0.name == "notes.txt" } })
-            tab.content.requestMetadata(for: [note.path])
+            tab.content.requestMetadata(for: [note.path].map(DiskPath.init))
             // Under way, and nothing read of it yet.
             #expect(await waitUntil { tab.content.isReadingDetails })
-            #expect(tab.content.metadata(for: note.path) == nil)
+            #expect(tab.content.metadata(for: DiskPath(note.path)) == nil)
             try String(repeating: "b", count: 58).write(to: note, atomically: true, encoding: .utf8)
             let run = tab.content.searchDisplay?.run
             tab.search.session.rerun()
@@ -250,9 +254,9 @@ extension ExplorerWindowlessTests {
             held.withLock { $0 = false }
             #expect(
                 await waitUntil {
-                    tab.content.metadata(for: note.path)?.sizeBytes == 58
+                    tab.content.metadata(for: DiskPath(note.path))?.sizeBytes == 58
                         && !tab.content.detailsNow(at: DiskPath(note.path)).changed
-                }, "\(String(describing: tab.content.metadata(for: note.path)?.sizeBytes))")
+                }, "\(String(describing: tab.content.metadata(for: DiskPath(note.path))?.sizeBytes))")
             await window.close()
         }
 
@@ -270,7 +274,7 @@ extension ExplorerWindowlessTests {
                     modifiedMs: 1_700_000_000_000, createdMs: 1_700_000_000_000)
             }
             tab.content.show(folder: folder, entries: entries, selecting: nil, keepingScroll: false)
-            let paths = entries.map(\.path)
+            let paths = entries.map(\.path.string)
             tab.content.select(paths: paths, leadingWithFirstListed: true)
             _ = tab.menuState
             await drainMainQueue()

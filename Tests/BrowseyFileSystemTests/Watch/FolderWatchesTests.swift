@@ -1,3 +1,4 @@
+import BrowseyFoundation
 import Foundation
 import Testing
 
@@ -68,26 +69,26 @@ private final class Harness {
     // Reads of the modification time held back until the test answers each, in the order it likes (`answerRead`).
     var unansweredReads: [CheckedContinuation<Double?, Never>]?
     var changes: [(windowID: Int, change: FolderChange)] = []
-    var forgotten: [(path: String, changed: [String]?)] = []
+    var forgotten: [(path: DiskPath, changed: [DiskPath]?)] = []
     var watches: FolderWatches!
 
     init() {
         watches = FolderWatches(
             FolderWatches.Dependencies(
                 watchFolder: { [self] path, onChange, onFail, onStart in
-                    if unwatchable.contains(path) { return nil }
+                    if unwatchable.contains(path.string) { return nil }
                     started += 1
-                    listeners[path] = onChange
-                    failures[path] = onFail
-                    if holdsStarts { starts[path] = onStart } else { onStart() }
+                    listeners[path.string] = onChange
+                    failures[path.string] = onFail
+                    if holdsStarts { starts[path.string] = onStart } else { onStart() }
                     return { [self] in
                         MainActor.assumeIsolated {
-                            listeners[path] = nil
-                            stopped.append(path)
+                            listeners[path.string] = nil
+                            stopped.append(path.string)
                         }
                     }
                 },
-                readModifiedTime: { [self] path in await read(path) },
+                readModifiedTime: { [self] path in await read(path.string) },
                 onFolderChanged: { [self] windowID, change in changes.append((windowID, change)) },
                 forgetCachedListings: { [self] path, changed in forgotten.append((path, changed)) },
                 scheduler: scheduler))
@@ -556,9 +557,9 @@ struct FolderWatchesTests {
     }
 
     /// What a change named: "all" (nil), "none" ([]), or the paths.
-    private static func label(_ paths: [String]?) -> String {
+    private static func label(_ paths: [DiskPath]?) -> String {
         guard let paths else { return "all" }
-        return paths.isEmpty ? "none" : paths.joined(separator: ",")
+        return paths.isEmpty ? "none" : paths.map(\.string).joined(separator: ",")
     }
 
     @Test func reconcileOnStartWaitsForStreamReadinessAndInvalidatesEvenWithUnchangedModifiedTime() async {
@@ -570,17 +571,17 @@ struct FolderWatchesTests {
             FolderWatches.Dependencies(
                 watchFolder: { path, onChange, onFail, onStart in
                     harness.started += 1
-                    harness.listeners[path] = onChange
-                    harness.failures[path] = onFail
-                    harness.starts[path] = onStart
+                    harness.listeners[path.string] = onChange
+                    harness.failures[path.string] = onFail
+                    harness.starts[path.string] = onStart
                     return {
                         MainActor.assumeIsolated {
-                            harness.listeners[path] = nil
-                            harness.stopped.append(path)
+                            harness.listeners[path.string] = nil
+                            harness.stopped.append(path.string)
                         }
                     }
                 },
-                readModifiedTime: { path in await MainActor.run { harness.modifiedTimes[path] } },
+                readModifiedTime: { path in await MainActor.run { harness.modifiedTimes[path.string] } },
                 onFolderChanged: { windowID, change in
                     order.append("notify:\(windowID):\(Self.label(change.changedPaths))")
                     harness.changes.append((windowID, change))
@@ -791,7 +792,7 @@ struct FolderWatchesTests {
         let scheduler = ManualScheduler()
         var listeners: [Int: @MainActor (String?) -> Void] = [:]
         var nextStreamID = 0
-        var forgotten: [(path: String, changed: [String]?)] = []
+        var forgotten: [(path: DiskPath, changed: [DiskPath]?)] = []
         let watches = FolderWatches(
             FolderWatches.Dependencies(
                 watchFolder: { _, onChange, _, onStart in
@@ -844,7 +845,7 @@ struct FolderWatchesTests {
             var pendingStarts: [Int: @MainActor () -> Void] = [:]
             var nextStreamID = 0
             var changes: [(windowID: Int, change: FolderChange)] = []
-            var forgotten: [(path: String, changed: [String]?)] = []
+            var forgotten: [(path: DiskPath, changed: [DiskPath]?)] = []
         }
         let state = State()
         let scheduler = ManualScheduler()

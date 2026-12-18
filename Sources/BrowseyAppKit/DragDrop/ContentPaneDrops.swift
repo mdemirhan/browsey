@@ -5,8 +5,8 @@ import BrowseyFoundation
 
 extension ContentPaneController {
     /// What a drop on the row of `path` would do, while a drag is over it.
-    func dropState(for path: String) -> DropTargetState? {
-        guard let dropTarget, samePath(dropTarget.path, path) else { return nil }
+    func dropState(for path: DiskPath) -> DropTargetState? {
+        guard let dropTarget, dropTarget.path == path else { return nil }
         return dropTarget.state
     }
 
@@ -20,11 +20,11 @@ extension ContentPaneController {
 
     /// The row a drag is over and what a drop there would do, and whether the folder on screen takes it (its ring).
     /// Drag-overs that change nothing don't redraw anything.
-    func setDropTarget(_ path: String?, _ state: DropTargetState?, background: DropTargetState?) {
+    func setDropTarget(_ path: DiskPath?, _ state: DropTargetState?, background: DropTargetState?) {
         let next = path.flatMap { path in state.map { (path, $0) } }
         let previous = dropTarget
-        let previousRow = previous.map { DiskPath($0.path) }
-        let nextRow = next.map { DiskPath($0.0) }
+        let previousRow = previous.map(\.path)
+        let nextRow = next.map(\.0)
         if previousRow != nextRow || previous?.state != next?.1 {
             dropTarget = next.map { (path: $0.0, state: $0.1) }
             var changed = Set<DiskPath>()

@@ -132,8 +132,9 @@ extension ExplorerWindowlessTests {
             harness.windows.folderChanged(
                 windowID: tab.windowID,
                 FolderChange(
-                    path: tab.folderPath,
-                    changedPaths: [URL(fileURLWithPath: folder).appendingPathComponent("b.xmp").path]))
+                    path: DiskPath(tab.folderPath),
+                    changedPaths: [URL(fileURLWithPath: folder).appendingPathComponent("b.xmp").path].map(DiskPath.init)
+                ))
             #expect(await waitUntil { pictures(tab) == ["a.jpg", "b.jpg"] }, "\(pictures(tab))")
             #expect(tab.content.ratingsAskedCount == asked + 1)
         }
@@ -171,13 +172,15 @@ extension ExplorerWindowlessTests {
             // What the folder watch does on a change: the listing kept of it goes, and the window hears.
             tab.services.directoryService.cache.clear()
             harness.windows.folderChanged(
-                windowID: tab.windowID, FolderChange(path: tab.folderPath, changedPaths: [changed.path]))
+                windowID: tab.windowID,
+                FolderChange(path: DiskPath(tab.folderPath), changedPaths: [changed.path].map(DiskPath.init)))
             #expect(await waitUntil { pictures(tab) == ["a.jpg", "b.jpg"] })
             // Rated down again: it goes, and the rest stay.
             try sidecar(changed, rating: 1)
             tab.services.directoryService.cache.clear()
             harness.windows.folderChanged(
-                windowID: tab.windowID, FolderChange(path: tab.folderPath, changedPaths: [changed.path]))
+                windowID: tab.windowID,
+                FolderChange(path: DiskPath(tab.folderPath), changedPaths: [changed.path].map(DiskPath.init)))
             #expect(await waitUntil { pictures(tab) == ["a.jpg"] })
         }
 
@@ -193,20 +196,20 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { tab.content.mode == .previewGrid })
             let previews = try #require(tab.content.pane as? PreviewsViewController)
             let b = try #require(tab.content.entries.first { $0.name == "b.jpg" })
-            let key = DiskPath(b.path)
+            let key = DiskPath(b.path.string)
             #expect(await waitUntil { previews.itemLook(for: b, key: key)?.rating == .stars(2) })
             try sidecar(URL(fileURLWithPath: folder).appendingPathComponent("b.xmp"), rating: 4)
             tab.services.directoryService.cache.clear()
             harness.windows.folderChanged(
                 windowID: tab.windowID,
-                FolderChange(path: tab.folderPath, changedPaths: [folder + "/b.xmp"]))
+                FolderChange(path: DiskPath(tab.folderPath), changedPaths: [DiskPath(folder + "/b.xmp")]))
             #expect(
                 await waitUntil {
                     let now = tab.content.entries.first { $0.name == "b.jpg" }
                     return now.flatMap { previews.itemLook(for: $0, key: key)?.rating } == .stars(4)
                 })
             // Shown in the viewer: rewritten again, the viewer's stars follow.
-            tab.content.select(paths: [b.path])
+            tab.content.select(paths: [b.path.string])
             tab.perform(.viewFile)
             let viewer = try #require(tab.activePane.viewer)
             #expect(await waitUntil { viewer.namedRating == .stars(4) })
@@ -214,7 +217,7 @@ extension ExplorerWindowlessTests {
             tab.services.directoryService.cache.clear()
             harness.windows.folderChanged(
                 windowID: tab.windowID,
-                FolderChange(path: tab.folderPath, changedPaths: [folder + "/b.xmp"]))
+                FolderChange(path: DiskPath(tab.folderPath), changedPaths: [DiskPath(folder + "/b.xmp")]))
             #expect(await waitUntil { viewer.namedRating == .stars(1) })
         }
 
@@ -320,7 +323,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { tab.content.mode == .previewGrid })
             let previews = try #require(tab.content.pane as? PreviewsViewController)
             let raw = try #require(tab.content.entries.first { $0.name == "IMG.dng" })
-            let key = DiskPath(raw.path)
+            let key = DiskPath(raw.path.string)
             #expect(await waitUntil { previews.itemLook(for: raw, key: key)?.rating == .stars(3) })
             #expect(!previews.previewWaitsForTurn(raw, key: key))
             PreviewFactsCache.shared.removeAll()

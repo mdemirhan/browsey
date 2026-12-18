@@ -72,8 +72,9 @@ extension MainWindowController {
             return
         }
         // A filter that leaves it out gives the whole list back, so it can be seen.
-        if !content.entryPaths.contains(where: { samePath($0, row.path) }) { content.clearFilter() }
-        content.select(paths: [row.path])
+        // path-border
+        if !content.entryPaths.contains(where: { samePath($0, row.path.string) }) { content.clearFilter() }
+        content.select(paths: [row.path.string])  // path-border
         content.focusList()
     }
 }

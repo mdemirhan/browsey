@@ -30,7 +30,7 @@ public final class DirectoryService: Sendable {
 
     /// The children of a folder that are folders (or links to folders), by name.
     @concurrent
-    public func treeChildren(path: String, includeHidden: Bool = false) async throws -> TreeChildren {
+    public func treeChildren(path: DiskPath, includeHidden: Bool = false) async throws -> TreeChildren {
         let fileSystem = fileSystem
         let trash = trash
         let order = order
@@ -47,12 +47,12 @@ public final class DirectoryService: Sendable {
     /// refused, a disk's own Trash can still be opened as itself.
     @concurrent
     public func snapshot(
-        path: String, includeHidden: Bool = false, sortBy: DirectorySortKey = .name,
+        path: DiskPath, includeHidden: Bool = false, sortBy: DirectorySortKey = .name,
         sortDirection: SortDirection = .ascending, foldersFirst: Bool = true, groupRead: DirectoryGroupRead = .none,
         tagNames: Bool = false
     ) async throws -> DirectorySnapshot {
         let listed = trash.listedFolder(for: path)
-        func read(_ path: String, alsoListing: [String]) async throws -> DirectorySnapshot {
+        func read(_ path: DiskPath, alsoListing: [DiskPath]) async throws -> DirectorySnapshot {
             let fileSystem = fileSystem
             let kinds = kinds
             let trash = trash
@@ -75,7 +75,7 @@ public final class DirectoryService: Sendable {
         }
         do {
             return try await read(listed, alsoListing: trash.listedWith(listed))
-        } catch  where DiskPath(listed) != DiskPath(path) {
+        } catch  where listed != path {
             return try await read(trash.ownFolder(for: path), alsoListing: [])
         }
     }
@@ -83,7 +83,7 @@ public final class DirectoryService: Sendable {
     /// The value of `field` for each of `paths`, in their order, read off the main thread: what search results
     /// ordered or grouped by that field need, and nothing more.
     @concurrent
-    public func values(of paths: [String], field: ItemValueField) async -> [ItemValue] {
+    public func values(of paths: [DiskPath], field: ItemValueField) async -> [ItemValue] {
         let fileSystem = fileSystem
         let kinds = kinds
         return await BlockingWork.runUnlessCancelled(qos: .utility) {
@@ -95,7 +95,7 @@ public final class DirectoryService: Sendable {
     /// `cancel` mid-run.
     @concurrent
     public func filterDates(
-        for paths: [String], field: DateFilterField, timeZone: TimeZone, cancel: ReadCancel
+        for paths: [DiskPath], field: DateFilterField, timeZone: TimeZone, cancel: ReadCancel
     ) async -> [Int64?]? {
         let fileSystem = fileSystem
         return await BlockingWork.runUnlessCancelled(qos: .utility) {
@@ -110,7 +110,7 @@ public final class DirectoryService: Sendable {
     /// so no folder is asked again whether it is a package.
     @concurrent
     public func metadata(
-        directoryPath: String, paths: [String], listedAdded: [DiskPath: Int64?] = [:],
+        directoryPath: DiskPath, paths: [DiskPath], listedAdded: [DiskPath: Int64?] = [:],
         listedKinds: [DiskPath: EntryKind] = [:]
     ) async throws -> MetadataBatch {
         let fileSystem = fileSystem
@@ -132,7 +132,7 @@ public final class DirectoryService: Sendable {
             listedAdded.isEmpty
             ? kept
             : kept.map { item in
-                guard let listed = listedAdded[DiskPath(item.path)] else { return item }
+                guard let listed = listedAdded[item.path] else { return item }
                 var item = item
                 item.addedAt = listed.flatMap(FileTime.date(milliseconds:))
                 return item
@@ -144,21 +144,21 @@ public final class DirectoryService: Sendable {
     /// its folder holds it); nil when nothing is there. For telling whether a path saved under another spelling
     /// names a folder just listed.
     @concurrent
-    public func realPath(_ path: String) async -> String? {
+    public func realPath(_ path: DiskPath) async -> DiskPath? {
         let fileSystem = fileSystem
         return await BlockingWork.run { try? fileSystem.realpath(path) }
     }
 
     /// Whether the item itself has the flag that hides it, for telling a hidden folder from its path alone.
     @concurrent
-    public func hasHiddenFlag(path: String) async -> Bool {
+    public func hasHiddenFlag(path: DiskPath) async -> Bool {
         let fileSystem = fileSystem
         return await BlockingWork.run { (try? fileSystem.lstat(path))?.hasHiddenFlag == true }
     }
 
     @concurrent
     public func itemProperties(
-        path: String, startupDiskName: String = VolumePaths.defaultStartupDiskName
+        path: DiskPath, startupDiskName: String = VolumePaths.defaultStartupDiskName
     ) async -> ItemProperties {
         let fileSystem = fileSystem
         let kinds = kinds

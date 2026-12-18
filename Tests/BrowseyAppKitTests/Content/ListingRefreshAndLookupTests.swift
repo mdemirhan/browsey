@@ -69,14 +69,14 @@ extension ExplorerWindowlessTests {
             tab.search.session.timers = timers
             let parent = child.deletingLastPathComponent().path
             engine.finds = { request in
-                request.rootPath == parent ? ([".SubFolder"], false, false) : ([], false, false)
+                request.rootPath == DiskPath(parent) ? ([".SubFolder"], false, false) : ([], false, false)
             }
 
             tab.search.session.submit(".SubFolder")
-            tab.search.session.changeRoot(parent)
+            tab.search.session.changeRoot(DiskPath(parent))
             #expect(tab.content.searchDisplay != nil)
             #expect(tab.content.entries.count == 1)
-            let resultPath = tab.content.entries[0].path
+            let resultPath = tab.content.entries[0].path.string
             #expect(DiskPath(resultPath) == DiskPath(child.path))
             tab.content.select(paths: [resultPath])
 
@@ -187,14 +187,14 @@ extension ExplorerWindowlessTests {
             let dayRows = tab.content.filterMenuRows(.date)
             #expect(dayRows.contains { $0.value.title.hasPrefix("Yesterday") })
             tab.content.toggleFilterValue(DateChoice.recent(.yesterday).id, in: .date)
-            #expect(tab.content.entryKeys == [DiskPath(snapshot[0].path)])
+            #expect(tab.content.entryKeys == [DiskPath(snapshot[0].path.string)])
             #expect(list.keys == tab.content.entryKeys)
 
             // Cross midnight and deliver the exact same raw snapshot: Yesterday now matches snapshot[1] instead.
             currentNow = day3
             tab.content.show(
                 folder: tab.folderPath, entries: snapshot, selecting: nil, keepingScroll: true, changedPaths: [])
-            #expect(tab.content.entryKeys == [DiskPath(snapshot[1].path)])
+            #expect(tab.content.entryKeys == [DiskPath(snapshot[1].path.string)])
             #expect(list.keys == tab.content.entryKeys)
             await harness.close()
         }
@@ -223,7 +223,7 @@ extension ExplorerWindowlessTests {
             let versionBefore = tab.content.keysVersion
             let targetIndex = 0
             let targetKey = tab.content.entryKeys[targetIndex]
-            let targetPath = tab.content.entries[targetIndex].path
+            let targetPath = tab.content.entries[targetIndex].path.string
             let targetRow = 1
             let barBefore = try #require(list.bar(atRow: targetRow))
             let updatedSize: Int64 = 123_456
@@ -235,7 +235,7 @@ extension ExplorerWindowlessTests {
             updated[targetIndex].sizeBytes = updatedSize
             tab.content.show(
                 folder: tab.folderPath, entries: updated, selecting: nil, keepingScroll: true,
-                changedPaths: [targetPath])
+                changedPaths: [targetPath].map(DiskPath.init))
             #expect(tab.content.keysVersion == versionBefore)
             #expect(!list.hasRowCacheForTests)
             #expect(list.entries[targetIndex].sizeBytes == updatedSize)
@@ -246,8 +246,8 @@ extension ExplorerWindowlessTests {
             tab.services.directoryService.cache.clear()
             tab.content.show(
                 folder: tab.folderPath, entries: updated, selecting: nil, keepingScroll: true,
-                changedPaths: [targetPath])
-            tab.content.requestMetadata(for: [targetPath])
+                changedPaths: [targetPath].map(DiskPath.init))
+            tab.content.requestMetadata(for: [targetPath].map(DiskPath.init))
             let expectedDiskSize = SizeText.size(Int64(diskSize))
             #expect(await waitUntil { list.bar(atRow: targetRow)?.sizeCell.label.stringValue == expectedDiskSize })
             #expect(!list.hasRowCacheForTests)
@@ -323,9 +323,10 @@ extension ExplorerWindowlessTests {
 
             try png(red: 0, blue: 1).write(to: first)
             tab.services.directoryService.cache.clear()
-            let alphaPath = try #require(tab.content.entries.first { $0.name == "alpha.png" }?.path)
+            let alphaPath = try #require(tab.content.entries.first { $0.name == "alpha.png" }?.path.string)
             harness.windows.folderChanged(
-                windowID: tab.windowID, FolderChange(path: tab.folderPath, changedPaths: [alphaPath]))
+                windowID: tab.windowID,
+                FolderChange(path: DiskPath(tab.folderPath), changedPaths: [alphaPath].map(DiskPath.init)))
 
             #expect(await waitUntil { isBlue(picture(named: "alpha.png")) })
             #expect(picture(named: "alpha.png") !== alphaBefore)
@@ -359,7 +360,7 @@ extension ExplorerWindowlessTests {
             probe.layout()
             let previews = try #require(probe.pane as? PreviewsViewController)
             let rawEntry = try #require(tab.content.entries.first { $0.name == "z-photo.dng" })
-            let rawKey = DiskPath(rawEntry.path)
+            let rawKey = DiskPath(rawEntry.path.string)
             let sidecars = tab.content.sidecarFiles(for: rawKey)
             #expect(!sidecars.isEmpty)
 
@@ -368,7 +369,7 @@ extension ExplorerWindowlessTests {
             #expect(
                 await waitUntil {
                     !previews.previewWaitsForTurn(rawEntry, key: rawKey)
-                        && previews.prefetchedPaths.contains(rawEntry.path)
+                        && previews.prefetchedPaths.contains(rawEntry.path.string)
                 })
 
             // Pause facts reading, then modify the RAW's sidecar to a new byte size (new stamp, same unchanged turn).
@@ -378,21 +379,22 @@ extension ExplorerWindowlessTests {
             try updatedXMP.write(to: xmpURL, atomically: true, encoding: .utf8)
             tab.services.directoryService.cache.clear()
             harness.windows.folderChanged(
-                windowID: tab.windowID, FolderChange(path: tab.folderPath, changedPaths: [xmpURL.path]))
+                windowID: tab.windowID,
+                FolderChange(path: DiskPath(tab.folderPath), changedPaths: [xmpURL.path].map(DiskPath.init)))
 
             // Wait until the pane sees the new sidecar stamp and its deferred prefetch pass runs while facts are
             // paused: the RAW must be waiting for its turn and absent from `prefetchedPaths`.
             #expect(
                 await waitUntil {
                     tab.content.sidecarFiles(for: rawKey).first?.sizeBytes == updatedXMPSize
-                        && !previews.prefetchedPaths.contains(rawEntry.path)
+                        && !previews.prefetchedPaths.contains(rawEntry.path.string)
                 })
             let updatedRaw = try #require(tab.content.entries.first { $0.name == "z-photo.dng" })
             #expect(previews.previewWaitsForTurn(updatedRaw, key: rawKey))
             // Run the prefetch pass while facts are paused: the RAW is skipped and recorded in
             // `prefetchesWaitingForTurn`, and its outdated handle is cancelled.
             previews.prefetchNextPages()
-            #expect(!previews.prefetchedPaths.contains(rawEntry.path))
+            #expect(!previews.prefetchedPaths.contains(rawEntry.path.string))
 
             // Resume facts reading without scrolling or manually calling prefetch: once the unchanged-turn facts
             // settle, `takeTurns` must schedule the coalesced prefetch renewal on its own.
@@ -400,7 +402,7 @@ extension ExplorerWindowlessTests {
             #expect(
                 await waitUntil {
                     !previews.previewWaitsForTurn(updatedRaw, key: rawKey)
-                        && previews.prefetchedPaths.contains(rawEntry.path)
+                        && previews.prefetchedPaths.contains(rawEntry.path.string)
                 })
             await harness.close()
         }

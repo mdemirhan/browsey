@@ -12,8 +12,8 @@ extension MainWindowController {
         guard !selected.isEmpty else { return [] }
         return content.entries.lazy.filter {
             !$0.isDirectoryLike && PictureReader.isPicture(extension: $0.fileExtension)
-                && selected.contains(DiskPath($0.path))
-        }.map(\.path)
+                && selected.contains($0.path)
+        }.map(\.path.string)  // path-border
     }
 
     /// Whether View ▸ Compare can act now: in the Viewer view, as its C can; from another view, two pictures among

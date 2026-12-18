@@ -1,3 +1,4 @@
+import BrowseyFoundation
 import BrowseyTestSupport
 import CBrowsey
 import Foundation
@@ -472,9 +473,9 @@ extension RealWalks {
                 try makeFolder(folder + "/\u{C9}t\u{E9}/d\u{E9}j\u{E0}")
                 try write(folder + "/\u{C9}t\u{E9}/d\u{E9}j\u{E0}/a.bin", 10)
                 let disk = NativeFileSystem()
-                let outer = try #require(try disk.readDirectory(folder).first { $0.type == .directory })
+                let outer = try #require(try disk.readDirectory(DiskPath(folder)).first { $0.type == .directory })
                 let outerPath = folder + "/" + outer.name
-                let inner = try #require(try disk.readDirectory(outerPath).first { $0.type == .directory })
+                let inner = try #require(try disk.readDirectory(DiskPath(outerPath)).first { $0.type == .directory })
 
                 let walk = try await measure(NativeFolderSize(), folder)
 

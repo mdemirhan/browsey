@@ -87,7 +87,7 @@ extension ExplorerWindowlessTests {
         // The name typed in the row goes to the write coordinator; its end selects the item where it is now.
         @Test func renamesTheItemInItsRowThroughTheCoordinator() async throws {
             let (harness, tab, operations, notices) = try await open()
-            let note = try #require(tab.content.entries.first { $0.name == "note.txt" }?.path)
+            let note = try #require(tab.content.entries.first { $0.name == "note.txt" }?.path.string)
             tab.content.select(paths: [note])
             tab.renameSelected()
             #expect(tab.content.inlineRename?.path == note)
@@ -107,7 +107,7 @@ extension ExplorerWindowlessTests {
         // is said in a dialog of its own.
         @Test func saysARefusalThatCameAfterItsFolderWasLeftInADialog() async throws {
             let (harness, tab, operations, notices) = try await open()
-            let note = try #require(tab.content.entries.first { $0.name == "note.txt" }?.path)
+            let note = try #require(tab.content.entries.first { $0.name == "note.txt" }?.path.string)
             let held = Held()
             tab.renameItem = { _, _ in
                 await held.wait()
@@ -134,7 +134,7 @@ extension ExplorerWindowlessTests {
         // showing when its folder was left is said in a dialog, so it isn't lost.
         @Test func saysTheFieldsRefusalInADialogWhenItsFolderIsLeft() async throws {
             let (harness, tab, operations, notices) = try await open()
-            let note = try #require(tab.content.entries.first { $0.name == "note.txt" }?.path)
+            let note = try #require(tab.content.entries.first { $0.name == "note.txt" }?.path.string)
             tab.content.select(paths: [note])
             tab.renameSelected()
             tab.content.renameSubmitted("Alpha")
@@ -175,7 +175,7 @@ extension ExplorerWindowlessTests {
                 notices.titles.append(title)
                 notices.messages.append(message)
             }
-            let rows = tab.content.entries.map(\.path)
+            let rows = tab.content.entries.map(\.path.string)
             let folder = try #require(rows.first.map(NodePath.dirname))
             // The rows keep the disk's spelling, the accent in one scalar, and so does the folder on screen.
             #expect(NodePath.basename(folder).unicodeScalars.count == 4)

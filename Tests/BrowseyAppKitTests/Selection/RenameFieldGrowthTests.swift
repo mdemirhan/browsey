@@ -30,8 +30,8 @@ extension ExplorerWindowlessTests {
 
         private func rename(_ name: String, _ tab: MainWindowController) throws -> InlineRenameField {
             let entry = try #require(tab.content.entries.first { $0.name == name })
-            tab.content.select(paths: [entry.path])
-            #expect(tab.content.beginRename(path: entry.path))
+            tab.content.select(paths: [entry.path.string])
+            #expect(tab.content.beginRename(path: entry.path.string))
             return try #require(identified("rename.field", in: tab.window?.contentView).first as? InlineRenameField)
         }
 
@@ -110,7 +110,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { tab.content.pane != nil && tab.content.entries.count == 600 })
             harness.layout(tab)
             let grid = try #require(tab.content.pane as? ItemGridPane)
-            #expect(tab.content.beginRename(path: tab.content.entries[0].path))
+            #expect(tab.content.beginRename(path: tab.content.entries[0].path.string))
             let field = try #require(grid.renameField)
             let placed = field.frame
             #expect(grid.scroll(by: 4000))

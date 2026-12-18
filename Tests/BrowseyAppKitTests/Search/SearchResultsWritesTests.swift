@@ -22,12 +22,15 @@ extension ExplorerWindowlessTests {
 
         /// The rows on screen, by their paths under the window's folder.
         private func rows(_ pane: BrowserPane) -> [String] {
-            pane.content.entries.map { String($0.path.dropFirst(pane.search.session.rootPath.count + 1)) }.sorted()
+            pane.content.entries.map {
+                String($0.path.string.dropFirst((pane.search.session.rootPath?.string.count ?? 0) + 1))
+            }
+            .sorted()
         }
 
         private func row(_ pane: BrowserPane, _ relative: String) throws -> DirectoryEntry {
-            let full = pane.search.session.rootPath + "/" + relative
-            return try #require(pane.content.entries.first { samePath($0.path, full) })
+            let full = (pane.search.session.rootPath?.string ?? "") + "/" + relative
+            return try #require(pane.content.entries.first { samePath($0.path.string, full) })
         }
 
         /// The banner of `pane`'s results: whether it shows, and Search Again.
@@ -55,7 +58,7 @@ extension ExplorerWindowlessTests {
             pane.search.session.engine = engine
             engine.finds = { _ in (names, false, false) }
             pane.search.session.submit("no")
-            if let root { pane.search.session.changeRoot(root) }
+            if let root { pane.search.session.changeRoot(DiskPath(root)) }
             #expect(
                 await waitUntil {
                     pane.search.session.isSearchMode && pane.content.entries.count == names.count

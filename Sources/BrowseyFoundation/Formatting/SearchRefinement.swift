@@ -2,7 +2,7 @@ import Foundation
 
 public protocol SearchRefinementItem {
     var name: String { get }
-    var path: String { get }
+    var path: DiskPath { get }
 }
 
 public enum SearchMatchScope: String, Codable, Sendable {
@@ -21,7 +21,8 @@ public enum SearchRefinement {
         -> Bool
     {
         guard let terms = NameTerms(query) else { return true }
-        return terms.matches(scope == .path ? item.path : item.name)
+        // The path is matched as text, as a name is: words typed, not an item looked up.
+        return terms.matches(scope == .path ? item.path.string : item.name)
     }
 
     /// The results a plain-text search for `query` would find, in their order: judged by one matcher, the names (or
@@ -30,7 +31,7 @@ public enum SearchRefinement {
         _ results: [T], query: String, scope: SearchMatchScope, cache: FoldedNameCache? = nil
     ) -> [T] {
         guard let terms = NameTerms(query) else { return results }
-        return results.filter { terms.matches(scope == .path ? $0.path : $0.name, cache: cache) }
+        return results.filter { terms.matches(scope == .path ? $0.path.string : $0.name, cache: cache) }
     }
 
     /// Whether everything a plain-text search for `next` finds is also found by one for `base`: each word of `base`

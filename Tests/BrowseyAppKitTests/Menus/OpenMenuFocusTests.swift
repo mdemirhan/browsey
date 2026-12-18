@@ -91,7 +91,8 @@ extension ExplorerWindowlessTests {
         }
 
         private func select(_ names: [String], _ tab: MainWindowController) throws {
-            let paths = try names.map { name in try #require(tab.content.listed.first { $0.name == name }?.path) }
+            let paths = try names.map { name in try #require(tab.content.listed.first { $0.name == name }?.path.string)
+            }
             tab.content.select(paths: paths)
             tab.content.focusList()
         }

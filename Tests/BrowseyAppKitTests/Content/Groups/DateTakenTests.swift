@@ -101,7 +101,7 @@ extension ExplorerWindowlessTests {
             #expect(
                 await waitUntil {
                     if case .read = PreviewFactsCache.shared.known(
-                        DiskPath(undated.path), PreviewFactsCache.Stamp(undated))
+                        DiskPath(undated.path.string), PreviewFactsCache.Stamp(undated))
                     {
                         return true
                     }
@@ -135,7 +135,7 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             let tab = try await open(harness, .viewAsDetails)
             let photo = try #require(tab.content.entries.first { $0.name == "c.jpg" })
-            let key = DiskPath(photo.path)
+            let key = DiskPath(photo.path.string)
             var calendar = Calendar(identifier: .gregorian)
             calendar.timeZone = .current
             let taken = try #require(calendar.date(from: DateComponents(year: 2024, month: 5, day: 10, hour: 12)))

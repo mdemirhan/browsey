@@ -142,7 +142,7 @@ struct ClipboardMenuAndMarksTests {
         let marks = try #require(ClipboardMarks(cut, enabled: true))
         #expect(marks.mark(for: "/a/x") == .cut)
         #expect(marks.mark(for: "/a/y") == nil)
-        #expect(marks.mark(for: nil) == nil)
+        #expect(marks.mark(for: nil as String?) == nil)
         #expect(ClipboardMarks(cut, enabled: false) == nil)
         #expect(ClipboardMarks(.empty, enabled: true) == nil)
         #expect(

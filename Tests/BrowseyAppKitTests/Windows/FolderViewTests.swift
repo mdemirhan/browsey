@@ -32,7 +32,8 @@ private final class NumberedReads: ExplorerFileSystem, @unchecked Sendable {
     var isHolding: Bool { condition.withLock { waiting } }
     func reads(of path: String) -> Int { condition.withLock { counts[path] ?? 0 } }
 
-    func readDirectory(_ path: String) throws -> [DirectoryRecord] {
+    func readDirectory(_ path: DiskPath) throws -> [DirectoryRecord] {
+        let path = path.string
         try condition.withLock {
             counts[path, default: 0] += 1
             let number = counts[path] ?? 0
@@ -42,12 +43,12 @@ private final class NumberedReads: ExplorerFileSystem, @unchecked Sendable {
             while self.held != nil { condition.wait() }
             waiting = false
         }
-        return try real.readDirectory(path)
+        return try real.readDirectory(DiskPath(path))
     }
 
-    func stat(_ path: String) throws -> FileStats { try real.stat(path) }
-    func lstat(_ path: String) throws -> FileStats { try real.lstat(path) }
-    func realpath(_ path: String) throws -> String { try real.realpath(path) }
+    func stat(_ path: DiskPath) throws -> FileStats { try real.stat(path) }
+    func lstat(_ path: DiskPath) throws -> FileStats { try real.lstat(path) }
+    func realpath(_ path: DiskPath) throws -> DiskPath { try real.realpath(path) }
 }
 
 extension ExplorerWindowlessTests {

@@ -784,8 +784,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
             let row =
                 content.listedEntry(at: path)
                 ?? content.listed.first { $0.name.utf16.elementsEqual(name.utf16) }
-                ?? content.listed.first { $0.path == path }
-            content.select(paths: [row?.path ?? path])
+                ?? content.listed.first { $0.path.string == path }
+            content.select(paths: [row?.path.string ?? path])  // path-border
             content.focusList()
         }
     }
@@ -877,7 +877,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         }
         return ExplorerTabs.describe(
             currentPath: folder, searchVisible: session.resultsVisible, searchQuery: session.committedQuery,
-            searchRootPath: session.rootPath, searchRunning: session.isRunning, homePath: trashHomePath,
+            // path-border
+            searchRootPath: session.rootPath?.string ?? "", searchRunning: session.isRunning, homePath: trashHomePath,
             startupDiskName: services.startupDisk.name)
     }
 
@@ -981,7 +982,9 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     }
 
     /// Reads the folder on screen again, quietly: something changed in it (`BrowserPane.reload`).
-    func reload(changedPaths: [String]? = nil) { activePane.reload(changedPaths: changedPaths) }
+    func reload(changedPaths: [String]? = nil) {
+        activePane.reload(changedPaths: changedPaths?.map(DiskPath.init))  // path-border
+    }
 
     /// The folder read again because the app asks, not because of a change from outside: Get Info's
     /// item goes.
@@ -1124,7 +1127,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
 
     /// What the plan of the items to open needs of the entries on screen.
     private func commandEntries(_ entries: [DirectoryEntry]) -> [CommandEntry] {
-        entries.map { CommandEntry(path: $0.path, kind: AliasOriginals.shared.commandKind($0)) }
+        entries.map { CommandEntry(path: $0.path.string, kind: AliasOriginals.shared.commandKind($0)) }  // path-border
     }
 
     /// Double-click, ⌘↓ and what Show in Viewer doesn't show: opens the items, archives extracted. ⌘-double-click on
@@ -1149,7 +1152,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
             }
         }
         let asked = DiskPath(folder)
-        let kind = content.entries.first(where: { DiskPath($0.path) == asked }).map(AliasOriginals.shared.commandKind)
+        let kind = content.entries.first(where: { $0.path == asked }).map(AliasOriginals.shared.commandKind)
         guard kind?.isLink == true else {
             open(folder)
             return
@@ -1165,11 +1168,13 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     private func openFolderInNewTab(_ entry: DirectoryEntry) {
         if AliasOriginals.shared.commandKind(entry).isLink {
             Task {
-                guard let original = await Self.original(of: entry.path) else { return showOriginalMissing(entry.path) }
+                guard let original = await Self.original(of: entry.path.string) else {
+                    return showOriginalMissing(entry.path.string)
+                }  // path-border
                 if original.isFolder { group?.openTab(path: original.path, from: self) }
             }
         } else {
-            group?.openTab(path: entry.path, from: self)
+            group?.openTab(path: entry.path.string, from: self)  // path-border
         }
     }
 
@@ -1535,8 +1540,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         case 1 where viewerInView != nil:
             guard let actions = writeActions else { return }
             let hidden = includeHidden
-            Task { await actions.renameInDialog(selected[0].path, hiddenFilesShown: hidden) }
-        case 1: _ = content.beginRename(path: selected[0].path)
+            Task { await actions.renameInDialog(selected[0].path.string, hiddenFilesShown: hidden) }  // path-border
+        case 1: _ = content.beginRename(path: selected[0].path.string)  // path-border
         default: openBatchRename?(selected)
         }
     }
@@ -1573,7 +1578,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
             guard content.inlineRename?.key == DiskPath(path) else {
                 // The folder was left while the name was checked (a click on another folder ends the field and opens
                 // that folder): with no field to show it under, the refusal gets a dialog of its own.
-                if case .refused(let message) = outcome, !content.listed.contains(where: { $0.path == path }) {
+                // path-border
+                if case .refused(let message) = outcome, !content.listed.contains(where: { $0.path.string == path }) {
                     let name = NodePath.basename(path)
                     self.renameNotice(title: "Couldn\u{2019}t Rename \u{201C}\(name)\u{201D}", message: message)
                 }
@@ -1614,7 +1620,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
             },
             hiddenCount: { [weak self] folder in
                 guard let service = self?.services.directoryService else { return 0 }
-                return (try? await service.snapshot(path: folder, includeHidden: true).entries.count) ?? 0
+                // path-border
+                return (try? await service.snapshot(path: DiskPath(folder), includeHidden: true).entries.count) ?? 0
             },
             iconStore: { [weak self] in self?.services.iconStore },
             homePath: DiskPath.home.string,
@@ -1970,7 +1977,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         let items = actedOnEntries
         // An alias of a folder is a file: nothing is rooted or made in it.
         guard items.count == 1, items[0].isDirectoryLike, !items[0].kind.isAlias else { return nil }
-        return items[0].path
+        return items[0].path.string  // path-border
     }
 
     /// The keyboard goes back to the pane that last had it, from a toolbar button about to stop taking it, so the

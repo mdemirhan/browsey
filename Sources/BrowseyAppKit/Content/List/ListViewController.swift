@@ -358,7 +358,7 @@ final class ListViewController: NSViewController, FolderPane, NSTableViewDataSou
         keys = host?.entryKeys ?? []
         // One for each entry, whatever the host is.
         let synthesized = keys.count != entries.count
-        if synthesized { keys = entries.map { DiskPath($0.path) } }
+        if synthesized { keys = entries.map { $0.path } }
         loadedKeysVersion = synthesized ? 0 : (host?.keysVersion ?? 0)
         rowsCache = nil
         linearRowLookupCount = 0
@@ -821,11 +821,11 @@ final class ListViewController: NSViewController, FolderPane, NSTableViewDataSou
 
     /// The path of each row, "" for a group's title: what the marquee finds rows by.
     var rowPaths: [String] {
-        guard !rows.isEmpty else { return entries.map(\.path) }
+        guard !rows.isEmpty else { return entries.map(\.path.string) }  // path-border
         return rows.map {
             switch $0 {
             case .header: ""
-            case .entry(let index): entries[index].path
+            case .entry(let index): entries[index].path.string  // path-border
             }
         }
     }
@@ -896,7 +896,7 @@ final class ListViewController: NSViewController, FolderPane, NSTableViewDataSou
     /// Rows selected from outside the pane: the model takes them, in list order, the first the anchor and the last the
     /// lead.
     func selectFromOutside(_ rows: IndexSet) {
-        let paths = rows.compactMap { entryIndex(atRow: $0).map { entries[$0].path } }
+        let paths = rows.compactMap { entryIndex(atRow: $0).map { entries[$0].path.string } }  // path-border
         host?.selectionChanged(ContentSelection.of(paths))
         // The model may not have changed (the same rows again): the table still shows it.
         applySelection()
@@ -911,7 +911,7 @@ final class ListViewController: NSViewController, FolderPane, NSTableViewDataSou
         if let index = entryIndex(atRow: row) {
             let key = keys[index]
             if !host.selection.paths.contains(where: { DiskPath($0) == key }) {
-                host.selectionChanged(.single(entries[index].path))
+                host.selectionChanged(.single(entries[index].path.string))  // path-border
             }
             return host.contextMenu(for: selectedEntries)
         }

@@ -38,8 +38,8 @@ public enum SearchCompanions {
     /// What lies beside the items found in `folder` (`beside`), the folder listed again to its end as the walk lists
     /// it: its files, those whose names start with a dot only with `includeHidden`. Nil when it can't be listed.
     public static func relisted(
-        _ folder: String, rootPath: String, found: [(name: String, isFolder: Bool)], includeHidden: Bool,
-        caseSensitive: Bool, read: (String) throws -> [DirectoryRecord] = NativeFileSystem().readDirectory
+        _ folder: DiskPath, rootPath: DiskPath, found: [(name: String, isFolder: Bool)], includeHidden: Bool,
+        caseSensitive: Bool, read: (DiskPath) throws -> [DirectoryRecord] = NativeFileSystem().readDirectory
     ) -> [SearchResultItem]? {
         guard let records = try? read(folder) else { return nil }
         var sidecars: [String] = []
@@ -53,11 +53,10 @@ public enum SearchCompanions {
                 if kind == .pictures || kind == .movies { pictures.append(record.name) }
             }
         }
-        let prefix = folder.hasSuffix("/") ? folder : folder + "/"
         let byName = Dictionary(records.map { (BrowseyFoundation.NameKeys.Exact($0.name), $0) }) { first, _ in first }
         return beside(found: found, sidecars: sidecars, pictures: pictures, caseSensitive: caseSensitive).map { name in
             var item = SearchResults.item(
-                rootPath: rootPath, path: prefix + name, name: name, parentPath: folder, isFolder: false,
+                rootPath: rootPath, path: folder.appending(name), name: name, parentPath: folder, isFolder: false,
                 isHidden: name.hasPrefix("."))
             if let stats = byName[BrowseyFoundation.NameKeys.Exact(name)]?.lstat {
                 item.modifiedMs = stats.mtimeMs

@@ -135,9 +135,9 @@ extension ExplorerWindowlessTests {
             #expect(tab.commandAvailability()(.groupBySize))
             let root = tab.shownFolderPath
             let results = [
-                SearchResults.item(rootPath: root, outputPath: root + "/a-today.pdf"),
-                SearchResults.item(rootPath: root, outputPath: root + "/b-today.txt"),
-                SearchResults.item(rootPath: root, outputPath: root + "/Folder/inner.txt"),
+                SearchResults.item(rootPath: DiskPath(root), outputPath: root + "/a-today.pdf"),
+                SearchResults.item(rootPath: DiskPath(root), outputPath: root + "/b-today.txt"),
+                SearchResults.item(rootPath: DiskPath(root), outputPath: root + "/Folder/inner.txt"),
             ]
             tab.content.showSearch(
                 ContentSearchDisplay(

@@ -131,7 +131,7 @@ extension ExplorerWindowlessTests {
             #expect(
                 await waitUntil {
                     paths.map { path in
-                        (tab.content.metadata(for: path)?.permissionMode
+                        (tab.content.metadata(for: DiskPath(path))?.permissionMode
                             ?? tab.content.listedEntry(at: path)?.permissionMode).map { Int($0) & 0o777 }
                     } == [0o664, 0o775]
                 })

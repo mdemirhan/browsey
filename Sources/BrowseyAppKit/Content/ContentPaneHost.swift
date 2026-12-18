@@ -95,9 +95,9 @@ protocol ContentPaneHost: AnyObject {
     var paneHasKeyboard: Bool { get }
     var windowIsActive: Bool { get }
 
-    func metadata(for path: String) -> EntryMetadata?
+    func metadata(for path: DiskPath) -> EntryMetadata?
     /// Asks for the details of rows that came into view.
-    func requestMetadata(for paths: [String])
+    func requestMetadata(for paths: [DiskPath])
     /// The same for rows in hand, whose listing already gave their Date Added.
     func requestMetadata(for entries: [DirectoryEntry])
     /// Asks for the details of rows currently in or near the viewport, cancelling any older viewport batch that
@@ -112,10 +112,10 @@ protocol ContentPaneHost: AnyObject {
     /// date. Nil while a photo's is being read.
     func dateTaken(of entry: DirectoryEntry) -> Date?
     /// Asks for the tags of items that came into view.
-    func requestTags(for paths: [String])
+    func requestTags(for paths: [DiskPath])
     /// Asks for the tags of items currently in or near the viewport, cancelling any older viewport batch that
     /// scrolled off-screen.
-    func requestViewportTags(for paths: [String])
+    func requestViewportTags(for paths: [DiskPath])
     var isActivelyScrolling: Bool { get }
     func setActivelyScrolling(_ scrolling: Bool)
     func folderSizeEntry(_ path: String) -> FolderSizeEntry
@@ -168,7 +168,7 @@ protocol ContentPaneHost: AnyObject {
     /// presses (a size arriving in a list sorted by size), so a press on another item than the press before it begins
     /// a run of its own and opens nothing. A run the pane saw no press of, as the press that brought the window forward
     /// is kept back (`FirstClickGate`), is counted as the system counts it. A press counted 1 begins a click of its own.
-    func pressCount(on path: String?, systemCount: Int, at time: TimeInterval) -> Int
+    func pressCount(on path: DiskPath?, systemCount: Int, at time: TimeInterval) -> Int
     /// A header asked for the folder to be ordered by this column.
     func requestSort(_ sortBy: SortByPreference)
     /// The view's sort descriptor was set directly (a scenario's sort step): the folder is put in exactly this order.
@@ -189,14 +189,14 @@ protocol ContentPaneHost: AnyObject {
     var clipboardMarks: ClipboardMarks? { get }
     /// What the clipboard holds of an item, for its mark (the Icons view's badge); nil while the clipboard does not
     /// hold it or marks are off.
-    func clipboardMark(for path: String) -> ContentClipboardMark?
+    func clipboardMark(for path: DiskPath) -> ContentClipboardMark?
     /// The mark of a picture whose sidecars are folded into it ("XMP"), in the Previews view; nil for any other item.
     func sidecarMark(for key: DiskPath) -> String?
     /// A picture's sidecars as the folder read gave them, or as search results and what the walk found beside them
     /// pair them, folded or shown as files, whose XMP its rating and turn are read from; none for any other item.
     func sidecarFiles(for key: DiskPath) -> [DirectoryEntry]
     /// What a drop on the row of `path` would do, while a drag is over it.
-    func dropState(for path: String) -> DropTargetState?
+    func dropState(for path: DiskPath) -> DropTargetState?
     /// While search results show: the Folder column, the marks in names and the results' order; nil for a
     /// folder.
     var search: ContentSearchContext? { get }
@@ -223,7 +223,7 @@ extension ContentPaneHost {
     var revealCount: Int { 0 }
     var readingGeneration: Int? { nil }
     var clipboardMarks: ClipboardMarks? { nil }
-    func dropState(for path: String) -> DropTargetState? { nil }
+    func dropState(for path: DiskPath) -> DropTargetState? { nil }
     var search: ContentSearchContext? { nil }
     func nameMarks(_ name: String) -> [HighlightRange] { search?.marks(in: name) ?? [] }
 }

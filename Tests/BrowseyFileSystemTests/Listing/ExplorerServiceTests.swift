@@ -191,7 +191,7 @@ struct ExplorerServiceTests {
                 }))
             var kinds: [String] = []
             for name in ["a.md", "b.md", "c.xyz"] {
-                kinds.append(await service.itemProperties(path: directory.path + "/" + name).kindLabel)
+                kinds.append(await service.itemProperties(path: DiskPath(directory.path + "/" + name)).kindLabel)
             }
             // A kind the system doesn't know keeps the short form.
             #expect(kinds == ["Markdown Document", "Markdown Document", "XYZ File"])
@@ -396,7 +396,7 @@ struct ExplorerServiceTests {
         #expect(listing.entries.map(\.addedMs) == [jan2 + 5_000, jan2 + 9_000, nil])
 
         var listedAdded: [DiskPath: Int64?] = [:]
-        for entry in listing.entries { listedAdded.updateValue(entry.addedMs, forKey: DiskPath(entry.path)) }
+        for entry in listing.entries { listedAdded.updateValue(entry.addedMs, forKey: DiskPath(entry.path.string)) }
         let listed = try await service.metadata(
             directoryPath: "/workspace", paths: listing.entries.map(\.path), listedAdded: listedAdded)
         #expect(
@@ -424,14 +424,14 @@ struct ExplorerServiceTests {
         let service = service(fake)
         let path = "/workspace/notes.txt"
         let first = try await service.metadata(
-            directoryPath: "/workspace", paths: [path], listedAdded: [DiskPath(path): jan2 + 5_000])
+            directoryPath: "/workspace", paths: [path].map(DiskPath.init), listedAdded: [DiskPath(path): jan2 + 5_000])
         #expect(first.items.map(\.addedAt) == [FileTime.date(milliseconds: jan2 + 5_000)])
         let again = try await service.metadata(
-            directoryPath: "/workspace", paths: [path], listedAdded: [DiskPath(path): jan2 + 9_000])
+            directoryPath: "/workspace", paths: [path].map(DiskPath.init), listedAdded: [DiskPath(path): jan2 + 9_000])
         #expect(again.items.map(\.addedAt) == [FileTime.date(milliseconds: jan2 + 9_000)])
         // A disk that gives none now shows none.
         let none = try await service.metadata(
-            directoryPath: "/workspace", paths: [path], listedAdded: [DiskPath(path): nil])
+            directoryPath: "/workspace", paths: [path].map(DiskPath.init), listedAdded: [DiskPath(path): nil])
         #expect(none.items.map(\.addedAt) == [nil])
         #expect(fake.addedRead.isEmpty)
     }
@@ -471,7 +471,7 @@ struct ExplorerServiceTests {
         fake.lstatHandler = { _ in fakeStats(directory: false, file: true, size: 0) }
         let response = try await service(fake).pathSuggestions(inputPath: "/Users/demo/Do")
         #expect(response.basePath == "/Users/demo")
-        #expect(response.suggestions.map(\.path) == ["/Users/demo/Documents", "/Users/demo/Downloads"])
+        #expect(response.suggestions.map(\.path.string) == ["/Users/demo/Documents", "/Users/demo/Downloads"])
     }
 
     @Test func suggestsFilesAndPackagesAfterFoldersOnlyWhenIncludeFilesIsSet() async throws {
@@ -514,7 +514,7 @@ struct ExplorerServiceTests {
 
             let response = try await DirectoryService().pathSuggestions(inputPath: root.path + "/x/link")
 
-            #expect(response.basePath == (try NativeFileSystem().realpath(root.path + "/x")))
+            #expect(response.basePath == (try NativeFileSystem().realpath(DiskPath(root.path + "/x"))))
             #expect(response.suggestions.map(\.name) == ["link"])
         }
     }
@@ -534,15 +534,15 @@ struct ExplorerServiceTests {
             files.createFile(atPath: root.path + "/archive/report.txt", contents: Data("archive".utf8))
             try files.createSymbolicLink(atPath: work + "/current", withDestinationPath: archiveSubdir)
 
-            let realArchive = try NativeFileSystem().realpath(root.path + "/archive")
+            let realArchive = try NativeFileSystem().realpath(DiskPath(root.path + "/archive")).string
             let partial = try await DirectoryService().pathSuggestions(
                 inputPath: work + "/current/../rep", includeFiles: true)
-            #expect(partial.basePath == realArchive)
-            #expect(partial.suggestions.map(\.path) == [realArchive + "/report.txt"])
+            #expect(partial.basePath == DiskPath(realArchive))
+            #expect(partial.suggestions.map(\.path.string) == [realArchive + "/report.txt"])
 
             let missingIntermediate = try await DirectoryService().pathSuggestions(
                 inputPath: work + "/current/../Missing/rep", includeFiles: true)
-            #expect(missingIntermediate.basePath == realArchive)
+            #expect(missingIntermediate.basePath == DiskPath(realArchive))
             #expect(missingIntermediate.suggestions.isEmpty)
         }
     }
@@ -552,7 +552,7 @@ struct ExplorerServiceTests {
         let response = try await service(fake).pathSuggestions(inputPath: "/Users/demo/")
         #expect(response.basePath == "/Users/demo")
         #expect(
-            response.suggestions.map(\.path) == [
+            response.suggestions.map(\.path.string) == [
                 "/Users/demo/Applications", "/Users/demo/Desktop", "/Users/demo/Pictures",
             ])
     }
@@ -613,7 +613,7 @@ struct ExplorerServiceTests {
         ])
         let response = try await service(fake).pathSuggestions(inputPath: "/Users/demo/Pictures/Screenshots")
         #expect(response.basePath == "/Users/demo/Pictures")
-        #expect(response.suggestions.map(\.path) == ["/Users/demo/Pictures/Screenshots"])
+        #expect(response.suggestions.map(\.path.string) == ["/Users/demo/Pictures/Screenshots"])
     }
 
     // What is typed finds a folder however the disk stores its accents, and a plain letter finds the accented one, as
@@ -624,7 +624,7 @@ struct ExplorerServiceTests {
         let composed = try await service(fake).pathSuggestions(inputPath: "/Users/demo/caf\u{E9}")
         #expect(composed.suggestions.map(\.name).map { Array($0.unicodeScalars) } == [Array(decomposed.unicodeScalars)])
         let plain = try await service(fake).pathSuggestions(inputPath: "/Users/demo/cafe")
-        #expect(Set(plain.suggestions.map(\.path)) == ["/Users/demo/" + decomposed, "/Users/demo/cafeteria"])
+        #expect(Set(plain.suggestions.map(\.path.string)) == ["/Users/demo/" + decomposed, "/Users/demo/cafeteria"])
     }
 
     // Preserving whitespace keeps a trailing space protected by quotes/escapes during prefix matching, and a component
@@ -637,12 +637,12 @@ struct ExplorerServiceTests {
         let spaced = try await service(fake).pathSuggestions(
             inputPath: "/Users/demo/report ", preserveWhitespace: true)
         #expect(spaced.suggestions.map(\.name) == ["report "])
-        #expect(spaced.suggestions.map(\.path) == ["/Users/demo/report "])
+        #expect(spaced.suggestions.map(\.path.string) == ["/Users/demo/report "])
 
         let accented = try await service(fake).pathSuggestions(
             inputPath: "/Users/demo/" + combining, preserveWhitespace: true)
         #expect(accented.basePath == "/Users/demo")
-        #expect(accented.suggestions.map { Array($0.path.utf8) } == [Array(("/Users/demo/" + combining).utf8)])
+        #expect(accented.suggestions.map { Array($0.path.string.utf8) } == [Array(("/Users/demo/" + combining).utf8)])
     }
 
     @Test func filtersAgainstImmediateChildrenOfTheNearestExistingParentWhenTheFinalSegmentIsPartial() async throws {
@@ -651,7 +651,7 @@ struct ExplorerServiceTests {
         ])
         let response = try await service(fake).pathSuggestions(inputPath: "/Users/demo/src/pythonproj/lotu")
         #expect(response.basePath == "/Users/demo/src/pythonproj")
-        #expect(response.suggestions.map(\.path) == ["/Users/demo/src/pythonproj/lotus123"])
+        #expect(response.suggestions.map(\.path.string) == ["/Users/demo/src/pythonproj/lotus123"])
     }
 
     @Test func fallsBackToTheNearestExistingParentInsteadOfABroaderLoadedAncestor() async throws {
@@ -662,7 +662,7 @@ struct ExplorerServiceTests {
         let response = try await service(fake).pathSuggestions(inputPath: "/Users/demo/src/")
         #expect(response.basePath == "/Users/demo/src")
         #expect(
-            response.suggestions.map(\.path) == [
+            response.suggestions.map(\.path.string) == [
                 "/Users/demo/src/dotnet", "/Users/demo/src/pythonproj", "/Users/demo/src/tsproj",
             ])
     }
@@ -686,10 +686,13 @@ struct ExplorerServiceTests {
         let service = service(fake)
         let parentMatches = try await service.pathSuggestions(inputPath: "/Users/demo/dotfiles")
         #expect(parentMatches.basePath == "/Users/demo")
-        #expect(parentMatches.suggestions.map(\.path) == ["/Users/demo/dotfiles"])
+        #expect(parentMatches.suggestions.map(\.path.string) == ["/Users/demo/dotfiles"])
         let childMatches = try await service.pathSuggestions(inputPath: "/Users/demo/dotfiles/")
         #expect(childMatches.basePath == "/Users/demo/dotfiles")
-        #expect(childMatches.suggestions.map(\.path) == ["/Users/demo/dotfiles/scripts", "/Users/demo/dotfiles/shell"])
+        #expect(
+            childMatches.suggestions.map(\.path.string) == [
+                "/Users/demo/dotfiles/scripts", "/Users/demo/dotfiles/shell",
+            ])
     }
 
     @Test func fallsBackToTheOriginalDirectoryPathWhenRealpathNormalizationFails() async throws {
@@ -755,7 +758,7 @@ struct ExplorerServiceTests {
         fake.lstatHandler = { _ in fakeStats(directory: false, file: false, size: 0) }
         let response = try await service(fake).pathSuggestions(inputPath: "/Users/demo/D", limit: 1)
         #expect(response.basePath == "/Users/demo")
-        #expect(response.suggestions.map(\.path) == ["/Users/demo/Desktop"])
+        #expect(response.suggestions.map(\.path.string) == ["/Users/demo/Desktop"])
     }
 
     @Test func preservesRequestOrderForMetadataBatchesEvenWhenLstatIsUnavailable() async throws {
@@ -852,7 +855,7 @@ struct ExplorerServiceFixtureTests {
             try makeFolder(directory.path + "/.secret")
             try FileManager.default.createSymbolicLink(
                 atPath: directory.path + "/Documents Alias", withDestinationPath: "Documents")
-            let tree = try await DirectoryService().treeChildren(path: directory.path, includeHidden: false)
+            let tree = try await DirectoryService().treeChildren(path: DiskPath(directory.path), includeHidden: false)
             #expect(
                 tree.children.map { [$0.name, $0.kind.rawValue] } == [
                     ["Documents", "directory"], ["Documents Alias", "symlink_directory"],
@@ -866,12 +869,13 @@ struct ExplorerServiceFixtureTests {
             try write("bbbb", to: directory.path + "/beta")
             try makeFolder(directory.path + "/Folder")
             let service = DirectoryService()
-            let root = try NativeFileSystem().realpath(directory.path)
-            let snapshot = try await service.snapshot(path: directory.path, sortBy: .size, sortDirection: .descending)
+            let root = try NativeFileSystem().realpath(DiskPath(directory.path)).string
+            let snapshot = try await service.snapshot(
+                path: DiskPath(directory.path), sortBy: .size, sortDirection: .descending)
             #expect(snapshot.entries.map(\.name) == ["Folder", "beta", "alpha"])
             let metadata = try await service.metadata(
-                directoryPath: directory.path, paths: [root + "/alpha", root + "/Folder"])
-            #expect(metadata.items.map(\.path) == [root + "/alpha", root + "/Folder"])
+                directoryPath: DiskPath(directory.path), paths: [root + "/alpha", root + "/Folder"].map(DiskPath.init))
+            #expect(metadata.items.map(\.path.string) == [root + "/alpha", root + "/Folder"])
             #expect(metadata.items.map(\.sizeBytes) == [1, nil])
             #expect(metadata.items.map(\.sizeStatus) == [.ready, .deferred])
             #expect(metadata.items.allSatisfy { $0.permissionMode != nil })
@@ -883,8 +887,8 @@ struct ExplorerServiceFixtureTests {
             try makeFolder(directory.path + "/Folder")
             try write("hello world", to: directory.path + "/notes.txt")
             let service = DirectoryService(kinds: KindLabeler(describer: nil))
-            let folder = await service.itemProperties(path: directory.path + "/Folder")
-            let file = await service.itemProperties(path: directory.path + "/notes.txt")
+            let folder = await service.itemProperties(path: DiskPath(directory.path + "/Folder"))
+            let file = await service.itemProperties(path: DiskPath(directory.path + "/notes.txt"))
             #expect(folder.sizeStatus == .deferred)
             #expect(file.sizeStatus == .ready)
             #expect(file.kind == .file)
@@ -897,20 +901,20 @@ struct ExplorerServiceFixtureTests {
     /// An alias leads to its original whether that is a file or a folder: Get Info's Original names it for both.
     @Test func readsTheOriginalOfAnAliasToAFileAndToAFolder() async throws {
         try await withTemporaryDirectory { directory in
-            let root = try NativeFileSystem().realpath(directory.path)
+            let root = try NativeFileSystem().realpath(DiskPath(directory.path)).string
             try makeFolder(root + "/Folder")
             try write("hello", to: root + "/notes.txt")
             try Links.writeAlias(of: root + "/Folder", at: root + "/Folder alias")
             try Links.writeAlias(of: root + "/notes.txt", at: root + "/notes.txt alias")
             let service = DirectoryService(kinds: KindLabeler(describer: nil))
-            let folderAlias = await service.itemProperties(path: root + "/Folder alias")
-            let fileAlias = await service.itemProperties(path: root + "/notes.txt alias")
+            let folderAlias = await service.itemProperties(path: DiskPath(root + "/Folder alias"))
+            let fileAlias = await service.itemProperties(path: DiskPath(root + "/notes.txt alias"))
             #expect(folderAlias.kind == .aliasDirectory)
             #expect(folderAlias.isLink)
-            #expect(folderAlias.originalPath == root + "/Folder")
+            #expect(folderAlias.originalPath == DiskPath(root + "/Folder"))
             #expect(fileAlias.kind == .alias)
             #expect(fileAlias.isLink)
-            #expect(fileAlias.originalPath == root + "/notes.txt")
+            #expect(fileAlias.originalPath == DiskPath(root + "/notes.txt"))
         }
     }
 
@@ -921,13 +925,14 @@ struct ExplorerServiceFixtureTests {
             }
             try write("print('hi')", to: directory.path + "/lotus123/main.py")
             let service = DirectoryService()
-            let root = try NativeFileSystem().realpath(directory.path)
+            let root = try NativeFileSystem().realpath(DiskPath(directory.path)).string
             let trailingSlash = try await service.pathSuggestions(inputPath: directory.path + "/")
-            #expect(trailingSlash.suggestions.map(\.path) == [root + "/dux", root + "/lotus123", root + "/tmp"])
+            #expect(trailingSlash.suggestions.map(\.path.string) == [root + "/dux", root + "/lotus123", root + "/tmp"])
             let partial = try await service.pathSuggestions(inputPath: directory.path + "/lotu")
-            #expect(partial.suggestions.map(\.path) == [root + "/lotus123"])
+            #expect(partial.suggestions.map(\.path.string) == [root + "/lotus123"])
             let nested = try await service.pathSuggestions(inputPath: directory.path + "/lotus123/")
-            #expect(nested.suggestions.map(\.path) == [root + "/lotus123/screenshots", root + "/lotus123/specs"])
+            #expect(
+                nested.suggestions.map(\.path.string) == [root + "/lotus123/screenshots", root + "/lotus123/specs"])
         }
     }
 
@@ -941,15 +946,15 @@ struct ExplorerServiceFixtureTests {
             #expect(utimes(path, [then, then]) == 0)
             let native = NativeFileSystem()
             let service = DirectoryService(fileSystem: native, cache: ResponseCache())
-            let first = try await service.snapshot(path: path)
+            let first = try await service.snapshot(path: DiskPath(path))
             #expect(first.modifiedTime == 1_600_000_000_000)
-            #expect(first.modifiedTime == FolderModifiedTime.read(path, native))
+            #expect(first.modifiedTime == FolderModifiedTime.read(DiskPath(path), native))
 
             try Data("b".utf8).write(to: URL(fileURLWithPath: path + "/b.txt"))
-            let kept = try await service.snapshot(path: path)
+            let kept = try await service.snapshot(path: DiskPath(path))
             #expect(kept.entries.map(\.name) == ["a.txt"])
             #expect(kept.modifiedTime == 1_600_000_000_000)
-            #expect(FolderModifiedTime.read(path, native) != kept.modifiedTime)
+            #expect(FolderModifiedTime.read(DiskPath(path), native) != kept.modifiedTime)
         }
     }
 
@@ -965,9 +970,9 @@ struct ExplorerServiceFixtureTests {
             atPath: root.appending("live").path, withDestinationPath: root.appending("target.txt").path)
         let native = NativeFileSystem()
         let service = DirectoryService(fileSystem: native, cache: ResponseCache(), kinds: KindLabeler(describer: nil))
-        let listing = try await service.snapshot(path: root.url.path)
+        let listing = try await service.snapshot(path: DiskPath(root.url.path))
         let broken = try #require(listing.entries.first { $0.name == "broken" })
-        let own = try native.lstat(root.appending("broken").path)
+        let own = try native.lstat(DiskPath(root.appending("broken").path))
         #expect(!broken.isSymlink)
         #expect(broken.modifiedMs == own.mtimeMs && broken.createdMs == own.birthtimeMs)
         let live = try #require(listing.entries.first { $0.name == "live" })

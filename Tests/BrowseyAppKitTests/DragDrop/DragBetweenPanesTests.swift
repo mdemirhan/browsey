@@ -195,10 +195,10 @@ extension ExplorerWindowlessTests {
                 engine.finds = { _ in (["note.txt"], false, false) }
                 pane.search.session.engine = engine
                 pane.search.session.submit("note")
-                pane.search.session.changeRoot(folder)
+                pane.search.session.changeRoot(DiskPath(folder))
                 #expect(
                     await waitUntil {
-                        pane.search.session.results.contains { samePath($0.path, folder + "/note.txt") }
+                        pane.search.session.results.contains { samePath($0.path.string, folder + "/note.txt") }
                     })
                 engines.append(engine)
                 if pane === right { pane.search.session.hideResults() }
@@ -250,7 +250,7 @@ extension ExplorerWindowlessTests {
             engine.finds = { _ in (["Inner/"], false, false) }
             right.search.session.engine = engine
             right.search.session.submit("inner")
-            right.search.session.changeRoot(url(window, "Beta").path)
+            right.search.session.changeRoot(DiskPath(url(window, "Beta").path))
             #expect(await waitUntil { right.content.entries.contains { $0.name == "Inner" } })
             tab.activate(left)
             let searches = engine.starts.count

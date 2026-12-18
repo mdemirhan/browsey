@@ -35,16 +35,18 @@ private final class HeldReads: ExplorerFileSystem, @unchecked Sendable {
         return try read()
     }
 
-    func readDirectory(_ path: String) throws -> [DirectoryRecord] {
-        try wait(path) { try real.readDirectory(path) }
+    func readDirectory(_ path: DiskPath) throws -> [DirectoryRecord] {
+        let path = path.string
+        return try wait(path) { try real.readDirectory(DiskPath(path)) }
     }
 
-    func stat(_ path: String) throws -> FileStats {
-        try wait(path) { try real.stat(path) }
+    func stat(_ path: DiskPath) throws -> FileStats {
+        let path = path.string
+        return try wait(path) { try real.stat(DiskPath(path)) }
     }
 
-    func lstat(_ path: String) throws -> FileStats { try real.lstat(path) }
-    func realpath(_ path: String) throws -> String { try real.realpath(path) }
+    func lstat(_ path: DiskPath) throws -> FileStats { try real.lstat(path) }
+    func realpath(_ path: DiskPath) throws -> DiskPath { try real.realpath(path) }
 }
 
 /// Whether the cache has this listing; if not, it holds it from now on.
@@ -243,7 +245,7 @@ extension ExplorerWindowlessTests {
             #expect(tab.content.filter.isEmpty)
             #expect(tab.searchField?.stringValue == "no")
             #expect(engine.starts.map(\.query) == ["no"])
-            #expect(engine.starts.first?.rootPath == tab.shownFolderPath)
+            #expect(engine.starts.first?.rootPath == DiskPath(tab.shownFolderPath))
             #expect(tab.search.session.startedLive)
             #expect(tab.searchField?.isActive == true)
             // The caret follows the text, so the next key adds to it.
@@ -469,7 +471,7 @@ extension ExplorerWindowlessTests {
             // Its answer, had it been taken, comes on the main thread right after the read.
             await drainMainQueue()
             #expect(samePath(tab.shownFolderPath, beta))
-            #expect(tab.content.entries.allSatisfy { $0.path.hasSuffix("/Beta/\($0.name)") })
+            #expect(tab.content.entries.allSatisfy { $0.path.string.hasSuffix("/Beta/\($0.name)") })
             #expect(samePath(try #require(watches.watchedPaths[tab.windowID]), beta))
             await harness.close()
         }
@@ -610,7 +612,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { ended == 1 })
             #expect(await waitUntil { tab.search.session.mayBeMissingItems })
             #expect(engine.starts.count == 1)
-            #expect(tab.content.entries.map(\.path) == [result])
+            #expect(tab.content.entries.map(\.path.string) == [result])
             // The copy goes next to the result, not in the folder on screen.
             let made = try FileManager.default.contentsOfDirectory(atPath: harness.folder.path + "/Alpha")
             #expect(made.contains { $0.hasPrefix("notes") && $0 != "notes.md" })

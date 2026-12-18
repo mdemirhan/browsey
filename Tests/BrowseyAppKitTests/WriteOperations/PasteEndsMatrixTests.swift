@@ -509,7 +509,7 @@ extension ExplorerWindowlessTests {
             tab.perform(.pasteSelection)
             let made = path(window, "zz-far.txt")
             #expect(await waitUntil { tab.content.selection.leadPath == made })
-            let position = try #require(tab.content.entries.firstIndex { $0.path == made })
+            let position = try #require(tab.content.entries.firstIndex { $0.path == DiskPath(made) })
             #expect(await waitUntil { scroller.isInView(index: position) })
             #expect(scroller.scrollOrigin != before)
             await window.close()

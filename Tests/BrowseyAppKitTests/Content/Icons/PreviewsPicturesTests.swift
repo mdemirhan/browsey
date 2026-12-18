@@ -63,7 +63,7 @@ extension ExplorerWindowlessTests {
         }
 
         private func path(_ tab: MainWindowController, _ name: String) throws -> String {
-            try #require(tab.content.entries.first { $0.name == name }).path
+            try #require(tab.content.entries.first { $0.name == name }).path.string
         }
 
         // MARK: Shapes
@@ -179,7 +179,7 @@ extension ExplorerWindowlessTests {
             let (tab, probe) = try await harness.openGrid(.viewAsIcons, files: 80)
             tab.perform(.viewAsDetails)
             let chosen = tab.content.entries[70]
-            tab.content.select(paths: [chosen.path])
+            tab.content.select(paths: [chosen.path.string])
             tab.perform(.viewAsPreviewGrid)
             harness.layout(tab)
             probe.layout()
@@ -309,7 +309,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { item.picture.image != nil })
             #expect(!item.isWaitingForPicture && item.iconView.isHidden && !item.picture.isHidden)
             // Its color is kept, and a place that waits for the picture again shows it.
-            let color = try #require(PreviewThumbnails.store.averageColor(forPath: tab.content.entries[0].path))
+            let color = try #require(PreviewThumbnails.store.averageColor(forPath: tab.content.entries[0].path.string))
             #expect(color.red > 190 && color.green < 40)
             #expect(item.placeholderColor?.usingColorSpace(.sRGB).map { $0.redComponent > 0.7 } == true)
             await harness.close()
@@ -413,7 +413,8 @@ extension ExplorerWindowlessTests {
             try writePicture(file, width: 200, height: 600, red: 0.8)
             tab.services.directoryService.cache.clear()
             harness.windows.folderChanged(
-                windowID: tab.windowID, FolderChange(path: tab.folderPath, changedPaths: [file.path]))
+                windowID: tab.windowID,
+                FolderChange(path: DiskPath(tab.folderPath), changedPaths: [DiskPath(file.path)]))
             #expect(
                 await waitUntil {
                     probe.layout()
@@ -448,7 +449,8 @@ extension ExplorerWindowlessTests {
             PreviewsViewController.readFactsForTests = { _ in .facts(PreviewFacts(width: 600, height: 200)) }
             tab.services.directoryService.cache.clear()
             harness.windows.folderChanged(
-                windowID: tab.windowID, FolderChange(path: tab.folderPath, changedPaths: [file.path]))
+                windowID: tab.windowID,
+                FolderChange(path: DiskPath(tab.folderPath), changedPaths: [DiskPath(file.path)]))
             #expect(
                 await waitUntil {
                     probe.layout()
@@ -486,7 +488,8 @@ extension ExplorerWindowlessTests {
             PreviewsViewController.readFactsForTests = { _ in known }
             tab.services.directoryService.cache.clear()
             harness.windows.folderChanged(
-                windowID: tab.windowID, FolderChange(path: tab.folderPath, changedPaths: [file.path]))
+                windowID: tab.windowID,
+                FolderChange(path: DiskPath(tab.folderPath), changedPaths: [DiskPath(file.path)]))
             #expect(
                 await waitUntil {
                     probe.layout()
@@ -582,7 +585,7 @@ extension ExplorerWindowlessTests {
             func top() -> Double { Double(previews.scroll.contentView.bounds.origin.y) }
             // An item of a row well down, that row at the top of the screen.
             let start = rows[10].items.lowerBound + 1
-            tab.content.select(paths: [paths[start]])
+            tab.content.select(paths: [paths[start]].map(\.string))
             probe.layout()
             previews.scrollClamped(to: NSPoint(x: 0, y: rows[10].top - 4))
             probe.layout()
@@ -625,7 +628,7 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             let names = ["a.png", "b.png", "c.png"]
             let (tab, probe, previews) = try await openPictures(harness, names, width: 300, height: 200)
-            let paths = tab.content.entries.map(\.path)
+            let paths = tab.content.entries.map(\.path.string)
             func spaceKept(_ path: String) -> ScreenColorSpace? {
                 PreviewThumbnails.store.loadedPicture(forPath: path)?.image
                     .cgImage(forProposedRect: nil, context: nil, hints: nil)?.colorSpace.map(ScreenColorSpace.init)
@@ -731,7 +734,7 @@ extension ExplorerWindowlessTests {
             tab.updatePreferences { $0.previewFormatBadges = true }
             probe.layout()
             #expect(probe.previewItems["c.jpg"]?.badge.isHidden == false)
-            tab.content.tagsChanged([folder.appendingPathComponent("a.png").path])
+            tab.content.tagsChanged([DiskPath(folder.appendingPathComponent("a.png").path)])
             #expect(
                 await waitUntil {
                     probe.layout()
@@ -807,7 +810,7 @@ extension ExplorerWindowlessTests {
                     probe.layout()
                     return probe.previewItems["Album"]?.iconView.isHidden == false
                 })
-            tab.content.tagsChanged([folder.appendingPathComponent("Album").path])
+            tab.content.tagsChanged([DiskPath(folder.appendingPathComponent("Album").path)])
             for layout in [AppCommand.viewAsPreviewGrid, .viewAsPreviewRows] {
                 tab.perform(layout)
                 tab.perform(.previewCaptionName)
@@ -871,8 +874,8 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             let (tab, _, previews) = try await openPictures(harness, ["a.png"], width: 600, height: 150)
             let entry = try #require(tab.content.entries.first)
-            tab.content.select(paths: [entry.path])
-            #expect(tab.content.beginRename(path: entry.path))
+            tab.content.select(paths: [entry.path.string])
+            #expect(tab.content.beginRename(path: entry.path.string))
             let field = try #require(previews.renameField)
             let caption = try #require(previews.places.caption(ofItem: 0))
             #expect(field.frame.minY <= CGFloat(caption.y) && field.frame.maxY >= CGFloat(caption.y))
@@ -1030,7 +1033,7 @@ extension ExplorerWindowlessTests {
             }
             #expect(await waitUntil { abs(shape() - 36.0 / 64) < 0.02 })
             previews.pictureShapeKnown(
-                of: DiskPath(tab.content.entries[index].path), size: NSSize(width: 16, height: 9))
+                of: tab.content.entries[index].path, size: NSSize(width: 16, height: 9))
             #expect(await waitUntil { !previews.hasPendingLateShapes })
             await drainMainQueue()
             #expect(abs(shape() - 36.0 / 64) < 0.02)

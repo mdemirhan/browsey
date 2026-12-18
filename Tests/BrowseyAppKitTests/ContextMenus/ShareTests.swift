@@ -36,7 +36,7 @@ extension ExplorerWindowlessTests {
         }
 
         private func path(_ name: String, _ tab: MainWindowController) throws -> String {
-            try #require(tab.content.entries.first { $0.name == name }?.path)
+            try #require(tab.content.entries.first { $0.name == name }?.path.string)
         }
 
         private func select(_ names: [String], _ tab: MainWindowController) throws {
@@ -70,7 +70,7 @@ extension ExplorerWindowlessTests {
             let menu = try #require(tab.contextMenus.contentMenu(for: entries))
             let item = try #require(menu.items.first { $0.title == "Share…" })
             _ = NSApp.sendAction(try #require(item.action), to: item.target, from: item)
-            #expect(shared() == [entries.map(\.path)])
+            #expect(shared() == [entries.map(\.path.string)])
             await harness.close()
         }
 

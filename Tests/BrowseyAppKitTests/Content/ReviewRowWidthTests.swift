@@ -41,7 +41,7 @@ struct ReviewStaleDetailsTests {
             metadata: { _, paths, _, _ in
                 paths.compactMap { path in
                     let json: [String: Any] = [
-                        "path": path, "kindLabel": "Plain Text", "createdAt": "2026-10-13T14:30:00.000Z",
+                        "path": path.string, "kindLabel": "Plain Text", "createdAt": "2026-10-13T14:30:00.000Z",
                         "modifiedAt": "2026-10-13T14:37:00.000Z", "sizeBytes": 9, "sizeStatus": "ready",
                         "permissionMode": 0o100644,
                     ]
@@ -66,7 +66,7 @@ struct ReviewStaleDetailsTests {
         controller.show(
             folder: "/f", entries: entries, selecting: nil, keepingScroll: true, changedPaths: [entries[0].path])
         #expect(controller.metadata(for: entries[0].path) != nil)
-        #expect(controller.staleMetadata == [entries[0].path])
+        #expect(controller.staleMetadata == [entries[0].path.string])
     }
 
     // A folder read again with nothing said to have changed keeps its details as read (here with hidden files shown).
@@ -91,14 +91,14 @@ struct ReviewStaleDetailsTests {
         controller.endSearch()
 
         #expect(controller.metadata(for: entries[0].path) != nil)
-        #expect(controller.staleMetadata == [entries[0].path])
+        #expect(controller.staleMetadata == [entries[0].path.string])
     }
 
     @MainActor @Test func aFullReadKeepsEveryRowsDetails() async {
         let (controller, entries) = await loadedController()
         controller.show(folder: "/f", entries: entries, selecting: nil, keepingScroll: true)
         #expect(entries.allSatisfy { controller.metadata(for: $0.path) != nil })
-        #expect(controller.staleMetadata == Set(entries.map(\.path)))
+        #expect(controller.staleMetadata == Set(entries.map(\.path.string)))
     }
 
     // A read that finds nothing (the results' folder is gone) isn't asked again each time the rows ask, only once the
@@ -140,7 +140,7 @@ struct ReviewStaleDetailsTests {
                     count += 1
                     let sizeAtStart = size
                     await withCheckedContinuation { waiting.append($0) }
-                    return paths.compactMap { ReviewStaleDetailsTests.details($0, size: sizeAtStart) }
+                    return paths.compactMap { ReviewStaleDetailsTests.details($0.string, size: sizeAtStart) }
                 }, hiddenCount: { _ in 0 }, iconStore: { nil }, homePath: "/", openPrivacySettings: {})
         }
 

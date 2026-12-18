@@ -433,7 +433,7 @@ struct LighterItemsTests {
                 // AppKit puts an item on whole points.
                 let placed = zip([item?.view.frame.minX, item?.view.frame.minY], [frame?.minX, frame?.minY])
                     .allSatisfy { abs(($0 ?? -9) - ($1 ?? 9)) <= 0.5 }
-                if path == content.entries[index].path, placed { right += 1 }
+                if path == content.entries[index].path.string, placed { right += 1 }
             }
         }
         return (right, made)
@@ -502,7 +502,7 @@ struct LighterItemsTests {
             let current = answer.withLock { $0 }
             var result: [DiskPath: [FinderTag]] = [:]
             for path in paths {
-                let key = DiskPath(path)
+                let key = path
                 result[key] = current[key] ?? []
             }
             return result
@@ -536,17 +536,17 @@ struct LighterItemsTests {
                 guard let item = compact.visibleItem(at: 0) as? CompactListItem else { return false }
                 return item.tagDots.isHidden && item.tagDots.colors.isEmpty
             })
-        #expect(refreshedBatches == [[DiskPath(tagged.path)]])
+        #expect(refreshedBatches == [[DiskPath(tagged.path.string)]])
 
         // 3. Now a tag appears on `plain.txt` and `tagsChanged` re-reads it: only `plain.txt` refreshes.
-        answer.withLock { $0[DiskPath(plain.path)] = [FinderTag(name: "Blue", color: .blue)] }
+        answer.withLock { $0[DiskPath(plain.path.string)] = [FinderTag(name: "Blue", color: .blue)] }
         content.tagsChanged([plain.path])
         #expect(
             await waitUntil {
                 guard let item = compact.visibleItem(at: 1) as? CompactListItem else { return false }
                 return !item.tagDots.isHidden && item.tagDots.colors == [.blue]
             })
-        #expect(refreshedBatches == [[DiskPath(tagged.path)], [DiskPath(plain.path)]])
+        #expect(refreshedBatches == [[DiskPath(tagged.path.string)], [DiskPath(plain.path.string)]])
     }
 }
 

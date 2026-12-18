@@ -46,7 +46,7 @@ extension MainWindowController {
                 return
             }
             guard shows else { return self.open([lead]) }
-            if !self.viewFile(leading: lead.path) { NSSound.beep() }
+            if !self.viewFile(leading: lead.path.string) { NSSound.beep() }  // path-border
         }
     }
 
@@ -64,7 +64,7 @@ extension MainWindowController {
             }
         }
         Task {
-            let shows = await BlockingWork.run { Self.viewerShows(path) }
+            let shows = await BlockingWork.run { Self.viewerShows(path.string) }  // path-border
             then(shows)
         }
     }

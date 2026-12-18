@@ -17,11 +17,11 @@ public struct ListingKey: Sendable, Hashable {
     public var timeZoneID: String?
 
     public init(
-        path: String, includeHidden: Bool = false, sortBy: DirectorySortKey = .name,
+        path: DiskPath, includeHidden: Bool = false, sortBy: DirectorySortKey = .name,
         sortDirection: SortDirection = .ascending, foldersFirst: Bool = true, groupRead: DirectoryGroupRead = .none,
         tagNames: Bool = false, timeZoneID: String? = nil
     ) {
-        self.path = DiskPath(path)
+        self.path = path
         self.includeHidden = includeHidden
         self.sortBy = sortBy
         self.sortDirection = sortDirection
@@ -36,8 +36,8 @@ public struct TreeKey: Sendable, Hashable {
     public var path: DiskPath
     public var includeHidden: Bool
 
-    public init(path: String, includeHidden: Bool = false) {
-        self.path = DiskPath(path)
+    public init(path: DiskPath, includeHidden: Bool = false) {
+        self.path = path
         self.includeHidden = includeHidden
     }
 }
@@ -289,19 +289,18 @@ public final class ResponseCache: @unchecked Sendable {
     /// Item details are cached per path instead of per request because the views ask for overlapping ranges of
     /// rows as the user scrolls and changes layouts. `load` is handed the paths not kept.
     public func metadata(
-        for paths: [String], load: ([String]) async throws -> [EntryMetadata]
+        for keys: [DiskPath], load: ([DiskPath]) async throws -> [EntryMetadata]
     ) async rethrows -> [EntryMetadata] {
         let now = clock()
-        let keys = paths.map(DiskPath.init)
         var found: [DiskPath: EntryMetadata] = [:]
-        var missing: [String] = []
+        var missing: [DiskPath] = []
         let begun = withState { state -> (generation: Int, ordinal: Int)? in
             state.metadata.sweepExpired(now: now)
             for key in keys {
                 if let cached = state.metadata.value(for: key, now: now) {
                     found[key] = cached
                 } else {
-                    missing.append(key.string)
+                    missing.append(key)
                 }
             }
             return missing.isEmpty ? nil : state.beginLoad()
@@ -309,7 +308,7 @@ public final class ResponseCache: @unchecked Sendable {
         if let begun {
             let items: [(DiskPath, EntryMetadata)]
             do {
-                items = try await load(missing).map { (DiskPath($0.path), $0) }
+                items = try await load(missing).map { ($0.path, $0) }
             } catch {
                 withState { $0.endLoad(begun.generation) }
                 throw error
@@ -354,20 +353,18 @@ public final class ResponseCache: @unchecked Sendable {
         pressure.subscribe(self) { [weak self] level in self?.relieve(level) }
     }
 
-    /// After a change made outside the app to the folder at `folderPath`: its listings are read again, and
-    /// the details of `changedPaths` in it. Nil says anything in it may have changed, or the folder itself
+    /// After a change made outside the app to `folder`: its listings are read again, and
+    /// the details of `changed` in it. Nil says anything in it may have changed, or the folder itself
     /// (renamed or removed): the details of all in it are read again, and the listing of the folder holding
     /// it too. The listings of other folders, which other windows may be showing, are kept: a file growing
     /// in one folder doesn't slow every window. A folder is told from another byte for byte: one whose name differs
     /// only in how an accent is spelled is another folder, and keeps its listings.
-    public func forgetFolderListings(_ folderPath: String, changedPaths: [String]?) {
-        let folder = DiskPath(folderPath)
+    public func forgetFolderListings(_ folder: DiskPath, changedPaths changed: [DiskPath]?) {
         let parent = folder.parent
         var listed: Set<DiskPath> = [folder]
-        if changedPaths == nil && parent != folder {
+        if changed == nil && parent != folder {
             listed.insert(parent)
         }
-        let changed = changedPaths?.map(DiskPath.init)
         withState { state in
             state.generation += 1
             // Loads under way keep what they read unless it was forgotten here; with none, nothing needs noting.
@@ -392,11 +389,10 @@ public final class ResponseCache: @unchecked Sendable {
         }
     }
 
-    /// The details kept of `paths` go, and a read of them under way keeps nothing: a read of their folder found them
+    /// The details kept of `changed` go, and a read of them under way keeps nothing: a read of their folder found them
     /// changed, though no change named them. The folder's listing, which that read made, stays.
-    public func forgetDetails(of paths: [String]) {
-        guard !paths.isEmpty else { return }
-        let changed = paths.map(DiskPath.init)
+    public func forgetDetails(of changed: [DiskPath]) {
+        guard !changed.isEmpty else { return }
         withState { state in
             state.generation += 1
             if !state.loading.isEmpty {

@@ -19,14 +19,14 @@ extension ExplorerWindowlessTests {
             harness.layout(tab)
             let info = try #require(tab.infoController)
             let note = try #require(tab.content.entries.first { $0.name == "note.txt" })
-            tab.content.select(paths: [note.path])
+            tab.content.select(paths: [note.path.string])
             func name() -> String? { (findViews("infoPanel.name", in: info.panel).first as? NSTextField)?.stringValue }
-            #expect(await waitUntil { info.resolvedItemPath == note.path && name() == "note.txt" })
+            #expect(await waitUntil { info.resolvedItemPath == note.path.string && name() == "note.txt" })
             #expect(await waitUntil { info.resolved?.item.sizeBytes != nil })
 
             let bigger = String(repeating: "x", count: 4321)
-            try bigger.write(toFile: note.path, atomically: true, encoding: .utf8)
-            tab.reload(changedPaths: [note.path])
+            try bigger.write(toFile: note.path.string, atomically: true, encoding: .utf8)
+            tab.reload(changedPaths: [note.path.string])
             #expect(name() == "note.txt")
             var blanked = false
             let updated = await waitUntil {
@@ -46,14 +46,14 @@ extension ExplorerWindowlessTests {
             harness.layout(tab)
             let info = try #require(tab.infoController)
             let note = try #require(tab.content.entries.first { $0.name == "note.txt" })
-            let alpha = try #require(tab.content.entries.first { $0.name == "Alpha" }?.path)
-            tab.content.select(paths: [note.path])
+            let alpha = try #require(tab.content.entries.first { $0.name == "Alpha" }?.path.string)
+            tab.content.select(paths: [note.path.string])
             tab.contextMenus.contextMenu(
                 perform: .showInfo, subject: ContextMenuSubject(surface: .treeFolder, paths: [alpha], targetPath: alpha)
             )
             #expect(await waitUntil { info.resolvedItemPath == alpha })
             #expect(tab.panels.propertiesOpen)
-            #expect(tab.content.selection.leadPath == note.path)
+            #expect(tab.content.selection.leadPath == note.path.string)
             await harness.close()
         }
     }

@@ -59,9 +59,10 @@ extension ExplorerWindowlessTests {
             // drawn anew: it is looked up again.
             try png(red: 0, blue: 1).write(to: file)
             tab.services.directoryService.cache.clear()
-            let path = tab.content.entries[0].path
+            let path = tab.content.entries[0].path.string
             harness.windows.folderChanged(
-                windowID: tab.windowID, FolderChange(path: tab.folderPath, changedPaths: [path]))
+                windowID: tab.windowID,
+                FolderChange(path: DiskPath(tab.folderPath), changedPaths: [path].map(DiskPath.init)))
             #expect(await waitUntil { isBlue(picture()) })
             #expect(picture() !== before)
             await harness.close()

@@ -32,7 +32,7 @@ extension ExplorerWindowlessTests {
         }
 
         private func path(_ name: String, in tab: MainWindowController) -> String {
-            tab.content.entries.first { $0.name == name }?.path ?? ""
+            tab.content.entries.first { $0.name == name }?.path.string ?? ""
         }
 
         // With Info Panel measures with the panel open only; Always, closed too, the folder selected,

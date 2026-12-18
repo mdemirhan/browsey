@@ -80,13 +80,13 @@ private struct ResultItem: Codable {
     var relativeParentPath: String
 
     init(_ item: SearchResultItem) {
-        path = item.path
+        path = item.path.string
         name = item.name
         `extension` = item.fileExtension
         kind = item.kind
         isHidden = item.isHidden
         isSymlink = item.isSymlink
-        parentPath = item.parentPath
+        parentPath = item.parentPath.string
         relativeParentPath = item.relativeParentPath
     }
 }
@@ -135,10 +135,13 @@ private func waitUntil(seconds: Double, _ condition: () -> Bool) async throws ->
             let top = input.tree == "lighthouse" ? lighthouse.path : scratchTop
             let root = input.root.isEmpty ? top : top + "/" + input.root
             let request = SearchRequest(
-                rootPath: root, query: input.query, patternMode: input.patternMode, matchScope: input.matchScope,
+                rootPath: DiskPath(root), query: input.query, patternMode: input.patternMode,
+                matchScope: input.matchScope,
                 recursive: input.recursive, includeHidden: input.includeHidden, skipGitFolders: input.skipGitFolders)
             let (update, items) = try runWalk(runtime, request)
-            let masked = items.sorted { Array($0.path.utf16).lexicographicallyPrecedes(Array($1.path.utf16)) }.map {
+            let masked = items.sorted {
+                Array($0.path.string.utf16).lexicographicallyPrecedes(Array($1.path.string.utf16))
+            }.map {
                 var item = ResultItem($0)
                 item.path = item.path.replacingOccurrences(of: top, with: "$ROOT")
                 item.parentPath = item.parentPath.replacingOccurrences(of: top, with: "$ROOT")
@@ -167,7 +170,7 @@ private func waitUntil(seconds: Double, _ condition: () -> Bool) async throws ->
         try withTemporaryDirectory { folder in
             for (mode, query) in [(SearchPatternModePreference.regex, "no(te"), (.glob, "[abc"), (.glob, "{a,b")] {
                 let (update, items) = try runWalk(
-                    runtime, SearchRequest(rootPath: folder.path, query: query, patternMode: mode))
+                    runtime, SearchRequest(rootPath: DiskPath(folder.path), query: query, patternMode: mode))
                 #expect(items.isEmpty)
                 #expect(update.status == .error)
                 #expect(update.done)
@@ -180,7 +183,7 @@ private func waitUntil(seconds: Double, _ condition: () -> Bool) async throws ->
         let runtime = WalkSearchRuntime()
         defer { runtime.close() }
         let missing = "/no/such/folder-\(UUID())"
-        let (update, _) = try runWalk(runtime, SearchRequest(rootPath: missing, query: "x"))
+        let (update, _) = try runWalk(runtime, SearchRequest(rootPath: DiskPath(missing), query: "x"))
         #expect(update.status == .error)
         #expect(update.done)
         #expect(update.error == "Couldn’t search “\(NodePath.basename(missing))”. It’s no longer there.")
@@ -207,20 +210,21 @@ private func waitUntil(seconds: Double, _ condition: () -> Bool) async throws ->
             try makeSearchFile(folder.path + "/lib/deep.txt")
             for mode in [SearchPatternModePreference.text, .glob, .regex] {
                 let (update, _) = try runWalk(
-                    runtime, SearchRequest(rootPath: folder.path, query: "lib/deep", patternMode: mode))
+                    runtime, SearchRequest(rootPath: DiskPath(folder.path), query: "lib/deep", patternMode: mode))
                 #expect(update.error == SearchPatternError.slashInName.message, "\(mode)")
             }
             let (path, found) = try runWalk(
-                runtime, SearchRequest(rootPath: folder.path, query: "lib/deep", matchScope: .path))
+                runtime, SearchRequest(rootPath: DiskPath(folder.path), query: "lib/deep", matchScope: .path))
             #expect(path.status == .complete)
             #expect(found.map(\.name) == ["deep.txt"])
             for (mode, query) in [(SearchPatternModePreference.glob, ".env"), (.regex, "^\\.env")] {
                 let (update, _) = try runWalk(
-                    runtime, SearchRequest(rootPath: folder.path, query: query, patternMode: mode))
+                    runtime, SearchRequest(rootPath: DiskPath(folder.path), query: query, patternMode: mode))
                 #expect(update.error == SearchPatternError.onlyHidden.message, "\(mode) \(query)")
                 let (hidden, _) = try runWalk(
                     runtime,
-                    SearchRequest(rootPath: folder.path, query: query, patternMode: mode, includeHidden: true))
+                    SearchRequest(rootPath: DiskPath(folder.path), query: query, patternMode: mode, includeHidden: true)
+                )
                 #expect(hidden.status == .complete)
             }
             // A pattern that can do without its slash or its dot is searched for: it finds what it finds.
@@ -233,7 +237,7 @@ private func waitUntil(seconds: Double, _ condition: () -> Bool) async throws ->
                 (.glob, "**/**/deep.*", ["deep.txt"]), (.text, "config !a/b", ["config"]),
             ] {
                 let (update, found) = try runWalk(
-                    runtime, SearchRequest(rootPath: folder.path, query: query, patternMode: mode))
+                    runtime, SearchRequest(rootPath: DiskPath(folder.path), query: query, patternMode: mode))
                 #expect(update.status == .complete, "\(mode) \(query)")
                 #expect(found.map(\.name).sorted() == names, "\(mode) \(query)")
             }
@@ -248,7 +252,7 @@ private func waitUntil(seconds: Double, _ condition: () -> Bool) async throws ->
             try makeSearchFile(folder.path + "/" + String(repeating: "a", count: 40) + "b")
             let started = Date()
             let (update, _) = try runWalk(
-                runtime, SearchRequest(rootPath: folder.path, query: "^(a+)+$", patternMode: .regex))
+                runtime, SearchRequest(rootPath: DiskPath(folder.path), query: "^(a+)+$", patternMode: .regex))
             #expect(update.status == .error)
             #expect(update.error == SearchPatternError.tooSlow.message)
             #expect(Date().timeIntervalSince(started) < 5)
@@ -270,11 +274,11 @@ private func waitUntil(seconds: Double, _ condition: () -> Bool) async throws ->
             try makeSearchFile(folder.path + "/hidden/deep/match-inside.txt")
             #expect(chflags(folder.path + "/hidden", UInt32(UF_HIDDEN)) == 0)
             #expect(chflags(folder.path + "/match-flagged.txt", UInt32(UF_HIDDEN)) == 0)
-            let (_, shown) = try runWalk(runtime, SearchRequest(rootPath: folder.path, query: "match-"))
+            let (_, shown) = try runWalk(runtime, SearchRequest(rootPath: DiskPath(folder.path), query: "match-"))
             #expect(shown.map(\.name) == ["match-plain.txt"])
             // With hidden items: all of them, those with the flag or a dot marked hidden.
             let (_, all) = try runWalk(
-                runtime, SearchRequest(rootPath: folder.path, query: "match-", includeHidden: true))
+                runtime, SearchRequest(rootPath: DiskPath(folder.path), query: "match-", includeHidden: true))
             let hidden = Dictionary(uniqueKeysWithValues: all.map { ($0.name, $0.isHidden) })
             #expect(
                 hidden == [
@@ -282,7 +286,8 @@ private func waitUntil(seconds: Double, _ condition: () -> Bool) async throws ->
                     "match-inside.txt": false,
                 ])
             // Searching inside the hidden folder finds what is there.
-            let (_, inside) = try runWalk(runtime, SearchRequest(rootPath: folder.path + "/hidden", query: "match-"))
+            let (_, inside) = try runWalk(
+                runtime, SearchRequest(rootPath: DiskPath(folder.path + "/hidden"), query: "match-"))
             #expect(inside.map(\.name) == ["match-inside.txt"])
         }
     }
@@ -323,7 +328,7 @@ private func waitUntil(seconds: Double, _ condition: () -> Bool) async throws ->
             for name in names { try makeSearchFile(folder.path + "/" + name) }
             let entries = names.map(Entry.init)
             for query in queries {
-                let (_, items) = try runWalk(runtime, SearchRequest(rootPath: folder.path, query: query))
+                let (_, items) = try runWalk(runtime, SearchRequest(rootPath: DiskPath(folder.path), query: query))
                 let filtered = ListFilter.filterByName(entries, query: query, mode: .contains).map(\.name)
                 #expect(Set(items.map(\.name)) == Set(filtered), "\(query)")
             }
@@ -376,7 +381,7 @@ private func waitUntil(seconds: Double, _ condition: () -> Bool) async throws ->
             let entries = names.map(Entry.init)
             var found = 0
             for query in queries {
-                let (_, items) = try runWalk(runtime, SearchRequest(rootPath: folder.path, query: query))
+                let (_, items) = try runWalk(runtime, SearchRequest(rootPath: DiskPath(folder.path), query: query))
                 let filtered = ListFilter.filterByName(entries, query: query, mode: .contains).map(\.name)
                 found += filtered.count
                 let missing = Set(filtered).subtracting(items.map(\.name)).map { Array($0.unicodeScalars) }
@@ -399,11 +404,11 @@ private func waitUntil(seconds: Double, _ condition: () -> Bool) async throws ->
             try FileManager.default.createDirectory(at: folder.appending(inside), withIntermediateDirectories: true)
             #expect(inside.count > 600)
             let (found, items) = try runWalk(
-                runtime, SearchRequest(rootPath: folder.path, query: inside, matchScope: .path))
+                runtime, SearchRequest(rootPath: DiskPath(folder.path), query: inside, matchScope: .path))
             #expect(found.status == .complete)
             #expect(items.map(\.name) == [parts[2]])
             let (none, nothing) = try runWalk(
-                runtime, SearchRequest(rootPath: folder.path, query: inside + "x", matchScope: .path))
+                runtime, SearchRequest(rootPath: DiskPath(folder.path), query: inside + "x", matchScope: .path))
             #expect(none.status == .complete)
             #expect(nothing.isEmpty)
         }
@@ -416,7 +421,7 @@ private func waitUntil(seconds: Double, _ condition: () -> Bool) async throws ->
         defer { runtime.close() }
         try withTemporaryDirectory { folder in
             for index in 0..<50 { try makeSearchFile(folder.path + "/file-\(index).txt") }
-            let started = runtime.startSearch(SearchRequest(rootPath: folder.path, query: "file-"))
+            let started = runtime.startSearch(SearchRequest(rootPath: DiskPath(folder.path), query: "file-"))
             var items: [SearchResultItem] = []
             var cursor = 0
             var last: SearchUpdate?
@@ -442,7 +447,7 @@ private func waitUntil(seconds: Double, _ condition: () -> Bool) async throws ->
         defer { runtime.close() }
         try withTemporaryDirectory { folder in
             for index in 0..<30 { try makeSearchFile(folder.path + "/file-\(index).txt") }
-            let (update, items) = try runWalk(runtime, SearchRequest(rootPath: folder.path, query: "file-"))
+            let (update, items) = try runWalk(runtime, SearchRequest(rootPath: DiskPath(folder.path), query: "file-"))
             #expect(items.count == 10)
             #expect(update.status == .truncated)
             #expect(update.truncated)
@@ -458,12 +463,13 @@ private func waitUntil(seconds: Double, _ condition: () -> Bool) async throws ->
             try makeSearchFile(folder.path + "/outside.txt")
             #expect(chmod(folder.path + "/closed", 0) == 0)
             defer { chmod(folder.path + "/closed", 0o755) }
-            let (update, items) = try runWalk(runtime, SearchRequest(rootPath: folder.path, query: "side"))
+            let (update, items) = try runWalk(runtime, SearchRequest(rootPath: DiskPath(folder.path), query: "side"))
             #expect(update.status == .complete)
             #expect(update.unreadableFolders)
             #expect(items.map(\.name) == ["outside.txt"])
             // The folder searched itself can't be read: the search fails.
-            let (closed, _) = try runWalk(runtime, SearchRequest(rootPath: folder.path + "/closed", query: "side"))
+            let (closed, _) = try runWalk(
+                runtime, SearchRequest(rootPath: DiskPath(folder.path + "/closed"), query: "side"))
             #expect(closed.status == .error)
         }
     }
@@ -516,7 +522,7 @@ private func waitUntil(seconds: Double, _ condition: () -> Bool) async throws ->
         try withTemporaryDirectory { folder in
             var ids: [String] = []
             for _ in 0..<70 {
-                let (update, _) = try runWalk(runtime, SearchRequest(rootPath: folder.path, query: "x"))
+                let (update, _) = try runWalk(runtime, SearchRequest(rootPath: DiskPath(folder.path), query: "x"))
                 ids.append(update.jobId)
             }
             #expect(throws: UnknownSearchJob.self) { try runtime.getUpdate(jobId: ids[0], cursor: 0) }
@@ -538,7 +544,7 @@ private func waitUntil(seconds: Double, _ condition: () -> Bool) async throws ->
             try makeSearchFolder(folder.path + "/sub")
             try makeSearchFile(folder.path + "/sub/" + deepName)
             let apfsParent = folder.deletingLastPathComponent().deletingLastPathComponent()
-            let (update, items) = try runWalk(runtime, SearchRequest(rootPath: apfsParent.path, query: token))
+            let (update, items) = try runWalk(runtime, SearchRequest(rootPath: DiskPath(apfsParent.path), query: token))
             #expect(update.status == .complete)
             let names = Set(items.map { DiskPath($0.name) })
             #expect(names == [DiskPath(topName), DiskPath(deepName)])

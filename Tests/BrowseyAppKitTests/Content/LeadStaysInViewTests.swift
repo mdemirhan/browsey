@@ -28,7 +28,7 @@ extension ExplorerWindowlessTests {
         }
 
         private func position(of path: String, _ tab: MainWindowController) throws -> Int {
-            try #require(tab.content.entries.firstIndex { $0.path == path })
+            try #require(tab.content.entries.firstIndex { $0.path == DiskPath(path) })
         }
 
         private func leadIsInView(_ tab: MainWindowController) throws -> Bool {
@@ -55,7 +55,7 @@ extension ExplorerWindowlessTests {
         // takes; each view's is in LeadStaysOnThePaneTests, with the other changes around the lead.
         @Test func keepsTheLeadInViewWhenTheListChangesAroundIt() async throws {
             let (harness, tab, folder) = try await open(.viewAsDetails)
-            let lead = tab.content.entries[150].path
+            let lead = tab.content.entries[150].path.string
             tab.content.select(paths: [lead])
             let before = try scroller(tab).scrollOrigin
             #expect(try leadIsInView(tab))
@@ -79,20 +79,20 @@ extension ExplorerWindowlessTests {
                     encoding: .utf8)
             }
             let left = tab.activePane
-            let lead = left.content.entries[150].path
-            let other = left.content.entries[160].path
+            let lead = left.content.entries[150].path.string
+            let other = left.content.entries[160].path.string
             left.content.select(paths: [lead, other])
             #expect(left.content.selection.leadPath == other)
             #expect(try leadIsInView(tab))
             let right = tab.openSecondPane(at: folder)
             #expect(await waitUntil { right.loaded && right.hasShownFolder && !right.isNavigating })
             harness.layout(tab)
-            right.content.select(paths: [right.content.entries[300].path])
+            right.content.select(paths: [right.content.entries[300].path.string])
             let scrolled = try #require(right.content.pane as? any RevealScroller)
             tab.focusPane(right)
             func inView(_ pane: BrowserPane) throws -> Bool {
                 let lead = try #require(pane.content.selection.leadPath)
-                let index = try #require(pane.content.entries.firstIndex { $0.path == lead })
+                let index = try #require(pane.content.entries.firstIndex { $0.path == DiskPath(lead) })
                 return try #require(pane.content.pane as? any RevealScroller).isInView(index: index)
             }
             #expect(try inView(left) && inView(right))
@@ -106,7 +106,7 @@ extension ExplorerWindowlessTests {
             #expect(left.content.selection.paths.sorted() == [lead, other].sorted())
             #expect(left.content.selection.leadPath == other)
             #expect(right.content.selection.paths.count == 1)
-            #expect(left.content.entries.firstIndex { $0.path == other } == 360)
+            #expect(left.content.entries.firstIndex { $0.path == DiskPath(other) } == 360)
             #expect(try inView(left) && inView(right))
 
             // Scrolled away from its lead, the right pane stays where it is; a hidden item selected in the left one
@@ -114,7 +114,7 @@ extension ExplorerWindowlessTests {
             right.content.pane?.scrollPosition = (top: 0, left: 0)
             let away = scrolled.scrollOrigin
             #expect(try !inView(right))
-            let hidden = try #require(left.content.entries.first { $0.name.hasPrefix(".hidden") }).path
+            let hidden = try #require(left.content.entries.first { $0.name.hasPrefix(".hidden") }).path.string
             left.content.select(paths: [hidden, lead])
             tab.perform(.toggleHiddenFiles)
             #expect(
@@ -151,20 +151,20 @@ extension ExplorerWindowlessTests {
             }
 
             // In view, on the last row on screen: a size coming in for a folder further down puts it ahead.
-            let lead = content.entries[60].path
+            let lead = content.entries[60].path.string
             content.select(paths: [lead])
             let before = scroller.scrollOrigin
             #expect(before.y > 0)
-            comeIn(content.entries[100].path)
-            let moved = try #require(content.entries.firstIndex { $0.path == lead })
+            comeIn(content.entries[100].path.string)
+            let moved = try #require(content.entries.firstIndex { $0.path == DiskPath(lead) })
             #expect(moved == 61)
             #expect(scroller.isInView(index: moved))
             #expect(scroller.scrollOrigin.y > before.y)
 
             // Out of view: the list stays where it was scrolled.
             content.pane?.scrollPosition = (top: 0, left: 0)
-            comeIn(content.entries[110].path)
-            #expect(content.entries.firstIndex { $0.path == lead } == 62)
+            comeIn(content.entries[110].path.string)
+            #expect(content.entries.firstIndex { $0.path == DiskPath(lead) } == 62)
             #expect(scroller.scrollOrigin == .zero)
         }
 
@@ -184,9 +184,9 @@ extension ExplorerWindowlessTests {
             content.show(folder: "/f", entries: folders, selecting: nil, keepingScroll: false)
             content.view.layoutSubtreeIfNeeded()
             for (index, folder) in folders.enumerated() {
-                jobs.nextStart = FolderSizeStartResponse(jobId: folder.path, status: .ready)
-                jobs.finish(folder.path, folder.path, size: Int64(1_000 - index))
-                sizes.calculate(folder.path)
+                jobs.nextStart = FolderSizeStartResponse(jobId: folder.path.string, status: .ready)
+                jobs.finish(folder.path.string, folder.path.string, size: Int64(1_000 - index))
+                sizes.calculate(folder.path.string)
                 timers.advance(1)
             }
             return (content, sizes, timers, folders)
@@ -199,14 +199,14 @@ extension ExplorerWindowlessTests {
             let (content, sizes, timers, folders) = sizeSortedFolders(view)
             #expect(content.entries.map(\.path) == folders.map(\.path))
             let gone = folders[3].path
-            content.select(paths: [gone])
+            content.select(paths: [gone].map(\.string))
 
             // As a write's end has it: the sizes are forgotten, then the selection lets go of what left.
             content.keepOrderBeforeRemoval()
-            sizes.forgetChangedSizes([gone], intoTrash: true)
+            sizes.forgetChangedSizes([gone].map(\.string), intoTrash: true)
             timers.advance(1)
             #expect(content.entries.last?.path == gone)
-            content.dropFromSelection([gone])
+            content.dropFromSelection([gone].map(\.string))
             #expect(content.selection.isEmpty)
             #expect(content.selection.gapIndex == 3)
 
@@ -221,10 +221,10 @@ extension ExplorerWindowlessTests {
         func aFolderTakenFromASizeOrderKeepsItsPlaceInAnotherTab(_ view: ExplorerViewMode) throws {
             let (content, sizes, timers, folders) = sizeSortedFolders(view)
             let gone = folders[3].path
-            content.select(paths: [gone])
+            content.select(paths: [gone].map(\.string))
 
             content.keepOrderBeforeRemoval()
-            sizes.forgetChangedSizes([gone], intoTrash: true)
+            sizes.forgetChangedSizes([gone].map(\.string), intoTrash: true)
             timers.advance(1)
             #expect(content.entries.last?.path == gone)
             content.show(
@@ -236,7 +236,7 @@ extension ExplorerWindowlessTests {
         // The list is made smaller, by the window or the filter bar: the lead stays on screen.
         @Test func theListKeepsTheLeadInViewOnAResize() async throws {
             let (harness, tab, _) = try await open(.viewAsDetails)
-            tab.content.select(paths: [tab.content.entries[150].path])
+            tab.content.select(paths: [tab.content.entries[150].path.string])
             let window = try #require(tab.window)
             window.setContentSize(NSSize(width: window.frame.width, height: window.frame.height - 200))
             harness.layout(tab)
@@ -262,7 +262,7 @@ extension ExplorerWindowlessTests {
             timers.advance(0.4)
             #expect(await waitUntil { tab.content.search != nil && tab.content.entries.count == names.count })
             harness.layout(tab)
-            let lead = tab.content.entries[0].path
+            let lead = tab.content.entries[0].path.string
             tab.content.select(paths: [lead])
             let before = try scroller(tab).scrollOrigin
 
@@ -270,7 +270,7 @@ extension ExplorerWindowlessTests {
             tab.content.search?.requestSort(.name)
             tab.content.search?.requestSort(.name)
 
-            #expect(await waitUntil { tab.content.entries.first?.path != lead })
+            #expect(await waitUntil { tab.content.entries.first?.path.string != lead })
             #expect(tab.content.selection.leadPath == lead)
             #expect(try position(of: lead, tab) == names.count - 1)
             #expect(try leadIsInView(tab))
@@ -280,7 +280,7 @@ extension ExplorerWindowlessTests {
             // its place: by Category, every one a document, they are by name; then by Name, as they are.
             tab.content.select(paths: [])
             tab.content.search?.requestSort(.category)
-            #expect(await waitUntil { tab.content.entries.first?.path == lead })
+            #expect(await waitUntil { tab.content.entries.first?.path.string == lead })
             tab.content.pane?.scrollPosition = (top: 4_000, left: 0)
             harness.layout(tab)
             let shown = tab.content.entries.map(\.path)
@@ -295,8 +295,8 @@ extension ExplorerWindowlessTests {
         // leaves every item in its place (Name to Kind, every file a text file).
         @Test func aNewSortKeepsTheSelectionAndShowsTheLead() async throws {
             let (harness, tab, _) = try await open(.viewAsDetails)
-            let other = tab.content.entries[5].path
-            let lead = tab.content.entries[10].path
+            let other = tab.content.entries[5].path.string
+            let lead = tab.content.entries[10].path.string
             tab.content.select(paths: [other, lead])
             tab.content.pane?.scrollPosition = (top: 6_000, left: 0)
             harness.layout(tab)
@@ -328,7 +328,7 @@ extension ExplorerWindowlessTests {
         // on screen: the listing in the new order shows it, from 150 to 249, out of view at either place.
         @Test func aSizeStepWhileANewOrderIsReadStillShowsTheLead() async throws {
             let (harness, tab, _) = try await open(.viewAsIcons)
-            let lead = tab.content.entries[150].path
+            let lead = tab.content.entries[150].path.string
             tab.content.select(paths: [lead])
             tab.content.pane?.scrollPosition = (top: 100_000, left: 0)
             harness.layout(tab)
@@ -350,7 +350,7 @@ extension ExplorerWindowlessTests {
             let (harness, tab, _) = try await open(view)
             let taken = tab.content.entries[6].name
             tab.renameItem = { _, name in .refused("An item named \u{201C}\(name)\u{201D} already exists.") }
-            #expect(tab.content.beginRename(path: tab.content.entries[5].path))
+            #expect(tab.content.beginRename(path: tab.content.entries[5].path.string))
             tab.content.renameSubmitted(taken)
             #expect(await waitUntil { tab.content.inlineRename?.error != nil })
             let host = try #require(tab.window?.contentView)
@@ -403,7 +403,7 @@ extension ExplorerWindowlessTests {
         // LeadStaysOnThePaneTests).
         @Test func aWriteEndingWithItemsFarApartShowsTheLead() async throws {
             let (harness, tab, folder) = try await open(.viewAsDetails)
-            let picked = [tab.content.entries[5].path, tab.content.entries[300].path]
+            let picked = [tab.content.entries[5].path.string, tab.content.entries[300].path.string]
             tab.applyWriteEnd(
                 WriteEndRefresh(path: folder, selecting: picked, treeSelectionPath: nil, treeReloadPaths: []))
             #expect(await waitUntil { tab.content.selection.leadPath == picked[1] })
@@ -427,7 +427,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { tab.content.search != nil && tab.content.entries.count == names.count })
             harness.layout(tab)
             tab.content.search?.requestSort(.name)
-            let lead = tab.content.entries[200].path
+            let lead = tab.content.entries[200].path.string
             tab.content.select(paths: [lead])
             #expect(try leadIsInView(tab))
 
@@ -446,7 +446,7 @@ extension ExplorerWindowlessTests {
         // What a write took away leaves the selection before the read comes in, keeping its place.
         @Test func itemsAWriteTookAwayLeaveTheSelectionAtOnce() async throws {
             let (harness, tab, _) = try await open(.viewAsDetails, files: 10)
-            let gone = tab.content.entries[3].path
+            let gone = tab.content.entries[3].path.string
             tab.content.select(paths: [gone])
             try FileManager.default.removeItem(atPath: gone)
             tab.services.directoryService.cache.clear()
@@ -465,7 +465,7 @@ extension ExplorerWindowlessTests {
         // when the read asked for comes in.
         @Test func aReadOlderThanTheWriteLeavesItsSelectionWaiting() async throws {
             let (harness, tab, _) = try await open(.viewAsDetails, files: 10)
-            let folder = NodePath.dirname(tab.content.entries[0].path)
+            let folder = NodePath.dirname(tab.content.entries[0].path.string)
             let made = folder + "/made.txt"
             var created = false
             // Heard before the write's own observer: the old read has come in, and then the file is made.
@@ -514,7 +514,7 @@ struct LeadStaysOnThePaneTests {
         if let list = content.pane as? ListViewController {
             return scroller.isInView(index: try #require(list.row(of: DiskPath(lead))))
         }
-        return scroller.isInView(index: try #require(content.entries.firstIndex { $0.path == lead }))
+        return scroller.isInView(index: try #require(content.entries.firstIndex { $0.path == DiskPath(lead) }))
     }
 
     /// The folder read again in place with `added` in it, in name order, as a refresh shows it.
@@ -525,7 +525,7 @@ struct LeadStaysOnThePaneTests {
     }
 
     private func position(of path: String, _ content: ContentPaneController) throws -> Int {
-        try #require(content.entries.firstIndex { $0.path == path })
+        try #require(content.entries.firstIndex { $0.path == DiskPath(path) })
     }
 
     /// 200 files `a-…` then 200 `z-…`, grouped by name: the A group, then the Z group.
@@ -556,7 +556,7 @@ struct LeadStaysOnThePaneTests {
     @Test(arguments: [ExplorerViewMode.details, .icons])
     func reversedGroupsShowTheLeadOrStartAtTheTop(_ view: ExplorerViewMode) throws {
         let (content, scroller) = try lettersGrouped(view)
-        let lead = content.entries[30].path
+        let lead = content.entries[30].path.string
         content.select(paths: [lead])
         content.pane?.scrollPosition = (top: 100_000, left: 0)
         content.view.layoutSubtreeIfNeeded()
@@ -603,11 +603,11 @@ struct LeadStaysOnThePaneTests {
     // Where a selected item that left stood is forgotten by another order, so the arrow keys start from the top.
     @Test func anotherOrderForgetsWhereTheItemsThatLeftStood() throws {
         let (content, _) = try pane(.details)
-        let gone = content.entries[200].path
+        let gone = content.entries[200].path.string
         content.select(paths: [gone])
         content.dropFromSelection([gone])
         #expect(content.selection.gapIndex == 200)
-        let rest = content.listed.filter { $0.path != gone }.reversed()
+        let rest = content.listed.filter { $0.path != DiskPath(gone) }.reversed()
         content.setView(sortBy: .name, direction: .desc, foldersFirst: true, includeHidden: false)
         content.show(folder: "/f", entries: Array(rest), selecting: nil, keepingScroll: true, reordered: true)
         #expect(content.selection == .empty)
@@ -617,7 +617,7 @@ struct LeadStaysOnThePaneTests {
     @Test(arguments: views)
     func keepsTheLeadInViewWhenTheListChangesAroundIt(_ view: ExplorerViewMode) throws {
         let (content, scroller) = try pane(view)
-        let lead = content.entries[150].path
+        let lead = content.entries[150].path.string
         content.select(paths: [lead])
         let before = scroller.scrollOrigin
         #expect(try leadIsInView(content, scroller))
@@ -633,7 +633,7 @@ struct LeadStaysOnThePaneTests {
     @Test(arguments: views)
     func staysWhereItWasScrolledWhenAnItemIsAddedAboveALeadOutOfView(_ view: ExplorerViewMode) throws {
         let (content, scroller) = try pane(view)
-        content.select(paths: [content.entries[5].path])
+        content.select(paths: [content.entries[5].path.string])
         scrollAway(view, content)
         let before = scroller.scrollOrigin
         #expect(try !leadIsInView(content, scroller))
@@ -664,8 +664,8 @@ struct LeadStaysOnThePaneTests {
     @Test(arguments: views)
     func theItemBeingRenamedIsBroughtIntoViewButNotInTheCompactList(_ view: ExplorerViewMode) throws {
         let (content, scroller) = try pane(view)
-        content.select(paths: [content.entries[5].path])
-        let renamed = content.entries[150].path
+        content.select(paths: [content.entries[5].path.string])
+        let renamed = content.entries[150].path.string
         let index = try position(of: renamed, content)
 
         #expect(content.beginRename(path: renamed))
@@ -682,7 +682,7 @@ struct LeadStaysOnThePaneTests {
     @Test(arguments: views)
     func staysWhereItWasScrolledWhenThePaneIsResized(_ view: ExplorerViewMode) throws {
         let (content, scroller) = try pane(view)
-        content.select(paths: [content.entries[5].path])
+        content.select(paths: [content.entries[5].path.string])
         scrollAway(view, content)
         let before = scroller.scrollOrigin
         content.view.setFrameSize(NSSize(width: 1_000, height: 600))
@@ -694,7 +694,7 @@ struct LeadStaysOnThePaneTests {
     @Test(arguments: views)
     func renamingALeadScrolledAwayLeavesTheViewWhereItIs(_ view: ExplorerViewMode) throws {
         let (content, scroller) = try pane(view)
-        let lead = content.entries[5].path
+        let lead = content.entries[5].path.string
         content.select(paths: [lead])
         scrollAway(view, content)
         let away = scroller.scrollOrigin
@@ -710,7 +710,7 @@ struct LeadStaysOnThePaneTests {
     @Test(arguments: views)
     func aSelectionOfItemsFarApartShowsTheLead(_ view: ExplorerViewMode) throws {
         let (content, scroller) = try pane(view)
-        let picked = [content.entries[5].path, content.entries[300].path]
+        let picked = [content.entries[5].path.string, content.entries[300].path.string]
         content.show(folder: "/f", entries: content.entries, selecting: picked, keepingScroll: true)
         #expect(content.selection.leadPath == picked[1])
         #expect(try leadIsInView(content, scroller))
@@ -720,7 +720,7 @@ struct LeadStaysOnThePaneTests {
     @Test(arguments: views)
     func selectingTheLeadAgainLeavesTheViewWhereItWasScrolled(_ view: ExplorerViewMode) throws {
         let (content, scroller) = try pane(view)
-        let lead = content.entries[5].path
+        let lead = content.entries[5].path.string
         content.select(paths: [lead])
         scrollAway(view, content)
         let before = scroller.scrollOrigin
@@ -736,7 +736,7 @@ struct LeadStaysOnThePaneTests {
         content.setFilter("1")
         #expect(content.entries.count < 400 && content.entries.count > 50)
         content.view.layoutSubtreeIfNeeded()
-        content.select(paths: [content.entries[1].path])
+        content.select(paths: [content.entries[1].path.string])
         scrollAway(view, content, by: 1_500)
         let before = scroller.scrollOrigin
         #expect(try !leadIsInView(content, scroller))
@@ -752,7 +752,7 @@ struct LeadStaysOnThePaneTests {
         content.setFilter("1")
         #expect(content.entries.count < 400 && content.entries.count > 50)
         content.view.layoutSubtreeIfNeeded()
-        content.select(paths: [content.entries[30].path])
+        content.select(paths: [content.entries[30].path.string])
         #expect(try leadIsInView(content, scroller))
         content.applyFilterKey(.clear)
         #expect(content.entries.count == 400)
@@ -790,7 +790,7 @@ struct LeadStaysOnThePaneTests {
         content.view.layoutSubtreeIfNeeded()
         // Pick an item near the bottom (or right) edge of the initial viewport by selecting near the end and checking
         // that it lands flush with the trailing edge, then opening an empty filter bar without choosing a filter.
-        let edgeLead = content.entries[300].path
+        let edgeLead = content.entries[300].path.string
         content.select(paths: [edgeLead])
         content.view.layoutSubtreeIfNeeded()
         #expect(try leadIsInView(content, scroller))
@@ -802,7 +802,7 @@ struct LeadStaysOnThePaneTests {
         // left it on open, close, reopen, and even after an intervening quiet row update.
         content.setFilterBarShown(false)
         content.view.layoutSubtreeIfNeeded()
-        content.select(paths: [content.entries[2].path])
+        content.select(paths: [content.entries[2].path.string])
         scrollAway(view, content, by: 1_500)
         let away = scroller.scrollOrigin
         #expect(try !leadIsInView(content, scroller))
@@ -865,7 +865,7 @@ struct LeadStaysOnThePaneTests {
     @Test(arguments: movingViews)
     func keepsTheLeadInViewWhenItemsOfOtherShapesComeBeforeIt(_ view: ExplorerViewMode) throws {
         let (content, scroller) = try shapes(view)
-        let lead = content.entries[300].path
+        let lead = content.entries[300].path.string
         content.select(paths: [lead])
         #expect(try leadIsInView(content, scroller))
 
@@ -895,7 +895,7 @@ struct LeadStaysOnThePaneTests {
             (0..<content.entries.count).reversed().first {
                 (grid.revealOffset(for: $0)?.y ?? end) <= end - 1.5 * height
             })
-        content.select(paths: [content.entries[lead].path])
+        content.select(paths: [content.entries[lead].path.string])
         let top = try #require(grid.revealOffset(for: lead))
         content.pane?.scrollPosition = (top: Double(top.y), left: 0)
         content.view.layoutSubtreeIfNeeded()
@@ -912,7 +912,7 @@ struct LeadStaysOnThePaneTests {
     @Test(arguments: movingViews)
     func aWiderPaneLeavesAViewScrolledAwayFromTheLead(_ view: ExplorerViewMode) throws {
         let (content, scroller) = try shapes(view)
-        content.select(paths: [content.entries[2].path])
+        content.select(paths: [content.entries[2].path.string])
         content.pane?.scrollPosition = (top: 3_000, left: 0)
         content.view.layoutSubtreeIfNeeded()
         #expect(try !leadIsInView(content, scroller))
@@ -952,7 +952,7 @@ struct LeadStaysOnThePaneTests {
     func anotherOrderOrOtherGroupsWithALeadPlaceTheItemsAfresh(_ view: ExplorerViewMode) throws {
         let (content, scroller) = try shapes(view)
         let listed = content.listed
-        content.select(paths: [content.entries[300].path])
+        content.select(paths: [content.entries[300].path.string])
         /// As the tab has it: the view set, then the folder read again in its new order and groups.
         func change(_ direction: SortDirectionPreference, _ groupBy: GroupByPreference) {
             content.setView(
@@ -976,7 +976,7 @@ struct LeadStaysOnThePaneTests {
     @Test(arguments: previewViews)
     func aFileRenamedIntoAnotherShapeIsPlacedAsAfresh(_ view: ExplorerViewMode) throws {
         let (content, scroller) = try shapes(view)
-        let lead = content.entries[300].path
+        let lead = content.entries[300].path.string
         content.select(paths: [lead])
         #expect(try leadIsInView(content, scroller))
 
@@ -995,7 +995,7 @@ struct LeadStaysOnThePaneTests {
     @Test(arguments: movingViews)
     func aWiderPaneKeepsALeadTheUserScrolledToKeepInView(_ view: ExplorerViewMode) throws {
         let (content, scroller) = try shapes(view)
-        let lead = content.entries[300].path
+        let lead = content.entries[300].path.string
         content.select(paths: [lead])
         #expect(try leadIsInView(content, scroller))
         let shown = scroller.scrollOrigin

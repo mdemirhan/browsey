@@ -34,7 +34,7 @@ extension ExplorerWindowlessTests {
             let colors = MenuBarTagColors()
             colors.focusedWindow = { info }
             #expect(colors.tab == nil)
-            let note = try #require(tab.content.listed.first { $0.name == "note.txt" }?.path)
+            let note = try #require(tab.content.listed.first { $0.name == "note.txt" }?.path.string)
             tab.content.applySelection(ContentSelection(paths: [note], anchorPath: note, leadPath: note))
             #expect(colors.tab === tab)
             popOut.owner = nil

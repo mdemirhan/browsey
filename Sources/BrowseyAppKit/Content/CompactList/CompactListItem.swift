@@ -244,7 +244,7 @@ final class CompactListItem: NSCollectionViewItem, GridItemView, GridItemDraggin
 
     /// The item was just copied or cut: its mark flashes.
     func flashClipboardMark(in pane: ItemGridPane) {
-        guard let key, let host = pane.host, host.clipboardMarks?.flashes(key.string) == true else { return }
+        guard let key, let host = pane.host, host.clipboardMarks?.flashes(key) == true else { return }
         let selected = pane.isSelected(key)
         ClipboardFlash.flash(
             root, color: ClipboardMarkGlyph.color(theme: host.theme, onSelection: marksOnSelection(pane, selected)),

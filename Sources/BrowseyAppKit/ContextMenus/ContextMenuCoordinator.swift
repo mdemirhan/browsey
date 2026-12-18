@@ -64,7 +64,9 @@ final class ContextMenuCoordinator: ContextMenuResponder {
             let surface: ContextMenuSurface =
                 search ? .search : (Paths.isInsideTrash(folder, homePath: home) ? .trash : .content)
             subject = ContextMenuSubject(
-                surface: surface, scope: .selection, paths: entries.map(\.path), targetPath: entries[0].path,
+                // path-border
+                surface: surface, scope: .selection, paths: entries.map(\.path.string),
+                targetPath: entries[0].path.string,
                 entries: entries.map(Self.commandEntry))
         } else {
             // Empty space: a short menu for the folder on screen; under search results, which have no one folder
@@ -90,7 +92,7 @@ final class ContextMenuCoordinator: ContextMenuResponder {
     }
 
     static func commandEntry(_ entry: DirectoryEntry) -> CommandEntry {
-        CommandEntry(path: entry.path, kind: AliasOriginals.shared.commandKind(entry))
+        CommandEntry(path: entry.path.string, kind: AliasOriginals.shared.commandKind(entry))  // path-border
     }
 
     /// An item of the Viewer view's filmstrip right-clicked, `entry`, selected: the list's menu for what is selected,
@@ -99,8 +101,8 @@ final class ContextMenuCoordinator: ContextMenuResponder {
     func filmstripMenu(for entry: DirectoryEntry, in pane: BrowserPane) -> NSMenu? {
         tab.activate(pane)
         let selected = pane.content.selectedEntries
-        let entries = selected.contains { DiskPath($0.path) == DiskPath(entry.path) } ? selected : [entry]
-        return viewerViewSession(for: entries, target: entry.path, in: pane)?.menu
+        let entries = selected.contains { $0.path == entry.path } ? selected : [entry]
+        return viewerViewSession(for: entries, target: entry.path.string, in: pane)?.menu  // path-border
     }
 
     /// A right-click on the Viewer view's large area: the list's menu for `entries` (the selection, as a right-click on
@@ -124,7 +126,7 @@ final class ContextMenuCoordinator: ContextMenuResponder {
         let surface: ContextMenuSurface =
             tab.searchRootPath != nil ? .search : (Paths.isInsideTrash(folder, homePath: home) ? .trash : .content)
         let subject = ContextMenuSubject(
-            surface: surface, scope: .selection, paths: entries.map(\.path), targetPath: target,
+            surface: surface, scope: .selection, paths: entries.map(\.path.string), targetPath: target,  // path-border
             entries: entries.map(Self.commandEntry))
         return session(for: subject, hidden: [.openInViewer], keyShown: viewerKeys(for: subject.paths))
     }
@@ -423,8 +425,9 @@ final class ContextMenuCoordinator: ContextMenuResponder {
         weak let window = liveTab?.window
         do {
             // path-border
-            let run = try await coordinator.changeTags(change, paths: paths.map(DiskPath.init), visit: visit)
-            liveTab?.content.tagsChanged(paths)
+            let written = paths.map(DiskPath.init)
+            let run = try await coordinator.changeTags(change, paths: written, visit: visit)
+            liveTab?.content.tagsChanged(written)
             showTagFailures(run.failures, in: window)
             return run
         } catch {
@@ -652,7 +655,7 @@ final class ContextMenuCoordinator: ContextMenuResponder {
         let shownInSizeColumn =
             tab.searchRootPath == nil && tab.activePane.shownMode == .details
             && tab.activePane.shownPreferences(preferences).detailColumns.size
-            && tab.content.entries.contains { $0.path == target }
+            && tab.content.entries.contains { $0.path.string == target }  // path-border
         if isSidebarFolder, target != tab.shownFolderPath, !shownInSizeColumn {
             showInfoPanel(for: target)
         }
@@ -701,7 +704,7 @@ final class ContextMenuCoordinator: ContextMenuResponder {
                 in: tab.window)
             return
         }
-        if paths.count == 1, let entry = tab.content.entries.first(where: { DiskPath($0.path) == DiskPath(paths[0]) }) {
+        if paths.count == 1, let entry = tab.content.entries.first(where: { $0.path == DiskPath(paths[0]) }) {
             await openEntry(entry)
             return
         }

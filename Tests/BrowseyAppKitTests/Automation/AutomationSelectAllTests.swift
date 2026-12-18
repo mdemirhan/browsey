@@ -32,7 +32,7 @@
                 tab.perform(.refreshOrApplySearchSort)
                 let text = try #require(
                     await waitUntil { tab.content.entries.contains { $0.name == "w.txt" } }
-                        ? tab.content.entries.first { $0.name == "w.txt" }?.path : nil)
+                        ? tab.content.entries.first { $0.name == "w.txt" }?.path.string : nil)
                 tab.content.select(paths: [text])
                 tab.perform(.viewAsViewer)
                 let viewer = try #require(tab.viewerInView)

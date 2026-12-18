@@ -3,7 +3,7 @@ import Foundation
 
 /// What a search looks for, and where.
 public struct SearchRequest: Sendable, Equatable {
-    public var rootPath: String
+    public var rootPath: DiskPath
     public var query: String
     public var patternMode: SearchPatternModePreference
     public var matchScope: SearchMatchScopePreference
@@ -15,7 +15,7 @@ public struct SearchRequest: Sendable, Equatable {
     public var conditions: [SearchCondition]
 
     public init(
-        rootPath: String, query: String, patternMode: SearchPatternModePreference = .text,
+        rootPath: DiskPath, query: String, patternMode: SearchPatternModePreference = .text,
         matchScope: SearchMatchScopePreference = .name, recursive: Bool = true, includeHidden: Bool = false,
         skipGitFolders: Bool = true, conditions: [SearchCondition] = []
     ) {
@@ -36,7 +36,7 @@ public enum SearchJobStatus: String, Sendable, Equatable {
 
 /// One result.
 public struct SearchResultItem: Sendable, Equatable {
-    public var path: String
+    public var path: DiskPath
     public var name: String
     /// Lowercased, without the dot; "" when the name has none.
     public var fileExtension: String
@@ -44,8 +44,9 @@ public struct SearchResultItem: Sendable, Equatable {
     public var isHidden: Bool
     public var isSymlink: Bool
     /// The absolute parent folder.
-    public var parentPath: String
+    public var parentPath: DiskPath
     /// The parent relative to the search root ("." for the root itself), computed once so rows need no slicing.
+    /// Text, not a `DiskPath`: it names no item on its own, and is only shown.
     public var relativeParentPath: String
     /// Its modification time in milliseconds and its size (a file's), as the walk read them, as a folder's listing
     /// gives them: what is read of it is kept under them. Nil where it wasn't read.
@@ -53,8 +54,8 @@ public struct SearchResultItem: Sendable, Equatable {
     public var sizeBytes: Int64?
 
     public init(
-        path: String, name: String, fileExtension: String, kind: EntryKind, isHidden: Bool, isSymlink: Bool = false,
-        parentPath: String, relativeParentPath: String
+        path: DiskPath, name: String, fileExtension: String, kind: EntryKind, isHidden: Bool, isSymlink: Bool = false,
+        parentPath: DiskPath, relativeParentPath: String
     ) {
         self.path = path
         self.name = name
@@ -96,7 +97,7 @@ public struct SearchUpdate: Sendable, Equatable {
     /// The folders listed to their end that hold a result and a sidecar, since the companion cursor asked from: only
     /// their results' sidecars can be paired, as there every picture a sidecar is shared with is known, a result or a
     /// companion. Their results and companions come with them or before.
-    public var foldersListedWhole: [String]
+    public var foldersListedWhole: [DiskPath]
     /// Where the next look takes the companions and the folders listed whole from: a count of folders settled.
     public var nextCompanionCursor: Int
     /// Whether the disk searched tells names apart by case, which its results' sidecars are paired by; nil while not
@@ -106,7 +107,7 @@ public struct SearchUpdate: Sendable, Equatable {
     public init(
         jobId: String, status: SearchJobStatus, items: [SearchResultItem], nextCursor: Int, done: Bool,
         truncated: Bool, error: String?, unreadableFolders: Bool = false, itemsRead: Int = 0,
-        companions: [SearchResultItem] = [], foldersListedWhole: [String] = [], nextCompanionCursor: Int = 0,
+        companions: [SearchResultItem] = [], foldersListedWhole: [DiskPath] = [], nextCompanionCursor: Int = 0,
         caseSensitive: Bool? = nil
     ) {
         self.caseSensitive = caseSensitive

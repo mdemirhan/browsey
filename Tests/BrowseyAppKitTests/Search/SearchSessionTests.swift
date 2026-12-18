@@ -34,7 +34,7 @@ final class FakeSearchEngine: SearchEngine {
         starts.append(request)
         let found = finds(request)
         let items = found.names.map {
-            SearchResults.item(rootPath: request.rootPath, outputPath: request.rootPath + "/" + $0)
+            SearchResults.item(rootPath: request.rootPath, outputPath: request.rootPath.string + "/" + $0)
         }
         jobs[id] = Job(request: request, items: items, running: found.running, truncated: found.truncated)
         return id
@@ -44,7 +44,7 @@ final class FakeSearchEngine: SearchEngine {
     func progress(_ id: String, add names: [String] = [], finish: Bool = false, truncated: Bool = false) {
         guard var job = jobs[id] else { return }
         job.items += names.map {
-            SearchResults.item(rootPath: job.request.rootPath, outputPath: job.request.rootPath + "/" + $0)
+            SearchResults.item(rootPath: job.request.rootPath, outputPath: job.request.rootPath.string + "/" + $0)
         }
         if finish { job.running = false }
         job.truncated = truncated
@@ -62,7 +62,7 @@ final class FakeSearchEngine: SearchEngine {
     }
 
     /// The folders every search says it listed to its end (`SearchUpdate.foldersListedWhole`).
-    var foldersListedWhole: [String] = []
+    var foldersListedWhole: [DiskPath] = []
 
     func update(jobID: String, cursor: Int, companionCursor: Int) throws -> SearchUpdate {
         var update = try update(jobID: jobID, cursor: cursor)
@@ -82,7 +82,7 @@ final class FakeSearchEngine: SearchEngine {
 /// The tab around a session: its folder, hidden files, the folder's selection, and what the session asked of it.
 @MainActor
 final class FakeSearchHost: SearchSessionHost {
-    var searchCurrentPath = "/demo"
+    var searchCurrentPath: DiskPath? = "/demo"
     var searchIncludeHidden = false
     var searchFolderEntryPaths = ["/demo/a.txt", "/demo/b.txt"]
     /// What the results' filter holds; the results shown are all of them.
@@ -216,7 +216,7 @@ final class FakeSearchHost: SearchSessionHost {
     /// What the session shows, worked out afresh: every result in the chosen order, narrowed to the committed text.
     private func afresh(_ search: SearchSession) -> [String] {
         let sorted = SearchResults.sort(search.results, by: search.sortBy, direction: search.sortDirection)
-        return SearchRefinement.matching(sorted, query: search.committedQuery, scope: .name).map(\.path)
+        return SearchRefinement.matching(sorted, query: search.committedQuery, scope: .name).map(\.path.string)
     }
 
     // Narrowed text over a search still running: results that come between keystrokes, another order and text taken
@@ -228,26 +228,26 @@ final class FakeSearchHost: SearchSessionHost {
         timers.advance(0.4)
         search.updateDraft("soc")
         timers.advance(SearchTiming.refineDelay)
-        #expect(search.shownResults.map(\.path) == afresh(search))
+        #expect(search.shownResults.map(\.path.string) == afresh(search))
         engine.progress(engine.lastJobID, add: ["a/social.txt", "a/sofa.txt", "b/Soci\u{E9}t\u{E9} 2.txt"])
         timers.advance(SearchTiming.pollInterval)
-        #expect(search.shownResults.map(\.path) == afresh(search))
+        #expect(search.shownResults.map(\.path.string) == afresh(search))
         #expect(search.shownResults.count == 4)
         search.updateDraft("soci\u{E9}")
         timers.advance(SearchTiming.refineDelay)
-        #expect(search.shownResults.map(\.path) == afresh(search))
+        #expect(search.shownResults.map(\.path.string) == afresh(search))
         engine.progress(engine.lastJobID, add: ["c/associ\u{E9}.txt", "c/soci\u{E9}t\u{E9}.md"])
         timers.advance(SearchTiming.pollInterval)
-        #expect(search.shownResults.map(\.path) == afresh(search))
+        #expect(search.shownResults.map(\.path.string) == afresh(search))
         search.sortByColumn(.name)
-        #expect(search.shownResults.map(\.path) == afresh(search))
+        #expect(search.shownResults.map(\.path.string) == afresh(search))
         engine.progress(engine.lastJobID, add: ["d/Soci\u{E9}t\u{E9} 0.txt"], finish: true)
         timers.advance(SearchTiming.pollInterval)
-        #expect(search.shownResults.map(\.path) == afresh(search))
+        #expect(search.shownResults.map(\.path.string) == afresh(search))
         #expect(search.shownResults.count == 5)
         search.updateDraft("soc")
         timers.advance(SearchTiming.refineDelay)
-        #expect(search.shownResults.map(\.path) == afresh(search))
+        #expect(search.shownResults.map(\.path.string) == afresh(search))
         #expect(search.shownResults.count == 7)
         #expect(engine.starts.count == 1)
     }
@@ -460,6 +460,25 @@ final class FakeSearchHost: SearchSessionHost {
         #expect(search.isSearchMode)
         #expect(search.rootPath == "/demo")
         #expect(host.focusedPane == 1)
+    }
+
+    // A search made with no folder on screen comes back from the field while there's still none, but not once the tab
+    // is gone.
+    @Test func theFieldBringsBackASearchMadeWithoutAFolderOnlyWhileTheTabIsThere() {
+        finding(["so": ["source.txt"]])
+        let search = session()
+        search.updateDraft("so")
+        timers.advance(0.4)
+        host.searchCurrentPath = nil
+        search.changeRoot("/demo")
+        search.hideResults()
+        #expect(search.hasCachedSearch)
+        #expect(search.cachedSearchComesBackFromField)
+        host.searchCurrentPath = "/demo"
+        #expect(!search.cachedSearchComesBackFromField)
+        host.searchCurrentPath = nil
+        search.host = nil
+        #expect(!search.cachedSearchComesBackFromField)
     }
 
     @Test func optionsAndScopesRunTheSearchAgainWithoutKeepingResults() {

@@ -129,7 +129,7 @@ enum ListCellText {
         case .name: return entry.name
         case .folder, .tags: return ""
         case .size:
-            let folder = entry.isFolderSizeEligible ? folderSize(entry.path) : .idle
+            let folder = entry.isFolderSizeEligible ? folderSize(entry.path.string) : .idle  // path-border
             return size(entry: entry, metadata: metadata(), folderSize: folder).text
         case .kind: return kindLabel(entry: entry, metadata: metadata())
         case .category: return FileCategory.of(kind: entry.kind, fileExtension: entry.fileExtension).title

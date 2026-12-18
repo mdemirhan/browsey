@@ -93,7 +93,7 @@ struct PictureVersions: @unchecked Sendable {
         var sum = sidecars.count
         for sidecar in sidecars {
             var hasher = Hasher()
-            hasher.combine(DiskPath(sidecar.path))
+            hasher.combine(sidecar.path)
             hasher.combine(sidecar.modifiedMs)
             hasher.combine(sidecar.sizeBytes)
             sum = sum &+ hasher.finalize()

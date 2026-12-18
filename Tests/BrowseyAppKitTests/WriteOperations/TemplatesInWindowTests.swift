@@ -413,7 +413,8 @@ extension ExplorerWindowlessTests {
             tab.contextMenus.contextMenu(
                 perform: .saveAsTemplate,
                 subject: ContextMenuSubject(
-                    surface: .content, scope: .selection, paths: entries.map(\.path), targetPath: entries[0].path,
+                    surface: .content, scope: .selection, paths: entries.map(\.path.string),
+                    targetPath: entries[0].path.string,
                     entries: entries.map(ContextMenuCoordinator.commandEntry)))
             #expect(await copied())
 

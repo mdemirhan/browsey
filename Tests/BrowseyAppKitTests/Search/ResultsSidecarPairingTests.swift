@@ -11,7 +11,8 @@ import Testing
 @Suite struct ResultsSidecarPairingTests {
     private func item(_ path: String) -> SearchResultItem {
         SearchResults.item(
-            rootPath: "/top", path: path, name: NodePath.basename(path), parentPath: NodePath.dirname(path),
+            rootPath: "/top", path: DiskPath(path), name: NodePath.basename(path),
+            parentPath: DiskPath(NodePath.dirname(path)),
             isFolder: false, isHidden: false)
     }
 
@@ -20,8 +21,8 @@ import Testing
         written: [String] = []
     ) -> ListingSidecars {
         var folders = ResultsSidecarFolders()
-        for folder in listed { folders.listed(folder) }
-        for path in written { folders.put(path) }
+        for folder in listed { folders.listed(DiskPath(folder)) }
+        for path in written { folders.put(DiskPath(path)) }
         var cache = ResultsPairing()
         return ListingSidecars.ofResults(
             shown.map { SearchResults.entry(item($0)) }, found: (found ?? shown).map(item),
@@ -39,12 +40,12 @@ import Testing
             companions: [composed + "/IMG.xmp", composed + "/IMG.ARW", decomposed + "/IMG.xmp"],
             listed: [composed, decomposed])
         #expect(
-            sidecars.carried(with: [decomposed + "/IMG.JPG"], onlyWhenAllGo: true).map(\.path) == [
+            sidecars.carried(with: [decomposed + "/IMG.JPG"], onlyWhenAllGo: true).map(\.path.string) == [
                 decomposed + "/IMG.xmp"
             ])
         #expect(sidecars.carried(with: [composed + "/IMG.JPG"], onlyWhenAllGo: true).isEmpty)
         #expect(
-            sidecars.carried(with: [composed + "/IMG.JPG"], onlyWhenAllGo: false).map(\.path) == [
+            sidecars.carried(with: [composed + "/IMG.JPG"], onlyWhenAllGo: false).map(\.path.string) == [
                 composed + "/IMG.xmp"
             ])
         // Only the one the walk listed whole pairs.
@@ -80,7 +81,7 @@ import Testing
     // pictures too.
     @Test func aPollSaysThePicturesOfTheFoldersItPairedAnew() {
         var folders = ResultsSidecarFolders()
-        for folder in ["/top/a", "/top/b"] { folders.listed(folder) }
+        for folder in ["/top/a", "/top/b"] { folders.listed(DiskPath(folder)) }
         var cache = ResultsPairing()
         func poll(_ shown: [String], _ companions: [String], _ folders: ResultsSidecarFolders) -> ListingSidecars {
             ListingSidecars.ofResults(

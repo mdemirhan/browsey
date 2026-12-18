@@ -11,8 +11,9 @@ private func result(_ path: String, kind: BrowseyFileSystem.EntryKind = .file) -
     let parent = slash.map { String(path[..<$0]) }.flatMap { $0.isEmpty ? nil : $0 } ?? "/"
     let ext = name.contains(".") ? String(name.split(separator: ".", omittingEmptySubsequences: false).last ?? "") : ""
     return SearchResultItem(
-        path: path, name: name, fileExtension: ext, kind: kind, isHidden: name.hasPrefix("."), isSymlink: false,
-        parentPath: parent, relativeParentPath: parent)
+        path: DiskPath(path), name: name, fileExtension: ext, kind: kind, isHidden: name.hasPrefix("."),
+        isSymlink: false,
+        parentPath: DiskPath(parent), relativeParentPath: parent)
 }
 
 @Suite struct SearchResultsOrderingTests {
@@ -154,15 +155,15 @@ private func referenceSort(
             if categories != 0 { return categories }
         }
         if sortBy == .path {
-            let paths = order.compare(left.path, right.path)
+            let paths = order.compare(left.path.string, right.path.string)
             if paths != 0 { return paths }
         } else {
             let names = order.compare(left.name, right.name)
             if names != 0 { return names }
-            let paths = order.compare(left.path, right.path)
+            let paths = order.compare(left.path.string, right.path.string)
             if paths != 0 { return paths }
         }
-        return NameOrder.compareText(left.path, right.path)
+        return NameOrder.compareText(left.path.string, right.path.string)
     }
     let sign = direction == .asc ? 1 : -1
     return items.indices.sorted { left, right in
@@ -300,6 +301,9 @@ private func referenceSort(
         #expect(root.kind == .file)
         #expect(SearchResults.relative(from: "/a/b", to: "/a") == "..")
         #expect(SearchResults.relative(from: "/", to: "/x/y") == "x/y")
+        // A name that starts with a combining mark is a folder of its own, not glued to the slash before it.
+        #expect(SearchResults.relative(from: "/a", to: "/a/\u{301}b/c") == "\u{301}b/c")
+        #expect(SearchResults.relative(from: "/a/\u{301}b", to: "/a") == "..")
         // From the name's bytes as from its UTF-16 units, ASCII or not.
         for name in [
             "", ".", "..", "...", ".env", "a.", "..a", "a.b.c", "Report.PDF", "noext", "x.Ünï", "café.TXT", "a.ΣΑΣ",
@@ -390,7 +394,8 @@ private enum SortOutput: Codable, Equatable {
             if let entries = input.items, let sortBy = input.sortBy, let direction = input.direction {
                 let items = entries.map {
                     SearchResultItem(
-                        path: $0.path, name: $0.name, fileExtension: $0.extension, kind: $0.kind, isHidden: false,
+                        path: DiskPath($0.path), name: $0.name, fileExtension: $0.extension, kind: $0.kind,
+                        isHidden: false,
                         parentPath: "", relativeParentPath: "")
                 }
                 let order = SearchResults.sortedIndexes(

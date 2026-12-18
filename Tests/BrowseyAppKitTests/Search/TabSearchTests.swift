@@ -53,7 +53,7 @@ extension ExplorerWindowlessTests {
             engine.finds = { request in (request.query == "no" ? ["note.txt", "Alpha/notes.md"] : [], false, false) }
             try type("no", in: tab)
             timers.advance(0.4)
-            #expect(engine.starts.first?.rootPath == harness.folder.path)
+            #expect(engine.starts.first?.rootPath == DiskPath(harness.folder.path))
             #expect(tab.searchRootPath == harness.folder.path)
             let folderName = TabText.folderDisplayName(harness.folder.path, homePath: tab.trashHomePath)
             #expect(ExplorerToolbar.title(of: tab) == "Searching “\(folderName)”")
@@ -154,7 +154,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { !tab.search.session.isRunning })
             #expect(status.stringValue == "3 results")
             #expect(header.banner.isHidden)
-            tab.content.select(paths: [tab.content.entries[0].path])
+            tab.content.select(paths: [tab.content.entries[0].path.string])
             #expect(status.stringValue.hasPrefix("3 results · 1 selected"))
             #expect(!status.stringValue.contains("read"))
             await harness.close()
@@ -171,7 +171,7 @@ extension ExplorerWindowlessTests {
             try type("Al", in: tab)
             timers.advance(0.4)
             #expect(await waitUntil { tab.content.entries.count == 1 })
-            let found = try #require(tab.content.entries.first?.path)
+            let found = try #require(tab.content.entries.first?.path.string)
             jobs.nextStart = FolderSizeStartResponse(jobId: "job-1", status: .running)
             tab.content.folderSizes.calculate(found)
             jobs.finish("job-1", found, size: 4_096)
@@ -315,7 +315,7 @@ extension ExplorerWindowlessTests {
             // Another scope searches the committed query from there.
             let home = try #require(header.scopes.first { $0.title == "Home" })
             home.onPress()
-            #expect(engine.starts.last?.rootPath == FileManager.default.homeDirectoryForCurrentUser.path)
+            #expect(engine.starts.last?.rootPath == DiskPath(FileManager.default.homeDirectoryForCurrentUser.path))
             #expect(engine.starts.last?.query == "no")
             // Done puts the results away.
             header.doneButton.onPress()

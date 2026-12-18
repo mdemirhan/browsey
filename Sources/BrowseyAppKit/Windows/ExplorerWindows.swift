@@ -591,7 +591,8 @@ final class ExplorerWindows: ExplorerWindowHost, ExplorerWindowListing {
                 // By its real path after, looked up off the main thread: on a disk that stopped answering the look
                 // doesn't come back, and the window must not wait for it.
                 Task { [weak tab] in
-                    let real = await BlockingWork.run { try? NativeFileSystem().realpath(folder) }
+                    // path-border
+                    let real = await BlockingWork.run { try? NativeFileSystem().realpath(DiskPath(folder)).string }
                     guard let tab, let real, tab.shownFolderPath == real else { return }
                     tab.showOpenedItem(.selecting([path]))
                 }
@@ -799,7 +800,7 @@ final class ExplorerWindows: ExplorerWindowHost, ExplorerWindowListing {
     func folderChanged(windowID: Int, _ change: FolderChange) {
         // Only the folder on screen matters: one left behind may still be telling of a change.
         guard let pane = pane(watchID: windowID) else { return }
-        if DiskPath(change.path) == DiskPath(pane.folderPath) { pane.reload(changedPaths: change.changedPaths) }
+        if change.path == DiskPath(pane.folderPath) { pane.reload(changedPaths: change.changedPaths) }  // path-border
     }
 
     private func pane(watchID: Int) -> BrowserPane? {

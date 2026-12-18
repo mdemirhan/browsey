@@ -241,7 +241,7 @@ extension ExplorerWindowlessTests {
             let tab = try await harness.open(path(harness, "Alpha"))
             let group = try #require(tab.group)
             let inner = try entry(tab, "Inner")
-            tab.content.select(paths: [inner.path])
+            tab.content.select(paths: [inner.path.string])
             group.openTab(path: path(harness, "Beta"), from: tab)
             let other = try #require(group.tabs.last)
             #expect(await waitUntil { other.shownFolderPath == path(harness, "Beta") && !other.isNavigating })
@@ -250,7 +250,7 @@ extension ExplorerWindowlessTests {
             let history = tab.historyPaths
             group.select(tab)
             #expect(await waitUntil { tab.content.listed.contains { $0.name == "Made Meanwhile.txt" } })
-            #expect(tab.content.selection.paths == [inner.path])
+            #expect(tab.content.selection.paths == [inner.path.string])
             #expect(tab.historyPaths == history)
             await harness.close()
         }
@@ -448,7 +448,7 @@ extension ExplorerWindowlessTests {
     @MainActor
     @Suite struct FolderUseTests {
         private func subject(_ tab: MainWindowController, _ name: String) throws -> ContextMenuSubject {
-            let path = try #require(tab.content.listed.first { $0.name == name }).path
+            let path = try #require(tab.content.listed.first { $0.name == name }).path.string
             return ContextMenuSubject(
                 surface: .content, paths: [path], targetPath: path, entries: [CommandEntry(path: path, kind: .file)])
         }
@@ -497,10 +497,10 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { group.tabs.count == 2 })
             let opened = try #require(group.tabs.last)
             #expect(await firstFolderRead(opened))
-            #expect(opened.shownFolderPath == alpha.path)
-            #expect(opened.historyPaths == [alpha.path])
+            #expect(opened.shownFolderPath == alpha.path.string)
+            #expect(opened.historyPaths == [alpha.path.string])
             opened.onFolderUsed?()
-            #expect(store.folders().contains { $0.path == alpha.path && !$0.visits.isEmpty })
+            #expect(store.folders().contains { $0.path == alpha.path.string && !$0.visits.isEmpty })
             await harness.close()
         }
 

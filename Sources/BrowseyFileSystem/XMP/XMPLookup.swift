@@ -80,8 +80,7 @@ public enum XMPLookup {
             let spelled = (entry.name as NSString).pathExtension
             let lowered = spelled.lowercased()
             guard let extensionRank = extensions.firstIndex(of: lowered) else { continue }
-            let sidecar = DiskPath(entry.path)
-            guard sidecar.parent == folder else { continue }
+            guard entry.path.parent == folder else { continue }
             // The listing pairs it by the picture's whole name or by its name without its extension, as its disk
             // compares names.
             let base = (entry.name as NSString).deletingPathExtension
@@ -89,9 +88,10 @@ public enum XMPLookup {
                 BrowseyFoundation.NameKeys.nameKey(base, caseSensitive: false) == wholeKey ? .wholeName : .stem
             // One file by two names (a hard link) once, as a look by name finds it.
             guard let namingRank = OtherSidecars.namings(ofExtension: lowered).firstIndex(of: naming),
-                let inode = regularFile(entry.path), seen.insert(inode).inserted
+                let inode = regularFile(entry.path.string), seen.insert(inode).inserted
             else { continue }
-            ranked.append(((extensionRank * 2 + namingRank) * 2 + (spelled == lowered ? 0 : 1), entry.path))
+            // path-border
+            ranked.append(((extensionRank * 2 + namingRank) * 2 + (spelled == lowered ? 0 : 1), entry.path.string))
         }
         return ranked.enumerated()
             .sorted { ($0.element.rank, $0.offset) < ($1.element.rank, $1.offset) }

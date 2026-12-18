@@ -164,7 +164,7 @@ enum QuickLookItemFrame {
             return QuickLookPicture(frame: window.convertToScreen(drawn.rect), image: drawn.image)
         }
         let shown = DiskPath(path)
-        guard let index = entries.firstIndex(where: { DiskPath($0.path) == shown }), let window = root.window else {
+        guard let index = entries.firstIndex(where: { $0.path == shown }), let window = root.window else {
             return nil
         }
         if firstView(NSTableView.self, in: root) == nil, let collection = firstView(NSCollectionView.self, in: root),
@@ -179,7 +179,7 @@ enum QuickLookItemFrame {
 
     static func screenFrame(of path: String, entries: [DirectoryEntry], in root: NSView) -> NSRect? {
         let shown = DiskPath(path)
-        guard let index = entries.firstIndex(where: { DiskPath($0.path) == shown }), let window = root.window else {
+        guard let index = entries.firstIndex(where: { $0.path == shown }), let window = root.window else {
             return nil
         }
         let rect: NSRect

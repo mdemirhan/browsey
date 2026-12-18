@@ -162,6 +162,8 @@ extension ExplorerWindowlessTests {
         }
 
         /// How the part of `path` after `top` is spelled, part by part ("composed/decomposed").
+        private func spelled(_ path: DiskPath?, below top: String) -> String { spelled(path?.string, below: top) }
+
         private func spelled(_ path: String?, below top: String) -> String {
             guard let path else { return "none" }
             guard path.utf8.starts(with: (top + "/").utf8) else { return "outside: " + path }
@@ -180,7 +182,7 @@ extension ExplorerWindowlessTests {
         private func search(_ runtime: WalkSearchRuntime, for query: String, in root: String) throws
             -> [SearchResultItem]
         {
-            let started = runtime.startSearch(SearchRequest(rootPath: root, query: query))
+            let started = runtime.startSearch(SearchRequest(rootPath: DiskPath(root), query: query))
             var items: [SearchResultItem] = []
             var cursor = 0
             let deadline = Date().addingTimeInterval(20)
@@ -237,10 +239,10 @@ extension ExplorerWindowlessTests {
             if second == 0 { rmdir(otherFolder) }
 
             let service = DirectoryService()
-            let listing = try await service.snapshot(path: otherFolder)
+            let listing = try await service.snapshot(path: DiskPath(otherFolder))
             said["a listing's own path, asked the other way"] = spelled(listing.path, below: top)
             said["a listing's row"] = spelled(listing.entries.first { $0.name == fileName }?.path, below: top)
-            let tree = try await service.treeChildren(path: top)
+            let tree = try await service.treeChildren(path: DiskPath(top))
             said["the tree's row of the folder"] = spelled(
                 tree.children.first { $0.name == folderName }?.path, below: top)
 
@@ -248,7 +250,7 @@ extension ExplorerWindowlessTests {
             let query = stored == .composed ? "sum" : "som"
             let fromAbove = try search(runtime, for: query, in: top).first { $0.name == fileName }
             said["a search from the folder above"] = spelled(fromAbove?.path, below: top)
-            let fromTheFolder = try search(runtime, for: query, in: listing.path).first { $0.name == fileName }
+            let fromTheFolder = try search(runtime, for: query, in: listing.path.string).first { $0.name == fileName }
             said["a search from the folder"] = spelled(fromTheFolder?.path, below: top)
             runtime.close()
 
@@ -267,7 +269,7 @@ extension ExplorerWindowlessTests {
             var heard: [String] = []
             var started = false
             let stop = FSEventsFolderWatcher.watchFolder(
-                path: listing.path, onChange: { if let name = $0 { heard.append(name) } }, onFail: {},
+                path: listing.path.string, onChange: { if let name = $0 { heard.append(name) } }, onFail: {},
                 onStart: { started = true })
             _ = await waitUntil(timeout: .seconds(5)) { started }
             // The system's stream runs, but a change made in its first moment can still go untold.

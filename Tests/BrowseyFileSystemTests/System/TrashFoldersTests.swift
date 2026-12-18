@@ -1,3 +1,4 @@
+import BrowseyFoundation
 import BrowseyTestSupport
 import Foundation
 import Testing
@@ -37,7 +38,7 @@ struct TrashFoldersTests {
 
     @Test func theTrashOfEachLocalDiskIsPartOfTheOneTrash() {
         #expect(trash.onOtherDisks == ["/Volumes/Backup/.Trashes/501", "/Volumes/Photos/.Trashes/501"])
-        #expect(trash.listedWith("/Users/me/.Trash") == trash.onOtherDisks)
+        #expect(trash.listedWith("/Users/me/.Trash") == trash.onOtherDisks.map(DiskPath.init))
         #expect(trash.listedWith("/Users/me") == [])
         #expect(trash.isOnOtherDisk("/Volumes/Photos/.Trashes/501"))
         #expect(!trash.isOnOtherDisk("/Volumes/Photos/.Trashes/502"))
@@ -104,8 +105,9 @@ struct TrashFoldersTests {
         let service = service(fake)
         for folder in ["/Users/me", "/Volumes/Photos"] {
             for includeHidden in [true, false] {
-                let names = try await service.snapshot(path: folder, includeHidden: includeHidden).entries.map(\.name)
-                let treeNames = try await service.treeChildren(path: folder, includeHidden: includeHidden)
+                let names = try await service.snapshot(path: DiskPath(folder), includeHidden: includeHidden).entries
+                    .map(\.name)
+                let treeNames = try await service.treeChildren(path: DiskPath(folder), includeHidden: includeHidden)
                     .children.map(\.name)
                 let shownByName = includeHidden ? [folder == "/Users/me" ? ".Trashes" : ".Trash", "kept"] : ["kept"]
                 #expect(names == shownByName)
@@ -139,16 +141,16 @@ struct TrashFoldersTests {
 
     @Test func theHomeTrashIsKnownByItsRealPathHoweverTheHomeIsSpelled() throws {
         try withTemporaryDirectory { directory in
-            let real = try NativeFileSystem().realpath(directory.path) + "/real"
-            let link = try NativeFileSystem().realpath(directory.path) + "/link"
+            let real = try NativeFileSystem().realpath(DiskPath(directory.path)).string + "/real"
+            let link = try NativeFileSystem().realpath(DiskPath(directory.path)).string + "/link"
             try FileManager.default.createDirectory(atPath: real + "/.Trash", withIntermediateDirectories: true)
             try FileManager.default.createSymbolicLink(atPath: link, withDestinationPath: real)
             let trash = TrashFolders(
                 homePath: link, uid: 501, listMounts: { [Mount(path: "/Volumes/Photos", isLocal: true)] })
             #expect(trash.home == real + "/.Trash")
-            #expect(trash.listedWith(real + "/.Trash") == ["/Volumes/Photos/.Trashes/501"])
-            #expect(trash.listedWith(link + "/.Trash") == ["/Volumes/Photos/.Trashes/501"])
-            #expect(trash.listedFolder(for: link + "/.Trash") == real + "/.Trash")
+            #expect(trash.listedWith(DiskPath(real + "/.Trash")) == ["/Volumes/Photos/.Trashes/501"])
+            #expect(trash.listedWith(DiskPath(link + "/.Trash")) == ["/Volumes/Photos/.Trashes/501"])
+            #expect(trash.listedFolder(for: DiskPath(link + "/.Trash")) == DiskPath(real + "/.Trash"))
         }
     }
 
@@ -182,17 +184,19 @@ struct TrashFoldersTests {
 struct TrashFoldersWatchTests {
     @Test func aDisksTrashIsToldOfAsTheTrashChanging() async throws {
         try await withTemporaryDirectory { directory in
-            let disk = try NativeFileSystem().realpath(directory.path)
+            let disk = try NativeFileSystem().realpath(DiskPath(directory.path)).string
             let home = disk + "/home"
             let other = disk + "/.Trashes/501"
             try FileManager.default.createDirectory(atPath: home + "/.Trash", withIntermediateDirectories: true)
             var told: [FolderChange] = []
             let stop = FSEventsFolderWatcher.watchFolder(
                 path: other, onDisk: disk,
-                onChange: { name in told.append(FolderChange(path: other, changedPaths: name.map { [$0] })) },
+                onChange: { name in
+                    told.append(FolderChange(path: DiskPath(other), changedPaths: name.map { [DiskPath($0)] }))
+                },
                 onFail: {})
             defer { stop() }
-            func waitUntilTold(_ seconds: Double, _ changedPaths: [String]?) async throws -> Bool {
+            func waitUntilTold(_ seconds: Double, _ changedPaths: [DiskPath]?) async throws -> Bool {
                 let deadline = ContinuousClock.now + .seconds(seconds)
                 while !told.contains(where: { $0.changedPaths == changedPaths }) && ContinuousClock.now < deadline {
                     try await Task.sleep(for: .milliseconds(25))

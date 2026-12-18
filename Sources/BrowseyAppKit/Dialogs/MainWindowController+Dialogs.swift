@@ -245,7 +245,7 @@ extension MainWindowController {
         guard searchRootPath == nil else { return [] }
         return content.listed.compactMap { entry in
             entry.kind == .directory || entry.kind == .symlinkDirectory
-                ? GoToCompletion(path: entry.path, name: entry.name) : nil
+                ? GoToCompletion(path: entry.path.string, name: entry.name) : nil  // path-border
         }
     }
 
@@ -285,12 +285,12 @@ extension MainWindowController {
                 !fallback.suggestions.isEmpty
             {
                 return fallback.suggestions.map {
-                    GoToCompletion(path: $0.path, name: $0.name, isDirectory: $0.isDirectory)
+                    GoToCompletion(path: $0.path.string, name: $0.name, isDirectory: $0.isDirectory)  // path-border
                 }
             }
         }
         return answer.suggestions.map {
-            GoToCompletion(path: $0.path, name: $0.name, isDirectory: $0.isDirectory)
+            GoToCompletion(path: $0.path.string, name: $0.name, isDirectory: $0.isDirectory)  // path-border
         }
     }
 
@@ -371,7 +371,9 @@ extension MainWindowController {
             box.onClose()
             // A file made since the folder was read is listed, as `goToFile` makes sure for this tab.
             if case .goToItem(let path) = item {
-                self.services.directoryService.cache.forgetFolderListings(folder, changedPaths: [path])
+                // path-border
+                self.services.directoryService.cache.forgetFolderListings(
+                    DiskPath(folder), changedPaths: [DiskPath(path)])
             }
             self.group?.openTab(path: folder, from: self, openedItem: item)
         }
@@ -430,12 +432,14 @@ extension MainWindowController {
                 return .opened
             }
             // A visible file created since the folder was read: refresh the folder in place without pushing history.
-            services.directoryService.cache.forgetFolderListings(folder, changedPaths: [item])
+            // path-border
+            services.directoryService.cache.forgetFolderListings(DiskPath(folder), changedPaths: [DiskPath(item)])
             var failure: String?
             if await navigate(to: folder, history: .none, goToFailure: { failure = $0 }) { return .opened }
             return failure.map(GoToOutcome.failed) ?? .superseded
         }
-        services.directoryService.cache.forgetFolderListings(folder, changedPaths: [item])
+        // path-border
+        services.directoryService.cache.forgetFolderListings(DiskPath(folder), changedPaths: [DiskPath(item)])
         let sameFolder = !pane.folderLetGo && samePath(folder, pane.folderPath)
         let move: HistoryMove = sameFolder ? (pane.searchRootPath != nil ? .replace : .none) : .push
         var failure: String?
@@ -449,7 +453,7 @@ extension MainWindowController {
     func selectGoToFile(_ item: String, in pane: BrowserPane) async {
         guard activePane === pane else { return }
         if let row = pane.content.listedEntry(at: item) {
-            pane.content.select(paths: [row.path], revealing: true)
+            pane.content.select(paths: [row.path.string], revealing: true)  // path-border
             pane.content.focusList()
             return
         }
@@ -473,7 +477,7 @@ extension MainWindowController {
     /// Whether the item at `path` is hidden by its name or by its Finder hidden flag on disk.
     private func isHiddenItem(_ path: String) async -> Bool {
         if ItemNames.isHidden(NodePath.basename(path)) { return true }
-        return await services.directoryService.hasHiddenFlag(path: path)
+        return await services.directoryService.hasHiddenFlag(path: DiskPath(path))  // path-border
     }
 
     // MARK: Move To and Extract To

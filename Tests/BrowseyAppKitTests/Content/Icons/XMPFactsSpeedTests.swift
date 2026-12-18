@@ -28,11 +28,11 @@ struct XMPFactsSpeedTests {
             zip(pictures, sidecars).map { PreviewFactsCache.Stamp($0, sidecars: $1) }
         }
         for (picture, stamp) in zip(pictures, stamps) {
-            cache.keep(.facts(facts), of: DiskPath(picture.path), stamp: stamp)
+            cache.keep(.facts(facts), of: DiskPath(picture.path.string), stamp: stamp)
         }
         let (found, lookedUp) = CPUTime.measureThread {
             zip(pictures, stamps).reduce(0) { count, pair in
-                count + ((cache.facts(of: DiskPath(pair.0.path), pair.1) ?? nil)?.rating == .stars(3) ? 1 : 0)
+                count + ((cache.facts(of: DiskPath(pair.0.path.string), pair.1) ?? nil)?.rating == .stars(3) ? 1 : 0)
             }
         }
         #expect(found == 5000)

@@ -38,9 +38,9 @@ public final class KindLabeler: @unchecked Sendable {
     }()
 
     /// What the system calls a file's kind, or nil.
-    func describe(path: @autoclosure () -> String, fileExtension: String) -> String? {
+    func describe(path: @autoclosure () -> DiskPath, fileExtension: String) -> String? {
         guard let describer else { return nil }
-        if fileExtension.isEmpty { return describer(path())?.kind }
+        if fileExtension.isEmpty { return describer(path().string)?.kind }
         lock.lock()
         if let known = byExtension[fileExtension] {
             lock.unlock()
@@ -51,7 +51,7 @@ public final class KindLabeler: @unchecked Sendable {
         // because Spotlight didn't answer just then (a busy Mac), says nothing of the others with its extension: only
         // a kind settled is kept for them, or one such file would name every file of its kind for the app's life
         // ("text" for every .txt in place of "Plain Text Document").
-        guard let (described, settled) = describer(path()) else { return nil }
+        guard let (described, settled) = describer(path().string) else { return nil }
         guard settled else { return described }
         lock.lock()
         byExtension[fileExtension] = described
@@ -59,14 +59,14 @@ public final class KindLabeler: @unchecked Sendable {
         return described
     }
 
-    func label(for kind: EntryKind, path: String) -> String {
-        label(for: kind, fileExtension: ExplorerListing.extensionName(path), path: path)
+    func label(for kind: EntryKind, path: DiskPath) -> String {
+        label(for: kind, fileExtension: ExplorerListing.extensionName(ofName: path.name), path: path)
     }
 
     /// The label of an entry, given the facts the caller already has.
     /// What the app names itself first (a folder, a link, an alias, an app: `KindNames`), then what the system calls a
     /// file or any other package ("Keynote Presentation"), and the app's own words where it gives none.
-    func label(for kind: EntryKind, fileExtension: String, path: @autoclosure () -> String) -> String {
+    func label(for kind: EntryKind, fileExtension: String, path: @autoclosure () -> DiskPath) -> String {
         let named = BrowseyFoundation.EntryKind(rawValue: kind.rawValue) ?? .other
         if let fixed = KindNames.fixed(named, fileExtension: fileExtension) { return fixed }
         return describe(path: path(), fileExtension: fileExtension)
@@ -98,6 +98,11 @@ enum ExplorerListing {
 
     static func join(_ directory: String, _ name: String) -> String {
         directory == "/" ? "/" + name : directory + "/" + name
+    }
+
+    /// The path of `name` in `directory`, as a folder read gives its items: the two joined by a slash.
+    static func join(_ directory: DiskPath, _ name: String) -> DiskPath {
+        DiskPath(directory.isRoot ? "/" + name : directory.string + "/" + name)
     }
 
     /// The extension of the path's last name, without its dot, lowercased.
@@ -133,29 +138,34 @@ enum ExplorerListing {
     // MARK: Reading
 
     /// The folder's real path; it must be a folder.
-    static func resolveDirectoryPath(_ path: String, _ fileSystem: any ExplorerFileSystem) throws -> String {
+    static func resolveDirectoryPath(_ path: DiskPath, _ fileSystem: any ExplorerFileSystem) throws -> DiskPath {
         // Normalize through realpath when possible so folders reached through symbolic links do not fork
         // history/tree state. Keep raw "."/".." segments on absolute paths so the disk resolves symlinks
         // before ".." and rejects traversal through a missing folder instead of collapsing lexically.
-        let hasDotSegments = path.utf8.first == UInt8(ascii: "/") && DiskPath(path).hasDotSegments
+        let hasDotSegments = path.string.utf8.first == UInt8(ascii: "/") && path.hasDotSegments
         let candidate = hasDotSegments ? path : resolve(path)
         let stats = try fileSystem.stat(candidate)
-        guard stats.isDirectory else { throw ExplorerError.notADirectory(candidate) }
+        guard stats.isDirectory else { throw ExplorerError.notADirectory(candidate.string) }
         if hasDotSegments {
             return try fileSystem.realpath(candidate)
         }
         return (try? fileSystem.realpath(candidate)) ?? resolve(candidate)
     }
 
-    static func tryResolveDirectoryPath(_ path: String, _ fileSystem: any ExplorerFileSystem) -> String? {
+    /// `resolve` of a path: only its text is worked on, so its bytes are kept.
+    static func resolve(_ path: DiskPath) -> DiskPath {
+        DiskPath(resolve(path.string))
+    }
+
+    static func tryResolveDirectoryPath(_ path: DiskPath, _ fileSystem: any ExplorerFileSystem) -> DiskPath? {
         try? resolveDirectoryPath(path, fileSystem)
     }
 
-    static func safeStat(_ path: String, _ fileSystem: any ExplorerFileSystem) -> FileStats? {
+    static func safeStat(_ path: DiskPath, _ fileSystem: any ExplorerFileSystem) -> FileStats? {
         try? fileSystem.stat(path)
     }
 
-    static func safeLstat(_ path: String, _ fileSystem: any ExplorerFileSystem) -> FileStats? {
+    static func safeLstat(_ path: DiskPath, _ fileSystem: any ExplorerFileSystem) -> FileStats? {
         try? fileSystem.lstat(path)
     }
 
@@ -177,7 +187,7 @@ enum ExplorerListing {
     /// another extension that has the bundle bit (the read gives it) or whose type the system declares a package,
     /// asked once for each such extension of the read (`types`) and of nothing else (`ItemNames.isPackageFolder`).
     static func classify(
-        _ record: DirectoryRecord, path: String, _ fileSystem: any ExplorerFileSystem, types: inout PackageTypes
+        _ record: DirectoryRecord, path: DiskPath, _ fileSystem: any ExplorerFileSystem, types: inout PackageTypes
     ) -> EntryKind {
         switch record.type {
         case .directory:
@@ -209,11 +219,11 @@ enum ExplorerListing {
     /// the one a link leads to, unless a listing has told already (`listedAsPackage`): a look at a folder can cost
     /// 20 ms (`SystemPackages`), which the details of a folder's rows would pay for every row.
     static func kind(
-        from stats: FileStats, isSymlink: Bool, path: String, listedAsPackage: Bool? = nil,
+        from stats: FileStats, isSymlink: Bool, path: DiskPath, listedAsPackage: Bool? = nil,
         _ fileSystem: any ExplorerFileSystem
     ) -> EntryKind {
         if stats.isDirectory {
-            let isPackage = ItemNames.isPackageFolder(named: NodePath.basename(path)) {
+            let isPackage = ItemNames.isPackageFolder(named: path.name) {
                 listedAsPackage ?? fileSystem.isPackage(isSymlink ? (try? fileSystem.realpath(path)) ?? path : path)
             }
             if isPackage { return .bundle }
@@ -228,7 +238,7 @@ enum ExplorerListing {
     /// `stat`, or `lstat` when the target can't be reached (a dangling link). A read that already carries
     /// what `lstat` says serves any entry that isn't a link.
     private static func bestEffortStats(
-        _ record: DirectoryRecord, path: String, _ fileSystem: any ExplorerFileSystem
+        _ record: DirectoryRecord, path: DiskPath, _ fileSystem: any ExplorerFileSystem
     ) -> FileStats? {
         if record.type != .symlink, let known = record.lstat { return known }
         return safeStat(path, fileSystem) ?? record.lstat ?? safeLstat(path, fileSystem)
@@ -238,7 +248,7 @@ enum ExplorerListing {
 
     /// Tree loading only returns navigable folders, not every entry in the directory.
     static func treeChildren(
-        path: String, includeHidden: Bool, trash: TrashFolders? = nil, _ fileSystem: any ExplorerFileSystem,
+        path: DiskPath, includeHidden: Bool, trash: TrashFolders? = nil, _ fileSystem: any ExplorerFileSystem,
         order: NameOrder
     ) throws -> TreeChildren {
         let directoryPath = try resolveDirectoryPath(path, fileSystem)
@@ -276,9 +286,9 @@ enum ExplorerListing {
     }
 
     static func snapshot(
-        path: String, includeHidden: Bool, sortBy: DirectorySortKey, sortDirection: SortDirection,
+        path: DiskPath, includeHidden: Bool, sortBy: DirectorySortKey, sortDirection: SortDirection,
         foldersFirst: Bool, groupRead: DirectoryGroupRead = .none, tagNames readsTagNames: Bool = false,
-        alsoListing: [String] = [],
+        alsoListing: [DiskPath] = [],
         trash: TrashFolders? = nil,
         _ fileSystem: any ExplorerFileSystem, kinds: KindLabeler, order: NameOrder, timeZone: TimeZone = .current
     ) throws -> DirectorySnapshot {
@@ -309,7 +319,7 @@ enum ExplorerListing {
         // The groups' values are read as an order's are: the dates and sizes from the item's look, which the folder
         // read gives, Date Last Opened and the tags with one more look at each item; the tags once for both.
         let groupNeedsStats = groupRead == .modified || groupRead == .created || groupRead == .size
-        func isVisible(_ record: DirectoryRecord, in folderPath: String) -> Bool {
+        func isVisible(_ record: DirectoryRecord, in folderPath: DiskPath) -> Bool {
             if !includeHidden && isHidden(record) { return false }
             if trash?.isAlwaysHidden(record.name, in: folderPath) == true { return false }
             return true
@@ -323,7 +333,7 @@ enum ExplorerListing {
             visiblePaths.reserveCapacity(recordCount)
             for folder in folders {
                 for record in folder.records where isVisible(record, in: folder.path) {
-                    visiblePaths.append(join(folder.path, record.name))
+                    visiblePaths.append(join(folder.path.string, record.name))  // path-border
                 }
             }
             takenTimeZoneID = timeZone.identifier
@@ -480,7 +490,7 @@ enum ExplorerListing {
             tagNames: tagNames,
             sortBy: sortBy,
             sortDirection: sortDirection, foldersFirst: foldersFirst, order: order)
-        let parent = NodePath.dirname(directoryPath)
+        let parent = directoryPath.parent
         var sorted: [DirectoryEntry] = []
         sorted.reserveCapacity(positions.count)
         for position in positions {
@@ -489,7 +499,7 @@ enum ExplorerListing {
             sorted.append(entry)
         }
         return DirectorySnapshot(
-            path: directoryPath, parentPath: DiskPath(directoryPath) == DiskPath(parent) ? nil : parent,
+            path: directoryPath, parentPath: directoryPath == parent ? nil : parent,
             entries: sorted,
             modifiedTime: modifiedTime,
             dateTakenTimeZoneID: takenTimeZoneID, groupRead: groupRead,
@@ -501,7 +511,7 @@ enum ExplorerListing {
     /// The size a listing gives an item: a file's, a link to a folder's own (see readEntrySize); nil for a folder,
     /// whose size is measured.
     private static func listedSize(
-        _ record: DirectoryRecord, kind: EntryKind, stats: FileStats?, path: String,
+        _ record: DirectoryRecord, kind: EntryKind, stats: FileStats?, path: DiskPath,
         _ fileSystem: any ExplorerFileSystem
     ) -> Int64? {
         if kind == .symlinkDirectory { return (record.lstat ?? safeLstat(path, fileSystem))?.size }
@@ -610,24 +620,23 @@ enum ExplorerListing {
     /// An item not in it (a search result) is asked. `listedKinds` has what the folder read made of each item, so a
     /// folder is not asked again whether it is a package.
     static func metadataBatch(
-        directoryPath: String, paths: [String], listedAdded: [DiskPath: Int64?] = [:],
+        directoryPath: DiskPath, paths: [DiskPath], listedAdded: [DiskPath: Int64?] = [:],
         listedKinds: [DiskPath: EntryKind] = [:], _ fileSystem: any ExplorerFileSystem, kinds: KindLabeler
     ) throws -> MetadataBatch {
-        let resolvedDirectoryPath = try resolveDirectoryPath(directoryPath, fileSystem)
-        let directory = DiskPath(resolvedDirectoryPath)
+        let directory = try resolveDirectoryPath(directoryPath, fileSystem)
         var items: [EntryMetadata] = []
         items.reserveCapacity(paths.count)
         for path in paths {
             let resolvedPath = resolve(path)
-            if DiskPath(resolvedPath).parent != directory {
-                throw ExplorerError.outsideDirectory(path: resolvedPath, directory: resolvedDirectoryPath)
+            if resolvedPath.parent != directory {
+                throw ExplorerError.outsideDirectory(path: resolvedPath.string, directory: directory.string)
             }
             items.append(
                 entryMetadata(
-                    path: resolvedPath, added: listedAdded[DiskPath(path)].map(DateAdded.listed) ?? .unread,
-                    listedKind: listedKinds[DiskPath(path)], fileSystem, kinds: kinds))
+                    path: resolvedPath, added: listedAdded[path].map(DateAdded.listed) ?? .unread,
+                    listedKind: listedKinds[path], fileSystem, kinds: kinds))
         }
-        return MetadataBatch(directoryPath: resolvedDirectoryPath, items: items)
+        return MetadataBatch(directoryPath: directory, items: items)
     }
 
     /// Where an item's Date Added comes from.
@@ -639,7 +648,7 @@ enum ExplorerListing {
     }
 
     private static func entryMetadata(
-        path: String, added: DateAdded, listedKind: EntryKind?, _ fileSystem: any ExplorerFileSystem,
+        path: DiskPath, added: DateAdded, listedKind: EntryKind?, _ fileSystem: any ExplorerFileSystem,
         kinds: KindLabeler
     ) -> EntryMetadata {
         // Directory sizes are intentionally deferred; everything else is cheap enough for bulk reads.
@@ -665,7 +674,7 @@ enum ExplorerListing {
 
     /// The kind the system calls an item, as its Kind column shows it: what it is read as it is now (a folder, a
     /// package, a link, an alias, a file), then named.
-    static func kindLabel(path: String, _ fileSystem: any ExplorerFileSystem, kinds: KindLabeler) -> String {
+    static func kindLabel(path: DiskPath, _ fileSystem: any ExplorerFileSystem, kinds: KindLabeler) -> String {
         let resolved = resolve(path)
         let symlinkStats = safeLstat(resolved, fileSystem)
         let isSymlink = symlinkStats?.isSymbolicLink ?? false
@@ -682,7 +691,7 @@ enum ExplorerListing {
     /// `listedKind`: what a folder read made of the item, which tells whether a folder is a package; everything else
     /// is read from the item as it is now.
     private static func readDetails(
-        path: String, added: DateAdded = .unread, listedKind: EntryKind? = nil, _ fileSystem: any ExplorerFileSystem,
+        path: DiskPath, added: DateAdded = .unread, listedKind: EntryKind? = nil, _ fileSystem: any ExplorerFileSystem,
         kinds: KindLabeler
     ) -> Details {
         let symlinkStats = safeLstat(path, fileSystem)
@@ -728,22 +737,23 @@ enum ExplorerListing {
     /// The info panel uses this richer single-item shape rather than stitching fields together from
     /// snapshot + metadata batch responses.
     static func itemProperties(
-        path: String, _ fileSystem: any ExplorerFileSystem, kinds: KindLabeler,
+        path: DiskPath, _ fileSystem: any ExplorerFileSystem, kinds: KindLabeler,
         startupDiskName: String = VolumePaths.defaultStartupDiskName
     ) -> ItemProperties {
         let resolvedPath = resolve(path)
         let details = readDetails(path: resolvedPath, fileSystem, kinds: kinds)
-        let name = NodePath.basename(resolvedPath)
+        let name = resolvedPath.name
         return ItemProperties(
             path: resolvedPath,
             // `/` has no base name, and the response needs one: the startup disk's name.
-            name: resolvedPath == "/" ? startupDiskName : name,
-            fileExtension: extensionName(resolvedPath), kind: details.kind, kindLabel: details.kindLabel,
+            name: resolvedPath.isRoot ? startupDiskName : name,
+            fileExtension: extensionName(ofName: name), kind: details.kind, kindLabel: details.kindLabel,
             isHidden: isHidden(name) || safeLstat(resolvedPath, fileSystem)?.hasHiddenFlag == true,
             isSymlink: details.isSymlink, createdAt: details.createdAt,
             modifiedAt: details.modifiedAt, sizeBytes: details.sizeBytes, sizeStatus: details.sizeStatus,
             permissionMode: details.permissionMode, addedAt: details.addedAt, lastOpenedAt: details.lastOpenedAt,
-            originalPath: details.isSymlink || details.kind.isAlias ? Links.original(of: resolvedPath) : nil)
+            originalPath: details.isSymlink || details.kind.isAlias
+                ? Links.original(of: resolvedPath.string).map(DiskPath.init) : nil)  // path-border
     }
 
     // MARK: Suggestions
@@ -792,7 +802,7 @@ enum ExplorerListing {
 
     private static func suggestionQuery(
         _ inputPath: String, preserveWhitespace: Bool = false, _ fileSystem: any ExplorerFileSystem
-    ) -> (basePath: String, typedName: String)? {
+    ) -> (basePath: DiskPath, typedName: String)? {
         // Example:
         // `/Users/al/Doc` => basePath `/Users/al`, typedName `Doc`
         // `/Users/al/Documents/` => basePath `/Users/al/Documents`, typedName ``
@@ -807,7 +817,8 @@ enum ExplorerListing {
 
         if trimmed.utf8.last == slash {
             let exactCandidate = parts.isEmpty ? "/" : "/" + parts.joined(separator: "/")
-            if let exact = tryResolveDirectoryPath(exactCandidate, fileSystem) {
+            // Typed text, asked of the disk at once (`realpath`), which answers with its own spelling.
+            if let exact = tryResolveDirectoryPath(DiskPath(exactCandidate), fileSystem) {
                 return (exact, "")
             }
         }
@@ -822,11 +833,11 @@ enum ExplorerListing {
                 index -= 1
                 continue
             }
-            if let resolved = tryResolveDirectoryPath(candidate, fileSystem) {
+            if let resolved = tryResolveDirectoryPath(DiskPath(candidate), fileSystem) {
                 if index == parts.count {
-                    if resolved == "/" { return ("/", "") }
-                    if DiskPath(resolved).hasDotSegments { return nil }
-                    return (NodePath.dirname(resolved), NodePath.basename(resolved))
+                    if resolved.isRoot { return ("/", "") }
+                    if resolved.hasDotSegments { return nil }
+                    return (resolved.parent, resolved.name)
                 }
                 return (resolved, parts[index])
             }

@@ -42,8 +42,8 @@ extension ExplorerWindowlessTests {
         private func recording(_ tab: MainWindowController) -> Reads {
             let reads = Reads()
             tab.content.loaders.filterDates = { paths, _, _, _ in
-                reads.asked.append(paths)
-                return paths.map { reads.answer($0) }
+                reads.asked.append(paths.map(\.string))
+                return paths.map { reads.answer($0.string) }
             }
             return reads
         }
@@ -96,7 +96,7 @@ extension ExplorerWindowlessTests {
             let a = dir.appendingPathComponent("a.txt").path
             tab.content.show(
                 folder: tab.content.folderPath, entries: tab.content.listedWhole, selecting: nil, keepingScroll: true,
-                changedPaths: [a])
+                changedPaths: [a].map(DiskPath.init))
             #expect(await waitUntil { reads.asked.count == 2 && !tab.content.readingDates })
             #expect(reads.asked.last.map { $0.map(DiskPath.init) } == [DiskPath(a)])
             #expect(names(tab) == ["a.txt", "b.txt"])
@@ -156,13 +156,14 @@ extension ExplorerWindowlessTests {
             #expect(
                 await waitUntil {
                     harness.layout(tab)
-                    return tab.content.metadata(for: a)?.sizeBytes == 5 && tab.content.metadata(for: b) != nil
+                    return tab.content.metadata(for: DiskPath(a))?.sizeBytes == 5
+                        && tab.content.metadata(for: DiskPath(b)) != nil
                 })
             // What is read of the details from here on.
             var asked: [String] = []
             let real = tab.content.loaders.metadata
             tab.content.loaders.metadata = { folder, paths, listedAdded, listedKinds in
-                asked += paths
+                asked += paths.map(\.string)
                 return await real(folder, paths, listedAdded, listedKinds)
             }
             try Data("hello, a longer file".utf8).write(to: URL(fileURLWithPath: a))
@@ -170,7 +171,7 @@ extension ExplorerWindowlessTests {
             #expect(
                 await waitUntil {
                     harness.layout(tab)
-                    return tab.content.metadata(for: a)?.sizeBytes == 20
+                    return tab.content.metadata(for: DiskPath(a))?.sizeBytes == 20
                 })
             #expect(!asked.contains(b) && tab.content.staleMetadata.isEmpty)
         }
@@ -187,7 +188,7 @@ extension ExplorerWindowlessTests {
             #expect(
                 await waitUntil {
                     harness.layout(tab)
-                    return tab.content.metadata(for: a)?.sizeBytes == 5
+                    return tab.content.metadata(for: DiskPath(a))?.sizeBytes == 5
                 })
             let engine = FakeSearchEngine()
             let timers = TestTimers()
@@ -210,7 +211,7 @@ extension ExplorerWindowlessTests {
             #expect(
                 await waitUntil {
                     harness.layout(tab)
-                    return tab.content.metadata(for: a)?.sizeBytes == 20
+                    return tab.content.metadata(for: DiskPath(a))?.sizeBytes == 20
                 })
         }
 
@@ -389,12 +390,12 @@ extension ExplorerWindowlessTests {
             #expect(
                 await waitUntil {
                     harness.layout(tab)
-                    return paths.allSatisfy { tab.content.metadata(for: $0) != nil }
+                    return paths.allSatisfy { tab.content.metadata(for: DiskPath($0)) != nil }
                 })
             var asked: [String] = []
             let real = tab.content.loaders.metadata
             tab.content.loaders.metadata = { folder, paths, listedAdded, listedKinds in
-                asked += paths
+                asked += paths.map(\.string)
                 return await real(folder, paths, listedAdded, listedKinds)
             }
             let steps: [(AppCommand, (MainWindowController) -> Bool)] = [
@@ -521,7 +522,7 @@ extension ExplorerWindowlessTests {
             func results(_ key: String, run: Int, found: Bool = true) -> ContentSearchDisplay {
                 ContentSearchDisplay(
                     rootPath: dir.path, viewKey: key, run: run,
-                    results: found ? [SearchResults.item(rootPath: dir.path, outputPath: link.path)] : [],
+                    results: found ? [SearchResults.item(rootPath: DiskPath(dir.path), outputPath: link.path)] : [],
                     sortBy: .name,
                     sortDirection: .asc, highlight: nil, isRunning: !found, error: nil, errorIsQuiet: false)
             }
@@ -529,7 +530,7 @@ extension ExplorerWindowlessTests {
                 tab.content.listed.first { $0.name == "link.mov" }.flatMap { tab.content.dateTaken(of: $0) }
             }
             // Grouped by Date Taken, which reads it for every result.
-            func groupValue() -> Int64? { tab.content.searchValues.value(.dateTaken, of: link.path)?.number }
+            func groupValue() -> Int64? { tab.content.searchValues.value(.dateTaken, of: DiskPath(link.path))?.number }
             tab.content.setSearchGroupBy(.dateTaken)
             tab.content.showSearch(results("search:clip", run: 1))
             let taken = Date(timeIntervalSince1970: 1_580_702_706)
@@ -615,7 +616,7 @@ extension ExplorerWindowlessTests {
             let none = listing([])
             let one = listing([sidecarEntry("a.xmp", 1, 10)])
             let edited = listing([sidecarEntry("a.xmp", 2, 12)])
-            let named = ["/f/a.xmp"]
+            let named: [DiskPath] = ["/f/a.xmp"]
             #expect(
                 ContentPaneController.picturesTouched(by: named, before: none, now: one, stayed: stayed) == touchesA)
             #expect(

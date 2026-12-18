@@ -14,7 +14,7 @@ public final class WalkSearchRuntime: @unchecked Sendable {
     /// One search's walk: what it keeps of each item, and what it has kept. Worker threads add to it; the runtime reads
     /// it under its lock.
     final class Walk: @unchecked Sendable {
-        let rootPath: String
+        let rootPath: DiskPath
         let match: SearchNameMatch
         let conditions: SearchConditionCheck
         let limit: Int
@@ -28,7 +28,7 @@ public final class WalkSearchRuntime: @unchecked Sendable {
         private var settled: [SettledFolder] = []
 
         struct SettledFolder {
-            var folder: String
+            var folder: DiskPath
             var companions: [SearchResultItem]
         }
         private(set) var truncated = false
@@ -63,7 +63,7 @@ public final class WalkSearchRuntime: @unchecked Sendable {
         }
 
         init(
-            rootPath: String, match: SearchNameMatch, conditions: SearchConditionCheck, limit: Int, threads: Int
+            rootPath: DiskPath, match: SearchNameMatch, conditions: SearchConditionCheck, limit: Int, threads: Int
         ) {
             self.rootPath = rootPath
             self.match = match
@@ -85,7 +85,7 @@ public final class WalkSearchRuntime: @unchecked Sendable {
         func run() -> browsey_search_result {
             guard let handle else { return browsey_search_result(errnum: ENOMEM, unreadable_folders: 0, stopped: 0) }
             // One that can't say is taken to ignore case, as Macs' disks do.
-            let sensitive = pathconf(rootPath, _PC_CASE_SENSITIVE) == 1
+            let sensitive = pathconf(rootPath.string, _PC_CASE_SENSITIVE) == 1
             lock.withLock { knownCaseSensitive = sensitive }
             return browsey_search_run(handle)
         }
@@ -104,7 +104,7 @@ public final class WalkSearchRuntime: @unchecked Sendable {
         var settledCount: Int { lock.withLock { settled.count } }
 
         /// The folders settled since `cursor`, and what was found beside their results.
-        func settled(from cursor: Int) -> (folders: [String], companions: [SearchResultItem], next: Int) {
+        func settled(from cursor: Int) -> (folders: [DiskPath], companions: [SearchResultItem], next: Int) {
             lock.withLock {
                 let start = max(0, min(cursor, settled.count))
                 let since = settled[start...]
@@ -152,7 +152,7 @@ public final class WalkSearchRuntime: @unchecked Sendable {
         /// and a sidecar: only there do the results know every picture their sidecars are shared with. A folder not
         /// listed whole (the walk stopped, the results at their limit) keeps nothing: a sidecar shared with a picture
         /// not listed yet would seem one picture's alone.
-        func folderDone(worker: Int, folder: String, whole: Bool = true) {
+        func folderDone(worker: Int, folder: DiskPath, whole: Bool = true) {
             let noted = notes[worker % notes.count]
             defer {
                 noted.sidecars.removeAll(keepingCapacity: true)
@@ -163,15 +163,14 @@ public final class WalkSearchRuntime: @unchecked Sendable {
             let names = SearchCompanions.beside(
                 found: noted.kept, sidecars: noted.sidecars, pictures: noted.pictures,
                 caseSensitive: caseSensitive ?? false)
-            let prefix = folder.hasSuffix("/") ? folder : folder + "/"
             let items = names.map { name in
                 var item = SearchResults.item(
-                    rootPath: rootPath, path: prefix + name, name: name, parentPath: folder, isFolder: false,
+                    rootPath: rootPath, path: folder.appending(name), name: name, parentPath: folder, isFolder: false,
                     isHidden: name.hasPrefix("."))
                 // Read as the results are, for the stamp what is read of a picture's sidecars is kept under; a link
                 // has none, as in a folder's listing: its own time and size aren't its target's.
                 var info = stat()
-                guard lstat(item.path, &info) == 0 else { return item }
+                guard lstat(item.path.string, &info) == 0 else { return item }
                 if info.st_mode & S_IFMT == S_IFLNK {
                     item.isSymlink = true
                     item.kind = .symlinkFile
@@ -264,10 +263,10 @@ public final class WalkSearchRuntime: @unchecked Sendable {
                 return false
             }
             // The folder is the path up to the slash before the name ("/" for an item at the top of the disk).
-            let parentPath =
-                nameOffset <= 1 ? "/" : String(decoding: path[..<(nameOffset - 1)], as: UTF8.self)
+            let parentPath: DiskPath =
+                nameOffset <= 1 ? "/" : DiskPath(String(decoding: path[..<(nameOffset - 1)], as: UTF8.self))
             var item = SearchResults.item(
-                rootPath: rootPath, path: fullPath, name: name, parentPath: parentPath, isFolder: isFolder,
+                rootPath: rootPath, path: DiskPath(fullPath), name: name, parentPath: parentPath, isFolder: isFolder,
                 isHidden: isHidden)
             if isLink {
                 item.isSymlink = true
@@ -329,7 +328,7 @@ public final class WalkSearchRuntime: @unchecked Sendable {
     /// Whether a search from `rootPath` leaves out `/Volumes` and `/System/Volumes`: from `/` and from `/System`, where
     /// they hold the other disks and the startup disk's data volume, which the firmlinks already reach. Walked from
     /// `/System`, `/System/Volumes/Data` would be the whole of the user's data a second time.
-    static func skipsSystemVolumes(from rootPath: String) -> Bool {
+    static func skipsSystemVolumes(from rootPath: DiskPath) -> Bool {
         rootPath == "/" || rootPath == "/System"
     }
 
@@ -342,7 +341,7 @@ public final class WalkSearchRuntime: @unchecked Sendable {
     public var walksRunning: Int { walking.withLock { $0 } }
 
     public func startSearch(_ request: SearchRequest) -> SearchStartResponse {
-        let rootPath = NodePath.resolve(request.rootPath)
+        let rootPath = request.rootPath.resolved
         let conditions = SearchConditionCheck(request.conditions)
         // A search for hidden items lists them, whether or not the folder shows them.
         var request = request
@@ -362,7 +361,7 @@ public final class WalkSearchRuntime: @unchecked Sendable {
             skip_system_volumes: Self.skipsSystemVolumes(from: rootPath) ? 1 : 0,
             threads: Int32(threads), qos_class: 0, include_links: conditions.wantsLinks ? 1 : 0)
         let handle = browsey_search_create(
-            rootPath, options, Self.match, Self.keep, Self.folderDone, Unmanaged.passUnretained(walk).toOpaque())
+            rootPath.string, options, Self.match, Self.keep, Self.folderDone, Unmanaged.passUnretained(walk).toOpaque())
         guard let handle else {
             return failed(Errno.description(of: ENOMEM))
         }
@@ -421,7 +420,7 @@ public final class WalkSearchRuntime: @unchecked Sendable {
     private static let folderDone: browsey_search_folder_done = { context, worker, folder, length, whole in
         guard let context, let folder else { return }
         let walk = Unmanaged<Walk>.fromOpaque(context).takeUnretainedValue()
-        let path = String(decoding: UnsafeRawBufferPointer(start: folder, count: length), as: UTF8.self)
+        let path = DiskPath(String(decoding: UnsafeRawBufferPointer(start: folder, count: length), as: UTF8.self))
         walk.folderDone(worker: Int(worker), folder: path, whole: whole != 0)
     }
 
@@ -438,7 +437,7 @@ public final class WalkSearchRuntime: @unchecked Sendable {
                 job.status = .error
                 job.error = Self.failure(result.errnum, rootPath: walk.rootPath)
                 Self.log.info(
-                    "search failed: \(Errno.nameOrUnknown(of: result.errnum), privacy: .public) \(walk.rootPath, privacy: .private)"
+                    "search failed: \(Errno.nameOrUnknown(of: result.errnum), privacy: .public) \(walk.rootPath.string, privacy: .private)"
                 )
             } else {
                 job.status = .complete
@@ -449,10 +448,10 @@ public final class WalkSearchRuntime: @unchecked Sendable {
     }
 
     /// Why a search couldn't be made, naming its folder alone: "Couldn’t search “Photos”. It’s no longer there."
-    static func failure(_ errnum: Int32, rootPath: String) -> String {
-        let name = NodePath.basename(rootPath)
+    static func failure(_ errnum: Int32, rootPath: DiskPath) -> String {
+        let name = rootPath.name
         return
-            "Couldn\u{2019}t search \u{201C}\(name.isEmpty ? rootPath : name)\u{201D}. \(Errno.readReason(of: errnum))"
+            "Couldn\u{2019}t search \u{201C}\(name.isEmpty ? rootPath.string : name)\u{201D}. \(Errno.readReason(of: errnum))"
     }
 
     /// What the job found since `cursor`, and the folders it listed whole with the sidecars of its pictures since

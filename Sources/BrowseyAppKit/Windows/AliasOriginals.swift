@@ -27,7 +27,7 @@ final class AliasOriginals {
     func commandKind(_ entry: DirectoryEntry) -> BrowseyFoundation.EntryKind {
         let kind = BrowseyFoundation.EntryKind(rawValue: entry.kind.rawValue) ?? .other
         guard kind == .alias || kind == .aliasDirectory || kind == .file else { return kind }
-        switch known[DiskPath(entry.path)] {
+        switch known[entry.path] {
         case .folder: return .aliasDirectory
         case .file: return .symlinkFile
         case .missing: return .alias
@@ -38,22 +38,24 @@ final class AliasOriginals {
     /// Looks up the aliases among `entries`: those the listing marked, and, with `filesMayBeAliases` (search results),
     /// any file. `changed` is called once when what is known of any of them changed.
     func lookUp(_ entries: [DirectoryEntry], filesMayBeAliases: Bool, changed: @escaping @MainActor () -> Void) {
-        let paths = entries.prefix(Self.lookupLimit).compactMap { entry -> String? in
+        let paths = entries.prefix(Self.lookupLimit).compactMap { entry -> DiskPath? in
             guard entry.kind.isAlias || (filesMayBeAliases && entry.kind == .file) else { return nil }
-            return asked.contains(DiskPath(entry.path)) ? nil : entry.path
+            return asked.contains(entry.path) ? nil : entry.path
         }
         guard !paths.isEmpty else { return }
-        asked.formUnion(paths.map(DiskPath.init))
+        asked.formUnion(paths)
         Task {
             let found = await BlockingWork.run {
-                paths.map { path -> (String, Known) in
-                    guard Links.isFinderAlias(path) else { return (path, .notAlias) }
-                    guard let original = Links.originalItem(of: path) else { return (path, .missing) }
+                paths.map { path -> (DiskPath, Known) in
+                    // path-border
+                    guard Links.isFinderAlias(path.string) else { return (path, .notAlias) }
+                    // path-border
+                    guard let original = Links.originalItem(of: path.string) else { return (path, .missing) }
                     return (path, original.isFolder ? .folder : .file)
                 }
             }
             var anyChanged = false
-            for (path, kind) in found.map({ (DiskPath($0.0), $0.1) }) {
+            for (path, kind) in found {
                 asked.remove(path)
                 if (known[path] ?? .notAlias) != kind { anyChanged = true }
                 known[path] = kind == .notAlias ? nil : kind

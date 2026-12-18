@@ -465,11 +465,12 @@ extension MainWindowController {
     /// This window changed the permissions of the items at `paths`: the panes showing them read them again, and the
     /// Info panel too.
     func permissionsChanged(_ paths: [String]) {
-        let changed = Set(paths.map(DiskPath.init))
+        let written = paths.map(DiskPath.init)  // path-border
+        let changed = Set(written)
         for pane in panes where pane.loaded && !pane.folderPath.isEmpty {
             let folder = DiskPath(pane.folderPath)
-            if paths.contains(where: { DiskPath(NodePath.dirname($0)) == folder }) || changed.contains(folder) {
-                pane.reload(changedPaths: paths)
+            if written.contains(where: { $0.parent == folder }) || changed.contains(folder) {
+                pane.reload(changedPaths: written)
             }
         }
         infoController?.itemsChanged()

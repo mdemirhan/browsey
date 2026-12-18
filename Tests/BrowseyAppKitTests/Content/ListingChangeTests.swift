@@ -71,7 +71,9 @@ import Testing
     @Test(arguments: [["/f/a.txt"], nil] as [[String]?])
     func aChangeNamedLetsGoOfTheFiltersDatesAndKeepsTheIndex(changed: [String]?) {
         let (content, before) = filled()
-        content.show(folder: "/f", entries: items, selecting: nil, keepingScroll: true, changedPaths: changed)
+        content.show(
+            folder: "/f", entries: items, selecting: nil, keepingScroll: true, changedPaths: changed?.map(DiskPath.init)
+        )
         var expected = filterDatesGone(before)
         expected.datesTakenAsked = false
         expected.ratingsAsked = false

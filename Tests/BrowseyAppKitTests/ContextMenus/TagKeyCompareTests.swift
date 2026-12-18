@@ -16,7 +16,7 @@ extension ExplorerWindowlessTests.TagKeyPressTests {
                 width: 400, height: 300, color: color, to: harness.folder.appending("\(index + 1).jpg"))
         }
         let tab = try await opened(harness)
-        let pictures = tab.content.entries.map(\.path).filter { $0.hasSuffix(".jpg") }
+        let pictures = tab.content.entries.map(\.path.string).filter { $0.hasSuffix(".jpg") }
         try #require(pictures.count == 3)
         defer { for path in pictures { try? FinderTags.write([], to: path) } }
         setKeys(tab, selectNext: true)
@@ -49,7 +49,7 @@ extension ExplorerWindowlessTests.TagKeyPressTests {
         try TestPictures.writeJPEG(width: 400, height: 300, color: .red, to: harness.folder.appending("1.jpg"))
         try TestPictures.writeJPEG(width: 640, height: 480, color: .green, to: harness.folder.appending("2.jpg"))
         let tab = try await opened(harness)
-        let pictures = tab.content.entries.map(\.path).filter { $0.hasSuffix(".jpg") }.sorted()
+        let pictures = tab.content.entries.map(\.path.string).filter { $0.hasSuffix(".jpg") }.sorted()
         try #require(pictures.count == 2)
         let pane = tab.activePane
         tab.content.select(paths: [pictures[0]])

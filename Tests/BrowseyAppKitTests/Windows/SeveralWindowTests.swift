@@ -334,7 +334,8 @@ extension ExplorerWindowlessTests {
             #expect(slots.map(\.panel.frame) == placed, "in their places from the first")
             // The folder read again for the change on disk the write made, as the watcher would.
             tab.activePane.reload(
-                changedPaths: pictures + (sidecars ? ["01.xmp", "02.xmp", "03.xmp"].map { real(harness, $0) } : []))
+                changedPaths: (pictures + (sidecars ? ["01.xmp", "02.xmp", "03.xmp"].map { real(harness, $0) } : []))
+                    .map(DiskPath.init))
             #expect(
                 await waitUntil { !tab.activePane.hasPendingFolderChangeRead && PictureLoader.shared.workCount == 0 })
             await drainMainQueue()
@@ -352,7 +353,7 @@ extension ExplorerWindowlessTests {
             let slots = viewer.pictures.severalPictures
             let drawn = slots.map { $0.drawn?.image }
             // Read again for a change on disk naming them, the folder as it was (an echo of a write's own).
-            tab.activePane.reload(changedPaths: pictures)
+            tab.activePane.reload(changedPaths: pictures.map(DiskPath.init))
             #expect(
                 await waitUntil { !tab.activePane.hasPendingFolderChangeRead && PictureLoader.shared.workCount == 0 })
             await drainMainQueue()
@@ -374,8 +375,9 @@ extension ExplorerWindowlessTests {
             let lines = (1...40).map { "A longer text, line \($0), not as it was" }.joined(separator: "\n")
             try lines.write(toFile: words, atomically: false, encoding: .utf8)
             // As the folder's watcher tells of it: the listing kept is forgotten, and the folder read again.
-            tab.services.directoryService.cache.forgetFolderListings(NodePath.dirname(words), changedPaths: [words])
-            tab.activePane.reload(changedPaths: [words])
+            tab.services.directoryService.cache.forgetFolderListings(
+                DiskPath(NodePath.dirname(words)), changedPaths: [DiskPath(words)])
+            tab.activePane.reload(changedPaths: [words].map(DiskPath.init))
             #expect(await waitUntil(timeout: .seconds(60)) { tile.picture != nil && tile.picture !== before })
         }
 

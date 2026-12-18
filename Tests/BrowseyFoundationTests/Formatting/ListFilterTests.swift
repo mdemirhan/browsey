@@ -190,8 +190,8 @@ struct ListFilterTests {
     // MARK: Search refinement
 
     struct Item: SearchRefinementItem, Equatable {
-        let path: String
-        var name: String { String(path[(path.lastIndex(of: "/").map { path.index(after: $0) } ?? path.startIndex)...]) }
+        let path: DiskPath
+        var name: String { path.name }
     }
 
     private let readmeUpper = Item(path: "/Users/demo/Project/README.md")

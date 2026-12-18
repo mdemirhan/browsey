@@ -40,7 +40,7 @@ extension ExplorerWindowlessTests {
             tab.perform(.toggleInfoPanel)
             harness.layout(tab)
             let note = try #require(tab.content.entries.first { $0.name == "note.txt" })
-            tab.content.select(paths: [note.path])
+            tab.content.select(paths: [note.path.string])
             let root = tab.window?.contentView?.superview
             #expect(
                 await waitUntil {
@@ -91,7 +91,7 @@ extension ExplorerWindowlessTests {
             tab.perform(.toggleInfoPanel)
             harness.layout(tab)
             let item = try #require(tab.content.entries.first { $0.name == long })
-            tab.content.select(paths: [item.path])
+            tab.content.select(paths: [item.path.string])
             let root = tab.window?.contentView?.superview
             #expect(await waitUntil { root.map { findViews("infoPanel.name", in: $0).map(fieldText) } == [long] })
             harness.layout(tab)

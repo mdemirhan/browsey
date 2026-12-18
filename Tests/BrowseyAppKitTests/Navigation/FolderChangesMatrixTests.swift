@@ -23,7 +23,8 @@ extension ExplorerWindowlessTests {
         private func changed(_ harness: ExplorerHarness, _ tab: MainWindowController, _ paths: [String]?) {
             tab.services.directoryService.cache.clear()
             harness.windows.folderChanged(
-                windowID: tab.windowID, FolderChange(path: tab.folderPath, changedPaths: paths))
+                windowID: tab.windowID,
+                FolderChange(path: DiskPath(tab.folderPath), changedPaths: paths?.map(DiskPath.init)))
         }
 
         private func write(_ name: String, in tab: MainWindowController) throws -> String {
@@ -123,7 +124,7 @@ extension ExplorerWindowlessTests {
             probe.refuse(nil)
             let made = try write("After.txt", in: tab)
             changed(harness, tab, [made])
-            #expect(await waitUntil { tab.content.listed.contains { $0.path == made } })
+            #expect(await waitUntil { tab.content.listed.contains { $0.path == DiskPath(made) } })
             await harness.close()
         }
 
@@ -152,20 +153,20 @@ extension ExplorerWindowlessTests {
             let (harness, tab, probe) = try await opened()
             let folder = tab.folderPath
             let note = try #require(tab.content.listed.first { $0.name == "note.txt" })
-            tab.content.select(paths: [note.path])
+            tab.content.select(paths: [note.path.string])
             tab.renameSelected()
-            #expect(tab.content.inlineRename?.path == note.path)
+            #expect(tab.content.inlineRename?.path == note.path.string)
             let made = try write("Made Outside.txt", in: tab)
 
             changed(harness, tab, [made])
             #expect(tab.pendingChange?.changedPaths == [DiskPath(made)])
             await settle()
             #expect(probe.reads(of: folder) == 0)
-            #expect(tab.content.inlineRename?.path == note.path)
-            #expect(!tab.content.listed.contains { $0.path == made })
+            #expect(tab.content.inlineRename?.path == note.path.string)
+            #expect(!tab.content.listed.contains { $0.path == DiskPath(made) })
 
             tab.content.renameCancelled()
-            #expect(await waitUntil { tab.content.listed.contains { $0.path == made } })
+            #expect(await waitUntil { tab.content.listed.contains { $0.path == DiskPath(made) } })
             #expect(tab.pendingChange == nil)
             await harness.close()
         }
@@ -175,16 +176,16 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             let (tab, _) = try await harness.openList()
             let note = try #require(tab.content.listed.first { $0.name == "note.txt" })
-            tab.content.select(paths: [note.path])
+            tab.content.select(paths: [note.path.string])
             let status = tab.content.contentShell.pathBarRow.status
             let before = SizeText.size(1)
             #expect(await waitUntil { status.stringValue.hasSuffix(before) })
 
-            try String(repeating: "x", count: 5000).write(toFile: note.path, atomically: true, encoding: .utf8)
-            changed(harness, tab, [note.path])
+            try String(repeating: "x", count: 5000).write(toFile: note.path.string, atomically: true, encoding: .utf8)
+            changed(harness, tab, [note.path.string])
             let after = SizeText.size(5000)
             #expect(await waitUntil { status.stringValue.hasSuffix(after) })
-            #expect(tab.content.selection.paths == [note.path])
+            #expect(tab.content.selection.paths == [note.path.string])
             await harness.close()
         }
     }

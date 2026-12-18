@@ -610,7 +610,8 @@ final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, Q
         // A RAW a sidecar may turn waits for its facts, which say the turn: its place shows its color meanwhile.
         if pane.previewWaitsForTurn(entry, key: key) {
             if picturePath != key {
-                waitForPicture(of: key, color: store.averageColor(forPath: entry.path), showsIconAfter: nil)
+                // path-border
+                waitForPicture(of: key, color: store.averageColor(forPath: entry.path.string), showsIconAfter: nil)
             }
             return
         }
@@ -619,17 +620,18 @@ final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, Q
         let size = index.map(pane.previewPixelSize(at:)) ?? pane.thumbnailPixelSize
         askedSize = size
         let space = pane.thumbnailScreenSpace
-        let unknown = !store.isKept(path: entry.path)
+        let unknown = !store.isKept(path: entry.path.string)  // path-border
         let keepsPicture = unknown && picturePath == key
         let keepsIcon = unknown && iconPath == key
         let isPicture = PreviewFacts.kind(ofExtension: entry.fileExtension) == .picture
-        let color = store.averageColor(forPath: entry.path)
+        let color = store.averageColor(forPath: entry.path.string)  // path-border
         // Taken now: the answer is kept by the item's request, and the pane holds the item.
         let iconWait = isPicture ? nil : pane.iconWait
         let atOnce = Flag(true)
         let listing = pane.listing
         thumbnailRequest = store.load(
-            path: entry.path, kind: entry.iconEntry.kind, size: size, shownIn: space, listing: listing,
+            // path-border
+            path: entry.path.string, kind: entry.iconEntry.kind, size: size, shownIn: space, listing: listing,
             ahead: !pane.wantsPreviewNow(of: key, at: index)
         ) { [weak self] picture, final in
             guard let self, self.key == key else { return }
@@ -858,7 +860,7 @@ final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, Q
 
     /// The file whose rating the item shows: a rating that comes for it fades in, one shown with a file the item now
     /// shows (as it is reused in a scroll) doesn't.
-    private var ratingFor: String?
+    private var ratingFor: DiskPath?
 
     // MARK: Layout
 

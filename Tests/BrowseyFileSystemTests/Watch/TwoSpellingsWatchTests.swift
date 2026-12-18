@@ -11,6 +11,7 @@ private let composed = "/x/caf\u{E9}"
 private let decomposed = "/x/cafe\u{301}"
 
 private func bytes(_ paths: [String]) -> [DiskPath] { paths.map(DiskPath.init) }
+private func bytes(_ paths: [DiskPath]) -> [DiskPath] { paths }
 
 /// The watches with a stand-in for the streams: each watch started is kept with its folder as it was given.
 @MainActor
@@ -24,7 +25,7 @@ private final class Streams {
     let scheduler = ManualScheduler()
     var streams: [Stream] = []
     var changes: [(windowID: Int, change: FolderChange)] = []
-    var forgotten: [(path: String, changed: [String]?)] = []
+    var forgotten: [(path: DiskPath, changed: [DiskPath]?)] = []
     var watches: FolderWatches!
 
     init() {
@@ -32,7 +33,7 @@ private final class Streams {
             FolderWatches.Dependencies(
                 watchFolder: { [self] path, onChange, _, onStart in
                     let index = streams.count
-                    streams.append(Stream(path: DiskPath(path), onChange: onChange))
+                    streams.append(Stream(path: path, onChange: onChange))
                     onStart()
                     return { [self] in MainActor.assumeIsolated { streams[index].isStopped = true } }
                 },
@@ -132,12 +133,12 @@ struct AccentedFolderStreamTests {
                 return
             }
             // The folder as a listing gives it: the path the window watches. The disk keeps the name as it was given.
-            let folder = try NativeFileSystem().realpath(made)
-            #expect(Array(DiskPath(folder).name.utf8) == Array(name.utf8))
+            let folder = try NativeFileSystem().realpath(DiskPath(made))
+            #expect(Array(folder.name.utf8) == Array(name.utf8))
             let item = composedAccents ? "\u{E9}t\u{E9}.txt" : "e\u{301}te\u{301}.txt"
             var told: [FolderChange] = []
             let watches = FolderWatches(.app(cache: ResponseCache()) { _, change in told.append(change) })
-            watches.watch(windowID: 1, path: folder)
+            watches.watch(windowID: 1, path: folder.string)
             defer { watches.stopAll() }
             // A stream is started in its own time, and a change made before it runs is never told: the file is
             // written until it is told of.
@@ -145,11 +146,11 @@ struct AccentedFolderStreamTests {
             var attempt = 0
             func isTold() -> Bool {
                 told.contains { change in
-                    change.changedPaths?.contains { DiskPath($0) == DiskPath(folder).appending(item) } == true
+                    change.changedPaths?.contains { $0 == folder.appending(item) } == true
                 }
             }
             while !isTold() && ContinuousClock.now < deadline {
-                write("probe \(attempt)", to: folder + "/" + item)
+                write("probe \(attempt)", to: folder.appending(item).string)
                 attempt += 1
                 try? await Task.sleep(for: .milliseconds(250))
             }

@@ -54,7 +54,7 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             harness.channel.update(from: nil) { $0.iconPreviewKindsOff = [.pictures] }
             let (tab, probe) = try await open(harness, .viewAsIcons)
-            let picture = tab.content.entries.first { $0.name == "picture.png" }?.path ?? ""
+            let picture = tab.content.entries.first { $0.name == "picture.png" }?.path.string ?? ""
             #expect(tab.content.previewKindsOff == [.pictures])
             #expect(await waitUntil { showsIcon(probe, "picture.png") })
             #expect(!IconThumbnails.store.wasAsked(path: picture), "asked of Quick Look")

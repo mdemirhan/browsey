@@ -511,7 +511,7 @@ extension MainWindowController {
             if let session = pane.searchStore?.session, session.resultsVisible {
                 return ExplorerTabs.describe(
                     currentPath: pane.shownFolderPath, searchVisible: true, searchQuery: session.committedQuery,
-                    searchRootPath: session.rootPath, searchRunning: session.isRunning,
+                    searchRootPath: session.rootPath?.string ?? "", searchRunning: session.isRunning,  // path-border
                     homePath: trashHomePath, startupDiskName: disk
                 ).label
             }

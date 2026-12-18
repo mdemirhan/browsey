@@ -30,16 +30,18 @@ private final class HeldDestination: ExplorerFileSystem, @unchecked Sendable {
         release.wait()
     }
 
-    func readDirectory(_ path: String) throws -> [DirectoryRecord] { try real.readDirectory(path) }
-    func stat(_ path: String) throws -> FileStats {
+    func readDirectory(_ path: DiskPath) throws -> [DirectoryRecord] { try real.readDirectory(path) }
+    func stat(_ path: DiskPath) throws -> FileStats {
+        let path = path.string
         hold(path)
-        return try real.stat(path)
+        return try real.stat(DiskPath(path))
     }
-    func lstat(_ path: String) throws -> FileStats {
+    func lstat(_ path: DiskPath) throws -> FileStats {
+        let path = path.string
         hold(path)
-        return try real.lstat(path)
+        return try real.lstat(DiskPath(path))
     }
-    func realpath(_ path: String) throws -> String { try real.realpath(path) }
+    func realpath(_ path: DiskPath) throws -> DiskPath { try real.realpath(path) }
 }
 
 extension ExplorerWindowlessTests {

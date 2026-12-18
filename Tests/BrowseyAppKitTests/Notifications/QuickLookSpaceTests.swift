@@ -48,7 +48,8 @@ extension ExplorerWindowlessTests {
             let row = table.rect(ofRow: 0)
 
             let frame = try #require(
-                QuickLookItemFrame.screenFrame(of: item.path, entries: tab.content.entries, in: tab.content.view))
+                QuickLookItemFrame.screenFrame(of: item.path.string, entries: tab.content.entries, in: tab.content.view)
+            )
 
             let window = try #require(tab.window)
             let inTable = table.convert(window.convertFromScreen(frame), from: nil)
@@ -82,7 +83,7 @@ extension ExplorerWindowlessTests {
             let drawnNow = try #require(drawnPicture())
 
             let picture = try #require(
-                QuickLookItemFrame.picture(of: note.path, entries: tab.content.entries, in: tab.content.view))
+                QuickLookItemFrame.picture(of: note.path.string, entries: tab.content.entries, in: tab.content.view))
 
             let window = try #require(tab.window)
             let drawn = window.convertToScreen(drawnNow.view.convert(drawnNow.view.bounds, to: nil))
@@ -171,18 +172,19 @@ extension ExplorerWindowlessTests {
             defer { quickLook.panel = system }
             let folder = try #require(tab.content.entries.first { $0.kind == .directory })
             tab.content.focusList()
-            tab.content.select(paths: [folder.path])
-            #expect(await waitUntil { tab.focusedPane == .content && tab.content.selection.paths == [folder.path] })
+            tab.content.select(paths: [folder.path.string])
+            #expect(
+                await waitUntil { tab.focusedPane == .content && tab.content.selection.paths == [folder.path.string] })
             space(tab)
             let folderShown = try #require(tab.activePane.viewer)
-            #expect(await waitUntil { folderShown.path.map { samePath($0, folder.path) } == true })
+            #expect(await waitUntil { folderShown.path.map { samePath($0, folder.path.string) } == true })
             #expect(fake.presented == 0)
             #expect(await tab.closeViewer(in: tab.activePane))
             let note = try #require(tab.content.entries.first { $0.name == "note.txt" })
-            tab.content.select(paths: [note.path])
+            tab.content.select(paths: [note.path.string])
             space(tab)
             let viewer = try #require(tab.activePane.viewer)
-            #expect(tab.viewerInView === viewer && viewer.path == note.path)
+            #expect(tab.viewerInView === viewer && viewer.path == note.path.string)
             #expect(fake.presented == 0)
             await harness.close()
         }
@@ -194,8 +196,9 @@ extension ExplorerWindowlessTests {
             tab.updatePreferences { $0.shortcutOverrides = ["quickLookSelection": ["Cmd+Y", "Space"]] }
             let note = try #require(tab.content.entries.first { $0.name == "note.txt" })
             tab.content.focusList()
-            tab.content.select(paths: [note.path])
-            #expect(await waitUntil { tab.focusedPane == .content && tab.content.selection.paths == [note.path] })
+            tab.content.select(paths: [note.path.string])
+            #expect(
+                await waitUntil { tab.focusedPane == .content && tab.content.selection.paths == [note.path.string] })
             let quickLook = QuickLookController.shared
             let system = quickLook.panel
             let fake = FakeQuickLookPanel()
@@ -203,7 +206,7 @@ extension ExplorerWindowlessTests {
             defer { quickLook.panel = system }
             func space() { self.space(tab) }
             space()
-            #expect(quickLook.url?.path == note.path)
+            #expect(quickLook.url?.path == note.path.string)
             #expect(quickLook.isShowing)
             space()
             #expect(!quickLook.isShowing)
@@ -212,7 +215,7 @@ extension ExplorerWindowlessTests {
             #expect(quickLook.numberOfPreviewItems(in: nil) == 1)
             #expect(fake.presented == 2)
             // The transition leaves from the item's row.
-            let frame = quickLook.source?(note.path)?.frame
+            let frame = quickLook.source?(note.path.string)?.frame
             #expect(frame != nil && frame?.isEmpty == false)
             quickLook.close()
             await harness.close()

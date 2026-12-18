@@ -348,7 +348,7 @@ extension ExplorerWindowlessTests {
             tab.search.session.submit("jpg")
             #expect(await waitUntil { pane.searchStore?.showsResults == true && pane.content.entries.count == 2 })
             let before = pane.searchViewMode
-            pane.content.select(paths: [pane.content.entries[0].path])
+            pane.content.select(paths: [pane.content.entries[0].path.string])
             tab.perform(.viewAsViewer)
             #expect(pane.searchViewMode == .viewer && pane.searchViewBeforeViewer == before)
             #expect(pane.viewMode == folderView, "a view chosen over the results leaves the folder's as it was")
@@ -444,11 +444,11 @@ extension ExplorerWindowlessTests {
             engine.finds = { _ in (["Beta/b.jpg"], false, false) }
             tab.search.session.submit("b")
             #expect(await waitUntil { pane.searchStore?.showsResults == true && pane.content.entries.count == 1 })
-            pane.content.select(paths: [pane.content.entries[0].path])
+            pane.content.select(paths: [pane.content.entries[0].path.string])
             #expect(tab.viewFile())
             let appBefore = tab.preferences.searchViewMode
             #expect(pane.searchViewMode == .viewer && appBefore == .viewer)
-            tab.revealFileShown(pane.content.entries[0].path)
+            tab.revealFileShown(pane.content.entries[0].path.string)
             // Reveal looks the folder up on the disk first, then goes there.
             #expect(await waitUntil { samePath(pane.shownFolderPath, real(harness, "Beta")) })
             #expect(await arrive(tab, at: real(harness, "Beta")))
@@ -745,7 +745,7 @@ extension ExplorerWindowlessTests {
             engine.finds = { _ in (["p1.jpg"], false, false) }
             tab.search.session.submit("p")
             #expect(await waitUntil { pane.searchStore?.showsResults == true && !pane.content.entries.isEmpty })
-            pane.content.select(paths: [pane.content.entries[0].path])
+            pane.content.select(paths: [pane.content.entries[0].path.string])
             tab.perform(.viewAsViewer)
             #expect(pane.content.mode == .viewer && pane.viewMode == .icons)
             let state = pane.tabViewState

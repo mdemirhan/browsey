@@ -76,8 +76,8 @@ extension ExplorerWindowlessTests {
             let made = real(harness) + "/made.txt"
             try "x".write(toFile: made, atomically: true, encoding: .utf8)
             harness.services.directoryService.cache.clear()
-            left.reload(changedPaths: [made])
-            #expect(await waitUntil { left.content.listed.contains { $0.path == made } })
+            left.reload(changedPaths: [made].map(DiskPath.init))
+            #expect(await waitUntil { left.content.listed.contains { $0.path == DiskPath(made) } })
         }
 
         // Both panes are read when a write ends. The other pane's listing may land first: the folder just made is
@@ -124,8 +124,8 @@ extension ExplorerWindowlessTests {
             let later = gamma + "/later.txt"
             try "x".write(toFile: later, atomically: true, encoding: .utf8)
             harness.services.directoryService.cache.clear()
-            right.reload(changedPaths: [later])
-            #expect(await waitUntil { right.content.listed.contains { $0.path == later } })
+            right.reload(changedPaths: [later].map(DiskPath.init))
+            #expect(await waitUntil { right.content.listed.contains { $0.path == DiskPath(later) } })
             await settle()
             #expect(right.content.selection.paths.isEmpty)
         }
@@ -149,15 +149,15 @@ extension ExplorerWindowlessTests {
             tab.applyWriteEnd(refresh)
             #expect(
                 await waitUntil {
-                    tab.content.listed.contains { $0.path == made } && !right.hasPendingFolderChangeRead
+                    tab.content.listed.contains { $0.path == DiskPath(made) } && !right.hasPendingFolderChangeRead
                 })
             await drainMainQueue()
-            #expect(!right.content.listed.contains { $0.path == outside })
+            #expect(!right.content.listed.contains { $0.path == DiskPath(outside) })
 
             // A write that doesn't say what it touched reads it, as one that went into its folder does.
             refresh.touched = nil
             tab.applyWriteEnd(refresh)
-            #expect(await waitUntil { right.content.listed.contains { $0.path == outside } })
+            #expect(await waitUntil { right.content.listed.contains { $0.path == DiskPath(outside) } })
         }
 
         // MARK: What follows the active pane
@@ -174,7 +174,7 @@ extension ExplorerWindowlessTests {
             tab.perform(.toggleInfoPanel)
             harness.layout(tab)
             #expect(tab.activePane === left)
-            left.content.select(paths: [try #require(left.content.listed.first { $0.name == "note.txt" }?.path)])
+            left.content.select(paths: [try #require(left.content.listed.first { $0.name == "note.txt" }?.path.string)])
             #expect(await waitUntil { shown() == ["note.txt"] })
 
             // Nothing selected there: the folder it shows.
@@ -467,7 +467,7 @@ extension ExplorerWindowlessTests {
                 #expect(!tab.canPerform(.copyToOtherPane))
                 #expect(!tab.canPerform(.moveToOtherPane))
                 // The right-click menu dims them too, and keeps its shape.
-                let entry = try #require(left.content.entries.first { $0.path == note })
+                let entry = try #require(left.content.entries.first { $0.path == DiskPath(note) })
                 let submenu = try #require(
                     tab.contextMenus.contentMenu(for: [entry])?.items
                         .first { $0.identifier?.rawValue == "otherPane" }?.submenu)
@@ -497,15 +497,15 @@ extension ExplorerWindowlessTests {
 
             tab.perform(.moveToOtherPane)
             #expect(await waitUntil { FileManager.default.fileExists(atPath: moved) })
-            #expect(await waitUntil { right.content.listed.contains { $0.path == moved } })
-            #expect(await waitUntil { !left.content.listed.contains { $0.path == note } })
+            #expect(await waitUntil { right.content.listed.contains { $0.path == DiskPath(moved) } })
+            #expect(await waitUntil { !left.content.listed.contains { $0.path == DiskPath(note) } })
             #expect(await waitUntil { !tab.isWriteLocked })
 
             tab.perform(.undo)
             #expect(await waitUntil { FileManager.default.fileExists(atPath: note) })
             #expect(!FileManager.default.fileExists(atPath: moved))
-            #expect(await waitUntil { left.content.listed.contains { $0.path == note } })
-            #expect(await waitUntil { !right.content.listed.contains { $0.path == moved } })
+            #expect(await waitUntil { left.content.listed.contains { $0.path == DiskPath(note) } })
+            #expect(await waitUntil { !right.content.listed.contains { $0.path == DiskPath(moved) } })
             #expect(tab.activePane === left)
         }
 

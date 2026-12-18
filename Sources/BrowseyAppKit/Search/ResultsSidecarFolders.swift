@@ -29,17 +29,16 @@ struct ResultsSidecarFolders: Equatable {
     var paths: Set<DiskPath> { Set(folders.keys) }
 
     /// The walk listed `folder` to its end.
-    mutating func listed(_ folder: String) {
-        let key = DiskPath(folder)
-        if folders[key] == nil { folders[key] = Folder() }
+    mutating func listed(_ folder: DiskPath) {
+        if folders[folder] == nil { folders[folder] = Folder() }
     }
 
     /// A write put `path` into its folder: whether that folder is one of these, which then waits to be listed again.
     @discardableResult
-    mutating func put(_ path: String) -> DiskPath? {
-        let folder = DiskPath(NodePath.dirname(path))
+    mutating func put(_ path: DiskPath) -> DiskPath? {
+        let folder = path.parent
         guard folders[folder] != nil else { return nil }
-        folders[folder]?.written.append(NodePath.basename(path))
+        folders[folder]?.written.append(path.name)
         folders[folder]?.writes += 1
         return folder
     }
@@ -49,7 +48,7 @@ struct ResultsSidecarFolders: Equatable {
         guard !renames.isEmpty else { return }
         var moved: [DiskPath: Folder] = [:]
         for (path, folder) in folders {
-            let now = renames.path(path.string).map(DiskPath.init) ?? path
+            let now = renames.path(path) ?? path
             moved[now] = folder
         }
         folders = moved

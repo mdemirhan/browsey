@@ -287,7 +287,8 @@ extension MainWindowController {
         return range.sorted(by: { abs($0 - place) < abs($1 - place) }).map { index in
             let entry = entries[index]
             return IconThumbnails.store.load(
-                path: entry.path, kind: entry.iconEntry.kind, size: size, shownIn: space, listing: listing
+                // path-border
+                path: entry.path.string, kind: entry.iconEntry.kind, size: size, shownIn: space, listing: listing
             ) { _ in }
         }
     }

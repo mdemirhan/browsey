@@ -472,7 +472,7 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             let (tab, probe) = try await harness.openGrid(.viewAsPreviewGrid, files: 40)
             let previews = try #require(probe.pane as? PreviewsViewController)
-            let paths = tab.content.entries.map(\.path)
+            let paths = tab.content.entries.map(\.path.string)
             tab.content.select(paths: [paths[0]])
             probe.key("ArrowDown")
             let row = previews.places.rows[1].items

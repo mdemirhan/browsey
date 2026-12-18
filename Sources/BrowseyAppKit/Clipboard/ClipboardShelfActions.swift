@@ -147,12 +147,12 @@ extension TabClipboard {
     /// does.
     func clipboardSidecars(with paths: [String], keptBy staying: [String]) -> (carried: [String], kept: Set<DiskPath>) {
         guard let tab else { return ([], []) }
-        let carried = tab.sidecarsCarried(with: paths, onlyWhenAllGo: false).map(\.path)
+        let carried = tab.sidecarsCarried(with: paths, onlyWhenAllGo: false).map(\.path.string)  // path-border
         guard !carried.isEmpty else { return ([], []) }
         let acted = Set((paths + carried).map(DiskPath.init))
         let others = staying.filter { !acted.contains(DiskPath($0)) }
         guard !others.isEmpty else { return (carried, []) }
-        return (carried, Set(tab.sidecarsCarried(with: others, onlyWhenAllGo: false).map { DiskPath($0.path) }))
+        return (carried, Set(tab.sidecarsCarried(with: others, onlyWhenAllGo: false).map(\.path)))
     }
 
     /// `clipboard` with each sidecar folded into a picture among `paths` to be moved only while every picture of its
@@ -171,11 +171,11 @@ extension TabClipboard {
         var toCopy: [String] = []
         var toMove: [String] = []
         for (sidecar, pictures) in found {
-            guard let intent = intents[DiskPath(sidecar.path)] else { continue }
+            guard let intent = intents[sidecar.path] else { continue }
             let moves = !pictures.isEmpty && pictures.allSatisfy { intents[$0] == .cut }
             switch (intent, moves) {
-            case (.cut, false): toCopy.append(sidecar.path)
-            case (.copy, true): toMove.append(sidecar.path)
+            case (.cut, false): toCopy.append(sidecar.path.string)  // path-border
+            case (.copy, true): toMove.append(sidecar.path.string)  // path-border
             default: break
             }
         }

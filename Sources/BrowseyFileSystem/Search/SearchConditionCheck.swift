@@ -282,7 +282,7 @@ struct SearchConditionCheck: Sendable {
             isLink
             ? (isFolder ? .symlinkDirectory : .symlinkFile)
             : isFolder ? (Self.isPackage(name) ? .bundle : .directory) : .file
-        let label = kindLabels.label(for: kind, fileExtension: fileExtension, path: path)
+        let label = kindLabels.label(for: kind, fileExtension: fileExtension, path: DiskPath(path))
         if !kindGroups.allSatisfy({ SearchKindLabels.matches(label, any: $0) }) { return false }
         return !SearchKindLabels.matches(label, any: excludedKindWords)
     }

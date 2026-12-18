@@ -423,7 +423,7 @@ extension ExplorerWindowlessTests {
             let (tab, probe, pane) = try await open(harness, names, view: .viewAsPreviewRows, store: store)
             let previews = try #require(pane as? PreviewsViewController)
             let index = try #require(tab.content.entries.firstIndex { $0.name == "film.mov" })
-            let key = DiskPath(tab.content.entries[index].path)
+            let key = DiskPath(tab.content.entries[index].path.string)
             func shape() -> Double {
                 probe.layout()
                 return laidOut(previews, index)
@@ -462,7 +462,7 @@ extension ExplorerWindowlessTests {
             await drainMainQueue()
             let before = previews.lateSettles
             for entry in tab.content.entries.prefix(6) {
-                previews.pictureShapeKnown(of: DiskPath(entry.path), size: NSSize(width: 100, height: 200))
+                previews.pictureShapeKnown(of: DiskPath(entry.path.string), size: NSSize(width: 100, height: 200))
             }
             #expect(await waitUntil { previews.lateSettles > before && !previews.hasPendingLateShapes })
             await drainMainQueue()

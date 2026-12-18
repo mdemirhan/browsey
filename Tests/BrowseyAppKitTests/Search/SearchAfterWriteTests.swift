@@ -33,7 +33,7 @@ private func write(
     return SearchAfterWrite(result, homePath: home)
 }
 
-private func keys(_ paths: [String]) -> Set<ExactPath> { Set(paths.map(ExactPath.init)) }
+private func keys(_ paths: [String]) -> Set<DiskPath> { Set(paths.map(DiskPath.init)) }
 
 @Suite struct SearchAfterWriteTests {
     private let a = root + "/a.txt"
@@ -46,43 +46,43 @@ private func keys(_ paths: [String]) -> Set<ExactPath> { Set(paths.map(ExactPath
     // Moved to the Trash: removed, and nothing arrived anywhere a search finds.
     @Test func movedToTheTrashIsRemoved() {
         let effect = write(.trash, [item(a, trash + "/a.txt"), item(docs, trash + "/Docs")])
-        #expect(effect.removed == [a, docs])
+        #expect(effect.removed == [a, docs].map(DiskPath.init))
         #expect(effect.renamed.isEmpty)
         #expect(effect.arrived.isEmpty)
-        #expect(!effect.addsInside(root))
-        #expect(!effect.addsInside(home))
+        #expect(!effect.addsInside(DiskPath(root)))
+        #expect(!effect.addsInside(DiskPath(home)))
     }
 
     // Deleted immediately: removed.
     @Test func deletedIsRemoved() {
         let effect = write(.deleteImmediately, [item(a, nil)])
-        #expect(effect.removed == [a])
+        #expect(effect.removed == [a].map(DiskPath.init))
         #expect(effect.arrived.isEmpty)
     }
 
     // Moved into another folder outside the search: removed, arrived outside it.
     @Test func movedOutIsRemoved() {
         let effect = write(.moveTo, [item(a, outside + "/a.txt")], target: outside)
-        #expect(effect.removed == [a])
+        #expect(effect.removed == [a].map(DiskPath.init))
         #expect(effect.renamed.isEmpty)
-        #expect(effect.arrived == [outside + "/a.txt"])
-        #expect(!effect.addsInside(root))
+        #expect(effect.arrived == [outside + "/a.txt"].map(DiskPath.init))
+        #expect(!effect.addsInside(DiskPath(root)))
     }
 
     // Moved into a folder inside the search: removed from where it was, and the search may find it where it went.
     @Test func movedIntoAFolderInsideIsRemovedAndAdded() {
         let effect = write(.moveTo, [item(a, docs + "/a.txt")], target: docs)
-        #expect(effect.removed == [a])
-        #expect(effect.addsInside(root))
+        #expect(effect.removed == [a].map(DiskPath.init))
+        #expect(effect.addsInside(DiskPath(root)))
     }
 
     // A paste of what was cut moves it; a paste of what was copied doesn't.
     @Test func aPasteOfACutMovesAndOfACopyDoesnt() {
         let cut = write(.paste, [item(a, outside + "/a.txt")], mode: .cut, target: outside)
-        #expect(cut.removed == [a])
+        #expect(cut.removed == [a].map(DiskPath.init))
         let copied = write(.paste, [item(a, outside + "/a.txt")], mode: .copy, target: outside)
         #expect(copied.removed.isEmpty)
-        #expect(copied.arrived == [outside + "/a.txt"])
+        #expect(copied.arrived == [outside + "/a.txt"].map(DiskPath.init))
     }
 
     // MARK: Renamed
@@ -90,17 +90,17 @@ private func keys(_ paths: [String]) -> Set<ExactPath> { Set(paths.map(ExactPath
     // Renamed in its own folder: renamed, nothing removed or added.
     @Test func renamedInPlace() {
         let effect = write(.rename, [item(a, root + "/b.txt")])
-        #expect(effect.renamed == [SearchResultRename(from: a, to: root + "/b.txt")])
+        #expect(effect.renamed == [SearchResultRename(from: DiskPath(a), to: DiskPath(root + "/b.txt"))])
         #expect(effect.removed.isEmpty)
         #expect(effect.arrived.isEmpty)
-        #expect(!effect.addsInside(root))
+        #expect(!effect.addsInside(DiskPath(root)))
     }
 
     // A batch rename renames each item.
     @Test func aBatchRenameRenamesEach() {
         let effect = write(.batchRename, [item(a, root + "/1.txt"), item(root + "/b.txt", root + "/2.txt")])
-        #expect(effect.renamed.map(\.to) == [root + "/1.txt", root + "/2.txt"])
-        #expect(!effect.addsInside(root))
+        #expect(effect.renamed.map(\.to) == [root + "/1.txt", root + "/2.txt"].map(DiskPath.init))
+        #expect(!effect.addsInside(DiskPath(root)))
     }
 
     // A folder renamed with items inside it, in one batch: the folder takes them along, so the one renamed with it
@@ -117,35 +117,35 @@ private func keys(_ paths: [String]) -> Set<ExactPath> { Set(paths.map(ExactPath
             ])
         #expect(effect.removed == [])
         #expect(
-            Set(effect.renamed.map(\.to))
-                == [
+            Set(effect.renamed.map(\.to.string))
+                == Set<String>([
                     root + "/Papers", root + "/Papers/renamed.txt", root + "/Papers/other.txt", root + "/Papers/Low",
                     root + "/Papers/Low/C.txt",
-                ])
-        #expect(!effect.addsInside(root))
+                ]))
+        #expect(!effect.addsInside(DiskPath(root)))
         let undone = write(
             .undo, [item(root + "/Papers/renamed.txt", docs + "/inner.txt"), item(root + "/Papers", docs)])
         #expect(undone.removed == [])
         #expect(undone.renamed.count == 2)
         // An item moved into a folder renamed by the same write went somewhere else.
         let moved = write(.undo, [item(a, root + "/Papers/a.txt"), item(docs, root + "/Papers")])
-        #expect(moved.removed == [a])
-        #expect(moved.addsInside(root))
+        #expect(moved.removed == [a].map(DiskPath.init))
+        #expect(moved.addsInside(DiskPath(root)))
     }
 
     // An Undo that renames back renames; one that moves back into the search's folder adds inside it; one that moved
     // an item to the Trash removes it.
     @Test func undoRenamesMovesAndRemoves() {
         let renamedBack = write(.undo, [item(root + "/b.txt", a)])
-        #expect(renamedBack.renamed == [SearchResultRename(from: root + "/b.txt", to: a)])
-        #expect(!renamedBack.addsInside(root))
+        #expect(renamedBack.renamed == [SearchResultRename(from: DiskPath(root + "/b.txt"), to: DiskPath(a))])
+        #expect(!renamedBack.addsInside(DiskPath(root)))
         let movedBack = write(.undo, [item(outside + "/a.txt", a)])
-        #expect(movedBack.removed == [outside + "/a.txt"])
-        #expect(movedBack.addsInside(root))
+        #expect(movedBack.removed == [outside + "/a.txt"].map(DiskPath.init))
+        #expect(movedBack.addsInside(DiskPath(root)))
         let putBack = write(.undo, [item(trash + "/a.txt", a)])
-        #expect(putBack.addsInside(root))
+        #expect(putBack.addsInside(DiskPath(root)))
         let madeUndone = write(.undo, [item(docs, nil)])
-        #expect(madeUndone.removed == [docs])
+        #expect(madeUndone.removed == [docs].map(DiskPath.init))
     }
 
     // MARK: Added
@@ -156,16 +156,23 @@ private func keys(_ paths: [String]) -> Set<ExactPath> { Set(paths.map(ExactPath
             let effect = write(action, [item(a, docs + "/a copy.txt")], target: docs)
             #expect(effect.removed.isEmpty, "\(action)")
             #expect(effect.renamed.isEmpty, "\(action)")
-            #expect(effect.addsInside(root), "\(action)")
-            #expect(!effect.addsInside(outside), "\(action)")
+            #expect(effect.addsInside(DiskPath(root)), "\(action)")
+            #expect(!effect.addsInside(DiskPath(outside)), "\(action)")
         }
+    }
+
+    // With no folder to search, nothing arrives inside it.
+    @Test func nothingIsAddedWithoutAFolder() {
+        let effect = write(.copyTo, [item(outside + "/a.txt", docs + "/a.txt")], target: docs)
+        #expect(!effect.addsInside(DiskPath("")))
+        #expect(!effect.addsInside(nil))
     }
 
     // A Replace's item keeps its result: another item is at its path.
     @Test func aReplacedItemKeepsItsResult() {
         let effect = write(.copyTo, [item(outside + "/a.txt", a)], target: root, replaced: [a])
         #expect(effect.removed.isEmpty)
-        #expect(effect.addsInside(root))
+        #expect(effect.addsInside(DiskPath(root)))
     }
 
     // MARK: Partly done
@@ -177,7 +184,7 @@ private func keys(_ paths: [String]) -> Set<ExactPath> { Set(paths.map(ExactPath
             [item(a, docs + "/a.txt", .failed), item(root + "/b.txt", docs + "/b.txt", .skipped)], target: docs)
         #expect(effect.removed.isEmpty)
         #expect(effect.arrived.isEmpty)
-        #expect(!effect.addsInside(root))
+        #expect(!effect.addsInside(DiskPath(root)))
         let trashed = write(.trash, [item(a, trash + "/a.txt", .failed)])
         #expect(trashed.removed.isEmpty)
     }
@@ -201,10 +208,10 @@ private func keys(_ paths: [String]) -> Set<ExactPath> { Set(paths.map(ExactPath
 
     // What another app took away from a drag out of the results is removed, and acts on them.
     @Test func whatWasDraggedAwayIsRemoved() {
-        let effect = SearchAfterWrite(draggedAway: [a])
-        #expect(effect.removed == [a])
+        let effect = SearchAfterWrite(draggedAway: [DiskPath(a)])
+        #expect(effect.removed == [a].map(DiskPath.init))
         #expect(effect.actsOn(keys([a])))
         #expect(!effect.actsOn(keys([docs])))
-        #expect(!effect.addsInside(root))
+        #expect(!effect.addsInside(DiskPath(root)))
     }
 }

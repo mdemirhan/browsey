@@ -22,14 +22,15 @@ private struct CountingFolders: ExplorerFileSystem {
     let counter: ReadCounter
     private let real = NativeFileSystem()
 
-    func readDirectory(_ path: String) throws -> [DirectoryRecord] {
+    func readDirectory(_ path: DiskPath) throws -> [DirectoryRecord] {
+        let path = path.string
         if path == folder { counter.add() }
-        return try real.readDirectory(path)
+        return try real.readDirectory(DiskPath(path))
     }
 
-    func stat(_ path: String) throws -> FileStats { try real.stat(path) }
-    func lstat(_ path: String) throws -> FileStats { try real.lstat(path) }
-    func realpath(_ path: String) throws -> String { try real.realpath(path) }
+    func stat(_ path: DiskPath) throws -> FileStats { try real.stat(path) }
+    func lstat(_ path: DiskPath) throws -> FileStats { try real.lstat(path) }
+    func realpath(_ path: DiskPath) throws -> DiskPath { try real.realpath(path) }
 }
 
 private final class AnotherWindow: WriteOperationWindow {
@@ -78,7 +79,7 @@ extension ExplorerWindowlessTests {
             tab.servicesOverride = ExplorerServices(
                 directoryService: service, iconStore: TestServices.icons, clipboard: harness.windows.clipboard,
                 preferences: harness.channel)
-            let lead = tab.content.entries[250].path
+            let lead = tab.content.entries[250].path.string
             tab.content.select(paths: [lead])
             let (history, shown) = (tab.navigationHistory.paths, tab.shownFolderPath)
 
@@ -96,7 +97,7 @@ extension ExplorerWindowlessTests {
             #expect(scroller.isInView(index: 250))
 
             // A lead at the start of the list: the new view is at its top, not where the last one was.
-            tab.content.select(paths: [tab.content.entries[0].path])
+            tab.content.select(paths: [tab.content.entries[0].path.string])
             tab.content.pane?.scrollPosition = (top: 2_000, left: 0)
             tab.perform(.viewAsDetails)
             #expect(await waitUntil { !(tab.content.pane is ItemGridPane) })

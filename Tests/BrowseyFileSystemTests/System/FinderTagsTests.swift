@@ -195,12 +195,13 @@ import Testing
             let folder = (path as NSString).deletingLastPathComponent
             try FinderTags.write(
                 [FinderTag(name: "Zeta", color: .blue), FinderTag(name: "Alpha", color: .red)], to: path)
-            let both = NativeFileSystem().tags(path)
+            let both = NativeFileSystem().tags(DiskPath(path))
             #expect(both.colors == [.blue, .red])
             #expect(both.names == ["Zeta", "Alpha"])
 
             let snapshot = try ExplorerListing.snapshot(
-                path: folder, includeHidden: false, sortBy: .name, sortDirection: .ascending, foldersFirst: true,
+                path: DiskPath(folder), includeHidden: false, sortBy: .name, sortDirection: .ascending,
+                foldersFirst: true,
                 groupRead: .tags, tagNames: true, NativeFileSystem(), kinds: KindLabeler(describer: nil),
                 order: NameOrder(localeIdentifier: "en_US"))
             let entry = try #require(snapshot.entries.first { $0.name == "a.txt" })

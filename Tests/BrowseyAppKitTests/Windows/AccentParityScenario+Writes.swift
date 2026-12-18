@@ -41,7 +41,7 @@ extension AccentScenario {
     private func opensTheSubfolder() async -> Bool {
         guard let sub = row(.sub) else { return false }
         tab.content.activate([sub], newTab: false)
-        return await arrives { self.shows(sub.path) }
+        return await arrives { self.shows(sub.path.string) }
     }
 
     // MARK: Rename in a row
@@ -208,12 +208,12 @@ extension AccentScenario {
             let made = rowsNew(since: before)
             note("the alias", told: made)
             note("the alias is selected", await arrives { self.selects(made) })
-            let alias = rows.first { row in made.contains { self.same($0, row.path) } }
+            let alias = rows.first { row in made.contains { self.same($0, row.path.string) } }
             note("it is listed as an alias", alias?.kind == .alias)
             if let alias {
                 select([alias])
                 tab.perform(.showOriginal)
-                note("Show Original selects the item", await arrives { self.selects([items[0].path]) })
+                note("Show Original selects the item", await arrives { self.selects([items[0].path.string]) })
                 note("Show Original stays in the folder", shows(folder))
             }
             note("Undo runs", await undo())
@@ -231,7 +231,7 @@ extension AccentScenario {
         await backInTheFolder()
         let model = tab.sidebarController.model
         let step = tab.historyIndex
-        note("by its row: the path its row has", told: row(.sub)?.path)
+        note("by its row: the path its row has", told: row(.sub)?.path.string)
         note("by its row: it opens", await opensTheSubfolder())
         note("by its row: the folder on screen", told: tab.folderPath)
         note("by its row: one step further", tab.historyIndex == step + 1)
@@ -493,7 +493,7 @@ extension AccentScenario {
             let before = rowPaths
             let known = Set(before.map(DiskPath.init))
             func arrived(_ pane: BrowserPane) -> [String] {
-                pane.content.entries.map(\.path).filter { !known.contains(DiskPath($0)) }
+                pane.content.entries.map(\.path.string).filter { !known.contains(DiskPath($0)) }
             }
             select(items)
             tab.perform(.duplicateSelection)
@@ -573,7 +573,7 @@ extension AccentScenario {
             note("the row is listed", false)
             return
         }
-        let handed = AppDelegate.paths(ofOpened: [URL(fileURLWithPath: item.path)])
+        let handed = AppDelegate.paths(ofOpened: [URL(fileURLWithPath: item.path.string)])
         guard let request = handed.compactMap({ AppDelegate.describeOpened($0) }).first else {
             note("the item is found", false)
             return
@@ -588,7 +588,7 @@ extension AccentScenario {
         note("the tab's folder opens", await arrives { self.shows(opened.activePane, self.folder) })
         note("the tab's folder", told: opened.folderPath)
         let selected = await arrives {
-            opened.content.selection.paths.count == 1 && samePath(opened.content.selection.paths[0], item.path)
+            opened.content.selection.paths.count == 1 && samePath(opened.content.selection.paths[0], item.path.string)
         }
         note("the item is selected", selected)
         note("the tab's history", told: opened.historyPaths)

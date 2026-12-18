@@ -293,8 +293,8 @@ extension TabClipboard {
         }
         var entries: [DiskPath: ClipboardSourceEntry] = [:]
         let selected = Set(tab.selectedPaths.map(PathBox.init))
-        for entry in tab.content.entries where selected.contains(PathBox(entry.path)) {
-            entries[DiskPath(entry.path)] = ClipboardSourceEntry(
+        for entry in tab.content.entries where selected.contains(entry.path) {
+            entries[entry.path] = ClipboardSourceEntry(
                 kind: entry.kind.rules, isSymlink: entry.isSymlink, isExecutable: entry.isExecutable)
         }
         return entries
@@ -376,8 +376,8 @@ extension TabClipboard {
         }
         if !tree, let tab {
             let listed = Set(subject.paths.map(PathBox.init))
-            for entry in tab.content.entries where listed.contains(PathBox(entry.path)) {
-                entries[DiskPath(entry.path)] = ClipboardSourceEntry(
+            for entry in tab.content.entries where listed.contains(entry.path) {
+                entries[entry.path] = ClipboardSourceEntry(
                     kind: entry.kind.rules, isSymlink: entry.isSymlink, isExecutable: entry.isExecutable)
             }
         }

@@ -192,7 +192,7 @@ extension ExplorerWindowlessTests {
             let tab = try await harness.open()
             tab.perform(.viewAsDetails)
             _ = await waitUntil { !bars(tab).isEmpty }
-            let note = try #require(tab.content.entries.first { $0.name == "note.txt" }).path
+            let note = try #require(tab.content.entries.first { $0.name == "note.txt" }).path.string
             tab.content.select(paths: [note])
             #expect(tab.selectedPaths == [note])
             try "y".write(to: harness.folder.appending("new.txt"), atomically: true, encoding: .utf8)

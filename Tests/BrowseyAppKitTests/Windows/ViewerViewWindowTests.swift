@@ -254,7 +254,7 @@ extension ExplorerWindowlessTests {
                 let card = viewer.card
                 let onCard = card.convert(NSPoint(x: card.bounds.midX, y: card.bounds.midY), to: nil)
                 let target = MainWindowController.viewerDropFolder(at: onCard, viewer: viewer, content: pane.content)
-                #expect(target.map { samePath($0.path, real(harness, name)) } == true, "\(name) on its card")
+                #expect(target.map { samePath($0.path.string, real(harness, name)) } == true, "\(name) on its card")
                 let strip = viewer.filmstrip
                 let onStrip = stride(from: strip.bounds.minX, to: strip.bounds.maxX, by: 4)
                     .flatMap { x in stride(from: strip.bounds.minY, to: strip.bounds.maxY, by: 4).map { (x, $0) } }
@@ -262,7 +262,7 @@ extension ExplorerWindowlessTests {
                     .first { strip.index(atWindowPoint: $0) == index }
                 let point = try #require(onStrip, "\(name)'s place in the strip")
                 let inStrip = MainWindowController.viewerDropFolder(at: point, viewer: viewer, content: pane.content)
-                #expect(inStrip.map { samePath($0.path, real(harness, name)) } == true, "\(name) in the strip")
+                #expect(inStrip.map { samePath($0.path.string, real(harness, name)) } == true, "\(name) in the strip")
             }
         }
 
@@ -915,7 +915,7 @@ extension ExplorerWindowlessTests {
             #expect(tab.viewerPagesKey(try shiftArrow(right: true)))
             let after = try #require(pane.content.position(of: note)).advanced(by: 1)
             let next = try #require(pane.content.entries.indices.contains(after) ? pane.content.entries[after] : nil)
-            #expect(Set(pane.content.selection.paths) == [note, next.path])
+            #expect(Set(pane.content.selection.paths) == [note, next.path.string])
             #expect(viewer.textView.selectedRange().length == 0, "no text selected")
             #expect(tab.viewerPagesKey(try shiftArrow(right: false)))
             #expect(pane.content.selection.paths == [note])
@@ -1078,7 +1078,7 @@ extension ExplorerWindowlessTests {
             tab.search.session.submit("t.txt")
             #expect(await waitUntil { pane.searchStore?.showsResults == true })
             let text = try #require(pane.content.entries.first { $0.name == "t.txt" })
-            pane.content.select(paths: [text.path])
+            pane.content.select(paths: [text.path.string])
             #expect(tab.viewFile())
             let viewer = try viewer(tab)
             #expect(await waitUntil { viewer.isText })

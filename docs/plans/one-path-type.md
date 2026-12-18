@@ -2,6 +2,7 @@
 
 **Status:** the type is in place and widely used (`DiskPath` is in 196 source files; "What is already in place" below); the planned steps, converting the remaining `String` paths and deleting the bridges, are started by Phase 6 of [maintainability.md](maintainability.md), in the write engine: step 1 has `DiskPath`'s parts by bytes, `ext`, `isRoot`, the scalars in `debugDescription`, and the six name helpers that split by `Character` moved onto it;
 step 2 has the journal's entries as `DiskPath`, written from a closed set of JSON values (`JournalJSON.Value`), the Undo log and plan, Operations' file-system protocols, and the rest of the engine: its models, its calls and its own comparisons, with `// path-border` where it meets Foundation's text and AppKit (the engine names what it made as the disk spells it, `MadeNames`).
+Step 3 has listing and search as `DiskPath`: the models, `ExplorerFileSystem` and its stand-ins, the response cache, the folder watch's changes, the search walk and its results, and their readers in AppKit (the rows, the content pane's reads of details, tags and values, the search session), with `// path-border` where they meet Foundation's models and AppKit's panes and windows.
 Written on 2026-11-21 for whoever carries it out, person or agent.
 It builds on the work described under "What is already in place";
 read that part against the code before starting, since the code is what is true.
@@ -102,6 +103,7 @@ names may have moved.
 Counts were taken again at commit c7356b8e (2026-12-17) over `Sources/`, and have grown since the first count (at cd15ef9f: about 2,000 declarations in 292 of 536 files, 647 lines naming `DiskPath`, 356 `NodePath.` calls);
 take them again before each step.
 After the write engine (Phase 6.E of maintainability.md, 2026-12-17): 1,807 declarations (360 stored fields) in 296 files (BrowseyFoundation 500 in 78, BrowseyFileSystem 505 in 75, BrowseyOperations 59 in 15, BrowseyAppKit 743 in 128), 2,219 lines naming `DiskPath` in 252 files, 242 `NodePath.` calls.
+After listing and search (step 3, 2026-12-18): 1,661 declarations (340 stored fields) in 289 files (BrowseyFoundation 492 in 75, BrowseyFileSystem 406 in 71, BrowseyOperations 59 in 15, BrowseyAppKit 704 in 128), 2,310 lines naming `DiskPath` in 262 files, 217 `NodePath.` calls, 328 lines marked `// path-border` (FileSystem 14, Operations 47, AppKit 267).
 Operations' 59 are the native calls' leaves, the journal's own file, and what it hands Foundation and AppKit as text (the caches' callbacks, `WriteEffects`' items, a review's sample paths, the history's text).
 The measures:
 `grep -rnE '\b[a-zA-Z]*[pP]ath[s]?: \[?String' Sources --include='*.swift' | wc -l` for the declarations, the same with `\b(var|let) ` before the name for the stored fields, `grep -rn DiskPath Sources --include='*.swift' | wc -l` for the lines naming `DiskPath` (1,461 in 196 files), and `grep -ro 'NodePath\.' Sources --include='*.swift' | wc -l` for `NodePath`'s calls.
@@ -111,8 +113,8 @@ The measures:
 
 | Family | Types | Where | Mind |
 |---|---|---|---|
-| Listing | `DirectoryEntry`, `TreeChild`, `DirectorySnapshot`, `EntryMetadata`, `ItemProperties`, `FolderChange`, `ListingKey`, `TreeKey` | `BrowseyFileSystem/Listing/ListingTypes.swift`, `ResponseCache.swift` | synthesized `Equatable`/`Hashable` become byte-exact; `DirectoryListingDiff` compares them |
-| Search | `SearchRequest`, `SearchResultItem` | `BrowseyFileSystem/Search/SearchTypes.swift` | `relativeParentPath` stays `String` |
+| Listing | `DirectoryEntry`, `TreeChild`, `DirectorySnapshot`, `EntryMetadata`, `ItemProperties`, `FolderChange`, `ListingKey`, `TreeKey` | `BrowseyFileSystem/Listing/ListingTypes.swift`, `ResponseCache.swift` | synthesized `Equatable`/`Hashable` become byte-exact; `DirectoryListingDiff` compares them; done (step 3) |
+| Search | `SearchRequest`, `SearchResultItem` | `BrowseyFileSystem/Search/SearchTypes.swift` | `relativeParentPath` stays `String`; done (step 3) |
 | Engine | `CopyPasteAnalysisRequest`/`Node`/`Report`, `…RuntimeConflict`, `…ItemResult`, `…OperationResult`, `…ProgressEvent`, `WriteOperationItem`/`Result`/`Event` | `BrowseyOperations/WriteService/WriteServiceTypes.swift`, `Coordinator/WriteOperationEvent.swift` | `Codable` pinned by the `exec-*` and `analysis-*` goldens |
 | Undo | `UndoStep`, `BatchRenamedItem`, `UndoUnit`, `UndoLog` | `BrowseyOperations/Identity/UndoLog.swift` | hand-written `Codable` stays hand-written |
 | Journal | `ReplaceJournalEntry`, `PartialFileJournalEntry`, `BatchRenameJournalEntry` | `BrowseyOperations/Journal/WriteJournal.swift`, `FileWriteJournal.swift` | hand-written text; read with `JSONSerialization` |
@@ -202,6 +204,14 @@ Steps 3 to 6 may be reordered if a different order needs fewer borders;
 say why in the report.
 Do not start a step in parallel with another: they meet in the same files.
 
+**The plan from here (the owner's, 2026-12-17)**: everything is converted, as the steps above say, in fewer parts:
+
+- Steps 4 and 5, Foundation's models and saved state, are done as one part.
+- Step 6 converts the whole of BrowseyAppKit's remainder.
+  The bridges an earlier step left there are temporary: each goes as its other side converts, and one whose text ends in a comparison, a lookup key or something saved is converted with a test that holds both spellings.
+- Step 7 is the full cleanup: every `// path-border` line goes.
+- Step 8 writes the guards.
+
 ## Things to be aware of
 
 ### The reverse hazard
@@ -222,6 +232,7 @@ Known entry points still to check or fix when their family converts:
   It costs one `getattrlist` per made item: do not add it to a paste of 150,000 files without measuring.
 - **Background tabs not yet shown** keep their saved spelling until their folder is listed;
   `StartupTabs` compares them with the launch folder.
+  A saved tab whose path is spelled otherwise than its folder, searched before its first listing, doesn't bring the cached search back from the field (`SearchSession.cachedSearchComesBackFromField`): part 5 tests it.
 - **A favorite's row** in the sidebar before its folder was ever listed;
   `BrowserPane.openKeepingFavoriteRow`;
   `MainWindowController`'s `selectedTreeItemID == "favorite:…"`;
@@ -362,7 +373,7 @@ check each before replacing it, and keep it (by bytes) where the difference is u
 ### Slicing by `Character`
 
 A combining mark right after a slash glues to it as one `Character`, so `hasPrefix`, `dropFirst(n)`, `split(separator: "/")` and `lastIndex(of: "/")` on a `String` path are wrong for a name that starts with a combining mark.
-Known sites: `TreePaths.hasHiddenSegment` and `childPath`, `AppWriteOperations`' parsing of `fs:`, `SearchResults.relative`, `ExplorerListing.suggestionQuery`.
+Known sites: `TreePaths.hasHiddenSegment` and `childPath`, `AppWriteOperations`' parsing of `fs:`, `SearchResults.relative` (done in step 3), `ExplorerListing.suggestionQuery`, `TrashFolders.isTrashesOfDisk`, `isOnOtherDisk` and `holds` (`split(separator: "/")` and `hasPrefix("/")`).
 The six name helpers that split by `Character` (`ProgressCardText.leafName`, `InfoPanelModel.parentPath`, `DiskImageNames.lastComponent`, `ApplicationPaths.basename`/`dirname`, `ExplorerTabs.parentDirectoryPath`) are on `DiskPath`, each with such a test.
 Path arithmetic on `DiskPath` must work on bytes or scalars, never `Character`s;
 add one test with a name beginning `\u{301}`.

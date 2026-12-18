@@ -24,7 +24,7 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             let tab = try await harness.open()
             let start = tab.folderPath
-            let alpha = try #require(tab.content.entries.first { $0.name == "Alpha" }?.path)
+            let alpha = try #require(tab.content.entries.first { $0.name == "Alpha" }?.path.string)
             let model = tab.sidebarController.model
             model.selectItem(.favorite(start))
             #expect(await waitUntil { model.selected == .favorite(start) && tab.historyPaths == [start, start] })

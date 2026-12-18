@@ -68,7 +68,7 @@ public enum SizeStatus: String, Sendable, Hashable, Codable {
 }
 
 public struct TreeChild: Sendable, Hashable, Codable {
-    public var path: String
+    public var path: DiskPath
     public var name: String
     public var kind: EntryKind
     public var isHidden: Bool
@@ -76,12 +76,12 @@ public struct TreeChild: Sendable, Hashable, Codable {
 }
 
 public struct TreeChildren: Sendable, Hashable, Codable {
-    public var path: String
+    public var path: DiskPath
     public var children: [TreeChild]
 }
 
 public struct DirectoryEntry: Sendable, Hashable, Codable {
-    public var path: String
+    public var path: DiskPath
     public var name: String
     public var fileExtension: String
     public var kind: EntryKind
@@ -128,8 +128,8 @@ public struct DirectoryEntry: Sendable, Hashable, Codable {
 }
 
 public struct DirectorySnapshot: Sendable, Hashable, Codable {
-    public var path: String
-    public var parentPath: String?
+    public var path: DiskPath
+    public var parentPath: DiskPath?
     public var entries: [DirectoryEntry]
     /// The folder's modification time, taken before its entries were read (`FolderModifiedTime`): a change made since
     /// shows as another time, however long the listing was kept. Nil when it couldn't be read.
@@ -153,7 +153,7 @@ public struct DirectorySnapshot: Sendable, Hashable, Codable {
     public var holdsEverySidecar: Bool { hiddenSidecars != nil && listsSeveralFolders == false }
 
     public init(
-        path: String, parentPath: String?, entries: [DirectoryEntry], modifiedTime: Double? = nil,
+        path: DiskPath, parentPath: DiskPath?, entries: [DirectoryEntry], modifiedTime: Double? = nil,
         dateTakenTimeZoneID: String? = nil, groupRead: DirectoryGroupRead? = nil,
         hiddenSidecars: [DirectoryEntry]? = nil,
         listsSeveralFolders: Bool? = nil
@@ -189,7 +189,7 @@ public struct ListingReads: Sendable, Hashable {
 /// it added (the Trash of each disk), as a change to any of them changes the total.
 public enum FolderModifiedTime {
     public static func read(
-        _ path: String, alsoListing: [String] = [], _ fileSystem: any ExplorerFileSystem
+        _ path: DiskPath, alsoListing: [DiskPath] = [], _ fileSystem: any ExplorerFileSystem
     ) -> Double? {
         guard let time = (try? fileSystem.stat(path))?.mtimeMs else { return nil }
         return alsoListing.reduce(Double(time)) { total, other in
@@ -199,7 +199,7 @@ public enum FolderModifiedTime {
 }
 
 public struct EntryMetadata: Sendable, Hashable, Codable {
-    public var path: String
+    public var path: DiskPath
     public var kindLabel: String
     public var createdAt: Date?
     public var modifiedAt: Date?
@@ -213,12 +213,12 @@ public struct EntryMetadata: Sendable, Hashable, Codable {
 }
 
 public struct MetadataBatch: Sendable, Hashable, Codable {
-    public var directoryPath: String
+    public var directoryPath: DiskPath
     public var items: [EntryMetadata]
 }
 
 public struct ItemProperties: Sendable, Hashable, Codable {
-    public var path: String
+    public var path: DiskPath
     public var name: String
     public var fileExtension: String
     public var kind: EntryKind
@@ -236,32 +236,33 @@ public struct ItemProperties: Sendable, Hashable, Codable {
     public var lastOpenedAt: Date? = nil
     /// For a symbolic link or an alias, where it leads (`Links.original`); nil when its original can't be found, and
     /// for anything else.
-    public var originalPath: String? = nil
+    public var originalPath: DiskPath? = nil
 
     /// A symbolic link or an alias: what Get Info says the original of.
     public var isLink: Bool { isSymlink || kind.isAlias }
 }
 
 public struct PathSuggestion: Sendable, Hashable, Codable {
-    public var path: String
+    public var path: DiskPath
     public var name: String
     public var isDirectory: Bool
 }
 
 public struct PathSuggestions: Sendable, Hashable, Codable {
+    /// What was typed, as it was typed: text, not a path the disk gave.
     public var inputPath: String
-    public var basePath: String?
+    public var basePath: DiskPath?
     public var suggestions: [PathSuggestion]
 }
 
 /// A change made to the folder a window watches.
 public struct FolderChange: Sendable, Hashable, Codable {
-    public var path: String
+    public var path: DiskPath
     /// The items in the folder that changed, or nil when that isn't known (too many, or a change noticed
     /// only by the folder's modification time).
-    public var changedPaths: [String]?
+    public var changedPaths: [DiskPath]?
 
-    public init(path: String, changedPaths: [String]?) {
+    public init(path: DiskPath, changedPaths: [DiskPath]?) {
         self.path = path
         self.changedPaths = changedPaths
     }

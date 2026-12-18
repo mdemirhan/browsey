@@ -33,7 +33,7 @@ extension ExplorerWindowGUITests {
             let pane = tab.activePane
             tab.perform(.refreshOrApplySearchSort)
             #expect(await waitUntil { pane.content.listed.contains { $0.name == "long.txt" } })
-            let path = try #require(pane.content.listed.first { $0.name == "long.txt" }?.path)
+            let path = try #require(pane.content.listed.first { $0.name == "long.txt" }?.path.string)
             tab.focusPane(pane)
             pane.content.select(paths: [path])
             tab.perform(.viewFile)

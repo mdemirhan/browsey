@@ -25,7 +25,7 @@ final class TabSearch: NSObject, SearchSessionHost, NSSearchFieldDelegate {
         super.init()
         session.host = self
         header.showOptions(changed: changedOptions)
-        header.onScopeChange = { [weak self] path in self?.session.changeRoot(path) }
+        header.onScopeChange = { [weak self] path in self?.session.changeRoot(DiskPath(path)) }  // path-border
         header.onFilterChange = { [weak self] text in
             guard let self else { return }
             self.pane.content.setSearchFilter(text)
@@ -114,9 +114,11 @@ final class TabSearch: NSObject, SearchSessionHost, NSSearchFieldDelegate {
 
     // MARK: SearchSessionHost
 
-    var searchCurrentPath: String { pane.shownFolderPath }
+    var searchCurrentPath: DiskPath? {
+        pane.shownFolderPath.isEmpty ? nil : DiskPath(pane.shownFolderPath)  // path-border
+    }
     var searchIncludeHidden: Bool { pane.includeHidden }
-    var searchFolderEntryPaths: [String] { pane.content.listed.map(\.path) }
+    var searchFolderEntryPaths: [String] { pane.content.listed.map(\.path.string) }  // path-border
 
     func searchSessionChanged(_ change: SearchSession.Change) {
         if change.contains(.draft), drivesField, let field, field.stringValue != session.draftQuery {
@@ -127,7 +129,7 @@ final class TabSearch: NSObject, SearchSessionHost, NSSearchFieldDelegate {
         if change.contains(.status), !session.isRunning, session.selectFirstResultWhenDone {
             selectFirstResultWhenDone()
         }
-        pane.searchRootPath = session.isSearchMode ? session.rootPath : nil
+        pane.searchRootPath = session.isSearchMode ? session.rootPath?.string : nil  // path-border
         tab.searchStateChanged(in: pane)
         if session.isSearchMode { observeWrites() }
     }
@@ -155,7 +157,8 @@ final class TabSearch: NSObject, SearchSessionHost, NSSearchFieldDelegate {
         let selecting = showsResults ? SearchSession.selection(pane.content.selection, after: write.renamed) : nil
         session.applyWrite(write)
         if let selecting, showsResults, selecting != pane.content.selection {
-            pane.content.applySelection(selecting.sanitized(entryPaths: pane.content.entries.map(\.path)))
+            // path-border
+            pane.content.applySelection(selecting.sanitized(entryPaths: pane.content.entries.map(\.path.string)))
         }
     }
 
@@ -226,7 +229,7 @@ final class TabSearch: NSObject, SearchSessionHost, NSSearchFieldDelegate {
             // Results are no folder: the folder view's symbol goes while they show.
             pane.folderViewChanged()
         }
-        let rootPath = session.rootPath
+        let rootPath = session.rootPath?.string ?? ""  // path-border
         let disk = tab.services.startupDisk.name
         let viewKey = "search:\(rootPath):\(session.committedQuery)"
         if !opening, change == .status,
@@ -471,7 +474,7 @@ final class TabSearch: NSObject, SearchSessionHost, NSSearchFieldDelegate {
         if carried {
             content.clearFilter()
             session.setDraft(typed)
-            session.startSearch(typed, rootPath: pane.shownFolderPath, live: true)
+            session.startSearch(typed, rootPath: searchCurrentPath, live: true)
         } else {
             session.showCachedResults(fromField: true)
         }
@@ -756,7 +759,8 @@ final class TabSearch: NSObject, SearchSessionHost, NSSearchFieldDelegate {
             // In the field, the text brought back is selected, as ⌘F leaves it: Cancel comes back to it so.
             if drivesField, let field, field.isActive { field.currentEditor()?.selectAll(nil) }
         }
-        let root = session.isSearchMode ? session.rootPath : pane.shownFolderPath
+        // path-border
+        let root = session.isSearchMode ? session.rootPath?.string ?? "" : pane.shownFolderPath
         let box = AdvancedSearchBox(
             text: text,
             folderName: ExplorerTabs.folderDisplayName(

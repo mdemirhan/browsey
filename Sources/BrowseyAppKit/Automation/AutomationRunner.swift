@@ -459,7 +459,7 @@
             if let tab = (window as? ExplorerTabWindow)?.explorerTab, let viewer = tab.viewerInView {
                 // The Viewer view: the pane's selection, the last named leading, as a click and ⌘-clicks would.
                 let content = tab.activePane.content
-                let paths = content.entries.filter { missing.remove($0.name) != nil }.map(\.path)
+                let paths = content.entries.filter { missing.remove($0.name) != nil }.map(\.path.string)  // path-border
                 content.selectionChanged(.of(paths))
                 window.makeFirstResponder(viewer.keyboardView)
             } else if let table = Views.folderTable(in: window) {

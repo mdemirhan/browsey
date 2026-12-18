@@ -27,8 +27,9 @@ private struct DecomposingDisk: ExplorerFileSystem {
     let folder: String
     private let real = NativeFileSystem()
 
-    func readDirectory(_ path: String) throws -> [DirectoryRecord] {
-        let records = try real.readDirectory(path)
+    func readDirectory(_ path: DiskPath) throws -> [DirectoryRecord] {
+        let path = path.string
+        let records = try real.readDirectory(DiskPath(path))
         guard DiskPath(path) == DiskPath(folder) else { return records }
         return records.map { record in
             var record = record
@@ -37,9 +38,9 @@ private struct DecomposingDisk: ExplorerFileSystem {
         }
     }
 
-    func stat(_ path: String) throws -> FileStats { try real.stat(path) }
-    func lstat(_ path: String) throws -> FileStats { try real.lstat(path) }
-    func realpath(_ path: String) throws -> String { try real.realpath(path) }
+    func stat(_ path: DiskPath) throws -> FileStats { try real.stat(path) }
+    func lstat(_ path: DiskPath) throws -> FileStats { try real.lstat(path) }
+    func realpath(_ path: DiskPath) throws -> DiskPath { try real.realpath(path) }
 }
 
 /// The paths the disk was asked to name, in order; its next answer can be held until the test lets it go.
@@ -101,8 +102,8 @@ extension ExplorerWindowlessTests {
         /// Whether the row named `name` is listed and is the one item selected, by its own entry.
         private func isSelected(_ name: String, in tab: MainWindowController) -> Bool {
             guard let row = row(name, in: tab), !tab.isWriteLocked else { return false }
-            return bytes(tab.content.selection.paths) == bytes([row.path])
-                && bytes(tab.content.selectedEntries.map(\.path)) == bytes([row.path])
+            return bytes(tab.content.selection.paths) == bytes([row.path.string])
+                && bytes(tab.content.selectedEntries.map(\.path.string)) == bytes([row.path.string])
         }
 
         @Test(.tags(.diskImage), .diskImages)
@@ -159,7 +160,7 @@ extension ExplorerWindowlessTests {
                 _ = await tab.writeActions?.newFile(in: folder, named: typed + ".txt", contents: Data("x".utf8))
                 #expect(await waitUntil { tab.content.inlineRename != nil && isSelected(stored + ".txt", in: tab) })
                 let made = try #require(row(stored + ".txt", in: tab))
-                #expect(tab.content.inlineRename.map { DiskPath($0.path) } == DiskPath(made.path))
+                #expect(tab.content.inlineRename.map { DiskPath($0.path) } == made.path)
                 tab.content.renameCancelled()
                 #expect(window.recorder.shown.isEmpty)
             }
@@ -230,7 +231,7 @@ extension ExplorerWindowlessTests {
             _ = await tab.writeActions?.newFile(in: folder, named: "na\u{EF}ve.txt", contents: Data("x".utf8))
             #expect(await waitUntil { tab.content.inlineRename != nil && isSelected("nai\u{308}ve.txt", in: tab) })
             let made = try #require(row("nai\u{308}ve.txt", in: tab))
-            #expect(tab.content.inlineRename.map { DiskPath($0.path) } == DiskPath(made.path))
+            #expect(tab.content.inlineRename.map { DiskPath($0.path) } == made.path)
             #expect(asked.paths == bytes([folder + "/" + typed + ".txt", folder + "/na\u{EF}ve.txt"]))
             tab.content.renameCancelled()
 

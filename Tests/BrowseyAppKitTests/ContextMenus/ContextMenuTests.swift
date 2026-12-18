@@ -157,15 +157,15 @@ extension ExplorerWindowlessTests {
             let tab = try await opened(harness)
             try harness.keepWriteOperations()
             let target = try entry(tab, "Alpha")
-            defer { try? FinderTags.write([], to: target.path) }
+            defer { try? FinderTags.write([], to: target.path.string) }
             #expect(tab.contextMenus.contentMenu(for: nil)?.items.contains { $0.view is TagColorsMenuRow } == false)
             let menu = try #require(tab.contextMenus.contentMenu(for: [target]))
             let row = try #require(menu.items.compactMap { $0.view as? TagColorsMenuRow }.first)
             #expect(row.buttons.map(\.color) == FinderTagColor.menuOrder)
             let red = try #require(row.buttons.first { $0.color == .red })
             #expect(red.accessibilityPerformPress())
-            #expect(await waitUntil { FinderTags.colors(target.path) == [.red] })
-            #expect(await waitUntil { listedTags(tab, target.path) == [.red] })
+            #expect(await waitUntil { FinderTags.colors(target.path.string) == [.red] })
+            #expect(await waitUntil { listedTags(tab, target.path.string) == [.red] })
             // A menu opened now marks the color the item has.
             let again = try #require(tab.contextMenus.contentMenu(for: [target]))
             let marked = try #require(again.items.compactMap { $0.view as? TagColorsMenuRow }.first)
@@ -182,27 +182,28 @@ extension ExplorerWindowlessTests {
         private func changed(_ harness: ExplorerHarness, _ tab: MainWindowController, _ paths: [String]) {
             tab.services.directoryService.cache.clear()
             harness.windows.folderChanged(
-                windowID: tab.windowID, FolderChange(path: tab.folderPath, changedPaths: paths))
+                windowID: tab.windowID,
+                FolderChange(path: DiskPath(tab.folderPath), changedPaths: paths.map(DiskPath.init)))
         }
 
         @Test func aTagChangedDuringAReadOfItIsReadAgain() async throws {
             let harness = try ExplorerHarness.windowless()
             let tab = try await opened(harness)
-            let path = try entry(tab, "Gamma").path
+            let path = try entry(tab, "Gamma").path.string
             defer { try? FinderTags.write([], to: path) }
             let real = tab.content.loaders.tags
             var held: CheckedContinuation<Void, Never>?
             tab.content.loaders.tags = { paths in
                 let colors = await real(paths)
-                if paths.contains(path), held == nil {
+                if paths.contains(DiskPath(path)), held == nil {
                     await withCheckedContinuation { held = $0 }
                 }
                 return colors
             }
-            tab.content.tagsChanged([path])
+            tab.content.tagsChanged([DiskPath(path)])
             #expect(await waitUntil { held != nil })
             try FinderTags.write([FinderTag(name: "Red", color: .red)], to: path)
-            tab.content.tagsChanged([path])
+            tab.content.tagsChanged([DiskPath(path)])
             held?.resume()
             #expect(await waitUntil { listedTags(tab, path) == [.red] })
             await harness.close()
@@ -212,14 +213,14 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             let tab = try await opened(harness)
             let target = try entry(tab, "Alpha")
-            defer { try? FinderTags.write([], to: target.path) }
-            try FinderTags.write([FinderTag(name: "Red", color: .red)], to: target.path)
+            defer { try? FinderTags.write([], to: target.path.string) }
+            try FinderTags.write([FinderTag(name: "Red", color: .red)], to: target.path.string)
             tab.content.tagsChanged([target.path])
-            #expect(await waitUntil { listedTags(tab, target.path) == [.red] })
+            #expect(await waitUntil { listedTags(tab, target.path.string) == [.red] })
             // As Finder or another app would write it.
-            try (URL(fileURLWithPath: target.path) as NSURL).setResourceValue(["Orange"], forKey: .tagNamesKey)
-            changed(harness, tab, [target.path])
-            #expect(await waitUntil { listedTags(tab, target.path) == [.orange] })
+            try (URL(fileURLWithPath: target.path.string) as NSURL).setResourceValue(["Orange"], forKey: .tagNamesKey)
+            changed(harness, tab, [target.path.string])
+            #expect(await waitUntil { listedTags(tab, target.path.string) == [.orange] })
             await harness.close()
         }
 
@@ -227,14 +228,14 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             let tab = try await opened(harness)
             let target = try entry(tab, "Alpha")
-            defer { try? FinderTags.write([], to: target.path) }
-            #expect(await waitUntil { listedTags(tab, target.path) == [] })
+            defer { try? FinderTags.write([], to: target.path.string) }
+            #expect(await waitUntil { listedTags(tab, target.path.string) == [] })
             // The read of the rows on screen never answers: what shows is what the listing read.
             tab.content.loaders.tags = { _ in await withCheckedContinuation { _ in } }
-            try (URL(fileURLWithPath: target.path) as NSURL).setResourceValue(
+            try (URL(fileURLWithPath: target.path.string) as NSURL).setResourceValue(
                 ["Green", "Orange"], forKey: .tagNamesKey)
-            changed(harness, tab, [target.path])
-            #expect(await waitUntil { listedTags(tab, target.path) == [.green, .orange] })
+            changed(harness, tab, [target.path.string])
+            #expect(await waitUntil { listedTags(tab, target.path.string) == [.green, .orange] })
             await harness.close()
         }
 
@@ -250,7 +251,7 @@ extension ExplorerWindowlessTests {
         @Test func aFolderCustomizedInFinderGetsItsOwnIconAndAChangeDrawsItAgain() async throws {
             let harness = try ExplorerHarness.windowless()
             let tab = try await opened(harness)
-            let path = try entry(tab, "Alpha").path
+            let path = try entry(tab, "Alpha").path.string
             defer {
                 removexattr(path, "com.apple.icon.folder#S", 0)
                 removexattr(path, "com.apple.FinderInfo", 0)
@@ -262,7 +263,7 @@ extension ExplorerWindowlessTests {
             let request = IconRequest(entry: try entry(tab, "Alpha").iconEntry)
             #expect(request.cacheKey == "path:\(path)")
             #expect(request.generic == nil)
-            let plain = NSWorkspace.shared.icon(forFile: try entry(tab, "Beta").path).tiffRepresentation
+            let plain = NSWorkspace.shared.icon(forFile: try entry(tab, "Beta").path.string).tiffRepresentation
             #expect(NSWorkspace.shared.icon(forFile: path).tiffRepresentation != plain)
             let first = await withCheckedContinuation { done in store.load(request) { done.resume(returning: $0) } }
             #expect(first != nil)
@@ -478,7 +479,7 @@ extension ExplorerWindowlessTests {
                     await withCheckedContinuation { answer = $0 }
                 }
                 tab.contextMenus.contextMenu(
-                    open: [try entry(tab, "note.txt").path],
+                    open: [try entry(tab, "note.txt").path.string],
                     with: .application(
                         id: "zed", label: "Zed", appPath: "/Applications/Zed.app", appName: "Zed", always: true),
                     kind: OpenWithKind(contentType: "public.plain-text", name: "Plain Text Document", isFolder: false))
@@ -530,7 +531,7 @@ extension ExplorerWindowlessTests {
             tab.opener = spy.opener
             tab.contextMenus.opener = spy.opener
             let note = try entry(tab, "note.txt")
-            tab.contextMenus.contextMenu(perform: .open, subject: openSubject([note.path], entries: [note]))
+            tab.contextMenus.contextMenu(perform: .open, subject: openSubject([note.path.string], entries: [note]))
             #expect(await waitUntil { !spy.all.isEmpty })
             #expect(spy.all == ["open \(note.path)"])
             await harness.close()
@@ -550,7 +551,7 @@ extension ExplorerWindowlessTests {
             let folder = try #require(tab.content.entries.first { $0.kind == .directory })
             let before = tab.shownFolderPath
             tab.contextMenus.contextMenu(
-                perform: .open, subject: openSubject([note.path, folder.path], entries: [note, folder]))
+                perform: .open, subject: openSubject([note.path.string, folder.path.string], entries: [note, folder]))
             #expect(await waitUntil { spy.all.count == 2 })
             #expect(spy.all == ["open \(note.path)", "open \(folder.path)"])
             #expect(openedByTheTab.isEmpty)
@@ -572,8 +573,8 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { !spy.all.isEmpty })
             #expect(spy.all == ["open /elsewhere/folder"])
             let folder = try #require(tab.content.entries.first { $0.kind == .directory })
-            tab.contextMenus.contextMenu(perform: .open, subject: openSubject([folder.path], entries: [folder]))
-            #expect(await waitUntil { tab.shownFolderPath == folder.path })
+            tab.contextMenus.contextMenu(perform: .open, subject: openSubject([folder.path.string], entries: [folder]))
+            #expect(await waitUntil { tab.shownFolderPath == folder.path.string })
             #expect(spy.all.count == 1)
             await harness.close()
         }
@@ -592,7 +593,7 @@ extension ExplorerWindowlessTests {
                 },
                 openWithApplication: { _, _ in }, reveal: { _ in }, openURL: { _ in })
             let note = try entry(tab, "note.txt")
-            tab.contextMenus.contextMenu(perform: .open, subject: openSubject([note.path], entries: [note]))
+            tab.contextMenus.contextMenu(perform: .open, subject: openSubject([note.path.string], entries: [note]))
             #expect(await waitUntil { !spy.all.isEmpty })
             // A later notice, so one from the failed open would have come first.
             let tooMany = (0...tab.preferences.openItemLimit).map { "/a/\($0)" }
@@ -617,7 +618,7 @@ extension ExplorerWindowlessTests {
             let note = try entry(tab, "note.txt")
             let second = try entry(tab, "second.txt")
 
-            tab.content.select(paths: [note.path])
+            tab.content.select(paths: [note.path.string])
             tab.perform(.editSelection)
             #expect(await waitUntil { tab.frontAlert != nil })
             #expect(tab.frontAlert?.titleLabel.stringValue == "Couldn’t Open in \(editor.appName)")
@@ -627,7 +628,7 @@ extension ExplorerWindowlessTests {
             tab.dialogs.last?.dismiss()
             #expect(await waitUntil { tab.frontAlert == nil })
 
-            tab.content.select(paths: [note.path, second.path])
+            tab.content.select(paths: [note.path, second.path].map(\.string))
             tab.perform(.editSelection)
             #expect(await waitUntil { tab.frontAlert != nil })
             #expect(
@@ -644,8 +645,8 @@ extension ExplorerWindowlessTests {
             tab.contextMenus.opener = spy.opener
             let note = try entry(tab, "note.txt")
             let subject = ContextMenuSubject(
-                surface: .content, paths: [note.path], targetPath: note.path,
-                entries: [CommandEntry(path: note.path, kind: .file)])
+                surface: .content, paths: [note.path.string], targetPath: note.path.string,
+                entries: [CommandEntry(path: note.path.string, kind: .file)])
             tab.contextMenus.contextMenu(perform: .showInFinder, subject: subject)
             tab.contextMenus.contextMenu(perform: .terminal, subject: subject)
             #expect(await waitUntil { spy.all.count == 2 })
@@ -656,7 +657,7 @@ extension ExplorerWindowlessTests {
             let pasteboard = NSPasteboard.withUniqueName()
             defer { pasteboard.releaseGlobally() }
             tab.contextMenus.pasteboard = pasteboard
-            tab.contextMenus.copyPath([note.path, "/a b/c.txt"])
+            tab.contextMenus.copyPath([note.path.string, "/a b/c.txt"])
             #expect(pasteboard.string(forType: .string) == "\(note.path)\n'/a b/c.txt'")
             #expect(tab.notifications?.toasts.entries.last?.title == "Copied paths")
             #expect(tab.notifications?.toasts.entries.last?.message == "note.txt and 1 more")

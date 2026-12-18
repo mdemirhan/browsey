@@ -57,8 +57,9 @@ extension ExplorerWindowlessTests {
             harness.services.directoryService.cache.clear()
 
             harness.windows.folderChanged(
-                windowID: right.watchID, FolderChange(path: real(harness, "Alpha"), changedPaths: [made]))
-            #expect(await waitUntil { right.content.listed.contains { $0.path == made } })
+                windowID: right.watchID,
+                FolderChange(path: DiskPath(real(harness, "Alpha")), changedPaths: [DiskPath(made)]))
+            #expect(await waitUntil { right.content.listed.contains { $0.path == DiskPath(made) } })
             await settle()
             #expect(info.targetOverride == beta)
             #expect(info.propertiesLoad.requests == asked)

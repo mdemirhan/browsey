@@ -316,17 +316,17 @@ extension ExplorerWindowlessTests {
             tab.content.tagsMenuClosed()
             spy.reloadRowsLog.removeAll()
             spy.filesChangedLog.removeAll()
-            let notesPath = try #require(tab.content.listed.first { $0.name == "notes.md" }?.path)
+            let notesPath = try #require(tab.content.listed.first { $0.name == "notes.md" }?.path.string)
             var refreshed = tab.content.listed
             for index in refreshed.indices {
                 refreshed[index].tagNames = nil
-                if refreshed[index].path == notesPath {
+                if refreshed[index].path == DiskPath(notesPath) {
                     refreshed[index].modifiedMs = (refreshed[index].modifiedMs ?? 0) + 1_000
                 }
             }
             tab.content.show(
                 folder: tab.content.folderPath, entries: refreshed, selecting: nil, keepingScroll: true,
-                changedPaths: [notesPath])
+                changedPaths: [DiskPath(notesPath)])
             #expect(spy.fullReloadCount == 0)
             #expect(spy.reloadRowsLog == [[DiskPath(notesPath)]])
             #expect(spy.filesChangedLog.isEmpty)
@@ -334,7 +334,7 @@ extension ExplorerWindowlessTests {
             // Navigating to another folder with a restored tag filter does not fabricate "No Tags" while unread.
             tab.content.toggleFilterValue(FilterValue.tag("Red").id, in: .tags)
             var unreadEntry = try #require(tab.content.listed.first)
-            unreadEntry.path = path + "/Projects/item.txt"
+            unreadEntry.path = DiskPath(path + "/Projects/item.txt")
             unreadEntry.name = "item.txt"
             unreadEntry.tagNames = nil
             tab.content.show(folder: path + "/Projects", entries: [unreadEntry], selecting: nil, keepingScroll: false)
@@ -370,7 +370,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { tab.content.listed.allSatisfy { $0.tagNames == nil } })
 
             // Select the tagged file while the bar is hidden, then show the bar again.
-            let actualNotes = try #require(tab.content.listed.first { $0.name == "notes.md" }?.path)
+            let actualNotes = try #require(tab.content.listed.first { $0.name == "notes.md" }?.path.string)
             tab.content.select(paths: [actualNotes])
             #expect(tab.content.selection.paths == [actualNotes])
             #expect(tab.selectedPaths == [actualNotes])
@@ -401,21 +401,21 @@ extension ExplorerWindowlessTests {
             tab.content.toggleFilterValue(FilterValue.noTags.id, in: .tags)
             #expect(await waitUntil { tab.content.listed.allSatisfy { $0.tagNames != nil } })
 
-            let actualNotes = try #require(tab.content.listed.first { $0.name == "notes.md" }?.path)
-            let actualShot = try #require(tab.content.listed.first { $0.name == "Screenshot 09.12.png" }?.path)
+            let actualNotes = try #require(tab.content.listed.first { $0.name == "notes.md" }?.path.string)
+            let actualShot = try #require(tab.content.listed.first { $0.name == "Screenshot 09.12.png" }?.path.string)
             var unreadEntries = tab.content.listed
             for index in unreadEntries.indices { unreadEntries[index].tagNames = nil }
             tab.content.show(
                 folder: tab.content.folderPath, entries: unreadEntries, selecting: [actualShot, actualNotes],
                 keepingScroll: true, changedPaths: [])
             // `actualNotes` is visible (Tags deferred); `actualShot` is deliberately selected outside Extension = md.
-            #expect(tab.content.entries.map(\.path) == [actualNotes])
+            #expect(tab.content.entries.map(\.path.string) == [actualNotes])
             #expect(tab.content.selection.paths == [actualShot, actualNotes])
 
             // Enriched listing arrives: `actualNotes` is newly hidden by No Tags and drops; `actualShot` survives.
             var enriched = unreadEntries
             for index in enriched.indices {
-                enriched[index].tagNames = enriched[index].path == actualNotes ? ["Red"] : []
+                enriched[index].tagNames = enriched[index].path == DiskPath(actualNotes) ? ["Red"] : []
             }
             tab.content.show(
                 folder: tab.content.folderPath, entries: enriched, selecting: nil, keepingScroll: true,
@@ -705,7 +705,7 @@ extension ExplorerWindowlessTests {
             for index in refreshed.indices { refreshed[index].tagNames = nil }
             tab.content.show(
                 folder: tab.content.folderPath, entries: refreshed, selecting: nil, keepingScroll: true,
-                changedPaths: [notesPath])
+                changedPaths: [DiskPath(notesPath)])
 
             // Without scrolling or reloading, the stationary List viewport re-reads and shows the new colorless tag.
             let updatedEntry = try #require(tab.content.listed.first { $0.name == "notes.md" })
@@ -780,7 +780,7 @@ extension ExplorerWindowlessTests {
             #expect(tab.content.entries.isEmpty)
 
             // Selecting `notes.md` triggers `showHidden`, hiding `Tag = Red` while keeping the typed query `"notes"`.
-            let realNotes = try #require(tab.content.listed.first { $0.name == "notes.md" }?.path)
+            let realNotes = try #require(tab.content.listed.first { $0.name == "notes.md" }?.path.string)
             tab.content.select(paths: [realNotes])
             #expect(!tab.content.paneFilters.isShown)
             #expect(!tab.content.isFilterBarOpenedByTyping)

@@ -78,7 +78,7 @@ struct ListingSidecars: Sendable {
         var byName: [DiskPath: [DirectoryEntry]] = [:]
         byPicture.reserveCapacity(index.sidecarsOf.count)
         for (picture, sidecars) in index.sidecarsOf where picture < listedCount {
-            let key = DiskPath(entries[picture].path)
+            let key = entries[picture].path
             guard !hidden.isEmpty else {
                 byPicture[key] = sidecars.map { entries[$0] }
                 continue
@@ -90,8 +90,8 @@ struct ListingSidecars: Sendable {
         var picturesOf: [DiskPath: [DiskPath]] = [:]
         picturesOf.reserveCapacity(index.picturesOf.count)
         for (sidecar, pictures) in index.picturesOf where sidecar < listedCount {
-            picturesOf[DiskPath(entries[sidecar].path)] = pictures.compactMap {
-                $0 < listedCount ? DiskPath(entries[$0].path) : nil
+            picturesOf[entries[sidecar].path] = pictures.compactMap {
+                $0 < listedCount ? entries[$0].path : nil
             }
         }
         var folded: [DirectoryEntry] = []
@@ -153,19 +153,19 @@ struct ListingSidecars: Sendable {
         // Only the results in those folders are looked at again, whatever the number of results.
         var shownByFolder: [DiskPath: [DirectoryEntry]] = [:]
         for entry in results {
-            let folder = DiskPath(NodePath.dirname(entry.path))
+            let folder = entry.path.parent
             if folders.contains(folder) { shownByFolder[folder, default: []].append(entry) }
         }
         var besideByFolder: [DiskPath: [DirectoryEntry]] = [:]
         for item in companions {
-            let folder = DiskPath(NodePath.dirname(item.path))
+            let folder = item.path.parent
             if folders.contains(folder) { besideByFolder[folder, default: []].append(SearchResults.entry(item)) }
         }
         // The text narrowed the results shown (it only narrows them, so as many is all of them): those it left out
         // are still beside the rest. The shown ones among them are paired once, as shown.
         if found.count != results.count {
             for item in found {
-                let folder = DiskPath(NodePath.dirname(item.path))
+                let folder = item.path.parent
                 if shownByFolder[folder] != nil {
                     besideByFolder[folder, default: []].append(SearchResults.entry(item))
                 }
@@ -205,7 +205,7 @@ struct ListingSidecars: Sendable {
     /// such a picture by what it says it is for, stays an item.
     func refolded(_ whole: [DirectoryEntry]) -> ListingSidecars {
         let folded = whole.filter { entry in
-            !SidecarIndex.extensions.contains(entry.fileExtension) || !foldsAway(DiskPath(entry.path))
+            !SidecarIndex.extensions.contains(entry.fileExtension) || !foldsAway(entry.path)
         }
         return ListingSidecars(
             folded: folded, byPicture: byPicture, picturesOf: picturesOf, caseSensitive: caseSensitive, byName: byName,
@@ -215,7 +215,7 @@ struct ListingSidecars: Sendable {
     /// Whether `sidecar` is folded into a picture shown, one that has it among its own (`byPicture`).
     func foldsAway(_ sidecar: DiskPath) -> Bool {
         picturesOf[sidecar]?.contains { picture in
-            byPicture[picture]?.contains { DiskPath($0.path) == sidecar } == true
+            byPicture[picture]?.contains { $0.path == sidecar } == true
         } == true
     }
 
@@ -240,7 +240,7 @@ struct ListingSidecars: Sendable {
             guard !mine.isEmpty, mine.count < pictures.count else { continue }
             picturesOf[sidecar] = mine
             for picture in pictures where !mine.contains(picture) {
-                let left = (byPicture[picture] ?? []).filter { DiskPath($0.path) != sidecar }
+                let left = (byPicture[picture] ?? []).filter { $0.path != sidecar }
                 byPicture[picture] = left.isEmpty ? nil : left
             }
         }
@@ -260,7 +260,7 @@ struct ListingSidecars: Sendable {
         var carried: [DirectoryEntry] = []
         for path in paths {
             for sidecar in byPicture[DiskPath(path)] ?? [] {
-                let key = DiskPath(sidecar.path)
+                let key = sidecar.path
                 guard !going.contains(key), seen.insert(key).inserted else { continue }
                 if onlyWhenAllGo, let pictures = picturesOf[key], !pictures.allSatisfy(going.contains) { continue }
                 carried.append(sidecar)
@@ -277,7 +277,7 @@ struct ListingSidecars: Sendable {
         var found: [(sidecar: DirectoryEntry, pictures: [DiskPath])] = []
         for path in paths {
             for sidecar in byPicture[DiskPath(path)] ?? [] {
-                let key = DiskPath(sidecar.path)
+                let key = sidecar.path
                 guard seen.insert(key).inserted else { continue }
                 found.append((sidecar, picturesOf[key] ?? []))
             }
@@ -313,8 +313,8 @@ struct ResultsPairing {
     /// spellings of one name are two.
     static func stamp(_ shown: [DirectoryEntry], _ beside: [DirectoryEntry]) -> Int {
         var sum = shown.count &* 31 &+ beside.count
-        for entry in shown { sum = sum &+ DiskPath(entry.path).hashValue }
-        for entry in beside { sum = sum &+ (DiskPath(entry.path).hashValue &* 3) }
+        for entry in shown { sum = sum &+ entry.path.hashValue }
+        for entry in beside { sum = sum &+ (entry.path.hashValue &* 3) }
         return sum
     }
 
@@ -325,10 +325,10 @@ struct ResultsPairing {
         _ shown: [DirectoryEntry], _ beside: [DirectoryEntry], caseSensitive: Bool, unpaired: Set<String>? = nil,
         stamp: Int
     ) -> Folder {
-        let shownPaths = Set(shown.lazy.map { DiskPath($0.path) })
+        let shownPaths = Set(shown.lazy.map { $0.path })
         var besidePaths = Set<DiskPath>()
         let others = beside.filter { entry in
-            let path = DiskPath(entry.path)
+            let path = entry.path
             return !shownPaths.contains(path) && besidePaths.insert(path).inserted
         }
         let paired = ListingSidecars(shown + others, caseSensitive: caseSensitive)
@@ -343,7 +343,7 @@ struct ResultsPairing {
                 let gone = Set(left)
                 for sidecar in left { picturesOf[sidecar] = nil }
                 byPicture = byPicture.compactMapValues { sidecars in
-                    let kept = sidecars.filter { !gone.contains(DiskPath($0.path)) }
+                    let kept = sidecars.filter { !gone.contains($0.path) }
                     return kept.isEmpty ? nil : kept
                 }
             }

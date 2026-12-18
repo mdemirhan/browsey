@@ -172,7 +172,8 @@ class IconViewController: ItemGridPane {
             let entry = entries[index]
             guard showsPreview(of: entry) else { continue }
             aheadOfScreen[keys[index]] = thumbnailStore.prefetch(
-                path: entry.path, kind: entry.iconEntry.kind, size: size, shownIn: space, listing: listing)
+                // path-border
+                path: entry.path.string, kind: entry.iconEntry.kind, size: size, shownIn: space, listing: listing)
         }
     }
 

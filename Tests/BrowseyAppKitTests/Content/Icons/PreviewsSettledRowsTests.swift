@@ -329,7 +329,7 @@ extension ExplorerWindowlessTests {
             gate.release(Array(names.prefix(looked + 1)))
             #expect(await waitUntil { previews.shownEnd == looked })
             let shown = places(previews, 0..<looked)
-            let key = DiskPath(previews.entries[looked].path)
+            let key = DiskPath(previews.entries[looked].path.string)
             previews.pictureShapeKnown(of: key, size: NSSize(width: 200, height: 400))
             #expect(await waitUntil { previews.places.aspect(ofItem: looked) == 0.5 })
             #expect(places(previews, 0..<looked) == shown)
@@ -368,7 +368,7 @@ extension ExplorerWindowlessTests {
             for name in names { gate.answers[name] = PreviewFacts.Found.none }
             #expect(await waitUntil { !previews.isSettling })
             let far = 140
-            let key = DiskPath(previews.entries[far].path)
+            let key = DiskPath(previews.entries[far].path.string)
             previews.pictureShapeKnown(of: key, size: NSSize(width: 900, height: 300))
             #expect(
                 await waitUntil {

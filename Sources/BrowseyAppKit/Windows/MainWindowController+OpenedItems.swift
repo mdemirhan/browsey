@@ -62,10 +62,10 @@ extension MainWindowController {
             let name = NodePath.basename(path)
             return content.listedEntry(at: path)
                 ?? content.listed.first { $0.name.utf16.elementsEqual(name.utf16) }
-                ?? content.listed.first { $0.path == path }
+                ?? content.listed.first { $0.path.string == path }
         }
         if !rows.isEmpty {
-            content.select(paths: rows.map(\.path))
+            content.select(paths: rows.map(\.path.string))  // path-border
         } else if paths.count == 1 {
             content.selectionChanged(.single(paths[0]))
         }

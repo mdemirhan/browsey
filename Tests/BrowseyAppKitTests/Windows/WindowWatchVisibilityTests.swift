@@ -56,12 +56,12 @@ private final class GatedWatchFileSystem: ExplorerFileSystem, @unchecked Sendabl
 
     /// How many times `path` was listed.
     func reads(of path: String) -> Int {
-        let key = DiskPath((try? real.realpath(path)) ?? path)
+        let key = ((try? real.realpath(DiskPath(path))) ?? DiskPath(path))
         return condition.withLock { readCounts[key] ?? 0 }
     }
 
     func hold(_ path: String, refuseOnRelease: Bool = false) {
-        let key = DiskPath((try? real.realpath(path)) ?? path)
+        let key = ((try? real.realpath(DiskPath(path))) ?? DiskPath(path))
         condition.withLock {
             heldPaths.insert(key)
             if refuseOnRelease { refusedPaths.insert(key) } else { refusedPaths.remove(key) }
@@ -69,12 +69,12 @@ private final class GatedWatchFileSystem: ExplorerFileSystem, @unchecked Sendabl
     }
 
     func isWaiting(on path: String) -> Bool {
-        let key = DiskPath((try? real.realpath(path)) ?? path)
+        let key = ((try? real.realpath(DiskPath(path))) ?? DiskPath(path))
         return condition.withLock { waitingPaths.contains(key) }
     }
 
     func release(_ path: String) {
-        let key = DiskPath((try? real.realpath(path)) ?? path)
+        let key = ((try? real.realpath(DiskPath(path))) ?? DiskPath(path))
         condition.withLock {
             heldPaths.remove(key)
             condition.broadcast()
@@ -89,8 +89,9 @@ private final class GatedWatchFileSystem: ExplorerFileSystem, @unchecked Sendabl
         }
     }
 
-    func readDirectory(_ path: String) throws -> [DirectoryRecord] {
-        let key = DiskPath((try? real.realpath(path)) ?? path)
+    func readDirectory(_ path: DiskPath) throws -> [DirectoryRecord] {
+        let path = path.string
+        let key = ((try? real.realpath(DiskPath(path))) ?? DiskPath(path))
         try condition.withLock {
             while heldPaths.contains(key) {
                 waitingPaths.insert(key)
@@ -102,12 +103,12 @@ private final class GatedWatchFileSystem: ExplorerFileSystem, @unchecked Sendabl
                 throw Refused()
             }
         }
-        return try real.readDirectory(path)
+        return try real.readDirectory(DiskPath(path))
     }
 
-    func stat(_ path: String) throws -> FileStats { try real.stat(path) }
-    func lstat(_ path: String) throws -> FileStats { try real.lstat(path) }
-    func realpath(_ path: String) throws -> String { try real.realpath(path) }
+    func stat(_ path: DiskPath) throws -> FileStats { try real.stat(path) }
+    func lstat(_ path: DiskPath) throws -> FileStats { try real.lstat(path) }
+    func realpath(_ path: DiskPath) throws -> DiskPath { try real.realpath(path) }
 }
 
 @MainActor
@@ -125,7 +126,7 @@ private final class WatchIntegrationRig {
     var pendingStarts: [(path: DiskPath, start: @MainActor () -> Void)] = []
     var startCount = 0
     var stopCount = 0
-    var forgotten: [(path: String, changed: [String]?)] = []
+    var forgotten: [(path: DiskPath, changed: [DiskPath]?)] = []
 
     init(fileSystem: any ExplorerFileSystem = NativeFileSystem()) throws {
         _ = NSApplication.shared
@@ -157,7 +158,7 @@ private final class WatchIntegrationRig {
         let deps = FolderWatches.Dependencies(
             watchFolder: { path, _, _, onStart in
                 guard let rig = box.rig else { return {} }
-                let key = DiskPath(path)
+                let key = path
                 rig.startCount += 1
                 rig.activeWatches[key, default: 0] += 1
                 if rig.holdsStarts {
@@ -398,12 +399,12 @@ extension ExplorerWindowlessTests {
             #expect(rig.windows.watchVisibility.isPaused(ObjectIdentifier(group)))
 
             // Edit existing direct-child file in-place (parent directory mtime stays identical!).
-            let mtimeBefore = FolderModifiedTime.read(alphaPath, alsoListing: [], NativeFileSystem())
+            let mtimeBefore = FolderModifiedTime.read(DiskPath(alphaPath), alsoListing: [], NativeFileSystem())
             let handle = try FileHandle(forWritingTo: URL(fileURLWithPath: notePath))
             handle.seekToEndOfFile()
             handle.write(Data(repeating: 0x5A, count: 512))
             try handle.close()
-            let mtimeAfter = FolderModifiedTime.read(alphaPath, alsoListing: [], NativeFileSystem())
+            let mtimeAfter = FolderModifiedTime.read(DiskPath(alphaPath), alsoListing: [], NativeFileSystem())
             #expect(mtimeBefore == mtimeAfter)
 
             // Hold `onStart` so we verify stream-before-scan ordering!
@@ -418,7 +419,7 @@ extension ExplorerWindowlessTests {
 
             // Now stream confirms it is live -> cache is evicted and pane reloads with the new in-place file size!
             #expect(rig.fireNextStart(for: tab.shownFolderPath))
-            #expect(rig.forgotten.contains { DiskPath($0.path) == alphaKey && $0.changed == [] })
+            #expect(rig.forgotten.contains { DiskPath($0.path.string) == alphaKey && $0.changed == [] })
             let updated = await waitUntil {
                 tab.activePane.content.listedEntry(at: notePath)?.sizeBytes == (initialSize ?? 0) + 512
             }
@@ -465,10 +466,10 @@ extension ExplorerWindowlessTests {
             tab.toggleTwoPanes()
             #expect(tab.panes.count == 2)
             let secondPane = tab.panes[1]
-            let expectedBeta = try NativeFileSystem().realpath(betaPath)
+            let expectedBeta = try NativeFileSystem().realpath(DiskPath(betaPath))
             secondPane.go(to: betaPath, cause: .command)
             let secondLoaded = await waitUntil {
-                DiskPath(secondPane.shownFolderPath) == DiskPath(expectedBeta) && !secondPane.isNavigating
+                DiskPath(secondPane.shownFolderPath) == expectedBeta && !secondPane.isNavigating
             }
             #expect(secondLoaded)
 
@@ -512,8 +513,8 @@ extension ExplorerWindowlessTests {
             // Releasing both streams' `onStart` reconciles both panes and picks up Edit #2.
             #expect(rig.fireNextStart(for: tab.activePane.shownFolderPath))
             #expect(rig.fireNextStart(for: secondPane.shownFolderPath))
-            #expect(rig.forgotten.contains { DiskPath($0.path) == alphaKey && $0.changed == [] })
-            #expect(rig.forgotten.contains { DiskPath($0.path) == betaKey && $0.changed == [] })
+            #expect(rig.forgotten.contains { DiskPath($0.path.string) == alphaKey && $0.changed == [] })
+            #expect(rig.forgotten.contains { DiskPath($0.path.string) == betaKey && $0.changed == [] })
             let updated = await waitUntil {
                 tab.activePane.content.listedEntry(at: notePath)?.sizeBytes == initialSize + 384
             }
@@ -640,7 +641,7 @@ extension ExplorerWindowlessTests {
             group.select(tabA)
             rig.windows.syncWatches(for: group)
             #expect(rig.fireNextStart(for: tabA.shownFolderPath))
-            #expect(rig.forgotten.contains { DiskPath($0.path) == alphaKey && $0.changed == [] })
+            #expect(rig.forgotten.contains { DiskPath($0.path.string) == alphaKey && $0.changed == [] })
             #expect(!rig.windows.watchVisibility.pendingReconciliationWatchIDs.contains(tabA.activePane.watchID))
             let updated = await waitUntil {
                 tabA.activePane.content.listedEntry(at: notePath)?.sizeBytes == initialSize + 128
@@ -779,7 +780,7 @@ extension ExplorerWindowlessTests {
             visible = true
             rig.windows.groupVisibilityChanged(group)
             #expect(rig.activeWatches[betaKey] == 1)
-            #expect(rig.forgotten.contains { DiskPath($0.path) == betaKey && $0.changed == [] })
+            #expect(rig.forgotten.contains { DiskPath($0.path.string) == betaKey && $0.changed == [] })
             #expect(rig.windows.watchVisibility.pendingReconciliationWatchIDs.contains(tabA.activePane.watchID))
 
             // Later switching back to Tab A consumes Tab A's owed reconciliation on /Alpha.
@@ -787,7 +788,7 @@ extension ExplorerWindowlessTests {
             group.select(tabA)
             rig.windows.syncWatches(for: group)
             #expect(rig.activeWatches[alphaKey] == 1)
-            #expect(rig.forgotten.contains { DiskPath($0.path) == alphaKey && $0.changed == [] })
+            #expect(rig.forgotten.contains { DiskPath($0.path.string) == alphaKey && $0.changed == [] })
         }
 
         @Test func infoPopOutOwnerRetargetingReevaluatesBothWindowGroups() async throws {
@@ -867,7 +868,7 @@ extension ExplorerWindowlessTests {
             let adopted = try #require(rig.windows.adopt([tabB]))
             #expect(adopted.selected === tabB)
             #expect(rig.activeWatches[betaKey] == 1)
-            #expect(rig.forgotten.contains { DiskPath($0.path) == betaKey && $0.changed == [] })
+            #expect(rig.forgotten.contains { DiskPath($0.path.string) == betaKey && $0.changed == [] })
             #expect(!rig.windows.watchVisibility.pendingReconciliationWatchIDs.contains(tabB.activePane.watchID))
 
             // Merging a group back into a paused group pauses its watch and cancels/cleans up the absorbed group.
@@ -1038,7 +1039,7 @@ extension ExplorerWindowlessTests {
 
                 // Hold the gate (a context menu, a dialog) and queue a change naming only `other.txt`.
                 tab.activePane.holdFolderChanges(.dialog, true)
-                tab.activePane.reload(changedPaths: [otherPath])
+                tab.activePane.reload(changedPaths: [otherPath].map(DiskPath.init))
 
                 // Fail `/Beta`: the change waiting for `/Alpha` will read it, so nothing more is asked for.
                 disk.release(betaPath)
@@ -1060,7 +1061,7 @@ extension ExplorerWindowlessTests {
         }
 
         /// The folder at `path` as a listing spells it.
-        private func real(_ path: String) throws -> DiskPath { DiskPath(try NativeFileSystem().realpath(path)) }
+        private func real(_ path: String) throws -> DiskPath { try NativeFileSystem().realpath(DiskPath(path)) }
 
         /// A rig on a disk whose reads the test holds, its window paused while `note.txt` grows in place, then shown again
         /// with its watch's start held: the window's pane owes a read of `/Alpha` once that start is let go.
@@ -1196,7 +1197,7 @@ extension ExplorerWindowlessTests {
             disk.hold(alphaPath)
             #expect(rig.fireNextStart(for: pane.shownFolderPath))
             #expect(await waitUntil { disk.isWaiting(on: alphaPath) })
-            pane.reload(changedPaths: [otherPath])
+            pane.reload(changedPaths: [otherPath].map(DiskPath.init))
             #expect(pane.pendingChange?.changedPaths == [DiskPath(otherPath)])
             pane.holdFolderChanges(.dialog, true)
             disk.release(alphaPath)
@@ -1241,7 +1242,7 @@ extension ExplorerWindowlessTests {
             let notePath = rig.folder.appending("Alpha/note.txt").path
 
             disk.hold(alphaPath)
-            pane.reload(changedPaths: [notePath])
+            pane.reload(changedPaths: [notePath].map(DiskPath.init))
             #expect(await waitUntil { disk.isWaiting(on: alphaPath) })
             #expect(rig.fireNextStart(for: pane.shownFolderPath))
             #expect(pane.pendingWatchReconciliation != nil)
@@ -1273,15 +1274,15 @@ extension ExplorerWindowlessTests {
             rig.windows.groupVisibilityChanged(groupA)
             rig.scheduler.advance(by: WindowWatchVisibility.pauseDelayMilliseconds)
             #expect(rig.activeWatches[alphaKey] == nil)
-            #expect(rig.forgotten.contains { DiskPath($0.path) == alphaKey && $0.changed == nil })
+            #expect(rig.forgotten.contains { DiskPath($0.path.string) == alphaKey && $0.changed == nil })
 
             // Edit `note.txt` in-place (parent directory mtime unchanged) within the 3 s cache TTL.
-            let mtimeBefore = FolderModifiedTime.read(alphaPath, alsoListing: [], NativeFileSystem())
+            let mtimeBefore = FolderModifiedTime.read(DiskPath(alphaPath), alsoListing: [], NativeFileSystem())
             let handle = try FileHandle(forWritingTo: URL(fileURLWithPath: notePath))
             handle.seekToEndOfFile()
             handle.write(Data(repeating: 0x63, count: 512))
             try handle.close()
-            let mtimeAfter = FolderModifiedTime.read(alphaPath, alsoListing: [], NativeFileSystem())
+            let mtimeAfter = FolderModifiedTime.read(DiskPath(alphaPath), alsoListing: [], NativeFileSystem())
             #expect(mtimeBefore == mtimeAfter)
 
             // Window B opens `/Alpha` right away and sees the fresh size instead of A's stale cached snapshot.

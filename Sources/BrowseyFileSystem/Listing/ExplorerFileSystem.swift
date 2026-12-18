@@ -1,3 +1,4 @@
+import BrowseyFoundation
 import CBrowsey
 import Darwin
 import Foundation
@@ -79,75 +80,79 @@ public struct DirectoryRecord: Sendable, Hashable {
 
 /// The disk as the listing sees it. Tests stand in for it with a fake; the app uses `NativeFileSystem`.
 public protocol ExplorerFileSystem: Sendable {
-    func readDirectory(_ path: String) throws -> [DirectoryRecord]
-    func stat(_ path: String) throws -> FileStats
-    func lstat(_ path: String) throws -> FileStats
-    func realpath(_ path: String) throws -> String
+    func readDirectory(_ path: DiskPath) throws -> [DirectoryRecord]
+    func stat(_ path: DiskPath) throws -> FileStats
+    func lstat(_ path: DiskPath) throws -> FileStats
+    func realpath(_ path: DiskPath) throws -> DiskPath
     /// The colors of an item's Finder tags, in their order; none for an item that can't be read.
-    func tagColors(_ path: String) -> [FinderTagColor]
+    func tagColors(_ path: DiskPath) -> [FinderTagColor]
     /// The names of an item's tags in their order; none for one without tags or that can't be read.
-    func tagNames(_ path: String) -> [String]
+    func tagNames(_ path: DiskPath) -> [String]
     /// Both colors and names of an item's tags in one read when a listing needs both.
-    func tags(_ path: String) -> (colors: [FinderTagColor], names: [String])
+    func tags(_ path: DiskPath) -> (colors: [FinderTagColor], names: [String])
     /// When the item at `path` (a link itself) was put in its folder, in milliseconds since 1970; nil when the disk
     /// doesn't keep it or the item can't be read.
-    func addedMs(_ path: String) -> Int64?
+    func addedMs(_ path: DiskPath) -> Int64?
     /// When the item at `path` (a link itself) was last opened, in milliseconds since 1970; nil for one never opened.
-    func lastOpenedMs(_ path: String) -> Int64?
+    func lastOpenedMs(_ path: DiskPath) -> Int64?
     /// `lastOpenedMs` for every item of one folder read, asked for once before its items are gone through: what each
     /// item's read needs and no item changes (the home folder's path) is taken once, not once for each item.
-    func lastOpenedReader() -> @Sendable (String) -> Int64?
+    func lastOpenedReader() -> @Sendable (DiskPath) -> Int64?
     /// Whether the file at `path` is a Finder alias (`Links.isFinderAlias`).
-    func isFinderAlias(_ path: String) -> Bool
+    func isFinderAlias(_ path: DiskPath) -> Bool
     /// Whether the alias at `path` leads to a folder to open in place (`Links.originalItem`).
-    func aliasLeadsToFolder(_ path: String) -> Bool
+    func aliasLeadsToFolder(_ path: DiskPath) -> Bool
     /// Whether the system declares folders with this extension (lowercased, without its dot) packages
     /// (`SystemPackages.isPackageType`). A listing asks it only of folders whose name has an extension that isn't one
     /// of `ItemNames.packageExtensions`, and that lack the bundle bit.
     func isPackageType(_ fileExtension: String) -> Bool
     /// What the system says of whether the folder at `path` is a package (`SystemPackages.answer`), for one item that
     /// no folder read gave; nil when it can't be asked.
-    func isPackage(_ path: String) -> Bool?
+    func isPackage(_ path: DiskPath) -> Bool?
 }
 
 extension ExplorerFileSystem {
-    public func tagColors(_ path: String) -> [FinderTagColor] { FinderTags.colors(path) }
-    public func tagNames(_ path: String) -> [String] { FinderTags.shown(path).map(\.name) }
-    public func tags(_ path: String) -> (colors: [FinderTagColor], names: [String]) {
+    public func tagColors(_ path: DiskPath) -> [FinderTagColor] { FinderTags.colors(path.string) }  // path-border
+    public func tagNames(_ path: DiskPath) -> [String] { FinderTags.shown(path.string).map(\.name) }  // path-border
+    public func tags(_ path: DiskPath) -> (colors: [FinderTagColor], names: [String]) {
         (tagColors(path), tagNames(path))
     }
-    public func addedMs(_ path: String) -> Int64? { FileTimes.addedMs(path) }
-    public func lastOpenedMs(_ path: String) -> Int64? { FileTimes.lastOpenedMs(path) }
+    public func addedMs(_ path: DiskPath) -> Int64? { FileTimes.addedMs(path.string) }  // path-border
+    public func lastOpenedMs(_ path: DiskPath) -> Int64? { FileTimes.lastOpenedMs(path.string) }  // path-border
     /// Whatever `lastOpenedMs` is: a stand-in for the disk that answers it itself is asked item by item.
-    public func lastOpenedReader() -> @Sendable (String) -> Int64? { { lastOpenedMs($0) } }
-    public func isFinderAlias(_ path: String) -> Bool { Links.isFinderAlias(path) }
-    public func aliasLeadsToFolder(_ path: String) -> Bool { Links.originalItem(of: path)?.isFolder ?? false }
+    public func lastOpenedReader() -> @Sendable (DiskPath) -> Int64? { { lastOpenedMs($0) } }
+    public func isFinderAlias(_ path: DiskPath) -> Bool { Links.isFinderAlias(path.string) }  // path-border
+    // path-border
+    public func aliasLeadsToFolder(_ path: DiskPath) -> Bool { Links.originalItem(of: path.string)?.isFolder ?? false }
     public func isPackageType(_ fileExtension: String) -> Bool { SystemPackages.isPackageType(fileExtension) }
-    public func isPackage(_ path: String) -> Bool? { SystemPackages.answer(path) }
+    public func isPackage(_ path: DiskPath) -> Bool? { SystemPackages.answer(path.string) }  // path-border
 }
 
 public struct NativeFileSystem: ExplorerFileSystem {
     public init() {}
 
-    public func lastOpenedReader() -> @Sendable (String) -> Int64? { FileTimes.lastOpenedReader() }
+    public func lastOpenedReader() -> @Sendable (DiskPath) -> Int64? {
+        let read = FileTimes.lastOpenedReader()
+        return { read($0.string) }  // path-border
+    }
 
-    public func tags(_ path: String) -> (colors: [FinderTagColor], names: [String]) {
-        let shown = FinderTags.shown(path)
+    public func tags(_ path: DiskPath) -> (colors: [FinderTagColor], names: [String]) {
+        let shown = FinderTags.shown(path.string)  // path-border
         return (FinderTags.colors(of: shown), shown.map(\.name))
     }
 
-    public func readDirectory(_ path: String) throws -> [DirectoryRecord] {
+    public func readDirectory(_ path: DiskPath) throws -> [DirectoryRecord] {
         var listing = BrowseyDirListing()
         // Each attribute costs next to nothing beside the read itself (an entry costs APFS about 2.4 us),
         // so every one is asked for and the sort modes that need a size or a time have it at once.
         let code = browsey_read_directory(
-            path,
+            path.string,
             UInt32(
                 BROWSEY_READ_MODE | BROWSEY_READ_SIZE | BROWSEY_READ_MODIFIED | BROWSEY_READ_CREATED
                     | BROWSEY_READ_FINDER_INFO
                     | BROWSEY_READ_EMPTY_FOLDERS | BROWSEY_READ_HIDDEN_FLAG | BROWSEY_READ_ADDED),
             &listing)
-        guard code == 0 else { throw ExplorerError.system(code: code, path: path) }
+        guard code == 0 else { throw ExplorerError.system(code: code, path: path.string) }
         defer { browsey_free_listing(&listing) }
         var records: [DirectoryRecord] = []
         records.reserveCapacity(listing.count)
@@ -184,24 +189,28 @@ public struct NativeFileSystem: ExplorerFileSystem {
             mtimeMs: milliseconds(entry.mtime_sec, entry.mtime_nsec), mode: entry.mode)
     }
 
-    public func stat(_ path: String) throws -> FileStats {
+    public func stat(_ path: DiskPath) throws -> FileStats {
         var info = SystemStat()
-        guard systemStat(path, &info) == 0 else { throw ExplorerError.system(code: errno, path: path, call: "stat") }
+        guard systemStat(path.string, &info) == 0 else {
+            throw ExplorerError.system(code: errno, path: path.string, call: "stat")
+        }
         return Self.stats(info)
     }
 
-    public func lstat(_ path: String) throws -> FileStats {
+    public func lstat(_ path: DiskPath) throws -> FileStats {
         var info = SystemStat()
-        guard systemLstat(path, &info) == 0 else { throw ExplorerError.system(code: errno, path: path, call: "lstat") }
+        guard systemLstat(path.string, &info) == 0 else {
+            throw ExplorerError.system(code: errno, path: path.string, call: "lstat")
+        }
         return Self.stats(info)
     }
 
-    public func realpath(_ path: String) throws -> String {
-        guard let resolved = systemRealpath(path, nil) else {
-            throw ExplorerError.system(code: errno, path: path, call: "realpath")
+    public func realpath(_ path: DiskPath) throws -> DiskPath {
+        guard let resolved = systemRealpath(path.string, nil) else {
+            throw ExplorerError.system(code: errno, path: path.string, call: "realpath")
         }
         defer { free(resolved) }
-        return String(cString: resolved)
+        return DiskPath(String(cString: resolved))
     }
 
     private static func fileType(_ raw: Int32) -> FileType {

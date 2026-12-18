@@ -228,7 +228,9 @@ import Testing
                 try "v\(attempt)".write(toFile: target + "/child.txt", atomically: false, encoding: .utf8)
                 attempt += 1
                 try await Task.sleep(for: .milliseconds(250))
-                sawChild = collector.changes.contains { $0.changedPaths?.contains(link + "/child.txt") == true }
+                sawChild = collector.changes.contains {
+                    $0.changedPaths?.contains(DiskPath(link + "/child.txt")) == true
+                }
             }
             #expect(sawChild)
         }

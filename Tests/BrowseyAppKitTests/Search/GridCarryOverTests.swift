@@ -18,12 +18,12 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             let (tab, probe) = try await harness.openGrid(.viewAsIcons)
             let note = try #require(tab.content.entries.first { $0.name == "note.txt" })
-            tab.content.select(paths: [note.path])
-            #expect(tab.content.beginRename(path: note.path))
+            tab.content.select(paths: [note.path.string])
+            #expect(tab.content.beginRename(path: note.path.string))
             let item = try #require(probe.iconItems["note.txt"])
             probe.press(at: probe.point(in: item.view, at: NSPoint(x: 4, y: 40)))
             #expect(probe.selectedNames == ["note.txt"])
-            #expect(tab.content.inlineRename?.path == note.path)
+            #expect(tab.content.inlineRename?.path == note.path.string)
             // A right-click there opens no menu and keeps the selection.
             let pane = try #require(probe.pane)
             let local = try #require(probe.grid).convert(
@@ -37,12 +37,12 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             let (tab, probe) = try await harness.openGrid(.viewAsList)
             let note = try #require(tab.content.entries.first { $0.name == "note.txt" })
-            tab.content.select(paths: [note.path])
-            #expect(tab.content.beginRename(path: note.path))
+            tab.content.select(paths: [note.path.string])
+            #expect(tab.content.beginRename(path: note.path.string))
             let item = try #require(probe.compactItems["note.txt"])
             probe.press(at: probe.point(in: item.view, at: NSPoint(x: 2, y: 2)))
             #expect(probe.selectedNames == ["note.txt"])
-            #expect(tab.content.inlineRename?.path == note.path)
+            #expect(tab.content.inlineRename?.path == note.path.string)
             await harness.close()
         }
 
@@ -73,7 +73,7 @@ extension ExplorerWindowlessTests {
             final class Asked { var paths: [String] = [] }
             let asked = Asked()
             tab.content.loaders.metadata = { _, paths, _, _ in
-                asked.paths += paths
+                asked.paths += paths.map(\.string)
                 return []
             }
             tab.search.session.submit("note")

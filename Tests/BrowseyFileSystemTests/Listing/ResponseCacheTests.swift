@@ -43,16 +43,18 @@ private final class Clock: @unchecked Sendable {
 }
 
 private func snapshot(_ label: String) -> DirectorySnapshot {
-    DirectorySnapshot(path: label, parentPath: nil, entries: [])
+    DirectorySnapshot(path: DiskPath(label), parentPath: nil, entries: [])
 }
 
 private func tree(_ label: String) -> TreeChildren {
-    TreeChildren(path: label, children: [])
+    TreeChildren(path: DiskPath(label), children: [])
 }
+
+private func detail(_ path: DiskPath) -> EntryMetadata { detail(path.string) }
 
 private func detail(_ path: String) -> EntryMetadata {
     EntryMetadata(
-        path: path, kindLabel: "File", createdAt: nil, modifiedAt: nil, sizeBytes: nil, sizeStatus: .ready,
+        path: DiskPath(path), kindLabel: "File", createdAt: nil, modifiedAt: nil, sizeBytes: nil, sizeStatus: .ready,
         permissionMode: nil)
 }
 
@@ -208,7 +210,7 @@ struct ResponseCacheTests {
                 defer { next += 1 }
                 return "/big/file-\(next).txt"
             }
-            _ = await cache.metadata(for: paths) { $0.map(detail) }
+            _ = await cache.metadata(for: paths.map(DiskPath.init)) { $0.map(detail) }
         }
         for _ in 0..<10 { await batch() }
         // The CPU time of the quickest batch: the quickest still pays for any look through all those kept. A few ms
@@ -245,11 +247,11 @@ struct ResponseCacheTests {
     /// Fills the caches as windows showing /p, /p/a and /p/b would.
     private func fill(_ cache: ResponseCache) async {
         for path in ["/p", "/p/a", "/p/b"] {
-            _ = await cache.directorySnapshot(ListingKey(path: path)) { snapshot("listing") }
-            _ = await cache.treeChildren(TreeKey(path: path)) { tree("children") }
+            _ = await cache.directorySnapshot(ListingKey(path: DiskPath(path))) { snapshot("listing") }
+            _ = await cache.treeChildren(TreeKey(path: DiskPath(path))) { tree("children") }
         }
         _ = await cache.directorySnapshot(ListingKey(path: "/p/a", sortBy: .size)) { snapshot("by size") }
-        _ = await cache.metadata(for: detailPaths) { $0.map(detail) }
+        _ = await cache.metadata(for: detailPaths.map(DiskPath.init)) { $0.map(detail) }
     }
 
     /// Which of the cached answers are still handed out without reading the disk.
@@ -257,24 +259,24 @@ struct ResponseCacheTests {
         var kept: [String] = []
         for path in ["/p", "/p/a", "/p/b"] {
             let loaded = CallCounter()
-            _ = await cache.directorySnapshot(ListingKey(path: path)) {
+            _ = await cache.directorySnapshot(ListingKey(path: DiskPath(path))) {
                 loaded.add()
                 return snapshot("read again")
             }
             if loaded.count == 0 { kept.append("listing \(path)") }
             let treeLoaded = CallCounter()
-            _ = await cache.treeChildren(TreeKey(path: path)) {
+            _ = await cache.treeChildren(TreeKey(path: DiskPath(path))) {
                 treeLoaded.add()
                 return tree("read again")
             }
             if treeLoaded.count == 0 { kept.append("children \(path)") }
         }
-        let readAgain = Box<[String]>([])
-        _ = await cache.metadata(for: detailPaths) { missing in
+        let readAgain = Box<[DiskPath]>([])
+        _ = await cache.metadata(for: detailPaths.map(DiskPath.init)) { missing in
             readAgain.value = missing
             return []
         }
-        for path in detailPaths where !readAgain.value.contains(path) {
+        for path in detailPaths where !readAgain.value.contains(DiskPath(path)) {
             kept.append("details \(path)")
         }
         return kept
@@ -362,7 +364,7 @@ extension ResponseCacheTests {
         DirectorySnapshot, Never
     > {
         let task = Task {
-            await cache.directorySnapshot(ListingKey(path: path)) {
+            await cache.directorySnapshot(ListingKey(path: DiskPath(path))) {
                 await gate.wait()
                 return snapshot("loaded")
             }
@@ -374,7 +376,7 @@ extension ResponseCacheTests {
     /// Whether `path`'s listing is handed out without a load.
     private func listingKept(_ cache: ResponseCache, _ path: String) async -> Bool {
         let loads = CallCounter()
-        _ = await cache.directorySnapshot(ListingKey(path: path)) {
+        _ = await cache.directorySnapshot(ListingKey(path: DiskPath(path))) {
             loads.add()
             return snapshot("read again")
         }
@@ -428,7 +430,7 @@ extension ResponseCacheTests {
         let cache = ResponseCache()
         let gate = Gate()
         let pending = Task {
-            await cache.metadata(for: paths) { missing in
+            await cache.metadata(for: paths.map(DiskPath.init)) { missing in
                 await gate.wait()
                 return missing.map(detail)
             }
@@ -437,9 +439,9 @@ extension ResponseCacheTests {
         cache.forgetFolderListings("/p/a", changedPaths: ["/p/a/x.txt"])
         cache.forgetFolderListings("/p/c", changedPaths: nil)
         await gate.release()
-        #expect(await pending.value.map(\.path) == paths)
-        let readAgain = Box<[String]>([])
-        _ = await cache.metadata(for: paths) { missing in
+        #expect(await pending.value.map(\.path) == paths.map(DiskPath.init))
+        let readAgain = Box<[DiskPath]>([])
+        _ = await cache.metadata(for: paths.map(DiskPath.init)) { missing in
             readAgain.value = missing
             return missing.map(detail)
         }

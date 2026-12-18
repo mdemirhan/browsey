@@ -198,7 +198,7 @@ import Testing
         try Data().write(to: root.appendingPathComponent("full/item"))
         try Data().write(to: root.appendingPathComponent("hidden/.DS_Store"))
         try Data().write(to: root.appendingPathComponent("file"))
-        let records = try NativeFileSystem().readDirectory(root.path)
+        let records = try NativeFileSystem().readDirectory(DiskPath(root.path))
         func isEmpty(_ name: String) -> Bool? { records.first { $0.name == name }?.isEmptyFolder }
         #expect(isEmpty("empty") == true)
         #expect(isEmpty("full") == false)
@@ -217,7 +217,7 @@ import Testing
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         try FinderTags.write(
             [FinderTag(name: "Blue", color: .blue), FinderTag(name: "Yellow", color: .yellow)], to: folder.path)
-        #expect(try NativeFileSystem().readDirectory(root.path).first?.tagColor == .yellow)
+        #expect(try NativeFileSystem().readDirectory(DiskPath(root.path)).first?.tagColor == .yellow)
     }
 
     @Test func theDiskReadSaysWhichFoldersFinderCustomized() throws {
@@ -231,7 +231,7 @@ import Testing
         finderInfo[8] = 0x04
         let custom = root.appendingPathComponent("custom").path
         #expect(setxattr(custom, "com.apple.FinderInfo", &finderInfo, 32, 0, 0) == 0)
-        let records = try NativeFileSystem().readDirectory(root.path)
+        let records = try NativeFileSystem().readDirectory(DiskPath(root.path))
         #expect(records.first { $0.name == "custom" }?.hasCustomIcon == true)
         #expect(records.first { $0.name == "plain" }?.hasCustomIcon == false)
     }

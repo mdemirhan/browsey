@@ -14,7 +14,7 @@ struct ContentLoaders {
     /// from a listing; the others are asked for theirs. `listedKinds` has what the folder read made of each.
     var metadata:
         @MainActor (
-            _ folder: String, _ paths: [String], _ listedAdded: [DiskPath: Int64?],
+            _ folder: DiskPath, _ paths: [DiskPath], _ listedAdded: [DiskPath: Int64?],
             _ listedKinds: [DiskPath: BrowseyFileSystem.EntryKind]
         ) async -> [EntryMetadata]
     /// How many items a folder has with hidden files shown.
@@ -24,21 +24,22 @@ struct ContentLoaders {
     var openPrivacySettings: @MainActor () -> Void
     /// The value of a field for each of the paths, in their order: what search results ordered or grouped by a date,
     /// the size or the tags read for every result.
-    var values: @MainActor (_ paths: [String], _ field: ItemValueField) async -> [ItemValue] = { paths, _ in
+    var values: @MainActor (_ paths: [DiskPath], _ field: ItemValueField) async -> [ItemValue] = { paths, _ in
         paths.map { _ in .number(nil) }
     }
     /// Forgets what the response cache keeps of `paths`' details, so a read of them reads the disk: a read of their
     /// folder found they changed though no change named them, or the same search ran again.
-    var forgetCachedDetails: @MainActor (_ paths: [String]) -> Void = { _ in }
+    var forgetCachedDetails: @MainActor (_ paths: [DiskPath]) -> Void = { _ in }
     /// Reads the filter bar's dates the listing didn't give (Date Taken, Date Last Opened, a link's dates) off the
     /// main thread with cooperative cancel.
     var filterDates:
-        @MainActor (_ paths: [String], _ field: DateFilterField, _ timeZone: TimeZone, _ cancel: ReadCancel)
+        @MainActor (_ paths: [DiskPath], _ field: DateFilterField, _ timeZone: TimeZone, _ cancel: ReadCancel)
             async -> [Int64?]? = { paths, _, _, _ in paths.map { _ in nil } }
     /// Items' Finder tags, names and colors.
-    var tags: @MainActor (_ paths: [String]) async -> [DiskPath: [FinderTag]] = { paths in
+    var tags: @MainActor (_ paths: [DiskPath]) async -> [DiskPath: [FinderTag]] = { paths in
         await BlockingWork.runUnlessCancelled(qos: .utility) {
-            Dictionary(paths.map { (DiskPath($0), FinderTags.shown($0)) }, uniquingKeysWith: { first, _ in first })
+            // path-border
+            Dictionary(paths.map { ($0, FinderTags.shown($0.string)) }, uniquingKeysWith: { first, _ in first })
         } ?? [:]
     }
 }
@@ -138,7 +139,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     var dragHooks = ContentDragHooks()
     /// The items on the clipboard the rows mark, and the drop target a drag is over.
     var clipboardMarks: ClipboardMarks?
-    var dropTarget: (path: String, state: DropTargetState)?
+    var dropTarget: (path: DiskPath, state: DropTargetState)?
     var onSearchSubfolders: (() -> Void)?
     /// The filter bar's other mode was chosen: that way of matching is wanted in this view.
     var onToggleFilterMode: (() -> Void)?
@@ -209,7 +210,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             if searchDisplay == nil {
                 for entry in listed {
                     if let colors = entry.tagColors {
-                        listedTagColors[DiskPath(entry.path)] = colors
+                        listedTagColors[entry.path] = colors
                     }
                 }
             }
@@ -267,11 +268,11 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     /// finds it as it was read; and one with neither (a link) where the change may be it, as a change on disk may
     /// merely name a sidecar (another app's tags, a write of Browsey's own heard again).
     static func picturesTouched(
-        by changedPaths: [String]?, before: ListingSidecars, now: ListingSidecars, among: Set<DiskPath>? = nil,
+        by changedPaths: [DiskPath]?, before: ListingSidecars, now: ListingSidecars, among: Set<DiskPath>? = nil,
         stayed: Set<DiskPath>? = nil
     ) -> Set<DiskPath> {
         var touched = Set<DiskPath>()
-        let changed = changedPaths.map { Set($0.lazy.map(DiskPath.init)) }
+        let changed = changedPaths.map(Set.init)
         if let stayed {
             struct Stamp: Equatable {
                 let modifiedMs: Int64?
@@ -280,12 +281,12 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             var was: [DiskPath: Stamp] = [:]
             for entries in before.byName.values {
                 for entry in entries {
-                    was[DiskPath(entry.path)] = Stamp(modifiedMs: entry.modifiedMs, sizeBytes: entry.sizeBytes)
+                    was[entry.path] = Stamp(modifiedMs: entry.modifiedMs, sizeBytes: entry.sizeBytes)
                 }
             }
             for (picture, entries) in now.byName where stayed.contains(picture) {
                 for entry in entries {
-                    let sidecar = DiskPath(entry.path)
+                    let sidecar = entry.path
                     // One that came or went is a pairing that changed, below.
                     guard let stampBefore = was[sidecar] else { continue }
                     let stamp = Stamp(modifiedMs: entry.modifiedMs, sizeBytes: entry.sizeBytes)
@@ -350,8 +351,8 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     /// date.
     static func foundChanged(
         _ diff: DirectoryListingDiff.Kept<DirectoryEntry>, known: PathReadCache<EntryMetadata>
-    ) -> [String] {
-        diff.itemsChanged + diff.came.filter { known.knows(DiskPath($0)) }
+    ) -> [DiskPath] {
+        diff.itemsChanged + diff.came.filter { known.knows($0) }
     }
 
     /// The pictures whose sidecars changed on disk (`picturesTouched`): a viewer showing one reads it again.
@@ -460,7 +461,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     var readingMetadata: Set<String> { Set(details.reading.map(\.string)) }
     var unansweredMetadata: Set<String> { Set(details.unanswered.map(\.string)) }
     /// Details asked for and not sent yet: they go together, a batch per folder, once the rows have all asked.
-    private var metadataQueue: [String] = []
+    private var metadataQueue: [DiskPath] = []
     /// The Date Added and the kind of the folder's rows asked for by their entries, as their listing gave them, until
     /// they are read: so the rows on screen are not looked up among all of the folder's.
     private var queuedAdded: [DiskPath: (addedMs: Int64?, kind: BrowseyFileSystem.EntryKind)] = [:]
@@ -534,7 +535,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         var made: [DiskPath: Int] = [:]
         made.reserveCapacity(listed.count)
         for (index, entry) in listed.enumerated() {
-            let key = DiskPath(entry.path)
+            let key = entry.path
             if made[key] == nil { made[key] = index }
         }
         listedIndexCache = made
@@ -551,7 +552,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         }
         linearListedLookupCount += 1
         if linearListedLookupCount > 2 { return listedIndexByPath[key] }
-        return listed.firstIndex { DiskPath($0.path) == key }
+        return listed.firstIndex { $0.path == key }
     }
 
     private var barScaleCache: (listedCount: Int, version: Int, scale: Int64?)?
@@ -956,9 +957,9 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         /// The folder shown was read again.
         struct ReadAgain {
             /// The items a change on disk named; nil for any.
-            var changed: [String]?
+            var changed: [DiskPath]?
             /// Those the read found changed though nothing named them (`foundChanged`).
-            var found: [String]
+            var found: [DiskPath]
             /// What the listing shows now.
             var next: [DirectoryEntry]
             /// Nothing it lists changed, and it was read for the same dates: the filter's dates hold.
@@ -1010,7 +1011,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             // A movie's date kept stays while its time and size do and nothing says it changed; one without, maybe in
             // iCloud then, is asked again, and so is a link's, which has no time or size of its own.
             if let changed = again.changed {
-                datesTaken.doubtMovies(Set((changed + again.found).lazy.map(DiskPath.init)), andUnstamped: true)
+                datesTaken.doubtMovies(Set(changed + again.found), andUnstamped: true)
             } else {
                 datesTaken.forgetMovies()
             }
@@ -1044,7 +1045,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     /// looked when it was left (Back, Forward): its selection, trimmed to what is still there, and its scroll position.
     func show(
         folder path: String, entries whole: [DirectoryEntry], sidecars found: ListingSidecars = .none,
-        selecting paths: [String]?, keepingScroll: Bool, reordered: Bool = false, changedPaths: [String]? = nil,
+        selecting paths: [String]?, keepingScroll: Bool, reordered: Bool = false, changedPaths: [DiskPath]? = nil,
         restoring memory: FolderViewMemory? = nil, reads: ListingReads = ListingReads()
     ) {
         // A list left undrawn for a filter's keys is drawn whole, whatever changed.
@@ -1072,8 +1073,8 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     private struct ReadTaken {
         let sameFolder: Bool
         let redrawWaited: Bool
-        let changedPaths: [String]?
-        /// `changedPaths` by bytes; nil for any.
+        let changedPaths: [DiskPath]?
+        /// `changedPaths` as a set; nil for any.
         let changedSet: Set<DiskPath>?
         /// The items shown, the sidecars folded into their pictures.
         let newEntries: [DirectoryEntry]
@@ -1081,7 +1082,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         let kept: DirectoryListingDiff.Kept<DirectoryEntry>?
         let unchanged: Bool
         /// `changedPaths` with what the read found changed though nothing named it.
-        let changedOrFound: [String]?
+        let changedOrFound: [DiskPath]?
         /// The pictures whose sidecars changed, came or went.
         let picturesTouched: Set<DiskPath>
         /// The files whose date or size changed, for the Viewer view.
@@ -1101,7 +1102,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     }
 
     /// What is made of the folder's tags, and of its last read, as a read of it comes in.
-    private func startTakingRead(of path: String, sameFolder: Bool, changedPaths: [String]?) {
+    private func startTakingRead(of path: String, sameFolder: Bool, changedPaths: [DiskPath]?) {
         // The listing has the items' tags as they are now.
         tagNamesChangedHere = [:]
         if !sameFolder {
@@ -1121,7 +1122,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     /// Under search results, the folder they were begun from keeps what this read of it brought, for when they close.
     /// False when no folder is kept, and the read is shown.
     private func keepUnderSearch(
-        _ path: String, whole: [DirectoryEntry], sidecars found: ListingSidecars, changedPaths: [String]?,
+        _ path: String, whole: [DirectoryEntry], sidecars found: ListingSidecars, changedPaths: [DiskPath]?,
         reads: ListingReads
     ) -> Bool {
         guard var kept = keptFolder else { return false }
@@ -1150,7 +1151,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         datesTaken.readAgainIfReadInAnotherZone(path, reads)
         // The folder's movies' dates are kept by path: those that changed go, as for the folder on screen.
         if let changedPaths {
-            datesTaken.doubtMovies(Set((changedPaths + onDisk).lazy.map(DiskPath.init)), andUnstamped: true)
+            datesTaken.doubtMovies(Set(changedPaths + onDisk), andUnstamped: true)
         } else {
             datesTaken.forgetMovies()
         }
@@ -1161,7 +1162,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     /// (`listingChanged`), and the icons drawn again.
     private func takeListing(
         _ path: String, whole: [DirectoryEntry], sidecars found: ListingSidecars, sameFolder: Bool,
-        changedPaths: [String]?, reads: ListingReads, redrawWaited: Bool
+        changedPaths: [DiskPath]?, reads: ListingReads, redrawWaited: Bool
     ) -> ReadTaken {
         let sidecarsBefore = sidecars
         let wholeBefore = listedWhole
@@ -1176,8 +1177,8 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         // only: one moved to the Trash with its sidecars, or brought back with them by Undo, keeps what was made of it.
         let picturesTouched: Set<DiskPath>
         if sameFolder, !sidecarsBefore.byName.isEmpty || !sidecars.byName.isEmpty {
-            let listedNow = Set(whole.lazy.map { DiskPath($0.path) })
-            let stayed = Set(wholeBefore.lazy.map { DiskPath($0.path) }.filter { listedNow.contains($0) })
+            let listedNow = Set(whole.lazy.map { $0.path })
+            let stayed = Set(wholeBefore.lazy.map { $0.path }.filter { listedNow.contains($0) })
             picturesTouched = Self.picturesTouched(
                 by: changedPaths, before: sidecarsBefore, now: sidecars, stayed: stayed)
         } else {
@@ -1201,8 +1202,8 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             if changedPaths.isEmpty {
                 touchedListed = false
             } else {
-                let listedPaths = Set(newEntries.lazy.map { DiskPath($0.path) })
-                touchedListed = changedPaths.contains { listedPaths.contains(DiskPath($0)) }
+                let listedPaths = Set(newEntries.lazy.map { $0.path })
+                touchedListed = changedPaths.contains { listedPaths.contains($0) }
             }
         } else {
             touchedListed = true
@@ -1230,16 +1231,17 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         // A folder's own icon can change with nothing else about it: it is drawn again, as the others' can't. So can a
         // symbolic link's, drawn from its original, whose tag or contents may have changed elsewhere: a Refresh draws
         // it again too.
-        let changedSet = changedPaths.map { Set($0.lazy.map(DiskPath.init)) }
+        let changedSet = changedPaths.map(Set.init)
         let customIconsChanged =
             sameFolder
             ? newEntries.filter {
-                ($0.hasCustomIcon == true || $0.isSymlink) && changedSet?.contains(DiskPath($0.path)) != false
+                ($0.hasCustomIcon == true || $0.isSymlink) && changedSet?.contains($0.path) != false
             } : []
         for entry in customIconsChanged { iconStore?.forget(IconRequest(entry: entry.iconEntry)) }
         // The folder tree keeps icons of its own: those of the links go as well.
-        SidebarFolderIcons.shared.forgetLinks(customIconsChanged.lazy.filter(\.isSymlink).map(\.path))
-        let customIconPaths = Set(customIconsChanged.lazy.map { DiskPath($0.path) })
+        // path-border
+        SidebarFolderIcons.shared.forgetLinks(customIconsChanged.lazy.filter(\.isSymlink).map(\.path.string))
+        let customIconPaths = Set(customIconsChanged.lazy.map { $0.path })
         return ReadTaken(
             sameFolder: sameFolder, redrawWaited: redrawWaited, changedPaths: changedPaths, changedSet: changedSet,
             newEntries: newEntries, kept: kept, unchanged: unchanged, changedOrFound: changedOrFound,
@@ -1334,7 +1336,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             if sameFolder, paneFilters.isFiltering, !selection.isEmpty {
                 // Made only when a selected item isn't shown now, as most reads leave every one shown.
                 var previouslyShown: Set<DiskPath>?
-                let changedSetForSelection = changedOrFound.map { Set($0.lazy.map(DiskPath.init)) }
+                let changedSetForSelection = changedOrFound.map(Set.init)
                 let next = selection.sanitized(
                     entryCount: entryKeys.count,
                     contains: { key in
@@ -1382,7 +1384,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             // The same rows in the same order: only the rows of the items that changed visually are drawn again.
             // Adding or dropping `tagNames` alone leaves every row visually unchanged, so adopting the fresh buffer
             // avoids a full-folder reload and thumbnail invalidation when opening or closing the Tags menu.
-            let reloaded = Set(kept.changedPaths.lazy.map(DiskPath.init)).union(customIconPaths)
+            let reloaded = Set(kept.changedPaths).union(customIconPaths)
             if reloaded.isEmpty {
                 pane?.adoptEntries()
                 if changedSet == nil || changedSet?.isEmpty == false {
@@ -1399,7 +1401,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             // Items came or went, the others in the order they were: only they are put in and taken out, and the rows
             // of the items that changed besides are drawn again.
             let inserted = Set(change.inserted.map { entryKeys[$0] })
-            let reloaded = Set(kept.changedPaths.lazy.map(DiskPath.init)).union(customIconPaths).subtracting(inserted)
+            let reloaded = Set(kept.changedPaths).union(customIconPaths).subtracting(inserted)
             if !reloaded.isEmpty { pane?.reloadRows(paths: reloaded) }
             filesChanged(changedPaths, besides: reloaded.union(inserted))
         } else if !unchanged || startsAtTop || regrouped || !sameOrderAndGroups || redrawWaited {
@@ -1410,7 +1412,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             // The files that changed, as the read was told or found them: what was kept of them is let go of before they
             // are drawn again (an edit that moved a file in the order comes this way, on Refresh or a tab come back too).
             if sameFolder {
-                let found = Set((kept?.changedPaths ?? []).lazy.map(DiskPath.init))
+                let found = Set(kept?.changedPaths ?? [])
                 let drawnChanged = changedSet.map { found.union($0) } ?? found
                 if !drawnChanged.isEmpty { pane?.filesWillBeDrawnChanged(paths: drawnChanged) }
             }
@@ -1459,17 +1461,17 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
 
     /// Of `changed`, the items whose files changed, by their date or size: not those whose tags alone did.
     static func filesTouched(
-        _ changed: [String], before: [DirectoryEntry], now: [DirectoryEntry]
+        _ changed: [DiskPath], before: [DirectoryEntry], now: [DirectoryEntry]
     ) -> Set<DiskPath> {
         guard !changed.isEmpty else { return [] }
-        let asked = Set(changed.lazy.map(DiskPath.init))
+        let asked = Set(changed)
         var stamps: [DiskPath: (Int64?, Int64?)] = [:]
-        for entry in before where asked.contains(DiskPath(entry.path)) {
-            stamps[DiskPath(entry.path)] = (entry.modifiedMs, entry.sizeBytes)
+        for entry in before where asked.contains(entry.path) {
+            stamps[entry.path] = (entry.modifiedMs, entry.sizeBytes)
         }
         var touched = Set<DiskPath>()
         for entry in now {
-            let key = DiskPath(entry.path)
+            let key = entry.path
             guard let stamp = stamps[key], stamp.0 != entry.modifiedMs || stamp.1 != entry.sizeBytes else { continue }
             touched.insert(key)
         }
@@ -1478,12 +1480,12 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
 
     /// The items a change on disk named (nil: any) may have new content though their entries are as they were: their
     /// previews are checked again, but for the rows of `reloaded`, drawn again already.
-    private func filesChanged(_ changedPaths: [String]?, besides reloaded: Set<DiskPath>) {
+    private func filesChanged(_ changedPaths: [DiskPath]?, besides reloaded: Set<DiskPath>) {
         guard let changedPaths else {
             pane?.filesChanged(paths: nil)
             return
         }
-        let files = Set(changedPaths.lazy.map(DiskPath.init)).subtracting(reloaded)
+        let files = Set(changedPaths).subtracting(reloaded)
         if !files.isEmpty { pane?.filesChanged(paths: files) }
     }
 
@@ -2111,7 +2113,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     ) -> FilterFacts {
         FilterFacts.of(
             entry, groups: groups,
-            changedTags: tagNamesChangedHere.isEmpty ? nil : tagNamesChangedHere[DiskPath(entry.path)],
+            changedTags: tagNamesChangedHere.isEmpty ? nil : tagNamesChangedHere[entry.path],
             date: { resolvedDateMs(of: entry, field: paneFilters.dateField, timeZone: timeZone ?? currentTimeZone()) },
             rating: { ratings.values(of: entry) })
     }
@@ -2245,7 +2247,8 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         case .bestMatch:
             if !filter.isEmpty {
                 let match = ListFilter.selection(in: entries, query: filter, mode: filterMode, cache: foldedNames)
-                selectionChanged = updateSelectionModel(match.map { ContentSelection.single($0.path) } ?? .empty)
+                // path-border
+                selectionChanged = updateSelectionModel(match.map { ContentSelection.single($0.path.string) } ?? .empty)
             }
         case .untouched:
             break
@@ -2495,7 +2498,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     /// be found by. When membership, order and groups are identical to the previous layout, the existing keys, index
     /// cache and version token stay valid.
     private func keyEntries(keepingIfSameAs previousKeys: [DiskPath]? = nil, groupsBefore: [ShownGroup]? = nil) {
-        let nextKeys = entries.map { DiskPath($0.path) }
+        let nextKeys = entries.map { $0.path }
         if let previousKeys, let groupsBefore, nextKeys == previousKeys, groups == groupsBefore {
             return
         }
@@ -2649,7 +2652,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             }
             let rootKey = DiskPath(root)
             return shown.map {
-                let key = DiskPath($0.path)
+                let key = $0.path
                 return FolderGroups.key(
                     label: search.folderLabel(key), parent: key.parent.string, isSearchedFolder: key.parent == rootKey)
             }
@@ -2905,7 +2908,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         return position(of: DiskPath(path))
     }
 
-    private func position(of asked: DiskPath) -> Int? {
+    func position(of asked: DiskPath) -> Int? {
         if let positionsCache { return positionsCache[asked] }
         if entriesMatchListed, let listedIndexCache {
             positionsCache = listedIndexCache
@@ -3197,7 +3200,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         // being read, so an answer from before keeps nothing; the reads for the rows on screen then stop, as the rows
         // come again with the new run's results and ask anew.
         if runAgain {
-            loaders.forgetCachedDetails((details.values.keys.map(\.string)) + details.reading.map(\.string))
+            loaders.forgetCachedDetails(Array(details.values.keys) + Array(details.reading))
             cancelAllViewportMetadata()
             details.markChanged(nil)
         }
@@ -3239,7 +3242,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         for item in display.results {
             whole.append(SearchResults.entry(item))
             if item.modifiedMs == nil {
-                let key = DiskPath(item.path)
+                let key = item.path
                 if unstampedThisWalk.insert(key).inserted { unstampedNew.insert(key) }
             }
         }
@@ -3274,7 +3277,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         var readAgain = picturesTouched
         if runAgain {
             for entry in listed where entry.modifiedMs == nil && entry.sizeBytes == nil && !entry.isDirectoryLike {
-                readAgain.insert(DiskPath(entry.path))
+                readAgain.insert(entry.path)
             }
         }
         // The views see the results' columns and order.
@@ -3404,7 +3407,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
 
     private static let isAutomated = CommandLine.arguments.contains("--automation")
 
-    func metadata(for path: String) -> EntryMetadata? { details[path] }
+    func metadata(for path: DiskPath) -> EntryMetadata? { details[path] }
 
     /// What is known of an item's details, to take each as it is now (`DetailsNow.value`), in one lookup.
     func detailsNow(at key: DiskPath) -> DetailsNow {
@@ -3440,7 +3443,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         var entries = [entry]
         // The first click narrowed a selection of several to this item: they come back, the item leading, and the
         // double-click acts on them all.
-        if let narrowed = narrowedFrom, narrowed.path == DiskPath(entry.path), !newTab {
+        if let narrowed = narrowedFrom, narrowed.path == entry.path, !newTab {
             narrowedFrom = nil
             let kept: [DirectoryEntry]
             if narrowed.selection.paths.count <= 2 {
@@ -3451,7 +3454,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             }
             if kept.count > 1 {
                 entries = kept
-                restoreSelection(narrowed.selection, lead: entry.path)
+                restoreSelection(narrowed.selection, lead: entry.path.string)  // path-border
             }
         }
         guard let onDoubleClick else { return activate([entry], newTab: newTab) }
@@ -3459,12 +3462,11 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     }
 
     func narrowSelection(to entry: DirectoryEntry) {
-        narrowedFrom = (DiskPath(entry.path), selection)
-        selectionChanged(.single(entry.path))
+        narrowedFrom = (entry.path, selection)
+        selectionChanged(.single(entry.path.string))  // path-border
     }
 
-    func pressCount(on path: String?, systemCount: Int, at time: TimeInterval) -> Int {
-        let key = path.map(DiskPath.init)
+    func pressCount(on key: DiskPath?, systemCount: Int, at time: TimeInterval) -> Int {
         var count = 1
         if systemCount >= 2 {
             if let last = lastPress, time - last.time <= NSEvent.doubleClickInterval {
@@ -3669,7 +3671,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         contextMenuProvider?(entries)
     }
 
-    func clipboardMark(for path: String) -> ContentClipboardMark? {
+    func clipboardMark(for path: DiskPath) -> ContentClipboardMark? {
         clipboardMarks?.mark(for: path).map { $0.isCut ? .cut : .copy }
     }
 
@@ -3867,19 +3869,18 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     }
 
     func requestViewportMetadata(for entries: [DirectoryEntry]) {
-        let viewportKeys = Set(entries.map { DiskPath($0.path) })
+        let viewportKeys = Set(entries.map(\.path))
         cancelDisjointViewportMetadata(keeping: viewportKeys)
-        let paths = entries.map(\.path)
-        let wanted = details.begin(paths)
+        let wanted = details.begin(entries.map(\.path))
         guard !wanted.isEmpty else { return }
         let listKey = listKey
         let generation = details.generation
         var listedAdded: [DiskPath: Int64?] = [:]
         var listedKinds: [DiskPath: BrowseyFileSystem.EntryKind] = [:]
         if searchDisplay == nil {
-            let wantedSet = Set(wanted.map(DiskPath.init))
+            let wantedSet = Set(wanted)
             for entry in entries {
-                let key = DiskPath(entry.path)
+                let key = entry.path
                 guard wantedSet.contains(key) else { continue }
                 listedAdded.updateValue(entry.addedMs, forKey: key)
                 listedKinds[key] = entry.kind
@@ -3888,11 +3889,10 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         // Search results and Trash span multiple folders: one task per folder, each shown as it comes.
         for (parent, folderPaths) in ViewportFlights.byFolder(wanted) {
             guard !folderPaths.isEmpty else { continue }
-            let folderKeys = Set(folderPaths.map(DiskPath.init))
             var folderAdded: [DiskPath: Int64?] = [:]
             var folderKinds: [DiskPath: BrowseyFileSystem.EntryKind] = [:]
             if searchDisplay == nil {
-                for key in folderKeys {
+                for key in folderPaths {
                     if let added = listedAdded[key] { folderAdded.updateValue(added, forKey: key) }
                     if let kind = listedKinds[key] { folderKinds[key] = kind }
                 }
@@ -3902,31 +3902,28 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             let id = metadataFlights.nextID()
             let task = Task { @MainActor [weak self] in
                 guard let self, !Task.isCancelled else { return }
-                let items = await self.loaders.metadata(parent.string, folderPaths, capturedAdded, capturedKinds)
+                let items = await self.loaders.metadata(parent, folderPaths, capturedAdded, capturedKinds)
                 guard !Task.isCancelled, self.metadataFlights.land(id) else { return }
                 self.applyMetadataResults(items, for: folderPaths, listKey: listKey, generation: generation)
             }
-            metadataFlights.add(id, task: task, paths: folderPaths, keys: folderKeys, generation: generation)
+            metadataFlights.add(id, task: task, paths: folderPaths, generation: generation)
         }
     }
 
     private func applyMetadataResults(
-        _ items: [EntryMetadata], for paths: [String], listKey: String, generation: Int
+        _ items: [EntryMetadata], for paths: [DiskPath], listKey: String, generation: Int
     ) {
         let belongs = NameKeys.Exact(listKey) == NameKeys.Exact(self.listKey)
-        let answers = Dictionary(items.map { (DiskPath($0.path), $0) }) { $1 }
+        let answers = Dictionary(items.map { ($0.path, $0) }) { $1 }
         let known = paths.filter { self.details[$0] != nil }
         guard let readAgain = self.details.finish(paths, from: generation, answers: belongs ? answers : nil) else {
             return
         }
-        let readAgainKeys = Set(readAgain.map(DiskPath.init))
-        for path in paths {
-            let key = DiskPath(path)
-            if !readAgainKeys.contains(key) { durableMetadataPaths.remove(key) }
-        }
+        let readAgainKeys = Set(readAgain)
+        for key in paths where !readAgainKeys.contains(key) { durableMetadataPaths.remove(key) }
         guard belongs else { return }
         var changed = Set(answers.keys)
-        for path in known where self.details[path] == nil { changed.insert(DiskPath(path)) }
+        for path in known where self.details[path] == nil { changed.insert(path) }
         if !changed.isEmpty { self.pane?.repaint(paths: changed) }
         // Metadata completions only affect the status bar when items are selected (selection size totals); coalesce
         // status recomputation while scrolling so large selections do not scan on every arriving viewport batch.
@@ -3943,19 +3940,16 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     func requestMetadata(for entries: [DirectoryEntry]) {
         // Search results came from no folder read, and are asked for their own date.
         if searchDisplay == nil {
-            for entry in entries { queuedAdded[DiskPath(entry.path)] = (entry.addedMs, entry.kind) }
+            for entry in entries { queuedAdded[entry.path] = (entry.addedMs, entry.kind) }
         }
         requestMetadata(for: entries.map(\.path))
     }
 
-    func requestMetadata(for paths: [String]) {
+    func requestMetadata(for paths: [DiskPath]) {
         metadataQueue += details.begin(paths)
         // Protect only paths that are actually in flight (newly begun or joining an active viewport flight), so cache
         // hits and unanswered paths never retain stale durable flags.
-        for path in paths {
-            let key = DiskPath(path)
-            if details.reading.contains(key) { durableMetadataPaths.insert(key) }
-        }
+        for key in paths where details.reading.contains(key) { durableMetadataPaths.insert(key) }
         guard !metadataQueue.isEmpty, !metadataFlushQueued else { return }
         metadataFlushQueued = true
         Task { @MainActor [weak self] in self?.flushMetadata() }
@@ -3968,10 +3962,10 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         guard !batch.isEmpty else { return }
         // Search results are spread over many folders, and the Trash over the disks: one batch per folder, each shown
         // as it comes, so a slow folder keeps only its own rows waiting.
-        for (parent, paths) in ViewportFlights.byFolder(batch) { readMetadata(in: parent.string, paths) }
+        for (parent, paths) in ViewportFlights.byFolder(batch) { readMetadata(in: parent, paths) }
     }
 
-    private func readMetadata(in folder: String, _ paths: [String]) {
+    private func readMetadata(in folder: DiskPath, _ paths: [DiskPath]) {
         let listKey = listKey
         let generation = details.generation
         // A folder's rows have their Date Added from the folder read, the one the folder is sorted by, and their kind,
@@ -3980,8 +3974,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         var listedKinds: [DiskPath: BrowseyFileSystem.EntryKind] = [:]
         if searchDisplay == nil {
             // A row asked for by its path alone (read again after it changed) is found among the folder's rows.
-            for path in paths {
-                let key = DiskPath(path)
+            for key in paths {
                 if let queued = queuedAdded.removeValue(forKey: key) {
                     listedAdded.updateValue(queued.addedMs, forKey: key)
                     listedKinds[key] = queued.kind
@@ -4049,14 +4042,11 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
 
     /// Tags are read for the items on screen in every view, which draw them: reading them for a whole folder would
     /// cost a call per item for what is rarely there.
-    func requestTags(for paths: [String]) {
+    func requestTags(for paths: [DiskPath]) {
         let wanted = tags.begin(paths)
         // Protect only paths that are actually in flight (newly begun or joining an active viewport flight), so cache
         // hits and unanswered paths never retain stale durable flags.
-        for path in paths {
-            let key = DiskPath(path)
-            if tags.reading.contains(key) { durableTagPaths.insert(key) }
-        }
+        for key in paths where tags.reading.contains(key) { durableTagPaths.insert(key) }
         guard !wanted.isEmpty else { return }
         let listKey = listKey
         let generation = tags.generation
@@ -4067,12 +4057,10 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         }
     }
 
-    func requestViewportTags(for paths: [String]) {
-        let viewportKeys = Set(paths.map(DiskPath.init))
-        cancelDisjointViewportTags(keeping: viewportKeys)
+    func requestViewportTags(for paths: [DiskPath]) {
+        cancelDisjointViewportTags(keeping: Set(paths))
         let wanted = tags.begin(paths)
         guard !wanted.isEmpty else { return }
-        let wantedKeys = Set(wanted.map(DiskPath.init))
         let listKey = listKey
         let generation = tags.generation
         let id = tagFlights.nextID()
@@ -4082,19 +4070,18 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             guard !Task.isCancelled, self.tagFlights.land(id) else { return }
             self.applyTagResults(colors, for: wanted, listKey: listKey, generation: generation)
         }
-        tagFlights.add(id, task: task, paths: wanted, keys: wantedKeys, generation: generation)
+        tagFlights.add(id, task: task, paths: wanted, generation: generation)
     }
 
     private func applyTagResults(
-        _ colors: [DiskPath: [FinderTag]], for wanted: [String], listKey: String, generation: Int
+        _ colors: [DiskPath: [FinderTag]], for wanted: [DiskPath], listKey: String, generation: Int
     ) {
         let belongs = NameKeys.Exact(listKey) == NameKeys.Exact(self.listKey)
         var changed = Set<DiskPath>()
         if belongs {
-            for path in wanted {
-                let key = DiskPath(path)
-                let current = self.tags.current(path)
-                let beforeTags = current ?? self.tags[path] ?? []
+            for key in wanted {
+                let current = self.tags.current(key)
+                let beforeTags = current ?? self.tags[key] ?? []
                 let beforeColors: [FinderTagColor]
                 if let current {
                     beforeColors = FinderTags.colors(of: current)
@@ -4113,11 +4100,8 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         guard let readAgain = self.tags.finish(wanted, from: generation, answers: belongs ? colors : nil) else {
             return
         }
-        let readAgainKeys = Set(readAgain.map(DiskPath.init))
-        for path in wanted {
-            let key = DiskPath(path)
-            if !readAgainKeys.contains(key) { durableTagPaths.remove(key) }
-        }
+        let readAgainKeys = Set(readAgain)
+        for key in wanted where !readAgainKeys.contains(key) { durableTagPaths.remove(key) }
         guard belongs else { return }
         // Keep `tagNamesAwaited` armed for paths that changed mid-read until the corrective reread settles.
         if readAgainKeys.isEmpty {
@@ -4137,7 +4121,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     /// another of their names: the tags of every item read so far, which are those near the rows on screen, are read
     /// again. Search results aren't watched, and a folder read again marks no tags as changed.
     func readTagsAgain() {
-        let known = tags.values.keys.map(\.string)
+        let known = Array(tags.values.keys)
         tags.markChanged(nil)
         if !known.isEmpty { requestTags(for: known) }
         // The Info panel reads the tags of what it shows itself, whatever the rows read.
@@ -4146,9 +4130,9 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
 
     /// This window changed the items' tags: they are read again now, before the change on disk is heard of, and the
     /// bar's filters take them as they come, so a disk that sends no word of the change still filters the list again.
-    func tagsChanged(_ paths: [String]) {
+    func tagsChanged(_ paths: [DiskPath]) {
         tags.markChanged(paths)
-        tagNamesAwaited.formUnion(paths.map(DiskPath.init))
+        tagNamesAwaited.formUnion(paths)
         requestTags(for: paths)
         tagsListeners.tell()
     }
@@ -4234,7 +4218,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         let folder = DiskPath(folderPath)
         let listsOtherFolders =
             Paths.isTrashFolder(folderPath, homePath: loaders.homePath)
-            && listed.contains { DiskPath($0.path).parent != folder }
+            && listed.contains { $0.path.parent != folder }
         return listsOtherFolders ? nil : folderPath
     }
 
@@ -4243,8 +4227,9 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     /// None over search results, or in a Trash that also lists what is on other disks.
     private var availableSpacePath: String? {
         guard searchDisplay == nil else { return nil }
-        if selection.paths.count == 1, let one = selectedEntries.first, VolumePaths.isVolumeRootPath(one.path) {
-            return one.path
+        // path-border
+        if selection.paths.count == 1, let one = selectedEntries.first, VolumePaths.isVolumeRootPath(one.path.string) {
+            return one.path.string  // path-border
         }
         guard let folder = statusFolderPath else { return nil }
         if showsAvailableSpace { return folder }
@@ -4271,8 +4256,9 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     /// selected file whose size no read gave yet, in another view or off screen, is read for the status text.
     private func selectionSize() -> SelectionSize {
         let selected = selectedEntries
-        let items = selected.map { SelectionItem(path: $0.path, isFolderSizeEligible: $0.isFolderSizeEligible) }
-        var unread: [String] = []
+        // path-border
+        let items = selected.map { SelectionItem(path: $0.path.string, isFolderSizeEligible: $0.isFolderSizeEligible) }
+        var unread: [DiskPath] = []
         let summary = SelectionSizing.summarize(
             items,
             fileSizeAt: { [weak self] index, item in
@@ -4281,9 +4267,10 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
                 // file changed since it was read; read again where the listing has no size. One lookup an item: most
                 // of a large selection was never read.
                 let listed = selected[index].sizeBytes
-                let now = self.detailsNow(at: DiskPath(item.path))
+                let path = selected[index].path
+                let now = self.detailsNow(at: path)
                 let size = now.value(\.sizeBytes, listed: listed)
-                if size == nil || (now.changed && listed == nil) { unread.append(item.path) }
+                if size == nil || (now.changed && listed == nil) { unread.append(path) }
                 return size
             },
             folderSize: { [folderSizes] in folderSizes.entryNow($0) })
@@ -4298,7 +4285,8 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     func askStatusSize(_ ask: WindowFolderSizes.Ask) {
         let paths =
             selection.isEmpty
-            ? statusFolderPath.map { [$0] } ?? [] : selectedEntries.filter(\.isFolderSizeEligible).map(\.path)
+            // path-border
+            ? statusFolderPath.map { [$0] } ?? [] : selectedEntries.filter(\.isFolderSizeEligible).map(\.path.string)
         if ask != .stop, paths.contains(where: VolumePaths.isVolumeRootPath) { return }
         folderSizes.ask(ask, of: paths)
     }
@@ -4331,9 +4319,8 @@ extension ContentPaneController {
     }
 
     /// Whether the item at `path` is a sidecar folded into a picture shown, and not one kept shown.
-    fileprivate func foldedAway(_ path: String, fileExtension: String) -> Bool {
+    fileprivate func foldedAway(_ key: DiskPath, fileExtension: String) -> Bool {
         guard SidecarIndex.extensions.contains(fileExtension) else { return false }
-        let key = DiskPath(path)
         return sidecars.foldsAway(key) && !sidecarsKeptShown.contains(key)
     }
 
@@ -4374,7 +4361,7 @@ extension ContentPaneController {
     private var sidecarPicturesShown: Int {
         guard foldsSidecars, !sidecars.byPicture.isEmpty else { return 0 }
         guard entries.count != listed.count else { return sidecars.pictureCount }
-        return entries.reduce(0) { $0 + (sidecars.byPicture[DiskPath($1.path)] == nil ? 0 : 1) }
+        return entries.reduce(0) { $0 + (sidecars.byPicture[$1.path] == nil ? 0 : 1) }
     }
 
     func sidecarFiles(for key: DiskPath) -> [DirectoryEntry] {

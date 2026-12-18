@@ -31,7 +31,7 @@ extension ExplorerWindowlessTests {
         }
 
         func files(_ tab: MainWindowController) -> [String] {
-            tab.content.entries.filter { !$0.kind.isDirectoryKind }.map(\.path)
+            tab.content.entries.filter { !$0.kind.isDirectoryKind }.map(\.path.string)
         }
 
         /// Tag Key 1 puts on Green with ⌥1, Tag Key 2 the tag no item has with ⌥2, Tag Key 3 has a key and no tag, and
@@ -270,8 +270,8 @@ extension ExplorerWindowlessTests {
             #expect(read(paths[1]) == [FinderTag(name: "Green", color: .green)])
             #expect(tab.content.selection.paths == [paths[2]])
             // The last item shown: the one before it.
-            let last = try #require(tab.content.entries.last?.path)
-            let before = try #require(tab.content.entries.dropLast().last?.path)
+            let last = try #require(tab.content.entries.last?.path.string)
+            let before = try #require(tab.content.entries.dropLast().last?.path.string)
             tab.content.select(paths: [last])
             #expect(tab.windowKeyDown(try option(1, tab)))
             await written(tab)
@@ -298,11 +298,11 @@ extension ExplorerWindowlessTests {
             tab.content.tagsMenuOpening()
             #expect(await waitUntil { tab.content.listed.allSatisfy { $0.tagNames != nil } })
             tab.content.toggleFilterValue(FilterValue.noTags.id, in: .tags)
-            let paths = tab.content.entries.map(\.path)
+            let paths = tab.content.entries.map(\.path.string)
             tab.content.select(paths: [paths[0]])
             #expect(tab.windowKeyDown(try option(1, tab)))
             await written(tab)
-            #expect(await waitUntil { tab.content.entries.map(\.path) == Array(paths.dropFirst()) })
+            #expect(await waitUntil { tab.content.entries.map(\.path.string) == Array(paths.dropFirst()) })
             #expect(tab.content.selection.paths == [paths[1]])
             // With the filter taken off, it shows again.
             tab.content.toggleFilterValue(FilterValue.noTags.id, in: .tags)
@@ -325,13 +325,13 @@ extension ExplorerWindowlessTests {
             tab.content.tagsMenuOpening()
             #expect(await waitUntil { tab.content.listed.allSatisfy { $0.tagNames != nil } })
             tab.content.toggleFilterValue(FilterValue.noTags.id, in: .tags)
-            let paths = tab.content.entries.map(\.path)
+            let paths = tab.content.entries.map(\.path.string)
             defer { for path in paths { try? FinderTags.write([], to: path) } }
             let tagged = Array(paths.prefix(2))
             tab.content.select(paths: tagged)
             for path in tagged { try FinderTags.write([FinderTag(name: "Green", color: .green)], to: path) }
-            tab.content.tagsChanged(tagged)
-            #expect(await waitUntil { tab.content.entries.map(\.path) == [paths[2]] })
+            tab.content.tagsChanged(tagged.map(DiskPath.init))
+            #expect(await waitUntil { tab.content.entries.map(\.path.string) == [paths[2]] })
             #expect(tab.content.selection.paths.allSatisfy { !tagged.contains($0) })
             #expect(!tab.canPerform(.trashSelection))
             await harness.close()
@@ -354,7 +354,7 @@ extension ExplorerWindowlessTests {
             tab.content.tagsMenuOpening()
             #expect(await waitUntil { tab.content.listed.allSatisfy { $0.tagNames != nil } })
             tab.content.toggleFilterValue(FilterValue.noTags.id, in: .tags)
-            let paths = tab.content.entries.map(\.path)
+            let paths = tab.content.entries.map(\.path.string)
             tab.content.select(paths: paths)
             #expect(tab.windowKeyDown(try option(1, tab)))
             await written(tab)

@@ -31,7 +31,7 @@ extension ExplorerWindowlessTests {
         // Rename on one of the two and another item: the sheet has those two, and they are what is renamed.
         @Test func theSheetOpenedOnOneOfTheTwoLeavesTheOtherOut() async throws {
             let listed = [composed, decomposed, "plain.txt"].map { ContentModelTests.entry($0) }
-            #expect(bytes(listed.map(\.path)) == bytes(["/f/" + composed, "/f/" + decomposed, "/f/plain.txt"]))
+            #expect(bytes(listed.map(\.path.string)) == bytes(["/f/" + composed, "/f/" + decomposed, "/f/plain.txt"]))
 
             let targets = MainWindowController.batchRenameTargets(for: [listed[2], listed[0]], listed: listed)
 

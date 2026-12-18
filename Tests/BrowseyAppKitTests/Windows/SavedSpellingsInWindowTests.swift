@@ -34,8 +34,9 @@ private final class TwoSpellingsDisk: ExplorerFileSystem, @unchecked Sendable {
         return parent.appending(folder.behind).string + path[rest...]
     }
 
-    func readDirectory(_ path: String) throws -> [DirectoryRecord] {
-        var records = try real.readDirectory(behind(path))
+    func readDirectory(_ path: DiskPath) throws -> [DirectoryRecord] {
+        let path = path.string
+        var records = try real.readDirectory(DiskPath(behind(path)))
         guard DiskPath(path) == parent else { return records }
         for index in records.indices {
             if let folder = folders.first(where: { $0.behind == records[index].name }) {
@@ -45,13 +46,14 @@ private final class TwoSpellingsDisk: ExplorerFileSystem, @unchecked Sendable {
         return records
     }
 
-    func stat(_ path: String) throws -> FileStats { try real.stat(behind(path)) }
-    func lstat(_ path: String) throws -> FileStats { try real.lstat(behind(path)) }
+    func stat(_ path: DiskPath) throws -> FileStats { try real.stat(DiskPath(behind(path.string))) }
+    func lstat(_ path: DiskPath) throws -> FileStats { try real.lstat(DiskPath(behind(path.string))) }
 
-    func realpath(_ path: String) throws -> String {
-        guard folder(of: path) != nil else { return try real.realpath(path) }
-        _ = try real.stat(behind(path))
-        return path
+    func realpath(_ path: DiskPath) throws -> DiskPath {
+        let path = path.string
+        guard folder(of: path) != nil else { return try real.realpath(DiskPath(path)) }
+        _ = try real.stat(DiskPath(behind(path)))
+        return DiskPath(path)
     }
 }
 

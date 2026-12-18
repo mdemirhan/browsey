@@ -79,7 +79,7 @@ extension ExplorerWindowlessTests {
             let real = tab.content.loaders.metadata
             let letGo = MainActorFlag()
             tab.content.loaders.metadata = { folder, paths, listedAdded, listedKinds in
-                if NodePath.basename(folder) == "Alpha" {
+                if folder.name == "Alpha" {
                     while !letGo.isSet { try? await Task.sleep(for: .milliseconds(10)) }
                 }
                 return await real(folder, paths, listedAdded, listedKinds)
@@ -88,13 +88,13 @@ extension ExplorerWindowlessTests {
             try search("no", in: tab, timers)
             #expect(await waitUntil { tab.content.entries.count == 2 })
             harness.layout(tab)
-            let note = try #require(tab.content.entries.first { $0.name == "note.txt" }?.path)
-            let inner = try #require(tab.content.entries.first { $0.name == "Inner" }?.path)
-            #expect(await waitUntil { tab.content.metadata(for: note) != nil })
-            #expect(tab.content.metadata(for: inner) == nil)
+            let note = try #require(tab.content.entries.first { $0.name == "note.txt" }?.path.string)
+            let inner = try #require(tab.content.entries.first { $0.name == "Inner" }?.path.string)
+            #expect(await waitUntil { tab.content.metadata(for: DiskPath(note)) != nil })
+            #expect(tab.content.metadata(for: DiskPath(inner)) == nil)
             #expect(tab.content.isReadingDetails)
             letGo.isSet = true
-            #expect(await waitUntil { tab.content.metadata(for: inner) != nil })
+            #expect(await waitUntil { tab.content.metadata(for: DiskPath(inner)) != nil })
             await harness.close()
         }
 
@@ -112,7 +112,7 @@ extension ExplorerWindowlessTests {
             harness.layout(tab)
             #expect(field.isActive)
             let note = harness.folder.path + "/note.txt"
-            let shown = tab.content.entries.first { $0.name == "note.txt" }?.path ?? note
+            let shown = tab.content.entries.first { $0.name == "note.txt" }?.path ?? DiskPath(note)
             #expect(await waitUntil { tab.content.metadata(for: shown)?.sizeBytes != nil })
             await harness.close()
         }

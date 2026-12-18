@@ -63,7 +63,7 @@ extension ExplorerWindowlessTests {
             tab.perform(.toggleHiddenFiles)
             #expect(await waitUntil { !tab.isNavigating })
             await settle()
-            #expect(tab.content.staleMetadata == [path])
+            #expect(tab.content.staleMetadata == [path.string])
             tab.content.requestMetadata(for: [path])
             #expect(await waitUntil { tab.content.metadata(for: path)?.modifiedAt != read })
             #expect(tab.content.staleMetadata.isEmpty)

@@ -439,7 +439,7 @@ private final class LightsAsked: @unchecked Sendable {
         // The same sidecars listed in another order (another sort, hidden files shown) are the same.
         let other = try listed(7).map { entry -> DirectoryEntry in
             var entry = entry
-            entry.path = folder.url.appending(path: "a.pp3").path
+            entry.path = DiskPath(folder.url.appending(path: "a.pp3").path)
             return entry
         }
         #expect(
@@ -1854,8 +1854,8 @@ private final class LightsAsked: @unchecked Sendable {
         let (found, steps) = CPUTime.measureThread { () -> Int in
             var found = 0
             for step in 0..<1_000 where strip.isOf(list) {
-                if strip.item(from: step, by: 1) == list[step + 1].path { found += 1 }
-                if strip.picture(from: step * 3, by: 1) == list[step * 3 + 3].path { found += 1 }
+                if strip.item(from: step, by: 1) == list[step + 1].path.string { found += 1 }
+                if strip.picture(from: step * 3, by: 1) == list[step * 3 + 3].path.string { found += 1 }
             }
             return found
         }

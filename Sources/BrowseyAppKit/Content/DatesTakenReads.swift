@@ -69,7 +69,7 @@ final class DatesTakenReads {
     func dateTaken(of entry: DirectoryEntry) -> Date? {
         guard !entry.isDirectoryLike, DatesTaken.hasDateTaken(fileExtension: entry.fileExtension) else { return nil }
         guard PreviewFacts.kind(ofExtension: entry.fileExtension) == .picture else { return movieDateTaken(of: entry) }
-        let key = DiskPath(entry.path)
+        let key = entry.path
         switch PreviewFactsCache.shared.known(key, PreviewFactsCache.Stamp(entry, sidecars: sidecarFiles(key))) {
         case .read(let facts): return facts?.dateTaken(in: timeZone())
         case .forNow(let facts):
@@ -101,7 +101,7 @@ final class DatesTakenReads {
     /// time and size the file had when asked, and asked again when they differ (the file replaced) or by the next
     /// listing when it had none (a file in iCloud only may have come down since).
     private func movieDateTaken(of entry: DirectoryEntry) -> Date? {
-        let key = DiskPath(entry.path)
+        let key = entry.path
         let stamp = MovieStamp(modifiedMs: entry.modifiedMs, sizeBytes: entry.sizeBytes)
         if let known = movies[key], known.stamp == stamp { return known.date }
         if moviesWanted.updateValue(stamp, forKey: key) != stamp { readMoviesSoon() }

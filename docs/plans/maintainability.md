@@ -672,6 +672,17 @@ The 9 loose matches and the 6 Character-based helpers are unchanged.
   - Known limits of the test kits, left as they are: `PathSetFileSystem`, `PathSetWriteFileSystem` and `LargeFolderFileSystem` split and join names as `String`; `PlanDisk.counts` is keyed by `String` and `PlanDisk.readdir` returns whole paths; `MemoryDisk`'s failures are keyed by the call's text.
 
 6.F **Later, each its own plan step:** listing and search, Foundation's models, saved state, the rest of AppKit, then the cleanup and the guards, as one-path-type.md has them.
+- As done, step 3, listing and search (2026-12-18):
+  - The models (`DirectoryEntry`, `TreeChild`, `DirectorySnapshot`, `EntryMetadata`, `MetadataBatch`, `ItemProperties`, `PathSuggestion`, `FolderChange`, `SearchRequest`, `SearchResultItem`, `SearchUpdate.foldersListedWhole`, `SearchResultRename`), `ExplorerFileSystem` (13 requirements; `realpath` answers a `DiskPath`), `DirectoryService`, `ResponseCache`'s keys and calls, `TrashFolders`' listing rules, the folder watch's dependencies and the search walk hold `DiskPath`;
+    `relativeParentPath` and what was typed into a path suggestion stay text.
+  - In AppKit, the rows stop converting: the content pane's reads of details, tags and search values, the changes a read was told of, the clipboard's marks and the drop target per row, the search session's root, `SearchAfterWrite` and the folders whose sidecars a search pairs.
+    `PathReadCache`, `DirectoryListingDiff` and `SearchRefinementItem` in Foundation take `DiskPath` with them;
+    `ClipboardMarks` gains `DiskPath` lookups beside its text ones.
+  - `SearchResults.relative` cuts at the slash's byte:
+    a name that starts with a combining mark was glued to the slash before it.
+  - Four matches of a row against text that were loose stay loose, behind `// path-border` (the path bar's selected result, the size column's folder in a menu, a rename refused after its folder was left, Rename of one item not listed), and so do the two that fall back to another spelling by design;
+    step 6 decides each with a test of both spellings.
+  - 328 lines are marked `// path-border` (143 before): the new ones are where listing meets Foundation's selection, clipboard, tree and icon models and AppKit's panes, windows, drags and Viewer, for steps 4 to 6.
 The 9 loose matches are where its "reverse hazard" (a forgiving comparison made strict) is most likely to show.
 `JSString.equals` (83 uses) becomes `DiskPath ==` only where it compares paths.
 About 10 compare other things and stay: timestamps (`ExplorerWriteSession.swift:331`, `:339`; `CopyPasteClipboard.swift:48`; `ClipboardMarks.swift:94`, `:107`), window ids (`AppState.swift:159`), names (`Places.swift:258`) and shortcuts (`ShortcutCommands.swift:303–308`).

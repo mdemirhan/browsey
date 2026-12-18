@@ -23,8 +23,8 @@ final class SharedSidecarReads {
         guard !shared.isEmpty else { return ([:], [], [:]) }
         var entries: [DiskPath: DirectoryEntry] = [:]
         let wanted = Set(shared)
-        for sidecar in sidecars.byPicture.values.joined() where wanted.contains(DiskPath(sidecar.path)) {
-            entries[DiskPath(sidecar.path)] = sidecar
+        for sidecar in sidecars.byPicture.values.joined() where wanted.contains(sidecar.path) {
+            entries[sidecar.path] = sidecar
         }
         var known: [DiskPath: String] = [:]
         var unread: [DiskPath] = []

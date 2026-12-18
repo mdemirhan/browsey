@@ -16,11 +16,12 @@ extension ExplorerWindowlessTests {
         }
 
         func path(_ name: String, in tab: MainWindowController) -> String {
-            tab.content.entries.first { $0.name == name }?.path ?? ""
+            tab.content.entries.first { $0.name == name }?.path.string ?? ""
         }
 
         func select(_ names: [String], in tab: MainWindowController, harness: ExplorerHarness) {
-            tab.content.select(paths: names.compactMap { name in tab.content.entries.first { $0.name == name }?.path })
+            tab.content.select(
+                paths: names.compactMap { name in tab.content.entries.first { $0.name == name }?.path.string })
         }
 
         // The Info panel's Always Open With asks first, then goes to the actions' own seams: never this Mac's defaults.

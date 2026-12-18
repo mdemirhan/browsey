@@ -175,7 +175,8 @@ struct XMPLookupTests {
     private func entry(_ url: URL) -> DirectoryEntry {
         let name = url.lastPathComponent
         return DirectoryEntry(
-            path: url.path, name: name, fileExtension: (name as NSString).pathExtension.lowercased(), kind: .file,
+            path: DiskPath(url.path), name: name, fileExtension: (name as NSString).pathExtension.lowercased(),
+            kind: .file,
             isHidden: false, isSymlink: false)
     }
 

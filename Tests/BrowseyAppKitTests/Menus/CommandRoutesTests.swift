@@ -61,7 +61,7 @@ extension ExplorerWindowlessTests {
         }
 
         private func path(_ name: String, _ tab: MainWindowController) throws -> String {
-            try #require(tab.content.listed.first { $0.name == name }?.path)
+            try #require(tab.content.listed.first { $0.name == name }?.path.string)
         }
 
         private func select(_ names: [String], _ tab: MainWindowController) throws {
@@ -731,7 +731,7 @@ extension ExplorerWindowlessTests {
             _ = tab.search.session.submit("t")
             #expect(await waitUntil { tab.search.showsResults && tab.content.listed.count == 2 })
             let menu = RealMenu(harness, tab)
-            tab.content.select(paths: tab.content.listed.map(\.path))
+            tab.content.select(paths: tab.content.listed.map(\.path.string))
             tab.content.focusList()
             menu.report()
             #expect(!menu.isEnabled("duplicateSelection"))

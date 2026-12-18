@@ -82,7 +82,7 @@ extension ExplorerWindowlessTests {
             #expect(before.pane != .viewer)
             tab.search.session.submit("p")
             #expect(await waitUntil { pane.searchStore?.showsResults == true && !pane.content.entries.isEmpty })
-            pane.content.select(paths: [pane.content.entries[0].path])
+            pane.content.select(paths: [pane.content.entries[0].path.string])
             #expect(tab.viewFile())
             #expect(tab.shownViewMode == .viewer && pane.searchViewMode == .viewer)
             #expect(pane.searchViewBeforeViewer == before.pane && pane.viewMode == .icons, "the folder's left alone")
@@ -994,7 +994,7 @@ extension ExplorerWindowlessTests {
             let pane = tab.activePane
             tab.search.session.submit("p")
             #expect(await waitUntil { pane.searchStore?.showsResults == true && pane.content.entries.count == 2 })
-            pane.content.select(paths: [pane.content.entries[0].path])
+            pane.content.select(paths: [pane.content.entries[0].path.string])
             #expect(tab.viewFile())
             harness.layout(tab)
             let viewer = try #require(tab.viewerInView)

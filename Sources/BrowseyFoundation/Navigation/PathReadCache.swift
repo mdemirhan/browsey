@@ -20,11 +20,10 @@ public struct PathReadCache<Value> {
 
     public init() {}
 
-    public subscript(path: String) -> Value? { values[DiskPath(path)] }
+    public subscript(key: DiskPath) -> Value? { values[key] }
 
     /// What the item has that didn't change since it was read: nil for one not read, or changed since.
-    public func current(_ path: String) -> Value? {
-        let key = DiskPath(path)
+    public func current(_ key: DiskPath) -> Value? {
         guard let value = values[key], !stale.contains(key) else { return nil }
         return value
     }
@@ -38,23 +37,21 @@ public struct PathReadCache<Value> {
 
     /// Of `paths`, those to read now, which are then being read: those not known or changed, and not being read
     /// already or found nothing for.
-    public mutating func begin(_ paths: [String]) -> [String] {
-        var wanted: [String] = []
-        for path in paths {
-            let key = DiskPath(path)
+    public mutating func begin(_ paths: [DiskPath]) -> [DiskPath] {
+        var wanted: [DiskPath] = []
+        for key in paths {
             guard values[key] == nil || stale.contains(key), !reading.contains(key), !unanswered.contains(key)
             else { continue }
             reading.insert(key)
-            wanted.append(path)
+            wanted.append(key)
         }
         return wanted
     }
 
     /// These items changed (nil: any may have): what they have is read again, and those being read once more after.
-    public mutating func markChanged(_ paths: [String]?) {
+    public mutating func markChanged(_ paths: [DiskPath]?) {
         if let paths {
-            for path in paths {
-                let key = DiskPath(path)
+            for key in paths {
                 if values[key] != nil { stale.insert(key) }
                 if reading.contains(key) { changedDuringRead.insert(key) }
                 unanswered.remove(key)
@@ -66,14 +63,13 @@ public struct PathReadCache<Value> {
         }
     }
 
-    /// The read of `paths` begun at `generation` answered. `answers` are what it found, or nil when they no longer
+    /// The read of `keys` begun at `generation` answered. `answers` are what it found, or nil when they no longer
     /// belong to what is shown, which only ends the read. Nil when the read is from before a start over; otherwise the
-    /// items to read once more, which changed while it ran. An item of `paths` it found nothing for, and that didn't
+    /// items to read once more, which changed while it ran. An item of `keys` it found nothing for, and that didn't
     /// change meanwhile, is not asked for again, and what it had from an earlier read goes: the item is gone, so
     /// what was known of it is no longer true.
-    public mutating func finish(_ paths: [String], from generation: Int, answers: [DiskPath: Value]?) -> [String]? {
+    public mutating func finish(_ keys: [DiskPath], from generation: Int, answers: [DiskPath: Value]?) -> [DiskPath]? {
         guard generation == self.generation else { return nil }
-        let keys = paths.map(DiskPath.init)
         reading.subtract(keys)
         let again = changedDuringRead.intersection(keys)
         changedDuringRead.subtract(keys)
@@ -86,7 +82,7 @@ public struct PathReadCache<Value> {
             stale.remove(key)
         }
         stale.formUnion(again.filter { values[$0] != nil })
-        return again.map(\.string)
+        return Array(again)
     }
 
     /// Whether `key` was marked changed while an in-flight read was already running for it.
@@ -94,11 +90,10 @@ public struct PathReadCache<Value> {
         changedDuringRead.contains(key)
     }
 
-    /// Stops tracking `paths` as being read for a cancelled request from `generation`, so a later scroll back to them
+    /// Stops tracking `keys` as being read for a cancelled request from `generation`, so a later scroll back to them
     /// asks again. Items already answered are untouched.
-    public mutating func cancel(_ paths: [String], from generation: Int) {
+    public mutating func cancel(_ keys: [DiskPath], from generation: Int) {
         guard generation == self.generation else { return }
-        let keys = paths.map(DiskPath.init)
         reading.subtract(keys)
         changedDuringRead.subtract(keys)
     }

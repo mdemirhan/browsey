@@ -196,11 +196,11 @@ extension ExplorerWindowlessTests {
         @Test func renameBringsNameIntoViewFirst() async throws {
             let (harness, tab, list) = try await openNarrow()
             let item = try #require(tab.content.entries.first { $0.name == "Inner" })
-            tab.content.select(paths: [item.path])
+            tab.content.select(paths: [item.path.string])
             scrollSideways(list, to: 400)
             harness.layout(tab)
             #expect(list.scroll.contentView.bounds.minX > 300)
-            #expect(tab.content.beginRename(path: item.path))
+            #expect(tab.content.beginRename(path: item.path.string))
             harness.layout(tab)
             let field = try #require(list.renameField)
             let visible = list.scroll.contentView.bounds

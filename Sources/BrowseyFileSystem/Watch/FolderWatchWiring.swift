@@ -18,10 +18,11 @@ extension FolderWatches.Dependencies {
         FolderWatches.Dependencies(
             watchFolder: { path, onChange, onFail, onStart in
                 let stopFolder = FSEventsFolderWatcher.watchFolder(
-                    path: path, onChange: onChange, onFail: onFail, onStart: onStart)
+                    path: path.string, onChange: onChange, onFail: onFail, onStart: onStart)
                 let stopOthers = trash.listedWith(path).map { other in
                     FSEventsFolderWatcher.watchFolder(
-                        path: other, onDisk: TrashFolders.disk(of: other), onChange: { _ in onChange(nil) },
+                        path: other.string, onDisk: TrashFolders.disk(of: other).string,
+                        onChange: { _ in onChange(nil) },
                         onFail: { onChange(nil) })
                 }
                 return {

@@ -123,7 +123,7 @@ private func names(in folder: String) throws -> [String] {
                 #expect(read.contains { $0.utf8.elementsEqual(companion.utf8.dropFirst(2)) }, "\(companion)")
             }
             // A listing names them the same, and so does the disk asked about the one item.
-            let listed = try NativeFileSystem().readDirectory(folder).map(\.name)
+            let listed = try NativeFileSystem().readDirectory(DiskPath(folder)).map(\.name)
             #expect(bytes(listed) == bytes(all))
             for name in read {
                 #expect(

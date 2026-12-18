@@ -20,7 +20,7 @@ extension MainWindowController {
             guard let self, let pane else { return }
             self.activate(pane)
             // In search results the bar ends with the selected result, which opens as a double-click would open it.
-            if let result = self.selectedSearchResult, result.path == path {
+            if let result = self.selectedSearchResult, result.path.string == path {  // path-border
                 self.open([result])
                 return
             }
@@ -68,15 +68,18 @@ extension MainWindowController {
         bar.requestFolders = { [weak self, weak pane] path in
             guard let self, let pane else { return [] }
             let hidden = pane.includeHidden
-            let children = try await self.services.directoryService.treeChildren(path: path, includeHidden: hidden)
-            return children.children.map { PathbarFolder(path: $0.path, name: $0.name) }
+            // path-border
+            let children = try await self.services.directoryService.treeChildren(
+                path: DiskPath(path), includeHidden: hidden)
+            return children.children.map { PathbarFolder(path: $0.path.string, name: $0.name) }  // path-border
         }
         bar.requestSuggestions = { [weak self, weak pane] input in
             guard let self, let pane else { return [] }
             let hidden = pane.includeHidden
             let answer = try? await self.services.directoryService.pathSuggestions(
                 inputPath: input, includeHidden: hidden, preserveWhitespace: true, limit: InfoMetrics.suggestionLimit)
-            return (answer?.suggestions ?? []).map { PathSuggestionRow(path: $0.path, name: $0.name) }
+            // path-border
+            return (answer?.suggestions ?? []).map { PathSuggestionRow(path: $0.path.string, name: $0.name) }
         }
         bar.editor.homePath = DiskPath.home.string
     }
@@ -86,7 +89,7 @@ extension MainWindowController {
         guard searchRootPath != nil else { return nil }
         let selected = content.selectedEntries
         let lead = content.selection.leadPath.map(DiskPath.init)
-        return selected.first { DiskPath($0.path) == lead } ?? selected.first
+        return selected.first { $0.path == lead } ?? selected.first
     }
 
     /// The active pane's path bar (`BrowserPane.updatePathBar`).

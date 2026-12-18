@@ -468,12 +468,13 @@ final class IconItem: NSCollectionViewItem, GridItemView, GridItemDragging, Quic
         let store = pane.thumbnailStore
         let kind = entry.iconEntry.kind
         // Not known yet: the store is asking for it, and answers again once it has it.
-        let unknown = !store.isKept(path: entry.path)
+        let unknown = !store.isKept(path: entry.path.string)  // path-border
         let keepsPicture = unknown && hasThumbnail && thumbnailPath == key
         let wait = unknown ? pane.iconWait : 0
         let atOnce = Flag(true)
         thumbnailRequest = store.load(
-            path: entry.path, kind: kind, size: pane.thumbnailPixelSize, shownIn: pane.thumbnailScreenSpace,
+            // path-border
+            path: entry.path.string, kind: kind, size: pane.thumbnailPixelSize, shownIn: pane.thumbnailScreenSpace,
             listing: pane.listing, ahead: !pane.wantsPreviewNow(of: key, at: index)
         ) { [weak self] picture in
             guard let self, self.key == key else { return }
@@ -602,7 +603,7 @@ final class IconItem: NSCollectionViewItem, GridItemView, GridItemDragging, Quic
         dropMarker.keep(in: root)
         DropHighlight.setWiggle(iconBox, on: dropState == .springing)
         if !isConfiguring, hasThumbnail, !thumbnail.isHidden,
-            let picture = pane.thumbnailStore.loadedPicture(forPath: entry.path)
+            let picture = pane.thumbnailStore.loadedPicture(forPath: entry.path.string)  // path-border
         {
             thumbnail.show(picture, theme: theme, style: pane.style)
         }

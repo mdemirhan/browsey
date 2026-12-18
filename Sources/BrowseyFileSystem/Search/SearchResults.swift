@@ -9,21 +9,21 @@ public enum SearchResults {
     /// or for another extension by whether its type is a package (`isPackageType`, given the extension). The folder
     /// isn't looked at, so one known only by its bundle bit is a folder here.
     public static func item(
-        rootPath: String, outputPath: String, isPackageType: (String) -> Bool = SystemPackages.isPackageType
+        rootPath: DiskPath, outputPath: String, isPackageType: (String) -> Bool = SystemPackages.isPackageType
     ) -> SearchResultItem {
         let units = Array(outputPath.utf16)
         let isFolder = units.count > 1 && units.last == slash
-        let entryPath = isFolder ? String(decoding: units.dropLast(), as: UTF16.self) : outputPath
-        let name = NodePath.basename(entryPath)
+        let entryPath = DiskPath(isFolder ? String(decoding: units.dropLast(), as: UTF16.self) : outputPath)
+        let name = entryPath.name
         return item(
-            rootPath: rootPath, path: entryPath, name: name, parentPath: NodePath.dirname(entryPath),
+            rootPath: rootPath, path: entryPath, name: name, parentPath: entryPath.parent,
             isFolder: isFolder, isHidden: name.hasPrefix("."), isPackageType: isPackageType)
     }
 
     /// A result the search's own walk found: its path, name and folder as the walk spelled them, and whether it is a
     /// folder and hidden.
     public static func item(
-        rootPath: String, path: String, name: String, parentPath: String, isFolder: Bool, isHidden: Bool,
+        rootPath: DiskPath, path: DiskPath, name: String, parentPath: DiskPath, isFolder: Bool, isHidden: Bool,
         isPackageType: (String) -> Bool = SystemPackages.isPackageType
     ) -> SearchResultItem {
         let relativeParentPath = relative(from: rootPath, to: parentPath)
@@ -88,18 +88,18 @@ public enum SearchResults {
     }
 
     /// `to` as seen from `from`, both absolute and normalized: ".." for each folder to go up, then the rest of `to`.
-    static func relative(from: String, to: String) -> String {
-        if DiskPath(from) == DiskPath(to) { return "" }
-        let fromParts = from.split(separator: "/", omittingEmptySubsequences: true)
-        let toParts = to.split(separator: "/", omittingEmptySubsequences: true)
+    /// Cut at the slash's byte, so a name that starts with a combining mark stays a part of its own.
+    static func relative(from: DiskPath, to: DiskPath) -> String {
+        if from == to { return "" }
+        let slash = UInt8(ascii: "/")
+        let fromParts = from.string.utf8.split(separator: slash, omittingEmptySubsequences: true)
+        let toParts = to.string.utf8.split(separator: slash, omittingEmptySubsequences: true)
         var common = 0
-        while common < fromParts.count && common < toParts.count
-            && fromParts[common].utf8.elementsEqual(toParts[common].utf8)
-        {
+        while common < fromParts.count && common < toParts.count && fromParts[common].elementsEqual(toParts[common]) {
             common += 1
         }
         let up = Array(repeating: "..", count: fromParts.count - common)
-        return (up + toParts[common...].map(String.init)).joined(separator: "/")
+        return (up + toParts[common...].map { String(decoding: $0, as: UTF8.self) }).joined(separator: "/")
     }
 
     /// A result as the views of the folder show an entry.
@@ -135,7 +135,7 @@ public enum SearchResults {
         let sign = direction == .asc ? 1 : -1
         let byPath = sortBy == .path
         var keys = NameKeys(capacity: items.count, order: order)
-        for item in items { keys.append(byPath ? item.path : item.name) }
+        for item in items { keys.append(byPath ? item.path.string : item.name) }
         let categories = sortBy == .category ? items.map(category(of:)) : []
         return keys.withOrderComparator { ordered in
             // As `compare`: by the key's order, then (by name) the paths as the order puts them, then their text.
@@ -148,10 +148,10 @@ public enum SearchResults {
                 let first = ordered(left, right)
                 if first != 0 { return first }
                 if !byPath {
-                    let paths = order.compare(items[left].path, items[right].path)
+                    let paths = order.compare(items[left].path.string, items[right].path.string)
                     if paths != 0 { return paths }
                 }
-                return NameOrder.compareText(items[left].path, items[right].path)
+                return NameOrder.compareText(items[left].path.string, items[right].path.string)
             }
             return items.indices.sorted { left, right in
                 let result = compared(left, right) * sign
@@ -229,7 +229,7 @@ public enum SearchResults {
         // step is worked out only when the one before it holds the two equal: most pairs differ at the first.
         func byName() -> Int {
             let names = order.compare(left.name, right.name)
-            return names != 0 ? names : order.compare(left.path, right.path)
+            return names != 0 ? names : order.compare(left.path.string, right.path.string)
         }
         let first: Int
         switch sortBy {
@@ -241,13 +241,13 @@ public enum SearchResults {
                 category(of: left), category(of: right), compareWords: order.compareWords)
             first = categories != 0 ? categories : byName()
         case .path:
-            first = order.compare(left.path, right.path)
+            first = order.compare(left.path.string, right.path.string)
         case .kind, .modified, .created, .lastOpened, .added, .dateTaken, .size, .tags:
             // Ordered by values read for every result once they come (`ContentPaneController`): until then, and among
             // results of the same value, by name.
             first = byName()
         }
-        return first != 0 ? first : NameOrder.compareText(left.path, right.path)
+        return first != 0 ? first : NameOrder.compareText(left.path.string, right.path.string)
     }
 
     static func category(of item: SearchResultItem) -> FileCategory {

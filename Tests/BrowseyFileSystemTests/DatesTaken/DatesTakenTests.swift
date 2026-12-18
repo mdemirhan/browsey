@@ -95,18 +95,18 @@ import Testing
         let service = DirectoryService(
             fileSystem: NativeFileSystem(), cache: ResponseCache(), kinds: KindLabeler(describer: nil))
         let sorted = try await service.snapshot(
-            path: root.url.path, sortBy: .dateTaken, sortDirection: .ascending, foldersFirst: false)
+            path: DiskPath(root.url.path), sortBy: .dateTaken, sortDirection: .ascending, foldersFirst: false)
         #expect(sorted.entries.map(\.name) == ["c digitized.jpg", "b taken.jpg", "a undated.jpg"])
         #expect(sorted.entries[0].dateTakenMs != nil && sorted.entries[1].dateTakenMs != nil)
         #expect(sorted.entries[2].dateTakenMs == nil)
         // Descending too, the photo without the date stays last.
         let descending = try await service.snapshot(
-            path: root.url.path, sortBy: .dateTaken, sortDirection: .descending, foldersFirst: false)
+            path: DiskPath(root.url.path), sortBy: .dateTaken, sortDirection: .descending, foldersFirst: false)
         #expect(descending.entries.map(\.name) == ["b taken.jpg", "c digitized.jpg", "a undated.jpg"])
-        let grouped = try await service.snapshot(path: root.url.path, groupRead: .dateTaken)
+        let grouped = try await service.snapshot(path: DiskPath(root.url.path), groupRead: .dateTaken)
         let taken = try #require(grouped.entries.first { $0.name == "b taken.jpg" })
-        #expect(taken.groupTimeMs == DatesTaken.takenMilliseconds(taken.path) && taken.groupTimeMs != nil)
-        let plain = try await service.snapshot(path: root.url.path)
+        #expect(taken.groupTimeMs == DatesTaken.takenMilliseconds(taken.path.string) && taken.groupTimeMs != nil)
+        let plain = try await service.snapshot(path: DiskPath(root.url.path))
         #expect(plain.entries.allSatisfy { $0.dateTakenMs == nil && $0.groupTimeMs == nil })
     }
 
@@ -286,11 +286,12 @@ import Testing
 
         let native = NativeFileSystem()
         let fake = FakeFileSystem()
-        fake.statHandler = { try native.stat($0) }
-        fake.lstatHandler = { try native.lstat($0) }
+        fake.statHandler = { try native.stat(DiskPath($0)) }
+        fake.lstatHandler = { try native.lstat(DiskPath($0)) }
 
         let values = ExplorerListing.values(
-            [taken.path, undated.path, note.path], field: .dateTaken, fake, kinds: KindLabeler(describer: nil))
+            [taken.path, undated.path, note.path].map(DiskPath.init), field: .dateTaken, fake,
+            kinds: KindLabeler(describer: nil))
         #expect(values[0].number == DatesTaken.takenMilliseconds(taken.path) && values[0].number != nil)
         #expect(values[1].number == nil)
         #expect(values[2].number == nil)
@@ -318,9 +319,11 @@ import Testing
         let items = [taken.path, undated.path, note.path]
         let native = NativeFileSystem()
         #expect(
-            ExplorerListing.filterDates(items, field: .dateTaken, timeZone: .current, cancel: cancelled, native) == nil)
+            ExplorerListing.filterDates(
+                items.map(DiskPath.init), field: .dateTaken, timeZone: .current, cancel: cancelled, native) == nil)
         #expect(
-            ExplorerListing.filterDates(items, field: .lastOpened, timeZone: .current, cancel: cancelled, native) == nil
+            ExplorerListing.filterDates(
+                items.map(DiskPath.init), field: .lastOpened, timeZone: .current, cancel: cancelled, native) == nil
         )
 
         // Uncancelled Date Taken is the picture's EXIF date, and none for a picture without it or a file that isn't
@@ -328,7 +331,8 @@ import Testing
         let active = ReadCancel()
         let fake = FakeFileSystem()
         let result = try #require(
-            ExplorerListing.filterDates(items, field: .dateTaken, timeZone: .current, cancel: active, fake))
+            ExplorerListing.filterDates(
+                items.map(DiskPath.init), field: .dateTaken, timeZone: .current, cancel: active, fake))
         #expect(result[0] != nil)
         #expect(result[0] == DatesTaken.takenMilliseconds(taken.path))
         #expect(result[1] == nil)
@@ -339,7 +343,8 @@ import Testing
         let added = FakeFileSystem()
         added.addedHandler = { path in path == note.path ? 555 : nil }
         let addedResult = try #require(
-            ExplorerListing.filterDates(items, field: .added, timeZone: .current, cancel: ReadCancel(), added))
+            ExplorerListing.filterDates(
+                items.map(DiskPath.init), field: .added, timeZone: .current, cancel: ReadCancel(), added))
         #expect(addedResult == [nil, nil, 555])
 
         // Mid-batch cancellation stops symlink stat iteration before reaching later items and returns nil.
@@ -347,11 +352,12 @@ import Testing
         let midFake = FakeFileSystem()
         midFake.statHandler = { path in
             midCancel.cancel()
-            return try native.stat(path)
+            return try native.stat(DiskPath(path))
         }
         let symlinkItems = [taken.path, undated.path, note.path]
         #expect(
-            ExplorerListing.filterDates(symlinkItems, field: .modified, timeZone: .current, cancel: midCancel, midFake)
+            ExplorerListing.filterDates(
+                symlinkItems.map(DiskPath.init), field: .modified, timeZone: .current, cancel: midCancel, midFake)
                 == nil)
         #expect(midFake.lookedUp == [taken.path])
 
@@ -361,14 +367,16 @@ import Testing
         try FileManager.default.createSymbolicLink(atPath: liveLink.path, withDestinationPath: taken.path)
         try FileManager.default.createSymbolicLink(
             atPath: brokenLink.path, withDestinationPath: root.appending("missing.jpg").path)
-        let targetStat = try native.stat(taken.path)
-        let brokenLstat = try native.lstat(brokenLink.path)
+        let targetStat = try native.stat(DiskPath(taken.path))
+        let brokenLstat = try native.lstat(DiskPath(brokenLink.path))
         let linkItems = [liveLink.path, brokenLink.path]
         let resolvedMod = try #require(
-            ExplorerListing.filterDates(linkItems, field: .modified, timeZone: .current, cancel: ReadCancel(), native))
+            ExplorerListing.filterDates(
+                linkItems.map(DiskPath.init), field: .modified, timeZone: .current, cancel: ReadCancel(), native))
         #expect(resolvedMod == [targetStat.mtimeMs, brokenLstat.mtimeMs])
         let resolvedCreated = try #require(
-            ExplorerListing.filterDates(linkItems, field: .created, timeZone: .current, cancel: ReadCancel(), native))
+            ExplorerListing.filterDates(
+                linkItems.map(DiskPath.init), field: .created, timeZone: .current, cancel: ReadCancel(), native))
         #expect(resolvedCreated == [targetStat.birthtimeMs, brokenLstat.birthtimeMs])
     }
 

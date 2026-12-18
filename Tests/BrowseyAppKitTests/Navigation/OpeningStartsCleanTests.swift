@@ -36,9 +36,10 @@ private final class HeldFolder: ExplorerFileSystem, @unchecked Sendable {
         }
     }
 
-    func readDirectory(_ path: String) throws -> [DirectoryRecord] {
+    func readDirectory(_ path: DiskPath) throws -> [DirectoryRecord] {
+        let path = path.string
         let started = ContinuousClock.now
-        let records = try real.readDirectory(path)
+        let records = try real.readDirectory(DiskPath(path))
         condition.withLock {
             counts[path, default: 0] += 1
             lastReads[path] = started
@@ -47,9 +48,9 @@ private final class HeldFolder: ExplorerFileSystem, @unchecked Sendable {
         return records
     }
 
-    func stat(_ path: String) throws -> FileStats { try real.stat(path) }
-    func lstat(_ path: String) throws -> FileStats { try real.lstat(path) }
-    func realpath(_ path: String) throws -> String { try real.realpath(path) }
+    func stat(_ path: DiskPath) throws -> FileStats { try real.stat(path) }
+    func lstat(_ path: DiskPath) throws -> FileStats { try real.lstat(path) }
+    func realpath(_ path: DiskPath) throws -> DiskPath { try real.realpath(path) }
 }
 
 extension ExplorerWindowlessTests {
@@ -91,7 +92,7 @@ extension ExplorerWindowlessTests {
             tab.go(to: listed(harness, ""))
             #expect(await waitUntil { tab.shownFolderPath == listed(harness, "") })
             let gamma = try #require(tab.content.entries.first { $0.name == "Gamma" })
-            tab.content.select(paths: [gamma.path])
+            tab.content.select(paths: [gamma.path.string])
             tab.content.focusList()
             tab.perform(.openSelection)
             #expect(await waitUntil { tab.shownFolderPath == listed(harness, "Gamma") })
@@ -202,7 +203,7 @@ extension ExplorerWindowlessTests {
             // Made after the opening read the folder, and told as the folder watch tells it: only the read waiting for the
             // opening to end can find it.
             try "x".write(toFile: root + "/late.txt", atomically: true, encoding: .utf8)
-            tab.services.directoryService.cache.forgetFolderListings(root, changedPaths: nil)
+            tab.services.directoryService.cache.forgetFolderListings(DiskPath(root), changedPaths: nil)
             let told = ContinuousClock.now
             tab.reload(changedPaths: nil)
             #expect(tab.pendingChange != nil)
@@ -233,13 +234,13 @@ extension ExplorerWindowlessTests {
             tab.go(to: beta)
             #expect(await waitUntil { files.reads(of: beta) == 1 })
             harness.windows.folderChanged(
-                windowID: tab.windowID, FolderChange(path: tab.folderPath, changedPaths: nil))
+                windowID: tab.windowID, FolderChange(path: DiskPath(tab.folderPath), changedPaths: nil))
             #expect(tab.pendingChange == nil)
 
             files.letGo()
             #expect(await waitUntil { tab.shownFolderPath == beta && !tab.isNavigating })
             try "x".write(toFile: beta + "/late.txt", atomically: true, encoding: .utf8)
-            tab.services.directoryService.cache.forgetFolderListings(beta, changedPaths: nil)
+            tab.services.directoryService.cache.forgetFolderListings(DiskPath(beta), changedPaths: nil)
             await comeBack(timers)
             #expect(!names(tab).contains("late.txt"))
             #expect(files.reads(of: beta) == 1)
@@ -275,9 +276,9 @@ extension ExplorerWindowlessTests {
             let tab = try await harness.open(root)
             tab.holdFolderChanges(.dialog, true)
             harness.windows.folderChanged(
-                windowID: tab.windowID, FolderChange(path: listed(harness, "Beta"), changedPaths: nil))
+                windowID: tab.windowID, FolderChange(path: DiskPath(listed(harness, "Beta")), changedPaths: nil))
             #expect(tab.pendingChange == nil)
-            harness.windows.folderChanged(windowID: tab.windowID, FolderChange(path: root, changedPaths: nil))
+            harness.windows.folderChanged(windowID: tab.windowID, FolderChange(path: DiskPath(root), changedPaths: nil))
             #expect(tab.pendingChange != nil)
             tab.holdFolderChanges(.dialog, false)
             await harness.close()

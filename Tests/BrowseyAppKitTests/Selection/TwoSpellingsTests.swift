@@ -20,8 +20,9 @@ private struct BothSpellingsDisk: ExplorerFileSystem {
     let folder: String
     private let real = NativeFileSystem()
 
-    func readDirectory(_ path: String) throws -> [DirectoryRecord] {
-        let records = try real.readDirectory(path)
+    func readDirectory(_ path: DiskPath) throws -> [DirectoryRecord] {
+        let path = path.string
+        let records = try real.readDirectory(DiskPath(path))
         guard DiskPath(path) == DiskPath(folder) else { return records }
         return records.flatMap { record -> [DirectoryRecord] in
             guard DiskPath(record.name) == DiskPath(composedName) else { return [record] }
@@ -31,9 +32,9 @@ private struct BothSpellingsDisk: ExplorerFileSystem {
         }
     }
 
-    func stat(_ path: String) throws -> FileStats { try real.stat(path) }
-    func lstat(_ path: String) throws -> FileStats { try real.lstat(path) }
-    func realpath(_ path: String) throws -> String { try real.realpath(path) }
+    func stat(_ path: DiskPath) throws -> FileStats { try real.stat(path) }
+    func lstat(_ path: DiskPath) throws -> FileStats { try real.lstat(path) }
+    func realpath(_ path: DiskPath) throws -> DiskPath { try real.realpath(path) }
 }
 
 /// The views of the folder the rows are tried in.
@@ -95,7 +96,7 @@ private struct TwoSpellingsWindow {
 
     /// Where the entry spelled exactly so stands among the entries shown.
     func index(_ path: String) throws -> Int {
-        try #require(content.entries.firstIndex { DiskPath($0.path) == DiskPath(path) })
+        try #require(content.entries.firstIndex { DiskPath($0.path.string) == DiskPath(path) })
     }
 
     /// The spelling shown second, and the one shown first: the second is the one a lookup that takes them for one
@@ -158,7 +159,7 @@ private struct TwoSpellingsWindow {
             case .icons: (item(index) as? IconItem)?.pill.isHidden == false
             case .compactList: (item(index) as? CompactListItem)?.selectedMarker.isHidden == false
             }
-        }.map { DiskPath(content.entries[$0].path) }
+        }.map { DiskPath(content.entries[$0].path.string) }
     }
 
     /// The paths of the rows whose name is hidden under a rename field.
@@ -169,7 +170,7 @@ private struct TwoSpellingsWindow {
             case .icons: (item(index) as? IconItem)?.label.isHidden == true
             case .compactList: (item(index) as? CompactListItem)?.label.isHidden == true
             }
-        }.map { DiskPath(content.entries[$0].path) }
+        }.map { DiskPath(content.entries[$0].path.string) }
     }
 
     /// The paths of the rows drawn as what a drag would drop into.
@@ -182,7 +183,7 @@ private struct TwoSpellingsWindow {
             case .icons: (item(index) as? IconItem)?.dropMarker.isHidden == false
             case .compactList: (item(index) as? CompactListItem)?.dropMarker.isHidden == false
             }
-        }.map { DiskPath(content.entries[$0].path) }
+        }.map { DiskPath(content.entries[$0].path.string) }
     }
 
     /// Whether the rename field is over the row of the entry spelled so.
@@ -202,6 +203,7 @@ private struct TwoSpellingsWindow {
 }
 
 private func bytes(_ paths: [String]) -> [DiskPath] { paths.map(DiskPath.init) }
+private func bytes(_ paths: [DiskPath]) -> [DiskPath] { paths }
 
 extension ExplorerWindowlessTests {
     /// Some disks keep the two spellings of an accent as two names in one folder. Each is a row of its own: selected,
@@ -213,13 +215,13 @@ extension ExplorerWindowlessTests {
             let window = try await TwoSpellingsWindow.open(view)
             let content = window.content
             #expect(
-                Set(bytes(content.entries.map(\.path)))
+                Set(bytes(content.entries.map(\.path.string)))
                     == Set(bytes([window.composed, window.decomposed, window.plain])))
-            #expect(bytes(content.entryPaths) == bytes(content.entries.map(\.path)))
+            #expect(bytes(content.entryPaths) == bytes(content.entries.map(\.path.string)))
             // Each is found where it stands, and by its own entry.
             for path in [window.composed, window.decomposed, window.plain] {
                 #expect(content.position(of: path) == (try window.index(path)))
-                #expect(content.listedEntry(at: path).map { DiskPath($0.path) } == DiskPath(path))
+                #expect(content.listedEntry(at: path).map { DiskPath($0.path.string) } == DiskPath(path))
             }
             #expect(window.drawnSelected.isEmpty)
             await window.harness.close()
@@ -236,7 +238,7 @@ extension ExplorerWindowlessTests {
                 #expect(content.selection.anchorPath.map(DiskPath.init) == DiskPath(path))
                 #expect(content.selection.leadPath.map(DiskPath.init) == DiskPath(path))
                 #expect(window.drawnSelected == bytes([path]))
-                #expect(bytes(content.selectedEntries.map(\.path)) == bytes([path]))
+                #expect(bytes(content.selectedEntries.map(\.path.string)) == bytes([path]))
                 #expect(bytes(window.tab.selectedPaths) == bytes([path]))
             }
             await window.harness.close()
@@ -248,10 +250,10 @@ extension ExplorerWindowlessTests {
             let content = window.content
             content.selectAllEntries()
             window.layout()
-            let all = bytes(content.entries.map(\.path))
+            let all = bytes(content.entries.map(\.path.string))
             #expect(all.count == 3)
             #expect(bytes(content.selection.paths) == all)
-            #expect(bytes(content.selectedEntries.map(\.path)) == all)
+            #expect(bytes(content.selectedEntries.map(\.path.string)) == all)
             #expect(window.drawnSelected == all)
             // Inverted, nothing; the one deselected alone, inverted again.
             content.invertSelection()
@@ -278,7 +280,7 @@ extension ExplorerWindowlessTests {
             #expect(content.selection.anchorPath.map(DiskPath.init) == DiskPath(order.first))
             #expect(content.selection.leadPath.map(DiskPath.init) == DiskPath(order.second))
             #expect(window.drawnSelected == bytes([order.first, order.second]))
-            #expect(bytes(content.selectedEntries.map(\.path)) == bytes([order.first, order.second]))
+            #expect(bytes(content.selectedEntries.map(\.path.string)) == bytes([order.first, order.second]))
             // ⌘ takes one out and puts it back, the other left as it is.
             try window.press(order.first, modifiers: .command)
             #expect(bytes(content.selection.paths) == bytes([order.second]))
@@ -325,13 +327,13 @@ extension ExplorerWindowlessTests {
             await list.drag(from: below, to: list.center(ofRow: 1))
             #expect(bytes(content.selection.paths) == bytes(Array(paths[1...])))
             #expect(window.drawnSelected == bytes(Array(paths[1...])))
-            #expect(content.selection.leadPath.map(DiskPath.init) == DiskPath(paths[1]))
+            #expect(content.selection.leadPath.map(DiskPath.init) == paths[1])
             await list.drag(from: below, to: list.center(ofRow: 0), modifiers: .shift)
-            #expect(bytes(content.selection.paths) == bytes(paths))
+            #expect(bytes(content.selection.paths) == bytes(paths.map(\.string)))
             // ⌘ flips the last two out.
             await list.drag(from: below, to: list.center(ofRow: 1), modifiers: .command)
-            #expect(bytes(content.selection.paths) == bytes([paths[0]]))
-            #expect(window.drawnSelected == bytes([paths[0]]))
+            #expect(bytes(content.selection.paths) == bytes([paths[0]].map(\.string)))
+            #expect(window.drawnSelected == bytes([paths[0]].map(\.string)))
             await window.harness.close()
         }
 
@@ -377,7 +379,7 @@ extension ExplorerWindowlessTests {
                 // The right-click menu, on the selected item.
                 var menuFor: [String]?
                 content.contextMenuProvider = { entries in
-                    menuFor = entries?.map(\.path)
+                    menuFor = entries?.map(\.path.string)
                     return nil
                 }
                 try window.rightClick(path)
@@ -386,7 +388,7 @@ extension ExplorerWindowlessTests {
                 // A drag from it.
                 var carried: [String] = []
                 content.dragHooks.beginDrag = { entries, _, _ in
-                    carried = entries.map(\.path)
+                    carried = entries.map(\.path.string)
                     return true
                 }
                 let start = try window.point(path)
@@ -397,7 +399,7 @@ extension ExplorerWindowlessTests {
             // A right-click on the other spelling selects it alone, and the menu is for it.
             var menuFor: [String]?
             content.contextMenuProvider = { entries in
-                menuFor = entries?.map(\.path)
+                menuFor = entries?.map(\.path.string)
                 return nil
             }
             try window.press(order.first)
@@ -414,7 +416,7 @@ extension ExplorerWindowlessTests {
             let content = window.content
             let order = try window.inOrder()
             for path in [order.second, order.first, order.second] {
-                content.setDropTarget(path, .valid, background: nil)
+                content.setDropTarget(DiskPath(path), .valid, background: nil)
                 window.layout()
                 #expect(window.drawnAsDropTarget == bytes([path]))
             }
@@ -483,10 +485,10 @@ struct TwoSpellingsRowsTests {
         for path in [decomposed, composed] {
             content.select(paths: [path])
             #expect(bytes(content.selection.paths) == bytes([path]))
-            #expect(bytes(content.selectedEntries.map(\.path)) == bytes([path]))
+            #expect(bytes(content.selectedEntries.map(\.path.string)) == bytes([path]))
         }
         content.select(paths: [decomposed, composed])
-        #expect(bytes(content.selectedEntries.map(\.path)) == bytes([decomposed, composed]))
+        #expect(bytes(content.selectedEntries.map(\.path.string)) == bytes([decomposed, composed]))
     }
 
     // The folder read again keeps each spelling's own selection, and a listing that asks for one selects that one.
@@ -497,15 +499,15 @@ struct TwoSpellingsRowsTests {
         content.show(folder: "/f", entries: entries, selecting: nil, keepingScroll: true)
         #expect(bytes(content.selection.paths) == bytes([decomposed]))
         content.show(folder: "/f", entries: entries, selecting: [decomposed], keepingScroll: true)
-        #expect(bytes(content.selectedEntries.map(\.path)) == bytes([decomposed]))
+        #expect(bytes(content.selectedEntries.map(\.path.string)) == bytes([decomposed]))
         // Back and Forward restore the spelling that was selected.
         let memory = FolderViewMemory(selection: .single(decomposed))
         content.show(folder: "/f", entries: entries, selecting: nil, keepingScroll: false, restoring: memory)
         #expect(bytes(content.selection.paths) == bytes([decomposed]))
-        #expect(bytes(content.selectedEntries.map(\.path)) == bytes([decomposed]))
+        #expect(bytes(content.selectedEntries.map(\.path.string)) == bytes([decomposed]))
         // The one selected leaves the listing: the other is not selected in its place.
         content.show(
-            folder: "/f", entries: entries.filter { DiskPath($0.path) != DiskPath(decomposed) }, selecting: nil,
+            folder: "/f", entries: entries.filter { DiskPath($0.path.string) != DiskPath(decomposed) }, selecting: nil,
             keepingScroll: true)
         #expect(content.selection.isEmpty)
         #expect(content.selectedEntries.isEmpty)
@@ -535,11 +537,11 @@ struct TwoSpellingsRowsTests {
         // The other spelling's row leaving is not this one's.
         let entries = content.listed
         content.show(
-            folder: "/f", entries: entries.filter { DiskPath($0.path) != DiskPath(composed) }, selecting: nil,
+            folder: "/f", entries: entries.filter { DiskPath($0.path.string) != DiskPath(composed) }, selecting: nil,
             keepingScroll: true)
         #expect(content.inlineRename != nil)
         content.show(
-            folder: "/f", entries: entries.filter { DiskPath($0.path) != DiskPath(decomposed) }, selecting: nil,
+            folder: "/f", entries: entries.filter { DiskPath($0.path.string) != DiskPath(decomposed) }, selecting: nil,
             keepingScroll: true)
         #expect(content.inlineRename == nil)
         #expect(bytes(lost) == bytes([decomposed]))

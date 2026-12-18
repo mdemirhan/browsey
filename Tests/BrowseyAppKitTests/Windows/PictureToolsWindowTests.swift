@@ -860,7 +860,9 @@ extension ExplorerWindowlessTests {
             tab.services.directoryService.cache.clear()
             harness.windows.folderChanged(
                 windowID: tab.windowID,
-                FolderChange(path: tab.folderPath, changedPaths: ["a", "e"].map { real(harness, "\($0).xmp") }))
+                FolderChange(
+                    path: DiskPath(tab.folderPath),
+                    changedPaths: ["a", "e"].map { DiskPath(real(harness, "\($0).xmp")) }))
             #expect(await waitUntil { tab.content.listedSidecars(of: DiskPath(paths[4]))?.count == 1 })
 
             for _ in 0..<2 { try arrow(right: false, in: tab) }
@@ -910,7 +912,8 @@ extension ExplorerWindowlessTests {
                 tab.services.directoryService.cache.clear()
                 harness.windows.folderChanged(
                     windowID: tab.windowID,
-                    FolderChange(path: tab.folderPath, changedPaths: [real(harness, name)]))
+                    FolderChange(path: DiskPath(tab.folderPath), changedPaths: [real(harness, name)].map(DiskPath.init))
+                )
             }
             try rate(harness, "a.xmp", 5, hidden: true)
             folderReadAgain(naming: "a.xmp")

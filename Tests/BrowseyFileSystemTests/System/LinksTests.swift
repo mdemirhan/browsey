@@ -1,3 +1,4 @@
+import BrowseyFoundation
 import BrowseyTestSupport
 import Darwin
 import Foundation
@@ -169,7 +170,7 @@ import Testing
         try Links.writeAlias(of: base + "/Zeta", at: base + "/Zeta alias")
         try Links.writeAlias(of: base + "/a.txt", at: base + "/a.txt alias")
 
-        let snapshot = try await DirectoryService().snapshot(path: base, foldersFirst: true)
+        let snapshot = try await DirectoryService().snapshot(path: DiskPath(base), foldersFirst: true)
         #expect(snapshot.entries.map(\.name) == ["Zeta", "Zeta alias", "a.txt", "a.txt alias"])
         #expect(snapshot.entries.map(\.kind) == [.directory, .aliasDirectory, .file, .alias])
     }

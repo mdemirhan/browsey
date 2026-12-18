@@ -1,3 +1,4 @@
+import BrowseyFoundation
 import Foundation
 
 @testable import BrowseyFileSystem
@@ -51,41 +52,46 @@ final class FakeFileSystem: ExplorerFileSystem, @unchecked Sendable {
         return statPaths + lstatPaths
     }
 
-    func readDirectory(_ path: String) throws -> [DirectoryRecord] { try directory(path) }
+    func readDirectory(_ path: DiskPath) throws -> [DirectoryRecord] { try directory(path.string) }
 
-    func lastOpenedMs(_ path: String) -> Int64? { lastOpenedHandler(path) }
+    func lastOpenedMs(_ path: DiskPath) -> Int64? { lastOpenedHandler(path.string) }
 
-    func addedMs(_ path: String) -> Int64? {
+    func addedMs(_ path: DiskPath) -> Int64? {
+        let path = path.string
         lock.lock()
         addedPaths.append(path)
         lock.unlock()
         return addedHandler(path)
     }
 
-    func stat(_ path: String) throws -> FileStats {
+    func stat(_ path: DiskPath) throws -> FileStats {
+        let path = path.string
         lock.lock()
         statPaths.append(path)
         lock.unlock()
         return try statHandler(path)
     }
 
-    func lstat(_ path: String) throws -> FileStats {
+    func lstat(_ path: DiskPath) throws -> FileStats {
+        let path = path.string
         lock.lock()
         lstatPaths.append(path)
         lock.unlock()
         return try lstatHandler(path)
     }
 
-    func realpath(_ path: String) throws -> String { try realpathHandler(path) }
+    func realpath(_ path: DiskPath) throws -> DiskPath { DiskPath(try realpathHandler(path.string)) }
 
-    func tagNames(_ path: String) -> [String] {
+    func tagNames(_ path: DiskPath) -> [String] {
+        let path = path.string
         lock.lock()
         tagNamePaths.append(path)
         lock.unlock()
         return tagNamesHandler(path)
     }
 
-    func tagColors(_ path: String) -> [FinderTagColor] {
+    func tagColors(_ path: DiskPath) -> [FinderTagColor] {
+        let path = path.string
         lock.lock()
         tagPaths.append(path)
         lock.unlock()

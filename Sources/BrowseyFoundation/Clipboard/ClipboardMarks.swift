@@ -36,14 +36,23 @@ public struct ClipboardMarks: Equatable, Sendable {
 
     /// The mark of the item at `path` (by its exact path, so a search result is marked too), or nil.
     public func mark(for path: String?) -> ClipboardMark? {
-        guard let path, let mode = modes[ExactKey(path)] else { return nil }
+        mark(for: path.map(DiskPath.init))
+    }
+
+    /// `mark(for:)` of a row's own path, which is a `DiskPath` already.
+    public func mark(for key: DiskPath?) -> ClipboardMark? {
+        guard let key, let mode = modes[key] else { return nil }
         return ClipboardMark(mode)
     }
 
     /// Whether the mark of the item at `path` flashes now: it has one, and is among those that changed.
     public func flashes(_ path: String?) -> Bool {
-        guard let path, modes[ExactKey(path)] != nil else { return false }
-        return flashing?.contains(ExactKey(path)) ?? true
+        flashes(path.map(DiskPath.init))
+    }
+
+    public func flashes(_ key: DiskPath?) -> Bool {
+        guard let key, modes[key] != nil else { return false }
+        return flashing?.contains(key) ?? true
     }
 
     public func flashing(_ paths: Set<DiskPath>?) -> ClipboardMarks {

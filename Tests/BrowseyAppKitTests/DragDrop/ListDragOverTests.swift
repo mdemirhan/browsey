@@ -266,7 +266,8 @@ extension ExplorerWindowlessTests {
             let session = window.operations.session(for: try #require(tab.group))
             session.applyCard(
                 WriteOperationCardState(
-                    action: .copyTo, stage: .running, targetPath: alpha.path, currentSourcePath: "/Users/demo/Photos"))
+                    action: .copyTo, stage: .running, targetPath: alpha.path.string,
+                    currentSourcePath: "/Users/demo/Photos"))
             timers.advance(1)
             #expect(toasts(tab).allSatisfy { !$0.hasPrefix("Can") }, "\(toasts(tab))")
             session.applyCard(nil)

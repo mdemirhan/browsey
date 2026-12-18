@@ -87,14 +87,14 @@ final class FilterDates {
         case .modified:
             if let modifiedMs = entry.modifiedMs { return (true, modifiedMs) }
             if !entry.isSymlink { return (true, nil) }
-            if keptField == .modified, keptFolder == folder, let date = kept[DiskPath(entry.path)] {
+            if keptField == .modified, keptFolder == folder, let date = kept[entry.path] {
                 return (true, date.ms)
             }
             return (false, nil)
         case .created:
             if let createdMs = entry.createdMs { return (true, createdMs) }
             if !entry.isSymlink { return (true, nil) }
-            if keptField == .created, keptFolder == folder, let date = kept[DiskPath(entry.path)] {
+            if keptField == .created, keptFolder == folder, let date = kept[entry.path] {
                 return (true, date.ms)
             }
             return (false, nil)
@@ -107,7 +107,7 @@ final class FilterDates {
                 return (true, entry.dateTakenMs)
             }
             if keptField == .dateTaken, keptFolder == folder, keptTimeZone == timeZone,
-                let date = kept[DiskPath(entry.path)], date.modifiedMs == entry.modifiedMs,
+                let date = kept[entry.path], date.modifiedMs == entry.modifiedMs,
                 date.sizeBytes == entry.sizeBytes
             {
                 return (true, date.ms)
@@ -123,7 +123,7 @@ final class FilterDates {
             if listingReads.groupRead == .lastOpened {
                 return (true, entry.groupTimeMs)
             }
-            if keptField == .lastOpened, keptFolder == folder, let date = kept[DiskPath(entry.path)] {
+            if keptField == .lastOpened, keptFolder == folder, let date = kept[entry.path] {
                 return (true, date.ms)
             }
             return (false, nil)
@@ -171,7 +171,7 @@ final class FilterDates {
 
     /// The folder was read again: the read under way stops; the dates kept of the items `changedPaths` named (nil:
     /// any) go, and a Date Taken stays only while the picture's own time and size do.
-    func readAgain(changedPaths: [String]?, next: [DirectoryEntry]) {
+    func readAgain(changedPaths: [DiskPath]?, next: [DirectoryEntry]) {
         stopRead()
         guard let field = keptField else { return }
         // Anything may have changed: nothing kept holds. A Date Taken is read again cheaply, the picture's own
@@ -181,8 +181,8 @@ final class FilterDates {
             return
         }
         // The items named changed: Last Opened and a link's target change no field of the listing, so theirs go.
-        let touched = Set(changedPaths.map(DiskPath.init))
-        let nextByPath = Dictionary(next.map { (DiskPath($0.path), $0) }, uniquingKeysWith: { first, _ in first })
+        let touched = Set(changedPaths)
+        let nextByPath = Dictionary(next.map { ($0.path, $0) }, uniquingKeysWith: { first, _ in first })
         kept = kept.filter { key, date in
             guard let entry = nextByPath[key], !touched.contains(key) else { return false }
             if field == .dateTaken {
@@ -216,7 +216,7 @@ final class FilterDates {
     /// Once they come: `stillWanted` says whether what they were read for still holds, then `landed` hears how it ended.
     func read(
         _ entries: [DirectoryEntry], for key: Key, timeZone: TimeZone,
-        loader: @escaping @MainActor ([String], DateFilterField, TimeZone, ReadCancel) async -> [Int64?]?,
+        loader: @escaping @MainActor ([DiskPath], DateFilterField, TimeZone, ReadCancel) async -> [Int64?]?,
         stillWanted: @escaping () -> Bool,
         landed: @escaping (Landed) -> Void
     ) {
@@ -227,7 +227,7 @@ final class FilterDates {
         inFlight = key
         let field = key.field
         let requestPaths = entries.map(\.path)
-        let stamps = entries.map { (key: DiskPath($0.path), modifiedMs: $0.modifiedMs, sizeBytes: $0.sizeBytes) }
+        let stamps = entries.map { (key: $0.path, modifiedMs: $0.modifiedMs, sizeBytes: $0.sizeBytes) }
         readTask = Task { @MainActor [weak self] in
             let values = await loader(requestPaths, field, timeZone, cancel)
             guard let self, self.readGeneration == generation else { return }

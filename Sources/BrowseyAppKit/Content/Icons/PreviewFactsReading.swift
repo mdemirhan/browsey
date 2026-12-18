@@ -152,8 +152,10 @@ final class PreviewFactsReading {
         /// The file `entry` of a folder's listing, with its sidecars, as every view asks for it.
         init(_ entry: DirectoryEntry, key: DiskPath, sidecars: [DirectoryEntry]) {
             self.init(
-                key: key, path: entry.path, stamp: PreviewFactsCache.Stamp(entry, sidecars: sidecars),
-                sidecars: sidecars.map(\.path), isLink: entry.isSymlink || sidecars.contains(where: \.isSymlink))
+                // path-border
+                key: key, path: entry.path.string, stamp: PreviewFactsCache.Stamp(entry, sidecars: sidecars),
+                // path-border
+                sidecars: sidecars.map(\.path.string), isLink: entry.isSymlink || sidecars.contains(where: \.isSymlink))
         }
 
         /// The file as the folder read gave it: one asked for again with another stamp (changed in place, or still

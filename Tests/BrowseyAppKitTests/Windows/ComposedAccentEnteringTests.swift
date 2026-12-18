@@ -239,7 +239,7 @@ extension ExplorerWindowlessTests {
             let tab = try await made.harness.open()
             await rooted(tab, made.harness)
             let model = sidebar(tab).model
-            let row = try #require(tab.content.entries.first { samePath($0.path, made.folder) })
+            let row = try #require(tab.content.entries.first { samePath($0.path.string, made.folder) })
             var tops: [String] = []
             let changed = model.onChange
             model.onChange = {
@@ -247,7 +247,7 @@ extension ExplorerWindowlessTests {
                 if tops.last.map({ !samePath($0, model.rootPath) }) ?? true { tops.append(model.rootPath) }
             }
 
-            tab.content.select(paths: [row.path])
+            tab.content.select(paths: [row.path.string])
             tab.content.focusList()
             tab.perform(.rootTreeAtSelection)
 

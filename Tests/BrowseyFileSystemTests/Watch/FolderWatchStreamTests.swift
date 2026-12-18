@@ -1,3 +1,4 @@
+import BrowseyFoundation
 import BrowseyTestSupport
 import Foundation
 import Testing
@@ -46,13 +47,15 @@ struct FolderWatchStreamTests {
             // Once the stream runs, what was told before (the item being made, had it been) is over with.
             #expect(
                 try await probe(root + "/probe") {
-                    told.changes.contains { $0.changedPaths?.contains(root + "/probe") == true }
+                    told.changes.contains { $0.changedPaths?.contains(DiskPath(root + "/probe")) == true }
                 })
             told.changes = []
             try FinderTags.write([FinderTag(name: "Tag", color: .red)], to: item)
             #expect(
                 await wait {
-                    told.changes.contains { $0.changedPaths?.contains(item) == true || $0.changedPaths == nil }
+                    told.changes.contains {
+                        $0.changedPaths?.contains(DiskPath(item)) == true || $0.changedPaths == nil
+                    }
                 })
         }
     }
@@ -64,7 +67,7 @@ struct FolderWatchStreamTests {
             let root = directory.path
             let cache = ResponseCache()
             let service = DirectoryService(cache: cache)
-            let listing = try await service.snapshot(path: root)
+            let listing = try await service.snapshot(path: DiskPath(root))
             #expect(listing.entries.isEmpty)
             // Folder times on APFS are fine enough to tell two writes apart; the pause is for a disk whose aren't.
             try await Task.sleep(for: .milliseconds(20))
@@ -79,17 +82,19 @@ struct FolderWatchStreamTests {
             let late = root + "/late.txt"
             #expect(
                 await wait {
-                    told.changes.contains { $0.changedPaths == nil || $0.changedPaths?.contains(late) == true }
+                    told.changes.contains {
+                        $0.changedPaths == nil || $0.changedPaths?.contains(DiskPath(late)) == true
+                    }
                 }, "told: \(told.changes.map { $0.changedPaths ?? ["<anything>"] })")
             // The listing kept is let go of: the folder read again has the file.
-            #expect(try await service.snapshot(path: root).entries.map(\.name) == ["late.txt"])
+            #expect(try await service.snapshot(path: DiskPath(root)).entries.map(\.name) == ["late.txt"])
         }
     }
 
     @Test func aFolderNotChangedSinceItsListingIsNotToldOf() async throws {
         try await withTemporaryDirectory { directory in
             let root = directory.path
-            let listing = try await DirectoryService().snapshot(path: root)
+            let listing = try await DirectoryService().snapshot(path: DiskPath(root))
             let told = Told()
             let watches = FolderWatches(.app(cache: ResponseCache()) { _, change in told.changes.append(change) })
             watches.watch(windowID: 1, path: root, listedModifiedTime: listing.modifiedTime)
@@ -109,22 +114,22 @@ struct FolderWatchStreamTests {
             watches.watch(windowID: 1, path: directory.path)
             defer { watches.stopAll() }
 
-            let real = try NativeFileSystem().realpath(directory.path)
+            let real = try NativeFileSystem().realpath(DiskPath(directory.path)).string
             #expect(
                 try await probe(real + "/made.txt") {
-                    told.changes.contains { $0.changedPaths?.contains(root + "/made.txt") == true }
+                    told.changes.contains { $0.changedPaths?.contains(DiskPath(root + "/made.txt")) == true }
                 })
 
             try FileManager.default.moveItem(atPath: real + "/made.txt", toPath: real + "/renamed.txt")
             #expect(
                 await wait {
-                    told.changes.contains { $0.changedPaths?.contains(root + "/renamed.txt") == true }
+                    told.changes.contains { $0.changedPaths?.contains(DiskPath(root + "/renamed.txt")) == true }
                 })
 
             try FileManager.default.removeItem(atPath: real + "/renamed.txt")
             let removedTold = told.changes.count
             #expect(await wait { told.changes.count > removedTold })
-            #expect(told.changes.allSatisfy { $0.path == directory.path })
+            #expect(told.changes.allSatisfy { $0.path == DiskPath(directory.path) })
         }
     }
 
@@ -137,7 +142,7 @@ struct FolderWatchStreamTests {
             watches.watch(windowID: 1, path: directory.path)
             defer { watches.stopAll() }
             let root = directory.path
-            @MainActor func named() -> [String] { told.changes.compactMap(\.changedPaths).flatMap { $0 } }
+            @MainActor func named() -> [String] { told.changes.compactMap(\.changedPaths).flatMap { $0 }.map(\.string) }
             #expect(try await probe(root + "/probe") { named().contains(root + "/probe") })
 
             try "x".write(toFile: root + "/inner/deep.txt", atomically: false, encoding: .utf8)
@@ -153,7 +158,7 @@ struct FolderWatchStreamTests {
         try await withTemporaryDirectory { directory in
             let cache = ResponseCache()
             let service = DirectoryService(cache: cache)
-            _ = try await service.snapshot(path: directory.path)
+            _ = try await service.snapshot(path: DiskPath(directory.path))
             #expect(cache.sizes.directorySnapshots == 1)
 
             let sizesWhenTold = Told()

@@ -221,7 +221,9 @@ extension ExplorerWindowlessTests {
             try "x".write(to: window.folder.appendingPathComponent("IMG_0005.JPG"), atomically: true, encoding: .utf8)
             tab.services.directoryService.cache.clear()
             window.harness.windows.folderChanged(
-                windowID: tab.windowID, FolderChange(path: tab.folderPath, changedPaths: [path(window, "IMG_0005.JPG")])
+                windowID: tab.windowID,
+                FolderChange(
+                    path: DiskPath(tab.folderPath), changedPaths: [path(window, "IMG_0005.JPG")].map(DiskPath.init))
             )
             #expect(await waitUntil { shown("IMG_0005.JPG") })
             #expect(shown("IMG_0001.xmp") && selected() == ["IMG_0004.JPG"])
@@ -607,7 +609,7 @@ extension ExplorerWindowlessTests {
             #expect(listed("IMG_0003.ARW") == nil)
             tab.services.directoryService.cache.clear()
             window.harness.windows.folderChanged(
-                windowID: tab.windowID, FolderChange(path: tab.folderPath, changedPaths: nil))
+                windowID: tab.windowID, FolderChange(path: DiskPath(tab.folderPath), changedPaths: nil))
             #expect(await waitUntil { listed("IMG_0003.ARW") == ["IMG_0003.xmp"] })
             await fold(window)
             #expect(listed("IMG_0001.JPG") == ["IMG_0001.xmp"])
@@ -772,8 +774,8 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { names(tab).count == 2 }, "\(names(tab))")
             #expect(tab.search.session.sidecarFolders.isEmpty)
             for entry in tab.content.entries {
-                #expect(tab.content.sidecarMark(for: DiskPath(entry.path)) == nil, "\(entry.name)")
-                #expect(tab.sidecarsCarried(with: [entry.path], onlyWhenAllGo: false).isEmpty, "\(entry.name)")
+                #expect(tab.content.sidecarMark(for: DiskPath(entry.path.string)) == nil, "\(entry.name)")
+                #expect(tab.sidecarsCarried(with: [entry.path.string], onlyWhenAllGo: false).isEmpty, "\(entry.name)")
             }
             // Searched to its end, the same folder pairs its sidecars.
             tab.search.session.engine = WalkEngine(WalkSearchRuntime())
@@ -807,7 +809,9 @@ extension ExplorerWindowlessTests {
                 })
             #expect(await waitUntil { tab.content.sidecarMark(for: DiskPath(trip)) == "XMP" })
             #expect(tab.sidecarsCarried(with: [trip], onlyWhenAllGo: true).isEmpty)
-            #expect(tab.sidecarsCarried(with: [trip], onlyWhenAllGo: false).map(\.path) == [path(window, "Trip.xmp")])
+            #expect(
+                tab.sidecarsCarried(with: [trip], onlyWhenAllGo: false).map(\.path.string) == [path(window, "Trip.xmp")]
+            )
             await window.close()
         }
 
@@ -873,7 +877,8 @@ extension ExplorerWindowlessTests {
             ).write(to: sidecar)
             tab.services.directoryService.cache.clear()
             window.harness.windows.folderChanged(
-                windowID: tab.windowID, FolderChange(path: tab.panes[0].folderPath, changedPaths: [sidecar.path]))
+                windowID: tab.windowID,
+                FolderChange(path: DiskPath(tab.panes[0].folderPath), changedPaths: [sidecar.path].map(DiskPath.init)))
             #expect(await waitUntil { reads.withLock { $0 } >= 1 })
             await window.close()
         }
@@ -954,7 +959,8 @@ extension ExplorerWindowlessTests {
             ).write(to: sidecar)
             tab.services.directoryService.cache.clear()
             window.harness.windows.folderChanged(
-                windowID: tab.windowID, FolderChange(path: tab.folderPath, changedPaths: [sidecar.path]))
+                windowID: tab.windowID,
+                FolderChange(path: DiskPath(tab.folderPath), changedPaths: [sidecar.path].map(DiskPath.init)))
             await fold(window)
             let jpeg = DiskPath(tab.folderPath).appending("IMG_0003.JPG")
             let raw = DiskPath(tab.folderPath).appending("IMG_0003.ARW")
@@ -989,7 +995,8 @@ extension ExplorerWindowlessTests {
             try text.write(to: sidecar)
             tab.services.directoryService.cache.clear()
             window.harness.windows.folderChanged(
-                windowID: tab.windowID, FolderChange(path: tab.folderPath, changedPaths: [sidecar.path]))
+                windowID: tab.windowID,
+                FolderChange(path: DiskPath(tab.folderPath), changedPaths: [DiskPath(sidecar.path)]))
             #expect(
                 await waitUntil {
                     tab.content.listedWhole.first { $0.name == "IMG_0003.xmp" }?.sizeBytes == Int64(text.count)
@@ -1018,7 +1025,8 @@ extension ExplorerWindowlessTests {
             ).write(to: sidecar)
             tab.services.directoryService.cache.clear()
             window.harness.windows.folderChanged(
-                windowID: tab.windowID, FolderChange(path: tab.folderPath, changedPaths: [sidecar.path]))
+                windowID: tab.windowID,
+                FolderChange(path: DiskPath(tab.folderPath), changedPaths: [sidecar.path].map(DiskPath.init)))
             await fold(window)
             let jpeg = DiskPath(tab.folderPath).appending("IMG_0003.JPG")
             let raw = DiskPath(tab.folderPath).appending("IMG_0003.ARW")
@@ -1987,8 +1995,8 @@ final class ScriptedEngine: SearchEngine {
 
     private func item(_ path: String) -> SearchResultItem {
         SearchResults.item(
-            rootPath: NodePath.dirname(path), path: path, name: NodePath.basename(path),
-            parentPath: NodePath.dirname(path), isFolder: false, isHidden: false)
+            rootPath: DiskPath(NodePath.dirname(path)), path: DiskPath(path), name: NodePath.basename(path),
+            parentPath: DiskPath(NodePath.dirname(path)), isFolder: false, isHidden: false)
     }
 
     func start(_ request: SearchRequest) throws -> String { "scripted" }
@@ -2003,7 +2011,8 @@ final class ScriptedEngine: SearchEngine {
             jobId: jobID, status: done ? .complete : .running, items: items.dropFirst(cursor).map(item),
             nextCursor: items.count, done: done, truncated: false, error: nil,
             companions: companionCursor < settled ? companions.map(item) : [],
-            foldersListedWhole: companionCursor < settled ? folders : [], nextCompanionCursor: settled,
+            foldersListedWhole: companionCursor < settled ? folders.map(DiskPath.init) : [],
+            nextCompanionCursor: settled,
             caseSensitive: false)
     }
 

@@ -64,7 +64,9 @@ extension ExplorerWindowlessTests {
             let tab = try await made.harness.open(made.folder)
             #expect(bytes([tab.shownFolderPath]) == bytes([made.folder]))
             #expect(bytes(tab.historyPaths) == bytes([made.folder]))
-            #expect(bytes(tab.content.entries.map { NodePath.dirname($0.path) }) == bytes([made.folder, made.folder]))
+            #expect(
+                bytes(tab.content.entries.map { NodePath.dirname($0.path.string) })
+                    == bytes([made.folder, made.folder]))
             await made.harness.close()
         }
 
@@ -119,9 +121,9 @@ extension ExplorerWindowlessTests {
             let tab = window.tab
             let right = tab.openSecondPane(at: made.folder)
             #expect(await waitUntil { right.loaded && right.hasShownFolder && shows(right, made.folder) })
-            let row = try #require(tab.content.entries.first { samePath($0.path, made.folder) })
+            let row = try #require(tab.content.entries.first { samePath($0.path.string, made.folder) })
 
-            _ = await tab.writeActions?.rename(row.path, to: "bistro")
+            _ = await tab.writeActions?.rename(row.path.string, to: "bistro")
 
             #expect(await waitUntil { shows(right, made.parent + "/bistro") })
             #expect(names(right) == ["one.txt", "two.txt"])

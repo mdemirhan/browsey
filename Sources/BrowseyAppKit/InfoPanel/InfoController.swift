@@ -299,7 +299,7 @@ final class InfoController {
 
     private func infoEntry(_ entry: DirectoryEntry) -> InfoEntry {
         InfoEntry(
-            path: entry.path, name: entry.name, fileExtension: entry.fileExtension,
+            path: entry.path.string, name: entry.name, fileExtension: entry.fileExtension,  // path-border
             kind: BrowseyFoundation.EntryKind(rawValue: entry.kind.rawValue) ?? .other, isHidden: entry.isHidden,
             isSymlink: entry.isSymlink)
     }
@@ -336,7 +336,7 @@ final class InfoController {
         let found = listed.map { [infoEntry($0)] } ?? []
         // What the list knows of it already (its size, dates and mode, from the folder's read) shows at once, so the
         // panel comes up whole and its values fill in where they are as the rest is read.
-        let known = infoMetadata(content.metadata(for: path)) ?? listed.map(listedMetadata)
+        let known = infoMetadata(content.metadata(for: DiskPath(path))) ?? listed.map(listedMetadata)  // path-border
         let metadata = known.map { [path: $0] } ?? [:]
         return InfoPreview.resolve(
             path: path, currentPath: folderPath, entries: found, metadataByPath: metadata, properties: properties,
@@ -386,18 +386,19 @@ final class InfoController {
         let disk = startupDiskName
         propertiesRead.askAsync(
             path, after: immediately ? 0 : InfoMetrics.fetchDelay,
-            read: { _ in await service.itemProperties(path: path, startupDiskName: disk) },
+            read: { _ in await service.itemProperties(path: DiskPath(path), startupDiskName: disk) },  // path-border
             answered: { [weak self] item in
                 guard let self else { return }
                 let mapped = InfoItem(
-                    path: item.path, name: item.name, fileExtension: item.fileExtension,
+                    path: item.path.string, name: item.name, fileExtension: item.fileExtension,  // path-border
                     kind: BrowseyFoundation.EntryKind(rawValue: item.kind.rawValue) ?? .other,
                     kindLabel: item.kindLabel,
                     isHidden: item.isHidden, isSymlink: item.isSymlink, createdAt: item.createdAt,
                     modifiedAt: item.modifiedAt, sizeBytes: item.sizeBytes,
                     sizeStatus: BrowseyFoundation.SizeStatus(rawValue: item.sizeStatus.rawValue) ?? .deferred,
                     permissionMode: item.permissionMode, addedAt: item.addedAt, lastOpenedAt: item.lastOpenedAt,
-                    original: item.isLink ? item.originalPath.map(InfoOriginal.found) ?? .missing : nil)
+                    // path-border
+                    original: item.isLink ? item.originalPath.map { .found($0.string) } ?? .missing : nil)
                 guard self.propertiesLoad.answered(path, mapped, request: request) else { return }
                 self.updateNextFrame()
             })
@@ -644,7 +645,7 @@ final class InfoController {
         if entries.count > TagColorsMenuRow.stateLimit, let first = entries.first, let last = entries.last {
             return "items\u{0}\(entries.count)\u{0}\(first.path)\u{0}\(last.path)"
         }
-        return "items\u{0}" + entries.map(\.path).joined(separator: "\u{0}")
+        return "items\u{0}" + entries.map(\.path.string).joined(separator: "\u{0}")
     }
 
     /// Whether the answers that are quick to come are in for what is described: the item's properties, its details,
@@ -653,7 +654,7 @@ final class InfoController {
     private func answersReady(_ selection: SelectionDetails?) -> Bool {
         if let selection {
             guard selection.entries.count <= TagColorsMenuRow.stateLimit else { return true }
-            let key = selection.entries.map { DiskPath($0.path) }
+            let key = selection.entries.map { $0.path }
             return tagsRead?.key == key && !tagsStale
         }
         guard let path = targetPath else { return true }
@@ -731,7 +732,8 @@ final class InfoController {
         let entries = shownSelectedEntries
         guard entries.count > 1 else { return nil }
         requestFileDetails(entries)
-        let items = entries.map { SelectionItem(path: $0.path, isFolderSizeEligible: $0.isFolderSizeEligible) }
+        // path-border
+        let items = entries.map { SelectionItem(path: $0.path.string, isFolderSizeEligible: $0.isFolderSizeEligible) }
         // Each file's size as it is now, as the status bar's: what was read since it changed, else the listing's.
         let size = SelectionSizing.summarize(
             items,
@@ -755,7 +757,7 @@ final class InfoController {
         metadataPath = nil
         if let selection {
             lastMeasured.forget()
-            permissionPaths = selection.entries.map(\.path)
+            permissionPaths = selection.entries.map(\.path.string)  // path-border
             let files = selection.entries.filter { $0.kind != .directory }.count
             let summary = InfoSelection(
                 count: selection.entries.count, folderCount: selection.entries.count - files, fileCount: files,
@@ -764,7 +766,7 @@ final class InfoController {
             return InfoPanelDisplay(
                 body: .selection(
                     .init(
-                        paths: selection.entries.map(\.path), summary: summary,
+                        paths: selection.entries.map(\.path.string), summary: summary,  // path-border
                         sections: InfoPanelModel.selectionContent(
                             summary, facts: selection.facts, hasFolderSize: hasFolders,
                             folderSize: selection.size.folderSizeEntry, homePath: homePath,
@@ -814,11 +816,12 @@ final class InfoController {
     /// for a whole folder selected.
     static func sharedParent(_ entries: [DirectoryEntry]) -> String? {
         guard let first = entries.first else { return nil }
-        let parent = PathBarModel.parentPath(first.path)
+        let parent = PathBarModel.parentPath(first.path.string)  // path-border
         let prefix = parent.hasSuffix("/") ? parent : parent + "/"
         let shared = entries.allSatisfy {
-            $0.path.utf8.count == prefix.utf8.count + $0.name.utf8.count && $0.path.hasPrefix(prefix)
-                && $0.path.hasSuffix($0.name)
+            let path = $0.path.string
+            return path.utf8.count == prefix.utf8.count + $0.name.utf8.count && path.hasPrefix(prefix)
+                && path.hasSuffix($0.name)
         }
         return shared ? parent : nil
     }
@@ -827,7 +830,9 @@ final class InfoController {
     private func selectionTags(_ entries: [DirectoryEntry]) -> InfoTagsState {
         guard entries.count <= TagColorsMenuRow.stateLimit else { return tagsState([], editable: false) }
         return tagsState(
-            entries.map(\.path), editable: !entries.contains { Paths.isInsideTrash($0.path, homePath: homePath) })
+            // path-border
+            entries.map(\.path.string),
+            editable: !entries.contains { Paths.isInsideTrash($0.path.string, homePath: homePath) })
     }
 
     /// What the panel sums up of several items, from the listing: their kinds, dates and modes.
@@ -836,7 +841,7 @@ final class InfoController {
         // As they are now: an item changed since its details were read (a folder another app wrote into) has the
         // listing's, read with the change, as no row on screen reads it again here.
         for entry in entries {
-            let now = content.detailsNow(at: DiskPath(entry.path))
+            let now = content.detailsNow(at: entry.path)
             facts.kindLabels.append(
                 now.value(\.kindLabel, listed: entry.kindLabel)
                     ?? InfoPreview.fallbackKindLabel(
@@ -891,7 +896,8 @@ final class InfoController {
         guard !hidden, mode == .always || (mode == .infoPanel && open) else { return auto.setPath(nil) }
         var selected: (path: String, kind: BrowseyFoundation.EntryKind)?
         if let entry = content.selectedEntries.first, content.selection.paths.count == 1 {
-            selected = (entry.path, BrowseyFoundation.EntryKind(rawValue: entry.kind.rawValue) ?? .other)
+            // path-border
+            selected = (entry.path.string, BrowseyFoundation.EntryKind(rawValue: entry.kind.rawValue) ?? .other)
         }
         // With nothing selected it describes the folder on screen, however it was opened: its kind is the one the
         // panel has for it once its properties are in (a bundle opened as a folder), else a folder's. With the panel
@@ -913,7 +919,7 @@ final class InfoController {
                 content.position(of: entry.path).map { (entry, $0) }
             }
             several = placed.sorted { $0.1 < $1.1 }.map {
-                ($0.0.path, BrowseyFoundation.EntryKind(rawValue: $0.0.kind.rawValue) ?? .other)
+                ($0.0.path.string, BrowseyFoundation.EntryKind(rawValue: $0.0.kind.rawValue) ?? .other)  // path-border
             }
         }
         auto.setPaths(

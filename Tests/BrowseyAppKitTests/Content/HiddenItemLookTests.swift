@@ -52,7 +52,7 @@ extension ExplorerWindowlessTests {
             #expect(hidden.label.alphaValue == 1)
             #expect(try #require(probe.iconItems["note.txt"]).iconBox.alphaValue == 1)
 
-            let marks = ClipboardMarks(ClipboardRules.set(.cut, [entry.path], capturedAt: "t"), enabled: true)
+            let marks = ClipboardMarks(ClipboardRules.set(.cut, [entry.path.string], capturedAt: "t"), enabled: true)
             tab.content.clipboardMarksChanged(marks, flash: false)
             #expect(hidden.iconBox.alphaValue == CGFloat(ClipboardLayout.Mark.cutIconAlpha))
             #expect(hidden.label.alphaValue == CGFloat(ClipboardLayout.Mark.cutLabelAlpha))

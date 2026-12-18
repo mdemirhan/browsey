@@ -89,8 +89,8 @@ extension ExplorerWindowlessTests {
             let alias = try #require(tab.content.listed.first { $0.name == "Alias" })
             #expect(alias.kind == .symlinkDirectory)
             let target = try #require(
-                try? NativeFileSystem().realpath(harness.folder.appending("Beta").path))
-            tab.content.select(paths: [alias.path])
+                (try? NativeFileSystem().realpath(DiskPath(harness.folder.appending("Beta").path)))?.string)
+            tab.content.select(paths: [alias.path.string])
             tab.content.focusList()
             let group = try #require(tab.group)
             tab.perform(.openSelectionInNewTab)
@@ -318,7 +318,7 @@ extension ExplorerWindowlessTests {
             tab.openFile = { opened.append($0.lastPathComponent) }
             let note = try #require(tab.content.entries.first { $0.name == "note.txt" })
             let alpha = try #require(tab.content.entries.first { $0.name == "Alpha" })
-            tab.content.select(paths: [alpha.path, note.path])
+            tab.content.select(paths: [alpha.path, note.path].map(\.string))
             tab.content.narrowSelection(to: note)
             let row = list.center(ofRow: list.rowNames.firstIndex(of: "note.txt") ?? 0)
             list.press(at: row, count: 2, from: 2)

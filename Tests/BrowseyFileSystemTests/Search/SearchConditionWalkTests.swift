@@ -63,7 +63,8 @@ import UniformTypeIdentifiers
         hidden: Bool = false
     ) throws -> Set<String> {
         let (update, items) = try runWalk(
-            runtime, SearchRequest(rootPath: top, query: query, includeHidden: hidden, conditions: conditions))
+            runtime, SearchRequest(rootPath: DiskPath(top), query: query, includeHidden: hidden, conditions: conditions)
+        )
         #expect(update.status == .complete, "\(conditions): \(update.error ?? "")")
         return Set(items.map(\.name))
     }
@@ -433,10 +434,11 @@ import UniformTypeIdentifiers
             try makeTree(top)
             let (sized, _) = try runWalk(
                 runtime,
-                SearchRequest(rootPath: top, query: "", conditions: [.category([.pdfs]), SearchCondition.sizeDefault]))
+                SearchRequest(
+                    rootPath: DiskPath(top), query: "", conditions: [.category([.pdfs]), SearchCondition.sizeDefault]))
             #expect(sized.itemsRead == 2)
             let (byName, _) = try runWalk(
-                runtime, SearchRequest(rootPath: top, query: "", conditions: [.category([.pdfs])]))
+                runtime, SearchRequest(rootPath: DiskPath(top), query: "", conditions: [.category([.pdfs])]))
             #expect(byName.itemsRead == 0)
         }
     }
@@ -458,9 +460,10 @@ import UniformTypeIdentifiers
                 let (update, items) = try runWalk(
                     runtime,
                     SearchRequest(
-                        rootPath: top, query: "hit", conditions: skipped.isEmpty ? [] : [.skipFolders(skipped)]))
+                        rootPath: DiskPath(top), query: "hit",
+                        conditions: skipped.isEmpty ? [] : [.skipFolders(skipped)]))
                 #expect(update.status == .complete)
-                return Set(items.map { NodePath.basename($0.parentPath) })
+                return Set(items.map { NodePath.basename($0.parentPath.string) })
             }
             let all: Set<String> = ["node_modules", composed, decomposed, "My Builds", "node_modules_old"]
             #expect(try folders([]) == all)
@@ -475,7 +478,8 @@ import UniformTypeIdentifiers
             #expect(try folders(["node", "modules", "Builds"]) == all)
             // The folder itself isn't listed either.
             let (_, items) = try runWalk(
-                runtime, SearchRequest(rootPath: top, query: "node", conditions: [.skipFolders(["NODE_modules"])]))
+                runtime,
+                SearchRequest(rootPath: DiskPath(top), query: "node", conditions: [.skipFolders(["NODE_modules"])]))
             #expect(items.map(\.name) == ["node_modules_old"])
         }
     }
@@ -529,9 +533,12 @@ import UniformTypeIdentifiers
             try makeSearchFile(top + "/needle-near.txt")
             func found(_ conditions: [SearchCondition]) throws -> Set<String> {
                 let (update, items) = try runWalk(
-                    runtime, SearchRequest(rootPath: top, query: "needle", conditions: conditions))
+                    runtime, SearchRequest(rootPath: DiskPath(top), query: "needle", conditions: conditions))
                 #expect(update.status == .complete)
-                #expect(items.filter { $0.name != "needle-near.txt" }.allSatisfy { $0.path.utf8.count > Int(PATH_MAX) })
+                #expect(
+                    items.filter { $0.name != "needle-near.txt" }.allSatisfy {
+                        $0.path.string.utf8.count > Int(PATH_MAX)
+                    })
                 return Set(items.map(\.name))
             }
             #expect(try found([]).count == 4)

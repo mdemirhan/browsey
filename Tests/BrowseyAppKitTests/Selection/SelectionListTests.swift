@@ -58,7 +58,7 @@ extension ExplorerWindowlessTests {
         @Test func pressingASelectedItemKeepsTheSelectionUntilTheClick() async throws {
             let harness = try ExplorerHarness.windowless()
             let (tab, list) = try await harness.openList()
-            tab.content.select(paths: tab.content.entries.prefix(3).map(\.path))
+            tab.content.select(paths: tab.content.entries.prefix(3).map(\.path.string))
             #expect(list.selectedNames.count == 3)
             // The press alone changes nothing; a drag from it carries the whole selection.
             var narrowedOnPress = true
@@ -179,8 +179,8 @@ extension ExplorerWindowlessTests {
             #expect(list.selectedNames == ["note.txt"])
             // The selected item left the list: the arrow keys carry on from where it stood.
             let removed = try #require(tab.content.entries.first { $0.name == "Beta" })
-            tab.content.select(paths: [removed.path])
-            try FileManager.default.removeItem(atPath: removed.path)
+            tab.content.select(paths: [removed.path.string])
+            try FileManager.default.removeItem(atPath: removed.path.string)
             tab.refresh()
             #expect(await waitUntil { tab.content.selection.paths.isEmpty && tab.content.entries.count == 3 })
             #expect(tab.content.selection.gapIndex == 1)

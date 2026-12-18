@@ -19,10 +19,10 @@ final class ViewerStrip {
     /// The pictures among the files, in their order.
     private(set) lazy var pictures: [String] = files.filter(PictureReader.isPicture(path:))
     /// Every item's path, in the list's order: what the arrows step through.
-    private(set) lazy var items: [String] = list.map(\.path)
+    private(set) lazy var items: [String] = list.map(\.path.string)  // path-border
     /// What the filmstrip shows of each item.
     private(set) lazy var filmstripItems: [FilmstripItem] = list.map {
-        FilmstripItem(path: $0.path, icon: $0.iconEntry, tagColors: tagColors($0))
+        FilmstripItem(path: $0.path.string, icon: $0.iconEntry, tagColors: tagColors($0))  // path-border
     }
     /// An item's tag colors, as the strip shows them.
     private let tagColors: (DirectoryEntry) -> [FinderTagColor]
@@ -55,7 +55,7 @@ final class ViewerStrip {
         for entry in list {
             if Self.isFile(entry) {
                 ranks.append(files.count)
-                files.append(entry.path)
+                files.append(entry.path.string)  // path-border
             } else {
                 ranks.append(-1)
             }
@@ -86,31 +86,35 @@ final class ViewerStrip {
     /// The item `step` items from the one at `index` of the list; nil past an end.
     func item(from index: Int, by step: Int) -> String? {
         guard step != 0, list.indices.contains(index + step) else { return nil }
-        return list[index + step].path
+        return list[index + step].path.string  // path-border
     }
 
     /// The picture after (`step` 1) or before (-1) the item at `index` of the list; nil past an end.
     func picture(from index: Int, by step: Int) -> String? {
         var at = index + step.signum()
         while list.indices.contains(at) {
-            if ranks[at] >= 0, PictureReader.isPicture(path: list[at].path) { return list[at].path }
+            // path-border
+            if ranks[at] >= 0, PictureReader.isPicture(path: list[at].path.string) { return list[at].path.string }
             at += step.signum()
         }
         return nil
     }
 
-    func endItem(last: Bool) -> String? { last ? list.last?.path : list.first?.path }
+    func endItem(last: Bool) -> String? { (last ? list.last?.path : list.first?.path)?.string }  // path-border
 
     /// The place of `path` in the list, by its bytes; a walk through it, for an item that left the list since.
-    func place(of path: String) -> Int? { list.firstIndex { samePath($0.path, path) } }
+    func place(of path: String) -> Int? {
+        let path = DiskPath(path)  // path-border
+        return list.firstIndex { $0.path == path }
+    }
 
     /// The first item after the place `index`, or the last before it, that `matches`.
     func item(after index: Int, where matches: (String) -> Bool) -> String? {
-        list[min(list.count, index + 1)...].lazy.map(\.path).first(where: matches)
+        list[min(list.count, index + 1)...].lazy.map(\.path.string).first(where: matches)  // path-border
     }
 
     func item(before index: Int, where matches: (String) -> Bool) -> String? {
-        list[..<max(0, min(index, list.count))].lazy.map(\.path).last(where: matches)
+        list[..<max(0, min(index, list.count))].lazy.map(\.path.string).last(where: matches)  // path-border
     }
 
     /// The item that took the place of those that left from `gap` (how many items came before them), or the one
@@ -119,11 +123,11 @@ final class ViewerStrip {
     /// count and which are passed over.
     func item(near gap: Int?, skipping gone: Set<DiskPath> = []) -> String? {
         guard gone.isEmpty else {
-            let staying = list.lazy.filter { !gone.contains(DiskPath($0.path)) }.map(\.path)
+            let staying = list.lazy.filter { !gone.contains($0.path) }.map(\.path.string)  // path-border
             return staying.dropFirst(gap ?? 0).first ?? staying.last
         }
-        guard let gap, !list.isEmpty else { return list.first?.path }
-        return list[min(max(gap, 0), list.count - 1)].path
+        guard let gap, !list.isEmpty else { return list.first?.path.string }  // path-border
+        return list[min(max(gap, 0), list.count - 1)].path.string  // path-border
     }
 
     /// The items among `paths`, in the list's order.

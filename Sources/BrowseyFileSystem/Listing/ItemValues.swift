@@ -30,7 +30,7 @@ extension ExplorerListing {
     /// Date Added), checking `cancel` between steps and returning nil if cancelled so partial results are never
     /// published as known nils.
     static func filterDates(
-        _ paths: [String], field: DateFilterField, timeZone: TimeZone, cancel: ReadCancel,
+        _ paths: [DiskPath], field: DateFilterField, timeZone: TimeZone, cancel: ReadCancel,
         _ fileSystem: any ExplorerFileSystem
     ) -> [Int64?]? {
         if cancel.isCancelled { return nil }
@@ -47,7 +47,7 @@ extension ExplorerListing {
         case .dateTaken:
             guard
                 let taken = DatesTaken.readMillisecondsIfNotCancelled(
-                    paths, timeZone: timeZone, qos: .utility, cancel: cancel)
+                    paths.map(\.string), timeZone: timeZone, qos: .utility, cancel: cancel)  // path-border
             else { return nil }
             // Only when the picture or movie was taken: anything else, and a file without the date, has none.
             return cancel.isCancelled ? nil : taken
@@ -76,7 +76,7 @@ extension ExplorerListing {
     /// Date Added and Date Last Opened from their own attributes, the tags from theirs. A folder has no size of its
     /// own: its size is measured.
     static func values(
-        _ paths: [String], field: ItemValueField, _ fileSystem: any ExplorerFileSystem, kinds: KindLabeler = .system
+        _ paths: [DiskPath], field: ItemValueField, _ fileSystem: any ExplorerFileSystem, kinds: KindLabeler = .system
     ) -> [ItemValue] {
         switch field {
         case .modified, .created, .size:
@@ -100,7 +100,7 @@ extension ExplorerListing {
             return paths.map { .number(reader($0)) }
         case .dateTaken:
             // Only when the picture or movie was taken: anything else, and a file without the date, has none.
-            return DatesTaken.readMilliseconds(paths, qos: .utility).map { .number($0) }
+            return DatesTaken.readMilliseconds(paths.map(\.string), qos: .utility).map { .number($0) }  // path-border
         case .tags:
             return paths.map { .text(TagNameList.sorted(fileSystem.tagNames($0), order: .current)) }
         case .kind:

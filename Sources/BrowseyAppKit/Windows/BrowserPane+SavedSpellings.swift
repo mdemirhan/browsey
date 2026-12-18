@@ -31,7 +31,7 @@ extension BrowserPane {
     ) async -> SavedSpellingsTakenOver {
         var result = SavedSpellingsTakenOver(open: open)
         guard case .success(let snapshot) = read, let tab else { return result }
-        let earlier = SavedSpellings.earlier(of: DiskPath(snapshot.path), home: Self.savedHome)
+        let earlier = SavedSpellings.earlier(of: snapshot.path, home: Self.savedHome)
         guard !earlier.isEmpty else { return result }
         let store = MainWindowController.visitStore()
         let views = tab.services.folderViews
@@ -52,7 +52,7 @@ extension BrowserPane {
         let service = tab.services.directoryService
         var same: [SavedSpellings.Earlier] = []
         for spelling in held {
-            if let real = await service.realPath(spelling.old.string), DiskPath(real) == spelling.path {
+            if let real = await service.realPath(spelling.old), real == spelling.path {
                 same.append(spelling)
             }
         }

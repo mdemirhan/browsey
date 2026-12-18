@@ -18,16 +18,16 @@ extension ExplorerWindowlessTests {
             let composed = tab.shownFolderPath + "/caf\u{E9}"
             let decomposed = tab.shownFolderPath + "/cafe\u{301}"
 
-            content.setDropTarget(composed, .valid, background: nil)
-            #expect(content.dropState(for: composed) == .valid)
-            #expect(content.dropState(for: decomposed) == nil)
+            content.setDropTarget(DiskPath(composed), .valid, background: nil)
+            #expect(content.dropState(for: DiskPath(composed)) == .valid)
+            #expect(content.dropState(for: DiskPath(decomposed)) == nil)
 
-            content.setDropTarget(decomposed, .valid, background: nil)
-            #expect(content.dropState(for: decomposed) == .valid)
-            #expect(content.dropState(for: composed) == nil)
+            content.setDropTarget(DiskPath(decomposed), .valid, background: nil)
+            #expect(content.dropState(for: DiskPath(decomposed)) == .valid)
+            #expect(content.dropState(for: DiskPath(composed)) == nil)
 
             content.setDropTarget(nil, nil, background: nil)
-            #expect(content.dropState(for: decomposed) == nil)
+            #expect(content.dropState(for: DiskPath(decomposed)) == nil)
             await harness.close()
         }
 

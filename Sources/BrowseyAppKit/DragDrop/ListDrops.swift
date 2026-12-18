@@ -34,12 +34,12 @@ extension ListViewController {
         let visible = table.visibleRect
         for row in rows.location..<(rows.location + rows.length) where entries.indices.contains(row) {
             let entry = entries[row]
-            guard wanted.contains(PathBox(entry.path)), let bar = bar(atRow: row) else { continue }
+            guard wanted.contains(entry.path), let bar = bar(atRow: row) else { continue }
             let icon = bar.nameCell.iconView.convert(bar.nameCell.iconView.bounds, to: table)
             let label = bar.nameLabel
             var nameRect = label.convert(label.bounds, to: table)
             nameRect.size.width = min(nameRect.width, ceil(label.textWidth))
-            placements[PathBox(entry.path)] = FileDragPlacement(
+            placements[entry.path] = FileDragPlacement(
                 iconRect: icon, nameRect: nameRect, nameFontSize: Double(label.font?.pointSize ?? 13),
                 nameCentered: false, thumbnail: false,
                 inSight: FileDragImages.isInSight(icon, within: [visible]))

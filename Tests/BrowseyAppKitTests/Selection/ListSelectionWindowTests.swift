@@ -12,7 +12,7 @@ extension ExplorerWindowlessTests {
     @MainActor
     @Suite struct ListSelectionWindowTests {
         func path(_ tab: MainWindowController, _ name: String) -> String? {
-            tab.content.entries.first { $0.name == name }?.path
+            tab.content.entries.first { $0.name == name }?.path.string
         }
 
         // Rows selected in the table from outside (the capture's select step, accessibility) are the
@@ -65,7 +65,7 @@ extension ExplorerWindowlessTests {
             let tab = try await harness.open()
             let read = tab.content.loaders.metadata
             var asked: [DiskPath: Int64?] = [:]
-            var paths: Set<String> = []
+            var paths: Set<DiskPath> = []
             tab.content.loaders.metadata = { folder, batch, listedAdded, listedKinds in
                 paths.formUnion(batch)
                 asked.merge(listedAdded) { _, new in new }
@@ -76,9 +76,9 @@ extension ExplorerWindowlessTests {
             harness.layout(tab)
             let entries = tab.content.entries
             #expect(await waitUntil { entries.allSatisfy { tab.content.metadata(for: $0.path) != nil } })
-            #expect(!paths.isEmpty && paths == Set(asked.keys.map(\.string)))
+            #expect(!paths.isEmpty && paths == Set(asked.keys))
             for entry in entries where paths.contains(entry.path) {
-                #expect(asked[DiskPath(entry.path)] == .some(entry.addedMs))
+                #expect(asked[entry.path] == .some(entry.addedMs))
             }
             await harness.close()
         }
@@ -175,11 +175,11 @@ extension ExplorerWindowlessTests {
             #expect(tab.canPerform(.invertSelection))
             #expect(!tab.canPerform(.deselectAll))
             tab.perform(.invertSelection)
-            #expect(tab.selectedPaths == tab.content.entries.map(\.path))
+            #expect(tab.selectedPaths == tab.content.entries.map(\.path.string))
             let first = try #require(tab.content.entries.first?.path)
-            tab.content.applySelection(.of([first]))
+            tab.content.applySelection(.of([first].map(\.string)))
             tab.perform(.invertSelection)
-            #expect(tab.selectedPaths == tab.content.entries.dropFirst().map(\.path))
+            #expect(tab.selectedPaths == tab.content.entries.dropFirst().map(\.path.string))
             #expect(list.selectedNames.count == 2)
             #expect(tab.canPerform(.deselectAll))
             tab.perform(.deselectAll)

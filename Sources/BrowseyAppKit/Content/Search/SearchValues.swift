@@ -12,7 +12,7 @@ import Foundation
 @MainActor
 final class SearchValues {
     /// Reads the values of a field for paths, in their order.
-    typealias Reader = @MainActor (_ paths: [String], _ field: ItemValueField) async -> [ItemValue]
+    typealias Reader = @MainActor (_ paths: [DiskPath], _ field: ItemValueField) async -> [ItemValue]
 
     /// How many results a read takes at a time.
     static let batchSize = 2_000
@@ -30,7 +30,7 @@ final class SearchValues {
     private var known: [ItemValueField: [DiskPath: ItemValue]] = [:]
     private var reading: [ItemValueField: Task<Void, Never>] = [:]
     /// What each field still has to read of the results there are now, in order.
-    private var waiting: [ItemValueField: [String]] = [:]
+    private var waiting: [ItemValueField: [DiskPath]] = [:]
     private var inFlight: [ItemValueField: Set<DiskPath>] = [:]
     /// When each field's read started, or last told of its values.
     private var lastChange: [ItemValueField: TimeInterval] = [:]
@@ -44,21 +44,18 @@ final class SearchValues {
     var isReading: Bool { !reading.isEmpty }
 
     /// A result's value of a field; nil while it isn't read (or the field isn't needed).
-    func value(_ field: ItemValueField, of path: String) -> ItemValue? { known[field]?[DiskPath(path)] }
+    func value(_ field: ItemValueField, of path: DiskPath) -> ItemValue? { known[field]?[path] }
 
     /// The fields the results' order and groups need, for the results there are now: what isn't read yet of them is
     /// read, and what waited for results no longer there is not; a field not needed any more stops, and its values go.
-    func need(_ fields: Set<ItemValueField>, paths: [String]) {
+    func need(_ fields: Set<ItemValueField>, paths: [DiskPath]) {
         for field in Set(known.keys).subtracting(fields) { stop(field) }
         for field in fields {
             let have = known[field] ?? [:]
             if known[field] == nil { known[field] = [:] }
             let out = inFlight[field] ?? []
             // What is read, or being read, is asked for once.
-            let missing = paths.filter {
-                let path = DiskPath($0)
-                return have[path] == nil && !out.contains(path)
-            }
+            let missing = paths.filter { have[$0] == nil && !out.contains($0) }
             waiting[field] = missing.isEmpty ? nil : missing
             if !missing.isEmpty, reading[field] == nil { startReading(field) }
         }
@@ -102,11 +99,11 @@ final class SearchValues {
         lastChange[field] = now()
         reading[field] = Task { [weak self] in
             while let self, !Task.isCancelled, let batch = self.nextBatch(field) {
-                self.inFlight[field] = Set(batch.lazy.map(DiskPath.init))
+                self.inFlight[field] = Set(batch)
                 let values = await self.read(batch, field)
                 guard !Task.isCancelled, self.known[field] != nil else { return }
                 self.inFlight[field] = nil
-                for (path, value) in zip(batch, values) { self.known[field]?[DiskPath(path)] = value }
+                for (path, value) in zip(batch, values) { self.known[field]?[path] = value }
                 self.batchArrived(field)
             }
             // A stopped read leaves the field to whatever started since.
@@ -123,7 +120,7 @@ final class SearchValues {
         changed()
     }
 
-    private func nextBatch(_ field: ItemValueField) -> [String]? {
+    private func nextBatch(_ field: ItemValueField) -> [DiskPath]? {
         guard let left = waiting[field], !left.isEmpty else {
             waiting[field] = nil
             return nil

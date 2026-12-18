@@ -116,7 +116,7 @@ struct PaneDriver {
 
     /// Selects the items of the pane's folder named `names`, by the paths the list has for them.
     func select(_ names: [String]) {
-        let byName = Dictionary(entries.map { ($0.name, $0.path) }, uniquingKeysWith: { first, _ in first })
+        let byName = Dictionary(entries.map { ($0.name, $0.path.string) }, uniquingKeysWith: { first, _ in first })
         select(paths: names.compactMap { byName[$0] })
     }
 

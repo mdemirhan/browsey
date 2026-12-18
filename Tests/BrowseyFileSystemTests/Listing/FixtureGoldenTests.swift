@@ -1,3 +1,4 @@
+import BrowseyFoundation
 import BrowseyTestSupport
 import Foundation
 import Testing
@@ -21,8 +22,10 @@ enum Fixtures {
 
     /// The real path of the fixtures folder, as the listing reports paths.
     static var realRoot: String {
-        (try? NativeFileSystem().realpath(root)) ?? root
+        (try? NativeFileSystem().realpath(DiskPath(root)))?.string ?? root
     }
+
+    static func relative(_ path: DiskPath) -> String { relative(path.string) }
 
     static func relative(_ path: String) -> String {
         let prefix = realRoot + "/"
@@ -42,10 +45,10 @@ struct FixtureGoldenTests {
         var failures: [String] = []
         for testCase in cases {
             let path = Fixtures.root + "/" + testCase.input.directory
-            let byName = try await service.snapshot(path: path, includeHidden: true)
+            let byName = try await service.snapshot(path: DiskPath(path), includeHidden: true)
             let bySize = try await service.snapshot(
-                path: path, includeHidden: true, sortBy: .size, sortDirection: .descending)
-            let tree = try await service.treeChildren(path: path, includeHidden: true)
+                path: DiskPath(path), includeHidden: true, sortBy: .size, sortDirection: .descending)
+            let tree = try await service.treeChildren(path: DiskPath(path), includeHidden: true)
             var properties: [JSONValue] = []
             for entry in byName.entries {
                 let item = await service.itemProperties(path: entry.path)
@@ -60,7 +63,7 @@ struct FixtureGoldenTests {
             }
             func entry(_ entry: DirectoryEntry, sized: Bool) -> JSONValue {
                 var fields: [String: JSONValue] = [
-                    "path": .string(Fixtures.relative(entry.path)), "name": .string(entry.name),
+                    "path": .string(Fixtures.relative(entry.path.string)), "name": .string(entry.name),
                     "extension": .string(entry.fileExtension), "kind": .string(entry.kind.rawValue),
                     "isHidden": .bool(entry.isHidden), "isSymlink": .bool(entry.isSymlink),
                 ]
@@ -105,12 +108,12 @@ struct FixtureGoldenTests {
             let response = try await service.pathSuggestions(
                 inputPath: input, includeHidden: testCase.input.includeHidden, limit: testCase.input.limit)
             // Where the path really leads.
-            let resolved = try? NativeFileSystem().realpath(ExplorerListing.resolve(input))
+            let resolved = try? NativeFileSystem().realpath(ExplorerListing.resolve(DiskPath(input)))
             let actual = JSONValue.object([
-                "basePath": .optional(response.basePath.map(Fixtures.relative)),
+                "basePath": .optional(response.basePath.map { Fixtures.relative($0) }),
                 "suggestions": .array(
                     response.suggestions.map {
-                        .object(["path": .string(Fixtures.relative($0.path)), "name": .string($0.name)])
+                        .object(["path": .string(Fixtures.relative($0.path.string)), "name": .string($0.name)])
                     }),
                 "resolved": .optional(resolved.map(Fixtures.relative)),
             ])

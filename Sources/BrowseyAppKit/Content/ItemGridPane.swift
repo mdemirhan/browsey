@@ -89,7 +89,7 @@ class ItemGridPane: NSViewController, FolderPane, NSCollectionViewDataSource, NS
     /// The entries' paths, in order, kept until the entries change: a drag-to-select reads them per mouse move.
     var entryPaths: [String] {
         if let pathsCache { return pathsCache }
-        let made = entries.map(\.path)
+        let made = entries.map(\.path.string)  // path-border
         pathsCache = made
         return made
     }
@@ -378,7 +378,7 @@ class ItemGridPane: NSViewController, FolderPane, NSCollectionViewDataSource, NS
         keys = host?.entryKeys ?? []
         // One for each entry, whatever the host is.
         let synthesized = keys.count != entries.count
-        if synthesized { keys = entries.map { DiskPath($0.path) } }
+        if synthesized { keys = entries.map { $0.path } }
         loadedKeysVersion = synthesized ? 0 : (host?.keysVersion ?? 0)
         groups = host?.groups ?? []
         indexCache = nil
@@ -812,7 +812,7 @@ class ItemGridPane: NSViewController, FolderPane, NSCollectionViewDataSource, NS
 
     /// A scenario's `select` step: these items, in the list's order.
     func selectFromOutside(_ indices: [Int]) {
-        let paths = indices.filter { entries.indices.contains($0) }.map { entries[$0].path }
+        let paths = indices.filter { entries.indices.contains($0) }.map { entries[$0].path.string }  // path-border
         host?.selectionChanged(ContentSelection.of(paths))
     }
 

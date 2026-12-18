@@ -23,7 +23,7 @@ extension ExplorerWindowlessTests {
         }
 
         private func path(_ name: String, in tab: MainWindowController) throws -> String {
-            try #require(tab.content.listed.first { $0.name == name }?.path)
+            try #require(tab.content.listed.first { $0.name == name }?.path.string)
         }
 
         /// Files of known sizes beside what the harness makes.
@@ -42,17 +42,17 @@ extension ExplorerWindowlessTests {
             let tab = try await harness.open()
             let entries = tab.content.listed
             #expect(entries.count > 1)
-            #expect(InfoController.sharedParent(entries) == PathBarModel.parentPath(entries[0].path))
+            #expect(InfoController.sharedParent(entries) == PathBarModel.parentPath(entries[0].path.string))
             var elsewhere = entries[1]
-            elsewhere.path = "/elsewhere/" + elsewhere.name
+            elsewhere.path = DiskPath("/elsewhere/" + elsewhere.name)
             #expect(InfoController.sharedParent([entries[0], elsewhere]) == nil)
             // As long as a path in the folder would be, and not in it.
             var deeper = entries[1]
             deeper.name = "b"
-            deeper.path = PathBarModel.parentPath(PathBarModel.parentPath(entries[0].path)) + "/x/b"
+            deeper.path = DiskPath(PathBarModel.parentPath(PathBarModel.parentPath(entries[0].path.string)) + "/x/b")
             var sibling = entries[0]
             sibling.name = "a"
-            sibling.path = PathBarModel.parentPath(PathBarModel.parentPath(entries[0].path)) + "/y/a"
+            sibling.path = DiskPath(PathBarModel.parentPath(PathBarModel.parentPath(entries[0].path.string)) + "/y/a")
             #expect(InfoController.sharedParent([sibling, deeper]) == nil)
             var top = entries[0]
             top.name = "Users"
@@ -86,7 +86,7 @@ extension ExplorerWindowlessTests {
             // Beta is left out by the filter, and stays selected as it has the lead.
             tab.content.setFilter("l")
             #expect(tab.content.selection.paths.count == 4)
-            #expect(!tab.content.entries.contains { $0.path == beta })
+            #expect(!tab.content.entries.contains { $0.path == DiskPath(beta) })
             #expect(await waitUntil { texts("infoPanel.subtitle", in: tab) == ["1 folder and 2 files"] })
             #expect(texts("infoPanel.name", in: tab) == ["3 items"])
             await harness.close()
@@ -279,7 +279,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { tab.content.mode == .icons && !tab.content.entries.isEmpty })
             // What the folder read gave is kept whatever the view and order; a link's are its target's, not read.
             let aaa = try #require(tab.content.listed.first { $0.name == "aaa.txt" })
-            let stats = try FileManager.default.attributesOfItem(atPath: aaa.path)
+            let stats = try FileManager.default.attributesOfItem(atPath: aaa.path.string)
             #expect(aaa.sizeBytes == 100)
             let modified = try #require(stats[.modificationDate] as? Date)
             // The listing keeps milliseconds.

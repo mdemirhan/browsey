@@ -30,9 +30,10 @@ private final class HeldListing: ExplorerFileSystem, @unchecked Sendable {
         }
     }
 
-    func readDirectory(_ path: String) throws -> [DirectoryRecord] {
-        let records = try real.readDirectory(path)
-        guard (try? real.realpath(path)) == held else { return records }
+    func readDirectory(_ path: DiskPath) throws -> [DirectoryRecord] {
+        let path = path.string
+        let records = try real.readDirectory(DiskPath(path))
+        guard (try? real.realpath(DiskPath(path)))?.string == held else { return records }
         condition.withLock {
             reads += 1
             while isHeld { condition.wait() }
@@ -40,9 +41,9 @@ private final class HeldListing: ExplorerFileSystem, @unchecked Sendable {
         return records
     }
 
-    func stat(_ path: String) throws -> FileStats { try real.stat(path) }
-    func lstat(_ path: String) throws -> FileStats { try real.lstat(path) }
-    func realpath(_ path: String) throws -> String { try real.realpath(path) }
+    func stat(_ path: DiskPath) throws -> FileStats { try real.stat(path) }
+    func lstat(_ path: DiskPath) throws -> FileStats { try real.lstat(path) }
+    func realpath(_ path: DiskPath) throws -> DiskPath { try real.realpath(path) }
 }
 
 extension ExplorerWindowlessTests {

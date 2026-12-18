@@ -421,7 +421,8 @@ extension MainWindowController {
     func openFileShown(_ path: String) {
         let listed = panes.lazy.compactMap { $0.content.listedEntry(at: path) }.first
         let entry =
-            listed.map { CommandEntry(path: $0.path, kind: AliasOriginals.shared.commandKind($0)) }
+            // path-border
+            listed.map { CommandEntry(path: $0.path.string, kind: AliasOriginals.shared.commandKind($0)) }
             ?? CommandEntry(path: path, kind: Self.isFile(path) ? .file : .bundle)
         perform(OpenItems.openPlan([entry], limit: preferences.openItemLimit))
     }
@@ -703,7 +704,8 @@ extension MainWindowController {
             return self.filmstripDragged(index, event: event, wasSelected: selected, in: pane)
         }
         // Items cut or copied are marked in the strip as in the list.
-        viewer.filmstrip.clipboardMark = { [weak pane] path in pane?.content.clipboardMark(for: path) }
+        // path-border
+        viewer.filmstrip.clipboardMark = { [weak pane] path in pane?.content.clipboardMark(for: DiskPath(path)) }
         viewer.onFilmstripOpen = { [weak self, weak pane] index, option in
             guard let self, let pane else { return }
             self.filmstripOpened(index, option: option, in: pane)

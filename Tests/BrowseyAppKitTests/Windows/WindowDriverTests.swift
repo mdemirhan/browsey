@@ -19,7 +19,7 @@ extension ExplorerWindowlessTests {
             #expect(driver.names.contains("Alpha"))
             driver.select(["Alpha"])
             #expect(driver.selectedNames == ["Alpha"])
-            let alpha = try #require(driver.entries.first { $0.name == "Alpha" }).path
+            let alpha = try #require(driver.entries.first { $0.name == "Alpha" }).path.string
             #expect(await driver.open(alpha))
             #expect(NodePath.basename(driver.folder) == "Alpha")
             await driver.settled()

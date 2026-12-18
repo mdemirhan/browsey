@@ -54,7 +54,7 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             let (tab, probe) = try await harness.openGrid(.viewAsIcons)
             let beta = try #require(tab.content.entries.first { $0.name == "Beta" })
-            tab.content.select(paths: [beta.path])
+            tab.content.select(paths: [beta.path.string])
             let item = try #require(probe.iconItems["Beta"])
             let theme = tab.content.theme
             #expect(item.tile.backdrop == NSColor(theme.palette.textPrimary.withAlpha(0.1)))
@@ -149,8 +149,8 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             let (tab, probe) = try await harness.openGrid(.viewAsIcons)
             let note = try #require(tab.content.entries.first { $0.name == "note.txt" })
-            tab.content.select(paths: [note.path])
-            #expect(tab.content.beginRename(path: note.path))
+            tab.content.select(paths: [note.path.string])
+            #expect(tab.content.beginRename(path: note.path.string))
             let icons = try #require(probe.icons)
             let field = try #require(icons.renameField)
             let item = try #require(probe.iconItems["note.txt"])
@@ -194,7 +194,8 @@ extension ExplorerWindowlessTests {
             let (tab, probe) = try await harness.openGrid(.viewAsIcons)
             let note = try #require(tab.content.entries.first { $0.name == "note.txt" })
             tab.content.clipboardMarksChanged(
-                ClipboardMarks(ClipboardRules.set(.cut, [note.path], capturedAt: "t"), enabled: true), flash: false)
+                ClipboardMarks(ClipboardRules.set(.cut, [note.path.string], capturedAt: "t"), enabled: true),
+                flash: false)
             let item = try #require(probe.iconItems["note.txt"])
             #expect(!item.badge.isHidden && item.badge.mark == .cut)
             #expect(item.badge.frame == NSRect(x: 88 + 4 - 18, y: 5 - 4, width: 18, height: 18))
@@ -244,7 +245,7 @@ extension ExplorerWindowlessTests {
             let icons = try #require(probe.icons)
             let rows = Int((Double(icons.viewport.height) - 10) / 116)
             let lead = max(0, rows * icons.columns - 1)
-            tab.content.select(paths: [tab.content.entries[lead].path])
+            tab.content.select(paths: [tab.content.entries[lead].path.string])
             probe.layout()
             #expect(icons.isWhollyInView(index: lead))
             let before = icons.columns
@@ -295,7 +296,7 @@ extension ExplorerWindowlessTests {
             let icons = try #require(probe.icons)
             let rows = Int((Double(icons.viewport.height) - 10) / 116)
             let lead = max(0, rows * icons.columns - 1)
-            tab.content.select(paths: [tab.content.entries[lead].path])
+            tab.content.select(paths: [tab.content.entries[lead].path.string])
             probe.layout()
             #expect(icons.isWhollyInView(index: lead))
             tab.content.stepViewSize(.bigger)

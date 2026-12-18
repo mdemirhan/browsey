@@ -1,3 +1,4 @@
+import BrowseyFoundation
 import BrowseyTestSupport
 import Foundation
 import Testing
@@ -63,12 +64,14 @@ enum DirectoryRequest: CaseIterable, Sendable {
 
     func run(_ service: DirectoryService, folder: String) async {
         switch self {
-        case .listing: _ = try? await service.snapshot(path: folder)
-        case .tree: _ = try? await service.treeChildren(path: folder)
-        case .properties: _ = await service.itemProperties(path: folder + "/a.txt")
+        case .listing: _ = try? await service.snapshot(path: DiskPath(folder))
+        case .tree: _ = try? await service.treeChildren(path: DiskPath(folder))
+        case .properties: _ = await service.itemProperties(path: DiskPath(folder + "/a.txt"))
         case .suggestions: _ = try? await service.pathSuggestions(inputPath: folder + "/")
-        case .hiddenFlag: _ = await service.hasHiddenFlag(path: folder)
-        case .details: _ = try? await service.metadata(directoryPath: folder, paths: [folder + "/a.txt"])
+        case .hiddenFlag: _ = await service.hasHiddenFlag(path: DiskPath(folder))
+        case .details:
+            _ = try? await service.metadata(
+                directoryPath: DiskPath(folder), paths: [folder + "/a.txt"].map(DiskPath.init))
         }
     }
 }

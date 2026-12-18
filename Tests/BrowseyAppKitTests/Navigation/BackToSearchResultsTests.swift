@@ -61,7 +61,7 @@ extension ExplorerWindowlessTests {
             let content = place.tab.content
             #expect(await waitUntil { content.entries.contains { $0.name == name } })
             let entry = try #require(content.entries.first { $0.name == name })
-            content.applySelection(.single(entry.path))
+            content.applySelection(.single(entry.path.string))
             place.tab.open([entry])
             #expect(await settled(place, on: path ?? place.found))
             #expect(place.tab.searchRootPath == nil)
@@ -167,7 +167,7 @@ extension ExplorerWindowlessTests {
             place.harness.layout(place.tab)
             // The last result, Inner, selected and in view at the foot of the list.
             let inner = try #require(content.entries.first { $0.name == "Inner" })
-            content.applySelection(.single(inner.path))
+            content.applySelection(.single(inner.path.string))
             content.pane?.scrollPosition = (top: 100_000, left: 0)
             place.harness.layout(place.tab)
             let scrolled = try #require(content.pane?.scrollPosition.top)
@@ -377,7 +377,7 @@ extension ExplorerWindowlessTests {
             #expect(await back(place, to: place.searched))
             expectResults(place)
             #expect(place.engine.starts.count == 2)
-            #expect(place.engine.starts.last?.rootPath == place.searched)
+            #expect(place.engine.starts.last?.rootPath == DiskPath(place.searched))
             await place.harness.close()
         }
 
@@ -418,7 +418,7 @@ extension ExplorerWindowlessTests {
             let content = place.tab.content
             #expect(await waitUntil { content.entries.contains { $0.name == "Inner" } })
             let entry = try #require(content.entries.first { $0.name == "Inner" })
-            content.applySelection(.single(entry.path))
+            content.applySelection(.single(entry.path.string))
             try FileManager.default.removeItem(atPath: place.found)
             place.tab.open([entry])
             #expect(await waitUntil { content.readError != nil && !place.tab.isNavigating })
@@ -452,7 +452,7 @@ extension ExplorerWindowlessTests {
             let content = place.tab.content
             #expect(await waitUntil { content.entries.contains { $0.name == "Inner" } })
             let entry = try #require(content.entries.first { $0.name == "Inner" })
-            content.applySelection(.single(entry.path))
+            content.applySelection(.single(entry.path.string))
             let held = HeldFolder(held: place.found)
             place.tab.servicesOverride = ExplorerServices(
                 directoryService: DirectoryService(fileSystem: held), iconStore: TestServices.icons,
@@ -525,16 +525,18 @@ private final class HeldFolder: ExplorerFileSystem, @unchecked Sendable {
         gate.signal()
     }
 
-    func readDirectory(_ path: String) throws -> [DirectoryRecord] {
+    func readDirectory(_ path: DiskPath) throws -> [DirectoryRecord] {
+        let path = path.string
         wait(path)
-        return try real.readDirectory(path)
+        return try real.readDirectory(DiskPath(path))
     }
 
-    func stat(_ path: String) throws -> FileStats {
+    func stat(_ path: DiskPath) throws -> FileStats {
+        let path = path.string
         wait(path)
-        return try real.stat(path)
+        return try real.stat(DiskPath(path))
     }
 
-    func lstat(_ path: String) throws -> FileStats { try real.lstat(path) }
-    func realpath(_ path: String) throws -> String { try real.realpath(path) }
+    func lstat(_ path: DiskPath) throws -> FileStats { try real.lstat(path) }
+    func realpath(_ path: DiskPath) throws -> DiskPath { try real.realpath(path) }
 }

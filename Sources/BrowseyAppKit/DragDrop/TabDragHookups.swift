@@ -75,18 +75,19 @@ extension SidebarViewController {
     extension TabDragDrop {
         /// A drag through the debug seams: the items it carries are the window's own drag until it is dropped.
         func automationDragStarted(_ entries: [DirectoryEntry]) -> [String] {
-            guard let tab, let window = tab.window, !entries.isEmpty else { return entries.map(\.path) }
+            let paths = entries.map(\.path.string)  // path-border
+            guard let tab, let window = tab.window, !entries.isEmpty else { return paths }
             if let session = DragRules.session(
-                sourceSurface: tab.searchRootPath != nil ? .search : .content, draggedPath: entries[0].path,
-                selectedPathsInViewOrder: entries.map(\.path),
+                sourceSurface: tab.searchRootPath != nil ? .search : .content, draggedPath: paths[0],
+                selectedPathsInViewOrder: paths,
                 kindOf: { path in
-                    entries.first { samePath($0.path, path) }?.kind.rules
+                    entries.first { $0.path == DiskPath(path) }?.kind.rules
                 })
             {
                 Self.ownDrag = OwnDrag(
                     session: session, windowNumber: window.windowNumber, tab: tab, pane: tab.activePane)
             }
-            return entries.map(\.path)
+            return paths
         }
 
         /// The drag the seam hands over, by its items' paths: the window's own when it carries its items, else one
@@ -123,7 +124,8 @@ extension SidebarViewController {
             defer { finishAutomationDrag() }
             let folder = entry.flatMap { $0.kind.isDirectoryKind ? $0 : nil }
             // A link's or an alias's original is looked up at once: an automated drop has no drag-overs to wait on.
-            if let session, let link = folder, link.kind != .directory { knowOriginal(session, of: link.path) }
+            // path-border
+            if let session, let link = folder, link.kind != .directory { knowOriginal(session, of: link.path.string) }
             let target = session.flatMap { contentTarget($0, entry: folder) }
             return drop(
                 session: session, target: target, offersMove: true, modifiers: automationModifiers(allowed),

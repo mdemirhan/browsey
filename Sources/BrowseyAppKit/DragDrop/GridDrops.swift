@@ -34,8 +34,8 @@ extension ItemGridPane {
         let wanted = Set(paths.map(PathBox.init))
         let visible = collection.visibleRect
         forEachVisibleItem { item, entry in
-            guard wanted.contains(PathBox(entry.path)), let dragging = item as? GridItemDragging else { return }
-            placements[PathBox(entry.path)] = dragging.dragPlacement(in: collection, visible: visible)
+            guard wanted.contains(entry.path), let dragging = item as? GridItemDragging else { return }
+            placements[entry.path] = dragging.dragPlacement(in: collection, visible: visible)
         }
         return placements
     }

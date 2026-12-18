@@ -31,13 +31,14 @@ extension ExplorerWindowlessTests {
             let (tab, probe) = try await harness.openGrid(.viewAsIcons, files: 6)
             let first = tab.content.entries[0]
             let second = tab.content.entries[1]
-            defer { try? FinderTags.write([], to: first.path) }
+            defer { try? FinderTags.write([], to: first.path.string) }
             let tags = [FinderTag(name: "Red", color: .red), FinderTag(name: "Blue", color: .blue)]
-            try FinderTags.write(tags, to: first.path)
+            try FinderTags.write(tags, to: first.path.string)
             tab.content.tagsChanged([first.path])
             tab.content.clipboardMarksChanged(
-                ClipboardMarks(ClipboardRules.set(.cut, [second.path], capturedAt: "t"), enabled: true), flash: false)
-            tab.content.selectionChanged(ContentSelection.of([first.path]))
+                ClipboardMarks(ClipboardRules.set(.cut, [second.path.string], capturedAt: "t"), enabled: true),
+                flash: false)
+            tab.content.selectionChanged(ContentSelection.of([first.path.string]))
             #expect(await waitUntil { probe.iconItems[first.name]?.label.tagDots.isHidden == false })
             for item in probe.iconItems.values { Self.expectDrawsOnlyWhatShows(item.view) }
             #expect(probe.iconItems[second.name]?.badge.superview != nil)
@@ -57,8 +58,8 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             let (tab, probe) = try await harness.openGrid(.viewAsList, files: 30)
             let tagged = tab.content.entries[3]
-            defer { try? FinderTags.write([], to: tagged.path) }
-            try FinderTags.write([FinderTag(name: "Gray", color: .gray)], to: tagged.path)
+            defer { try? FinderTags.write([], to: tagged.path.string) }
+            try FinderTags.write([FinderTag(name: "Gray", color: .gray)], to: tagged.path.string)
             tab.content.tagsChanged([tagged.path])
             #expect(await waitUntil { probe.compactItems[tagged.name]?.tagDots.isHidden == false })
             probe.layout()
@@ -124,9 +125,9 @@ extension ExplorerWindowlessTests {
             #expect(
                 await waitUntil { tab.content.metadata(for: midEntry.path) != nil },
                 """
-                reading \(tab.content.readingMetadata.contains(midEntry.path)), \
-                stale \(tab.content.staleMetadata.contains(midEntry.path)), \
-                unanswered \(tab.content.unansweredMetadata.contains(midEntry.path)), \
+                reading \(tab.content.readingMetadata.contains(midEntry.path.string)), \
+                stale \(tab.content.staleMetadata.contains(midEntry.path.string)), \
+                unanswered \(tab.content.unansweredMetadata.contains(midEntry.path.string)), \
                 near screen \(list.entriesNearScreen.map(String.init(describing:)) ?? "none"), asked \(asked)
                 """)
             #expect(tab.content.isActivelyScrolling)
@@ -156,8 +157,8 @@ extension ExplorerWindowlessTests {
             harness.layout(tab)
             let compact = try #require(tab.content.pane as? CompactListViewController)
             let taggedMid = tab.content.entries[150]
-            defer { try? FinderTags.write([], to: taggedMid.path) }
-            try FinderTags.write([FinderTag(name: "Green", color: .green)], to: taggedMid.path)
+            defer { try? FinderTags.write([], to: taggedMid.path.string) }
+            try FinderTags.write([FinderTag(name: "Green", color: .green)], to: taggedMid.path.string)
 
             NotificationCenter.default.post(name: NSScrollView.willStartLiveScrollNotification, object: compact.scroll)
             let maxX = max(0, Double(compact.collection.frame.width - compact.scroll.contentView.bounds.width))

@@ -53,7 +53,7 @@ final class RatingReads {
         guard !entry.isDirectoryLike, PreviewFacts.kind(ofExtension: entry.fileExtension) == .picture else {
             return false
         }
-        let key = DiskPath(entry.path)
+        let key = entry.path
         let cache = PreviewFactsCache.shared
         return cache.facts(of: key, stamp(of: entry, key: key)) == nil && cache.lastFacts(of: key) == nil
             && kept[key] == nil
@@ -66,7 +66,7 @@ final class RatingReads {
         guard !entry.isDirectoryLike, PreviewFacts.kind(ofExtension: entry.fileExtension) == .picture else {
             return []
         }
-        let key = DiskPath(entry.path)
+        let key = entry.path
         let cache = PreviewFactsCache.shared
         let stamp = stamp(of: entry, key: key)
         let keptNow = kept[key].flatMap { $0.stamp == stamp ? $0 : nil }
@@ -91,7 +91,7 @@ final class RatingReads {
         var neverRead = false
         for entry in items where !entry.isDirectoryLike {
             guard PreviewFacts.kind(ofExtension: entry.fileExtension) == .picture else { continue }
-            let key = DiskPath(entry.path)
+            let key = entry.path
             let sidecars = sidecarFiles(key)
             let stamp = PreviewFactsCache.Stamp(entry, sidecars: sidecars)
             let keptNow = kept[key].flatMap { $0.stamp == stamp ? $0 : nil }

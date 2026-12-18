@@ -10,8 +10,8 @@ extension SearchResultItem: ListFilterSearchResult, SearchRefinementItem {}
 /// and the list to apply a selection to.
 @MainActor
 protocol SearchSessionHost: AnyObject {
-    /// The folder open in the tab (`currentPath`).
-    var searchCurrentPath: String { get }
+    /// The folder open in the tab (`currentPath`); nil for none.
+    var searchCurrentPath: DiskPath? { get }
     /// Whether the file list shows hidden files: search includes them exactly then.
     var searchIncludeHidden: Bool { get }
     /// The paths of the folder's entries, to clean a selection against when the folder list comes back.
@@ -67,9 +67,9 @@ final class SearchSession {
     private(set) var itemsRead = 0
     /// The text the running or finished walk was started with.
     private(set) var baseQuery = ""
-    private(set) var rootPath = ""
+    private(set) var rootPath: DiskPath?
     /// The folder the search was started from.
-    private(set) var originPath = ""
+    private(set) var originPath: DiskPath?
     private(set) var patternMode: SearchPatternModePreference
     private(set) var matchScope: SearchMatchScopePreference
     private(set) var recursive: Bool
@@ -110,7 +110,7 @@ final class SearchSession {
     private(set) var sidecarFolders = ResultsSidecarFolders()
     /// How a folder of results is listed again after a write put names into it, off the main thread (a test gives its
     /// own).
-    var listFolder: @Sendable (String) throws -> [DirectoryRecord] = { try NativeFileSystem().readDirectory($0) }
+    var listFolder: @Sendable (DiskPath) throws -> [DirectoryRecord] = { try NativeFileSystem().readDirectory($0) }
     /// Results kept from the previous search because they also match the new one; the new search finds them again,
     /// and they are not listed twice.
     private var keptResultPaths: Set<DiskPath> = []
@@ -296,7 +296,10 @@ final class SearchSession {
     /// Brings a cached search back, with its query in the field. From the field, only in
     /// the folder it was made from.
     /// Whether the field taking the keyboard brings the cached search back: one made from the folder on screen.
-    var cachedSearchComesBackFromField: Bool { hasCachedSearch && originPath == host?.searchCurrentPath }
+    var cachedSearchComesBackFromField: Bool {
+        guard hasCachedSearch, let host else { return false }
+        return originPath == host.searchCurrentPath
+    }
 
     func showCachedResults(focusPane: Bool = false, fromField: Bool = false) {
         guard hasCachedSearch, let host else { return }
@@ -306,7 +309,7 @@ final class SearchSession {
         if !resultsVisible { draftQuery = committedQuery }
         if searchedHidden != host.searchIncludeHidden || interrupted {
             emit(.draft)
-            startSearch(committedQuery, rootPath: rootPath.isEmpty ? host.searchCurrentPath : rootPath)
+            startSearch(committedQuery, rootPath: rootPath ?? host.searchCurrentPath)
             if focusPane { host.focusContentPaneForSearch() }
             return
         }
@@ -318,7 +321,7 @@ final class SearchSession {
         }
         // Checked against all the results: a selected one the filter hides stays selected, as it does whenever the
         // filter changes (the mode may have changed since they were left).
-        let paths = shownResults.map(\.path)
+        let paths = shownResults.map(\.path.string)  // path-border
         host.applySearchSelection(cachedSearchSelection.sanitized(entryPaths: paths))
         if focusPane { host.focusContentPaneForSearch() }
     }
@@ -386,7 +389,7 @@ final class SearchSession {
         let restore = browseSelection
         committedQuery = ""
         baseQuery = ""
-        rootPath = ""
+        rootPath = nil
         conditions = []
         results = []
         resultCompanions = []
@@ -417,14 +420,15 @@ final class SearchSession {
     /// may yet give what the write changed, so it says so too. Nothing is searched again. The selection follows
     /// what was renamed; the list on screen is the host's to select in.
     func applyWrite(_ write: SearchAfterWrite) {
-        guard hasCachedSearch else { return }
+        guard hasCachedSearch, let rootPath else { return }
         var change: Change = []
         // What a write carried with the results went or was renamed with them.
         if let patched = SearchResults.afterWrite(
+            // path-border
             resultCompanions, rootPath: rootPath, removed: write.removed, renamed: write.renamed)
         {
             resultCompanions = patched
-            companionPaths = Set(patched.lazy.map { DiskPath($0.path) })
+            companionPaths = Set(patched.lazy.map(\.path))
             change.insert(.results)
         }
         if let patched = SearchResults.afterWrite(
@@ -436,7 +440,7 @@ final class SearchSession {
             // is listed a second time, nor is one the write removed listed again.
             if !keptResultPaths.isEmpty, !write.renamed.isEmpty {
                 let renames = SearchResultRenames(write.renamed)
-                keptResultPaths.formUnion(keptResultPaths.compactMap { renames.path($0.string).map(DiskPath.init) })
+                keptResultPaths.formUnion(keptResultPaths.compactMap { renames.path($0) })
             }
             refinedCache = nil
             resultsChanged()
@@ -456,14 +460,17 @@ final class SearchSession {
             // The results of those folders, gone through once for them all.
             var found: [DiskPath: [(name: String, isFolder: Bool)]] = [:]
             for result in results {
-                let folder = DiskPath(result.parentPath)
+                let folder = result.parentPath
                 guard written.contains(folder) else { continue }
                 found[folder, default: []].append(
                     (result.name, result.kind.isDirectoryKind || result.kind == .bundle))
             }
             for folder in written { relist(folder, found: found[folder] ?? []) }
         }
-        if !mayBeMissingItems, write.addsInside(rootPath) || (isRunning && !change.isEmpty) {
+        if !mayBeMissingItems,
+            // path-border
+            write.addsInside(rootPath) || (isRunning && !change.isEmpty)
+        {
             mayBeMissingItems = true
             change.insert(.status)
         }
@@ -471,32 +478,31 @@ final class SearchSession {
     }
 
     /// The results' paths, for a write to tell whether it acted on them.
-    var resultPaths: Set<ExactPath> { Set(results.map { ExactPath($0.path) }) }
+    var resultPaths: Set<DiskPath> { Set(results.map(\.path)) }
     /// The results' paths and their companions': a write that acted only on a companion (the RAW of a JPEG found,
     /// trashed from the other pane) changes what the results fold.
-    var resultAndCompanionPaths: Set<ExactPath> { resultPaths.union(companionPaths) }
+    var resultAndCompanionPaths: Set<DiskPath> { resultPaths.union(companionPaths) }
 
     /// Lists `folder` again, off the main thread, for what lies beside its results now (`found`, their names): once it
     /// is listed, what lay beside them there is replaced and its sidecars are paired again, unless another write put
     /// names there meanwhile (which lists it again itself) or another search began.
     private func relist(_ folder: DiskPath, found: [(name: String, isFolder: Bool)]) {
-        guard let writes = sidecarFolders.folders[folder]?.writes else { return }
+        guard let writes = sidecarFolders.folders[folder]?.writes, let root = rootPath else { return }
         let run = runNumber
-        let root = rootPath
         let hidden = SearchCompanions.listsHidden(includeHidden: searchedHidden, conditions: conditions)
         let caseSensitive = resultsCaseSensitive
         let read = listFolder
         Task { [weak self] in
             let companions = await Task.detached(priority: .userInitiated) {
                 SearchCompanions.relisted(
-                    folder.string, rootPath: root, found: found, includeHidden: hidden, caseSensitive: caseSensitive,
+                    folder, rootPath: root, found: found, includeHidden: hidden, caseSensitive: caseSensitive,
                     read: read)
             }.value
             guard let self, let companions, self.runNumber == run,
                 self.sidecarFolders.folders[folder]?.writes == writes
             else { return }
-            self.resultCompanions = self.resultCompanions.filter { DiskPath($0.parentPath) != folder } + companions
-            self.companionPaths = Set(self.resultCompanions.lazy.map { DiskPath($0.path) })
+            self.resultCompanions = self.resultCompanions.filter { $0.parentPath != folder } + companions
+            self.companionPaths = Set(self.resultCompanions.lazy.map(\.path))
             self.sidecarFolders.relisted(folder, afterWrites: writes)
             self.emit(.results)
         }
@@ -506,7 +512,7 @@ final class SearchSession {
     static func selection(_ selection: ContentSelection, after renamed: [SearchResultRename]) -> ContentSelection {
         guard !renamed.isEmpty else { return selection }
         let renames = SearchResultRenames(renamed)
-        func moved(_ path: String) -> String { renames.path(path) ?? path }
+        func moved(_ path: String) -> String { renames.path(DiskPath(path))?.string ?? path }  // path-border
         var next = selection
         next.paths = selection.paths.map(moved)
         next.anchorPath = selection.anchorPath.map(moved)
@@ -651,9 +657,9 @@ final class SearchSession {
 
     /// The scope of the search on screen while its folder is still open (so a widened scope
     /// survives further typing), otherwise the open folder.
-    func resolveRootPath() -> String {
-        let current = host?.searchCurrentPath ?? ""
-        let continues = hasCachedSearch && resultsVisible && !rootPath.isEmpty && originPath == current
+    func resolveRootPath() -> DiskPath? {
+        let current = host?.searchCurrentPath
+        let continues = hasCachedSearch && resultsVisible && rootPath != nil && originPath == current
         return continues ? rootPath : current
     }
 
@@ -738,18 +744,18 @@ final class SearchSession {
     private func optionChanged() {
         emit(.options)
         guard hasCachedSearch else { return }
-        startSearch(committedQuery, rootPath: rootPath.isEmpty ? (host?.searchCurrentPath ?? "") : rootPath)
+        startSearch(committedQuery, rootPath: rootPath ?? host?.searchCurrentPath)
     }
 
     /// ⌘R in search mode, and the banner's Search Again.
     func rerun() {
         guard hasCachedSearch else { return }
-        startSearch(committedQuery, rootPath: rootPath.isEmpty ? (host?.searchCurrentPath ?? "") : rootPath)
+        startSearch(committedQuery, rootPath: rootPath ?? host?.searchCurrentPath)
     }
 
     /// Another scope in the results bar.
-    func changeRoot(_ path: String) {
-        guard hasCachedSearch, !path.isEmpty else { return }
+    func changeRoot(_ path: DiskPath) {
+        guard hasCachedSearch, !path.string.isEmpty else { return }
         startSearch(committedQuery, rootPath: path)
     }
 
@@ -779,7 +785,7 @@ final class SearchSession {
     /// again; cached ones, the next time they show.
     func hiddenFilesChanged(_ includeHidden: Bool) {
         guard hasCachedSearch, resultsVisible, searchedHidden != includeHidden else { return }
-        startSearch(committedQuery, rootPath: rootPath.isEmpty ? (host?.searchCurrentPath ?? "") : rootPath)
+        startSearch(committedQuery, rootPath: rootPath ?? host?.searchCurrentPath)
     }
 
     // MARK: Running
@@ -787,7 +793,7 @@ final class SearchSession {
     /// Searches `rootPath` (the folder on screen by default) for `query`. An empty query clears the search. With
     /// `keepMatching`, a narrowed text query keeps the results that still match while the new search runs.
     func startSearch(
-        _ query: String, rootPath requestedRoot: String? = nil, live: Bool = false, keepMatching: Bool = false
+        _ query: String, rootPath requestedRoot: DiskPath? = nil, live: Bool = false, keepMatching: Bool = false
     ) {
         guard let host else { return }
         let trimmed = SearchTiming.trimmed(query)
@@ -799,7 +805,7 @@ final class SearchSession {
             if !parsed.hasUnfinished { clearCommittedSearch() }
             return
         }
-        if root.isEmpty { return }
+        guard let root, !root.string.isEmpty else { return }
         conditions = parsed.conditions
         sessionCounter += 1
         cancelActiveSearch()
@@ -813,7 +819,7 @@ final class SearchSession {
         // The names folded are those of the results kept, or of none.
         if kept.isEmpty { foldedNames.removeAll() }
         refinedCache = nil
-        keptResultPaths = Set(kept.lazy.map { DiskPath($0.path) })
+        keptResultPaths = Set(kept.lazy.map(\.path))
         results = kept
         // What lay beside the results is the new walk's to find: until it has listed a folder to its end, the results
         // kept there pair no sidecars.
@@ -846,7 +852,8 @@ final class SearchSession {
 
         let counter = sessionCounter
         let request = SearchRequest(
-            rootPath: root, query: parsed.text, patternMode: patternMode, matchScope: matchScope, recursive: recursive,
+            rootPath: root, query: parsed.text, patternMode: patternMode, matchScope: matchScope,
+            recursive: recursive,
             includeHidden: host.searchIncludeHidden, skipGitFolders: skipGitFolders, conditions: parsed.conditions)
         do {
             let started = try engine.start(request)
@@ -902,7 +909,7 @@ final class SearchSession {
     private func apply(_ update: SearchUpdate) {
         let newItems =
             keptResultPaths.isEmpty
-            ? update.items : update.items.filter { !keptResultPaths.contains(DiskPath($0.path)) }
+            ? update.items : update.items.filter { !keptResultPaths.contains($0.path) }
         // A poll that found nothing new and changed nothing tells the tab nothing: showing the results again costs
         // as much as there are of them, every poll of a long search.
         var change: Change =
@@ -912,7 +919,7 @@ final class SearchSession {
             resultsCaseSensitive = sensitive
             change.insert(.results)
         }
-        let newCompanions = update.companions.filter { companionPaths.insert(DiskPath($0.path)).inserted }
+        let newCompanions = update.companions.filter { companionPaths.insert($0.path).inserted }
         if !newCompanions.isEmpty {
             resultCompanions += newCompanions
             change.insert(.results)

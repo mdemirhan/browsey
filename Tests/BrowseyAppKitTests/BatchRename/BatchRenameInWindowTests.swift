@@ -55,7 +55,7 @@ extension ExplorerWindowlessTests {
                 requests.all.append(request)
                 if !records { _ = await actions.batchRename(request) }
             }
-            let folder = tab.content.entries.first.map { NodePath.dirname($0.path) } ?? tab.folderPath
+            let folder = tab.content.entries.first.map { NodePath.dirname($0.path.string) } ?? tab.folderPath
             return Opened(
                 harness: harness, tab: tab, operations: operations, notices: notices, requests: requests, folder: folder
             )
@@ -153,7 +153,8 @@ extension ExplorerWindowlessTests {
             tab.contextMenus.contextMenu(
                 perform: .rename,
                 subject: ContextMenuSubject(
-                    surface: .content, scope: .selection, paths: entries.map(\.path), targetPath: entries[0].path,
+                    surface: .content, scope: .selection, paths: entries.map(\.path.string),
+                    targetPath: entries[0].path.string,
                     entries: entries.map(ContextMenuCoordinator.commandEntry)))
             let sheet = try await sheet(tab)
             // The checks have come back once the items are listed with no change.
@@ -528,8 +529,8 @@ extension ExplorerWindowlessTests {
                     timers.advance(0.2)
                     return tab.content.entries.count == 2
                 })
-            let source = try #require(tab.content.entries.first { $0.name == "source.txt" }?.path)
-            let deep = try #require(tab.content.entries.first { $0.name == "deep.txt" }?.path)
+            let source = try #require(tab.content.entries.first { $0.name == "source.txt" }?.path.string)
+            let deep = try #require(tab.content.entries.first { $0.name == "deep.txt" }?.path.string)
             tab.content.applySelection(ContentSelection.of([source, deep]))
             let menu = try #require(tab.contextMenus.contentMenu(for: tab.content.selectedEntries))
             #expect(menu.items.contains { $0.title.hasPrefix("Move to Trash") })
@@ -556,8 +557,8 @@ extension ExplorerWindowlessTests {
                     timers.advance(0.2)
                     return tab.content.entries.count == 2
                 })
-            let source = try #require(tab.content.entries.first { $0.name == "source.txt" }?.path)
-            let deep = try #require(tab.content.entries.first { $0.name == "deep.txt" }?.path)
+            let source = try #require(tab.content.entries.first { $0.name == "source.txt" }?.path.string)
+            let deep = try #require(tab.content.entries.first { $0.name == "deep.txt" }?.path.string)
             tab.content.applySelection(ContentSelection.of([source, deep]))
             tab.renameSelected()
             let sheet = try await sheet(tab)

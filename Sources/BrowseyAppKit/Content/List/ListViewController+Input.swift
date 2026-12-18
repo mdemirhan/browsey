@@ -46,7 +46,7 @@ extension ListViewController {
         let clickCount = host.pressCount(on: entry.path, systemCount: event.clickCount, at: event.timestamp)
         let selected = host.selection.paths.contains { DiskPath($0) == key }
         if let next = host.selection.afterPress(
-            entryPaths: host.entryPaths, path: entry.path, selected: selected, modifiers: held)
+            entryPaths: host.entryPaths, path: entry.path.string, selected: selected, modifiers: held)  // path-border
         {
             host.selectionChanged(next)
         }

@@ -24,7 +24,7 @@ extension ExplorerWindowlessTests {
         }
 
         func files(_ tab: MainWindowController) -> [String] {
-            tab.content.entries.filter { !$0.kind.isDirectoryKind }.map(\.path)
+            tab.content.entries.filter { !$0.kind.isDirectoryKind }.map(\.path.string)
         }
 
         /// Tags… for `paths`, once it has read their tags.
@@ -281,7 +281,7 @@ extension ExplorerWindowlessTests {
             harness.layout(tab)
             tab.content.select(paths: [path])
             #expect(await waitUntil { reads.count == 1 })
-            tab.content.tagsChanged([path])
+            tab.content.tagsChanged([DiskPath(path)])
             #expect(await waitUntil { reads.count == 2 })
             first.signal()
             try await Task.sleep(for: .milliseconds(100))
@@ -349,7 +349,7 @@ extension ExplorerWindowlessTests {
             #expect(
                 await waitUntil {
                     tab.content.groups.map(\.group.title).prefix(2) == ["Apple", "Zebra"]
-                        && tab.content.groups.first.map { Array(tab.content.entries[$0.range]).map(\.path) }
+                        && tab.content.groups.first.map { Array(tab.content.entries[$0.range]).map(\.path.string) }
                             .map { Set($0) == [paths[1], paths[2]] } == true
                 })
             await harness.close()

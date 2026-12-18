@@ -37,7 +37,7 @@ extension ExplorerWindowlessTests {
             let groups = harness.windows.allTabs.count
             tab.open([image])
             #expect(await waitUntil { harness.windows.allTabs.count == groups + 1 })
-            #expect(mounted == [image.path])
+            #expect(mounted == [image.path.string])
             #expect(tab.group?.tabs.count == 1)
             #expect(handedToMacOS.urls.isEmpty)
             await harness.close()
@@ -65,7 +65,7 @@ extension ExplorerWindowlessTests {
             }
             tab.open([image])
             #expect(await waitUntil { tab.frontAlert != nil })
-            let notice = DiskImageNames.describeFailure(path: image.path, reason: "no mountable file systems")
+            let notice = DiskImageNames.describeFailure(path: image.path.string, reason: "no mountable file systems")
             #expect(tab.frontAlert?.titleLabel.stringValue == notice.title)
             #expect(handedToMacOS.urls.isEmpty)
             await harness.close()
@@ -98,7 +98,7 @@ extension ExplorerWindowlessTests {
             tab.perform(.viewAsDetails)
             tab.perform(.toggleInfoPanel)
             harness.layout(tab)
-            tab.content.select(paths: [image.path])
+            tab.content.select(paths: [image.path.string])
             let content = try #require(tab.window?.contentView)
             let group = try #require(findViews("infoPanel.openGroup", in: content).first as? SplitOpenButton)
             // Pressed once the panel shows the image: until its answers are in, it shows the item before.
@@ -128,7 +128,7 @@ extension ExplorerWindowlessTests {
             let groups = harness.windows.allTabs.count
             try await pressOpenInTheInfoPanel(tab, harness, on: image)
             #expect(await waitUntil { harness.windows.allTabs.count == groups + 1 })
-            #expect(mounted == [image.path])
+            #expect(mounted == [image.path.string])
             #expect(tab.group?.tabs.count == 1)
             #expect(spy.all.isEmpty)
             #expect(handedToMacOS.urls.isEmpty)
@@ -158,7 +158,7 @@ extension ExplorerWindowlessTests {
             }
             try await pressOpenInTheInfoPanel(tab, harness, on: image)
             #expect(await waitUntil { tab.frontAlert != nil })
-            let notice = DiskImageNames.describeFailure(path: image.path, reason: "no mountable file systems")
+            let notice = DiskImageNames.describeFailure(path: image.path.string, reason: "no mountable file systems")
             #expect(tab.frontAlert?.titleLabel.stringValue == notice.title)
             #expect(spy.all.isEmpty)
             await harness.close()
@@ -190,7 +190,7 @@ extension ExplorerWindowlessTests {
             let (harness, tab, _, handedToMacOS) = try await openWithImage()
             let note = try #require(tab.content.listed.first { $0.name == "note.txt" })
             tab.open([note])
-            #expect(handedToMacOS.urls.map(\.path) == [note.path])
+            #expect(handedToMacOS.urls.map(\.path) == [note.path.string])
             await harness.close()
         }
     }

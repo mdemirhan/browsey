@@ -48,27 +48,27 @@ public final class FolderWatches {
         /// function that stops watching, or nil when the watch can't start.
         public var watchFolder:
             @MainActor (
-                _ path: String, _ onChange: @escaping @MainActor (String?) -> Void,
+                _ path: DiskPath, _ onChange: @escaping @MainActor (String?) -> Void,
                 _ onFail: @escaping @MainActor () -> Void, _ onStart: @escaping @MainActor () -> Void
             ) -> (@Sendable () -> Void)?
         /// The folder's modification time (milliseconds), or nil when it can't be read.
-        public var readModifiedTime: @Sendable (String) async -> Double?
+        public var readModifiedTime: @Sendable (DiskPath) async -> Double?
         public var onFolderChanged: @MainActor (_ windowID: Int, _ change: FolderChange) -> Void
         /// Lets go of the listings of `path` the window might otherwise be handed again, and of the details
         /// of `changedPaths` in it (nil: anything in it, or the folder itself, may have changed), before it
         /// is told.
-        public var forgetCachedListings: @MainActor (_ path: String, _ changedPaths: [String]?) -> Void
+        public var forgetCachedListings: @MainActor (_ path: DiskPath, _ changedPaths: [DiskPath]?) -> Void
         public var scheduler: any FolderWatchScheduler
 
         public init(
             watchFolder:
                 @escaping @MainActor (
-                    String, @escaping @MainActor (String?) -> Void, @escaping @MainActor () -> Void,
+                    DiskPath, @escaping @MainActor (String?) -> Void, @escaping @MainActor () -> Void,
                     @escaping @MainActor () -> Void
                 ) -> (@Sendable () -> Void)?,
-            readModifiedTime: @escaping @Sendable (String) async -> Double?,
+            readModifiedTime: @escaping @Sendable (DiskPath) async -> Double?,
             onFolderChanged: @escaping @MainActor (Int, FolderChange) -> Void,
-            forgetCachedListings: @escaping @MainActor (String, [String]?) -> Void,
+            forgetCachedListings: @escaping @MainActor (DiskPath, [DiskPath]?) -> Void,
             scheduler: any FolderWatchScheduler = DispatchFolderWatchScheduler()
         ) {
             self.watchFolder = watchFolder
@@ -260,7 +260,7 @@ public final class FolderWatches {
             $0.path == path && $0.stop != nil && !$0.awaitsFirstRead
         }
         if hadPendingChange || !stillWatchedElsewhere {
-            dependencies.forgetCachedListings(path.string, nil)
+            dependencies.forgetCachedListings(path, nil)
             for other in watches.values where other.path == path && other.stop != nil && other.awaitsFirstRead {
                 other.reconcileOnStart = true
             }
@@ -308,7 +308,7 @@ public final class FolderWatches {
         let number = watch.readCount
         let generation = watch.streamGeneration
         let read = dependencies.readModifiedTime
-        let path = watch.path.string
+        let path = watch.path
         // `read` is awaited off the main actor; the answer is applied here only if still the latest read of the
         // current stream generation so an older slow `stat` cannot overwrite a newer baseline.
         watch.modifiedTimeRead = Task { @MainActor [weak self, weak watch] in
@@ -332,8 +332,8 @@ public final class FolderWatches {
         watch.changedNames = []
         watch.changedNameSet = []
         recordModifiedTime(windowID, watch)
-        let path = watch.path.string
-        let changedPaths = names.map { $0.map { NodePath.join(path, $0) } }
+        let path = watch.path
+        let changedPaths = names.map { $0.map { path.appending($0) } }
         dependencies.forgetCachedListings(path, changedPaths)
         dependencies.onFolderChanged(windowID, FolderChange(path: path, changedPaths: changedPaths))
     }
@@ -398,7 +398,7 @@ public final class FolderWatches {
         watch.streamGeneration &+= 1
         let generation = watch.streamGeneration
         watch.stop = dependencies.watchFolder(
-            watch.path.string,
+            watch.path,
             { [weak self, weak watch] name in
                 guard let self, let watch, self.watches[windowID] === watch, watch.streamGeneration == generation
                 else { return }
@@ -430,7 +430,7 @@ public final class FolderWatches {
         let generation = watch.streamGeneration
         let readCount = watch.readCount
         let known = watch.modifiedTime
-        let modifiedTime = await dependencies.readModifiedTime(watch.path.string)
+        let modifiedTime = await dependencies.readModifiedTime(watch.path)
         // A change already on its way is told of anyway.
         guard watches[windowID] === watch, !watch.hasTimer else { return }
         // Late: the stream started again, the time was read again after a change was told of, or a comparison begun

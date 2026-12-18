@@ -33,7 +33,7 @@ extension ExplorerWindowlessTests {
             weak var closed: MainWindowController?
             do {
                 let tab = try await harness.open()
-                let note = try #require(tab.content.entries.first { $0.name == "note.txt" }?.path)
+                let note = try #require(tab.content.entries.first { $0.name == "note.txt" }?.path.string)
                 tab.contentsCopier.read = { path, guess in
                     await held.ask()
                     let result = await FileContents.read(path, guess: guess)

@@ -175,7 +175,7 @@ struct ListingSortGoldenTests {
                 fileSystem: Self.fileSystem(items), cache: ResponseCache(),
                 kinds: KindLabeler(describer: nil), order: NameOrder(localeIdentifier: ""))
             let entries = try await service.snapshot(
-                path: Self.directory, includeHidden: includeHidden, sortBy: sortBy, sortDirection: direction,
+                path: DiskPath(Self.directory), includeHidden: includeHidden, sortBy: sortBy, sortDirection: direction,
                 foldersFirst: foldersFirst
             ).entries
             let shown = items.filter { includeHidden || !$0.name.hasPrefix(".") }
@@ -210,9 +210,11 @@ struct ListingSortGoldenTests {
             let sortBy = try #require(DirectorySortKey(rawValue: input.sortBy))
             let direction = try #require(SortDirection(rawValue: input.sortDirection))
             let snapshot = try await service.snapshot(
-                path: Self.directory, includeHidden: input.includeHidden, sortBy: sortBy, sortDirection: direction,
+                path: DiskPath(Self.directory), includeHidden: input.includeHidden, sortBy: sortBy,
+                sortDirection: direction,
                 foldersFirst: input.foldersFirst)
-            let tree = try await service.treeChildren(path: Self.directory, includeHidden: input.includeHidden)
+            let tree = try await service.treeChildren(
+                path: DiskPath(Self.directory), includeHidden: input.includeHidden)
             let actual = Output(
                 entries: snapshot.entries.map { Entry($0, sized: sortBy == .size) },
                 tree: tree.children.map { TreeEntry(name: $0.name, kind: $0.kind.rawValue) })

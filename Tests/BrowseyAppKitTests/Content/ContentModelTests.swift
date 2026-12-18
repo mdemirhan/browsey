@@ -40,13 +40,13 @@ struct ContentModelTests {
         try FileManager.default.createDirectory(
             at: root.appendingPathComponent("plain"), withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: root) }
-        let snapshot = try await DirectoryService().snapshot(path: root.path)
+        let snapshot = try await DirectoryService().snapshot(path: DiskPath(root.path))
         let tool = try #require(snapshot.entries.first { $0.name == "Tool.app" })
         let plain = try #require(snapshot.entries.first { $0.name == "plain" })
         #expect(tool.kind == .bundle && !tool.isDirectoryLike)
         #expect(plain.kind == .directory && plain.isDirectoryLike)
         await #expect(throws: (any Error).self) {
-            try await DirectoryService().snapshot(path: root.appendingPathComponent("missing.app").path)
+            try await DirectoryService().snapshot(path: DiskPath(root.appendingPathComponent("missing.app").path))
         }
     }
 
@@ -145,7 +145,7 @@ struct ContentModelTests {
         // A file whose details are still loading shows nothing.
         #expect(ListCellText.size(entry: file, metadata: nil, folderSize: .idle).text == "")
         let metadataJSON: [String: Any] = [
-            "path": file.path, "kindLabel": "Plain Text", "createdAt": "2026-10-13T14:30:00.000Z",
+            "path": file.path.string, "kindLabel": "Plain Text", "createdAt": "2026-10-13T14:30:00.000Z",
             "modifiedAt": "2026-10-13T14:37:00.000Z", "sizeBytes": 999, "sizeStatus": "ready",
             "permissionMode": 0o100644,
         ]
@@ -191,12 +191,12 @@ struct ContentModelTests {
             #expect(written == 0)
 
             let service = DirectoryService()
-            let listing = try await service.snapshot(path: folder.path)
+            let listing = try await service.snapshot(path: DiskPath(folder.path))
             #expect(listing.entries.map(\.name) == ["fresh.txt", "opened.txt"])
             var listedAdded: [DiskPath: Int64?] = [:]
-            for entry in listing.entries { listedAdded.updateValue(entry.addedMs, forKey: DiskPath(entry.path)) }
+            for entry in listing.entries { listedAdded.updateValue(entry.addedMs, forKey: entry.path) }
             let items = try await service.metadata(
-                directoryPath: folder.path, paths: listing.entries.map(\.path), listedAdded: listedAdded
+                directoryPath: DiskPath(folder.path), paths: listing.entries.map(\.path), listedAdded: listedAdded
             ).items
             let entry = try #require(listing.entries.last)
             let metadata = try #require(items.last)
@@ -296,12 +296,12 @@ struct ContentModelTests {
         let bar = DetailsBarView()
         bar.frame = NSRect(x: 0, y: 0, width: 460, height: 28)
         bar.configure(
-            entry: entry, key: DiskPath(entry.path), row: 0, selected: false, host: controller,
+            entry: entry, key: DiskPath(entry.path.string), row: 0, selected: false, host: controller,
             columnSet: columns, layout: DesignTokens.details)
         bar.layoutSubtreeIfNeeded()
 
         #expect(bar.toolTip == nil)
-        #expect(bar.toolTip(at: NSPoint(x: 20, y: 14)) == entry.path)
+        #expect(bar.toolTip(at: NSPoint(x: 20, y: 14)) == entry.path.string)
         let modifiedLabel = bar.subviews.first { $0.accessibilityIdentifier() == "list.row.cell.modified" }
         #expect(modifiedLabel?.toolTip == nil)
         if let frame = modifiedLabel?.frame {
@@ -330,7 +330,7 @@ struct ContentModelTests {
         // Recycling onto another untagged row with the same columns keeps all tooltip tags unchanged (no scroll churn).
         let second = Self.entry("other.txt")
         bar.configure(
-            entry: second, key: DiskPath(second.path), row: 1, selected: false, host: controller,
+            entry: second, key: DiskPath(second.path.string), row: 1, selected: false, host: controller,
             columnSet: columns, layout: DesignTokens.details)
         bar.layoutSubtreeIfNeeded()
         #expect(bar.registeredColumnToolTipTags == colTagsBefore)
@@ -338,7 +338,7 @@ struct ContentModelTests {
 
         // Recycling onto a tagged row splits the Name tooltip region into name + tag dots without touching column tags.
         var taggedLoaders = ContentLoaders.placeholder
-        taggedLoaders.tags = { _ in [DiskPath(entry.path): [FinderTag(name: "Work", color: .blue)]] }
+        taggedLoaders.tags = { _ in [DiskPath(entry.path.string): [FinderTag(name: "Work", color: .blue)]] }
         let taggedController = ContentPaneController(mode: .details, folderSizes: sizes, loaders: taggedLoaders)
         let taggedJSON: [String: Any] = [
             "path": "/f/note.txt", "name": "note.txt", "fileExtension": "txt",
@@ -349,7 +349,7 @@ struct ContentModelTests {
             DirectoryEntry.self, from: JSONSerialization.data(withJSONObject: taggedJSON))
         taggedController.show(folder: "/f", entries: [taggedEntry], selecting: nil, keepingScroll: false)
         bar.configure(
-            entry: taggedEntry, key: DiskPath(taggedEntry.path), row: 0, selected: false, host: taggedController,
+            entry: taggedEntry, key: DiskPath(taggedEntry.path.string), row: 0, selected: false, host: taggedController,
             columnSet: columns, layout: DesignTokens.details)
         bar.layoutSubtreeIfNeeded()
         #expect(bar.registeredColumnToolTipTags == colTagsBefore)
@@ -389,7 +389,7 @@ struct ContentModelTests {
 
         let entry = Self.entry("alpha.txt")
         let metadataJSON: [String: Any] = [
-            "path": entry.path, "kindLabel": "Plain Text", "createdAt": "2026-10-13T14:30:00.000Z",
+            "path": entry.path.string, "kindLabel": "Plain Text", "createdAt": "2026-10-13T14:30:00.000Z",
             "modifiedAt": "2026-10-13T14:30:00.000Z", "sizeBytes": 128, "sizeStatus": "ready",
         ]
         let loadedMeta = try ISODateForTests.decoder.decode(
@@ -401,7 +401,7 @@ struct ContentModelTests {
         loaders.tags = { paths in
             tagReads += 1
             var result: [DiskPath: [FinderTag]] = [:]
-            for path in paths { result[DiskPath(path)] = [FinderTag(name: "Red", color: .red)] }
+            for path in paths { result[path] = [FinderTag(name: "Red", color: .red)] }
             return result
         }
         loaders.metadata = { _, paths, _, _ in
@@ -416,7 +416,7 @@ struct ContentModelTests {
         controller.onTagRefresh = { tagBatches.append($0) }
         var scrollIdleCalls = 0
         controller.onScrollIdle = { scrollIdleCalls += 1 }
-        controller.show(folder: "/f", entries: [entry], selecting: [entry.path], keepingScroll: false)
+        controller.show(folder: "/f", entries: [entry], selecting: [entry.path.string], keepingScroll: false)
         spy.repaintBatches.removeAll()
         spy.refreshCalls = 0
 
@@ -430,9 +430,9 @@ struct ContentModelTests {
         #expect(bothDone)
         // Both metadata and tags repaint immediately while scrolling, without calling `refresh(paths:)` (which would
         // bypass the scroll throttle).
-        #expect(tagBatches == [[DiskPath(entry.path)]])
+        #expect(tagBatches == [[DiskPath(entry.path.string)]])
         #expect(spy.repaintBatches.count == 2)
-        #expect(spy.repaintBatches.allSatisfy { $0 == [DiskPath(entry.path)] })
+        #expect(spy.repaintBatches.allSatisfy { $0 == [DiskPath(entry.path.string)] })
         #expect(spy.refreshCalls == 0)
 
         controller.setActivelyScrolling(false)
@@ -577,7 +577,7 @@ struct ContentModelTests {
 
         // Loaded per-file metadata always takes precedence.
         let metadataJSON: [String: Any] = [
-            "path": pdf.path, "kindLabel": "Custom PDF", "createdAt": "2026-10-13T14:30:00.000Z",
+            "path": pdf.path.string, "kindLabel": "Custom PDF", "createdAt": "2026-10-13T14:30:00.000Z",
             "modifiedAt": "2026-10-13T14:30:00.000Z", "sizeBytes": 128, "sizeStatus": "ready",
         ]
         let metadata = try ISODateForTests.decoder.decode(
@@ -595,8 +595,8 @@ struct ContentModelTests {
         let b = Self.entry("b.txt")
         let c = Self.entry("c.txt")
 
-        var tagContinuations: [[String]: CheckedContinuation<[DiskPath: [FinderTag]], Never>] = [:]
-        var tagCalls: [[String]] = []
+        var tagContinuations: [[DiskPath]: CheckedContinuation<[DiskPath: [FinderTag]], Never>] = [:]
+        var tagCalls: [[DiskPath]] = []
         var loaders = ContentLoaders.placeholder
         loaders.tags = { paths in
             tagCalls.append(paths)
@@ -623,15 +623,15 @@ struct ContentModelTests {
         // Scrolling completely away to [c] still keeps [a, b] alive because [a] has durable tagsChanged demand.
         controller.requestViewportTags(for: [c.path])
         tagContinuations.removeValue(forKey: [a.path, b.path])?.resume(returning: [
-            DiskPath(a.path): [FinderTag(name: "Blue", color: .blue)],
-            DiskPath(b.path): [],
+            DiskPath(a.path.string): [FinderTag(name: "Blue", color: .blue)],
+            DiskPath(b.path.string): [],
         ])
         let reReadStarted = await waitUntil { tagContinuations[[a.path]] != nil }
         #expect(reReadStarted)
         tagContinuations.removeValue(forKey: [a.path])?.resume(returning: [
-            DiskPath(a.path): [FinderTag(name: "Green", color: .green)]
+            DiskPath(a.path.string): [FinderTag(name: "Green", color: .green)]
         ])
-        tagContinuations.removeValue(forKey: [c.path])?.resume(returning: [DiskPath(c.path): []])
+        tagContinuations.removeValue(forKey: [c.path])?.resume(returning: [c.path: []])
         let durableDone = await waitUntil { controller.tags(for: a)?.first?.name == "Green" }
         #expect(durableDone)
 
@@ -648,7 +648,7 @@ struct ContentModelTests {
                 "path": "/slow/two.txt", "name": "two.txt", "fileExtension": "txt",
                 "kind": BrowseyFileSystem.EntryKind.file.rawValue, "isHidden": false, "isSymlink": false,
             ]))
-        var metaContinuations: [String: CheckedContinuation<[EntryMetadata], Never>] = [:]
+        var metaContinuations: [DiskPath: CheckedContinuation<[EntryMetadata], Never>] = [:]
         var metaLoaders = ContentLoaders.placeholder
         metaLoaders.metadata = { folder, _, _, _ in
             await withCheckedContinuation { continuation in
@@ -661,7 +661,7 @@ struct ContentModelTests {
         let bothStarted = await waitUntil { metaContinuations["/fast"] != nil && metaContinuations["/slow"] != nil }
         #expect(bothStarted)
         let fastMetaJSON: [String: Any] = [
-            "path": fastEntry.path, "kindLabel": "Plain Text", "createdAt": "2026-10-13T14:30:00.000Z",
+            "path": fastEntry.path.string, "kindLabel": "Plain Text", "createdAt": "2026-10-13T14:30:00.000Z",
             "modifiedAt": "2026-10-13T14:37:00.000Z", "sizeBytes": 42, "sizeStatus": "ready",
             "permissionMode": 0o100644,
         ]
@@ -683,7 +683,7 @@ struct ContentModelTests {
     @Test func durableCacheHitsDoNotPinLaterViewportReadsAndAwaitedTagsSurviveStaleAnswers() async {
         let a = Self.entry("a.txt")
         let b = Self.entry("b.txt")
-        var continuations: [[String]: CheckedContinuation<[DiskPath: [FinderTag]], Never>] = [:]
+        var continuations: [[DiskPath]: CheckedContinuation<[DiskPath: [FinderTag]], Never>] = [:]
         var loaders = ContentLoaders.placeholder
         loaders.tags = { paths in
             await withCheckedContinuation { continuation in
@@ -699,7 +699,7 @@ struct ContentModelTests {
         let firstStarted = await waitUntil { continuations[[a.path]] != nil }
         #expect(firstStarted)
         continuations.removeValue(forKey: [a.path])?.resume(returning: [
-            DiskPath(a.path): [FinderTag(name: "Blue", color: .blue)]
+            DiskPath(a.path.string): [FinderTag(name: "Blue", color: .blue)]
         ])
         let firstDone = await waitUntil { controller.tags(for: a)?.first?.name == "Blue" }
         #expect(firstDone)
@@ -716,9 +716,9 @@ struct ContentModelTests {
         let bStarted = await waitUntil { continuations[[b.path]] != nil }
         #expect(bStarted)
         continuations.removeValue(forKey: [a.path])?.resume(returning: [
-            DiskPath(a.path): [FinderTag(name: "Stale", color: .red)]
+            DiskPath(a.path.string): [FinderTag(name: "Stale", color: .red)]
         ])
-        continuations.removeValue(forKey: [b.path])?.resume(returning: [DiskPath(b.path): []])
+        continuations.removeValue(forKey: [b.path])?.resume(returning: [b.path: []])
         let bDone = await waitUntil { controller.tags(for: b) != nil }
         #expect(bDone)
         // Cancelled answer for `a` was discarded rather than overwriting `a` with "Stale".

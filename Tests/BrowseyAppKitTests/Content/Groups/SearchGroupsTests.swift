@@ -31,7 +31,7 @@ extension ExplorerWindowlessTests {
             let real = tab.content.loaders.values
             tab.content.loaders.values = { paths, field in
                 reads.fields.append(field)
-                reads.paths += paths
+                reads.paths += paths.map(\.string)
                 return await real(paths, field)
             }
             engine.finds = { _ in (["a-today.pdf", "c-yesterday.png", "d-old.txt"], false, false) }

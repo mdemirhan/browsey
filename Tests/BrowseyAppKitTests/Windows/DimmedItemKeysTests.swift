@@ -36,7 +36,7 @@ extension ExplorerWindowlessTests {
             let right = tab.openSecondPane(at: harness.folder.path)
             #expect(await waitUntil { right.loaded && right.hasShownFolder && !right.isNavigating })
             tab.activate(left)
-            let note = try #require(tab.content.entries.first { $0.name == "note.txt" }?.path)
+            let note = try #require(tab.content.entries.first { $0.name == "note.txt" }?.path.string)
             tab.content.select(paths: [note])
             let before = try names(harness)
             #expect(!tab.canPerform(.copyToOtherPane) && !tab.canPerform(.moveToOtherPane))
@@ -92,7 +92,7 @@ extension ExplorerWindowlessTests {
             let right = tab.openSecondPane(at: harness.folder.appending("Alpha").path)
             #expect(await waitUntil { right.loaded && right.hasShownFolder && !right.isNavigating })
             tab.activate(tab.panes[0])
-            let note = try #require(tab.content.entries.first { $0.name == "note.txt" }?.path)
+            let note = try #require(tab.content.entries.first { $0.name == "note.txt" }?.path.string)
             tab.content.select(paths: [note])
             #expect(tab.canPerform(.copyToOtherPane))
             #expect(!tab.keyOfDimmedItem(try f5()))
@@ -112,8 +112,8 @@ extension ExplorerWindowlessTests {
             let left = tab.activePane
             let right = tab.openSecondPane(at: harness.folder.path)
             #expect(await waitUntil { right.loaded && right.hasShownFolder && !right.isNavigating })
-            let note = try #require(right.content.entries.first { $0.name == "note.txt" }?.path)
-            let alpha = try #require(left.content.entries.first { $0.name == "Alpha" }?.path)
+            let note = try #require(right.content.entries.first { $0.name == "note.txt" }?.path.string)
+            let alpha = try #require(left.content.entries.first { $0.name == "Alpha" }?.path.string)
             left.content.select(paths: [alpha])
             right.content.select(paths: [note])
             tab.activate(left)
@@ -134,9 +134,10 @@ extension ExplorerWindowlessTests {
             try "x".write(toFile: archive, atomically: true, encoding: .utf8)
             tab.services.directoryService.cache.clear()
             harness.windows.folderChanged(
-                windowID: tab.windowID, FolderChange(path: tab.folderPath, changedPaths: [archive]))
+                windowID: tab.windowID,
+                FolderChange(path: DiskPath(tab.folderPath), changedPaths: [archive].map(DiskPath.init)))
             #expect(await waitUntil { tab.content.listedEntry(at: archive) != nil })
-            let note = try #require(tab.content.entries.first { $0.name == "note.txt" }?.path)
+            let note = try #require(tab.content.entries.first { $0.name == "note.txt" }?.path.string)
             let commands: [AppCommand] = [.compressSelection, .extractSelection, .extractSelectionTo]
             func on() -> [Bool] { commands.map(tab.canPerform) }
 

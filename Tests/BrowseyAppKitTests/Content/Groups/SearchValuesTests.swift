@@ -21,7 +21,7 @@ struct SearchValuesTests {
 
     private func store(_ reader: Reader) -> (SearchValues, () -> Int) {
         var changes = 0
-        let values = SearchValues(read: { await reader.read($0, $1) })
+        let values = SearchValues(read: { await reader.read($0.map(\.string), $1) })
         values.changed = { changes += 1 }
         return (values, { changes })
     }
@@ -89,7 +89,7 @@ struct SearchValuesTests {
         var release: CheckedContinuation<Void, Never>?
         var asked: [[String]] = []
         let values = SearchValues(read: { paths, _ in
-            asked.append(paths)
+            asked.append(paths.map(\.string))
             let number = Int64(asked.count)
             if number == 1 { await withCheckedContinuation { release = $0 } }
             return paths.map { _ in .number(number) }
@@ -114,7 +114,7 @@ struct SearchValuesTests {
         let reader = Reader()
         let (values, changes) = store(reader)
         values.now = { 100 }
-        let paths = (0..<(SearchValues.batchSize * 2 + 1)).map { "/r/\($0)" }
+        let paths = (0..<(SearchValues.batchSize * 2 + 1)).map { DiskPath("/r/\($0)") }
         values.need([.created], paths: paths)
         #expect(await waitUntil { values.value(.created, of: paths.last ?? "") != nil })
         #expect(reader.asked.map(\.paths.count) == [SearchValues.batchSize, SearchValues.batchSize, 1])
@@ -131,7 +131,7 @@ struct SearchValuesTests {
             time += 0.3
             return time
         }
-        let paths = (0..<(SearchValues.batchSize * 8)).map { "/r/\($0)" }
+        let paths = (0..<(SearchValues.batchSize * 8)).map { DiskPath("/r/\($0)") }
         values.need([.size], paths: paths)
         #expect(await waitUntil { values.value(.size, of: paths.last ?? "") != nil })
         #expect(reader.asked.count == 8)
@@ -154,7 +154,7 @@ struct SearchValuesTests {
         #expect(reader.asked.flatMap(\.paths) == ["/a", "/bb", "/ccc"])
         #expect(values.value(.size, of: "/a") == .number(2))
         // Results asked for, then others before their read went out: only the others are read.
-        let many = (0..<(SearchValues.batchSize + 5)).map { "/m/\($0)" }
+        let many = (0..<(SearchValues.batchSize + 5)).map { DiskPath("/m/\($0)") }
         values.need([.size], paths: many)
         values.need([.size], paths: ["/zzzz"])
         #expect(await waitUntil { values.value(.size, of: "/zzzz") != nil })

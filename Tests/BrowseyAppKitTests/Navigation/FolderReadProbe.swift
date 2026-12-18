@@ -50,23 +50,26 @@ final class FolderReadProbe: ExplorerFileSystem, @unchecked Sendable {
         waiting -= 1
     }
 
-    func readDirectory(_ path: String) throws -> [DirectoryRecord] {
+    func readDirectory(_ path: DiskPath) throws -> [DirectoryRecord] {
+        let path = path.string
         try wait(path)
         condition.withLock { counts[path, default: 0] += 1 }
-        return try real.readDirectory(path)
+        return try real.readDirectory(DiskPath(path))
     }
 
-    func stat(_ path: String) throws -> FileStats {
+    func stat(_ path: DiskPath) throws -> FileStats {
+        let path = path.string
         try wait(path)
-        return try real.stat(path)
+        return try real.stat(DiskPath(path))
     }
 
-    func lstat(_ path: String) throws -> FileStats {
+    func lstat(_ path: DiskPath) throws -> FileStats {
+        let path = path.string
         condition.withLock { propertyReads[path, default: 0] += 1 }
-        return try real.lstat(path)
+        return try real.lstat(DiskPath(path))
     }
 
-    func realpath(_ path: String) throws -> String { try real.realpath(path) }
+    func realpath(_ path: DiskPath) throws -> DiskPath { try real.realpath(path) }
 }
 
 extension ExplorerHarness {
