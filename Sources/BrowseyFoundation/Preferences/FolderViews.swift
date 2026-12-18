@@ -905,12 +905,12 @@ public struct FolderViewKeeps: Codable, Equatable, Sendable {
 /// alone says whose it is, so finding a folder's view asks nothing of the disk.
 public struct FolderView: Codable, Equatable, Sendable {
     /// The folder's full path, as its listing gives it (links resolved).
-    @SavedPath public var path: String
+    public var path: DiskPath
     /// Whether the folders inside with no view of their own use this one.
     public var subfolders: Bool
     public var keeps: FolderViewKeeps
 
-    public init(path: String, subfolders: Bool = false, keeps: FolderViewKeeps = FolderViewKeeps()) {
+    public init(path: DiskPath, subfolders: Bool = false, keeps: FolderViewKeeps = FolderViewKeeps()) {
         self.path = path
         self.subfolders = subfolders
         self.keeps = keeps
@@ -920,7 +920,7 @@ public struct FolderView: Codable, Equatable, Sendable {
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         self.init(
-            path: try container.decode(String.self, forKey: .path),
+            path: try container.decode(DiskPath.self, forKey: .path),
             subfolders: (try? container.decode(Bool.self, forKey: .subfolders)) ?? false,
             keeps: (try? container.decode(FolderViewKeeps.self, forKey: .keeps)) ?? FolderViewKeeps())
     }
@@ -947,8 +947,8 @@ public struct FolderViews: Equatable, Sendable {
 
     public init(_ views: [FolderView] = []) {
         byPath = [:]
-        for view in views where !view.isEmpty && !view.path.isEmpty {
-            byPath[DiskPath(view.path)] = view
+        for view in views where !view.isEmpty && !view.path.string.isEmpty {
+            byPath[view.path] = view
         }
     }
 
@@ -957,29 +957,29 @@ public struct FolderViews: Equatable, Sendable {
     /// same, and those two go by their bytes, so there is one order whatever is kept.
     public var all: [FolderView] {
         byPath.values.sorted { left, right in
-            left.path != right.path ? left.path < right.path : DiskPath(left.path) < DiskPath(right.path)
+            left.path.string != right.path.string ? left.path.string < right.path.string : left.path < right.path
         }
     }
 
     public var isEmpty: Bool { byPath.isEmpty }
 
     /// The folder's own view, if it has one.
-    public func own(_ path: String) -> FolderView? { byPath[DiskPath(path)] }
+    public func own(_ path: DiskPath) -> FolderView? { byPath[path] }
 
     /// The one view a folder uses: its own, or else the nearest folder above whose view covers the folders inside.
     /// Found by the path alone, with no call to the disk.
-    public func use(for path: String) -> FolderViewUse? {
-        if let own = byPath[DiskPath(path)] {
+    public func use(for path: DiskPath) -> FolderViewUse? {
+        if let own = byPath[path] {
             return FolderViewUse(view: own, own: true)
         }
         return covering(path).map { FolderViewUse(view: $0, own: false) }
     }
 
     /// The view of the nearest folder above `path` that covers the folders inside it, whatever view `path` has itself.
-    public func covering(_ path: String) -> FolderView? {
+    public func covering(_ path: DiskPath) -> FolderView? {
         var parent = Self.parent(of: path)
         while let current = parent {
-            if let view = byPath[DiskPath(current)], view.subfolders { return view }
+            if let view = byPath[current], view.subfolders { return view }
             parent = Self.parent(of: current)
         }
         return nil
@@ -988,20 +988,19 @@ public struct FolderViews: Equatable, Sendable {
     /// Puts `view` in place of the folder's; an empty view removes it.
     public mutating func set(_ view: FolderView) {
         if view.isEmpty {
-            byPath[DiskPath(view.path)] = nil
+            byPath[view.path] = nil
         } else {
-            byPath[DiskPath(view.path)] = view
+            byPath[view.path] = view
         }
     }
 
-    public mutating func remove(_ path: String) {
-        byPath[DiskPath(path)] = nil
+    public mutating func remove(_ path: DiskPath) {
+        byPath[path] = nil
     }
 
     /// The views of the folders inside `path`, at any depth, sorted by path.
-    public func inside(_ path: String) -> [FolderView] {
-        let folder = DiskPath(path)
-        return all.filter { DiskPath($0.path).isInside(folder) }
+    public func inside(_ folder: DiskPath) -> [FolderView] {
+        all.filter { $0.path.isInside(folder) }
     }
 
     /// The view kept as `old` is the view of the folder at `path`, which is how its listing spells it: `old` is
@@ -1010,8 +1009,8 @@ public struct FolderViews: Equatable, Sendable {
     /// dropped. Whether anything changed. That the two paths are one folder is for the disk to say, before this is
     /// called: to every other function here they are two folders.
     @discardableResult
-    public mutating func respell(from old: String, to path: String) -> Bool {
-        let (from, to) = (DiskPath(old), DiskPath(path))
+    public mutating func respell(from old: DiskPath, to path: DiskPath) -> Bool {
+        let (from, to) = (old, path)
         guard from != to, var view = byPath.removeValue(forKey: from) else { return false }
         if byPath[to] == nil {
             view.path = path
@@ -1021,7 +1020,7 @@ public struct FolderViews: Equatable, Sendable {
     }
 
     /// A folder renamed or moved by the app: its view and every view inside it go with it, to another disk too.
-    public mutating func moved(from old: String, to new: String) {
+    public mutating func moved(from old: DiskPath, to new: DiskPath) {
         moved([(from: old, to: new)])
     }
 
@@ -1032,15 +1031,17 @@ public struct FolderViews: Equatable, Sendable {
     /// is not to carry it on, nor is it to replace the view still waiting there. `destination` gives where a move
     /// that carries a view ended as views are found (its links resolved), asked once for each such move and for no
     /// other.
-    public mutating func moved(_ moves: [(from: String, to: String)], destination: (String) -> String = { $0 }) {
-        let moves = moves.filter { DiskPath($0.from) != DiskPath($0.to) && !$0.from.isEmpty && !$0.to.isEmpty }
+    public mutating func moved(
+        _ moves: [(from: DiskPath, to: DiskPath)], destination: (DiskPath) -> DiskPath = { $0 }
+    ) {
+        let moves = moves.filter { $0.from != $0.to && !$0.from.string.isEmpty && !$0.to.string.isEmpty }
         guard !moves.isEmpty, !byPath.isEmpty else { return }
         // A view belongs to a move by its path's bytes, and what is cut off its front is counted in them.
-        let sources = moves.map { DiskPath($0.from) }
-        let lengths = moves.map(\.from.utf8.count)
+        let sources = moves.map(\.from)
+        let lengths = moves.map(\.from.string.utf8.count)
         var carried: [(view: FolderView, move: Int)] = []
         for view in all {
-            let path = DiskPath(view.path)
+            let path = view.path
             var deepest: Int?
             for index in moves.indices
             where lengths[index] > deepest.map({ lengths[$0] }) ?? 0
@@ -1052,22 +1053,24 @@ public struct FolderViews: Equatable, Sendable {
         }
         guard !carried.isEmpty else { return }
         for (view, _) in carried {
-            byPath[DiskPath(view.path)] = nil
+            byPath[view.path] = nil
         }
-        var destinations: [Int: String] = [:]
+        var destinations: [Int: DiskPath] = [:]
         for (view, index) in carried {
             let to = destinations[index] ?? destination(moves[index].to)
             destinations[index] = to
             var view = view
-            let rest = view.path.utf8.index(view.path.utf8.startIndex, offsetBy: lengths[index])
-            view.path = to + view.path[rest...]
-            byPath[DiskPath(view.path)] = view
+            let text = view.path.string
+            let rest = text.utf8.index(text.utf8.startIndex, offsetBy: lengths[index])
+            view.path = DiskPath(to.string + text[rest...])
+            byPath[view.path] = view
         }
     }
 
-    static func parent(of path: String) -> String? {
+    static func parent(of path: DiskPath) -> DiskPath? {
+        let path = path.string
         guard path.utf8.count > 1, let slash = path.utf8.lastIndex(of: UInt8(ascii: "/")) else { return nil }
-        return slash == path.utf8.startIndex ? "/" : String(path[..<slash])
+        return slash == path.utf8.startIndex ? "/" : DiskPath(String(path[..<slash]))
     }
 
     // MARK: The file
@@ -1107,7 +1110,7 @@ public struct FolderViews: Equatable, Sendable {
     /// read is not kept. Throws when the file as a whole isn't one of the app's.
     public static func read(_ data: Data) throws -> FolderViews {
         let file = try JSONDecoder().decode(File.self, from: data)
-        return FolderViews(file.views.compactMap(\.view).filter { $0.path.utf8.first == UInt8(ascii: "/") })
+        return FolderViews(file.views.compactMap(\.view).filter { $0.path.string.utf8.first == UInt8(ascii: "/") })
     }
 
     /// As `read`, a file that can't be read being no views.
@@ -1162,7 +1165,7 @@ public struct FolderViewOnScreen: Equatable, Sendable {
     /// rest shows what is saved.
     public func taking(_ use: FolderViewUse) -> FolderViewOnScreen {
         var next = FolderViewOnScreen(use)
-        guard DiskPath(next.use.view.path) == DiskPath(self.use.view.path) else { return next }
+        guard next.use.view.path == self.use.view.path else { return next }
         for setting in unsaved {
             next.shown.take(setting, from: shown)
         }

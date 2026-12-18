@@ -130,7 +130,7 @@ extension ExplorerWindowlessTests {
 
             let slow = url(window, "note.txt").path
             let quick = url(window, "quick.txt").path
-            tab.services.clipboard.set(ClipboardRules.set(.cut, [slow], capturedAt: "t"), from: nil)
+            tab.services.clipboard.set(ClipboardRules.set(.cut, [DiskPath(slow)], capturedAt: "t"), from: nil)
             tab.dragDrop.ownDragEnded(paths: [slow], operation: .move, over: .elsewhere)
             tab.dragDrop.ownDragEnded(paths: [quick], operation: .move, over: .elsewhere)
             // The second is gone at its own first check (it never existed); the first is still there then.
@@ -156,7 +156,7 @@ extension ExplorerWindowlessTests {
             let engine = FakeSearchEngine()
             tab.search.session.engine = engine
             let note = url(window, "note.txt").path
-            tab.services.clipboard.set(ClipboardRules.set(.copy, [note], capturedAt: "t"), from: nil)
+            tab.services.clipboard.set(ClipboardRules.set(.copy, [DiskPath(note)], capturedAt: "t"), from: nil)
             try FileManager.default.removeItem(atPath: note)
             tab.dragDrop.checkDraggedAway([note], intoTrash: false, after: [0])
             #expect(await waitUntil { !tab.services.clipboard.contents.hasItems })
@@ -175,7 +175,8 @@ extension ExplorerWindowlessTests {
             let beta = url(window, "Beta").path
             clipboard.set(
                 ClipboardRules.setMode(
-                    ClipboardRules.set(.cut, [note, alpha, beta], capturedAt: "t"), [beta], to: .copy, at: "t"),
+                    ClipboardRules.set(.cut, [DiskPath(note), DiskPath(alpha), DiskPath(beta)], capturedAt: "t"),
+                    [DiskPath(beta)], to: .copy, at: "t"),
                 from: nil)
             func leftNotices() -> [String] {
                 tab.notifications?.toasts.entries.map(\.title).filter { $0.hasSuffix("no longer on the clipboard") }
@@ -184,12 +185,12 @@ extension ExplorerWindowlessTests {
 
             try FileManager.default.removeItem(atPath: note)
             tab.dragDrop.checkDraggedAway([note], intoTrash: false, after: [0])
-            #expect(await waitUntil { clipboard.contents.sourcePaths == [alpha, beta] })
+            #expect(await waitUntil { clipboard.contents.sourcePaths == [DiskPath(alpha), DiskPath(beta)] })
             #expect(leftNotices() == ["\u{201C}note.txt\u{201D} is no longer on the clipboard"])
 
             try FileManager.default.removeItem(atPath: beta)
             tab.dragDrop.checkDraggedAway([beta], intoTrash: false, after: [0])
-            #expect(await waitUntil { clipboard.contents.sourcePaths == [alpha] })
+            #expect(await waitUntil { clipboard.contents.sourcePaths == [DiskPath(alpha)] })
             #expect(clipboard.contents.mode == .cut)
             #expect(leftNotices().count == 1)
             await window.close()
@@ -218,7 +219,7 @@ extension ExplorerWindowlessTests {
             let actions = try #require(tab.writeActions)
             actions.emptyTrashRunner = { (true, nil) }
             let trashed = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".Trash/gone.txt").path
-            tab.services.clipboard.set(ClipboardRules.set(.copy, [trashed], capturedAt: "t"), from: nil)
+            tab.services.clipboard.set(ClipboardRules.set(.copy, [DiskPath(trashed)], capturedAt: "t"), from: nil)
             _ = await actions.emptyTrash()
             #expect(!tab.services.clipboard.contents.hasItems)
             for _ in 0..<5 { await Task.yield() }

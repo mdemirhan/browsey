@@ -5,16 +5,16 @@ import Foundation
 /// another by its bytes (`DiskPath`): a folder can hold a name spelled with a composed accent beside the same name
 /// spelled with a decomposed one, and they are two items, each selected on its own.
 public struct ContentSelection: Equatable, Sendable, Codable {
-    public var paths: [String]
+    public var paths: [DiskPath]
     /// The fixed origin for ⇧-range extension.
-    public var anchorPath: String?
+    public var anchorPath: DiskPath?
     /// The most recent focus target: what the arrow keys, paging, Quick Look and the reveal start from.
-    public var leadPath: String?
+    public var leadPath: DiskPath?
     /// Set only when nothing is selected because the selected items left the list (moved to the Trash, say): how many
     /// of the items still shown came before them. The arrow keys carry on from there instead of from the top.
     public var gapIndex: Int?
 
-    public init(paths: [String] = [], anchorPath: String? = nil, leadPath: String? = nil, gapIndex: Int? = nil) {
+    public init(paths: [DiskPath] = [], anchorPath: DiskPath? = nil, leadPath: DiskPath? = nil, gapIndex: Int? = nil) {
         self.paths = paths
         self.anchorPath = anchorPath
         self.leadPath = leadPath
@@ -27,7 +27,7 @@ public struct ContentSelection: Equatable, Sendable, Codable {
 
     /// Whether two ordered path lists hold the exact same bytes, checking buffer identity in O(1) first so a lead-only
     /// move over a large selection doesn't re-scan thousands of paths.
-    public static func samePaths(_ left: [String], _ right: [String]) -> Bool {
+    public static func samePaths(_ left: [DiskPath], _ right: [DiskPath]) -> Bool {
         guard left.count == right.count else { return false }
         if left.isEmpty { return true }
         let sameBuffer = left.withUnsafeBufferPointer { l in
@@ -35,25 +35,24 @@ public struct ContentSelection: Equatable, Sendable, Codable {
                 l.baseAddress != nil && l.baseAddress == r.baseAddress
             }
         }
-        return sameBuffer || zip(left, right).allSatisfy { DiskPath($0) == DiskPath($1) }
+        return sameBuffer || left == right
     }
 
     /// The same paths in the same order, the same anchor and lead, each spelled the same byte for byte.
     public static func == (left: ContentSelection, right: ContentSelection) -> Bool {
         left.gapIndex == right.gapIndex && left.paths.count == right.paths.count
-            && left.anchorPath.map(DiskPath.init) == right.anchorPath.map(DiskPath.init)
-            && left.leadPath.map(DiskPath.init) == right.leadPath.map(DiskPath.init)
+            && left.anchorPath == right.anchorPath && left.leadPath == right.leadPath
             && samePaths(left.paths, right.paths)
     }
 
     /// `paths` selected: the first is the anchor and the last the lead (what a paste, a duplicate or a new folder
     /// selects).
-    public static func of(_ paths: [String]) -> ContentSelection {
+    public static func of(_ paths: [DiskPath]) -> ContentSelection {
         guard !paths.isEmpty else { return .empty }
         return ContentSelection(paths: paths, anchorPath: paths.first, leadPath: paths.last)
     }
 
-    public static func single(_ path: String) -> ContentSelection {
+    public static func single(_ path: DiskPath) -> ContentSelection {
         ContentSelection(paths: [path], anchorPath: path, leadPath: path)
     }
 
@@ -62,12 +61,12 @@ public struct ContentSelection: Equatable, Sendable, Codable {
     /// The selection stored apart from the folder's contents is cleaned each time the
     /// visible entries change (navigation, sorting, filtering, search). `previousPaths`, the list the selection was
     /// made in, lets a selection whose items have all gone keep their place (`gapIndex`).
-    public func sanitized(entryPaths: [String], previousPaths: [String] = []) -> ContentSelection {
+    public func sanitized(entryPaths: [DiskPath], previousPaths: [DiskPath] = []) -> ContentSelection {
         if paths.isEmpty {
             guard let gapIndex else { return .empty }
             return ContentSelection(gapIndex: min(gapIndex, entryPaths.count))
         }
-        let available = Set(entryPaths.lazy.map(DiskPath.init))
+        let available = Set(entryPaths)
         return sanitized(
             entryCount: entryPaths.count, contains: { available.contains($0) }, previousPaths: previousPaths)
     }
@@ -75,72 +74,69 @@ public struct ContentSelection: Equatable, Sendable, Codable {
     /// Cleans the selection against a caller-provided membership check (such as an existing path index) so small
     /// selections need not build a set of every path in a large folder.
     public func sanitized(
-        entryCount: Int, contains: (DiskPath) -> Bool, previousPaths: [String] = []
+        entryCount: Int, contains: (DiskPath) -> Bool, previousPaths: [DiskPath] = []
     ) -> ContentSelection {
         if paths.isEmpty {
             guard let gapIndex else { return .empty }
             return ContentSelection(gapIndex: min(gapIndex, entryCount))
         }
-        let nextPaths = paths.filter { contains(DiskPath($0)) }
+        let nextPaths = paths.filter { contains($0) }
         if nextPaths.isEmpty {
             guard let gap = Self.gapIndex(of: self, contains: contains, previous: previousPaths) else { return .empty }
             return ContentSelection(gapIndex: min(gap, entryCount))
         }
-        let lead = leadPath.flatMap { contains(DiskPath($0)) ? $0 : nil } ?? nextPaths.last
-        let anchor = anchorPath.flatMap { contains(DiskPath($0)) ? $0 : nil } ?? lead
+        let lead = leadPath.flatMap { contains($0) ? $0 : nil } ?? nextPaths.last
+        let anchor = anchorPath.flatMap { contains($0) ? $0 : nil } ?? lead
         return ContentSelection(paths: nextPaths, anchorPath: anchor, leadPath: lead)
     }
 
     /// Where the lead item stood among the items that are still there.
     private static func gapIndex(
-        of selection: ContentSelection, contains: (DiskPath) -> Bool, previous: [String]
+        of selection: ContentSelection, contains: (DiskPath) -> Bool, previous: [DiskPath]
     ) -> Int? {
-        guard let lead = (selection.leadPath ?? selection.paths.first).map(DiskPath.init),
-            let leadIndex = previous.firstIndex(where: { DiskPath($0) == lead })
+        guard let lead = selection.leadPath ?? selection.paths.first, let leadIndex = previous.firstIndex(of: lead)
         else { return nil }
         var count = 0
-        for index in 0..<leadIndex where contains(DiskPath(previous[index])) { count += 1 }
+        for index in 0..<leadIndex where contains(previous[index]) { count += 1 }
         return count
     }
 
     // MARK: Building a selection
 
     /// A range is in visual order, not path order.
-    public static func rangePaths(entryPaths: [String], anchor: String, target: String) -> [String] {
-        let (from, to) = (DiskPath(anchor), DiskPath(target))
-        guard let anchorIndex = entryPaths.firstIndex(where: { DiskPath($0) == from }),
-            let targetIndex = entryPaths.firstIndex(where: { DiskPath($0) == to })
-        else { return target.isEmpty ? [] : [target] }
+    public static func rangePaths(entryPaths: [DiskPath], anchor: DiskPath, target: DiskPath) -> [DiskPath] {
+        guard let anchorIndex = entryPaths.firstIndex(of: anchor), let targetIndex = entryPaths.firstIndex(of: target)
+        else { return target.string.isEmpty ? [] : [target] }
         let (start, end) = anchorIndex <= targetIndex ? (anchorIndex, targetIndex) : (targetIndex, anchorIndex)
         return Array(entryPaths[start...end])
     }
 
     /// A merge is put back in the order of the entries, so keyboard navigation,
     /// clipboard actions and context menus all see a stable ordering.
-    public static func merged(entryPaths: [String], current: [String], next: [String]) -> [String] {
-        let wanted = Set(current.lazy.map(DiskPath.init)).union(next.lazy.map(DiskPath.init))
-        return entryPaths.filter { wanted.contains(DiskPath($0)) }
+    public static func merged(entryPaths: [DiskPath], current: [DiskPath], next: [DiskPath]) -> [DiskPath] {
+        let wanted = Set(current).union(next)
+        return entryPaths.filter { wanted.contains($0) }
     }
 
     /// ⌘-click. Keeps the existing anchor when it can, so a following ⇧-range still behaves
     /// like a desktop file manager.
-    public func toggled(entryPaths: [String], path: String) -> ContentSelection {
-        let toggled = DiskPath(path)
-        if paths.contains(where: { DiskPath($0) == toggled }) {
-            let next = paths.filter { DiskPath($0) != toggled }
+    public func toggled(entryPaths: [DiskPath], path toggled: DiskPath) -> ContentSelection {
+        if paths.contains(toggled) {
+            let next = paths.filter { $0 != toggled }
             if next.isEmpty { return .empty }
-            let nextLead = leadPath.map(DiskPath.init) == toggled ? next.last : leadPath
+            let nextLead = leadPath == toggled ? next.last : leadPath
             return ContentSelection(
                 paths: next,
-                anchorPath: anchorPath.map(DiskPath.init) == toggled ? nextLead : (anchorPath ?? nextLead),
+                anchorPath: anchorPath == toggled ? nextLead : (anchorPath ?? nextLead),
                 leadPath: nextLead)
         }
         return ContentSelection(
-            paths: Self.merged(entryPaths: entryPaths, current: paths, next: [path]), anchorPath: path, leadPath: path)
+            paths: Self.merged(entryPaths: entryPaths, current: paths, next: [toggled]), anchorPath: toggled,
+            leadPath: toggled)
     }
 
     /// A range either replaces the selection (⇧-click, ⇧-arrow) or adds to it (⌘⇧-click).
-    public func extended(entryPaths: [String], to path: String, additive: Bool = false) -> ContentSelection {
+    public func extended(entryPaths: [DiskPath], to path: DiskPath, additive: Bool = false) -> ContentSelection {
         let anchor = anchorPath ?? leadPath ?? path
         let range = Self.rangePaths(entryPaths: entryPaths, anchor: anchor, target: path)
         return ContentSelection(
@@ -148,22 +144,22 @@ public struct ContentSelection: Equatable, Sendable, Codable {
             anchorPath: anchor, leadPath: path)
     }
 
-    public static func all(entryPaths: [String]) -> ContentSelection {
+    public static func all(entryPaths: [DiskPath]) -> ContentSelection {
         guard let first = entryPaths.first else { return .empty }
         return ContentSelection(paths: entryPaths, anchorPath: first, leadPath: entryPaths.last)
     }
 
     /// Invert Selection: the entries not selected, in list order, with the first the anchor and the last the lead.
     /// What is selected but not in `entryPaths` (hidden by a filter) is left out too.
-    public func inverted(entryPaths: [String]) -> ContentSelection {
-        let selected = Set(paths.lazy.map(DiskPath.init))
-        return .of(entryPaths.filter { !selected.contains(DiskPath($0)) })
+    public func inverted(entryPaths: [DiskPath]) -> ContentSelection {
+        let selected = Set(paths)
+        return .of(entryPaths.filter { !selected.contains($0) })
     }
 
     /// The marquee's selection: the touched paths in list order, the lead the anchor.
-    public static func marquee(entryPaths: [String], picked: [String], lead: String?) -> ContentSelection {
-        let wanted = Set(picked.lazy.map(DiskPath.init))
-        let ordered = entryPaths.filter { wanted.contains(DiskPath($0)) }
+    public static func marquee(entryPaths: [DiskPath], picked: [DiskPath], lead: DiskPath?) -> ContentSelection {
+        let wanted = Set(picked)
+        let ordered = entryPaths.filter { wanted.contains($0) }
         return ordered.isEmpty ? .empty : ContentSelection(paths: ordered, anchorPath: lead, leadPath: lead)
     }
 
@@ -185,7 +181,7 @@ public struct ContentSelection: Equatable, Sendable, Codable {
     }
 
     /// ⌘⇧ adds a range, ⇧ makes one, ⌘ flips one item, a plain press selects one.
-    public func afterGesture(entryPaths: [String], path: String, meta: Bool, shift: Bool) -> ContentSelection {
+    public func afterGesture(entryPaths: [DiskPath], path: DiskPath, meta: Bool, shift: Bool) -> ContentSelection {
         if meta, shift { return extended(entryPaths: entryPaths, to: path, additive: true) }
         if shift { return extended(entryPaths: entryPaths, to: path) }
         if meta { return toggled(entryPaths: entryPaths, path: path) }
@@ -194,7 +190,7 @@ public struct ContentSelection: Equatable, Sendable, Codable {
 
     /// Pointer down on an item: a press on a selected item with no ⌘ and no ⇧
     /// changes nothing, so the whole selection can still be dragged out; any other press makes the gesture at once.
-    public func afterPress(entryPaths: [String], path: String, selected: Bool, modifiers: Modifiers)
+    public func afterPress(entryPaths: [DiskPath], path: DiskPath, selected: Bool, modifiers: Modifiers)
         -> ContentSelection?
     {
         guard modifiers.meta || modifiers.shift || !selected else { return nil }

@@ -15,7 +15,7 @@ protocol SearchSessionHost: AnyObject {
     /// Whether the file list shows hidden files: search includes them exactly then.
     var searchIncludeHidden: Bool { get }
     /// The paths of the folder's entries, to clean a selection against when the folder list comes back.
-    var searchFolderEntryPaths: [String] { get }
+    var searchFolderEntryPaths: [DiskPath] { get }
     /// What is typed in the results' filter while they show, and the mode it matches in.
     var searchResultsFilter: String { get }
     var searchResultsFilterMode: NameMatchMode { get }
@@ -321,8 +321,7 @@ final class SearchSession {
         }
         // Checked against all the results: a selected one the filter hides stays selected, as it does whenever the
         // filter changes (the mode may have changed since they were left).
-        let paths = shownResults.map(\.path.string)  // path-border
-        host.applySearchSelection(cachedSearchSelection.sanitized(entryPaths: paths))
+        host.applySearchSelection(cachedSearchSelection.sanitized(entryPaths: shownResults.map(\.path)))
         if focusPane { host.focusContentPaneForSearch() }
     }
 
@@ -512,7 +511,7 @@ final class SearchSession {
     static func selection(_ selection: ContentSelection, after renamed: [SearchResultRename]) -> ContentSelection {
         guard !renamed.isEmpty else { return selection }
         let renames = SearchResultRenames(renamed)
-        func moved(_ path: String) -> String { renames.path(DiskPath(path))?.string ?? path }  // path-border
+        func moved(_ path: DiskPath) -> DiskPath { renames.path(path) ?? path }
         var next = selection
         next.paths = selection.paths.map(moved)
         next.anchorPath = selection.anchorPath.map(moved)

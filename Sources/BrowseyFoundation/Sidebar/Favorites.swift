@@ -6,17 +6,18 @@ public enum Favorites {
     /// Home, the startup disk and the Trash always come first and keep their rows; the disks
     /// come and go after them.
     public static func locations(
-        volumes: [SidebarVolume], homePath: String, startupDiskName: String = VolumePaths.defaultStartupDiskName
+        volumes: [SidebarVolume], homePath: DiskPath, startupDiskName: String = VolumePaths.defaultStartupDiskName
     ) -> [SidebarLocation] {
         var places: [SidebarLocation] = []
-        if !homePath.isEmpty {
+        if !homePath.string.isEmpty {
             places.append(
                 SidebarLocation(
-                    path: homePath, label: JSString.components(homePath, separator: 0x2F).last ?? homePath,
+                    path: homePath,
+                    label: JSString.components(homePath.string, separator: 0x2F).last ?? homePath.string,
                     icon: .home))
         }
         places.append(SidebarLocation(path: "/", label: startupDiskName, icon: .drive))
-        if !homePath.isEmpty {
+        if !homePath.string.isEmpty {
             places.append(
                 SidebarLocation(path: FavoriteLabel.trashPath(homePath: homePath), label: "Trash", icon: .trash))
         }
@@ -40,14 +41,14 @@ public enum Favorites {
     /// back when nothing changes (the moved path is the target, is not a favorite, the target is not found, or the
     /// order stays), so nothing is saved.
     public static func reorder(
-        _ favorites: [FavoritePreference], moved movedPath: String, target targetPath: String,
+        _ favorites: [FavoritePreference], moved movedPath: DiskPath, target targetPath: DiskPath,
         position: DropPosition
     ) -> [FavoritePreference] {
-        guard let from = favorites.firstIndex(where: { JSString.equals($0.path, movedPath) }),
-            !JSString.equals(movedPath, targetPath)
+        guard let from = favorites.firstIndex(where: { $0.path == movedPath }),
+            movedPath != targetPath
         else { return favorites }
-        var rest = favorites.filter { !JSString.equals($0.path, movedPath) }
-        guard let targetIndex = rest.firstIndex(where: { JSString.equals($0.path, targetPath) }) else {
+        var rest = favorites.filter { $0.path != movedPath }
+        guard let targetIndex = rest.firstIndex(where: { $0.path == targetPath }) else {
             return favorites
         }
         // Back where it was, the order stays. By its place, not by comparing the lists: two favorites whose paths
@@ -60,25 +61,25 @@ public enum Favorites {
 
     /// Finder's sidebar places, all ordinary favorites the user can remove or reorder. Home,
     /// the startup disk and the Trash are under Locations, as in Finder.
-    public static func defaults(homePath: String) -> [FavoritePreference] {
-        if homePath.isEmpty {
+    public static func defaults(homePath: DiskPath) -> [FavoritePreference] {
+        if homePath.string.isEmpty {
             return [FavoritePreference(path: "/Applications", icon: .applications)]
         }
         return [
             FavoritePreference(path: "/Applications", icon: .applications),
-            FavoritePreference(path: "\(homePath)/Desktop", icon: .desktop),
-            FavoritePreference(path: "\(homePath)/Documents", icon: .documents),
-            FavoritePreference(path: "\(homePath)/Downloads", icon: .downloads),
+            FavoritePreference(path: DiskPath("\(homePath.string)/Desktop"), icon: .desktop),
+            FavoritePreference(path: DiskPath("\(homePath.string)/Documents"), icon: .documents),
+            FavoritePreference(path: DiskPath("\(homePath.string)/Downloads"), icon: .downloads),
         ]
     }
 
     /// The icon a folder added to the favorites gets, from its path.
-    public static func inferIcon(path: String, homePath: String) -> FavoriteIconID {
-        if JSString.equals(path, homePath) { return .home }
-        if JSString.equals(path, "/Applications") { return .applications }
-        if JSString.equals(path, FavoriteLabel.trashPath(homePath: homePath)) { return .trash }
-        if JSString.equals(path, "/") { return .drive }
-        let leaf = leafName(path)
+    public static func inferIcon(path: DiskPath, homePath: DiskPath) -> FavoriteIconID {
+        if path == homePath { return .home }
+        if path == "/Applications" { return .applications }
+        if path == FavoriteLabel.trashPath(homePath: homePath) { return .trash }
+        if path == "/" { return .drive }
+        let leaf = leafName(path.string)
         switch leaf {
         case "Desktop": return .desktop
         case "Documents": return .documents
@@ -92,30 +93,30 @@ public enum Favorites {
         }
     }
 
-    public static func create(path: String, homePath: String) -> FavoritePreference {
+    public static func create(path: DiskPath, homePath: DiskPath) -> FavoritePreference {
         FavoritePreference(path: path, icon: inferIcon(path: path, homePath: homePath))
     }
 
-    public static func contains(_ favorites: [FavoritePreference], path: String) -> Bool {
-        favorites.contains { JSString.equals($0.path, path) }
+    public static func contains(_ favorites: [FavoritePreference], path: DiskPath) -> Bool {
+        favorites.contains { $0.path == path }
     }
 
     /// Add to Favorites: the folder at the end of the list, with its inferred icon. The Trash is refused, and a
     /// folder that already is a favorite stays where it is. Nil when nothing changes.
-    public static func adding(_ path: String, to favorites: [FavoritePreference], homePath: String)
+    public static func adding(_ path: DiskPath, to favorites: [FavoritePreference], homePath: DiskPath)
         -> [FavoritePreference]?
     {
-        if JSString.equals(path, FavoriteLabel.trashPath(homePath: homePath)) || contains(favorites, path: path) {
+        if path == FavoriteLabel.trashPath(homePath: homePath) || contains(favorites, path: path) {
             return nil
         }
         return favorites + [create(path: path, homePath: homePath)]
     }
 
     /// Change Icon…: the favorite at `path` with `icon`. Nil when no favorite is at `path`, or it has that icon.
-    public static func changingIcon(of path: String, to icon: FavoriteIconID, in favorites: [FavoritePreference])
+    public static func changingIcon(of path: DiskPath, to icon: FavoriteIconID, in favorites: [FavoritePreference])
         -> [FavoritePreference]?
     {
-        guard let index = favorites.firstIndex(where: { JSString.equals($0.path, path) }), favorites[index].icon != icon
+        guard let index = favorites.firstIndex(where: { $0.path == path }), favorites[index].icon != icon
         else { return nil }
         var next = favorites
         next[index].icon = icon
@@ -123,8 +124,8 @@ public enum Favorites {
     }
 
     /// Remove from Favorites: that path only (a Trash favorite too).
-    public static func removing(_ path: String, from favorites: [FavoritePreference]) -> [FavoritePreference]? {
-        let next = favorites.filter { !JSString.equals($0.path, path) }
+    public static func removing(_ path: DiskPath, from favorites: [FavoritePreference]) -> [FavoritePreference]? {
+        let next = favorites.filter { $0.path != path }
         return next.count == favorites.count ? nil : next
     }
 
@@ -153,8 +154,8 @@ public enum Favorites {
     public struct PresentationInput {
         public var favorites: [FavoritePreference]
         public var favoritesExpanded: Bool
-        public var homePath: String
-        public var rootPath: String
+        public var homePath: DiskPath
+        public var rootPath: DiskPath
         public var nodes: TreeNodes
         public var includeFavorites = true
         /// Shown as a Locations row after Favorites when `includeFavorites` is set.
@@ -166,7 +167,7 @@ public enum Favorites {
         public var shape: TreeShape?
 
         public init(
-            favorites: [FavoritePreference], favoritesExpanded: Bool, homePath: String, rootPath: String,
+            favorites: [FavoritePreference], favoritesExpanded: Bool, homePath: DiskPath, rootPath: DiskPath,
             nodes: TreeNodes, includeFavorites: Bool = true, locations: [SidebarLocation] = [],
             locationsExpanded: Bool = true, startupDiskName: String = VolumePaths.defaultStartupDiskName
         ) {
@@ -223,11 +224,11 @@ public enum Favorites {
             }
         }
 
-        func addNode(_ path: String, depth: Int, parent: TreeItemID?) {
+        func addNode(_ path: DiskPath, depth: Int, parent: TreeItemID?) {
             guard let node = input.nodes[path] else { return }
             let id = TreeItemID.filesystem(path)
             // `/` is named when drawn, so a rename of the startup disk reaches a tree read before it.
-            let label = path == "/" ? input.startupDiskName : node.name
+            let label = path.isRoot ? input.startupDiskName : node.name
             // The top of the tree never folds: it would hide the whole tree.
             let folded = node.expanded && depth > 0 && input.shape?.isFolded(path) == true
             var item = TreePresentationItem(
@@ -255,7 +256,7 @@ public enum Favorites {
                 }
             }
         }
-        if !input.rootPath.isEmpty { addNode(input.rootPath, depth: 0, parent: nil) }
+        if !input.rootPath.string.isEmpty { addNode(input.rootPath, depth: 0, parent: nil) }
         return result
     }
 }

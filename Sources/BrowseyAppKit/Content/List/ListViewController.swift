@@ -96,7 +96,7 @@ final class ListTableView: NSTableView, @MainActor NSViewContentSelectionInfo {
     }
 
     override func validateUserInterfaceItem(_ item: any NSValidatedUserInterfaceItem) -> Bool {
-        if item.action == #selector(NSResponder.selectAll(_:)) { return !(pane?.host?.entryPaths.isEmpty ?? true) }
+        if item.action == #selector(NSResponder.selectAll(_:)) { return !(pane?.host?.entryKeys.isEmpty ?? true) }
         return super.validateUserInterfaceItem(item)
     }
 
@@ -819,13 +819,13 @@ final class ListViewController: NSViewController, FolderPane, NSTableViewDataSou
         rows.isEmpty || !entryRows.indices.contains(index) ? index : entryRows[index]
     }
 
-    /// The path of each row, "" for a group's title: what the marquee finds rows by.
-    var rowPaths: [String] {
-        guard !rows.isEmpty else { return entries.map(\.path.string) }  // path-border
+    /// The path of each row, nil for a group's title: what the marquee finds rows by.
+    var rowPaths: [DiskPath?] {
+        guard !rows.isEmpty else { return entries.map(\.path) }
         return rows.map {
             switch $0 {
-            case .header: ""
-            case .entry(let index): entries[index].path.string  // path-border
+            case .header: nil
+            case .entry(let index): entries[index].path
             }
         }
     }
@@ -881,10 +881,10 @@ final class ListViewController: NSViewController, FolderPane, NSTableViewDataSou
         let selected = host.selection.paths
         if selected.isEmpty, table.selectedRowIndexes.isEmpty { return }
         if selected.count == 1 {
-            if let row = row(of: DiskPath(selected[0])) { rows.insert(row) }
+            if let row = row(of: selected[0]) { rows.insert(row) }
         } else {
             for path in selected {
-                if let row = rowByPath[DiskPath(path)] { rows.insert(row) }
+                if let row = rowByPath[path] { rows.insert(row) }
             }
         }
         guard rows != table.selectedRowIndexes else { return }
@@ -896,7 +896,7 @@ final class ListViewController: NSViewController, FolderPane, NSTableViewDataSou
     /// Rows selected from outside the pane: the model takes them, in list order, the first the anchor and the last the
     /// lead.
     func selectFromOutside(_ rows: IndexSet) {
-        let paths = rows.compactMap { entryIndex(atRow: $0).map { entries[$0].path.string } }  // path-border
+        let paths = rows.compactMap { entryIndex(atRow: $0).map { entries[$0].path } }
         host?.selectionChanged(ContentSelection.of(paths))
         // The model may not have changed (the same rows again): the table still shows it.
         applySelection()
@@ -910,8 +910,8 @@ final class ListViewController: NSViewController, FolderPane, NSTableViewDataSou
         let row = table.row(at: point)
         if let index = entryIndex(atRow: row) {
             let key = keys[index]
-            if !host.selection.paths.contains(where: { DiskPath($0) == key }) {
-                host.selectionChanged(.single(entries[index].path.string))  // path-border
+            if !host.selection.paths.contains(where: { $0 == key }) {
+                host.selectionChanged(.single(entries[index].path))
             }
             return host.contextMenu(for: selectedEntries)
         }
@@ -956,7 +956,7 @@ final class ListViewController: NSViewController, FolderPane, NSTableViewDataSou
         let selected = table.selectedRowIndexes
         guard !selected.isEmpty else { return nil }
         if selected.count == 1 { return selected.first }
-        if let lead = host.selection.leadPath, let row = row(of: DiskPath(lead)), selected.contains(row) {
+        if let lead = host.selection.leadPath, let row = row(of: lead), selected.contains(row) {
             return row
         }
         return selected.first

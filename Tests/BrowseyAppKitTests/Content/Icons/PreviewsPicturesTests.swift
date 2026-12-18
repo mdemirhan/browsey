@@ -179,7 +179,7 @@ extension ExplorerWindowlessTests {
             let (tab, probe) = try await harness.openGrid(.viewAsIcons, files: 80)
             tab.perform(.viewAsDetails)
             let chosen = tab.content.entries[70]
-            tab.content.select(paths: [chosen.path.string])
+            tab.content.select(paths: [DiskPath(chosen.path.string)])
             tab.perform(.viewAsPreviewGrid)
             harness.layout(tab)
             probe.layout()
@@ -205,7 +205,7 @@ extension ExplorerWindowlessTests {
             #expect(used > 0)
 
             let pane = tab.activePane
-            pane.content.select(paths: [paths[0]])
+            pane.content.select(paths: [DiskPath(paths[0])])
             #expect(tab.viewFile())
             #expect(tab.shownViewMode == .viewer)
             #expect(probe.pane == nil || !(probe.pane is PreviewsViewController))
@@ -585,7 +585,7 @@ extension ExplorerWindowlessTests {
             func top() -> Double { Double(previews.scroll.contentView.bounds.origin.y) }
             // An item of a row well down, that row at the top of the screen.
             let start = rows[10].items.lowerBound + 1
-            tab.content.select(paths: [paths[start]].map(\.string))
+            tab.content.select(paths: [paths[start]])
             probe.layout()
             previews.scrollClamped(to: NSPoint(x: 0, y: rows[10].top - 4))
             probe.layout()
@@ -755,7 +755,7 @@ extension ExplorerWindowlessTests {
             let (tab, probe, _) = try await openPictures(harness, ["a.png", "b.png"], width: 300, height: 200)
             tab.perform(.previewCaptionName)
             tab.perform(.previewCaptionsUnder)
-            tab.content.select(paths: [try path(tab, "a.png")])
+            tab.content.select(paths: [try path(tab, "a.png")].map(DiskPath.init))
             func expectRing() throws {
                 let selected = try #require(probe.previewItems["a.png"])
                 let other = try #require(probe.previewItems["b.png"])
@@ -874,8 +874,8 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             let (tab, _, previews) = try await openPictures(harness, ["a.png"], width: 600, height: 150)
             let entry = try #require(tab.content.entries.first)
-            tab.content.select(paths: [entry.path.string])
-            #expect(tab.content.beginRename(path: entry.path.string))
+            tab.content.select(paths: [DiskPath(entry.path.string)])
+            #expect(tab.content.beginRename(path: DiskPath(entry.path.string)))
             let field = try #require(previews.renameField)
             let caption = try #require(previews.places.caption(ofItem: 0))
             #expect(field.frame.minY <= CGFloat(caption.y) && field.frame.maxY >= CGFloat(caption.y))

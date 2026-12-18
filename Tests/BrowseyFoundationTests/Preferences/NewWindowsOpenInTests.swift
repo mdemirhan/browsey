@@ -10,7 +10,8 @@ struct NewWindowsOpenInTests {
         -> OpenTabPreference
     {
         OpenTabPreference(
-            path: path, treeRootPath: "/Users/demo", favoritePath: path, viewMode: view, searchViewMode: .details,
+            path: DiskPath(path), treeRootPath: "/Users/demo", favoritePath: DiskPath(path), viewMode: view,
+            searchViewMode: .details,
             sortBy: .size, sortDirection: .desc, includeHidden: true, foldersFirst: true, favoritesExpanded: true,
             locationsExpanded: true, viewer: viewer)
     }

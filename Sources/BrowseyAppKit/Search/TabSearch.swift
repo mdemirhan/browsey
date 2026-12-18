@@ -118,7 +118,7 @@ final class TabSearch: NSObject, SearchSessionHost, NSSearchFieldDelegate {
         pane.shownFolderPath.isEmpty ? nil : DiskPath(pane.shownFolderPath)  // path-border
     }
     var searchIncludeHidden: Bool { pane.includeHidden }
-    var searchFolderEntryPaths: [String] { pane.content.listed.map(\.path.string) }  // path-border
+    var searchFolderEntryPaths: [DiskPath] { pane.content.listed.map(\.path) }
 
     func searchSessionChanged(_ change: SearchSession.Change) {
         if change.contains(.draft), drivesField, let field, field.stringValue != session.draftQuery {
@@ -158,7 +158,7 @@ final class TabSearch: NSObject, SearchSessionHost, NSSearchFieldDelegate {
         session.applyWrite(write)
         if let selecting, showsResults, selecting != pane.content.selection {
             // path-border
-            pane.content.applySelection(selecting.sanitized(entryPaths: pane.content.entries.map(\.path.string)))
+            pane.content.applySelection(selecting.sanitized(entryPaths: pane.content.entries.map(\.path)))
         }
     }
 
@@ -425,7 +425,7 @@ final class TabSearch: NSObject, SearchSessionHost, NSSearchFieldDelegate {
 
     private func selectFirstResultIfNone() {
         let content = pane.content
-        guard session.isSearchMode, content.selection.isEmpty, let first = content.entryPaths.first else { return }
+        guard session.isSearchMode, content.selection.isEmpty, let first = content.entryKeys.first else { return }
         content.applySelection(.single(first))
     }
 

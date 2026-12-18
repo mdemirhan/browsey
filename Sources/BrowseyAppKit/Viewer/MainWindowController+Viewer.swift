@@ -8,7 +8,7 @@ import UniformTypeIdentifiers
 extension MainWindowController {
     private func leadPath(of pane: BrowserPane) -> String? {
         let selection = pane.content.selection
-        return selection.leadPath ?? selection.paths.first
+        return (selection.leadPath ?? selection.paths.first)?.string  // path-border
     }
 
     /// The one file selected in the active pane, when it is one a viewer shows: what Open in Other Pane shows there.
@@ -26,11 +26,11 @@ extension MainWindowController {
         if pane.searchStore?.showsResults == true { return revealSearchResult(path, leavingViewer: true) }
         Task { [weak self] in
             guard let self, await self.closeViewer(in: pane) else { return }
-            guard pane.content.listedEntry(at: path) != nil, pane.searchRootPath == nil else {
+            guard pane.content.listedEntry(at: DiskPath(path)) != nil, pane.searchRootPath == nil else {  // path-border
                 activate(pane)
                 return revealSearchResult(path)
             }
-            pane.content.select(paths: [path])
+            pane.content.select(paths: [DiskPath(path)])  // path-border
             focusPane(pane)
         }
     }
@@ -107,7 +107,8 @@ extension MainWindowController {
                 guard let found else { return self.showLinkMissing(path) }
                 // A file in the folder shown that it doesn't list says so before the edits are asked about.
                 if !found.isFolder, samePath(DiskPath(found.path).parent.string, pane.shownFolderPath),
-                    pane.searchRootPath == nil, pane.content.listedEntry(at: found.path) == nil
+                    // path-border
+                    pane.searchRootPath == nil, pane.content.listedEntry(at: DiskPath(found.path)) == nil
                 {
                     return self.showLinkNotShown(found.path)
                 }
@@ -142,9 +143,9 @@ extension MainWindowController {
             return
         }
         viewer.follows = false
-        guard pane.content.listedEntry(at: path) != nil else { return showLinkNotShown(path) }
+        guard pane.content.listedEntry(at: DiskPath(path)) != nil else { return showLinkNotShown(path) }  // path-border
         viewer.show(path, focus: true, heading: heading)
-        pane.content.select(paths: [path])
+        pane.content.select(paths: [DiskPath(path)])  // path-border
     }
 
     /// The file a link leads to is there, but the folder doesn't list it: hidden, or a sidecar folded into its picture.
@@ -192,7 +193,7 @@ extension MainWindowController {
         let (from, to) = (source.content.selection, follower.content.selection)
         guard from.paths.count == to.paths.count else { return false }
         guard let lead = leadPath(of: source) else { return to.paths.isEmpty }
-        return leads(lead, in: follower) && Set(from.paths.map(DiskPath.init)) == Set(to.paths.map(DiskPath.init))
+        return leads(lead, in: follower) && Set(from.paths) == Set(to.paths)
     }
 
     /// `follower` shows what `source` selects, as the Viewer shows a selection: the same items, led by the same one, in
@@ -210,11 +211,11 @@ extension MainWindowController {
         let paths = source.content.selection.paths
         let sameSet =
             paths.count == follower.content.selection.paths.count
-            && Set(paths.map(DiskPath.init)) == Set(follower.content.selection.paths.map(DiskPath.init))
+            && Set(paths) == Set(follower.content.selection.paths)
         if sameSet, let followed = follower.followedSourceLead, samePath(followed, lead) { return }
         follower.followedSourceLead = lead
         selectInViewerView(
-            lead, of: follower, following: true, along: paths,
+            lead, of: follower, following: true, along: paths.map(\.string),  // path-border
             leadsWithFirst: paths.count > SeveralState.places && !sameSet)
     }
 
@@ -293,21 +294,23 @@ extension MainWindowController {
             else { return }
             // Arrived where Follow took it: the next folder it follows to takes this one's place in Back.
             if followsThere { pane.followedTo = DiskPath(folder) }
-            guard pane.content.listedEntry(at: path) != nil else {
+            guard pane.content.listedEntry(at: DiskPath(path)) != nil else {  // path-border
                 missing?()
                 return
             }
             // Following, an item the pane's filters hide leaves the pane on its own selection, its filters kept.
-            if following, pane.content.position(of: path) == nil { return }
+            if following, pane.content.position(of: DiskPath(path)) == nil { return }  // path-border
             let content = pane.content
-            let others = along.filter { !samePath($0, path) && content.position(of: $0) != nil }
+            // path-border
+            let others = along.filter { !samePath($0, path) && content.position(of: DiskPath($0)) != nil }
             if others.isEmpty {
-                content.select(paths: [path])
+                content.select(paths: [DiskPath(path)])  // path-border
             } else {
-                let paths = Self.inListOrder(others + [path], in: content)
+                // path-border
+                let paths = Self.inListOrder(others + [path], in: content).map(DiskPath.init)
                 content.selectionChanged(
                     ContentSelection(
-                        paths: paths, anchorPath: paths.first, leadPath: leadsWithFirst ? paths.first : path))
+                        paths: paths, anchorPath: paths.first, leadPath: leadsWithFirst ? paths.first : DiskPath(path)))
             }
             then?()
         }
@@ -340,7 +343,8 @@ extension MainWindowController {
     /// The one file `pane` selects, when it is one a viewer shows.
     private func selectedFile(of pane: BrowserPane) -> String? {
         guard pane.content.selection.paths.count == 1, let path = leadPath(of: pane),
-            let entry = pane.content.listedEntry(at: path), AliasOriginals.shared.commandKind(entry).isViewerFile
+            let entry = pane.content.listedEntry(at: DiskPath(path)),
+            AliasOriginals.shared.commandKind(entry).isViewerFile  // path-border
         else { return nil }
         return path
     }
@@ -419,11 +423,11 @@ extension MainWindowController {
 
     /// ⌘O, the card's button and the viewer's Open, on the file a pane shows: it opens as the list opens it.
     func openFileShown(_ path: String) {
-        let listed = panes.lazy.compactMap { $0.content.listedEntry(at: path) }.first
+        let listed = panes.lazy.compactMap { $0.content.listedEntry(at: DiskPath(path)) }.first  // path-border
         let entry =
             // path-border
-            listed.map { CommandEntry(path: $0.path.string, kind: AliasOriginals.shared.commandKind($0)) }
-            ?? CommandEntry(path: path, kind: Self.isFile(path) ? .file : .bundle)
+            listed.map { CommandEntry(path: $0.path, kind: AliasOriginals.shared.commandKind($0)) }
+            ?? CommandEntry(path: DiskPath(path), kind: Self.isFile(path) ? .file : .bundle)  // path-border
         perform(OpenItems.openPlan([entry], limit: preferences.openItemLimit))
     }
 
@@ -632,7 +636,9 @@ extension MainWindowController {
         viewer.pictures.iconOf = { [weak self, weak pane] path, ready in
             let fallback = NSWorkspace.shared.icon(
                 for: UTType(filenameExtension: String(NodePath.extname(path).dropFirst())) ?? .data)
-            guard let self, let store = self.services.iconStore, let entry = pane?.content.listedEntry(at: path) else {
+            guard let self, let store = self.services.iconStore,
+                let entry = pane?.content.listedEntry(at: DiskPath(path))
+            else {  // path-border
                 return fallback
             }
             // Always rasterize at least 2× Retina (`256 px` for 128 pt tiles) so a tile created on a 1× display stays
@@ -673,7 +679,8 @@ extension MainWindowController {
         viewer.pictures.lastPlace = { [weak pane] in pane?.viewerLastPlace }
         viewer.pictures.onPlaceRested = { [weak pane] middle in pane?.viewerLastPlace = middle }
         viewer.listedSize = { [weak pane] path in
-            guard let content = pane?.content, let entry = content.listedEntry(at: path) else { return nil }
+            // path-border
+            guard let content = pane?.content, let entry = content.listedEntry(at: DiskPath(path)) else { return nil }
             return content.sizeBytes(of: entry)
         }
         viewer.selectsTwoPictures = { [weak self, weak pane, weak viewer] in
@@ -726,8 +733,8 @@ extension MainWindowController {
             // The list's menu: for the selection, as a right-click on a selected item in a list, however many show,
             // Compare too; else for the item clicked.
             let content = pane.content
-            guard let clicked = content.listedEntry(at: path) else { return own }
-            let selected = content.selection.paths.contains { samePath($0, path) }
+            guard let clicked = content.listedEntry(at: DiskPath(path)) else { return own }  // path-border
+            let selected = content.selection.paths.contains(DiskPath(path))  // path-border
             let entries = selected ? content.selectedEntries : [clicked]
             return self.contextMenus.viewerViewMenu(for: entries, target: path, adding: own, in: pane)
         }
@@ -737,7 +744,7 @@ extension MainWindowController {
             guard let self, let pane else { return ([], []) }
             return self.tags(of: path, in: pane)
         }
-        viewer.sizeOf = { [weak pane] path in pane?.content.listedEntry(at: path)?.sizeBytes }
+        viewer.sizeOf = { [weak pane] path in pane?.content.listedEntry(at: DiskPath(path))?.sizeBytes }  // path-border
         viewer.keyLabel = { [weak self] id in
             guard let self else { return nil }
             return self.windowShortcuts.display.label(id)
@@ -1002,7 +1009,7 @@ extension MainWindowController {
 
     /// Opens `path` in the text editor chosen in Settings.
     func openInTextEditor(_ path: String) {
-        perform(OpenItems.editPlan([path], limit: preferences.openItemLimit))
+        perform(OpenItems.editPlan([DiskPath(path)], limit: preferences.openItemLimit))  // path-border
     }
 
     // MARK: Saved with the tab
@@ -1086,13 +1093,13 @@ extension MainWindowController {
             viewer.previewWhenShown = (path, saved.preview)
         }
         pane.whenFirstReadFinished { [weak pane] read in
-            guard read, let pane, pane.content.listedEntry(at: path) != nil else { return }
+            guard read, let pane, pane.content.listedEntry(at: DiskPath(path)) != nil else { return }  // path-border
             let content = pane.content
-            guard content.selection.paths.contains(where: { samePath($0, path) }) else {
-                return content.select(paths: [path])
+            guard content.selection.paths.contains(DiskPath(path)) else {  // path-border
+                return content.select(paths: [DiskPath(path)])  // path-border
             }
             var selection = content.selection
-            selection.leadPath = path
+            selection.leadPath = DiskPath(path)  // path-border
             content.selectionChanged(selection)
         }
     }
@@ -1116,9 +1123,12 @@ extension MainWindowController {
             pane.viewer?.follow(moves)
             let selection = pane.content.selection
             var next = selection
-            next.paths = selection.paths.map { ExplorerTabs.followMovedPath($0, moves) }
-            next.anchorPath = selection.anchorPath.map { ExplorerTabs.followMovedPath($0, moves) }
-            next.leadPath = selection.leadPath.map { ExplorerTabs.followMovedPath($0, moves) }
+            // path-border
+            next.paths = selection.paths.map { DiskPath(ExplorerTabs.followMovedPath($0.string, moves)) }
+            // path-border
+            next.anchorPath = selection.anchorPath.map { DiskPath(ExplorerTabs.followMovedPath($0.string, moves)) }
+            // path-border
+            next.leadPath = selection.leadPath.map { DiskPath(ExplorerTabs.followMovedPath($0.string, moves)) }
             guard next != selection else { continue }
             // The names aren't listed until the folder is read again: the Viewer waits for that read to show them.
             pane.viewerWaitsForRead = true

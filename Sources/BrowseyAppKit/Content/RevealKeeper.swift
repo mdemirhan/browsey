@@ -111,7 +111,7 @@ extension ContentPaneHost {
     /// What asks a view to show its item. The Compact List follows only the lead: not the item being renamed, nor a
     /// refused name.
     func revealAsk(followingRename: Bool) -> RevealKeeper.Ask {
-        let lead = selection.leadPath.map(DiskPath.init)
+        let lead = selection.leadPath
         let sortKey =
             search.map { "\($0.headerSortKey):\($0.sortDirection.rawValue)" }
             ?? "\(sortBy.rawValue):\(sortDirection.rawValue)"

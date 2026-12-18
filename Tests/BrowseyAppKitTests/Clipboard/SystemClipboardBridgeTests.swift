@@ -103,9 +103,9 @@ struct SystemClipboardBridgeTests {
     }
 
     private func gathered(_ paths: [String]) -> CopyPasteClipboard {
-        let first = ClipboardRules.set(.copy, [paths[0]], capturedAt: "t1")
+        let first = ClipboardRules.set(.copy, [DiskPath(paths[0])], capturedAt: "t1")
         return ClipboardRules.applyAdd(
-            ClipboardRules.planAdd(first, .cut, Array(paths.dropFirst())), to: first, stamp: "t2"
+            ClipboardRules.planAdd(first, .cut, paths.dropFirst().map(DiskPath.init)), to: first, stamp: "t2"
         )
         .clipboard
     }
@@ -119,7 +119,8 @@ struct SystemClipboardBridgeTests {
         let file = try rig.make("note.txt")
         let entries = [DiskPath(folder): ClipboardSourceEntry(kind: .directory, isSymlink: false)]
         rig.clipboard.replace(
-            with: ClipboardRules.set(.copy, [folder, file], capturedAt: "t", entries: entries), from: 1)
+            with: ClipboardRules.set(.copy, [DiskPath(folder), DiskPath(file)], capturedAt: "t", entries: entries),
+            from: 1)
         #expect(await rig.addresses == [address(folder, folder: true), address(file)])
         #expect(await rig.text == "Folder\nnote.txt")
         #expect(rig.system.holdsList)
@@ -130,7 +131,7 @@ struct SystemClipboardBridgeTests {
     @Test func aCutIsWrittenToo() async throws {
         let rig = try Rig()
         let file = try rig.make("note.txt")
-        rig.clipboard.replace(with: ClipboardRules.set(.cut, [file], capturedAt: "t"), from: nil)
+        rig.clipboard.replace(with: ClipboardRules.set(.cut, [DiskPath(file)], capturedAt: "t"), from: nil)
         #expect(await rig.addresses == [address(file)])
     }
 
@@ -139,11 +140,11 @@ struct SystemClipboardBridgeTests {
         let rig = try Rig()
         let a = try rig.make("a.txt")
         let b = try rig.make("b.txt")
-        rig.clipboard.replace(with: ClipboardRules.set(.copy, [a], capturedAt: "t"), from: nil)
+        rig.clipboard.replace(with: ClipboardRules.set(.copy, [DiskPath(a)], capturedAt: "t"), from: nil)
         await rig.copyText("a link")
         #expect(rig.clipboard.isOnlyHere)
         let added = ClipboardRules.applyAdd(
-            ClipboardRules.planAdd(rig.clipboard.contents, .cut, [b]), to: rig.clipboard.contents, stamp: "u"
+            ClipboardRules.planAdd(rig.clipboard.contents, .cut, [DiskPath(b)]), to: rig.clipboard.contents, stamp: "u"
         ).clipboard
         rig.clipboard.set(added, from: nil, systemWrite: .always)
         #expect(await rig.addresses == [address(a), address(b)])
@@ -156,12 +157,13 @@ struct SystemClipboardBridgeTests {
         let rig = try Rig()
         let a = try rig.make("a.txt")
         let b = try rig.make("b.txt")
-        rig.clipboard.replace(with: ClipboardRules.set(.copy, [a, b], capturedAt: "t"), from: nil)
-        rig.clipboard.set(ClipboardRules.removeItem(rig.clipboard.contents, a), follows: "t", from: nil)
+        rig.clipboard.replace(with: ClipboardRules.set(.copy, [DiskPath(a), DiskPath(b)], capturedAt: "t"), from: nil)
+        rig.clipboard.set(ClipboardRules.removeItem(rig.clipboard.contents, DiskPath(a)), follows: "t", from: nil)
         #expect(await rig.addresses == [address(b)])
         let renamed = rig.folder.appendingPathComponent("c.txt").path
         rig.clipboard.set(
-            ClipboardRules.remapPaths(rig.clipboard.contents, [(from: b, to: renamed)]), follows: "t", from: nil)
+            ClipboardRules.remapPaths(rig.clipboard.contents, [(from: DiskPath(b), to: DiskPath(renamed))]),
+            follows: "t", from: nil)
         #expect(await rig.addresses == [address(renamed)])
         rig.clipboard.set(.empty, from: nil)
         #expect(await rig.addresses.isEmpty)
@@ -174,10 +176,10 @@ struct SystemClipboardBridgeTests {
         let rig = try Rig()
         let a = try rig.make("a.txt")
         let b = try rig.make("b.txt")
-        rig.clipboard.replace(with: ClipboardRules.set(.copy, [a, b], capturedAt: "t"), from: nil)
+        rig.clipboard.replace(with: ClipboardRules.set(.copy, [DiskPath(a), DiskPath(b)], capturedAt: "t"), from: nil)
         await rig.copyText("https://example.com")
         let copied = await rig.changeCount
-        rig.clipboard.set(ClipboardRules.removeItem(rig.clipboard.contents, a), follows: "t", from: nil)
+        rig.clipboard.set(ClipboardRules.removeItem(rig.clipboard.contents, DiskPath(a)), follows: "t", from: nil)
         rig.clipboard.set(.empty, from: nil)
         #expect(await rig.changeCount == copied)
         #expect(await rig.text == "https://example.com")
@@ -188,10 +190,10 @@ struct SystemClipboardBridgeTests {
     @Test func aSwitchWritesNothing() async throws {
         let rig = try Rig()
         let a = try rig.make("a.txt")
-        rig.clipboard.replace(with: ClipboardRules.set(.copy, [a], capturedAt: "t"), from: nil)
+        rig.clipboard.replace(with: ClipboardRules.set(.copy, [DiskPath(a)], capturedAt: "t"), from: nil)
         let written = await rig.changeCount
         rig.clipboard.set(
-            ClipboardRules.setMode(rig.clipboard.contents, [a], to: .cut, at: "u"), follows: "t", from: nil)
+            ClipboardRules.setMode(rig.clipboard.contents, [DiskPath(a)], to: .cut, at: "u"), follows: "t", from: nil)
         #expect(await rig.changeCount == written)
     }
 
@@ -202,7 +204,7 @@ struct SystemClipboardBridgeTests {
         let b = try rig.make("b.txt")
         let c = try rig.make("c.txt")
         rig.clipboard.set(gathered([a, b]), from: nil, systemWrite: .always)
-        rig.clipboard.replace(with: ClipboardRules.set(.copy, [c], capturedAt: "t3"), from: nil)
+        rig.clipboard.replace(with: ClipboardRules.set(.copy, [DiskPath(c)], capturedAt: "t3"), from: nil)
         #expect(await rig.addresses == [address(c)])
         await rig.copyText("something")
         #expect(rig.clipboard.putBack(from: nil))
@@ -214,7 +216,7 @@ struct SystemClipboardBridgeTests {
     @Test func copyAgainWritesTheListOverWhatWasCopiedSince() async throws {
         let rig = try Rig()
         let a = try rig.make("a.txt")
-        rig.clipboard.replace(with: ClipboardRules.set(.copy, [a], capturedAt: "t"), from: nil)
+        rig.clipboard.replace(with: ClipboardRules.set(.copy, [DiskPath(a)], capturedAt: "t"), from: nil)
         await rig.copyText("text")
         #expect(rig.clipboard.isOnlyHere)
         let told = rig.told.count
@@ -231,7 +233,7 @@ struct SystemClipboardBridgeTests {
         let a = try rig.make("a.txt")
         let writing = Gate()
         rig.system.beforeWrite = { writing.wait() }
-        rig.clipboard.replace(with: ClipboardRules.set(.copy, [a], capturedAt: "t"), from: nil)
+        rig.clipboard.replace(with: ClipboardRules.set(.copy, [DiskPath(a)], capturedAt: "t"), from: nil)
         rig.pasteboard.clearContents()
         rig.pasteboard.setString("later", forType: .string)
         writing.open()
@@ -246,7 +248,7 @@ struct SystemClipboardBridgeTests {
         let a = try rig.make("a.txt")
         let writing = Gate()
         rig.system.beforeWrite = { writing.wait() }
-        rig.clipboard.replace(with: ClipboardRules.set(.cut, [a], capturedAt: "t"), from: nil)
+        rig.clipboard.replace(with: ClipboardRules.set(.cut, [DiskPath(a)], capturedAt: "t"), from: nil)
         #expect(!rig.clipboard.hasUnlookedChange)
         #expect(!rig.clipboard.isOnlyHere)
         #expect(await rig.clipboard.lookAtSystem() == nil)
@@ -263,9 +265,9 @@ struct SystemClipboardBridgeTests {
         let a = try rig.make("a.txt")
         let b = try rig.make("b.txt")
         let c = try rig.make("c.txt")
-        rig.clipboard.replace(with: ClipboardRules.set(.copy, [a], capturedAt: "t1"), from: nil)
-        rig.clipboard.replace(with: ClipboardRules.set(.copy, [b], capturedAt: "t2"), from: nil)
-        rig.clipboard.replace(with: ClipboardRules.set(.cut, [c], capturedAt: "t3"), from: nil)
+        rig.clipboard.replace(with: ClipboardRules.set(.copy, [DiskPath(a)], capturedAt: "t1"), from: nil)
+        rig.clipboard.replace(with: ClipboardRules.set(.copy, [DiskPath(b)], capturedAt: "t2"), from: nil)
+        rig.clipboard.replace(with: ClipboardRules.set(.cut, [DiskPath(c)], capturedAt: "t3"), from: nil)
         #expect(await rig.addresses == [address(c)])
         #expect(rig.system.holdsList)
     }
@@ -289,7 +291,7 @@ struct SystemClipboardBridgeTests {
         let rig = try Rig()
         let a = try rig.make("a.txt")
         let finder = try rig.make("finder.txt")
-        rig.clipboard.replace(with: ClipboardRules.set(.cut, [a], capturedAt: "t"), from: nil)
+        rig.clipboard.replace(with: ClipboardRules.set(.cut, [DiskPath(a)], capturedAt: "t"), from: nil)
         await rig.copyFiles([finder])
         let gate = Gate()
         rig.system.beforeRead = { gate.wait() }
@@ -299,11 +301,11 @@ struct SystemClipboardBridgeTests {
         #expect(rig.clipboard.hasUnlookedChange)
         let second = Task { await rig.clipboard.lookAtSystem() }
         await drainMainQueue()
-        #expect(rig.clipboard.contents.sourcePaths == [a])
+        #expect(rig.clipboard.contents.sourcePaths == [DiskPath(a)])
         gate.open()
         #expect(await first.value?.count == 1)
         #expect(await second.value == nil)
-        #expect(rig.clipboard.contents.sourcePaths == [finder])
+        #expect(rig.clipboard.contents.sourcePaths == [DiskPath(finder)])
         #expect(!rig.clipboard.hasUnlookedChange)
     }
 
@@ -319,10 +321,10 @@ struct SystemClipboardBridgeTests {
         let look = Task { await rig.clipboard.lookAtSystem() }
         #expect(await waitUntil { rig.system.link.lookedAt == rig.pasteboard.changeCount })
         rig.system.beforeWrite = { writing.wait() }
-        rig.clipboard.replace(with: ClipboardRules.set(.copy, [mine], capturedAt: "t"), from: nil)
+        rig.clipboard.replace(with: ClipboardRules.set(.copy, [DiskPath(mine)], capturedAt: "t"), from: nil)
         reading.open()
         #expect(await look.value == nil)
-        #expect(rig.clipboard.contents.sourcePaths == [mine])
+        #expect(rig.clipboard.contents.sourcePaths == [DiskPath(mine)])
         writing.open()
         #expect(await rig.addresses == [address(mine)])
         #expect(rig.system.holdsList)
@@ -335,11 +337,11 @@ struct SystemClipboardBridgeTests {
         let b = try rig.make("b.txt")
         let writing = Gate()
         rig.system.beforeWrite = { writing.wait() }
-        rig.clipboard.replace(with: ClipboardRules.set(.copy, [a, b], capturedAt: "t"), from: nil)
+        rig.clipboard.replace(with: ClipboardRules.set(.copy, [DiskPath(a), DiskPath(b)], capturedAt: "t"), from: nil)
         // Another app copies before the write had its turn; then an item is taken off the list.
         rig.pasteboard.clearContents()
         rig.pasteboard.setString("a link", forType: .string)
-        rig.clipboard.set(ClipboardRules.removeItem(rig.clipboard.contents, a), follows: "t", from: nil)
+        rig.clipboard.set(ClipboardRules.removeItem(rig.clipboard.contents, DiskPath(a)), follows: "t", from: nil)
         let told = rig.told.count
         writing.open()
         writing.open()
@@ -360,14 +362,14 @@ struct SystemClipboardBridgeTests {
         rig.clipboard.isAppActive = { true }
         let writing = Gate()
         rig.system.beforeWrite = { writing.wait() }
-        rig.clipboard.replace(with: ClipboardRules.set(.copy, [a], capturedAt: "t"), from: nil)
+        rig.clipboard.replace(with: ClipboardRules.set(.copy, [DiskPath(a)], capturedAt: "t"), from: nil)
         rig.pasteboard.clearContents()
         rig.pasteboard.writeObjects([URL(fileURLWithPath: finder) as NSURL])
         writing.open()
         await rig.system.settled()
         #expect(asked == 1)
         #expect(await rig.clipboard.lookAtSystem() != nil)
-        #expect(rig.clipboard.contents.sourcePaths == [finder])
+        #expect(rig.clipboard.contents.sourcePaths == [DiskPath(finder)])
     }
 
     /// Browsey in the background doesn't look of its own accord when its writes are done: it looks when it becomes
@@ -381,7 +383,7 @@ struct SystemClipboardBridgeTests {
         rig.clipboard.isAppActive = { false }
         let writing = Gate()
         rig.system.beforeWrite = { writing.wait() }
-        rig.clipboard.replace(with: ClipboardRules.set(.copy, [a], capturedAt: "t"), from: nil)
+        rig.clipboard.replace(with: ClipboardRules.set(.copy, [DiskPath(a)], capturedAt: "t"), from: nil)
         rig.pasteboard.clearContents()
         rig.pasteboard.writeObjects([URL(fileURLWithPath: finder) as NSURL])
         writing.open()
@@ -398,7 +400,7 @@ struct SystemClipboardBridgeTests {
         let a = try rig.make("a.txt")
         let writing = Gate()
         rig.system.beforeWrite = { writing.wait() }
-        rig.clipboard.replace(with: ClipboardRules.set(.copy, [a], capturedAt: "t"), from: nil)
+        rig.clipboard.replace(with: ClipboardRules.set(.copy, [DiskPath(a)], capturedAt: "t"), from: nil)
         await rig.system.settled(within: .milliseconds(100))
         // Back while the write is still held.
         #expect(rig.system.hasPendingWrites)
@@ -410,7 +412,7 @@ struct SystemClipboardBridgeTests {
         // crash.
         let second = Gate()
         rig.system.beforeWrite = { second.wait() }
-        rig.clipboard.replace(with: ClipboardRules.set(.cut, [a], capturedAt: "u"), from: nil)
+        rig.clipboard.replace(with: ClipboardRules.set(.cut, [DiskPath(a)], capturedAt: "u"), from: nil)
         async let waited: Void = rig.system.settled(within: .milliseconds(300))
         DispatchQueue.global().asyncAfter(deadline: .now() + 0.02) { second.open() }
         await waited
@@ -427,7 +429,7 @@ struct SystemClipboardBridgeTests {
         let finder = try rig.make("finder.txt")
         let writing = Gate()
         rig.system.beforeWrite = { writing.wait() }
-        rig.clipboard.replace(with: ClipboardRules.set(.copy, [a], capturedAt: "t"), from: nil)
+        rig.clipboard.replace(with: ClipboardRules.set(.copy, [DiskPath(a)], capturedAt: "t"), from: nil)
         // Right after the Copy, nothing to wait for.
         #expect(!rig.clipboard.hasUnlookedChange)
         rig.pasteboard.clearContents()
@@ -435,10 +437,10 @@ struct SystemClipboardBridgeTests {
         #expect(rig.clipboard.hasUnlookedChange)
         let look = Task { await rig.clipboard.lookAtSystem() }
         await drainMainQueue()
-        #expect(rig.clipboard.contents.sourcePaths == [a])
+        #expect(rig.clipboard.contents.sourcePaths == [DiskPath(a)])
         writing.open()
         #expect(await look.value?.count == 1)
-        #expect(rig.clipboard.contents.sourcePaths == [finder])
+        #expect(rig.clipboard.contents.sourcePaths == [DiskPath(finder)])
     }
 
     /// What can be put back follows its items; once none is left, the windows are told, so the badge goes.
@@ -448,17 +450,17 @@ struct SystemClipboardBridgeTests {
         let b = try rig.make("b.txt")
         let c = try rig.make("c.txt")
         rig.clipboard.set(gathered([a, b]), from: nil, systemWrite: .always)
-        rig.clipboard.replace(with: ClipboardRules.set(.copy, [c], capturedAt: "t3"), from: nil)
+        rig.clipboard.replace(with: ClipboardRules.set(.copy, [DiskPath(c)], capturedAt: "t3"), from: nil)
         #expect(rig.clipboard.offersPutBack)
         let told = rig.told.count
-        rig.clipboard.followKept { ClipboardRules.followThroughRemoval($0, [a]) }
+        rig.clipboard.followKept { ClipboardRules.followThroughRemoval($0, [DiskPath(a)]) }
         #expect(rig.told.count == told + 1)
         #expect(rig.clipboard.offersPutBack)
-        rig.clipboard.followKept { ClipboardRules.followThroughRemoval($0, [b]) }
+        rig.clipboard.followKept { ClipboardRules.followThroughRemoval($0, [DiskPath(b)]) }
         #expect(rig.told.count == told + 2)
         #expect(!rig.clipboard.offersPutBack)
         // Nothing left to follow: nothing told.
-        rig.clipboard.followKept { ClipboardRules.followThroughRemoval($0, [c]) }
+        rig.clipboard.followKept { ClipboardRules.followThroughRemoval($0, [DiskPath(c)]) }
         #expect(rig.told.count == told + 2)
     }
 
@@ -499,9 +501,9 @@ struct SystemClipboardBridgeTests {
         let taken = try #require(await rig.clipboard.lookAtSystem())
         #expect(taken == SharedClipboard.TakenIn(count: 2, kept: nil))
         let contents = rig.clipboard.contents
-        #expect(contents.sourcePaths == [folder, file])
+        #expect(contents.sourcePaths == [DiskPath(folder), DiskPath(file)])
         #expect(contents.mode == .copy)
-        #expect(contents.pick(at: folder)?.entry?.kind == .directory)
+        #expect(contents.pick(at: DiskPath(folder))?.entry?.kind == .directory)
         #expect(rig.quietWhenTold == [true])
         #expect(rig.system.holdsList)
         #expect(!rig.clipboard.hasUnlookedChange)
@@ -532,11 +534,11 @@ struct SystemClipboardBridgeTests {
     @Test func textCopiedElsewhereLeavesTheList() async throws {
         let rig = try Rig()
         let a = try rig.make("a.txt")
-        rig.clipboard.replace(with: ClipboardRules.set(.copy, [a], capturedAt: "t"), from: nil)
+        rig.clipboard.replace(with: ClipboardRules.set(.copy, [DiskPath(a)], capturedAt: "t"), from: nil)
         await rig.copyText("hello")
         let told = rig.told.count
         #expect(await rig.clipboard.lookAtSystem() == nil)
-        #expect(rig.clipboard.contents.sourcePaths == [a])
+        #expect(rig.clipboard.contents.sourcePaths == [DiskPath(a)])
         #expect(rig.clipboard.isOnlyHere)
         // The windows are told, once, so an open list gets its note and row; the list itself is the same, so no mark
         // flashes.
@@ -550,7 +552,7 @@ struct SystemClipboardBridgeTests {
     @Test func browseysOwnWriteIsNotTakenIn() async throws {
         let rig = try Rig()
         let a = try rig.make("a.txt")
-        rig.clipboard.replace(with: ClipboardRules.set(.cut, [a], capturedAt: "t"), from: nil)
+        rig.clipboard.replace(with: ClipboardRules.set(.cut, [DiskPath(a)], capturedAt: "t"), from: nil)
         #expect(await rig.clipboard.lookAtSystem() == nil)
         #expect(rig.clipboard.contents.mode == .cut)
     }
@@ -560,13 +562,13 @@ struct SystemClipboardBridgeTests {
     @Test func whatBrowseyCopiedBeforeARelaunchIsTakenInAsCopies() async throws {
         let rig = try Rig()
         let a = try rig.make("a.txt")
-        rig.clipboard.replace(with: ClipboardRules.set(.cut, [a], capturedAt: "t"), from: nil)
+        rig.clipboard.replace(with: ClipboardRules.set(.cut, [DiskPath(a)], capturedAt: "t"), from: nil)
         // Quit, its write done.
         await rig.system.settled()
         let relaunched = SharedClipboard()
         relaunched.system = SystemFileClipboard(pasteboard: rig.pasteboard, canRead: { true })
         #expect(await relaunched.lookAtSystem() != nil)
-        #expect(relaunched.contents.sourcePaths == [a])
+        #expect(relaunched.contents.sourcePaths == [DiskPath(a)])
         #expect(relaunched.contents.mode == .copy)
     }
 
@@ -574,10 +576,10 @@ struct SystemClipboardBridgeTests {
     @Test func filesThatArentThereAreNotTakenIn() async throws {
         let rig = try Rig()
         let a = try rig.make("a.txt")
-        rig.clipboard.replace(with: ClipboardRules.set(.copy, [a], capturedAt: "t"), from: nil)
+        rig.clipboard.replace(with: ClipboardRules.set(.copy, [DiskPath(a)], capturedAt: "t"), from: nil)
         await rig.copyFiles([rig.folder.appendingPathComponent("gone.txt").path])
         #expect(await rig.clipboard.lookAtSystem() == nil)
-        #expect(rig.clipboard.contents.sourcePaths == [a])
+        #expect(rig.clipboard.contents.sourcePaths == [DiskPath(a)])
     }
 
     /// Where macOS would ask before Browsey reads the clipboard, files copied elsewhere are left as text is.
@@ -585,11 +587,11 @@ struct SystemClipboardBridgeTests {
         let rig = try Rig()
         let a = try rig.make("a.txt")
         let other = try rig.make("other.txt")
-        rig.clipboard.replace(with: ClipboardRules.set(.copy, [a], capturedAt: "t"), from: nil)
+        rig.clipboard.replace(with: ClipboardRules.set(.copy, [DiskPath(a)], capturedAt: "t"), from: nil)
         rig.canRead = false
         await rig.copyFiles([other])
         #expect(await rig.clipboard.lookAtSystem() == nil)
-        #expect(rig.clipboard.contents.sourcePaths == [a])
+        #expect(rig.clipboard.contents.sourcePaths == [DiskPath(a)])
         #expect(rig.clipboard.isOnlyHere)
     }
 
@@ -600,7 +602,7 @@ struct SystemClipboardBridgeTests {
         rig.pasteboard.clearContents()
         rig.pasteboard.setPropertyList([a], forType: SystemFileClipboard.legacyFilenames)
         #expect(await rig.clipboard.lookAtSystem() != nil)
-        #expect(rig.clipboard.contents.sourcePaths == [a])
+        #expect(rig.clipboard.contents.sourcePaths == [DiskPath(a)])
     }
 
     /// Two of one name, as Finder's search results can copy, are both taken in with nothing asked.
@@ -610,8 +612,8 @@ struct SystemClipboardBridgeTests {
         let second = try rig.make("Two/README.md")
         await rig.copyFiles([first, second])
         #expect(await rig.clipboard.lookAtSystem() != nil)
-        #expect(rig.clipboard.contents.sourcePaths == [first, second])
-        #expect(rig.clipboard.contents.renamedIfSharedPaths == [second])
+        #expect(rig.clipboard.contents.sourcePaths == [DiskPath(first), DiskPath(second)])
+        #expect(rig.clipboard.contents.renamedIfSharedPaths == [DiskPath(second)])
     }
 
     /// A name whose accent the copying app spelled another way is taken in as the disk spells it, so it is the item
@@ -623,7 +625,7 @@ struct SystemClipboardBridgeTests {
         rig.pasteboard.clearContents()
         rig.pasteboard.setPropertyList([respelled], forType: SystemFileClipboard.legacyFilenames)
         #expect(await rig.clipboard.lookAtSystem() != nil)
-        #expect(rig.clipboard.contents.sourcePaths == [made])
+        #expect(rig.clipboard.contents.sourcePaths == [DiskPath(made)])
     }
 
     /// Two looks at once (Browsey becoming active as ⌘V is pressed) take the files in once.
@@ -636,6 +638,6 @@ struct SystemClipboardBridgeTests {
         let found = await [first, second]
         #expect(found.compactMap { $0 }.count >= 1)
         #expect(rig.told.count == 1)
-        #expect(rig.clipboard.contents.sourcePaths == [file])
+        #expect(rig.clipboard.contents.sourcePaths == [DiskPath(file)])
     }
 }

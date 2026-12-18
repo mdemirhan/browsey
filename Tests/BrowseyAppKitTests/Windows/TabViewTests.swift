@@ -37,7 +37,7 @@ extension ExplorerWindowlessTests {
             for (index, paneKeeps) in keeps.paneKeeps(active: tab.activePaneIndex) {
                 guard let folder = paneKeeps.folder else { continue }
                 let from = before.indices.contains(index) ? before[index] : nil
-                guard from != folder else { continue }
+                guard from != folder.string else { continue }
                 #expect(
                     await waitUntil {
                         tab.panes.indices.contains(index) && tab.panes[index].folderPath != from
@@ -80,7 +80,7 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             let tab = try await harness.open()
             await go(tab, harness, "Alpha")
-            await apply(TabViewKeeps(pane: PaneKeeps(folder: real(harness, "Beta"))), to: tab)
+            await apply(TabViewKeeps(pane: PaneKeeps(folder: DiskPath(real(harness, "Beta")))), to: tab)
             let pane = tab.activePane
             #expect(pane.folderPath == real(harness, "Beta"))
             tab.perform(.goBack)
@@ -97,7 +97,7 @@ extension ExplorerWindowlessTests {
             await apply(
                 TabViewKeeps(
                     pane: PaneKeeps(
-                        folder: real(harness, "Alpha"),
+                        folder: DiskPath(real(harness, "Alpha")),
                         view: FolderViewKeeps(view: .details, sort: FolderViewSort(by: .name, direction: .asc)))),
                 to: tab)
             #expect(await waitUntil { pane.folderPath == real(harness, "Alpha") && !pane.isNavigating })
@@ -156,8 +156,9 @@ extension ExplorerWindowlessTests {
             await apply(
                 TabViewKeeps(
                     panes: 2, divider: .share(0.3),
-                    left: PaneKeeps(folder: real(harness, "Alpha"), view: FolderViewKeeps(view: .details)),
-                    right: PaneKeeps(folder: real(harness, "Beta"), view: FolderViewKeeps(view: .previewGrid))),
+                    left: PaneKeeps(folder: DiskPath(real(harness, "Alpha")), view: FolderViewKeeps(view: .details)),
+                    right: PaneKeeps(folder: DiskPath(real(harness, "Beta")), view: FolderViewKeeps(view: .previewGrid))
+                ),
                 to: tab)
             #expect(tab.panes.map(\.folderPath) == [real(harness, "Alpha"), real(harness, "Beta")])
             #expect(tab.panes.map(\.viewMode) == [.details, .previewGrid])
@@ -211,7 +212,7 @@ extension ExplorerWindowlessTests {
             let own = pane.ownViewerDefaults.editing
             pane.setFolderViewValue(.viewerEditing) { $0.viewer?.editing = !own }
             tab.perform(.updateFolderView)
-            pane.content.select(paths: [harness.folder.appending("note.txt").path])
+            pane.content.select(paths: [harness.folder.appending("note.txt").path].map(DiskPath.init))
             await apply(TabViewKeeps(panes: 1, pane: PaneKeeps(opensViewer: true)), to: tab)
             #expect(await waitUntil { pane.viewer?.isEditing == !own })
             #expect(pane.ownViewerDefaults.editing == own && pane.viewerDefaults.editing == !own)
@@ -225,7 +226,7 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             let tab = try await harness.open()
             let pane = tab.activePane
-            pane.content.select(paths: [harness.folder.appending("note.txt").path])
+            pane.content.select(paths: [harness.folder.appending("note.txt").path].map(DiskPath.init))
             let keeps = PaneKeeps(
                 view: FolderViewKeeps(view: .previewGrid, viewer: ViewerKeeps(background: .black)), opensViewer: true)
             await apply(TabViewKeeps(panes: 1, pane: keeps), to: tab)
@@ -250,7 +251,7 @@ extension ExplorerWindowlessTests {
             for opensFrom in [ExplorerViewMode.icons, .viewer] {
                 await go(tab, harness, "")
                 if opensFrom == .viewer {
-                    pane.content.select(paths: [harness.folder.appending("note.txt").path])
+                    pane.content.select(paths: [harness.folder.appending("note.txt").path].map(DiskPath.init))
                     tab.perform(.viewAsViewer)
                     #expect(await waitUntil { pane.viewer != nil })
                 }
@@ -258,7 +259,7 @@ extension ExplorerWindowlessTests {
                     TabViewKeeps(
                         panes: 1,
                         pane: PaneKeeps(
-                            folder: real(harness, "Alpha"), view: FolderViewKeeps(view: .list),
+                            folder: DiskPath(real(harness, "Alpha")), view: FolderViewKeeps(view: .list),
                             opensViewer: true)),
                     to: tab)
                 #expect(await waitUntil { pane.folderPath == real(harness, "Alpha") && !pane.isNavigating })
@@ -289,7 +290,8 @@ extension ExplorerWindowlessTests {
         @Test func aGoneFolderOpensTheNearestOneAbove() async throws {
             let harness = try ExplorerHarness.windowless()
             let tab = try await harness.open()
-            await apply(TabViewKeeps(pane: PaneKeeps(folder: real(harness, "Alpha") + "/Gone/Deeper")), to: tab)
+            await apply(
+                TabViewKeeps(pane: PaneKeeps(folder: DiskPath(real(harness, "Alpha") + "/Gone/Deeper"))), to: tab)
             #expect(tab.activePane.folderPath == real(harness, "Alpha"))
         }
 
@@ -303,7 +305,8 @@ extension ExplorerWindowlessTests {
             await remember("Alpha", .previewGrid, in: tab, harness)
             await go(tab, harness, "Beta")
             await apply(
-                TabViewKeeps(pane: PaneKeeps(folder: real(harness, "Alpha"), view: FolderViewKeeps(view: .details))),
+                TabViewKeeps(
+                    pane: PaneKeeps(folder: DiskPath(real(harness, "Alpha")), view: FolderViewKeeps(view: .details))),
                 to: tab)
             let pane = tab.activePane
             #expect(pane.content.mode == .previewGrid)
@@ -497,7 +500,7 @@ extension ExplorerWindowlessTests {
                     viewerView("l", TabViewKeeps(panes: 2, right: PaneKeeps(view: FolderViewKeeps(view: .details)))),
                 ]
             }
-            tab.panes[0].content.select(paths: [note])
+            tab.panes[0].content.select(paths: [DiskPath(note)])
             tab.applyTabView(id: "v")
             #expect(
                 await waitUntil {
@@ -528,7 +531,7 @@ extension ExplorerWindowlessTests {
             let tab = try await harness.open()
             let note = harness.folder.appending("note.txt").path
             let pane = tab.activePane
-            pane.content.select(paths: [note])
+            pane.content.select(paths: [DiskPath(note)])
             tab.perform(.viewFile)
             let viewer = try #require(pane.viewer)
             #expect(await waitUntil { viewer.path.map { samePath($0, note) } == true })
@@ -551,7 +554,7 @@ extension ExplorerWindowlessTests {
             let tab = try await harness.open()
             let note = harness.folder.appending("note.txt").path
             let pane = tab.activePane
-            pane.content.select(paths: [note])
+            pane.content.select(paths: [DiskPath(note)])
             tab.perform(.viewFile)
             let viewer = try #require(pane.viewer)
             #expect(await waitUntil { viewer.path.map { samePath($0, note) } == true })
@@ -572,7 +575,7 @@ extension ExplorerWindowlessTests {
             let tab = try await harness.open()
             let note = harness.folder.appending("note.txt").path
             let pane = tab.activePane
-            pane.content.select(paths: [note])
+            pane.content.select(paths: [DiskPath(note)])
             tab.perform(.viewFile)
             let viewer = try #require(pane.viewer)
             #expect(await waitUntil { viewer.path.map { samePath($0, note) } == true })
@@ -600,7 +603,7 @@ extension ExplorerWindowlessTests {
                     viewerView("l", TabViewKeeps(panes: 2, right: PaneKeeps(view: FolderViewKeeps(view: .details)))),
                 ]
             }
-            tab.panes[0].content.select(paths: [note])
+            tab.panes[0].content.select(paths: [DiskPath(note)])
             tab.applyTabView(id: "v")
             #expect(await waitUntil { tab.panes.count == 2 && tab.panes[1].viewer?.isEditing == true })
             let viewer = try #require(tab.panes[1].viewer)
@@ -645,7 +648,7 @@ extension ExplorerWindowlessTests {
                     viewerView(
                         "v",
                         TabViewKeeps(
-                            panes: 2, left: PaneKeeps(opensViewer: true), right: PaneKeeps(folder: beta)))
+                            panes: 2, left: PaneKeeps(opensViewer: true), right: PaneKeeps(folder: DiskPath(beta))))
                 ]
             }
             tab.applyTabView(id: "v")
@@ -667,7 +670,7 @@ extension ExplorerWindowlessTests {
             let pane = tab.activePane
             #expect(await waitUntil { pane.searchStore?.showsResults == true })
             let note = try #require(pane.content.entries.first { $0.name == "note.txt" })
-            pane.content.select(paths: [note.path.string])
+            pane.content.select(paths: [DiskPath(note.path.string)])
             #expect(tab.viewFile())
             let viewer = try #require(tab.viewerInView)
             #expect(await waitUntil { viewer.isText })
@@ -724,7 +727,7 @@ extension ExplorerWindowlessTests {
                     viewerView("one", TabViewKeeps(panes: 1, forgetsSecondPane: true)),
                 ]
             }
-            tab.panes[0].content.select(paths: [note])
+            tab.panes[0].content.select(paths: [DiskPath(note)])
             tab.applyTabView(id: "v")
             #expect(await waitUntil { tab.panes.count == 2 && tab.panes[1].viewer?.isEditing == true })
             let viewer = try #require(tab.panes[1].viewer)
@@ -760,7 +763,7 @@ extension ExplorerWindowlessTests {
             tab.updatePreferences {
                 $0.tabViews = [viewerView("v", TabViewKeeps(panes: 2, left: PaneKeeps(opensViewer: true)))]
             }
-            tab.panes[0].content.select(paths: [note])
+            tab.panes[0].content.select(paths: [DiskPath(note)])
             tab.applyTabView(id: "v")
             #expect(
                 await waitUntil {
@@ -783,7 +786,7 @@ extension ExplorerWindowlessTests {
                 ]
             }
             let pane = tab.panes[0]
-            pane.content.select(paths: [note])
+            pane.content.select(paths: [DiskPath(note)])
             tab.applyTabView(id: "one")
             #expect(
                 await waitUntil {
@@ -822,7 +825,7 @@ extension ExplorerWindowlessTests {
             let file = real(harness, "Beta") + "/Code.swift"
             try "let x = 1".write(toFile: file, atomically: true, encoding: .utf8)
             await go(tab, harness, "Beta")
-            tab.panes[0].content.select(paths: [file])
+            tab.panes[0].content.select(paths: [DiskPath(file)])
             #expect(await waitUntil { tab.panes[1].viewer?.path.map { samePath($0, file) } == true })
 
             // ⌘W in the viewer's pane closes the pane, as in any view.

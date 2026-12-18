@@ -5,19 +5,21 @@ import Testing
 
 struct SavedPathsTests {
     /// "café" with its "é" as one scalar, as a disk may keep it, and with the accent apart, as a `URL` spells it.
-    static let composed = "/Users/demo/caf\u{E9}"
-    static let decomposed = "/Users/demo/cafe\u{301}"
+    static let composed: DiskPath = "/Users/demo/caf\u{E9}"
+    static let decomposed: DiskPath = "/Users/demo/cafe\u{301}"
 
     private func bytes(_ paths: [String?]) -> [[UInt8]?] { paths.map { $0.map { Array($0.utf8) } } }
+    private func bytes(_ paths: [DiskPath?]) -> [[UInt8]?] { paths.map { $0.map { Array($0.string.utf8) } } }
 
     static func tab(_ path: String?, second: String? = nil) -> OpenTabPreference {
         OpenTabPreference(
-            path: path, treeRootPath: nil, favoritePath: nil, viewMode: .list, searchViewMode: .details,
+            path: path.map(DiskPath.init), treeRootPath: nil, favoritePath: nil, viewMode: .list,
+            searchViewMode: .details,
             sortBy: .name, sortDirection: .asc, includeHidden: false, foldersFirst: true, favoritesExpanded: true,
             locationsExpanded: true,
             secondPane: second.map {
                 OpenPanePreference(
-                    path: $0, viewMode: .list, searchViewMode: .details, sortBy: .name, sortDirection: .asc,
+                    path: DiskPath($0), viewMode: .list, searchViewMode: .details, sortBy: .name, sortDirection: .asc,
                     includeHidden: false, foldersFirst: true)
             })
     }
@@ -27,15 +29,16 @@ struct SavedPathsTests {
         TabView(
             id: id, name: "Work \(id)",
             keeps: TabViewKeeps(
-                panes: 2, left: PaneKeeps(folder: left),
-                right: right.map { PaneKeeps(folder: $0) } ?? PaneKeeps(view: FolderViewKeeps(view: .details))))
+                panes: 2, left: PaneKeeps(folder: DiskPath(left)),
+                right: right.map { PaneKeeps(folder: DiskPath($0)) } ?? PaneKeeps(view: FolderViewKeeps(view: .details))
+            ))
     }
 
     // MARK: Equal by bytes
 
     // Swift's `==` on text takes the two spellings for one path: a saved model is another when its path is.
     @Test func savedModelsWhosePathsDifferOnlyInAnAccentsEncodingAreTwo() {
-        #expect(Self.composed == Self.decomposed)
+        #expect(Self.composed.string == Self.decomposed.string)
         #expect(
             FavoritePreference(path: Self.composed, icon: .folder)
                 != FavoritePreference(path: Self.decomposed, icon: .folder))
@@ -43,14 +46,14 @@ struct SavedPathsTests {
             VisitedFolder(path: Self.composed, visits: []) != VisitedFolder(path: Self.decomposed, visits: []))
         #expect(
             FolderView(path: Self.composed, subfolders: true) != FolderView(path: Self.decomposed, subfolders: true))
-        #expect(Self.tab(Self.composed) != Self.tab(Self.decomposed))
-        #expect(Self.tab("/a", second: Self.composed) != Self.tab("/a", second: Self.decomposed))
+        #expect(Self.tab(Self.composed.string) != Self.tab(Self.decomposed.string))
+        #expect(Self.tab("/a", second: Self.composed.string) != Self.tab("/a", second: Self.decomposed.string))
         var favorite = Self.tab("/a")
         var other = favorite
         favorite.favoritePath = Self.composed
         other.favoritePath = Self.decomposed
         #expect(favorite != other)
-        #expect(Self.tabView(Self.composed) != Self.tabView(Self.decomposed))
+        #expect(Self.tabView(Self.composed.string) != Self.tabView(Self.decomposed.string))
         #expect(FavoritePreference(path: "/a", icon: .folder) == FavoritePreference(path: "/a", icon: .folder))
         #expect(Self.tab("/a", second: nil) == Self.tab("/a", second: nil))
     }
@@ -59,9 +62,9 @@ struct SavedPathsTests {
     @Test func aPathRespelledIsAChangeOfThePreferences() {
         var saved = AppPreferences.defaults()
         saved.favorites = [FavoritePreference(path: Self.decomposed, icon: .folder)]
-        saved.openTabs = [Self.tab(Self.decomposed)]
+        saved.openTabs = [Self.tab(Self.decomposed.string)]
         saved.lastVisitedPath = Self.decomposed
-        saved.tabViews = [Self.tabView(Self.decomposed)]
+        saved.tabViews = [Self.tabView(Self.decomposed.string)]
         var respelled = saved
         respelled.favorites[0].path = Self.composed
         respelled.openTabs[0].path = Self.composed
@@ -100,7 +103,7 @@ struct SavedPathsTests {
         #expect(try json(pane).contains(#""path":"/a/b""#))
 
         // Read back, the paths are the bytes written, and a pane saved with no folder has none.
-        let both = Self.tab(Self.decomposed, second: Self.composed)
+        let both = Self.tab(Self.decomposed.string, second: Self.composed.string)
         let read = try JSONDecoder().decode(OpenTabPreference.self, from: JSONEncoder().encode(both))
         #expect(read == both)
         #expect(bytes([read.path, read.secondPane?.path]) == bytes([Self.decomposed, Self.composed]))
@@ -123,10 +126,11 @@ struct SavedPathsTests {
     }
     // A tab view's folders are told apart by their bytes, and only the one that is gone gives way.
     @Test func aTabViewsFoldersThatDifferOnlyInEncodingAreTwo() {
-        let keeps = Self.tabView(Self.decomposed, Self.composed).keeps
+        let keeps = Self.tabView(Self.decomposed.string, Self.composed.string).keeps
         #expect(bytes(keeps.folders) == bytes([Self.decomposed, Self.composed]))
 
-        let replaced = TabViews.replacingGoneFolders(keeps, gone: [DiskPath(Self.composed)]) { _ in "/Users/demo" }
+        let replaced = TabViews.replacingGoneFolders(keeps, gone: [DiskPath(Self.composed.string)]) { _ in "/Users/demo"
+        }
 
         #expect(replaced.replaced == 1)
         #expect(bytes(replaced.keeps.folders) == bytes([Self.decomposed, "/Users/demo"]))

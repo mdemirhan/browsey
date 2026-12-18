@@ -26,7 +26,7 @@ extension ExplorerWindowlessTests {
             }
             let tab = try await harness.open()
             tab.perform(.refreshOrApplySearchSort)
-            #expect(await waitUntil { tab.activePane.content.listedEntry(at: real(harness, "q.jpg")) != nil })
+            #expect(await waitUntil { tab.activePane.content.listedEntry(at: DiskPath(real(harness, "q.jpg"))) != nil })
             return tab
         }
 
@@ -41,8 +41,8 @@ extension ExplorerWindowlessTests {
             _ name: String, in pane: BrowserPane, of tab: MainWindowController, _ harness: ExplorerHarness
         ) async throws -> ViewerController {
             tab.focusPane(pane)
-            #expect(await waitUntil { pane.content.listedEntry(at: real(harness, name)) != nil })
-            pane.content.select(paths: [real(harness, name)])
+            #expect(await waitUntil { pane.content.listedEntry(at: DiskPath(real(harness, name))) != nil })
+            pane.content.select(paths: [DiskPath(real(harness, name))])
             tab.perform(.viewFile)
             let viewer = try #require(pane.viewer)
             #expect(await waitUntil { viewer.pictures.main.drawn != nil })

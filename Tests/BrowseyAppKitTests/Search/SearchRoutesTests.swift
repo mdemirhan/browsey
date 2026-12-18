@@ -170,7 +170,7 @@ extension ExplorerWindowlessTests {
             let window = try #require(tab.window)
             opened.engine.finds = { _ in (["note.txt"], false, false) }
             try search("no", opened)
-            let result = try #require(tab.content.entryPaths.first)
+            let result = try #require(tab.content.entryKeys.first)
             #expect(tab.content.beginRename(path: result))
             #expect(!WindowEventRouting.intercept(try escape(in: window), in: window))
             #expect(tab.search.session.isSearchMode)
@@ -302,7 +302,7 @@ extension ExplorerWindowlessTests {
             let tab = opened.tab
             opened.engine.finds = { _ in (["note.txt", "notes.md"], false, false) }
             try search("no", opened)
-            let paths = tab.content.entryPaths
+            let paths = tab.content.entryKeys
             #expect(tab.content.selection.isEmpty)
             try command(#selector(NSResponder.insertNewline(_:)), tab)
             #expect(tab.content.selection.paths == [paths[0]])
@@ -321,7 +321,7 @@ extension ExplorerWindowlessTests {
             let tab = opened.tab
             opened.engine.finds = { _ in (["note.txt", "notes.md"], false, false) }
             try search("no", opened)
-            let paths = tab.content.entryPaths
+            let paths = tab.content.entryKeys
             try command(#selector(NSResponder.moveDown(_:)), tab)
             #expect(tab.window?.firstResponder === tab.content.focusView)
             #expect(tab.content.selection.paths == [paths[0]])
@@ -606,7 +606,7 @@ extension ExplorerWindowlessTests {
                 if case .ended = event { ended += 1 }
             }
             let result = harness.folder.path + "/Alpha/notes.md"
-            tab.content.applySelection(.single(result))
+            tab.content.applySelection(.single(DiskPath(result)))
             tab.content.focusList()
             tab.perform(.duplicateSelection)
             #expect(await waitUntil { ended == 1 })
@@ -625,7 +625,7 @@ extension ExplorerWindowlessTests {
             #expect(!tab.search.session.mayBeMissingItems)
             let alpha = harness.folder.appending("Alpha").path
             try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: alpha)
-            tab.content.applySelection(.single(result))
+            tab.content.applySelection(.single(DiskPath(result)))
             tab.content.focusList()
             tab.perform(.duplicateSelection)
             #expect(await waitUntil { ended == 2 })

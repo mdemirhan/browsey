@@ -39,14 +39,13 @@ extension TabClipboard {
     /// item whose name another on the clipboard has is asked about first, once for all of them. A picture brings the
     /// sidecars the Previews view folds into it, as Copy and Cut do; one a picture left with the other intent shares
     /// stays as it is.
-    func addToClipboard(_ mode: ClipboardMode, paths: [String], entries: [DiskPath: ClipboardSourceEntry]) {
+    func addToClipboard(_ mode: ClipboardMode, paths: [DiskPath], entries: [DiskPath: ClipboardSourceEntry]) {
         guard let tab, !paths.isEmpty else { return }
         let contents = tab.services.clipboard.contents
         let (carried, kept) = clipboardSidecars(
             with: paths, keptBy: contents.picks.filter { $0.mode != mode }.map(\.path))
-        let onClipboard = Set(contents.sourcePaths.map(DiskPath.init))
-        let paths =
-            paths + carried.filter { !kept.contains(DiskPath($0)) || !onClipboard.contains(DiskPath($0)) }
+        let onClipboard = Set(contents.sourcePaths)
+        let paths = paths + carried.filter { !kept.contains($0) || !onClipboard.contains($0) }
         let plan = ClipboardRules.planAdd(tab.services.clipboard.contents, mode, paths, entries: entries)
         guard !plan.clashes.isEmpty else {
             finishAdd(mode, paths: paths, entries: entries, answer: .keepBoth)
@@ -60,7 +59,7 @@ extension TabClipboard {
 
     /// The Add, on the clipboard as it is now: another window may have changed it while the question was open.
     private func finishAdd(
-        _ mode: ClipboardMode, paths: [String], entries: [DiskPath: ClipboardSourceEntry],
+        _ mode: ClipboardMode, paths: [DiskPath], entries: [DiskPath: ClipboardSourceEntry],
         answer: ClipboardClashAnswer
     ) {
         guard let tab else { return }
@@ -86,11 +85,11 @@ extension TabClipboard {
 
     /// Remove from Clipboard: the items at `paths` come off, a picture's folded sidecars with it unless another of their
     /// pictures stays; the rest stay as they are.
-    func removeFromClipboard(_ paths: [String]) {
+    func removeFromClipboard(_ paths: [DiskPath]) {
         guard let tab else { return }
         let clipboard = tab.services.clipboard
         let (carried, kept) = clipboardSidecars(with: paths, keptBy: clipboard.contents.sourcePaths)
-        let removing = paths + carried.filter { !kept.contains(DiskPath($0)) }
+        let removing = paths + carried.filter { !kept.contains($0) }
         // A sidecar a picture still on the clipboard keeps is moved only while every picture of its is.
         let next = settlingSidecarIntents(
             ClipboardRules.removeItems(clipboard.contents, removing), of: paths,
@@ -101,7 +100,7 @@ extension TabClipboard {
     }
 
     /// Copy Instead of Moving, Move Instead of Copying: the items at `paths` are pasted as `mode` says from now on.
-    func setClipboardMode(_ paths: [String], to mode: ClipboardMode) {
+    func setClipboardMode(_ paths: [DiskPath], to mode: ClipboardMode) {
         guard let tab else { return }
         let clipboard = tab.services.clipboard
         let stamp = WindowWriteActions.clipboardStamp()
@@ -114,7 +113,7 @@ extension TabClipboard {
     }
 
     /// Use This One Instead: the item at `path` keeps its name when pasted, and the other of its name takes another.
-    func keepClipboardName(of path: String) {
+    func keepClipboardName(of path: DiskPath) {
         guard let tab else { return }
         let clipboard = tab.services.clipboard
         let next = ClipboardRules.keepName(clipboard.contents, of: path)
@@ -145,37 +144,40 @@ extension TabClipboard {
     /// Instead of Moving), as Copy and Cut do (`sidecarsCarried`), and those of them another picture of theirs among
     /// `staying` keeps: a sidecar a RAW and its JPEG share stays on the clipboard, as it was, while either of them
     /// does.
-    func clipboardSidecars(with paths: [String], keptBy staying: [String]) -> (carried: [String], kept: Set<DiskPath>) {
+    func clipboardSidecars(with paths: [DiskPath], keptBy staying: [DiskPath]) -> (
+        carried: [DiskPath], kept: Set<DiskPath>
+    ) {
         guard let tab else { return ([], []) }
-        let carried = tab.sidecarsCarried(with: paths, onlyWhenAllGo: false).map(\.path.string)  // path-border
+        let carried = tab.sidecarsCarried(with: paths.map(\.string), onlyWhenAllGo: false).map(\.path)  // path-border
         guard !carried.isEmpty else { return ([], []) }
-        let acted = Set((paths + carried).map(DiskPath.init))
-        let others = staying.filter { !acted.contains(DiskPath($0)) }
+        let acted = Set(paths + carried)
+        let others = staying.filter { !acted.contains($0) }
         guard !others.isEmpty else { return (carried, []) }
-        return (carried, Set(tab.sidecarsCarried(with: others, onlyWhenAllGo: false).map(\.path)))
+        // path-border
+        return (carried, Set(tab.sidecarsCarried(with: others.map(\.string), onlyWhenAllGo: false).map(\.path)))
     }
 
     /// `clipboard` with each sidecar folded into a picture among `paths` to be moved only while every picture of its
     /// is to be moved too, and to be copied otherwise, so a picture left where it is keeps its own: a RAW and its JPEG
     /// share `IMG_0138.xmp`, and with the JPEG alone to be moved, the sidecar is copied. A sidecar not on the
     /// clipboard stays off it.
-    func settlingSidecarIntents(_ clipboard: CopyPasteClipboard, of paths: [String], at stamp: String)
+    func settlingSidecarIntents(_ clipboard: CopyPasteClipboard, of paths: [DiskPath], at stamp: String)
         -> CopyPasteClipboard
     {
         guard let tab, clipboard.hasItems else { return clipboard }
-        let found = tab.sidecarsWithPictures(of: paths)
+        let found = tab.sidecarsWithPictures(of: paths.map(\.string))  // path-border
         guard !found.isEmpty else { return clipboard }
         // Each item's intent, by its path, looked up once: a Cut of thousands of pictures asks for each twice.
         var intents: [DiskPath: ClipboardMode] = [:]
-        for pick in clipboard.picks { intents[DiskPath(pick.path)] = pick.mode }
-        var toCopy: [String] = []
-        var toMove: [String] = []
+        for pick in clipboard.picks { intents[pick.path] = pick.mode }
+        var toCopy: [DiskPath] = []
+        var toMove: [DiskPath] = []
         for (sidecar, pictures) in found {
             guard let intent = intents[sidecar.path] else { continue }
             let moves = !pictures.isEmpty && pictures.allSatisfy { intents[$0] == .cut }
             switch (intent, moves) {
-            case (.cut, false): toCopy.append(sidecar.path.string)  // path-border
-            case (.copy, true): toMove.append(sidecar.path.string)  // path-border
+            case (.cut, false): toCopy.append(sidecar.path)
+            case (.copy, true): toMove.append(sidecar.path)
             default: break
             }
         }

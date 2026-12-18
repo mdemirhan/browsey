@@ -46,8 +46,8 @@ extension ExplorerWindowlessTests {
 
             // A file edited in the other window, not saved.
             let file = folder.appending("a.txt").path
-            #expect(await waitUntil { moved.activePane.content.position(of: file) != nil })
-            moved.activePane.content.select(paths: [file])
+            #expect(await waitUntil { moved.activePane.content.position(of: DiskPath(file)) != nil })
+            moved.activePane.content.select(paths: [DiskPath(file)])
             moved.perform(.viewFile)
             #expect(await waitUntil { moved.activePane.viewer != nil })
             let viewer = try #require(moved.activePane.viewer)
@@ -93,8 +93,8 @@ extension ExplorerWindowlessTests {
 
             // A file edited in the first window, not saved.
             let file = folder.appending("a.txt").path
-            #expect(await waitUntil { first.activePane.content.position(of: file) != nil })
-            first.activePane.content.select(paths: [file])
+            #expect(await waitUntil { first.activePane.content.position(of: DiskPath(file)) != nil })
+            first.activePane.content.select(paths: [DiskPath(file)])
             first.perform(.viewFile)
             #expect(await waitUntil { first.activePane.viewer != nil })
             let viewer = try #require(first.activePane.viewer)
@@ -250,7 +250,8 @@ extension ExplorerWindowlessTests {
                 action: .rename, mode: nil,
                 items: [
                     WriteEffectItem(
-                        sourcePath: folder.appending("Sub").path, destinationPath: folder.appending("Moved").path)
+                        sourcePath: DiskPath(folder.appending("Sub").path),
+                        destinationPath: DiskPath(folder.appending("Moved").path))
                 ])
             app.windows.writeOperationProgress(WriteOperationProgress(status: .running, result: rename))
             #expect(deep.folderPath == folder.appending("Sub/Deep").path)
@@ -324,7 +325,8 @@ extension ExplorerWindowlessTests {
             let disk = try fakeDisk(app, folder)
             let clipboard = app.windows.clipboard
             let home = folder.appending("note.txt").path
-            let copied = ClipboardRules.set(.copy, [disk + "/Inner", disk + "/Inner/a.txt", home], capturedAt: "t")
+            let copied = ClipboardRules.set(
+                .copy, [disk + "/Inner", disk + "/Inner/a.txt", home].map(DiskPath.init), capturedAt: "t")
             clipboard.set(copied, from: nil)
 
             // Another disk's going leaves it as it is, even one whose name starts the same.
@@ -333,16 +335,17 @@ extension ExplorerWindowlessTests {
 
             // Only what was on the disk goes, and the rest is still the same copy.
             app.windows.disksUnmounted([disk])
-            #expect(clipboard.contents.sourcePaths == [home])
+            #expect(clipboard.contents.sourcePaths == [DiskPath(home)])
             #expect(clipboard.contents.capturedAt == "t")
 
             // Nothing left of it empties the clipboard; of a cut, only what was on the disk goes, and the rest stays cut.
-            clipboard.set(ClipboardRules.set(.copy, [disk + "/a.txt"], capturedAt: "u"), from: nil)
+            clipboard.set(ClipboardRules.set(.copy, [disk + "/a.txt"].map(DiskPath.init), capturedAt: "u"), from: nil)
             app.windows.disksUnmounted([disk])
             #expect(clipboard.contents == .empty)
-            clipboard.set(ClipboardRules.set(.cut, [disk + "/a.txt", home], capturedAt: "v"), from: nil)
+            clipboard.set(
+                ClipboardRules.set(.cut, [disk + "/a.txt", home].map(DiskPath.init), capturedAt: "v"), from: nil)
             app.windows.disksUnmounted([disk])
-            #expect(clipboard.contents.sourcePaths == [home])
+            #expect(clipboard.contents.sourcePaths == [DiskPath(home)])
             #expect(clipboard.contents.mode == .cut)
         }
 
@@ -376,7 +379,7 @@ extension ExplorerWindowlessTests {
             #expect(group.tabs.count == 2)
             #expect(group.selected === first)
             #expect(group.mergeAnswer.busy)
-            #expect(group.mergeAnswer.tabs.map(\.path) == [disk, disk + "/Inner"])
+            #expect(group.mergeAnswer.tabs.map(\.path?.string) == [disk, disk + "/Inner"])
 
             app.windows.disksUnmounted([disk])
 
@@ -443,7 +446,7 @@ extension ExplorerWindowlessTests {
             let file = folder.appending("Sub/inside.txt").path
             var waiting = tab(folder.appending("Gone").path)
             waiting.secondPane = OpenPanePreference(
-                path: sub, viewMode: .viewer, searchViewMode: .details, sortBy: .name, sortDirection: .asc,
+                path: DiskPath(sub), viewMode: .viewer, searchViewMode: .details, sortBy: .name, sortDirection: .asc,
                 includeHidden: false, foldersFirst: true,
                 viewer: ViewerPreference(follows: true, path: file, preview: true, before: .list))
             waiting.activePane = 1

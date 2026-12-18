@@ -41,7 +41,7 @@ extension ExplorerWindowlessTests {
             let before = window.firstResponder
             let actions = try #require(tab.writeActions)
             let paths = ["a.txt", "b.txt"].map { folder.appendingPathComponent($0).path }
-            actions.putOnClipboard(.copy, paths: paths)
+            actions.putOnClipboard(.copy, paths: paths.map(DiskPath.init))
             await actions.pasteFromClipboard(into: folder.appendingPathComponent("Alpha").path)
             #expect(await waitUntil { CopyPasteReviewPresenter.shared.sheet?.window === window })
             let sheet = try #require(CopyPasteReviewPresenter.shared.sheet)

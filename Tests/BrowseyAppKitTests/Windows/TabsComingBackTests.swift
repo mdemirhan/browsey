@@ -82,7 +82,7 @@ extension ExplorerWindowlessTests {
             await rooted(tab, harness)
             let controller = sidebar(tab)
             #expect(await waitUntil { controller.tree.rowCount > 80 })
-            let selected = TreeItemID.filesystem(listed(harness, "Zed179"))
+            let selected = TreeItemID.filesystem(DiskPath(listed(harness, "Zed179")))
             controller.model.selectItem(selected)
             await settle()
             harness.layout(tab)
@@ -91,7 +91,7 @@ extension ExplorerWindowlessTests {
             #expect(controller.tree.isFullyVisible(before))
             let height = controller.tree.visibleHeight
 
-            controller.toggleFavorite(listed(harness, "Alpha"))
+            controller.toggleFavorite(DiskPath(listed(harness, "Alpha")))
             harness.layout(tab)
             #expect(controller.tree.visibleHeight < height)
             let after = try #require(controller.tree.index(ofItem: selected))

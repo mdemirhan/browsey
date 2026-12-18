@@ -9,6 +9,7 @@ struct SavedSpellingsTests {
     static let noOtherHome = SavedSpellings.Home(system: "/Users/demo", real: "/Users/demo")
 
     private func bytes(_ paths: [String?]) -> [[UInt8]?] { paths.map { $0.map { Array($0.utf8) } } }
+    private func bytes(_ paths: [DiskPath?]) -> [[UInt8]?] { paths.map { $0.map { Array($0.string.utf8) } } }
 
     private static func tab(_ path: String?, second: String? = nil) -> OpenTabPreference {
         SavedPathsTests.tab(path, second: second)
@@ -27,16 +28,16 @@ struct SavedSpellingsTests {
     }
 
     @Test func aFolderMayHaveBeenSavedAsAURLSpellsItAndSoMayTheFoldersAboveIt() {
-        let inside = Self.composed + "/2019"
+        let inside = Self.composed.string + "/2019"
         let earlier = SavedSpellings.earlier(of: DiskPath(inside), home: Self.noOtherHome)
 
         #expect(
             earlier == [
-                SavedSpellings.Earlier(old: DiskPath(Self.decomposed + "/2019"), path: DiskPath(inside)),
-                SavedSpellings.Earlier(old: DiskPath(Self.decomposed), path: DiskPath(Self.composed)),
+                SavedSpellings.Earlier(old: DiskPath(Self.decomposed.string + "/2019"), path: DiskPath(inside)),
+                SavedSpellings.Earlier(old: Self.decomposed, path: Self.composed),
             ])
         // A path a `URL` spells as the disk does has no other spelling.
-        #expect(SavedSpellings.earlier(of: DiskPath(Self.decomposed), home: Self.noOtherHome).isEmpty)
+        #expect(SavedSpellings.earlier(of: Self.decomposed, home: Self.noOtherHome).isEmpty)
     }
 
     // A home folder the system names by a link was saved by that name.
@@ -66,7 +67,7 @@ struct SavedSpellingsTests {
             FavoritePreference(path: Self.decomposed, icon: .star),
             FavoritePreference(path: "/Users/demo/Documents", icon: .documents),
         ]
-        let (old, path) = (DiskPath(Self.decomposed), DiskPath(Self.composed))
+        let (old, path) = (Self.decomposed, Self.composed)
 
         let taken = try #require(SavedSpellings.favorites(favorites, from: old, to: path))
 
@@ -82,9 +83,10 @@ struct SavedSpellingsTests {
     }
     @Test func aTabViewsFoldersSavedUnderTheOldSpellingGoToTheListings() throws {
         let views = [
-            Self.tabView(Self.decomposed, Self.decomposed), Self.tabView("/tmp", "/Users/demo", id: "tab-view-2"),
+            Self.tabView(Self.decomposed.string, Self.decomposed.string),
+            Self.tabView("/tmp", "/Users/demo", id: "tab-view-2"),
         ]
-        let (old, path) = (DiskPath(Self.decomposed), DiskPath(Self.composed))
+        let (old, path) = (Self.decomposed, Self.composed)
         var preferences = AppPreferences.defaults()
         preferences.tabViews = views
         #expect(SavedSpellings.preferencesHold(old, preferences))

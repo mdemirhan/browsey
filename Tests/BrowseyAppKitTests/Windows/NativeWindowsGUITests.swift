@@ -129,7 +129,7 @@ struct NativeWindowsGUITests {
                 windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
         #expect(!WindowEventRouting.intercept(press, in: window))
 
-        #expect(first.content.beginRename(path: folder.appending("a.txt").path))
+        #expect(first.content.beginRename(path: DiskPath(folder.appending("a.txt").path)))
         #expect(group.isBlocked)
         #expect(WindowEventRouting.intercept(press, in: window))
         #expect(first.content.inlineRename != nil)
@@ -205,7 +205,7 @@ struct NativeWindowsGUITests {
         await settle()
         #expect(relaunched.groupCount == 0)
         #expect(relaunched.store.explorerWindows().isEmpty)
-        #expect(relaunched.store.lastClosedWindow()?.session.openTabs.map(\.path) == [folder.path])
+        #expect(relaunched.store.lastClosedWindow()?.session.openTabs.map(\.path?.string) == [folder.path])
 
         // With none open, a window opens where the last one closed (the Dock icon, New Window).
         relaunched.windows.openDefaultWindow(initialCommand: nil)

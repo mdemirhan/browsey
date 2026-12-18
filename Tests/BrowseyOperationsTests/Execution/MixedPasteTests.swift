@@ -444,13 +444,14 @@ struct MixedPasteTests {
             func paste(_ clipboard: CopyPasteClipboard, into folder: String) async throws -> PasteRun {
                 try Disk.makeDirectories(folder)
                 return try await runPaste(
-                    mode: .copy, sources: clipboard.sourcePaths, into: folder,
-                    renamedIfShared: clipboard.renamedIfSharedPaths)
+                    mode: .copy, sources: clipboard.sourcePaths.map(\.string), into: folder,
+                    renamedIfShared: clipboard.renamedIfSharedPaths.map(\.string))
             }
 
-            let held = ClipboardRules.set(.copy, [r + "/x/Photos", r + "/a/Photos/note.txt"], capturedAt: t1)
+            let held = ClipboardRules.set(
+                .copy, [r + "/x/Photos", r + "/a/Photos/note.txt"].map(DiskPath.init), capturedAt: t1)
             let declined = ClipboardRules.applyAdd(
-                ClipboardRules.planAdd(held, .copy, [r + "/a/Photos", r + "/y/note.txt"]), to: held,
+                ClipboardRules.planAdd(held, .copy, [r + "/a/Photos", r + "/y/note.txt"].map(DiskPath.init)), to: held,
                 answer: .dontAdd, stamp: t2
             ).clipboard
             let afterDontAdd = try await paste(declined, into: r + "/d1")
@@ -459,9 +460,10 @@ struct MixedPasteTests {
             #expect(try String(contentsOfFile: r + "/d1/note.txt", encoding: .utf8) == "child")
             #expect(try String(contentsOfFile: r + "/d1/note copy.txt", encoding: .utf8) == "added")
 
-            let child = ClipboardRules.set(.copy, [r + "/a/Photos/note.txt"], capturedAt: t1)
+            let child = ClipboardRules.set(.copy, [r + "/a/Photos/note.txt"].map(DiskPath.init), capturedAt: t1)
             let replaced = ClipboardRules.applyAdd(
-                ClipboardRules.planAdd(child, .copy, [r + "/a/Photos", r + "/b/Photos", r + "/y/note.txt"]),
+                ClipboardRules.planAdd(
+                    child, .copy, [r + "/a/Photos", r + "/b/Photos", r + "/y/note.txt"].map(DiskPath.init)),
                 to: child, answer: .useThisOne, stamp: t2
             ).clipboard
             let afterUseThese = try await paste(replaced, into: r + "/d2")

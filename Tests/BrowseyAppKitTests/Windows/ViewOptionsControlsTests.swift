@@ -128,7 +128,7 @@ extension ExplorerWindowlessTests {
             }
             tab.perform(.updateFolderView)
             #expect(pane.shownFolderView?.hasUnsavedChanges == false)
-            #expect(pane.folderViews.views.own(real(harness, "Alpha"))?.keeps == pane.shownFolderView?.shown)
+            #expect(pane.folderViews.views.own(DiskPath(real(harness, "Alpha")))?.keeps == pane.shownFolderView?.shown)
         }
 
         /// Tab View Options' View page controls, every one.

@@ -94,7 +94,8 @@ final class ContextMenuSession: NSObject, NSMenuDelegate, NSMenuItemValidation {
     init(request: ContextMenuRequest, responder: any ContextMenuResponder) {
         self.request = request
         self.responder = responder
-        openWith = OpenWithLookupModel(paths: request.subject.paths, pinned: request.pinnedApps)
+        // path-border
+        openWith = OpenWithLookupModel(paths: request.subject.paths.map(\.string), pinned: request.pinnedApps)
         super.init()
         build()
         // The menu is the only thing that holds the session: it ends with the menu. Without this it would be gone
@@ -173,7 +174,7 @@ final class ContextMenuSession: NSObject, NSMenuDelegate, NSMenuItemValidation {
     private func addTagColors() {
         let paths = request.subject.paths
         let row = TagColorsMenuRow { [weak self] color in
-            self?.responder?.contextMenu(toggleTag: color, paths: paths)
+            self?.responder?.contextMenu(toggleTag: color, paths: paths.map(\.string))  // path-border
         }
         let item = NSMenuItem()
         item.identifier = NSUserInterfaceItemIdentifier("tagColors")
@@ -182,7 +183,7 @@ final class ContextMenuSession: NSObject, NSMenuDelegate, NSMenuItemValidation {
         tagColors = row
         guard paths.count <= TagColorsMenuRow.stateLimit else { return }
         Task { @MainActor [weak row] in
-            let states = await BlockingWork.run { FinderTags.states(of: paths) }
+            let states = await BlockingWork.run { FinderTags.states(of: paths.map(\.string)) }  // path-border
             row?.show(states)
         }
     }
@@ -195,7 +196,7 @@ final class ContextMenuSession: NSObject, NSMenuDelegate, NSMenuItemValidation {
     private var offersAlwaysOpenWith: Bool {
         let entries = request.subject.entries
         return !entries.isEmpty && entries.allSatisfy { !$0.kind.isDirectoryLike && $0.kind != .bundle }
-            && OpenWithMenu.looksLikeOneKind(paths: request.subject.paths)
+            && OpenWithMenu.looksLikeOneKind(paths: request.subject.paths.map(\.string))  // path-border
     }
 
     private func alwaysOpenWithAlternate(after parent: NSMenuItem) -> NSMenuItem {
@@ -392,7 +393,7 @@ final class ContextMenuSession: NSObject, NSMenuDelegate, NSMenuItemValidation {
 
     func chooseOpenWith(_ choice: OpenWithAction) {
         responder?.contextMenu(
-            open: request.subject.paths, with: choice, kind: openWith.lookup?.kinds.first)
+            open: request.subject.paths.map(\.string), with: choice, kind: openWith.lookup?.kinds.first)  // path-border
     }
 
     func validateMenuItem(_ item: NSMenuItem) -> Bool {

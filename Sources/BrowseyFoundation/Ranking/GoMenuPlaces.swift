@@ -3,10 +3,10 @@ import Foundation
 /// The places the Go menu goes to, as Finder's does. The startup disk and the Trash are rows of the
 /// sidebar's Locations and open as a click on the row does; the folders open as Go To opens them.
 public struct GoMenuPlace: Equatable, Sendable {
-    public var path: String
+    public var path: DiskPath
     public var asLocation: Bool
 
-    public init(path: String, asLocation: Bool) {
+    public init(path: DiskPath, asLocation: Bool) {
         self.path = path
         self.asLocation = asLocation
     }
@@ -33,7 +33,7 @@ public enum GoMenuPlaceCommand: String, CaseIterable, Sendable {
     }
 
     /// Nil until the home folder is known, for the places in it.
-    public func place(homePath: String) -> GoMenuPlace? {
+    public func place(homePath: DiskPath) -> GoMenuPlace? {
         switch self {
         case .goMacintoshHD:
             return GoMenuPlace(path: "/", asLocation: true)
@@ -42,12 +42,12 @@ public enum GoMenuPlaceCommand: String, CaseIterable, Sendable {
         default:
             break
         }
-        if homePath.isEmpty {
+        if homePath.string.isEmpty {
             return nil
         }
         if self == .goTrash {
             return GoMenuPlace(path: FavoriteLabel.trashPath(homePath: homePath), asLocation: true)
         }
-        return GoMenuPlace(path: "\(homePath)/\(homeFolder ?? "")", asLocation: false)
+        return GoMenuPlace(path: DiskPath("\(homePath.string)/\(homeFolder ?? "")"), asLocation: false)
     }
 }

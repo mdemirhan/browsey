@@ -85,11 +85,11 @@ class ItemGridPane: NSViewController, FolderPane, NSCollectionViewDataSource, NS
         if linearLookupCount > 2 { return indexByPath[path] }
         return keys.firstIndex(of: path)
     }
-    private var pathsCache: [String]?
+    private var pathsCache: [DiskPath]?
     /// The entries' paths, in order, kept until the entries change: a drag-to-select reads them per mouse move.
-    var entryPaths: [String] {
+    var entryPaths: [DiskPath] {
         if let pathsCache { return pathsCache }
-        let made = entries.map(\.path.string)  // path-border
+        let made = entries.map(\.path)
         pathsCache = made
         return made
     }
@@ -571,7 +571,7 @@ class ItemGridPane: NSViewController, FolderPane, NSCollectionViewDataSource, NS
     }
 
     private func readSelection() {
-        selectedPaths = Set((host?.selection.paths ?? []).lazy.map(DiskPath.init))
+        selectedPaths = Set(host?.selection.paths ?? [])
     }
 
     func refreshLook() {
@@ -804,15 +804,15 @@ class ItemGridPane: NSViewController, FolderPane, NSCollectionViewDataSource, NS
     var selectedEntries: [DirectoryEntry] {
         let paths = host?.selection.paths ?? []
         if indexCache == nil, paths.count <= 2 {
-            return paths.compactMap { index(of: DiskPath($0)).map { entries[$0] } }
+            return paths.compactMap { index(of: $0).map { entries[$0] } }
         }
         let lookup = indexByPath
-        return paths.compactMap { lookup[DiskPath($0)].map { entries[$0] } }
+        return paths.compactMap { lookup[$0].map { entries[$0] } }
     }
 
     /// A scenario's `select` step: these items, in the list's order.
     func selectFromOutside(_ indices: [Int]) {
-        let paths = indices.filter { entries.indices.contains($0) }.map { entries[$0].path.string }  // path-border
+        let paths = indices.filter { entries.indices.contains($0) }.map { entries[$0].path }
         host?.selectionChanged(ContentSelection.of(paths))
     }
 

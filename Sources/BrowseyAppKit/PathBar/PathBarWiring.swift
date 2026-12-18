@@ -88,7 +88,7 @@ extension MainWindowController {
     private var selectedSearchResult: DirectoryEntry? {
         guard searchRootPath != nil else { return nil }
         let selected = content.selectedEntries
-        let lead = content.selection.leadPath.map(DiskPath.init)
+        let lead = content.selection.leadPath
         return selected.first { $0.path == lead } ?? selected.first
     }
 

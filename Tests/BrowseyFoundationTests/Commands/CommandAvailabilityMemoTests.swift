@@ -17,10 +17,12 @@ struct CommandAvailabilityMemoTests {
 
     private var mixed: [CommandEntry] {
         [
-            CommandEntry(path: folder + "/a.jpg", kind: .file), CommandEntry(path: folder + "/Kept", kind: .directory),
-            CommandEntry(path: folder + "/b.zip", kind: .file), CommandEntry(path: folder + "/c.txt", kind: .alias),
-            CommandEntry(path: folder + "/d", kind: .symlinkDirectory),
-            CommandEntry(path: folder + "/e.app", kind: .bundle),
+            CommandEntry(path: DiskPath(folder + "/a.jpg"), kind: .file),
+            CommandEntry(path: DiskPath(folder + "/Kept"), kind: .directory),
+            CommandEntry(path: DiskPath(folder + "/b.zip"), kind: .file),
+            CommandEntry(path: DiskPath(folder + "/c.txt"), kind: .alias),
+            CommandEntry(path: DiskPath(folder + "/d"), kind: .symlinkDirectory),
+            CommandEntry(path: DiskPath(folder + "/e.app"), kind: .bundle),
         ]
     }
 

@@ -48,7 +48,8 @@ extension ExplorerWindowlessTests {
         private func twoSelected(_ tab: MainWindowController) throws -> ContentSelection {
             let first = try #require(tab.content.entries.first { $0.name == "item-010.txt" }).path.string
             let second = try #require(tab.content.entries.first { $0.name == "item-020.txt" }).path.string
-            let selection = ContentSelection(paths: [first, second], anchorPath: second, leadPath: first)
+            let selection = ContentSelection(
+                paths: [DiskPath(first), DiskPath(second)], anchorPath: DiskPath(second), leadPath: DiskPath(first))
             tab.content.applySelection(selection)
             return selection
         }
@@ -90,7 +91,7 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             let (tab, list) = try await harness.openList()
             let gamma = try #require(tab.content.entries.first { $0.name == "Gamma" })
-            tab.content.select(paths: [gamma.path.string])
+            tab.content.select(paths: [DiskPath(gamma.path.string)])
             try FileManager.default.removeItem(atPath: gamma.path.string)
             tab.services.directoryService.cache.clear()
             harness.windows.folderChanged(
@@ -120,8 +121,9 @@ extension ExplorerWindowlessTests {
             let alpha = try #require(tab.content.entries.first { $0.name == "Alpha" })
             tab.content.applySelection(
                 ContentSelection(
-                    paths: [alpha.path.string, note.path.string], anchorPath: alpha.path.string,
-                    leadPath: note.path.string))
+                    paths: [DiskPath(alpha.path.string), DiskPath(note.path.string)],
+                    anchorPath: DiskPath(alpha.path.string),
+                    leadPath: DiskPath(note.path.string)))
             let beta = URL(fileURLWithPath: tab.folderPath).appendingPathComponent("Beta").path
             tab.go(to: beta)
             #expect(await waitUntil { tab.shownFolderPath == beta && !tab.isNavigating })
@@ -129,8 +131,8 @@ extension ExplorerWindowlessTests {
             tab.services.directoryService.cache.clear()
             tab.perform(.goBack)
             #expect(await waitUntil { tab.shownFolderPath != beta && !tab.isNavigating })
-            #expect(tab.content.selection.paths == [alpha.path.string])
-            #expect(tab.content.selection.leadPath == alpha.path.string)
+            #expect(tab.content.selection.paths == [DiskPath(alpha.path.string)])
+            #expect(tab.content.selection.leadPath == alpha.path)
             await harness.close()
         }
 
@@ -248,21 +250,21 @@ extension ExplorerWindowlessTests {
             let tab = try await harness.open()
             try "x".write(toFile: tab.folderPath + "/.hidden", atomically: true, encoding: .utf8)
             let note = try #require(tab.content.listed.first { $0.name == "note.txt" })
-            tab.content.select(paths: [note.path.string])
+            tab.content.select(paths: [DiskPath(note.path.string)])
             tab.perform(.refreshOrApplySearchSort)
             #expect(await waitUntil { !tab.isNavigating })
             await settle()
-            #expect(tab.content.selection.paths == [note.path.string])
+            #expect(tab.content.selection.paths == [DiskPath(note.path.string)])
             tab.perform(.toggleHiddenFiles)
             #expect(await waitUntil { tab.content.entries.contains { $0.name == ".hidden" } && !tab.isNavigating })
             await settle()
-            #expect(tab.content.selection.paths == [note.path.string])
+            #expect(tab.content.selection.paths == [DiskPath(note.path.string)])
 
             let first = tab.content.entries.first?.path
             tab.setSort(.name, .desc)
             #expect(await waitUntil { tab.content.entries.first?.path != first && !tab.isNavigating })
             await settle()
-            #expect(tab.content.selection.paths == [note.path.string])
+            #expect(tab.content.selection.paths == [DiskPath(note.path.string)])
 
             tab.go(to: tab.folderPath)
             #expect(await waitUntil { tab.content.selection.isEmpty })
@@ -290,14 +292,14 @@ extension ExplorerWindowlessTests {
             tab.perform(.goBack)
             #expect(await waitUntil { tab.shownFolderPath == alpha && !tab.isNavigating })
             tab.onFolderUsed?()
-            #expect(!store.folders().contains { $0.path == alpha && !$0.visits.isEmpty })
+            #expect(!store.folders().contains { $0.path == DiskPath(alpha) && !$0.visits.isEmpty })
             // The same use after going there counts, so the line above can tell.
             tab.go(to: beta)
             #expect(await waitUntil { tab.shownFolderPath == beta && !tab.isNavigating })
             tab.go(to: alpha)
             #expect(await waitUntil { tab.shownFolderPath == alpha && !tab.isNavigating })
             tab.onFolderUsed?()
-            #expect(store.folders().contains { $0.path == alpha && !$0.visits.isEmpty })
+            #expect(store.folders().contains { $0.path == DiskPath(alpha) && !$0.visits.isEmpty })
             await harness.close()
         }
     }

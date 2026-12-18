@@ -56,9 +56,9 @@ final class PathSuggestionsView: NSView, GoToRowOwner {
 
     /// A folder's row: its name, and the folder it is in with the home folder as "~".
     static func row(_ suggestion: PathSuggestionRow, homePath: String) -> GoToRow {
-        let shown = Places.abbreviate(suggestion.path, homePath: homePath)
+        let shown = Places.abbreviate(DiskPath(suggestion.path), homePath: DiskPath(homePath))  // path-border
         return GoToRow(
-            path: suggestion.path, name: suggestion.name,
+            path: DiskPath(suggestion.path), name: suggestion.name,  // path-border
             detail: Places.describeLocation(name: suggestion.name, displayPath: shown), nameRanges: [],
             isFavorite: false, canForget: false)
     }

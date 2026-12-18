@@ -4,14 +4,16 @@ import Foundation
 import Testing
 
 struct TreeFilterTests {
-    private static let home = "/Users/demo"
-    private static func path(_ relative: String) -> String { relative.isEmpty ? home : "\(home)/\(relative)" }
+    private static let home: DiskPath = "/Users/demo"
+    private static func path(_ relative: String) -> DiskPath {
+        relative.isEmpty ? home : DiskPath("\(home.string)/\(relative)")
+    }
     private static func id(_ relative: String) -> TreeItemID { .filesystem(path(relative)) }
 
     /// Home with Desktop, Documents (Taxes, 2024 and 2025 inside, open), docs, src (app, lib, Notes, open) and Café
     /// (spelled with a decomposed accent); `folded` folds Documents, `more` stands in for `src`'s last two folders.
     private static func tree(
-        folded: Bool = false, more: Bool = false, favorites: [String] = [], integrated: Bool = false
+        folded: Bool = false, more: Bool = false, favorites: [DiskPath] = [], integrated: Bool = false
     ) -> TreePresentation {
         var nodes = TreeNodes()
         func add(_ relative: String, _ children: [String], expanded: Bool) {

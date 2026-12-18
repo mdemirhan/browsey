@@ -7,7 +7,7 @@ import Testing
 
 struct ClipboardMenuAndMarksTests {
     private func items(_ paths: [String]) -> [ClipboardItem] {
-        ClipboardRules.items(ClipboardRules.set(.copy, paths, capturedAt: "t"))
+        ClipboardRules.items(ClipboardRules.set(.copy, paths.map(DiskPath.init), capturedAt: "t"))
     }
 
     // MARK: The drag images
@@ -142,7 +142,7 @@ struct ClipboardMenuAndMarksTests {
         let marks = try #require(ClipboardMarks(cut, enabled: true))
         #expect(marks.mark(for: "/a/x") == .cut)
         #expect(marks.mark(for: "/a/y") == nil)
-        #expect(marks.mark(for: nil as String?) == nil)
+        #expect(marks.mark(for: nil as DiskPath?) == nil)
         #expect(ClipboardMarks(cut, enabled: false) == nil)
         #expect(ClipboardMarks(.empty, enabled: true) == nil)
         #expect(

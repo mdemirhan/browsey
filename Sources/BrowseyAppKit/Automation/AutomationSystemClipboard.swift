@@ -49,7 +49,7 @@
             let cut = contents.cutPaths.count
             parts.append(
                 contents.hasItems
-                    ? "Browsey: \([copied > 0 ? "\(copied) to copy" : nil, cut > 0 ? "\(cut) to move" : nil].compactMap { $0 }.joined(separator: ", ")) (\(contents.sourcePaths.map { NodePath.basename($0) }.joined(separator: ", ")))"
+                    ? "Browsey: \([copied > 0 ? "\(copied) to copy" : nil, cut > 0 ? "\(cut) to move" : nil].compactMap { $0 }.joined(separator: ", ")) (\(contents.sourcePaths.map(\.name).joined(separator: ", ")))"
                     : "Browsey: empty")
             if clipboard.isOnlyHere { parts.append("only here") }
             if let kept = clipboard.previous { parts.append("put back \(kept.picks.count)") }

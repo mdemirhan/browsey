@@ -535,7 +535,8 @@ class IconViewController: ItemGridPane {
 
     /// The items of `paths`, laid out as a grid from the box's origin, that a box touches: all the pane's items, or
     /// one group's. Sizes are of the names; the hit test places them itself.
-    func gridHits(box: DragSelectionBox, paths: [String], sizes: [DiskPath: DragSelectionSize]) -> [DragSelectionHit] {
+    func gridHits(box: DragSelectionBox, paths: [DiskPath], sizes: [DiskPath: DragSelectionSize]) -> [DragSelectionHit]
+    {
         DragSelection.iconGridItems(
             box: box, entryPaths: paths, columns: columns,
             gridWidth: layout.gridWidth(containerWidth: Double(viewport.width)), layout: layout, sizes: sizes)

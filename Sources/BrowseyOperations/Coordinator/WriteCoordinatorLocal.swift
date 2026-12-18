@@ -142,7 +142,7 @@ extension WriteCoordinator {
             if addedItems.isEmpty,
                 let moves = WriteEffects.renamesWithinFolders(action: event.action, items: result.items.map(\.effect))
             {
-                options.caches.renamed(moves)
+                options.caches.renamed(moves.map { ($0.from.string, $0.to.string) })  // path-border
                 return
             }
             if !addedItems.isEmpty, Self.madeOnly(addedItems, result.items) {
@@ -154,11 +154,9 @@ extension WriteCoordinator {
         // Replace takes the new item away and puts the old one back there).
         let arrived = Set(result.items.compactMap(\.destinationPath))
         let removedPaths = Set(removedItems.map { DiskPath($0.path) }).subtracting(arrived)  // path-border
-        // path-border
         let changed = WriteEffects.pathsChangedForFolderSizes(
-            action: event.action, targetPath: result.targetPath?.string, items: result.items.map(\.effect),
-            trashedPaths: (result.trashedPaths ?? []).map(\.string)
-        ).map(DiskPath.init)
+            action: event.action, targetPath: result.targetPath, items: result.items.map(\.effect),
+            trashedPaths: result.trashedPaths ?? [])
         forgetCachedResponses(changed.filter { !removedPaths.contains($0) } + changedWhole, removedItems)
     }
 }

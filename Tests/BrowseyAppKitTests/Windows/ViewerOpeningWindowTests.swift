@@ -35,7 +35,7 @@ extension ExplorerWindowlessTests {
                 atPath: folder.appending("link.jpg").path, withDestinationPath: folder.appending("p1.jpg").path)
             let tab = try await harness.open()
             tab.perform(.refreshOrApplySearchSort)
-            #expect(await waitUntil { tab.activePane.content.listedEntry(at: real(harness, "t.txt")) != nil })
+            #expect(await waitUntil { tab.activePane.content.listedEntry(at: DiskPath(real(harness, "t.txt"))) != nil })
             tab.perform(.viewAsIcons)
             return tab
         }
@@ -56,7 +56,7 @@ extension ExplorerWindowlessTests {
             let tab = try await opened(harness)
             tab.holdsViewerOpening = true
             let pane = tab.activePane
-            pane.content.select(paths: [real(harness, "p2.jpg")])
+            pane.content.select(paths: [real(harness, "p2.jpg")].map(DiskPath.init))
             var entered: Entered?
             #expect(
                 tab.viewFile(then: {
@@ -79,7 +79,7 @@ extension ExplorerWindowlessTests {
             defer { Task { await harness.close() } }
             let tab = try await opened(harness)
             tab.holdsViewerOpening = true
-            tab.activePane.content.select(paths: [real(harness, "t.txt")])
+            tab.activePane.content.select(paths: [real(harness, "t.txt")].map(DiskPath.init))
             var entered: Entered?
             tab.viewFile(then: {
                 let viewer = tab.viewerInView
@@ -98,7 +98,7 @@ extension ExplorerWindowlessTests {
             let tab = try await opened(harness)
             tab.holdsViewerOpening = true
             let pane = tab.activePane
-            pane.content.select(paths: [real(harness, "p3.jpg")])
+            pane.content.select(paths: [real(harness, "p3.jpg")].map(DiskPath.init))
             #expect(tab.viewFile())
             #expect(pane.viewer == nil)
             #expect(tab.viewFile())
@@ -114,7 +114,7 @@ extension ExplorerWindowlessTests {
             let tab = try await opened(harness)
             tab.holdsViewerOpening = true
             let pane = tab.activePane
-            pane.content.select(paths: [real(harness, "p2.jpg")])
+            pane.content.select(paths: [real(harness, "p2.jpg")].map(DiskPath.init))
             tab.perform(.viewAsViewer)
             #expect(pane.viewer == nil && pane.viewerOpening != nil && pane.content.mode == .icons)
             tab.perform(.viewAsViewer)
@@ -136,7 +136,7 @@ extension ExplorerWindowlessTests {
             tab.useClock(timers)
             tab.holdsViewerOpening = true
             let pane = tab.activePane
-            pane.content.select(paths: [real(harness, "p1.jpg")])
+            pane.content.select(paths: [real(harness, "p1.jpg")].map(DiskPath.init))
             #expect(tab.viewFile())
             tab.perform(.viewAsList)
             #expect(pane.viewerOpening == nil, "taken back at once")
@@ -153,7 +153,7 @@ extension ExplorerWindowlessTests {
             let tab = try await opened(harness)
             tab.holdsViewerOpening = true
             let pane = tab.activePane
-            pane.content.select(paths: [real(harness, "p1.jpg")])
+            pane.content.select(paths: [real(harness, "p1.jpg")].map(DiskPath.init))
             #expect(tab.viewFile())
             #expect(pane.viewer == nil)
             tab.compareSelection()
@@ -172,7 +172,7 @@ extension ExplorerWindowlessTests {
             tab.holdsViewerOpening = true
             let pane = tab.activePane
             let path = real(harness, "p2.jpg")
-            pane.content.select(paths: [path])
+            pane.content.select(paths: [DiskPath(path)])
             #expect(tab.viewFile())
             let escape = try #require(
                 NSEvent.keyEvent(
@@ -195,9 +195,9 @@ extension ExplorerWindowlessTests {
             defer { Task { await harness.close() } }
             let tab = try await opened(harness)
             let content = tab.activePane.content
-            let svg = try #require(content.listedEntry(at: real(harness, "d.svg")))
-            let jpeg = try #require(content.listedEntry(at: real(harness, "p1.jpg")))
-            let link = try #require(content.listedEntry(at: real(harness, "link.jpg")))
+            let svg = try #require(content.listedEntry(at: DiskPath(real(harness, "d.svg"))))
+            let jpeg = try #require(content.listedEntry(at: DiskPath(real(harness, "p1.jpg"))))
+            let link = try #require(content.listedEntry(at: DiskPath(real(harness, "link.jpg"))))
             #expect(!MainWindowController.isPictureFile(svg))
             #expect(MainWindowController.isPictureFile(jpeg))
             #expect(!MainWindowController.isPictureFile(link))
@@ -211,7 +211,7 @@ extension ExplorerWindowlessTests {
             let tab = try await opened(harness)
             let pane = tab.activePane
             let picture = real(harness, "p1.jpg")
-            pane.content.select(paths: [picture])
+            pane.content.select(paths: [DiskPath(picture)])
             #expect(tab.viewFile())
             let viewer = try #require(tab.viewerInView)
             #expect(await waitUntil { viewer.showsPicture })
@@ -224,7 +224,7 @@ extension ExplorerWindowlessTests {
             #expect(PictureLoader.shared.listenerCount(of: picture) == 0)
             #expect(viewer.strip == nil && viewer.filmstrip.items.isEmpty)
 
-            pane.content.select(paths: [real(harness, "t.txt")])
+            pane.content.select(paths: [real(harness, "t.txt")].map(DiskPath.init))
             #expect(tab.viewFile())
             #expect(tab.viewerInView === viewer, "the same viewer")
             #expect(viewer.messageTitle == nil)
@@ -236,7 +236,7 @@ extension ExplorerWindowlessTests {
             #expect(await tab.closeViewer(in: pane))
             #expect(!viewer.scrollView.isFindBarVisible && viewer.findBar.field.stringValue.isEmpty)
             #expect(viewer.findBar.isHidden)
-            pane.content.select(paths: [real(harness, "p3.jpg")])
+            pane.content.select(paths: [real(harness, "p3.jpg")].map(DiskPath.init))
             #expect(tab.viewFile())
             #expect(tab.viewerInView === viewer)
             #expect(viewer.shownBodyIsPicture && !viewer.isText)
@@ -257,7 +257,7 @@ extension ExplorerWindowlessTests {
                 return await ViewerFile.read(path)
             }
             let pane = tab.activePane
-            pane.content.select(paths: [real(harness, "t.txt")])
+            pane.content.select(paths: [real(harness, "t.txt")].map(DiskPath.init))
             #expect(tab.viewFile())
             #expect(await waitUntil { pane.viewer != nil })
             let viewer = try #require(tab.viewerInView)
@@ -279,7 +279,7 @@ extension ExplorerWindowlessTests {
             context.closePDF()
             let tab = try await opened(harness)
             let pane = tab.activePane
-            pane.content.select(paths: [real(harness, "p1.jpg")])
+            pane.content.select(paths: [real(harness, "p1.jpg")].map(DiskPath.init))
             #expect(tab.viewFile())
             let viewer = try #require(tab.viewerInView)
             #expect(await waitUntil { viewer.showsPicture })
@@ -291,7 +291,7 @@ extension ExplorerWindowlessTests {
             // Made later, a card takes the background behind pictures chosen meanwhile.
             viewer.pictureBackground = .black
 
-            pane.content.select(paths: [real(harness, "d.pdf")])
+            pane.content.select(paths: [real(harness, "d.pdf")].map(DiskPath.init))
             #expect(await waitUntil { viewer.pdfViewIfMade?.document != nil })
             let pdf = try #require(viewer.pdfViewIfMade)
             #expect(!pdf.isHidden && pdf.superview != nil && pdf.frame.width > 0)
@@ -299,7 +299,7 @@ extension ExplorerWindowlessTests {
             let find = try #require(viewer.findBarIfMade)
             #expect(!find.isHidden && find.superview === viewer.view)
 
-            pane.content.select(paths: [real(harness, "Alpha")])
+            pane.content.select(paths: [real(harness, "Alpha")].map(DiskPath.init))
             #expect(await waitUntil { viewer.shownCard == .folder })
             let card = try #require(viewer.cardIfMade)
             #expect(!card.isHidden && card.superview != nil)
@@ -314,7 +314,7 @@ extension ExplorerWindowlessTests {
             let tab = try await opened(harness)
             tab.holdsViewerOpening = true
             let pane = tab.activePane
-            pane.content.select(paths: [real(harness, "p1.jpg")])
+            pane.content.select(paths: [real(harness, "p1.jpg")].map(DiskPath.init))
             tab.compareSelection()
             #expect(await waitUntil { tab.viewerInView?.isComparing == true })
             #expect(tab.viewerInView?.path == real(harness, "p1.jpg"))
@@ -337,7 +337,7 @@ extension ExplorerWindowlessTests {
             let made = PreviewsMade(tab.makeViewerPreview)
             tab.makeViewerPreview = made.make
             let pane = tab.activePane
-            pane.content.select(paths: [real(harness, "m1.md")])
+            pane.content.select(paths: [real(harness, "m1.md")].map(DiskPath.init))
             var shown: String?
             #expect(tab.viewFile(then: { shown = tab.viewerInView?.previewText.string }))
             #expect(pane.viewer == nil, "the view before stays meanwhile")
@@ -350,7 +350,7 @@ extension ExplorerWindowlessTests {
             #expect(await tab.closeViewer(in: pane))
             let own = PreviewsMade(viewer.makePreview)
             viewer.makePreview = own.make
-            pane.content.select(paths: [real(harness, "m2.md")])
+            pane.content.select(paths: [real(harness, "m2.md")].map(DiskPath.init))
             shown = nil
             #expect(tab.viewFile(then: { shown = tab.viewerInView?.previewText.string }))
             #expect(await waitUntil { shown != nil })
@@ -377,7 +377,7 @@ extension ExplorerWindowlessTests {
             var letGo = false
             defer { if !letGo { gate.signal() } }
             let pane = tab.activePane
-            pane.content.select(paths: [real(harness, "m1.md")])
+            pane.content.select(paths: [real(harness, "m1.md")].map(DiskPath.init))
             var shown: String?
             let asked = ContinuousClock.now
             #expect(tab.viewFile(then: { shown = tab.viewerInView?.previewText.string }))
@@ -398,14 +398,14 @@ extension ExplorerWindowlessTests {
             defer { Task { await harness.close() } }
             let tab = try await opened(harness)
             let pane = tab.activePane
-            pane.content.select(paths: [real(harness, "p2.jpg")])
+            pane.content.select(paths: [real(harness, "p2.jpg")].map(DiskPath.init))
             #expect(tab.viewFile())
             let viewer = try #require(tab.viewerInView)
             #expect(viewer.shownBodyIsPicture, "begun before the read")
             #expect(viewer.messageTitle == nil)
             #expect(await tab.closeViewer(in: pane))
 
-            pane.content.select(paths: [real(harness, "link.jpg")])
+            pane.content.select(paths: [real(harness, "link.jpg")].map(DiskPath.init))
             #expect(tab.viewFile())
             let linked = try #require(tab.viewerInView)
             #expect(!linked.shownBodyIsPicture, "a link is read first")

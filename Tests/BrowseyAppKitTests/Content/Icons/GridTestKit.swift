@@ -60,7 +60,7 @@ struct GridProbe {
 
     var selectedNames: [String] {
         let paths = tab.content.selection.paths
-        return tab.content.entries.filter { paths.contains($0.path.string) }.map(\.name)
+        return tab.content.entries.filter { paths.contains($0.path) }.map(\.name)
     }
 
     /// A point of a view, in window coordinates.

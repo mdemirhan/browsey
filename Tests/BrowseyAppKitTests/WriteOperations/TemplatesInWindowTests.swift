@@ -56,7 +56,7 @@ extension ExplorerWindowlessTests {
             }
 
             /// The file being named in its row, by its name.
-            var naming: String? { tab.content.inlineRename.map { NodePath.basename($0.path) } }
+            var naming: String? { tab.content.inlineRename.map { $0.key.name } }
 
             /// A file written into the folder on screen, and listed.
             func add(_ name: String, _ text: String) async throws {
@@ -413,7 +413,7 @@ extension ExplorerWindowlessTests {
             tab.contextMenus.contextMenu(
                 perform: .saveAsTemplate,
                 subject: ContextMenuSubject(
-                    surface: .content, scope: .selection, paths: entries.map(\.path.string),
+                    surface: .content, scope: .selection, paths: entries.map(\.path),
                     targetPath: entries[0].path.string,
                     entries: entries.map(ContextMenuCoordinator.commandEntry)))
             #expect(await copied())

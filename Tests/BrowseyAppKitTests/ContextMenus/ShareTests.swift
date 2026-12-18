@@ -40,7 +40,7 @@ extension ExplorerWindowlessTests {
         }
 
         private func select(_ names: [String], _ tab: MainWindowController) throws {
-            tab.content.select(paths: try names.map { try path($0, tab) })
+            tab.content.select(paths: try names.map { DiskPath(try path($0, tab)) })
             tab.content.focusList()
         }
 
@@ -96,7 +96,7 @@ extension ExplorerWindowlessTests {
             let share = try #require(button(tab, .share))
             #expect(share.isEnabled)
             share.onClick?()
-            #expect(shared() == [tab.content.selection.paths])
+            #expect(shared() == [tab.content.selection.paths.map(\.string)])
             #expect(Set(shared().first ?? []) == Set([try path("note.txt", tab), try path("Alpha", tab)]))
             await harness.close()
         }
@@ -110,7 +110,7 @@ extension ExplorerWindowlessTests {
             tab.perform(.shareSelection)
             let lead = try #require(tab.content.selection.leadPath)
             let frame = try #require(
-                QuickLookItemFrame.screenFrame(of: lead, entries: tab.content.entries, in: list))
+                QuickLookItemFrame.screenFrame(of: lead.string, entries: tab.content.entries, in: list))
             let window = try #require(tab.window)
             let row = list.convert(window.convertFromScreen(frame), from: nil)
             #expect(anchors.all.count == 1)

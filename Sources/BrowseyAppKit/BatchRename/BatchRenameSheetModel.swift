@@ -248,7 +248,8 @@ final class BatchRenameSheetModel {
             // The planner's places, the renamed ones then the copies, as places among the target's sidecars.
             kept.append(renamed + copied)
             return BatchRenameItem(
-                path: target.path, name: target.name, isFolder: target.isFolder, createdAt: inspected?.createdAt,
+                path: DiskPath(target.path), name: target.name, isFolder: target.isFolder,
+                createdAt: inspected?.createdAt,  // path-border
                 modifiedAt: inspected?.modifiedAt, takenAt: inspected?.takenAt,
                 sidecars: renamed.map { target.sidecars[$0].name },
                 copiedSidecars: copied.map { target.sidecars[$0].name })

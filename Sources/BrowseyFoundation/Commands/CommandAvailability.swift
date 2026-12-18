@@ -37,10 +37,10 @@ public enum EntryKind: String, Codable, CaseIterable, Sendable, Hashable {
 
 /// The parts of a listing row the command rules look at.
 public struct CommandEntry: Equatable, Sendable {
-    public var path: String
+    public var path: DiskPath
     public var kind: EntryKind
 
-    public init(path: String, kind: EntryKind) {
+    public init(path: DiskPath, kind: EntryKind) {
         self.path = path
         self.kind = kind
     }
@@ -60,7 +60,7 @@ public struct FolderViewCommandState: Equatable, Sendable {
 }
 
 /// An array whose equality checks buffer identity in O(1) before falling back to element comparison, for types whose
-/// equality is reflexive (`String`, `CommandEntry`). Keeps `CommandAvailabilityContext` compiler-synthesized `Equatable`
+/// equality is reflexive (`DiskPath`, `CommandEntry`). Keeps `CommandAvailabilityContext` compiler-synthesized `Equatable`
 /// while avoiding O(N) comparisons when only the selection's lead moved.
 private struct IdentityCheckedArray<Element: Equatable & Sendable>: Equatable, Sendable {
     var elements: [Element]
@@ -83,9 +83,9 @@ private struct IdentityCheckedArray<Element: Equatable & Sendable>: Equatable, S
 public struct CommandAvailabilityContext: Equatable, Sendable {
     public var shortcutContext: ShortcutContext
     public var currentPath: String
-    private var _selectedPathsInViewOrder: IdentityCheckedArray<String>
+    private var _selectedPathsInViewOrder: IdentityCheckedArray<DiskPath>
     private var _activeContentEntries: IdentityCheckedArray<CommandEntry>
-    public var selectedPathsInViewOrder: [String] {
+    public var selectedPathsInViewOrder: [DiskPath] {
         get { _selectedPathsInViewOrder.elements }
         set { _selectedPathsInViewOrder = IdentityCheckedArray(newValue) }
     }
@@ -166,7 +166,7 @@ public struct CommandAvailabilityContext: Equatable, Sendable {
 
     public init(
         shortcutContext: ShortcutContext = ShortcutContext(), currentPath: String = "",
-        selectedPathsInViewOrder: [String] = [], activeContentEntries: [CommandEntry] = [],
+        selectedPathsInViewOrder: [DiskPath] = [], activeContentEntries: [CommandEntry] = [],
         listShowsItems: Bool = false,
         hasSelectedEntry: Bool = false, selectedTreeTargetPath: String? = nil, clipboardHasItems: Bool = false,
         selectionOnClipboard: Bool = false,
@@ -230,29 +230,26 @@ public enum CommandAvailability {
     // MARK: Helpers
 
     /// The first item at `path`.
-    static func entry(at path: String?, in entries: [CommandEntry]) -> CommandEntry? {
+    static func entry(at path: DiskPath?, in entries: [CommandEntry]) -> CommandEntry? {
         guard let path else { return nil }
-        return entries.first { JSString.equals($0.path, path) }
+        return entries.first { $0.path == path }
     }
 
     /// Whether Save as Template takes the item: a file New File would list once it is in the Templates folder, so not
     /// a folder or a package, and not a name that starts with a dot, which New File leaves out as hidden: with one
     /// such file among the selected, none is copied.
     static func canBeTemplate(_ entry: CommandEntry) -> Bool {
-        entry.kind.isEditableFile && !ItemNames.isHidden(NodePath.basename(entry.path))
+        entry.kind.isEditableFile && !ItemNames.isHidden(entry.path.name)
     }
 
     /// The items at `paths`, in the order of `paths`, leaving out paths not there.
-    static func entries(at paths: [String], in entries: [CommandEntry]) -> [CommandEntry] {
+    static func entries(at paths: [DiskPath], in entries: [CommandEntry]) -> [CommandEntry] {
         if paths.isEmpty { return [] }
-        var index: [[UInt8]: CommandEntry] = [:]
-        for entry in entries {
-            let key = Array(entry.path.utf8)
-            if index[key] == nil {
-                index[key] = entry
-            }
+        var index: [DiskPath: CommandEntry] = [:]
+        for entry in entries where index[entry.path] == nil {
+            index[entry.path] = entry
         }
-        return paths.compactMap { index[Array($0.utf8)] }
+        return paths.compactMap { index[$0] }
     }
 
     /// `parentDirectoryPath`: nil for the top of the disk.
@@ -270,7 +267,7 @@ public enum CommandAvailability {
     /// Where New Folder from the keyboard or the menu bar makes a folder, and Paste as File a file: the folder on
     /// screen, whatever is selected; none in search results or in the Trash. The menu bar dims them when there is none.
     static func newFolderTargetPath(
-        currentPath: String, selectedPaths: [String], isSearchMode: Bool, homePath: String
+        currentPath: String, selectedPaths: [DiskPath], isSearchMode: Bool, homePath: String
     ) -> String? {
         if isSearchMode {
             return nil
@@ -291,16 +288,16 @@ public enum CommandAvailability {
     /// into the new folder as a rename beside them, so it is their spelling the folder is made by. Among themselves
     /// the items are in one folder only when it is spelled the same, byte for byte.
     public static func newFolderWithSelectionTarget(
-        currentPath: String, selectedPaths: [String], isSearchMode: Bool, homePath: String
+        currentPath: String, selectedPaths: [DiskPath], isSearchMode: Bool, homePath: String
     ) -> String? {
-        guard let first = selectedPaths.first, let parent = parentDirectoryPath(first),
+        guard let first = selectedPaths.first, let parent = parentDirectoryPath(first.string),
             let target = newFolderTargetPath(
                 currentPath: currentPath, selectedPaths: selectedPaths, isSearchMode: isSearchMode,
                 homePath: homePath),
             NameKeys.pathsMatchIgnoringEncoding(parent, target)
         else { return nil }
         let together = selectedPaths.allSatisfy { path in
-            parentDirectoryPath(path).map { $0.utf8.elementsEqual(parent.utf8) } ?? false
+            parentDirectoryPath(path.string).map { $0.utf8.elementsEqual(parent.utf8) } ?? false
         }
         return together ? parent : nil
     }
@@ -309,7 +306,7 @@ public enum CommandAvailability {
 
     public struct TargetContext: Equatable, Sendable {
         public var currentPath: String
-        public var selectedPathsInViewOrder: [String]
+        public var selectedPathsInViewOrder: [DiskPath]
         public var activeContentEntries: [CommandEntry]
         public var selectedTreeTargetPath: String?
         public var isSearchMode: Bool
@@ -318,7 +315,7 @@ public enum CommandAvailability {
         public var focusedPane: FocusedPane?
 
         public init(
-            currentPath: String = "", selectedPathsInViewOrder: [String] = [],
+            currentPath: String = "", selectedPathsInViewOrder: [DiskPath] = [],
             activeContentEntries: [CommandEntry] = [], selectedTreeTargetPath: String? = nil,
             isSearchMode: Bool = false,
             trashPath: String? = nil, trashIsFavorite: Bool = false, focusedPane: FocusedPane? = nil
@@ -349,7 +346,7 @@ public enum CommandAvailability {
             let entry = entry(at: context.selectedPathsInViewOrder[0], in: context.activeContentEntries),
             opening ? entry.kind.opensAsFolder : entry.kind.isDirectoryLike
         else { return nil }
-        return entry.path
+        return entry.path.string  // path-border
     }
 
     /// The folder File > Open In > New Tab opens: the tree's folder when the tree has the
@@ -383,14 +380,12 @@ public enum CommandAvailability {
 
     /// What File > Show in Finder reveals: the tree's folder, the selection, or with
     /// nothing selected the folder on screen.
-    public static func showInFinderPaths(_ context: TargetContext) -> [String] {
+    public static func showInFinderPaths(_ context: TargetContext) -> [DiskPath] {
         if context.focusedPane == .tree, let tree = context.selectedTreeTargetPath, !tree.isEmpty {
-            return [tree]
+            return [DiskPath(tree)]  // path-border
         }
-        if !context.selectedPathsInViewOrder.isEmpty {
-            return context.selectedPathsInViewOrder
-        }
-        return context.currentPath.isEmpty ? [] : [context.currentPath]
+        if !context.selectedPathsInViewOrder.isEmpty { return context.selectedPathsInViewOrder }
+        return context.currentPath.isEmpty ? [] : [DiskPath(context.currentPath)]  // path-border
     }
 
     /// The folders File > Calculate Size measures: the tree's folder when the tree has the
@@ -402,23 +397,24 @@ public enum CommandAvailability {
         if context.focusedPane != .tree, !context.selectedPathsInViewOrder.isEmpty {
             return entries(at: context.selectedPathsInViewOrder, in: context.activeContentEntries)
                 .filter { $0.kind.isFolderSizeEligible }
-                .map(\.path)
+                .map(\.path.string)  // path-border
         }
         return context.isSearchMode || context.currentPath.isEmpty ? [] : [context.currentPath]
     }
 
     /// A file (or a link to one) whose name is an archive's Extract takes apart.
     static func isArchive(_ entry: CommandEntry) -> Bool {
-        entry.kind.isEditableFile && ArchiveNames.isArchive(NodePath.basename(entry.path))
+        entry.kind.isEditableFile && ArchiveNames.isArchive(entry.path.name)
     }
 
     private static func selectionIsInOneFolder(_ context: CommandAvailabilityContext) -> Bool {
         !context.isSearchMode
-            || Set(context.selectedPathsInViewOrder.map { parentDirectoryPath($0).map { Array($0.utf8) } }).count == 1
+            || Set(context.selectedPathsInViewOrder.map { parentDirectoryPath($0.string).map { Array($0.utf8) } }).count
+                == 1
     }
 
     private static func selectionIsInTrash(_ context: CommandAvailabilityContext) -> Bool {
-        let homePath = context.homePath ?? ""
+        let homePath = DiskPath(context.homePath ?? "")  // path-border
         return context.selectedPathsInViewOrder.contains { Paths.isInsideTrash($0, homePath: homePath) }
     }
 
@@ -502,8 +498,10 @@ public enum CommandAvailability {
             // theirs. Nothing is made in the Trash.
             return selectedCount > 0 && !selectionIsInTrash(context)
                 && (!context.isSearchMode
-                    || Set(context.selectedPathsInViewOrder.map { parentDirectoryPath($0).map { Array($0.utf8) } })
-                        .count == 1)
+                    || Set(
+                        context.selectedPathsInViewOrder.map { parentDirectoryPath($0.string).map { Array($0.utf8) } }
+                    )
+                    .count == 1)
         case .makeAlias, .makeSymbolicLink:
             // Beside each item, where Duplicate puts its copies.
             return focusedPane != .tree && canRun(.duplicateSelection, context)
@@ -601,7 +599,8 @@ public enum CommandAvailability {
             // selected nothing, as it says. The entries the window gives are the selected ones, so they can't tell.
             return context.listShowsItems
         case .goDocuments, .goDesktop, .goDownloads, .goLibrary, .goMacintoshHD, .goApplications, .goTrash:
-            return GoMenuPlaceCommand(rawValue: command.rawValue)?.place(homePath: context.homePath ?? "") != nil
+            return GoMenuPlaceCommand(rawValue: command.rawValue)?.place(homePath: DiskPath(context.homePath ?? ""))
+                != nil  // path-border
         case .calculateSize:
             return !calculateSizePaths(target).isEmpty
         case .revealInFolder:
@@ -698,7 +697,7 @@ public enum CommandAvailability {
         case .compare:
             if let comparable = context.canCompare { return comparable }
             let pictures = context.selectedPathsInViewOrder.lazy.filter { path in
-                FileCategory.of(fileExtension: String(NodePath.extname(path).dropFirst()), isFolder: false)
+                FileCategory.of(fileExtension: String(path.ext.dropFirst()), isFolder: false)
                     == .pictures
             }.prefix(2).count
             return context.selectedPathsInViewOrder.count == 1 ? pictures == 1 : pictures == 2

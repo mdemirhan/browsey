@@ -276,7 +276,7 @@ extension ExplorerWindowlessTests {
             tab.setMode(.icons)
             await tab.navigate(to: real(harness, "Alpha"))
             #expect(await waitUntil { !tab.isNavigating })
-            pane.content.select(paths: [real(harness, "Alpha/picture.jpg")])
+            pane.content.select(paths: [real(harness, "Alpha/picture.jpg")].map(DiskPath.init))
             option.setUp(tab, pane)
             if pane.shownMode == .viewer { #expect(await waitUntil { pane.viewer != nil }) }
 
@@ -315,7 +315,7 @@ extension ExplorerWindowlessTests {
             // Not kept, saved so: the change is the pane's own; nothing of the folder's view is unsaved.
             pane.setFolderViewKeeps(option.setting, false)
             tab.perform(.updateFolderView)
-            let saved = try #require(pane.folderViews.views.own(real(harness, "Alpha")))
+            let saved = try #require(pane.folderViews.views.own(DiskPath(real(harness, "Alpha"))))
             #expect(!saved.keeps.keeps(option.setting), "\(option)")
             #expect(pane.shownFolderView?.hasUnsavedChanges == false)
             let ownUnkept = own(tab, pane)
@@ -362,7 +362,8 @@ extension ExplorerWindowlessTests {
             pane.folderViews.update(from: nil) {
                 $0.set(
                     FolderView(
-                        path: alpha, keeps: FolderViewKeeps(viewer: ViewerKeeps(background: .window, sidecars: .fold))))
+                        path: DiskPath(alpha),
+                        keeps: FolderViewKeeps(viewer: ViewerKeeps(background: .window, sidecars: .fold))))
             }
             await tab.navigate(to: alpha)
             #expect(await waitUntil { !tab.isNavigating })
@@ -378,7 +379,7 @@ extension ExplorerWindowlessTests {
             tab.perform(.revertFolderView)
             pane.setFolderViewValue(.viewerBackground) { $0.viewer?.background = .black }
             tab.perform(.updateFolderView)
-            let kept = pane.folderViews.views.own(alpha)?.keeps.viewer
+            let kept = pane.folderViews.views.own(DiskPath(alpha))?.keeps.viewer
             #expect(kept == ViewerKeeps(background: .black, sidecars: .fold))
         }
 

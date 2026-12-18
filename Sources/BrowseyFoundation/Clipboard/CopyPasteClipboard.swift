@@ -21,7 +21,7 @@ public struct ClipboardSourceEntry: Equatable, Sendable {
 
 /// One item on the clipboard: where it is, what it was put on for, and what was known of it.
 public struct ClipboardPick: Equatable, Sendable {
-    public var path: String
+    public var path: DiskPath
     public var mode: ClipboardMode
     public var entry: ClipboardSourceEntry?
     /// Another item on the clipboard has this one's name, and the person chose to keep both: this one is pasted under
@@ -32,7 +32,7 @@ public struct ClipboardPick: Equatable, Sendable {
     public var markedAt: String
 
     public init(
-        path: String, mode: ClipboardMode, entry: ClipboardSourceEntry? = nil, renamedIfShared: Bool = false,
+        path: DiskPath, mode: ClipboardMode, entry: ClipboardSourceEntry? = nil, renamedIfShared: Bool = false,
         markedAt: String
     ) {
         self.path = path
@@ -44,7 +44,7 @@ public struct ClipboardPick: Equatable, Sendable {
 
     /// Paths are compared by their exact bytes: two that differ only in how an accented letter is stored are two items.
     public static func == (lhs: ClipboardPick, rhs: ClipboardPick) -> Bool {
-        JSString.equals(lhs.path, rhs.path) && lhs.mode == rhs.mode && lhs.entry == rhs.entry
+        lhs.path == rhs.path && lhs.mode == rhs.mode && lhs.entry == rhs.entry
             && lhs.renamedIfShared == rhs.renamedIfShared && JSString.equals(lhs.markedAt, rhs.markedAt)
     }
 }
@@ -78,7 +78,7 @@ public enum CopyPasteClipboard: Equatable, Sendable {
         return false
     }
 
-    public var sourcePaths: [String] { picks.map(\.path) }
+    public var sourcePaths: [DiskPath] { picks.map(\.path) }
 
     public var hasItems: Bool { !picks.isEmpty }
 
@@ -90,24 +90,24 @@ public enum CopyPasteClipboard: Equatable, Sendable {
 
     public var isMixed: Bool { hasItems && mode == nil }
 
-    public var cutPaths: [String] { picks.filter { $0.mode == .cut }.map(\.path) }
+    public var cutPaths: [DiskPath] { picks.filter { $0.mode == .cut }.map(\.path) }
 
-    public var copiedPaths: [String] { picks.filter { $0.mode == .copy }.map(\.path) }
+    public var copiedPaths: [DiskPath] { picks.filter { $0.mode == .copy }.map(\.path) }
 
     /// The items pasted under a name of their own, as another has theirs.
-    public var renamedIfSharedPaths: [String] { picks.filter(\.renamedIfShared).map(\.path) }
+    public var renamedIfSharedPaths: [DiskPath] { picks.filter(\.renamedIfShared).map(\.path) }
 
     /// The item at `path`, by its exact bytes.
-    public func pick(at path: String) -> ClipboardPick? {
-        picks.first { JSString.equals($0.path, path) }
+    public func pick(at path: DiskPath) -> ClipboardPick? {
+        picks.first { $0.path == path }
     }
 
     /// Whether any of `paths` is on the clipboard, by its exact bytes: one look at each list, where `pick(at:)` for
     /// each path looks through the whole clipboard.
-    public func holdsAny(of paths: [String]) -> Bool {
+    public func holdsAny(of paths: [DiskPath]) -> Bool {
         guard !paths.isEmpty, !picks.isEmpty else { return false }
-        let held = Set(picks.map { ExactKey($0.path) })
-        return paths.contains { held.contains(ExactKey($0)) }
+        let held = Set(picks.map(\.path))
+        return paths.contains { held.contains($0) }
     }
 }
 
@@ -117,10 +117,11 @@ public struct ClipboardWrite: Sendable {
     public var action: WriteOperationAction
     public var mode: ClipboardMode?
     public var items: [WriteEffectItem]
-    public var replacedPaths: [String]
+    public var replacedPaths: [DiskPath]
 
     public init(
-        action: WriteOperationAction, mode: ClipboardMode? = nil, items: [WriteEffectItem], replacedPaths: [String] = []
+        action: WriteOperationAction, mode: ClipboardMode? = nil, items: [WriteEffectItem],
+        replacedPaths: [DiskPath] = []
     ) {
         self.action = action
         self.mode = mode
@@ -136,10 +137,10 @@ public enum ClipboardRules {
     /// Copy or Cut: the paths without repeats, empty ones or any inside another, and what is known of each, by its
     /// path.
     public static func set(
-        _ mode: ClipboardMode, _ sourcePaths: [String], capturedAt: String,
+        _ mode: ClipboardMode, _ sourcePaths: [DiskPath], capturedAt: String,
         entries: [DiskPath: ClipboardSourceEntry] = [:]
     ) -> CopyPasteClipboard {
-        let paths = Paths.withoutNestedPaths(sourcePaths.filter { !$0.isEmpty })
+        let paths = Paths.withoutNestedPaths(sourcePaths.filter { !$0.string.isEmpty })
         let picks = paths.map {
             ClipboardPick(path: $0, mode: mode, entry: entry(entries, $0), markedAt: capturedAt)
         }
@@ -147,26 +148,26 @@ public enum ClipboardRules {
     }
 
     /// One item off the clipboard; `capturedAt` stays.
-    public static func removeItem(_ clipboard: CopyPasteClipboard, _ path: String) -> CopyPasteClipboard {
+    public static func removeItem(_ clipboard: CopyPasteClipboard, _ path: DiskPath) -> CopyPasteClipboard {
         removeItems(clipboard, [path])
     }
 
     /// Items off the clipboard, by their exact paths; `capturedAt` stays.
-    public static func removeItems(_ clipboard: CopyPasteClipboard, _ paths: [String]) -> CopyPasteClipboard {
+    public static func removeItems(_ clipboard: CopyPasteClipboard, _ paths: [DiskPath]) -> CopyPasteClipboard {
         guard case .ready(let picks, let capturedAt, let grown) = clipboard, !paths.isEmpty else { return clipboard }
-        let removed = Set(paths.map(ExactKey.init))
-        let rest = picks.filter { !removed.contains(ExactKey($0.path)) }
+        let removed = Set(paths)
+        let rest = picks.filter { !removed.contains($0.path) }
         if rest.count == picks.count { return clipboard }
         return settled(.holding(rest, capturedAt: capturedAt, grown: grown))
     }
 
     /// Items off the clipboard, with anything on it from inside them.
-    public static func dropPaths(_ clipboard: CopyPasteClipboard, _ removedPaths: [String]) -> CopyPasteClipboard {
+    public static func dropPaths(_ clipboard: CopyPasteClipboard, _ removedPaths: [DiskPath]) -> CopyPasteClipboard {
         guard case .ready(let picks, let capturedAt, let grown) = clipboard, !removedPaths.isEmpty else {
             return clipboard
         }
-        let removed = Set(removedPaths.map(ExactKey.init))
-        let rest = picks.filter { deepestHolder($0.path, { removed.contains(ExactKey($0)) }) == nil }
+        let removed = Set(removedPaths)
+        let rest = picks.filter { deepestHolder($0.path, { removed.contains($0) }) == nil }
         if rest.count == picks.count { return clipboard }
         return settled(.holding(rest, capturedAt: capturedAt, grown: grown))
     }
@@ -175,33 +176,33 @@ public enum ClipboardRules {
     /// they were (`left`) stay, even inside a folder that moved. An item the moves brought inside a folder on the
     /// clipboard comes off, whatever its intent: it goes with the folder, as when the folder is added.
     public static func remapPaths(
-        _ clipboard: CopyPasteClipboard, _ moves: [(from: String, to: String)], left: LeftInPlace = .nothing
+        _ clipboard: CopyPasteClipboard, _ moves: [(from: DiskPath, to: DiskPath)], left: LeftInPlace = .nothing
     ) -> CopyPasteClipboard {
         guard case .ready(let picks, let capturedAt, let grown) = clipboard, !moves.isEmpty else {
             return clipboard
         }
-        var movesByFrom: [ExactKey: String] = [:]
-        for move in moves where movesByFrom[ExactKey(move.from)] == nil {
-            movesByFrom[ExactKey(move.from)] = move.to
+        var movesByFrom: [DiskPath: DiskPath] = [:]
+        for move in moves where movesByFrom[move.from] == nil {
+            movesByFrom[move.from] = move.to
         }
         var changed = false
         var next: [ClipboardPick] = []
         // Where each item kept was, by where it is now.
-        var cameFrom: [ExactKey: String] = [:]
+        var cameFrom: [DiskPath: DiskPath] = [:]
         for var pick in picks {
             let moved = remappedPath(pick.path, movesByFrom, left) ?? pick.path
-            if !JSString.equals(moved, pick.path) { changed = true }
-            guard cameFrom[ExactKey(moved)] == nil else { continue }
-            cameFrom[ExactKey(moved)] = pick.path
+            if moved != pick.path { changed = true }
+            guard cameFrom[moved] == nil else { continue }
+            cameFrom[moved] = pick.path
             pick.path = moved
             next.append(pick)
         }
         guard changed else { return clipboard }
         // Only what the moves brought together: an item that was inside its folder before stays as it was put on.
         next.removeAll { pick in
-            let from = cameFrom[ExactKey(pick.path)] ?? pick.path
+            let from = cameFrom[pick.path] ?? pick.path
             let holder = deepestHolder(parentPrefix(pick.path)) { folder in
-                cameFrom[ExactKey(folder)].map { !JSString.hasPrefix(from, $0 + "/") } ?? false
+                cameFrom[folder].map { !isUnder(from, $0) } ?? false
             }
             return holder != nil
         }
@@ -211,22 +212,22 @@ public enum ClipboardRules {
     /// What a write that moved items left where they were: the items it skipped, or that failed or were stopped,
     /// and every folder holding one (`LeftInPlace`).
     public struct LeftInPlace: Sendable {
-        fileprivate var items: Set<ExactKey>
-        fileprivate var itemsAndHolders: Set<ExactKey>
+        fileprivate var items: Set<DiskPath>
+        fileprivate var itemsAndHolders: Set<DiskPath>
 
         public static let nothing = LeftInPlace(items: [], itemsAndHolders: [])
     }
 
     static func leftInPlace(by write: ClipboardWrite) -> LeftInPlace {
-        var items = Set<ExactKey>()
-        var holders = Set<ExactKey>()
+        var items = Set<DiskPath>()
+        var holders = Set<DiskPath>()
         for item in write.items {
-            guard let source = item.sourcePath, !source.isEmpty, item.status != .completed,
+            guard let source = item.sourcePath, !source.string.isEmpty, item.status != .completed,
                 !WriteEffects.isFollowedMove(item, action: write.action)
             else { continue }
-            items.insert(ExactKey(source))
+            items.insert(source)
             var path = source
-            while !path.isEmpty, holders.insert(ExactKey(path)).inserted {
+            while !path.string.isEmpty, holders.insert(path).inserted {
                 path = parentPrefix(path)
             }
         }
@@ -248,7 +249,7 @@ public enum ClipboardRules {
     }
 
     /// Items another app moved away or put in the Trash are taken off, each on its own.
-    public static func followThroughRemoval(_ clipboard: CopyPasteClipboard, _ removedPaths: [String])
+    public static func followThroughRemoval(_ clipboard: CopyPasteClipboard, _ removedPaths: [DiskPath])
         -> CopyPasteClipboard
     {
         dropPaths(clipboard, removedPaths)
@@ -262,7 +263,7 @@ public enum ClipboardRules {
         let wholeMove = WriteEffects.movedItems(write.action, cut: write.mode == .cut)
         let done = write.items.filter { item in
             guard item.status == .completed, let source = item.sourcePath else { return false }
-            return !source.isEmpty
+            return !source.string.isEmpty
         }
         guard done.contains(where: { $0.mode.map { $0 == .cut } ?? wholeMove }) else { return clipboard }
         return removeItems(clipboard, done.compactMap(\.sourcePath))
@@ -270,12 +271,12 @@ public enum ClipboardRules {
 
     /// The items at `paths` are to be copied or moved as `mode` says from now on; their marks flash (`markedAt`).
     public static func setMode(
-        _ clipboard: CopyPasteClipboard, _ paths: [String], to mode: ClipboardMode, at markedAt: String
+        _ clipboard: CopyPasteClipboard, _ paths: [DiskPath], to mode: ClipboardMode, at markedAt: String
     ) -> CopyPasteClipboard {
         guard case .ready(var picks, let capturedAt, let grown) = clipboard else { return clipboard }
-        let changing = Set(paths.map(ExactKey.init))
+        let changing = Set(paths)
         var changed = false
-        for index in picks.indices where changing.contains(ExactKey(picks[index].path)) && picks[index].mode != mode {
+        for index in picks.indices where changing.contains(picks[index].path) && picks[index].mode != mode {
             picks[index].mode = mode
             picks[index].markedAt = markedAt
             changed = true
@@ -285,9 +286,9 @@ public enum ClipboardRules {
 
     /// The item at `path` keeps its own name, and the one of its name that kept it is pasted under a name of its own
     /// instead (Use This One Instead, from the row of an item kept beside another).
-    public static func keepName(_ clipboard: CopyPasteClipboard, of path: String) -> CopyPasteClipboard {
+    public static func keepName(_ clipboard: CopyPasteClipboard, of path: DiskPath) -> CopyPasteClipboard {
         guard case .ready(var picks, let capturedAt, let grown) = clipboard,
-            let index = picks.firstIndex(where: { JSString.equals($0.path, path) }), picks[index].renamedIfShared
+            let index = picks.firstIndex(where: { $0.path == path }), picks[index].renamedIfShared
         else { return clipboard }
         let key = sharedNameKey(path)
         for other in picks.indices where other != index && sharedNameKey(picks[other].path) == key {
@@ -301,15 +302,15 @@ public enum ClipboardRules {
 
     /// How two names are told apart when pasted into one folder, as most Macs' disks tell them: whatever their
     /// letter case, and however an accented letter is stored.
-    public static func sharedNameKey(_ path: String) -> NameKeys.Exact {
-        NameKeys.exactDestinationKey(PathText.leafName(path))
+    public static func sharedNameKey(_ path: DiskPath) -> NameKeys.Exact {
+        NameKeys.exactDestinationKey(PathText.leafName(path.string))
     }
 
     /// Whether the item at `path` will be pasted under a name of its own, as another item has its name.
-    public static func isPastedUnderAnotherName(_ clipboard: CopyPasteClipboard, _ path: String) -> Bool {
+    public static func isPastedUnderAnotherName(_ clipboard: CopyPasteClipboard, _ path: DiskPath) -> Bool {
         guard let pick = clipboard.pick(at: path), pick.renamedIfShared else { return false }
         let key = sharedNameKey(path)
-        return clipboard.picks.contains { !JSString.equals($0.path, path) && sharedNameKey($0.path) == key }
+        return clipboard.picks.contains { $0.path != path && sharedNameKey($0.path) == key }
     }
 
     /// The marks of items kept beside another of their name, put right after items came off or changed name: a name
@@ -334,39 +335,44 @@ public enum ClipboardRules {
     // MARK: Paths
 
     /// `path` itself or the deepest folder holding it that `matches`, looked up along its own path.
-    static func deepestHolder(_ path: String, _ matches: (String) -> Bool) -> String? {
+    static func deepestHolder(_ path: DiskPath, _ matches: (DiskPath) -> Bool) -> DiskPath? {
         var holder = path
-        while !holder.isEmpty {
+        while !holder.string.isEmpty {
             if matches(holder) { return holder }
             holder = parentPrefix(holder)
         }
         return nil
     }
 
-    /// Everything before the last slash, by code units: "" for a top folder ("/a") and for a path without a slash.
-    static func parentPrefix(_ path: String) -> String {
-        let units = Array(path.utf16)
-        guard let slash = JSString.lastIndex(of: 0x2F, in: units) else { return "" }
-        return JSString.string(units[..<slash])
+    /// Everything before the last slash, by bytes: "" for a top folder ("/a") and for a path without a slash.
+    static func parentPrefix(_ path: DiskPath) -> DiskPath {
+        let bytes = path.string.utf8
+        guard let slash = bytes.lastIndex(of: UInt8(ascii: "/")) else { return "" }
+        return DiskPath(String(decoding: bytes[..<slash], as: UTF8.self))
     }
 
-    private static func remappedPath(_ path: String, _ movesByFrom: [ExactKey: String], _ left: LeftInPlace)
-        -> String?
+    /// Whether `path` starts with `folder` and a slash, by bytes.
+    static func isUnder(_ path: DiskPath, _ folder: DiskPath) -> Bool {
+        path.string.utf8.starts(with: (folder.string + "/").utf8)
+    }
+
+    private static func remappedPath(_ path: DiskPath, _ movesByFrom: [DiskPath: DiskPath], _ left: LeftInPlace)
+        -> DiskPath?
     {
-        guard let from = deepestHolder(path, { movesByFrom[ExactKey($0)] != nil }), !staysInPlace(path, from, left),
-            let to = movesByFrom[ExactKey(from)]
+        guard let from = deepestHolder(path, { movesByFrom[$0] != nil }), !staysInPlace(path, from, left),
+            let to = movesByFrom[from]
         else { return nil }
         return replacePathPrefix(path, from, to)
     }
 
-    private static func staysInPlace(_ path: String, _ movedFrom: String, _ left: LeftInPlace) -> Bool {
+    private static func staysInPlace(_ path: DiskPath, _ movedFrom: DiskPath, _ left: LeftInPlace) -> Bool {
         guard !left.items.isEmpty else { return false }
-        if left.itemsAndHolders.contains(ExactKey(path)) { return true }
-        let floor = movedFrom.utf16.count
+        if left.itemsAndHolders.contains(path) { return true }
+        let floor = movedFrom.string.utf8.count
         var holder = parentPrefix(path)
-        while holder.utf16.count >= floor {
-            if left.items.contains(ExactKey(holder)) { return true }
-            if holder.isEmpty { break }
+        while holder.string.utf8.count >= floor {
+            if left.items.contains(holder) { return true }
+            if holder.string.isEmpty { break }
             holder = parentPrefix(holder)
         }
         return false
@@ -374,14 +380,14 @@ public enum ClipboardRules {
 
     /// `path` with `source` at its start changed to `destination`: `source` itself, or what is inside it; any other
     /// path as it is.
-    static func replacePathPrefix(_ path: String, _ source: String, _ destination: String) -> String {
-        if JSString.equals(path, source) { return destination }
-        guard JSString.hasPrefix(path, source + "/") else { return path }
-        let units = Array(path.utf16)
-        return destination + JSString.string(units[source.utf16.count...])
+    static func replacePathPrefix(_ path: DiskPath, _ source: DiskPath, _ destination: DiskPath) -> DiskPath {
+        if path == source { return destination }
+        guard isUnder(path, source) else { return path }
+        let bytes = path.string.utf8
+        return DiskPath(destination.string + String(decoding: bytes.dropFirst(source.string.utf8.count), as: UTF8.self))
     }
 
-    static func entry(_ entries: [DiskPath: ClipboardSourceEntry], _ path: String) -> ClipboardSourceEntry? {
-        entries[DiskPath(path)]
+    static func entry(_ entries: [DiskPath: ClipboardSourceEntry], _ path: DiskPath) -> ClipboardSourceEntry? {
+        entries[path]
     }
 }

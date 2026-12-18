@@ -86,13 +86,13 @@ extension MainWindowController {
     ) async -> GoToTarget {
         switch submission {
         case .row(let path, isDirectory: true):
-            return .folder(await typedPlaceAsOnDisk(path))
+            return .folder(await typedPlaceAsOnDisk(path.string))  // path-border
         case .row(let path, isDirectory: false):
-            guard path.hasPrefix("/") else { return .folder(path) }
+            guard path.string.hasPrefix("/") else { return .folder(path.string) }  // path-border
             return await BlockingWork.run {
                 var info = stat()
-                guard stat(path, &info) == 0 else { return .folder(path) }
-                let item = DiskPath(path).itemAsOnDisk().string
+                guard stat(path.string, &info) == 0 else { return .folder(path.string) }  // path-border
+                let item = path.itemAsOnDisk().string
                 let parent = DiskPath(item).parent.string
                 return parent == item ? .folder(item) : .file(folder: parent, item: item)
             }
@@ -232,7 +232,7 @@ extension MainWindowController {
             box?.closed()
             scrim?.dismiss()
         }
-        box.onForget = { path in Self.visitStore()?.forgetVisitedFolder(path) }
+        box.onForget = { path in Self.visitStore()?.forgetVisitedFolder(DiskPath(path)) }  // path-border
         scrim.present(in: window)
         box.opened(in: window)
         return box
@@ -245,7 +245,7 @@ extension MainWindowController {
         guard searchRootPath == nil else { return [] }
         return content.listed.compactMap { entry in
             entry.kind == .directory || entry.kind == .symlinkDirectory
-                ? GoToCompletion(path: entry.path.string, name: entry.name) : nil  // path-border
+                ? GoToCompletion(path: entry.path, name: entry.name) : nil
         }
     }
 
@@ -255,7 +255,7 @@ extension MainWindowController {
         let choosing = purpose == .chooseFolder
         return Places.build(
             visitedFolders: Self.visitStore()?.folders() ?? [], favoritePaths: preferences.favorites.map(\.path),
-            currentPath: shownFolderPath, homePath: DiskPath.home.string,
+            currentPath: shownFolderPath, homePath: DiskPath.home,
             now: AppClock.now.timeIntervalSince1970 * 1000, startupDiskName: services.startupDisk.name,
             destinationFolders: choosing ? Self.visitStore()?.destinations() ?? [] : [],
             otherPanePath: choosing ? otherPane.flatMap(otherPaneDestination) : nil)
@@ -285,12 +285,12 @@ extension MainWindowController {
                 !fallback.suggestions.isEmpty
             {
                 return fallback.suggestions.map {
-                    GoToCompletion(path: $0.path.string, name: $0.name, isDirectory: $0.isDirectory)  // path-border
+                    GoToCompletion(path: $0.path, name: $0.name, isDirectory: $0.isDirectory)
                 }
             }
         }
         return answer.suggestions.map {
-            GoToCompletion(path: $0.path.string, name: $0.name, isDirectory: $0.isDirectory)  // path-border
+            GoToCompletion(path: $0.path, name: $0.name, isDirectory: $0.isDirectory)
         }
     }
 
@@ -305,7 +305,8 @@ extension MainWindowController {
         let pane = activePane
         let currentPath = box.options.currentPath
         let submittedPath = submission.path
-        let wasVisited = box.state.places.contains { $0.isVisited && samePath($0.path, submittedPath) }
+        // path-border
+        let wasVisited = box.state.places.contains { $0.isVisited && samePath($0.path.string, submittedPath) }
         box.setError(nil)
         box.setSubmitting(true)
         Task { @MainActor [weak self, weak box, weak pane] in
@@ -344,7 +345,8 @@ extension MainWindowController {
         let home = DiskPath.home.string
         let currentPath = box.options.currentPath
         let submittedPath = submission.path
-        let wasVisited = box.state.places.contains { $0.isVisited && samePath($0.path, submittedPath) }
+        // path-border
+        let wasVisited = box.state.places.contains { $0.isVisited && samePath($0.path.string, submittedPath) }
         box.setError(nil)
         box.setSubmitting(true)
         Task { @MainActor [weak self, weak box] in
@@ -397,7 +399,7 @@ extension MainWindowController {
     private func forgetIfGone(_ path: String, box: GoToFolderBox) async {
         let exists = await BlockingWork.run { FileManager.default.fileExists(atPath: path) }
         guard !exists else { return }
-        Self.visitStore()?.forgetVisitedFolder(path)
+        Self.visitStore()?.forgetVisitedFolder(DiskPath(path))  // path-border
         if goToBox === box { box.setPlaces(placesNow(box.options.purpose)) }
     }
 
@@ -416,7 +418,7 @@ extension MainWindowController {
         let settledOnScreen =
             !pane.isNavigating && pane.searchRootPath == nil && !pane.folderLetGo && samePath(folder, pane.folderPath)
         if settledOnScreen {
-            let listed = pane.content.listedEntry(at: item) != nil
+            let listed = pane.content.listedEntry(at: DiskPath(item)) != nil  // path-border
             let foldedSidecar = pane.content.sidecars.picturesOf[DiskPath(item)]?.isEmpty == false
             if listed || foldedSidecar {
                 if listed, let viewer = pane.viewer, viewer.isDirty,
@@ -452,8 +454,8 @@ extension MainWindowController {
     /// present).
     func selectGoToFile(_ item: String, in pane: BrowserPane) async {
         guard activePane === pane else { return }
-        if let row = pane.content.listedEntry(at: item) {
-            pane.content.select(paths: [row.path.string], revealing: true)  // path-border
+        if let row = pane.content.listedEntry(at: DiskPath(item)) {  // path-border
+            pane.content.select(paths: [row.path], revealing: true)
             pane.content.focusList()
             return
         }
@@ -527,7 +529,7 @@ extension MainWindowController {
             let defaultPath: String?
             switch start {
             case .row(let path, _):
-                defaultPath = path.isEmpty ? nil : path
+                defaultPath = path.string.isEmpty ? nil : path.string  // path-border
             case .typed(let text):
                 defaultPath = text.isEmpty ? nil : GoToBoxState.folderPath(text, homePath: home, currentPath: current)
             }
@@ -564,7 +566,7 @@ extension MainWindowController {
             } else {
                 switch destination {
                 case .row(let path, _):
-                    folder = await Self.typedDestinationAsOnDisk(path)
+                    folder = await Self.typedDestinationAsOnDisk(path.string)  // path-border
                 case .typed(let typed):
                     let parsed = PathText2.parseTypedPath(typed)
                     let slash = UInt8(ascii: "/")
@@ -609,7 +611,7 @@ extension MainWindowController {
             guard let box else { return }
             switch outcome {
             case .queued, .review:
-                Self.visitStore()?.recordDestination(recordedFolder)
+                Self.visitStore()?.recordDestination(DiskPath(recordedFolder))  // path-border
                 box.onClose()
                 started(outcome)
             case .cancelled:

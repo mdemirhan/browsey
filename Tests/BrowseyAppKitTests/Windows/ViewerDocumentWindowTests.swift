@@ -28,12 +28,13 @@ extension ExplorerWindowlessTests {
             try "{\"b\": 2}\n".write(to: harness.folder.appending("b.json"), atomically: true, encoding: .utf8)
             let tab = try await harness.open()
             tab.perform(.refreshOrApplySearchSort)
-            #expect(await waitUntil { tab.activePane.content.listedEntry(at: real(harness, "b.json")) != nil })
+            #expect(
+                await waitUntil { tab.activePane.content.listedEntry(at: DiskPath(real(harness, "b.json"))) != nil })
             return tab
         }
 
         private func select(_ path: String, in tab: MainWindowController) {
-            tab.activePane.content.select(paths: [path])
+            tab.activePane.content.select(paths: [DiskPath(path)])
         }
 
         /// The name of the file a viewer shows, for a failure's message.
@@ -59,7 +60,7 @@ extension ExplorerWindowlessTests {
             let tab = try await tabWithFiles(harness)
             let pane = tab.activePane
             let (b, c, d) = (real(harness, "b.json"), real(harness, "c.bin"), real(harness, "d.bin"))
-            #expect(await waitUntil { pane.content.listedEntry(at: d) != nil })
+            #expect(await waitUntil { pane.content.listedEntry(at: DiskPath(d)) != nil })
             let window = try #require(tab.window)
             func previewHasKeyboard(_ viewer: ViewerController) -> Bool {
                 viewer.quickLook.preview.map { (window.firstResponder as? NSView)?.isDescendant(of: $0) == true }
@@ -89,7 +90,7 @@ extension ExplorerWindowlessTests {
             let tab = try await tabWithFiles(harness)
             let pane = tab.activePane
             let c = real(harness, "c.bin")
-            #expect(await waitUntil { pane.content.listedEntry(at: c) != nil })
+            #expect(await waitUntil { pane.content.listedEntry(at: DiskPath(c)) != nil })
 
             // In the Viewer view, then another view.
             select(c, in: tab)
@@ -125,7 +126,7 @@ extension ExplorerWindowlessTests {
             let tab = try await tabWithFiles(harness)
             let pane = tab.activePane
             let (p1, p2) = (real(harness, "p1.pdf"), real(harness, "p2.pdf"))
-            #expect(await waitUntil { pane.content.listedEntry(at: p2) != nil })
+            #expect(await waitUntil { pane.content.listedEntry(at: DiskPath(p2)) != nil })
             func fromTop(_ viewer: ViewerController) -> CGFloat? {
                 guard let scroll = viewer.pdfView.documentView?.enclosingScrollView, let pages = scroll.documentView
                 else { return nil }
@@ -179,7 +180,7 @@ extension ExplorerWindowlessTests {
             let tab = try await tabWithFiles(harness)
             let pane = tab.activePane
             let (w1, w2) = (real(harness, "w1.docx"), real(harness, "w2.docx"))
-            #expect(await waitUntil { pane.content.listedEntry(at: w2) != nil })
+            #expect(await waitUntil { pane.content.listedEntry(at: DiskPath(w2)) != nil })
             select(w1, in: tab)
             tab.perform(.viewFile)
             let viewer = try #require(pane.viewer)
@@ -252,7 +253,7 @@ extension ExplorerWindowlessTests {
             // ⌘C with nothing selected copies the file.
             tab.perform(.editCopy)
             #expect(
-                await waitUntil { tab.services.clipboard.contents.sourcePaths.map(NodePath.basename) == ["w.docx"] })
+                await waitUntil { tab.services.clipboard.contents.sourcePaths.map(\.name) == ["w.docx"] })
 
             _ = try await page.evaluateJavaScript("window.getSelection().selectAllChildren(document.body)")
             #expect(await viewer.askPageSelection(page) == true)
@@ -287,7 +288,7 @@ extension ExplorerWindowlessTests {
             #expect(menu?.items.contains { $0.title == SelectionMenu.copyText || $0.title == "Copy File" } == false)
             tab.perform(.editCopy)
             #expect(
-                await waitUntil { tab.services.clipboard.contents.sourcePaths.map(NodePath.basename) == ["s.xlsx"] })
+                await waitUntil { tab.services.clipboard.contents.sourcePaths.map(\.name) == ["s.xlsx"] })
             // A Word document's text stays selectable.
             #expect(!QuickLookHost.isSpreadsheet(URL(fileURLWithPath: "/d/w.docx")))
             #expect(QuickLookHost.isSpreadsheet(URL(fileURLWithPath: "/d/s.xls")))
@@ -308,7 +309,7 @@ extension ExplorerWindowlessTests {
             let tab = try await tabWithFiles(harness)
             let pane = tab.activePane
             let docx = real(harness, "e.docx")
-            #expect(await waitUntil { pane.content.listedEntry(at: docx) != nil })
+            #expect(await waitUntil { pane.content.listedEntry(at: DiskPath(docx)) != nil })
             select(docx, in: tab)
             tab.perform(.viewFile)
             let viewer = try #require(pane.viewer)
@@ -368,7 +369,7 @@ extension ExplorerWindowlessTests {
             let tab = try await tabWithFiles(harness)
             let pane = tab.activePane
             let (f1, f2) = (real(harness, "f1.docx"), real(harness, "f2.docx"))
-            #expect(await waitUntil { pane.content.listedEntry(at: f2) != nil })
+            #expect(await waitUntil { pane.content.listedEntry(at: DiskPath(f2)) != nil })
             select(f1, in: tab)
             tab.perform(.viewFile)
             let viewer = try #require(pane.viewer)
@@ -430,7 +431,7 @@ extension ExplorerWindowlessTests {
             let tab = try await tabWithFiles(harness)
             let pane = tab.activePane
             let (notes, rtf) = (real(harness, "notes.md"), real(harness, "r.rtf"))
-            #expect(await waitUntil { pane.content.listedEntry(at: rtf) != nil })
+            #expect(await waitUntil { pane.content.listedEntry(at: DiskPath(rtf)) != nil })
             select(notes, in: tab)
             tab.perform(.viewFile)
             let viewer = try #require(pane.viewer)
@@ -517,7 +518,7 @@ extension ExplorerWindowlessTests {
             let tab = try await tabWithFiles(harness)
             let pane = tab.activePane
             let d = real(harness, "d.pdf")
-            #expect(await waitUntil { pane.content.listedEntry(at: d) != nil })
+            #expect(await waitUntil { pane.content.listedEntry(at: DiskPath(d)) != nil })
             select(d, in: tab)
             tab.perform(.viewFile)
             let viewer = try #require(pane.viewer)
@@ -539,7 +540,7 @@ extension ExplorerWindowlessTests {
             let tab = try await tabWithFiles(harness)
             let pane = tab.activePane
             let d = real(harness, "d.pdf")
-            #expect(await waitUntil { pane.content.listedEntry(at: d) != nil })
+            #expect(await waitUntil { pane.content.listedEntry(at: DiskPath(d)) != nil })
             let window = try #require(tab.window)
             #expect(!tab.canPerform(.zoomToFit))
 
@@ -637,7 +638,7 @@ extension ExplorerWindowlessTests {
             let tab = try await tabWithFiles(harness)
             let pane = tab.activePane
             let d = real(harness, "d.pdf")
-            #expect(await waitUntil { pane.content.listedEntry(at: real(harness, "e.pdf")) != nil })
+            #expect(await waitUntil { pane.content.listedEntry(at: DiskPath(real(harness, "e.pdf"))) != nil })
             select(d, in: tab)
             tab.perform(.viewFile)
             let viewer = try #require(pane.viewer)
@@ -706,7 +707,7 @@ extension ExplorerWindowlessTests {
             let tab = try await tabWithFiles(harness)
             let pane = tab.activePane
             let d = real(harness, "d.pdf")
-            #expect(await waitUntil { pane.content.listedEntry(at: real(harness, "e.pdf")) != nil })
+            #expect(await waitUntil { pane.content.listedEntry(at: DiskPath(real(harness, "e.pdf"))) != nil })
             select(d, in: tab)
             tab.perform(.viewFile)
             let viewer = try #require(pane.viewer)

@@ -5,7 +5,7 @@ import Foundation
 public enum ClipboardMenuRow: Equatable, Sendable {
     /// What ⌘V does with the items under it, on a clipboard holding both: "Cut", "Copied", with their count.
     case section(mode: ClipboardMode, count: Int)
-    case heading(label: String, parentPath: String)
+    case heading(label: String, parentPath: DiskPath)
     case item(ClipboardItem, itemIndex: Int)
 }
 
@@ -17,8 +17,8 @@ public enum ClipboardMenuKeyResult: Equatable, Sendable {
     case closeAndPass
     case close
     /// The menu closes, and the item is shown in its folder.
-    case reveal(String)
-    case remove(String)
+    case reveal(DiskPath)
+    case remove(DiskPath)
     case clear
     case putBack
     /// Copy Again for Other Apps: the list goes on the system's clipboard again.
@@ -118,9 +118,9 @@ public struct ClipboardMenuModel: Equatable, Sendable {
     /// Puts `items` on the rows the same items are on now; false when they are other items, or none are shown.
     private mutating func keepPlaces(_ items: [ClipboardItem]) -> Bool {
         guard !orderedItems.isEmpty, items.count == orderedItems.count else { return false }
-        var byPath: [ExactKey: ClipboardItem] = [:]
-        for item in items { byPath[ExactKey(item.path)] = item }
-        guard byPath.count == items.count, orderedItems.allSatisfy({ byPath[ExactKey($0.path)] != nil }) else {
+        var byPath: [DiskPath: ClipboardItem] = [:]
+        for item in items { byPath[item.path] = item }
+        guard byPath.count == items.count, orderedItems.allSatisfy({ byPath[$0.path] != nil }) else {
             return false
         }
         let cutCount = items.filter { $0.mode == .cut }.count
@@ -128,10 +128,10 @@ public struct ClipboardMenuModel: Equatable, Sendable {
             switch row {
             case .section(let mode, _): .section(mode: mode, count: mode == .cut ? cutCount : items.count - cutCount)
             case .heading: row
-            case .item(let item, let itemIndex): .item(byPath[ExactKey(item.path)] ?? item, itemIndex: itemIndex)
+            case .item(let item, let itemIndex): .item(byPath[item.path] ?? item, itemIndex: itemIndex)
             }
         }
-        orderedItems = orderedItems.map { byPath[ExactKey($0.path)] ?? $0 }
+        orderedItems = orderedItems.map { byPath[$0.path] ?? $0 }
         return true
     }
 
@@ -178,7 +178,7 @@ public struct ClipboardMenuModel: Equatable, Sendable {
     }
 
     /// The folder pinned over the top of the list, when a folder is.
-    public var pinnedHeading: (label: String, parentPath: String)? {
+    public var pinnedHeading: (label: String, parentPath: DiskPath)? {
         if case .heading(let label, let parentPath)? = pinnedRow { return (label, parentPath) }
         return nil
     }

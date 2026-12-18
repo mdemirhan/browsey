@@ -78,16 +78,17 @@ enum AfterWrite {
     /// `pathsLeftByWrite`: what a write took out of the folder it was in: what it moved to the Trash or deleted, and
     /// what it moved into another folder (not what it renamed in place).
     static func pathsLeftByWrite(_ result: WriteOperationResult) -> [String] {
-        // path-border
         var left = WriteEffects.removedPaths(
-            result.action, items: result.items.map(\.effect), replacedPaths: (result.replacedPaths ?? []).map(\.string))
+            result.action, items: result.items.map(\.effect), replacedPaths: result.replacedPaths ?? []
+        ).map(\.string)  // path-border
         var inLeft = Set(left.map(NameKeys.Exact.init))
         if movedItems(result) {
             for move in WriteEffects.followedMoves(result.action, items: result.items.map(\.effect))  // path-border
-            where ExplorerTabs.parentDirectoryPath(move.from) != ExplorerTabs.parentDirectoryPath(move.to)
-                && inLeft.insert(NameKeys.Exact(move.from)).inserted
+            where ExplorerTabs.parentDirectoryPath(move.from.string)
+                != ExplorerTabs.parentDirectoryPath(move.to.string)  // path-border
+                && inLeft.insert(NameKeys.Exact(move.from.string)).inserted  // path-border
             {
-                left.append(move.from)
+                left.append(move.from.string)  // path-border
             }
         }
         return left
@@ -95,7 +96,8 @@ enum AfterWrite {
 
     /// What an Undo or Redo moved to the Trash, a Replace's aside.
     private static func trashedByUndo(_ result: WriteOperationResult) -> [String] {
-        WriteEffects.removedPaths(result.action, items: result.items.map(\.effect), replacedPaths: [])  // path-border
+        // path-border
+        WriteEffects.removedPaths(result.action, items: result.items.map(\.effect), replacedPaths: []).map(\.string)
     }
 
     /// The parents of what a write took and made, and what it made.
@@ -149,7 +151,8 @@ enum AfterWrite {
                     || AfterWrite.isAtOrInside(folder, path)
             }
             if let targetPath, samePath(targetPath, folder) { return true }
-            return items.contains { touches($0.sourcePath) || touches($0.destinationPath) }
+            // path-border
+            return items.contains { touches($0.sourcePath?.string) || touches($0.destinationPath?.string) }
                 || aside.contains(where: touches)
         }
     }

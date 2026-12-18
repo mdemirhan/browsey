@@ -192,13 +192,13 @@ extension ExplorerWindowlessTests {
             let tab = window.tab
             let alpha = window.folder.appendingPathComponent("Alpha").path
             let model = tab.sidebarController.model
-            #expect(await waitUntil { model.nodes[alpha] != nil })
+            #expect(await waitUntil { model.nodes[DiskPath(alpha)] != nil })
             window.harness.layout(tab)
             let tree = try #require(Views.all(SidebarOutlineView.self, in: tab.workspace).first)
             let list = try #require(tree.list)
             let index = try #require(
                 (0..<tree.numberOfRows).first { row in
-                    if case .item(let state)? = list.row(at: row) { return state.item.path == alpha }
+                    if case .item(let state)? = list.row(at: row) { return state.item.path == DiskPath(alpha) }
                     return false
                 })
             let rect = tree.rect(ofRow: index)
@@ -229,8 +229,8 @@ extension ExplorerWindowlessTests {
                 _ = list.draggingUpdated(over.drag)
             }
             #expect(tab.sidebarController.dropStates.isEmpty)
-            #expect(tab.sidebarController.model.nodes[over.alpha]?.expanded == false)
-            #expect(tab.sidebarController.model.nodes[over.alpha]?.loading == false)
+            #expect(tab.sidebarController.model.nodes[DiskPath(over.alpha)]?.expanded == false)
+            #expect(tab.sidebarController.model.nodes[DiskPath(over.alpha)]?.loading == false)
             tab.dragDrop.dragExited()
             await window.close()
         }
@@ -243,8 +243,8 @@ extension ExplorerWindowlessTests {
             defer { over.drag.draggingPasteboard.releaseGlobally() }
             over.timers.advance(1)
             #expect(tab.sidebarController.dropStates.isEmpty)
-            #expect(tab.sidebarController.model.nodes[over.alpha]?.expanded == false)
-            #expect(tab.sidebarController.model.nodes[over.alpha]?.loading == false)
+            #expect(tab.sidebarController.model.nodes[DiskPath(over.alpha)]?.expanded == false)
+            #expect(tab.sidebarController.model.nodes[DiskPath(over.alpha)]?.loading == false)
             await window.close()
         }
 

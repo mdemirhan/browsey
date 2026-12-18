@@ -777,7 +777,7 @@ public struct PreviewPlaces: Equatable, Sendable {
 
     /// What a drag-to-select's box touches: an item is touched where it takes a click (`reach(ofItem:)`) or on its
     /// caption below its picture, each apart. `box` is in the scrolling content.
-    public func hits(box: DragSelectionBox, entryPaths: [String]) -> [DragSelectionHit] {
+    public func hits(box: DragSelectionBox, entryPaths: [DiskPath]) -> [DragSelectionHit] {
         var hits: [DragSelectionHit] = []
         for index in items(from: box.top, to: box.bottom) where entryPaths.indices.contains(index) {
             guard let drawn = drawing(ofItem: index) else { continue }

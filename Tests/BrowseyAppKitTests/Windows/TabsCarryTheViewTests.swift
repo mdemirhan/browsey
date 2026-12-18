@@ -36,7 +36,7 @@ extension ExplorerWindowlessTests {
             let tab = try await harness.open()
             await tab.navigate(to: harness.folder.appending("Alpha/Inner").path)
             let alpha = real(harness, "Alpha")
-            #expect(await waitUntil { tab.sidebarController.model.nodes[alpha]?.expanded == true })
+            #expect(await waitUntil { tab.sidebarController.model.nodes[DiskPath(alpha)]?.expanded == true })
             await tab.navigate(to: real(harness, ""), history: .back)
             await arrived(tab)
             return tab
@@ -60,7 +60,7 @@ extension ExplorerWindowlessTests {
             let tab = try await tabWithAlphaOpen(harness)
             harness.layout(tab)
             let chosen = real(harness, "f150.txt")
-            tab.content.select(paths: [chosen])
+            tab.content.select(paths: [DiskPath(chosen)])
             tab.content.setFilter("f1")
             harness.layout(tab)
             tab.content.pane?.scrollPosition = (top: 60, left: 0)
@@ -74,13 +74,13 @@ extension ExplorerWindowlessTests {
             harness.layout(copy)
 
             #expect(copy.shownFolderPath == tab.shownFolderPath)
-            #expect(copy.selectedPaths == [chosen])
+            #expect(copy.selectedPaths == [DiskPath(chosen)])
             #expect(copy.content.filter == "f1")
             #expect(copy.content.pane?.scrollPosition.top == scroll.top)
             #expect(copy.folderMemories == tab.folderMemories)
             #expect(copy.navigationHistory == tab.navigationHistory)
             let alpha = real(harness, "Alpha")
-            #expect(copy.sidebarController.model.nodes[alpha]?.expanded == true)
+            #expect(copy.sidebarController.model.nodes[DiskPath(alpha)]?.expanded == true)
             await harness.close()
         }
 
@@ -94,7 +94,7 @@ extension ExplorerWindowlessTests {
             let tab = try await harness.open()
             harness.layout(tab)
             let chosen = real(harness, "f150.txt")
-            tab.content.select(paths: [chosen])
+            tab.content.select(paths: [DiskPath(chosen)])
             tab.content.pane?.scrollPosition = (top: 60, left: 0)
             let scroll = try #require(tab.content.pane?.scrollPosition)
             #expect(scroll.top > 0)
@@ -110,18 +110,18 @@ extension ExplorerWindowlessTests {
                     window.workspace.isReady && window.activePane.firstReadFinished && !window.isNavigating
                 })
             harness.layout(window)
-            #expect(window.selectedPaths == [chosen])
+            #expect(window.selectedPaths == [DiskPath(chosen)])
             #expect(window.content.pane?.scrollPosition.top == scroll.top)
 
             let copy = tab.openSecondPane(reopening: false)
             #expect(await waitUntil { copy.firstReadFinished && !copy.isNavigating })
-            #expect(copy.content.selection.paths == [chosen])
-            #expect(copy.folderMemories[tab.shownFolderPath]?.selection.paths == [chosen])
+            #expect(copy.content.selection.paths == [DiskPath(chosen)])
+            #expect(copy.folderMemories[DiskPath(tab.shownFolderPath)]?.selection.paths == [DiskPath(chosen)])
 
             group.openNewTab(from: tab)
             let new = try await opened(tab, after: 1)
             harness.layout(new)
-            #expect(new.selectedPaths == [chosen])
+            #expect(new.selectedPaths == [DiskPath(chosen)])
             #expect(new.content.pane?.scrollPosition.top == scroll.top)
             #expect(new.folderMemories.isEmpty)
             await harness.close()
@@ -142,7 +142,7 @@ extension ExplorerWindowlessTests {
             #expect(filters.names.first?.text == "f1")
             #expect(tab.content.filter.isEmpty)
             let chosen = real(harness, "f150.txt")
-            tab.content.select(paths: [chosen])
+            tab.content.select(paths: [DiskPath(chosen)])
             harness.layout(tab)
             tab.content.pane?.scrollPosition = (top: 60, left: 0)
             let scroll = try #require(tab.content.pane?.scrollPosition)
@@ -171,10 +171,10 @@ extension ExplorerWindowlessTests {
             #expect(back.content.paneFilters == filters)
             #expect(back.content.filter.isEmpty)
             #expect(back.content.entries.map(\.path) == shown)
-            #expect(back.selectedPaths == [chosen])
+            #expect(back.selectedPaths == [DiskPath(chosen)])
             #expect(back.content.pane?.scrollPosition.top == scroll.top)
             #expect(back.navigationHistory == history)
-            #expect(back.sidebarController.model.nodes[real(harness, "Alpha")]?.expanded == true)
+            #expect(back.sidebarController.model.nodes[DiskPath(real(harness, "Alpha"))]?.expanded == true)
             await harness.close()
         }
 
@@ -182,18 +182,18 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             let tab = try await tabWithAlphaOpen(harness)
             let note = real(harness, "note.txt")
-            tab.content.select(paths: [note])
+            tab.content.select(paths: [DiskPath(note)])
             let group = try #require(tab.group)
 
             tab.perform(.newTab)
             let new = try await opened(tab, after: 1)
 
             let alpha = real(harness, "Alpha")
-            #expect(new.sidebarController.model.nodes[alpha]?.expanded == true)
-            #expect(new.selectedPaths == [note])
+            #expect(new.sidebarController.model.nodes[DiskPath(alpha)]?.expanded == true)
+            #expect(new.selectedPaths == [DiskPath(note)])
             #expect(new.content.filter.isEmpty)
             #expect(new.folderMemories.isEmpty)
-            #expect(new.navigationHistory.paths == [real(harness, "")])
+            #expect(new.navigationHistory.paths == [DiskPath(real(harness, ""))])
             #expect(group.selected === new)
             await harness.close()
         }
@@ -208,9 +208,9 @@ extension ExplorerWindowlessTests {
             }
             let tab = try await harness.open(many.path)
             let model = tab.sidebarController.model
-            #expect(await waitUntil { model.nodes[many.path] != nil })
-            await model.loadChildren(many.path, expandOnSuccess: true)
-            #expect(await waitUntil { model.nodes[many.path]?.expanded == true })
+            #expect(await waitUntil { model.nodes[DiskPath(many.path)] != nil })
+            await model.loadChildren(DiskPath(many.path), expandOnSuccess: true)
+            #expect(await waitUntil { model.nodes[DiskPath(many.path)]?.expanded == true })
             harness.layout(tab)
             tab.sidebarController.tree.scrollTop = 200
             harness.layout(tab)
@@ -238,8 +238,11 @@ extension ExplorerWindowlessTests {
             tab.perform(.rootTreeAtSelection)
             let controller = tab.sidebarController
             let favorite = real(harness, "f79")
-            #expect(await waitUntil { controller.treeRootPath == root && controller.model.nodes[favorite] != nil })
-            controller.toggleFavorite(favorite)
+            #expect(
+                await waitUntil {
+                    controller.treeRootPath == DiskPath(root) && controller.model.nodes[DiskPath(favorite)] != nil
+                })
+            controller.toggleFavorite(DiskPath(favorite))
             harness.layout(tab)
             controller.tree.scrollTop = 300
             harness.layout(tab)
@@ -264,7 +267,7 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             let (tab, favorite) = try await tabWithLongTree(harness)
             if selectFavorite {
-                tab.sidebarController.model.selectItem(.favorite(favorite))
+                tab.sidebarController.model.selectItem(.favorite(DiskPath(favorite)))
                 #expect(await waitUntil { tab.shownFolderPath == favorite })
                 await arrived(tab)
                 tab.sidebarController.tree.scrollTop = 300
@@ -287,13 +290,13 @@ extension ExplorerWindowlessTests {
             let (tab, favorite) = try await tabWithLongTree(harness)
             let source = tab.sidebarController
 
-            source.openInNewTab(favorite)
+            source.openInNewTab(DiskPath(favorite))
             let new = try justOpened(tab, harness)
             let controller = new.sidebarController
-            #expect(controller.model.selected == .filesystem(favorite))
+            #expect(controller.model.selected == .filesystem(DiskPath(favorite)))
             // By the folders alone: a tab in the harness reads its favorites from the app's until it is given the harness's.
             #expect(controller.tree.rowCount > 80)
-            let row = try #require(controller.tree.index(ofItem: .filesystem(favorite)))
+            let row = try #require(controller.tree.index(ofItem: .filesystem(DiskPath(favorite))))
             #expect(controller.tree.isFullyVisible(row))
             let top = controller.tree.scrollTop
             #expect(top > 0)
@@ -316,7 +319,7 @@ extension ExplorerWindowlessTests {
             defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: locked.path) }
             let tab = try await harness.open()
             let model = tab.sidebarController.model
-            model.selectItem(.favorite(locked.path))
+            model.selectItem(.favorite(DiskPath(locked.path)))
             #expect(await waitUntil { tab.shownFolderPath == locked.path })
             await arrived(tab)
             guard case .failed = tab.content.loadState else {
@@ -330,8 +333,8 @@ extension ExplorerWindowlessTests {
 
             #expect(new.shownFolderPath == locked.path)
             #expect(new.content.loadState == tab.content.loadState)
-            #expect(new.sidebarController.model.selected == .favorite(locked.path))
-            #expect(new.navigationHistory.current == locked.path)
+            #expect(new.sidebarController.model.selected == .favorite(DiskPath(locked.path)))
+            #expect(new.navigationHistory.current == DiskPath(locked.path))
             await harness.close()
         }
 
@@ -391,7 +394,7 @@ extension ExplorerWindowlessTests {
             let tab = try await tabWithResults(harness, names)
             tab.content.setSearchFilter("f1")
             let chosen = real(harness, "f150.txt")
-            tab.content.applySelection(.single(chosen))
+            tab.content.applySelection(.single(DiskPath(chosen)))
             harness.layout(tab)
             tab.content.pane?.scrollPosition = (top: 60, left: 0)
             let scroll = try #require(tab.content.pane?.scrollPosition)
@@ -403,7 +406,7 @@ extension ExplorerWindowlessTests {
             harness.layout(copy)
 
             #expect(copy.searchRootPath == nil)
-            #expect(copy.selectedPaths == [chosen])
+            #expect(copy.selectedPaths == [DiskPath(chosen)])
             #expect(copy.content.filter == "f1")
             // Fuzzy, the default: f100 to f199, and the f2… and f3… names with a 1 after the f.
             #expect(copy.content.entries.count == 138)
@@ -423,14 +426,14 @@ extension ExplorerWindowlessTests {
             let tab = try await tabWithResults(harness, names)
             tab.content.setSearchFilter("f1")
             let hidden = real(harness, "f2.txt")
-            tab.content.applySelection(.single(hidden))
+            tab.content.applySelection(.single(DiskPath(hidden)))
             #expect(tab.content.filter == "f1")
             let group = try #require(tab.group)
 
             group.duplicateTab(tab)
             let copy = try await opened(tab, after: 1)
 
-            #expect(copy.selectedPaths == [hidden])
+            #expect(copy.selectedPaths == [DiskPath(hidden)])
             #expect(copy.content.filter.isEmpty)
             await harness.close()
         }
@@ -440,8 +443,8 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             let tab = try await tabWithResults(harness, ["Alpha/Inner"])
             let inner = real(harness, "Alpha/Inner")
-            tab.content.applySelection(.single(inner))
-            #expect(tab.selectedPaths == [inner])
+            tab.content.applySelection(.single(DiskPath(inner)))
+            #expect(tab.selectedPaths == [DiskPath(inner)])
             let group = try #require(tab.group)
 
             group.duplicateTab(tab)
@@ -479,14 +482,14 @@ extension ExplorerWindowlessTests {
             let alpha = URL(fileURLWithPath: real(harness, "Alpha"))
             let tab = try await harness.open()
             let model = tab.sidebarController.model
-            model.selectItem(.favorite(alpha.path))
+            model.selectItem(.favorite(DiskPath(alpha.path)))
             #expect(await waitUntil { tab.shownFolderPath == alpha.path })
             await arrived(tab)
 
             tab.perform(.newTab)
             let new = try await opened(tab, after: 1)
 
-            #expect(new.sidebarController.model.selected == .favorite(alpha.path))
+            #expect(new.sidebarController.model.selected == .favorite(DiskPath(alpha.path)))
             await harness.close()
         }
 
@@ -535,7 +538,7 @@ extension ExplorerWindowlessTests {
             let path = try await opened(tab, after: 2)
             #expect(path.focusedPane == .tree)
             // A tab opened on a folder starts from the other tab's tree, with the folder's own row selected.
-            #expect(path.sidebarController.model.selected == .filesystem(real(harness, "Alpha")))
+            #expect(path.sidebarController.model.selected == .filesystem(DiskPath(real(harness, "Alpha"))))
 
             path.perform(.focusTreePane)
             group.duplicateTab(path)
@@ -558,7 +561,7 @@ extension ExplorerWindowlessTests {
             let alpha = URL(fileURLWithPath: real(harness, "Alpha"))
             let tab = try await harness.open(alpha.path)
             let model = tab.sidebarController.model
-            #expect(await waitUntil { model.nodes[alpha.path] != nil })
+            #expect(await waitUntil { model.nodes[DiskPath(alpha.path)] != nil })
             await arrived(tab)
 
             let added = URL(fileURLWithPath: real(harness, "")).appending(path: "Added")
@@ -567,9 +570,14 @@ extension ExplorerWindowlessTests {
             try FileManager.default.createDirectory(at: below, withIntermediateDirectories: true)
             tab.perform(.refreshOrApplySearchSort)
 
-            #expect(await waitUntil { model.nodes[real(harness, "")]?.childPaths.contains(added.path) == true })
-            #expect(await waitUntil { model.nodes[alpha.path]?.childPaths.contains(below.path) == true })
-            #expect(model.selected == .filesystem(alpha.path))
+            #expect(
+                await waitUntil {
+                    model.nodes[DiskPath(real(harness, ""))]?.childPaths.contains(DiskPath(added.path)) == true
+                })
+            #expect(
+                await waitUntil { model.nodes[DiskPath(alpha.path)]?.childPaths.contains(DiskPath(below.path)) == true }
+            )
+            #expect(model.selected == .filesystem(DiskPath(alpha.path)))
             await harness.close()
         }
 
@@ -581,11 +589,14 @@ extension ExplorerWindowlessTests {
             let alpha = URL(fileURLWithPath: real(harness, "Alpha"))
             let tab = try await harness.open(real(harness, "Beta"))
             let model = tab.sidebarController.model
-            model.selectItem(.favorite(alpha.path))
+            model.selectItem(.favorite(DiskPath(alpha.path)))
             #expect(await waitUntil { tab.shownFolderPath == alpha.path })
             // The favorite's own opening brought the tree along: that is over before the view changes.
-            #expect(await waitUntil { model.nodes[alpha.path] != nil && model.selected == .favorite(alpha.path) })
-            #expect(await waitUntil { model.nodes[real(harness, "")]?.loaded == true })
+            #expect(
+                await waitUntil {
+                    model.nodes[DiskPath(alpha.path)] != nil && model.selected == .favorite(DiskPath(alpha.path))
+                })
+            #expect(await waitUntil { model.nodes[DiskPath(real(harness, ""))]?.loaded == true })
             await arrived(tab)
 
             let added = URL(fileURLWithPath: real(harness, "")).appending(path: "Added")
@@ -594,21 +605,21 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { !tab.activePane.hasPendingFolderChangeRead })
             await drainMainQueue()
 
-            #expect(model.nodes[real(harness, "")]?.childPaths.contains(added.path) != true)
-            #expect(model.selected == .favorite(alpha.path))
+            #expect(model.nodes[DiskPath(real(harness, ""))]?.childPaths.contains(DiskPath(added.path)) != true)
+            #expect(model.selected == .favorite(DiskPath(alpha.path)))
 
             await arrived(tab)
             let root = model.rootPath
-            let nodes = model.nodes[alpha.path]
+            let nodes = model.nodes[DiskPath(alpha.path)]
 
             tab.perform(.toggleHiddenFiles)
             #expect(await waitUntil { !tab.activePane.hasPendingFolderChangeRead })
             await drainMainQueue()
 
-            #expect(model.selected == .favorite(alpha.path))
-            #expect(tab.favoritePath == alpha.path)
+            #expect(model.selected == .favorite(DiskPath(alpha.path)))
+            #expect(tab.favoritePath == DiskPath(alpha.path))
             #expect(model.rootPath == root)
-            #expect(model.nodes[alpha.path] == nodes)
+            #expect(model.nodes[DiskPath(alpha.path)] == nodes)
             await harness.close()
         }
 
@@ -619,10 +630,10 @@ extension ExplorerWindowlessTests {
             try FileManager.default.createSymbolicLink(at: link, withDestinationURL: harness.folder.appending("Beta"))
             let tab = try await harness.open()
             let model = tab.sidebarController.model
-            #expect(await waitUntil { model.nodes[real(harness, "")] != nil })
-            await model.loadChildren(real(harness, ""), expandOnSuccess: true)
-            #expect(await waitUntil { model.nodes[link.path]?.isSymlink == true })
-            model.selectItem(.filesystem(link.path))
+            #expect(await waitUntil { model.nodes[DiskPath(real(harness, ""))] != nil })
+            await model.loadChildren(DiskPath(real(harness, "")), expandOnSuccess: true)
+            #expect(await waitUntil { model.nodes[DiskPath(link.path)]?.isSymlink == true })
+            model.selectItem(.filesystem(DiskPath(link.path)))
             #expect(await waitUntil { NodePath.basename(tab.folderPath) == "Beta" })
             await arrived(tab)
 
@@ -630,17 +641,17 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { !tab.activePane.hasPendingFolderChangeRead })
             await drainMainQueue()
 
-            #expect(model.selected == .filesystem(link.path))
+            #expect(model.selected == .filesystem(DiskPath(link.path)))
 
             let alpha = real(harness, "Alpha")
             await tab.navigate(to: alpha)
             await arrived(tab)
-            #expect(model.selected == .filesystem(alpha))
+            #expect(model.selected == .filesystem(DiskPath(alpha)))
             tab.setSort(.size, .desc)
             #expect(await waitUntil { !tab.isNavigating })
             await arrived(tab)
 
-            #expect(model.selected == .filesystem(alpha))
+            #expect(model.selected == .filesystem(DiskPath(alpha)))
             await harness.close()
         }
     }

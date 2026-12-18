@@ -8,7 +8,7 @@ private func app(_ name: String, _ version: String? = "1.0", path: String? = nil
 }
 
 private func pin(_ name: String, path: String? = nil) -> OpenWithApplication {
-    OpenWithApplication(id: name.lowercased(), appPath: path ?? "/Applications/\(name).app", appName: name)
+    OpenWithApplication(id: name.lowercased(), appPath: DiskPath(path ?? "/Applications/\(name).app"), appName: name)
 }
 
 private let markdown = OpenWithKind(contentType: "net.daringfireball.markdown", name: "Markdown", isFolder: false)

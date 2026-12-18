@@ -31,7 +31,7 @@ final class SettingsAppPopup: NSPopUpButton, SettingsSized {
     init(label: String, application: ApplicationSelection, defaultApplication: ApplicationSelection) {
         self.application = application
         self.defaultApplication = defaultApplication
-        defaultIcon = Self.menuIcon(defaultApplication.appPath)
+        defaultIcon = Self.menuIcon(defaultApplication.appPath.string)  // path-border
         super.init(frame: .zero, pullsDown: false)
         autoenablesItems = false
         font = ThemeFonts.sans(DesignTokens.typeScale.body)
@@ -39,7 +39,7 @@ final class SettingsAppPopup: NSPopUpButton, SettingsSized {
         action = #selector(chose(_:))
         setAccessibilityLabel(label)
         setAccessibilityIdentifier("settings.appPopup")
-        icon = Self.menuIcon(application.appPath)
+        icon = Self.menuIcon(application.appPath.string)  // path-border
         rebuild()
     }
 
@@ -57,12 +57,17 @@ final class SettingsAppPopup: NSPopUpButton, SettingsSized {
     }
 
     func update(_ application: ApplicationSelection) {
-        if application.appPath != self.application.appPath { icon = Self.menuIcon(application.appPath) }
+        // path-border
+        if application.appPath.string != self.application.appPath.string {
+            icon = Self.menuIcon(application.appPath.string)
+        }
         self.application = application
         rebuild()
     }
 
-    var isDefault: Bool { application.appPath == defaultApplication.appPath }
+    // An app's path as the system gives it, by its text as before: apps are matched loosely everywhere
+    // (`OpenWithCatalog.appKey`).
+    var isDefault: Bool { application.appPath.string == defaultApplication.appPath.string }  // path-border
 
     /// The apps the menu offers: the one in use, then the default when it is another.
     var choices: [(application: ApplicationSelection, isDefault: Bool)] {
@@ -75,7 +80,7 @@ final class SettingsAppPopup: NSPopUpButton, SettingsSized {
         for choice in choices {
             let item = NSMenuItem(title: MenuName.shortened(choice.application.appName), action: nil, keyEquivalent: "")
             item.image = choice.isDefault && !isDefault ? defaultIcon : icon
-            item.toolTip = choice.application.appPath
+            item.toolTip = choice.application.appPath.string  // path-border
             item.representedObject = choice.isDefault
             menu?.addItem(item)
         }

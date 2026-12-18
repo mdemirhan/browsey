@@ -19,9 +19,9 @@ struct SavedSpellingsStateTests {
             let store = Kit.store(Kit.statePath(folder), fileSystem: files, timer: timer)
             let (old, path) = (DiskPath(Saved.decomposed), DiskPath(Saved.composed))
             func takeOver() {
-                store.folderVisitsRespelled(from: Saved.decomposed, to: Saved.composed)
-                store.destinationsRespelled(from: Saved.decomposed, to: Saved.composed)
-                store.updateFolderViews { $0.respell(from: Saved.decomposed, to: Saved.composed) }
+                store.folderVisitsRespelled(from: DiskPath(Saved.decomposed), to: DiskPath(Saved.composed))
+                store.destinationsRespelled(from: DiskPath(Saved.decomposed), to: DiskPath(Saved.composed))
+                store.updateFolderViews { $0.respell(from: DiskPath(Saved.decomposed), to: DiskPath(Saved.composed)) }
                 let preferences = store.preferences()
                 let favorites = SavedSpellings.favorites(preferences.favorites, from: old, to: path)
                 let tabViews = SavedSpellings.tabViews(preferences.tabViews, from: old, to: path)
@@ -51,17 +51,18 @@ struct SavedSpellingsStateTests {
             // Read again, each is its folder's as the listing spells it, once.
             let reloaded = Kit.store(Kit.statePath(folder))
             func bytes(_ paths: [String?]) -> [[UInt8]?] { paths.map { $0.map { Array($0.utf8) } } }
-            #expect(bytes(reloaded.preferences().favorites.map(\.path)) == bytes(["/Applications", Saved.composed]))
             #expect(
-                bytes(reloaded.preferences().tabViews[0].keeps.folders)
+                bytes(reloaded.preferences().favorites.map(\.path.string)) == bytes(["/Applications", Saved.composed]))
+            #expect(
+                bytes(reloaded.preferences().tabViews[0].keeps.folders.map(\.string))
                     == bytes([Saved.composed, "/Users/demo/Documents"]))
-            #expect(reloaded.folderViews().own(Saved.decomposed) == nil)
-            #expect(reloaded.folderViews().own(Saved.composed)?.subfolders == true)
-            #expect(bytes(reloaded.destinations().map(\.path)) == bytes([Saved.composed]))
-            #expect(bytes(reloaded.folders().map(\.path)) == bytes([Saved.composed, "/Users/demo/Documents"]))
+            #expect(reloaded.folderViews().own(DiskPath(Saved.decomposed)) == nil)
+            #expect(reloaded.folderViews().own(DiskPath(Saved.composed))?.subfolders == true)
+            #expect(bytes(reloaded.destinations().map(\.path.string)) == bytes([Saved.composed]))
+            #expect(bytes(reloaded.folders().map(\.path.string)) == bytes([Saved.composed, "/Users/demo/Documents"]))
             // The folders' views are in the order they were in: only the path's bytes changed.
             #expect(
-                bytes(reloaded.folderViews().all.map(\.path))
+                bytes(reloaded.folderViews().all.map(\.path.string))
                     == bytes([
                         "/Users/demo/Pictures", "/Users/demo/Zebra", "/Users/demo/apple", Saved.composed,
                         Saved.decomposed + "/2019",

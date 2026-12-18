@@ -20,15 +20,12 @@ public typealias FolderViewMemories = [DiskPath: FolderViewMemory]
 
 extension Dictionary where Key == DiskPath, Value == FolderViewMemory {
     /// Keeps the memories of the folders in `historyPaths` and sets the one of `path`.
-    public func remembering(_ memory: FolderViewMemory, at path: String, historyPaths: [String]) -> FolderViewMemories {
-        let kept = Set(historyPaths.map { DiskPath($0) })
+    public func remembering(_ memory: FolderViewMemory, at path: DiskPath, historyPaths: [DiskPath])
+        -> FolderViewMemories
+    {
+        let kept = Set(historyPaths)
         var next = filter { kept.contains($0.key) }
-        next[DiskPath(path)] = memory
+        next[path] = memory
         return next
-    }
-
-    /// How the folder at `path` was left, if it is remembered.
-    public subscript(path: String) -> FolderViewMemory? {
-        self[DiskPath(path)]
     }
 }

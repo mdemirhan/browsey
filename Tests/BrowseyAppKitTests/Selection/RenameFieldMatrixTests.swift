@@ -26,7 +26,7 @@ extension ExplorerWindowlessTests {
             try FileManager.default.createDirectory(
                 at: harness.folder.appending("Photos 2026.10.03"), withIntermediateDirectories: false)
             let (tab, list) = try await harness.openList()
-            tab.content.select(paths: [try path(tab, "Photos 2026.10.03")])
+            tab.content.select(paths: [try path(tab, "Photos 2026.10.03")].map(DiskPath.init))
             tab.content.focusList()
             list.key("F2")
             #expect(try field(tab).currentEditor()?.selectedRange == NSRange(location: 0, length: 17))
@@ -41,7 +41,7 @@ extension ExplorerWindowlessTests {
             defer { withExtendedLifetime(writes) {} }
             let (tab, list) = try await harness.openList()
             let note = try path(tab, "note.txt")
-            tab.content.select(paths: [note])
+            tab.content.select(paths: [DiskPath(note)])
             tab.content.focusList()
             list.key("F2")
             let field = try field(tab)
@@ -51,7 +51,7 @@ extension ExplorerWindowlessTests {
             #expect(editor.hasMarkedText())
             for command in [#selector(NSResponder.insertNewline(_:)), #selector(NSResponder.cancelOperation(_:))] {
                 #expect(!field.control(field, textView: editor, doCommandBy: command))
-                #expect(tab.content.inlineRename?.path == note)
+                #expect(tab.content.inlineRename?.key.string == note)
             }
             // Composed, Escape is the rename's again.
             editor.unmarkText()
@@ -70,16 +70,17 @@ extension ExplorerWindowlessTests {
             tab.content.setFilter("note")
             #expect(list.rowNames == ["note.txt"])
             let note = try path(tab, "note.txt")
-            tab.content.select(paths: [note])
+            tab.content.select(paths: [DiskPath(note)])
             tab.content.focusList()
             list.key("F2")
-            #expect(tab.content.inlineRename?.path == note)
+            #expect(tab.content.inlineRename?.key.string == note)
             tab.content.renameSubmitted("memo.txt")
             #expect(await waitUntil { list.rowNames.contains("memo.txt") })
             #expect(tab.content.filter.isEmpty)
             #expect(list.selectedNames == ["memo.txt"])
             #expect(list.rowNames.contains("Alpha"))
-            #expect(tab.content.selection.leadPath == (note as NSString).deletingLastPathComponent + "/memo.txt")
+            #expect(
+                tab.content.selection.leadPath == DiskPath((note as NSString).deletingLastPathComponent + "/memo.txt"))
             await harness.close()
         }
     }

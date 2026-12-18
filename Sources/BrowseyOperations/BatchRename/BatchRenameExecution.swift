@@ -664,7 +664,7 @@ extension BatchRenameRequest {
         var renamed: [Item] = []
         for (index, planItem) in plan.items.enumerated() where index < items.count {
             if case .rename(let name, _, _, _, _) = planItem {
-                let path = DiskPath(items[index].path)  // path-border
+                let path = items[index].path
                 renamed.append(Item(sourcePath: path, destinationName: name, isFolder: items[index].isFolder))
             }
         }

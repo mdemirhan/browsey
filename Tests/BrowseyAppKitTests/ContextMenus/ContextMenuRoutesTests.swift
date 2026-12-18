@@ -64,7 +64,8 @@ extension ExplorerWindowlessTests {
         private func favoriteMenu(_ window: WritingWindow, _ path: String) throws -> NSMenu {
             let request = SidebarContextMenuRequest(
                 item: TreePresentationItem(
-                    id: .favorite(path), kind: .favorite, label: "Favorite", depth: 0, path: path, parentID: nil,
+                    id: .favorite(DiskPath(path)), kind: .favorite, label: "Favorite", depth: 0, path: DiskPath(path),
+                    parentID: nil,
                     expanded: false, canExpand: false),
                 subview: .favorites, kind: .favorite)
             return try #require(window.tab.contextMenus.sidebarMenu(for: request))
@@ -123,7 +124,7 @@ extension ExplorerWindowlessTests {
                     action: .paste, stage: .starting, targetPath: nil, totalItemCount: 1, totalBytes: nil,
                     currentSourcePath: nil))
             // File ▸ Tag Colors has no tab to act for: its row is off.
-            window.tab.content.select(paths: [path(window, "note.txt")])
+            window.tab.content.select(paths: [path(window, "note.txt")].map(DiskPath.init))
             let colors = MenuBarTagColors()
             colors.focusedWindow = { window.tab.window }
             #expect(colors.tab == nil)
@@ -152,8 +153,8 @@ extension ExplorerWindowlessTests {
             let new = try #require(group.tabs.first { $0 !== window.tab })
             let note = path(window, "note.txt")
             let subject = ContextMenuSubject(
-                surface: .content, scope: .selection, paths: [note], targetPath: note,
-                entries: [CommandEntry(path: note, kind: .file)])
+                surface: .content, scope: .selection, paths: [DiskPath(note)], targetPath: note,
+                entries: [CommandEntry(path: DiskPath(note), kind: .file)])
             let menu = try #require(new.contextMenus.menu(for: subject))
             #expect(!menu.items.contains { $0.title == "Move to Trash" })
             actions.session.releaseEndedForeign()
@@ -178,7 +179,8 @@ extension ExplorerWindowlessTests {
             window.select(["note.txt"])
             try choose("Duplicate", in: try treeMenu(window, "Beta"))
             #expect(await waitUntil { window.exists("Beta copy") })
-            #expect(await waitUntil { sidebar(window.tab).selectedTreeTargetPath == path(window, "Beta copy") })
+            #expect(
+                await waitUntil { sidebar(window.tab).selectedTreeTargetPath == DiskPath(path(window, "Beta copy")) })
             #expect(!window.exists("note copy.txt"))
             await window.close()
         }
@@ -189,8 +191,8 @@ extension ExplorerWindowlessTests {
             let inner = window.folder.appendingPathComponent("Alpha/Inner")
             try FileManager.default.createDirectory(at: inner, withIntermediateDirectories: true)
             let subject = ContextMenuSubject(
-                surface: .treeFolder, scope: .selection, paths: [inner.path], targetPath: inner.path,
-                entries: [CommandEntry(path: inner.path, kind: .directory)])
+                surface: .treeFolder, scope: .selection, paths: [DiskPath(inner.path)], targetPath: inner.path,
+                entries: [CommandEntry(path: DiskPath(inner.path), kind: .directory)])
             window.tab.contextMenus.contextMenu(perform: .duplicate, subject: subject)
             #expect(await waitUntil { window.exists("Alpha/Inner copy") })
             #expect(!window.exists("Inner copy"))
@@ -268,7 +270,8 @@ extension ExplorerWindowlessTests {
             let folder = window.tab.shownFolderPath
             let request = SidebarContextMenuRequest(
                 item: TreePresentationItem(
-                    id: .filesystem(folder), kind: .filesystem, label: "Here", depth: 0, path: folder, parentID: nil,
+                    id: .filesystem(DiskPath(folder)), kind: .filesystem, label: "Here", depth: 0,
+                    path: DiskPath(folder), parentID: nil,
                     expanded: true, canExpand: true),
                 subview: .tree, kind: .treeFolder)
             #expect(window.tab.folderSizes.readySize(folder) == nil)
@@ -316,7 +319,8 @@ extension ExplorerWindowlessTests {
             let tab = window.tab
             window.select(["Alpha"])
             let model = sidebar(tab).model
-            model.restoreView(nodes: model.nodes, selected: .location(NSHomeDirectory()), subview: model.subview)
+            model.restoreView(
+                nodes: model.nodes, selected: .location(DiskPath(NSHomeDirectory())), subview: model.subview)
             tab.window?.makeFirstResponder(sidebar(tab).tree.outline)
             #expect(tab.focusedPane == .tree)
             #expect(sidebar(tab).selectedTreeTargetPath == nil)
@@ -331,8 +335,8 @@ extension ExplorerWindowlessTests {
             let tab = window.tab
             let beta = path(window, "Beta")
             let before = try await measured(window, beta)
-            sidebar(tab).revealFavoriteInTree(beta)
-            #expect(await waitUntil { sidebar(tab).selectedTreeTargetPath == beta })
+            sidebar(tab).revealFavoriteInTree(DiskPath(beta))
+            #expect(await waitUntil { sidebar(tab).selectedTreeTargetPath == DiskPath(beta) })
             tab.window?.makeFirstResponder(sidebar(tab).tree.outline)
             #expect(tab.focusedPane == .tree)
             tab.perform(.calculateSize)
@@ -365,7 +369,8 @@ extension ExplorerWindowlessTests {
 
             let toast = try #require(tab.notifications?.toasts.entries.first { $0.title == title })
             tab.notifications?.toasts.performAction(toast.id)
-            #expect(await waitUntil { tab.folderPath == path(window, "Beta") && tab.selectedPaths == [saved] })
+            #expect(
+                await waitUntil { tab.folderPath == path(window, "Beta") && tab.selectedPaths == [DiskPath(saved)] })
             await window.close()
         }
 
@@ -378,7 +383,7 @@ extension ExplorerWindowlessTests {
             window.harness.pasteboard.setString("milk", forType: .string)
             try choose("Paste Text as File into Folder", in: try favoriteMenu(window, tab.folderPath))
             #expect(await waitUntil { tab.content.inlineRename != nil })
-            #expect(tab.content.inlineRename?.path == path(window, "Pasted Text.txt"))
+            #expect(tab.content.inlineRename?.key.string == path(window, "Pasted Text.txt"))
             #expect(!(tab.notifications?.toasts.entries.contains { $0.title.hasPrefix("Saved") } ?? false))
             await window.close()
         }

@@ -98,7 +98,9 @@ enum FolderReadFailure {
     /// Whether the Trash was refused for want of Full Disk Access: macOS refuses to list it to an app without
     /// (EPERM), even though everything inside it can still be read.
     static func isTrashRefused(path: String, error: FolderReadError?, homePath: String) -> Bool {
-        guard let error, !path.isEmpty, path == FavoriteLabel.trashPath(homePath: homePath) else { return false }
+        guard let error, !path.isEmpty, path == FavoriteLabel.trashPath(homePath: DiskPath(homePath)).string else {
+            return false
+        }  // path-border
         return error.errnum == EPERM
     }
 }

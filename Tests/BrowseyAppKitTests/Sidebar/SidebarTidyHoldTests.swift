@@ -42,16 +42,18 @@ private final class HoldRig {
         controller.model.favorites = []
         listed = folders
         controller.model.readChildren = { [unowned self] path, _ in
-            if unreadable.contains(path) { throw CocoaError(.fileReadNoPermission) }
-            return (listed[path] ?? []).map {
-                TreePaths.Child(path: path + "/" + $0, name: $0, isHidden: $0.hasPrefix("."), isSymlink: false)
+            if unreadable.contains(path.string) { throw CocoaError(.fileReadNoPermission) }
+            return (listed[path.string] ?? []).map {
+                TreePaths.Child(
+                    path: DiskPath(path.string + "/" + $0), name: $0, isHidden: $0.hasPrefix("."), isSymlink: false)
             }
         }
         controller.model.hasHiddenFlag = { _ in false }
         controller.model.folderExists = { [unowned self] path in
-            listed[path] != nil || listed.contains { parent, names in names.contains { parent + "/" + $0 == path } }
+            listed[path.string] != nil
+                || listed.contains { parent, names in names.contains { parent + "/" + $0 == path.string } }
         }
-        controller.model.openFolder = { [unowned self] path, open in asked.append((path, open)) }
+        controller.model.openFolder = { [unowned self] path, open in asked.append((path.string, open)) }
         controller.whenPointerIsFree = { work in work() }
     }
 
@@ -60,13 +62,13 @@ private final class HoldRig {
 
     /// The pane shows `path`, opened from elsewhere (the path bar, the pane, Go).
     func show(_ path: String) async {
-        await model.folderOpened(path, .other)
+        await model.folderOpened(DiskPath(path), .other)
         await settle()
     }
 
     /// Opens the branch of `path`, as its chevron does.
     func open(_ path: String) async {
-        await model.loadChildren(path, expandOnSuccess: true)
+        await model.loadChildren(DiskPath(path), expandOnSuccess: true)
         await settle()
     }
 
@@ -75,7 +77,7 @@ private final class HoldRig {
         while delivered < asked.count {
             let (path, open) = asked[delivered]
             delivered += 1
-            await model.folderOpened(path, open)
+            await model.folderOpened(DiskPath(path), open)
         }
         await settle()
     }
@@ -107,10 +109,10 @@ private final class HoldRig {
         await deliver()
     }
 
-    func click(_ path: String) async { await click(.filesystem(path)) }
+    func click(_ path: String) async { await click(.filesystem(DiskPath(path))) }
 
     func clickTrail(_ path: String) async {
-        guard let state = state(.filesystem(path)) else {
+        guard let state = state(.filesystem(DiskPath(path))) else {
             Issue.record("no row of \(path)")
             return
         }
@@ -133,11 +135,11 @@ private final class HoldRig {
     func leave() { controller.sidebarList(tree, pointerInside: false) }
 
     var rows: [TreeItemID] { model.treePresentation.visibleItemIDs }
-    func shows(_ path: String) -> Bool { rows.contains(.filesystem(path)) }
+    func shows(_ path: String) -> Bool { rows.contains(.filesystem(DiskPath(path))) }
 
     /// Where the row of `path` is in the sidebar, as the person sees it.
     func onScreen(_ path: String) -> Double? {
-        tree.offsetInView(ofItem: .filesystem(path)).map {
+        tree.offsetInView(ofItem: .filesystem(DiskPath(path))).map {
             Double(controller.view.convert(NSPoint(x: 0, y: $0), from: tree).y)
         }
     }
@@ -179,7 +181,7 @@ struct SidebarTidyHoldTests {
         #expect(rig.shows(Self.b + "/n28") && rig.shows(Self.b + "/n32") && !rig.shows(Self.b + "/n33"))
         await rig.click(Self.b + "/n32")
         #expect(rig.asked.last?.0 == Self.b + "/n32")
-        #expect(rig.model.selected == .filesystem(Self.b + "/n32"))
+        #expect(rig.model.selected == .filesystem(DiskPath(Self.b + "/n32")))
         #expect(rig.model.holdsTidy)
         #expect(rig.shows(Self.b + "/n28") && !rig.shows(Self.b + "/n33"))
         rig.leave()
@@ -200,8 +202,8 @@ struct SidebarTidyHoldTests {
         for path in [HoldRig.top + "/c", HoldRig.top + "/c/c2", HoldRig.top + "/d", HoldRig.top + "/a/n01"] {
             let before = rig.rowsOnScreen
             let rowsBefore = Set(rig.rows)
-            let clicked = try #require(rig.tree.index(ofItem: .filesystem(path)))
-            await rig.click(.filesystem(path), count: 2)
+            let clicked = try #require(rig.tree.index(ofItem: .filesystem(DiskPath(path))))
+            await rig.click(.filesystem(DiskPath(path)), count: 2)
             #expect(rowsBefore.isSubset(of: Set(rig.rows)), "\(path)")
             for (id, was) in before {
                 guard let index = rig.tree.index(ofItem: id), index <= clicked else { continue }
@@ -220,15 +222,15 @@ struct SidebarTidyHoldTests {
                 HoldRig.top + "/d": ["d1"],
             ], folds: true)
         await rig.show(HoldRig.top + "/a/a1")
-        await rig.click(.filesystem(HoldRig.top + "/c"), count: 2)
+        await rig.click(.filesystem(DiskPath(HoldRig.top + "/c")), count: 2)
         await rig.click(HoldRig.top + "/c/c1")
-        await rig.click(.filesystem(HoldRig.top + "/d"), count: 2)
+        await rig.click(.filesystem(DiskPath(HoldRig.top + "/d")), count: 2)
         await rig.click(HoldRig.top + "/d/d1")
         #expect(rig.model.holdsTidy)
-        #expect(rig.model.treePresentation.items[.filesystem(HoldRig.top + "/a")]?.folded == false)
+        #expect(rig.model.treePresentation.items[.filesystem(DiskPath(HoldRig.top + "/a"))]?.folded == false)
         #expect(rig.shows(HoldRig.top + "/a/a1"))
         rig.leave()
-        #expect(rig.model.treePresentation.items[.filesystem(HoldRig.top + "/a")]?.folded == true)
+        #expect(rig.model.treePresentation.items[.filesystem(DiskPath(HoldRig.top + "/a"))]?.folded == true)
         #expect(!rig.shows(HoldRig.top + "/a/a1"))
         #expect(rig.shows(HoldRig.top + "/d/d1"))
     }
@@ -291,13 +293,13 @@ struct SidebarTidyHoldTests {
         await rig.click(Self.b + "/n40")
         await rig.key(125)
         await rig.key(125)
-        #expect(rig.model.selected == .filesystem(Self.b + "/n42"))
+        #expect(rig.model.selected == .filesystem(DiskPath(Self.b + "/n42")))
         #expect(rig.model.holdsTidy)
         #expect(rig.shows(Self.b + "/n01"))
         // A text typed filters, opening nothing: still waiting, the long folder whole.
         await rig.key(0, "n")
         #expect(rig.model.isFiltering)
-        #expect(rig.model.selected == .filesystem(Self.b + "/n42"))
+        #expect(rig.model.selected == .filesystem(DiskPath(Self.b + "/n42")))
         #expect(rig.model.holdsTidy)
         #expect(rig.shows(Self.b + "/n01"))
         // Ended with Esc it tidies nothing; the pointer leaving does, the long folder short again.
@@ -319,16 +321,16 @@ struct SidebarTidyHoldTests {
         let rows = rig.rows
         #expect(rig.shows(Self.b + "/n60"))
         await rig.key(125)
-        #expect(rig.model.selected == .filesystem(Self.b + "/n01"))
+        #expect(rig.model.selected == .filesystem(DiskPath(Self.b + "/n01")))
         #expect(rig.model.holdsTidy)
         #expect(rig.rows == rows)
         // A text typed and gone to with Return waits too.
         await rig.key(0, "n")
         await rig.key(0, "2")
         await rig.key(0, "0")
-        #expect(rig.model.filterSelection == .filesystem(Self.b + "/n20"))
+        #expect(rig.model.filterSelection == .filesystem(DiskPath(Self.b + "/n20")))
         await rig.key(36, "\r")
-        #expect(rig.model.selected == .filesystem(Self.b + "/n20"))
+        #expect(rig.model.selected == .filesystem(DiskPath(Self.b + "/n20")))
         #expect(rig.model.holdsTidy)
         #expect(rig.rows == rows)
         rig.controller.sidebarList(rig.tree, focusChanged: false)
@@ -370,7 +372,7 @@ struct SidebarTidyHoldTests {
         await rig.show(Self.b)
         await rig.open(Self.b)
         await rig.click(Self.b + "/n40")
-        await rig.model.activePaneChanged(to: Self.b + "/n40")
+        await rig.model.activePaneChanged(to: DiskPath(Self.b + "/n40"))
         await rig.settle()
         #expect(!rig.model.holdsTidy)
         await rig.click(Self.b + "/n41")
@@ -405,10 +407,10 @@ struct SidebarTidyHoldTests {
         await rig.show(HoldRig.top + "/a/a1/a2")
         await rig.show(HoldRig.top + "/c/c1")
         await rig.show(HoldRig.top + "/d/d1")
-        #expect(rig.model.treePresentation.items[.filesystem(HoldRig.top + "/a")]?.folded == true)
+        #expect(rig.model.treePresentation.items[.filesystem(DiskPath(HoldRig.top + "/a"))]?.folded == true)
         await rig.clickTrail(HoldRig.top + "/a")
         #expect(rig.model.holdsTidy)
-        #expect(rig.model.selected == .filesystem(HoldRig.top + "/a/a1/a2"))
+        #expect(rig.model.selected == .filesystem(DiskPath(HoldRig.top + "/a/a1/a2")))
         #expect(rig.shows(HoldRig.top + "/a/a1/a2"))
         // The folders left don't fold meanwhile.
         #expect(rig.shows(HoldRig.top + "/d/d1"))
@@ -440,10 +442,10 @@ struct SidebarTidyHoldTests {
         await rig.click(HoldRig.top + "/a")
         await rig.click(HoldRig.top + "/c")
         await rig.click(HoldRig.top + "/b")
-        await rig.click(.filesystem(HoldRig.top + "/b"), count: 2)
+        await rig.click(.filesystem(DiskPath(HoldRig.top + "/b")), count: 2)
         #expect(rig.shows(HoldRig.top + "/b/b1"))
         rig.leave()
-        #expect(rig.model.treePresentation.items[.filesystem(HoldRig.top + "/b")]?.folded == false)
+        #expect(rig.model.treePresentation.items[.filesystem(DiskPath(HoldRig.top + "/b"))]?.folded == false)
         #expect(rig.shows(HoldRig.top + "/b/b1"))
     }
 
@@ -458,12 +460,14 @@ struct SidebarTidyHoldTests {
         await rig.show(HoldRig.top)
         await rig.click(HoldRig.top + "/a")
         await rig.click(HoldRig.top + "/c")
-        rig.model.toggleByHand(HoldRig.top + "/b")
+        rig.model.toggleByHand(DiskPath(HoldRig.top + "/b"))
         await rig.settle()
         #expect(rig.shows(HoldRig.top + "/b/b1"))
-        #expect(!rig.controller.treeTidy.isFolded(HoldRig.top + "/b", onScreen: HoldRig.top + "/c", otherPane: nil))
+        #expect(
+            !rig.controller.treeTidy.isFolded(
+                DiskPath(HoldRig.top + "/b"), onScreen: DiskPath(HoldRig.top + "/c"), otherPane: nil))
         rig.leave()
-        #expect(rig.model.treePresentation.items[.filesystem(HoldRig.top + "/b")]?.folded == false)
+        #expect(rig.model.treePresentation.items[.filesystem(DiskPath(HoldRig.top + "/b"))]?.folded == false)
         #expect(rig.shows(HoldRig.top + "/b/b1"))
     }
 
@@ -476,7 +480,7 @@ struct SidebarTidyHoldTests {
         rig.scroll(rows: 0)
         let label = rig.controller.foldersHeaderHeightNow
         let before = try #require(rig.onScreen(HoldRig.top + "/a"))
-        await rig.click(.filesystem(HoldRig.top + "/a"), count: 2)
+        await rig.click(.filesystem(DiskPath(HoldRig.top + "/a")), count: 2)
         #expect(rig.shows(HoldRig.top + "/a/n40"))
         #expect(rig.controller.foldersHeaderHeightNow == label)
         #expect(rig.onScreen(HoldRig.top + "/a") == before)
@@ -517,9 +521,11 @@ struct SidebarTidyHoldTests {
         rig.listed[renamed] = rig.listed[Self.b]
         rig.listed[HoldRig.top + "/a"] = ["z"]
         rig.listed[Self.b] = nil
-        rig.model.followMoves { TreePaths.isWithinRoot($0, Self.b) ? renamed + $0.dropFirst(Self.b.count) : $0 }
+        rig.model.followMoves {
+            TreePaths.isWithinRoot($0, DiskPath(Self.b)) ? DiskPath(renamed + $0.string.dropFirst(Self.b.count)) : $0
+        }
         rig.leave()
-        #expect(rig.controller.treeTidy.lastInside(renamed) == renamed + "/n40")
+        #expect(rig.controller.treeTidy.lastInside(DiskPath(renamed)) == DiskPath(renamed + "/n40"))
     }
 
     /// A folded long folder double-clicked lists all its subfolders, as the folder on screen does, a folded row being
@@ -533,9 +539,9 @@ struct SidebarTidyHoldTests {
         await rig.open(a)
         await rig.show(HoldRig.top + "/c/c1")
         await rig.show(HoldRig.top + "/d/d1")
-        #expect(rig.model.treePresentation.items[.filesystem(a)]?.folded == true)
-        await rig.click(.filesystem(a))
-        await rig.click(.filesystem(a), count: 2)
+        #expect(rig.model.treePresentation.items[.filesystem(DiskPath(a))]?.folded == true)
+        await rig.click(.filesystem(DiskPath(a)))
+        await rig.click(.filesystem(DiskPath(a)), count: 2)
         #expect(rig.shows(a + "/n01") && rig.shows(a + "/n20"))
         await rig.click(a + "/n15")
         #expect(rig.model.holdsTidy)
@@ -623,7 +629,7 @@ struct SidebarTidyHoldTests {
         await rig.click(above)
         #expect(rig.shows(Self.b + "/n01"))
         #expect(rig.tree.scrollTop == top)
-        #expect(rig.model.selected == .filesystem(Self.b + "/n31"))
+        #expect(rig.model.selected == .filesystem(DiskPath(Self.b + "/n31")))
     }
 
     /// An arrow key's step while the tree waits brings the new selection into view, as little as it takes.
@@ -635,7 +641,7 @@ struct SidebarTidyHoldTests {
         await rig.click(Self.b + "/n05")
         for _ in 0..<20 { await rig.key(125) }
         #expect(rig.model.holdsTidy)
-        let offset = try #require(rig.tree.offsetInView(ofItem: .filesystem(Self.b + "/n25")))
+        let offset = try #require(rig.tree.offsetInView(ofItem: .filesystem(DiskPath(Self.b + "/n25"))))
         #expect(offset >= 0 && offset + rig.layoutRow <= rig.tree.visibleHeight + 0.5)
     }
 
@@ -648,7 +654,7 @@ struct SidebarTidyHoldTests {
         rig.scroll(rows: 0)
         let label = rig.controller.foldersHeaderHeightNow
         let state = try #require(
-            rig.tree.index(ofItem: .filesystem(HoldRig.top + "/a")).flatMap { index -> SidebarRowState? in
+            rig.tree.index(ofItem: .filesystem(DiskPath(HoldRig.top + "/a"))).flatMap { index -> SidebarRowState? in
                 if case .item(let state)? = rig.tree.row(at: index) { state } else { nil }
             })
         rig.controller.sidebarList(rig.tree, toggle: state)
@@ -670,7 +676,7 @@ struct SidebarTidyHoldTests {
         await rig.show(top + "/.h/x")
         #expect(rig.shows(top + "/.h"))
         await rig.click(top + "/c")
-        await rig.click(.filesystem(top + "/c"), count: 2)
+        await rig.click(.filesystem(DiskPath(top + "/c")), count: 2)
         #expect(rig.model.holdsTidy)
         #expect(rig.shows(top + "/.h") && rig.shows(top + "/c/c1"))
         rig.leave()
@@ -688,9 +694,9 @@ struct SidebarTidyHoldTests {
         await rig.show(top + "/a/a1")
         #expect(!rig.shows(top + "/.h"))
         // The pane in the hidden folder, the tree not following it.
-        rig.model.currentPath = top + "/.h/x"
+        rig.model.currentPath = DiskPath(top + "/.h/x")
         await rig.click(top + "/c")
-        await rig.click(.filesystem(top + "/c"), count: 2)
+        await rig.click(.filesystem(DiskPath(top + "/c")), count: 2)
         #expect(rig.model.holdsTidy)
         #expect(!rig.shows(top + "/.h"))
     }
@@ -712,7 +718,9 @@ struct SidebarTidyHoldTests {
         rig.scroll(rows: 34)
         await rig.click(top + "/c/c2")
         let before = try #require(rig.onScreen(top + "/c/c2"))
-        #expect(rig.tree.offsetInView(ofItem: .filesystem(top + "/c/c2")).map { $0 < rig.tree.visibleHeight } == true)
+        #expect(
+            rig.tree.offsetInView(ofItem: .filesystem(DiskPath(top + "/c/c2"))).map { $0 < rig.tree.visibleHeight }
+                == true)
         rig.listed[top + "/a"] = Self.long(2)
         await rig.model.refreshBranches()
         await rig.settle()
@@ -738,7 +746,7 @@ struct SidebarTidyHoldTests {
         rig.scroll(rows: 28)
         await rig.click(top + "/c/c2")
         let before = try #require(rig.onScreen(top + "/c/c2"))
-        let offset = try #require(rig.tree.offsetInView(ofItem: .filesystem(top + "/c/c2")))
+        let offset = try #require(rig.tree.offsetInView(ofItem: .filesystem(DiskPath(top + "/c/c2"))))
         // In view, and 40 rows above would push it out.
         #expect(offset >= 0 && offset + rig.layoutRow <= rig.tree.visibleHeight)
         #expect(offset + 40 * rig.layoutRow > rig.tree.visibleHeight)
@@ -768,13 +776,13 @@ struct SidebarTidyHoldTests {
         rig.window?.displayIfNeeded()
         await rig.click(top + "/c/c2")
         let before = try #require(rig.onScreen(top + "/c/c2"))
-        let aIndex = try #require(rig.tree.index(ofItem: .filesystem(top + "/a")))
+        let aIndex = try #require(rig.tree.index(ofItem: .filesystem(DiskPath(top + "/a"))))
         let heightBefore = rig.tree.frame(ofRow: aIndex).height
         let rowsBefore = rig.rows
         rig.unreadable = [top + "/a"]
         await rig.model.refreshBranches()
         await rig.settle()
-        #expect(rig.model.treePresentation.items[.filesystem(top + "/a")]?.error != nil)
+        #expect(rig.model.treePresentation.items[.filesystem(DiskPath(top + "/a"))]?.error != nil)
         #expect(rig.tree.frame(ofRow: aIndex).height > heightBefore)
         #expect(rig.rows == rowsBefore)
         #expect(abs((rig.onScreen(top + "/c/c2") ?? 0) - before) < 0.5)

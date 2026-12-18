@@ -219,7 +219,7 @@ extension ExplorerWindowlessTests {
 
             // Select b.jpg before applying Date Taken filter (plus Category = Pictures, which applies immediately!).
             let bPath = URL(fileURLWithPath: folder).appendingPathComponent("b.jpg").path
-            tab.content.select(paths: [bPath])
+            tab.content.select(paths: [DiskPath(bPath)])
             tab.content.setPaneFilters(
                 PaneFilters(
                     isShown: true,
@@ -237,7 +237,7 @@ extension ExplorerWindowlessTests {
             // Finish Date Taken read: only a.jpg is Jan 2016 -> b.jpg leaves list AND selection reconciles off b.jpg!
             resumeRead?([msUTC(2016, 1, 10), msUTC(2016, 7, 10)])
             #expect(await waitUntil { !tab.content.readingDates && tab.content.entries.map(\.name) == ["a.jpg"] })
-            #expect(!tab.content.selection.paths.contains(bPath))
+            #expect(!tab.content.selection.paths.contains(DiskPath(bPath)))
             #expect(!tab.content.contentShell.pathBarRow.statusLine.text.contains("Reading dates"))
         }
 
@@ -532,16 +532,16 @@ extension ExplorerWindowlessTests {
 
             // Applying a Tab View (setPaneFilters) to a populated pane drops a newly hidden selection.
             let julPath = URL(fileURLWithPath: folder).appendingPathComponent("jul.jpg").path
-            tab.content.select(paths: [julPath])
-            #expect(tab.content.selection.paths == [julPath])
+            tab.content.select(paths: [DiskPath(julPath)])
+            #expect(tab.content.selection.paths == [DiskPath(julPath)])
             tab.content.setPaneFilters(PaneFilters(isShown: true, chosen: [.date: ["date:m-2016-01"]]))
             #expect(tab.content.entries.map(\.name) == ["jan.jpg"])
-            #expect(!tab.content.selection.paths.contains(julPath))
+            #expect(!tab.content.selection.paths.contains(DiskPath(julPath)))
 
             // Deferred Date Taken filter resolved by a replacement listing carrying dateTakenMs drops newly
             // hidden selections while respecting dateTakenTimeZoneID provenance.
             tab.content.clearFilters()
-            tab.content.select(paths: [julPath])
+            tab.content.select(paths: [DiskPath(julPath)])
             var held: [CheckedContinuation<[Int64?]?, Never>] = []
             defer { for cont in held { cont.resume(returning: nil) } }
             tab.content.loaders.filterDates = { _, _, _, _ in
@@ -550,7 +550,7 @@ extension ExplorerWindowlessTests {
             tab.content.setPaneFilters(
                 PaneFilters(isShown: true, chosen: [.date: ["date:m-2016-01"]], dateField: .dateTaken))
             #expect(tab.content.readingDates)
-            #expect(tab.content.selection.paths == [julPath])
+            #expect(tab.content.selection.paths == [DiskPath(julPath)])
 
             var withTaken = tab.content.listedWhole
             for index in withTaken.indices {
@@ -569,7 +569,7 @@ extension ExplorerWindowlessTests {
                 changedPaths: [], reads: ListingReads(dateTakenTimeZoneID: tz.identifier))
             #expect(!tab.content.readingDates)
             #expect(tab.content.entries.map(\.name) == ["jan.jpg"])
-            #expect(!tab.content.selection.paths.contains(julPath))
+            #expect(!tab.content.selection.paths.contains(DiskPath(julPath)))
         }
 
         @Test func manualRefreshReReadsSlowDatesAndFreshListingValuesWin() async throws {
@@ -778,7 +778,7 @@ extension ExplorerWindowlessTests {
             // Typing a name hides beta.jpg; revealing beta.jpg clears ONLY the typed name and leaves the filter bar shown!
             tab.content.setFilter("alpha")
             #expect(tab.content.entries.map(\.name) == ["alpha.jpg"])
-            tab.content.select(paths: [betaPath], revealing: true)
+            tab.content.select(paths: [DiskPath(betaPath)], revealing: true)
             #expect(tab.content.filter.isEmpty)
             #expect(tab.content.paneFilters.isShown)
             resume?([msUTC(2016, 1, 10), msUTC(2016, 1, 10)])
@@ -804,7 +804,7 @@ extension ExplorerWindowlessTests {
 
             let julPath = URL(fileURLWithPath: folder).appendingPathComponent("jul.jpg").path
             let janPath = URL(fileURLWithPath: folder).appendingPathComponent("jan.jpg").path
-            tab.content.select(paths: [julPath])
+            tab.content.select(paths: [DiskPath(julPath)])
             tab.perform(.viewAsViewer)
             #expect(tab.content.mode == .viewer)
 
@@ -813,7 +813,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { resume != nil })
             resume?([msUTC(2016, 1, 10), msUTC(2016, 7, 10)])
             #expect(await waitUntil { !tab.content.readingDates && tab.content.entries.map(\.name) == ["jan.jpg"] })
-            #expect(tab.content.selection.leadPath == janPath)
+            #expect(tab.content.selection.leadPath == DiskPath(janPath))
 
             // Failed folder refresh clears Date menu demand without leaving stale reading state.
             tab.content.showError(

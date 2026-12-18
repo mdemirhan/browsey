@@ -132,7 +132,7 @@ extension ExplorerWindowlessTests {
                 await waitUntil {
                     paths.map { path in
                         (tab.content.metadata(for: DiskPath(path))?.permissionMode
-                            ?? tab.content.listedEntry(at: path)?.permissionMode).map { Int($0) & 0o777 }
+                            ?? tab.content.listedEntry(at: DiskPath(path))?.permissionMode).map { Int($0) & 0o777 }
                     } == [0o664, 0o775]
                 })
             withExtendedLifetime(operations) {}
@@ -221,7 +221,7 @@ extension ExplorerWindowlessTests {
             let file = path(harness, "a.txt")
             tab.perform(.toggleInfoPanel)
             harness.layout(tab)
-            tab.content.select(paths: [file])
+            tab.content.select(paths: [DiskPath(file)])
             let root = try #require(tab.window?.contentView?.superview)
             // The panel shows the file once its answers are in; until then it keeps the folder, and Edit… with it.
             #expect(

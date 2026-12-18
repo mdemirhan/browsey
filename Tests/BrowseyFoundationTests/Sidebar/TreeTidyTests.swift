@@ -5,9 +5,9 @@ import Foundation
 import Testing
 
 struct TreeTidyTests {
-    private static let home = "/Users/demo"
+    private static let home: DiskPath = "/Users/demo"
 
-    private static func path(_ relative: String) -> String { "\(home)/\(relative)" }
+    private static func path(_ relative: String) -> DiskPath { DiskPath("\(home.string)/\(relative)") }
 
     /// A tidy that has opened each folder in turn.
     private static func moved(_ relatives: [String]) -> TreeTidy {
@@ -22,7 +22,10 @@ struct TreeTidyTests {
         var tidy = Self.moved(["src/app/ui", "Desktop", "Documents"])
         let from = Self.path("src")
         let to = Self.path("code")
-        tidy.follow { $0 == from || $0.hasPrefix(from + "/") ? to + $0.dropFirst(from.count) : $0 }
+        tidy.follow {
+            $0 == from || $0.string.hasPrefix(from.string + "/")
+                ? DiskPath(to.string + $0.string.dropFirst(from.string.count)) : $0
+        }
         #expect(tidy.lastInside(Self.path("code")) == Self.path("code/app/ui"))
         #expect(tidy.trail(of: Self.path("code")) == ["app", "ui"])
         #expect(tidy.lastInside(Self.path("src")) == nil)
@@ -130,7 +133,7 @@ struct TreeTidyTests {
     private static let children = (1...20).map { path("big/\(String(format: "f%02d", $0))") }
 
     private static func rows(
-        _ tidy: TreeTidy, onScreen: String, other: String? = nil, open: Set<String> = []
+        _ tidy: TreeTidy, onScreen: DiskPath, other: DiskPath? = nil, open: Set<DiskPath> = []
     ) -> [TreeTidy.Row] {
         tidy.rows(
             of: path("big"), children: children, onScreen: onScreen, otherPane: other, home: home,
@@ -196,7 +199,8 @@ struct TreeTidyTests {
     /// run: one "N more" above it and one below, never one between. A branch you opened never goes behind "N more".
     @Test func theRunStretchesForOpenFoldersAndTheOtherPaneAndStaysWhole() {
         let rows = Self.rows(
-            TreeTidy(), onScreen: Self.path("big/f10"), other: Self.children[14] + "/x", open: [Self.children[17]])
+            TreeTidy(), onScreen: Self.path("big/f10"), other: DiskPath(Self.children[14].string + "/x"),
+            open: [Self.children[17]])
         #expect(
             rows == [.more(count: 7, first: 0)] + (7...17).map { .folder(Self.children[$0]) } + [
                 .more(count: 2, first: 18)
@@ -210,7 +214,8 @@ struct TreeTidyTests {
         tidy.moved(to: Self.path("big/f10"), ownRowOpen: false)
         tidy.moved(to: Self.path("Desktop"), ownRowOpen: false)
         let showing = [
-            Self.children[4] + "/deep/er", Self.children[13], Self.path("Desktop/x"), Self.path("big/f1"),
+            DiskPath(Self.children[4].string + "/deep/er"), Self.children[13], Self.path("Desktop/x"),
+            Self.path("big/f1"),
             Self.path("big/f19 copy"),
         ]
         let rows = tidy.rows(
@@ -227,15 +232,16 @@ struct TreeTidyTests {
     /// the arrows shows each folder stepped on, so the tree drew slower at every step (0.4 s, then over 1 s each).
     @Test func aLongFolderWithHundredsOfFoldersShownListsQuickly() {
         let parent = Self.path("huge")
-        let children = (0..<3_000).map { "\(parent)/" + String(format: "project-%04d", $0) }
-        let showing = stride(from: 1_000, to: 1_500, by: 1).map { children[$0] + "/src" }
+        let children = (0..<3_000).map { DiskPath("\(parent.string)/" + String(format: "project-%04d", $0)) }
+        let showing = stride(from: 1_000, to: 1_500, by: 1).map { DiskPath(children[$0].string + "/src") }
         var tidy = TreeTidy()
         tidy.moved(to: children[1_000], ownRowOpen: false)
         tidy.moved(to: Self.path("Desktop"), ownRowOpen: false)
         let (rows, seconds) = CPUTime.measureThread {
             (0..<10).map { _ in
                 tidy.rows(
-                    of: parent, children: children, onScreen: Self.path("Desktop"), otherPane: children[2_000] + "/x",
+                    of: parent, children: children, onScreen: Self.path("Desktop"),
+                    otherPane: DiskPath(children[2_000].string + "/x"),
                     showing: showing)
             }
         }
@@ -361,7 +367,7 @@ struct TreeTidyTests {
 
     // MARK: The shape the options give
 
-    private static func shape(_ tidy: TreeTidy, folds: Bool, shortens: Bool, onScreen: String) -> TreeShape {
+    private static func shape(_ tidy: TreeTidy, folds: Bool, shortens: Bool, onScreen: DiskPath) -> TreeShape {
         tidy.shape(
             folds: folds, shortens: shortens, onScreen: onScreen, otherPane: nil, home: home, isOpen: { _ in false })
     }
@@ -390,13 +396,13 @@ struct TreeTidyTests {
 
     @Test func aFoldedFolderIsDrawnClosedWithItsTrailAndHidesWhatItKeeps() {
         var nodes = TreeNodes()
-        func open(_ path: String, _ children: [String]) {
-            var node = TreeNodeState(path: path, name: (path as NSString).lastPathComponent, expanded: true)
+        func open(_ path: DiskPath, _ children: [DiskPath]) {
+            var node = TreeNodeState(path: path, name: path.name, expanded: true)
             node.loaded = true
             node.childPaths = children
             nodes[path] = node
             for child in children where nodes[child] == nil {
-                nodes[child] = TreeNodeState(path: child, name: (child as NSString).lastPathComponent)
+                nodes[child] = TreeNodeState(path: child, name: child.name)
             }
         }
         open(Self.home, [Self.path("src"), Self.path("b")])
@@ -424,7 +430,7 @@ struct TreeTidyTests {
         big.childPaths = Self.children
         nodes[Self.path("big")] = big
         for child in Self.children {
-            nodes[child] = TreeNodeState(path: child, name: (child as NSString).lastPathComponent)
+            nodes[child] = TreeNodeState(path: child, name: child.name)
         }
         nodes[Self.home] = TreeNodeState(
             path: Self.home, name: "demo", expanded: true, loaded: true, childPaths: [Self.path("big")])

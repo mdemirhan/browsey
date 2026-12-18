@@ -203,7 +203,7 @@ public enum PasteDestination {
     /// screen whatever is selected; a folder's own menu into it; an item's only when it is the one folder picked and
     /// not itself on the clipboard. Never in search results, never into the Trash.
     public static func resolve(
-        menu: Menu?, menuEntryPath: String? = nil, menuEntryKind: EntryKind? = nil, clipboardSourcePaths: [String],
+        menu: Menu?, menuEntryPath: String? = nil, menuEntryKind: EntryKind? = nil, clipboardSourcePaths: [DiskPath],
         currentPath: String, isSearchMode: Bool, homePath: String
     ) -> String? {
         guard
@@ -215,7 +215,7 @@ public enum PasteDestination {
     }
 
     private static func ignoringTrash(
-        menu: Menu?, menuEntryPath: String?, menuEntryKind: EntryKind?, clipboardSourcePaths: [String],
+        menu: Menu?, menuEntryPath: String?, menuEntryKind: EntryKind?, clipboardSourcePaths: [DiskPath],
         currentPath: String, isSearchMode: Bool
     ) -> String? {
         let currentFolder = currentPath.isEmpty ? nil : currentPath
@@ -224,7 +224,7 @@ public enum PasteDestination {
         if menu.target == .treeFolder || menu.target == .favorite { return menu.targetPath }
         if menu.paths.isEmpty { return currentFolder }
         if menu.paths.count == 1, let path = menuEntryPath, menuEntryKind?.isDirectoryLike == true,
-            !clipboardSourcePaths.contains(where: { JSString.equals($0, path) })
+            !clipboardSourcePaths.contains(DiskPath(path))  // path-border
         {
             return path
         }
@@ -273,14 +273,14 @@ extension ClipboardTexts {
         "\(FormatLocale.count(count)) \(noun)\(count == 1 ? "" : "s")"
     }
 
-    private static func named(_ paths: [String]) -> String {
-        paths.count == 1 ? "\u{201C}\(PathText.leafName(paths[0]))\u{201D}" : count(paths.count)
+    private static func named(_ paths: [DiskPath]) -> String {
+        paths.count == 1 ? "\u{201C}\(PathText.leafName(paths[0].string))\u{201D}" : count(paths.count)
     }
 
     /// Whether the one item an Add put on is the one item it marked to be renamed on paste, said beside it. An item
     /// already on the clipboard it marked instead (Use These, `ClipboardRules.applyAdd`) is named on its own.
     private static func onlyItemAddedIsRenamed(_ report: ClipboardAddReport) -> Bool {
-        report.added.count == 1 && report.keptBoth.count == 1 && JSString.equals(report.added[0], report.keptBoth[0])
+        report.added.count == 1 && report.keptBoth.count == 1 && report.added[0] == report.keptBoth[0]
     }
 
     /// The toast of an Add: what it did, then the clipboard as it is now. Nil when the clipboard took nothing and
@@ -319,7 +319,7 @@ extension ClipboardTexts {
         if parts.isEmpty {
             if let inside = report.insideListed.first {
                 return report.insideListed.count == 1
-                    ? "\u{201C}\(PathText.leafName(inside.path))\u{201D} is inside \u{201C}\(PathText.leafName(inside.folder))\u{201D}, which is on the clipboard"
+                    ? "\u{201C}\(PathText.leafName(inside.path.string))\u{201D} is inside \u{201C}\(PathText.leafName(inside.folder.string))\u{201D}, which is on the clipboard"
                     : "\(count(report.insideListed.count)) are inside folders on the clipboard"
             }
             if !report.alreadyThere.isEmpty {
@@ -351,18 +351,18 @@ extension ClipboardTexts {
     public static func clashTitle(_ clashes: [ClipboardNameClash]) -> String {
         guard clashes.count > 1 else {
             return
-                "Another item named \u{201C}\(PathText.leafName(clashes.first?.path ?? ""))\u{201D} is on the clipboard"
+                "Another item named \u{201C}\(PathText.leafName(clashes.first?.path.string ?? ""))\u{201D} is on the clipboard"
         }
         return "\(FormatLocale.count(clashes.count)) items have the same names as items on the clipboard"
     }
 
     public static func clashMessage(_ clashes: [ClipboardNameClash]) -> String {
         guard clashes.count > 1 else {
-            let other = PathText.leafName(ClipboardRules.parentPath(clashes.first?.otherPath ?? ""))
+            let other = PathText.leafName(ClipboardRules.parentPath(clashes.first?.otherPath ?? "").string)
             return
                 "The other one is from \u{201C}\(other)\u{201D}. Keep Both pastes this one under another name. Use This One takes the other off the clipboard."
         }
-        let names = quotedNames(clashes.map(\.path))
+        let names = quotedNames(clashes.map(\.path.string))
         return
             "They are \(names). Keep Both pastes the ones you added under other names. Use These takes the others off the clipboard."
     }
@@ -417,8 +417,8 @@ extension ClipboardTexts {
     /// were dragged to another app, or Empty Trash erased them. It names the cut items of `before` that `after`
     /// no longer holds; nil when there are none. Copied items that left are not told of.
     public static func cutItemsLeftMessage(from before: CopyPasteClipboard, to after: CopyPasteClipboard) -> String? {
-        let held = Set(after.picks.map { ExactKey($0.path) })
-        let left = before.cutPaths.filter { !held.contains(ExactKey($0)) }
+        let held = Set(after.picks.map { $0.path })
+        let left = before.cutPaths.filter { !held.contains($0) }
         guard !left.isEmpty else { return nil }
         return left.count == 1
             ? "\(named(left)) is no longer on the clipboard"

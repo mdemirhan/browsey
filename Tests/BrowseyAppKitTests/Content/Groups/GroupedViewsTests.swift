@@ -35,7 +35,7 @@ extension ExplorerWindowlessTests {
             #expect(pane.groupIndex(atRow: 0) == 0 && pane.entryIndex(atRow: 0) == nil)
             #expect(pane.groupIndex(atRow: 4) == 1 && pane.entryIndex(atRow: 4) == nil)
             #expect(pane.entryIndex(atRow: 5) == 3 && pane.tableRow(ofEntry: 3) == 5)
-            #expect(pane.rowPaths.filter(\.isEmpty).count == 3)
+            #expect(pane.rowPaths.filter { $0 == nil }.count == 3)
             // The titles on screen, the first group's among them.
             let titles = descendants(of: pane.table, GroupHeaderView.self).compactMap { $0.accessibilityLabel() }
             #expect(Set(titles) == ["Today", "Yesterday", "2020"])
@@ -49,14 +49,14 @@ extension ExplorerWindowlessTests {
             #expect(tab.content.selection.paths.isEmpty)
             #expect(!pane.tableView(table, shouldSelectRow: 0) && !pane.tableView(table, shouldSelectRow: 4))
             #expect(pane.tableView(table, shouldSelectRow: 5))
-            tab.content.select(paths: [tab.content.entries[3].path.string])
+            tab.content.select(paths: [DiskPath(tab.content.entries[3].path.string)])
             #expect(table.selectedRowIndexes == [5])
             // Selected from outside (a scenario, accessibility), a title's row is passed over.
             pane.selectFromOutside([4, 5])
-            #expect(tab.content.selection.paths == [tab.content.entries[3].path.string])
+            #expect(tab.content.selection.paths == [DiskPath(tab.content.entries[3].path.string)])
             // A drag-to-select from a title down over the next group's item selects the item, never the title.
             probe.press(at: probe.center(ofRow: 4), moves: [probe.center(ofRow: 5)])
-            #expect(tab.content.selection.paths == [tab.content.entries[3].path.string])
+            #expect(tab.content.selection.paths == [DiskPath(tab.content.entries[3].path.string)])
             #expect(pane.isWhollyInView(index: 3))
             // Not grouped, a row is an entry again.
             await tab.group(by: .groupByNone, expecting: [])
@@ -92,15 +92,15 @@ extension ExplorerWindowlessTests {
             // A press at a row's place selects that row's item.
             let probe = ListProbe(tab: tab)
             probe.press(at: probe.center(ofRow: 7))
-            #expect(tab.content.selection.paths == [tab.content.entries[4].path.string])
+            #expect(tab.content.selection.paths == [DiskPath(tab.content.entries[4].path.string)])
             // A drag-to-select from Yesterday's title down to 2020's first item takes the items on the way, across
             // 2020's title, and no more.
             probe.press(at: probe.center(ofRow: 4), moves: [probe.center(ofRow: 7)])
-            #expect(Set(tab.content.selection.paths) == Set(tab.content.entries[3...4].map(\.path.string)))
+            #expect(Set(tab.content.selection.paths) == Set(tab.content.entries[3...4].map(\.path)))
             // ↓ from a group's last item goes to the next group's first, over the title.
-            tab.content.select(paths: [tab.content.entries[2].path.string])
+            tab.content.select(paths: [DiskPath(tab.content.entries[2].path.string)])
             probe.key("ArrowDown")
-            #expect(tab.content.selection.paths == [tab.content.entries[3].path.string])
+            #expect(tab.content.selection.paths == [DiskPath(tab.content.entries[3].path.string)])
             #expect(table.selectedRowIndexes == [5])
             // The stripes start again under each title: a group's first item has none, its second has one.
             let odd = Set(listViews("list.row.odd", in: table).compactMap { table.row(for: $0) })
@@ -208,20 +208,20 @@ extension ExplorerWindowlessTests {
             #expect(icons.headerFrames(viewport: viewport).count == 3)
             #expect(icons.contentSize(viewport: viewport).height >= CGFloat(lines.end))
             // ↓ from the first group's last item: the next group's only item, then the one under it.
-            tab.content.select(paths: [tab.content.entries[2].path.string])
+            tab.content.select(paths: [DiskPath(tab.content.entries[2].path.string)])
             probe.key("ArrowDown")
-            #expect(tab.content.selection.paths == [tab.content.entries[3].path.string])
+            #expect(tab.content.selection.paths == [DiskPath(tab.content.entries[3].path.string)])
             probe.key("ArrowDown")
-            #expect(tab.content.selection.paths == [tab.content.entries[4].path.string])
+            #expect(tab.content.selection.paths == [DiskPath(tab.content.entries[4].path.string)])
             probe.key("ArrowUp")
-            #expect(tab.content.selection.paths == [tab.content.entries[3].path.string])
+            #expect(tab.content.selection.paths == [DiskPath(tab.content.entries[3].path.string)])
             probe.key("ArrowRight")
-            #expect(tab.content.selection.paths == [tab.content.entries[4].path.string])
+            #expect(tab.content.selection.paths == [DiskPath(tab.content.entries[4].path.string)])
             // A drag-to-select over the second group's item finds it, each group a grid of its own.
             let box = DragSelectionBox(
                 left: Double(yesterday.minX), top: Double(yesterday.minY) + 2, right: Double(yesterday.maxX),
                 bottom: Double(yesterday.maxY) - 2)
-            #expect(icons.marqueeHits(box: box, sizes: [:]).map(\.path) == [tab.content.entries[3].path.string])
+            #expect(icons.marqueeHits(box: box, sizes: [:]).map(\.path.string) == [tab.content.entries[3].path.string])
             // Brought into view below the title held at the top.
             let offset = try #require(icons.revealOffset(for: 5))
             #expect(offset.y >= 0)
@@ -306,15 +306,16 @@ extension ExplorerWindowlessTests {
             #expect(places.map(\.group) == [0, 1, 2] && !places.contains(where: \.continued))
             #expect(places[1].frame.minY >= todayLast.maxY && places[1].frame.maxY <= second.minY)
             // ↓ crosses from Today into Yesterday.
-            tab.content.select(paths: [tab.content.entries[2].path.string])
+            tab.content.select(paths: [DiskPath(tab.content.entries[2].path.string)])
             probe.key("ArrowDown")
-            #expect(tab.content.selection.paths == [tab.content.entries[3].path.string])
+            #expect(tab.content.selection.paths == [DiskPath(tab.content.entries[3].path.string)])
             #expect(compact.revealOffset(for: 5) != nil)
             // A drag-to-select over Yesterday's item finds it.
             let box = DragSelectionBox(
                 left: Double(second.minX) + 1, top: Double(second.minY) + 1, right: Double(second.minX) + 4,
                 bottom: Double(second.maxY) - 1)
-            #expect(compact.marqueeHits(box: box, sizes: [:]).map(\.path) == [tab.content.entries[3].path.string])
+            #expect(
+                compact.marqueeHits(box: box, sizes: [:]).map(\.path.string) == [tab.content.entries[3].path.string])
             // A press on Yesterday's title is on no item.
             #expect(compact.itemIndex(at: NSPoint(x: places[1].frame.midX, y: places[1].frame.midY)) == nil)
 
@@ -329,9 +330,9 @@ extension ExplorerWindowlessTests {
             compact.placeGroupHeaders()
             let shown = descendants(of: probe.grid, GroupHeaderView.self)
             #expect(shown.contains { $0.frame.minX == CGFloat(short.columnStart(1)) })
-            tab.content.select(paths: [tab.content.entries[0].path.string])
+            tab.content.select(paths: [DiskPath(tab.content.entries[0].path.string)])
             probe.key("ArrowRight")
-            #expect(tab.content.selection.paths == [tab.content.entries[secondColumn.firstItem].path.string])
+            #expect(tab.content.selection.paths == [DiskPath(tab.content.entries[secondColumn.firstItem].path.string)])
         }
 
         // Previews: each group's title over its rows, as in the Icons view, each group on a row of its own; ↓ from a
@@ -350,9 +351,9 @@ extension ExplorerWindowlessTests {
             #expect(previews.itemFrame(at: 3, viewport: previews.viewport).minY > headers[1].maxY - 1)
             let shown = descendants(of: probe.grid, GroupHeaderView.self)
             #expect(shown.contains { $0.accessibilityLabel() == "Today" })
-            tab.content.select(paths: [tab.content.entries[2].path.string])
+            tab.content.select(paths: [DiskPath(tab.content.entries[2].path.string)])
             probe.key("ArrowDown")
-            #expect(tab.content.selection.paths == [tab.content.entries[3].path.string])
+            #expect(tab.content.selection.paths == [DiskPath(tab.content.entries[3].path.string)])
             await tab.group(by: .groupByNone, expecting: [])
             #expect(previews.headerFrames(viewport: previews.viewport).isEmpty)
         }

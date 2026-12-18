@@ -74,7 +74,7 @@ private final class PasteHost: WriteSessionHost {
     var isClosed = false
     var activeTabID: Int? = 1
     var currentPath = "/Users/demo/Folder"
-    var selectedPaths: [String] = []
+    var selectedPaths: [DiskPath] = []
     var isSearching = false
     var selectedTreePath: String?
     private(set) var refreshes: [WriteEndRefresh] = []
@@ -114,7 +114,7 @@ private final class PasteFixture {
         dialogs.show = { title, message, _ in box.shown.append((title, message)) }
         actions = WindowWriteActions(session: session, tab: nil, dialogs: dialogs)
         actions.presentPreparing = { _, _, _ in nil }
-        clipboard.set(ClipboardRules.set(mode, [Self.source], capturedAt: "t"), from: nil)
+        clipboard.set(ClipboardRules.set(mode, [Self.source].map(DiskPath.init), capturedAt: "t"), from: nil)
     }
 
     /// The paste under way ends so.
@@ -313,7 +313,7 @@ private func report(
             Issue.record("the paste didn't start: \(outcome)")
             return
         }
-        fixture.host.selectedPaths = pickedMeanwhile
+        fixture.host.selectedPaths = pickedMeanwhile.map(DiskPath.init)
         fixture.end(operationId, .completed, mode: .copy, completed: 1)
         #expect(await waitUntil { !fixture.host.refreshes.isEmpty })
         #expect(fixture.host.refreshes.last?.selecting == (picked ? nil : [PasteFixture.destination + "/source.txt"]))
@@ -380,15 +380,19 @@ extension ExplorerWindowlessTests {
             let capturedAt = tab.services.clipboard.contents.capturedAt
             _ = await actions.rename(path(window, "note.txt"), to: "renamed.txt")
             #expect(
-                await waitUntil { tab.services.clipboard.contents.sourcePaths == [path(window, "renamed.txt")] })
+                await waitUntil {
+                    tab.services.clipboard.contents.sourcePaths == [DiskPath(path(window, "renamed.txt"))]
+                })
             #expect(tab.services.clipboard.contents.mode == .copy)
             #expect(tab.services.clipboard.contents.capturedAt == capturedAt)
             #expect(await waitUntil { !tab.isWriteLocked })
 
             tab.services.clipboard.set(
-                ClipboardRules.set(.cut, [path(window, "renamed.txt")], capturedAt: "t"), from: nil)
+                ClipboardRules.set(.cut, [path(window, "renamed.txt")].map(DiskPath.init), capturedAt: "t"), from: nil)
             _ = await actions.rename(path(window, "renamed.txt"), to: "again.txt")
-            #expect(await waitUntil { tab.services.clipboard.contents.sourcePaths == [path(window, "again.txt")] })
+            #expect(
+                await waitUntil { tab.services.clipboard.contents.sourcePaths == [DiskPath(path(window, "again.txt"))] }
+            )
             #expect(tab.services.clipboard.contents.mode == .cut)
             #expect(tab.services.clipboard.contents.capturedAt == "t")
             await window.close()
@@ -400,7 +404,7 @@ extension ExplorerWindowlessTests {
             let window = try await WritingWindow.open()
             let tab = window.tab
             let note = path(window, "note.txt")
-            tab.services.clipboard.set(ClipboardRules.set(.copy, [note], capturedAt: "t"), from: nil)
+            tab.services.clipboard.set(ClipboardRules.set(.copy, [DiskPath(note)], capturedAt: "t"), from: nil)
             tab.clipboardChanged()
             try FileManager.default.removeItem(atPath: note)
             tab.go(to: window.folder.appendingPathComponent("Gamma").path)
@@ -485,7 +489,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { tab.content.entries.map(\.name) == ["note.txt"] })
             _ = await actions.rename(path(window, "note.txt"), to: "zzz.txt")
             let made = path(window, "zzz.txt")
-            #expect(await waitUntil { tab.content.selection.leadPath == made })
+            #expect(await waitUntil { tab.content.selection.leadPath == DiskPath(made) })
             #expect(tab.content.listed.contains { $0.name == "zzz.txt" })
             await window.close()
         }
@@ -503,12 +507,12 @@ extension ExplorerWindowlessTests {
             window.harness.layout(tab)
             let far = path(window, "Alpha/zz-far.txt")
             try "y".write(toFile: far, atomically: true, encoding: .utf8)
-            tab.services.clipboard.set(ClipboardRules.set(.copy, [far], capturedAt: "t"), from: nil)
+            tab.services.clipboard.set(ClipboardRules.set(.copy, [DiskPath(far)], capturedAt: "t"), from: nil)
             let scroller = try #require(tab.content.pane as? any RevealScroller)
             let before = scroller.scrollOrigin
             tab.perform(.pasteSelection)
             let made = path(window, "zz-far.txt")
-            #expect(await waitUntil { tab.content.selection.leadPath == made })
+            #expect(await waitUntil { tab.content.selection.leadPath == DiskPath(made) })
             let position = try #require(tab.content.entries.firstIndex { $0.path == DiskPath(made) })
             #expect(await waitUntil { scroller.isInView(index: position) })
             #expect(scroller.scrollOrigin != before)

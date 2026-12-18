@@ -46,9 +46,9 @@ extension ItemGridPane {
         // Counted on the item: a second press on another item than the first (the rows moved between the two) is a
         // click of its own.
         let clickCount = host.pressCount(on: entry.path, systemCount: event.clickCount, at: event.timestamp)
-        let selected = host.selection.paths.contains { DiskPath($0) == key }
+        let selected = host.selection.paths.contains { $0 == key }
         if let next = host.selection.afterPress(
-            entryPaths: host.entryPaths, path: entry.path.string, selected: selected, modifiers: held)  // path-border
+            entryPaths: host.entryKeys, path: entry.path, selected: selected, modifiers: held)
         {
             host.selectionChanged(next)
         }
@@ -63,7 +63,7 @@ extension ItemGridPane {
                 if !dragged, hypot(here.x - start.x, here.y - start.y) >= DragSelection.threshold {
                     dragged = true
                     let carried =
-                        host.selection.paths.contains { DiskPath($0) == key } ? selectedEntries : [entry]
+                        host.selection.paths.contains { $0 == key } ? selectedEntries : [entry]
                     if host.dragHooks.beginDrag?(carried, next, collection) == true { return }
                 }
                 continue
@@ -89,7 +89,7 @@ extension ItemGridPane {
             host.doubleClicked(entry, newTab: held.meta, option: option)
             return
         }
-        let selected = host.selection.paths.contains { DiskPath($0) == key }
+        let selected = host.selection.paths.contains { $0 == key }
         if ContentSelection.isNarrowingClick(
             button: 0, detail: clickCount, modifiers: held, selectedCount: host.selection.paths.count,
             isSelected: selected)
@@ -106,8 +106,8 @@ extension ItemGridPane {
         giveKeyboard()
         if let index = itemIndex(at: point) {
             let key = keys[index]
-            if !host.selection.paths.contains(where: { DiskPath($0) == key }) {
-                host.selectionChanged(.single(entries[index].path.string))  // path-border
+            if !host.selection.paths.contains(where: { $0 == key }) {
+                host.selectionChanged(.single(entries[index].path))
             }
             return host.contextMenu(for: selectedEntries)
         }
@@ -147,13 +147,13 @@ extension ItemGridPane {
 
     private func selectionAnchorIndex() -> Int? {
         guard let host else { return nil }
-        if let lead = host.selection.leadPath, let index = indexByPath[DiskPath(lead)],
-            host.selection.paths.contains(where: { DiskPath($0) == keys[index] })
+        if let lead = host.selection.leadPath, let index = indexByPath[lead],
+            host.selection.paths.contains(where: { $0 == keys[index] })
         {
             return index
         }
         for path in host.selection.paths {
-            if let index = indexByPath[DiskPath(path)] { return index }
+            if let index = indexByPath[path] { return index }
         }
         return nil
     }
@@ -194,7 +194,7 @@ extension ItemGridPane {
         let startPaths = mode == .replace ? [] : host.selection.paths
         // A replaced selection has no lead until the drag ends, so the view does not scroll to reveal one meanwhile.
         let startLead = mode == .replace ? nil : host.selection.leadPath
-        let paths = host.entryPaths
+        let paths = host.entryKeys
         let startWindow = event.locationInWindow
         var pointer = startWindow
         var dragging = false
@@ -205,10 +205,9 @@ extension ItemGridPane {
         var sizes: [DiskPath: DragSelectionSize] = [:]
         var end = (x: 0.0, y: 0.0)
 
-        func leadFor(_ picked: [String]) -> String? {
+        func leadFor(_ picked: [DiskPath]) -> DiskPath? {
             guard let startLead else { return nil }
-            let lead = DiskPath(startLead)
-            return picked.contains { DiskPath($0) == lead } ? startLead : nil
+            return picked.contains(startLead) ? startLead : nil
         }
 
         func update() {
@@ -227,7 +226,7 @@ extension ItemGridPane {
             end = (Double(inArea.x), Double(inArea.y))
             measureVisible(into: &sizes)
             hits = marqueeHits(box: box, sizes: sizes)
-            let touched = hits.map { DiskPath($0.path) }
+            let touched = hits.map { $0.path }
             if touched == shownHits { return }
             shownHits = touched
             shownPaths = DragSelection.combine(startPaths: startPaths, hitPaths: hits.map(\.path), mode: mode)

@@ -112,7 +112,7 @@ extension MainWindowController {
         let content = content
         let lead =
             content.selection.leadPath.flatMap { lead in
-                paths.contains { DiskPath($0) == DiskPath(lead) } ? lead : nil
+                paths.contains { DiskPath($0) == lead } ? lead.string : nil  // path-border
             } ?? paths[0]
         let itemFrame = QuickLookItemFrame.screenFrame(of: lead, entries: content.entries, in: content.view)
         if let button, button.window != nil {
@@ -135,6 +135,6 @@ extension MainWindowController {
 
     /// File ▸ Share…, its key and the toolbar's button: what the commands act on.
     func shareSelection(from button: NSView? = nil) {
-        share(selectedPaths, from: button)
+        share(selectedPaths.map(\.string), from: button)  // path-border
     }
 }

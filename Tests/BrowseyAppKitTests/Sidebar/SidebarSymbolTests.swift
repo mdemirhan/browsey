@@ -13,7 +13,8 @@ import Testing
         selection: SidebarRowState.Selection = .none
     ) -> SidebarItemCell {
         let item = TreePresentationItem(
-            id: id, kind: kind, label: "Row", depth: 0, path: path, parentID: nil, expanded: false, canExpand: false,
+            id: id, kind: kind, label: "Row", depth: 0, path: path.map(DiskPath.init), parentID: nil, expanded: false,
+            canExpand: false,
             icon: icon)
         let state = SidebarRowState(
             item: item, subview: .favorites, selection: selection, menuTarget: false, drop: nil, ejecting: false,
@@ -33,7 +34,7 @@ import Testing
     }
 
     private func location(_ icon: FavoriteIconID, _ path: String) -> SidebarItemCell {
-        cell(.location, id: .location(path), icon: icon, path: path)
+        cell(.location, id: .location(DiskPath(path)), icon: icon, path: path)
     }
 
     private func symbol(_ cell: SidebarItemCell) throws -> (name: String, pointSize: Double, color: NSColor) {
@@ -245,7 +246,8 @@ import Testing
         try await withTemporaryDirectory(prefix: "sidebar-icon") { folder in
             // An alias row's icon goes with its own path, so nothing has asked for it before.
             let item = TreePresentationItem(
-                id: .filesystem(folder.path), kind: .filesystem, label: "Row", depth: 0, path: folder.path,
+                id: .filesystem(DiskPath(folder.path)), kind: .filesystem, label: "Row", depth: 0,
+                path: DiskPath(folder.path),
                 parentID: nil, expanded: false, canExpand: false, isSymlink: true)
             let state = SidebarRowState(
                 item: item, subview: .tree, selection: .none, menuTarget: false, drop: nil, ejecting: false,

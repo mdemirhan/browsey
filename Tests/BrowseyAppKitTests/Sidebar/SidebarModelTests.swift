@@ -31,7 +31,8 @@ private final class Disk {
             (names + hidden).sorted().map { name in
                 let child = path == "/" ? "/\(name)" : "\(path)/\(name)"
                 return TreePaths.Child(
-                    path: child, name: name, isHidden: hidden.contains(name), isSymlink: aliases.contains(name))
+                    path: DiskPath(child), name: name, isHidden: hidden.contains(name),
+                    isSymlink: aliases.contains(name))
             }
     }
 }
@@ -52,7 +53,7 @@ private final class Rig {
     var savedFavorites: [[FavoritePreference]] = []
 
     init(home: String = "/Users/demo") {
-        model.homePath = home
+        model.homePath = DiskPath(home)
         disk.folder("/", ["Applications", "Users", "Volumes"])
         disk.folder("/Users", ["demo", "other"])
         disk.folder("/Users/demo", ["Documents", "Linked", "src"], hidden: [".config"], aliases: ["Linked"])
@@ -60,12 +61,12 @@ private final class Rig {
         disk.folder("/Users/demo/src/app", ["Safari.app".replacingOccurrences(of: ".app", with: "x")])
         let disk = self.disk
         model.readChildren = { path, includeHidden in
-            disk.reads.append(path)
-            await disk.waitIfHeld(path)
-            if let text = disk.failing[path] { throw Failure(text: text) }
-            return (disk.children[path] ?? []).filter { includeHidden || !$0.isHidden }
+            disk.reads.append(path.string)
+            await disk.waitIfHeld(path.string)
+            if let text = disk.failing[path.string] { throw Failure(text: text) }
+            return (disk.children[path.string] ?? []).filter { includeHidden || !$0.isHidden }
         }
-        model.openFolder = { [unowned self] path, open in opened.append((path, open)) }
+        model.openFolder = { [unowned self] path, open in opened.append((path.string, open)) }
         model.releaseFolder = { [unowned self] in released += 1 }
         model.onFavoritesChanged = { [unowned self] in savedFavorites.append($0) }
         model.schedule = { [unowned self] milliseconds, fire in
@@ -74,7 +75,7 @@ private final class Rig {
             timers.append((clock + milliseconds, fire, id))
             return { [weak self] in self?.timers.removeAll { $0.id == id } }
         }
-        model.favorites = Favorites.defaults(homePath: home)
+        model.favorites = Favorites.defaults(homePath: DiskPath(home))
     }
 
     func advance(_ milliseconds: Int) {
@@ -178,7 +179,7 @@ struct SidebarModelTests {
         let rig = Rig()
         await rig.model.folderOpened("/Users/demo", .other)
         rig.model.clearSelection()
-        #expect(rig.model.currentPath.isEmpty)
+        #expect(rig.model.currentPath.string.isEmpty)
         #expect(rig.model.rootPath == "/Users/demo")
         rig.model.includeHidden = true
         rig.model.hiddenFilesChanged()
@@ -252,7 +253,10 @@ struct SidebarModelTests {
         var draws: [(childrenOfSrc: [String], loading: Bool)] = []
         rig.model.onChange = {
             draws.append(
-                (rig.model.nodes["/Users/demo/src"]?.childPaths ?? [], rig.model.nodes.all.contains { $0.loading }))
+                (
+                    rig.model.nodes["/Users/demo/src"]?.childPaths.map(\.string) ?? [],
+                    rig.model.nodes.all.contains { $0.loading }
+                ))
         }
         await rig.model.refreshBranches()
         #expect(rig.disk.reads == ["/Users/demo", "/Users/demo/src", "/Users/demo/src/app"])

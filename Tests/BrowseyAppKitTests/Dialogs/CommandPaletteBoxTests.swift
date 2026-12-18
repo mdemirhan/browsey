@@ -327,7 +327,7 @@ extension ExplorerWindowlessTests {
             let (harness, tab, _) = try await open()
             let window = try #require(tab.window)
             #expect(window.makeFirstResponder(tab.content.pane?.focusView))
-            tab.content.select(paths: [tab.content.entries[0].path.string])
+            tab.content.select(paths: [DiskPath(tab.content.entries[0].path.string)])
             let first = tab.content.selectedEntries.first?.path
             #expect(tab.runPaletteKeyCommand(.pageDown))
             #expect(tab.content.selectedEntries.first?.path != first)

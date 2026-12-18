@@ -159,13 +159,13 @@ extension ExplorerWindowlessTests {
             let engine = try await searching(window, finding: ["note.txt", "Alpha/", "Alpha/Inner/"])
             let searches = engine.starts.count
             let actions = try #require(tab.writeActions)
-            tab.content.select(paths: [path(window, "note.txt")])
+            tab.content.select(paths: [path(window, "note.txt")].map(DiskPath.init))
 
             _ = await actions.rename(path(window, "note.txt"), to: "zzz.md")
             #expect(await waitUntil { window.exists("zzz.md") })
             await idle(window)
             #expect(rows(pane) == ["Alpha", "Alpha/Inner", "zzz.md"])
-            #expect(tab.content.selection.paths == [path(window, "zzz.md")])
+            #expect(tab.content.selection.paths == [DiskPath(path(window, "zzz.md"))])
             #expect(try row(pane, "zzz.md").fileExtension == "md")
 
             _ = await actions.rename(path(window, "Alpha"), to: "Omega")
@@ -408,7 +408,9 @@ extension ExplorerWindowlessTests {
             try await searching(window, finding: ["note.txt", "Alpha/"])
             let note = path(window, "note.txt")
             defer { try? FinderTags.write([], to: note) }
-            func colors() -> [FinderTagColor]? { pane.content.listedEntry(at: note).map(pane.content.tagColors(for:)) }
+            func colors() -> [FinderTagColor]? {
+                pane.content.listedEntry(at: DiskPath(note)).map(pane.content.tagColors(for:))
+            }
 
             tab.contextMenus.contextMenu(toggleTag: .red, paths: [note])
             #expect(await waitUntil { colors() == [.red] })

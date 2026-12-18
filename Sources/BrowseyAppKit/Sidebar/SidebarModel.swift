@@ -25,7 +25,7 @@ struct SidebarOpen: Equatable {
     /// Reveal in Tree: the folder already on screen overwrites its own step of the history instead of adding one.
     var replacesFolderOnScreen = false
     /// A write ended (its `treeSelectionPath`): this row is selected in place of the folder's own.
-    var selectingRow: String?
+    var selectingRow: DiskPath?
     /// A step of the arrow keys (or Page Up/Down) through the tree: looking around, not a move, so nothing folds.
     var isArrowStep = false
     /// A click on the folder's row (or Space, which does what a click does): the long folders on the way make their
@@ -48,7 +48,7 @@ struct SidebarOpen: Equatable {
 /// The row a context menu is open for: it gets a ring, and the selection stays on the folder being shown.
 struct SidebarMenuTarget: Equatable {
     enum Kind { case favorite, treeFolder }
-    var path: String
+    var path: DiskPath
     var subview: SidebarSubview
     var kind: Kind
 
@@ -65,29 +65,29 @@ struct SidebarMenuTarget: Equatable {
 final class SidebarModel {
     // MARK: What the window tells
 
-    var homePath = "" { didSet { dropPresentations() } }
+    var homePath: DiskPath = "" { didSet { dropPresentations() } }
     var favorites: [FavoritePreference] = [] { didSet { dropPresentations() } }
     var placement: FavoritesPlacement = .integrated { didSet { dropPresentations() } }
     var singleClickExpand = false
     var includeHidden = false
     /// The folder on screen.
-    var currentPath = "" { didSet { dropPresentations() } }
+    var currentPath: DiskPath = "" { didSet { dropPresentations() } }
     private(set) var volumes: [SidebarVolume] = [] { didSet { dropPresentations() } }
     var startupDiskName: () -> String = { VolumePaths.defaultStartupDiskName }
     /// Whether a folder has the flag that hides it, which its path doesn't tell.
-    var hasHiddenFlag: (_ path: String) async -> Bool = { _ in false }
+    var hasHiddenFlag: (_ path: DiskPath) async -> Bool = { _ in false }
     /// How the tree behaves (View ▸ Folder Tree): the app's.
     var options = FolderTreeOptions.defaults { didSet { dropPresentations() } }
     /// The folder the tab's other pane shows, while it shows two: its branch never folds.
-    var otherPanePath: String? { didSet { dropPresentations() } }
+    var otherPanePath: DiskPath? { didSet { dropPresentations() } }
     /// Reads a folder's subfolders, the hidden ones too when asked.
-    var readChildren: (_ path: String, _ includeHidden: Bool) async throws -> [TreePaths.Child] = { _, _ in
+    var readChildren: (_ path: DiskPath, _ includeHidden: Bool) async throws -> [TreePaths.Child] = { _, _ in
         []
     }
     /// The folder at a path as its listing spells it, which is how the tree's rows spell theirs; nil when it can't be
     /// listed.
-    var listedPath: (_ path: String) async -> String? = { _ in nil }
-    var openFolder: (_ path: String, _ open: SidebarOpen) -> Void = { _, _ in }
+    var listedPath: (_ path: DiskPath) async -> DiskPath? = { _ in nil }
+    var openFolder: (_ path: DiskPath, _ open: SidebarOpen) -> Void = { _, _ in }
     /// The state changed: the views draw it again.
     var onChange: () -> Void = {}
     /// Saves a change of the favorites (reorder).
@@ -104,7 +104,7 @@ final class SidebarModel {
 
     // MARK: The tab's sidebar
 
-    private(set) var rootPath = "" { didSet { dropPresentations() } }
+    private(set) var rootPath: DiskPath = "" { didSet { dropPresentations() } }
     /// The top is as a tab kept it, and nothing has been opened in it since: an earlier launch may have spelled an
     /// accent in it otherwise than its listing does (`takeListedSpellingOfKeptRoot`).
     private var rootIsAsKept = false
@@ -143,11 +143,11 @@ final class SidebarModel {
     private(set) var longFoldersWhole = false { didSet { dropPresentations() } }
     /// The folder the tree asked the window to open just before the first letter, which the window may show only
     /// after it: its arriving doesn't end the filter, as another folder opened elsewhere does.
-    private var openedBeforeFilter: String?
+    private var openedBeforeFilter: DiskPath?
     /// The folders on screen before each click on a row of the filtered tree: their ways stay shown while the filter
     /// waits for the pointer to leave, so the rows are only added to, as a click's rows are, and none goes from under
     /// the pointer. A text typed takes them away.
-    private var filterKeptWays: [String] = [] { didSet { dropPresentations() } }
+    private var filterKeptWays: [DiskPath] = [] { didSet { dropPresentations() } }
     /// The mode was chosen in the filter's bar: the tab saves it, and new tabs start with it.
     var onFilterModeChanged: (NameMatchMode) -> Void = { _ in }
 
@@ -157,10 +157,10 @@ final class SidebarModel {
     /// tree is shaped for the folders on screen when the first click or key came, its rows only added to, by the
     /// branches opened and the "N more" shown, and the moves made meanwhile are counted once it lets go (`releaseTidy`).
     private struct TidyHold {
-        var onScreen: String
-        var otherPane: String?
+        var onScreen: DiskPath
+        var otherPane: DiskPath?
         /// The folders opened meanwhile, drawn as the folder on screen is, so the rows are only added to.
-        var opened: [String] = []
+        var opened: [DiskPath] = []
         /// The moves made meanwhile and what a hand did among them, in the order they came: a folder opened by hand
         /// after two moves counts as used after them, not before.
         var steps: [Step] = []
@@ -178,9 +178,9 @@ final class SidebarModel {
     /// What a hand did to a folder of the tree, as tidying counts it: done at once, and done again in its place among
     /// the moves a hold lets go of, so it counts at the move it came after.
     private enum HandUse {
-        case used(String)
-        case unfolded(String, keptOpen: [String])
-        case closed(String)
+        case used(DiskPath)
+        case unfolded(DiskPath, keptOpen: [DiskPath])
+        case closed(DiskPath)
 
         func apply(to tidy: inout TreeTidy) {
             switch self {
@@ -190,7 +190,7 @@ final class SidebarModel {
             }
         }
 
-        func moved(_ place: (String) -> String) -> HandUse {
+        func moved(_ place: (DiskPath) -> DiskPath) -> HandUse {
             switch self {
             case .used(let path): .used(place(path))
             case .unfolded(let path, let keptOpen): .unfolded(place(path), keptOpen: keptOpen.map(place))
@@ -201,7 +201,7 @@ final class SidebarModel {
 
     /// A move as tidying counts it, worked out as the folder was opened.
     private struct Move {
-        var path: String
+        var path: DiskPath
         /// A move to another folder, not a step of the arrow keys: the tree's moves go up by one.
         var counts: Bool
         /// A click: the long folders on the way make their runs again around it.
@@ -271,7 +271,7 @@ final class SidebarModel {
     }
 
     /// A folder opened while the tree waits, drawn as the folder on screen is: listed once.
-    private func keepOpened(_ path: String) {
+    private func keepOpened(_ path: DiskPath) {
         guard let held = hold, !held.opened.contains(where: { TreePaths.same($0, path) }) else { return }
         hold?.opened.append(path)
     }
@@ -332,16 +332,16 @@ final class SidebarModel {
 
     /// A tab opened with its sidebar as it was saved: its top, the row selected, the sections open.
     func restore(
-        rootPath: String, selected: TreeItemID?, subview: SidebarSubview, favoritesExpanded: Bool,
+        rootPath: DiskPath, selected: TreeItemID?, subview: SidebarSubview, favoritesExpanded: Bool,
         locationsExpanded: Bool
     ) {
         self.rootPath = rootPath
-        rootIsAsKept = !rootPath.isEmpty
+        rootIsAsKept = !rootPath.string.isEmpty
         self.selected = selected
         self.subview = subview
         self.favoritesExpanded = favoritesExpanded
         self.locationsExpanded = locationsExpanded
-        if !rootPath.isEmpty { nodes = TreeNodes([TreeNodeState(path: rootPath, expanded: true)]) }
+        if !rootPath.string.isEmpty { nodes = TreeNodes([TreeNodeState(path: rootPath, expanded: true)]) }
         onChange()
     }
 
@@ -356,7 +356,8 @@ final class SidebarModel {
 
     func setVolumes(_ volumes: [Volume]) {
         let next = volumes.map {
-            SidebarVolume(path: $0.path, name: $0.name, isLocal: $0.isLocal, canEject: $0.canEject)
+            // path-border
+            SidebarVolume(path: DiskPath($0.path), name: $0.name, isLocal: $0.isLocal, canEject: $0.canEject)
         }
         guard next != self.volumes else { return }
         self.volumes = next
@@ -429,25 +430,25 @@ final class SidebarModel {
     var shownPresentation: TreePresentation { isFiltering ? filteredPresentation : treePresentation }
 
     /// Whether the open folder at `path` is drawn folded.
-    func isFolded(_ path: String) -> Bool { isFolded(path, onScreen: shapedFor.onScreen) }
+    func isFolded(_ path: DiskPath) -> Bool { isFolded(path, onScreen: shapedFor.onScreen) }
 
     /// The folder the sidebar asked the window to open, until the window shows it (or a folder it can't read, or
     /// another pane's): the tree is shaped for it at once, so a long folder clicked doesn't show "N more" until the
     /// pane has read it.
-    private var opening: String? { didSet { dropPresentations() } }
+    private var opening: DiskPath? { didSet { dropPresentations() } }
 
     /// The folder the tree is folded and shortened for: the one being opened from the sidebar, or the one on screen.
-    private var shapedOnScreen: String { opening ?? currentPath }
+    private var shapedOnScreen: DiskPath { opening ?? currentPath }
 
     /// What the tree is shaped for: the folder on screen and the other pane's, or while it waits to tidy, those it had
     /// when the first click came, with the folders opened since drawn as the folder on screen is (`showing`).
-    private var shapedFor: (onScreen: String, otherPane: String?, showing: [String]) {
+    private var shapedFor: (onScreen: DiskPath, otherPane: DiskPath?, showing: [DiskPath]) {
         guard let hold else { return (shapedOnScreen, otherPanePath, []) }
         return (hold.onScreen, hold.otherPane, hold.opened)
     }
 
     /// Whether the open folder at `path` is drawn folded with `onScreen` the folder on screen.
-    private func isFolded(_ path: String, onScreen: String) -> Bool {
+    private func isFolded(_ path: DiskPath, onScreen: DiskPath) -> Bool {
         let held = shapedFor
         return options.foldsLeftFolders && nodes[path]?.expanded == true && !TreePaths.same(path, rootPath)
             && tidy.isFolded(path, onScreen: onScreen, otherPane: held.otherPane, showing: held.showing)
@@ -492,7 +493,7 @@ final class SidebarModel {
 
     /// The folder the selected row stands for, for the commands that act on the tree (`selectedTreeTargetPath`): a
     /// folder row of the tree or a favorite; none for a location.
-    var selectedTreeTargetPath: String? {
+    var selectedTreeTargetPath: DiskPath? {
         guard let selected = commandRow else { return nil }
         if selected.locationPath != nil { return nil }
         return selected.favoritePath ?? selected.filesystemPath
@@ -504,7 +505,7 @@ final class SidebarModel {
 
     // MARK: Tree nodes
 
-    private func update(_ path: String, _ change: (inout TreeNodeState) -> Void) {
+    private func update(_ path: DiskPath, _ change: (inout TreeNodeState) -> Void) {
         guard var node = nodes[path] else { return }
         change(&node)
         nodes[path] = node
@@ -514,7 +515,7 @@ final class SidebarModel {
     /// a top it comes back to shows its branches as they were left, and they are read again
     /// (`branchesToReadAgain`). A read under way still lands on its folder. Without `draws`, the views are told by
     /// whoever goes on to fill the tree.
-    func initializeTree(_ path: String, draws: Bool = true) {
+    func initializeTree(_ path: DiskPath, draws: Bool = true) {
         if !TreePaths.same(path, rootPath), nodes[path]?.loaded == true { branchesToReadAgain = path }
         rootPath = path
         rootIsAsKept = false
@@ -523,11 +524,11 @@ final class SidebarModel {
     }
 
     /// A top the tree came back to, whose kept branches are read again once the tree has followed the folder there.
-    private var branchesToReadAgain: String?
+    private var branchesToReadAgain: DiskPath?
 
     /// A folder listed for the first time since the tree came back to it, or since hidden files were turned on or off:
     /// its subfolders kept open from before were listed while the tree was elsewhere, and are read again.
-    private func readKeptBranchesAgain(inside path: String) {
+    private func readKeptBranchesAgain(inside path: DiskPath) {
         let kept = (nodes[path]?.childPaths ?? []).filter { nodes[$0]?.expanded == true && nodes[$0]?.loaded == true }
         guard !kept.isEmpty else { return }
         Task { for folder in kept { await refreshBranches(from: folder) } }
@@ -542,7 +543,7 @@ final class SidebarModel {
     }
 
     /// The root stays, only the path to `focusPath` stays open.
-    func reinitializeTree(root: String, focus: String) {
+    func reinitializeTree(root: DiskPath, focus: DiskPath) {
         treeRequests = [:]
         rootPath = root
         rootIsAsKept = false
@@ -556,7 +557,7 @@ final class SidebarModel {
         onChange()
     }
 
-    private func ensureNode(_ path: String, expanded: Bool = false) {
+    private func ensureNode(_ path: DiskPath, expanded: Bool = false) {
         if var existing = nodes[path] {
             if expanded, !existing.expanded {
                 existing.expanded = true
@@ -568,7 +569,7 @@ final class SidebarModel {
     }
 
     /// The one hidden child of `path` that stays listed, as the folder on screen is in it.
-    private func forcedHiddenChild(of path: String, activePath: String) async -> String? {
+    private func forcedHiddenChild(of path: DiskPath, activePath: DiskPath) async -> DiskPath? {
         if let child = await hiddenChild(of: path, towards: activePath) { return child }
         // While the tree waits to tidy, the way to the folder it is shaped for keeps the hidden folder it lists.
         guard let held = hold?.onScreen, !TreePaths.same(held, activePath),
@@ -578,12 +579,12 @@ final class SidebarModel {
     }
 
     /// Whether `child` is among the subfolders `path` lists now.
-    private func isListed(_ child: String, in path: String) -> Bool {
+    private func isListed(_ child: DiskPath, in path: DiskPath) -> Bool {
         nodes[path]?.childPaths.contains { TreePaths.same($0, child) } == true
     }
 
     /// The hidden subfolder of `path` the way to `activePath` goes through, which is listed though hidden.
-    private func hiddenChild(of path: String, towards activePath: String) async -> String? {
+    private func hiddenChild(of path: DiskPath, towards activePath: DiskPath) async -> DiskPath? {
         if let named = TreePaths.forcedVisibleHiddenChild(of: path, activePath: activePath) { return named }
         guard let child = TreePaths.childPath(of: path, towards: activePath), await hasHiddenFlag(child) else {
             return nil
@@ -593,7 +594,7 @@ final class SidebarModel {
 
     /// The package inside `path` the way to `activePath` goes through, which is listed as a folder; while the tree waits
     /// to tidy, the way to the folder it is shaped for keeps the package it lists.
-    private func forcedPackageChild(of path: String, activePath: String) -> String? {
+    private func forcedPackageChild(of path: DiskPath, activePath: DiskPath) -> DiskPath? {
         if let package = TreePaths.forcedVisiblePackageChild(of: path, activePath: activePath) { return package }
         guard let held = hold?.onScreen, !TreePaths.same(held, activePath),
             let package = TreePaths.forcedVisiblePackageChild(of: path, activePath: held), isListed(package, in: path)
@@ -603,7 +604,8 @@ final class SidebarModel {
 
     /// Reads the folder's subfolders, and expands it when asked to.
     func loadChildren(
-        _ path: String, includeHiddenOverride: Bool? = nil, expandOnSuccess: Bool = false, activePath: String? = nil,
+        _ path: DiskPath, includeHiddenOverride: Bool? = nil, expandOnSuccess: Bool = false,
+        activePath: DiskPath? = nil,
         forceReload: Bool = false
     ) async {
         let includeHidden = includeHiddenOverride ?? self.includeHidden
@@ -639,10 +641,11 @@ final class SidebarModel {
     /// The hidden folder and the package `path` lists though it would leave them out, as the way to `activePath` goes
     /// through them.
     private func forcedChildren(
-        of path: String, includeHidden: Bool, activePath: String
-    ) async -> (hidden: String?, package: String?) {
-        let hidden = includeHidden || rootPath.isEmpty ? nil : await forcedHiddenChild(of: path, activePath: activePath)
-        let package = rootPath.isEmpty ? nil : forcedPackageChild(of: path, activePath: activePath)
+        of path: DiskPath, includeHidden: Bool, activePath: DiskPath
+    ) async -> (hidden: DiskPath?, package: DiskPath?) {
+        let hidden =
+            includeHidden || rootPath.string.isEmpty ? nil : await forcedHiddenChild(of: path, activePath: activePath)
+        let package = rootPath.string.isEmpty ? nil : forcedPackageChild(of: path, activePath: activePath)
         return (hidden, package)
     }
 
@@ -652,16 +655,16 @@ final class SidebarModel {
     /// first and only then apply them, parents first, so the tree changes in one step and draws once rather than
     /// opening a level at a time.
     private struct BranchRead {
-        let path: String
+        let path: DiskPath
         let requestID: Int
         let includeHidden: Bool
-        let forcedHidden: String?
-        let forcedPackage: String?
+        let forcedHidden: DiskPath?
+        let forcedPackage: DiskPath?
         let answer: Result<[TreePaths.Child], Error>
     }
 
     /// What a branch read lists once applied, or nil if the folder couldn't be read.
-    private func children(of branch: BranchRead) -> [String]? {
+    private func children(of branch: BranchRead) -> [DiskPath]? {
         (try? branch.answer.get()).map {
             listed(
                 $0, includeHidden: branch.includeHidden, forcedHidden: branch.forcedHidden,
@@ -674,11 +677,11 @@ final class SidebarModel {
     /// after this one wins. Numbered across the whole tree, not per folder: forgetting the requests under way (a new
     /// root, another tab) can then never make an old answer look like a new one.
     private func readBranch(
-        _ path: String, includeHidden: Bool, forcedHidden: String?, forcedPackage: String?
+        _ path: DiskPath, includeHidden: Bool, forcedHidden: DiskPath?, forcedPackage: DiskPath?
     ) async -> BranchRead {
         nextRequestID += 1
         let requestID = nextRequestID
-        treeRequests[ExactKeyBox(path)] = requestID
+        treeRequests[path] = requestID
         let answer: Result<[TreePaths.Child], Error>
         do {
             answer = .success(try await read(path, includeHidden: includeHidden, forcedHidden: forcedHidden))
@@ -694,7 +697,7 @@ final class SidebarModel {
     /// its place, and nothing was applied.
     @discardableResult
     private func applyBranch(_ branch: BranchRead, expandOnSuccess: Bool) -> Bool {
-        guard treeRequests[ExactKeyBox(branch.path)] == branch.requestID else { return false }
+        guard treeRequests[branch.path] == branch.requestID else { return false }
         switch branch.answer {
         case .success(let response):
             apply(
@@ -710,15 +713,16 @@ final class SidebarModel {
         return true
     }
 
-    private func read(_ path: String, includeHidden: Bool, forcedHidden: String?) async throws -> [TreePaths.Child] {
+    private func read(_ path: DiskPath, includeHidden: Bool, forcedHidden: DiskPath?) async throws -> [TreePaths.Child]
+    {
         let effective =
             includeHidden || forcedHidden != nil
-            || (rootPath.isEmpty && TreePaths.hasHiddenSegment(path, withinRoot: path))
+            || (rootPath.string.isEmpty && TreePaths.hasHiddenSegment(path, withinRoot: path))
         return try await readChildren(path, effective)
     }
 
     private func listed(
-        _ response: [TreePaths.Child], includeHidden: Bool, forcedHidden: String?, forcedPackage: String?
+        _ response: [TreePaths.Child], includeHidden: Bool, forcedHidden: DiskPath?, forcedPackage: DiskPath?
     ) -> [TreePaths.Child] {
         // The startup disk's Volumes folder, where the other disks are mounted, is left out as Finder leaves it out:
         // those disks are under Locations.
@@ -738,8 +742,8 @@ final class SidebarModel {
     }
 
     private func apply(
-        _ response: [TreePaths.Child], to path: String, includeHidden: Bool, forcedHidden: String?,
-        forcedPackage: String?, expandOnSuccess: Bool
+        _ response: [TreePaths.Child], to path: DiskPath, includeHidden: Bool, forcedHidden: DiskPath?,
+        forcedPackage: DiskPath?, expandOnSuccess: Bool
     ) {
         let visible = listed(
             response, includeHidden: includeHidden, forcedHidden: forcedHidden, forcedPackage: forcedPackage)
@@ -777,10 +781,10 @@ final class SidebarModel {
     /// and its rows are the ones the folder on screen is found among. A top the listing names as another folder (it
     /// is a link) is left as it is, and the tree moves as it does for any folder outside it. A top of ASCII alone has
     /// one spelling, and nothing is asked: the tree doesn't wait on a disk for it.
-    private func takeListedSpellingOfKeptRoot(holding path: String) async {
+    private func takeListedSpellingOfKeptRoot(holding path: DiskPath) async {
         guard rootIsAsKept else { return }
         let kept = rootPath
-        guard kept.utf8.contains(where: { $0 > 0x7F }), !TreePaths.isWithinTreeRoot(path, kept) else {
+        guard kept.string.utf8.contains(where: { $0 > 0x7F }), !TreePaths.isWithinTreeRoot(path, kept) else {
             rootIsAsKept = false
             return
         }
@@ -788,7 +792,8 @@ final class SidebarModel {
         // The tree was started somewhere else meanwhile.
         guard rootIsAsKept, TreePaths.same(rootPath, kept) else { return }
         rootIsAsKept = false
-        guard let listed, !TreePaths.same(listed, kept), NameKeys.pathsMatchIgnoringEncoding(listed, kept) else {
+        guard let listed, !TreePaths.same(listed, kept), NameKeys.pathsMatchIgnoringEncoding(listed.string, kept.string)
+        else {  // path-border
             return
         }
         initializeTree(listed, draws: false)
@@ -802,7 +807,7 @@ final class SidebarModel {
     /// a folder deep in a branch not yet read, opens the tree at the folder in one step rather than at its top and
     /// then a level at a time. On a slow disk nothing new shows until the last of them is read: showing each level as
     /// it came once a moment had passed was weighed and left out, as more code than so rare a case is worth.
-    func syncTree(to path: String, includeHidden: Bool? = nil, forceReload: Bool = false, version: Int? = nil) async {
+    func syncTree(to path: DiskPath, includeHidden: Bool? = nil, forceReload: Bool = false, version: Int? = nil) async {
         let includeHidden = includeHidden ?? self.includeHidden
         let version = version ?? viewVersion
         let isCurrent = { [weak self] in self?.viewVersion == version }
@@ -810,7 +815,7 @@ final class SidebarModel {
         await takeListedSpellingOfKeptRoot(holding: path)
         if !isCurrent() { return }
         let nextRoot =
-            rootPath.isEmpty || !TreePaths.isWithinTreeRoot(path, rootPath)
+            rootPath.string.isEmpty || !TreePaths.isWithinTreeRoot(path, rootPath)
             ? TreePaths.resolveRootPath(for: path, homePath: homePath) : rootPath
         // Byte for byte, as the tree tells its folders apart: a top kept from an earlier launch may spell an accent
         // otherwise than the folder's listing does, and the tree then starts again from the listing's spelling.
@@ -820,7 +825,7 @@ final class SidebarModel {
         // The tree is drawn again only if it changed: a folder whose way is open and read already draws once, with its
         // row selected, by whoever asked.
         var changed = !TreePaths.same(rootBefore, rootPath)
-        func ensure(_ folder: String, expanded: Bool) {
+        func ensure(_ folder: DiskPath, expanded: Bool) {
             let before = nodes[folder]
             ensureNode(folder, expanded: expanded)
             if nodes[folder] != before { changed = true }
@@ -828,12 +833,12 @@ final class SidebarModel {
         ensure(nextRoot, expanded: true)
         // The folders on the way, and whether each is opened: the top is open already, and the folder itself keeps
         // its state, read only when it is open.
-        var way: [(path: String, opens: Bool)] = [(nextRoot, false)]
+        var way: [(path: DiskPath, opens: Bool)] = [(nextRoot, false)]
         if !TreePaths.same(path, nextRoot) {
             way += TreePaths.ancestorChain(from: nextRoot, to: path).dropFirst().dropLast().map { ($0, true) }
             if nodes[path]?.expanded == true || forceReload { way.append((path, false)) }
         }
-        var levels: [(path: String, opens: Bool, read: BranchRead?, listedAsNow: Bool)] = []
+        var levels: [(path: DiskPath, opens: Bool, read: BranchRead?, listedAsNow: Bool)] = []
         for (folder, opens) in way {
             let (forcedHidden, forcedPackage) = await forcedChildren(
                 of: folder, includeHidden: includeHidden, activePath: path)
@@ -871,7 +876,7 @@ final class SidebarModel {
 
     /// Opens or closes a folder's branch. A folded row opens with the folders it kept open; a folder opened by hand
     /// counts as used.
-    func toggle(_ path: String) {
+    func toggle(_ path: DiskPath) {
         guard let node = nodes[path], !node.isSymlink else { return }
         clearTypeahead()
         if isFolded(path) {
@@ -893,7 +898,7 @@ final class SidebarModel {
     /// selection for a moment.
     var onHandToggle: () -> Void = {}
 
-    func toggleByHand(_ path: String) {
+    func toggleByHand(_ path: DiskPath) {
         onHandToggle()
         toggle(path)
     }
@@ -932,7 +937,7 @@ final class SidebarModel {
 
     /// The folder the window just showed. `request` says how it was reached, which decides how the tree follows and
     /// which row is selected.
-    func folderOpened(_ path: String, _ request: SidebarOpen) async {
+    func folderOpened(_ path: DiskPath, _ request: SidebarOpen) async {
         // Another folder opened any other way than from the filtered tree (the list, the path bar, Go, Back) ends the
         // filter; the folder on screen read again doesn't.
         if isFiltering, !request.fromFilter, !TreePaths.same(path, currentPath) {
@@ -952,7 +957,7 @@ final class SidebarModel {
         // Locations does.
         let isLocation =
             request.origin.isLocation
-            || (request.origin.isFavorite && !homePath.isEmpty && TreePaths.same(path, homePath))
+            || (request.origin.isFavorite && !homePath.string.isEmpty && TreePaths.same(path, homePath))
         // The Trash, and any folder in it, leaves the tree as it is, however it was gone to: it is not a folder the tree
         // shows. It is the Trash's row that is selected there.
         let inTrash = Paths.isInsideTrash(path, homePath: homePath)
@@ -975,7 +980,7 @@ final class SidebarModel {
         if syncsTree {
             await syncTree(to: reveal, forceReload: request.forceTreeReload, version: version)
             if viewVersion != version { return }
-        } else if inTrash, rootPath.isEmpty, !homePath.isEmpty {
+        } else if inTrash, rootPath.string.isEmpty, !homePath.string.isEmpty {
             // A window that starts out in the Trash still has a tree.
             await syncTree(to: homePath, version: version)
             if viewVersion != version { return }
@@ -1007,23 +1012,25 @@ final class SidebarModel {
     /// where it started while the pane was last active (`root`), when the pane's folder is still inside it; otherwise
     /// it starts where opening the folder would start it, when the folder is outside the tree. Then it selects the
     /// folder, opening the branch to it.
-    func activePaneChanged(to path: String, root: String? = nil) async {
+    func activePaneChanged(to path: DiskPath, root: DiskPath? = nil) async {
         endFilter()
         releaseTidy()
         // The pane's folder is on screen again: its way counts as used now, with no move.
-        if !path.isEmpty { noteMove(to: path, from: path) }
+        if !path.string.isEmpty { noteMove(to: path, from: path) }
         opening = nil
         currentPath = path
         viewVersion += 1
         let version = viewVersion
-        let inTrash = !path.isEmpty && Paths.isInsideTrash(path, homePath: homePath)
-        if !inTrash, !path.isEmpty {
+        let inTrash = !path.string.isEmpty && Paths.isInsideTrash(path, homePath: homePath)
+        if !inTrash, !path.string.isEmpty {
             // A top kept from before spelled otherwise than its listing is taken as listed first, so the pane's
             // folder is found inside it.
             await takeListedSpellingOfKeptRoot(holding: path)
             if viewVersion != version { return }
-            if !rootPath.isEmpty {
-                if let root, !root.isEmpty, !TreePaths.same(root, rootPath), TreePaths.isWithinTreeRoot(path, root) {
+            if !rootPath.string.isEmpty {
+                if let root, !root.string.isEmpty, !TreePaths.same(root, rootPath),
+                    TreePaths.isWithinTreeRoot(path, root)
+                {
                     initializeTree(root, draws: false)
                 } else if !TreePaths.isWithinTreeRoot(path, rootPath) {
                     initializeTree(TreePaths.resolveRootPath(for: path, homePath: homePath), draws: false)
@@ -1032,7 +1039,7 @@ final class SidebarModel {
         }
         if inTrash {
             select(.location(FavoriteLabel.trashPath(homePath: homePath)), subview: separate ? .favorites : nil)
-        } else if !path.isEmpty, !rootPath.isEmpty, TreePaths.isWithinTreeRoot(path, rootPath) {
+        } else if !path.string.isEmpty, !rootPath.string.isEmpty, TreePaths.isWithinTreeRoot(path, rootPath) {
             await syncTree(to: path, version: version)
             if viewVersion != version { return }
             select(.filesystem(path), subview: .tree)
@@ -1046,24 +1053,24 @@ final class SidebarModel {
 
     /// How the folder on screen is read again. The row of a favorite or location that is the
     /// folder, or of a link in the tree, stays; otherwise the tree follows, its branch read again.
-    func openReadingAgain(_ path: String) -> SidebarOpen {
+    func openReadingAgain(_ path: DiskPath) -> SidebarOpen {
         openKeepingRow(path) ?? SidebarOpen(forceTreeReload: true)
     }
 
     /// How a folder read again keeps the row of a favorite or location that is the folder, or of a link in the tree.
     /// Nil with no such row: the tree follows the folder.
-    func openKeepingRow(_ path: String) -> SidebarOpen? {
+    func openKeepingRow(_ path: DiskPath) -> SidebarOpen? {
         guard let selected else { return nil }
-        // By `==`, which takes an accent encoded either way for the same: a favorite kept from an earlier launch may
-        // spell the folder on screen the other way.
-        if selected.shortcutPath == path { return SidebarOpen(origin: .alias) }
+        // By `==` on the text, which takes an accent encoded either way for the same: a favorite kept from an earlier
+        // launch may spell the folder on screen the other way.
+        if selected.shortcutPath?.string == path.string { return SidebarOpen(origin: .alias) }
         if let row = selected.filesystemPath, nodes[row]?.isSymlink == true { return SidebarOpen(origin: .alias) }
         return nil
     }
 
     /// The window opened a folder it can't read, showing why: the tree isn't followed down to it. A
     /// favorite's or location's row is selected, and a location still takes the tree back to its top.
-    func folderOpenedWithError(_ path: String, _ request: SidebarOpen) async {
+    func folderOpenedWithError(_ path: DiskPath, _ request: SidebarOpen) async {
         opening = nil
         currentPath = path
         viewVersion += 1
@@ -1170,7 +1177,7 @@ final class SidebarModel {
         onChange()
     }
 
-    private func open(_ path: String, _ request: SidebarOpen) {
+    private func open(_ path: DiskPath, _ request: SidebarOpen) {
         if !request.waitsToTidy { releaseTidy() }
         // The tree is shaped for the folder at once, so a long folder clicked doesn't show "N more" until the pane has
         // read it; not while it waits to tidy, when the move waits too.
@@ -1204,7 +1211,7 @@ final class SidebarModel {
     }
 
     /// The row selected and the folder on screen before the selection was emptied, for `releaseDeclined`.
-    private var beforeRelease: (row: TreeItemID?, path: String) = (nil, "")
+    private var beforeRelease: (row: TreeItemID?, path: DiskPath) = (nil, "")
 
     /// The window kept its folder after the selection was emptied (Cancel kept a file's edits): its row, a favorite,
     /// a location or a folder of the tree, is selected again as it was, the tree as it is.
@@ -1217,19 +1224,19 @@ final class SidebarModel {
     // MARK: The window's commands
 
     /// "Use as Tree Root" and Go ▸ Home: opens the folder with the tree starting at it.
-    func rootTree(at path: String) {
-        guard !path.isEmpty else { return }
+    func rootTree(at path: DiskPath) {
+        guard !path.string.isEmpty else { return }
         open(path, SidebarOpen(origin: .other, rerootTree: true, pushesHistory: !TreePaths.same(path, currentPath)))
     }
 
     /// Hidden files were turned on or off: the tree is read again with its open folders as they are, whichever row is
     /// selected, or with none. Only a tree that has no root yet is seeded, from the folder on screen.
     func hiddenFilesChanged() {
-        guard rootPath.isEmpty else {
+        guard rootPath.string.isEmpty else {
             Task { await refreshBranches() }
             return
         }
-        guard !currentPath.isEmpty else { return }
+        guard !currentPath.string.isEmpty else { return }
         reinitializeTree(root: currentPath, focus: currentPath)
         let path = currentPath
         viewVersion += 1
@@ -1239,13 +1246,13 @@ final class SidebarModel {
 
     /// The tree's open branches read again, from `path` down. All of them are read before
     /// any is applied, parents first, so the tree changes in one step and draws once.
-    func refreshBranches(from path: String? = nil, recursive: Bool = true) async {
+    func refreshBranches(from path: DiskPath? = nil, recursive: Bool = true) async {
         let includeHidden = self.includeHidden
         let activePath = currentPath
         var reads: [BranchRead] = []
         var seen = Set<ExactKeyBox>()
-        func refresh(_ path: String) async {
-            guard seen.insert(ExactKeyBox(path)).inserted, let node = nodes[path], node.loaded || node.expanded else {
+        func refresh(_ path: DiskPath) async {
+            guard seen.insert(path).inserted, let node = nodes[path], node.loaded || node.expanded else {
                 return
             }
             let (forcedHidden, forcedPackage) = await forcedChildren(
@@ -1271,10 +1278,10 @@ final class SidebarModel {
     /// A folder was opened in the pane: a move, unless it is the folder already on screen. The folder's own row stays
     /// as it was drawn: one drawn open counts as used, one closed or folded stays so.
     private func noteMove(
-        to path: String, from previous: String, isArrowStep: Bool = false, byClick: Bool = false,
+        to path: DiskPath, from previous: DiskPath, isArrowStep: Bool = false, byClick: Bool = false,
         byTypeahead: Bool = false
     ) {
-        guard !path.isEmpty else { return }
+        guard !path.string.isEmpty else { return }
         let moves = !TreePaths.same(path, previous)
         // The matches of one typed name are one move: each starts again from the tree as it was before the first, so
         // what an earlier letter's match opened is taken back. A folder opened any other way (⌘↑, Back, Go) ends the
@@ -1321,8 +1328,8 @@ final class SidebarModel {
 
     /// The way goes to `path`: the long folders on it have their runs made again around it, or, reached other than by
     /// a click (`keepingShown`), keep them while they show it (`TreeTidy.enterRuns`).
-    private func enterRuns(toward path: String, keepingShown: Bool, in tidy: inout TreeTidy) {
-        guard !path.isEmpty else { return }
+    private func enterRuns(toward path: DiskPath, keepingShown: Bool, in tidy: inout TreeTidy) {
+        guard !path.string.isEmpty else { return }
         let nodes = nodes
         tidy.enterRuns(
             toward: path, keepingShown: keepingShown,
@@ -1332,7 +1339,7 @@ final class SidebarModel {
 
     /// A folder about to be the one on screen keeps its subfolders listed as they are drawn now, short or whole:
     /// opening a folder never changes its own row.
-    private func keepsItsListing(_ path: String, onScreen: String) {
+    private func keepsItsListing(_ path: DiskPath, onScreen: DiskPath) {
         guard options.shortensLongFolders, let node = nodes[path], node.expanded, node.loaded else { return }
         let nodes = nodes
         // A folded row draws none of its subfolders: it isn't drawn short, so unfolded it lists everything. A long
@@ -1345,17 +1352,17 @@ final class SidebarModel {
     }
 
     /// The open folders inside `path`, which a folded row keeps.
-    private func openFolders(inside path: String) -> [String] {
+    private func openFolders(inside path: DiskPath) -> [DiskPath] {
         nodes.all.filter { $0.expanded && TreePaths.isWithinRoot($0.path, path) }.map(\.path)
     }
 
     /// A folded row is opened (its chevron, a double-click, →): the folders it kept open come back with it.
-    private func unfold(_ path: String) {
+    private func unfold(_ path: DiskPath) {
         byHand(.unfolded(path, keptOpen: openFolders(inside: path)))
     }
 
     /// ← on a folded row: it closes, and the folders it kept open close with it.
-    func close(_ path: String) {
+    func close(_ path: DiskPath) {
         guard nodes[path]?.expanded == true else { return }
         clearTypeahead()
         for folder in openFolders(inside: path) {
@@ -1376,7 +1383,7 @@ final class SidebarModel {
     }
 
     /// The trail of a folded row was clicked (`byClick`), or ⌘↓ pressed on it: the folder last opened inside it opens.
-    func openTrail(of path: String, byClick: Bool = false) {
+    func openTrail(of path: DiskPath, byClick: Bool = false) {
         guard let target = tidy.lastInside(path) else { return }
         // Folders gone since (deleted outside the app): the deepest one left on the way opens, and the folded row is
         // read again.
@@ -1389,13 +1396,13 @@ final class SidebarModel {
     }
 
     /// Whether a folder is still on the disk: asked of a folded row's trail as it is clicked.
-    var folderExists: (String) -> Bool = { path in
+    var folderExists: (DiskPath) -> Bool = { path in
         var isFolder: ObjCBool = false
-        return FileManager.default.fileExists(atPath: path, isDirectory: &isFolder) && isFolder.boolValue
+        return FileManager.default.fileExists(atPath: path.string, isDirectory: &isFolder) && isFolder.boolValue
     }
 
     /// Folders were renamed or moved: what the tree knows of how each was used goes with them.
-    func followMoves(_ place: (String) -> String) {
+    func followMoves(_ place: (DiskPath) -> DiskPath) {
         let before = tidy
         tidy.follow(place)
         // The filter's row goes with its folder, so it stays drawn selected and the commands act on it.
@@ -1681,7 +1688,7 @@ final class SidebarModel {
         filterSelection = id
         filterEndsOnTidy = true
         let onScreen = shapedOnScreen
-        if !onScreen.isEmpty, !filterKeptWays.contains(where: { TreePaths.same($0, onScreen) }) {
+        if !onScreen.string.isEmpty, !filterKeptWays.contains(where: { TreePaths.same($0, onScreen) }) {
             filterKeptWays.append(onScreen)
         }
         selectItem(id, byClick: true, fromFilter: true)
@@ -1711,7 +1718,7 @@ final class SidebarModel {
 
     // MARK: Favorites
 
-    func reorder(moved: String, target: String, position: Favorites.DropPosition) {
+    func reorder(moved: DiskPath, target: DiskPath, position: Favorites.DropPosition) {
         let next = Favorites.reorder(favorites, moved: moved, target: target, position: position)
         // The same favorites in another order: told by their paths' bytes, as two of them may differ only in how an
         // accent is stored.
@@ -1752,9 +1759,9 @@ extension SidebarOpen.Origin {
 extension TreeNodeState {
     /// The folder lists its subfolders as reading it now would: read, with hidden folders shown or not as asked, and
     /// the same hidden folder and package kept on the way to the folder on screen.
-    fileprivate func lists(includeHidden: Bool, forcedHidden: String?, forcedPackage: String?) -> Bool {
+    fileprivate func lists(includeHidden: Bool, forcedHidden: DiskPath?, forcedPackage: DiskPath?) -> Bool {
         loaded && loadedIncludeHidden == includeHidden
-            && forcedVisibleHiddenChildPath.map(DiskPath.init) == forcedHidden.map(DiskPath.init)
-            && forcedVisiblePackageChildPath.map(DiskPath.init) == forcedPackage.map(DiskPath.init)
+            && forcedVisibleHiddenChildPath == forcedHidden
+            && forcedVisiblePackageChildPath == forcedPackage
     }
 }

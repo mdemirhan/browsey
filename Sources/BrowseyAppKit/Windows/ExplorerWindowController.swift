@@ -253,7 +253,7 @@ public final class ExplorerWindowController<W: ExplorerWindowLike> {
 
         /// A saved tab of one pane as the new window opens it: on the folder, or as it is.
         func tab(_ tab: OpenTabPreference) -> OpenTabPreference {
-            folder.map { tab.opening($0, leavesViewer: leavesViewer) } ?? tab
+            folder.map { tab.opening(DiskPath($0), leavesViewer: leavesViewer) } ?? tab  // path-border
         }
     }
 
@@ -262,7 +262,7 @@ public final class ExplorerWindowController<W: ExplorerWindowLike> {
     private func newWindowsPlace() -> NewWindowsPlace {
         let preferences = host.store.preferences()
         return NewWindowsPlace(
-            folder: preferences.newWindowsFolderPath(home: host.homePath()),
+            folder: preferences.newWindowsFolderPath(home: DiskPath(host.homePath()))?.string,  // path-border
             leavesViewer: preferences.leavesViewerInAnotherFolder)
     }
 

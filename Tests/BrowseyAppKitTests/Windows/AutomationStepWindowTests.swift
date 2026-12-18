@@ -107,7 +107,7 @@
                 window.select(["note.txt"])
                 #expect(steps.press("c", modifiers: ["cmd"], window: first).status == .ok)
                 let note = window.folder.appendingPathComponent("note.txt").path
-                #expect(tab.services.clipboard.contents.sourcePaths == [note])
+                #expect(tab.services.clipboard.contents.sourcePaths == [DiskPath(note)])
                 harness.layout(other)
                 let button = other.explorerToolbar.clipboardButton
                 #expect(button?.count.stringValue == "1")
@@ -210,7 +210,7 @@
                 let sidebar = tab.sidebarController
                 let folder = URL(fileURLWithPath: tab.folderPath)
                 tab.perform(.rootTreeAtSelection)
-                #expect(await waitUntil { TreePaths.same(sidebar.model.rootPath, folder.path) })
+                #expect(await waitUntil { TreePaths.same(sidebar.model.rootPath, DiskPath(folder.path)) })
                 #expect(tab.group?.tabs.count == 1)
                 sidebar.model.clearSelection()
                 #expect(tab.content.container(for: .empty(text: ContentStateText.noFolder)))
@@ -288,10 +288,11 @@
                 }
                 let tab = try await harness.open(harness.folder.path)
                 let sidebar = tab.sidebarController
-                sidebar.model.rootTree(at: tab.folderPath)
+                sidebar.model.rootTree(at: DiskPath(tab.folderPath))
                 harness.layout(tab)
                 tab.go(to: URL(fileURLWithPath: tab.folderPath).appendingPathComponent("folder-59").path)
-                #expect(await waitUntil { sidebar.model.selected?.filesystemPath?.hasSuffix("folder-59") == true })
+                #expect(
+                    await waitUntil { sidebar.model.selected?.filesystemPath?.string.hasSuffix("folder-59") == true })
                 harness.layout(tab)
                 let scratch = try TemporaryDirectory.shallow(prefix: "browsey-steps")
                 defer { scratch.remove() }

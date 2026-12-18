@@ -132,7 +132,7 @@ extension ExplorerWindowlessTests {
         }
 
         private func select(_ window: WritingWindow, _ relative: [String]) {
-            window.tab.content.select(paths: relative.map { path(window, $0) })
+            window.tab.content.select(paths: relative.map { DiskPath(path(window, $0)) })
             window.tab.content.focusList()
         }
 
@@ -155,8 +155,8 @@ extension ExplorerWindowlessTests {
             tab.perform(.addToCut)
 
             let contents = tab.services.clipboard.contents
-            #expect(contents.copiedPaths == [path(window, "Alpha/a.txt")])
-            #expect(contents.cutPaths == [path(window, "Beta/b.txt")])
+            #expect(contents.copiedPaths == [DiskPath(path(window, "Alpha/a.txt"))])
+            #expect(contents.cutPaths == [DiskPath(path(window, "Beta/b.txt"))])
             #expect(await toast(tab, "Added \u{201C}b.txt\u{201D} to move \u{B7} 1 to move, 1 to copy"))
             window.harness.layout(tab)
             let button = try #require(tab.explorerToolbar.clipboardButton)
@@ -219,10 +219,11 @@ extension ExplorerWindowlessTests {
                 asked == [
                     [
                         ClipboardNameClash(
-                            path: path(window, "Beta/README.md"), otherPath: path(window, "Alpha/README.md"))
+                            path: DiskPath(path(window, "Beta/README.md")),
+                            otherPath: DiskPath(path(window, "Alpha/README.md")))
                     ]
                 ])
-            #expect(tab.services.clipboard.contents.renamedIfSharedPaths == [path(window, "Beta/README.md")])
+            #expect(tab.services.clipboard.contents.renamedIfSharedPaths == [DiskPath(path(window, "Beta/README.md"))])
 
             // The paste doesn't ask again: the one added takes a name of its own.
             await open(window, "Gamma")
@@ -254,7 +255,9 @@ extension ExplorerWindowlessTests {
             select(window, ["Beta/README.md"])
             tab.perform(.addToCut)
             #expect(
-                await waitUntil { tab.services.clipboard.contents.sourcePaths == [path(window, "Beta/README.md")] })
+                await waitUntil {
+                    tab.services.clipboard.contents.sourcePaths == [DiskPath(path(window, "Beta/README.md"))]
+                })
             #expect(tab.services.clipboard.contents.mode == .cut)
 
             answer.value = .dontAdd
@@ -264,7 +267,7 @@ extension ExplorerWindowlessTests {
             // Asked and answered: nothing changed.
             #expect(await waitUntil { !tab.services.clipboard.hasPendingSystemWork })
             await drainMainQueue()
-            #expect(tab.services.clipboard.contents.sourcePaths == [path(window, "Beta/README.md")])
+            #expect(tab.services.clipboard.contents.sourcePaths == [DiskPath(path(window, "Beta/README.md"))])
             await window.close()
         }
 
@@ -279,12 +282,13 @@ extension ExplorerWindowlessTests {
             select(window, ["Beta/Inner"])
             tab.perform(.addToCopied)
             let gathered = tab.services.clipboard.contents
-            #expect(gathered.sourcePaths == [path(window, "Alpha/a.txt"), path(window, "Beta/Inner")])
+            #expect(
+                gathered.sourcePaths == [DiskPath(path(window, "Alpha/a.txt")), DiskPath(path(window, "Beta/Inner"))])
 
             await open(window, "Gamma")
             select(window, ["Gamma/Inner"])
             tab.perform(.copySelection)
-            #expect(tab.services.clipboard.contents.sourcePaths == [path(window, "Gamma/Inner")])
+            #expect(tab.services.clipboard.contents.sourcePaths == [DiskPath(path(window, "Gamma/Inner"))])
             let title = "Inner copied \u{B7} replaced 2 items on the clipboard"
             #expect(await toast(tab, title))
             let entry = try #require(tab.notifications?.toasts.entries.first { $0.title == title })
@@ -314,19 +318,21 @@ extension ExplorerWindowlessTests {
             let clipboard = tab.services.clipboard
             let disk = path(window, "Gamma")
             let home = path(window, "note.txt")
-            clipboard.set(ClipboardRules.set(.cut, [disk + "/Inner", home], capturedAt: "t"), from: nil)
+            clipboard.set(
+                ClipboardRules.set(.cut, [disk + "/Inner", home].map(DiskPath.init), capturedAt: "t"), from: nil)
 
             window.harness.windows.disksUnmounted([disk])
-            #expect(clipboard.contents.sourcePaths == [home])
+            #expect(clipboard.contents.sourcePaths == [DiskPath(home)])
             #expect(clipboard.contents.mode == .cut)
             #expect(leftNotices(tab) == ["\u{201C}Inner\u{201D} is no longer on the clipboard"])
             // Another disk's going takes nothing off, and says nothing.
             window.harness.windows.disksUnmounted([path(window, "Beta")])
             #expect(leftNotices(tab).count == 1)
 
-            clipboard.set(ClipboardRules.set(.copy, [disk + "/Inner", home], capturedAt: "u"), from: nil)
+            clipboard.set(
+                ClipboardRules.set(.copy, [disk + "/Inner", home].map(DiskPath.init), capturedAt: "u"), from: nil)
             window.harness.windows.disksUnmounted([disk])
-            #expect(clipboard.contents.sourcePaths == [home])
+            #expect(clipboard.contents.sourcePaths == [DiskPath(home)])
             #expect(leftNotices(tab).count == 1)
             await window.close()
         }
@@ -345,15 +351,18 @@ extension ExplorerWindowlessTests {
             let trash = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".Trash").path
             let kept = path(window, "note.txt")
             clipboard.set(
-                ClipboardRules.set(.cut, [trash + "/gone.txt", trash + "/old.txt", kept], capturedAt: "t"), from: nil)
+                ClipboardRules.set(
+                    .cut, [trash + "/gone.txt", trash + "/old.txt", kept].map(DiskPath.init), capturedAt: "t"),
+                from: nil)
 
             _ = await actions.emptyTrash()
-            #expect(clipboard.contents.sourcePaths == [kept])
+            #expect(clipboard.contents.sourcePaths == [DiskPath(kept)])
             #expect(leftNotices(tab) == ["2 cut items are no longer on the clipboard"])
 
-            clipboard.set(ClipboardRules.set(.copy, [trash + "/gone.txt", kept], capturedAt: "u"), from: nil)
+            clipboard.set(
+                ClipboardRules.set(.copy, [trash + "/gone.txt", kept].map(DiskPath.init), capturedAt: "u"), from: nil)
             _ = await actions.emptyTrash()
-            #expect(clipboard.contents.sourcePaths == [kept])
+            #expect(clipboard.contents.sourcePaths == [DiskPath(kept)])
             #expect(leftNotices(tab).count == 1)
             await window.close()
         }
@@ -365,13 +374,15 @@ extension ExplorerWindowlessTests {
             let tab = window.tab
             let clipboard = tab.services.clipboard
             let alpha = path(window, "Alpha")
-            clipboard.set(ClipboardRules.set(.cut, [path(window, "note.txt"), alpha], capturedAt: "t"), from: nil)
+            clipboard.set(
+                ClipboardRules.set(.cut, [path(window, "note.txt"), alpha].map(DiskPath.init), capturedAt: "t"),
+                from: nil)
             tab.clipboardChanged()
 
             window.select(["note.txt"])
             tab.perform(.trashSelection)
             #expect(await waitUntil { !window.exists("note.txt") && !tab.isWriteLocked })
-            #expect(await waitUntil { clipboard.contents.sourcePaths == [alpha] })
+            #expect(await waitUntil { clipboard.contents.sourcePaths == [DiskPath(alpha)] })
             #expect(await toast(tab, "Moved to Trash"))
             #expect(
                 tab.notifications?.toasts.entries.first { $0.title == "Moved to Trash" }?.message
@@ -386,7 +397,7 @@ extension ExplorerWindowlessTests {
             window.select(["note.txt"])
             tab.perform(.cutSelection)
             #expect(tab.canPerform(.removeFromClipboard))
-            tab.clipboardUI.setClipboardMode([path(window, "note.txt")], to: .copy)
+            tab.clipboardUI.setClipboardMode([path(window, "note.txt")].map(DiskPath.init), to: .copy)
             #expect(tab.services.clipboard.contents.mode == .copy)
             tab.perform(.removeFromClipboard)
             #expect(!tab.services.clipboard.contents.hasItems)

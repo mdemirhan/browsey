@@ -70,12 +70,12 @@ public enum SavedSpellings {
     public static func favorites(_ favorites: [FavoritePreference], from old: DiskPath, to path: DiskPath)
         -> [FavoritePreference]?
     {
-        guard old != path, let index = favorites.firstIndex(where: { DiskPath($0.path) == old }) else { return nil }
+        guard old != path, let index = favorites.firstIndex(where: { $0.path == old }) else { return nil }
         var next = favorites
-        if favorites.contains(where: { DiskPath($0.path) == path }) {
+        if favorites.contains(where: { $0.path == path }) {
             next.remove(at: index)
         } else {
-            next[index].path = path.string
+            next[index].path = path
         }
         return next
     }
@@ -87,10 +87,10 @@ public enum SavedSpellings {
     public static func tab(_ tab: OpenTabPreference, from old: DiskPath, to path: DiskPath) -> OpenTabPreference? {
         var next = tab
         var changed = false
-        func respelled(_ saved: String?) -> String? {
-            guard let saved, DiskPath(saved) == old else { return saved }
+        func respelled(_ saved: DiskPath?) -> DiskPath? {
+            guard let saved, saved == old else { return saved }
             changed = true
-            return path.string
+            return path
         }
         next.path = respelled(tab.path)
         next.treeRootPath = respelled(tab.treeRootPath)
@@ -109,10 +109,10 @@ public enum SavedSpellings {
                 changed = true
             }
         }
-        func respelled(_ saved: String?) -> String? {
-            guard let saved, DiskPath(saved) == old else { return saved }
+        func respelled(_ saved: DiskPath?) -> DiskPath? {
+            guard let saved, saved == old else { return saved }
             changed = true
-            return path.string
+            return path
         }
         next.treeRootPath = respelled(session.treeRootPath)
         next.lastVisitedPath = respelled(session.lastVisitedPath)
@@ -127,8 +127,8 @@ public enum SavedSpellings {
         var changed = false
         for index in views.indices {
             for pane in [\TabViewKeeps.left, \.right, \.pane] {
-                guard let folder = views[index].keeps[keyPath: pane]?.folder, DiskPath(folder) == old else { continue }
-                next[index].keeps[keyPath: pane]?.folder = path.string
+                guard let folder = views[index].keeps[keyPath: pane]?.folder, folder == old else { continue }
+                next[index].keeps[keyPath: pane]?.folder = path
                 changed = true
             }
         }
@@ -139,12 +139,12 @@ public enum SavedSpellings {
 
     /// Whether a favorite or a tab view's folder is saved as `old`.
     public static func preferencesHold(_ old: DiskPath, _ preferences: AppPreferences) -> Bool {
-        preferences.favorites.contains { DiskPath($0.path) == old }
-            || preferences.tabViews.contains { $0.keeps.folders.contains { DiskPath($0) == old } }
+        preferences.favorites.contains { $0.path == old }
+            || preferences.tabViews.contains { $0.keeps.folders.contains(old) }
     }
 
     /// Whether a visit, or a folder chosen in Move To, is recorded as `old`.
     public static func foldersHold(_ old: DiskPath, _ folders: [VisitedFolder]) -> Bool {
-        folders.contains { DiskPath($0.path) == old }
+        folders.contains { $0.path == old }
     }
 }

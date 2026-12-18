@@ -20,17 +20,17 @@ private func scrolledSidebar() async -> SidebarViewController {
     var folders: [DiskPath: [TreePaths.Child]] = [:]
     func folder(_ path: String, _ names: [String]) {
         folders[DiskPath(path)] = names.map {
-            TreePaths.Child(path: path + "/" + $0, name: $0, isHidden: false, isSymlink: false)
+            TreePaths.Child(path: DiskPath(path + "/" + $0), name: $0, isHidden: false, isSymlink: false)
         }
     }
     folder(top, ["a", "z"])
     folder(top + "/a", ["b"])
     folder(top + "/a/b", (1...60).map { String(format: "n%02d", $0) })
     let listed = folders
-    controller.model.readChildren = { path, _ in listed[DiskPath(path)] ?? [] }
+    controller.model.readChildren = { path, _ in listed[path] ?? [] }
     controller.model.hasHiddenFlag = { _ in false }
-    await controller.model.folderOpened(top + "/a/b/n01", .other)
-    await controller.model.loadChildren(top + "/a/b", expandOnSuccess: true)
+    await controller.model.folderOpened(DiskPath(top + "/a/b/n01"), .other)
+    await controller.model.loadChildren(DiskPath(top + "/a/b"), expandOnSuccess: true)
     controller.view.layoutSubtreeIfNeeded()
     controller.tree.scrollTop = 600
     controller.wayFinder.update()
@@ -76,12 +76,12 @@ struct SidebarWayFinderTests {
         options.foldsLeftFolders = true
         controller.model.options = options
         var asked: [(String, SidebarOpen)] = []
-        controller.model.openFolder = { path, open in asked.append((path, open)) }
+        controller.model.openFolder = { path, open in asked.append((path.string, open)) }
         let moves = controller.model.tidy.moves
         _ = controller.movePage(forward: true, size: .full)
         let (path, open) = try #require(asked.last)
         #expect(open.isArrowStep)
-        await controller.model.folderOpened(path, open)
+        await controller.model.folderOpened(DiskPath(path), open)
         #expect(controller.model.tidy.moves == moves)
     }
     /// The bar under the tree names the Trash while it is on screen, though the tree stays where it was, and the

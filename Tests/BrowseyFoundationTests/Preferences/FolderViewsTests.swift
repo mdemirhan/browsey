@@ -114,7 +114,7 @@ struct FolderViewsTests {
                 (from: "/Users/me/Music", to: "/Users/me/Songs"),
             ],
             destination: {
-                asked.append($0)
+                asked.append($0.string)
                 return $0 == "/Users/me/Photos" ? "/Volumes/Real/Photos" : $0
             })
         #expect(
@@ -126,7 +126,7 @@ struct FolderViewsTests {
         views.moved(
             [(from: "/Users/me/Music", to: "/Users/me/Songs")],
             destination: {
-                asked.append($0)
+                asked.append($0.string)
                 return $0
             })
         #expect(asked.isEmpty && views == before)
@@ -276,7 +276,9 @@ struct FolderViewsTests {
         let views = try FolderViews.read(Data(saved.utf8))
         #expect(views.own("/a")?.keeps == FolderViewKeeps(view: .list, groupBy: .modified))
         #expect(views.own("/a")?.keeps.kept == [.view, .groupBy])
-        for path in ["/b", "/c", "/d"] { #expect(views.own(path)?.keeps == FolderViewKeeps(view: .icons), "\(path)") }
+        for path in ["/b", "/c", "/d"] {
+            #expect(views.own(DiskPath(path))?.keeps == FolderViewKeeps(view: .icons), "\(path)")
+        }
         #expect(FolderViewKeeps(groupBy: .folder).isEmpty)
         // Taken, forgotten and told apart as the other settings are.
         var keeps = FolderViewKeeps(view: .list)
@@ -605,47 +607,48 @@ struct FolderViewsTests {
     private static let decomposed = "/Volumes/Card/cafe\u{301}"
 
     private func bytes(_ paths: [String?]) -> [[UInt8]?] { paths.map { $0.map { Array($0.utf8) } } }
+    private func bytes(_ paths: [DiskPath?]) -> [[UInt8]?] { paths.map { $0.map { Array($0.string.utf8) } } }
 
     @Test func twoFoldersWhosePathsDifferOnlyInAnAccentsEncodingHaveAViewEach() {
         let icons = FolderViewKeeps(view: .icons)
         var views = FolderViews([
-            FolderView(path: Self.decomposed, subfolders: true, keeps: Self.previews),
-            FolderView(path: Self.composed, keeps: icons),
+            FolderView(path: DiskPath(Self.decomposed), subfolders: true, keeps: Self.previews),
+            FolderView(path: DiskPath(Self.composed), keeps: icons),
         ])
 
         #expect(views.all.count == 2)
-        #expect(views.own(Self.decomposed)?.keeps == Self.previews)
-        #expect(views.own(Self.composed)?.keeps == icons)
+        #expect(views.own(DiskPath(Self.decomposed))?.keeps == Self.previews)
+        #expect(views.own(DiskPath(Self.composed))?.keeps == icons)
         // Each covers its own folders, and no other's.
-        #expect(bytes([views.use(for: Self.decomposed + "/2019")?.view.path]) == bytes([Self.decomposed]))
-        #expect(views.use(for: Self.composed + "/2019") == nil)
+        #expect(bytes([views.use(for: DiskPath(Self.decomposed + "/2019"))?.view.path]) == bytes([Self.decomposed]))
+        #expect(views.use(for: DiskPath(Self.composed + "/2019")) == nil)
         #expect(bytes(views.inside("/Volumes/Card").map(\.path)) == bytes([Self.decomposed, Self.composed]))
-        #expect(views.inside(Self.composed).isEmpty)
+        #expect(views.inside(DiskPath(Self.composed)).isEmpty)
 
         // A change of one leaves the other.
-        views.set(FolderView(path: Self.composed, keeps: FolderViewKeeps(view: .list)))
-        #expect(views.own(Self.decomposed)?.keeps == Self.previews)
-        views.remove(Self.composed)
-        #expect(views.own(Self.composed) == nil)
-        #expect(views.own(Self.decomposed)?.keeps == Self.previews)
+        views.set(FolderView(path: DiskPath(Self.composed), keeps: FolderViewKeeps(view: .list)))
+        #expect(views.own(DiskPath(Self.decomposed))?.keeps == Self.previews)
+        views.remove(DiskPath(Self.composed))
+        #expect(views.own(DiskPath(Self.composed)) == nil)
+        #expect(views.own(DiskPath(Self.decomposed))?.keeps == Self.previews)
         #expect(views.all.count == 1)
     }
 
     @Test func aMoveCarriesTheViewsOfItsOwnSpellingOnly() {
         var views = FolderViews([
-            FolderView(path: Self.decomposed, keeps: Self.previews),
-            FolderView(path: Self.decomposed + "/2019", keeps: Self.previews),
-            FolderView(path: Self.composed, keeps: FolderViewKeeps(view: .icons)),
-            FolderView(path: Self.composed + "/2019", keeps: FolderViewKeeps(view: .icons)),
+            FolderView(path: DiskPath(Self.decomposed), keeps: Self.previews),
+            FolderView(path: DiskPath(Self.decomposed + "/2019"), keeps: Self.previews),
+            FolderView(path: DiskPath(Self.composed), keeps: FolderViewKeeps(view: .icons)),
+            FolderView(path: DiskPath(Self.composed + "/2019"), keeps: FolderViewKeeps(view: .icons)),
         ])
 
-        views.moved(from: Self.composed, to: "/Volumes/Card/bistro")
+        views.moved(from: DiskPath(Self.composed), to: "/Volumes/Card/bistro")
 
         #expect(views.own("/Volumes/Card/bistro")?.keeps.view == .icons)
         #expect(views.own("/Volumes/Card/bistro/2019")?.keeps.view == .icons)
-        #expect(views.own(Self.composed) == nil)
-        #expect(views.own(Self.decomposed)?.keeps == Self.previews)
-        #expect(views.own(Self.decomposed + "/2019")?.keeps == Self.previews)
+        #expect(views.own(DiskPath(Self.composed)) == nil)
+        #expect(views.own(DiskPath(Self.decomposed))?.keeps == Self.previews)
+        #expect(views.own(DiskPath(Self.decomposed + "/2019"))?.keeps == Self.previews)
         #expect(views.all.count == 4)
     }
 
@@ -653,33 +656,33 @@ struct FolderViewsTests {
     @Test func aViewKeptUnderAnotherSpellingGoesToTheListingsOnce() {
         var views = FolderViews([
             FolderView(path: "/Volumes/Card", keeps: Self.previews),
-            FolderView(path: Self.decomposed, subfolders: true, keeps: Self.previews),
+            FolderView(path: DiskPath(Self.decomposed), subfolders: true, keeps: Self.previews),
         ])
 
-        let went = views.respell(from: Self.decomposed, to: Self.composed)
+        let went = views.respell(from: DiskPath(Self.decomposed), to: DiskPath(Self.composed))
 
         #expect(went)
-        #expect(views.own(Self.decomposed) == nil)
-        #expect(bytes([views.own(Self.composed)?.path]) == bytes([Self.composed]))
-        #expect(views.own(Self.composed)?.subfolders == true)
-        #expect(views.own(Self.composed)?.keeps == Self.previews)
-        #expect(bytes([views.use(for: Self.composed + "/2019")?.view.path]) == bytes([Self.composed]))
+        #expect(views.own(DiskPath(Self.decomposed)) == nil)
+        #expect(bytes([views.own(DiskPath(Self.composed))?.path]) == bytes([Self.composed]))
+        #expect(views.own(DiskPath(Self.composed))?.subfolders == true)
+        #expect(views.own(DiskPath(Self.composed))?.keeps == Self.previews)
+        #expect(bytes([views.use(for: DiskPath(Self.composed + "/2019"))?.view.path]) == bytes([Self.composed]))
         #expect(views.all.count == 2)
         // Once: nothing is left under the old spelling.
         let taken = views
         let again = [
-            views.respell(from: Self.decomposed, to: Self.composed),
-            views.respell(from: Self.composed, to: Self.composed),
+            views.respell(from: DiskPath(Self.decomposed), to: DiskPath(Self.composed)),
+            views.respell(from: DiskPath(Self.composed), to: DiskPath(Self.composed)),
         ]
         #expect(again == [false, false])
         #expect(views == taken)
 
         // A folder with a view of its own keeps it; the one under the old spelling, never to be found again, goes.
-        views.set(FolderView(path: Self.decomposed, keeps: FolderViewKeeps(view: .list)))
-        let dropped = views.respell(from: Self.decomposed, to: Self.composed)
+        views.set(FolderView(path: DiskPath(Self.decomposed), keeps: FolderViewKeeps(view: .list)))
+        let dropped = views.respell(from: DiskPath(Self.decomposed), to: DiskPath(Self.composed))
         #expect(dropped)
-        #expect(views.own(Self.composed)?.keeps == Self.previews)
-        #expect(views.own(Self.decomposed) == nil)
+        #expect(views.own(DiskPath(Self.composed))?.keeps == Self.previews)
+        #expect(views.own(DiskPath(Self.decomposed)) == nil)
     }
 
     // The file's order is the order text has in Swift, as it always was, whatever the paths' bytes are: a file with
@@ -689,13 +692,13 @@ struct FolderViewsTests {
             "/Users/me/Pictures", "/Users/me/Pictures/Scans", "/Users/me/Pictures-old", "/Users/me/Zebra",
             "/Users/me/apple", "/Users/me/\u{C9}t\u{E9}", "/Users/me/Ete\u{301}", "/Users/me/Eu",
         ]
-        let views = FolderViews(paths.shuffled().map { FolderView(path: $0, keeps: Self.previews) })
+        let views = FolderViews(paths.shuffled().map { FolderView(path: DiskPath($0), keeps: Self.previews) })
 
         #expect(bytes(views.all.map(\.path)) == bytes(paths.sorted()))
         let read = try FolderViews.read(Data(views.serialize().utf8))
         #expect(try read.serialize() == views.serialize())
 
-        let both = [Self.composed, Self.decomposed].map { FolderView(path: $0, keeps: Self.previews) }
+        let both = [Self.composed, Self.decomposed].map { FolderView(path: DiskPath($0), keeps: Self.previews) }
         #expect(bytes(FolderViews(both).all.map(\.path)) == bytes([Self.decomposed, Self.composed]))
         #expect(bytes(FolderViews(both.reversed()).all.map(\.path)) == bytes([Self.decomposed, Self.composed]))
         #expect(try FolderViews(both).serialize() == FolderViews(both.reversed()).serialize())
@@ -704,12 +707,12 @@ struct FolderViewsTests {
     // A view on screen is the same folder's as one saved since when their paths are the same bytes.
     @Test func whatIsChangedOnScreenStaysOnlyForTheSameSpelling() {
         var onScreen = FolderViewOnScreen(
-            FolderViewUse(view: FolderView(path: Self.composed, keeps: Self.previews), own: true))
+            FolderViewUse(view: FolderView(path: DiskPath(Self.composed), keeps: Self.previews), own: true))
         onScreen.shown.setView(.icons)
-        var saved = FolderView(path: Self.composed, keeps: Self.previews)
+        var saved = FolderView(path: DiskPath(Self.composed), keeps: Self.previews)
         saved.keeps.foldersFirst = false
         #expect(onScreen.taking(FolderViewUse(view: saved, own: true)).shown.view == .icons)
-        saved.path = Self.decomposed
+        saved.path = DiskPath(Self.decomposed)
         #expect(onScreen.taking(FolderViewUse(view: saved, own: true)).shown.view == .previewGrid)
     }
 }

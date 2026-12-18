@@ -13,8 +13,11 @@ struct CopyPasteClipboardTests {
     ) -> ClipboardWrite {
         ClipboardWrite(
             action: action, mode: mode,
-            items: items.map { WriteEffectItem(sourcePath: $0.0, destinationPath: $0.1, status: $0.2) },
-            replacedPaths: replaced)
+            items: items.map {
+                WriteEffectItem(
+                    sourcePath: $0.0.map(DiskPath.init), destinationPath: $0.1.map(DiskPath.init), status: $0.2)
+            },
+            replacedPaths: replaced.map(DiskPath.init))
     }
 
     private func file(_ kind: EntryKind = .file) -> ClipboardSourceEntry {
@@ -140,7 +143,7 @@ struct CopyPasteClipboardTests {
 
     @Test func followsAFinishedWriteCountingOnlyTheItemsItCompleted() {
         func follow(_ write: ClipboardWrite) -> [String] {
-            ClipboardRules.followThroughWrite(clipboard, write).sourcePaths
+            ClipboardRules.followThroughWrite(clipboard, write).sourcePaths.map(\.string)
         }
         #expect(
             follow(write(.rename, [("/Users/demo/report.pdf", "/Users/demo/final.pdf", .completed)]))
@@ -268,7 +271,7 @@ struct CopyPasteClipboardTests {
         ]
         for (result, paths) in expected {
             let followed = ClipboardRules.followThroughWrite(cut, result)
-            #expect(followed.sourcePaths == paths)
+            #expect(followed.sourcePaths.map(\.string) == paths)
             #expect(followed.mode == .cut)
             #expect(followed.capturedAt == Self.now)
         }
@@ -288,12 +291,13 @@ struct CopyPasteClipboardTests {
 
     @Test func followsAMoveOfThousandsOfItemsAtOnce() {
         let paths = (0..<20_000).map { "/Users/demo/a/item-\($0)" }
-        let copied = ClipboardRules.set(.copy, paths, capturedAt: Self.now)
+        let copied = ClipboardRules.set(.copy, paths.map(DiskPath.init), capturedAt: Self.now)
         let result = ClipboardWrite(
             action: .moveTo,
             items: paths.enumerated().map { index, path in
                 WriteEffectItem(
-                    sourcePath: path, destinationPath: path.replacingOccurrences(of: "/a/", with: "/b/"),
+                    sourcePath: DiskPath(path),
+                    destinationPath: DiskPath(path.replacingOccurrences(of: "/a/", with: "/b/")),
                     status: index == 0 ? .failed : .completed)
             })
         // CPU time of this thread, not wall time, so a busy machine does not fail it.
@@ -313,8 +317,11 @@ struct CopyPasteClipboardTests {
     @Test func keepsNfcAndNfdSpellingsApart() {
         let nfc = "/a/Caf\u{E9}"
         let nfd = "/a/Cafe\u{301}"
-        let both = ClipboardRules.set(.copy, [nfc, nfd], capturedAt: Self.now)
+        let both = ClipboardRules.set(.copy, [nfc, nfd].map(DiskPath.init), capturedAt: Self.now)
         #expect(both.sourcePaths.count == 2)
-        #expect(ClipboardRules.dropPaths(both, [nfc]).sourcePaths.map { Array($0.utf8) } == [Array(nfd.utf8)])
+        #expect(
+            ClipboardRules.dropPaths(both, [nfc].map(DiskPath.init)).sourcePaths.map { Array($0.string.utf8) } == [
+                Array(nfd.utf8)
+            ])
     }
 }

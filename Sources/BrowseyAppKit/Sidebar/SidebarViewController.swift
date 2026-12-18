@@ -34,9 +34,9 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
     var updatePreferences: ((inout EditedPreferences) -> Void) -> Void = { _ in }
     var directoryService: () -> DirectoryService = { ExplorerServices.current.directoryService }
     /// The folder is opened in a new tab (⌘-click).
-    var openInNewTab: (String) -> Void = { _ in }
+    var openInNewTab: (DiskPath) -> Void = { _ in }
     /// ⌥-click or ⌥Return on a row: its folder opens in the tab's other pane.
-    var openInOtherPane: ((String) -> Void)?
+    var openInOtherPane: ((DiskPath) -> Void)?
     /// The keyboard goes to the file list (Tab).
     var focusContent: () -> Void = {}
     /// Esc with nothing typed: the active pane's Viewer view closes, as its ✕ does. False where it shows none. Held
@@ -51,7 +51,7 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
     /// The context menu of a row (nil: none).
     var contextMenuProvider: ((SidebarContextMenuRequest) -> NSMenu?)?
     /// Eject a disk (the Eject button, the row's menu).
-    var eject: (String) -> Void = { _ in }
+    var eject: (DiskPath) -> Void = { _ in }
     /// Disks being ejected, whose Eject buttons wait.
     var ejectingPaths: () -> Set<DiskPath> = { [] }
     /// Files dragged over a row.
@@ -113,8 +113,8 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
 
     // MARK: Favorites being put in order
 
-    var draggedFavorite: String?
-    var dropTarget: (path: String, position: Favorites.DropPosition)?
+    var draggedFavorite: DiskPath?
+    var dropTarget: (path: DiskPath, position: Favorites.DropPosition)?
     /// The rows a drag of files is over, by their folders' paths.
     var dropStates: [DiskPath: SidebarDropState] = [:] {
         didSet {
@@ -125,13 +125,13 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
     var clipboardMarks: ClipboardMarks?
     /// The folders a tab's two panes show, left first; empty while it shows one. Their rows are marked: the rows whose
     /// paths are theirs byte for byte, so a folder known by another spelling of an accent is another folder here too.
-    var paneFolders: [String] = [] {
-        didSet { if !paneFolders.elementsEqual(oldValue, by: samePath) { refresh() } }
+    var paneFolders: [DiskPath] = [] {
+        didSet { if paneFolders != oldValue { refresh() } }
     }
     /// The folder the tab's other pane shows, while it shows two, as the window knows it: its branch never folds. Not
     /// worked out from `paneFolders` and the folder on screen, as the tree hears of a folder opened a moment after
     /// the panes' folders change.
-    var otherPaneFolder: String? {
+    var otherPaneFolder: DiskPath? {
         didSet { model.otherPanePath = otherPaneFolder }
     }
 
@@ -198,21 +198,18 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
             self.updatePreferences { $0.favorites = favorites }
         }
         model.hasHiddenFlag = { [weak self] path in
-            await self?.directoryService().hasHiddenFlag(path: DiskPath(path)) ?? false  // path-border
+            await self?.directoryService().hasHiddenFlag(path: path) ?? false
         }
         model.readChildren = { [weak self] path, includeHidden in
             guard let self else { return [] }
-            // path-border
             let read = try await self.directoryService().treeChildren(
-                path: DiskPath(path), includeHidden: includeHidden)
+                path: path, includeHidden: includeHidden)
             return read.children.map {
-                // path-border
-                TreePaths.Child(path: $0.path.string, name: $0.name, isHidden: $0.isHidden, isSymlink: $0.isSymlink)
+                TreePaths.Child(path: $0.path, name: $0.name, isHidden: $0.isHidden, isSymlink: $0.isSymlink)
             }
         }
         model.listedPath = { [weak self] path in
-            // path-border
-            try? await self?.directoryService().treeChildren(path: DiskPath(path), includeHidden: false).path.string
+            try? await self?.directoryService().treeChildren(path: path, includeHidden: false).path
         }
         applyPreferences()
         // The "Folders" heading has its font from the first layout: the label's height is measured from it, so a
@@ -290,7 +287,7 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
     func applyPreferences() {
         preferencesAppliedCount += 1
         let prefs = preferences()
-        model.homePath = DiskPath.home.string
+        model.homePath = DiskPath.home
         if !prefs.favoritesInitialized {
             // First launch: the favorites become the defaults, and the section opens.
             let defaults = Favorites.defaults(homePath: model.homePath)
@@ -341,20 +338,20 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
             let current = model.currentItemID == item.id
             selection = !current ? .none : (isFocused && windowActive ? .focused : .inactive)
         }
-        let key = item.path.map(SidebarModel.ExactKeyBox.init)
+        let key = item.path
         var menuTarget = false
         if let target = model.menuTarget, let path = item.path {
             menuTarget =
-                target.path.utf8.elementsEqual(path.utf8) && target.subview == subview
+                target.path == path && target.subview == subview
                 && target.kind == (item.kind == .favorite || item.kind == .location ? .favorite : .treeFolder)
         }
         return SidebarRowState(
             item: item, subview: subview, selection: selection, menuTarget: menuTarget,
             drop: key.flatMap { dropStates[$0] },
             ejecting: key.map { ejectingPaths().contains($0) } ?? false,
-            dragging: item.kind == .favorite && key != nil && key == draggedFavorite.map(DiskPath.init),
+            dragging: item.kind == .favorite && key != nil && key == draggedFavorite,
             dropLine: dropTarget.flatMap { target in
-                item.kind == .favorite && key == DiskPath(target.path) ? target.position : nil
+                item.kind == .favorite && key == target.path ? target.position : nil
             },
             showsLoading: key.map { loadingShown.contains($0) } ?? false,
             hasDisclosure: hasDisclosure,
@@ -365,7 +362,7 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
 
     private func paneMark(for item: TreePresentationItem) -> SidebarPaneMark? {
         guard paneFolders.count == 2, let path = item.path, !item.id.isHeading else { return nil }
-        let mark = SidebarPaneMark(left: samePath(paneFolders[0], path), right: samePath(paneFolders[1], path))
+        let mark = SidebarPaneMark(left: paneFolders[0] == path, right: paneFolders[1] == path)
         return mark.left || mark.right ? mark : nil
     }
 
@@ -528,7 +525,7 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
     private var currentFolderRow: TreeItemID? {
         if let path = model.currentItemID?.filesystemPath { return .filesystem(path) }
         let current = model.currentPath
-        guard !current.isEmpty, TreePaths.isWithinTreeRoot(current, model.rootPath) else { return nil }
+        guard !current.string.isEmpty, TreePaths.isWithinTreeRoot(current, model.rootPath) else { return nil }
         return .filesystem(current)
     }
 
@@ -582,7 +579,7 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
     private func trackLoading() {
         var loadingNow = Set<SidebarModel.ExactKeyBox>()
         for node in model.nodes.all where node.loading {
-            let key = SidebarModel.ExactKeyBox(node.path)
+            let key = node.path
             loadingNow.insert(key)
             if loadingTimers[key] == nil, !loadingShown.contains(key) {
                 let delay = Int(ContentStateText.loadingDelayMilliseconds)
@@ -723,24 +720,25 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
         let root = shownPlace
         let place = model.locations.first { TreePaths.same($0.path, root) }
         return SidebarOptionsBar.State(
-            rootTitle: place?.label ?? (root.isEmpty ? "" : rootName(root)),
-            rootSymbol: place.map { SidebarIcons.locationSymbolName(for: $0.icon, path: $0.path) } ?? "folder",
+            rootTitle: place?.label ?? (root.string.isEmpty ? "" : rootName(root.string)),  // path-border
+            // path-border
+            rootSymbol: place.map { SidebarIcons.locationSymbolName(for: $0.icon, path: $0.path.string) } ?? "folder",
             folds: model.options.foldsLeftFolders, shortens: model.options.shortensLongFolders,
             inTrash: !TreePaths.same(root, model.rootPath))
     }
 
     /// What the bar names: the tree's top, or the Trash while the folder on screen is in it, as the tree, which
     /// doesn't show the Trash, stays where it was.
-    private var shownPlace: String {
+    private var shownPlace: DiskPath {
         let home = model.homePath
-        if !home.isEmpty, Paths.isInsideTrash(model.currentPath, homePath: home) {
+        if !home.string.isEmpty, Paths.isInsideTrash(model.currentPath, homePath: home) {
             return FavoriteLabel.trashPath(homePath: home)
         }
         return model.rootPath
     }
 
     private func rootName(_ path: String) -> String {
-        let name = model.nodes[path]?.name ?? ""
+        let name = model.nodes[DiskPath(path)]?.name ?? ""  // path-border
         return name.isEmpty ? (path as NSString).lastPathComponent : name
     }
 
@@ -765,9 +763,10 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
             return item
         }
         let places = model.locations
-        if !root.isEmpty, !places.contains(where: { TreePaths.same($0.path, root) }) {
+        if !root.string.isEmpty, !places.contains(where: { TreePaths.same($0.path, root) }) {
             menu.addItem(
-                item(rootName(root), symbol: "folder", on: TreePaths.same(root, shownPlace)) { [weak self] in
+                // path-border
+                item(rootName(root.string), symbol: "folder", on: TreePaths.same(root, shownPlace)) { [weak self] in
                     self?.model.selectItem(.filesystem(root))
                 })
             menu.addItem(.separator())
@@ -775,18 +774,20 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
         for place in places {
             menu.addItem(
                 item(
-                    place.label, symbol: SidebarIcons.locationSymbolName(for: place.icon, path: place.path),
+                    // path-border
+                    place.label, symbol: SidebarIcons.locationSymbolName(for: place.icon, path: place.path.string),
                     on: TreePaths.same(place.path, shownPlace)
                 ) { [weak self] in self?.model.selectItem(.location(place.path)) })
         }
         // The folder on screen as the top, dimmed where it would change nothing: the folder that is the top already,
         // and the Trash, which the tree doesn't show. None with no folder on screen.
         let current = model.currentPath
-        if !current.isEmpty {
+        if !current.string.isEmpty {
             let inTrash = Paths.isInsideTrash(current, homePath: model.homePath)
             let name =
                 inTrash && TreePaths.same(current, FavoriteLabel.trashPath(homePath: model.homePath))
-                ? (places.first { TreePaths.same($0.path, current) }?.label ?? "Trash") : rootName(current)
+                // path-border
+                ? (places.first { TreePaths.same($0.path, current) }?.label ?? "Trash") : rootName(current.string)
             menu.addItem(.separator())
             let useHere = item("Use \u{201C}\(name)\u{201D} as Tree Root", symbol: nil, on: false) {
                 [weak self] in self?.rootTree(at: current)

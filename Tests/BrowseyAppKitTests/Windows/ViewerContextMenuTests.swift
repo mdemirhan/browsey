@@ -28,12 +28,12 @@ extension ExplorerWindowlessTests {
             }
             let tab = try await harness.open()
             tab.perform(.refreshOrApplySearchSort)
-            #expect(await waitUntil { tab.activePane.content.listedEntry(at: real(harness, "c.jpg")) != nil })
+            #expect(await waitUntil { tab.activePane.content.listedEntry(at: DiskPath(real(harness, "c.jpg"))) != nil })
             return tab
         }
 
         private func open(_ path: String, in tab: MainWindowController) throws -> ViewerController {
-            tab.activePane.content.select(paths: [path])
+            tab.activePane.content.select(paths: [DiskPath(path)])
             tab.perform(.viewFile)
             return try #require(tab.activePane.viewer)
         }
@@ -78,15 +78,15 @@ extension ExplorerWindowlessTests {
             defer { withExtendedLifetime(writes) {} }
             let tab = try await tabWithPictures(harness)
             let (a, b, c) = (real(harness, "a.jpg"), real(harness, "b.jpg"), real(harness, "c.jpg"))
-            let listed = try #require(tab.activePane.content.listedEntry(at: b))
+            let listed = try #require(tab.activePane.content.listedEntry(at: DiskPath(b)))
             let listMenu = try #require(tab.contextMenus.contentMenu(for: [listed]))
             let viewer = try open(a, in: tab)
             #expect(await waitUntil { viewer.pictures.main.drawn != nil })
 
             // The strip is the list, its folders first: b.jpg's place is its place in the list.
-            let place = try #require(tab.activePane.content.position(of: b))
+            let place = try #require(tab.activePane.content.position(of: DiskPath(b)))
             let menu = try #require(viewer.filmstrip.onMenu(place))
-            #expect(viewer.path == b && tab.activePane.content.selection.paths == [b])
+            #expect(viewer.path == b && tab.activePane.content.selection.paths == [DiskPath(b)])
             let leftOut: Set = ["Open in Viewer"]
             #expect(rows(menu) == rows(listMenu).filter { !leftOut.contains($0) })
             listMenu.update()
@@ -124,7 +124,7 @@ extension ExplorerWindowlessTests {
             try harness.keepWriteOperations()
             let tab = try await tabWithPictures(harness)
             let a = real(harness, "a.jpg")
-            let listed = try #require(tab.activePane.content.listedEntry(at: a))
+            let listed = try #require(tab.activePane.content.listedEntry(at: DiskPath(a)))
             let listMenu = try #require(tab.contextMenus.contentMenu(for: [listed]))
             let viewer = try open(a, in: tab)
             #expect(await waitUntil { viewer.pictures.main.drawn != nil })
@@ -148,7 +148,7 @@ extension ExplorerWindowlessTests {
                 background == rows(tab.activePane.content.contextMenu(for: nil)) && background.contains("New Folder"))
 
             try choose("Copy", in: menu)
-            #expect(tab.services.clipboard.contents.sourcePaths == [a])
+            #expect(tab.services.clipboard.contents.sourcePaths == [DiskPath(a)])
             try choose("Rotate Right", in: menu)
             #expect(viewer.imageView.rotation == PictureRotation(quarters: 1))
         }
@@ -161,12 +161,13 @@ extension ExplorerWindowlessTests {
             let tab = try await tabWithPictures(harness)
             let (a, b) = (real(harness, "a.jpg"), real(harness, "b.jpg"))
             let content = tab.activePane.content
-            let both = [a, b].compactMap { content.listedEntry(at: $0) }
+            let both = [a, b].compactMap { content.listedEntry(at: DiskPath($0)) }
             let listMenu = try #require(tab.contextMenus.contentMenu(for: both))
-            content.select(paths: [a])
+            content.select(paths: [DiskPath(a)])
             tab.perform(.viewFile)
             let viewer = try #require(tab.viewerInView)
-            content.selectionChanged(ContentSelection(paths: [a, b], anchorPath: a, leadPath: a))
+            content.selectionChanged(
+                ContentSelection(paths: [DiskPath(a), DiskPath(b)], anchorPath: DiskPath(a), leadPath: DiskPath(a)))
             #expect(
                 await waitUntil {
                     viewer.showsSeveral && viewer.pictures.severalPictures.allSatisfy { $0.drawn != nil }
@@ -186,7 +187,7 @@ extension ExplorerWindowlessTests {
             let tab = try await tabWithPictures(harness)
             let (a, b, c) = (real(harness, "a.jpg"), real(harness, "b.jpg"), real(harness, "c.jpg"))
             let content = tab.activePane.content
-            content.select(paths: [a])
+            content.select(paths: [DiskPath(a)])
             tab.perform(.viewFile)
             let viewer = try #require(tab.viewerInView)
             #expect(await waitUntil { viewer.pictures.main.drawn != nil })
@@ -201,9 +202,11 @@ extension ExplorerWindowlessTests {
 
             tab.perform(.compare)
             #expect(await waitUntil { !viewer.isComparing })
-            content.selectionChanged(ContentSelection(paths: [a, b, c], anchorPath: a, leadPath: a))
+            content.selectionChanged(
+                ContentSelection(
+                    paths: [DiskPath(a), DiskPath(b), DiskPath(c)], anchorPath: DiskPath(a), leadPath: DiskPath(a)))
             #expect(await waitUntil { viewer.showsSeveral })
-            let place = try #require(content.position(of: a))
+            let place = try #require(content.position(of: DiskPath(a)))
             let strip = try #require(viewer.filmstrip.onMenu(place))
             #expect(try !item("Move to Trash", in: strip).keyEquivalent.isEmpty)
         }
@@ -221,13 +224,13 @@ extension ExplorerWindowlessTests {
             let b = real(harness, "b.jpg")
             tab.search.session.submit("b")
             #expect(await waitUntil { tab.activePane.searchStore?.showsResults == true })
-            #expect(await waitUntil { tab.activePane.content.listedEntry(at: b) != nil })
+            #expect(await waitUntil { tab.activePane.content.listedEntry(at: DiskPath(b)) != nil })
             let viewer = try open(b, in: tab)
             #expect(await waitUntil { viewer.pictures.main.drawn != nil })
             #expect(tab.viewerInView === viewer)
             try choose("Reveal in Folder", in: viewer.fileContextMenu())
             #expect(await waitUntil { tab.viewerInView == nil && !tab.search.session.isSearchMode })
-            #expect(await waitUntil { tab.activePane.content.selection.paths == [b] })
+            #expect(await waitUntil { tab.activePane.content.selection.paths == [DiskPath(b)] })
             #expect(tab.activePane.shownViewMode != .viewer)
         }
 
@@ -252,12 +255,12 @@ extension ExplorerWindowlessTests {
             let tab = try await harness.open()
             tab.perform(.refreshOrApplySearchSort)
             let (note, pdf) = (real(harness, "note.txt"), real(harness, "d.pdf"))
-            #expect(await waitUntil { tab.activePane.content.listedEntry(at: pdf) != nil })
+            #expect(await waitUntil { tab.activePane.content.listedEntry(at: DiskPath(pdf)) != nil })
 
             let viewer = try open(note, in: tab)
             #expect(await waitUntil { viewer.isText })
             let leftOut: Set = ["Open in Viewer"]
-            let noteEntry = try #require(tab.activePane.content.listedEntry(at: note))
+            let noteEntry = try #require(tab.activePane.content.listedEntry(at: DiskPath(note)))
             let noteMenu = rows(tab.contextMenus.contentMenu(for: [noteEntry])).filter { !leftOut.contains($0) }
             viewer.textView.selectAll(nil)
             let textMenu = try #require(viewer.textView.menu(for: try rightClick(on: viewer.textView)))
@@ -292,7 +295,7 @@ extension ExplorerWindowlessTests {
 
             tab.stepFile(by: -1)
             #expect(await waitUntil { viewer.path == pdf && viewer.pdfView.document != nil })
-            let pdfEntry = try #require(tab.activePane.content.listedEntry(at: pdf))
+            let pdfEntry = try #require(tab.activePane.content.listedEntry(at: DiskPath(pdf)))
             let pdfMenu = rows(tab.contextMenus.contentMenu(for: [pdfEntry])).filter { !leftOut.contains($0) }
             viewer.pdfView.clearSelection()
             let pagesMenu = try #require(viewer.pdfView.menu(for: try rightClick(on: viewer.pdfView)))
@@ -316,7 +319,7 @@ extension ExplorerWindowlessTests {
             defer { Task { await harness.close() } }
             let tab = try await harness.open()
             let note = real(harness, "note.txt")
-            #expect(await waitUntil { tab.activePane.content.listedEntry(at: note) != nil })
+            #expect(await waitUntil { tab.activePane.content.listedEntry(at: DiskPath(note)) != nil })
             let list = tab.activePane
             tab.openFileInOtherPane(note)
             #expect(await waitUntil { tab.otherPane?.viewer?.isText == true && tab.otherPane?.viewer?.path == note })
@@ -341,7 +344,7 @@ extension ExplorerWindowlessTests {
             let tab = try await harness.open()
             tab.perform(.refreshOrApplySearchSort)
             let c = real(harness, "c.rtf")
-            #expect(await waitUntil { tab.activePane.content.listedEntry(at: c) != nil })
+            #expect(await waitUntil { tab.activePane.content.listedEntry(at: DiskPath(c)) != nil })
             let viewer = try open(c, in: tab)
             #expect(await waitUntil { !viewer.quickLook.isHidden })
             let menu = viewer.fileMenuInPlaceOfTheirs(at: viewer.quickLook)

@@ -112,9 +112,9 @@ struct CopyContentsOrderTests {
         /// A list gathered with Add, which a Copy keeps to be put back.
         func gathered(_ names: [String]) -> CopyPasteClipboard {
             let paths = names.map { "\(folder)/\($0)" }
-            let first = ClipboardRules.set(.copy, [paths[0]], capturedAt: "t1")
+            let first = ClipboardRules.set(.copy, [DiskPath(paths[0])], capturedAt: "t1")
             return ClipboardRules.applyAdd(
-                ClipboardRules.planAdd(first, .cut, Array(paths.dropFirst())), to: first, stamp: "t2"
+                ClipboardRules.planAdd(first, .cut, paths.dropFirst().map(DiskPath.init)), to: first, stamp: "t2"
             )
             .clipboard
         }

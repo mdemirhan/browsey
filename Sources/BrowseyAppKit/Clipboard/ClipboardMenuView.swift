@@ -17,8 +17,8 @@ final class ClipboardMenuView: NSView {
     private(set) var summary: BrowseyFoundation.ClipboardSummary
     var pasteHint: String
 
-    var onReveal: (String) -> Void = { _ in }
-    var onRemove: (String) -> Void = { _ in }
+    var onReveal: (DiskPath) -> Void = { _ in }
+    var onRemove: (DiskPath) -> Void = { _ in }
     var onClear: () -> Void = {}
     var onPutBack: () -> Void = {}
     var onCopyAgain: () -> Void = {}
@@ -26,9 +26,9 @@ final class ClipboardMenuView: NSView {
     var showsPutBackDot = false {
         didSet { if showsPutBackDot != oldValue { apply() } }
     }
-    var onSetMode: (String, ClipboardMode) -> Void = { _, _ in }
+    var onSetMode: (DiskPath, ClipboardMode) -> Void = { _, _ in }
     /// The item keeps its own name, and the other of its name is pasted under another (Use This One Instead).
-    var onKeepName: (String) -> Void = { _ in }
+    var onKeepName: (DiskPath) -> Void = { _ in }
     var iconStore: FileIconStore?
 
     private let title = ClipboardMenuText(identifier: "clipboardPopover.title")
@@ -567,13 +567,13 @@ final class ClipboardMenuHeadingRow: NSView {
     override var isFlipped: Bool { true }
 
     /// A folder, with the mark of the part it is in when the clipboard holds both (only pinned).
-    func set(_ text: String, path: String, mode: ClipboardMode?) {
+    func set(_ text: String, path: DiskPath, mode: ClipboardMode?) {
         let palette = ChromeColors.palette(for: self)
         label.set(text, font: ChromeColors.font(size: DesignTokens.typeScale.small, weight: 600))
         label.textColor = NSColor(palette.contextMenuShortcut)
         detail.isHidden = true
         showGlyph(mode, color: NSColor(palette.contextMenuShortcut))
-        toolTip = path
+        toolTip = path.string
         setAccessibilityIdentifier(isPinned ? "clipboardPopover.pinnedHeading" : "clipboardPopover.heading")
         needsLayout = true
     }
@@ -684,11 +684,11 @@ final class ClipboardMenuItemRow: NSView {
         let cutAlpha = item.mode == .cut && !active ? ClipboardLayout.Mark.cutLabelAlpha : 1
         name.set(item.name, font: ChromeColors.font(size: DesignTokens.typeScale.body))
         name.textColor = NSColor(text.withAlpha(text.alpha * cutAlpha))
-        name.toolTip = item.path
+        name.toolTip = item.path.string
         note.isHidden = !item.pastedUnderAnotherName
         note.set(ClipboardTexts.renamedOnPasteNote, font: ChromeColors.font(size: DesignTokens.typeScale.small))
         note.textColor = NSColor(active ? theme.accent.onSolid : theme.palette.contextMenuShortcut)
-        toolTip = item.path
+        toolTip = item.path.string
         setAccessibilityLabel(ClipboardTexts.itemAccessibilityLabel(item))
         mark.symbolName = (item.mode == .cut ? CommandIcon.cut : .copy).symbolName
         mark.color = NSColor(
@@ -712,7 +712,7 @@ final class ClipboardMenuItemRow: NSView {
         iconRequest?.cancel()
         iconRequest = nil
         guard let iconStore else {
-            icon.image = NSWorkspace.shared.icon(forFile: item.path)
+            icon.image = NSWorkspace.shared.icon(forFile: item.path.string)
             return
         }
         let entry = ClipboardIcons.iconEntry(item.entry)
@@ -724,7 +724,7 @@ final class ClipboardMenuItemRow: NSView {
             icon.image = nil
             let path = item.path
             iconRequest = iconStore.load(request) { [weak self] image in
-                guard let self, self.toolTip.map({ samePath($0, path) }) == true else { return }
+                guard let self, self.toolTip.map({ samePath($0, path.string) }) == true else { return }  // path-border
                 self.icon.image = image.map(NativeIconPixels.image)
             }
         }
@@ -986,7 +986,7 @@ enum ClipboardIcons {
             case .other: .other
             }
         return IconEntry(
-            path: entry.path, name: entry.name, extension: entry.fileExtension, kind: kind,
+            path: entry.path.string, name: entry.name, extension: entry.fileExtension, kind: kind,  // path-border
             isExecutable: entry.isExecutable, isSymlink: entry.isSymlink)
     }
 }

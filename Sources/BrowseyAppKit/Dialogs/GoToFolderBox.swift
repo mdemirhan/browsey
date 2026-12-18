@@ -31,7 +31,7 @@ struct GoToBoxOptions {
             purpose: .chooseFolder, title: title, fieldLabel: "Destination folder", submitLabel: submitLabel,
             browse: browse, currentPath: currentPath)
         if !currentPath.isEmpty {
-            let shown = Places.abbreviate(currentPath, homePath: options.homePath)
+            let shown = Places.abbreviate(DiskPath(currentPath), homePath: DiskPath(options.homePath))  // path-border
             options.initialText = shown.hasSuffix("/") ? shown : shown + "/"
         }
         return options
@@ -119,7 +119,7 @@ final class GoToFolderBox: DialogPanelView, NSTextFieldDelegate, GoToRowOwner {
         self.options = options
         state = GoToBoxState(
             places: places, subfolders: subfolders, purpose: options.purpose, canForgetPlaces: true,
-            homePath: options.homePath,
+            homePath: DiskPath(options.homePath),  // path-border
             text: options.initialText)
         requests = PathCompletionRequests(timers: timers, request: requestCompletions)
         shell = GoToFieldShell(label: options.fieldLabel)
@@ -295,7 +295,7 @@ final class GoToFolderBox: DialogPanelView, NSTextFieldDelegate, GoToRowOwner {
             onSubmit(submission)
         case .forget(let path):
             state.forgetPlace(path)
-            onForget(path)
+            onForget(path.string)  // path-border
         }
         render()
     }
@@ -454,14 +454,14 @@ final class GoToFolderBox: DialogPanelView, NSTextFieldDelegate, GoToRowOwner {
         } else if state.isPathMode && state.hasQuery {
             start = .typed(state.trimmedText)
         } else {
-            start = .row(path: options.currentPath, isDirectory: true)
+            start = .row(path: DiskPath(options.currentPath), isDirectory: true)  // path-border
         }
         Task { @MainActor [weak self] in
             let picked = await browse(start)
             guard let self else { return }
             self.browsing = false
             if let picked, !picked.isEmpty {
-                _ = self.state.setPickedFolder(picked)
+                _ = self.state.setPickedFolder(DiskPath(picked))  // path-border
                 self.setField(picked)
                 self.requests.setValue(picked, requests: true)
                 self.focusField()

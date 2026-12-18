@@ -8,7 +8,7 @@ struct TabViewsTests {
     static func pane(_ folder: String?, view: ExplorerViewMode = .icons) -> PaneState {
         var settings = PaneViewResolutionGoldenTests.carried
         settings.setView(view)
-        return PaneState(folder: folder, settings: settings)
+        return PaneState(folder: folder.map(DiskPath.init), settings: settings)
     }
 
     static func tab(_ folders: [String], active: Int = 0, closed: String? = nil) -> TabState {
@@ -219,11 +219,11 @@ struct TabViewsTests {
         second: TabViewApplied.SecondPane?, closedAfter: String?
     ) {
         let applied = Self.apply(TabViewKeeps(panes: panes), Self.tab(folders, active: active, closed: closed))
-        #expect(applied.tab.panes.map(\.folder) == after)
+        #expect(applied.tab.panes.map { $0.folder?.string } == after.map(Optional.init))
         #expect(applied.tab.active == activeAfter)
         #expect(applied.secondPane == second)
         if let closedAfter {
-            #expect(applied.tab.closedPane?.folder == closedAfter)
+            #expect(applied.tab.closedPane?.folder == DiskPath(closedAfter))
         } else if second != nil {
             #expect(applied.tab.closedPane == nil)
         }

@@ -78,19 +78,19 @@ struct SeveralStateTests {
     @Test func theOrderIsKeptWhileNothingChanges() {
         let order = SeveralOrder()
         var asked = 0
-        var list = ["/f/a.jpg", "/f/b.jpg", "/f/c.jpg", "/f/caf\u{e9}.jpg"]
-        func place(_ path: String) -> Int? {
+        var list: [DiskPath] = ["/f/a.jpg", "/f/b.jpg", "/f/c.jpg", "/f/caf\u{e9}.jpg"]
+        func place(_ path: DiskPath) -> Int? {
             asked += 1
-            return list.firstIndex { $0.utf8.elementsEqual(path.utf8) }
+            return list.firstIndex(of: path)
         }
-        let selection = ["/f/c.jpg", "/f/a.jpg", "/f/gone.jpg"]
+        let selection: [DiskPath] = ["/f/c.jpg", "/f/a.jpg", "/f/gone.jpg"]
         #expect(order.ordered(selection, in: list, place: place) == ["/f/a.jpg", "/f/c.jpg"])
         let first = asked
         #expect(order.ordered(selection, in: list, place: place) == ["/f/a.jpg", "/f/c.jpg"] && asked == first)
         list.reverse()
         #expect(order.ordered(selection, in: list, place: place) == ["/f/c.jpg", "/f/a.jpg"] && asked > first)
-        let composed = ["/f/caf\u{e9}.jpg", "/f/a.jpg"]
-        #expect(order.ordered(composed, in: list, place: place) == composed)
+        let composed: [DiskPath] = ["/f/caf\u{e9}.jpg", "/f/a.jpg"]
+        #expect(order.ordered(composed, in: list, place: place) == composed.map(\.string))
         #expect(order.ordered(["/f/cafe\u{301}.jpg", "/f/a.jpg"], in: list, place: place) == ["/f/a.jpg"])
     }
 

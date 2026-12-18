@@ -129,7 +129,8 @@ public final class AppStateStore: @unchecked Sendable {
     }
 
     /// Visits follow where the user goes, so they wait like the window state does.
-    public func recordFolderVisit(_ path: String, kind: FolderVisitKind, now: Double = AppClock.now.epochMilliseconds) {
+    public func recordFolderVisit(_ path: DiskPath, kind: FolderVisitKind, now: Double = AppClock.now.epochMilliseconds)
+    {
         locked {
             let recorded = VisitedFolders.record(visitedFolders, path: path, kind: kind, now: now)
             if recorded == visitedFolders { return }
@@ -142,7 +143,7 @@ public final class AppStateStore: @unchecked Sendable {
     /// A folder's listing spells its path `path`, and its visits may be kept as `old`, the same path with its accents
     /// encoded as a `URL` gives them: they become `path`'s (`VisitedFolders.respelled`), so Go To lists the folder
     /// once.
-    public func folderVisitsRespelled(from old: String, to path: String) {
+    public func folderVisitsRespelled(from old: DiskPath, to path: DiskPath) {
         locked {
             guard let respelled = VisitedFolders.respelled(visitedFolders, from: old, to: path) else { return }
             visitedFolders = respelled
@@ -154,7 +155,7 @@ public final class AppStateStore: @unchecked Sendable {
     /// Removing a folder from Go To is something the user did on purpose. It leaves the folders chosen in Move To and
     /// Extract To too.
     @discardableResult
-    public func forgetVisitedFolder(_ path: String) -> [VisitedFolder] {
+    public func forgetVisitedFolder(_ path: DiskPath) -> [VisitedFolder] {
         locked {
             let remaining = VisitedFolders.forget(visitedFolders, path: path)
             if remaining.count != visitedFolders.count {
@@ -180,7 +181,7 @@ public final class AppStateStore: @unchecked Sendable {
     }
 
     /// A folder chosen in Move To or Extract To: each choice counts as a visit picked in the Go To box does.
-    public func recordDestination(_ path: String, now: Double = AppClock.now.epochMilliseconds) {
+    public func recordDestination(_ path: DiskPath, now: Double = AppClock.now.epochMilliseconds) {
         locked {
             let recorded = VisitedFolders.record(destinationFolders, path: path, kind: .goTo, now: now)
             if recorded == destinationFolders { return }
@@ -192,7 +193,7 @@ public final class AppStateStore: @unchecked Sendable {
 
     /// As `folderVisitsRespelled`, for the folders chosen in Move To and Extract To: one recorded as `old`, another
     /// spelling of the path its listing gives, becomes `path`'s, so the box lists the folder once.
-    public func destinationsRespelled(from old: String, to path: String) {
+    public func destinationsRespelled(from old: DiskPath, to path: DiskPath) {
         locked {
             guard let respelled = VisitedFolders.respelled(destinationFolders, from: old, to: path) else { return }
             destinationFolders = respelled

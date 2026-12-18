@@ -143,7 +143,7 @@ final class SystemFileClipboard {
         // Made before the clipboard is emptied, so it is empty for as short a time as can be.
         let written = items.map { item in
             let pasted = NSPasteboardItem()
-            pasted.setString(DiskPath(item.path).url(isDirectory: item.isDirectory).absoluteString, forType: .fileURL)
+            pasted.setString(item.path.url(isDirectory: item.isDirectory).absoluteString, forType: .fileURL)
             return pasted
         }
         written.first?.setString(ClipboardRules.systemNamesText(items), forType: .string)

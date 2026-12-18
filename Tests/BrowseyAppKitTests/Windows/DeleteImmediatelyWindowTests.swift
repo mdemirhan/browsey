@@ -29,8 +29,8 @@ extension ExplorerWindowlessTests {
                     defer { free(pointer) }
                     return String(cString: pointer)
                 })
-            #expect(await waitUntil { tab.activePane.content.listedEntry(at: path) != nil })
-            tab.activePane.content.select(paths: [path])
+            #expect(await waitUntil { tab.activePane.content.listedEntry(at: DiskPath(path)) != nil })
+            tab.activePane.content.select(paths: [DiskPath(path)])
             // The list has the keyboard, as it has when ⌥⌘⌫ is pressed there.
             tab.focusPane(tab.activePane)
             #expect(tab.focusedPane == .content)

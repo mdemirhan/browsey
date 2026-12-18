@@ -21,8 +21,8 @@ struct ContextMenuRulesTests {
         _ surface: ContextMenuSurface, _ entries: [(String, EntryKind)], scope: ContextMenuScope = .selection
     ) -> ContextMenuSubject {
         ContextMenuSubject(
-            surface: surface, scope: scope, paths: entries.map(\.0), targetPath: entries.first?.0,
-            entries: entries.map { CommandEntry(path: $0.0, kind: $0.1) })
+            surface: surface, scope: scope, paths: entries.map { DiskPath($0.0) }, targetPath: entries.first?.0,
+            entries: entries.map { CommandEntry(path: DiskPath($0.0), kind: $0.1) })
     }
 
     func hidden(_ subject: ContextMenuSubject, _ world: ContextMenuWorld) -> Set<ContextMenuActionID> {
@@ -403,8 +403,9 @@ struct ContextMenuRulesTests {
     // favorite's row once it is no longer one.
     @Test func changeIconIsOnAFavoritesRowAlone() {
         let path = "/Users/me/Projects"
-        let row = ContextMenuSubject(surface: .favorite, paths: [path], targetPath: path)
-        let place = ContextMenuSubject(surface: .favorite, paths: [path], targetPath: path, isLocation: true)
+        let row = ContextMenuSubject(surface: .favorite, paths: [path].map(DiskPath.init), targetPath: path)
+        let place = ContextMenuSubject(
+            surface: .favorite, paths: [path].map(DiskPath.init), targetPath: path, isLocation: true)
         #expect(!hidden(row, world(favorites: [path])).contains(.changeIcon))
         #expect(hidden(row, world()).contains(.changeIcon))
         #expect(hidden(place, world(favorites: [path])).contains(.changeIcon))

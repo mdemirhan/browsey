@@ -18,7 +18,7 @@ private final class TreeRig {
     static let long = (1...20).map { String(format: "f%02d", $0) }
 
     init(options: FolderTreeOptions = FolderTreeOptions()) {
-        model.homePath = Self.home
+        model.homePath = DiskPath(Self.home)
         folder("/", ["Applications", "Library", "Users"])
         folder("/Applications", ["Utilities"])
         folder("/Library", ["Fonts", "Logs"])
@@ -31,15 +31,16 @@ private final class TreeRig {
         folder("\(Self.home)/big/f10", ["deep"])
         model.options = options
         model.readChildren = { [unowned self] path, _ in
-            reads.append(path)
-            return (children[path] ?? []).map {
+            reads.append(path.string)
+            return (children[path.string] ?? []).map {
                 TreePaths.Child(
-                    path: path == "/" ? "/\($0)" : "\(path)/\($0)", name: $0, isHidden: false, isSymlink: false)
+                    path: DiskPath(path.isRoot ? "/\($0)" : "\(path.string)/\($0)"), name: $0, isHidden: false,
+                    isSymlink: false)
             }
         }
-        model.openFolder = { [unowned self] path, open in opened.append((path, open)) }
+        model.openFolder = { [unowned self] path, open in opened.append((path.string, open)) }
         model.schedule = { _, _ in {} }
-        model.folderExists = { [unowned self] path in !gone.contains(path) }
+        model.folderExists = { [unowned self] path in !gone.contains(path.string) }
     }
 
     func folder(_ path: String, _ names: [String]) { children[path] = names }
@@ -48,7 +49,7 @@ private final class TreeRig {
 
     /// Opens a folder in the pane, as the window tells the tree it did.
     func go(_ path: String, _ open: SidebarOpen = .other) async {
-        await model.folderOpened(path, open)
+        await model.folderOpened(DiskPath(path), open)
         await settle()
     }
 
@@ -62,7 +63,7 @@ private final class TreeRig {
 
     var rows: [String] { model.treePresentation.visibleItemIDs.map(\.rawValue) }
 
-    func item(_ path: String) -> TreePresentationItem? { model.treePresentation.items[.filesystem(path)] }
+    func item(_ path: String) -> TreePresentationItem? { model.treePresentation.items[.filesystem(DiskPath(path))] }
 }
 
 struct SidebarTreeOptionsTests {
@@ -71,7 +72,7 @@ struct SidebarTreeOptionsTests {
     @Test @MainActor func aTripOutsideHomeLeavesTheTreeAtTheDisk() async {
         let rig = TreeRig()
         await rig.go(TreeRig.path("src"))
-        #expect(rig.model.rootPath == TreeRig.home)
+        #expect(rig.model.rootPath == DiskPath(TreeRig.home))
         await rig.go("/Applications/Utilities")
         #expect(rig.model.rootPath == "/")
         await rig.go(TreeRig.path("Documents"))
@@ -81,8 +82,8 @@ struct SidebarTreeOptionsTests {
     @Test @MainActor func homeInLocationsRootsTheTreeAtHome() async {
         let rig = TreeRig()
         await rig.go("/Applications")
-        await rig.go(TreeRig.home, SidebarOpen(origin: .location(.location(TreeRig.home))))
-        #expect(rig.model.rootPath == TreeRig.home)
+        await rig.go(TreeRig.home, SidebarOpen(origin: .location(.location(DiskPath(TreeRig.home)))))
+        #expect(rig.model.rootPath == DiskPath(TreeRig.home))
     }
 
     /// The home folder kept as a favorite roots the tree at Home as Home in Locations does; another favorite doesn't
@@ -90,10 +91,10 @@ struct SidebarTreeOptionsTests {
     @Test @MainActor func homeAsAFavoriteRootsTheTreeAtHome() async {
         let rig = TreeRig()
         await rig.go("/Applications")
-        await rig.go(TreeRig.path("src"), SidebarOpen(origin: .favorite(.favorite(TreeRig.path("src")))))
+        await rig.go(TreeRig.path("src"), SidebarOpen(origin: .favorite(.favorite(DiskPath(TreeRig.path("src"))))))
         #expect(rig.model.rootPath == "/")
-        await rig.go(TreeRig.home, SidebarOpen(origin: .favorite(.favorite(TreeRig.home))))
-        #expect(rig.model.rootPath == TreeRig.home)
+        await rig.go(TreeRig.home, SidebarOpen(origin: .favorite(.favorite(DiskPath(TreeRig.home)))))
+        #expect(rig.model.rootPath == DiskPath(TreeRig.home))
     }
 
     @Test @MainActor func useAsTreeRootLastsUntilAFolderOutsideItOpens() async {
@@ -117,12 +118,12 @@ struct SidebarTreeOptionsTests {
         await rig.go("/Applications")
         #expect(rig.model.rootPath == "/")
         // Back to the first pane, which had the tree at Home.
-        await rig.model.activePaneChanged(to: TreeRig.path("src"), root: TreeRig.home)
+        await rig.model.activePaneChanged(to: DiskPath(TreeRig.path("src")), root: DiskPath(TreeRig.home))
         await rig.settle()
-        #expect(rig.model.rootPath == TreeRig.home)
-        #expect(rig.model.selected == .filesystem(TreeRig.path("src")))
+        #expect(rig.model.rootPath == DiskPath(TreeRig.home))
+        #expect(rig.model.selected == .filesystem(DiskPath(TreeRig.path("src"))))
         // A top the pane's folder has since left is no top for it.
-        await rig.model.activePaneChanged(to: "/Applications", root: TreeRig.home)
+        await rig.model.activePaneChanged(to: "/Applications", root: DiskPath(TreeRig.home))
         await rig.settle()
         #expect(rig.model.rootPath == "/")
     }
@@ -132,11 +133,11 @@ struct SidebarTreeOptionsTests {
     @Test @MainActor func aPaneWithNoTopOfItsOwnMovesTheTreeOnlyForAFolderOutsideIt() async {
         let rig = TreeRig()
         await rig.go("/Applications")
-        await rig.model.activePaneChanged(to: TreeRig.path("src"))
+        await rig.model.activePaneChanged(to: DiskPath(TreeRig.path("src")))
         await rig.settle()
         #expect(rig.model.rootPath == "/")
         await rig.go(TreeRig.path("src"), SidebarOpen(origin: .other, rerootTree: true))
-        #expect(rig.model.rootPath == TreeRig.path("src"))
+        #expect(rig.model.rootPath == DiskPath(TreeRig.path("src")))
         await rig.model.activePaneChanged(to: "/Applications")
         await rig.settle()
         #expect(rig.model.rootPath == "/")
@@ -160,8 +161,8 @@ struct SidebarTreeOptionsTests {
         await rig.go(TreeRig.path("src/app"))
         await rig.go(TreeRig.path("Documents"))
         let moves = [PathMove(from: TreeRig.path("src"), to: TreeRig.path("code"))]
-        rig.model.followMoves { ExplorerTabs.followMovedPath($0, moves) }
-        #expect(rig.model.tidy.lastInside(TreeRig.path("code")) == TreeRig.path("code/app"))
+        rig.model.followMoves { DiskPath(ExplorerTabs.followMovedPath($0.string, moves)) }
+        #expect(rig.model.tidy.lastInside(DiskPath(TreeRig.path("code"))) == DiskPath(TreeRig.path("code/app")))
     }
 
     @Test @MainActor func homeInLocationsReadsItsKeptBranchesAgain() async {
@@ -170,9 +171,9 @@ struct SidebarTreeOptionsTests {
         await rig.go("/Applications")
         rig.folder(TreeRig.home, ["Desktop", "Documents", "big", "new", "src"])
         rig.folder(TreeRig.path("src"), ["app", "lib", "added"])
-        await rig.go(TreeRig.home, SidebarOpen(origin: .location(.location(TreeRig.home))))
+        await rig.go(TreeRig.home, SidebarOpen(origin: .location(.location(DiskPath(TreeRig.home)))))
         await rig.settle()
-        #expect(rig.model.rootPath == TreeRig.home)
+        #expect(rig.model.rootPath == DiskPath(TreeRig.home))
         #expect(rig.rows.contains("fs:\(TreeRig.path("new"))"))
         #expect(rig.rows.contains("fs:\(TreeRig.path("src/added"))"))
     }
@@ -182,7 +183,7 @@ struct SidebarTreeOptionsTests {
         rig.folder("/Volumes/Stick", ["old1", "old2"])
         await rig.go(TreeRig.path("src"))
         await rig.go("/Volumes/Stick", SidebarOpen(origin: .location(.location("/Volumes/Stick"))))
-        await rig.go(TreeRig.home, SidebarOpen(origin: .location(.location(TreeRig.home))))
+        await rig.go(TreeRig.home, SidebarOpen(origin: .location(.location(DiskPath(TreeRig.home)))))
         rig.folder("/Volumes/Stick", ["fresh"])
         await rig.go("/Volumes/Stick", SidebarOpen(origin: .location(.location("/Volumes/Stick"))))
         await rig.settle()
@@ -203,7 +204,7 @@ struct SidebarTreeOptionsTests {
         #expect(src?.trail == ["app", "ui"])
         #expect(!rig.rows.contains("fs:\(TreeRig.path("src/app"))"))
         // Unfolded by hand, what it kept open comes back with it.
-        rig.model.toggleByHand(TreeRig.path("src"))
+        rig.model.toggleByHand(DiskPath(TreeRig.path("src")))
         #expect(rig.item(TreeRig.path("src"))?.folded == false)
         #expect(rig.rows.contains("fs:\(TreeRig.path("src/app/ui"))"))
     }
@@ -215,14 +216,14 @@ struct SidebarTreeOptionsTests {
         await rig.go(TreeRig.path("Desktop"))
         await rig.go(TreeRig.path("Documents"))
         #expect(rig.item(TreeRig.path("src"))?.folded == true)
-        await rig.select(.filesystem(TreeRig.path("src")))
+        await rig.select(.filesystem(DiskPath(TreeRig.path("src"))))
         let src = rig.item(TreeRig.path("src"))
         #expect(src?.folded == true)
         // Its trail stays: opening the folder doesn't lose the way back to where you were in it.
         #expect(src?.trail == ["app"])
         #expect(!rig.rows.contains("fs:\(TreeRig.path("src/app"))"))
         // A closed folder opened stays closed.
-        await rig.select(.filesystem(TreeRig.path("Desktop")))
+        await rig.select(.filesystem(DiskPath(TreeRig.path("Desktop"))))
         #expect(rig.item(TreeRig.path("Desktop"))?.expanded == false)
     }
 
@@ -231,11 +232,11 @@ struct SidebarTreeOptionsTests {
         await rig.go(TreeRig.path("src/app/ui"))
         await rig.go(TreeRig.path("Desktop"))
         await rig.go(TreeRig.path("Documents"))
-        rig.model.openTrail(of: TreeRig.path("src"))
+        rig.model.openTrail(of: DiskPath(TreeRig.path("src")))
         #expect(rig.opened.last?.0 == TreeRig.path("src/app/ui"))
         await rig.go(TreeRig.path("src/app/ui"), rig.opened.last?.1 ?? .other)
         #expect(rig.item(TreeRig.path("src"))?.folded == false)
-        #expect(rig.model.selected == .filesystem(TreeRig.path("src/app/ui")))
+        #expect(rig.model.selected == .filesystem(DiskPath(TreeRig.path("src/app/ui"))))
     }
 
     @Test @MainActor func aTrailToAFolderGoneOpensTheDeepestFolderLeft() async {
@@ -245,22 +246,22 @@ struct SidebarTreeOptionsTests {
         await rig.go(TreeRig.path("Documents"))
         rig.gone = [TreeRig.path("src/app/ui")]
         rig.folder(TreeRig.path("src/app"), [])
-        rig.model.openTrail(of: TreeRig.path("src"))
+        rig.model.openTrail(of: DiskPath(TreeRig.path("src")))
         #expect(rig.opened.last?.0 == TreeRig.path("src/app"))
         // The folded row is read again.
         await rig.settle()
-        #expect(rig.model.nodes[TreeRig.path("src/app")]?.childPaths.isEmpty == true)
+        #expect(rig.model.nodes[DiskPath(TreeRig.path("src/app"))]?.childPaths.isEmpty == true)
     }
 
     @Test @MainActor func backInAPaneItsBranchCountsAsUsed() async {
         let rig = TreeRig(options: FolderTreeOptions(foldsLeftFolders: true))
         await rig.go(TreeRig.path("src/app"))
         // The other pane opens a folder, then the first pane is active again and opens another.
-        rig.model.otherPanePath = TreeRig.path("src/app")
+        rig.model.otherPanePath = DiskPath(TreeRig.path("src/app"))
         await rig.model.activePaneChanged(to: "/Applications")
         await rig.go("/Applications/Utilities")
         rig.model.otherPanePath = "/Applications/Utilities"
-        await rig.model.activePaneChanged(to: TreeRig.path("src/app"))
+        await rig.model.activePaneChanged(to: DiskPath(TreeRig.path("src/app")))
         await rig.settle()
         rig.model.otherPanePath = nil
         await rig.go(TreeRig.path("Documents"))
@@ -272,7 +273,7 @@ struct SidebarTreeOptionsTests {
     @Test @MainActor func aFolderOpenedOnlyToLookInFoldsAfterTwoMoves() async {
         let rig = TreeRig(options: FolderTreeOptions(foldsLeftFolders: true))
         await rig.go(TreeRig.path("src"))
-        rig.model.toggleByHand(TreeRig.path("src"))
+        rig.model.toggleByHand(DiskPath(TreeRig.path("src")))
         await rig.settle()
         #expect(rig.item(TreeRig.path("src"))?.expanded == true)
         await rig.go(TreeRig.path("Desktop"))
@@ -290,11 +291,11 @@ struct SidebarTreeOptionsTests {
         await rig.go(TreeRig.path("Desktop"))
         await rig.go(TreeRig.path("Documents"))
         #expect(rig.item(TreeRig.path("src"))?.folded == true)
-        rig.model.close(TreeRig.path("src"))
+        rig.model.close(DiskPath(TreeRig.path("src")))
         #expect(rig.item(TreeRig.path("src"))?.folded == false)
         #expect(rig.item(TreeRig.path("src"))?.expanded == false)
         // Its kept folders closed with it: opened again, it shows its subfolders closed.
-        rig.model.toggleByHand(TreeRig.path("src"))
+        rig.model.toggleByHand(DiskPath(TreeRig.path("src")))
         #expect(rig.item(TreeRig.path("src/app"))?.expanded == false)
     }
 
@@ -306,7 +307,7 @@ struct SidebarTreeOptionsTests {
             await rig.go(TreeRig.path("src"))
             await rig.go(TreeRig.path("Desktop"))
             await rig.go(TreeRig.path("Documents"))
-            #expect(rig.model.nodes[TreeRig.path("Documents")]?.loaded == false)
+            #expect(rig.model.nodes[DiskPath(TreeRig.path("Documents"))]?.loaded == false)
             #expect(press(rig.model))
             await rig.settle()
             #expect(rig.item(TreeRig.path("Documents"))?.expanded == true)
@@ -332,7 +333,7 @@ struct SidebarTreeOptionsTests {
         await rig.go(TreeRig.path("src/app"))
         await rig.go(TreeRig.path("Desktop"))
         await rig.go(TreeRig.path("Documents"))
-        rig.model.otherPanePath = TreeRig.path("src/app")
+        rig.model.otherPanePath = DiskPath(TreeRig.path("src/app"))
         #expect(rig.item(TreeRig.path("src"))?.folded == false)
     }
 
@@ -355,14 +356,14 @@ struct SidebarTreeOptionsTests {
         await rig.go(TreeRig.path("Desktop"))
         let short = rig.rows
         #expect(short.contains { $0.hasPrefix("more:") })
-        rig.model.selectItem(.filesystem(TreeRig.path("big")))
+        rig.model.selectItem(.filesystem(DiskPath(TreeRig.path("big"))))
         #expect(rig.opened.last?.0 == TreeRig.path("big"))
         #expect(rig.rows == short)
         await rig.go(TreeRig.path("big"), rig.opened.last?.1 ?? .other)
         #expect(rig.rows.filter { $0.hasPrefix("more:") } == short.filter { $0.hasPrefix("more:") })
         // Closed and opened again, while on screen, it lists everything.
-        rig.model.toggleByHand(TreeRig.path("big"))
-        rig.model.toggleByHand(TreeRig.path("big"))
+        rig.model.toggleByHand(DiskPath(TreeRig.path("big")))
+        rig.model.toggleByHand(DiskPath(TreeRig.path("big")))
         await rig.settle()
         #expect(!rig.rows.contains { $0.hasPrefix("more:") })
     }
@@ -384,11 +385,11 @@ struct SidebarTreeOptionsTests {
     @Test @MainActor func aFolderThatDoesntOpenLeavesTheTreeAsItWas() async {
         let rig = TreeRig(options: FolderTreeOptions(shortensLongFolders: true))
         await rig.go(TreeRig.path("big"))
-        rig.model.toggleByHand(TreeRig.path("big"))
+        rig.model.toggleByHand(DiskPath(TreeRig.path("big")))
         await rig.settle()
         let whole = rig.rows
         #expect(!whole.contains { $0.hasPrefix("more:") })
-        rig.model.selectItem(.filesystem(TreeRig.path("big/f10")))
+        rig.model.selectItem(.filesystem(DiskPath(TreeRig.path("big/f10"))))
         rig.model.openFailed()
         #expect(rig.rows == whole)
     }
@@ -410,7 +411,7 @@ struct SidebarTreeOptionsTests {
         let rig = TreeRig(options: FolderTreeOptions(shortensLongFolders: true))
         await rig.go(TreeRig.path("big/f10/deep"))
         await rig.go(TreeRig.path("Desktop"))
-        await rig.select(.filesystem(TreeRig.path("big")))
+        await rig.select(.filesystem(DiskPath(TreeRig.path("big"))))
         let rows = rig.rows
         var index = rows.firstIndex(of: "fs:\(TreeRig.path("big"))")
         #expect(index != nil)
@@ -423,7 +424,7 @@ struct SidebarTreeOptionsTests {
         // Up again, through "N more" too, to the folder.
         for _ in 0..<8 { await press(rig, .up) }
         #expect(rig.rows == rows)
-        #expect(rig.model.selected == .filesystem(TreeRig.path("big")))
+        #expect(rig.model.selected == .filesystem(DiskPath(TreeRig.path("big"))))
     }
 
     /// → (or Return) on "N more" shows its folders and goes on to the first of them.
@@ -431,20 +432,20 @@ struct SidebarTreeOptionsTests {
         let rig = TreeRig(options: FolderTreeOptions(shortensLongFolders: true))
         await rig.go(TreeRig.path("big/f10/deep"))
         await rig.go(TreeRig.path("Desktop"))
-        await rig.select(.filesystem(TreeRig.path("big")))
+        await rig.select(.filesystem(DiskPath(TreeRig.path("big"))))
         await press(rig, .down)
-        #expect(rig.model.selected == .more(parent: TreeRig.path("big"), first: 0))
+        #expect(rig.model.selected == .more(parent: DiskPath(TreeRig.path("big")), first: 0))
         await press(rig, .right)
-        #expect(rig.model.selected == .filesystem(TreeRig.path("big/f01")))
+        #expect(rig.model.selected == .filesystem(DiskPath(TreeRig.path("big/f01"))))
         #expect(!rig.rows.contains("more:0:\(TreeRig.path("big"))"))
         #expect(rig.rows.contains("fs:\(TreeRig.path("big/f02"))"))
         // ← from "N more" goes to its folder. A click on f12 shows the two folders on each side of it; the keys then
         // step past them to the "N more" below.
-        await rig.select(.filesystem(TreeRig.path("big/f12")))
+        await rig.select(.filesystem(DiskPath(TreeRig.path("big/f12"))))
         for _ in 0..<3 { await press(rig, .down) }
         #expect(rig.model.selected?.isMore == true)
         await press(rig, .left)
-        #expect(rig.model.selected == .filesystem(TreeRig.path("big")))
+        #expect(rig.model.selected == .filesystem(DiskPath(TreeRig.path("big"))))
     }
 
     /// A click on a folder near the edge of a long folder's run shows the folders around it: the run is made again
@@ -452,7 +453,7 @@ struct SidebarTreeOptionsTests {
     @Test @MainActor func aClickShowsTheFoldersAroundTheFolderClicked() async {
         let rig = TreeRig(options: FolderTreeOptions(shortensLongFolders: true))
         await rig.go(TreeRig.path("big/f10/deep"))
-        await rig.select(.filesystem(TreeRig.path("big/f12")))
+        await rig.select(.filesystem(DiskPath(TreeRig.path("big/f12"))))
         let shown = rig.rows.filter { $0.hasPrefix("fs:\(TreeRig.path("big"))/") && !$0.contains("deep") }
         #expect(shown == (10...14).map { "fs:\(TreeRig.path("big/\(TreeRig.long[$0 - 1])"))" })
     }
@@ -462,18 +463,18 @@ struct SidebarTreeOptionsTests {
     @Test @MainActor func aLongFolderUnfoldedByADoubleClickListsEverything() async {
         let rig = TreeRig(options: FolderTreeOptions(foldsLeftFolders: true, shortensLongFolders: true))
         // Library opened by a double-click, then one of its folders: it shortens around it.
-        await rig.select(.filesystem(TreeRig.path("big")))
-        rig.model.toggleByHand(TreeRig.path("big"))
+        await rig.select(.filesystem(DiskPath(TreeRig.path("big"))))
+        rig.model.toggleByHand(DiskPath(TreeRig.path("big")))
         await rig.settle()
-        await rig.select(.filesystem(TreeRig.path("big/f10")))
+        await rig.select(.filesystem(DiskPath(TreeRig.path("big/f10"))))
         #expect(rig.rows.contains { $0.hasPrefix("more:") })
         // Two other folders: it folds.
-        await rig.select(.filesystem(TreeRig.path("Desktop")))
-        await rig.select(.filesystem(TreeRig.path("Documents")))
+        await rig.select(.filesystem(DiskPath(TreeRig.path("Desktop"))))
+        await rig.select(.filesystem(DiskPath(TreeRig.path("Documents"))))
         #expect(rig.item(TreeRig.path("big"))?.folded == true)
         // The double-click: the first click opens it, the second unfolds it.
-        await rig.select(.filesystem(TreeRig.path("big")))
-        rig.model.toggleByHand(TreeRig.path("big"))
+        await rig.select(.filesystem(DiskPath(TreeRig.path("big"))))
+        rig.model.toggleByHand(DiskPath(TreeRig.path("big")))
         await rig.settle()
         #expect(rig.item(TreeRig.path("big"))?.folded == false)
         #expect(!rig.rows.contains { $0.hasPrefix("more:") })
@@ -487,15 +488,15 @@ struct SidebarTreeOptionsTests {
         for how in ["click", "pane"] {
             let rig = TreeRig(options: FolderTreeOptions(shortensLongFolders: true))
             await rig.go(TreeRig.path("big"))
-            rig.model.toggleByHand(TreeRig.path("big"))
+            rig.model.toggleByHand(DiskPath(TreeRig.path("big")))
             await rig.settle()
             #expect(!rig.rows.contains { $0.hasPrefix("more:") }, "\(how): the folder on screen lists everything")
             if how == "click" {
-                await rig.select(.filesystem(TreeRig.path("big/f10")))
+                await rig.select(.filesystem(DiskPath(TreeRig.path("big/f10"))))
             } else {
                 await rig.go(TreeRig.path("big/f10"))
             }
-            #expect(rig.model.currentPath == TreeRig.path("big/f10"), "\(how)")
+            #expect(rig.model.currentPath == DiskPath(TreeRig.path("big/f10")), "\(how)")
             let shown = rig.rows.filter { $0.hasPrefix("fs:\(TreeRig.path("big"))/") && !$0.contains("deep") }
             #expect(shown == (8...12).map { "fs:\(TreeRig.path("big/\(TreeRig.long[$0 - 1])"))" }, "\(how)")
             #expect(rig.rows.filter { $0.hasPrefix("more:") }.count == 2, "\(how)")
@@ -507,14 +508,14 @@ struct SidebarTreeOptionsTests {
     @Test @MainActor func theArrowsShortenAWholeListOnceThenWalkIt() async {
         let rig = TreeRig(options: FolderTreeOptions(shortensLongFolders: true))
         await rig.go(TreeRig.path("big"))
-        rig.model.toggleByHand(TreeRig.path("big"))
+        rig.model.toggleByHand(DiskPath(TreeRig.path("big")))
         await rig.settle()
         await press(rig, .down)
-        #expect(rig.model.selected == .filesystem(TreeRig.path("big/f01")))
+        #expect(rig.model.selected == .filesystem(DiskPath(TreeRig.path("big/f01"))))
         let short = rig.rows
         #expect(short.contains { $0.hasPrefix("more:") })
         await press(rig, .down)
-        #expect(rig.model.selected == .filesystem(TreeRig.path("big/f02")))
+        #expect(rig.model.selected == .filesystem(DiskPath(TreeRig.path("big/f02"))))
         #expect(rig.rows == short)
     }
 
@@ -525,7 +526,7 @@ struct SidebarTreeOptionsTests {
         let moves = rig.model.tidy.moves
         _ = rig.model.selectParent()
         if let (path, open) = rig.opened.last { await rig.go(path, open) }
-        #expect(rig.model.currentPath == TreeRig.path("src"))
+        #expect(rig.model.currentPath == DiskPath(TreeRig.path("src")))
         #expect(rig.model.tidy.moves == moves)
     }
 
@@ -534,7 +535,7 @@ struct SidebarTreeOptionsTests {
     @Test @MainActor func anArrowWalkFoldsNothing() async {
         let rig = TreeRig(options: FolderTreeOptions(foldsLeftFolders: true))
         await rig.go(TreeRig.path("src/app"))
-        await rig.select(.filesystem(TreeRig.path("Desktop")))
+        await rig.select(.filesystem(DiskPath(TreeRig.path("Desktop"))))
         let moves = rig.model.tidy.moves
         for _ in 0..<2 { await press(rig, .down) }
         #expect(rig.model.tidy.moves == moves)
@@ -547,19 +548,19 @@ struct SidebarTreeOptionsTests {
     @Test @MainActor func moreShowsOnlyItsRunUntilTheFolderIsClosed() async {
         let rig = TreeRig(options: FolderTreeOptions(shortensLongFolders: true))
         await rig.go(TreeRig.path("big/f10/deep"))
-        rig.model.showMore(.more(parent: TreeRig.path("big"), first: 0))
+        rig.model.showMore(.more(parent: DiskPath(TreeRig.path("big")), first: 0))
         #expect(rig.rows.filter { $0.hasPrefix("more:") } == ["more:12:\(TreeRig.path("big"))"])
         #expect(rig.rows.contains("fs:\(TreeRig.path("big/f01"))"))
         // Closed and opened again by hand, it is short again at once.
-        rig.model.toggleByHand(TreeRig.path("big"))
-        rig.model.toggleByHand(TreeRig.path("big"))
+        rig.model.toggleByHand(DiskPath(TreeRig.path("big")))
+        rig.model.toggleByHand(DiskPath(TreeRig.path("big")))
         #expect(rig.rows.filter { $0.hasPrefix("more:") }.count == 2)
     }
 
     @Test @MainActor func theFolderOnScreenListsAllItsSubfolders() async {
         let rig = TreeRig(options: FolderTreeOptions(shortensLongFolders: true))
         await rig.go(TreeRig.path("big"))
-        rig.model.toggleByHand(TreeRig.path("big"))
+        rig.model.toggleByHand(DiskPath(TreeRig.path("big")))
         await rig.settle()
         #expect(!rig.rows.contains { $0.hasPrefix("more:") })
         #expect(rig.rows.filter { $0.hasPrefix("fs:\(TreeRig.path("big"))/") }.count == 20)
@@ -576,11 +577,11 @@ struct SidebarTreeOptionsTests {
         rig.model.type("f")
         rig.model.type("1")
         rig.model.type("9")
-        #expect(rig.model.filterSelection == .filesystem(TreeRig.path("big/f19")))
-        #expect(rig.model.selected == .filesystem(TreeRig.path("big/f10/deep")))
+        #expect(rig.model.filterSelection == .filesystem(DiskPath(TreeRig.path("big/f19"))))
+        #expect(rig.model.selected == .filesystem(DiskPath(TreeRig.path("big/f10/deep"))))
         #expect(rig.model.goToFilterSelection())
         await rig.go(TreeRig.path("big/f19"), rig.opened.last?.1 ?? .other)
-        #expect(rig.model.selected == .filesystem(TreeRig.path("big/f19")))
+        #expect(rig.model.selected == .filesystem(DiskPath(TreeRig.path("big/f19"))))
         #expect(rig.rows.contains("fs:\(TreeRig.path("big/f19"))"))
     }
 
@@ -633,13 +634,13 @@ struct SidebarTreeOptionsTests {
         await rig.go(TreeRig.path("src/app"))
         await rig.go(TreeRig.path("Desktop"))
         await rig.go(TreeRig.path("Documents"))
-        await rig.select(.filesystem(TreeRig.path("src")))
+        await rig.select(.filesystem(DiskPath(TreeRig.path("src"))))
         #expect(rig.model.handle(.right))
         #expect(rig.item(TreeRig.path("src"))?.folded == false)
         // Fold it again by moving on, then ← closes it.
         await rig.go(TreeRig.path("Desktop"))
         await rig.go(TreeRig.path("Documents"))
-        await rig.select(.filesystem(TreeRig.path("src")))
+        await rig.select(.filesystem(DiskPath(TreeRig.path("src"))))
         #expect(rig.model.handle(.left))
         #expect(rig.item(TreeRig.path("src"))?.expanded == false)
     }

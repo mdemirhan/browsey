@@ -23,13 +23,14 @@ private struct PlannedRun {
 private func planAndRename(_ disk: MemoryDisk, _ paths: [String], _ settings: BatchRenameSettings) -> PlannedRun {
     let items = paths.map {
         BatchRenameItem(
-            path: $0, name: NodePath.basename($0), isFolder: false, createdAt: "2026-09-30T10:12:40",
+            path: DiskPath($0), name: NodePath.basename($0), isFolder: false, createdAt: "2026-09-30T10:12:40",
             modifiedAt: "2026-10-01T08:30:15", takenAt: nil)
     }
     var folders: [DiskPath: BatchRenameFolder] = [:]
     for path in paths {
-        let folder = BatchRename.parentPath(of: path)
-        folders[DiskPath(folder)] = BatchRenameFolder(names: disk.names(folder), caseSensitive: disk.caseSensitive)
+        let folder = BatchRename.parentPath(of: DiskPath(path))
+        folders[DiskPath(folder.string)] = BatchRenameFolder(
+            names: disk.names(folder.string), caseSensitive: disk.caseSensitive)
     }
     let plan = BatchRename.planBatchRename(
         BatchRenamePlanInput(settings: settings, items: items, folders: folders, now: now))
@@ -58,7 +59,7 @@ private func placesAfter(_ disk: MemoryDisk, _ paths: [String], _ result: Planne
         if index < result.plan.items.count, case .rename(let planned, _, _, _, _) = result.plan.items[index] {
             name = planned
         }
-        return ("\(BatchRename.parentPath(of: path))/\(name)", result.inos[index].flatMap(disk.pathOf))
+        return ("\(BatchRename.parentPath(of: DiskPath(path)))/\(name)", result.inos[index].flatMap(disk.pathOf))
     }
 }
 

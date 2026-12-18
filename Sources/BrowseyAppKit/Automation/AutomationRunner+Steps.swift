@@ -62,21 +62,24 @@
                 let id = ids[Int(mixed % UInt64(ids.count))]
                 if case .more(let parent, let first) = id {
                     return await clickTreeRow(
-                        parent, part: part, count: 1, more: first, still: still, sidebar: sidebar, window: window)
+                        parent.string, part: part, count: 1, more: first, still: still, sidebar: sidebar, window: window
+                    )  // path-border
                 }
-                path = id.filesystemPath ?? path
+                path = id.filesystemPath?.string ?? path  // path-border
             }
             if let at = path.range(of: "@") {
                 let parent = String(path[..<at.lowerBound])
                 let ids = sidebar.model.treePresentation.visibleItemIDs
-                let mores = ids.indices.filter { if case .more(parent, _) = ids[$0] { true } else { false } }
+                let mores = ids.indices.filter {
+                    if case .more(let shown, _) = ids[$0] { shown.string == parent } else { false }  // path-border
+                }
                 let pick = path.hasSuffix("@beforeMore") ? mores.last.map { $0 - 1 } : mores.first.map { $0 + 1 }
                 guard let pick, ids.indices.contains(pick), let found = ids[pick].filesystemPath else {
                     return Outcome(.failed, "no row by the \"N more\" of \(parent)")
                 }
-                path = found
+                path = found.string
             }
-            let id: TreeItemID = more.map { .more(parent: path, first: $0) } ?? .filesystem(path)
+            let id: TreeItemID = more.map { .more(parent: DiskPath(path), first: $0) } ?? .filesystem(DiskPath(path))
             guard let index = list.index(ofItem: id) else {
                 return Outcome(.failed, "no row of \(id.rawValue) in the tree")
             }

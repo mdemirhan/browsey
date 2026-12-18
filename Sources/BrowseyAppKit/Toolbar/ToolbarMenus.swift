@@ -67,15 +67,17 @@ extension ExplorerToolbar {
         let entries =
             back
             ? HistoryMenu.backEntries(
-                historyPaths: context.historyPaths, historyIndex: context.historyIndex, homePath: home,
+                historyPaths: context.historyPaths.map(DiskPath.init), historyIndex: context.historyIndex,
+                homePath: DiskPath(home),  // path-border
                 startupDiskName: disk)
             : HistoryMenu.forwardEntries(
-                historyPaths: context.historyPaths, historyIndex: context.historyIndex, homePath: home,
+                historyPaths: context.historyPaths.map(DiskPath.init), historyIndex: context.historyIndex,
+                homePath: DiskPath(home),  // path-border
                 startupDiskName: disk)
         guard !entries.isEmpty, let rect = frameInContent(button), let host = menuHost(of: button) else { return }
         let items = entries.map { entry in
             AppMenuItem(
-                title: entry.label, detail: entry.detail, tooltip: entry.path,
+                title: entry.label, detail: entry.detail, tooltip: entry.path.string,  // path-border
                 action: { [weak self] in self?.context?.goToHistoryIndex(entry.index) })
         }
         let menu = AppMenu(

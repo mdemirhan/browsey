@@ -45,7 +45,7 @@ final class OpenWithLookupModel {
         let pinnedPaths = pinned.map(\.appPath)
         let ask = ask
         Task { @MainActor [weak self, weak session] in
-            let answer = await ask(paths, pinnedPaths)
+            let answer = await ask(paths, pinnedPaths.map(\.string))  // path-border
             guard let self, let session else { return }
             self.lookup = answer
             for entry in self.submenus { self.fill(entry.menu, always: entry.always, session: session) }

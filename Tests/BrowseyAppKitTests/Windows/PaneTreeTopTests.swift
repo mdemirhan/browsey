@@ -26,8 +26,11 @@ extension ExplorerWindowlessTests {
             let sidebar = tab.sidebarController
             // The root can change before the tree is drawn again (`initializeTree(_:draws: false)`), and the bar's
             // title comes with the drawing.
-            #expect(await waitUntil { sidebar.treeRootPath == path && sidebar.optionsBar.rootButton.title == name })
-            #expect(sidebar.treeRootPath == path)
+            #expect(
+                await waitUntil {
+                    sidebar.treeRootPath == DiskPath(path) && sidebar.optionsBar.rootButton.title == name
+                })
+            #expect(sidebar.treeRootPath == DiskPath(path))
             #expect(sidebar.optionsBar.rootButton.title == name)
         }
 
@@ -41,10 +44,10 @@ extension ExplorerWindowlessTests {
             let right = tab.openSecondPane(at: real(harness, "Alpha"))
             await arrived(right)
             let sidebar = tab.sidebarController
-            #expect(await waitUntil { sidebar.model.otherPanePath == real(harness, "Alpha") })
+            #expect(await waitUntil { sidebar.model.otherPanePath == DiskPath(real(harness, "Alpha")) })
             // The left pane's new folder, before the tree has heard of it.
-            sidebar.paneFolders = [real(harness, "Beta"), real(harness, "Alpha")]
-            #expect(sidebar.model.otherPanePath == real(harness, "Alpha"))
+            sidebar.paneFolders = [DiskPath(real(harness, "Beta")), DiskPath(real(harness, "Alpha"))]
+            #expect(sidebar.model.otherPanePath == DiskPath(real(harness, "Alpha")))
         }
 
         /// A folder renamed while its tab is behind another: what that tab's tree knows of how the folder was used,
@@ -53,12 +56,12 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
             let tab = try await harness.open()
-            let root = tab.sidebarController.treeRootPath
+            let root = tab.sidebarController.treeRootPath.string
             await tab.activePane.navigate(to: real(harness, "Alpha"), cause: .command)
             await arrived(tab.activePane)
             await tab.activePane.navigate(to: root, cause: .command)
             await arrived(tab.activePane)
-            #expect(tab.sidebarController.model.tidy.lastInside(root) == real(harness, "Alpha"))
+            #expect(tab.sidebarController.model.tidy.lastInside(DiskPath(root)) == DiskPath(real(harness, "Alpha")))
             tab.activePane.treeRootPath = real(harness, "Alpha")
             let group = try #require(tab.group)
             let count = group.tabs.count
@@ -67,7 +70,7 @@ extension ExplorerWindowlessTests {
             #expect(group.selected !== tab)
             let moves = [PathMove(from: real(harness, "Alpha"), to: real(harness, "Alpha2"))]
             group.followMovedItems(moves)
-            #expect(tab.sidebarController.model.tidy.lastInside(root) == real(harness, "Alpha2"))
+            #expect(tab.sidebarController.model.tidy.lastInside(DiskPath(root)) == DiskPath(real(harness, "Alpha2")))
             #expect(tab.activePane.treeRootPath == real(harness, "Alpha2"))
         }
 
@@ -76,12 +79,12 @@ extension ExplorerWindowlessTests {
             defer { Task { await harness.close() } }
             let tab = try await harness.open()
             let left = tab.activePane
-            let start = tab.sidebarController.treeRootPath
+            let start = tab.sidebarController.treeRootPath.string
             let right = tab.openSecondPane(at: real(harness, "Alpha"))
             await arrived(right)
             tab.focusPane(right)
             // The right pane roots the tree at Alpha.
-            tab.sidebarController.rootTree(at: real(harness, "Alpha"))
+            tab.sidebarController.rootTree(at: DiskPath(real(harness, "Alpha")))
             await arrived(right)
             await top(tab, is: real(harness, "Alpha"), named: "Alpha")
             // Back on the left pane, the tree starts where it did for it.

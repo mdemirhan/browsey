@@ -70,8 +70,8 @@ extension MainWindowController {
         /// view's.
         var viewerPutAway: Int?
         /// The item after the last one tagged in the list as it showed them, and the one before the first.
-        var after: String?
-        var before: String?
+        var after: DiskPath?
+        var before: DiskPath?
         /// The key was pressed in the Viewer view: the next item is shown when the viewer's setting says so.
         var inViewer = false
     }
@@ -90,24 +90,28 @@ extension MainWindowController {
             // Whatever has the keyboard in it, its text being edited too, where a function key types nothing: what
             // its commands act on, none of it in the Trash.
             let paths = selectedPaths
-            guard !paths.isEmpty, !paths.contains(where: { Paths.isInsideTrash($0, homePath: trashHomePath) }) else {
+            guard !paths.isEmpty, !paths.contains(where: { Paths.isInsideTrash($0.string, homePath: trashHomePath) })
+            else {
                 return nil
             }
             let neighbors = Self.neighbors(of: paths, in: viewerStrip(of: activePane).items)
             return TagKeyTarget(
-                paths: paths, pane: activePane, viewer: viewer, viewerPutAway: viewer.timesPutAway,
+                // path-border
+                paths: paths.map(\.string), pane: activePane, viewer: viewer, viewerPutAway: viewer.timesPutAway,
                 after: neighbors.after, before: neighbors.before, inViewer: paths.count == 1)
         }
         guard selectionAllows(.editTags) else { return nil }
         let paths = content.selection.paths
-        let neighbors = Self.neighbors(of: paths, in: content.entries.map(\.path.string))  // path-border
-        return TagKeyTarget(paths: paths, pane: activePane, after: neighbors.after, before: neighbors.before)
+        let neighbors = Self.neighbors(of: paths, in: content.entryKeys)
+        return TagKeyTarget(
+            // path-border
+            paths: paths.map(\.string), pane: activePane, after: neighbors.after, before: neighbors.before)
     }
 
     /// The item after the last of `paths` in `shown`, and the one before the first.
-    private static func neighbors(of paths: [String], in shown: [String]) -> (after: String?, before: String?) {
-        let tagged = Set(paths.map(DiskPath.init))
-        let selected = shown.indices.filter { tagged.contains(DiskPath(shown[$0])) }
+    private static func neighbors(of paths: [DiskPath], in shown: [DiskPath]) -> (after: DiskPath?, before: DiskPath?) {
+        let tagged = Set(paths)
+        let selected = shown.indices.filter { tagged.contains(shown[$0]) }
         let after = TagKeys.nextIndex(selected: selected, count: shown.count, orBefore: false)
         let either = TagKeys.nextIndex(selected: selected, count: shown.count, orBefore: true)
         return (after.map { shown[$0] }, either == after ? nil : either.map { shown[$0] })
@@ -145,7 +149,7 @@ extension MainWindowController {
         if let viewer = target.viewer {
             guard pane.viewer === viewer, let path = viewer.targetPath, tagged.contains(DiskPath(path)) else { return }
         } else {
-            guard Set(pane.content.selection.paths.map(DiskPath.init)) == tagged else { return }
+            guard Set(pane.content.selection.paths) == tagged else { return }
         }
         // Nothing shown after or before it (every item tagged, or the last one left): the list lets go of what the
         // filters hide, so ⌘⌫, a drag or another key never acts on items out of sight.

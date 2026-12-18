@@ -11,7 +11,7 @@ struct BatchRenameAccentTwinsTests {
     private let settings = BatchRenameSettings(find: "a", replaceWith: "b")
 
     private func item(_ path: String) -> BatchRenameItem {
-        BatchRenameItem(path: path, name: JSString.components(path, separator: 0x2F).last ?? path)
+        BatchRenameItem(path: DiskPath(path), name: JSString.components(path, separator: 0x2F).last ?? path)
     }
 
     private func name(_ planned: BatchRenamePlanItem) -> String {

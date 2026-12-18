@@ -147,7 +147,7 @@ extension ExplorerWindowlessTests {
             first.updatePreferences { $0.singleClickExpandTreeItems = true }
             #expect(second.sidebarController.model.singleClickExpand)
 
-            let favorite = FavoritePreference(path: harness.folder.path, icon: .folder)
+            let favorite = FavoritePreference(path: DiskPath(harness.folder.path), icon: .folder)
             first.updatePreferences { $0.favorites = [favorite] }
             #expect(second.sidebarController.model.favorites == [favorite])
             #expect(second.sidebarController.preferencesAppliedCount == tree + 3)
@@ -173,10 +173,10 @@ extension ExplorerWindowlessTests {
 
             let copied = harness.folder.appending("note.txt").path
             harness.windows.clipboard.set(
-                ClipboardRules.set(.copy, [copied], capturedAt: "2026-11-20T10:00:00.000Z"), from: nil)
+                ClipboardRules.set(.copy, [DiskPath(copied)], capturedAt: "2026-11-20T10:00:00.000Z"), from: nil)
             first.clipboardChanged()
             second.clipboardChanged()
-            #expect(second.content.clipboardMarks?.mark(for: copied) == .copy)
+            #expect(second.content.clipboardMarks?.mark(for: DiskPath(copied)) == .copy)
             first.updatePreferences { $0.markClipboardItems = false }
             #expect(second.content.clipboardMarks == nil)
             #expect(first.content.clipboardMarks == nil)

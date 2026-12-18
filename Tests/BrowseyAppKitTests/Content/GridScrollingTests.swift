@@ -36,9 +36,10 @@ extension ExplorerWindowlessTests {
             try FinderTags.write(tags, to: first.path.string)
             tab.content.tagsChanged([first.path])
             tab.content.clipboardMarksChanged(
-                ClipboardMarks(ClipboardRules.set(.cut, [second.path.string], capturedAt: "t"), enabled: true),
+                ClipboardMarks(
+                    ClipboardRules.set(.cut, [DiskPath(second.path.string)], capturedAt: "t"), enabled: true),
                 flash: false)
-            tab.content.selectionChanged(ContentSelection.of([first.path.string]))
+            tab.content.selectionChanged(ContentSelection.of([DiskPath(first.path.string)]))
             #expect(await waitUntil { probe.iconItems[first.name]?.label.tagDots.isHidden == false })
             for item in probe.iconItems.values { Self.expectDrawsOnlyWhatShows(item.view) }
             #expect(probe.iconItems[second.name]?.badge.superview != nil)

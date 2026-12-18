@@ -213,7 +213,7 @@ final class ItemGridView: NSCollectionView, NSUserInterfaceValidations, @MainAct
     }
 
     func validateUserInterfaceItem(_ item: any NSValidatedUserInterfaceItem) -> Bool {
-        if item.action == #selector(NSResponder.selectAll(_:)) { return !(pane?.host?.entryPaths.isEmpty ?? true) }
+        if item.action == #selector(NSResponder.selectAll(_:)) { return !(pane?.host?.entryKeys.isEmpty ?? true) }
         return item.action.map { responds(to: $0) } ?? false
     }
 

@@ -15,7 +15,7 @@ struct ContentSelectionGoldenTests {
     }
 
     struct Hit: Codable, Equatable {
-        var path: String
+        var path: DiskPath
         var rect: Box
     }
 
@@ -32,14 +32,14 @@ struct ContentSelectionGoldenTests {
 
     struct Step: Codable {
         var op: String
-        var path: String?
-        var paths: [String]?
-        var other: [String]?
+        var path: DiskPath?
+        var paths: [DiskPath]?
+        var other: [DiskPath]?
         var meta: Bool?
         var shift: Bool?
         var control: Bool?
         var additive: Bool?
-        var entries: [String]?
+        var entries: [DiskPath]?
         var key: String?
         var viewMode: String?
         var columns: Int?
@@ -61,11 +61,11 @@ struct ContentSelectionGoldenTests {
         var gridWidth: Double?
         var sizes: [String: Size]?
         var mode: String?
-        var start: [String]?
+        var start: [DiskPath]?
     }
 
     struct Input: Codable {
-        var entries: [String]
+        var entries: [DiskPath]
         var steps: [Step]
     }
 
@@ -73,7 +73,7 @@ struct ContentSelectionGoldenTests {
         var selection: ContentSelection?
         var index: Int?
         var movedLines: Int?
-        var paths: [String]?
+        var paths: [DiskPath]?
         var hits: [Hit]?
         var mode: String?
         var box: Box?

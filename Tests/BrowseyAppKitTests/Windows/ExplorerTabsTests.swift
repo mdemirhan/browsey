@@ -317,7 +317,8 @@ import Testing
     private func secondPane(_ path: String, _ history: [String]) -> PaneSnapshot {
         PaneSnapshot(
             pane: OpenPanePreference(
-                path: path, viewMode: .icons, searchViewMode: .details, sortBy: .modified, sortDirection: .desc,
+                path: DiskPath(path), viewMode: .icons, searchViewMode: .details, sortBy: .modified,
+                sortDirection: .desc,
                 includeHidden: true, foldersFirst: false),
             historyPaths: history, historyIndex: history.count - 1)
     }

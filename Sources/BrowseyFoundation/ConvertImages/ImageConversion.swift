@@ -153,7 +153,7 @@ public enum ImageConversion {
     /// Whether every item is a file (or a link to one) that can be converted: one that isn't means none is.
     public static func canConvert(_ entries: [CommandEntry]) -> Bool {
         !entries.isEmpty
-            && entries.allSatisfy { $0.kind.isEditableFile && isConvertible(name: NodePath.basename($0.path)) }
+            && entries.allSatisfy { $0.kind.isEditableFile && isConvertible(name: $0.path.name) }
     }
 
     // MARK: Sizes

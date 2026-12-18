@@ -65,7 +65,7 @@ extension MainWindowController {
         }
         // The card's folder over the card alone: the strip's empty part and the bar are the folder shown's.
         guard viewer.shownCard == .folder, viewer.cardContains(windowPoint: point), let path = viewer.path,
-            let entry = content.listedEntry(at: path), takes(entry)
+            let entry = content.listedEntry(at: DiskPath(path)), takes(entry)  // path-border
         else { return nil }
         return entry
     }
@@ -78,7 +78,7 @@ extension MainWindowController {
         guard content.entries.indices.contains(index) else { return false }
         let entry = content.entries[index]
         let carried =
-            wasSelected && content.selection.paths.contains { samePath($0, entry.path.string) }  // path-border
+            wasSelected && content.selection.paths.contains { samePath($0.string, entry.path.string) }  // path-border
             ? content.selectedEntries : [entry]
         return content.dragHooks.beginDrag?(carried, event, viewer.filmstrip) ?? false
     }
@@ -113,8 +113,8 @@ extension MainWindowController {
         guard pane.shownViewMode != .viewer, pane.viewer == nil else { return false }
         let content = pane.content
         // The file asked for leads the selection, which stays as it is.
-        if let lead, content.selection.paths.contains(where: { samePath($0, lead) }),
-            content.selection.leadPath.map({ !samePath($0, lead) }) ?? true
+        if let lead, content.selection.paths.contains(where: { samePath($0.string, lead) }),  // path-border
+            content.selection.leadPath.map({ !samePath($0.string, lead) }) ?? true  // path-border
         {
             content.selectionChanged(Self.leading(content.selection, with: lead))
         } else if lead == nil {
@@ -147,7 +147,7 @@ extension MainWindowController {
     }
 
     /// Open in Viewer from a file's right-click menu: that file, selected first.
-    func openInViewer(_ path: String) {
+    func openInViewer(_ path: DiskPath) {
         activePane.content.select(paths: [path])
         viewFile()
     }
@@ -199,9 +199,9 @@ extension MainWindowController {
             // so nothing else is acted on.
             // Shown in the strip, not hidden by a filter, which selecting it would take off.
             if let kept = viewer.path, viewer.isDirty, self.viewerLead(of: pane).map({ !samePath($0, kept) }) ?? true,
-                pane.content.position(of: kept) != nil
+                pane.content.position(of: DiskPath(kept)) != nil  // path-border
             {
-                pane.content.select(paths: [kept])
+                pane.content.select(paths: [DiskPath(kept)])  // path-border
             }
         }
         return false
@@ -237,8 +237,8 @@ extension MainWindowController {
     /// The item the selection leads with, which the viewer shows: its lead, or its first item.
     func viewerLead(of pane: BrowserPane) -> String? {
         let selection = pane.content.selection
-        if let lead = selection.leadPath, selection.paths.contains(where: { samePath($0, lead) }) { return lead }
-        return selection.paths.first
+        if let lead = selection.leadPath, selection.paths.contains(lead) { return lead.string }  // path-border
+        return selection.paths.first?.string  // path-border
     }
 
     /// The selection or the list of `pane` changed, by whatever changed them: the Viewer view shows the selection as
@@ -283,7 +283,7 @@ extension MainWindowController {
             if readAhead != nil { pane.viewerReadAhead?.preview = nil }
             viewer.show(
                 lead, focus: viewer.hasKeyboard || pane === activePane && focusedPane == .content,
-                beginsPicture: content.listedEntry(at: lead).map(Self.isPictureFile) == true,
+                beginsPicture: content.listedEntry(at: DiskPath(lead)).map(Self.isPictureFile) == true,  // path-border
                 read: readAhead?.file, reading: readAhead?.reading, preview: readAhead?.preview)
         }
         showStrip(of: viewer, in: pane)
@@ -303,16 +303,17 @@ extension MainWindowController {
         guard let moved = pane.viewerFileMovedTo else { return false }
         let content = pane.content
         // Shown in the strip: a new name the filters hide is no item to select.
-        guard content.position(of: moved.to) != nil else {
+        guard content.position(of: DiskPath(moved.to)) != nil else {  // path-border
             // Read again with neither name: gone to another folder, or to a name the list doesn't show (a hidden one).
-            if content.listedEntry(at: moved.from) == nil { pane.viewerFileMovedTo = nil }
+            if content.listedEntry(at: DiskPath(moved.from)) == nil { pane.viewerFileMovedTo = nil }  // path-border
             return false
         }
         pane.viewerFileMovedTo = nil
-        let kept = content.selection.paths.filter { !samePath($0, moved.from) }
+        let kept = content.selection.paths.filter { !samePath($0.string, moved.from) }  // path-border
         var next = ContentSelection.of(
-            ContentSelection.merged(entryPaths: content.entryPaths, current: kept, next: [moved.to]))
-        next.leadPath = moved.to
+            // path-border
+            ContentSelection.merged(entryPaths: content.entryKeys, current: kept, next: [DiskPath(moved.to)]))
+        next.leadPath = DiskPath(moved.to)  // path-border
         content.selectionChanged(next)
         return true
     }
@@ -324,7 +325,7 @@ extension MainWindowController {
         guard let viewer = viewerOfView(in: pane) else { return }
         let content = pane.content
         if let paths, let strip = viewer.strip, strip.isOf(content.entries) {
-            let places = paths.compactMap { content.position(of: $0.string) }
+            let places = paths.compactMap { content.position(of: $0) }
             viewer.filmstrip.retag(strip.retag(places))
         } else {
             pane.viewer?.strip = nil
@@ -365,13 +366,15 @@ extension MainWindowController {
                 // Edits not saved of a file gone from the strip stay on screen with nothing selected, so the commands
                 // act on no other file meanwhile; choosing one asks about them.
                 if viewer.isDirty, let shown = viewer.path,
-                    pane.content.position(of: shown) == nil || gone.contains(DiskPath(shown))
+                    pane.content.position(of: DiskPath(shown)) == nil || gone.contains(DiskPath(shown))  // path-border
                 {
                     return self.showStrip(of: viewer, in: pane)
                 }
                 // Still shown in the strip (not going, nor hidden by the filters, which selecting it would take off).
-                if let shown = viewer.path, pane.content.position(of: shown) != nil, !gone.contains(DiskPath(shown)) {
-                    return pane.content.select(paths: [shown])
+                if let shown = viewer.path, pane.content.position(of: DiskPath(shown)) != nil,
+                    !gone.contains(DiskPath(shown))
+                {  // path-border
+                    return pane.content.select(paths: [DiskPath(shown)])  // path-border
                 }
                 let strip = self.viewerStrip(of: pane)
                 guard let item = strip.item(near: pane.content.selection.gapIndex, skipping: gone) else {
@@ -380,7 +383,7 @@ extension MainWindowController {
                     viewer.showNothingSelected(folderHasItems: strip.count > 0)
                     return self.showStrip(of: viewer, in: pane)
                 }
-                pane.content.select(paths: [item])
+                pane.content.select(paths: [DiskPath(item)])  // path-border
             }
         }
     }
@@ -396,11 +399,11 @@ extension MainWindowController {
             guard let self, let pane, self.viewerOfView(in: pane) === viewer else { return }
             if leave {
                 self.viewerSelectionChanged(in: pane)
-            } else if let kept = viewer.path, pane.content.position(of: kept) == nil {
+            } else if let kept = viewer.path, pane.content.position(of: DiskPath(kept)) == nil {  // path-border
                 // Gone from the strip: nothing is selected while its edits stay on screen, so nothing else is acted on.
                 pane.content.selectionChanged(.empty)
             } else if let kept = viewer.path {
-                pane.content.select(paths: [kept])
+                pane.content.select(paths: [DiskPath(kept)])  // path-border
             }
         }
     }
@@ -416,7 +419,7 @@ extension MainWindowController {
         // Edits not saved are asked about before another item shows, or several, or nothing.
         let lead = next.leadPath ?? next.paths.first
         guard let viewer = viewerOfView(in: pane), viewer.isDirty,
-            next.paths.count > 1 || lead.map({ !Self.isShown($0, in: viewer) }) ?? true
+            next.paths.count > 1 || lead.map({ !Self.isShown($0.string, in: viewer) }) ?? true  // path-border
         else { return content.selectionChanged(next) }
         Task { [weak self, weak pane] in
             guard await viewer.confirmLeave(), let self, let pane, self.viewerOfView(in: pane) === viewer else {
@@ -435,7 +438,7 @@ extension MainWindowController {
         // Compare waiting for its select to be read is Compare already: its candidate leads, its select marked.
         let comparing = viewer.isComparing || viewer.compareWhenShown != nil
         let lead = viewer.comparePath ?? viewer.compareWhenShown ?? viewer.path
-        let current = lead.flatMap { content.position(of: $0) }
+        let current = lead.flatMap { content.position(of: DiskPath($0)) }  // path-border
         let selected = content.selection.paths
         var members = IndexSet()
         for path in selected {
@@ -443,7 +446,7 @@ extension MainWindowController {
             members.insert(place)
         }
         // Compare's select, marked as such, and ringed among the selection.
-        let selectMark = comparing ? viewer.path.flatMap { content.position(of: $0) } : nil
+        let selectMark = comparing ? viewer.path.flatMap { content.position(of: DiskPath($0)) } : nil  // path-border
         if let selectMark, selectMark != current { members.insert(selectMark) }
         viewer.showFilmstrip(strip, current: current, members: members, selectMark: selectMark)
         showViewerStatus(of: pane)
@@ -453,7 +456,8 @@ extension MainWindowController {
         let stepsAmongSelection = viewer.isComparing ? compareStepsAmongSelection(in: pane) : selected.count > 1
         // Several shown say their lead's place themselves: the selected items aren't sorted for nothing.
         let selectedItems =
-            stepsAmongSelection && !viewer.showsSeveral ? strip.placedItems(among: selected, in: content) : nil
+            stepsAmongSelection && !viewer.showsSeveral
+            ? strip.placedItems(among: selected.map(\.string), in: content) : nil  // path-border
         if let several = viewer.several, viewer.showsSeveral {
             // Several shown: the lead's place among every item selected, as ← and → go through them.
             viewer.position = (several.lead, several.selected.count)
@@ -545,10 +549,12 @@ extension MainWindowController {
                     return nil
                 }
                 return ContentSelection(
-                    paths: Self.inListOrder([select, target], in: content), anchorPath: select, leadPath: target)
+                    paths: Self.inListOrder([select, target], in: content).map(DiskPath.init),
+                    anchorPath: DiskPath(select), leadPath: DiskPath(target))  // path-border
             }
-            let pictures = strip.placedPictures(among: selection.paths, in: content)
-            guard let index = ViewerStrip.index(ofPlace: content.position(of: candidate), in: pictures) else {
+            let pictures = strip.placedPictures(among: selection.paths.map(\.string), in: content)  // path-border
+            guard let index = ViewerStrip.index(ofPlace: content.position(of: DiskPath(candidate)), in: pictures)
+            else {  // path-border
                 return nil
             }
             var target = toEnd ? (step > 0 ? pictures.count - 1 : 0) : index + step
@@ -567,22 +573,23 @@ extension MainWindowController {
         }
         // Nothing selected: the first item, or the last, as a list's arrows begin.
         guard let lead = viewerLead(of: pane) else {
-            return strip.endItem(last: step < 0).map { .single($0) }
+            return strip.endItem(last: step < 0).map { .single(DiskPath($0)) }  // path-border
         }
         if selection.paths.count > 1 {
-            let items = strip.placedItems(among: selection.paths, in: content)
+            let items = strip.placedItems(among: selection.paths.map(\.string), in: content)  // path-border
             // From a lead the list no longer shows, the first or the last.
             let index =
-                ViewerStrip.index(ofPlace: content.position(of: lead), in: items) ?? (step > 0 ? -1 : items.count)
+                ViewerStrip.index(ofPlace: content.position(of: DiskPath(lead)), in: items)
+                ?? (step > 0 ? -1 : items.count)  // path-border
             let target = toEnd ? (step > 0 ? items.count - 1 : 0) : index + step
             guard items.indices.contains(target), target != index else { return nil }
             return Self.leading(selection, with: items[target].path)
         }
-        guard let place = content.position(of: lead),
+        guard let place = content.position(of: DiskPath(lead)),  // path-border
             let target = toEnd ? strip.endItem(last: step > 0) : strip.item(from: place, by: step),
             !samePath(target, lead)
         else { return nil }
-        return .single(target)
+        return .single(DiskPath(target))  // path-border
     }
 
     /// Where Compare's candidate steps among the folder's pictures: the next or previous picture from `candidate`'s
@@ -597,12 +604,14 @@ extension MainWindowController {
         var target: String?
         if toEnd {
             target = way > 0 ? strip.pictures.last : strip.pictures.first
-            if let end = target, samePath(end, select), let place = content.position(of: end) {
+            // path-border
+            if let end = target, samePath(end, select), let place = content.position(of: DiskPath(end)) {
                 target = strip.picture(from: place, by: -way)
             }
-        } else if let place = content.position(of: candidate) {
+        } else if let place = content.position(of: DiskPath(candidate)) {  // path-border
             target = strip.picture(from: place, by: way)
-            if let next = target, samePath(next, select), let at = content.position(of: next) {
+            // path-border
+            if let next = target, samePath(next, select), let at = content.position(of: DiskPath(next)) {
                 target = strip.picture(from: at, by: way)
             }
         }
@@ -613,14 +622,15 @@ extension MainWindowController {
     /// `selection` with `path`, one of its items, leading.
     static func leading(_ selection: ContentSelection, with path: String) -> ContentSelection {
         var next = selection
-        next.leadPath = path
+        next.leadPath = DiskPath(path)  // path-border
         return next
     }
 
     /// `paths` in the order the list shows them.
     static func inListOrder(_ paths: [String], in content: ContentPaneController) -> [String] {
         // Each place looked up once, not at every comparison: a selection of thousands is sorted at each follow.
-        paths.map { (path: $0, place: content.position(of: $0) ?? .max) }.sorted { $0.place < $1.place }.map(\.path)
+        paths.map { (path: $0, place: content.position(of: DiskPath($0)) ?? .max) }.sorted { $0.place < $1.place }.map(
+            \.path)  // path-border
     }
 
     // MARK: The filmstrip
@@ -636,12 +646,15 @@ extension MainWindowController {
         guard entries.indices.contains(index) else { return }
         let chosen = entries[index].path.string  // path-border
         defer { if pane === activePane { window?.makeFirstResponder(viewer.keyboardView) } }
-        let paths = content.entryPaths
+        let paths = content.entryKeys
         let selection = content.selection
         switch click {
-        case .toggle: changeViewerSelection(in: pane, to: selection.toggled(entryPaths: paths, path: chosen))
-        case .extend: changeViewerSelection(in: pane, to: selection.extended(entryPaths: paths, to: chosen))
-        case .plain: changeViewerSelection(in: pane, to: .single(chosen))
+        case .toggle:
+            // path-border
+            changeViewerSelection(in: pane, to: selection.toggled(entryPaths: paths, path: DiskPath(chosen)))
+        // path-border
+        case .extend: changeViewerSelection(in: pane, to: selection.extended(entryPaths: paths, to: DiskPath(chosen)))
+        case .plain: changeViewerSelection(in: pane, to: .single(DiskPath(chosen)))  // path-border
         }
     }
 
@@ -653,7 +666,8 @@ extension MainWindowController {
     func filmstripOpened(_ index: Int, option: Bool = false, in pane: BrowserPane) {
         // The item the first click chose, which leads the selection: the strip may have glided under the pointer
         // between the clicks, to bring that item into view.
-        guard let lead = viewerLead(of: pane), let entry = pane.content.listedEntry(at: lead) else { return }
+        // path-border
+        guard let lead = viewerLead(of: pane), let entry = pane.content.listedEntry(at: DiskPath(lead)) else { return }
         activate(pane)
         let setting = preferences.doubleClickAction(in: .previews)
         if (option ? setting.other : setting) == .open { return open([entry]) }
@@ -676,13 +690,13 @@ extension MainWindowController {
         let entries = content.entries
         guard entries.indices.contains(index) else { return nil }
         let chosen = entries[index]
-        if !content.selection.paths.contains(where: { samePath($0, chosen.path.string) }) {  // path-border
+        if !content.selection.paths.contains(where: { samePath($0.string, chosen.path.string) }) {  // path-border
             // A file with edits not saved is asked about first, and the menu waits for another right-click.
             if viewer.isDirty {
-                changeViewerSelection(in: pane, to: .single(chosen.path.string))  // path-border
+                changeViewerSelection(in: pane, to: .single(chosen.path))
                 return nil
             }
-            content.selectionChanged(.single(chosen.path.string))  // path-border
+            content.selectionChanged(.single(chosen.path))
         }
         return contextMenus.filmstripMenu(for: chosen, in: pane)
     }
@@ -720,7 +734,8 @@ extension MainWindowController {
         content.applyPendingFilter()
         let items = viewerStrip(of: pane).items
         guard !items.isEmpty else { return false }
-        let lead = viewerLead(of: pane).flatMap { lead in items.first { samePath($0, lead) } } ?? items[0]
+        // path-border
+        let lead = viewerLead(of: pane).flatMap { lead in items.first { $0 == DiskPath(lead) } } ?? items[0]
         changeViewerSelection(in: pane, to: ContentSelection(paths: items, anchorPath: items[0], leadPath: lead))
         return true
     }
@@ -736,9 +751,11 @@ extension MainWindowController {
     func invertSelectionInViewer(of pane: BrowserPane) {
         let content = pane.content
         content.applyPendingFilter()
-        var next = content.selection.inverted(entryPaths: content.entryPaths)
+        var next = content.selection.inverted(entryPaths: content.entryKeys)
         guard !next.isEmpty else { return deselectAllInViewer(of: pane) }
-        if let first = viewerStrip(of: pane).items(among: next.paths, in: content).first { next.leadPath = first }
+        if let first = viewerStrip(of: pane).items(among: next.paths.map(\.string), in: content).first {
+            next.leadPath = DiskPath(first)
+        }  // path-border
         changeViewerSelection(in: pane, to: next)
     }
 
@@ -751,13 +768,14 @@ extension MainWindowController {
         let content = pane.content
         let strip = viewerStrip(of: pane)
         let selection = content.selection
-        guard let lead = viewerLead(of: pane), let place = content.position(of: lead) else {
+        guard let lead = viewerLead(of: pane), let place = content.position(of: DiskPath(lead)) else {  // path-border
             guard let first = strip.endItem(last: !forward) else { return false }
-            changeViewerSelection(in: pane, to: .single(first))
+            changeViewerSelection(in: pane, to: .single(DiskPath(first)))  // path-border
             return true
         }
         guard let target = strip.item(from: place, by: forward ? 1 : -1) else { return false }
-        changeViewerSelection(in: pane, to: selection.extended(entryPaths: content.entryPaths, to: target))
+        // path-border
+        changeViewerSelection(in: pane, to: selection.extended(entryPaths: content.entryKeys, to: DiskPath(target)))
         return true
     }
 
@@ -790,7 +808,7 @@ extension MainWindowController {
     /// Whether `path` is one of the pictures `content` lists: a file with a picture's extension, not a folder named
     /// like one.
     static func isListedPicture(_ path: String, in content: ContentPaneController) -> Bool {
-        content.listedEntry(at: path).map(isPictureEntry) == true
+        content.listedEntry(at: DiskPath(path)).map(isPictureEntry) == true  // path-border
     }
 
     /// C, or View ▸ Compare, in the Viewer view: Compare begins, or ends. With two pictures or more selected, the
@@ -816,7 +834,7 @@ extension MainWindowController {
             return
         }
         let strip = viewerStrip(of: pane)
-        let selected = strip.pictures(among: content.selection.paths, in: content)
+        let selected = strip.pictures(among: content.selection.paths.map(\.string), in: content)  // path-border
         let select: String
         let candidate: String
         let next: ContentSelection
@@ -833,12 +851,13 @@ extension MainWindowController {
             next = Self.leading(content.selection, with: candidate)
         } else {
             guard let shown = viewer.path, Self.isListedPicture(shown, in: content),
-                let place = content.position(of: shown),
+                let place = content.position(of: DiskPath(shown)),  // path-border
                 let other = strip.picture(from: place, by: 1) ?? strip.picture(from: place, by: -1)
             else { return NSSound.beep() }
             (select, candidate) = (shown, other)
             next = ContentSelection(
-                paths: Self.inListOrder([select, candidate], in: content), anchorPath: select, leadPath: candidate)
+                paths: Self.inListOrder([select, candidate], in: content).map(DiskPath.init),
+                anchorPath: DiskPath(select), leadPath: DiskPath(candidate))  // path-border
         }
         guard beginCompare(select: select, candidate: candidate, in: viewer) else { return NSSound.beep() }
         content.selectionChanged(next)
@@ -869,7 +888,8 @@ extension MainWindowController {
     /// then: the lead alone, or several together.
     private func compareSelectionChanged(_ viewer: ViewerController, in pane: BrowserPane, lead: String) {
         let content = pane.content
-        guard let select = viewer.path, content.selection.paths.contains(where: { samePath($0, select) }),
+        // path-border
+        guard let select = viewer.path, content.selection.paths.contains(where: { samePath($0.string, select) }),
             !samePath(lead, select), Self.isListedPicture(lead, in: content)
         else {
             viewer.compareWhenShown = nil
@@ -896,26 +916,30 @@ extension MainWindowController {
         let content = pane.content
         // Gone from the list, or being taken away by a write, which lets go of it before the list is read again.
         guard viewer.isComparing, let candidate = viewer.comparePath,
-            content.position(of: candidate) == nil || content.droppedByWrite.contains(DiskPath(candidate)),
-            let select = viewer.path, content.selection.paths.contains(where: { samePath($0, select) }),
+            // path-border
+            content.position(of: DiskPath(candidate)) == nil || content.droppedByWrite.contains(DiskPath(candidate)),
+            // path-border
+            let select = viewer.path, content.selection.paths.contains(where: { samePath($0.string, select) }),
             let place = (before ?? viewerStrip(of: pane)).place(of: candidate)
         else { return false }
         let before = before ?? viewerStrip(of: pane)
         // Compare stepped among the selection while three pictures or more were selected, the candidate one of them,
         // whether or not the change took it out of the selection already.
-        let selected = Set(content.selection.paths.map(DiskPath.init))
+        let selected = Set(content.selection.paths)
         let others = content.selection.paths.lazy.filter { path in
-            !samePath(path, candidate) && content.listedEntry(at: path).map(Self.isPictureEntry) == true
+            // path-border
+            !samePath(path.string, candidate) && content.listedEntry(at: path).map(Self.isPictureEntry) == true
         }.count
         let among = others + 1 >= 3
         func usable(_ path: String) -> Bool {
-            !samePath(path, select) && Self.isListedPicture(path, in: content) && content.position(of: path) != nil
+            !samePath(path, select) && Self.isListedPicture(path, in: content)
+                && content.position(of: DiskPath(path)) != nil  // path-border
                 && !content.droppedByWrite.contains(DiskPath(path))
                 && (!among || selected.contains(DiskPath(path)))
         }
         guard let next = before.item(after: place, where: usable) ?? before.item(before: place, where: usable) else {
             viewer.endCompareQuietly()
-            content.selectionChanged(.single(select))
+            content.selectionChanged(.single(DiskPath(select)))  // path-border
             showStrip(of: viewer, in: pane)
             return true
         }
@@ -923,7 +947,8 @@ extension MainWindowController {
             among
                 ? Self.leading(content.selection, with: next)
                 : ContentSelection(
-                    paths: Self.inListOrder([select, next], in: content), anchorPath: select, leadPath: next))
+                    paths: Self.inListOrder([select, next], in: content).map(DiskPath.init),
+                    anchorPath: DiskPath(select), leadPath: DiskPath(next)))  // path-border
         // Stepped here, not by the change: the candidate, still listed until the folder is read again, finds itself
         // gone again in the change, which makes the same selection and so none.
         if viewer.isComparing, let shown = viewer.comparePath, !samePath(shown, next) { viewer.stepCompare(to: next) }
@@ -943,8 +968,9 @@ extension MainWindowController {
             compareStepsAmongSelection(in: pane)
                 ? Self.leading(content.selection, with: moved.candidate)
                 : ContentSelection(
-                    paths: Self.inListOrder([moved.select, moved.candidate], in: content), anchorPath: moved.select,
-                    leadPath: moved.candidate))
+                    paths: Self.inListOrder([moved.select, moved.candidate], in: content).map(DiskPath.init),
+                    anchorPath: DiskPath(moved.select),  // path-border
+                    leadPath: DiskPath(moved.candidate)))  // path-border
         showStrip(of: viewer, in: pane)
     }
 
@@ -961,7 +987,7 @@ extension MainWindowController {
         let strip = viewerStrip(of: pane)
         let pictures =
             compareStepsAmongSelection(in: pane)
-            ? strip.pictures(among: content.selection.paths, in: content) : strip.pictures
+            ? strip.pictures(among: content.selection.paths.map(\.string), in: content) : strip.pictures  // path-border
         return move.apply(select: select, candidate: candidate, pictures: pictures, same: samePath)
     }
 
@@ -973,7 +999,7 @@ extension MainWindowController {
         let content = pane.content
         let selected = content.selection.paths
         guard selected.count >= 2 else { return nil }
-        let ordered = pane.severalOrder.ordered(selected, in: content.entryPaths) { content.position(of: $0) }
+        let ordered = pane.severalOrder.ordered(selected, in: content.entryKeys) { content.position(of: $0) }
         return SeveralState(selected: ordered, lead: viewerLead(of: pane))
     }
 
@@ -981,7 +1007,7 @@ extension MainWindowController {
     private func showSeveral(_ state: SeveralState, in viewer: ViewerController, of pane: BrowserPane) {
         let content = pane.content
         let entries = state.shown.compactMap { path -> ViewerPictures.SeveralEntry? in
-            guard let entry = content.listedEntry(at: path) else { return nil }
+            guard let entry = content.listedEntry(at: DiskPath(path)) else { return nil }  // path-border
             let picture = Self.isPictureEntry(entry)
             return ViewerPictures.SeveralEntry(
                 path: path, isPicture: picture, kind: entry.iconEntry.kind,
@@ -1016,7 +1042,7 @@ extension MainWindowController {
     /// kept.
     func leadSeveral(with path: String, in pane: BrowserPane) {
         let content = pane.content
-        guard content.selection.paths.contains(where: { samePath($0, path) }) else { return }
+        guard content.selection.paths.contains(where: { samePath($0.string, path) }) else { return }  // path-border
         if let lead = viewerLead(of: pane), samePath(lead, path) { return }
         changeViewerSelection(in: pane, to: Self.leading(content.selection, with: path))
     }
@@ -1026,8 +1052,9 @@ extension MainWindowController {
     /// the next: the page stays, and the next ⌫ takes out the item now where the ring is.
     func takeOutOfSelection(_ path: String, in pane: BrowserPane) {
         let content = pane.content
-        guard content.selection.paths.contains(where: { samePath($0, path) }) else { return NSSound.beep() }
-        var next = content.selection.toggled(entryPaths: content.entryPaths, path: path)
+        // path-border
+        guard content.selection.paths.contains(where: { samePath($0.string, path) }) else { return NSSound.beep() }
+        var next = content.selection.toggled(entryPaths: content.entryKeys, path: DiskPath(path))  // path-border
         if let state = severalState(of: pane), samePath(state.leadPath, path) {
             let place = state.lead
             let after = place + 1 < state.selected.count ? place + 1 : place - 1

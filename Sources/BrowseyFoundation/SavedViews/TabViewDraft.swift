@@ -21,7 +21,7 @@ public struct TabViewDraft: Equatable, Sendable {
     /// own; and its search results' view.
     public struct Pane: Equatable, Sendable {
         public var keepsFolder: Bool
-        public var folder: String?
+        public var folder: DiskPath?
         /// Every setting set: the value each row shows. Its view is the one Starts In shows, the Viewer where the pane
         /// opens it, with the view it closes to; its sizes are every view's, every part of each; its Viewer's are its
         /// look, Read or Edit, picture tools, pointer tool and RAW files.
@@ -224,7 +224,7 @@ public struct TabViewDraft: Equatable, Sendable {
     /// The divider the tab view being edited keeps.
     public let savedDivider: TabViewKeeps.Divider?
     /// The folders each pane shows now, with which pane: offered first in each Folder row.
-    public let foldersNow: [(path: String, pane: String)]
+    public let foldersNow: [(path: DiskPath, pane: String)]
 
     public static func == (lhs: TabViewDraft, rhs: TabViewDraft) -> Bool {
         lhs.name == rhs.name && lhs.editingID == rhs.editingID && lhs.keepsPanes == rhs.keepsPanes
@@ -294,7 +294,7 @@ public struct TabViewDraft: Equatable, Sendable {
         widthNow = max(1, (room * shareNow).rounded())
         customShare = shareNow
         if case .share(let share)? = keeps?.divider { customShare = share }
-        var now: [(path: String, pane: String)] = []
+        var now: [(path: DiskPath, pane: String)] = []
         if tab.panes.count == 2 {
             if let path = tab.panes[0].folder { now.append((path, "in the left pane now")) }
             if let path = tab.panes[1].folder { now.append((path, "in the right pane now")) }
@@ -454,7 +454,7 @@ public enum SavedViewText {
     private static func paneParts(_ pane: PaneKeeps?, _ prefix: String) -> [String] {
         guard let pane else { return [] }
         var parts: [String] = []
-        if let folder = pane.folder { parts.append(prefix + "opens \u{201C}\(NodePath.basename(folder))\u{201D}") }
+        if let folder = pane.folder { parts.append(prefix + "opens \u{201C}\(folder.name)\u{201D}") }
         let view = pane.view
         if pane.opensViewer == true {
             parts.append(prefix + "Viewer" + (view.view.map { ", closing to \($0.menuName)" } ?? ""))

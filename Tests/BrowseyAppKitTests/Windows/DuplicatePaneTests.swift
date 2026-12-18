@@ -55,7 +55,7 @@ extension ExplorerWindowlessTests {
             expectCopy(copy, of: left)
             #expect(copy.viewMode == .icons)
             #expect(copy.content.folderFilterMode == .contains)
-            #expect(copy.navigationHistory.paths == [real(harness), real(harness, "Alpha")])
+            #expect(copy.navigationHistory.paths == [DiskPath(real(harness)), DiskPath(real(harness, "Alpha"))])
             #expect(tab.activePane === left)
             tab.focusPane(copy)
             #expect(tab.canGoBack)

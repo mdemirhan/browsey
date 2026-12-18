@@ -31,6 +31,7 @@ extension ExplorerWindowlessTests {
         }
 
         private func bytes(_ paths: [String?]) -> [[UInt8]?] { paths.map { $0.map { Array($0.utf8) } } }
+        private func bytes(_ paths: [DiskPath?]) -> [[UInt8]?] { paths.map { $0.map { Array($0.string.utf8) } } }
 
         // A launch that knew its folders by a URL's spelling saved a folder stored composed with its accents apart:
         // a favorite, the folder's view, and a tab inside it with its tree's top at the folder. Each is the folder's
@@ -53,14 +54,14 @@ extension ExplorerWindowlessTests {
             let store = harness.store
             MainWindowController.visitStore = { store }
             store.update {
-                $0.favorites = [FavoritePreference(path: earlier, icon: .star)]
+                $0.favorites = [FavoritePreference(path: DiskPath(earlier), icon: .star)]
                 $0.favoritesInitialized = true
             }
-            store.updateFolderViews { $0.set(FolderView(path: earlier, keeps: previews)) }
+            store.updateFolderViews { $0.set(FolderView(path: DiskPath(earlier), keeps: previews)) }
             let session = store.createWindowSession {
                 $0.openTabs = [
                     OpenTabPreference(
-                        path: earlierSub, treeRootPath: earlier, favoritePath: nil, viewMode: .list,
+                        path: DiskPath(earlierSub), treeRootPath: DiskPath(earlier), favoritePath: nil, viewMode: .list,
                         searchViewMode: .details, sortBy: .name, sortDirection: .asc, includeHidden: false,
                         foldersFirst: true, favoritesExpanded: true, locationsExpanded: true)
                 ]
@@ -78,7 +79,9 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { samePath(tab.shownFolderPath, names.sub) && !tab.isNavigating })
             #expect(bytes(tab.historyPaths) == bytes([names.sub]))
             #expect(
-                await waitUntil { samePath(tab.treeRootPath, names.folder) && model.selected == .filesystem(names.sub) }
+                await waitUntil {
+                    samePath(tab.treeRootPath, names.folder) && model.selected == .filesystem(DiskPath(names.sub))
+                }
             )
             #expect(bytes([tab.treeRootPath]) == bytes([names.folder]))
 
@@ -90,7 +93,7 @@ extension ExplorerWindowlessTests {
             #expect(pane.shownMode == .previewGrid)
             #expect(pane.shownSortBy == .modified)
             #expect(bytes(store.preferences().favorites.map(\.path)) == bytes([names.folder]))
-            #expect(tab.sidebarController.isFavorite(names.folder))
+            #expect(tab.sidebarController.isFavorite(DiskPath(names.folder)))
             #expect(bytes(tab.sidebarController.model.favorites.map(\.path)) == bytes([names.folder]))
             await harness.close()
         }

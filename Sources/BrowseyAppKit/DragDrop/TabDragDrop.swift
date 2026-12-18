@@ -243,8 +243,8 @@ final class TabDragDrop {
         guard let tab else { return }
         let clipboard = tab.services.clipboard
         let before = clipboard.contents
-        let followed = ClipboardRules.followThroughRemoval(before, gone)
-        clipboard.followKept { ClipboardRules.followThroughRemoval($0, gone) }
+        let followed = ClipboardRules.followThroughRemoval(before, gone.map(DiskPath.init))  // path-border
+        clipboard.followKept { ClipboardRules.followThroughRemoval($0, gone.map(DiskPath.init)) }  // path-border
         if followed != before {
             clipboard.set(followed, follows: before.capturedAt, from: tab.windowID)
             tab.clipboardChanged()
@@ -500,25 +500,27 @@ final class TabDragDrop {
         guard let row, let path = row.item.path, row.item.kind != .favoritesRoot, row.item.kind != .locationsRoot
         else { return nil }
         let home = DiskPath.home.string
-        let trash = Paths.isInsideTrash(path, homePath: home)
+        let trash = Paths.isInsideTrash(path.string, homePath: home)
         switch row.item.kind {
         case .filesystem where row.item.isSymlink:
-            guard let session, let original = original(session, of: path) else { return nil }
+            guard let session, let original = original(session, of: path.string) else { return nil }  // path-border
             return Target(
-                surface: .tree, path: original ?? path,
-                supportsMove: original.map { Self.takesDrops(link: path, original: $0, homePath: home) } ?? false)
+                surface: .tree, path: original ?? path.string,  // path-border
+                supportsMove: original.map { Self.takesDrops(link: path.string, original: $0, homePath: home) } ?? false
+            )  // path-border
         case .filesystem:
-            return Target(surface: .tree, path: path, supportsMove: !trash, selectsInTree: true)
+            return Target(surface: .tree, path: path.string, supportsMove: !trash, selectsInTree: true)  // path-border
         case .favorite:
             // A favorite may be a link too: its original takes the drop, and the tree selects it only when it is the
             // favorite's own folder.
-            guard let session, let original = original(session, of: path) else { return nil }
+            guard let session, let original = original(session, of: path.string) else { return nil }  // path-border
             return Target(
-                surface: .favorite, path: original ?? path,
-                supportsMove: original.map { Self.takesDrops(link: path, original: $0, homePath: home) } ?? false,
-                selectsInTree: original.map { samePath($0, path) } ?? false)
+                surface: .favorite, path: original ?? path.string,  // path-border
+                supportsMove: original.map { Self.takesDrops(link: path.string, original: $0, homePath: home) }
+                    ?? false,  // path-border
+                selectsInTree: original.map { samePath($0, path.string) } ?? false)  // path-border
         default:
-            return Target(surface: .favorite, path: path, supportsMove: !trash)
+            return Target(surface: .favorite, path: path.string, supportsMove: !trash)  // path-border
         }
     }
 
@@ -534,11 +536,11 @@ final class TabDragDrop {
         }
         let decision = decide(
             session, target: target, offersMove: offersMove(info, session), modifiers: Self.modifiers())
-        tab.sidebarController.dropStates = [DiskPath(path): decision.refusal == nil ? .valid : .invalid]
+        tab.sidebarController.dropStates = [path: decision.refusal == nil ? .valid : .invalid]
         if let row, decision.refusal == nil, row.subview == .tree, row.item.kind == .filesystem, row.item.canExpand,
             !row.item.expanded, !row.item.loading, !row.item.isSymlink
         {
-            hoverExpand(path)
+            hoverExpand(path.string)  // path-border
         } else {
             cancelHoverExpand()
         }
@@ -588,7 +590,7 @@ final class TabDragDrop {
         let timer = timers.schedule(after: DragTimings.treeHoverExpandMs / 1000) { [weak self] in
             guard let self, let tab = self.tab else { return }
             self.hoverExpand = nil
-            tab.sidebarController.model.toggle(path)
+            tab.sidebarController.model.toggle(DiskPath(path))  // path-border
         }
         hoverExpand = (path, timer)
     }

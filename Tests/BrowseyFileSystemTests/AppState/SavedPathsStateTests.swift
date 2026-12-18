@@ -34,27 +34,28 @@ struct SavedPathsStateTests {
         store.update {
             $0.favorites = [
                 FavoritePreference(path: "/Applications", icon: .applications),
-                FavoritePreference(path: path, icon: .star),
+                FavoritePreference(path: DiskPath(path), icon: .star),
             ]
             $0.favoritesInitialized = true
             $0.openTabs = tabs
-            $0.lastVisitedPath = path
+            $0.lastVisitedPath = DiskPath(path)
             $0.tabViews = [
                 TabView(
                     id: "tab-view-1", name: "Work",
                     keeps: TabViewKeeps(
-                        panes: 2, left: PaneKeeps(folder: path), right: PaneKeeps(folder: "/Users/demo/Documents")))
+                        panes: 2, left: PaneKeeps(folder: DiskPath(path)),
+                        right: PaneKeeps(folder: "/Users/demo/Documents")))
             ]
         }
         store.addExplorerWindow(id: "window-1", bounds: Kit.bounds, session: session)
         store.updateFolderViews {
             for viewed in ["/Users/demo/Pictures", path, "/Users/demo/apple", "/Users/demo/Zebra", path + "/2019"] {
-                $0.set(FolderView(path: viewed, subfolders: true, keeps: FolderViewKeeps(view: .previewGrid)))
+                $0.set(FolderView(path: DiskPath(viewed), subfolders: true, keeps: FolderViewKeeps(view: .previewGrid)))
             }
         }
         store.recordFolderVisit("/Users/demo/Documents", kind: .stay, now: 1_000)
-        store.recordFolderVisit(path, kind: .goTo, now: 2_000)
-        store.recordDestination(path, now: 3_000)
+        store.recordFolderVisit(DiskPath(path), kind: .goTo, now: 2_000)
+        store.recordDestination(DiskPath(path), now: 3_000)
         store.flush()
     }
 
@@ -91,7 +92,7 @@ struct SavedPathsStateTests {
             let files = RecordingFileSystem()
             let store = Kit.store(Kit.statePath(folder), fileSystem: files, timer: timer)
 
-            store.update { $0.favorites[1].path = Self.composed }
+            store.update { $0.favorites[1].path = DiskPath(Self.composed) }
 
             #expect(timer.pendingDelays == [1000])
             timer.run()

@@ -28,7 +28,7 @@ private final class FavoriteDraggingInfo: NSObject, @preconcurrency NSDraggingIn
         draggingLocation = .zero
         super.init()
         draggingPasteboard.clearContents()
-        draggingPasteboard.writeObjects([SidebarPasteboard.item(favorite: path)])
+        draggingPasteboard.writeObjects([SidebarPasteboard.item(favorite: DiskPath(path))])
     }
 
     func slideDraggedImage(to screenPoint: NSPoint) {}
@@ -51,23 +51,24 @@ extension ExplorerWindowlessTests {
                 $0.favoritesPlacement = .separate
                 $0.favoritesInitialized = true
                 $0.favoritesExpanded = true
-                $0.favorites = paths.map { FavoritePreference(path: $0, icon: .folder) }
+                $0.favorites = paths.map { FavoritePreference(path: DiskPath($0), icon: .folder) }
             }
             let controller = sidebar(tab)
-            #expect(await waitUntil { controller.model.favorites.map(\.path) == paths }, "the favorites are read")
+            #expect(
+                await waitUntil { controller.model.favorites.map(\.path.string) == paths }, "the favorites are read")
             harness.layout(tab)
             return tab
         }
 
         private func order(_ controller: SidebarViewController) -> [String] {
-            cells(controller).compactMap { $0.state?.item.kind == .favorite ? $0.state?.item.path : nil }
+            cells(controller).compactMap { $0.state?.item.kind == .favorite ? $0.state?.item.path?.string : nil }
         }
 
         /// A point in the top or bottom half of a favorite's row, in window coordinates, as `draggingLocation` is.
         private func location(of path: String, _ position: Favorites.DropPosition, in list: SidebarListView) throws
             -> NSPoint
         {
-            let index = try #require(list.index(ofItem: .favorite(path)))
+            let index = try #require(list.index(ofItem: .favorite(DiskPath(path))))
             let rect = list.outline.rect(ofRow: index)
             let y = position == .before ? rect.minY + 2 : rect.minY + rect.height * 0.75
             return list.outline.convert(NSPoint(x: rect.midX, y: y), to: nil)
@@ -120,8 +121,8 @@ extension ExplorerWindowlessTests {
             controller.sidebarListFavoriteDragEnded(list)
 
             let moved = ["/Applications", "/tmp", "/Library", "/System", "/Users"]
-            #expect(controller.model.favorites.map(\.path) == moved)
-            #expect(harness.store.preferences().favorites.map(\.path) == moved)
+            #expect(controller.model.favorites.map(\.path.string) == moved)
+            #expect(harness.store.preferences().favorites.map(\.path.string) == moved)
             #expect(order(controller) == moved)
             #expect(controller.draggedFavorite == nil && controller.dropTarget == nil)
 
@@ -134,7 +135,7 @@ extension ExplorerWindowlessTests {
             #expect(list.outline.performDragOperation(info))
             controller.sidebarListFavoriteDragEnded(list)
             let again = ["/tmp", "/Library", "/System", "/Applications", "/Users"]
-            #expect(harness.store.preferences().favorites.map(\.path) == again)
+            #expect(harness.store.preferences().favorites.map(\.path.string) == again)
             #expect(order(controller) == again)
             await harness.close()
         }
@@ -160,7 +161,7 @@ extension ExplorerWindowlessTests {
                 #expect(line.frame.midY == gap, sourceLocation: sourceLocation)
             }
             func row(_ path: String) throws -> NSRect {
-                list.outline.rect(ofRow: try #require(list.index(ofItem: .favorite(path))))
+                list.outline.rect(ofRow: try #require(list.index(ofItem: .favorite(DiskPath(path)))))
             }
             info.draggingLocation = try location(of: "/System", .before, in: list)
             expectLine(on: try row("/System").minY)
@@ -196,7 +197,7 @@ extension ExplorerWindowlessTests {
             #expect(controller.dropTarget == nil)
             #expect(list.outline.performDragOperation(info))
             controller.sidebarListFavoriteDragEnded(list)
-            #expect(controller.model.favorites.map(\.path) == paths)
+            #expect(controller.model.favorites.map(\.path.string) == paths)
             await harness.close()
         }
     }

@@ -69,7 +69,7 @@ extension ExplorerWindowlessTests {
         }
 
         private func select(_ opened: Opened, _ names: [String]) {
-            opened.tab.content.applySelection(ContentSelection.of(names.map(opened.path)))
+            opened.tab.content.applySelection(ContentSelection.of(names.map(opened.path).map(DiskPath.init)))
         }
 
         /// The sheet once its checks have come back.
@@ -153,7 +153,7 @@ extension ExplorerWindowlessTests {
             tab.contextMenus.contextMenu(
                 perform: .rename,
                 subject: ContextMenuSubject(
-                    surface: .content, scope: .selection, paths: entries.map(\.path.string),
+                    surface: .content, scope: .selection, paths: entries.map(\.path),
                     targetPath: entries[0].path.string,
                     entries: entries.map(ContextMenuCoordinator.commandEntry)))
             let sheet = try await sheet(tab)
@@ -531,7 +531,7 @@ extension ExplorerWindowlessTests {
                 })
             let source = try #require(tab.content.entries.first { $0.name == "source.txt" }?.path.string)
             let deep = try #require(tab.content.entries.first { $0.name == "deep.txt" }?.path.string)
-            tab.content.applySelection(ContentSelection.of([source, deep]))
+            tab.content.applySelection(ContentSelection.of([DiskPath(source), DiskPath(deep)]))
             let menu = try #require(tab.contextMenus.contentMenu(for: tab.content.selectedEntries))
             #expect(menu.items.contains { $0.title.hasPrefix("Move to Trash") })
             #expect(menu.items.contains { $0.title == "Rename 2 Items\u{2026}" })
@@ -559,7 +559,7 @@ extension ExplorerWindowlessTests {
                 })
             let source = try #require(tab.content.entries.first { $0.name == "source.txt" }?.path.string)
             let deep = try #require(tab.content.entries.first { $0.name == "deep.txt" }?.path.string)
-            tab.content.applySelection(ContentSelection.of([source, deep]))
+            tab.content.applySelection(ContentSelection.of([DiskPath(source), DiskPath(deep)]))
             tab.renameSelected()
             let sheet = try await sheet(tab)
             #expect(sheet.titleLabel.stringValue == "Rename 2 Items")

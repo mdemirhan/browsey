@@ -58,13 +58,13 @@ extension ExplorerWindowlessTests {
             let note = real(harness.folder.appending("note.txt"))
             tab.updatePreferences {
                 $0.newWindowsOpenIn = .other
-                $0.newWindowsFolder = shown
+                $0.newWindowsFolder = DiskPath(shown)
             }
-            tab.content.select(paths: [note])
+            tab.content.select(paths: [DiskPath(note)])
             group.openNewTab(from: tab)
             let copy = try await opened(tab, after: 2)
             #expect(copy.activePane.shownFolderPath == shown)
-            #expect(copy.selectedPaths == [note])
+            #expect(copy.selectedPaths == [DiskPath(note)])
             await harness.close()
         }
 

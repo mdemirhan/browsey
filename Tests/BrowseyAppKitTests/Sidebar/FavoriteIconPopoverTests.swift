@@ -12,8 +12,8 @@ extension ExplorerWindowlessTests {
         func favorite(_ harness: ExplorerHarness) async throws -> (MainWindowController, String) {
             let tab = try await harness.open()
             let path = tab.folderPath
-            tab.sidebarController.toggleFavorite(path)
-            #expect(tab.preferences.favorites.contains { $0.path == path })
+            tab.sidebarController.toggleFavorite(DiskPath(path))
+            #expect(tab.preferences.favorites.contains { $0.path == DiskPath(path) })
             return (tab, path)
         }
 
@@ -21,7 +21,7 @@ extension ExplorerWindowlessTests {
         func changeIcon(_ tab: MainWindowController, _ path: String) throws -> FavoriteIconPopover {
             var made: FavoriteIconPopover?
             tab.sidebarController.shownIconPopover = { made = $0 }
-            let subject = ContextMenuSubject(surface: .favorite, paths: [path], targetPath: path, entries: [])
+            let subject = ContextMenuSubject(surface: .favorite, paths: [DiskPath(path)], targetPath: path, entries: [])
             tab.contextMenus.contextMenu(perform: .changeIcon, subject: subject)
             return try #require(made)
         }
@@ -37,7 +37,7 @@ extension ExplorerWindowlessTests {
         }
 
         func icon(_ tab: MainWindowController, _ path: String) -> FavoriteIconID? {
-            tab.preferences.favorites.first { $0.path == path }?.icon
+            tab.preferences.favorites.first { $0.path == DiskPath(path) }?.icon
         }
 
         // The picker opens on the favorite's own icon, marked and highlighted, among every symbol; a word typed narrows
@@ -62,7 +62,9 @@ extension ExplorerWindowlessTests {
             #expect(popover.symbols.map(\.icon.symbolName) == ["dog"])
             press(#selector(NSResponder.insertNewline(_:)), in: popover)
             #expect(icon(tab, path) == FavoriteIconID("dog"))
-            #expect(tab.sidebarController.model.favorites.first { $0.path == path }?.icon == FavoriteIconID("dog"))
+            #expect(
+                tab.sidebarController.model.favorites.first { $0.path == DiskPath(path) }?.icon == FavoriteIconID("dog")
+            )
             #expect(popover.closed)
             await harness.close()
         }

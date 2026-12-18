@@ -52,14 +52,16 @@ extension ExplorerWindowlessTests {
                 atPath: folder.appending("Setup link").path, withDestinationPath: folder.appending("c.pkg").path)
             let tab = try await harness.open()
             tab.perform(.refreshOrApplySearchSort)
-            #expect(await waitUntil { tab.activePane.content.listedEntry(at: real(harness, "Setup link")) != nil })
+            #expect(
+                await waitUntil { tab.activePane.content.listedEntry(at: DiskPath(real(harness, "Setup link"))) != nil }
+            )
             return tab
         }
 
         /// `path` in the Viewer view, any Viewer view before closed first.
         private func open(_ path: String, in tab: MainWindowController) async throws -> ViewerController {
             if tab.activePane.viewer != nil { #expect(await tab.closeViewer(in: tab.activePane)) }
-            tab.activePane.content.select(paths: [path])
+            tab.activePane.content.select(paths: [DiskPath(path)])
             tab.perform(.viewFile)
             return try #require(tab.activePane.viewer)
         }
@@ -136,7 +138,7 @@ extension ExplorerWindowlessTests {
             for (index, name) in files.enumerated() {
                 #expect(await waitUntil { showsAsItShould(viewer, name) }, "\(name) shows \(viewer.fileName ?? "")")
                 // Its place among every item, the folders listed first too.
-                let place = pane.content.position(of: real(harness, name))
+                let place = pane.content.position(of: DiskPath(real(harness, name)))
                 #expect(viewer.position.map { $0.index == place && $0.count == pane.content.entries.count } == true)
                 seen.append(viewer.fileName ?? "")
                 if index < files.count - 1 { #expect(tab.stepFile(by: 1)) }
@@ -214,7 +216,7 @@ extension ExplorerWindowlessTests {
             #expect(
                 await waitUntil {
                     tab.activePane.viewer == nil
-                        && tab.activePane.content.selection.paths == [real(harness, "c.pkg")]
+                        && tab.activePane.content.selection.paths == [DiskPath(real(harness, "c.pkg"))]
                 })
             #expect(handedToMacOS.count == 4)
         }

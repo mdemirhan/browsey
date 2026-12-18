@@ -65,7 +65,7 @@ extension ExplorerWindowlessTests {
         }
 
         private func select(_ names: [String], _ tab: MainWindowController) throws {
-            tab.content.select(paths: try names.map { try path($0, tab) })
+            tab.content.select(paths: try names.map { DiskPath(try path($0, tab)) })
             tab.content.focusList()
         }
 
@@ -136,7 +136,7 @@ extension ExplorerWindowlessTests {
             let (tab, _) = try await harness.openList()
             let menu = RealMenu(harness, tab)
             let alpha = try path("Alpha", tab)
-            tab.sidebarController.toggleFavorite(alpha)
+            tab.sidebarController.toggleFavorite(DiskPath(alpha))
             tab.content.select(paths: [])
             tab.content.focusList()
             menu.report()
@@ -171,16 +171,16 @@ extension ExplorerWindowlessTests {
             let sidebar = tab.sidebarController
             try select(["Alpha"], tab)
             menu.report()
-            #expect(!sidebar.isFavorite(alpha))
+            #expect(!sidebar.isFavorite(DiskPath(alpha)))
             #expect(menu.item("toggleFavorite").title == "Add to Favorites")
             #expect(menu.isEnabled("toggleFavorite"))
             menu.choose("toggleFavorite")
-            #expect(sidebar.isFavorite(alpha))
+            #expect(sidebar.isFavorite(DiskPath(alpha)))
             menu.report()
             #expect(await waitUntil { menu.item("toggleFavorite").title == "Remove from Favorites" })
             #expect(menu.isEnabled("toggleFavorite"))
             menu.choose("toggleFavorite")
-            #expect(!sidebar.isFavorite(alpha))
+            #expect(!sidebar.isFavorite(DiskPath(alpha)))
             menu.report()
             #expect(await waitUntil { menu.item("toggleFavorite").title == "Add to Favorites" })
             await harness.close()
@@ -519,7 +519,7 @@ extension ExplorerWindowlessTests {
 
             menu.choose(ApplicationMenu.templateItemID("Letter.txt"))
             #expect(await waitUntil { tab.content.inlineRename != nil && !tab.isWriteLocked })
-            #expect(tab.content.inlineRename.map { NodePath.basename($0.path) } == "Letter.txt")
+            #expect(tab.content.inlineRename.map { $0.key.name } == "Letter.txt")
             let made = try String(contentsOf: window.folder.appendingPathComponent("Letter.txt"), encoding: .utf8)
             #expect(made == "Dear reader")
             #expect(window.recorder.shown.isEmpty)
@@ -535,7 +535,7 @@ extension ExplorerWindowlessTests {
             let menu = RealMenu(window.harness, tab)
             _ = await clicked("Beta", window, menu: menu)
             try press("F2", in: tab, menu: menu)
-            #expect(tab.content.inlineRename?.path == window.folder.appendingPathComponent("Beta").path)
+            #expect(tab.content.inlineRename?.key.string == window.folder.appendingPathComponent("Beta").path)
             tab.content.renameCancelled()
             #expect(await waitUntil { tab.content.inlineRename == nil })
 
@@ -580,7 +580,7 @@ extension ExplorerWindowlessTests {
                 try select(["note.txt"], tab)
                 menu.report()
                 menu.choose(item)
-                #expect(tab.services.clipboard.contents.sourcePaths == [try path("note.txt", tab)], "\(item)")
+                #expect(tab.services.clipboard.contents.sourcePaths == [DiskPath(try path("note.txt", tab))], "\(item)")
             }
             tab.services.clipboard.set(.empty, from: nil)
             await window.close()
@@ -594,7 +594,7 @@ extension ExplorerWindowlessTests {
             let menu = RealMenu(window.harness, tab)
             let appWindow = try #require(tab.window)
             let note = try path("note.txt", tab)
-            tab.services.clipboard.set(ClipboardRules.set(.copy, [note], capturedAt: "t"), from: nil)
+            tab.services.clipboard.set(ClipboardRules.set(.copy, [DiskPath(note)], capturedAt: "t"), from: nil)
             let clipboard = tab.services.clipboard.contents
             func selectsItsText(_ field: String, sourceLocation: SourceLocation = #_sourceLocation) throws {
                 window.harness.layout(tab)
@@ -606,7 +606,7 @@ extension ExplorerWindowlessTests {
                 #expect(
                     editor.selectedRange() == NSRange(location: 0, length: 10), "\(field)",
                     sourceLocation: sourceLocation)
-                #expect(tab.content.selection.paths == [note], "\(field)", sourceLocation: sourceLocation)
+                #expect(tab.content.selection.paths == [DiskPath(note)], "\(field)", sourceLocation: sourceLocation)
                 #expect(tab.services.clipboard.contents == clipboard, "\(field)", sourceLocation: sourceLocation)
             }
 
@@ -731,7 +731,7 @@ extension ExplorerWindowlessTests {
             _ = tab.search.session.submit("t")
             #expect(await waitUntil { tab.search.showsResults && tab.content.listed.count == 2 })
             let menu = RealMenu(harness, tab)
-            tab.content.select(paths: tab.content.listed.map(\.path.string))
+            tab.content.select(paths: tab.content.listed.map(\.path))
             tab.content.focusList()
             menu.report()
             #expect(!menu.isEnabled("duplicateSelection"))

@@ -30,12 +30,12 @@ extension PictureViewerWindowKit {
         try write()
         let tab = try await harness.open()
         tab.perform(.refreshOrApplySearchSort)
-        #expect(await waitUntil { tab.activePane.content.listedEntry(at: real(harness, last)) != nil })
+        #expect(await waitUntil { tab.activePane.content.listedEntry(at: DiskPath(real(harness, last))) != nil })
         return tab
     }
 
     func open(_ path: String, in tab: MainWindowController) throws -> ViewerController {
-        tab.activePane.content.select(paths: [path])
+        tab.activePane.content.select(paths: [DiskPath(path)])
         tab.perform(.viewFile)
         return try #require(tab.activePane.viewer)
     }

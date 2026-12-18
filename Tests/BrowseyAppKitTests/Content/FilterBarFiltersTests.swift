@@ -179,10 +179,10 @@ extension ExplorerWindowlessTests {
             type("scr", tab.content)
             tab.perform(.togglePinFilter)
 
-            tab.content.select(paths: [path + "/notes.md"])
+            tab.content.select(paths: [path + "/notes.md"].map(DiskPath.init))
             #expect(!tab.content.paneFilters.isShown)
             #expect(tab.content.paneFilters.hasChoices)
-            #expect(tab.content.selection.paths == [path + "/notes.md"])
+            #expect(tab.content.selection.paths == [DiskPath(path + "/notes.md")])
             #expect(names(tab).count == 4)
 
             tab.perform(.toggleFilterBar)
@@ -371,9 +371,9 @@ extension ExplorerWindowlessTests {
 
             // Select the tagged file while the bar is hidden, then show the bar again.
             let actualNotes = try #require(tab.content.listed.first { $0.name == "notes.md" }?.path.string)
-            tab.content.select(paths: [actualNotes])
-            #expect(tab.content.selection.paths == [actualNotes])
-            #expect(tab.selectedPaths == [actualNotes])
+            tab.content.select(paths: [DiskPath(actualNotes)])
+            #expect(tab.content.selection.paths == [DiskPath(actualNotes)])
+            #expect(tab.selectedPaths == [DiskPath(actualNotes)])
             #expect(tab.canPerform(.duplicateSelection))
 
             tab.perform(.toggleFilterBar)
@@ -406,11 +406,12 @@ extension ExplorerWindowlessTests {
             var unreadEntries = tab.content.listed
             for index in unreadEntries.indices { unreadEntries[index].tagNames = nil }
             tab.content.show(
-                folder: tab.content.folderPath, entries: unreadEntries, selecting: [actualShot, actualNotes],
+                folder: tab.content.folderPath, entries: unreadEntries,
+                selecting: [DiskPath(actualShot), DiskPath(actualNotes)],
                 keepingScroll: true, changedPaths: [])
             // `actualNotes` is visible (Tags deferred); `actualShot` is deliberately selected outside Extension = md.
             #expect(tab.content.entries.map(\.path.string) == [actualNotes])
-            #expect(tab.content.selection.paths == [actualShot, actualNotes])
+            #expect(tab.content.selection.paths == [DiskPath(actualShot), DiskPath(actualNotes)])
 
             // Enriched listing arrives: `actualNotes` is newly hidden by No Tags and drops; `actualShot` survives.
             var enriched = unreadEntries
@@ -421,9 +422,9 @@ extension ExplorerWindowlessTests {
                 folder: tab.content.folderPath, entries: enriched, selecting: nil, keepingScroll: true,
                 changedPaths: [])
             #expect(tab.content.entries.isEmpty)
-            #expect(tab.content.selection.paths == [actualShot])
-            #expect(tab.content.selection.leadPath == actualShot)
-            #expect(tab.selectedPaths == [actualShot])
+            #expect(tab.content.selection.paths == [DiskPath(actualShot)])
+            #expect(tab.content.selection.leadPath == DiskPath(actualShot))
+            #expect(tab.selectedPaths == [DiskPath(actualShot)])
             #expect(tab.canPerform(.duplicateSelection))
         }
 
@@ -781,12 +782,12 @@ extension ExplorerWindowlessTests {
 
             // Selecting `notes.md` triggers `showHidden`, hiding `Tag = Red` while keeping the typed query `"notes"`.
             let realNotes = try #require(tab.content.listed.first { $0.name == "notes.md" }?.path.string)
-            tab.content.select(paths: [realNotes])
+            tab.content.select(paths: [DiskPath(realNotes)])
             #expect(!tab.content.paneFilters.isShown)
             #expect(!tab.content.isFilterBarOpenedByTyping)
             #expect(tab.content.filter == "notes")
             #expect(tab.content.entries.map(\.name) == ["notes.md"])
-            #expect(tab.content.selection.paths == [realNotes])
+            #expect(tab.content.selection.paths == [DiskPath(realNotes)])
 
             // Duplicate the tab: hidden `Tag = Red` MUST stay hidden so `notes.md` stays visible and selected!
             let group = try #require(tab.group)
@@ -799,7 +800,7 @@ extension ExplorerWindowlessTests {
             #expect(!copy.content.paneFilters.isShown)
             #expect(copy.content.filterBarShows)
             #expect(copy.content.entries.map(\.name) == ["notes.md"])
-            #expect(copy.content.selection.paths == [realNotes])
+            #expect(copy.content.selection.paths == [DiskPath(realNotes)])
 
             // Opening the Tags menu from the visible bar still requests and loads tag names.
             copy.content.tagsMenuOpening()

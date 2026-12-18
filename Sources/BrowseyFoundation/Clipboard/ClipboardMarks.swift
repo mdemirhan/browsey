@@ -15,16 +15,16 @@ public enum ClipboardMark: Equatable, Sendable {
 /// Which items are on the clipboard and how each is to be pasted, for the rows that show them (`ClipboardMarks`), and
 /// which of their marks flash now.
 public struct ClipboardMarks: Equatable, Sendable {
-    let modes: [ExactKey: ClipboardMode]
+    let modes: [DiskPath: ClipboardMode]
     /// The marks that flash this time: nil for all of them (a new Copy or Cut), or the items an Add put on or switched.
-    private(set) var flashing: Set<ExactKey>?
+    private(set) var flashing: Set<DiskPath>?
 
     /// The marks of `clipboard` while Settings' "Mark copied and cut items" is on; nil otherwise, or while it is
     /// empty, and no row has marks.
     public init?(_ clipboard: CopyPasteClipboard, enabled: Bool, flashing: Set<DiskPath>? = nil) {
         guard enabled, clipboard.hasItems else { return nil }
         modes = Dictionary(
-            clipboard.picks.map { (ExactKey($0.path), $0.mode) }, uniquingKeysWith: { first, _ in first })
+            clipboard.picks.map { ($0.path, $0.mode) }, uniquingKeysWith: { first, _ in first })
         self.flashing = flashing
     }
 
@@ -34,22 +34,13 @@ public struct ClipboardMarks: Equatable, Sendable {
         return modes.values.allSatisfy { $0 == first } ? first : nil
     }
 
-    /// The mark of the item at `path` (by its exact path, so a search result is marked too), or nil.
-    public func mark(for path: String?) -> ClipboardMark? {
-        mark(for: path.map(DiskPath.init))
-    }
-
-    /// `mark(for:)` of a row's own path, which is a `DiskPath` already.
+    /// The mark of the item at `key` (by its exact path, so a search result is marked too), or nil.
     public func mark(for key: DiskPath?) -> ClipboardMark? {
         guard let key, let mode = modes[key] else { return nil }
         return ClipboardMark(mode)
     }
 
-    /// Whether the mark of the item at `path` flashes now: it has one, and is among those that changed.
-    public func flashes(_ path: String?) -> Bool {
-        flashes(path.map(DiskPath.init))
-    }
-
+    /// Whether the mark of the item at `key` flashes now: it has one, and is among those that changed.
     public func flashes(_ key: DiskPath?) -> Bool {
         guard let key, modes[key] != nil else { return false }
         return flashing?.contains(key) ?? true
@@ -103,7 +94,7 @@ public struct ClipboardFlashTracker: Sendable {
         let fresh = clipboard.picks.filter { pick in
             previousMarkedAt.map { Self.isLater(pick.markedAt, than: $0) } ?? true
         }
-        return fresh.isEmpty ? .none : .items(Set(fresh.map { DiskPath($0.path) }))
+        return fresh.isEmpty ? .none : .items(Set(fresh.map { $0.path }))
     }
 
     private static func latestMark(_ clipboard: CopyPasteClipboard) -> String? {

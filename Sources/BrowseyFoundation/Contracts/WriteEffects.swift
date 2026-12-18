@@ -2,8 +2,8 @@ import Foundation
 
 /// An item of a finished operation, as far as `WriteEffects` looks at it.
 public protocol WrittenItem {
-    var sourcePath: String? { get }
-    var destinationPath: String? { get }
+    var sourcePath: DiskPath? { get }
+    var destinationPath: DiskPath? { get }
     var status: WriteItemEndStatus { get }
     /// In a paste that copied some items and moved others: whether this one was copied or moved. Nil when the whole
     /// write did one thing, as its action and mode say.
@@ -15,13 +15,13 @@ extension WrittenItem {
 }
 
 public struct WriteEffectItem: WrittenItem, Equatable, Sendable {
-    public var sourcePath: String?
-    public var destinationPath: String?
+    public var sourcePath: DiskPath?
+    public var destinationPath: DiskPath?
     public var status: WriteItemEndStatus
     public var mode: ClipboardMode?
 
     public init(
-        sourcePath: String?, destinationPath: String?, status: WriteItemEndStatus = .completed,
+        sourcePath: DiskPath?, destinationPath: DiskPath?, status: WriteItemEndStatus = .completed,
         mode: ClipboardMode? = nil
     ) {
         self.sourcePath = sourcePath
@@ -41,14 +41,14 @@ public enum WriteEffects {
     /// wrote into, and where in the Trash the items it replaced went. Anything at, inside or around
     /// these paths may be different now. A path inside another is left out.
     public static func pathsChangedByWrite(
-        targetPath: String? = nil, destinationDirectoryPath: String? = nil,
-        items: [(sourcePath: String?, destinationPath: String?)], trashedPaths: [String] = []
-    ) -> [String] {
+        targetPath: DiskPath? = nil, destinationDirectoryPath: DiskPath? = nil,
+        items: [(sourcePath: DiskPath?, destinationPath: DiskPath?)], trashedPaths: [DiskPath] = []
+    ) -> [DiskPath] {
         var seen = Set<Bytes>()
         var ordered: [Bytes] = []
-        func add(_ path: String?) {
-            guard let path, !path.isEmpty else { return }
-            let bytes = Array(path.utf8)
+        func add(_ path: DiskPath?) {
+            guard let path, !path.string.isEmpty else { return }
+            let bytes = Array(path.string.utf8)
             if seen.insert(bytes).inserted {
                 ordered.append(bytes)
             }
@@ -62,7 +62,7 @@ public enum WriteEffects {
         for path in trashedPaths {
             add(path)
         }
-        return outermostPaths(ordered, set: seen).map { String(decoding: $0, as: UTF8.self) }
+        return outermostPaths(ordered, set: seen).map { DiskPath(String(decoding: $0, as: UTF8.self)) }
     }
 
     /// Whether a write names every item it puts in a folder (`targetPath`, or the paste's folder), so the folder sizes
@@ -91,9 +91,9 @@ public enum WriteEffects {
     /// spelling of its name than the one the write reports; a write cut short may have left behind what it doesn't
     /// name: those forget the folder written into, whole. `cut`: a paste of what was cut.
     public static func pathsChangedForFolderSizes(
-        action: WriteOperationAction, cut: Bool = false, targetPath: String?, items: [some WrittenItem],
-        trashedPaths: [String], replacedPaths: [String] = [], merged: Bool = false
-    ) -> [String] {
+        action: WriteOperationAction, cut: Bool = false, targetPath: DiskPath?, items: [some WrittenItem],
+        trashedPaths: [DiskPath], replacedPaths: [DiskPath] = [], merged: Bool = false
+    ) -> [DiskPath] {
         let whole = !items.contains { $0.status == .failed || $0.status == .cancelled }
         guard namesEveryItem(action), whole, !merged else {
             return pathsChangedByWrite(
@@ -113,20 +113,20 @@ public enum WriteEffects {
     /// was stopped (it may be under another name than the one it was to take) or was skipped (it may have been moved
     /// aside a while and put back).
     public static func renamesWithinFolders(action: WriteOperationAction, items: [some WrittenItem]) -> [(
-        from: String, to: String
+        from: DiskPath, to: DiskPath
     )]? {
         guard action == .rename || action == .batchRename, !items.isEmpty else { return nil }
-        var moves: [(from: String, to: String)] = []
+        var moves: [(from: DiskPath, to: DiskPath)] = []
         for item in items {
-            guard item.mode != .copy, item.status == .completed, let from = item.sourcePath, !from.isEmpty,
-                let to = item.destinationPath, !to.isEmpty
+            guard item.mode != .copy, item.status == .completed, let from = item.sourcePath, !from.string.isEmpty,
+                let to = item.destinationPath, !to.string.isEmpty
             else { return nil }
             // A name that didn't change moves nothing.
-            if !from.utf8.elementsEqual(to.utf8) {
+            if from != to {
                 moves.append((from, to))
             }
         }
-        return areRenamesWithinFolders(moves) ? moves : nil
+        return areRenamesWithinFolders(moves.map { ($0.from.string, $0.to.string) }) ? moves : nil  // path-border
     }
 
     /// Whether the folder sizes can keep each old path's sizes under its new one: each is two different names in one
@@ -186,10 +186,10 @@ public enum WriteEffects {
     /// for a rename of several also an item put back under another name ("b 2").
     /// An item a paste copied, beside others it moved, stayed where it was.
     public static func isFollowedMove(_ item: some WrittenItem, action: WriteOperationAction) -> Bool {
-        guard item.mode != .copy, let source = item.sourcePath, !source.isEmpty, let destination = item.destinationPath,
-            !destination.isEmpty
+        guard item.mode != .copy, let source = item.sourcePath, !source.string.isEmpty,
+            let destination = item.destinationPath, !destination.string.isEmpty
         else { return false }
-        return !source.utf8.elementsEqual(destination.utf8)
+        return source != destination
             && (item.status == .completed || action == .batchRename)
     }
 
@@ -213,7 +213,7 @@ public enum WriteEffects {
     }
 
     public static func followedMoves(_ action: WriteOperationAction, items: [some WrittenItem])
-        -> [(from: String, to: String)]
+        -> [(from: DiskPath, to: DiskPath)]
     {
         items.compactMap { item in
             guard isFollowedMove(item, action: action), let from = item.sourcePath, let to = item.destinationPath
@@ -225,10 +225,10 @@ public enum WriteEffects {
     /// What a write removed: everything a Trash or delete was asked to remove and did, what an Undo or Redo moved to
     /// the Trash (done, and with nowhere else to be), and what a Replace removed (another item has its path now).
     public static func removedPaths(
-        _ action: WriteOperationAction, items: [some WrittenItem], replacedPaths: [String]
-    ) -> [String] {
-        func source(_ item: some WrittenItem) -> String? {
-            guard let path = item.sourcePath, !path.isEmpty else { return nil }
+        _ action: WriteOperationAction, items: [some WrittenItem], replacedPaths: [DiskPath]
+    ) -> [DiskPath] {
+        func source(_ item: some WrittenItem) -> DiskPath? {
+            guard let path = item.sourcePath, !path.string.isEmpty else { return nil }
             return path
         }
         switch action {
@@ -251,7 +251,7 @@ public enum WriteEffects {
     /// apart from the items kept before it: each of its paths is at or inside one of theirs, in a folder
     /// that holds one of theirs, and it either didn't move or a move kept before it holds it.
     public static func itemsForOtherWindows<T: WrittenItem>(
-        action: WriteOperationAction, targetPath: String? = nil, items: [T]
+        action: WriteOperationAction, targetPath: DiskPath? = nil, items: [T]
     ) -> [T] {
         // As ChangeMatcher tells what is at or inside a change ("/a/" holds "/a/b" too).
         let changed = PathSet(withTrailingSlash: true)
@@ -262,9 +262,9 @@ public enum WriteEffects {
         // The last folder whose every item was found covered, for sources and for destinations.
         var coveredFolders: [Bytes?] = [nil, nil]
 
-        func isCovered(_ path: String?, side: Int) -> Bool {
-            guard let path, !path.isEmpty else { return true }
-            let bytes = Array(path.utf8)
+        func isCovered(_ path: DiskPath?, side: Int) -> Bool {
+            guard let path, !path.string.isEmpty else { return true }
+            let bytes = Array(path.string.utf8)
             let end = bytes.lastIndex(of: slash)
             if let known = coveredFolders[side], end == known.count, bytes.starts(with: known) {
                 return true
@@ -278,9 +278,9 @@ public enum WriteEffects {
             }
             return changed.isAtOrInside(bytes) && holders.contains(folder)
         }
-        func addChanged(_ path: String?) {
-            guard let path, !path.isEmpty else { return }
-            let bytes = Array(path.utf8)
+        func addChanged(_ path: DiskPath?) {
+            guard let path, !path.string.isEmpty else { return }
+            let bytes = Array(path.string.utf8)
             changed.add(bytes)
             // Up from its folder, until a folder already there: the ones above it are too.
             var index = bytes.lastIndex(of: slash)
@@ -302,7 +302,7 @@ public enum WriteEffects {
         for item in items {
             let movedFromPath = isFollowedMove(item, action: action) ? item.sourcePath : nil
             if isCovered(item.sourcePath, side: 0) && isCovered(item.destinationPath, side: 1)
-                && (movedFromPath.map { movedFrom.isAtOrInside(Array($0.utf8)) } ?? true)
+                && (movedFromPath.map { movedFrom.isAtOrInside(Array($0.string.utf8)) } ?? true)
             {
                 continue
             }
@@ -310,7 +310,7 @@ public enum WriteEffects {
             addChanged(item.sourcePath)
             addChanged(item.destinationPath)
             if let movedFromPath {
-                movedFrom.add(Array(movedFromPath.utf8))
+                movedFrom.add(Array(movedFromPath.string.utf8))
             }
         }
         return kept

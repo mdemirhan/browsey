@@ -225,7 +225,7 @@ final class BrowserPane {
     lazy var visitTracker = FolderVisitTracker(
         scheduler: WindowClock { [weak self] () -> any TimerScheduling in self?.tab?.clock ?? TaskTimerScheduler() }
     ) { path, kind in
-        MainWindowController.visitStore()?.recordFolderVisit(path, kind: kind)
+        MainWindowController.visitStore()?.recordFolderVisit(DiskPath(path), kind: kind)  // path-border
     }
     /// Where the first read of the pane's folder stands. A tab brought back, or merged in, waits unread until it is
     /// first shown, or first sent somewhere.
@@ -316,9 +316,12 @@ final class BrowserPane {
         startFilterMode = startup.filterMode
         startFilters = startup.filters
         if let history, history.paths.indices.contains(history.index) {
-            navigationHistory = NavigationHistory(paths: history.paths, index: history.index)
+            // path-border
+            navigationHistory = NavigationHistory(paths: history.paths.map(DiskPath.init), index: history.index)
         } else {
-            navigationHistory = startup.path.isEmpty ? NavigationHistory() : NavigationHistory(startingAt: startup.path)
+            // path-border
+            navigationHistory =
+                startup.path.isEmpty ? NavigationHistory() : NavigationHistory(startingAt: DiskPath(startup.path))
         }
     }
 
@@ -533,10 +536,11 @@ final class BrowserPane {
     /// The sidebar's row of the tab's favorite stays selected as its folder opens, the tree filled in on its own: a
     /// favorite is not looked up in the tree.
     private func openKeepingFavoriteRow() -> SidebarOpen? {
-        guard drivesSidebar, let favorite = tab.favoritePath, favorite == folderPath else { return nil }
+        // path-border
+        guard drivesSidebar, let favorite = tab.favoritePath, favorite.string == folderPath else { return nil }
         let root = tab.treeRootPath
         let model = sidebar.model
-        Task { await model.loadChildren(root) }
+        Task { await model.loadChildren(DiskPath(root)) }  // path-border
         return SidebarOpen(origin: .alias)
     }
 
@@ -546,7 +550,7 @@ final class BrowserPane {
         if drivesSidebar {
             let root = tab.treeRootPath
             let model = sidebar.model
-            Task { await model.loadChildren(root) }
+            Task { await model.loadChildren(DiskPath(root)) }  // path-border
         }
         return SidebarOpen(origin: .alias)
     }
@@ -584,7 +588,7 @@ final class BrowserPane {
         }
         let home = DiskPath.home.string
         guard folderPath != home else { return false }
-        if drivesSidebar { sidebar.model.initializeTree(home) }
+        if drivesSidebar { sidebar.model.initializeTree(DiskPath(home)) }  // path-border
         return await attemptNavigation(.followDisk(home, history: .replace)).didOpen
     }
 
@@ -603,9 +607,10 @@ final class BrowserPane {
     func takePlace(path: String, historyPaths: [String], historyIndex: Int) -> Bool {
         historyIndexOnScreen = nil
         if historyPaths.indices.contains(historyIndex) {
-            navigationHistory = NavigationHistory(paths: historyPaths, index: historyIndex)
+            // path-border
+            navigationHistory = NavigationHistory(paths: historyPaths.map(DiskPath.init), index: historyIndex)
         } else {
-            navigationHistory = NavigationHistory(startingAt: path)
+            navigationHistory = NavigationHistory(startingAt: DiskPath(path))  // path-border
         }
         let moved = shownFolderPath != path
         if !path.isEmpty {
@@ -743,13 +748,14 @@ final class BrowserPane {
     private func selectWritten(_ paths: [String]) {
         if let viewer, viewer.isDirty, content.viewerPane?.viewer === viewer {
             guard let shown = paths.first(where: { MainWindowController.isShown($0, in: viewer) }) else { return }
-            var next = ContentSelection.of(paths)
-            next.leadPath = shown
+            var next = ContentSelection.of(paths.map(DiskPath.init))  // path-border
+            next.leadPath = DiskPath(shown)  // path-border
             return content.selectionChanged(next)
         }
         // The Viewer view showing more than it has places opens on the first page, as on entering it, told once.
         content.select(
-            paths: paths, leadingWithFirstListed: shownViewMode == .viewer && paths.count > SeveralState.places)
+            paths: paths.map(DiskPath.init),
+            leadingWithFirstListed: shownViewMode == .viewer && paths.count > SeveralState.places)  // path-border
     }
 
     /// The pane won't show the write's end: it left the folder, or couldn't read it.
@@ -779,7 +785,7 @@ final class BrowserPane {
         let unlisted = Array(
             Set(made.lazy.map(DiskPath.init)).filter {
                 NameKeys.pathsMatchIgnoringEncoding($0.parent.string, waiting.folder)
-                    && content.listedEntry(at: $0.string) == nil
+                    && content.listedEntry(at: $0) == nil
             })
         guard !unlisted.isEmpty else {
             if let selecting = waiting.selecting { selectWritten(selecting) }
@@ -951,7 +957,8 @@ final class BrowserPane {
     /// branches are read again too.
     private func reloadFolderInPlace(refreshingTree: Bool) async {
         let path = folderPath
-        let open = drivesSidebar ? sidebar.model.openReadingAgain(path) : SidebarOpen(origin: .alias)
+        // path-border
+        let open = drivesSidebar ? sidebar.model.openReadingAgain(DiskPath(path)) : SidebarOpen(origin: .alias)
         let outcome = await attemptNavigation(.reloadInPlace(path, open: open))
         var opened = outcome.didOpen
         if case .failed = outcome { opened = await openNearestExistingFolder(above: path) }
@@ -1176,7 +1183,7 @@ final class BrowserPane {
             carried.listFilterQuery, mode: carried.listFilterMode,
             reopenBarByTyping: carried.filterBarOpenedByTyping)
         // Something selected outside the filter shows the whole list again.
-        if let lead = content.selection.leadPath.map(DiskPath.init), !content.filter.isEmpty,
+        if let lead = content.selection.leadPath, !content.filter.isEmpty,
             !content.entries.contains(where: { $0.path == lead }),
             content.listed.contains(where: { $0.path == lead })
         {
@@ -1310,7 +1317,8 @@ final class BrowserPane {
         // Nothing is remembered when search results are showing.
         if !folderLetGo, !asksForFolderOnScreen, searchRootPath == nil, let memory = content.captureFolderView() {
             folderMemories = folderMemories.remembering(
-                memory, at: folderPath, historyPaths: navigationHistory.paths + [folderPath])
+                // path-border
+                memory, at: DiskPath(folderPath), historyPaths: navigationHistory.paths + [DiskPath(folderPath)])
         }
         // Read before anything moves: the place being left is the one in the history now, and the results to come back
         // are those left where this goes.
@@ -1319,7 +1327,7 @@ final class BrowserPane {
         let leavesResultsShown = searchStore?.showsResults == true
         // (The folder on screen's place, which a Back still under way has moved the history away from.)
         let leftPlace = NavigationHistory.Place(
-            index: historyIndexOnScreen ?? navigationHistory.index, path: folderPath)
+            index: historyIndexOnScreen ?? navigationHistory.index, path: DiskPath(folderPath))  // path-border
         // Back, Forward and the hold menus move within the history at once, before the folder is read. The place of
         // the folder on screen is kept until one of them arrives.
         switch move {
@@ -1469,18 +1477,19 @@ final class BrowserPane {
         let visits = visitTracker
         switch move {
         case .push:
-            navigationHistory.record(shownPath, mode: .push)
+            navigationHistory.record(DiskPath(shownPath), mode: .push)  // path-border
             if !opensWithError { visits.arrive(shownPath, viaGoTo: goToFailure != nil) }
         case .replace:
-            navigationHistory.record(shownPath, mode: .replace)
+            navigationHistory.record(DiskPath(shownPath), mode: .replace)  // path-border
         case .back, .forward, .jump:
             // Back and Forward never count as a visit.
             if !opensWithError { visits.showing(shownPath) }
         case .none:
             // A pane that starts on a folder by another spelling: its one step is the folder as it is. An accent
             // encoded another way is another spelling too (a tab saved with it decomposed), so byte for byte.
-            if let step = navigationHistory.current, step == path, !samePath(step, shownPath) {
-                navigationHistory.record(shownPath, mode: .replace)
+            // path-border
+            if let step = navigationHistory.current, step.string == path, !samePath(step.string, shownPath) {
+                navigationHistory.record(DiskPath(shownPath), mode: .replace)  // path-border
             }
             if arrives, !opensWithError { visits.arrive(shownPath, viaGoTo: tab.arrivesViaGoTo) }
         }
@@ -1591,7 +1600,7 @@ final class BrowserPane {
             if opensWithError {
                 sidebar.folderOpenedWithError(shownPath, open)
             } else {
-                sidebar.folderOpened(shownPath, open)
+                sidebar.folderOpened(DiskPath(shownPath), open)  // path-border
             }
         }
         tab.paneChanged(.history, in: self)
@@ -1903,7 +1912,7 @@ final class BrowserPane {
         // The row of a favorite, a location or a link stays, and the tree where it is.
         let open =
             keepingTree || !drivesSidebar
-            ? SidebarOpen(origin: .alias) : sidebar.model.openKeepingRow(folderPath) ?? .other
+            ? SidebarOpen(origin: .alias) : sidebar.model.openKeepingRow(DiskPath(folderPath)) ?? .other  // path-border
         let path = folderPath
         holdingTab {
             _ = await $0.attemptNavigation(.reorder(path, open: open, reordered: reordered))

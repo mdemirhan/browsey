@@ -29,7 +29,7 @@ extension ExplorerWindowlessTests {
         private func paste(_ names: [String], into folder: String, _ window: WritingWindow) async {
             let tab = window.tab
             let paths = names.map { window.folder.appendingPathComponent($0).path }
-            tab.services.clipboard.set(ClipboardRules.set(.copy, paths, capturedAt: "t"), from: nil)
+            tab.services.clipboard.set(ClipboardRules.set(.copy, paths.map(DiskPath.init), capturedAt: "t"), from: nil)
             tab.clipboardChanged()
             tab.go(to: window.folder.appendingPathComponent(folder).path)
             _ = await waitUntil { NodePath.basename(tab.folderPath) == folder }

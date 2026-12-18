@@ -2,7 +2,7 @@ import Foundation
 
 /// An item as the file list would describe it, for its icon (`DirectoryEntry`).
 public struct ClipboardItemEntry: Equatable, Sendable {
-    public var path: String
+    public var path: DiskPath
     public var name: String
     public var fileExtension: String
     public var kind: EntryKind
@@ -11,7 +11,7 @@ public struct ClipboardItemEntry: Equatable, Sendable {
     public var isExecutable: Bool?
 
     public init(
-        path: String, name: String, fileExtension: String, kind: EntryKind, isHidden: Bool, isSymlink: Bool,
+        path: DiskPath, name: String, fileExtension: String, kind: EntryKind, isHidden: Bool, isSymlink: Bool,
         isExecutable: Bool? = nil
     ) {
         self.path = path
@@ -25,9 +25,9 @@ public struct ClipboardItemEntry: Equatable, Sendable {
 }
 
 public struct ClipboardItem: Equatable, Sendable {
-    public var path: String
+    public var path: DiskPath
     public var name: String
-    public var parentPath: String
+    public var parentPath: DiskPath
     public var entry: ClipboardItemEntry
     /// Nil when the item was copied without saying what it is.
     public var isFolder: Bool?
@@ -67,7 +67,7 @@ public struct ClipboardSummary: Equatable, Sendable {
 
 /// The items under the folder each came from (`ClipboardItemGroup`).
 public struct ClipboardItemGroup: Equatable, Sendable {
-    public var parentPath: String
+    public var parentPath: DiskPath
     /// The folder's name ("/" for the root).
     public var label: String
     public var items: [ClipboardItem]
@@ -83,7 +83,7 @@ extension ClipboardRules {
         }
         return clipboard.picks.map { pick in
             let path = pick.path
-            let name = PathText.leafName(path)
+            let name = PathText.leafName(path.string)
             let known = pick.entry
             let isFolder = known.map { $0.kind == .directory || $0.kind == .symlinkDirectory }
             return ClipboardItem(
@@ -137,9 +137,9 @@ extension ClipboardRules {
     /// In the order the folders first appear.
     public static func groupByFolder(_ items: [ClipboardItem]) -> [ClipboardItemGroup] {
         var groups: [ClipboardItemGroup] = []
-        var positions: [ExactKey: Int] = [:]
+        var positions: [DiskPath: Int] = [:]
         for item in items {
-            let key = ExactKey(item.parentPath)
+            let key = item.parentPath
             if let position = positions[key] {
                 groups[position].items.append(item)
                 continue
@@ -148,7 +148,7 @@ extension ClipboardRules {
             groups.append(
                 ClipboardItemGroup(
                     parentPath: item.parentPath,
-                    label: JSString.equals(item.parentPath, "/") ? "/" : PathText.leafName(item.parentPath),
+                    label: item.parentPath.isRoot ? "/" : PathText.leafName(item.parentPath.string),
                     items: [item]))
         }
         return groups
@@ -165,10 +165,10 @@ extension ClipboardRules {
     }
 
     /// The folder of a path without its trailing slashes; "/" at the top.
-    public static func parentPath(_ path: String) -> String {
-        var units = Array(path.utf16)
+    public static func parentPath(_ path: DiskPath) -> DiskPath {
+        var units = Array(path.string.utf16)
         while units.last == 0x2F { units.removeLast() }
         guard let slash = JSString.lastIndex(of: 0x2F, in: units), slash > 0 else { return "/" }
-        return JSString.string(units[..<slash])
+        return DiskPath(JSString.string(units[..<slash]))
     }
 }

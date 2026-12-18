@@ -90,7 +90,7 @@ extension ExplorerWindowlessTests {
             nsWindow.endSheet(try #require(nsWindow.attachedSheet))
             #expect(await waitUntil { nsWindow.attachedSheet == nil && !tab.isCustomizingToolbar })
             tab.perform(.editCopy)
-            let copied = tab.services.clipboard.contents.sourcePaths.map { ($0 as NSString).lastPathComponent }
+            let copied = tab.services.clipboard.contents.sourcePaths.map(\.name)
             #expect(copied == ["note.txt"])
             #expect(sent.count == 1)
             #expect(window.exists("note copy.txt"))

@@ -76,7 +76,7 @@ public enum OpenWithMenu {
             pinnedInfo = lookup.pinnedApps
         } else {
             pinnedInfo = pinned.map {
-                ApplicationInfo(path: $0.appPath, name: $0.appName, bundleId: nil, version: nil)
+                ApplicationInfo(path: $0.appPath.string, name: $0.appName, bundleId: nil, version: nil)  // path-border
             }
         }
         // A pinned app is listed only for items macOS says it can open: by its path, or by its bundle id when

@@ -78,7 +78,7 @@ extension ExplorerWindowlessTests {
             #expect(tab.content.entries.count == 1)
             let resultPath = tab.content.entries[0].path.string
             #expect(DiskPath(resultPath) == DiskPath(child.path))
-            tab.content.select(paths: [resultPath])
+            tab.content.select(paths: [DiskPath(resultPath)])
 
             tab.perform(.toggleInfoPanel)
             let resolved = try #require(tab.infoController?.resolved)
@@ -452,7 +452,7 @@ extension ExplorerWindowlessTests {
             #expect(tab.content.keysVersion == versionBeforeFinish)
             #expect(sharesBuffer(listedBefore, tab.content.listed))
             #expect(tab.content.entries.map(\.name) == ["beta.txt"])
-            #expect(tab.content.selection.leadPath?.hasSuffix("/beta.txt") == true)
+            #expect(tab.content.selection.leadPath?.string.hasSuffix("/beta.txt") == true)
             await harness.close()
         }
     }

@@ -11,7 +11,8 @@ private func item(
     modifiedAt: String? = "2026-10-01T08:30:15", takenAt: String? = nil
 ) -> BatchRenameItem {
     BatchRenameItem(
-        path: path ?? "/trip/\(name)", name: name, isFolder: isFolder, createdAt: createdAt, modifiedAt: modifiedAt,
+        path: DiskPath(path ?? "/trip/\(name)"), name: name, isFolder: isFolder, createdAt: createdAt,
+        modifiedAt: modifiedAt,
         takenAt: takenAt)
 }
 
@@ -912,16 +913,17 @@ struct PlanShownTests {
     ) -> BatchRenamePlan {
         var folders: [DiskPath: BatchRenameFolder] = [:]
         for name in folderNames {
-            let folder = BatchRename.parentPath(of: name)
-            let leaf = String(name.dropFirst(folder.count + 1))
-            folders[DiskPath(folder), default: BatchRenameFolder(names: [], caseSensitive: caseSensitive)]
+            let folder = BatchRename.parentPath(of: DiskPath(name))
+            let leaf = String(name.dropFirst(folder.string.count + 1))
+            folders[folder, default: BatchRenameFolder(names: [], caseSensitive: caseSensitive)]
                 .names.append(leaf)
         }
         return BatchRename.planBatchRename(
             BatchRenamePlanInput(
                 settings: settings,
                 items: itemPaths.map { path in
-                    item(String(path.dropFirst(BatchRename.parentPath(of: path).count + 1)), path: path)
+                    item(
+                        String(path.dropFirst(BatchRename.parentPath(of: DiskPath(path)).string.count + 1)), path: path)
                 }, folders: folders, now: now))
     }
 
@@ -1029,7 +1031,7 @@ private enum ClashCase {
                 continue
             }
             let invalid = emptyName || ItemNames.error(for: newName) != nil
-            if invalid || input.cannotRename[DiskPath(input.items[index].path)] != nil {
+            if invalid || input.cannotRename[DiskPath(input.items[index].path.string)] != nil {
                 result[index] = "\(invalid ? "invalid" : "cannotRename"):\(newName)"
                 leftAsIs.insert(index)
             }

@@ -14,7 +14,8 @@ extension ExplorerWindowlessTests {
     @Suite struct StartupWaitingTabsTests {
         private func tab(_ path: String) -> OpenTabPreference {
             OpenTabPreference(
-                path: path, treeRootPath: path, favoritePath: nil, viewMode: .list, searchViewMode: .details,
+                path: DiskPath(path), treeRootPath: DiskPath(path), favoritePath: nil, viewMode: .list,
+                searchViewMode: .details,
                 sortBy: .name, sortDirection: .asc, includeHidden: false, foldersFirst: true, favoritesExpanded: true,
                 locationsExpanded: true)
         }

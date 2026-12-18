@@ -19,7 +19,7 @@ extension ExplorerWindowlessTests {
             harness.layout(tab)
             let info = try #require(tab.infoController)
             let note = try #require(tab.content.entries.first { $0.name == "note.txt" })
-            tab.content.select(paths: [note.path.string])
+            tab.content.select(paths: [DiskPath(note.path.string)])
             func name() -> String? { (findViews("infoPanel.name", in: info.panel).first as? NSTextField)?.stringValue }
             #expect(await waitUntil { info.resolvedItemPath == note.path.string && name() == "note.txt" })
             #expect(await waitUntil { info.resolved?.item.sizeBytes != nil })
@@ -47,13 +47,14 @@ extension ExplorerWindowlessTests {
             let info = try #require(tab.infoController)
             let note = try #require(tab.content.entries.first { $0.name == "note.txt" })
             let alpha = try #require(tab.content.entries.first { $0.name == "Alpha" }?.path.string)
-            tab.content.select(paths: [note.path.string])
+            tab.content.select(paths: [DiskPath(note.path.string)])
             tab.contextMenus.contextMenu(
-                perform: .showInfo, subject: ContextMenuSubject(surface: .treeFolder, paths: [alpha], targetPath: alpha)
+                perform: .showInfo,
+                subject: ContextMenuSubject(surface: .treeFolder, paths: [DiskPath(alpha)], targetPath: alpha)
             )
             #expect(await waitUntil { info.resolvedItemPath == alpha })
             #expect(tab.panels.propertiesOpen)
-            #expect(tab.content.selection.leadPath == note.path.string)
+            #expect(tab.content.selection.leadPath == note.path)
             await harness.close()
         }
     }

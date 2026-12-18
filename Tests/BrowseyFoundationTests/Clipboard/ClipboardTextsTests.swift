@@ -9,7 +9,8 @@ struct ClipboardTextsTests {
         clipboard: [String] = ["/Users/demo/source.txt"], currentPath: String = "/Users/demo", search: Bool = false
     ) -> String? {
         PasteDestination.resolve(
-            menu: menu, menuEntryPath: entry?.0, menuEntryKind: entry?.1, clipboardSourcePaths: clipboard,
+            menu: menu, menuEntryPath: entry?.0, menuEntryKind: entry?.1,
+            clipboardSourcePaths: clipboard.map(DiskPath.init),
             currentPath: currentPath, isSearchMode: search, homePath: "/Users/demo")
     }
 
@@ -109,7 +110,8 @@ struct ClipboardTextsTests {
     @Test func namesTheCutItemsThatLeftTheClipboard() {
         func picks(_ paths: [(String, ClipboardMode)]) -> CopyPasteClipboard {
             .holding(
-                paths.map { ClipboardPick(path: $0.0, mode: $0.1, markedAt: "t") }, capturedAt: "t", grown: true)
+                paths.map { ClipboardPick(path: DiskPath($0.0), mode: $0.1, markedAt: "t") }, capturedAt: "t",
+                grown: true)
         }
         let before = picks([("/disk/a.txt", .cut), ("/disk/b.txt", .copy), ("/home/c.txt", .cut)])
         #expect(

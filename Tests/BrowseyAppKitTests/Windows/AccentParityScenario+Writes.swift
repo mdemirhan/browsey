@@ -34,7 +34,7 @@ extension AccentScenario {
     private var clipboardTold: String {
         let contents = tab.services.clipboard.contents
         let mode = contents.hasItems ? contents.mode.map { "\($0)" } ?? "no mode" : "empty"
-        return mode + " " + names.told(contents.sourcePaths)
+        return mode + " " + names.told(contents.sourcePaths.map(\.string))
     }
 
     /// Opens the sub-folder by its row, as a double-click does.
@@ -56,7 +56,7 @@ extension AccentScenario {
         let typed = names.typed
         select([item])
         tab.perform(.renameSelection)
-        note("the name opens in its row", told: tab.content.inlineRename?.path)
+        note("the name opens in its row", told: tab.content.inlineRename?.key.string)
         tab.content.renameSubmitted(typed)
         let renamed = await arrives {
             self.tab.content.inlineRename == nil && self.row(named: typed) != nil && self.isIdle
@@ -84,7 +84,7 @@ extension AccentScenario {
         select([])
         tab.perform(.newFolder)
         note("its name opens in its row", await arrives { self.tab.content.inlineRename != nil })
-        note("the name being edited", told: tab.content.inlineRename?.path)
+        note("the name being edited", told: tab.content.inlineRename?.key.string)
         note("the folder made", told: rowsNew(since: before))
         note("it is made in the folder", holds("untitled folder", in: folder))
         note("it is selected", await arrives { self.selects(self.rowsNew(since: before)) })
@@ -99,7 +99,7 @@ extension AccentScenario {
             select(items)
             tab.perform(.newFolderWithSelection)
             note("its name opens in its row", await arrives { self.tab.content.inlineRename != nil })
-            note("the name being edited", told: tab.content.inlineRename?.path)
+            note("the name being edited", told: tab.content.inlineRename?.key.string)
             note("the folder made", told: rowsNew(since: before))
             note("it is selected", await arrives { self.selects(self.rowsNew(since: before)) })
             note(
@@ -121,7 +121,7 @@ extension AccentScenario {
         select([])
         tab.perform(.newTextFile)
         note("its name opens in its row", await arrives { self.tab.content.inlineRename != nil })
-        note("the name being edited", told: tab.content.inlineRename?.path)
+        note("the name being edited", told: tab.content.inlineRename?.key.string)
         note("the file made", told: rowsNew(since: before))
         note("it is selected", await arrives { self.selects(self.rowsNew(since: before)) })
         tab.content.renameCancelled()
@@ -247,7 +247,7 @@ extension AccentScenario {
         select([])
         tab.perform(.newFolder)
         note("a folder made there: its name opens in its row", await arrives { self.tab.content.inlineRename != nil })
-        note("a folder made there: the name being edited", told: tab.content.inlineRename?.path)
+        note("a folder made there: the name being edited", told: tab.content.inlineRename?.key.string)
         let made = rowPaths.filter { path in !before.contains { samePath($0, path) } }
         note("a folder made there: it is listed", told: made)
         note("a folder made there: it is selected", await arrives { !made.isEmpty && self.selects(made) })
@@ -272,7 +272,7 @@ extension AccentScenario {
         guard let inTree else { return }
         do {
             note("by the tree's row: the path the row has", told: inTree)
-            model.selectItem(.filesystem(inTree))
+            model.selectItem(.filesystem(DiskPath(inTree)))
             note("by the tree's row: it opens", await arrives { self.shows(self.names.sub) })
             note("by the tree's row: the folder on screen", told: tab.folderPath)
             note("by the tree's row: the tree's row is selected", await treeSelects(names.sub))
@@ -393,7 +393,7 @@ extension AccentScenario {
 
         begin("extract")
         let withArchive = rowPaths
-        tab.content.select(paths: archive)
+        tab.content.select(paths: archive.map(DiskPath.init))
         tab.content.focusList()
         tab.perform(.focusContentPane)
         tab.perform(.extractSelection)
@@ -502,7 +502,7 @@ extension AccentScenario {
             note("the other pane's copy", told: arrived(right))
             let made = arrived(left)
             let selected = await arrives {
-                Set(right.content.selection.paths.map(DiskPath.init)) == Set(made.map(DiskPath.init))
+                Set(right.content.selection.paths) == Set(made.map(DiskPath.init))
             }
             note("the other pane selects it", selected)
             note("the first pane selects it", await arrives { self.selects(made) })
@@ -588,7 +588,7 @@ extension AccentScenario {
         note("the tab's folder opens", await arrives { self.shows(opened.activePane, self.folder) })
         note("the tab's folder", told: opened.folderPath)
         let selected = await arrives {
-            opened.content.selection.paths.count == 1 && samePath(opened.content.selection.paths[0], item.path.string)
+            opened.content.selection.paths.count == 1 && opened.content.selection.paths[0] == item.path
         }
         note("the item is selected", selected)
         note("the tab's history", told: opened.historyPaths)
@@ -600,7 +600,7 @@ extension AccentScenario {
     private func noteKept(_ name: String, in tab: MainWindowController) {
         let pane = tab.activePane
         note("\(name): the folder on screen", told: tab.folderPath)
-        note("\(name): the folder is a favorite", tab.sidebarController.isFavorite(tab.folderPath))
+        note("\(name): the folder is a favorite", tab.sidebarController.isFavorite(DiskPath(tab.folderPath)))
         note("\(name): the folder's view is its own", pane.shownFolderView?.use.own == true)
         note("\(name): the view's folder", told: pane.shownFolderView?.use.view.path)
         note("\(name): sorted by", "\(pane.shownSortBy)")
@@ -629,7 +629,8 @@ extension AccentScenario {
         tab.updatePreferences {
             $0.tabViews = [
                 TabView(
-                    id: "tab-view-parity", name: "Parity", keeps: TabViewKeeps(pane: PaneKeeps(folder: tab.folderPath)))
+                    id: "tab-view-parity", name: "Parity",
+                    keeps: TabViewKeeps(pane: PaneKeeps(folder: DiskPath(tab.folderPath))))
             ]
         }
         note("the tab view is saved", await arrives { !self.store.preferences().tabViews.isEmpty })
@@ -650,7 +651,7 @@ extension AccentScenario {
         if let favorite = store.preferences().favorites.first?.path {
             sidebar.model.selectItem(.favorite(favorite))
             note("by its row: the folder opens", await arrives { self.shows(self.folder) })
-            let selected = await arrives { sidebar.model.selected?.favoritePath.map { samePath($0, favorite) } == true }
+            let selected = await arrives { sidebar.model.selected?.favoritePath == favorite }
             note("by its row: the favorite's row is selected", selected)
             note("by its row: the tab's favorite", told: tab.favoritePath)
             noteKept("by its row", in: tab)

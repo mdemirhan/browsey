@@ -54,7 +54,7 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
             let tab = try await harness.open()
-            let kept = TabViewKeeps(panes: 1, pane: PaneKeeps(folder: harness.folder.appending("Beta").path))
+            let kept = TabViewKeeps(panes: 1, pane: PaneKeeps(folder: DiskPath(harness.folder.appending("Beta").path)))
             tab.updatePreferences {
                 $0.windowViews = [WindowView(id: "w1", name: "Work", tabs: [.own(kept), .plain], sizing: .fullScreen)]
             }

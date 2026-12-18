@@ -27,15 +27,17 @@ struct TreePathsTests {
     @Test func aPathIsWithinAFolderByCodeUnitsTheFolderOrTheFolderThenASlash() {
         for path in Self.paths {
             for root in Self.paths {
-                #expect(TreePaths.isWithinRoot(path, root) == Self.within(path, root), "\(path) in \(root)")
+                #expect(
+                    TreePaths.isWithinRoot(DiskPath(path), DiskPath(root)) == Self.within(path, root),
+                    "\(path) in \(root)")
             }
         }
         // A path that came through Foundation, held as UTF-16, is compared by the same code units.
         let bridged = NSString(string: Self.decomposed + "/x") as String
-        #expect(TreePaths.isWithinRoot(bridged, Self.decomposed))
-        #expect(!TreePaths.isWithinRoot(bridged, Self.composed))
-        #expect(TreePaths.same(bridged, Self.decomposed + "/x"))
-        #expect(!TreePaths.same(Self.composed, Self.decomposed))
+        #expect(TreePaths.isWithinRoot(DiskPath(bridged), DiskPath(Self.decomposed)))
+        #expect(!TreePaths.isWithinRoot(DiskPath(bridged), DiskPath(Self.composed)))
+        #expect(TreePaths.same(DiskPath(bridged), DiskPath(Self.decomposed + "/x")))
+        #expect(!TreePaths.same(DiskPath(Self.composed), DiskPath(Self.decomposed)))
     }
 
     /// The folders holding a few paths are those each path is within, the paths themselves too: one lookup tells
@@ -44,10 +46,11 @@ struct TreePathsTests {
         for ways in [
             ["/Users/demo/a/b"], [Self.decomposed + "/x", "/Volumes/Backup"], ["/Users/", "/Users/demo2"], [],
         ] {
-            let holding = TreePaths.foldersHolding(ways)
+            let holding = TreePaths.foldersHolding(ways.map(DiskPath.init))
             for root in Self.paths where root != "/" {
                 #expect(
-                    holding.contains(DiskPath(root)) == ways.contains { TreePaths.isWithinRoot($0, root) },
+                    holding.contains(DiskPath(root))
+                        == ways.contains { TreePaths.isWithinRoot(DiskPath($0), DiskPath(root)) },
                     "\(root) holding \(ways)")
             }
         }
@@ -119,10 +122,10 @@ struct TreePathsTests {
     @Test func aNameThatStartsWithACombiningMarkKeepsItOnTheWayDown() {
         let mark = "\u{301}"
         #expect(
-            TreePaths.childPath(of: "/Users/a", towards: "/Users/a/\(mark)x/y")?.unicodeScalars.map(\.value)
+            TreePaths.childPath(of: "/Users/a", towards: "/Users/a/\(mark)x/y")?.string.unicodeScalars.map(\.value)
                 == "/Users/a/\(mark)x".unicodeScalars.map(\.value))
         #expect(
-            TreePaths.childPath(of: "/", towards: "/\(mark)x/y")?.unicodeScalars.map(\.value)
+            TreePaths.childPath(of: "/", towards: "/\(mark)x/y")?.string.unicodeScalars.map(\.value)
                 == "/\(mark)x".unicodeScalars.map(\.value))
         #expect(TreePaths.hasHiddenSegment("/Users/a/.\(mark)x/y", withinRoot: "/Users/a"))
         #expect(TreePaths.hasHiddenSegment("/.\(mark)x", withinRoot: "/"))

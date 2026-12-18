@@ -115,7 +115,7 @@ extension ExplorerWindowlessTests {
                 $0.favoritesPlacement = .separate
                 $0.favoritesInitialized = true
                 $0.favoritesExpanded = true
-                $0.favorites = paths.map { FavoritePreference(path: $0, icon: .folder) }
+                $0.favorites = paths.map { FavoritePreference(path: DiskPath($0), icon: .folder) }
             }
             let controller = tab.sidebarController
             #expect(await waitUntil { controller.model.favorites.count == 100 })

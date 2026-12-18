@@ -297,7 +297,7 @@ public enum ExplorerTabs {
         var new = snapshot
         let activeView = snapshot.activePane == 1 ? snapshot.secondPane?.view : snapshot.view
         if snapshot.activePane == 1, let second = snapshot.secondPane?.pane {
-            new.currentPath = second.path ?? ""
+            new.currentPath = second.path?.string ?? ""  // path-border
             new.viewMode = second.viewMode
             new.searchViewMode = second.searchViewMode
             new.sortBy = second.sortBy
@@ -357,7 +357,7 @@ public enum ExplorerTabs {
         let second = snapshot.secondPane
         let rootGone = isGone(snapshot.treeRootPath)
         let firstGone = isGone(snapshot.currentPath)
-        let secondGone = second?.pane.path.map(isGone) ?? false
+        let secondGone = second?.pane.path.map { isGone($0.string) } ?? false  // path-border
         guard firstGone || secondGone || rootGone else { return snapshot }
         var left = snapshot
         if firstGone {
@@ -368,14 +368,14 @@ public enum ExplorerTabs {
         }
         if secondGone, let second {
             let history = second.historyPaths.filter { !isGone($0) } + [homePath]
-            left.secondPane?.pane.path = homePath
+            left.secondPane?.pane.path = DiskPath(homePath)  // path-border
             left.secondPane?.historyPaths = history
             left.secondPane?.historyIndex = history.count - 1
             left.secondPane?.view = nil
         }
         let secondIsActive = snapshot.activePane == 1 && second != nil
         if rootGone || (secondIsActive ? secondGone : firstGone) {
-            let active = secondIsActive ? left.secondPane?.pane.path ?? "" : left.currentPath
+            let active = secondIsActive ? left.secondPane?.pane.path?.string ?? "" : left.currentPath  // path-border
             left.treeRootPath = homePath
             left.selectedTreeItemID = active.isEmpty ? nil : "fs:\(active)"
             left.leftPaneSubview = .tree
@@ -402,7 +402,8 @@ public enum ExplorerTabs {
 
     /// `collectFollowedMoves`: where the operation took each item that really moved (`WriteEffects.followedMoves`).
     public static func collectFollowedMoves(_ action: WriteOperationAction, items: [some WrittenItem]) -> [PathMove] {
-        WriteEffects.followedMoves(action, items: items).map { PathMove(from: $0.from, to: $0.to) }
+        // path-border
+        WriteEffects.followedMoves(action, items: items).map { PathMove(from: $0.from.string, to: $0.to.string) }
     }
 
     /// The moves a window's tabs follow on hearing `event`: none until the operation has ended, and only from one that
@@ -425,7 +426,7 @@ public enum ExplorerTabs {
         }
         var secondPane = snapshot.secondPane
         if let second = snapshot.secondPane {
-            secondPane?.pane.path = second.pane.path.map { followMovedPath($0, moves) }
+            secondPane?.pane.path = second.pane.path.map { DiskPath(followMovedPath($0.string, moves)) }  // path-border
             secondPane?.historyPaths = second.historyPaths.map { followMovedPath($0, moves) }
             if secondPane?.pane.path != second.pane.path { secondPane?.view = nil }
         }

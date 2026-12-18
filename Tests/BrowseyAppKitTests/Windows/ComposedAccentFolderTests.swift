@@ -35,6 +35,7 @@ extension ExplorerWindowlessTests {
         }
 
         private func bytes(_ paths: [String]) -> [NameKeys.Exact] { paths.map(NameKeys.Exact.init) }
+        private func bytes(_ paths: [DiskPath]) -> [NameKeys.Exact] { paths.map { NameKeys.Exact($0.string) } }
 
         /// The pane shows `path`, spelled so, and nothing is on its way.
         private func shows(_ pane: BrowserPane, _ path: String) -> Bool {
@@ -82,7 +83,10 @@ extension ExplorerWindowlessTests {
             _ = await tab.writeActions?.extract([archive])
 
             #expect(await waitUntil { names(tab.activePane).contains("inside.txt") && !tab.isWriteLocked })
-            #expect(await waitUntil { bytes(tab.content.selection.paths) == bytes([made.folder + "/inside.txt"]) })
+            #expect(
+                await waitUntil {
+                    bytes(tab.content.selection.paths.map(\.string)) == bytes([made.folder + "/inside.txt"])
+                })
             // Nothing opens later either.
             #expect(await waitUntil { !tab.activePane.hasPendingFolderChangeRead })
             await drainMainQueue()
@@ -107,8 +111,8 @@ extension ExplorerWindowlessTests {
 
             let renamed = made.folder + "/uno.txt"
             #expect(await waitUntil { names(left).contains("uno.txt") && names(right).contains("uno.txt") })
-            #expect(await waitUntil { bytes(right.content.selection.paths) == bytes([renamed]) })
-            #expect(await waitUntil { bytes(left.content.selection.paths) == bytes([renamed]) })
+            #expect(await waitUntil { bytes(right.content.selection.paths.map(\.string)) == bytes([renamed]) })
+            #expect(await waitUntil { bytes(left.content.selection.paths.map(\.string)) == bytes([renamed]) })
             #expect(window.recorder.shown.isEmpty)
             await window.close()
         }
@@ -156,11 +160,11 @@ extension ExplorerWindowlessTests {
             let window = try await WritingWindow.open(made.folder, in: made.harness)
             let tab = window.tab
             let item = made.folder + "/two.txt"
-            tab.services.clipboard.set(ClipboardRules.set(.copy, [item], capturedAt: "t"), from: nil)
+            tab.services.clipboard.set(ClipboardRules.set(.copy, [DiskPath(item)], capturedAt: "t"), from: nil)
 
-            tab.clipboardUI.revealClipboardItem(item)
+            tab.clipboardUI.revealClipboardItem(DiskPath(item))
 
-            #expect(bytes(tab.content.selection.paths) == bytes([item]))
+            #expect(bytes(tab.content.selection.paths.map(\.string)) == bytes([item]))
             #expect(!tab.isNavigating)
             await settle()
             #expect(bytes(tab.historyPaths) == bytes([made.folder]))
@@ -202,7 +206,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { tab.content.inlineRename != nil })
 
             let folder = made.folder + "/untitled folder"
-            #expect(tab.content.inlineRename.map { bytes([$0.path]) } == bytes([folder]))
+            #expect(tab.content.inlineRename.map { bytes([$0.key.string]) } == bytes([folder]))
             let steps = window.operations.undoHistory.top(.undo)?.units.flatMap(\.steps) ?? []
             var recorded: [String] = []
             for case .created(let path, _, _) in steps { recorded.append(path.string) }
@@ -220,8 +224,8 @@ extension ExplorerWindowlessTests {
             #expect(bytes([URL(fileURLWithPath: made.folder).path]) == bytes([decomposed]))
             let store = made.harness.store
             MainWindowController.visitStore = { store }
-            store.recordFolderVisit(decomposed, kind: .goTo)
-            store.recordFolderVisit(made.parent, kind: .goTo)
+            store.recordFolderVisit(DiskPath(decomposed), kind: .goTo)
+            store.recordFolderVisit(DiskPath(made.parent), kind: .goTo)
 
             let window = try await WritingWindow.open(decomposed, in: made.harness)
             let tab = window.tab
@@ -233,10 +237,13 @@ extension ExplorerWindowlessTests {
             #expect(store.folders().last?.visits.count == 1)
             // And a write started on its rows ends in it.
             let item = made.folder + "/one.txt"
-            tab.clipboardUI.revealClipboardItem(item)
-            #expect(bytes(tab.content.selection.paths) == bytes([item]))
+            tab.clipboardUI.revealClipboardItem(DiskPath(item))
+            #expect(bytes(tab.content.selection.paths.map(\.string)) == bytes([item]))
             _ = await tab.writeActions?.rename(item, to: "uno.txt")
-            #expect(await waitUntil { bytes(tab.content.selection.paths) == bytes([made.folder + "/uno.txt"]) })
+            #expect(
+                await waitUntil {
+                    bytes(tab.content.selection.paths.map(\.string)) == bytes([made.folder + "/uno.txt"])
+                })
             #expect(bytes(tab.historyPaths) == bytes([made.folder]))
             #expect(window.recorder.shown.isEmpty)
             await window.close()

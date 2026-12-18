@@ -39,7 +39,8 @@ extension ExplorerWindowlessTests {
 
         /// The folder as the box shows it: from "~", ending in "/".
         private func shown(_ path: String) -> String {
-            Places.abbreviate(path, homePath: FileManager.default.homeDirectoryForCurrentUser.path) + "/"
+            Places.abbreviate(DiskPath(path), homePath: DiskPath(FileManager.default.homeDirectoryForCurrentUser.path))
+                + "/"
         }
 
         // Move To opens no tab: no hint of ⌘↩, Move says Move with ⌘ held, and ⌘↩ moves nothing.
@@ -93,7 +94,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { window.exists("Alpha/note.txt") })
             #expect(!window.exists("note.txt"))
             #expect(await waitUntil { window.tab.goToBox == nil })
-            #expect(window.harness.store.destinations().map(\.path) == [alpha])
+            #expect(window.harness.store.destinations().map(\.path) == [DiskPath(alpha)])
             await close(window)
         }
 
@@ -305,7 +306,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { window.exists("Archive /note.txt") })
             #expect(!window.exists("Archive/note.txt"))
             #expect(await waitUntil { window.tab.goToBox == nil })
-            #expect(window.harness.store.destinations().contains { Array($0.path.utf8) == Array(spaced.utf8) })
+            #expect(window.harness.store.destinations().contains { Array($0.path.string.utf8) == Array(spaced.utf8) })
             await close(window)
         }
 

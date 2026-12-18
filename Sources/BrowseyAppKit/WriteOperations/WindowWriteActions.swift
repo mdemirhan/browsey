@@ -62,15 +62,15 @@ final class WindowWriteActions {
 
     /// Copy or Cut: the selected items go on the app's clipboard, replacing what was on it
     /// (each path once, empty ones dropped).
-    func putOnClipboard(_ mode: ClipboardMode, paths: [String], entries: [DiskPath: ClipboardSourceEntry] = [:]) {
+    func putOnClipboard(_ mode: ClipboardMode, paths: [DiskPath], entries: [DiskPath: ClipboardSourceEntry] = [:]) {
         guard !paths.isEmpty, let clipboard = session.clipboard else { return }
         // A picture goes on with the sidecars folded into it, so a paste anywhere takes them along; one a picture left
         // where it is shares is copied rather than moved, so each keeps one.
         let pictures = paths
         // path-border
-        let paths = paths + (tab?.sidecarsCarried(with: paths, onlyWhenAllGo: false).map(\.path.string) ?? [])
+        let carried = tab?.sidecarsCarried(with: paths.map(\.string), onlyWhenAllGo: false).map(\.path) ?? []
         let stamp = Self.clipboardStamp()
-        var next = ClipboardRules.set(mode, paths, capturedAt: stamp, entries: entries)
+        var next = ClipboardRules.set(mode, pictures + carried, capturedAt: stamp, entries: entries)
         if mode == .cut, let tab { next = tab.clipboardUI.settlingSidecarIntents(next, of: pictures, at: stamp) }
         let kept = clipboard.replace(with: next, from: tab?.windowID)
         tab?.clipboardChanged()
@@ -772,7 +772,7 @@ final class WindowWriteActions {
     /// The clipboard lets go of items now in a Trash, each on its own, naming the cut ones in a notification.
     private func dropTrashedFromClipboard() {
         guard let clipboard = session.clipboard, let capturedAt = clipboard.contents.capturedAt else { return }
-        let homePath = coordinator.homePath.string  // path-border
+        let homePath = coordinator.homePath
         let before = clipboard.contents
         let trashed = before.sourcePaths.filter { Paths.isInsideTrash($0, homePath: homePath) }
         guard !trashed.isEmpty else { return }

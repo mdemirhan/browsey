@@ -19,7 +19,7 @@ final class ViewerStrip {
     /// The pictures among the files, in their order.
     private(set) lazy var pictures: [String] = files.filter(PictureReader.isPicture(path:))
     /// Every item's path, in the list's order: what the arrows step through.
-    private(set) lazy var items: [String] = list.map(\.path.string)  // path-border
+    private(set) lazy var items: [DiskPath] = list.map(\.path)
     /// What the filmstrip shows of each item.
     private(set) lazy var filmstripItems: [FilmstripItem] = list.map {
         FilmstripItem(path: $0.path.string, icon: $0.iconEntry, tagColors: tagColors($0))  // path-border
@@ -139,7 +139,8 @@ final class ViewerStrip {
     /// the place of the item it is on (`index(ofPlace:in:)`), never comparing paths one by one, as a selection may
     /// hold thousands.
     func placedItems(among paths: [String], in content: ContentPaneController) -> [(path: String, place: Int)] {
-        paths.compactMap { path in content.position(of: path).map { (path: path, place: $0) } }
+        // path-border
+        paths.compactMap { path in content.position(of: DiskPath(path)).map { (path: path, place: $0) } }
             .sorted { $0.place < $1.place }
     }
 

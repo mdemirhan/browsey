@@ -233,8 +233,8 @@ extension ExplorerWindowlessTests {
                 PaneFilters(isShown: true, chosen: [.date: ["date:d-2020-01-05"]], dateField: .modified))
             #expect(await waitUntil { names(tab) == ["a.txt", "b.txt"] })
             let a = dir.appendingPathComponent("a.txt").path
-            tab.content.select(paths: [a])
-            #expect(tab.content.selection.paths == [a])
+            tab.content.select(paths: [DiskPath(a)])
+            #expect(tab.content.selection.paths == [DiskPath(a)])
             try Data("edited".utf8).write(to: URL(fileURLWithPath: a))
             tab.activePane.cameBack(refreshingTree: false)
             #expect(await waitUntil { names(tab) == ["b.txt"] })
@@ -362,7 +362,7 @@ extension ExplorerWindowlessTests {
             tab.perform(.viewAsDetails)
             tab.perform(.showTagsColumn)
             func tagNames() -> [String]? {
-                tab.content.listedEntry(at: a).flatMap { tab.content.tags(for: $0) }?.map(\.name)
+                tab.content.listedEntry(at: DiskPath(a)).flatMap { tab.content.tags(for: $0) }?.map(\.name)
             }
             #expect(
                 await waitUntil {

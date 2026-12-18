@@ -283,7 +283,7 @@ struct FilterNarrowingTests {
         #expect(content.filter.isEmpty)
         #expect(texts() == [""])
         #expect(states() == 1)
-        #expect(content.inlineRename?.path == "/f/item-007.txt")
+        #expect(content.inlineRename?.key.string == "/f/item-007.txt")
     }
 
     // Over search results the bar's filters don't apply, and showing an item the results' own filter hides clears

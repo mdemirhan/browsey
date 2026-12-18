@@ -108,11 +108,11 @@ struct PaneDriver {
     var folder: String { pane.shownFolderPath }
     var entries: [DirectoryEntry] { pane.content.entries }
     var names: [String] { entries.map(\.name) }
-    var selectedPaths: [String] { pane.content.selection.paths }
+    var selectedPaths: [String] { pane.content.selection.paths.map(\.string) }
     var selectedNames: [String] { selectedPaths.map(NodePath.basename) }
     var viewer: ViewerController? { pane.viewer }
 
-    func select(paths: [String]) { pane.content.select(paths: paths) }
+    func select(paths: [String]) { pane.content.select(paths: paths.map(DiskPath.init)) }
 
     /// Selects the items of the pane's folder named `names`, by the paths the list has for them.
     func select(_ names: [String]) {

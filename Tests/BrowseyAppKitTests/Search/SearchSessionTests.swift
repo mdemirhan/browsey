@@ -84,7 +84,7 @@ final class FakeSearchEngine: SearchEngine {
 final class FakeSearchHost: SearchSessionHost {
     var searchCurrentPath: DiskPath? = "/demo"
     var searchIncludeHidden = false
-    var searchFolderEntryPaths = ["/demo/a.txt", "/demo/b.txt"]
+    var searchFolderEntryPaths: [DiskPath] = ["/demo/a.txt", "/demo/b.txt"]
     /// What the results' filter holds; the results shown are all of them.
     var searchResultsFilter = ""
     var searchResultsFilterMode = NameMatchMode.fuzzy

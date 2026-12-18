@@ -10,7 +10,7 @@ import Testing
 
 @MainActor
 struct TreeFilterBehaviourTests {
-    private func id(_ relative: String) -> TreeItemID { .filesystem(BehaviourRig.path(relative)) }
+    private func id(_ relative: String) -> TreeItemID { .filesystem(DiskPath(BehaviourRig.path(relative))) }
 
     /// Home with Documents open (Taxes, Invoices) and the pane in Desktop.
     private func rig(
@@ -18,7 +18,7 @@ struct TreeFilterBehaviourTests {
     ) async -> BehaviourRig {
         let rig = BehaviourRig(folds: folds, shortens: shortens, integrated: integrated, favorites: favorites)
         await rig.show("Desktop")
-        rig.model.toggleByHand(BehaviourRig.path("Documents"))
+        rig.model.toggleByHand(DiskPath(BehaviourRig.path("Documents")))
         await rig.settle()
         return rig
     }
@@ -135,7 +135,7 @@ struct TreeFilterBehaviourTests {
         // A folder read and closed.
         for key in 0..<3 {
             let rig = await rig()
-            rig.model.toggleByHand(BehaviourRig.path("Documents"))
+            rig.model.toggleByHand(DiskPath(BehaviourRig.path("Documents")))
             await rig.settle()
             #expect(rig.item("Documents")?.expanded == false)
             await rig.type("docu")
@@ -157,7 +157,7 @@ struct TreeFilterBehaviourTests {
         // A folder never read: read, then opened.
         do {
             let rig = await rig()
-            #expect(rig.model.nodes[BehaviourRig.path("src")]?.loaded == false)
+            #expect(rig.model.nodes[DiskPath(BehaviourRig.path("src"))]?.loaded == false)
             await rig.type("src")
             #expect(rig.model.filterSelection == id("src"))
             await rig.right()
@@ -242,7 +242,7 @@ struct TreeFilterBehaviourTests {
     @Test func b24SpaceOpensAndKeepsTheFilter() async {
         let rig = await rig(folds: true)
         await rig.show("src/app")
-        rig.model.toggleByHand(BehaviourRig.path("src/app"))
+        rig.model.toggleByHand(DiskPath(BehaviourRig.path("src/app")))
         await rig.settle()
         let moves = rig.model.keptTidy.moves
         await rig.type("inv")
@@ -299,7 +299,7 @@ struct TreeFilterBehaviourTests {
     @Test func commandUpAndOptionReturn() async {
         let rig = await rig()
         var other: String?
-        rig.controller.openInOtherPane = { other = $0 }
+        rig.controller.openInOtherPane = { other = $0.string }
         await rig.type("inv")
         let opened = rig.asked.count
         #expect(rig.controller.selectParent())
@@ -405,11 +405,11 @@ struct TreeFilterBehaviourTests {
         #expect(rig.model.filterSelection == id("Documents"))
         // The favorite is the first row the keys reach, the heading passed by.
         await rig.key(115)
-        #expect(rig.model.filterSelection == .favorite(BehaviourRig.path("Documents")))
+        #expect(rig.model.filterSelection == .favorite(DiskPath(BehaviourRig.path("Documents"))))
         await rig.returnKey()
         #expect(!rig.model.isFiltering)
         #expect(rig.lastOpened == BehaviourRig.path("Documents"))
-        #expect(rig.selected == .favorite(BehaviourRig.path("Documents")))
+        #expect(rig.selected == .favorite(DiskPath(BehaviourRig.path("Documents"))))
     }
 
     // MARK: 26. How the filter ends
@@ -477,7 +477,7 @@ struct TreeFilterBehaviourTests {
     @Test func b26ChevronsHeadingsAndDoubleClicks() async {
         let rig = await rig(integrated: true, favorites: [BehaviourRig.path("Documents")])
         var newTab: String?
-        rig.controller.openInNewTab = { newTab = $0 }
+        rig.controller.openInNewTab = { newTab = $0.string }
         await rig.type("doc")
         let favoritesOpen = rig.model.favoritesExpanded
         if let heading = rig.state(.favoritesRoot) {
@@ -515,7 +515,7 @@ struct TreeFilterBehaviourTests {
         let rig = await rig()
         await rig.type("inv")
         await rig.model.folderOpened(
-            BehaviourRig.path("Desktop"), rig.model.openReadingAgain(BehaviourRig.path("Desktop")))
+            DiskPath(BehaviourRig.path("Desktop")), rig.model.openReadingAgain(DiskPath(BehaviourRig.path("Desktop"))))
         #expect(rig.model.isFiltering)
         await rig.show("src")
         #expect(!rig.model.isFiltering)
@@ -526,7 +526,7 @@ struct TreeFilterBehaviourTests {
     @Test func b26AnotherPaneEndsIt() async {
         let rig = await rig()
         await rig.type("inv")
-        await rig.model.activePaneChanged(to: BehaviourRig.path("src"))
+        await rig.model.activePaneChanged(to: DiskPath(BehaviourRig.path("src")))
         await rig.settle()
         #expect(!rig.model.isFiltering)
     }
@@ -536,7 +536,7 @@ struct TreeFilterBehaviourTests {
     @Test func nothingFoldsUnderTheFilter() async {
         let rig = await rig(folds: true)
         await rig.show("src/app")
-        rig.model.toggleByHand(BehaviourRig.path("src/app"))
+        rig.model.toggleByHand(DiskPath(BehaviourRig.path("src/app")))
         await rig.settle()
         await rig.click(id("Desktop"))
         await rig.click(id("Documents"))
@@ -555,22 +555,22 @@ struct TreeFilterBehaviourTests {
     /// The window's commands act on the row drawn selected: while filtered, the filter's.
     @Test func commandsActOnTheRowDrawnSelected() async {
         let rig = await rig(integrated: true, favorites: [BehaviourRig.path("Documents")])
-        #expect(rig.controller.selectedTreeTargetPath == BehaviourRig.path("Desktop"))
+        #expect(rig.controller.selectedTreeTargetPath == DiskPath(BehaviourRig.path("Desktop")))
         await rig.type("inv")
-        #expect(rig.controller.selectedTreeTargetPath == BehaviourRig.path("Documents/Invoices"))
+        #expect(rig.controller.selectedTreeTargetPath == DiskPath(BehaviourRig.path("Documents/Invoices")))
         #expect(rig.controller.selectedTreeTargetKind == .filesystemFolder)
         await rig.key(115)
-        #expect(rig.controller.selectedTreeTargetPath == BehaviourRig.path(""))
+        #expect(rig.controller.selectedTreeTargetPath == DiskPath(BehaviourRig.path("")))
         await rig.escape()
         await rig.type("docu")
         await rig.key(115)
         #expect(rig.controller.selectedTreeTargetKind == .favorite)
-        #expect(rig.controller.selectedTreeTargetPath == BehaviourRig.path("Documents"))
+        #expect(rig.controller.selectedTreeTargetPath == DiskPath(BehaviourRig.path("Documents")))
         // Nothing shown: nothing to act on.
         await rig.type("zzz")
         #expect(rig.controller.selectedTreeTargetPath == nil)
         await rig.escape()
-        #expect(rig.controller.selectedTreeTargetPath == BehaviourRig.path("Desktop"))
+        #expect(rig.controller.selectedTreeTargetPath == DiskPath(BehaviourRig.path("Desktop")))
     }
 
     /// A press on the empty space of the filtered tree keeps the folder on screen and the filter.
@@ -604,7 +604,7 @@ struct TreeFilterBehaviourTests {
     @Test func aLongFolderOpenedFromTheFilterIsShortAfterTheTidy() async {
         let rig = await rig(shortens: true)
         await rig.show("big/f10/deep")
-        rig.model.toggleByHand(BehaviourRig.path("big/f10"))
+        rig.model.toggleByHand(DiskPath(BehaviourRig.path("big/f10")))
         await rig.settle()
         await rig.show("Desktop")
         #expect(rig.bigShown == ["f08", "f09", "f10", "f11", "f12"])
@@ -634,7 +634,7 @@ struct TreeFilterBehaviourTests {
     @Test func optionReturnWithNothingMatching() async {
         let rig = await rig()
         var other: String?
-        rig.controller.openInOtherPane = { other = $0 }
+        rig.controller.openInOtherPane = { other = $0.string }
         await rig.type("invzz")
         await rig.key(36, "\r", .option)
         #expect(other == nil)
@@ -667,7 +667,7 @@ struct TreeFilterBehaviourTests {
         let pending = rig.asked.last
         rig.model.typeInFilter("i")
         rig.model.typeInFilter("n")
-        if let pending { await rig.model.folderOpened(pending.0, pending.1) }
+        if let pending { await rig.model.folderOpened(DiskPath(pending.0), pending.1) }
         await rig.settle()
         #expect(rig.model.isFiltering)
         #expect(rig.model.filter.query == "in")
@@ -683,7 +683,7 @@ struct TreeFilterBehaviourTests {
         #expect(rig.model.goToFilterSelection())
         let pending = rig.asked.last
         rig.model.typeInFilter("inv")
-        if let pending { await rig.model.folderOpened(pending.0, pending.1) }
+        if let pending { await rig.model.folderOpened(DiskPath(pending.0), pending.1) }
         await rig.settle()
         #expect(rig.model.filter.query == "inv")
         #expect(rig.isSelected("Documents/Taxes"))
@@ -694,7 +694,7 @@ struct TreeFilterBehaviourTests {
     @Test func anOptionClickLeavesTheKeyboardsRow() async {
         let rig = await rig()
         var other: String?
-        rig.controller.openInOtherPane = { other = $0 }
+        rig.controller.openInOtherPane = { other = $0.string }
         await rig.type("a")
         let keyRow = rig.model.filterSelection
         await rig.click(id("Desktop"), modifiers: .option)
@@ -725,13 +725,14 @@ struct TreeFilterBehaviourTests {
     @Test func optionReturnWithTheRowGone() async {
         let rig = await rig()
         var other: String?
-        rig.controller.openInOtherPane = { other = $0 }
+        rig.controller.openInOtherPane = { other = $0.string }
         await rig.type("invzz")
         await rig.backspace()
         await rig.backspace()
         // Back to "inv": the filter's row is Invoices again; a row gone (renamed elsewhere) is followed.
         rig.model.followMoves {
-            $0 == BehaviourRig.path("Documents/Invoices") ? BehaviourRig.path("Documents/Bills") : $0
+            $0 == DiskPath(BehaviourRig.path("Documents/Invoices"))
+                ? DiskPath(BehaviourRig.path("Documents/Bills")) : $0
         }
         #expect(rig.model.filterSelection == id("Documents/Bills"))
         await rig.key(36, "\r", .option)
@@ -871,6 +872,6 @@ struct TreeFilterBehaviourTests {
         rig.model.type("s")
         await rig.deliver()
         #expect(!rig.model.isFiltering)
-        #expect(rig.selected == .favorite(BehaviourRig.path("src")))
+        #expect(rig.selected == .favorite(DiskPath(BehaviourRig.path("src"))))
     }
 }

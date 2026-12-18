@@ -447,7 +447,7 @@ extension BrowserPane {
     /// not saved yet, let go of again once nothing is changed.
     private func changeOnScreen(_ change: (inout FolderViewOnScreen) -> Void) {
         let path = folderPath
-        var view = folderView ?? .draft(FolderView(path: path, keeps: FolderViewKeeps()))
+        var view = folderView ?? .draft(FolderView(path: DiskPath(path), keeps: FolderViewKeeps()))  // path-border
         let before = shownOrder
         change(&view)
         // Covering the folders inside with nothing kept, where they would look no different, is no change: it goes
@@ -462,7 +462,8 @@ extension BrowserPane {
     /// while keeping nothing: the nearest covering view above, when it keeps something. Nil where covering them with
     /// nothing kept would change nothing, as they show the pane's settings already.
     var viewStoppedForSubfolders: FolderView? {
-        guard let above = folderViews.views.covering(folderPath), !above.keeps.isEmpty else { return nil }
+        // path-border
+        guard let above = folderViews.views.covering(DiskPath(folderPath)), !above.keeps.isEmpty else { return nil }
         return above
     }
 
@@ -476,16 +477,16 @@ extension BrowserPane {
     /// A new view for this folder, as `change` makes it from the one it has (or an empty one), saved at once.
     private func saveOwnView(refresh: Bool = true, _ change: (inout FolderView) -> Void) {
         let path = folderPath
-        let before = folderViews.views.own(path)?.keeps ?? FolderViewKeeps()
+        let before = folderViews.views.own(DiskPath(path))?.keeps ?? FolderViewKeeps()  // path-border
         var view =
-            folderViews.views.own(path)
+            folderViews.views.own(DiskPath(path))  // path-border
             ?? FolderView(
-                path: path,
+                path: DiskPath(path),  // path-border
                 // A folder using a view from above starts from a copy of it, as on screen.
                 keeps: folderView?.shown ?? FolderViewKeeps())
         change(&view)
         folderViews.update(from: tab.windowID) { views in
-            if view.isEmpty { views.remove(path) } else { views.set(view) }
+            if view.isEmpty { views.remove(DiskPath(path)) } else { views.set(view) }  // path-border
         }
         // A setting the pane carried until now, and the folder keeps from now: what was changed of it here belongs
         // to the folder, and the pane goes back to what it had as it came in.
@@ -530,7 +531,8 @@ extension BrowserPane {
                 // would have, had it left the Viewer anywhere else.
                 if arrival.viewMode == .viewer, viewMode != .viewer {
                     viewMode = PaneViewResolution.paneViewAfterViewer(arrival.viewBeforeViewer)
-                } else if viewMode == .viewer, folderViews.views.own(folderPath)?.keeps.view != .viewer {
+                    // path-border
+                } else if viewMode == .viewer, folderViews.views.own(DiskPath(folderPath))?.keeps.view != .viewer {
                     // The Viewer chosen here (⌘6, Space) is the pane's, never a change of the folder's view: a view
                     // saved here that keeps another leaves it on screen.
                     continue
@@ -607,9 +609,9 @@ extension BrowserPane {
 
     /// Reset Folder View: the folder's own view is removed; it uses the one above it, if one covers it, or the pane's.
     func resetFolderView() {
-        guard !folderLetGo, folderViews.views.own(folderPath) != nil else { return }
+        guard !folderLetGo, folderViews.views.own(DiskPath(folderPath)) != nil else { return }  // path-border
         let before = shownOrder
-        folderViews.update(from: tab.windowID) { $0.remove(folderPath) }
+        folderViews.update(from: tab.windowID) { $0.remove(DiskPath(folderPath)) }  // path-border
         folderView = folderViewUse(for: folderPath).map(FolderViewOnScreen.init)
         showFolderView()
         if before != shownOrder { viewChanged() }
@@ -692,7 +694,7 @@ enum FolderViewText {
     static func tooltip(_ view: FolderViewOnScreen) -> String {
         if view.isDraft { return "No view of its own \u{00B7} Unsaved changes" }
         let whose =
-            view.use.own ? "This folder’s view" : "Folder view from “\(name(view.use.view.path))”"
+            view.use.own ? "This folder’s view" : "Folder view from “\(name(view.use.view.path.string))”"
         let keeps = view.saved.isEmpty ? " (keeps nothing)" : ""
         return whose + keeps + (view.hasUnsavedChanges ? " · Unsaved changes" : "")
     }

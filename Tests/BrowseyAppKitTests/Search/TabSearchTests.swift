@@ -154,7 +154,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { !tab.search.session.isRunning })
             #expect(status.stringValue == "3 results")
             #expect(header.banner.isHidden)
-            tab.content.select(paths: [tab.content.entries[0].path.string])
+            tab.content.select(paths: [DiskPath(tab.content.entries[0].path.string)])
             #expect(status.stringValue.hasPrefix("3 results · 1 selected"))
             #expect(!status.stringValue.contains("read"))
             await harness.close()
@@ -176,7 +176,7 @@ extension ExplorerWindowlessTests {
             tab.content.folderSizes.calculate(found)
             jobs.finish("job-1", found, size: 4_096)
             #expect(await waitUntil { tab.content.folderSizes.readySize(found) == 4_096 })
-            tab.content.select(paths: [found])
+            tab.content.select(paths: [DiskPath(found)])
             let bar = tab.content.contentShell.pathBarRow
             #expect(await waitUntil { bar.statusLine.size != nil })
             #expect(bar.statusLine.text == "Searching… 1 result · 1 selected")
@@ -336,7 +336,7 @@ extension ExplorerWindowlessTests {
             filter.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification, object: filter.input))
             // By the folder the result is in.
             #expect(names(tab) == ["notes.md"])
-            #expect(tab.content.selection.paths == [harness.folder.path + "/Alpha/notes.md"])
+            #expect(tab.content.selection.paths == [DiskPath(harness.folder.path + "/Alpha/notes.md")])
             #expect(!filter.clearButton.isHidden)
             let editor = try #require(window.firstResponder as? NSTextView)
             _ = filter.control(filter.input, textView: editor, doCommandBy: #selector(NSResponder.cancelOperation(_:)))

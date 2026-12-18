@@ -102,7 +102,7 @@ extension ExplorerWindowlessTests {
         /// Whether the row named `name` is listed and is the one item selected, by its own entry.
         private func isSelected(_ name: String, in tab: MainWindowController) -> Bool {
             guard let row = row(name, in: tab), !tab.isWriteLocked else { return false }
-            return bytes(tab.content.selection.paths) == bytes([row.path.string])
+            return bytes(tab.content.selection.paths.map(\.string)) == bytes([row.path.string])
                 && bytes(tab.content.selectedEntries.map(\.path.string)) == bytes([row.path.string])
         }
 
@@ -110,7 +110,7 @@ extension ExplorerWindowlessTests {
         func aFileRenamedToANameWithAnAccentIsSelected() async throws {
             try await onHFS { window, folder in
                 let tab = window.tab
-                tab.content.select(paths: [folder + "/a.txt"])
+                tab.content.select(paths: [folder + "/a.txt"].map(DiskPath.init))
                 _ = await tab.writeActions?.rename(folder + "/a.txt", to: typed + ".txt")
                 #expect(await waitUntil { isSelected(stored + ".txt", in: tab) })
                 // The disk keeps the name its own way, and the row is spelled as the disk has it.
@@ -140,7 +140,7 @@ extension ExplorerWindowlessTests {
         func aFolderMadeOfTheSelectionAndNamedWithAnAccentIsSelected() async throws {
             try await onHFS { window, folder in
                 let tab = window.tab
-                tab.content.select(paths: [folder + "/a.txt"])
+                tab.content.select(paths: [folder + "/a.txt"].map(DiskPath.init))
                 tab.content.focusList()
                 tab.perform(.newFolderWithSelection)
                 #expect(await waitUntil { tab.content.inlineRename != nil && !tab.isWriteLocked })
@@ -160,7 +160,7 @@ extension ExplorerWindowlessTests {
                 _ = await tab.writeActions?.newFile(in: folder, named: typed + ".txt", contents: Data("x".utf8))
                 #expect(await waitUntil { tab.content.inlineRename != nil && isSelected(stored + ".txt", in: tab) })
                 let made = try #require(row(stored + ".txt", in: tab))
-                #expect(tab.content.inlineRename.map { DiskPath($0.path) } == made.path)
+                #expect(tab.content.inlineRename.map(\.key) == made.path)
                 tab.content.renameCancelled()
                 #expect(window.recorder.shown.isEmpty)
             }
@@ -175,10 +175,12 @@ extension ExplorerWindowlessTests {
                 touch(source + "/" + typed + ".txt")
                 tab.go(to: source)
                 #expect(await waitUntil { !tab.isNavigating && row(typed + ".txt", in: tab) != nil })
-                tab.content.select(paths: [source + "/" + typed + ".txt"])
+                tab.content.select(paths: [source + "/" + typed + ".txt"].map(DiskPath.init))
                 tab.content.focusList()
                 tab.perform(.copySelection)
-                #expect(bytes(tab.services.clipboard.contents.sourcePaths) == bytes([source + "/" + typed + ".txt"]))
+                #expect(
+                    bytes(tab.services.clipboard.contents.sourcePaths.map(\.string))
+                        == bytes([source + "/" + typed + ".txt"]))
                 tab.go(to: folder)
                 #expect(await waitUntil { !tab.isNavigating && row("a.txt", in: tab) != nil })
                 tab.perform(.pasteSelection)
@@ -217,7 +219,7 @@ extension ExplorerWindowlessTests {
             harness.layout(tab)
 
             // A name without an accent has its row, and the disk is not asked.
-            tab.content.select(paths: [folder + "/a.txt"])
+            tab.content.select(paths: [folder + "/a.txt"].map(DiskPath.init))
             _ = await tab.writeActions?.rename(folder + "/a.txt", to: "b.txt")
             #expect(await waitUntil { isSelected("b.txt", in: tab) })
             #expect(asked.paths.isEmpty)
@@ -231,7 +233,7 @@ extension ExplorerWindowlessTests {
             _ = await tab.writeActions?.newFile(in: folder, named: "na\u{EF}ve.txt", contents: Data("x".utf8))
             #expect(await waitUntil { tab.content.inlineRename != nil && isSelected("nai\u{308}ve.txt", in: tab) })
             let made = try #require(row("nai\u{308}ve.txt", in: tab))
-            #expect(tab.content.inlineRename.map { DiskPath($0.path) } == made.path)
+            #expect(tab.content.inlineRename.map(\.key) == made.path)
             #expect(asked.paths == bytes([folder + "/" + typed + ".txt", folder + "/na\u{EF}ve.txt"]))
             tab.content.renameCancelled()
 
@@ -239,7 +241,7 @@ extension ExplorerWindowlessTests {
             asked.holdNext()
             _ = await tab.writeActions?.rename(folder + "/" + stored + ".txt", to: "th\u{E9}.txt")
             #expect(await waitUntil { asked.isHolding })
-            tab.content.select(paths: [folder + "/z.txt"])
+            tab.content.select(paths: [folder + "/z.txt"].map(DiskPath.init))
             asked.letGo()
             #expect(
                 await waitUntil {
@@ -247,7 +249,7 @@ extension ExplorerWindowlessTests {
                         && !tab.activePane.hasPendingFolderChangeRead
                 })
             await drainMainQueue()
-            #expect(bytes(tab.content.selection.paths) == bytes([folder + "/z.txt"]))
+            #expect(bytes(tab.content.selection.paths.map(\.string)) == bytes([folder + "/z.txt"]))
 
             // A folder pasted here: what is inside it has no row here, and the disk isn't asked for any of it.
             let source = NodePath.join(NodePath.dirname(folder), "Album")

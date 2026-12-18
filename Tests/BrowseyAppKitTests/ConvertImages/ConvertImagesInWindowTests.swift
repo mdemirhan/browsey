@@ -57,7 +57,7 @@ extension ExplorerWindowlessTests {
         }
 
         private func select(_ opened: Opened, _ names: [String]) {
-            opened.tab.content.applySelection(ContentSelection.of(names.map(opened.path)))
+            opened.tab.content.applySelection(ContentSelection.of(names.map(opened.path).map(DiskPath.init)))
         }
 
         /// The sheet once the pictures' sizes are read.

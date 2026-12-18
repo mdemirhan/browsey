@@ -52,7 +52,7 @@ extension ExplorerWindowlessTests {
             #expect(Links.isFinderAlias(made))
             #expect(Links.original(of: made) == path(window, "a.txt"))
             #expect(await listed(window, "a.txt alias")?.kind == .alias)
-            #expect(await waitUntil { tab.content.selection.paths == [made] })
+            #expect(await waitUntil { tab.content.selection.paths == [DiskPath(made)] })
             // Written under a hidden name and then named, it still knows where the item is from itself: copied
             // with the item, it leads to the copy.
             try FileManager.default.createDirectory(atPath: path(window, "Copied"), withIntermediateDirectories: true)
@@ -91,7 +91,7 @@ extension ExplorerWindowlessTests {
             #expect((try? FileManager.default.destinationOfSymbolicLink(atPath: made)) == path(window, "Folder"))
             #expect(!Links.isFinderAlias(made))
             #expect(await listed(window, "Folder symlink")?.kind == .symlinkDirectory)
-            #expect(await waitUntil { tab.content.selection.paths == [made] })
+            #expect(await waitUntil { tab.content.selection.paths == [DiskPath(made)] })
 
             window.select(["Folder"])
             tab.perform(.makeSymbolicLink)
@@ -146,7 +146,7 @@ extension ExplorerWindowlessTests {
             let steps = tab.activePane.navigationHistory.paths.count
 
             tab.perform(.showOriginal)
-            #expect(await waitUntil { tab.content.selection.paths == [path(window, "a.txt")] })
+            #expect(await waitUntil { tab.content.selection.paths == [DiskPath(path(window, "a.txt"))] })
             #expect(tab.activePane.navigationHistory.paths.count == steps)
             #expect(tab.focusedPane == .content)
             await window.close()
@@ -163,7 +163,7 @@ extension ExplorerWindowlessTests {
 
             tab.perform(.showOriginal)
             #expect(await waitUntil { tab.folderPath.hasSuffix("/Inner Folder") })
-            #expect(await waitUntil { tab.content.selection.paths == [path(window, "Inner Folder/b.txt")] })
+            #expect(await waitUntil { tab.content.selection.paths == [DiskPath(path(window, "Inner Folder/b.txt"))] })
             #expect(tab.canGoBack)
 
             tab.perform(.goBack)
@@ -174,7 +174,7 @@ extension ExplorerWindowlessTests {
             window.select(["b link"])
             #expect(tab.canPerform(.showOriginal))
             tab.perform(.showOriginal)
-            #expect(await waitUntil { tab.content.selection.paths == [path(window, "Inner Folder/b.txt")] })
+            #expect(await waitUntil { tab.content.selection.paths == [DiskPath(path(window, "Inner Folder/b.txt"))] })
             await window.close()
         }
 

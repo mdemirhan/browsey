@@ -126,7 +126,8 @@ extension ExplorerWindowlessTests {
             func row(_ path: String, _ kind: TreeItemKind) -> SidebarRowState {
                 SidebarRowState(
                     item: TreePresentationItem(
-                        id: .filesystem(path), kind: kind, label: "x", depth: 1, path: path, parentID: nil,
+                        id: .filesystem(DiskPath(path)), kind: kind, label: "x", depth: 1, path: DiskPath(path),
+                        parentID: nil,
                         expanded: false, canExpand: true),
                     subview: .tree, selection: .none, menuTarget: false, drop: nil, ejecting: false, dragging: false,
                     dropLine: nil, showsLoading: false, hasDisclosure: true)
@@ -418,7 +419,7 @@ extension ExplorerWindowlessTests {
             let tab = window.tab
             let note = path(window, "note.txt")
             let timers = window.manualDragTimers()
-            tab.services.clipboard.set(ClipboardRules.set(.copy, [note], capturedAt: "t"), from: nil)
+            tab.services.clipboard.set(ClipboardRules.set(.copy, [DiskPath(note)], capturedAt: "t"), from: nil)
             tab.dragDrop.checkDraggedAway([note], intoTrash: false, after: [0, 400])
             timers.advance(0.1)
             #expect(tab.services.clipboard.contents.hasItems)
@@ -449,11 +450,11 @@ extension ExplorerWindowlessTests {
             let tab = window.tab
             let timers = window.manualDragTimers()
             let note = path(window, "note.txt")
-            tab.services.clipboard.set(ClipboardRules.set(.copy, [note], capturedAt: "t"), from: nil)
+            tab.services.clipboard.set(ClipboardRules.set(.copy, [DiskPath(note)], capturedAt: "t"), from: nil)
             try FileManager.default.removeItem(atPath: note)
             tab.dragDrop.ownDragEnded(paths: [note], operation: .copy, over: .elsewhere)
             timers.advance(120)
-            #expect(tab.services.clipboard.contents.sourcePaths == [note])
+            #expect(tab.services.clipboard.contents.sourcePaths == [DiskPath(note)])
             await window.close()
         }
 
@@ -463,7 +464,7 @@ extension ExplorerWindowlessTests {
             let tab = window.tab
             let timers = window.manualDragTimers()
             let note = path(window, "note.txt")
-            tab.services.clipboard.set(ClipboardRules.set(.copy, [note], capturedAt: "t"), from: nil)
+            tab.services.clipboard.set(ClipboardRules.set(.copy, [DiskPath(note)], capturedAt: "t"), from: nil)
             try FileManager.default.removeItem(atPath: note)
             tab.dragDrop.ownDragEnded(paths: [note], operation: operation, over: .elsewhere)
             #expect(tab.services.clipboard.contents.hasItems)
@@ -478,7 +479,7 @@ extension ExplorerWindowlessTests {
         private func tree(_ window: WritingWindow) async throws -> SidebarOutlineView {
             let tab = window.tab
             let model = tab.sidebarController.model
-            #expect(await waitUntil { model.nodes[path(window, "Beta")] != nil })
+            #expect(await waitUntil { model.nodes[DiskPath(path(window, "Beta"))] != nil })
             window.harness.layout(tab)
             return try #require(Views.all(SidebarOutlineView.self, in: tab.workspace).first)
         }
@@ -488,7 +489,7 @@ extension ExplorerWindowlessTests {
             let list = try #require(tree.list)
             let wanted = path(window, name)
             for index in 0..<tree.numberOfRows {
-                if case .item(let state)? = list.row(at: index), state.item.path == wanted { return state }
+                if case .item(let state)? = list.row(at: index), state.item.path == DiskPath(wanted) { return state }
             }
             Issue.record("no row of \(name)")
             throw CancellationError()
@@ -511,8 +512,8 @@ extension ExplorerWindowlessTests {
                 timers.advance(0.1)
                 _ = tab.dragDrop.sidebarDragUpdated(drag, row: beta)
             }
-            #expect(await waitUntil { model.nodes[path(window, "Beta")]?.expanded == true })
-            #expect(model.nodes[path(window, "Alpha")]?.expanded == false)
+            #expect(await waitUntil { model.nodes[DiskPath(path(window, "Beta"))]?.expanded == true })
+            #expect(model.nodes[DiskPath(path(window, "Alpha"))]?.expanded == false)
             tab.dragDrop.clearTargets()
             await window.close()
         }
@@ -549,8 +550,8 @@ extension ExplorerWindowlessTests {
                     #expect(tab.sidebarController.dropStates[DiskPath(alpha)] != nil)
                     timers.advance(0.1)
                 }
-                #expect(model.nodes[alpha]?.expanded == false)
-                #expect(model.nodes[alpha]?.loading == false)
+                #expect(model.nodes[DiskPath(alpha)]?.expanded == false)
+                #expect(model.nodes[DiskPath(alpha)]?.loading == false)
             }
             tab.dragDrop.clearTargets()
             await window.close()
@@ -574,7 +575,7 @@ extension ExplorerWindowlessTests {
             try FileManager.default.createSymbolicLink(atPath: linkPath, withDestinationPath: alpha)
             try FileManager.default.createSymbolicLink(atPath: gone, withDestinationPath: path(window, "Nowhere"))
             var leading = real
-            leading.item.path = linkPath
+            leading.item.path = DiskPath(linkPath)
             leading.item.isSymlink = true
             #expect(
                 await waitUntil {
@@ -583,7 +584,7 @@ extension ExplorerWindowlessTests {
                 })
             #expect(tab.dragDrop.sidebarTarget(leading, session: tab.dragDrop.session(for: drag))?.path == alpha)
             var refusing = leading
-            refusing.item.path = gone
+            refusing.item.path = DiskPath(gone)
             #expect(
                 await waitUntil {
                     tab.dragDrop.sidebarDragUpdated(drag, row: refusing) == []

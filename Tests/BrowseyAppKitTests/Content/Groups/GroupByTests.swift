@@ -43,7 +43,7 @@ extension ExplorerWindowlessTests {
                 })
             #expect(tab.groupTitles == ["Today", "Yesterday", "2020"])
             // The entries are the groups' items in order, and nothing else.
-            #expect(tab.content.entries.count == 6 && tab.content.entryPaths.count == 6)
+            #expect(tab.content.entries.count == 6 && tab.content.entryKeys.count == 6)
         }
 
         // Sizes the smallest first, a folder not measured last; kinds A to Z with Folders First's Folders first.
@@ -115,7 +115,7 @@ extension ExplorerWindowlessTests {
             #expect(pane.folderView?.shown.groupBy == .modified && pane.groupBy == GroupByPreference.none)
             tab.perform(.updateFolderView)
             let path = tab.shownFolderPath
-            #expect(pane.folderViews.views.own(path)?.keeps.groupBy == .modified)
+            #expect(pane.folderViews.views.own(DiskPath(path))?.keeps.groupBy == .modified)
             // Another folder shows the pane's own grouping; coming back, the folder's.
             tab.go(to: harness.folder.appending("Grouped/Folder").path)
             #expect(await waitUntil { tab.shownFolderPath.hasSuffix("/Folder") && tab.groupTitles.isEmpty })
@@ -200,7 +200,7 @@ extension ExplorerWindowlessTests {
             let tab = try await opened(harness)
             tab.restoreSecondPane(
                 OpenPanePreference(
-                    path: tab.shownFolderPath, viewMode: .details, searchViewMode: .details, sortBy: .name,
+                    path: DiskPath(tab.shownFolderPath), viewMode: .details, searchViewMode: .details, sortBy: .name,
                     sortDirection: .asc, includeHidden: false, foldersFirst: true, searchGroupBy: .kind,
                     searchGroupReversed: true),
                 history: nil, active: false, split: nil)
@@ -223,7 +223,8 @@ extension ExplorerWindowlessTests {
             defer { chmod(locked, 0o755) }
 
             // Opened as the sidebar's Trash is, from a location, which opens even when it can't be read.
-            tab.activePane.go(to: locked, open: SidebarOpen(origin: .location(.location(locked))), cause: .command)
+            tab.activePane.go(
+                to: locked, open: SidebarOpen(origin: .location(.location(DiskPath(locked)))), cause: .command)
             #expect(
                 await waitUntil {
                     if case .failed = tab.content.loadState { true } else { false }

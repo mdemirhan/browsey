@@ -388,7 +388,7 @@ extension ExplorerWindowlessTests {
             // Confirm watching initially and snapshot warm in ResponseCache.
             #expect(rig.activeWatches[alphaKey] == 1)
             #expect(rig.cache.sizes.directorySnapshots >= 1)
-            let initialSize = tab.activePane.content.listedEntry(at: notePath)?.sizeBytes
+            let initialSize = tab.activePane.content.listedEntry(at: DiskPath(notePath))?.sizeBytes
 
             // Hide the window past the grace period: watch stops.
             var visible = false
@@ -421,7 +421,7 @@ extension ExplorerWindowlessTests {
             #expect(rig.fireNextStart(for: tab.shownFolderPath))
             #expect(rig.forgotten.contains { DiskPath($0.path.string) == alphaKey && $0.changed == [] })
             let updated = await waitUntil {
-                tab.activePane.content.listedEntry(at: notePath)?.sizeBytes == (initialSize ?? 0) + 512
+                tab.activePane.content.listedEntry(at: DiskPath(notePath))?.sizeBytes == (initialSize ?? 0) + 512
             }
             #expect(updated)
         }
@@ -462,7 +462,7 @@ extension ExplorerWindowlessTests {
             let betaPath = rig.folder.appending("Beta").path
             let notePath = rig.folder.appending("Alpha/note.txt").path
             let (group, tab) = try await rig.openWindow(at: alphaPath)
-            let initialSize = tab.activePane.content.listedEntry(at: notePath)?.sizeBytes ?? 0
+            let initialSize = tab.activePane.content.listedEntry(at: DiskPath(notePath))?.sizeBytes ?? 0
             tab.toggleTwoPanes()
             #expect(tab.panes.count == 2)
             let secondPane = tab.panes[1]
@@ -500,7 +500,7 @@ extension ExplorerWindowlessTests {
 
             // Wait until the manual refresh displays Edit #1, proving the immediate read finished BEFORE Edit #2.
             let sawFirstEdit = await waitUntil {
-                tab.activePane.content.listedEntry(at: notePath)?.sizeBytes == initialSize + 128
+                tab.activePane.content.listedEntry(at: DiskPath(notePath))?.sizeBytes == initialSize + 128
             }
             #expect(sawFirstEdit)
 
@@ -516,7 +516,7 @@ extension ExplorerWindowlessTests {
             #expect(rig.forgotten.contains { DiskPath($0.path.string) == alphaKey && $0.changed == [] })
             #expect(rig.forgotten.contains { DiskPath($0.path.string) == betaKey && $0.changed == [] })
             let updated = await waitUntil {
-                tab.activePane.content.listedEntry(at: notePath)?.sizeBytes == initialSize + 384
+                tab.activePane.content.listedEntry(at: DiskPath(notePath))?.sizeBytes == initialSize + 384
             }
             #expect(updated)
         }
@@ -601,7 +601,7 @@ extension ExplorerWindowlessTests {
             let betaPath = rig.folder.appending("Beta").path
             let notePath = rig.folder.appending("Alpha/note.txt").path
             let (group, tabA) = try await rig.openWindow(at: alphaPath)
-            let initialSize = tabA.activePane.content.listedEntry(at: notePath)?.sizeBytes ?? 0
+            let initialSize = tabA.activePane.content.listedEntry(at: DiskPath(notePath))?.sizeBytes ?? 0
             group.addTabs([tab(betaPath)])
             let tabB = try #require(group.tabs.first { $0 !== tabA })
             tabB.servicesOverride = rig.services
@@ -644,7 +644,7 @@ extension ExplorerWindowlessTests {
             #expect(rig.forgotten.contains { DiskPath($0.path.string) == alphaKey && $0.changed == [] })
             #expect(!rig.windows.watchVisibility.pendingReconciliationWatchIDs.contains(tabA.activePane.watchID))
             let updated = await waitUntil {
-                tabA.activePane.content.listedEntry(at: notePath)?.sizeBytes == initialSize + 128
+                tabA.activePane.content.listedEntry(at: DiskPath(notePath))?.sizeBytes == initialSize + 128
             }
             #expect(updated)
         }
@@ -717,7 +717,7 @@ extension ExplorerWindowlessTests {
             let alphaPath = rig.folder.appending("Alpha").path
             let notePath = rig.folder.appending("Alpha/note.txt").path
             let (group, tab) = try await rig.openWindow(at: alphaPath)
-            let initialSize = tab.activePane.content.listedEntry(at: notePath)?.sizeBytes ?? 0
+            let initialSize = tab.activePane.content.listedEntry(at: DiskPath(notePath))?.sizeBytes ?? 0
 
             var visible = false
             rig.windows.isGroupVisibleForWatching = { _ in visible }
@@ -735,12 +735,12 @@ extension ExplorerWindowlessTests {
             rig.windows.groupVisibilityChanged(group)
             // Reload is queued in the gate, not applied yet while held.
             #expect(tab.pendingChange != nil)
-            #expect(tab.activePane.content.listedEntry(at: notePath)?.sizeBytes == initialSize)
+            #expect(tab.activePane.content.listedEntry(at: DiskPath(notePath))?.sizeBytes == initialSize)
 
             // Releasing the hold drains the queued reconciliation and updates the file size.
             tab.holdFolderChanges(.dialog, false)
             let updated = await waitUntil {
-                tab.activePane.content.listedEntry(at: notePath)?.sizeBytes == initialSize + 256
+                tab.activePane.content.listedEntry(at: DiskPath(notePath))?.sizeBytes == initialSize + 256
             }
             #expect(updated)
         }
@@ -900,7 +900,7 @@ extension ExplorerWindowlessTests {
                 let betaPath = rig.folder.appending("Beta").path
                 let notePath = rig.folder.appending("Alpha/note.txt").path
                 let (group, tab) = try await rig.openWindow(at: alphaPath)
-                let initialSize = try #require(tab.activePane.content.listedEntry(at: notePath)?.sizeBytes)
+                let initialSize = try #require(tab.activePane.content.listedEntry(at: DiskPath(notePath))?.sizeBytes)
 
                 // Pause the window and make an in-place edit (directory mtime unchanged).
                 var visible = false
@@ -933,7 +933,7 @@ extension ExplorerWindowlessTests {
                 disk.release(betaPath)
                 let updated = await waitUntil {
                     !tab.activePane.isNavigating
-                        && tab.activePane.content.listedEntry(at: notePath)?.sizeBytes == initialSize + 256
+                        && tab.activePane.content.listedEntry(at: DiskPath(notePath))?.sizeBytes == initialSize + 256
                 }
                 #expect(updated)
                 #expect(tab.activePane.content.readError != nil)
@@ -953,7 +953,7 @@ extension ExplorerWindowlessTests {
                 let betaPath = rig.folder.appending("Beta").path
                 let notePath = rig.folder.appending("Alpha/note.txt").path
                 let (group, tab) = try await rig.openWindow(at: alphaPath)
-                let initialSize = try #require(tab.activePane.content.listedEntry(at: notePath)?.sizeBytes)
+                let initialSize = try #require(tab.activePane.content.listedEntry(at: DiskPath(notePath))?.sizeBytes)
 
                 var visible = false
                 rig.windows.isGroupVisibleForWatching = { _ in visible }
@@ -984,13 +984,13 @@ extension ExplorerWindowlessTests {
                 let quietDiscarded = await waitUntil { tab.activePane.folderChangeGateIsIdle }
                 #expect(quietDiscarded)
                 #expect(tab.activePane.isNavigating)
-                #expect(tab.activePane.content.listedEntry(at: notePath)?.sizeBytes == initialSize)
+                #expect(tab.activePane.content.listedEntry(at: DiskPath(notePath))?.sizeBytes == initialSize)
 
                 // Now fail `/Beta`: settling back on `/Alpha` retries reconciliation and displays +384 B.
                 disk.release(betaPath)
                 let updated = await waitUntil {
                     !tab.activePane.isNavigating
-                        && tab.activePane.content.listedEntry(at: notePath)?.sizeBytes == initialSize + 384
+                        && tab.activePane.content.listedEntry(at: DiskPath(notePath))?.sizeBytes == initialSize + 384
                 }
                 #expect(updated)
                 #expect(tab.activePane.content.readError != nil)
@@ -1013,7 +1013,7 @@ extension ExplorerWindowlessTests {
                 try "other".write(to: URL(fileURLWithPath: otherPath), atomically: true, encoding: .utf8)
 
                 let (group, tab) = try await rig.openWindow(at: alphaPath)
-                let initialSize = try #require(tab.activePane.content.listedEntry(at: notePath)?.sizeBytes)
+                let initialSize = try #require(tab.activePane.content.listedEntry(at: DiskPath(notePath))?.sizeBytes)
 
                 // Pause, then grow `note.txt` in place.
                 var visible = false
@@ -1051,7 +1051,7 @@ extension ExplorerWindowlessTests {
                 tab.activePane.holdFolderChanges(.dialog, false)
                 #expect(
                     await waitUntil {
-                        tab.activePane.content.listedEntry(at: notePath)?.sizeBytes == initialSize + 64
+                        tab.activePane.content.listedEntry(at: DiskPath(notePath))?.sizeBytes == initialSize + 64
                             && tab.activePane.folderChangeGateIsIdle
                     })
                 #expect(tab.activePane.pendingWatchReconciliation == nil)
@@ -1073,7 +1073,7 @@ extension ExplorerWindowlessTests {
             let alphaPath = rig.folder.appending("Alpha").path
             let notePath = rig.folder.appending("Alpha/note.txt").path
             let (group, tab) = try await rig.openWindow(at: alphaPath)
-            let initialSize = try #require(tab.activePane.content.listedEntry(at: notePath)?.sizeBytes)
+            let initialSize = try #require(tab.activePane.content.listedEntry(at: DiskPath(notePath))?.sizeBytes)
             var visible = false
             rig.windows.isGroupVisibleForWatching = { _ in visible }
             rig.windows.groupVisibilityChanged(group)
@@ -1169,7 +1169,7 @@ extension ExplorerWindowlessTests {
             pane.go(to: alphaPath, cause: .command)
             #expect(
                 await waitUntil {
-                    pane.content.listedEntry(at: notePath)?.sizeBytes == initialSize + 48
+                    pane.content.listedEntry(at: DiskPath(notePath))?.sizeBytes == initialSize + 48
                         && pane.pendingWatchReconciliation == nil
                 })
             disk.release(betaPath)
@@ -1201,7 +1201,7 @@ extension ExplorerWindowlessTests {
             #expect(pane.pendingChange?.changedPaths == [DiskPath(otherPath)])
             pane.holdFolderChanges(.dialog, true)
             disk.release(alphaPath)
-            #expect(await waitUntil { pane.content.listedEntry(at: notePath)?.sizeBytes == initialSize + 16 })
+            #expect(await waitUntil { pane.content.listedEntry(at: DiskPath(notePath))?.sizeBytes == initialSize + 16 })
             #expect(await waitUntil { pane.pendingWatchReconciliation == nil })
             pane.holdFolderChanges(.dialog, false)
             #expect(await waitUntil { pane.folderChangeGateIsIdle })
@@ -1223,7 +1223,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { disk.reads(of: alphaPath) == readsBefore + 1 })
             await settle()
             #expect(pane.pendingChange?.changedPaths == nil)
-            #expect(pane.content.listedEntry(at: notePath)?.sizeBytes == initialSize + 16)
+            #expect(pane.content.listedEntry(at: DiskPath(notePath))?.sizeBytes == initialSize + 16)
             #expect(pane.pendingWatchReconciliation != nil)
             pane.holdFolderChanges(.dialog, false)
             #expect(await waitUntil { pane.folderChangeGateIsIdle && pane.pendingWatchReconciliation == nil })
@@ -1265,7 +1265,7 @@ extension ExplorerWindowlessTests {
             let notePath = rig.folder.appending("Alpha/note.txt").path
             let (groupA, tabA) = try await rig.openWindow(at: alphaPath)
             let alphaKey = DiskPath(tabA.shownFolderPath)
-            let initialSize = try #require(tabA.activePane.content.listedEntry(at: notePath)?.sizeBytes)
+            let initialSize = try #require(tabA.activePane.content.listedEntry(at: DiskPath(notePath))?.sizeBytes)
             #expect(rig.cache.sizes.directorySnapshots >= 1)
 
             // Pause Window A: stops watch AND evicts `/Alpha` from the shared warm ResponseCache.
@@ -1287,7 +1287,7 @@ extension ExplorerWindowlessTests {
 
             // Window B opens `/Alpha` right away and sees the fresh size instead of A's stale cached snapshot.
             let (_, tabB) = try await rig.openWindow(at: alphaPath)
-            #expect(tabB.activePane.content.listedEntry(at: notePath)?.sizeBytes == initialSize + 512)
+            #expect(tabB.activePane.content.listedEntry(at: DiskPath(notePath))?.sizeBytes == initialSize + 512)
         }
     }
 }

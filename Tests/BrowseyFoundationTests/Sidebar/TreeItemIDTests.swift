@@ -6,14 +6,14 @@ import Testing
 @testable import BrowseyFoundation
 
 struct TreeItemIDTests {
-    private static let composed = "/Users/demo/Caf\u{E9}"
-    private static let decomposed = "/Users/demo/Cafe\u{301}"
+    private static let composed: DiskPath = "/Users/demo/Caf\u{E9}"
+    private static let decomposed: DiskPath = "/Users/demo/Cafe\u{301}"
 
     /// Every kind of row, with paths that begin alike, a name's two spellings, and "N more" rows whose raw forms
     /// put a number before the path ("more:1:2:/a" and "more:12:/a" are two rows).
     private static let ids: [TreeItemID] = {
         var ids: [TreeItemID] = [.favoritesRoot, .locationsRoot]
-        for path in ["/", "/a", "/a/b", "", "2:/a", ":/a", composed, decomposed] {
+        for path: DiskPath in ["/", "/a", "/a/b", "", "2:/a", ":/a", composed, decomposed] {
             ids += [
                 .favorite(path), .location(path), .filesystem(path), .more(parent: path, first: 0),
                 .more(parent: path, first: 1), .more(parent: path, first: 12),
@@ -41,9 +41,9 @@ struct TreeItemIDTests {
 
     /// A path that came through Foundation, held as UTF-16, makes the same row as the same path held as UTF-8.
     @Test func aPathHeldAsUTF16MakesTheSameRow() {
-        let bridged = NSString(string: Self.decomposed) as String
-        #expect(TreeItemID.filesystem(bridged) == .filesystem(Self.decomposed))
-        #expect(TreeItemID.filesystem(bridged).hashValue == TreeItemID.filesystem(Self.decomposed).hashValue)
-        #expect(TreeItemID.filesystem(bridged) != .filesystem(Self.composed))
+        let bridged = NSString(string: Self.decomposed.string) as String
+        #expect(TreeItemID.filesystem(DiskPath(bridged)) == .filesystem(Self.decomposed))
+        #expect(TreeItemID.filesystem(DiskPath(bridged)).hashValue == TreeItemID.filesystem(Self.decomposed).hashValue)
+        #expect(TreeItemID.filesystem(DiskPath(bridged)) != .filesystem(Self.composed))
     }
 }

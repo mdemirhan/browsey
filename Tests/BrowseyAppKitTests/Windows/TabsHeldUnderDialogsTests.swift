@@ -78,7 +78,7 @@ extension ExplorerWindowlessTests {
             #expect(DialogScrim.front(in: window) != nil)
             alert.dismiss()
 
-            #expect(first.content.beginRename(path: harness.folder.appending("Alpha").path))
+            #expect(first.content.beginRename(path: DiskPath(harness.folder.appending("Alpha").path)))
             #expect(WindowEventRouting.intercept(press, in: window))
             #expect(first.content.inlineRename != nil)
             first.content.renameCancelled()
@@ -115,7 +115,7 @@ extension ExplorerWindowlessTests {
             #expect(group.selected === first)
             alert.dismiss()
 
-            #expect(first.content.beginRename(path: harness.folder.appending("Alpha").path))
+            #expect(first.content.beginRename(path: DiskPath(harness.folder.appending("Alpha").path)))
             cameKey(second)
             #expect(group.selected === first)
             first.content.renameCancelled()

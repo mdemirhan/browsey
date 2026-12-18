@@ -172,7 +172,9 @@ struct CopyContentsTests {
         #expect(
             CommandAvailability.canRun(
                 .copyContents, Self.context { $0.selectedPathsInViewOrder = ["/Users/demo/b.txt"] }))
-        for paths in [[], ["/Users/demo/a.png", "/Users/demo/b.txt"], ["/Users/demo/Folder"], ["/Users/demo/App.app"]] {
+        for paths: [DiskPath] in [
+            [], ["/Users/demo/a.png", "/Users/demo/b.txt"], ["/Users/demo/Folder"], ["/Users/demo/App.app"],
+        ] {
             #expect(!CommandAvailability.canRun(.copyContents, Self.context { $0.selectedPathsInViewOrder = paths }))
         }
         // A file not in the listing isn't known to be one.
@@ -198,7 +200,7 @@ struct CopyContentsTests {
         let world = ContextMenuWorld(homePath: "/Users/me", currentPath: "/Users/me/Documents", writeLocked: true)
         func menu(_ entries: [CommandEntry], surface: ContextMenuSurface = .content) -> [String] {
             let subject = ContextMenuSubject(
-                surface: surface, paths: entries.map(\.path), targetPath: entries.first?.path, entries: entries)
+                surface: surface, paths: entries.map(\.path), targetPath: entries.first?.path.string, entries: entries)
             let options = ContextMenuRules.options(subject, world, textEditorName: nil)
             let hidden = ContextMenuRules.hiddenActions(subject, world)
             return ContextMenuItems.visibleItems(surface: surface, options: options, hidden: hidden).compactMap(\.label)

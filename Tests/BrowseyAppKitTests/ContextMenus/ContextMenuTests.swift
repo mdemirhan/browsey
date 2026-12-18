@@ -175,7 +175,7 @@ extension ExplorerWindowlessTests {
 
         /// The tag colors the views draw for the item as it is listed now.
         private func listedTags(_ tab: MainWindowController, _ path: String) -> [FinderTagColor]? {
-            tab.content.listedEntry(at: path).map(tab.content.tagColors(for:))
+            tab.content.listedEntry(at: DiskPath(path)).map(tab.content.tagColors(for:))
         }
 
         /// What the folder watch does on a change: the listing kept of it goes, and the window hears.
@@ -338,8 +338,9 @@ extension ExplorerWindowlessTests {
             // From the tree, Paste and Open in New Tab name the right-clicked folder, not the selected one: no badge.
             let row = SidebarContextMenuRequest(
                 item: TreePresentationItem(
-                    id: .filesystem(harness.folder.path + "/Alpha"), kind: .filesystem, label: "Alpha", depth: 1,
-                    path: harness.folder.path + "/Alpha", parentID: nil, expanded: false, canExpand: true),
+                    id: .filesystem(DiskPath(harness.folder.path + "/Alpha")), kind: .filesystem, label: "Alpha",
+                    depth: 1,
+                    path: DiskPath(harness.folder.path + "/Alpha"), parentID: nil, expanded: false, canExpand: true),
                 subview: .tree, kind: .treeFolder)
             let tree = tab.contextMenus.sidebarMenu(for: row)
             #expect(titles(tree).first == "New Folder")
@@ -519,7 +520,7 @@ extension ExplorerWindowlessTests {
 
         func openSubject(_ paths: [String], entries: [DirectoryEntry]) -> ContextMenuSubject {
             ContextMenuSubject(
-                surface: .content, paths: paths, targetPath: paths.first,
+                surface: .content, paths: paths.map(DiskPath.init), targetPath: paths.first,
                 entries: entries.map(ContextMenuCoordinator.commandEntry))
         }
 
@@ -618,7 +619,7 @@ extension ExplorerWindowlessTests {
             let note = try entry(tab, "note.txt")
             let second = try entry(tab, "second.txt")
 
-            tab.content.select(paths: [note.path.string])
+            tab.content.select(paths: [DiskPath(note.path.string)])
             tab.perform(.editSelection)
             #expect(await waitUntil { tab.frontAlert != nil })
             #expect(tab.frontAlert?.titleLabel.stringValue == "Couldn’t Open in \(editor.appName)")
@@ -628,7 +629,7 @@ extension ExplorerWindowlessTests {
             tab.dialogs.last?.dismiss()
             #expect(await waitUntil { tab.frontAlert == nil })
 
-            tab.content.select(paths: [note.path, second.path].map(\.string))
+            tab.content.select(paths: [note.path, second.path])
             tab.perform(.editSelection)
             #expect(await waitUntil { tab.frontAlert != nil })
             #expect(
@@ -645,8 +646,8 @@ extension ExplorerWindowlessTests {
             tab.contextMenus.opener = spy.opener
             let note = try entry(tab, "note.txt")
             let subject = ContextMenuSubject(
-                surface: .content, paths: [note.path.string], targetPath: note.path.string,
-                entries: [CommandEntry(path: note.path.string, kind: .file)])
+                surface: .content, paths: [DiskPath(note.path.string)], targetPath: note.path.string,
+                entries: [CommandEntry(path: DiskPath(note.path.string), kind: .file)])
             tab.contextMenus.contextMenu(perform: .showInFinder, subject: subject)
             tab.contextMenus.contextMenu(perform: .terminal, subject: subject)
             #expect(await waitUntil { spy.all.count == 2 })
@@ -687,7 +688,8 @@ extension ExplorerWindowlessTests {
         @Test func emptyTrashGoesByTheLastAnswerAndTheTrashIsReadAgainBehindTheMenu() async throws {
             let harness = try ExplorerHarness.windowless()
             let tab = try await opened(harness)
-            let trash = FavoriteLabel.trashPath(homePath: FileManager.default.homeDirectoryForCurrentUser.path)
+            let trash = FavoriteLabel.trashPath(
+                homePath: DiskPath(FileManager.default.homeDirectoryForCurrentUser.path))
             let request = SidebarContextMenuRequest(
                 item: TreePresentationItem(
                     id: .favorite(trash), kind: .favorite, label: "Trash", depth: 0, path: trash, parentID: nil,

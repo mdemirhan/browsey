@@ -275,7 +275,7 @@ extension ExplorerWindowlessTests {
             #expect(tab.preferences.textViewerSettings.pictureTools.pointer == .selectArea)
             #expect(viewer.pictureBar?.on.contains(.selectArea) == true)
             #expect(area.area == whole && viewer.pictures.hasAreaSelected)
-            #expect(pane.content.selection.paths == [real(harness, "p.png")])
+            #expect(pane.content.selection.paths == [DiskPath(real(harness, "p.png"))])
             // Copy: the whole picture at its own pixels.
             #expect(viewer.copiesWhatIsSelected)
             tab.perform(.editCopy)
@@ -310,7 +310,7 @@ extension ExplorerWindowlessTests {
             try press("R", 15, .shift, in: tab)
             #expect(await waitUntil { image.rotation.quarters == 0 })
             // Compare's two: every item, the tool staying, no area.
-            pane.content.select(paths: [real(harness, "p.png"), real(harness, "q.jpg")])
+            pane.content.select(paths: [real(harness, "p.png"), real(harness, "q.jpg")].map(DiskPath.init))
             #expect(await waitUntil { viewer.showsSeveral })
             try press("c", 8, in: tab)
             #expect(await waitUntil { viewer.isComparing })
@@ -319,7 +319,7 @@ extension ExplorerWindowlessTests {
             #expect(pane.content.selection.paths.count == pane.content.entries.count)
             #expect(viewer.settings.pictureTools.pointer == .selectArea && !viewer.pictures.hasAreaSelected)
             // Two pictures shown together: every item too.
-            pane.content.select(paths: [real(harness, "p.png"), real(harness, "q.jpg")])
+            pane.content.select(paths: [real(harness, "p.png"), real(harness, "q.jpg")].map(DiskPath.init))
             #expect(await waitUntil { viewer.showsSeveral && !viewer.isComparing })
             #expect(tab.viewerSelectAll(in: pane) == .items)
             tab.perform(.editSelectAll)
@@ -347,7 +347,7 @@ extension ExplorerWindowlessTests {
                 #expect(tab.menuState.disabledCommands.contains(.editSelectAll), "\(pointer)")
                 tab.perform(.editSelectAll)
                 #expect(viewer.settings.pictureTools.pointer == pointer && !slot.panel.area.isActive)
-                #expect(pane.content.selection.paths == [real(harness, "a.gif")])
+                #expect(pane.content.selection.paths == [DiskPath(real(harness, "a.gif"))])
             }
         }
 
@@ -1111,7 +1111,7 @@ extension ExplorerWindowlessTests {
             tab.trashHomePath = real(harness, "")
             tab.go(to: trash.path)
             let a = real(harness, ".Trash/a.jpg")
-            #expect(await waitUntil { tab.activePane.content.listedEntry(at: a) != nil })
+            #expect(await waitUntil { tab.activePane.content.listedEntry(at: DiskPath(a)) != nil })
             let viewer = try open(a, in: tab)
             #expect(await waitUntil { viewer.pictures.main.drawn != nil })
             #expect(!tab.canPerform(.trashSelection))
@@ -1261,7 +1261,7 @@ extension ExplorerWindowlessTests {
 
             // Selected, as the Viewer view shows a file: shown behind the selection's back, the folder read again (the
             // files just written, heard of late) would show the selection again.
-            tab.activePane.content.select(paths: [real(harness, "t.txt")])
+            tab.activePane.content.select(paths: [DiskPath(real(harness, "t.txt"))])
             #expect(await waitUntil { viewer.isText })
             tab.focusPane(tab.activePane)
             let textItems = titles()
@@ -1321,7 +1321,7 @@ extension ExplorerWindowlessTests {
                 await waitUntil {
                     viewer.path == real(harness, "c.jpg") && strip.current == 5 && viewer.pictures.main.drawn != nil
                 })
-            #expect(tab.activePane.content.selection.paths == [real(harness, "c.jpg")])
+            #expect(tab.activePane.content.selection.paths == [DiskPath(real(harness, "c.jpg"))])
             // A step among the same files moves the ring alone; another list of files is shown anew.
             #expect(strip.listsShown == lists)
             try TestPictures.writeJPEG(width: 200, height: 150, color: .blue, to: harness.folder.appending("b2.jpg"))
@@ -1404,7 +1404,7 @@ extension ExplorerWindowlessTests {
             // The folder's items, the harness's own among them, folders too, as the viewer steps through them.
             let items = tab.viewerStrip(of: tab.activePane).items
             let (first, last) = (try #require(items.first), try #require(items.last))
-            #expect(first != b && last != b)
+            #expect(first.string != b && last.string != b)
             // L, given to Last Item, as the window hands a key to the viewer (`sendEvent`), never sent through it.
             let l = try #require(
                 NSEvent.keyEvent(
@@ -1412,11 +1412,11 @@ extension ExplorerWindowlessTests {
                     windowNumber: tab.window?.windowNumber ?? 0, context: nil, characters: "l",
                     charactersIgnoringModifiers: "l", isARepeat: false, keyCode: 37))
             #expect(tab.viewerPagesKey(l))
-            #expect(await waitUntil { viewer.path == last })
+            #expect(await waitUntil { viewer.path == last.string })
             #expect(tab.paletteKeyCommandCanRun(.lastViewerFile) == false)
             #expect(tab.paletteKeyCommandCanRun(.firstViewerFile) == true)
             #expect(tab.runPaletteKeyCommand(.firstViewerFile))
-            #expect(await waitUntil { viewer.path == first })
+            #expect(await waitUntil { viewer.path == first.string })
             #expect(tab.activePane.content.selection.paths == [first])
         }
 
@@ -1484,7 +1484,7 @@ extension ExplorerWindowlessTests {
             viewer.endCompare()
 
             // The select alone again, fitted: gone, holding no picture.
-            tab.activePane.content.select(paths: [b])
+            tab.activePane.content.select(paths: [DiskPath(b)])
             #expect(await waitUntil { !viewer.showsSeveral && viewer.path == b && slot.drawn != nil })
             // It opens at 100%, as the pane last zoomed; Z fits it.
             #expect(slot.imageView.isActualSize)
@@ -1630,7 +1630,7 @@ extension ExplorerWindowlessTests {
             #expect(image.fits)
 
             // Switch to a text file in Edit mode: ⌥Z (including a dead-key event) is yielded to the text view.
-            tab.activePane.content.select(paths: [real(harness, "note.txt")])
+            tab.activePane.content.select(paths: [DiskPath(real(harness, "note.txt"))])
             #expect(await waitUntil { viewer.isText })
             #expect(viewer.runBarCommand(.viewerEditing))
             #expect(await waitUntil { viewer.isEditing })

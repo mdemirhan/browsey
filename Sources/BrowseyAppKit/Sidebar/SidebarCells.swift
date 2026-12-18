@@ -236,7 +236,7 @@ final class SidebarItemCell: NSTableCellView {
             box.ring = ChromeColors.color(accent.solid)
             box.ringWidth = layout.menuRingWidth
         }
-        box.toolTip = item.kind == .location ? item.label : (item.path ?? item.label)
+        box.toolTip = item.kind == .location ? item.label : (item.path?.string ?? item.label)  // path-border
         box.setAccessibilityLabel(item.label)
         alphaValue = state.dragging ? CGFloat(layout.draggedRowOpacity) : 1
 
@@ -273,11 +273,12 @@ final class SidebarItemCell: NSTableCellView {
                 color: selectedFocused ? onSelection : ChromeColors.color(accent.solid))
         case .location:
             icon.content = .symbol(
-                SidebarIcons.locationSymbolName(for: item.icon ?? .folder, path: item.path),
+                SidebarIcons.locationSymbolName(for: item.icon ?? .folder, path: item.path?.string),  // path-border
                 pointSize: layout.symbolPointSize, color: selectedFocused ? onSelection : .secondaryLabelColor)
         case .filesystem:
             let image = item.path.flatMap { path in
-                SidebarFolderIcons.shared.icon(path: path, alias: item.isSymlink) { [weak self] image in
+                // path-border
+                SidebarFolderIcons.shared.icon(path: path.string, alias: item.isSymlink) { [weak self] image in
                     // The cell may show another row by now.
                     guard let self, self.state?.item.id == item.id else { return }
                     self.icon.content = .folder(image)
@@ -353,8 +354,8 @@ final class SidebarItemCell: NSTableCellView {
         if item.folded, item.trail != nil {
             chevron.toolTip = "Unfold: bring back the folders that were open here"
             chevron.setAccessibilityLabel("Unfold Folder")
-            box.toolTip =
-                "\(item.path ?? item.label)\nFolded. Unfold this folder to bring back the folders that were open in it."
+            let shown = item.path?.string ?? item.label  // path-border
+            box.toolTip = "\(shown)\nFolded. Unfold this folder to bring back the folders that were open in it."
         }
         // What a click on a "N more" does, for assistive apps.
         box.setAccessibilityCustomActions(

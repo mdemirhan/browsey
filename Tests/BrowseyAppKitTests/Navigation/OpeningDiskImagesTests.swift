@@ -98,7 +98,7 @@ extension ExplorerWindowlessTests {
             tab.perform(.viewAsDetails)
             tab.perform(.toggleInfoPanel)
             harness.layout(tab)
-            tab.content.select(paths: [image.path.string])
+            tab.content.select(paths: [DiskPath(image.path.string)])
             let content = try #require(tab.window?.contentView)
             let group = try #require(findViews("infoPanel.openGroup", in: content).first as? SplitOpenButton)
             // Pressed once the panel shows the image: until its answers are in, it shows the item before.
@@ -178,8 +178,8 @@ extension ExplorerWindowlessTests {
             tab.contextMenus.contextMenu(
                 perform: .open,
                 subject: ContextMenuSubject(
-                    surface: .content, paths: [elsewhere], targetPath: elsewhere,
-                    entries: [CommandEntry(path: elsewhere, kind: .file)]))
+                    surface: .content, paths: [DiskPath(elsewhere)], targetPath: elsewhere,
+                    entries: [CommandEntry(path: DiskPath(elsewhere), kind: .file)]))
             #expect(await waitUntil { mounted == [elsewhere] })
             #expect(spy.all.isEmpty)
             await harness.close()

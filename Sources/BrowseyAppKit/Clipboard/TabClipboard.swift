@@ -171,7 +171,7 @@ final class TabClipboard {
     }
 
     /// The × of an item: only it goes; the list stays open.
-    private func remove(_ path: String) {
+    private func remove(_ path: DiskPath) {
         guard let tab else { return }
         let clipboard = tab.services.clipboard
         // The same clipboard with an item fewer: what Put Back would bring back stays.
@@ -258,9 +258,9 @@ extension TabClipboard {
 
     /// `revealClipboardItem`: the item's folder opens (in place when it is on screen already) with the item selected,
     /// and the list has the keyboard.
-    func revealClipboardItem(_ path: String) {
+    func revealClipboardItem(_ path: DiskPath) {
         guard let tab else { return }
-        let parent = ClipboardRules.parentPath(path)
+        let parent = ClipboardRules.parentPath(path).string  // path-border
         let selectIt = { [weak tab] in
             guard let tab else { return }
             tab.content.select(paths: [path])
@@ -289,10 +289,10 @@ extension TabClipboard {
         guard let tab else { return [:] }
         if tab.focusedPane == .tree {
             guard let path = tab.sidebarController.selectedTreeTargetPath else { return [:] }
-            return [DiskPath(path): ClipboardSourceEntry(kind: .directory, isSymlink: false)]
+            return [path: ClipboardSourceEntry(kind: .directory, isSymlink: false)]
         }
         var entries: [DiskPath: ClipboardSourceEntry] = [:]
-        let selected = Set(tab.selectedPaths.map(PathBox.init))
+        let selected = Set(tab.selectedPaths)
         for entry in tab.content.entries where selected.contains(entry.path) {
             entries[entry.path] = ClipboardSourceEntry(
                 kind: entry.kind.rules, isSymlink: entry.isSymlink, isExecutable: entry.isExecutable)
@@ -353,14 +353,14 @@ extension TabClipboard {
             }
         case .switchClipboardMode:
             let contents = tab.services.clipboard.contents
-            guard let mode = subject.paths.compactMap({ contents.pick(at: $0)?.mode }).first else { return }
+            let paths = subject.paths
+            guard let mode = paths.compactMap({ contents.pick(at: $0)?.mode }).first else { return }
             // A picture's folded sidecars switch with it, unless another of their pictures keeps the intent they had.
             let (carried, kept) = clipboardSidecars(
-                with: subject.paths, keptBy: contents.picks.filter { $0.mode == mode }.map(\.path))
-            setClipboardMode(
-                subject.paths + carried.filter { !kept.contains(DiskPath($0)) }, to: mode == .cut ? .copy : .cut)
+                with: paths, keptBy: contents.picks.filter { $0.mode == mode }.map(\.path))
+            setClipboardMode(paths + carried.filter { !kept.contains($0) }, to: mode == .cut ? .copy : .cut)
         case .removeFromClipboard:
-            removeFromClipboard(subject.paths)
+            removeFromClipboard(subject.paths)  // path-border
         default:
             break
         }
@@ -371,11 +371,11 @@ extension TabClipboard {
         let tree = subject.surface == .treeFolder || subject.surface == .favorite
         var entries: [DiskPath: ClipboardSourceEntry] = [:]
         for entry in subject.entries {
-            entries[DiskPath(entry.path)] = ClipboardSourceEntry(
+            entries[entry.path] = ClipboardSourceEntry(
                 kind: tree ? .directory : entry.kind, isSymlink: false)
         }
         if !tree, let tab {
-            let listed = Set(subject.paths.map(PathBox.init))
+            let listed = Set(subject.paths)
             for entry in tab.content.entries where listed.contains(entry.path) {
                 entries[entry.path] = ClipboardSourceEntry(
                     kind: entry.kind.rules, isSymlink: entry.isSymlink, isExecutable: entry.isExecutable)

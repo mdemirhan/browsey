@@ -142,7 +142,8 @@ public enum WriteEndNotices {
             // Told only when it can't be seen: nothing it changed is in the folder on screen.
             let changedHere = write.items.contains { item in
                 [item.sourcePath, item.destinationPath].contains { path in
-                    path.flatMap(TreePaths.parent(of:)).map { JSString.equals($0, currentPath) } ?? false
+                    // path-border
+                    path.flatMap { TreePaths.parent(of: DiskPath($0)) }.map { $0 == DiskPath(currentPath) } ?? false
                 }
             }
             guard write.status == .completed, !changedHere else { return nil }

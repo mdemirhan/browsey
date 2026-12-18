@@ -37,7 +37,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { right.loaded && right.hasShownFolder && !right.isNavigating })
             tab.activate(left)
             let note = try #require(tab.content.entries.first { $0.name == "note.txt" }?.path.string)
-            tab.content.select(paths: [note])
+            tab.content.select(paths: [DiskPath(note)])
             let before = try names(harness)
             #expect(!tab.canPerform(.copyToOtherPane) && !tab.canPerform(.moveToOtherPane))
 
@@ -61,7 +61,7 @@ extension ExplorerWindowlessTests {
             let tab = try await harness.open(folder.path)
             let pane = tab.activePane
             #expect(await waitUntil { tab.content.entries.count == 1 })
-            tab.content.select(paths: [picture.path])
+            tab.content.select(paths: [DiskPath(picture.path)])
             tab.perform(.viewFile)
             let viewer = try #require(pane.viewer)
             #expect(await waitUntil { viewer.showsPicture })
@@ -93,7 +93,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { right.loaded && right.hasShownFolder && !right.isNavigating })
             tab.activate(tab.panes[0])
             let note = try #require(tab.content.entries.first { $0.name == "note.txt" }?.path.string)
-            tab.content.select(paths: [note])
+            tab.content.select(paths: [DiskPath(note)])
             #expect(tab.canPerform(.copyToOtherPane))
             #expect(!tab.keyOfDimmedItem(try f5()))
             // With nothing selected the item is dimmed again, and the key is the window's.
@@ -114,13 +114,13 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { right.loaded && right.hasShownFolder && !right.isNavigating })
             let note = try #require(right.content.entries.first { $0.name == "note.txt" }?.path.string)
             let alpha = try #require(left.content.entries.first { $0.name == "Alpha" }?.path.string)
-            left.content.select(paths: [alpha])
-            right.content.select(paths: [note])
+            left.content.select(paths: [DiskPath(alpha)])
+            right.content.select(paths: [DiskPath(note)])
             tab.activate(left)
 
             right.content.pressedReturn()
             #expect(tab.activePane === right)
-            #expect(right.content.inlineRename?.path == note)
+            #expect(right.content.inlineRename?.key.string == note)
             #expect(left.content.inlineRename == nil)
             right.content.renameCancelled()
             await harness.close()
@@ -136,19 +136,19 @@ extension ExplorerWindowlessTests {
             harness.windows.folderChanged(
                 windowID: tab.windowID,
                 FolderChange(path: DiskPath(tab.folderPath), changedPaths: [archive].map(DiskPath.init)))
-            #expect(await waitUntil { tab.content.listedEntry(at: archive) != nil })
+            #expect(await waitUntil { tab.content.listedEntry(at: DiskPath(archive)) != nil })
             let note = try #require(tab.content.entries.first { $0.name == "note.txt" }?.path.string)
             let commands: [AppCommand] = [.compressSelection, .extractSelection, .extractSelectionTo]
             func on() -> [Bool] { commands.map(tab.canPerform) }
 
             tab.content.applySelection(.empty)
             #expect(on() == [false, false, false])
-            tab.content.select(paths: [note])
+            tab.content.select(paths: [DiskPath(note)])
             #expect(on() == [true, false, false])
-            tab.content.select(paths: [archive])
+            tab.content.select(paths: [DiskPath(archive)])
             #expect(on() == [true, true, true])
             // An archive among other items: nothing to extract them all from.
-            tab.content.select(paths: [note, archive])
+            tab.content.select(paths: [DiskPath(note), DiskPath(archive)])
             #expect(on() == [true, false, false])
             await harness.close()
         }

@@ -14,9 +14,9 @@ extension ExplorerWindowlessTests {
             let tab = try await harness.open()
             let alpha = harness.folder.appending("Alpha").path
             let model = tab.sidebarController.model
-            #expect(await waitUntil { model.nodes[alpha] != nil })
+            #expect(await waitUntil { model.nodes[DiskPath(alpha)] != nil })
             tab.perform(.focusTreePane)
-            model.restoreSelected(.filesystem(alpha))
+            model.restoreSelected(.filesystem(DiskPath(alpha)))
             #expect(tab.focusedPane == .tree)
             return (tab, alpha)
         }
@@ -26,13 +26,13 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             let (tab, alpha) = try await openedOnARow(harness)
             let model = tab.sidebarController.model
-            let expanded = model.nodes[alpha]?.expanded
+            let expanded = model.nodes[DiskPath(alpha)]?.expanded
 
             tab.perform(.openSelection)
             #expect(await waitUntil { tab.shownFolderPath == alpha })
-            #expect(model.selected == .filesystem(alpha))
+            #expect(model.selected == .filesystem(DiskPath(alpha)))
             #expect(tab.canGoBack)
-            #expect(model.nodes[alpha]?.expanded == expanded)
+            #expect(model.nodes[DiskPath(alpha)]?.expanded == expanded)
             await harness.close()
         }
 
@@ -55,7 +55,7 @@ extension ExplorerWindowlessTests {
             let model = tab.sidebarController.model
             let shown = tab.shownFolderPath
             #expect(tab.sidebarController.openSelection())
-            #expect(await waitUntil { model.nodes[alpha]?.loaded == true })
+            #expect(await waitUntil { model.nodes[DiskPath(alpha)]?.loaded == true })
             #expect(tab.shownFolderPath == shown)
             await harness.close()
         }

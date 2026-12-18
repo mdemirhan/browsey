@@ -128,9 +128,9 @@ public struct AppPreferences: Codable, Equatable, Sendable {
     /// The tabs that were open, in order, and which one was on screen.
     public var openTabs: [OpenTabPreference]
     public var activeTabIndex: Int
-    @NullEncodedPath public var treeRootPath: String?
-    @NullEncodedPath public var lastVisitedPath: String?
-    @NullEncodedPath public var lastVisitedFavoritePath: String?
+    @NullEncoded public var treeRootPath: DiskPath?
+    @NullEncoded public var lastVisitedPath: DiskPath?
+    @NullEncoded public var lastVisitedFavoritePath: DiskPath?
     public var favorites: [FavoritePreference]
     public var favoritesPlacement: FavoritesPlacement
     public var favoritesExpanded: Bool
@@ -157,7 +157,7 @@ public struct AppPreferences: Codable, Equatable, Sendable {
     /// Settings → General ▸ New windows and tabs open in: Current Folder at first.
     public var newWindowsOpenIn: NewWindowsOpenIn
     /// The folder chosen with Other…, kept while another choice is made; nil before one is chosen.
-    @NullEncodedPath public var newWindowsFolder: String?
+    @NullEncoded public var newWindowsFolder: DiskPath?
     /// Settings → General ▸ Use more memory, disk and processor for speed: how far the viewer and the Previews view read
     /// ahead and what their caches keep, in memory and on disk.
     public var memoryForSpeed: MemoryForSpeed
@@ -235,7 +235,7 @@ extension AppPreferences {
     /// The folder New Tab and New Window open on (Settings ▸ New windows and tabs open in), `home` being the home
     /// folder; nil where they open on the folder they would anyway: Current Folder, or Other before a folder is chosen.
     /// Every way a new tab or window opens asks this and nothing else.
-    public func newWindowsFolderPath(home: String) -> String? {
+    public func newWindowsFolderPath(home: DiskPath) -> DiskPath? {
         switch newWindowsOpenIn {
         case .currentFolder: nil
         case .home: home
@@ -273,9 +273,9 @@ extension WindowSession {
 public struct WindowSession: Codable, Equatable, Sendable {
     public var openTabs: [OpenTabPreference]
     public var activeTabIndex: Int
-    @NullEncodedPath public var treeRootPath: String?
-    @NullEncodedPath public var lastVisitedPath: String?
-    @NullEncodedPath public var lastVisitedFavoritePath: String?
+    @NullEncoded public var treeRootPath: DiskPath?
+    @NullEncoded public var lastVisitedPath: DiskPath?
+    @NullEncoded public var lastVisitedFavoritePath: DiskPath?
     public var viewMode: ExplorerViewMode
     public var searchViewMode: ExplorerViewMode
     public var sortBy: SortByPreference

@@ -27,7 +27,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { tab.content.entries.contains { $0.name == "Inner" } })
             let bar = tab.content.contentShell.pathBarRow
             var seen: [StatusSizeSlot?] = []
-            tab.content.select(paths: [inner])
+            tab.content.select(paths: [DiskPath(inner)])
             seen.append(bar.statusLine.size)
             #expect(await waitUntil { bar.statusLine.size != nil })
             seen.append(bar.statusLine.size)

@@ -7,8 +7,8 @@ import Testing
 struct CommandAvailabilityTests {
     typealias Context = CommandAvailabilityContext
 
-    static func file(_ path: String) -> CommandEntry { CommandEntry(path: path, kind: .file) }
-    static func directory(_ path: String) -> CommandEntry { CommandEntry(path: path, kind: .directory) }
+    static func file(_ path: String) -> CommandEntry { CommandEntry(path: DiskPath(path), kind: .file) }
+    static func directory(_ path: String) -> CommandEntry { CommandEntry(path: DiskPath(path), kind: .directory) }
 
     static func shortcutContext(
         focusedPane: FocusedPane? = .content, mainView: MainView = .explorer, copyPasteModalOpen: Bool = false,
@@ -296,7 +296,8 @@ struct CommandAvailabilityTests {
         // As bytes: `String`'s own `==` takes the two spellings for one.
         func target(_ currentPath: String, _ selected: [String], searching: Bool = false) -> [UInt8]? {
             CommandAvailability.newFolderWithSelectionTarget(
-                currentPath: currentPath, selectedPaths: selected, isSearchMode: searching, homePath: "/Users/demo"
+                currentPath: currentPath, selectedPaths: selected.map(DiskPath.init), isSearchMode: searching,
+                homePath: "/Users/demo"
             ).map { Array($0.utf8) }
         }
         func bytes(_ path: String) -> [UInt8] { Array(path.utf8) }
@@ -312,7 +313,7 @@ struct CommandAvailabilityTests {
                 .newFolderWithSelection,
                 Self.context {
                     $0.currentPath = decomposed
-                    $0.selectedPathsInViewOrder = [composed + "/a.txt", composed + "/b.txt"]
+                    $0.selectedPathsInViewOrder = [DiskPath(composed + "/a.txt"), DiskPath(composed + "/b.txt")]
                 }))
         // Items spelled two ways among themselves are not in one folder.
         #expect(target(decomposed, [composed + "/a.txt", decomposed + "/b.txt"]) == nil)
@@ -440,7 +441,7 @@ struct CommandAvailabilityTests {
 
     @Test func showsTheSelectionInFinderOrTheFolderOnScreenWithNothingSelected() {
         func paths(_ context: Context) -> [String] {
-            CommandAvailability.showInFinderPaths(Self.target(context))
+            CommandAvailability.showInFinderPaths(Self.target(context)).map(\.string)
         }
         #expect(paths(Self.select(Self.folder, Self.note)) == ["/Users/demo/Projects", "/Users/demo/notes.md"])
         #expect(paths(Self.select()) == ["/Users/demo"])

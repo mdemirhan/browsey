@@ -146,7 +146,7 @@ struct WindowViewsTests {
         #expect(keeps.panes == 2 && keeps.includeHidden == false && keeps.divider == .share(0.3))
         for (pane, folder) in [(keeps.left, "/a"), (keeps.right, "/b")] {
             let pane = try #require(pane)
-            #expect(pane.folder == folder)
+            #expect(pane.folder == DiskPath(folder))
             #expect(pane.viewerFollows != nil && pane.viewerEditing != nil && pane.viewerText != nil)
             #expect(pane.searchResults != nil && pane.filters != nil && pane.pictureTools != nil)
             #expect(pane.pointerTool != nil && pane.rawFiles != nil)

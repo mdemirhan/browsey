@@ -111,7 +111,7 @@ extension ExplorerWindowlessTests {
 
         /// What the rows show of an item's tags: none for one not listed.
         func shownTags(_ tab: MainWindowController, _ path: String) -> [FinderTag]? {
-            tab.content.listedEntry(at: path).flatMap(tab.content.tags(for:))
+            tab.content.listedEntry(at: DiskPath(path)).flatMap(tab.content.tags(for:))
         }
 
         func infoTags(_ tab: MainWindowController) -> String? {
@@ -129,9 +129,9 @@ extension ExplorerWindowlessTests {
             try FinderTags.write([FinderTag(name: "Work", color: nil)], to: paths[0])
             tab.perform(.toggleInfoPanel)
             harness.layout(tab)
-            tab.content.select(paths: [paths[0]])
+            tab.content.select(paths: [DiskPath(paths[0])])
             #expect(await waitUntil { infoTags(tab) == "Work" })
-            tab.content.select(paths: paths)
+            tab.content.select(paths: paths.map(DiskPath.init))
             harness.layout(tab)
             #expect(await waitUntil { infoTags(tab) == "Work (1)" })
             let both = try await popover(tab, paths)
@@ -142,7 +142,7 @@ extension ExplorerWindowlessTests {
             // One item, its tag taken off, then the Undo of it: the item stays selected, so only the Undo's end tells the
             // panel that its tags are back.
             #expect(await waitUntil { !tab.isWriteLocked })
-            tab.content.select(paths: [paths[0]])
+            tab.content.select(paths: [DiskPath(paths[0])])
             #expect(await waitUntil { infoTags(tab) == "Work" })
             let single = try await popover(tab, [paths[0]])
             single.choose(try row(single, "Work"))
@@ -153,7 +153,7 @@ extension ExplorerWindowlessTests {
             tab.content.focusList()
             tab.perform(.undo)
             #expect(await waitUntil { (try? FinderTags.read(paths[0])) == [FinderTag(name: "Work", color: nil)] })
-            #expect(tab.content.selection.paths == [paths[0]])
+            #expect(tab.content.selection.paths == [DiskPath(paths[0])])
             #expect(await waitUntil { infoTags(tab) == "Work" })
             await harness.close()
         }
@@ -247,7 +247,7 @@ extension ExplorerWindowlessTests {
             harness.layout(tab)
             #expect(await waitUntil { reads.count == 1 })
             for count in 1...3 {
-                tab.content.select(paths: Array(paths.prefix(count)))
+                tab.content.select(paths: paths.prefix(count).map(DiskPath.init))
                 info.update()
             }
             harness.layout(tab)
@@ -279,7 +279,7 @@ extension ExplorerWindowlessTests {
             }
             tab.perform(.toggleInfoPanel)
             harness.layout(tab)
-            tab.content.select(paths: [path])
+            tab.content.select(paths: [DiskPath(path)])
             #expect(await waitUntil { reads.count == 1 })
             tab.content.tagsChanged([DiskPath(path)])
             #expect(await waitUntil { reads.count == 2 })
@@ -317,7 +317,7 @@ extension ExplorerWindowlessTests {
             let tab = try await opened(harness)
             var made: [TagsPopover] = []
             tab.shownTagsPopover = { made.append($0) }
-            tab.editTags([FavoriteLabel.trashPath(homePath: tab.trashHomePath) + "/gone.txt"])
+            tab.editTags([FavoriteLabel.trashPath(homePath: DiskPath(tab.trashHomePath)).string + "/gone.txt"])
             // Then for an item outside the Trash: its popover, read the same way, is the sign one asked for before it
             // would have come by now.
             let path = files(tab)[0]

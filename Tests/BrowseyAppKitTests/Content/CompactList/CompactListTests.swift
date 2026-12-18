@@ -204,8 +204,8 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             let (tab, probe) = try await harness.openGrid(.viewAsList)
             let note = try #require(tab.content.entries.first { $0.name == "note.txt" })
-            tab.content.select(paths: [note.path.string])
-            #expect(tab.content.beginRename(path: note.path.string))
+            tab.content.select(paths: [DiskPath(note.path.string)])
+            #expect(tab.content.beginRename(path: DiskPath(note.path.string)))
             probe.layout()
             let compact = try #require(probe.compact)
             let field = try #require(compact.renameField)
@@ -229,7 +229,7 @@ extension ExplorerWindowlessTests {
             let layout = DesignTokens.flowList
             let columnsInView = Int((Double(compact.viewport.width) - 20) / layout.columnStep)
             let lead = max(0, columnsInView * compact.rowsPerColumn - 1)
-            tab.content.select(paths: [tab.content.entries[lead].path.string])
+            tab.content.select(paths: [DiskPath(tab.content.entries[lead].path.string)])
             probe.layout()
             #expect(compact.isWhollyInView(index: lead))
             let rows = compact.rowsPerColumn
@@ -250,7 +250,7 @@ extension ExplorerWindowlessTests {
             let compact = try #require(probe.compact)
             // Far to the right: selecting it scrolls the list to it.
             let lead = 20 * compact.rowsPerColumn
-            tab.content.select(paths: [tab.content.entries[lead].path.string])
+            tab.content.select(paths: [DiskPath(tab.content.entries[lead].path.string)])
             probe.layout()
             #expect(compact.isWhollyInView(index: lead))
             #expect(compact.scroll.contentView.bounds.minX > 0)

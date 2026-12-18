@@ -431,7 +431,8 @@ extension MainWindowController {
         guard !paths.isEmpty else { return }
         let home = trashHomePath
         let inTrash = paths.contains {
-            Paths.isInsideTrash($0, homePath: home) || $0 == FavoriteLabel.trashPath(homePath: home)
+            // path-border
+            Paths.isInsideTrash($0, homePath: home) || $0 == FavoriteLabel.trashPath(homePath: DiskPath(home)).string
         }
         let title =
             paths.count == 1 ? ClipboardSummary.leafName(paths[0]) : "\(FormatLocale.count(paths.count)) Items"

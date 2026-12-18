@@ -36,7 +36,7 @@ private final class FakeHost: WriteSessionHost {
     var isClosed = false
     var activeTabID: Int? = 1
     var currentPath = "/Users/demo/Folder"
-    var selectedPaths: [String] = []
+    var selectedPaths: [DiskPath] = []
     var isSearching = false
     var selectedTreePath: String?
 
@@ -219,8 +219,8 @@ private final class Shown {
         for name in folders { folder("/Users/demo/\(name)", ["inner"]) }
         var reads: [String] = []
         model.readChildren = { path, _ in
-            reads.append(path)
-            return children[path] ?? []
+            reads.append(path.string)
+            return children[path.string] ?? []
         }
         model.restore(
             rootPath: "/Users/demo", selected: nil, subview: .tree, favoritesExpanded: true, locationsExpanded: true)
@@ -239,7 +239,7 @@ private final class Shown {
     @Test func aWriteReadsTheOpenFoldersBelowABranchItTouched() async {
         let model = SidebarModel()
         func child(_ path: String) -> TreePaths.Child {
-            TreePaths.Child(path: path, name: NodePath.basename(path), isHidden: false, isSymlink: false)
+            TreePaths.Child(path: DiskPath(path), name: NodePath.basename(path), isHidden: false, isSymlink: false)
         }
         let children: [String: [TreePaths.Child]] = [
             "/tmp": [child("/tmp/test1"), child("/tmp/closed")],
@@ -249,13 +249,13 @@ private final class Shown {
         ]
         var reads: [String] = []
         model.readChildren = { path, _ in
-            reads.append(path)
-            return children[path] ?? []
+            reads.append(path.string)
+            return children[path.string] ?? []
         }
         model.restore(rootPath: "/tmp", selected: nil, subview: .tree, favoritesExpanded: true, locationsExpanded: true)
         model.currentPath = "/tmp/test1/kotlin"
         for path in ["/tmp", "/tmp/test1", "/tmp/test1/kotlin"] {
-            await model.loadChildren(path, expandOnSuccess: true)
+            await model.loadChildren(DiskPath(path), expandOnSuccess: true)
         }
         reads = []
         await model.refreshWriteBranches(["/tmp"])

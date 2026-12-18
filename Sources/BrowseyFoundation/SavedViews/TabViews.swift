@@ -102,7 +102,7 @@ public struct SearchResultsKeeps: Codable, Equatable, Sendable {
 /// What a tab view keeps of one pane, each part only if kept.
 public struct PaneKeeps: Codable, Equatable, Sendable {
     /// The folder the pane goes to; nil: it stays on its folder.
-    @SavedPathIfAny public var folder: String?
+    public var folder: DiskPath?
     /// The view it starts in, its grouping, order, Folders First and the List's columns, kept as a folder's view
     /// keeps them; never the sizes, which are `sizes`. The view the Viewer opens over, where it opens it
     /// (`opensViewer`).
@@ -132,13 +132,13 @@ public struct PaneKeeps: Codable, Equatable, Sendable {
 
     /// The sizes `view` keeps, as a folder's view keeps them, are kept as `sizes` where it has none.
     public init(
-        folder: String? = nil, view: FolderViewKeeps = FolderViewKeeps(), sizes: ViewSizesKeeps? = nil,
+        folder: DiskPath? = nil, view: FolderViewKeeps = FolderViewKeeps(), sizes: ViewSizesKeeps? = nil,
         opensViewer: Bool = false, viewerFollows: Bool? = nil,
         viewerEditing: Bool? = nil, searchResults: SearchResultsKeeps? = nil, filters: PaneFilters? = nil,
         pictureTools: PictureToolsShown? = nil, pointerTool: PointerTool? = nil, rawFiles: RawFilesOptions? = nil,
         viewerText: ViewerTextLook? = nil
     ) {
-        self.folder = folder?.isEmpty == true ? nil : folder
+        self.folder = folder?.string.isEmpty == true ? nil : folder
         var view = view
         let sizes = sizes ?? (view.sizes.isEmpty ? nil : view.sizes)
         view.sizes = ViewSizesKeeps()
@@ -163,7 +163,7 @@ public struct PaneKeeps: Codable, Equatable, Sendable {
     /// Written part by part, the picture tools without the pointer tool, which is written on its own where kept.
     public func encode(to encoder: any Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
-        try container.encode(_folder, forKey: .folder)
+        try container.encodeIfPresent(folder, forKey: .folder)
         try container.encode(view, forKey: .view)
         try container.encodeIfPresent(sizes, forKey: .sizes)
         try container.encodeIfPresent(opensViewer, forKey: .opensViewer)
@@ -182,7 +182,7 @@ public struct PaneKeeps: Codable, Equatable, Sendable {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         let tools = try? container.decode(JSONNode.self, forKey: .pictureTools)
         self.init(
-            folder: (try? container.decode(SavedPathIfAny.self, forKey: .folder))?.wrappedValue,
+            folder: (try? container.decodeIfPresent(DiskPath.self, forKey: .folder)) ?? nil,
             view: (try? container.decode(FolderViewKeeps.self, forKey: .view)) ?? FolderViewKeeps(),
             sizes: try? container.decode(ViewSizesKeeps.self, forKey: .sizes),
             opensViewer: (try? container.decode(Bool.self, forKey: .opensViewer)) == true,
@@ -291,7 +291,7 @@ public struct TabViewKeeps: Codable, Equatable, Sendable {
     }
 
     /// Every folder it opens, in order of the panes.
-    public var folders: [String] {
+    public var folders: [DiskPath] {
         [left, right, pane].compactMap { $0?.folder }
     }
 }
@@ -343,7 +343,7 @@ public struct TabView: Codable, Equatable, Sendable, NamedSavedView {
 /// them set (the view the Viewer closes to too, where its view is the Viewer), its Viewer view following the other
 /// pane, if it does, and how a Viewer view in it starts.
 public struct PaneState: Equatable, Sendable {
-    public var folder: String?
+    public var folder: DiskPath?
     public var settings: FolderViewKeeps
     /// Its Viewer view following the other pane's selection.
     public var viewer: PaneViewer?
@@ -364,7 +364,7 @@ public struct PaneState: Equatable, Sendable {
     public var viewerText: ViewerTextLook
 
     public init(
-        folder: String?, settings: FolderViewKeeps, viewer: PaneViewer? = nil, viewerInPlace: Bool = false,
+        folder: DiskPath?, settings: FolderViewKeeps, viewer: PaneViewer? = nil, viewerInPlace: Bool = false,
         viewerDefaults: PaneViewer = PaneViewer(), searchResults: SearchResultsKeeps = .defaults,
         filters: PaneFilters = PaneFilters(), pictureTools: PictureToolsShown = PictureToolsShown(),
         rawFiles: RawFilesOptions = RawFilesOptions(), viewerText: ViewerTextLook = ViewerTextLook()
@@ -501,7 +501,7 @@ public enum TabViews {
                 }
                 tab.panes[index].viewerInPlace = false
             }
-            if let folder = paneKeeps.folder, tab.panes[index].folder.map({ DiskPath($0) }) != DiskPath(folder) {
+            if let folder = paneKeeps.folder, tab.panes[index].folder != folder {
                 tab.panes[index].folder = folder
                 moved.append(index)
             }
@@ -560,13 +560,13 @@ public enum TabViews {
     /// The tab view with each of its folders in `gone` replaced as `nearest` says (the nearest folder above that is
     /// there), and how many were. A folder is one by its path's bytes.
     public static func replacingGoneFolders(
-        _ keeps: TabViewKeeps, gone: Set<DiskPath>, nearest: (String) -> String
+        _ keeps: TabViewKeeps, gone: Set<DiskPath>, nearest: (DiskPath) -> DiskPath
     ) -> (keeps: TabViewKeeps, replaced: Int) {
         guard !gone.isEmpty else { return (keeps, 0) }
         var result = keeps
         var replaced = 0
         func fix(_ pane: inout PaneKeeps?) {
-            guard let folder = pane?.folder, gone.contains(DiskPath(folder)) else { return }
+            guard let folder = pane?.folder, gone.contains(folder) else { return }
             pane?.folder = nearest(folder)
             replaced += 1
         }

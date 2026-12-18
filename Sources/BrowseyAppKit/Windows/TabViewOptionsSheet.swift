@@ -37,7 +37,7 @@ final class TabViewOptionsSheet: SavedViewSheet {
 
     /// What the pop-ups whose items change offer now, in their order.
     private var dividerChoices: [TabViewDraft.Divider] = []
-    private var folderPaths: [String] = []
+    private var folderPaths: [DiskPath] = []
     private var sizeValues: [ViewSizeKind: [Int]] = [:]
 
     private static let modes = ExplorerViewMode.menuOrder
@@ -774,7 +774,7 @@ final class TabViewOptionsSheet: SavedViewSheet {
                 return
             }
             change {
-                $0[group].folder = chosen
+                $0[group].folder = DiskPath(chosen)  // path-border
                 $0[group].keepsFolder = true
             }
         }
@@ -869,15 +869,16 @@ final class TabViewOptionsSheet: SavedViewSheet {
             Self.set(line, "The folder \(pane) goes to, and its filter bar.")
         }
         var paths = draft.foldersNow.map(\.path)
-        var titles = draft.foldersNow.map { "\(NodePath.basename($0.path)) (\($0.pane))" }
-        if let folder = pane.folder, !paths.contains(folder) {
+        var titles = draft.foldersNow.map { "\($0.path.name) (\($0.pane))" }
+        // A folder is matched by its text: the one kept and the one on screen may spell an accent two ways and are
+        // one row.
+        if let folder = pane.folder, !paths.contains(where: { $0.string == folder.string }) {  // path-border
             paths.append(folder)
-            titles.append(NodePath.basename(folder))
+            titles.append(folder.name)
         }
         folderPaths = paths
-        Self.show(
-            folderPopUp, titles: titles + ["Choose Folder\u{2026}"],
-            selected: pane.folder.flatMap { paths.firstIndex(of: $0) } ?? 0)
+        let selected = pane.folder.flatMap { folder in paths.firstIndex { $0.string == folder.string } }  // path-border
+        Self.show(folderPopUp, titles: titles + ["Choose Folder\u{2026}"], selected: selected ?? 0)
         Self.set(folderPopUp, hidden: !pane.keepsFolder)
         Self.set(folderNote, hidden: pane.keepsFolder)
         folderRow.show(kept: pane.keepsFolder, dims: false)

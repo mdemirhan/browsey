@@ -196,7 +196,7 @@ private func item(
     private func probes(_ full: WriteOperationResult) -> [String] {
         var probes: Set<String> = ["/", "/Users", "/elsewhere/x"]
         for path in full.changedPaths {
-            let scalars = Array(path.unicodeScalars)
+            let scalars = Array(path.string.unicodeScalars)
             for index in 1...scalars.count where index == scalars.count || scalars[index] == "/" {
                 probes.insert(String(String.UnicodeScalarView(scalars[..<index])))
             }
@@ -211,8 +211,8 @@ private func item(
     private func expectSameForOtherWindows(_ full: WriteOperationResult) -> WriteOperationResult {
         var compact = full
         compact.items = full.itemsForOtherWindows
-        let fullChanges = ChangeMatcher(changedPaths: full.changedPaths)
-        let compactChanges = ChangeMatcher(changedPaths: compact.changedPaths)
+        let fullChanges = ChangeMatcher(changedPaths: full.changedPaths.map(\.string))
+        let compactChanges = ChangeMatcher(changedPaths: compact.changedPaths.map(\.string))
         let fullMoves = moves(full)
         let compactMoves = moves(compact)
         for probe in probes(full) {

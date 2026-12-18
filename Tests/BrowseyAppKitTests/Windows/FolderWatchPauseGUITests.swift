@@ -91,7 +91,7 @@ struct FolderWatchPauseGUITests {
         group.restore()
         #expect(await waitUntil { !windows.watchVisibility.isPaused(groupID) })
         #expect(await waitUntil { windows.folderWatches?.watchedPaths[pane.watchID] != nil })
-        #expect(await waitUntil { pane.content.listedEntry(at: notePath)?.sizeBytes == 304 })
+        #expect(await waitUntil { pane.content.listedEntry(at: DiskPath(notePath))?.sizeBytes == 304 })
         #expect(await waitUntil { pane.folderChangeGateIsIdle })
         try await Task.sleep(for: .milliseconds(500))
         #expect(changes.map(\.changedPaths) == [[]])

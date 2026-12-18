@@ -238,15 +238,15 @@ extension WindowWriteActions {
             return .cancelled
         }
         let contents = clipboard.contents
-        let sources = contents.sourcePaths
+        let sources = contents.sourcePaths.map(\.string)  // path-border
         let cut = moveAll || contents.mode == .cut
-        let cutSources = cut ? nil : contents.cutPaths
+        let cutSources = cut ? nil : contents.cutPaths.map(\.string)  // path-border
         let moves = cut || !(cutSources ?? []).isEmpty
         let action: WriteOperationAction = cut ? .moveTo : .paste
         if refuseWhileBusy(.operation(action)) { return .cancelled }
         var missing: [String] = []
         let windowID = tab?.windowID
-        let renamed = contents.renamedIfSharedPaths
+        let renamed = contents.renamedIfSharedPaths.map(\.string)  // path-border
         let outcome = await copyLike(
             mode: cut ? .cut : .copy, sources: sources, destination: destination, action: action,
             cutSources: cutSources, renamedIfShared: renamed.isEmpty ? nil : renamed,
@@ -256,7 +256,9 @@ extension WindowWriteActions {
                 missing += paths
                 let now = clipboard.contents
                 // The other windows hear of it from the clipboard; this tab's marks and button follow here.
-                if clipboard.set(ClipboardRules.dropPaths(now, paths), follows: now.capturedAt, from: windowID) {
+                if clipboard.set(
+                    ClipboardRules.dropPaths(now, paths.map(DiskPath.init)), follows: now.capturedAt, from: windowID)
+                {  // path-border
                     self.tab?.clipboardChanged()
                 }
             }, reportsRefusals: false, checksBusy: false,

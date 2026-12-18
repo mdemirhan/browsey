@@ -28,11 +28,11 @@ public struct FolderVisit: Codable, Equatable, Sendable {
 }
 
 public struct VisitedFolder: Codable, Equatable, Sendable {
-    @SavedPath public var path: String
+    public var path: DiskPath
     /// Newest first, at most `maxVisitsPerFolder`; empty for a folder only passed through.
     public var visits: [FolderVisit]
 
-    public init(path: String, visits: [FolderVisit]) {
+    public init(path: DiskPath, visits: [FolderVisit]) {
         self.path = path
         self.visits = visits
     }
@@ -78,13 +78,13 @@ public enum VisitedFolders {
     /// Adds a visit to `path`, which moves to the front. A pass through only adds a folder not known
     /// yet, and returns `folders` as it is when there is nothing to add. Over the limit, the folders
     /// with the lowest score are dropped (never the one just visited).
-    public static func record(_ folders: [VisitedFolder], path: String, kind: FolderVisitKind, now: Double)
+    public static func record(_ folders: [VisitedFolder], path: DiskPath, kind: FolderVisitKind, now: Double)
         -> [VisitedFolder]
     {
-        if path.isEmpty {
+        if path.string.isEmpty {
             return folders
         }
-        let existing = folders.first { JSString.equals($0.path, path) }
+        let existing = folders.first { $0.path == path }
         if kind == .passThrough, existing != nil {
             return folders
         }
@@ -94,7 +94,7 @@ public enum VisitedFolders {
                 ([FolderVisit(at: now, kind: visitKind)] + (existing?.visits ?? [])).prefix(maxVisitsPerFolder))
         }
         let visited = VisitedFolder(path: path, visits: visits)
-        let others = folders.filter { !JSString.equals($0.path, path) }
+        let others = folders.filter { $0.path != path }
         if others.count + 1 <= maxFolders {
             return [visited] + others
         }
@@ -109,8 +109,8 @@ public enum VisitedFolders {
         return [visited] + scored.prefix(maxFolders - 1).map(\.folder)
     }
 
-    public static func forget(_ folders: [VisitedFolder], path: String) -> [VisitedFolder] {
-        folders.filter { !JSString.equals($0.path, path) }
+    public static func forget(_ folders: [VisitedFolder], path: DiskPath) -> [VisitedFolder] {
+        folders.filter { $0.path != path }
     }
 
     /// The folder recorded as `old` is the one at `path`, which is how its listing spells it: `old` is the same path
@@ -118,12 +118,13 @@ public enum VisitedFolders {
     /// go to `path`, with those `path` has, in its place in the list, so the folder is listed once. Nil when nothing
     /// is recorded as `old`. Only the folder's own listing says the two are one folder: paths that differ in
     /// encoding are two folders to `record`.
-    public static func respelled(_ folders: [VisitedFolder], from old: String, to path: String) -> [VisitedFolder]? {
-        guard !JSString.equals(old, path), let index = folders.firstIndex(where: { JSString.equals($0.path, old) })
+    public static func respelled(_ folders: [VisitedFolder], from old: DiskPath, to path: DiskPath) -> [VisitedFolder]?
+    {
+        guard old != path, let index = folders.firstIndex(where: { $0.path == old })
         else { return nil }
         var rest = folders
         let moved = rest.remove(at: index)
-        if let kept = rest.firstIndex(where: { JSString.equals($0.path, path) }) {
+        if let kept = rest.firstIndex(where: { $0.path == path }) {
             // Newest first, as each keeps them; of two at the same time, the one `path` has comes first.
             let visits = (rest[kept].visits + moved.visits).enumerated().sorted { left, right in
                 left.element.at != right.element.at ? left.element.at > right.element.at : left.offset < right.offset
@@ -140,7 +141,7 @@ public enum VisitedFolders {
     public static func serialize(_ folders: [VisitedFolder]) -> String {
         let lines = folders.map { folder in
             let visits = folder.visits.map { "[\(jsonNumber($0.at)),\"\($0.kind.rawValue)\"]" }.joined(separator: ",")
-            return "{\"path\":\(JSString.jsonQuoted(folder.path)),\"visits\":[\(visits)]}"
+            return "{\"path\":\(JSString.jsonQuoted(folder.path.string)),\"visits\":[\(visits)]}"
         }
         return lines.isEmpty ? "{\"folders\":[]}\n" : "{\"folders\":[\n\(lines.joined(separator: ",\n"))\n]}\n"
     }
@@ -157,16 +158,17 @@ public enum VisitedFolders {
     /// the parsed `folders` array (from `JSONSerialization`).
     public static func sanitize(_ value: Any?) -> [VisitedFolder] {
         guard let items = value as? [Any] else { return [] }
-        var seen = Set<ExactKey>()
+        var seen = Set<DiskPath>()
         var folders: [VisitedFolder] = []
         for item in items {
             guard let record = item as? [String: Any],
-                let path = record["path"] as? String,
-                JSString.hasPrefix(path, "/"),
-                !seen.contains(ExactKey(path)),
+                let text = record["path"] as? String,
+                JSString.hasPrefix(text, "/"),
+                case let path = DiskPath(text),
+                !seen.contains(path),
                 let rawVisits = record["visits"] as? [Any]
             else { continue }
-            seen.insert(ExactKey(path))
+            seen.insert(path)
             folders.append(VisitedFolder(path: path, visits: sanitizeVisits(rawVisits)))
             if folders.count == maxFolders {
                 break

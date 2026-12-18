@@ -21,7 +21,7 @@ extension ExplorerWindowlessTests.TagKeyPressTests {
         defer { for path in pictures { try? FinderTags.write([], to: path) } }
         setKeys(tab, selectNext: true)
         let pane = tab.activePane
-        tab.content.select(paths: [pictures[0]])
+        tab.content.select(paths: [DiskPath(pictures[0])])
         tab.perform(.viewFile)
         let viewer = try #require(pane.viewer)
         #expect(await waitUntil { viewer.path == pictures[0] && viewer.pictures.main.drawn != nil })
@@ -29,7 +29,7 @@ extension ExplorerWindowlessTests.TagKeyPressTests {
         #expect(await waitUntil { viewer.hasKeyboard })
         tab.perform(.compare)
         #expect(await waitUntil { viewer.comparePath == pictures[1] })
-        #expect(pane.content.selection.paths == [pictures[0], pictures[1]])
+        #expect(pane.content.selection.paths == [DiskPath(pictures[0]), DiskPath(pictures[1])])
 
         // Both selected, both tagged, as in a list; with two tagged there is no next one to show, so Compare stays on
         // them.
@@ -52,7 +52,7 @@ extension ExplorerWindowlessTests.TagKeyPressTests {
         let pictures = tab.content.entries.map(\.path.string).filter { $0.hasSuffix(".jpg") }.sorted()
         try #require(pictures.count == 2)
         let pane = tab.activePane
-        tab.content.select(paths: [pictures[0]])
+        tab.content.select(paths: [DiskPath(pictures[0])])
         tab.perform(.viewFile)
         let viewer = try #require(pane.viewer)
         let bar = pane.content.contentShell.pathBarRow

@@ -93,24 +93,21 @@ public struct SeveralState: Equatable, Sendable {
 /// Viewer works out the items it shows together at each move of the lead, which leaves both as they were, and with
 /// thousands selected the sort is most of a step.
 public final class SeveralOrder {
-    private var kept: (selection: [String], list: [String], ordered: [String])?
+    private var kept: (selection: [DiskPath], list: [DiskPath], ordered: [String])?
 
     public init() {}
 
     /// `selection` in the order of `list`, `place` saying where each is in it; those it doesn't place are left out.
-    /// Paths are told apart by their bytes, as the list's are.
-    public func ordered(_ selection: [String], in list: [String], place: (String) -> Int?) -> [String] {
-        if let kept, Self.same(kept.selection, selection), Self.same(kept.list, list) { return kept.ordered }
+    /// Paths are told apart by their bytes, as the list's are. The order is given as `SeveralState` holds its paths,
+    /// made once with it.
+    public func ordered(_ selection: [DiskPath], in list: [DiskPath], place: (DiskPath) -> Int?) -> [String] {
+        if let kept, kept.selection == selection, kept.list == list { return kept.ordered }
         let ordered = selection.compactMap { path in place(path).map { (path: path, place: $0) } }
-            .sorted { $0.place < $1.place }.map(\.path)
+            .sorted { $0.place < $1.place }.map(\.path.string)  // path-border
         kept = (selection, list, ordered)
         return ordered
     }
 
     /// Lets go of what is kept: the Viewer view that showed them went.
     public func forget() { kept = nil }
-
-    private static func same(_ left: [String], _ right: [String]) -> Bool {
-        left.count == right.count && zip(left, right).allSatisfy { ExactBytes.equal($0, $1) }
-    }
 }

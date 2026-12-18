@@ -230,7 +230,7 @@ struct PreviewGridTests {
             places.hits(
                 box: DragSelectionBox(left: left, top: top, right: right, bottom: bottom), entryPaths: ["a", "b"]
             )
-            .map(\.path)
+            .map(\.path.string)
         }
         #expect(hit(wide.picture.x + 2, wide.picture.y + 2, wide.picture.x + 4, wide.picture.y + 4) == ["b"])
         #expect(hit(caption.x + 2, caption.y + 2, caption.x + 4, caption.y + 4) == ["a"])
@@ -758,8 +758,11 @@ struct PreviewGridTests {
         let picture = try #require(places.picture(ofItem: 0))
         let caption = try #require(places.caption(ofItem: 0))
         func hit(_ left: Double, _ top: Double, _ right: Double, _ bottom: Double) -> [String] {
-            places.hits(box: DragSelectionBox(left: left, top: top, right: right, bottom: bottom), entryPaths: paths)
-                .map(\.path)
+            places.hits(
+                box: DragSelectionBox(left: left, top: top, right: right, bottom: bottom),
+                entryPaths: paths.map(DiskPath.init)
+            )
+            .map(\.path.string)
         }
         #expect(hit(picture.x + 2, picture.y + 2, picture.x + 4, picture.y + 4) == ["a"])
         #expect(hit(caption.x + 2, caption.y + 2, caption.x + 4, caption.y + 4) == ["a"])
@@ -782,7 +785,7 @@ struct PreviewGridTests {
             places.hits(
                 box: DragSelectionBox(left: left, top: top, right: right, bottom: bottom), entryPaths: ["a", "b"]
             )
-            .map(\.path)
+            .map(\.path.string)
         }
         #expect(hit(rows, room.y + 2, room.y + 4, room.x + 2, room.x + 4) == ["a"])
 

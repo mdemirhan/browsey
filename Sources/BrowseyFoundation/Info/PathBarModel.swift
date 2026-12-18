@@ -106,7 +106,7 @@ public enum PathBarModel {
             return [PathbarSegment(label: "No folder selected", path: "")]
         }
         if path == "/" { return [PathbarSegment(label: startupDiskName, path: "/")] }
-        let homeTrash = FavoriteLabel.trashPath(homePath: homePath)
+        let homeTrash = FavoriteLabel.trashPath(homePath: DiskPath(homePath)).string  // path-border
         if !homeTrash.isEmpty, isOrIsIn(path, homeTrash) {
             return inTrash(start: homeTrash, rest: folders(dropBytes(path, homeTrash)), trashPath: homeTrash)
         }

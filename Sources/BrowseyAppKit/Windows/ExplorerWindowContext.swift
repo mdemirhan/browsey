@@ -154,7 +154,7 @@ protocol ExplorerWindowContext: AnyObject {
 
     // MARK: Selection and focus
 
-    var selectedPaths: [String] { get }
+    var selectedPaths: [DiskPath] { get }
     var focusedPane: ExplorerPane? { get }
     var treeRootPath: String { get }
 

@@ -28,7 +28,7 @@ struct ClipboardShelfTests {
     // look at each item. Looking through the whole clipboard for each item took seconds at 5,000 and stopped the app.
     @Test func aClipboardOfFiftyThousandItemsIsDescribedAtOnce() {
         let count = 50_000
-        let paths = (0..<count).map { "/Users/demo/Pictures/Export/IMG_\($0).jpg" }
+        let paths = (0..<count).map { DiskPath("/Users/demo/Pictures/Export/IMG_\($0).jpg") }
         var clipboard = ClipboardRules.set(.copy, paths, capturedAt: Self.t1)
         // One item kept beside another of its name, so the names are counted too.
         let added = ClipboardRules.set(.copy, paths + ["/Users/demo/Other/IMG_7.jpg"], capturedAt: Self.t1)
@@ -43,7 +43,7 @@ struct ClipboardShelfTests {
         #expect(items.count == count + 1)
         #expect(items.filter(\.pastedUnderAnotherName).map(\.path) == ["/Users/demo/Other/IMG_7.jpg"])
         #expect(seconds < 1)
-        let elsewhere = (0..<count).map { "/Users/demo/Documents/f\($0)" }
+        let elsewhere = (0..<count).map { DiskPath("/Users/demo/Documents/f\($0)") }
         let (held, looking) = CPUTime.measureThread {
             (clipboard.holdsAny(of: elsewhere), clipboard.holdsAny(of: elsewhere + [paths[count - 1]]))
         }
@@ -55,8 +55,8 @@ struct ClipboardShelfTests {
     // Adding thousands of items when many clash with what is already on the clipboard: Use These looks up replaced
     // items by name once instead of scanning the clipboard for every clashing item.
     @Test func addingManyClashingItemsFinishesAtOnce() {
-        let existing = (0..<1_000).map { "/Users/demo/First/file_\($0).txt" }
-        let added = (0..<2_500).map { "/Users/demo/Second/file_\($0).txt" }
+        let existing = (0..<1_000).map { DiskPath("/Users/demo/First/file_\($0).txt") }
+        let added = (0..<2_500).map { DiskPath("/Users/demo/Second/file_\($0).txt") }
         let clipboard = ClipboardRules.set(.copy, existing, capturedAt: Self.t1)
         let plan = ClipboardRules.planAdd(clipboard, .copy, added)
         #expect(plan.clashes.count == 1_000)
@@ -781,7 +781,7 @@ struct ClipboardShelfTests {
     }
 
     @Test func theRightClickMenuOffersTheAddsAndWhatIsOnTheClipboardOffersTheOtherIntent() {
-        func hidden(_ paths: [String], cut: [String], copied: [String]) -> Set<ContextMenuActionID> {
+        func hidden(_ paths: [DiskPath], cut: [DiskPath], copied: [DiskPath]) -> Set<ContextMenuActionID> {
             ContextMenuRules.hiddenActions(
                 ContextMenuSubject(surface: .content, paths: paths),
                 ContextMenuWorld(homePath: "/Users/me", clipboardCutPaths: cut, clipboardCopiedPaths: copied))

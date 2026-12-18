@@ -209,7 +209,7 @@ extension ExplorerWindowlessTests {
                     return now.flatMap { previews.itemLook(for: $0, key: key)?.rating } == .stars(4)
                 })
             // Shown in the viewer: rewritten again, the viewer's stars follow.
-            tab.content.select(paths: [b.path.string])
+            tab.content.select(paths: [DiskPath(b.path.string)])
             tab.perform(.viewFile)
             let viewer = try #require(tab.activePane.viewer)
             #expect(await waitUntil { viewer.namedRating == .stars(4) })

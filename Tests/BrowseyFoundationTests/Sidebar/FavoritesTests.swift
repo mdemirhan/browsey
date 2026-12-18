@@ -3,7 +3,7 @@ import Testing
 @testable import BrowseyFoundation
 
 struct FavoritesTests {
-    static let home = "/Users/demo"
+    static let home: DiskPath = "/Users/demo"
 
     @Test func buildsDefaultFavoritesInTheRequestedOrderLeavingHomeMacintoshHDAndTheTrashToLocations() {
         #expect(
@@ -80,9 +80,9 @@ struct FavoritesTests {
             FavoritePreference(path: "/Users/demo/Documents", icon: .documents),
             FavoritePreference(path: "/Users/demo/Downloads", icon: .downloads),
         ]
-        func order(_ moved: String, _ target: String, _ position: Favorites.DropPosition) -> [String] {
+        func order(_ moved: DiskPath, _ target: DiskPath, _ position: Favorites.DropPosition) -> [String] {
             Favorites.reorder(favorites, moved: moved, target: target, position: position).map {
-                $0.path.split(separator: "/").last.map(String.init) ?? ""
+                $0.path.string.split(separator: "/").last.map(String.init) ?? ""
             }
         }
         #expect(
@@ -123,8 +123,9 @@ struct FavoritesTests {
         #expect(Favorites.create(path: "/Users/demo/Whatever", homePath: Self.home).icon == .folder)
     }
 
-    private func node(_ path: String, expanded: Bool, loaded: Bool, children: [String] = []) -> TreeNodeState {
-        var node = TreeNodeState(path: path, name: String(path.split(separator: "/").last ?? "/"), expanded: expanded)
+    private func node(_ path: DiskPath, expanded: Bool, loaded: Bool, children: [DiskPath] = []) -> TreeNodeState {
+        var node = TreeNodeState(
+            path: path, name: String(path.string.split(separator: "/").last ?? "/"), expanded: expanded)
         node.loaded = loaded
         node.childPaths = children
         return node

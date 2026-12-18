@@ -306,7 +306,8 @@ extension MainWindowController {
             let own = closed.start.viewSizes
             let active = activePane.tabViewState
             return PaneState(
-                folder: closed.start.path, settings: active.settings, viewerDefaults: activePane.ownViewerDefaults,
+                folder: DiskPath(closed.start.path), settings: active.settings,
+                viewerDefaults: activePane.ownViewerDefaults,  // path-border
                 pictureTools: own?.pictureTools ?? active.pictureTools, rawFiles: own?.rawFiles ?? active.rawFiles,
                 viewerText: own?.viewerText ?? active.viewerText)
         }
@@ -332,7 +333,7 @@ extension MainWindowController {
             let pane = live(index)
             guard panes.indices.contains(pane), viewerOfView(in: panes[pane])?.isDirty == true else { return false }
             if applied.viewersClosed.contains(index) { return true }
-            if let folder = paneKeeps.folder, DiskPath(folder) != DiskPath(panes[pane].folderPath) { return true }
+            if let folder = paneKeeps.folder, folder != DiskPath(panes[pane].folderPath) { return true }
             if let view = paneKeeps.view.view, view != .viewer, applied.viewers[index] == nil,
                 panes[pane].searchStore?.showsResults != true
             {
@@ -393,7 +394,7 @@ extension MainWindowController {
             pane.takeTabViewSettings(paneKeeps.view, sizes: paneKeeps.sizes, opensViewer: applied.viewers[index] != nil)
             if let results = paneKeeps.searchResults { pane.takeSearchResultsView(results) }
             if let filters = paneKeeps.filters { pane.content.setPaneFilters(filters) }
-            if let folder = paneKeeps.folder, DiskPath(folder) != DiskPath(pane.folderPath) || pane.folderLetGo {
+            if let folder = paneKeeps.folder, folder != DiskPath(pane.folderPath) || pane.folderLetGo {
                 // The view and columns now carried show as the folder arrives: arriving in a folder with no view of
                 // its own shows nothing new by itself.
                 pane.refreshColumns()
@@ -402,8 +403,8 @@ extension MainWindowController {
                 // A pane the tab view opens the Viewer in keeps it in the folder it sends the pane to, as one sent there
                 // to show a file does: Close the Viewer when opening another folder is for folders gone to from it.
                 let opensViewer = applied.viewers[index] != nil
-                if opensViewer { pane.showingFileIn = DiskPath(folder) }
-                pane.go(to: folder, titlesArrival: titlesArrival, cause: .command)
+                if opensViewer { pane.showingFileIn = folder }
+                pane.go(to: folder.string, titlesArrival: titlesArrival, cause: .command)  // path-border
                 if opensViewer { pane.whenNavigationSettles { [weak pane] in pane?.showingFileIn = nil } }
             } else {
                 pane.showTabViewSettings(orderBefore: before)
@@ -472,11 +473,13 @@ extension MainWindowController {
     private func withGoneFoldersReplaced(_ keeps: TabViewKeeps) -> (keeps: TabViewKeeps, count: Int) {
         let folders = keeps.folders
         guard !folders.isEmpty else { return (keeps, 0) }
-        let kept = ScreenGeometry.keepsWaitingTabs(folders)
-        let gone = Set(zip(folders, kept).filter { !$0.1 }.map { DiskPath($0.0) })
+        let kept = ScreenGeometry.keepsWaitingTabs(folders.map(\.string))  // path-border
+        let gone = Set(zip(folders, kept).filter { !$0.1 }.map { $0.0 })
         let home = NSHomeDirectory()
         let result = TabViews.replacingGoneFolders(keeps, gone: gone) { path in
-            ExplorerTabs.pathAndAncestors(path).dropFirst().first { ScreenGeometry.isFolder($0) } ?? home
+            DiskPath(
+                // path-border
+                ExplorerTabs.pathAndAncestors(path.string).dropFirst().first { ScreenGeometry.isFolder($0) } ?? home)
         }
         return (result.keeps, result.replaced)
     }

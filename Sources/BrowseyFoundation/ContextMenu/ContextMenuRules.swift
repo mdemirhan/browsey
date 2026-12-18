@@ -5,7 +5,7 @@ public struct ContextMenuSubject: Equatable, Sendable {
     public var surface: ContextMenuSurface
     public var scope: ContextMenuScope
     /// The right-clicked items (the selection they belong to), or the one folder of a tree row.
-    public var paths: [String]
+    public var paths: [DiskPath]
     /// The row's folder for the sidebar surfaces; the first right-clicked path for the file list.
     public var targetPath: String?
     /// The listing rows at `paths` (rows missing from the listing are left out).
@@ -17,7 +17,7 @@ public struct ContextMenuSubject: Equatable, Sendable {
     public var isLocation: Bool
 
     public init(
-        surface: ContextMenuSurface, scope: ContextMenuScope = .selection, paths: [String] = [],
+        surface: ContextMenuSurface, scope: ContextMenuScope = .selection, paths: [DiskPath] = [],
         targetPath: String? = nil, entries: [CommandEntry] = [], ejectableDiskName: String? = nil,
         isLocation: Bool = false
     ) {
@@ -49,14 +49,14 @@ public struct ContextMenuWorld: Equatable, Sendable {
     /// What Paste as File would write from the system's clipboard; nil for nothing.
     public var pasteAsFileKind: PasteAsFileKind?
     /// The items on the app's clipboard, cut ones and copied ones, for the Adds and the items about them.
-    public var clipboardCutPaths: [String]
-    public var clipboardCopiedPaths: [String]
+    public var clipboardCutPaths: [DiskPath]
+    public var clipboardCopiedPaths: [DiskPath]
 
     public init(
         homePath: String, currentPath: String = "", isSearchMode: Bool = false, favoritePaths: [String] = [],
         trashIsEmpty: Bool? = nil, writeLocked: Bool = false, canPaste: Bool = false, hasPasteDestination: Bool = false,
-        showsTwoPanes: Bool = false, pasteAsFileKind: PasteAsFileKind? = nil, clipboardCutPaths: [String] = [],
-        clipboardCopiedPaths: [String] = []
+        showsTwoPanes: Bool = false, pasteAsFileKind: PasteAsFileKind? = nil, clipboardCutPaths: [DiskPath] = [],
+        clipboardCopiedPaths: [DiskPath] = []
     ) {
         self.clipboardCutPaths = clipboardCutPaths
         self.clipboardCopiedPaths = clipboardCopiedPaths
@@ -98,7 +98,7 @@ public enum ContextMenuRules {
     ]
 
     private static func trashPath(_ world: ContextMenuWorld) -> String {
-        FavoriteLabel.trashPath(homePath: world.homePath)
+        FavoriteLabel.trashPath(homePath: DiskPath(world.homePath)).string  // path-border
     }
 
     private static func isFavorite(_ path: String, _ world: ContextMenuWorld) -> Bool {
@@ -138,7 +138,7 @@ public enum ContextMenuRules {
             pasteAsFileIntoFolderLabel: PasteAsFile.intoFolderMenuTitle(world.pasteAsFileKind),
             copyContentsLabel: CopyContents.menuTitle(copyContentsGuess(subject)),
             compressLabel: ArchiveNames.compressTitle(
-                count: subject.paths.count, firstName: subject.paths.first.map(NodePath.basename)),
+                count: subject.paths.count, firstName: subject.paths.first?.name),
             convertImagesLabel: ConvertImagesText.menuTitle(count: subject.entries.count),
             clipboardModeOfItems: clipboardMode(of: subject, world))
     }
@@ -146,9 +146,9 @@ public enum ContextMenuRules {
     /// What the right-clicked items are on the clipboard for, when every one is on it with the same intent.
     public static func clipboardMode(of subject: ContextMenuSubject, _ world: ContextMenuWorld) -> ClipboardMode? {
         guard subject.scope == .selection, !subject.paths.isEmpty else { return nil }
-        let cut = Set(world.clipboardCutPaths.map(ExactKey.init))
-        let copied = Set(world.clipboardCopiedPaths.map(ExactKey.init))
-        let keys = subject.paths.map(ExactKey.init)
+        let cut = Set(world.clipboardCutPaths)
+        let copied = Set(world.clipboardCopiedPaths)
+        let keys = subject.paths
         if keys.allSatisfy(cut.contains) { return .cut }
         if keys.allSatisfy(copied.contains) { return .copy }
         return nil
@@ -156,8 +156,8 @@ public enum ContextMenuRules {
 
     /// Whether any right-clicked item is on the clipboard.
     static func anyOnClipboard(_ subject: ContextMenuSubject, _ world: ContextMenuWorld) -> Bool {
-        let on = Set((world.clipboardCutPaths + world.clipboardCopiedPaths).map(ExactKey.init))
-        return subject.paths.contains { on.contains(ExactKey($0)) }
+        let on = Set(world.clipboardCutPaths + world.clipboardCopiedPaths)
+        return subject.paths.contains { on.contains($0) }
     }
 
     /// What Copy Contents would copy of the one file a menu is for; nil when it is for anything else.
@@ -165,15 +165,15 @@ public enum ContextMenuRules {
         guard subject.scope == .selection, subject.paths.count == 1, subject.entries.count == 1,
             let entry = subject.entries.first, entry.kind.isEditableFile
         else { return nil }
-        return CopyContents.guess(forName: NodePath.basename(entry.path))
+        return CopyContents.guess(forName: entry.path.name)
     }
 
     /// The one folder the paths are in, nil when they are in several.
-    public static func duplicateFolder(of paths: [String]) -> String? {
+    public static func duplicateFolder(of paths: [DiskPath]) -> String? {
         var folders = Set<[UInt8]>()
         var first: String?
         for path in paths {
-            let folder = CommandAvailability.parentDirectoryPath(path) ?? path
+            let folder = CommandAvailability.parentDirectoryPath(path.string) ?? path.string
             if folders.insert(Array(folder.utf8)).inserted, first == nil { first = folder }
         }
         return folders.count == 1 ? first : nil
@@ -243,14 +243,14 @@ public enum ContextMenuRules {
         if !(copyContentsGuess(subject)?.isOffered ?? false) { hidden.insert(.copyContents) }
         // Share is for items, and not those in the Trash, which are only taken out or deleted for good.
         if subject.scope != .selection || subject.paths.isEmpty
-            || subject.paths.contains(where: { Paths.isInsideTrash($0, homePath: world.homePath) })
+            || subject.paths.contains(where: { Paths.isInsideTrash($0.string, homePath: world.homePath) })
         {
             hidden.insert(.share)
         }
         // Tags… is for the items of a folder or of search results, as the row of colors above it, not the Trash's.
         if subject.scope != .selection || subject.paths.isEmpty
             || !(surface == .content || surface == .search)
-            || subject.paths.contains(where: { Paths.isInsideTrash($0, homePath: world.homePath) })
+            || subject.paths.contains(where: { Paths.isInsideTrash($0.string, homePath: world.homePath) })
         {
             hidden.insert(.tags)
         }
@@ -363,7 +363,7 @@ public enum ContextMenuRules {
     /// into the folder on screen, an item's only when it is the one folder picked and not itself on the clipboard.
     /// Nothing is pasted into the Trash.
     public static func pasteDestination(
-        _ subject: ContextMenuSubject, _ world: ContextMenuWorld, clipboardSourcePaths: [String]
+        _ subject: ContextMenuSubject, _ world: ContextMenuWorld, clipboardSourcePaths: [DiskPath]
     ) -> String? {
         if world.isSearchMode { return nil }
         let currentFolder = world.currentPath.isEmpty ? nil : world.currentPath
@@ -374,9 +374,9 @@ public enum ContextMenuRules {
             // The background's menu pastes into the folder on screen.
             destination = currentFolder
         } else if subject.paths.count == 1, let entry = subject.entries.first, entry.kind.isDirectoryLike,
-            !clipboardSourcePaths.contains(where: { JSString.equals($0, entry.path) })
+            !clipboardSourcePaths.contains(entry.path)
         {
-            destination = entry.path
+            destination = entry.path.string  // path-border
         } else {
             destination = nil
         }
@@ -398,7 +398,7 @@ public enum ContextMenuRules {
             guard subject.scope == .selection, subject.paths.count == 1, subject.entries.count == 1,
                 let entry = subject.entries.first, entry.kind.isDirectoryLike
             else { return nil }
-            destination = entry.path
+            destination = entry.path.string  // path-border
         case .search, .trash, .background:
             destination = nil
         }

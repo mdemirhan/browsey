@@ -197,7 +197,7 @@ extension ExplorerWindowlessTests {
             window.select(["IMG_0001.JPG", "IMG_0001.xmp"])
             #expect(tab.content.selection.paths.count == 2)
             await show(tab, .viewAsPreviewGrid, .previewGrid)
-            #expect(tab.content.selection.paths.map { NodePath.basename($0) } == ["IMG_0001.JPG"])
+            #expect(tab.content.selection.paths.map { NodePath.basename($0.string) } == ["IMG_0001.JPG"])
             await window.close()
         }
 
@@ -208,7 +208,7 @@ extension ExplorerWindowlessTests {
             let tab = window.tab
             await fold(window)
             func shown(_ name: String) -> Bool { tab.content.entries.contains { $0.name == name } }
-            func selected() -> [String] { tab.content.selection.paths.map { NodePath.basename($0) } }
+            func selected() -> [String] { tab.content.selection.paths.map { NodePath.basename($0.string) } }
             await show(tab, .viewAsDetails, .details)
             window.select(["IMG_0001.xmp"])
             await show(tab, .viewAsPreviewGrid, .previewGrid)
@@ -259,7 +259,7 @@ extension ExplorerWindowlessTests {
             let shared = path(window, "IMG_0003.xmp")
             window.select(["IMG_0003.xmp"])
             await show(tab, .viewAsViewer, .viewer)
-            #expect(tab.content.selection.paths.map(DiskPath.init) == [DiskPath(shared)])
+            #expect(tab.content.selection.paths == [DiskPath(shared)])
             func steps() -> [String] { tab.viewerStrip(of: tab.activePane).files.map { NodePath.basename($0) } }
             #expect(steps().contains("IMG_0003.xmp") && !steps().contains("IMG_0001.xmp"), "\(steps())")
             #expect(await waitUntil { tab.activePane.viewer?.path.map(DiskPath.init) == DiskPath(shared) })
@@ -268,7 +268,7 @@ extension ExplorerWindowlessTests {
             tab.perform(.sidecarsFolded)
             #expect(await waitUntil { !tab.content.entries.contains { $0.name == "IMG_0001.xmp" } })
             #expect(tab.content.entries.contains { $0.name == "IMG_0003.xmp" })
-            #expect(tab.content.selection.paths.map(DiskPath.init) == [DiskPath(shared)])
+            #expect(tab.content.selection.paths == [DiskPath(shared)])
             // Another option the window gives (the background) with the selection moved off it: it stays; leaving the view
             // folds it.
             window.select(["IMG_0004.JPG"])
@@ -294,14 +294,14 @@ extension ExplorerWindowlessTests {
             tab.perform(.sidecarsFolded)
             #expect(await waitUntil { !names(tab).contains("IMG_0002.JPG.xmp") }, "\(names(tab))")
             #expect(names(tab).contains("IMG_0001.xmp"))
-            #expect(tab.content.selection.paths.map { NodePath.basename($0) } == ["IMG_0001.xmp"])
+            #expect(tab.content.selection.paths.map { NodePath.basename($0.string) } == ["IMG_0001.xmp"])
             tab.perform(.sidecarsAsFiles)
             #expect(await waitUntil { names(tab).contains("IMG_0002.JPG.xmp") })
             var columns = tab.content.columnState
             columns.previewSidecars.grid = .fold
             tab.content.setColumns(columns)
             #expect(names(tab).contains("IMG_0001.xmp") && !names(tab).contains("IMG_0002.JPG.xmp"), "\(names(tab))")
-            #expect(tab.content.selection.paths.map { NodePath.basename($0) } == ["IMG_0001.xmp"])
+            #expect(tab.content.selection.paths.map { NodePath.basename($0.string) } == ["IMG_0001.xmp"])
             await window.close()
         }
 
@@ -316,10 +316,10 @@ extension ExplorerWindowlessTests {
             await show(tab, .viewAsDetails, .details)
             #expect(await waitUntil { names(tab) == ["IMG_0002.JPG", "IMG_0002.JPG.xmp"] }, "\(names(tab))")
             let sidecar = path(window, "IMG_0002.JPG.xmp")
-            tab.content.select(paths: [sidecar])
+            tab.content.select(paths: [DiskPath(sidecar)])
             await show(tab, .viewAsPreviewGrid, .previewGrid)
             #expect(names(tab) == ["IMG_0002.JPG", "IMG_0002.JPG.xmp"])
-            #expect(tab.content.selection.paths.map(DiskPath.init) == [DiskPath(sidecar)])
+            #expect(tab.content.selection.paths == [DiskPath(sidecar)])
             tab.search.session.clearCommittedSearch()
             #expect(await waitUntil { tab.content.searchDisplay == nil })
             #expect(tab.content.sidecarsKeptShown.isEmpty)
@@ -335,7 +335,7 @@ extension ExplorerWindowlessTests {
             try await search("IMG_0002", in: tab)
             await show(tab, .viewAsDetails, .details)
             #expect(await waitUntil { names(tab) == ["IMG_0002.JPG", "IMG_0002.JPG.xmp"] }, "\(names(tab))")
-            tab.content.select(paths: [path(window, "IMG_0002.JPG.xmp")])
+            tab.content.select(paths: [path(window, "IMG_0002.JPG.xmp")].map(DiskPath.init))
             tab.search.session.clearCommittedSearch()
             #expect(await waitUntil { tab.content.searchDisplay == nil && tab.content.mode == .previewGrid })
             #expect(tab.content.sidecarsKeptShown.isEmpty)
@@ -359,7 +359,7 @@ extension ExplorerWindowlessTests {
             tab.perform(.sidecarsFolded)
             #expect(await waitUntil { !names(tab).contains("IMG_0002.JPG.xmp") })
             #expect(!names(tab).contains("IMG_0001.xmp") && tab.content.sidecarsKeptShown.isEmpty, "\(names(tab))")
-            #expect(tab.content.selection.paths.map { NodePath.basename($0) } == ["IMG_0004.JPG"])
+            #expect(tab.content.selection.paths.map { NodePath.basename($0.string) } == ["IMG_0004.JPG"])
             await window.close()
         }
 
@@ -370,7 +370,7 @@ extension ExplorerWindowlessTests {
             let tab = window.tab
             try await search("IMG_0002", in: tab)
             #expect(await waitUntil { names(tab).contains("IMG_0002.JPG") }, "\(names(tab))")
-            tab.content.select(paths: [path(window, "IMG_0002.JPG")])
+            tab.content.select(paths: [path(window, "IMG_0002.JPG")].map(DiskPath.init))
             let told = OSAllocatedUnfairLock(initialState: [ContentSelection]())
             let follow = tab.content.onSelectionChanged
             tab.content.onSelectionChanged = { selection in
@@ -401,7 +401,7 @@ extension ExplorerWindowlessTests {
             await foldResults(tab)
             #expect(await waitUntil { names(tab) == ["IMG_0001.xmp", "IMG_0002.JPG"] }, "\(names(tab))")
             await show(tab, .viewAsDetails, .details)
-            tab.content.select(paths: [path(window, "IMG_0001.xmp")])
+            tab.content.select(paths: [path(window, "IMG_0001.xmp")].map(DiskPath.init))
             await show(tab, .viewAsPreviewGrid, .previewGrid)
             #expect(names(tab) == ["IMG_0001.xmp", "IMG_0002.JPG"], "\(names(tab))")
             #expect(tab.content.sidecarsKeptShown.isEmpty)
@@ -508,14 +508,14 @@ extension ExplorerWindowlessTests {
             await show(tab, .viewAsPreviewGrid, .previewGrid)
             tab.perform(.rememberFolderView)
             let shoot = pane.folderPath
-            #expect(pane.folderViews.views.own(shoot)?.keeps.sizes.previewGrid?.sidecars == .files)
+            #expect(pane.folderViews.views.own(DiskPath(shoot))?.keeps.sizes.previewGrid?.sidecars == .files)
             tab.perform(.sidecarsFolded)
             #expect(await waitUntil { tab.content.entries.count == 7 })
             #expect(pane.shownFolderView?.unsaved == [.previewGridSidecars])
             // The pane and the app carry nothing of it.
             #expect(pane.viewSizes?.previewSidecars.grid != .fold && tab.preferences.previewSidecars.grid == .files)
             tab.perform(.updateFolderView)
-            #expect(pane.folderViews.views.own(shoot)?.keeps.sizes.previewGrid?.sidecars == .fold)
+            #expect(pane.folderViews.views.own(DiskPath(shoot))?.keeps.sizes.previewGrid?.sidecars == .fold)
             #expect(pane.shownFolderView?.hasUnsavedChanges == false)
             // Elsewhere the pane's own choice shows; back in the folder, its view's.
             await tab.navigate(to: NodePath.dirname(shoot))
@@ -536,7 +536,7 @@ extension ExplorerWindowlessTests {
             await fold(window)
             #expect(tab.preferences.previewSidecars.grid == .fold)
             tab.perform(.rememberFolderView)
-            #expect(pane.folderViews.views.own(pane.folderPath)?.keeps.sizes.previewGrid?.sidecars == .fold)
+            #expect(pane.folderViews.views.own(DiskPath(pane.folderPath))?.keeps.sizes.previewGrid?.sidecars == .fold)
             #expect(tab.preferences.previewSidecars.grid == .files)
             #expect(tab.content.columnState.previewSidecars.grid == .fold && tab.content.entries.count == 7)
             await window.close()
@@ -666,7 +666,7 @@ extension ExplorerWindowlessTests {
             #expect(shared.carried == [path(window, "IMG_0003.xmp")] && shared.movedWhole.isEmpty)
 
             // Trashed from the results, the picture takes its sidecar.
-            tab.content.select(paths: [path(window, "IMG_0001.JPG")])
+            tab.content.select(paths: [path(window, "IMG_0001.JPG")].map(DiskPath.init))
             tab.perform(.trashSelection)
             #expect(
                 await waitUntil(timeout: .seconds(30)) {
@@ -675,7 +675,7 @@ extension ExplorerWindowlessTests {
                 })
             #expect(FileManager.default.fileExists(atPath: path(window, "IMG_0002.JPG.xmp")))
             // The sidecar the JPEG shares with its RAW, which the search didn't find, stays with the RAW.
-            tab.content.select(paths: [path(window, "IMG_0003.JPG")])
+            tab.content.select(paths: [path(window, "IMG_0003.JPG")].map(DiskPath.init))
             tab.perform(.trashSelection)
             #expect(
                 await waitUntil(timeout: .seconds(30)) {
@@ -700,7 +700,7 @@ extension ExplorerWindowlessTests {
             try await search("IMG_0004", in: tab)
             try await search("IMG_0001.JPG", in: tab)
             #expect(await waitUntil { names(tab) == ["IMG_0001.JPG"] })
-            tab.content.select(paths: [path(window, "IMG_0001.JPG")])
+            tab.content.select(paths: [path(window, "IMG_0001.JPG")].map(DiskPath.init))
             tab.perform(.trashSelection)
             #expect(
                 await waitUntil(timeout: .seconds(30)) {
@@ -755,7 +755,7 @@ extension ExplorerWindowlessTests {
             // Trashed from narrowed results, the RAW leaves the sidecar with the JPEG.
             try await narrow(to: "IMG_0003.a", ["IMG_0003.ARW"], in: tab)
             #expect(await waitUntil { tab.content.sidecarMark(for: DiskPath(path(window, "IMG_0003.ARW"))) == "XMP" })
-            tab.content.select(paths: [path(window, "IMG_0003.ARW")])
+            tab.content.select(paths: [path(window, "IMG_0003.ARW")].map(DiskPath.init))
             tab.perform(.trashSelection)
             #expect(await waitUntil(timeout: .seconds(30)) { !window.exists("IMG_0003.ARW") && !tab.isWriteLocked })
             #expect(window.exists("IMG_0003.xmp") && window.exists("IMG_0003.JPG"))
@@ -1088,15 +1088,15 @@ extension ExplorerWindowlessTests {
             // The rename field goes where the caption is drawn: the Previews view is laid out first.
             window.harness.layout(tab)
             let picture = path(window, "IMG_0002.JPG")
-            tab.content.select(paths: [picture])
-            tab.content.beginRename(path: picture)
+            tab.content.select(paths: [DiskPath(picture)])
+            tab.content.beginRename(path: DiskPath(picture))
             tab.content.renameSubmitted("Trip.JPG")
             #expect(await waitUntil { window.exists("Trip.JPG") && window.exists("Trip.JPG.xmp") })
             #expect(!window.exists("IMG_0002.JPG.xmp"))
             #expect(await waitUntil { !tab.isWriteLocked })
             let other = path(window, "IMG_0001.JPG")
-            tab.content.select(paths: [other])
-            tab.content.beginRename(path: other)
+            tab.content.select(paths: [DiskPath(other)])
+            tab.content.beginRename(path: DiskPath(other))
             tab.content.renameSubmitted("Beach.jpg")
             #expect(await waitUntil { window.exists("Beach.jpg") && window.exists("Beach.xmp") })
             #expect(await waitUntil { !tab.isWriteLocked })
@@ -1458,11 +1458,11 @@ extension ExplorerWindowlessTests {
 
         /// The names on the clipboard, sorted.
         private func onClipboard(_ tab: MainWindowController) -> [String] {
-            tab.services.clipboard.contents.sourcePaths.map(NodePath.basename).sorted()
+            tab.services.clipboard.contents.sourcePaths.map(\.name).sorted()
         }
 
         private func mode(_ tab: MainWindowController, _ name: String) -> ClipboardMode? {
-            tab.services.clipboard.contents.picks.first { NodePath.basename($0.path) == name }?.mode
+            tab.services.clipboard.contents.picks.first { NodePath.basename($0.path.string) == name }?.mode
         }
 
         /// The right-click menu's Copy Instead of Moving (or Move Instead of Copying) on one item.
@@ -1470,7 +1470,8 @@ extension ExplorerWindowlessTests {
             let path = path(window, name)
             window.tab.clipboardUI.contextMenuClipboardAction(
                 .switchClipboardMode,
-                ContextMenuSubject(surface: .content, scope: .selection, paths: [path], targetPath: path, entries: []))
+                ContextMenuSubject(
+                    surface: .content, scope: .selection, paths: [DiskPath(path)], targetPath: path, entries: []))
         }
 
         // Copy and Cut put a picture's sidecars on with it, and a paste takes them along.
@@ -1620,7 +1621,7 @@ extension ExplorerWindowlessTests {
             window.select(["IMG_0001.JPG"])
             tab.perform(.copySelection)
             let clipboard = tab.services.clipboard
-            let sidecar = try #require(clipboard.contents.sourcePaths.first { $0.hasSuffix("/IMG_0001.xmp") })
+            let sidecar = try #require(clipboard.contents.sourcePaths.first { $0.string.hasSuffix("/IMG_0001.xmp") })
             clipboard.set(
                 ClipboardRules.removeItem(clipboard.contents, sidecar), follows: clipboard.contents.capturedAt,
                 from: tab.windowID)

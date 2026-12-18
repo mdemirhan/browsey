@@ -4,7 +4,7 @@ import Foundation
 import Testing
 
 struct FolderTreeRulesTests {
-    private static let home = "/Users/demo"
+    private static let home: DiskPath = "/Users/demo"
 
     // MARK: The options as saved
 
@@ -89,8 +89,8 @@ struct FolderTreeRulesTests {
 
     private static func folderTree() -> (ids: [TreeItemID], items: [TreePresentationItem], nodes: TreeNodes) {
         let homeID = TreeItemID.filesystem(Self.home)
-        let src = "\(Self.home)/src"
-        let docs = "\(Self.home)/docs"
+        let src = DiskPath("\(Self.home.string)/src")
+        let docs = DiskPath("\(Self.home.string)/docs")
         var homeItem = TreePresentationItem(
             id: homeID, kind: .filesystem, label: "demo", depth: 0, path: Self.home, parentID: nil, expanded: true,
             canExpand: true)

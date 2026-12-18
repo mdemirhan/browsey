@@ -31,8 +31,8 @@ extension ExplorerWindowlessTests {
             tab.perform(.refreshOrApplySearchSort)
             let pane = tab.activePane
             let first = real(harness, files.first!.key)
-            #expect(await waitUntil { pane.content.listedEntry(at: first) != nil })
-            pane.content.select(paths: [first])
+            #expect(await waitUntil { pane.content.listedEntry(at: DiskPath(first)) != nil })
+            pane.content.select(paths: [DiskPath(first)])
             tab.perform(.viewFile)
             let viewer = try #require(pane.viewer)
             #expect(await waitUntil { viewer.path == first && viewer.isText })
@@ -117,13 +117,13 @@ extension ExplorerWindowlessTests {
             #expect(viewer.settings.wrapLines == !wraps)
             #expect(tab.runPaletteKeyCommand(.viewerWrapLines))
 
-            tab.activePane.content.select(paths: [real(harness, "error.json")])
+            tab.activePane.content.select(paths: [real(harness, "error.json")].map(DiskPath.init))
             #expect(await waitUntil { viewer.richPreviewIfMade?.messageShown != nil })
             #expect(viewer.richPreviewIfMade?.messageShown?.contains("Line 4, column 1") == true)
 
             viewer.setPreview(false, chosen: true)
             #expect(!viewer.scrollView.isHidden)
-            tab.activePane.content.select(paths: [real(harness, "notes.md")])
+            tab.activePane.content.select(paths: [real(harness, "notes.md")].map(DiskPath.init))
             #expect(await waitUntil { viewer.path == real(harness, "notes.md") && viewer.isText })
             #expect(!viewer.scrollView.isHidden && viewer.previewView.enclosingScrollView?.isHidden == true)
             viewer.setPreview(true, chosen: true)
@@ -202,7 +202,7 @@ extension ExplorerWindowlessTests {
             #expect(unselected.contains("Copy") && !unselected.contains("Copy File"), "\(unselected)")
             tab.perform(.editCopy)
             #expect(
-                await waitUntil { tab.services.clipboard.contents.sourcePaths.map(NodePath.basename) == ["page.html"] })
+                await waitUntil { tab.services.clipboard.contents.sourcePaths.map(\.name) == ["page.html"] })
 
             // Text selected: the page's Copy.
             _ = try await page.callAsyncJavaScript(
@@ -278,7 +278,7 @@ extension ExplorerWindowlessTests {
 
             // A drawing: the file's menu at once, no Copy over it.
             opened.menus = []
-            tab.activePane.content.select(paths: [real(harness, "logo.svg")])
+            tab.activePane.content.select(paths: [real(harness, "logo.svg")].map(DiskPath.init))
             #expect(await waitUntil { viewer.richPreviewIfMade?.showsDrawing == true })
             harness.layout(tab)
             let drawing = try #require(web())
@@ -318,7 +318,7 @@ extension ExplorerWindowlessTests {
                 contentWorld: .defaultClient)
             #expect(await viewer.askPageSelection(page) == true)
 
-            tab.activePane.content.select(paths: [real(harness, "frames.html")])
+            tab.activePane.content.select(paths: [real(harness, "frames.html")].map(DiskPath.init))
             #expect(await loaded("frames.html"))
             #expect(await viewer.askPageSelection(page) == false)
             let selectInFrame = """
@@ -385,19 +385,19 @@ extension ExplorerWindowlessTests {
                 harness, ["data.csv": "name\nAda\n", "logo.svg": svg, "error.json": "{\"a\": }"])
             let pane = tab.activePane
             func findOverTheTable() async {
-                pane.content.select(paths: [real(harness, "data.csv")])
+                pane.content.select(paths: [real(harness, "data.csv")].map(DiskPath.init))
                 #expect(await waitUntil { viewer.richPreviewIfMade?.tableIfMade?.isHidden == false })
                 viewer.showFind()
                 viewer.findBar.field.stringValue = "Ada"
                 #expect(viewer.findBarIfMade?.isHidden == false)
             }
             await findOverTheTable()
-            pane.content.select(paths: [real(harness, "logo.svg")])
+            pane.content.select(paths: [real(harness, "logo.svg")].map(DiskPath.init))
             #expect(await waitUntil { viewer.richPreviewIfMade?.showsDrawing == true })
             #expect(viewer.findBarIfMade?.isHidden == true)
 
             await findOverTheTable()
-            pane.content.select(paths: [real(harness, "error.json")])
+            pane.content.select(paths: [real(harness, "error.json")].map(DiskPath.init))
             #expect(await waitUntil { viewer.richPreviewIfMade?.messageShown != nil })
             #expect(viewer.findBarIfMade?.isHidden == true)
         }

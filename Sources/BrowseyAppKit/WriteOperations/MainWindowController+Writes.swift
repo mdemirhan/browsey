@@ -112,49 +112,53 @@ extension MainWindowController {
                 return true
             }
             let homePath = actions.session.coordinator.homePath
-            guard !Self.duplicatesInTrash(paths, destination: destination, homePath: homePath.string),  // path-border
+            // path-border
+            guard !Self.duplicatesInTrash(paths.map(\.string), destination: destination, homePath: homePath.string),
                 !actions.refuseWhileBusy(.operation(.duplicate))
             else { return true }
             actions.session.pendingTreeSelectionPath = nil
-            Task { actions.reviewIfAsked(await actions.duplicate(paths, in: destination), action: .duplicate) }
+            Task {
+                actions.reviewIfAsked(await actions.duplicate(paths.map(\.string), in: destination), action: .duplicate)
+            }  // path-border
         case .makeAlias:
             // Beside each item, as Duplicate puts its copies; its item is dimmed in the Trash and for results from
             // several folders, and a dimmed item's key still comes here.
             let paths = selectedPaths
             guard !paths.isEmpty, canPerform(.makeAlias) else { return true }
-            Task { _ = await actions.makeAliases(paths) }
+            Task { _ = await actions.makeAliases(paths.map(\.string)) }  // path-border
         case .makeSymbolicLink:
             // As Make Alias.
             let paths = selectedPaths
             guard !paths.isEmpty, canPerform(.makeSymbolicLink) else { return true }
-            Task { _ = await actions.makeSymbolicLinks(paths) }
+            Task { _ = await actions.makeSymbolicLinks(paths.map(\.string)) }  // path-border
         case .moveSelection:
             // Move To says so as soon as pressed, not after a folder was chosen.
             let paths = selectedPaths
             guard !paths.isEmpty, !actions.refuseWhileBusy(.operation(.moveTo)) else { return true }
-            chooseMoveDestination(for: paths, actions)
+            chooseMoveDestination(for: paths.map(\.string), actions)  // path-border
         case .renameSelection:
             // One item in its row; several in the Rename sheet.
             renameSelected()
         case .compressSelection:
             let paths = selectedPaths
             guard !paths.isEmpty else { return true }
-            Task { _ = await actions.compress(paths) }
+            Task { _ = await actions.compress(paths.map(\.string)) }  // path-border
         case .extractSelection:
             let paths = selectedPaths
             guard !paths.isEmpty else { return true }
-            Task { _ = await actions.extract(paths) }
+            Task { _ = await actions.extract(paths.map(\.string)) }  // path-border
         case .extractSelectionTo:
             // Says so as soon as pressed, not after a folder was chosen.
             let paths = selectedPaths
             guard !paths.isEmpty, !actions.refuseWhileBusy(.operation(.extract)) else { return true }
-            openExtractToDialog(paths, actions)
+            openExtractToDialog(paths.map(\.string), actions)  // path-border
         case .newFolder:
             // From the keyboard or the menu bar: in the folder on screen, whatever is selected.
             guard
                 // path-border
                 let target = LocalWriteRules.newFolderTargetPath(
-                    currentPath: shownFolderPath, selectedEntry: nil, selectedPaths: selectedPaths,
+                    // path-border
+                    currentPath: shownFolderPath, selectedEntry: nil, selectedPaths: selectedPaths.map(\.string),
                     isSearchMode: searchRootPath != nil, homePath: actions.session.coordinator.homePath.string)
             else { return true }
             Task { _ = await actions.newFolder(in: target) }
@@ -163,7 +167,7 @@ extension MainWindowController {
             // key of a dimmed item still comes here (`keyOfDimmedItem`), where a selected folder would be copied
             // whole into the Templates folder, or a `.gitignore` copied there, neither of which New File lists.
             guard selectionAllows(.saveAsTemplate) else { return true }
-            saveAsTemplate(selectedPaths)
+            saveAsTemplate(selectedPaths.map(\.string))  // path-border
         case .newTextFile:
             // Into the folder on screen, whatever is selected, as New Folder.
             guard let target = pasteAsFileTargetPath(actions) else { return true }
@@ -175,8 +179,8 @@ extension MainWindowController {
                     currentPath: shownFolderPath, selectedPaths: paths, isSearchMode: searchRootPath != nil,
                     homePath: actions.session.coordinator.homePath.string)  // path-border
             else { return true }
-            afterEdits(of: paths, refusing: .newFolderWithSelection) {
-                Task { _ = await actions.newFolderWithSelection(paths, in: target) }
+            afterEdits(of: paths.map(\.string), refusing: .newFolderWithSelection) {  // path-border
+                Task { _ = await actions.newFolderWithSelection(paths.map(\.string), in: target) }  // path-border
             }
         case .pasteAsFile:
             // Into the folder on screen, whatever is selected and whichever pane has the keyboard, as New Folder.
@@ -185,7 +189,7 @@ extension MainWindowController {
         case .trashSelection:
             let paths = selectedPaths
             guard !paths.isEmpty else { return true }
-            trash(paths, actions)
+            trash(paths.map(\.string), actions)  // path-border
         case .deleteImmediately:
             // What is selected in the Trash, after Finder's question; never anything outside it, whichever way the
             // key arrives (a dimmed item's key still reaches the window).
@@ -194,7 +198,11 @@ extension MainWindowController {
                 NSSound.beep()
                 return true
             }
-            Task { _ = await actions.deleteImmediately(paths) { [weak self] in self?.dropEdits(of: paths) } }
+            Task {
+                _ = await actions.deleteImmediately(paths.map(\.string)) { [weak self] in
+                    self?.dropEdits(of: paths.map(\.string))
+                }
+            }  // path-border
         case .emptyTrash:
             Task { _ = await actions.emptyTrash() }
         case .undo, .redo:
@@ -267,7 +275,8 @@ extension MainWindowController {
     /// Where Paste as File writes: the folder on screen; none in search results or in the Trash.
     private func pasteAsFileTargetPath(_ actions: WindowWriteActions) -> String? {
         LocalWriteRules.newFolderTargetPath(
-            currentPath: shownFolderPath, selectedEntry: nil, selectedPaths: selectedPaths,
+            // path-border
+            currentPath: shownFolderPath, selectedEntry: nil, selectedPaths: selectedPaths.map(\.string),
             isSearchMode: searchRootPath != nil, homePath: actions.session.coordinator.homePath.string)  // path-border
     }
 
@@ -294,7 +303,7 @@ extension MainWindowController {
             Task { await actions.renameInDialog(row.path.string, hiddenFilesShown: hidden) }  // path-border
             return
         }
-        pane.content.beginRename(path: row.path.string)  // path-border
+        pane.content.beginRename(path: row.path)
     }
 
     /// The file operations of the right-click menus: Rename, New Folder, Move to Trash,
@@ -315,10 +324,11 @@ extension MainWindowController {
                 if !entries.isEmpty, !actions.refuseWhileBusy(.operation(.batchRename)) { openBatchRename?(entries) }
             } else if fromTree || activePane.viewer != nil
                 // path-border
-                || paths.count == 1 && !content.listed.contains(where: { $0.path.string == paths[0] })
+                || paths.count == 1 && !content.listed.contains(where: { $0.path.string == paths[0].string })
             {
                 if paths.count == 1, !actions.refuseWhileBusy(.operation(.rename)) {
-                    Task { await actions.renameInDialog(paths[0], hiddenFilesShown: includeHidden) }
+                    // path-border
+                    Task { await actions.renameInDialog(paths[0].string, hiddenFilesShown: includeHidden) }
                 }
             } else if paths.count > 1 {
                 renameSelected()
@@ -330,25 +340,27 @@ extension MainWindowController {
             if fromTree {
                 target = subject.targetPath
             } else {
-                let entry = subject.entries.first { $0.path == subject.targetPath } ?? subject.entries.first
+                // path-border
+                let entry = subject.entries.first { $0.path.string == subject.targetPath } ?? subject.entries.first
                 target = LocalWriteRules.newFolderTargetPath(
-                    currentPath: shownFolderPath, selectedEntry: entry.map { ($0.path, $0.kind.isDirectoryLike) },
-                    selectedPaths: paths, isSearchMode: searchRootPath != nil,
+                    currentPath: shownFolderPath,
+                    selectedEntry: entry.map { ($0.path.string, $0.kind.isDirectoryLike) },  // path-border
+                    selectedPaths: paths.map(\.string), isSearchMode: searchRootPath != nil,  // path-border
                     homePath: actions.session.coordinator.homePath.string,  // path-border
                     scope: subject.scope == .selection ? .selection : .background)
             }
             guard let target else { return }
             Task { _ = await actions.newFolder(in: target, selectInTree: fromTree) }
         case .saveAsTemplate:
-            saveAsTemplate(paths)
+            saveAsTemplate(paths.map(\.string))  // path-border
         case .newFolderWithSelection:
             guard
                 let target = CommandAvailability.newFolderWithSelectionTarget(
                     currentPath: shownFolderPath, selectedPaths: paths, isSearchMode: searchRootPath != nil,
                     homePath: actions.session.coordinator.homePath.string)  // path-border
             else { return }
-            afterEdits(of: paths, refusing: .newFolderWithSelection) {
-                Task { _ = await actions.newFolderWithSelection(paths, in: target) }
+            afterEdits(of: paths.map(\.string), refusing: .newFolderWithSelection) {  // path-border
+                Task { _ = await actions.newFolderWithSelection(paths.map(\.string), in: target) }  // path-border
             }
         case .pasteAsFile:
             // The background's menu: the folder on screen.
@@ -362,34 +374,38 @@ extension MainWindowController {
             guard let target = ContextMenuRules.pasteAsFileDestination(subject, world) else { return }
             Task { _ = await actions.pasteAsFile(in: target, from: systemClipboard) }
         case .trash:
-            trash(paths, actions, askFirst: subject.surface == .treeFolder)
+            trash(paths.map(\.string), actions, askFirst: subject.surface == .treeFolder)  // path-border
         case .deleteImmediately:
-            Task { _ = await actions.deleteImmediately(paths) { [weak self] in self?.dropEdits(of: paths) } }
+            Task {
+                _ = await actions.deleteImmediately(paths.map(\.string)) { [weak self] in
+                    self?.dropEdits(of: paths.map(\.string))
+                }
+            }  // path-border
         case .emptyTrash:
             Task { _ = await actions.emptyTrash() }
         case .move:
             // Says so as soon as chosen, not after a folder was chosen.
             guard !paths.isEmpty, !actions.refuseWhileBusy(.operation(.moveTo)) else { return }
-            openMoveDialog(paths, actions)
+            openMoveDialog(paths.map(\.string), actions)  // path-border
         case .duplicate:
             duplicateFromMenu(subject, actions)
         case .makeAlias:
             // Beside each item, as Duplicate's copies; the menu offers it where Duplicate is offered.
             guard !paths.isEmpty else { return }
-            Task { _ = await actions.makeAliases(paths) }
+            Task { _ = await actions.makeAliases(paths.map(\.string)) }  // path-border
         case .makeSymbolicLink:
             guard !paths.isEmpty else { return }
-            Task { _ = await actions.makeSymbolicLinks(paths) }
+            Task { _ = await actions.makeSymbolicLinks(paths.map(\.string)) }  // path-border
         case .compress:
             guard !paths.isEmpty else { return }
-            Task { _ = await actions.compress(paths) }
+            Task { _ = await actions.compress(paths.map(\.string)) }  // path-border
         case .extract:
             guard !paths.isEmpty else { return }
-            Task { _ = await actions.extract(paths) }
+            Task { _ = await actions.extract(paths.map(\.string)) }  // path-border
         case .extractTo:
             // Says so as soon as chosen, not after a folder was chosen.
             guard !paths.isEmpty, !actions.refuseWhileBusy(.operation(.extract)) else { return }
-            openExtractToDialog(paths, actions)
+            openExtractToDialog(paths.map(\.string), actions)  // path-border
         default: break
         }
     }
@@ -402,7 +418,7 @@ extension MainWindowController {
         let destination: String?
         switch subject.surface {
         case .treeFolder:
-            destination = paths.first.flatMap { TreePaths.parent(of: $0) } ?? shownFolderPath
+            destination = paths.first.flatMap { TreePaths.parent(of: $0) }?.string ?? shownFolderPath  // path-border
         case .search:
             destination = ContextMenuRules.duplicateFolder(of: paths)
         default:
@@ -410,14 +426,15 @@ extension MainWindowController {
         }
         guard let destination, !paths.isEmpty, !destination.isEmpty else { return }
         let homePath = actions.session.coordinator.homePath
-        guard !Self.duplicatesInTrash(paths, destination: destination, homePath: homePath.string),  // path-border
+        // path-border
+        guard !Self.duplicatesInTrash(paths.map(\.string), destination: destination, homePath: homePath.string),
             !actions.refuseWhileBusy(.operation(.duplicate))
         else { return }
         // The copy's name is known only once it is made: it is asked for by the folder it goes into, and
         // `completedTreeSelectionPath` selects the copy.
         actions.session.pendingTreeSelectionPath = inTree ? destination : nil
         Task {
-            let outcome = await actions.duplicate(paths, in: destination)
+            let outcome = await actions.duplicate(paths.map(\.string), in: destination)  // path-border
             switch outcome {
             case .blocked, .error, .cancelled:
                 if inTree { actions.session.pendingTreeSelectionPath = nil }
@@ -456,17 +473,18 @@ extension MainWindowController {
     /// (nothing for a favorite, which only points to one), else the items selected in the list.
     static func clipboardSource(
         focusedPane: ExplorerPane?, treeTargetKind: SelectedTreeTargetKind?, treeTargetPath: String?,
-        selectedPaths: [String]
-    ) -> [String] {
+        selectedPaths: [DiskPath]
+    ) -> [DiskPath] {
         guard focusedPane == .tree else { return selectedPaths }
         guard treeTargetKind == .filesystemFolder, let treeTargetPath else { return [] }
-        return [treeTargetPath]
+        return [DiskPath(treeTargetPath)]  // path-border
     }
 
-    var clipboardSourcePaths: [String] {
+    var clipboardSourcePaths: [DiskPath] {
         Self.clipboardSource(
             focusedPane: focusedPane, treeTargetKind: sidebarController.selectedTreeTargetKind,
-            treeTargetPath: sidebarController.selectedTreeTargetPath, selectedPaths: selectedPaths)
+            // path-border
+            treeTargetPath: sidebarController.selectedTreeTargetPath?.string, selectedPaths: selectedPaths)
     }
 
     /// Move To's folder: the Move To box (Dialogs/).
@@ -498,11 +516,11 @@ extension MainWindowController {
                 })
         }
         let model = sidebarController.model
-        var open = model.openReadingAgain(refresh.path)
-        open.selectingRow = refresh.treeSelectionPath
+        var open = model.openReadingAgain(DiskPath(refresh.path))  // path-border
+        open.selectingRow = refresh.treeSelectionPath.map(DiskPath.init)  // path-border
         var treeFollows = false
         if refresh.path == acting.folderPath {
-            acting.content.dropFromSelection(refresh.leftPaths)
+            acting.content.dropFromSelection(refresh.leftPaths.map(DiskPath.init))  // path-border
             acting.readAgain()
             treeFollows = acting.treeFollowsReadingAgain && (open.forceTreeReload || open.selectingRow != nil)
         } else {
@@ -524,7 +542,7 @@ extension MainWindowController {
         showPastedAsFileElsewhere(refresh.pastedAsFile)
         // The folder stays, so the tree only follows, opening nothing; then what it shows is read again.
         Task { [path = refresh.path] in
-            if treeFollows { await model.folderOpened(path, open) }
+            if treeFollows { await model.folderOpened(DiskPath(path), open) }  // path-border
             if !refresh.treeReloadPaths.isEmpty { await model.refreshWriteBranches(refresh.treeReloadPaths) }
         }
     }
@@ -602,17 +620,17 @@ extension SidebarModel {
     /// folder down through its open folders, a folder read once for all of them. The rest
     /// of the tree stays as it is.
     func refreshWriteBranches(_ paths: [String]) async {
-        var visited = Set<ExactKeyBox>()
-        func refresh(_ path: String) async {
-            guard visited.insert(ExactKeyBox(path)).inserted, !path.isEmpty, TreePaths.isWithinRoot(path, rootPath),
+        var visited = Set<DiskPath>()
+        func refresh(_ path: DiskPath) async {
+            guard visited.insert(path).inserted, !path.string.isEmpty, TreePaths.isWithinRoot(path, rootPath),
                 nodes[path] != nil
             else { return }
             await loadChildren(path, activePath: currentPath, forceReload: true)
             guard let reloaded = nodes[path], reloaded.expanded else { return }
             for child in reloaded.childPaths where nodes[child]?.expanded == true { await refresh(child) }
         }
-        var unique = Set<ExactKeyBox>()
-        for path in paths where unique.insert(ExactKeyBox(path)).inserted { await refresh(path) }
+        var unique = Set<DiskPath>()
+        for path in paths.map(DiskPath.init) where unique.insert(path).inserted { await refresh(path) }  // path-border
     }
 }
 

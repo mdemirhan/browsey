@@ -473,12 +473,12 @@ extension ExplorerWindowlessTests {
             let (tab, probe) = try await harness.openGrid(.viewAsPreviewGrid, files: 40)
             let previews = try #require(probe.pane as? PreviewsViewController)
             let paths = tab.content.entries.map(\.path.string)
-            tab.content.select(paths: [paths[0]])
+            tab.content.select(paths: [DiskPath(paths[0])])
             probe.key("ArrowDown")
             let row = previews.places.rows[1].items
-            #expect(tab.content.selection.paths == [paths[row.lowerBound]])
+            #expect(tab.content.selection.paths == [DiskPath(paths[row.lowerBound])])
             probe.key("ArrowRight")
-            #expect(tab.content.selection.paths == [paths[row.lowerBound + 1]])
+            #expect(tab.content.selection.paths == [DiskPath(paths[row.lowerBound + 1])])
             probe.key("ArrowUp")
             #expect(
                 previews.places.row(ofItem: try #require(tab.content.position(of: tab.content.selection.leadPath))) == 0

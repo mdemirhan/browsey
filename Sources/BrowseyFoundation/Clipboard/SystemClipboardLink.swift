@@ -57,16 +57,16 @@ public struct SystemClipboardLink: Equatable, Sendable {
 /// An item as Browsey writes it on the system's clipboard: its path, and whether it is a folder, which its address
 /// says with a slash at its end, as Finder's does.
 public struct SystemClipboardItem: Equatable, Sendable {
-    public var path: String
+    public var path: DiskPath
     public var isDirectory: Bool
 
-    public init(path: String, isDirectory: Bool) {
+    public init(path: DiskPath, isDirectory: Bool) {
         self.path = path
         self.isDirectory = isDirectory
     }
 
     public static func == (lhs: SystemClipboardItem, rhs: SystemClipboardItem) -> Bool {
-        JSString.equals(lhs.path, rhs.path) && lhs.isDirectory == rhs.isDirectory
+        lhs.path == rhs.path && lhs.isDirectory == rhs.isDirectory
     }
 }
 
@@ -84,21 +84,21 @@ extension ClipboardRules {
     /// The text written beside the items' addresses, as Finder writes it: their names, one a line, so a text field
     /// pasted into gets the names.
     public static func systemNamesText(_ items: [SystemClipboardItem]) -> String {
-        items.map { PathText.leafName($0.path) }.joined(separator: "\n")
+        items.map { PathText.leafName($0.path.string) }.joined(separator: "\n")
     }
 
     /// Whether a change that only tidies the list (an item taken off, followed to where it went, the list emptied or
     /// used up) changes what the system's clipboard should hold: its items, or their order. A switch between copy and
     /// cut, or a name kept, leaves the same files.
     public static func changesSystemItems(from before: CopyPasteClipboard, to after: CopyPasteClipboard) -> Bool {
-        !before.sourcePaths.elementsEqual(after.sourcePaths, by: JSString.equals)
+        before.sourcePaths != after.sourcePaths
     }
 
     /// The list made of the files another app copied: each to be copied, as a copy in Finder is, under `stamp`. A
     /// folder and an item inside it keep the folder, and two items of one name are both kept, the later pasted under a
     /// name of its own (Keep Both): nothing is asked, as the person is only switching to Browsey.
     public static func takeIn(
-        _ paths: [String], entries: [DiskPath: ClipboardSourceEntry], stamp: String
+        _ paths: [DiskPath], entries: [DiskPath: ClipboardSourceEntry], stamp: String
     ) -> CopyPasteClipboard {
         let plan = planAdd(.empty, .copy, paths, entries: entries)
         return applyAdd(plan, to: .empty, answer: .keepBoth, stamp: stamp).clipboard

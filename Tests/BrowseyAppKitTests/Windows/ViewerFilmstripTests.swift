@@ -27,10 +27,11 @@ extension ExplorerWindowlessTests {
             try TestPictures.writeJPEG(width: 60, height: 40, color: .green, to: harness.folder.appending("p2.jpg"))
             let tab = try await harness.open()
             tab.perform(.refreshOrApplySearchSort)
-            #expect(await waitUntil { tab.activePane.content.listedEntry(at: real(harness, "p2.jpg")) != nil })
+            #expect(
+                await waitUntil { tab.activePane.content.listedEntry(at: DiskPath(real(harness, "p2.jpg"))) != nil })
             tab.perform(.viewAsIcons)
             #expect(!tab.canPerform(.filmstripCaptionsOneLine), "the Viewer's alone")
-            tab.activePane.content.select(paths: [real(harness, "p1.jpg")])
+            tab.activePane.content.select(paths: [real(harness, "p1.jpg")].map(DiskPath.init))
             tab.perform(.viewAsViewer)
             let viewer = try #require(tab.activePane.viewer)
             return (tab, viewer)

@@ -63,9 +63,9 @@ extension ExplorerWindowlessTests {
                 return .started
             }
             left.content.focusList()
-            left.content.select(paths: [note])
+            left.content.select(paths: [DiskPath(note)])
             tab.renameSelected()
-            #expect(left.content.inlineRename?.path == note)
+            #expect(left.content.inlineRename?.key.string == note)
 
             left.content.renameSubmitted("renamed.txt")
             tab.activate(right)
@@ -99,8 +99,8 @@ extension ExplorerWindowlessTests {
             // The other pane's read, landing before the active pane's.
             tab.notify(.folder)
 
-            #expect(await waitUntil { left.content.inlineRename?.path == made })
-            #expect(left.content.selection.paths == [made])
+            #expect(await waitUntil { left.content.inlineRename?.key.string == made })
+            #expect(left.content.selection.paths == [DiskPath(made)])
             #expect(session.pendingInlineRenamePath == nil)
         }
 
@@ -144,7 +144,8 @@ extension ExplorerWindowlessTests {
                 path: real(harness), selecting: nil, treeSelectionPath: nil, treeReloadPaths: [])
             refresh.touched = AfterWrite.Touched(
                 targetPath: real(harness),
-                items: [WriteEffectItem(sourcePath: nil, destinationPath: made, status: .completed)], aside: [])
+                items: [WriteEffectItem(sourcePath: nil, destinationPath: DiskPath(made), status: .completed)],
+                aside: [])
 
             tab.applyWriteEnd(refresh)
             #expect(
@@ -174,7 +175,7 @@ extension ExplorerWindowlessTests {
             tab.perform(.toggleInfoPanel)
             harness.layout(tab)
             #expect(tab.activePane === left)
-            left.content.select(paths: [try #require(left.content.listed.first { $0.name == "note.txt" }?.path.string)])
+            left.content.select(paths: [try #require(left.content.listed.first { $0.name == "note.txt" }?.path)])
             #expect(await waitUntil { shown() == ["note.txt"] })
 
             // Nothing selected there: the folder it shows.
@@ -338,7 +339,7 @@ extension ExplorerWindowlessTests {
             #expect(front.panes[0].shownFolderPath == real(harness))
             // The tab at the back: its pane takes Home as its place, and reads it when the tab is shown.
             #expect(right.folderPath == real(harness))
-            #expect(right.navigationHistory.paths == [real(harness)])
+            #expect(right.navigationHistory.paths == [DiskPath(real(harness))])
             #expect(left.shownFolderPath == real(harness))
 
             // With both panes on the disk, nothing of the tab is left: it closes.
@@ -362,11 +363,12 @@ extension ExplorerWindowlessTests {
             try FileManager.default.moveItem(atPath: alpha, toPath: moved)
 
             let rename = WriteOperationOutcome(
-                action: .rename, mode: nil, items: [WriteEffectItem(sourcePath: alpha, destinationPath: moved)])
+                action: .rename, mode: nil,
+                items: [WriteEffectItem(sourcePath: DiskPath(alpha), destinationPath: DiskPath(moved))])
             harness.windows.writeOperationProgress(WriteOperationProgress(status: .completed, result: rename))
 
             #expect(right.folderPath == moved + "/Inner")
-            #expect(right.navigationHistory.paths == [moved + "/Inner"])
+            #expect(right.navigationHistory.paths == [DiskPath(moved + "/Inner")])
             #expect(right.stale)
             #expect(left.folderPath == real(harness))
             #expect(!left.stale)
@@ -414,7 +416,7 @@ extension ExplorerWindowlessTests {
             snapshot.selectedTreeItemID = "favorite:\(beta)"
             snapshot.secondPane = PaneSnapshot(
                 pane: tab.savedPane(tab.activePane), historyPaths: [beta], historyIndex: 0)
-            snapshot.secondPane?.pane.path = beta
+            snapshot.secondPane?.pane.path = DiskPath(beta)
             snapshot.activePane = 1
             snapshot.view = nil
 
@@ -425,8 +427,8 @@ extension ExplorerWindowlessTests {
             #expect(copy.panes.count == 2)
             #expect(copy.activePaneIndex == 1)
             #expect(copy.openTab.favoritePath == nil)
-            #expect(copy.openTab.path == real(harness))
-            #expect(copy.openTab.secondPane?.path == beta)
+            #expect(copy.openTab.path == DiskPath(real(harness)))
+            #expect(copy.openTab.secondPane?.path == DiskPath(beta))
         }
 
         // New Tab opens one pane, on the active pane's folder.
@@ -458,7 +460,7 @@ extension ExplorerWindowlessTests {
             tab.trashHomePath = real(harness)
             let note = real(harness, "note.txt")
             left.content.focusList()
-            left.content.select(paths: [note])
+            left.content.select(paths: [DiskPath(note)])
             #expect(tab.canPerform(.copyToOtherPane))
 
             for folder in [trash, trash + "/Old"] {
@@ -493,7 +495,7 @@ extension ExplorerWindowlessTests {
             let note = real(harness, "note.txt")
             let moved = real(harness, "Gamma") + "/note.txt"
             left.content.focusList()
-            left.content.select(paths: [note])
+            left.content.select(paths: [DiskPath(note)])
 
             tab.perform(.moveToOtherPane)
             #expect(await waitUntil { FileManager.default.fileExists(atPath: moved) })

@@ -127,7 +127,7 @@ extension ExplorerWindowlessTests {
             let note = harness.folder.path + "/note.txt"
             tab.revealSearchResult(note)
             #expect(await waitUntil { tab.searchRootPath == nil && tab.content.selection.paths.count == 1 })
-            #expect(tab.content.selection.paths.map(NodePath.basename) == ["note.txt"])
+            #expect(tab.content.selection.paths.map(\.name) == ["note.txt"])
             #expect(tab.searchField?.stringValue == "")
             #expect(tab.content.entries.map(\.name).contains("Alpha"))
             await harness.close()
@@ -140,10 +140,12 @@ extension ExplorerWindowlessTests {
             try search("in", in: tab, timers)
             let alpha = harness.folder.path + "/Alpha/Inner"
             let beta = harness.folder.path + "/Beta/Inner"
-            tab.content.applySelection(ContentSelection(paths: [alpha, beta], anchorPath: alpha, leadPath: beta))
+            tab.content.applySelection(
+                ContentSelection(
+                    paths: [DiskPath(alpha), DiskPath(beta)], anchorPath: DiskPath(alpha), leadPath: DiskPath(beta)))
             tab.perform(.revealInFolder)
             #expect(await waitUntil { tab.folderPath.hasSuffix("/Beta") && tab.content.selection.paths.count == 1 })
-            #expect(tab.content.selection.paths.first?.hasSuffix("/Beta/Inner") == true)
+            #expect(tab.content.selection.paths.first?.string.hasSuffix("/Beta/Inner") == true)
             await harness.close()
         }
 
@@ -158,10 +160,10 @@ extension ExplorerWindowlessTests {
             home.onPress()
             let homePath = FileManager.default.homeDirectoryForCurrentUser.path
             #expect(bar.path == homePath)
-            let result = try #require(tab.content.entryPaths.first)
+            let result = try #require(tab.content.entryKeys.first)
             tab.content.applySelection(.single(result))
-            #expect(bar.path == result)
-            tab.content.applySelection(.of(tab.content.entryPaths))
+            #expect(bar.path == result.string)
+            tab.content.applySelection(.of(tab.content.entryKeys))
             #expect(bar.path == homePath)
             tab.search.session.hideResults()
             #expect(bar.path == harness.folder.path)
@@ -179,14 +181,14 @@ extension ExplorerWindowlessTests {
             engine.finds = { _ in (["note.txt", "Tool.app"], false, false) }
             let bar = tab.content.contentShell.pathBarRow
             try search("no", in: tab, timers)
-            #expect(await waitUntil { tab.content.entryPaths.count == 2 })
+            #expect(await waitUntil { tab.content.entryKeys.count == 2 })
             let root = tab.searchRootPath
-            for result in tab.content.entryPaths {
+            for result in tab.content.entryKeys {
                 tab.content.applySelection(.single(result))
-                #expect(bar.path == result)
+                #expect(bar.path == result.string)
                 opened = []
-                bar.onNavigate(result)
-                #expect(opened == [NodePath.basename(result)])
+                bar.onNavigate(result.string)
+                #expect(opened == [NodePath.basename(result.string)])
                 #expect(tab.searchRootPath == root)
             }
             let inner = harness.folder.url.appendingPathComponent("Alpha").path
@@ -204,10 +206,10 @@ extension ExplorerWindowlessTests {
             engine.finds = { _ in (["note.txt"], false, false) }
             let bar = tab.content.contentShell.pathBarRow
             try search("no", in: tab, timers)
-            #expect(await waitUntil { tab.content.entryPaths.count == 1 })
-            let filePath = try #require(tab.content.entryPaths.first)
+            #expect(await waitUntil { tab.content.entryKeys.count == 1 })
+            let filePath = try #require(tab.content.entryKeys.first)
             tab.content.applySelection(.single(filePath))
-            #expect(bar.path == filePath)
+            #expect(bar.path == filePath.string)
 
             bar.beginEditing()
             bar.editor.field.stringValue = "'\(filePath)'"

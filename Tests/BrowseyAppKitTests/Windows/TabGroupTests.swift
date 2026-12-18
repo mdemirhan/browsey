@@ -30,7 +30,7 @@ extension ExplorerWindowlessTests {
             // The system tab bar has the tabs in another order (a tab dragged along it).
             group.replaceTabs(group.tabs.reversed())
             #expect(
-                harness.store.windowPreferences(group.recordID).openTabs.map(\.path) == [
+                harness.store.windowPreferences(group.recordID).openTabs.map(\.path?.string) == [
                     folder.appending("Alpha").path, folder.path,
                 ])
             await harness.close()

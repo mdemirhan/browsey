@@ -694,7 +694,7 @@ struct AppStateStoreTests {
             ] {
                 t.store.updateWindow(window) {
                     $0.treeWidth = width
-                    $0.lastVisitedPath = folder
+                    $0.lastVisitedPath = DiskPath(folder)
                 }
             }
             #expect(t.files.written.count == 1)

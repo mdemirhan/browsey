@@ -1130,7 +1130,7 @@ final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, Q
     // MARK: Clipboard and drags
 
     func flashClipboardMark(in pane: ItemGridPane) {
-        guard let path, let host = pane.host, host.clipboardMarks?.flashes(path) == true else { return }
+        guard let key, let host = pane.host, host.clipboardMarks?.flashes(key) == true else { return }
         ClipboardFlash.flash(
             root, color: ClipboardMarkGlyph.color(theme: host.theme, onSelection: false), radius: Self.radius + 2)
     }

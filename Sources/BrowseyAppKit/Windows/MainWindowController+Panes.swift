@@ -64,7 +64,7 @@ extension MainWindowController {
             reopened = true
             viewer = viewerCoordinator.closedSecondViewer
             start = closed.start
-            history = (closed.history.paths, closed.history.index)
+            history = (closed.history.paths.map(\.string), closed.history.index)  // path-border
             view = closed.view
         } else if let path, path != source.shownFolderPath {
             start = startupTab(of: source, path: path, asNewPane: true)
@@ -78,7 +78,7 @@ extension MainWindowController {
             start = startupTab(of: source, path: source.shownFolderPath, asNewPane: true)
             start.filterMode = source.content.folderFilterMode
             start.filters = source.content.keptFilters
-            history = (source.navigationHistory.paths, source.navigationHistory.index)
+            history = (source.navigationHistory.paths.map(\.string), source.navigationHistory.index)  // path-border
             place = (source.placeForNewPane, source.folderMemories)
             viewer = source.viewerForCopy
         }
@@ -129,7 +129,8 @@ extension MainWindowController {
     ) {
         guard !showsTwoPanes else { return }
         let start = StartupTab(
-            path: saved.path ?? "", rootPath: treeRootPath, favoritePath: nil, viewMode: saved.viewMode,
+            // path-border
+            path: saved.path?.string ?? "", rootPath: treeRootPath, favoritePath: nil, viewMode: saved.viewMode,
             searchViewMode: saved.searchViewMode, sortBy: saved.sortBy, sortDirection: saved.sortDirection,
             includeHidden: includeHidden, foldersFirst: saved.foldersFirst, favoritesExpanded: favoritesExpanded,
             locationsExpanded: locationsExpanded, viewSizes: saved.viewSizes, filterMode: saved.filterMode,
@@ -275,7 +276,7 @@ extension MainWindowController {
     /// Copy or Move to Other Pane: the selection goes into the other pane's folder through the paste's flow, so what is
     /// there already is reviewed first, and Undo takes it back. The active pane stays active.
     func sendSelectionToOtherPane(copying: Bool) {
-        sendToOtherPane(selectedPaths, copying: copying)
+        sendToOtherPane(selectedPaths.map(\.string), copying: copying)  // path-border
     }
 
     /// `paths` of the active pane go into the other pane's folder (the right-click menu's Copy and Move).
@@ -357,8 +358,8 @@ extension MainWindowController {
         let activeLeaves = isGone(active.shownFolderPath)
         for pane in panes where isGone(pane.shownFolderPath) { pane.go(to: homePath, cause: .followingDisk) }
         if !activeLeaves, isGone(treeRootPath) {
-            sidebarController.model.initializeTree(homePath)
-            sidebarController.activePaneChanged(to: active.shownFolderPath)
+            sidebarController.model.initializeTree(DiskPath(homePath))  // path-border
+            sidebarController.activePaneChanged(to: DiskPath(active.shownFolderPath))  // path-border
         }
     }
 
@@ -399,8 +400,9 @@ extension MainWindowController {
         infoController?.followActivePane()
         // The pane left keeps where the tree started for it; the pane now active gets back where it had it.
         let root = sidebarController.treeRootPath
-        for other in panes where other !== pane { other.treeRootPath = root }
-        sidebarController.activePaneChanged(to: pane.shownFolderPath, root: pane.treeRootPath)
+        for other in panes where other !== pane { other.treeRootPath = root.string }  // path-border
+        sidebarController.activePaneChanged(
+            to: DiskPath(pane.shownFolderPath), root: pane.treeRootPath.map(DiskPath.init))  // path-border
         updateTitle()
         notify([.folder, .history, .view, .search, .selection, .focusedPane])
         if saving { group?.tabChanged(self) }

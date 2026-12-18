@@ -70,7 +70,7 @@ extension ExplorerWindowlessTests {
             }
 
             func select(_ relative: [String]) {
-                tab.content.select(paths: relative.map(path))
+                tab.content.select(paths: relative.map(path).map(DiskPath.init))
                 tab.content.focusList()
             }
 
@@ -96,7 +96,8 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { bridged.window.exists("Gamma/a.txt") && bridged.window.exists("Gamma/b.txt") })
             #expect(bridged.window.exists("Alpha/a.txt") && bridged.window.exists("Alpha/b.txt"))
             let contents = bridged.tab.services.clipboard.contents
-            #expect(contents.sourcePaths == [bridged.path("Alpha/a.txt"), bridged.path("Alpha/b.txt")])
+            #expect(
+                contents.sourcePaths == [DiskPath(bridged.path("Alpha/a.txt")), DiskPath(bridged.path("Alpha/b.txt"))])
             #expect(contents.mode == .copy)
             #expect(bridged.window.recorder.shown.isEmpty)
             await bridged.close()
@@ -129,8 +130,8 @@ extension ExplorerWindowlessTests {
             bridged.tab.perform(.addToCut)
             #expect(await waitUntil { bridged.tab.services.clipboard.contents.picks.count == 2 })
             let contents = bridged.tab.services.clipboard.contents
-            #expect(contents.copiedPaths == [bridged.path("Alpha/a.txt")])
-            #expect(contents.cutPaths == [bridged.path("Beta/b.txt")])
+            #expect(contents.copiedPaths == [DiskPath(bridged.path("Alpha/a.txt"))])
+            #expect(contents.cutPaths == [DiskPath(bridged.path("Beta/b.txt"))])
             #expect(
                 await bridged.addresses
                     == [bridged.path("Alpha/a.txt"), bridged.path("Beta/b.txt")].map {
@@ -291,7 +292,7 @@ extension ExplorerWindowlessTests {
             tab.perform(.copySelection)
             #expect(await waitUntil { !tab.services.clipboard.hasPendingSystemWork })
             await drainMainQueue()
-            #expect(tab.services.clipboard.contents.sourcePaths == [bridged.path("note.txt")])
+            #expect(tab.services.clipboard.contents.sourcePaths == [DiskPath(bridged.path("note.txt"))])
             await bridged.close()
         }
 

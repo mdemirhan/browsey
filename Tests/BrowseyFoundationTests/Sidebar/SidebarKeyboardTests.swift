@@ -4,14 +4,15 @@ import Testing
 @testable import BrowseyFoundation
 
 struct SidebarKeyboardTests {
-    static let home = "/Users/demo"
+    static let home: DiskPath = "/Users/demo"
 
     private func node(
-        _ path: String, expanded: Bool = false, loaded: Bool = false, children: [String] = [], alias: Bool = false
+        _ path: DiskPath, expanded: Bool = false, loaded: Bool = false, children: [DiskPath] = [], alias: Bool = false
     )
         -> TreeNodeState
     {
-        var node = TreeNodeState(path: path, name: String(path.split(separator: "/").last ?? "/"), expanded: expanded)
+        var node = TreeNodeState(
+            path: path, name: String(path.string.split(separator: "/").last ?? "/"), expanded: expanded)
         node.loaded = loaded
         node.childPaths = children
         node.isSymlink = alias

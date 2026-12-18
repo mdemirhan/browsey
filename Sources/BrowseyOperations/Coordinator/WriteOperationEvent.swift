@@ -51,9 +51,7 @@ public struct WriteOperationItem: Equatable, Sendable {
 
     /// The item as `WriteEffects` looks at it.
     public var effect: WriteEffectItem {
-        // path-border
-        WriteEffectItem(
-            sourcePath: sourcePath?.string, destinationPath: destinationPath?.string, status: status, mode: mode)
+        WriteEffectItem(sourcePath: sourcePath, destinationPath: destinationPath, status: status, mode: mode)
     }
 }
 
@@ -101,26 +99,24 @@ public struct WriteOperationResult: Equatable, Sendable {
     }
 
     /// `pathsChangedByWrite`: what the operation changed, outermost paths only.
-    public var changedPaths: [String] {
-        // path-border
+    public var changedPaths: [DiskPath] {
         WriteEffects.pathsChangedByWrite(
-            targetPath: targetPath?.string, items: items.map { ($0.sourcePath?.string, $0.destinationPath?.string) },
-            trashedPaths: (trashedPaths ?? []).map(\.string))
+            targetPath: targetPath, items: items.map { ($0.sourcePath, $0.destinationPath) },
+            trashedPaths: trashedPaths ?? [])
     }
 
     /// The items the windows other than the operation's own need.
     public var itemsForOtherWindows: [WriteOperationItem] {
         let indexed = items.enumerated().map { IndexedItem(index: $0.offset, item: $0.element) }
-        // path-border
-        return WriteEffects.itemsForOtherWindows(action: action, targetPath: targetPath?.string, items: indexed)
+        return WriteEffects.itemsForOtherWindows(action: action, targetPath: targetPath, items: indexed)
             .map { items[$0.index] }
     }
 
     private struct IndexedItem: WrittenItem {
         var index: Int
         var item: WriteOperationItem
-        var sourcePath: String? { item.sourcePath?.string }  // path-border
-        var destinationPath: String? { item.destinationPath?.string }  // path-border
+        var sourcePath: DiskPath? { item.sourcePath }
+        var destinationPath: DiskPath? { item.destinationPath }
         var status: WriteItemEndStatus { item.status }
         var mode: ClipboardMode? { item.mode }
     }

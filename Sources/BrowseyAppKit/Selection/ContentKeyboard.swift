@@ -115,7 +115,7 @@ final class ContentKeyboard {
     /// Handles the key press if the list takes it; whether it did.
     func keyDown(_ event: NSEvent) -> Bool {
         guard let host, let navigation else { return false }
-        let paths = host.entryPaths
+        let paths = host.entryKeys
         guard
             let action = ContentKeys.action(
                 for: Self.shortcutEvent(event), shortcuts: host.shortcuts, filter: host.listFilter,
@@ -148,7 +148,7 @@ final class ContentKeyboard {
     private func move(
         _ key: SelectionKey, extend: Bool, host: any ContentPaneHost, navigation: any LayoutNavigation
     ) -> Bool {
-        let paths = host.entryPaths
+        let paths = host.entryKeys
         guard !paths.isEmpty else { return false }
         let current = host.position(of: host.selection.leadPath) ?? -1
         // Grouped, a step by a line goes to the same place in the next line, which may be the next group's.
@@ -172,7 +172,7 @@ final class ContentKeyboard {
     }
 
     private func select(index: Int, extend: Bool, host: any ContentPaneHost) {
-        let paths = host.entryPaths
+        let paths = host.entryKeys
         let path = paths[index]
         host.selectionChanged(extend ? host.selection.extended(entryPaths: paths, to: path) : .single(path))
     }
@@ -192,7 +192,7 @@ final class ContentKeyboard {
         forward: Bool, size: SelectionNavigation.PageSize, extend: Bool, host: any ContentPaneHost,
         navigation: any LayoutNavigation
     ) -> Bool {
-        let paths = host.entryPaths
+        let paths = host.entryKeys
         guard !paths.isEmpty else { return false }
         let geometry = navigation.pageGeometry
         let current = host.position(of: host.selection.leadPath) ?? -1

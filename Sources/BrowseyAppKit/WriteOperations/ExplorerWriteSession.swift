@@ -56,7 +56,7 @@ struct WritePaneSelection: Equatable, Sendable {
     /// The pane's own number; nil for a window that doesn't tell its panes apart.
     var paneID: Int?
     var directoryPath: String
-    var paths: [String]
+    var paths: [DiskPath]
 }
 
 /// The explorer window a session belongs to, as the session sees it: its tab on screen, and what a write's end does
@@ -69,7 +69,7 @@ protocol WriteSessionHost: AnyObject {
     /// Its folder.
     var currentPath: String { get }
     /// Its selection, in the order it is shown.
-    var selectedPaths: [String] { get }
+    var selectedPaths: [DiskPath] { get }
     var isSearching: Bool { get }
     /// The folder selected in its tree.
     var selectedTreePath: String? { get }
@@ -328,7 +328,7 @@ final class ExplorerWriteSession: WriteOperationWindow {
             if let clipboard, let result = event.result {
                 let write = ClipboardWrite(
                     action: result.action, mode: result.mode, items: result.items.map(\.effect),
-                    replacedPaths: (result.replacedPaths ?? []).map(\.string))  // path-border
+                    replacedPaths: result.replacedPaths ?? [])
                 if let capturedAt = clipboard.contents.capturedAt, JSString.equals(capturedAt, clear.capturedAt) {
                     clipboard.set(
                         ClipboardRules.afterItsPaste(clipboard.contents, write), follows: capturedAt, from: nil)

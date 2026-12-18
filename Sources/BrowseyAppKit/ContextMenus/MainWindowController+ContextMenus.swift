@@ -100,7 +100,7 @@ extension MainWindowController {
     func quickLookSelection() {
         let selection = content.selection
         guard let path = selection.leadPath ?? selection.paths.first else { return }
-        quickLook(path: path)
+        quickLook(path: path.string)  // path-border
     }
 
     func quickLook(path: String) {

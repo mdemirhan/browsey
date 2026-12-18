@@ -177,7 +177,7 @@ public struct BatchRenamePreset: Equatable, Sendable, Codable {
 public typealias LocalDateTime = String
 
 public struct BatchRenameItem: Equatable, Sendable {
-    public var path: String
+    public var path: DiskPath
     public var name: String
     /// Folders have no extension; packages (an .app) and files do.
     public var isFolder: Bool
@@ -195,7 +195,7 @@ public struct BatchRenameItem: Equatable, Sendable {
     public var copiedSidecars: [String]
 
     public init(
-        path: String, name: String, isFolder: Bool = false, createdAt: LocalDateTime? = nil,
+        path: DiskPath, name: String, isFolder: Bool = false, createdAt: LocalDateTime? = nil,
         modifiedAt: LocalDateTime? = nil, takenAt: LocalDateTime? = nil, sidecars: [String] = [],
         copiedSidecars: [String] = []
     ) {

@@ -17,15 +17,15 @@ public struct NavigationHistory: Equatable, Sendable {
     /// another folder at that position.
     public struct Place: Equatable, Sendable {
         public let index: Int
-        public let path: String
+        public let path: DiskPath
 
-        public init(index: Int, path: String) {
+        public init(index: Int, path: DiskPath) {
             self.index = index
             self.path = path
         }
     }
 
-    public private(set) var paths: [String]
+    public private(set) var paths: [DiskPath]
     /// The entry on screen; -1 while the history is empty.
     public private(set) var index: Int
 
@@ -35,36 +35,36 @@ public struct NavigationHistory: Equatable, Sendable {
     }
 
     /// A history of `paths` with `index` on screen; an index outside them is brought into range.
-    public init(paths: [String], index: Int) {
+    public init(paths: [DiskPath], index: Int) {
         self.paths = paths
         self.index = paths.isEmpty ? -1 : max(0, min(paths.count - 1, index))
     }
 
     /// `[path]` at index 0: a tab that starts at a folder.
-    public init(startingAt path: String) {
+    public init(startingAt path: DiskPath) {
         paths = [path]
         index = 0
     }
 
-    public var current: String? { paths.indices.contains(index) ? paths[index] : nil }
+    public var current: DiskPath? { paths.indices.contains(index) ? paths[index] : nil }
 
     public var canGoBack: Bool { index > 0 }
 
     public var canGoForward: Bool { index >= 0 && index < paths.count - 1 }
 
     /// The folder Back goes to; nil at the first entry.
-    public var backTarget: String? { canGoBack ? paths[index - 1] : nil }
+    public var backTarget: DiskPath? { canGoBack ? paths[index - 1] : nil }
 
     /// The folder Forward goes to; nil at the last entry.
-    public var forwardTarget: String? { canGoForward ? paths[index + 1] : nil }
+    public var forwardTarget: DiskPath? { canGoForward ? paths[index + 1] : nil }
 
     /// Whether `place` is still as it was: the same folder at the same position.
     public func holds(_ place: Place) -> Bool {
-        paths.indices.contains(place.index) && DiskPath(paths[place.index]) == DiskPath(place.path)
+        paths.indices.contains(place.index) && paths[place.index] == place.path
     }
 
     /// A folder was opened and drawn.
-    public mutating func record(_ path: String, mode: Mode) {
+    public mutating func record(_ path: DiskPath, mode: Mode) {
         switch mode {
         case .push:
             paths = Array(paths.prefix(index + 1)) + [path]
@@ -83,7 +83,7 @@ public struct NavigationHistory: Equatable, Sendable {
 
     /// Back: the position moves at once, before the folder is read. Returns the folder to open.
     @discardableResult
-    public mutating func goBack() -> String? {
+    public mutating func goBack() -> DiskPath? {
         guard let target = backTarget else { return nil }
         index -= 1
         return target
@@ -91,7 +91,7 @@ public struct NavigationHistory: Equatable, Sendable {
 
     /// Forward: the position moves at once, before the folder is read. Returns the folder to open.
     @discardableResult
-    public mutating func goForward() -> String? {
+    public mutating func goForward() -> DiskPath? {
         guard let target = forwardTarget else { return nil }
         index += 1
         return target
@@ -99,7 +99,7 @@ public struct NavigationHistory: Equatable, Sendable {
 
     /// A jump within the history from the Back and Forward hold menus; nothing is added.
     @discardableResult
-    public mutating func jump(to target: Int) -> String? {
+    public mutating func jump(to target: Int) -> DiskPath? {
         guard paths.indices.contains(target), target != index else { return nil }
         index = target
         return paths[target]

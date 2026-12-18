@@ -10,20 +10,20 @@ public enum OpenItems {
     /// One thing done to an item.
     public enum Step: Equatable, Sendable {
         /// A folder: opened in place (a push of the tab's history).
-        case navigate(String)
+        case navigate(DiskPath)
         /// A link to a folder: its target is looked up, and opened in place unless another tab came to the front.
-        case resolveThenNavigate(String)
+        case resolveThenNavigate(DiskPath)
         /// A link to a file: its target opens in its app.
-        case resolveThenOpen(String)
+        case resolveThenOpen(DiskPath)
         /// An alias whose original isn't known yet: it is looked up, then opened as a link to a folder or to a file is.
-        case resolveThenFollow(String)
+        case resolveThenFollow(DiskPath)
         /// An app or package, a file, or anything else: the system opens it.
-        case openExternally(String)
+        case openExternally(DiskPath)
         /// A folder or a package named as an archive is ("backup.tar", "site.zip"): the system opens it, as it opens
         /// any other; it isn't one to take apart.
-        case handToSystem(String)
+        case handToSystem(DiskPath)
         /// Archives: Browsey takes them apart, all in one run, rather than handing them to Archive Utility.
-        case extract([String])
+        case extract([DiskPath])
     }
 
     public enum Plan: Equatable, Sendable {
@@ -31,7 +31,7 @@ public enum OpenItems {
         /// More items than "open at most N items" allows: a notice, and nothing opens.
         case tooMany(action: Action, selected: Int, limit: Int)
         /// Edit (⇧⌘E): the files open in the text editor.
-        case edit([String])
+        case edit([DiskPath])
         /// The items, one after another in list order.
         case steps([Step])
     }
@@ -46,7 +46,7 @@ public enum OpenItems {
     public static func limitTitle(action: Action) -> String { "Too Many Items to \(action.rawValue)" }
 
     /// The files open in the text editor, unless there are more than `limit`.
-    public static func editPlan(_ paths: [String], limit: Int) -> Plan {
+    public static func editPlan(_ paths: [DiskPath], limit: Int) -> Plan {
         guard !paths.isEmpty else { return .nothing }
         if paths.count > limit { return .tooMany(action: .edit, selected: paths.count, limit: limit) }
         return .edit(paths)
@@ -83,7 +83,7 @@ public enum OpenItems {
     /// A folder, a link to one or a package whose name ends as an archive's does.
     public static func isFolderNamedAsArchive(_ item: CommandEntry) -> Bool {
         switch item.kind {
-        case .directory, .symlinkDirectory, .bundle: ArchiveNames.isArchive(NodePath.basename(item.path))
+        case .directory, .symlinkDirectory, .bundle: ArchiveNames.isArchive(item.path.name)
         case .file, .symlinkFile, .alias, .aliasDirectory, .other: false
         }
     }
@@ -91,6 +91,6 @@ public enum OpenItems {
     /// A file whose name is an archive's Extract takes apart. A link to one is followed first, and its target
     /// extracted then.
     static func isArchive(_ item: CommandEntry) -> Bool {
-        item.kind == .file && ArchiveNames.isArchive(NodePath.basename(item.path))
+        item.kind == .file && ArchiveNames.isArchive(item.path.name)
     }
 }

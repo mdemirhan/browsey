@@ -39,7 +39,7 @@ import Testing
     /// A menu of 100 files in a window, so that its list takes mouse events; the list's height is 240.
     private func longMenu() throws -> (menu: ClipboardMenuView, list: ClipboardMenuList, window: NSWindow) {
         let paths = (0..<100).map { "/f/\($0).txt" }
-        let state = ClipboardRules.set(.copy, paths, capturedAt: "t")
+        let state = ClipboardRules.set(.copy, paths.map(DiskPath.init), capturedAt: "t")
         let menu = ClipboardMenuView(summary: try #require(ClipboardRules.describe(state)), pasteHint: "")
         menu.frame = NSRect(x: 0, y: 0, width: 300, height: menu.fittingSize(viewportWidth: 1200).height)
         let window = NSWindow(
@@ -71,7 +71,7 @@ import Testing
     // many short ones widens it, and once a name makes it as wide as it may be, the names after it don't change that.
     @Test func theMenuIsAsWideAsItsWidestNameUpToItsWidest() throws {
         func width(_ names: [String]) throws -> Double {
-            let state = ClipboardRules.set(.copy, names.map { "/f/" + $0 }, capturedAt: "t")
+            let state = ClipboardRules.set(.copy, names.map { DiskPath("/f/" + $0) }, capturedAt: "t")
             let menu = ClipboardMenuView(summary: try #require(ClipboardRules.describe(state)), pasteHint: "")
             return menu.fittingSize(viewportWidth: 1200).width
         }
@@ -168,8 +168,8 @@ import Testing
         let menu = try menu(both)
         var removed: [String] = []
         var revealed: [String] = []
-        menu.onRemove = { removed.append($0) }
-        menu.onReveal = { revealed.append($0) }
+        menu.onRemove = { removed.append($0.string) }
+        menu.onReveal = { revealed.append($0.string) }
         rows(menu).first?.onRemove()
         menu.update(try #require(ClipboardRules.describe(ClipboardRules.removeItem(both, "/f/a.txt"))))
         menu.layoutSubtreeIfNeeded()

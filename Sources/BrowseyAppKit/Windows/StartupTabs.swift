@@ -40,8 +40,10 @@ public struct StartupTab: Equatable, Sendable {
     /// The tab as it is saved between launches.
     public var openTab: OpenTabPreference {
         OpenTabPreference(
-            path: path.isEmpty ? nil : path, treeRootPath: rootPath.isEmpty ? nil : rootPath,
-            favoritePath: favoritePath, viewMode: viewMode, searchViewMode: searchViewMode, sortBy: sortBy,
+            // path-border
+            path: path.isEmpty ? nil : DiskPath(path), treeRootPath: rootPath.isEmpty ? nil : DiskPath(rootPath),
+            favoritePath: favoritePath.map(DiskPath.init), viewMode: viewMode, searchViewMode: searchViewMode,
+            sortBy: sortBy,  // path-border
             sortDirection: sortDirection, includeHidden: includeHidden, foldersFirst: foldersFirst,
             favoritesExpanded: favoritesExpanded, locationsExpanded: locationsExpanded, secondPane: secondPane,
             activePane: activePane, paneSplit: paneSplit, viewSizes: viewSizes, filterMode: filterMode,
@@ -93,7 +95,7 @@ public enum StartupTabs {
     }
 
     private static func firstPane(_ tab: OpenTabPreference, homePath: String) -> StartupTab {
-        guard let path = tab.path, !path.isEmpty else {
+        guard let path = tab.path, !path.string.isEmpty else {
             return StartupTab(
                 path: homePath, rootPath: homePath, favoritePath: nil, viewMode: tab.viewMode,
                 searchViewMode: tab.searchViewMode, sortBy: tab.sortBy, sortDirection: tab.sortDirection,
@@ -101,8 +103,10 @@ public enum StartupTabs {
                 favoritesExpanded: tab.favoritesExpanded, locationsExpanded: tab.locationsExpanded)
         }
         return StartupTab(
-            path: path, rootPath: persistedRoot(tab.treeRootPath, homePath: homePath, startupPath: path),
-            favoritePath: tab.favoritePath.map(DiskPath.init) == DiskPath(path) ? path : nil, viewMode: tab.viewMode,
+            path: path.string,
+            // path-border
+            rootPath: persistedRoot(tab.treeRootPath?.string, homePath: homePath, startupPath: path.string),
+            favoritePath: tab.favoritePath == path ? path.string : nil, viewMode: tab.viewMode,  // path-border
             searchViewMode: tab.searchViewMode, sortBy: tab.sortBy, sortDirection: tab.sortDirection,
             includeHidden: tab.includeHidden, foldersFirst: tab.foldersFirst,
             favoritesExpanded: tab.favoritesExpanded, locationsExpanded: tab.locationsExpanded)
@@ -114,8 +118,8 @@ public enum StartupTabs {
     }
 
     private static func secondPanePath(of tab: StartupTab) -> String? {
-        guard let path = tab.secondPane?.path, !path.isEmpty else { return nil }
-        return path
+        guard let path = tab.secondPane?.path, !path.string.isEmpty else { return nil }
+        return path.string  // path-border
     }
 
     /// The tabs that wait unread behind the one in front, as they open: one whose folder is gone is left out (nil).
@@ -158,9 +162,10 @@ public enum StartupTabs {
     /// A tab of two panes with its second pane alone: that pane's folder, shown as the pane showed it, its Viewer view
     /// on its own selection (a pane alone has no other pane to follow); the tab's tree as it was.
     static func onSecondPane(_ tab: StartupTab, homePath: String) -> StartupTab? {
-        guard let second = tab.secondPane, let path = second.path, !path.isEmpty else { return nil }
+        guard let second = tab.secondPane, let path = second.path, !path.string.isEmpty else { return nil }
         return StartupTab(
-            path: path, rootPath: persistedRoot(tab.rootPath, homePath: homePath, startupPath: path),
+            // path-border
+            path: path.string, rootPath: persistedRoot(tab.rootPath, homePath: homePath, startupPath: path.string),
             favoritePath: nil, viewMode: second.viewMode, searchViewMode: second.searchViewMode,
             sortBy: second.sortBy, sortDirection: second.sortDirection, includeHidden: second.includeHidden,
             foldersFirst: second.foldersFirst, favoritesExpanded: tab.favoritesExpanded,
@@ -175,7 +180,7 @@ public enum StartupTabs {
     /// A favorite is the tab's by its path's bytes.
     public static func withoutRemovedFavorite(_ tab: StartupTab, _ preferences: AppPreferences) -> StartupTab {
         guard preferences.favoritesInitialized, let favorite = tab.favoritePath,
-            !Favorites.contains(preferences.favorites, path: favorite)
+            !Favorites.contains(preferences.favorites, path: DiskPath(favorite))  // path-border
         else { return tab }
         var plain = tab
         plain.favoritePath = nil
@@ -212,12 +217,14 @@ public enum StartupTabs {
                     0
                 )
             }
-            guard preferences.restoreSessionOnStartup, let last = preferences.lastVisitedPath, !last.isEmpty else {
+            guard preferences.restoreSessionOnStartup, let last = preferences.lastVisitedPath, !last.string.isEmpty
+            else {
                 return ([tab(homePath, root: homePath, favorite: nil)], 0)
             }
-            let root = persistedRoot(preferences.treeRootPath, homePath: homePath, startupPath: last)
-            let onFavorite = preferences.lastVisitedFavoritePath.map(DiskPath.init) == DiskPath(last)
-            return ([tab(last, root: root, favorite: onFavorite ? last : nil)], 0)
+            // path-border
+            let root = persistedRoot(preferences.treeRootPath?.string, homePath: homePath, startupPath: last.string)
+            let onFavorite = preferences.lastVisitedFavoritePath == last
+            return ([tab(last.string, root: root, favorite: onFavorite ? last.string : nil)], 0)  // path-border
         }
         var tabs = preferences.openTabs.map { startupTab($0, homePath: homePath) }
         var activeIndex = min(preferences.activeTabIndex, tabs.count - 1)

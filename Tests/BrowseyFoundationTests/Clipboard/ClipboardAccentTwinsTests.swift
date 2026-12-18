@@ -23,56 +23,61 @@ struct ClipboardAccentTwinsTests {
     }
 
     @Test func aCopyOfBothKeepsTwoItemsEachWithWhatIsKnownOfIt() {
-        let clipboard = ClipboardRules.set(.copy, [composed, decomposed], capturedAt: Self.t1, entries: known())
-        #expect(bytes(clipboard.sourcePaths) == bytes([composed, decomposed]))
-        #expect(clipboard.pick(at: composed)?.entry == folder)
-        #expect(clipboard.pick(at: decomposed)?.entry == file)
+        let clipboard = ClipboardRules.set(
+            .copy, [composed, decomposed].map(DiskPath.init), capturedAt: Self.t1, entries: known())
+        #expect(bytes(clipboard.sourcePaths.map(\.string)) == bytes([composed, decomposed]))
+        #expect(clipboard.pick(at: DiskPath(composed))?.entry == folder)
+        #expect(clipboard.pick(at: DiskPath(decomposed))?.entry == file)
     }
 
     @Test func anAddOfBothKeepsEachWithItsOwnIntentAndWhatIsKnownOfIt() {
-        let plan = ClipboardRules.planAdd(.empty, .cut, [composed, decomposed], entries: known())
-        #expect(bytes(plan.added) == bytes([composed, decomposed]))
+        let plan = ClipboardRules.planAdd(.empty, .cut, [composed, decomposed].map(DiskPath.init), entries: known())
+        #expect(bytes(plan.added.map(\.string)) == bytes([composed, decomposed]))
         let added = ClipboardRules.applyAdd(plan, to: .empty, answer: .keepBoth, stamp: Self.t1).clipboard
-        #expect(bytes(added.sourcePaths) == bytes([composed, decomposed]))
-        #expect(added.pick(at: composed)?.entry == folder)
-        #expect(added.pick(at: decomposed)?.entry == file)
+        #expect(bytes(added.sourcePaths.map(\.string)) == bytes([composed, decomposed]))
+        #expect(added.pick(at: DiskPath(composed))?.entry == folder)
+        #expect(added.pick(at: DiskPath(decomposed))?.entry == file)
 
-        let switched = ClipboardRules.setMode(added, [decomposed], to: .copy, at: Self.t2)
-        #expect(switched.pick(at: composed)?.mode == .cut)
-        #expect(switched.pick(at: decomposed)?.mode == .copy)
-        #expect(bytes(ClipboardRules.removeItem(switched, composed).sourcePaths) == bytes([decomposed]))
+        let switched = ClipboardRules.setMode(added, [decomposed].map(DiskPath.init), to: .copy, at: Self.t2)
+        #expect(switched.pick(at: DiskPath(composed))?.mode == .cut)
+        #expect(switched.pick(at: DiskPath(decomposed))?.mode == .copy)
+        #expect(
+            bytes(ClipboardRules.removeItem(switched, DiskPath(composed)).sourcePaths.map(\.string))
+                == bytes([decomposed]))
     }
 
     @Test func useThisOneReplacesAnAccentTwinInTheSameFolderByExactBytes() {
-        let clipboard = ClipboardRules.set(.copy, [composed], capturedAt: Self.t1, entries: known())
-        let plan = ClipboardRules.planAdd(clipboard, .cut, [decomposed], entries: known())
+        let clipboard = ClipboardRules.set(.copy, [composed].map(DiskPath.init), capturedAt: Self.t1, entries: known())
+        let plan = ClipboardRules.planAdd(clipboard, .cut, [decomposed].map(DiskPath.init), entries: known())
         let (next, report) = ClipboardRules.applyAdd(plan, to: clipboard, answer: .useThisOne, stamp: Self.t2)
-        #expect(bytes(next.sourcePaths) == bytes([decomposed]))
-        #expect(next.pick(at: decomposed)?.entry == file)
-        #expect(bytes(report.added) == bytes([decomposed]))
-        #expect(bytes(report.replacedOnClipboard) == bytes([composed]))
+        #expect(bytes(next.sourcePaths.map(\.string)) == bytes([decomposed]))
+        #expect(next.pick(at: DiskPath(decomposed))?.entry == file)
+        #expect(bytes(report.added.map(\.string)) == bytes([decomposed]))
+        #expect(bytes(report.replacedOnClipboard.map(\.string)) == bytes([composed]))
 
-        let intraPlan = ClipboardRules.planAdd(.empty, .copy, [composed, decomposed], entries: known())
+        let intraPlan = ClipboardRules.planAdd(
+            .empty, .copy, [composed, decomposed].map(DiskPath.init), entries: known())
         let (intraNext, intraReport) = ClipboardRules.applyAdd(
             intraPlan, to: .empty, answer: .useThisOne, stamp: Self.t2)
-        #expect(bytes(intraNext.sourcePaths) == bytes([decomposed]))
-        #expect(intraNext.pick(at: decomposed)?.entry == file)
-        #expect(bytes(intraReport.added) == bytes([decomposed]))
+        #expect(bytes(intraNext.sourcePaths.map(\.string)) == bytes([decomposed]))
+        #expect(intraNext.pick(at: DiskPath(decomposed))?.entry == file)
+        #expect(bytes(intraReport.added.map(\.string)) == bytes([decomposed]))
         #expect(intraReport.replacedOnClipboard.isEmpty)
     }
 
     // A paste that moved one of them used that one up: the other stays to be pasted.
     @Test func aPasteThatMovedOneTakesOnlyThatOneOff() {
-        let clipboard = ClipboardRules.set(.cut, [composed, decomposed], capturedAt: Self.t1, entries: known())
+        let clipboard = ClipboardRules.set(
+            .cut, [composed, decomposed].map(DiskPath.init), capturedAt: Self.t1, entries: known())
         let write = ClipboardWrite(
             action: .paste, mode: .cut,
             items: [
-                WriteEffectItem(sourcePath: decomposed, destinationPath: "/to/cafe\u{301}", mode: .cut),
-                WriteEffectItem(sourcePath: composed, destinationPath: nil, status: .skipped, mode: .cut),
+                WriteEffectItem(sourcePath: DiskPath(decomposed), destinationPath: "/to/cafe\u{301}", mode: .cut),
+                WriteEffectItem(sourcePath: DiskPath(composed), destinationPath: nil, status: .skipped, mode: .cut),
             ])
         let left = ClipboardRules.afterItsPaste(clipboard, write)
-        #expect(bytes(left.sourcePaths) == bytes([composed]))
-        #expect(left.pick(at: composed)?.entry == folder)
+        #expect(bytes(left.sourcePaths.map(\.string)) == bytes([composed]))
+        #expect(left.pick(at: DiskPath(composed))?.entry == folder)
     }
 
     // An Add that puts both on flashes both marks.
@@ -80,18 +85,18 @@ struct ClipboardAccentTwinsTests {
         let first = ClipboardRules.set(.copy, ["/disk/other"], capturedAt: Self.t1)
         var tracker = ClipboardFlashTracker(first)
         let added = ClipboardRules.applyAdd(
-            ClipboardRules.planAdd(first, .copy, [composed, decomposed]), to: first, stamp: Self.t2
+            ClipboardRules.planAdd(first, .copy, [composed, decomposed].map(DiskPath.init)), to: first, stamp: Self.t2
         ).clipboard
         let marks = try #require(ClipboardMarks(added, enabled: true)).flashing(tracker.changed(to: added).paths)
-        #expect(marks.flashes(composed))
-        #expect(marks.flashes(decomposed))
+        #expect(marks.flashes(DiskPath(composed)))
+        #expect(marks.flashes(DiskPath(decomposed)))
         #expect(!marks.flashes("/disk/other"))
 
         // And one alone flashes alone.
-        let one = ClipboardRules.setMode(added, [composed], to: .cut, at: "2026-11-20T10:00:09.000Z")
+        let one = ClipboardRules.setMode(added, [composed].map(DiskPath.init), to: .cut, at: "2026-11-20T10:00:09.000Z")
         let later = try #require(ClipboardMarks(one, enabled: true)).flashing(tracker.changed(to: one).paths)
-        #expect(later.flashes(composed))
-        #expect(!later.flashes(decomposed))
+        #expect(later.flashes(DiskPath(composed)))
+        #expect(!later.flashes(DiskPath(decomposed)))
     }
 
     // A drag's pictures set off from where each of the two is drawn.

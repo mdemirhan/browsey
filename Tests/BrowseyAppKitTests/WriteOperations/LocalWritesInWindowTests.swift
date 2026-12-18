@@ -62,10 +62,10 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { tab.content.inlineRename != nil })
 
             let made = tab.folderPath + "/untitled folder"
-            #expect(tab.content.inlineRename.map { NodePath.basename($0.path) } == "untitled folder")
+            #expect(tab.content.inlineRename.map { $0.key.name } == "untitled folder")
             #expect(FileManager.default.fileExists(atPath: made))
             #expect(tab.content.filter.isEmpty)
-            #expect(await waitUntil { tab.content.selection.paths == [made] })
+            #expect(await waitUntil { tab.content.selection.paths == [DiskPath(made)] })
             #expect(notices.titles.isEmpty)
             withExtendedLifetime(operations) {}
             await harness.close()
@@ -77,7 +77,7 @@ extension ExplorerWindowlessTests {
             tab.perform(.newFolder)
             tab.perform(.newFolder)
             #expect(await waitUntil { tab.content.inlineRename != nil })
-            #expect(tab.content.inlineRename.map { NodePath.basename($0.path) } == "untitled folder")
+            #expect(tab.content.inlineRename.map { $0.key.name } == "untitled folder")
             #expect(notices.messages == [WriteDialogs.busyMessage])
             #expect(!FileManager.default.fileExists(atPath: tab.folderPath + "/untitled folder 2"))
             withExtendedLifetime(operations) {}
@@ -88,16 +88,16 @@ extension ExplorerWindowlessTests {
         @Test func renamesTheItemInItsRowThroughTheCoordinator() async throws {
             let (harness, tab, operations, notices) = try await open()
             let note = try #require(tab.content.entries.first { $0.name == "note.txt" }?.path.string)
-            tab.content.select(paths: [note])
+            tab.content.select(paths: [DiskPath(note)])
             tab.renameSelected()
-            #expect(tab.content.inlineRename?.path == note)
+            #expect(tab.content.inlineRename?.key.string == note)
 
             tab.content.renameSubmitted("renamed.txt")
             let renamed = tab.folderPath + "/renamed.txt"
             #expect(await waitUntil { tab.content.inlineRename == nil && isListed(tab, "renamed.txt") })
             #expect(FileManager.default.fileExists(atPath: renamed))
             #expect(!isListed(tab, "note.txt"))
-            #expect(await waitUntil { tab.content.selection.leadPath?.hasSuffix("/renamed.txt") == true })
+            #expect(await waitUntil { tab.content.selection.leadPath?.string.hasSuffix("/renamed.txt") == true })
             #expect(notices.titles.isEmpty)
             withExtendedLifetime(operations) {}
             await harness.close()
@@ -113,7 +113,7 @@ extension ExplorerWindowlessTests {
                 await held.wait()
                 return .refused("An item named \u{201C}Alpha\u{201D} already exists.")
             }
-            tab.content.select(paths: [note])
+            tab.content.select(paths: [DiskPath(note)])
             tab.renameSelected()
 
             tab.content.renameSubmitted("Alpha")
@@ -135,11 +135,11 @@ extension ExplorerWindowlessTests {
         @Test func saysTheFieldsRefusalInADialogWhenItsFolderIsLeft() async throws {
             let (harness, tab, operations, notices) = try await open()
             let note = try #require(tab.content.entries.first { $0.name == "note.txt" }?.path.string)
-            tab.content.select(paths: [note])
+            tab.content.select(paths: [DiskPath(note)])
             tab.renameSelected()
             tab.content.renameSubmitted("Alpha")
             #expect(await waitUntil { tab.content.inlineRename?.error != nil })
-            #expect(tab.content.inlineRename?.path == note)
+            #expect(tab.content.inlineRename?.key.string == note)
             #expect(tab.content.inlineRename?.error == "An item named “Alpha” already exists.")
             #expect(FileManager.default.fileExists(atPath: note))
             #expect(notices.titles.isEmpty)
@@ -180,16 +180,16 @@ extension ExplorerWindowlessTests {
             // The rows keep the disk's spelling, the accent in one scalar, and so does the folder on screen.
             #expect(NodePath.basename(folder).unicodeScalars.count == 4)
             #expect(NodePath.basename(tab.shownFolderPath).unicodeScalars.count == 4)
-            tab.content.select(paths: rows)
+            tab.content.select(paths: rows.map(DiskPath.init))
             #expect(!tab.menuState.disabledCommands.contains(.newFolderWithSelection))
 
             tab.perform(.newFolderWithSelection)
             #expect(await waitUntil { tab.content.inlineRename != nil })
 
             let made = folder + "/untitled folder"
-            #expect(tab.content.inlineRename.map { samePath($0.path, made) } == true)
+            #expect(tab.content.inlineRename.map { samePath($0.key.string, made) } == true)
             #expect(tab.content.entries.map(\.name) == ["untitled folder"])
-            #expect(tab.content.selection.paths.map(NameKeys.Exact.init) == [NameKeys.Exact(made)])
+            #expect(tab.content.selection.paths.map { NameKeys.Exact($0.string) } == [NameKeys.Exact(made)])
             #expect(try FileManager.default.contentsOfDirectory(atPath: made).sorted() == ["one.txt", "two.txt"])
             #expect(notices.titles.isEmpty)
 

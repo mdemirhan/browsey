@@ -137,7 +137,7 @@ import Testing
     }
 
     private func copied(_ path: String, _ capturedAt: String) -> CopyPasteClipboard {
-        ClipboardRules.set(.copy, [path], capturedAt: capturedAt)
+        ClipboardRules.set(.copy, [DiskPath(path)], capturedAt: capturedAt)
     }
 
     @Test func keepsOneClipboardForEveryWindowAndTellsTheOthersOfAChange() {

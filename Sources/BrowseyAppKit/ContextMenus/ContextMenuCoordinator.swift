@@ -25,7 +25,7 @@ final class ContextMenuCoordinator: ContextMenuResponder {
     /// Get Info for a path: the tab points its Info panel at it. Without one, the panel only opens.
     var showInfo: ((String) -> Void)?
     /// What the clipboard holds, for Paste (the window fills it; the app's shared clipboard by default).
-    var clipboardSourcePaths: () -> [String] = { [] }
+    var clipboardSourcePaths: () -> [DiskPath] = { [] }
     private(set) var current: ContextMenuSession?
 
     init(tab: MainWindowController) {
@@ -65,7 +65,7 @@ final class ContextMenuCoordinator: ContextMenuResponder {
                 search ? .search : (Paths.isInsideTrash(folder, homePath: home) ? .trash : .content)
             subject = ContextMenuSubject(
                 // path-border
-                surface: surface, scope: .selection, paths: entries.map(\.path.string),
+                surface: surface, scope: .selection, paths: entries.map(\.path),
                 targetPath: entries[0].path.string,
                 entries: entries.map(Self.commandEntry))
         } else {
@@ -82,17 +82,17 @@ final class ContextMenuCoordinator: ContextMenuResponder {
         let surface: ContextMenuSurface = request.kind == .favorite ? .favorite : .treeFolder
         // Eject “Backup”, naming the disk as Finder does; only for a disk that can be ejected.
         let volumes = SidebarVolumes.shared.volumes
-        let disk = surface == .favorite && EjectPlanning.isEjectablePath(volumes, path: path)
+        let disk = surface == .favorite && EjectPlanning.isEjectablePath(volumes, path: path.string)  // path-border
         let subject = ContextMenuSubject(
-            surface: surface, scope: .selection, paths: [path], targetPath: path,
+            surface: surface, scope: .selection, paths: [path], targetPath: path.string,  // path-border
             entries: [CommandEntry(path: path, kind: .directory)],
-            ejectableDiskName: disk ? (volumes.first { $0.path == path }?.name ?? "") : nil,
+            ejectableDiskName: disk ? (volumes.first { $0.path == path.string }?.name ?? "") : nil,  // path-border
             isLocation: request.item.kind == .location)
         return menu(for: subject)
     }
 
     static func commandEntry(_ entry: DirectoryEntry) -> CommandEntry {
-        CommandEntry(path: entry.path.string, kind: AliasOriginals.shared.commandKind(entry))  // path-border
+        CommandEntry(path: entry.path, kind: AliasOriginals.shared.commandKind(entry))
     }
 
     /// An item of the Viewer view's filmstrip right-clicked, `entry`, selected: the list's menu for what is selected,
@@ -126,7 +126,7 @@ final class ContextMenuCoordinator: ContextMenuResponder {
         let surface: ContextMenuSurface =
             tab.searchRootPath != nil ? .search : (Paths.isInsideTrash(folder, homePath: home) ? .trash : .content)
         let subject = ContextMenuSubject(
-            surface: surface, scope: .selection, paths: entries.map(\.path.string), targetPath: target,  // path-border
+            surface: surface, scope: .selection, paths: entries.map(\.path), targetPath: target,
             entries: entries.map(Self.commandEntry))
         return session(for: subject, hidden: [.openInViewer], keyShown: viewerKeys(for: subject.paths))
     }
@@ -134,9 +134,9 @@ final class ContextMenuCoordinator: ContextMenuResponder {
     /// The keys a menu of the Viewer view shows: those the window would run now on the same items as the menu's,
     /// `paths` (the selection, `selectedPaths`, as anywhere); ⌘C beside Copy where it copies the files; and R and ⇧R,
     /// the viewer's own.
-    private func viewerKeys(for paths: [String]) -> (ShortcutCommandID) -> Bool {
+    private func viewerKeys(for paths: [DiskPath]) -> (ShortcutCommandID) -> Bool {
         let canRun = tab.commandAvailability()
-        let actsOnThem = Set(paths.map(DiskPath.init)) == Set(tab.selectedPaths.map(DiskPath.init))
+        let actsOnThem = Set(paths) == Set(tab.selectedPaths)
         // ⌘C copies the files where nothing is selected in the file shown (`copiesWhatIsSelected`): over a picture,
         // several shown, a card, a movie, text, a page or a PDF with nothing selected; over a selection it copies that.
         // Text being edited, or a field with the keyboard, copies its text.
@@ -172,7 +172,7 @@ final class ContextMenuCoordinator: ContextMenuResponder {
         if tab.services.clipboard.hasUnlookedChange { tab.services.clipboard.lookRequested() }
         var world = ContextMenuWorld(
             homePath: home, currentPath: tab.shownFolderPath, isSearchMode: tab.searchRootPath != nil,
-            favoritePaths: tab.sidebarController.model.favorites.map(\.path),
+            favoritePaths: tab.sidebarController.model.favorites.map(\.path.string),  // path-border
             writeLocked: isWriteOperationLocked, showsTwoPanes: tab.showsTwoPanes)
         let destination = ContextMenuRules.pasteDestination(
             subject, world, clipboardSourcePaths: clipboardSourcePaths())
@@ -224,7 +224,7 @@ final class ContextMenuCoordinator: ContextMenuResponder {
     private func showsEmptyTrash(_ subject: ContextMenuSubject, _ world: ContextMenuWorld) -> Bool {
         switch subject.surface {
         case .background: Paths.isInsideTrash(world.currentPath, homePath: home)
-        case .favorite: subject.targetPath == FavoriteLabel.trashPath(homePath: home)
+        case .favorite: subject.targetPath == FavoriteLabel.trashPath(homePath: DiskPath(home)).string  // path-border
         default: false
         }
     }
@@ -371,14 +371,14 @@ final class ContextMenuCoordinator: ContextMenuResponder {
     func contextMenu(otherPane command: AppCommand, subject: ContextMenuSubject) {
         switch command {
         case .openSelectionInOtherPane:
-            guard let target = subject.targetPath ?? subject.paths.first else { return }
+            guard let target = subject.targetPath ?? subject.paths.first?.string else { return }  // path-border
             if subject.entries.first?.kind.isViewerFile == true {
                 tab.openFileInOtherPane(target)
             } else {
                 tab.openSecondPane(at: target)
             }
         case .copyToOtherPane, .moveToOtherPane:
-            tab.sendToOtherPane(subject.paths, copying: command == .copyToOtherPane)
+            tab.sendToOtherPane(subject.paths.map(\.string), copying: command == .copyToOtherPane)  // path-border
         default:
             tab.perform(command)
         }
@@ -514,57 +514,73 @@ final class ContextMenuCoordinator: ContextMenuResponder {
         switch action {
         // From the Viewer view, as its key does: the view before the Viewer, the file selected in its folder.
         case .revealInFolder where tab.viewerInView != nil:
-            if let file = subject.targetPath ?? subject.paths.first { tab.revealFileShown(file) }
+            // path-border
+            if let file = subject.targetPath ?? subject.paths.first?.string { tab.revealFileShown(file) }
         case .revealInFolder:
-            if let first = subject.paths.first { revealSearchResult(first) }
+            if let first = subject.paths.first { revealSearchResult(first.string) }  // path-border
         case .showOriginal:
             // From the Viewer view, as File ▸ Show Original and the card's button: the view before, then the original.
             guard let first = subject.paths.first else { break }
-            if tab.viewerInView != nil { tab.runCardAction(.link, on: first) } else { tab.showOriginal(of: first) }
+            if tab.viewerInView != nil {
+                tab.runCardAction(.link, on: first.string)
+            } else {
+                tab.showOriginal(of: first.string)
+            }  // path-border
         case .copyPath:
-            copyPath(subject.paths)
+            copyPath(subject.paths.map(\.string))  // path-border
         case .copyContents:
-            if let first = subject.paths.first { holdingTheTab { [tab] in await tab.contentsCopier.copy(first) } }
+            if let first = subject.paths.first {
+                holdingTheTab { [tab] in await tab.contentsCopier.copy(first.string) }
+            }  // path-border
         case .convertImages:
-            tab.openConvertImagesSheet(subject.paths)
+            tab.openConvertImagesSheet(subject.paths.map(\.string))  // path-border
         case .share:
-            tab.share(subject.paths)
+            tab.share(subject.paths.map(\.string))  // path-border
         case .tags:
-            tab.editTags(subject.paths)
+            tab.editTags(subject.paths.map(\.string))  // path-border
         case .open:
             holdingTheTab { [self] in await openPaths(subject) }
         case .quickLook:
-            if let first = subject.paths.first { tab.quickLook(path: first) }
+            if let first = subject.paths.first { tab.quickLook(path: first.string) }  // path-border
         case .openInViewer:
             if let first = subject.paths.first { tab.openInViewer(first) }
         case .edit:
             holdingTheTab { [self] in await edit(subject) }
         case .showInfo:
-            if let first = subject.paths.first { showInfoPanel(for: first) }
+            if let first = subject.paths.first { showInfoPanel(for: first.string) }  // path-border
         case .calculateSize:
             calculateSize(subject)
         case .toggleFavorite:
-            if let first = subject.paths.first { toggleFavorite(first, subject: subject) }
+            if let first = subject.paths.first { toggleFavorite(first.string, subject: subject) }  // path-border
         case .changeIcon:
+            // path-border
             if let first = subject.paths.first { tab.sidebarController.changeIcon(ofFavorite: first) }
         case .revealInTree:
+            // path-border
             if let first = subject.paths.first { tab.sidebarController.revealFavoriteInTree(first) }
         case .rootTreeHere:
-            if let target = subject.targetPath ?? subject.paths.first { tab.sidebarController.rootTree(at: target) }
+            if let target = subject.targetPath ?? subject.paths.first?.string {
+                tab.sidebarController.rootTree(at: DiskPath(target))  // path-border
+            }  // path-border
         case .openInNewTab, .openInNewWindow:
-            if let target = subject.targetPath ?? subject.paths.first {
+            if let target = subject.targetPath ?? subject.paths.first?.string {  // path-border
                 openFolder(target, subject: subject, inWindow: action == .openInNewWindow)
             }
         case .openInOtherPane:
             contextMenu(otherPane: .openSelectionInOtherPane, subject: subject)
         case .showPackageContents:
-            if let first = subject.paths.first { tab.go(to: first) }
+            if let first = subject.paths.first { tab.go(to: first.string) }  // path-border
         case .terminal:
-            if let first = subject.paths.first { holdingTheTab { [self] in await openTerminal(first) } }
+            // path-border
+            if let first = subject.paths.first { holdingTheTab { [self] in await openTerminal(first.string) } }
         case .showInFinder:
-            if !subject.paths.isEmpty { holdingTheTab { [self] in await showInFinder(subject.paths) } }
+            // path-border
+            if !subject.paths.isEmpty { holdingTheTab { [self] in await showInFinder(subject.paths.map(\.string)) } }
         case .eject:
-            if let target = subject.targetPath ?? subject.paths.first { tab.sidebarController.eject(target) }
+            // path-border
+            if let target = subject.targetPath ?? subject.paths.first?.string {
+                tab.sidebarController.eject(DiskPath(target))
+            }  // path-border
         case .cut, .copy, .paste, .pasteAsFile, .pasteAsFileIntoFolder, .move, .rename, .duplicate, .makeAlias,
             .makeSymbolicLink, .newFolder,
             .newFolderWithSelection, .trash, .deleteImmediately, .emptyTrash, .compress, .extract, .extractTo,
@@ -642,10 +658,11 @@ final class ContextMenuCoordinator: ContextMenuResponder {
         // The status bar shows the size as it comes in: the selection's, which a right-clicked item is part of.
         if subject.entries.count > 1 {
             tab.folderSizes.calculate(
-                subject.entries.filter { $0.kind.isFolderSizeEligible }.map(\.path), recalculate: true)
+                // path-border
+                subject.entries.filter { $0.kind.isFolderSizeEligible }.map(\.path.string), recalculate: true)
             return
         }
-        guard let target = subject.targetPath ?? subject.paths.first else { return }
+        guard let target = subject.targetPath ?? subject.paths.first?.string else { return }  // path-border
         tab.folderSizes.recalculate(target)
         // A folder in the sidebar is not selected in the list, so the status bar shows it only when it is the folder on
         // screen, and the Size column only when it is a row there in the List. Anywhere else only the Info panel can
@@ -662,15 +679,16 @@ final class ContextMenuCoordinator: ContextMenuResponder {
     }
 
     private func toggleFavorite(_ path: String, subject: ContextMenuSubject) {
-        let wasFavorite = tab.sidebarController.isFavorite(path)
-        tab.sidebarController.toggleFavorite(path)
+        let wasFavorite = tab.sidebarController.isFavorite(DiskPath(path))  // path-border
+        tab.sidebarController.toggleFavorite(DiskPath(path))  // path-border
         // Taking a favorite out from its own menu shows the folder in the tree.
-        if wasFavorite, subject.surface == .favorite { tab.sidebarController.revealFavoriteInTree(path) }
+        // path-border
+        if wasFavorite, subject.surface == .favorite { tab.sidebarController.revealFavoriteInTree(DiskPath(path)) }
     }
 
     private func openFolder(_ path: String, subject: ContextMenuSubject, inWindow: Bool) {
         // A symbolic link or an alias of a folder opens the folder it leads to, as it does when it is opened in place.
-        let kind = subject.entries.first { DiskPath($0.path) == DiskPath(path) }?.kind
+        let kind = subject.entries.first { $0.path == DiskPath(path) }?.kind  // path-border
         let open: (String) -> Void = { [tab] folder in
             if inWindow {
                 tab.group?.openNewWindow(from: tab, path: folder)
@@ -704,17 +722,18 @@ final class ContextMenuCoordinator: ContextMenuResponder {
                 in: tab.window)
             return
         }
-        if paths.count == 1, let entry = tab.content.entries.first(where: { $0.path == DiskPath(paths[0]) }) {
+        if paths.count == 1, let entry = tab.content.entries.first(where: { $0.path == paths[0] }) {
             await openEntry(entry)
             return
         }
         // A folder or a package named as an archive is isn't one: the system opens it with the rest.
         let folders = Set(subject.entries.filter(OpenItems.isFolderNamedAsArchive).map(\.path))
-        let archives = paths.filter { ArchiveNames.isArchive(NodePath.basename($0)) && !folders.contains($0) }
+        let archives = paths.filter { ArchiveNames.isArchive($0.name) && !folders.contains($0) }
         for path in paths where !archives.contains(path) {
-            if folders.contains(path) { await handToSystem(path) } else { await openExternally(path) }
+            // path-border
+            if folders.contains(path) { await handToSystem(path.string) } else { await openExternally(path.string) }
         }
-        tab.extractToOpen(archives)
+        tab.extractToOpen(archives.map(\.string))  // path-border
     }
 
     /// Opens one item: a folder, or a symbolic link or an alias of one, opens in the tab; anything else is handed to
@@ -725,16 +744,16 @@ final class ContextMenuCoordinator: ContextMenuResponder {
             // A folder is never edited, so the tab's own opening goes where this one does.
             tab.open([entry])
         case .resolveThenOpen(let path):
-            guard let original = await MainWindowController.original(of: path) else {
-                return tab.showOriginalMissing(path)
+            guard let original = await MainWindowController.original(of: path.string) else {  // path-border
+                return tab.showOriginalMissing(path.string)  // path-border
             }
             await openExternally(original.path)
         case .openExternally(let path):
-            await openExternally(path)
+            await openExternally(path.string)  // path-border
         case .handToSystem(let path):
-            await handToSystem(path)
+            await handToSystem(path.string)  // path-border
         case .extract(let paths):
-            tab.extractToOpen(paths)
+            tab.extractToOpen(paths.map(\.string))  // path-border
         }
     }
 
@@ -766,7 +785,7 @@ final class ContextMenuCoordinator: ContextMenuResponder {
             return
         }
         let editor = tab.preferences.defaultTextEditor
-        await openPaths(subject.paths, with: editor.appPath, name: editor.appName)
+        await openPaths(subject.paths.map(\.string), with: editor.appPath.string, name: editor.appName)  // path-border
     }
 
     /// An app of the Open With list was chosen: Other… asks which app; Always Open With asks first, as Finder does.

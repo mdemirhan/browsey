@@ -25,10 +25,10 @@ protocol SidebarListDelegate: AnyObject {
     /// A key went down in the list; true when the sidebar took it.
     func sidebarList(_ list: SidebarListView, keyDown event: NSEvent) -> Bool
     func sidebarList(_ list: SidebarListView, focusChanged focused: Bool)
-    func sidebarList(_ list: SidebarListView, favoriteDragStarted path: String)
+    func sidebarList(_ list: SidebarListView, favoriteDragStarted path: DiskPath)
     func sidebarList(
-        _ list: SidebarListView, favoriteDragOver target: (path: String, position: Favorites.DropPosition)?)
-    func sidebarList(_ list: SidebarListView, favoriteDropped path: String)
+        _ list: SidebarListView, favoriteDragOver target: (path: DiskPath, position: Favorites.DropPosition)?)
+    func sidebarList(_ list: SidebarListView, favoriteDropped path: DiskPath)
     func sidebarListFavoriteDragEnded(_ list: SidebarListView)
     /// The pointer came over the list, or left it; a drag counts as the pointer.
     func sidebarList(_ list: SidebarListView, pointerInside: Bool)
@@ -749,7 +749,7 @@ final class SidebarListView: NSView, NSOutlineViewDataSource, NSOutlineViewDeleg
 
     // MARK: Dragging favorites
 
-    func beginFavoriteDrag(path: String, state: SidebarRowState, event: NSEvent, in view: NSView) {
+    func beginFavoriteDrag(path: DiskPath, state: SidebarRowState, event: NSEvent, in view: NSView) {
         let dragging = NSDraggingItem(pasteboardWriter: SidebarPasteboard.item(favorite: path))
         let index = index(ofItem: state.item.id) ?? 0
         let frame = outline.rect(ofRow: index)
@@ -768,7 +768,7 @@ final class SidebarListView: NSView, NSOutlineViewDataSource, NSOutlineViewDeleg
     }
 
     /// Where a dragged favorite lands over this point: upper half before the row, lower half after.
-    func favoriteDropTarget(at point: NSPoint) -> (path: String, position: Favorites.DropPosition)? {
+    func favoriteDropTarget(at point: NSPoint) -> (path: DiskPath, position: Favorites.DropPosition)? {
         let index = outline.row(at: point)
         guard index >= 0, case .item(let state)? = row(at: index), state.item.kind == .favorite,
             let path = state.item.path
@@ -806,7 +806,8 @@ final class SidebarListView: NSView, NSOutlineViewDataSource, NSOutlineViewDeleg
             guard reordersFavorites else { return [] }
             let target = favoriteDropTarget(at: point)
             let dragged = info.draggingPasteboard.string(forType: SidebarPasteboard.favoriteType)
-            let onItself = target.flatMap { target in dragged.map { samePath(target.path, $0) } } == true
+            // path-border
+            let onItself = target.flatMap { target in dragged.map { samePath(target.path.string, $0) } } == true
             delegate?.sidebarList(self, favoriteDragOver: onItself ? nil : target)
             return .move
         }
@@ -816,7 +817,7 @@ final class SidebarListView: NSView, NSOutlineViewDataSource, NSOutlineViewDeleg
     fileprivate func performDrop(_ info: any NSDraggingInfo, in view: NSView) -> Bool {
         let point = view.convert(info.draggingLocation, from: nil)
         if let dragged = info.draggingPasteboard.string(forType: SidebarPasteboard.favoriteType) {
-            delegate?.sidebarList(self, favoriteDropped: dragged)
+            delegate?.sidebarList(self, favoriteDropped: DiskPath(dragged))  // path-border
             return true
         }
         return fileDrop?(self, info, point) ?? false
@@ -864,9 +865,9 @@ enum SidebarPasteboard {
     static let favoriteType = NSPasteboard.PasteboardType("app.browsey.mac.favorite")
 
     /// What a favorite's drag carries.
-    static func item(favorite path: String) -> NSPasteboardItem {
+    static func item(favorite path: DiskPath) -> NSPasteboardItem {
         let item = NSPasteboardItem()
-        item.setString(path, forType: favoriteType)
+        item.setString(path.string, forType: favoriteType)  // path-border
         return item
     }
 }

@@ -258,7 +258,7 @@ final class InfoController {
     var targetPath: String? {
         if let targetOverride { return targetOverride }
         if let viewerLeadShown { return viewerLeadShown }
-        if let lead = content.selection.leadPath { return lead }
+        if let lead = content.selection.leadPath { return lead.string }  // path-border
         return folderPath.isEmpty ? nil : folderPath
     }
 
@@ -332,7 +332,7 @@ final class InfoController {
         // A folder is never inside its own ordinary listing (though an ancestor search can return it as a result).
         let listed =
             content.searchDisplay == nil && DiskPath(path) == DiskPath(content.folderPath)
-            ? nil : content.listedEntry(at: path)
+            ? nil : content.listedEntry(at: DiskPath(path))  // path-border
         let found = listed.map { [infoEntry($0)] } ?? []
         // What the list knows of it already (its size, dates and mode, from the folder's read) shows at once, so the
         // panel comes up whole and its values fill in where they are as the rest is read.
@@ -534,7 +534,8 @@ final class InfoController {
         lookupRead.askAsync(
             path, after: 0,
             read: { _ in
-                await SystemActions.openWithApplications(paths: [path], pinnedAppPaths: pinned.map(\.appPath))
+                // path-border
+                await SystemActions.openWithApplications(paths: [path], pinnedAppPaths: pinned.map(\.appPath.string))
             },
             answered: { [weak self] answer in
                 guard let self else { return }
@@ -793,7 +794,7 @@ final class InfoController {
         let tags = tagsState(
             [item.path],
             editable: !isVolume && !Paths.isInsideTrash(item.path, homePath: homePath)
-                && item.path != FavoriteLabel.trashPath(homePath: homePath))
+                && item.path != FavoriteLabel.trashPath(homePath: DiskPath(homePath)).string)  // path-border
         let content = InfoPanelModel.itemContent(
             item: item, pending: resolved.pending, volume: volume?.path == item.path ? volume?.value : nil,
             isVolumeRoot: isVolume, hasFolderSize: folderSize != nil, folderSize: folderSize,
@@ -925,7 +926,8 @@ final class InfoController {
         auto.setPaths(
             AutoFolderSize.paths(
                 measures: true,
-                selectedPaths: content.selection.paths, selected: selected, selection: several, shownFolder: folder,
+                selectedPaths: content.selection.paths.map(\.string), selected: selected, selection: several,
+                shownFolder: folder,  // path-border
                 showInfoPath: open ? targetOverride : nil, infoItem: shown.map { ($0.path, $0.kind) },
                 homePath: homePath))
     }

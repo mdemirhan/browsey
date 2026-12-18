@@ -47,7 +47,7 @@ private final class Host: WriteSessionHost {
     var isClosed = false
     var activeTabID: Int? = 1
     var currentPath: String
-    var selectedPaths: [String] = []
+    var selectedPaths: [DiskPath] = []
     var isSearching = false
     var selectedTreePath: String?
     private(set) var refreshes: [WriteEndRefresh] = []
@@ -581,7 +581,7 @@ private final class Fixture {
         var emptied = 0
         let trashed = fixture.path(".Trash/old.txt")
         fixture.clipboard.set(
-            ClipboardRules.set(.copy, [trashed, fixture.path("kept.txt")], capturedAt: "t1"),
+            ClipboardRules.set(.copy, [trashed, fixture.path("kept.txt")].map(DiskPath.init), capturedAt: "t1"),
             from: nil)
 
         fixture.answers = [false]
@@ -597,7 +597,7 @@ private final class Fixture {
         fixture.answers = [true]
         _ = await actions.emptyTrash()
         #expect(emptied == 1)
-        #expect(fixture.clipboard.contents.sourcePaths == [fixture.path("kept.txt")])
+        #expect(fixture.clipboard.contents.sourcePaths == [DiskPath(fixture.path("kept.txt"))])
         await fixture.close()
     }
 

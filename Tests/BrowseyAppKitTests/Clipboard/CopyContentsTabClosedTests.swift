@@ -40,7 +40,7 @@ extension ExplorerWindowlessTests {
                     held.end()
                     return result
                 }
-                tab.content.select(paths: [note])
+                tab.content.select(paths: [DiskPath(note)])
                 tab.perform(.copyContents)
                 #expect(await waitUntil { held.asked })
                 closed = tab

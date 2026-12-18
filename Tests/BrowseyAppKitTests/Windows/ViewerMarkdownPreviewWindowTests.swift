@@ -61,12 +61,13 @@ extension ExplorerWindowlessTests {
             try "{\"b\": 2}\n".write(to: harness.folder.appending("b.json"), atomically: true, encoding: .utf8)
             let tab = try await harness.open()
             tab.perform(.refreshOrApplySearchSort)
-            #expect(await waitUntil { tab.activePane.content.listedEntry(at: real(harness, "b.json")) != nil })
+            #expect(
+                await waitUntil { tab.activePane.content.listedEntry(at: DiskPath(real(harness, "b.json"))) != nil })
             return tab
         }
 
         private func select(_ path: String, in tab: MainWindowController) {
-            tab.activePane.content.select(paths: [path])
+            tab.activePane.content.select(paths: [DiskPath(path)])
         }
 
         /// The name of the file a viewer shows, for a failure's message.
@@ -94,7 +95,7 @@ extension ExplorerWindowlessTests {
             let tab = try await tabWithFiles(harness)
             let pane = tab.activePane
             let notes = real(harness, "notes.md")
-            #expect(await waitUntil { pane.content.listedEntry(at: notes) != nil })
+            #expect(await waitUntil { pane.content.listedEntry(at: DiskPath(notes)) != nil })
             select(notes, in: tab)
             tab.perform(.viewFile)
             let viewer = try #require(pane.viewer)
@@ -144,7 +145,7 @@ extension ExplorerWindowlessTests {
             let tab = try await tabWithFiles(harness)
             let pane = tab.activePane
             let notes = real(harness, "notes.md")
-            #expect(await waitUntil { pane.content.listedEntry(at: notes) != nil })
+            #expect(await waitUntil { pane.content.listedEntry(at: DiskPath(notes)) != nil })
             select(notes, in: tab)
             tab.perform(.viewFile)
             let viewer = try #require(pane.viewer)
@@ -205,7 +206,7 @@ extension ExplorerWindowlessTests {
             let pane = tab.activePane
             // After a.swift and before b.json, the next of each other.
             let first = real(harness, "a1.md")
-            #expect(await waitUntil { pane.content.listedEntry(at: real(harness, "a2.md")) != nil })
+            #expect(await waitUntil { pane.content.listedEntry(at: DiskPath(real(harness, "a2.md"))) != nil })
             select(first, in: tab)
             tab.perform(.viewFile)
             let viewer = try #require(pane.viewer)
@@ -239,7 +240,7 @@ extension ExplorerWindowlessTests {
                 to: harness.folder.appending("a2.md"), atomically: true, encoding: .utf8)
             let tab = try await tabWithFiles(harness)
             let pane = tab.activePane
-            #expect(await waitUntil { pane.content.listedEntry(at: real(harness, "a2.md")) != nil })
+            #expect(await waitUntil { pane.content.listedEntry(at: DiskPath(real(harness, "a2.md"))) != nil })
             select(real(harness, "a1.md"), in: tab)
             tab.perform(.viewFile)
             let viewer = try #require(pane.viewer)
@@ -271,7 +272,7 @@ extension ExplorerWindowlessTests {
             let tab = try await tabWithFiles(harness)
             let pane = tab.activePane
             let notes = real(harness, "notes.md")
-            #expect(await waitUntil { pane.content.listedEntry(at: notes) != nil })
+            #expect(await waitUntil { pane.content.listedEntry(at: DiskPath(notes)) != nil })
             select(notes, in: tab)
             tab.perform(.viewFile)
             let viewer = try #require(pane.viewer)

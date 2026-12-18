@@ -10,7 +10,7 @@ struct SettingsServices {
     var pickApplication: (NSWindow?) async throws -> ApplicationSelection? = { window in
         let choice = await SystemPickers.pickApplication(window: window)
         guard !choice.canceled, let path = choice.appPath, let name = choice.appName else { return nil }
-        return ApplicationSelection(appPath: path, appName: name)
+        return ApplicationSelection(appPath: DiskPath(path), appName: name)  // path-border
     }
     /// New windows and tabs open in ▸ Other…: a folder, starting where the one chosen last is; nil when cancelled.
     var pickFolder: (_ start: String?, NSWindow?) async -> String? = { start, window in

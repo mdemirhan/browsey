@@ -1224,7 +1224,7 @@ final class PreviewsViewController: IconViewController {
             }
         }
         var hits = places.hits(box: box, entryPaths: entryPaths).filter { hit in
-            guard let index = indexByPath[DiskPath(hit.path)] else { return true }
+            guard let index = indexByPath[hit.path] else { return true }
             return shown[index] == nil
         }
         for (index, item) in shown.sorted(by: { $0.key < $1.key }) where entryPaths.indices.contains(index) {

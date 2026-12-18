@@ -161,9 +161,10 @@ extension ExplorerWindowlessTests {
             let tab = try await harness.open()
             if let watch { tab.viewerCoordinator.watchFolder = watch.watch }
             tab.perform(.refreshOrApplySearchSort)
-            #expect(await waitUntil { tab.activePane.content.listedEntry(at: real(harness, "b.json")) != nil })
+            #expect(
+                await waitUntil { tab.activePane.content.listedEntry(at: DiskPath(real(harness, "b.json"))) != nil })
             let pane = tab.activePane
-            pane.content.select(paths: [real(harness, "a.swift")])
+            pane.content.select(paths: [real(harness, "a.swift")].map(DiskPath.init))
             tab.perform(.viewFile)
             let viewer = try #require(pane.viewer)
             #expect(await waitUntil { viewer.isText })
@@ -340,7 +341,7 @@ extension ExplorerWindowlessTests {
             #expect(try onDisk(harness, "a.swift") == "1let a = 1\n")
 
             // Another file chosen.
-            pane.content.select(paths: [a])
+            pane.content.select(paths: [DiskPath(a)])
             tab.perform(.viewFile)
             let again = try #require(pane.viewer)
             #expect(await waitUntil { again.isText && again.path == a })
@@ -350,7 +351,7 @@ extension ExplorerWindowlessTests {
             again.save()
             #expect(await waitUntil { held.started == 2 })
             let loadsBefore = again.loadNumber
-            pane.content.select(paths: [b])
+            pane.content.select(paths: [DiskPath(b)])
             await drainMainQueue()
             #expect(again.path == a && again.loadNumber == loadsBefore && tab.frontAlert == nil)
             held.releaseNext()
@@ -768,12 +769,12 @@ extension ExplorerWindowlessTests {
             type("1", in: viewer)
             viewer.save()
             #expect(await waitUntil { held.started == 1 })
-            pane.content.select(paths: [b])
+            pane.content.select(paths: [DiskPath(b)])
             await drainMainQueue()
             #expect(viewer.path == a && tab.frontAlert == nil)
 
             // The other pane's selection moves off its edited file meanwhile: asked about at once.
-            otherPane.content.select(paths: [a])
+            otherPane.content.select(paths: [DiskPath(a)])
             #expect(await waitUntil { tab.frontAlert?.titleLabel.stringValue == "Save changes to “b.json”?" })
             try #require(tab.frontAlert?.buttons.first { $0.title == "Cancel" }).performClick(nil)
             #expect(await waitUntil { tab.frontAlert == nil })
@@ -804,11 +805,11 @@ extension ExplorerWindowlessTests {
 
             let closing = Task { await tab.closeViewer(in: pane) }
             #expect(await waitUntil { tab.frontAlert?.titleLabel.stringValue == "Save changes to “a.swift”?" })
-            otherPane.content.select(paths: [a])
+            otherPane.content.select(paths: [DiskPath(a)])
             await drainMainQueue()
             #expect(tab.frontAlert?.titleLabel.stringValue == "Save changes to “a.swift”?")
             #expect(other.isDirty && other.path.map { samePath($0, b) } == true)
-            #expect(await waitUntil { otherPane.content.selection.paths.map(DiskPath.init) == [DiskPath(b)] })
+            #expect(await waitUntil { otherPane.content.selection.paths == [DiskPath(b)] })
 
             try #require(tab.frontAlert?.buttons.first { $0.title == "Cancel" }).performClick(nil)
             #expect(await ended(closing) == false)
@@ -908,9 +909,9 @@ extension ExplorerWindowlessTests {
             let tab = try await harness.open()
             tab.perform(.refreshOrApplySearchSort)
             let notes = real(harness, "notes.md")
-            #expect(await waitUntil { tab.activePane.content.listedEntry(at: notes) != nil })
+            #expect(await waitUntil { tab.activePane.content.listedEntry(at: DiskPath(notes)) != nil })
             let pane = tab.activePane
-            pane.content.select(paths: [notes])
+            pane.content.select(paths: [DiskPath(notes)])
             tab.perform(.viewFile)
             let viewer = try #require(pane.viewer)
             #expect(await waitUntil { viewer.isText && viewer.previewText.string.contains("Saved") })

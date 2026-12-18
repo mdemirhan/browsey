@@ -59,7 +59,8 @@ extension ExplorerWindowlessTests {
         private func opens(_ harness: ExplorerHarness, _ name: String) -> TabView {
             TabView(
                 id: "tab-\(name)", name: "Open \(name)",
-                keeps: TabViewKeeps(pane: PaneKeeps(folder: real(harness, name), view: FolderViewKeeps(view: .details)))
+                keeps: TabViewKeeps(
+                    pane: PaneKeeps(folder: DiskPath(real(harness, name)), view: FolderViewKeeps(view: .details)))
             )
         }
 
@@ -132,8 +133,8 @@ extension ExplorerWindowlessTests {
             defer { Task { await harness.close() } }
             let tab = try await harness.open()
             let beta = TabViewKeeps(
-                panes: 2, divider: .leftWidth(300), left: PaneKeeps(folder: real(harness, "Beta")),
-                right: PaneKeeps(folder: real(harness, "Alpha")))
+                panes: 2, divider: .leftWidth(300), left: PaneKeeps(folder: DiskPath(real(harness, "Beta"))),
+                right: PaneKeeps(folder: DiskPath(real(harness, "Alpha"))))
             tab.updatePreferences {
                 $0.windowViews = [WindowView(id: "w1", name: "Work", tabs: [.plain, .own(beta)])]
             }
@@ -148,14 +149,14 @@ extension ExplorerWindowlessTests {
             #expect(opened.tabs[1].panes[0].folderPath != real(harness, "Beta"))
             front.perform(.saveWindowView)
             let sheet = try #require(front.dialogs.lazy.compactMap { $0.panel as? WindowViewOptionsSheet }.first)
-            #expect(sheet.draft.tabsNow[1].left?.folder == real(harness, "Beta"))
-            #expect(sheet.draft.tabsNow[1].right?.folder == real(harness, "Alpha"))
+            #expect(sheet.draft.tabsNow[1].left?.folder == DiskPath(real(harness, "Beta")))
+            #expect(sheet.draft.tabsNow[1].right?.folder == DiskPath(real(harness, "Alpha")))
             // Its divider kept as a width is measured in the window's panes, as the tab shown has them.
             let width = front.workspace.paneColumnWidth
             #expect(width > 0)
             #expect(
                 sheet.draft.tabsNow[1].divider == .share(PaneSplit.share(leftWidth: 300, columnWidth: width)))
-            #expect(sheet.draft.tabsNow[0].pane?.folder == front.activePane.folderPath)
+            #expect(sheet.draft.tabsNow[0].pane?.folder == DiskPath(front.activePane.folderPath))
             sheet.onCancel()
         }
 
@@ -202,9 +203,9 @@ extension ExplorerWindowlessTests {
             let kept = TabViewKeeps(
                 panes: 2, divider: .share(0.3),
                 left: PaneKeeps(
-                    folder: real(harness, "Beta"),
+                    folder: DiskPath(real(harness, "Beta")),
                     view: FolderViewKeeps(view: .details, sort: FolderViewSort(by: .size, direction: .desc))),
-                right: PaneKeeps(folder: real(harness, "Alpha")))
+                right: PaneKeeps(folder: DiskPath(real(harness, "Alpha"))))
             tab.updatePreferences {
                 $0.tabViews = [TabView(id: "t", name: "Compare", keeps: kept)]
                 $0.windowViews = [WindowView(id: "w1", name: "Work", tabs: [.plain, byTabView ? "t" : .own(kept)])]
@@ -287,7 +288,7 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
             let tab = try await harness.open()
-            let kept = TabViewKeeps(panes: 1, pane: PaneKeeps(folder: real(harness, "Beta")))
+            let kept = TabViewKeeps(panes: 1, pane: PaneKeeps(folder: DiskPath(real(harness, "Beta"))))
             tab.updatePreferences {
                 $0.windowViews = [WindowView(id: "w1", name: "Work", tabs: [.plain, .own(kept), .plain])]
             }
@@ -319,7 +320,7 @@ extension ExplorerWindowlessTests {
             var front = tab.openTab
             front.keepsWaiting = nil
             var waiting = front
-            waiting.keepsWaiting = TabViewKeeps(panes: 1, pane: PaneKeeps(folder: gone))
+            waiting.keepsWaiting = TabViewKeeps(panes: 1, pane: PaneKeeps(folder: DiskPath(gone)))
             #expect(harness.windows.controller.openWindowFrom(nil, tabs: [front, waiting], activeTabIndex: 0))
             #expect(await waitUntil { harness.windows.count == 2 })
             let back = try #require(harness.windows.newestGroup)
@@ -343,8 +344,8 @@ extension ExplorerWindowlessTests {
             tab.go(to: doomed.path)
             #expect(await waitUntil { tab.activePane.folderPath == self.real(harness, "Doomed") && !tab.isNavigating })
             try FileManager.default.removeItem(at: doomed)
-            let alpha = TabViewKeeps(panes: 1, pane: PaneKeeps(folder: real(harness, "Alpha")))
-            let beta = TabViewKeeps(panes: 1, pane: PaneKeeps(folder: real(harness, "Beta")))
+            let alpha = TabViewKeeps(panes: 1, pane: PaneKeeps(folder: DiskPath(real(harness, "Alpha"))))
+            let beta = TabViewKeeps(panes: 1, pane: PaneKeeps(folder: DiskPath(real(harness, "Beta"))))
             tab.updatePreferences {
                 $0.windowViews = [
                     WindowView(id: "w1", name: "Work", tabs: [.own(alpha), .own(beta), .plain], frontTab: 1)
@@ -370,9 +371,9 @@ extension ExplorerWindowlessTests {
             defer { Task { await harness.close() } }
             let tab = try await harness.open()
             let two = TabViewKeeps(
-                panes: 2, left: PaneKeeps(folder: real(harness, "Beta")),
-                right: PaneKeeps(folder: real(harness, "Alpha")))
-            let one = TabViewKeeps(panes: 1, pane: PaneKeeps(folder: real(harness, "Gamma")))
+                panes: 2, left: PaneKeeps(folder: DiskPath(real(harness, "Beta"))),
+                right: PaneKeeps(folder: DiskPath(real(harness, "Alpha"))))
+            let one = TabViewKeeps(panes: 1, pane: PaneKeeps(folder: DiskPath(real(harness, "Gamma"))))
             tab.updatePreferences {
                 $0.windowViews = [WindowView(id: "w1", name: "Work", tabs: [.plain, .own(two), .own(one)])]
             }
@@ -404,9 +405,9 @@ extension ExplorerWindowlessTests {
             let kept =
                 twoPanes
                 ? TabViewKeeps(
-                    panes: 2, left: PaneKeeps(folder: real(harness, "Beta")),
-                    right: PaneKeeps(folder: real(harness, "Alpha")))
-                : TabViewKeeps(panes: 1, pane: PaneKeeps(folder: real(harness, "Beta")))
+                    panes: 2, left: PaneKeeps(folder: DiskPath(real(harness, "Beta"))),
+                    right: PaneKeeps(folder: DiskPath(real(harness, "Alpha"))))
+                : TabViewKeeps(panes: 1, pane: PaneKeeps(folder: DiskPath(real(harness, "Beta"))))
             let title = twoPanes ? "Beta | Alpha" : "Beta"
             var front = tab.openTab
             front.keepsWaiting = nil
@@ -471,8 +472,8 @@ extension ExplorerWindowlessTests {
             defer { Task { await harness.close() } }
             let tab = try await harness.open()
             let kept = TabViewKeeps(
-                panes: 2, left: PaneKeeps(folder: real(harness, "Beta")),
-                right: PaneKeeps(folder: real(harness, "Alpha")))
+                panes: 2, left: PaneKeeps(folder: DiskPath(real(harness, "Beta"))),
+                right: PaneKeeps(folder: DiskPath(real(harness, "Alpha"))))
             let (group, restored) = try await restoredWaiting(harness, tab, kept)
             let files = HeldListing(real(harness, "Alpha"))
             defer { files.letGo() }
@@ -500,7 +501,7 @@ extension ExplorerWindowlessTests {
             defer { Task { await harness.close() } }
             let tab = try await harness.open()
             let kept = TabViewKeeps(
-                panes: 1, includeHidden: !tab.includeHidden, pane: PaneKeeps(folder: real(harness, "Beta")))
+                panes: 1, includeHidden: !tab.includeHidden, pane: PaneKeeps(folder: DiskPath(real(harness, "Beta"))))
             let (group, restored) = try await restoredWaiting(harness, tab, kept)
             let files = HeldListing(real(harness, "Beta"))
             defer { files.letGo() }
@@ -529,7 +530,7 @@ extension ExplorerWindowlessTests {
             try FileManager.default.createDirectory(at: locked, withIntermediateDirectories: false)
             try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: locked.path)
             defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: locked.path) }
-            let kept = TabViewKeeps(panes: 1, pane: PaneKeeps(folder: real(harness, "Beta")))
+            let kept = TabViewKeeps(panes: 1, pane: PaneKeeps(folder: DiskPath(real(harness, "Beta"))))
             let (group, restored) = try await restoredWaiting(harness, tab, kept)
             let files = HeldListing(real(harness, "Beta"))
             defer { files.letGo() }
@@ -558,7 +559,7 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
             let tab = try await harness.open()
-            let kept = TabViewKeeps(panes: 1, pane: PaneKeeps(folder: real(harness, "Beta")))
+            let kept = TabViewKeeps(panes: 1, pane: PaneKeeps(folder: DiskPath(real(harness, "Beta"))))
             let (group, restored) = try await restoredWaiting(harness, tab, kept)
             let files = HeldListing(real(harness, "Beta"))
             defer { files.letGo() }
@@ -580,7 +581,7 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
             let tab = try await harness.open()
-            let kept = TabViewKeeps(panes: 1, pane: PaneKeeps(folder: real(harness, "Beta") + "/Gone since"))
+            let kept = TabViewKeeps(panes: 1, pane: PaneKeeps(folder: DiskPath(real(harness, "Beta") + "/Gone since")))
             let (group, restored) = try await restoredWaiting(harness, tab, kept)
             #expect(title(of: restored, in: group) == "Gone since")
             var onTheWay: String?
@@ -604,7 +605,7 @@ extension ExplorerWindowlessTests {
             try FileManager.default.createDirectory(at: locked, withIntermediateDirectories: false)
             try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: locked.path)
             defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: locked.path) }
-            let kept = TabViewKeeps(panes: 1, pane: PaneKeeps(folder: real(harness, "Locked")))
+            let kept = TabViewKeeps(panes: 1, pane: PaneKeeps(folder: DiskPath(real(harness, "Locked"))))
             let (group, restored) = try await restoredWaiting(harness, tab, kept)
             group.select(restored)
             #expect(await waitUntil { restored.panes[0].navigationCount > 1 && !restored.panes[0].isNavigating })
@@ -619,7 +620,7 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
             let tab = try await harness.open()
-            let kept = TabViewKeeps(panes: 1, pane: PaneKeeps(folder: real(harness, "Beta")))
+            let kept = TabViewKeeps(panes: 1, pane: PaneKeeps(folder: DiskPath(real(harness, "Beta"))))
             let (group, restored) = try await restoredWaiting(harness, tab, kept)
             // Right after it has taken what it waited for, on its way to Beta: sent to Gamma instead.
             restored.panes[0].whenFirstReadFinished { _ in restored.go(to: self.real(harness, "Gamma")) }
@@ -634,7 +635,7 @@ extension ExplorerWindowlessTests {
                 await waitUntil {
                     let saved = harness.store.windowPreferences(group.recordID).openTabs
                     return saved.count == 2 && saved[1].keepsWaiting == nil
-                        && saved[1].path.map { self.resolved($0) } == self.real(harness, "Gamma")
+                        && saved[1].path.map { self.resolved($0.string) } == self.real(harness, "Gamma")
                 })
         }
 
@@ -643,7 +644,7 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
             let tab = try await harness.open()
-            let kept = TabViewKeeps(panes: 1, pane: PaneKeeps(folder: real(harness, "Beta")))
+            let kept = TabViewKeeps(panes: 1, pane: PaneKeeps(folder: DiskPath(real(harness, "Beta"))))
             tab.updatePreferences { $0.windowViews = [WindowView(id: "w1", name: "Work", tabs: [.plain, .own(kept)])] }
             harness.windows.openWindowView(id: "w1")
             #expect(await waitUntil { harness.windows.count == 2 })
@@ -662,7 +663,7 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
             let tab = try await harness.open()
-            let kept = TabViewKeeps(panes: 1, pane: PaneKeeps(folder: real(harness, "Beta")))
+            let kept = TabViewKeeps(panes: 1, pane: PaneKeeps(folder: DiskPath(real(harness, "Beta"))))
             tab.updatePreferences { $0.windowViews = [WindowView(id: "w1", name: "Work", tabs: [.plain, .own(kept)])] }
             harness.windows.openWindowView(id: "w1")
             #expect(await waitUntil { harness.windows.count == 2 })
@@ -897,7 +898,7 @@ extension ExplorerWindowlessTests {
             let now = tab.asItIs
             #expect(draft.tabs == [.own(now)])
             #expect(draft.choice(at: 0) == .asItIsNow)
-            #expect(now.pane?.folder == real(harness, "Alpha"))
+            #expect(now.pane?.folder == DiskPath(real(harness, "Alpha")))
             #expect(now.pane?.view.sort?.by == .size)
             #expect(draft.front == 0)
             #expect(!draft.keepsSize && !draft.keepsFolderTree && !draft.keepsInfoPanel)

@@ -8,7 +8,8 @@ import Testing
     private func item(
         _ from: String?, _ to: String?, _ status: WriteItemEndStatus = .completed, mode: ClipboardMode? = nil
     ) -> WriteEffectItem {
-        WriteEffectItem(sourcePath: from, destinationPath: to, status: status, mode: mode)
+        WriteEffectItem(
+            sourcePath: from.map(DiskPath.init), destinationPath: to.map(DiskPath.init), status: status, mode: mode)
     }
 
     @Test func aWriteNamingEveryItemForgetsWhatItPlacedNotTheFolderItWroteIn() {

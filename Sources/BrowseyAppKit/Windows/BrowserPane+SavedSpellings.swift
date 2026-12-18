@@ -40,10 +40,10 @@ extension BrowserPane {
         let destinations = store?.destinations() ?? []
         // The rows of this tab's sidebar that are a favorite's by the old spelling: the one selected (a tab that
         // waited unread on its favorite while another window took the favorite over), and the one pressed.
-        var rows = [tab.sidebarController.model.selected?.favoritePath].compactMap { $0.map { DiskPath($0) } }
-        if case .favorite(let row) = open.origin, let path = row.favoritePath { rows.append(DiskPath(path)) }
+        var rows = [tab.sidebarController.model.selected?.favoritePath].compactMap { $0 }
+        if case .favorite(let row) = open.origin, let path = row.favoritePath { rows.append(path) }
         let held = earlier.filter {
-            views.views.own($0.old.string) != nil || SavedSpellings.preferencesHold($0.old, preferences)
+            views.views.own($0.old) != nil || SavedSpellings.preferencesHold($0.old, preferences)
                 || SavedSpellings.foldersHold($0.old, visits) || SavedSpellings.foldersHold($0.old, destinations)
                 || rows.contains($0.old)
         }
@@ -60,7 +60,7 @@ extension BrowserPane {
         guard !same.isEmpty, let tab = self.tab else { return result }
 
         for spelling in same {
-            let (old, path) = (spelling.old.string, spelling.path.string)
+            let (old, path) = (spelling.old, spelling.path)
             if views.views.own(old) != nil {
                 views.update(from: nil) { $0.respell(from: old, to: path) }
                 result.views = true
@@ -98,11 +98,11 @@ extension BrowserPane {
     ) -> SidebarOpen {
         let favorites = tab.preferences.favorites
         func followed(_ row: TreeItemID) -> TreeItemID? {
-            guard let favorite = row.favoritePath.map({ DiskPath($0) }),
+            guard let favorite = row.favoritePath,
                 let spelling = respelled.first(where: { $0.old == favorite }),
-                Favorites.contains(favorites, path: spelling.path.string)
+                Favorites.contains(favorites, path: spelling.path)
             else { return nil }
-            return .favorite(spelling.path.string)
+            return .favorite(spelling.path)
         }
         let model = tab.sidebarController.model
         if let selected = model.selected, let row = followed(selected) { model.restoreSelected(row) }

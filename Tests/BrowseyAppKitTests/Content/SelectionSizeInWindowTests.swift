@@ -77,7 +77,7 @@ extension ExplorerWindowlessTests {
             window.harness.windows.folderChanged(
                 windowID: tab.windowID,
                 FolderChange(path: DiskPath(tab.folderPath), changedPaths: [written.path].map(DiskPath.init)))
-            #expect(await waitUntil { tab.content.listedEntry(at: changed.path)?.listedModifiedAt == after })
+            #expect(await waitUntil { tab.content.listedEntry(at: DiskPath(changed.path))?.listedModifiedAt == after })
             window.select(["A", "B"])
             let facts = try #require(info.selectionFactsShown)
             #expect(facts.modified.contains(after) && !facts.modified.contains(before), "\(facts.modified)")
@@ -106,7 +106,7 @@ extension ExplorerWindowlessTests {
             window.harness.windows.folderChanged(
                 windowID: tab.windowID,
                 FolderChange(path: DiskPath(tab.folderPath), changedPaths: [a.path].map(DiskPath.init)))
-            #expect(await waitUntil { tab.content.listedEntry(at: a.path)?.sizeBytes == 58 })
+            #expect(await waitUntil { tab.content.listedEntry(at: DiskPath(a.path))?.sizeBytes == 58 })
             window.select(["a.txt", "b.txt"])
             #expect(info.selectionSizeShown?.totalBytes == 68, "\(String(describing: info.selectionSizeShown))")
             await window.close()
@@ -153,7 +153,7 @@ extension ExplorerWindowlessTests {
             tab.search.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification, object: field))
             #expect(await waitUntil(timeout: .seconds(30)) { tab.content.searchDisplay?.isRunning == false })
             #expect(await waitUntil { tab.content.entries.contains { $0.name == "notes.txt" } })
-            tab.content.select(paths: [note.path])
+            tab.content.select(paths: [DiskPath(note.path)])
             tab.content.requestMetadata(for: [note.path].map(DiskPath.init))
             #expect(await waitUntil { !tab.content.isReadingDetails })
             #expect(await waitUntil { bar.statusLine.size == .size(sizeBytes: 26, canRefresh: false) })
@@ -165,7 +165,7 @@ extension ExplorerWindowlessTests {
                     tab.content.searchDisplay?.run != run && tab.content.searchDisplay?.isRunning == false
                 })
             // A search run again starts with nothing selected.
-            tab.content.select(paths: [note.path])
+            tab.content.select(paths: [DiskPath(note.path)])
             #expect(
                 await waitUntil { bar.statusLine.size == .size(sizeBytes: 58, canRefresh: false) },
                 "\(String(describing: bar.statusLine.size))")
@@ -274,7 +274,7 @@ extension ExplorerWindowlessTests {
                     modifiedMs: 1_700_000_000_000, createdMs: 1_700_000_000_000)
             }
             tab.content.show(folder: folder, entries: entries, selecting: nil, keepingScroll: false)
-            let paths = entries.map(\.path.string)
+            let paths = entries.map(\.path)
             tab.content.select(paths: paths, leadingWithFirstListed: true)
             _ = tab.menuState
             await drainMainQueue()

@@ -187,7 +187,8 @@ public enum SystemActions {
         path: String, terminalApp: ApplicationSelection?, opener: SystemOpener = .workspace
     ) async -> TerminalResult {
         let terminalName = terminalApplicationName(terminalApp)
-        let launchApplicationPath = terminalApp.map { ApplicationPaths.trimmed($0.appPath) } ?? ""
+        // path-border
+        let launchApplicationPath = terminalApp.map { ApplicationPaths.trimmed($0.appPath.string) } ?? ""
         let targetPath = await BlockingWork.run { terminalTargetPath(path) }
         if !launchApplicationPath.isEmpty && !ApplicationPaths.isValidBundlePath(launchApplicationPath) {
             return TerminalResult(
@@ -211,7 +212,7 @@ public enum SystemActions {
         guard let terminalApp else { return defaultTerminalName }
         let appName = ApplicationPaths.trimmed(terminalApp.appName)
         if !appName.isEmpty { return appName }
-        let appPath = ApplicationPaths.trimmed(terminalApp.appPath)
+        let appPath = ApplicationPaths.trimmed(terminalApp.appPath.string)  // path-border
         return appPath.isEmpty ? defaultTerminalName : ApplicationPaths.displayName(appPath)
     }
 
@@ -244,5 +245,5 @@ public enum SystemActions {
 
 enum ApplicationFallback {
     /// The app `open -a Terminal` finds by name.
-    static let terminalPath = AppPreferenceLimits.defaultTerminalApplication.appPath
+    static let terminalPath = AppPreferenceLimits.defaultTerminalApplication.appPath.string
 }

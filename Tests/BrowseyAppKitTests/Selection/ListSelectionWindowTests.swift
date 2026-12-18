@@ -11,8 +11,8 @@ import Testing
 extension ExplorerWindowlessTests {
     @MainActor
     @Suite struct ListSelectionWindowTests {
-        func path(_ tab: MainWindowController, _ name: String) -> String? {
-            tab.content.entries.first { $0.name == name }?.path.string
+        func path(_ tab: MainWindowController, _ name: String) -> DiskPath? {
+            tab.content.entries.first { $0.name == name }?.path
         }
 
         // Rows selected in the table from outside (the capture's select step, accessibility) are the
@@ -132,12 +132,12 @@ extension ExplorerWindowlessTests {
             tab.content.selectionChanged(.empty)
             #expect(tab.canPerform(.invertSelection))
             tab.perform(.invertSelection)
-            #expect(tab.selectedPaths == [readme, report])
+            #expect(tab.selectedPaths == [DiskPath(readme.string), DiskPath(report.string)])
             // One shown and one hidden selected: the other shown one alone.
-            tab.content.applySelection(.of([report, amy]))
+            tab.content.applySelection(.of([DiskPath(report.string), DiskPath(amy.string)]))
             tab.perform(.invertSelection)
-            #expect(tab.selectedPaths == [readme])
-            tab.content.applySelection(.of([readme, amy]))
+            #expect(tab.selectedPaths == [DiskPath(readme.string)])
+            tab.content.applySelection(.of([DiskPath(readme.string), DiskPath(amy.string)]))
             #expect(tab.canPerform(.deselectAll))
             tab.perform(.deselectAll)
             #expect(tab.content.selection.isEmpty)
@@ -175,11 +175,11 @@ extension ExplorerWindowlessTests {
             #expect(tab.canPerform(.invertSelection))
             #expect(!tab.canPerform(.deselectAll))
             tab.perform(.invertSelection)
-            #expect(tab.selectedPaths == tab.content.entries.map(\.path.string))
+            #expect(tab.selectedPaths == tab.content.entries.map(\.path))
             let first = try #require(tab.content.entries.first?.path)
-            tab.content.applySelection(.of([first].map(\.string)))
+            tab.content.applySelection(.of([first]))
             tab.perform(.invertSelection)
-            #expect(tab.selectedPaths == tab.content.entries.dropFirst().map(\.path.string))
+            #expect(tab.selectedPaths == tab.content.entries.dropFirst().map(\.path))
             #expect(list.selectedNames.count == 2)
             #expect(tab.canPerform(.deselectAll))
             tab.perform(.deselectAll)
@@ -229,7 +229,7 @@ extension ExplorerWindowlessTests {
             #expect(list.rowNames == ["my doc.txt"])
             #expect(fake.presented == 0)
             list.key("Space")
-            #expect(tab.activePane.viewer?.path == path(tab, "my doc.txt"))
+            #expect(tab.activePane.viewer?.path == path(tab, "my doc.txt")?.string)
             #expect(tab.content.filter == "my d")
             #expect(await tab.closeViewer(in: tab.activePane))
             #expect(tab.content.filter == "my d")
@@ -258,10 +258,10 @@ extension ExplorerWindowlessTests {
             #expect(tab.content.container.topInset > 0)
             // With no filter typed, Space opens the selected file in the viewer.
             let notes = try #require(path(tab, "notes.txt"))
-            tab.content.select(paths: [notes])
+            tab.content.select(paths: [DiskPath(notes.string)])
             tab.content.focusList()
             list.key("Space")
-            #expect(tab.activePane.viewer?.path == notes)
+            #expect(tab.activePane.viewer?.path == notes.string)
             #expect(fake.presented == 0)
             quickLook.close()
             await harness.close()

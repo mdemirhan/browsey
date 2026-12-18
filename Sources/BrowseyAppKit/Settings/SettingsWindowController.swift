@@ -121,7 +121,7 @@ public final class SettingsWindowController: PageWindowController, SettingsPageH
     /// forward.
     private func checkMissingApps(force: Bool = false) {
         guard let store = loadedStore else { return }
-        let paths = store.preferences.openWithApplications.map(\.appPath)
+        let paths = store.preferences.openWithApplications.map(\.appPath.string)  // path-border
         guard force || paths != checkedAppPaths else { return }
         checkedAppPaths = paths
         guard !paths.isEmpty else {

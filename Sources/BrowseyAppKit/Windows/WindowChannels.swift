@@ -326,7 +326,7 @@ public final class SharedClipboard {
             entries[DiskPath(item.path)] = ClipboardSourceEntry(
                 kind: item.kind.rules, isSymlink: item.kind == .symlinkFile || item.kind == .symlinkDirectory)
         }
-        return ClipboardRules.takeIn(items.map(\.path), entries: entries, stamp: stamp)
+        return ClipboardRules.takeIn(items.map { DiskPath($0.path) }, entries: entries, stamp: stamp)  // path-border
     }
 
     /// The list read for a look at `changeCount` takes the place of Browsey's, unless something was copied since (the
@@ -382,7 +382,7 @@ public final class SharedFolderViews {
     /// opening a folder costs nothing more however many views are saved.
     public func use(for path: String) -> FolderViewUse? {
         guard !views.isEmpty, !path.isEmpty else { return nil }
-        return views.use(for: path)
+        return views.use(for: DiskPath(path))  // path-border
     }
 
     /// Folders renamed or moved by the app (and by its Undo): their views, and the views inside them, go along, to
@@ -392,7 +392,10 @@ public final class SharedFolderViews {
     public func followMoves(_ moves: [PathMove]) {
         guard !moves.isEmpty else { return }
         update(from: nil) { views in
-            views.moved(moves.map { (from: $0.from, to: $0.to) }, destination: realPath)
+            // path-border
+            views.moved(
+                moves.map { (from: DiskPath($0.from), to: DiskPath($0.to)) },
+                destination: { DiskPath(realPath($0.string)) })
         }
     }
 }

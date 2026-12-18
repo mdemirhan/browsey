@@ -51,7 +51,7 @@ private final class FakeHost: WriteSessionHost {
     var isClosed = false
     var activeTabID: Int? = 1
     var currentPath = "/Users/demo/Folder"
-    var selectedPaths: [String] = []
+    var selectedPaths: [DiskPath] = []
     var isSearching = false
     var selectedTreePath: String?
     /// A tab with two panes: which one is active, and each one's folder and selection. Nil for one pane.
@@ -442,7 +442,7 @@ private func gatheredPasteEnded(lockedMoved: Bool) -> WriteOperationEvent {
             var keptAsTheWindowHeard: [String]?
             let clipboard = fixture.clipboard
             let observation = fixture.session.observe { event in
-                if case .ended = event { keptAsTheWindowHeard = clipboard.previous?.sourcePaths ?? [] }
+                if case .ended = event { keptAsTheWindowHeard = clipboard.previous?.sourcePaths.map(\.string) ?? [] }
             }
 
             fixture.session.receive(
@@ -455,7 +455,8 @@ private func gatheredPasteEnded(lockedMoved: Bool) -> WriteOperationEvent {
             #expect(fixture.clipboard.contents == fresh)
             let left = lockedMoved ? [] : ["/Users/demo/locked.txt"]
             #expect(keptAsTheWindowHeard == left, "locked moved: \(lockedMoved)")
-            #expect(fixture.clipboard.previous?.sourcePaths ?? [] == left, "locked moved: \(lockedMoved)")
+            #expect(
+                (fixture.clipboard.previous?.sourcePaths ?? []).map(\.string) == left, "locked moved: \(lockedMoved)")
             if !lockedMoved {
                 #expect(fixture.clipboard.previous?.mode == .cut)
                 #expect(fixture.clipboard.previous?.capturedAt == gatheredAt)
@@ -736,7 +737,7 @@ private func gatheredPasteEnded(lockedMoved: Bool) -> WriteOperationEvent {
             let fixture = Fixture()
             let host = fixture.host
             host.panes = [
-                WritePaneSelection(paneID: 1, directoryPath: "/Users/demo/Folder", paths: [source]),
+                WritePaneSelection(paneID: 1, directoryPath: "/Users/demo/Folder", paths: [DiskPath(source)]),
                 WritePaneSelection(paneID: 2, directoryPath: "/Users/demo/Other", paths: []),
             ]
             host.activate(1)

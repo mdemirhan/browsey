@@ -33,6 +33,11 @@ public enum PreferencesSanitizer {
         return text
     }
 
+    /// A saved path, where a path read back from the file is born; nil for none.
+    private static func nonEmptyPath(_ value: JSONNode?) -> DiskPath? {
+        nonEmptyString(value).map(DiskPath.init)
+    }
+
     // MARK: Open tabs
 
     /// Tabs from a damaged file are kept as far as they make sense; a tab that does not is dropped rather than failing
@@ -56,7 +61,7 @@ public enum PreferencesSanitizer {
             // A second pane takes what it doesn't say from the tab's first.
             var secondPane = record["secondPane"]?.object.map { pane in
                 OpenPanePreference(
-                    path: nonEmptyString(pane["path"]),
+                    path: nonEmptyPath(pane["path"]),
                     viewMode: viewMode(pane["viewMode"]), searchViewMode: viewMode(pane["searchViewMode"], .details),
                     sortBy: Self.sortBy(pane),
                     sortDirection: pane["sortDirection"]?.string == "desc" ? .desc : .asc,
@@ -75,8 +80,8 @@ public enum PreferencesSanitizer {
             let split = record["paneSplit"]?.number.flatMap { $0.isFinite ? min(0.8, max(0.2, $0)) : nil }
             tabs.append(
                 OpenTabPreference(
-                    path: nonEmptyString(record["path"]), treeRootPath: nonEmptyString(record["treeRootPath"]),
-                    favoritePath: nonEmptyString(record["favoritePath"]), viewMode: viewMode(record["viewMode"]),
+                    path: nonEmptyPath(record["path"]), treeRootPath: nonEmptyPath(record["treeRootPath"]),
+                    favoritePath: nonEmptyPath(record["favoritePath"]), viewMode: viewMode(record["viewMode"]),
                     searchViewMode: viewMode(record["searchViewMode"], .details),
                     sortBy: sortBy,
                     sortDirection: record["sortDirection"]?.string == "desc" ? .desc : .asc,
@@ -218,7 +223,7 @@ public enum PreferencesSanitizer {
             let icon = FavoritePreference.icon(symbol: record["symbol"]?.string, saved: record["icon"]?.string)
             // De-duplicated by path, byte for byte.
             if seen.insert(DiskPath(path)).inserted {
-                favorites.append(FavoritePreference(path: path, icon: icon))
+                favorites.append(FavoritePreference(path: DiskPath(path), icon: icon))
             }
         }
         return favorites
@@ -231,7 +236,7 @@ public enum PreferencesSanitizer {
         if appPath.isEmpty || appName.isEmpty {
             return nil
         }
-        return ApplicationSelection(appPath: appPath, appName: appName)
+        return ApplicationSelection(appPath: DiskPath(appPath), appName: appName)
     }
 
     private static func openWithApplications(_ value: JSONNode?, _ defaults: [OpenWithApplication])
@@ -247,7 +252,7 @@ public enum PreferencesSanitizer {
             if id.isEmpty || appPath.isEmpty || appName.isEmpty {
                 return nil
             }
-            return OpenWithApplication(id: id, appPath: appPath, appName: appName)
+            return OpenWithApplication(id: id, appPath: DiskPath(appPath), appName: appName)
         }
     }
 
@@ -439,9 +444,9 @@ public enum PreferencesSanitizer {
             restoreSessionOnStartup: bool(record, "restoreSessionOnStartup", defaults.restoreSessionOnStartup),
             openTabs: [],
             activeTabIndex: activeTabIndex(record["activeTabIndex"]),
-            treeRootPath: nonEmptyString(record["treeRootPath"]),
-            lastVisitedPath: nonEmptyString(record["lastVisitedPath"]),
-            lastVisitedFavoritePath: nonEmptyString(record["lastVisitedFavoritePath"]),
+            treeRootPath: nonEmptyPath(record["treeRootPath"]),
+            lastVisitedPath: nonEmptyPath(record["lastVisitedPath"]),
+            lastVisitedFavoritePath: nonEmptyPath(record["lastVisitedFavoritePath"]),
             favorites: favorites(record["favorites"], defaults.favorites),
             favoritesPlacement: choice(record, "favoritesPlacement", defaults.favoritesPlacement),
             favoritesExpanded: bool(record, "favoritesExpanded", defaults.favoritesExpanded),
@@ -462,7 +467,7 @@ public enum PreferencesSanitizer {
                 ? defaults.newTabViewID : nonEmptyString(record["newTabViewID"]),
             newWindowsOpenIn: choice(record, "newWindowsOpenIn", defaults.newWindowsOpenIn),
             newWindowsFolder: record["newWindowsFolder"] == nil
-                ? defaults.newWindowsFolder : nonEmptyString(record["newWindowsFolder"]),
+                ? defaults.newWindowsFolder : nonEmptyPath(record["newWindowsFolder"]),
             memoryForSpeed: choice(record, "memoryForSpeed", defaults.memoryForSpeed),
             // A record that doesn't hold it (a window's session read over the app's) keeps the one it has.
             lastRunVersion: record["lastRunVersion"] == nil

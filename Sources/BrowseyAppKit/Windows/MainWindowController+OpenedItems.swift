@@ -60,14 +60,14 @@ extension MainWindowController {
     private func selectOpenedItems(_ paths: [String]) {
         let rows = paths.compactMap { path in
             let name = NodePath.basename(path)
-            return content.listedEntry(at: path)
+            return content.listedEntry(at: DiskPath(path))  // path-border
                 ?? content.listed.first { $0.name.utf16.elementsEqual(name.utf16) }
                 ?? content.listed.first { $0.path.string == path }
         }
         if !rows.isEmpty {
-            content.select(paths: rows.map(\.path.string))  // path-border
+            content.select(paths: rows.map(\.path))
         } else if paths.count == 1 {
-            content.selectionChanged(.single(paths[0]))
+            content.selectionChanged(.single(DiskPath(paths[0])))  // path-border
         }
     }
 }

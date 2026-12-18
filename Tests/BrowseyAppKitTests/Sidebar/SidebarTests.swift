@@ -39,7 +39,10 @@ extension SidebarTesting {
     func rooted(_ tab: MainWindowController, _ harness: ExplorerHarness) async {
         let root = listed(harness, "")
         let sidebar = sidebar(tab)
-        #expect(await waitUntil { sidebar.treeRootPath == root && sidebar.model.nodes[root]?.loaded == true })
+        #expect(
+            await waitUntil {
+                sidebar.treeRootPath == DiskPath(root) && sidebar.model.nodes[DiskPath(root)]?.loaded == true
+            })
         harness.layout(tab)
     }
 
@@ -205,7 +208,7 @@ extension ExplorerWindowlessTests {
             let backup = try #require(rows.first { label($0) == "Backup" })
             let shared = try #require(rows.first { label($0) == "Shared" })
             let home = try #require(
-                rows.first { $0.state?.item.kind == .location && $0.state?.item.path == NSHomeDirectory() })
+                rows.first { $0.state?.item.kind == .location && $0.state?.item.path?.string == NSHomeDirectory() })
             func ejectButton(_ cell: SidebarItemCell) -> NSView? {
                 cell.box.subviews.first { $0.accessibilityIdentifier() == "sidebar.row.eject" }
             }
@@ -240,7 +243,7 @@ extension ExplorerWindowlessTests {
             #expect(outline.menu(for: event) != nil)
             #expect(asked == ["Beta"])
             #expect(controller.model.selected == selected)
-            #expect(controller.model.menuTarget?.path == listed(harness, "Beta"))
+            #expect(controller.model.menuTarget?.path == DiskPath(listed(harness, "Beta")))
             controller.model.menuTarget = nil
             await harness.close()
         }

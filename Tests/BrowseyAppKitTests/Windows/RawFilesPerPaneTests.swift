@@ -41,7 +41,7 @@ extension ExplorerWindowlessTests {
             try Data(packet.utf8).write(to: harness.folder.appending("a.xmp"))
             let tab = try await harness.open()
             tab.perform(.refreshOrApplySearchSort)
-            #expect(await waitUntil { tab.activePane.content.listedEntry(at: real(harness, "b.dng")) != nil })
+            #expect(await waitUntil { tab.activePane.content.listedEntry(at: DiskPath(real(harness, "b.dng"))) != nil })
             return tab
         }
 
@@ -55,8 +55,8 @@ extension ExplorerWindowlessTests {
             _ name: String, in pane: BrowserPane, of tab: MainWindowController, _ harness: ExplorerHarness
         ) async throws -> ViewerController {
             tab.focusPane(pane)
-            #expect(await waitUntil { pane.content.listedEntry(at: real(harness, name)) != nil })
-            pane.content.select(paths: [real(harness, name)])
+            #expect(await waitUntil { pane.content.listedEntry(at: DiskPath(real(harness, name))) != nil })
+            pane.content.select(paths: [DiskPath(real(harness, name))])
             tab.perform(.viewFile)
             let viewer = try #require(pane.viewer)
             #expect(await waitUntil { viewer.pictures.main.badge?.isRaw == true && !viewer.pictures.main.isRendering })

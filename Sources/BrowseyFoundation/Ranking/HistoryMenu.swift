@@ -3,7 +3,7 @@ import Foundation
 public struct HistoryMenuEntry: Equatable, Sendable {
     /// Position in the history list, to jump to.
     public var index: Int
-    public var path: String
+    public var path: DiskPath
     /// The folder's name, as the sidebar would show it.
     public var label: String
     /// The folder that contains it, with the home folder as "~".
@@ -16,7 +16,7 @@ public enum HistoryMenu {
     public static let limit = 12
 
     public static func backEntries(
-        historyPaths: [String], historyIndex: Int, homePath: String,
+        historyPaths: [DiskPath], historyIndex: Int, homePath: DiskPath,
         startupDiskName: String = VolumePaths.defaultStartupDiskName
     ) -> [HistoryMenuEntry] {
         var entries: [HistoryMenuEntry] = []
@@ -32,7 +32,7 @@ public enum HistoryMenu {
     }
 
     public static func forwardEntries(
-        historyPaths: [String], historyIndex: Int, homePath: String,
+        historyPaths: [DiskPath], historyIndex: Int, homePath: DiskPath,
         startupDiskName: String = VolumePaths.defaultStartupDiskName
     ) -> [HistoryMenuEntry] {
         var entries: [HistoryMenuEntry] = []
@@ -47,17 +47,19 @@ public enum HistoryMenu {
         return entries
     }
 
-    private static func path(in paths: [String], at index: Int) -> String {
+    private static func path(in paths: [DiskPath], at index: Int) -> DiskPath {
         index < paths.count ? paths[index] : ""
     }
 
-    private static func entry(path: String, index: Int, homePath: String, startupDiskName: String) -> HistoryMenuEntry {
-        let units = Array(path.utf16)
-        let parentPath = JSString.string(units[..<min(units.count, max(1, units.lastIndex(of: 0x2F) ?? -1))])
+    private static func entry(path: DiskPath, index: Int, homePath: DiskPath, startupDiskName: String)
+        -> HistoryMenuEntry
+    {
+        let units = Array(path.string.utf16)
+        let parentPath = DiskPath(JSString.string(units[..<min(units.count, max(1, units.lastIndex(of: 0x2F) ?? -1))]))
         return HistoryMenuEntry(
             index: index,
             path: path,
             label: FavoriteLabel.label(for: path, homePath: homePath, startupDiskName: startupDiskName),
-            detail: JSString.equals(path, "/") ? "" : Places.abbreviate(parentPath, homePath: homePath))
+            detail: path.isRoot ? "" : Places.abbreviate(parentPath, homePath: homePath))
     }
 }

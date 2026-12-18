@@ -589,10 +589,10 @@ public struct SearchColumnWidths: Codable, Equatable, Sendable {
 }
 
 public struct ApplicationSelection: Codable, Equatable, Sendable {
-    public var appPath: String
+    public var appPath: DiskPath
     public var appName: String
 
-    public init(appPath: String, appName: String) {
+    public init(appPath: DiskPath, appName: String) {
         self.appPath = appPath
         self.appName = appName
     }
@@ -601,10 +601,10 @@ public struct ApplicationSelection: Codable, Equatable, Sendable {
 /// An app pinned in Open With.
 public struct OpenWithApplication: Codable, Equatable, Sendable {
     public var id: String
-    public var appPath: String
+    public var appPath: DiskPath
     public var appName: String
 
-    public init(id: String, appPath: String, appName: String) {
+    public init(id: String, appPath: DiskPath, appName: String) {
         self.id = id
         self.appPath = appPath
         self.appName = appName
@@ -614,10 +614,10 @@ public struct OpenWithApplication: Codable, Equatable, Sendable {
 /// A favorite: its folder and its icon. The file keeps the icon's symbol (`symbol`) and, for a release from before
 /// any symbol could be chosen, the nearest of the icons there were then (`icon`, `FavoriteIconID.savedName`).
 public struct FavoritePreference: Codable, Equatable, Sendable {
-    @SavedPath public var path: String
+    public var path: DiskPath
     public var icon: FavoriteIconID
 
-    public init(path: String, icon: FavoriteIconID) {
+    public init(path: DiskPath, icon: FavoriteIconID) {
         self.path = path
         self.icon = icon
     }
@@ -627,7 +627,7 @@ public struct FavoritePreference: Codable, Equatable, Sendable {
     /// The symbol, or for a file written before there was one, the icon it names; a folder for one it doesn't know.
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        _path = try container.decode(SavedPath.self, forKey: .path)
+        path = try container.decode(DiskPath.self, forKey: .path)
         icon = Self.icon(
             symbol: try? container.decode(String.self, forKey: .symbol),
             saved: try? container.decode(String.self, forKey: .icon))
@@ -635,7 +635,7 @@ public struct FavoritePreference: Codable, Equatable, Sendable {
 
     public func encode(to encoder: any Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
-        try container.encode(_path, forKey: .path)
+        try container.encode(path, forKey: .path)
         try container.encode(icon.savedName, forKey: .icon)
         try container.encode(icon.symbolName, forKey: .symbol)
     }
@@ -858,9 +858,9 @@ public struct PaneViewSizes: Codable, Equatable, Sendable {
 /// Its history, selection and search are not kept.
 public struct OpenTabPreference: Codable, Equatable, Sendable {
     /// Nil for a tab that showed no folder (Favorites selected in the sidebar).
-    @NullEncodedPath public var path: String?
-    @NullEncodedPath public var treeRootPath: String?
-    @NullEncodedPath public var favoritePath: String?
+    @NullEncoded public var path: DiskPath?
+    @NullEncoded public var treeRootPath: DiskPath?
+    @NullEncoded public var favoritePath: DiskPath?
     public var viewMode: ExplorerViewMode
     /// How the tab shows search results, kept apart from how it shows folders.
     public var searchViewMode: ExplorerViewMode
@@ -900,7 +900,7 @@ public struct OpenTabPreference: Codable, Equatable, Sendable {
     public var keepsWaiting: TabViewKeeps?
 
     public init(
-        path: String?, treeRootPath: String?, favoritePath: String?, viewMode: ExplorerViewMode,
+        path: DiskPath?, treeRootPath: DiskPath?, favoritePath: DiskPath?, viewMode: ExplorerViewMode,
         searchViewMode: ExplorerViewMode, sortBy: SortByPreference, sortDirection: SortDirectionPreference,
         includeHidden: Bool, foldersFirst: Bool, favoritesExpanded: Bool, locationsExpanded: Bool,
         secondPane: OpenPanePreference? = nil, activePane: Int? = nil, paneSplit: Double? = nil,
@@ -973,8 +973,8 @@ public struct OpenTabPreference: Codable, Equatable, Sendable {
     /// with Close the Viewer when opening another folder on (`leavesViewer`), the Viewer with no file shown with it
     /// off. A file kept would send the tab back to that file's folder as it opens. Its tree root is kept, and settled
     /// against the folder as it opens (`StartupTabs.persistedRoot`).
-    public func opening(_ folder: String, leavesViewer: Bool) -> OpenTabPreference {
-        if let path, DiskPath(path) == DiskPath(folder) { return self }
+    public func opening(_ folder: DiskPath, leavesViewer: Bool) -> OpenTabPreference {
+        if let path, path == folder { return self }
         var moved = self
         moved.path = folder
         moved.favoritePath = nil
@@ -994,7 +994,7 @@ public struct OpenTabPreference: Codable, Equatable, Sendable {
 /// A tab's second pane as it is saved: its folder and how it shows it.
 public struct OpenPanePreference: Codable, Equatable, Sendable {
     /// Nil for a pane that showed no folder.
-    @SavedPathIfAny public var path: String?
+    public var path: DiskPath?
     public var viewMode: ExplorerViewMode
     public var searchViewMode: ExplorerViewMode
     public var sortBy: SortByPreference
@@ -1017,7 +1017,7 @@ public struct OpenPanePreference: Codable, Equatable, Sendable {
     public var filters: PaneFilters?
 
     public init(
-        path: String?, viewMode: ExplorerViewMode, searchViewMode: ExplorerViewMode, sortBy: SortByPreference,
+        path: DiskPath?, viewMode: ExplorerViewMode, searchViewMode: ExplorerViewMode, sortBy: SortByPreference,
         sortDirection: SortDirectionPreference, includeHidden: Bool, foldersFirst: Bool,
         viewSizes: PaneViewSizes? = nil, filterMode: NameMatchMode? = nil, groupBy: GroupByPreference? = nil,
         searchGroupBy: GroupByPreference? = nil, groupReversed: Bool = false, searchGroupReversed: Bool = false,

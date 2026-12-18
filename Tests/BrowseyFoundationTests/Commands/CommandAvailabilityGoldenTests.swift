@@ -61,7 +61,7 @@ struct CommandAvailabilityGoldenTests {
     static func pane(_ name: String?) -> FocusedPane? { name.flatMap { FocusedPane(rawValue: $0) } }
 
     static func entry(_ entry: Entry) -> CommandEntry {
-        CommandEntry(path: entry.path, kind: EntryKind(rawValue: entry.kind) ?? .other)
+        CommandEntry(path: DiskPath(entry.path), kind: EntryKind(rawValue: entry.kind) ?? .other)
     }
 
     static func run(_ input: Input) -> Output {
@@ -73,7 +73,8 @@ struct CommandAvailabilityGoldenTests {
                 SelectedTreeTargetKind(rawValue: $0)
             })
         let context = CommandAvailabilityContext(
-            shortcutContext: shortcut, currentPath: input.currentPath, selectedPathsInViewOrder: input.selectedPaths,
+            shortcutContext: shortcut, currentPath: input.currentPath,
+            selectedPathsInViewOrder: input.selectedPaths.map(DiskPath.init),
             activeContentEntries: input.entries.map(entry), listShowsItems: input.listShowsItems,
             hasSelectedEntry: input.selectedEntry != nil,
             selectedTreeTargetPath: input.selectedTreeTargetPath, clipboardHasItems: input.clipboardHasItems,
@@ -97,7 +98,7 @@ struct CommandAvailabilityGoldenTests {
             disabled: state.disabledCommands.filter { !Self.notInTheGolden.contains($0) }.map(\.rawValue).sorted(),
             newTab: CommandAvailability.newTabTargetPath(target),
             favorite: CommandAvailability.favoriteTargetPath(target),
-            showInFinder: CommandAvailability.showInFinderPaths(target),
+            showInFinder: CommandAvailability.showInFinderPaths(target).map(\.string),
             calculateSize: CommandAvailability.calculateSizePaths(target),
             openTerminal: ShortcutTargets.openInTerminalPaths(selection))
     }

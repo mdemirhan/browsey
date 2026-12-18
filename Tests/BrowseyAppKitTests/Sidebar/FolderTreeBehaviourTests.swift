@@ -33,30 +33,32 @@ final class BehaviourRig {
         ]
         for (parent, names) in more {
             folders[parent] = names
-            if TreePaths.parent(of: parent) == Self.home, let name = parent.split(separator: "/").last.map(String.init),
+            if TreePaths.parent(of: DiskPath(parent)) == DiskPath(Self.home),
+                let name = parent.split(separator: "/").last.map(String.init),
                 folders[Self.home]?.contains(name) == false
             {
                 folders[Self.home]?.append(name)
             }
         }
-        controller.model.homePath = Self.home
+        controller.model.homePath = DiskPath(Self.home)
         controller.model.placement = integrated ? .integrated : .separate
-        controller.model.favorites = favorites.map { FavoritePreference(path: $0, icon: .folder) }
+        controller.model.favorites = favorites.map { FavoritePreference(path: DiskPath($0), icon: .folder) }
         var options = FolderTreeOptions.defaults
         options.foldsLeftFolders = folds
         options.shortensLongFolders = shortens
         controller.model.options = options
         controller.model.readChildren = { path, _ in
-            (folders[path] ?? []).map {
+            (folders[path.string] ?? []).map {
                 TreePaths.Child(
-                    path: path == "/" ? "/\($0)" : "\(path)/\($0)", name: $0, isHidden: false, isSymlink: false)
+                    path: DiskPath(path.isRoot ? "/\($0)" : "\(path.string)/\($0)"), name: $0, isHidden: false,
+                    isSymlink: false)
             }
         }
         controller.model.hasHiddenFlag = { _ in false }
         // The folders of this disk, not of the Mac's.
         let all = Set(folders.flatMap { parent, names in names.map { parent == "/" ? "/\($0)" : "\(parent)/\($0)" } })
-        controller.model.folderExists = { all.contains($0) || folders[$0] != nil }
-        controller.model.openFolder = { [unowned self] path, open in asked.append((path, open)) }
+        controller.model.folderExists = { all.contains($0.string) || folders[$0.string] != nil }
+        controller.model.openFolder = { [unowned self] path, open in asked.append((path.string, open)) }
         controller.whenPointerIsFree = { work in work() }
     }
 
@@ -66,7 +68,7 @@ final class BehaviourRig {
 
     /// The pane shows `relative`, as the window tells the tree.
     func show(_ relative: String) async {
-        await model.folderOpened(Self.path(relative), .other)
+        await model.folderOpened(DiskPath(Self.path(relative)), .other)
         await settle()
     }
 
@@ -75,7 +77,7 @@ final class BehaviourRig {
         while delivered < asked.count {
             let (path, open) = asked[delivered]
             delivered += 1
-            await model.folderOpened(path, open)
+            await model.folderOpened(DiskPath(path), open)
         }
         await settle()
     }
@@ -133,25 +135,25 @@ final class BehaviourRig {
         await deliver()
     }
 
-    func click(_ relative: String) async { await click(.filesystem(Self.path(relative))) }
+    func click(_ relative: String) async { await click(.filesystem(DiskPath(Self.path(relative)))) }
 
     func doubleClick(_ relative: String) async {
-        await click(.filesystem(Self.path(relative)))
-        await click(.filesystem(Self.path(relative)), count: 2)
+        await click(.filesystem(DiskPath(Self.path(relative))))
+        await click(.filesystem(DiskPath(Self.path(relative))), count: 2)
     }
 
     var rows: [String] { model.treePresentation.visibleItemIDs.map(\.rawValue) }
     /// The rows drawn: while the tree is filtered, the rows the filter keeps.
     var shownRows: [String] { model.shownPresentation.visibleItemIDs.map(\.rawValue) }
     func shownItem(_ relative: String) -> TreePresentationItem? {
-        model.shownPresentation.items[.filesystem(Self.path(relative))]
+        model.shownPresentation.items[.filesystem(DiskPath(Self.path(relative)))]
     }
     func shows(_ relative: String) -> Bool { rows.contains("fs:\(Self.path(relative))") }
     func item(_ relative: String) -> TreePresentationItem? {
-        model.treePresentation.items[.filesystem(Self.path(relative))]
+        model.treePresentation.items[.filesystem(DiskPath(Self.path(relative)))]
     }
     var selected: TreeItemID? { model.selected }
-    func isSelected(_ relative: String) -> Bool { selected == .filesystem(Self.path(relative)) }
+    func isSelected(_ relative: String) -> Bool { selected == .filesystem(DiskPath(Self.path(relative))) }
     var lastOpened: String? { asked.last?.0 }
     var moreRows: [TreeItemID] { model.treePresentation.visibleItemIDs.filter(\.isMore) }
     /// The folders of `big` shown, by name.
@@ -170,7 +172,7 @@ final class BehaviourRig {
     /// The branch of `src` opened down to `src/app` and left two moves ago: it folds, with a trail.
     func srcFolded() async {
         await show("src/app")
-        model.toggleByHand(Self.path("src/app"))
+        model.toggleByHand(DiskPath(Self.path("src/app")))
         await settle()
         await show("Desktop")
         await show("Documents")
@@ -202,11 +204,11 @@ struct FolderTreeBehaviourTests {
     @Test func b02ArrowsMoveOneRowPastHeadingsAndStopOnMore() async {
         let rig = BehaviourRig(shortens: true, integrated: true, favorites: [BehaviourRig.path("Desktop")])
         await rig.show("")
-        rig.model.selectItem(.favorite(BehaviourRig.path("Desktop")))
+        rig.model.selectItem(.favorite(DiskPath(BehaviourRig.path("Desktop"))))
         await rig.deliver()
         await rig.down()
         // Past the Locations heading, to its first place.
-        #expect(rig.selected == .location(BehaviourRig.home))
+        #expect(rig.selected == .location(DiskPath(BehaviourRig.home)))
         await rig.bigShortenedAroundF10()
         await rig.click("big")
         let opened = rig.asked.count
@@ -248,14 +250,14 @@ struct FolderTreeBehaviourTests {
         let rig = BehaviourRig(folds: true, shortens: true)
         await rig.show("")
         await rig.click("tmp")
-        rig.model.toggleByHand(BehaviourRig.path("tmp"))
+        rig.model.toggleByHand(DiskPath(BehaviourRig.path("tmp")))
         await rig.settle()
         #expect(rig.item("tmp")?.expanded == true)
         await rig.left()
         #expect(rig.item("tmp")?.expanded == false)
         #expect(rig.isSelected("tmp"))
         await rig.left()
-        #expect(rig.selected == .filesystem(BehaviourRig.home))
+        #expect(rig.selected == .filesystem(DiskPath(BehaviourRig.home)))
         // A folded row with a trail: ← closes it, and stays.
         await rig.srcFolded()
         await rig.click("src")
@@ -264,15 +266,15 @@ struct FolderTreeBehaviourTests {
         #expect(rig.isSelected("src"))
         // A folded row with no trail, nothing open inside: it looks closed, and ← also goes to its parent.
         await rig.show("Documents")
-        rig.model.toggleByHand(BehaviourRig.path("Documents"))
+        rig.model.toggleByHand(DiskPath(BehaviourRig.path("Documents")))
         await rig.settle()
         await rig.show("Desktop")
         await rig.show("tmp")
         #expect(rig.item("Documents")?.folded == true && rig.item("Documents")?.trail == nil)
-        rig.model.selectItem(.filesystem(BehaviourRig.path("Documents")))
+        rig.model.selectItem(.filesystem(DiskPath(BehaviourRig.path("Documents"))))
         await rig.deliver()
         await rig.left()
-        #expect(rig.selected == .filesystem(BehaviourRig.home))
+        #expect(rig.selected == .filesystem(DiskPath(BehaviourRig.home)))
         // "N more": its folder.
         await rig.bigShortenedAroundF10()
         await rig.click("big")
@@ -295,7 +297,7 @@ struct FolderTreeBehaviourTests {
         await rig.deliver()
         #expect(rig.item("Documents")?.expanded == true)
         await rig.srcFolded()
-        rig.model.selectItem(.filesystem(BehaviourRig.path("src")))
+        rig.model.selectItem(.filesystem(DiskPath(BehaviourRig.path("src"))))
         await rig.deliver()
         #expect(rig.item("src")?.trail == ["app"])
         #expect(rig.controller.openSelectedItem())
@@ -322,7 +324,7 @@ struct FolderTreeBehaviourTests {
         #expect(rig.controller.movePage(forward: true, size: .full))
         await rig.deliver()
         #expect(!rig.isSelected("big/f01"))
-        rig.model.selectItem(.filesystem(BehaviourRig.path("big/f03")))
+        rig.model.selectItem(.filesystem(DiskPath(BehaviourRig.path("big/f03"))))
         await rig.deliver()
         #expect(rig.controller.selectParent())
         await rig.deliver()
@@ -334,7 +336,7 @@ struct FolderTreeBehaviourTests {
     @Test func b07TypingFilters() async {
         let rig = BehaviourRig(shortens: true, integrated: true, favorites: [BehaviourRig.path("Desktop")])
         await rig.bigShortenedAroundF10()
-        rig.model.toggleByHand(BehaviourRig.path("Documents"))
+        rig.model.toggleByHand(DiskPath(BehaviourRig.path("Documents")))
         await rig.settle()
         let opened = rig.asked.count
         await rig.type("in")
@@ -347,14 +349,14 @@ struct FolderTreeBehaviourTests {
         #expect(rig.shownItem("Documents")?.isFilterContext == true)
         #expect(rig.shownItem("Desktop")?.isFilterContext == true)
         #expect(rig.shownItem("Documents/Invoices")?.marks.isEmpty == false)
-        #expect(rig.model.filterSelection == .filesystem(BehaviourRig.path("Documents/Invoices")))
+        #expect(rig.model.filterSelection == .filesystem(DiskPath(BehaviourRig.path("Documents/Invoices"))))
         // Nothing opened: the folder on screen is still Desktop.
         #expect(rig.asked.count == opened)
         #expect(rig.isSelected("Desktop"))
         // A folder behind "N more" is found, and the headings never are.
         await rig.escape()
         await rig.type("f01")
-        #expect(rig.model.filterSelection == .filesystem(BehaviourRig.path("big/f01")))
+        #expect(rig.model.filterSelection == .filesystem(DiskPath(BehaviourRig.path("big/f01"))))
         await rig.escape()
         await rig.type("cations")
         #expect(rig.shownRows.isEmpty)
@@ -365,18 +367,18 @@ struct FolderTreeBehaviourTests {
     @Test func b08ShortcutsAndTheTreesTop() async {
         let rig = BehaviourRig(integrated: true, favorites: [BehaviourRig.home])
         await rig.show("")
-        rig.model.selectItem(.location(BehaviourRig.home))
+        rig.model.selectItem(.location(DiskPath(BehaviourRig.home)))
         await rig.deliver()
         await rig.down()
         #expect(rig.selected == .location("/"))
-        #expect(rig.model.rootPath == BehaviourRig.home)
+        #expect(rig.model.rootPath == DiskPath(BehaviourRig.home))
         await rig.click(.location("/"))
         #expect(rig.model.rootPath == "/")
-        await rig.click(.location(BehaviourRig.home))
-        #expect(rig.model.rootPath == BehaviourRig.home)
+        await rig.click(.location(DiskPath(BehaviourRig.home)))
+        #expect(rig.model.rootPath == DiskPath(BehaviourRig.home))
         await rig.click(.location("/"))
-        await rig.click(.favorite(BehaviourRig.home))
-        #expect(rig.model.rootPath == BehaviourRig.home)
+        await rig.click(.favorite(DiskPath(BehaviourRig.home)))
+        #expect(rig.model.rootPath == DiskPath(BehaviourRig.home))
     }
 
     // MARK: Folding
@@ -385,7 +387,7 @@ struct FolderTreeBehaviourTests {
     @Test func b09FoldsAfterTwoMovesNotKeySteps() async {
         let rig = BehaviourRig(folds: true)
         await rig.show("src/app")
-        rig.model.toggleByHand(BehaviourRig.path("src/app"))
+        rig.model.toggleByHand(DiskPath(BehaviourRig.path("src/app")))
         await rig.settle()
         await rig.click("Desktop")
         #expect(rig.item("src")?.folded == false)
@@ -404,12 +406,12 @@ struct FolderTreeBehaviourTests {
     @Test func b09GoingToAMatchIsOneMoveAndWaits() async {
         let rig = BehaviourRig(folds: true)
         await rig.show("src/app")
-        rig.model.toggleByHand(BehaviourRig.path("src/app"))
+        rig.model.toggleByHand(DiskPath(BehaviourRig.path("src/app")))
         await rig.settle()
         await rig.type("doc")
         await rig.down()
         await rig.up()
-        #expect(rig.model.filterSelection == .filesystem(BehaviourRig.path("Documents")))
+        #expect(rig.model.filterSelection == .filesystem(DiskPath(BehaviourRig.path("Documents"))))
         await rig.returnKey()
         #expect(!rig.model.isFiltering)
         #expect(rig.lastOpened == BehaviourRig.path("Documents"))
@@ -432,7 +434,7 @@ struct FolderTreeBehaviourTests {
         await rig.show("src/lib")
         await rig.show("src/app/ui")
         #expect(rig.item("src")?.folded == false)
-        rig.controller.otherPaneFolder = BehaviourRig.path("src/app/ui")
+        rig.controller.otherPaneFolder = DiskPath(BehaviourRig.path("src/app/ui"))
         await rig.show("Desktop")
         await rig.show("Documents")
         #expect(rig.item("src")?.folded == false)
@@ -450,7 +452,7 @@ struct FolderTreeBehaviourTests {
         await rig.click("src")
         #expect(rig.item("src")?.folded == true)
         #expect(rig.item("src")?.trail == ["app"])
-        rig.model.openTrail(of: BehaviourRig.path("src"))
+        rig.model.openTrail(of: DiskPath(BehaviourRig.path("src")))
         await rig.deliver()
         #expect(rig.lastOpened == BehaviourRig.path("src/app"))
         await rig.show("Desktop")
@@ -506,7 +508,7 @@ struct FolderTreeBehaviourTests {
     @Test func b14KeyStepsWithoutAClickKeepTheList() async {
         let rig = BehaviourRig(shortens: true)
         await rig.show("big")
-        rig.model.toggleByHand(BehaviourRig.path("big"))
+        rig.model.toggleByHand(DiskPath(BehaviourRig.path("big")))
         await rig.settle()
         #expect(rig.bigShown.count == 20)
         await rig.down()
@@ -524,7 +526,7 @@ struct FolderTreeBehaviourTests {
         let rig = BehaviourRig(shortens: true)
         await rig.bigShortenedAroundF10()
         // f10 closed, so the list doesn't stretch for it (17).
-        rig.model.toggleByHand(BehaviourRig.path("big/f10"))
+        rig.model.toggleByHand(DiskPath(BehaviourRig.path("big/f10")))
         await rig.settle()
         await rig.show("big/f17")
         // f15…f19, and f20, the single folder left out after it, shown rather than counted (12).
@@ -555,13 +557,13 @@ struct FolderTreeBehaviourTests {
     @Test func b16MoreShowsUntilClosed() async {
         let rig = BehaviourRig(shortens: true)
         await rig.bigShortenedAroundF10()
-        let above = TreeItemID.more(parent: BehaviourRig.path("big"), first: 0)
+        let above = TreeItemID.more(parent: DiskPath(BehaviourRig.path("big")), first: 0)
         await rig.click(above)
         #expect(rig.bigShown.first == "f01")
         await rig.show("Documents")
         #expect(rig.bigShown.first == "f01")
-        rig.model.toggleByHand(BehaviourRig.path("big"))
-        rig.model.toggleByHand(BehaviourRig.path("big"))
+        rig.model.toggleByHand(DiskPath(BehaviourRig.path("big")))
+        rig.model.toggleByHand(DiskPath(BehaviourRig.path("big")))
         await rig.settle()
         await rig.show("big/f10")
         #expect(rig.bigShown.first == "f08")
@@ -572,12 +574,12 @@ struct FolderTreeBehaviourTests {
         let rig = BehaviourRig(shortens: true)
         // f03 open: two folders before it (not one, which would be shown rather than counted).
         await rig.show("big/f03")
-        rig.model.toggleByHand(BehaviourRig.path("big/f03"))
+        rig.model.toggleByHand(DiskPath(BehaviourRig.path("big/f03")))
         await rig.settle()
         await rig.show("big/f10")
         #expect(rig.bigShown.first == "f03")
-        #expect(rig.moreRows.first == .more(parent: BehaviourRig.path("big"), first: 0))
-        rig.controller.otherPaneFolder = BehaviourRig.path("big/f18")
+        #expect(rig.moreRows.first == .more(parent: DiskPath(BehaviourRig.path("big")), first: 0))
+        rig.controller.otherPaneFolder = DiskPath(BehaviourRig.path("big/f18"))
         await rig.settle()
         #expect(rig.bigShown.last == "f18" || rig.bigShown.last == "f20")
     }
@@ -587,7 +589,7 @@ struct FolderTreeBehaviourTests {
     @Test func b18YourFolderListsAll() async {
         let rig = BehaviourRig(folds: true, shortens: true)
         await rig.show("big")
-        rig.model.toggleByHand(BehaviourRig.path("big"))
+        rig.model.toggleByHand(DiskPath(BehaviourRig.path("big")))
         await rig.settle()
         #expect(rig.bigShown.count == 20)
         await rig.bigShortenedAroundF10()
@@ -607,13 +609,13 @@ struct FolderTreeBehaviourTests {
     @Test func b19ListsEverything() async {
         let rig = BehaviourRig(shortens: true)
         await rig.show("Desktop")
-        rig.model.toggleByHand(BehaviourRig.path("big"))
+        rig.model.toggleByHand(DiskPath(BehaviourRig.path("big")))
         await rig.settle()
         #expect(rig.bigShown.count == 20)
         await rig.show("big/f10")
-        rig.model.selectItem(.location(BehaviourRig.home))
+        rig.model.selectItem(.location(DiskPath(BehaviourRig.home)))
         await rig.deliver()
-        #expect(rig.model.rootPath == BehaviourRig.home)
+        #expect(rig.model.rootPath == DiskPath(BehaviourRig.home))
         #expect(rig.rows.contains("fs:\(BehaviourRig.path("tmp"))"))
     }
 
@@ -635,7 +637,7 @@ struct FolderTreeBehaviourTests {
         await rig.bigShortenedAroundF10()
         rig.tree.scrollTop = 0
         rig.controller.refresh()
-        let id = TreeItemID.filesystem(BehaviourRig.path("big/f12"))
+        let id = TreeItemID.filesystem(DiskPath(BehaviourRig.path("big/f12")))
         let before = try #require(rig.tree.offsetInView(ofItem: id))
         let rows = rig.rows
         await rig.click(id)
@@ -676,9 +678,9 @@ struct FolderTreeBehaviourTests {
     @Test func b23ATreeTopOfItsOwnOpensFromTheMenu() async {
         let rig = BehaviourRig()
         await rig.show("Documents")
-        rig.model.rootTree(at: BehaviourRig.path("Documents"))
+        rig.model.rootTree(at: DiskPath(BehaviourRig.path("Documents")))
         await rig.deliver()
-        #expect(rig.model.rootPath == BehaviourRig.path("Documents"))
+        #expect(rig.model.rootPath == DiskPath(BehaviourRig.path("Documents")))
         await rig.show("Documents/Taxes")
         let menu = rig.controller.rootMenu()
         #expect(menu.items.first?.title == "Documents")

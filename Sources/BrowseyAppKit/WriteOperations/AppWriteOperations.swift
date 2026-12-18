@@ -215,7 +215,8 @@ final class AppWriteOperations {
             for tab in windows.allTabs {
                 // Before a size order puts what left at the end: its place is kept for the arrow keys.
                 tab.content.keepOrderBeforeRemoval()
-                tab.folderSizes.forgetChangedSizes(result.changedPaths, intoTrash: intoTrash)
+                // path-border
+                tab.folderSizes.forgetChangedSizes(result.changedPaths.map(\.string), intoTrash: intoTrash)
                 if changedInPlace {
                     for pane in tab.panes where pane.loaded { pane.content.readTagsAgain() }
                 }
@@ -297,7 +298,7 @@ extension ExplorerTabGroup: WriteSessionHost {
     var currentPath: String { selected?.shownFolderPath ?? "" }
     /// The active pane's selection, what its commands act on: a write's end tells by it
     /// whether the person picked something else meanwhile.
-    var selectedPaths: [String] { selected?.activePane.content.selection.paths ?? [] }
+    var selectedPaths: [DiskPath] { selected?.activePane.content.selection.paths ?? [] }
     var isSearching: Bool { selected?.searchRootPath != nil }
     var activePaneID: Int? { selected?.activePane.watchID }
 

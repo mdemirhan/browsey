@@ -51,7 +51,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { tab.content.inlineRename != nil })
 
             let made = tab.folderPath + "/Pasted Text.txt"
-            #expect(tab.content.inlineRename?.path == made)
+            #expect(tab.content.inlineRename?.key.string == made)
             #expect(try String(contentsOfFile: made, encoding: .utf8) == "milk\neggs")
             #expect(!tab.content.paneFilters.isShown)
             #expect(tab.content.paneFilters.hasChoices)
@@ -74,11 +74,11 @@ extension ExplorerWindowlessTests {
             tab.services.directoryService.cache.clear()
             harness.windows.folderChanged(
                 windowID: tab.windowID, FolderChange(path: DiskPath(tab.folderPath), changedPaths: [DiskPath(hidden)]))
-            #expect(await waitUntil { tab.content.listedEntry(at: hidden) != nil })
-            #expect(tab.content.position(of: hidden) == nil)
+            #expect(await waitUntil { tab.content.listedEntry(at: DiskPath(hidden)) != nil })
+            #expect(tab.content.position(of: DiskPath(hidden)) == nil)
 
             // The lead, the last one, is in sight.
-            tab.content.select(paths: [hidden, shown])
+            tab.content.select(paths: [DiskPath(hidden), DiskPath(shown)])
             #expect(!tab.content.paneFilters.isShown)
             #expect(tab.content.entries.contains { samePath($0.path.string, hidden) })
             #expect(tab.content.selection.paths.count == 2)
@@ -92,14 +92,14 @@ extension ExplorerWindowlessTests {
         @Test func renamingAnItemToANameTheBarHidesHidesTheBar() async throws {
             let (harness, tab, operations) = try await filtered()
             let note = try #require(tab.content.entries.first { $0.name == "note.txt" }?.path.string)
-            tab.content.select(paths: [note])
+            tab.content.select(paths: [DiskPath(note)])
             tab.renameSelected()
-            #expect(tab.content.inlineRename?.path == note)
+            #expect(tab.content.inlineRename?.key.string == note)
             #expect(tab.content.paneFilters.isShown)
             #expect(toasts(tab).isEmpty)
 
             tab.content.renameSubmitted("zebra.txt")
-            #expect(await waitUntil { tab.content.selection.leadPath?.hasSuffix("/zebra.txt") == true })
+            #expect(await waitUntil { tab.content.selection.leadPath?.string.hasSuffix("/zebra.txt") == true })
             #expect(!tab.content.paneFilters.isShown)
             #expect(shownFiles(tab).contains("zebra.txt"))
             #expect(toasts(tab).contains(Self.hiddenToast("zebra.txt")))
@@ -111,10 +111,10 @@ extension ExplorerWindowlessTests {
         @Test func renamingAnItemToANameTheBarMatchesKeepsTheBar() async throws {
             let (harness, tab, operations) = try await filtered()
             let note = try #require(tab.content.entries.first { $0.name == "note.txt" }?.path.string)
-            tab.content.select(paths: [note])
+            tab.content.select(paths: [DiskPath(note)])
             tab.renameSelected()
             tab.content.renameSubmitted("another note.txt")
-            #expect(await waitUntil { tab.content.selection.leadPath?.hasSuffix("/another note.txt") == true })
+            #expect(await waitUntil { tab.content.selection.leadPath?.string.hasSuffix("/another note.txt") == true })
             #expect(tab.content.paneFilters.isFiltering)
             #expect(shownFiles(tab) == ["another note.txt"])
             #expect(toasts(tab).isEmpty)
@@ -130,11 +130,11 @@ extension ExplorerWindowlessTests {
             tab.services.directoryService.cache.clear()
             harness.windows.folderChanged(
                 windowID: tab.windowID, FolderChange(path: DiskPath(tab.folderPath), changedPaths: [DiskPath(hidden)]))
-            #expect(await waitUntil { tab.content.listedEntry(at: hidden) != nil })
-            #expect(tab.content.position(of: hidden) == nil)
-            #expect(tab.content.beginRename(path: hidden))
-            #expect(tab.content.inlineRename?.path == hidden)
-            #expect(tab.content.position(of: hidden) != nil)
+            #expect(await waitUntil { tab.content.listedEntry(at: DiskPath(hidden)) != nil })
+            #expect(tab.content.position(of: DiskPath(hidden)) == nil)
+            #expect(tab.content.beginRename(path: DiskPath(hidden)))
+            #expect(tab.content.inlineRename?.key.string == hidden)
+            #expect(tab.content.position(of: DiskPath(hidden)) != nil)
             #expect(!tab.content.paneFilters.isShown)
             #expect(toasts(tab) == [Self.hiddenToast("zebra.txt")])
             tab.content.renameCancelled()
@@ -192,7 +192,7 @@ extension ExplorerWindowlessTests {
 
             // The first result selected, the list scrolled to its foot: the selected one is far out of view.
             let first = try #require(content.entries.first)
-            content.applySelection(.single(first.path.string))
+            content.applySelection(.single(DiskPath(first.path.string)))
             content.pane?.scrollPosition = (top: 100_000, left: 0)
             harness.layout(tab)
             let scrolled = try #require(content.pane?.scrollPosition.top)
@@ -203,7 +203,7 @@ extension ExplorerWindowlessTests {
             tab.perform(.showLastSearchResults)
             harness.layout(tab)
             #expect(content.entries.count == 200)
-            #expect(content.selection.paths == [first.path.string])
+            #expect(content.selection.paths == [DiskPath(first.path.string)])
             #expect(content.pane?.scrollPosition.top == scrolled)
             // A layout afterwards leaves it there too.
             harness.layout(tab)

@@ -47,6 +47,7 @@ extension ExplorerWindowlessTests {
         }
 
         private func bytes(_ paths: [String]) -> [NameKeys.Exact] { paths.map(NameKeys.Exact.init) }
+        private func bytes(_ paths: [DiskPath]) -> [NameKeys.Exact] { paths.map { NameKeys.Exact($0.string) } }
 
         /// The pane shows `path`, spelled so, and nothing is on its way.
         private func shows(_ pane: BrowserPane, _ path: String) -> Bool {
@@ -110,7 +111,7 @@ extension ExplorerWindowlessTests {
                 #expect(await waitUntil { shows(tab.activePane, made.parent) }, "\(index)")
             }
             // One folder to Go To, by the disk's spelling, with a visit for each time it was gone to.
-            let visited = made.harness.store.folders().filter { $0.path == made.folder }
+            let visited = made.harness.store.folders().filter { $0.path == DiskPath(made.folder) }
             #expect(bytes(visited.map(\.path)) == bytes([made.folder]))
             #expect(visited.first?.visits.count == typed.count)
             await made.harness.close()
@@ -136,7 +137,7 @@ extension ExplorerWindowlessTests {
             let moved = made.folder + "/note.txt"
             #expect(await waitUntil { names(right).contains("note.txt") && !tab.isWriteLocked })
             #expect(await waitUntil { tab.goToBox == nil })
-            #expect(await waitUntil { bytes(right.content.selection.paths) == bytes([moved]) })
+            #expect(await waitUntil { bytes(right.content.selection.paths.map(\.string)) == bytes([moved]) })
             // The write was sent there by the disk's spelling: Undo's record has it.
             let steps = window.operations.undoHistory.top(.undo)?.units.flatMap(\.steps) ?? []
             var recorded: [String] = []
@@ -158,14 +159,17 @@ extension ExplorerWindowlessTests {
             let group = try #require(tab.group)
             tab.updatePreferences { $0.diskImageOpensIn = .tab }
 
-            tab.content.select(paths: [archive])
+            tab.content.select(paths: [DiskPath(archive)])
             tab.content.focusList()
             tab.perform(.extractSelectionTo)
             try submit(made.decomposed, in: tab)
 
             #expect(await waitUntil { names(tab.activePane).contains("inside.txt") && !tab.isWriteLocked })
             #expect(await waitUntil { tab.goToBox == nil })
-            #expect(await waitUntil { bytes(tab.content.selection.paths) == bytes([made.folder + "/inside.txt"]) })
+            #expect(
+                await waitUntil {
+                    bytes(tab.content.selection.paths.map(\.string)) == bytes([made.folder + "/inside.txt"])
+                })
             // Nothing opens later either.
             #expect(await waitUntil { !tab.activePane.hasPendingFolderChangeRead })
             await drainMainQueue()
@@ -198,7 +202,7 @@ extension ExplorerWindowlessTests {
             #expect(group.tabs.count == 2)
             let opened = try #require(group.selected)
             #expect(await waitUntil { shows(opened.activePane, made.folder) })
-            #expect(await waitUntil { bytes(opened.content.selection.paths) == bytes([item]) })
+            #expect(await waitUntil { bytes(opened.content.selection.paths.map(\.string)) == bytes([item]) })
             #expect(bytes(opened.historyPaths) == bytes([made.folder]))
             await made.harness.close()
         }
@@ -215,7 +219,7 @@ extension ExplorerWindowlessTests {
                 samePath(path, disk) || path.hasPrefix(disk + "/") ? disk : ExplorerTabs.volumeRootPath(path)
             }
             let kept = made.parent + "/note.txt"
-            let cut = ClipboardRules.set(.cut, [disk + "/one.txt", kept], capturedAt: "t")
+            let cut = ClipboardRules.set(.cut, [disk + "/one.txt", kept].map(DiskPath.init), capturedAt: "t")
             windows.clipboard.set(cut, from: nil)
             // As the system's notice has it (the accent in two, whatever the mount table says).
             let url = URL(fileURLWithPath: disk, isDirectory: true)
@@ -223,7 +227,7 @@ extension ExplorerWindowlessTests {
 
             windows.diskUnmounted(at: url)
 
-            #expect(await waitUntil { bytes(windows.clipboard.contents.sourcePaths) == bytes([kept]) })
+            #expect(await waitUntil { bytes(windows.clipboard.contents.sourcePaths.map(\.string)) == bytes([kept]) })
             #expect(windows.clipboard.contents.mode == .cut)
             let said = ClipboardTexts.cutItemsLeftMessage(from: cut, to: windows.clipboard.contents)
             #expect(said != nil)
@@ -244,15 +248,15 @@ extension ExplorerWindowlessTests {
             let changed = model.onChange
             model.onChange = {
                 changed()
-                if tops.last.map({ !samePath($0, model.rootPath) }) ?? true { tops.append(model.rootPath) }
+                if tops.last.map({ !samePath($0, model.rootPath) }) ?? true { tops.append(model.rootPath.string) }
             }
 
-            tab.content.select(paths: [row.path.string])
+            tab.content.select(paths: [DiskPath(row.path.string)])
             tab.content.focusList()
             tab.perform(.rootTreeAtSelection)
 
             #expect(await waitUntil { samePath(model.rootPath, made.folder) && shows(tab.activePane, made.folder) })
-            #expect(await waitUntil { model.nodes[made.folder]?.loaded == true })
+            #expect(await waitUntil { model.nodes[DiskPath(made.folder)]?.loaded == true })
             // The tree never had another top on the way.
             #expect(bytes(tops.filter { !samePath($0, made.parent) }) == bytes([made.folder]))
             await made.harness.close()
@@ -267,7 +271,10 @@ extension ExplorerWindowlessTests {
 
             tab.revealSearchResult(made.decomposed + "/two.txt")
 
-            #expect(await waitUntil { bytes(tab.content.selection.paths) == bytes([made.folder + "/two.txt"]) })
+            #expect(
+                await waitUntil {
+                    bytes(tab.content.selection.paths.map(\.string)) == bytes([made.folder + "/two.txt"])
+                })
             #expect(shows(tab.activePane, made.folder))
             #expect(bytes(tab.historyPaths) == bytes([made.folder]))
 
@@ -276,7 +283,10 @@ extension ExplorerWindowlessTests {
             #expect(symlink(made.folder, link) == 0)
             tab.content.select(paths: [])
             tab.revealSearchResult(link + "/one.txt")
-            #expect(await waitUntil { bytes(tab.content.selection.paths) == bytes([made.folder + "/one.txt"]) })
+            #expect(
+                await waitUntil {
+                    bytes(tab.content.selection.paths.map(\.string)) == bytes([made.folder + "/one.txt"])
+                })
             #expect(bytes(tab.historyPaths) == bytes([made.folder]))
             await made.harness.close()
         }

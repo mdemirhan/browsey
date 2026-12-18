@@ -129,7 +129,8 @@ extension MainWindowController {
             cancelViewerOpening(in: pane)
         }
         guard let window, holdsViewerOpening ?? window.isVisible, let lead = viewerLead(of: pane),
-            pane.content.selection.paths.count == 1, let entry = pane.content.listedEntry(at: lead)
+            // path-border
+            pane.content.selection.paths.count == 1, let entry = pane.content.listedEntry(at: DiskPath(lead))
         else {
             enter()
             then?()
@@ -176,6 +177,7 @@ extension MainWindowController {
             // Kept wanted, so another viewer telling the loader what it wants doesn't take this work back.
             loader.keep(only: [lead], adjustments: rawFiles.adjustments, for: ObjectIdentifier(opening))
             let token = loader.load(
+                // path-border
                 lead, wants: wants, ahead: false, sidecars: pane.content.listedSidecars(of: DiskPath(lead))
             ) { [weak self, weak pane, weak opening] versions in
                 guard let opening, !opening.pictureReady, PictureSlot.canDraw(versions, rawFiles: shows) else {
@@ -272,7 +274,8 @@ extension MainWindowController {
     /// while the strip is turned off. Gives the requests, which the opening takes back if it doesn't come up.
     private func prefetchStrip(of pane: BrowserPane, around lead: String, length: CGFloat) -> [LoadHandle] {
         let content = pane.content
-        guard pane.viewerSettings(preferences).pictureTools.filmstrip, let place = content.position(of: lead) else {
+        guard pane.viewerSettings(preferences).pictureTools.filmstrip, let place = content.position(of: DiskPath(lead))
+        else {  // path-border
             return []
         }
         let entries = content.entries

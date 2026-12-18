@@ -168,13 +168,13 @@ extension ExplorerWindowlessTests {
             let tab = try await harness.open()
             let gone = path(harness, "Gone")
             let model = tab.sidebarController.model
-            model.selectItem(.favorite(gone))
+            model.selectItem(.favorite(DiskPath(gone)))
             let message = ExplorerError.system(code: ENOENT, path: gone, call: "stat").message
             #expect(await waitUntil { tab.content.container(for: .error(message: message)) })
             #expect(tab.shownFolderPath == gone)
             #expect(tab.content.listed.isEmpty)
             #expect(tab.historyPaths.last == gone)
-            #expect(await waitUntil { model.selected == .favorite(gone) && model.optimistic == nil })
+            #expect(await waitUntil { model.selected == .favorite(DiskPath(gone)) && model.optimistic == nil })
             await harness.close()
         }
 
@@ -184,12 +184,12 @@ extension ExplorerWindowlessTests {
             let tab = try await harness.open()
             let gone = "/Volumes/No Such Disk \(UUID().uuidString)"
             let model = tab.sidebarController.model
-            model.selectItem(.location(gone))
+            model.selectItem(.location(DiskPath(gone)))
             #expect(await waitUntil { tab.shownFolderPath == gone && !tab.isNavigating })
-            #expect(await waitUntil { model.selected == .location(gone) })
+            #expect(await waitUntil { model.selected == .location(DiskPath(gone)) })
             #expect(tab.historyPaths.last == gone)
-            let top = TreePaths.resolveRootPath(for: gone, homePath: model.homePath)
-            #expect(await waitUntil { tab.treeRootPath == top })
+            let top = TreePaths.resolveRootPath(for: DiskPath(gone), homePath: model.homePath)
+            #expect(await waitUntil { tab.treeRootPath == top.string })
             await harness.close()
         }
 
@@ -198,7 +198,7 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             let tab = try await harness.open()
             let gone = path(harness, "Gone")
-            tab.sidebarController.model.selectItem(.filesystem(gone))
+            tab.sidebarController.model.selectItem(.filesystem(DiskPath(gone)))
             let message = ExplorerError.system(code: ENOENT, path: gone, call: "stat").message
             #expect(await waitUntil { tab.content.container(for: .error(message: message)) })
             #expect(tab.shownFolderPath == harness.folder.path)
@@ -241,7 +241,7 @@ extension ExplorerWindowlessTests {
             let tab = try await harness.open(path(harness, "Alpha"))
             let group = try #require(tab.group)
             let inner = try entry(tab, "Inner")
-            tab.content.select(paths: [inner.path.string])
+            tab.content.select(paths: [DiskPath(inner.path.string)])
             group.openTab(path: path(harness, "Beta"), from: tab)
             let other = try #require(group.tabs.last)
             #expect(await waitUntil { other.shownFolderPath == path(harness, "Beta") && !other.isNavigating })
@@ -250,7 +250,7 @@ extension ExplorerWindowlessTests {
             let history = tab.historyPaths
             group.select(tab)
             #expect(await waitUntil { tab.content.listed.contains { $0.name == "Made Meanwhile.txt" } })
-            #expect(tab.content.selection.paths == [inner.path.string])
+            #expect(tab.content.selection.paths == [DiskPath(inner.path.string)])
             #expect(tab.historyPaths == history)
             await harness.close()
         }
@@ -356,7 +356,7 @@ extension ExplorerWindowlessTests {
             let message = ExplorerError.system(code: ENOENT, path: gone, call: "stat").message
             #expect(await waitUntil { tab.content.container(for: .error(message: message)) })
             #expect(tab.shownFolderPath == gone)
-            #expect(tab.sidebarController.model.selected == .favorite(gone))
+            #expect(tab.sidebarController.model.selected == .favorite(DiskPath(gone)))
             tab.window?.close()
             await harness.close()
         }
@@ -450,7 +450,8 @@ extension ExplorerWindowlessTests {
         private func subject(_ tab: MainWindowController, _ name: String) throws -> ContextMenuSubject {
             let path = try #require(tab.content.listed.first { $0.name == name }).path.string
             return ContextMenuSubject(
-                surface: .content, paths: [path], targetPath: path, entries: [CommandEntry(path: path, kind: .file)])
+                surface: .content, paths: [DiskPath(path)], targetPath: path,
+                entries: [CommandEntry(path: DiskPath(path), kind: .file)])
         }
 
         private static let zed = OpenWithAction.application(
@@ -471,7 +472,7 @@ extension ExplorerWindowlessTests {
                 ("the menu's Terminal", { tab.contextMenus.contextMenu(perform: .terminal, subject: inner) }),
                 (
                     "the menu's Open With",
-                    { tab.contextMenus.contextMenu(open: [inner.paths[0]], with: Self.zed, kind: nil) }
+                    { tab.contextMenus.contextMenu(open: [inner.paths[0]].map(\.string), with: Self.zed, kind: nil) }
                 ),
                 ("the Info panel's Open With", { info.actions.runOpenWith(Self.zed, paths: [note], kind: nil) }),
                 ("the Info panel's Open", { info.actions.openExternally(note) }),
@@ -500,7 +501,7 @@ extension ExplorerWindowlessTests {
             #expect(opened.shownFolderPath == alpha.path.string)
             #expect(opened.historyPaths == [alpha.path.string])
             opened.onFolderUsed?()
-            #expect(store.folders().contains { $0.path == alpha.path.string && !$0.visits.isEmpty })
+            #expect(store.folders().contains { $0.path == alpha.path && !$0.visits.isEmpty })
             await harness.close()
         }
 
@@ -517,7 +518,7 @@ extension ExplorerWindowlessTests {
             group.openTab(path: harness.folder.appending("Beta").path, from: tab)
             #expect(await waitUntil { group.selected !== tab })
             tab.onFolderUsed?()
-            #expect(!store.folders().contains { $0.path == alpha && !$0.visits.isEmpty })
+            #expect(!store.folders().contains { $0.path == DiskPath(alpha) && !$0.visits.isEmpty })
             await harness.close()
         }
 
@@ -533,7 +534,7 @@ extension ExplorerWindowlessTests {
             let opened = try #require(group.tabs.last)
             #expect(await firstFolderRead(opened))
             opened.onFolderUsed?()
-            #expect(!store.folders().contains { $0.path == opened.shownFolderPath && !$0.visits.isEmpty })
+            #expect(!store.folders().contains { $0.path == DiskPath(opened.shownFolderPath) && !$0.visits.isEmpty })
             await harness.close()
         }
 
@@ -551,7 +552,7 @@ extension ExplorerWindowlessTests {
             #expect(await firstFolderRead(opened))
             #expect(await waitUntil { opened.shownFolderPath == alpha && !opened.isNavigating })
             opened.onFolderUsed?()
-            #expect(!store.folders().contains { $0.path == alpha && !$0.visits.isEmpty })
+            #expect(!store.folders().contains { $0.path == DiskPath(alpha) && !$0.visits.isEmpty })
             await harness.close()
         }
     }
@@ -574,8 +575,8 @@ extension ExplorerWindowlessTests {
                 log: { _ in })
             let session = operations.session(for: group)
             let alpha = harness.folder.appending("Alpha").path
-            await back.sidebarController.model.loadChildren(alpha, expandOnSuccess: true)
-            #expect(back.sidebarController.model.nodes[alpha]?.expanded == true)
+            await back.sidebarController.model.loadChildren(DiskPath(alpha), expandOnSuccess: true)
+            #expect(back.sidebarController.model.nodes[DiskPath(alpha)]?.expanded == true)
             group.openTab(path: harness.folder.path, from: back)
             let front = try #require(group.tabs.last)
             #expect(await firstFolderRead(front))
@@ -599,7 +600,7 @@ extension ExplorerWindowlessTests {
             try #require(front.group).select(back)
             #expect(!back.treeOutOfDate)
             let model = back.sidebarController.model
-            #expect(await waitUntil { model.nodes[alpha]?.childPaths.contains(made) == true })
+            #expect(await waitUntil { model.nodes[DiskPath(alpha)]?.childPaths.contains(DiskPath(made)) == true })
             withExtendedLifetime(operations) {}
             await harness.close()
         }
@@ -632,7 +633,7 @@ extension ExplorerWindowlessTests {
             try #require(front.group).select(back)
             #expect(await waitUntil { !back.activePane.hasPendingFolderChangeRead })
             await drainMainQueue()
-            #expect(back.sidebarController.model.nodes[alpha]?.childPaths.contains(made) == false)
+            #expect(back.sidebarController.model.nodes[DiskPath(alpha)]?.childPaths.contains(DiskPath(made)) == false)
             withExtendedLifetime(operations) {}
             await harness.close()
         }

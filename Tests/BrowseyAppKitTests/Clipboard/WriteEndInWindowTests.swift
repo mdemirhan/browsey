@@ -16,7 +16,8 @@ extension ExplorerWindowlessTests {
 
         private func treeMenu(_ tab: MainWindowController, _ action: ContextMenuActionID, on path: String) {
             tab.contextMenus.contextMenu(
-                perform: action, subject: ContextMenuSubject(surface: .treeFolder, paths: [path], targetPath: path))
+                perform: action,
+                subject: ContextMenuSubject(surface: .treeFolder, paths: [DiskPath(path)], targetPath: path))
         }
 
         /// The item on screen trashed from the keyboard, and the write over.
@@ -56,7 +57,7 @@ extension ExplorerWindowlessTests {
             tab.perform(.undo)
             #expect(await waitUntil { window.exists("note.txt") && !tab.isWriteLocked })
             #expect(await waitUntil { tab.content.entries.contains { $0.name == "note.txt" } })
-            #expect(await waitUntil { tab.content.selection.leadPath?.hasSuffix("/note.txt") == true })
+            #expect(await waitUntil { tab.content.selection.leadPath?.string.hasSuffix("/note.txt") == true })
             #expect(toasts(tab, "Undone").isEmpty)
             await window.close()
         }
@@ -72,20 +73,20 @@ extension ExplorerWindowlessTests {
             window.operations.dialogs.askName = { _, _, submit in _ = await submit("Made") }
 
             treeMenu(tab, .newFolder, on: alpha)
-            #expect(await waitUntil { sidebar(tab).selectedTreeTargetPath == alpha + "/Made" })
+            #expect(await waitUntil { sidebar(tab).selectedTreeTargetPath == DiskPath(alpha + "/Made") })
             #expect(window.exists("Alpha/Made"))
             #expect(sidebar(tab).selectedTreeTargetKind == .filesystemFolder)
             #expect(sidebar(tab).model.subview == .tree)
             await settle()
-            #expect(sidebar(tab).selectedTreeTargetPath == alpha + "/Made")
+            #expect(sidebar(tab).selectedTreeTargetPath == DiskPath(alpha + "/Made"))
             #expect(tab.folderPath == shown)
             #expect(tab.navigationHistory.paths == steps)
             #expect(window.recorder.shown.isEmpty)
 
             await trash("note.txt", window)
-            #expect(await waitUntil { sidebar(tab).selectedTreeTargetPath == shown })
+            #expect(await waitUntil { sidebar(tab).selectedTreeTargetPath == DiskPath(shown) })
             await settle()
-            #expect(sidebar(tab).selectedTreeTargetPath == shown)
+            #expect(sidebar(tab).selectedTreeTargetPath == DiskPath(shown))
             #expect(tab.folderPath == shown)
             await window.close()
         }
@@ -101,11 +102,11 @@ extension ExplorerWindowlessTests {
             window.select(["note.txt"])
 
             treeMenu(tab, .duplicate, on: alpha)
-            #expect(await waitUntil { sidebar(tab).selectedTreeTargetPath == alpha + " copy" })
+            #expect(await waitUntil { sidebar(tab).selectedTreeTargetPath == DiskPath(alpha + " copy") })
             #expect(window.exists("Alpha copy/Inner"))
             #expect(!window.exists("note copy.txt"))
             await settle()
-            #expect(sidebar(tab).selectedTreeTargetPath == alpha + " copy")
+            #expect(sidebar(tab).selectedTreeTargetPath == DiskPath(alpha + " copy"))
             #expect(tab.folderPath == shown)
             #expect(tab.navigationHistory.paths == steps)
             await window.close()
@@ -120,18 +121,18 @@ extension ExplorerWindowlessTests {
             let alpha = window.folder.appendingPathComponent("Alpha")
             tab.go(to: alpha.path)
             #expect(await waitUntil { NodePath.basename(tab.folderPath) == "Alpha" && !tab.isNavigating })
-            #expect(await waitUntil { sidebar(tab).selectedTreeTargetPath == alpha.path })
+            #expect(await waitUntil { sidebar(tab).selectedTreeTargetPath == DiskPath(alpha.path) })
             let steps = tab.navigationHistory.paths.count
             window.operations.dialogs.confirm = { _, _ in true }
 
             treeMenu(tab, .trash, on: alpha.path)
             #expect(await waitUntil { !window.exists("Alpha") })
             #expect(await waitUntil { tab.folderPath == window.folder.path && !tab.isNavigating })
-            #expect(await waitUntil { sidebar(tab).selectedTreeTargetPath == window.folder.path })
+            #expect(await waitUntil { sidebar(tab).selectedTreeTargetPath == DiskPath(window.folder.path) })
             #expect(tab.navigationHistory.paths.count == steps)
             await settle()
-            #expect(tab.navigationHistory.paths[tab.navigationHistory.index] == window.folder.path)
-            #expect(!tab.navigationHistory.paths.contains(alpha.path))
+            #expect(tab.navigationHistory.paths[tab.navigationHistory.index] == DiskPath(window.folder.path))
+            #expect(!tab.navigationHistory.paths.contains(DiskPath(alpha.path)))
             await window.close()
         }
 
@@ -144,26 +145,29 @@ extension ExplorerWindowlessTests {
             await setPlacement(tab, "integrated", window.harness)
             let controller = sidebar(tab)
             let alpha = window.folder.appendingPathComponent("Alpha").path
-            controller.toggleFavorite(alpha)
+            controller.toggleFavorite(DiskPath(alpha))
             #expect(
                 await waitUntil {
-                    self.cells(controller).contains { $0.state?.item.path == alpha && $0.state?.item.kind == .favorite }
+                    self.cells(controller).contains {
+                        $0.state?.item.path?.string == alpha && $0.state?.item.kind == .favorite
+                    }
                         && self.cells(controller).contains {
-                            $0.state?.item.path == alpha && $0.state?.item.kind == .filesystem
+                            $0.state?.item.path?.string == alpha && $0.state?.item.kind == .filesystem
                         }
                 })
             let location = try #require(
                 cells(controller).first { $0.state?.item.kind == .location }?.state?.item.path)
 
-            tab.services.clipboard.set(ClipboardRules.set(.cut, [alpha, location], capturedAt: "t"), from: nil)
+            tab.services.clipboard.set(
+                ClipboardRules.set(.cut, [DiskPath(alpha), location], capturedAt: "t"), from: nil)
             tab.clipboardChanged()
             window.harness.layout(tab)
             func row(_ path: String, _ kind: TreeItemKind) -> SidebarItemCell? {
-                cells(controller).first { $0.state?.item.path == path && $0.state?.item.kind == kind }
+                cells(controller).first { $0.state?.item.path?.string == path && $0.state?.item.kind == kind }
             }
             #expect(await waitUntil { row(alpha, .filesystem)?.state?.clipboardMark == .cut })
             #expect(row(alpha, .favorite)?.state?.clipboardMark == nil)
-            #expect(row(location, .location)?.state?.clipboardMark == nil)
+            #expect(row(location.string, .location)?.state?.clipboardMark == nil)
             await window.close()
         }
     }

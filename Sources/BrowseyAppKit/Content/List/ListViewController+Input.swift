@@ -44,9 +44,9 @@ extension ListViewController {
         // Counted on the item: a second press on another item than the first (the rows moved between the two) is a
         // click of its own.
         let clickCount = host.pressCount(on: entry.path, systemCount: event.clickCount, at: event.timestamp)
-        let selected = host.selection.paths.contains { DiskPath($0) == key }
+        let selected = host.selection.paths.contains { $0 == key }
         if let next = host.selection.afterPress(
-            entryPaths: host.entryPaths, path: entry.path.string, selected: selected, modifiers: held)  // path-border
+            entryPaths: host.entryKeys, path: entry.path, selected: selected, modifiers: held)
         {
             host.selectionChanged(next)
         }
@@ -61,7 +61,7 @@ extension ListViewController {
                 if !dragged, hypot(here.x - start.x, here.y - start.y) >= DragSelection.threshold {
                     dragged = true
                     let carried =
-                        host.selection.paths.contains { DiskPath($0) == key } ? selectedEntries : [entry]
+                        host.selection.paths.contains { $0 == key } ? selectedEntries : [entry]
                     if host.dragHooks.beginDrag?(carried, next, table) == true { return }
                 }
                 continue
@@ -87,7 +87,7 @@ extension ListViewController {
             host.doubleClicked(entry, newTab: held.meta, option: option)
             return
         }
-        let selected = host.selection.paths.contains { DiskPath($0) == key }
+        let selected = host.selection.paths.contains { $0 == key }
         if ContentSelection.isNarrowingClick(
             button: 0, detail: clickCount, modifiers: held, selectedCount: host.selection.paths.count,
             isSelected: selected)
@@ -118,9 +118,10 @@ extension ListViewController {
         let startPaths = mode == .replace ? [] : host.selection.paths
         // A replaced selection has no lead until the drag ends, so the list does not scroll to reveal one meanwhile.
         let startLead = mode == .replace ? nil : host.selection.leadPath
-        let paths = host.entryPaths
-        // By row, a group's title as "" (it is never selected).
-        let rowPaths = self.rowPaths
+        let paths = host.entryKeys
+        // Ungrouped, a row is the entry at its place; grouped, by row, a group's title as nil (it is never selected).
+        let keys = self.keys
+        let rowPaths = rows.isEmpty ? [] : self.rowPaths
         let rowHeight = Double(table.rowHeight)
         let startWindow = event.locationInWindow
         var pointer = startWindow
@@ -131,10 +132,9 @@ extension ListViewController {
         var hits: [DragSelectionHit] = []
         var end = (x: 0.0, y: 0.0)
 
-        func leadFor(_ picked: [String]) -> String? {
+        func leadFor(_ picked: [DiskPath]) -> DiskPath? {
             guard let startLead else { return nil }
-            let lead = DiskPath(startLead)
-            return picked.contains { DiskPath($0) == lead } ? startLead : nil
+            return picked.contains(startLead) ? startLead : nil
         }
 
         func update() {
@@ -149,8 +149,8 @@ extension ListViewController {
             // Rows made as the box scrolls the list come above it: it is put back on top.
             if table.subviews.last !== marquee { table.addSubview(marquee, positioned: .above, relativeTo: nil) }
             end = (Double(inArea.x), Double(inArea.y))
-            hits = marqueeHits(box: box, rowPaths: rowPaths, rowHeight: rowHeight)
-            let touched = hits.map { DiskPath($0.path) }
+            hits = marqueeHits(box: box, keys: keys, rowPaths: rowPaths, rowHeight: rowHeight)
+            let touched = hits.map { $0.path }
             if touched == shownHits { return }
             shownHits = touched
             shownPaths = DragSelection.combine(startPaths: startPaths, hitPaths: hits.map(\.path), mode: mode)
@@ -216,19 +216,19 @@ extension ListViewController {
 
 extension ListViewController {
     /// The items a drag-to-select box meets. Grouped, the rows are not all as high, and the table says where each is.
-    fileprivate func marqueeHits(box: DragSelectionBox, rowPaths: [String], rowHeight: Double) -> [DragSelectionHit] {
-        guard !rows.isEmpty else {
-            return DragSelection.detailsItems(box: box, entryPaths: rowPaths, rowHeight: rowHeight)
-        }
+    fileprivate func marqueeHits(
+        box: DragSelectionBox, keys: [DiskPath], rowPaths: [DiskPath?], rowHeight: Double
+    ) -> [DragSelectionHit] {
+        guard !rows.isEmpty else { return DragSelection.detailsItems(box: box, entryPaths: keys, rowHeight: rowHeight) }
         guard box.bottom > box.top else { return [] }
         let met = table.rows(
             in: NSRect(x: 0, y: box.top, width: Double(table.bounds.width), height: box.bottom - box.top))
         guard met.length > 0 else { return [] }
         return (met.location..<met.location + met.length).compactMap { row in
-            guard rowPaths.indices.contains(row), !rowPaths[row].isEmpty else { return nil }
+            guard rowPaths.indices.contains(row), let path = rowPaths[row] else { return nil }
             let rect = table.rect(ofRow: row)
             return DragSelectionHit(
-                path: rowPaths[row],
+                path: path,
                 rect: DragSelectionBox(
                     left: box.left, top: Double(rect.minY), right: box.right, bottom: Double(rect.maxY)))
         }

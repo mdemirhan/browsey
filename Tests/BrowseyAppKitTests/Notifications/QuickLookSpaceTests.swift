@@ -172,16 +172,18 @@ extension ExplorerWindowlessTests {
             defer { quickLook.panel = system }
             let folder = try #require(tab.content.entries.first { $0.kind == .directory })
             tab.content.focusList()
-            tab.content.select(paths: [folder.path.string])
+            tab.content.select(paths: [DiskPath(folder.path.string)])
             #expect(
-                await waitUntil { tab.focusedPane == .content && tab.content.selection.paths == [folder.path.string] })
+                await waitUntil {
+                    tab.focusedPane == .content && tab.content.selection.paths == [DiskPath(folder.path.string)]
+                })
             space(tab)
             let folderShown = try #require(tab.activePane.viewer)
             #expect(await waitUntil { folderShown.path.map { samePath($0, folder.path.string) } == true })
             #expect(fake.presented == 0)
             #expect(await tab.closeViewer(in: tab.activePane))
             let note = try #require(tab.content.entries.first { $0.name == "note.txt" })
-            tab.content.select(paths: [note.path.string])
+            tab.content.select(paths: [DiskPath(note.path.string)])
             space(tab)
             let viewer = try #require(tab.activePane.viewer)
             #expect(tab.viewerInView === viewer && viewer.path == note.path.string)
@@ -196,9 +198,11 @@ extension ExplorerWindowlessTests {
             tab.updatePreferences { $0.shortcutOverrides = ["quickLookSelection": ["Cmd+Y", "Space"]] }
             let note = try #require(tab.content.entries.first { $0.name == "note.txt" })
             tab.content.focusList()
-            tab.content.select(paths: [note.path.string])
+            tab.content.select(paths: [DiskPath(note.path.string)])
             #expect(
-                await waitUntil { tab.focusedPane == .content && tab.content.selection.paths == [note.path.string] })
+                await waitUntil {
+                    tab.focusedPane == .content && tab.content.selection.paths == [DiskPath(note.path.string)]
+                })
             let quickLook = QuickLookController.shared
             let system = quickLook.panel
             let fake = FakeQuickLookPanel()

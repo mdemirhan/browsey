@@ -67,14 +67,13 @@ protocol ContentPaneHost: AnyObject {
     var folderPath: String { get }
     var entries: [DirectoryEntry] { get }
     var selection: ContentSelection { get }
-    /// The paths of the entries shown, in order, and where one stands (the selection model works on these).
-    var entryPaths: [String] { get }
-    /// The same paths as the disk spells them, one for each of `entries`: a view finds its rows by these and tells
-    /// one item from another by them, byte for byte, without making one as it draws.
+    /// The paths of the entries shown, in order, as the disk spells them, one for each of `entries`: the selection
+    /// model works on these, and a view finds its rows by them and tells one item from another by them, byte for
+    /// byte, without making one as it draws.
     var entryKeys: [DiskPath] { get }
     /// Monotonic token incremented whenever `entryKeys` or `groups` changes; 0 for hosts that do not track it.
     var keysVersion: Int { get }
-    func position(of path: String?) -> Int?
+    func position(of path: DiskPath?) -> Int?
     var sortBy: SortByPreference { get }
     var sortDirection: SortDirectionPreference { get }
     /// The preview view on screen, whose size and captions the Previews pane lays out with.

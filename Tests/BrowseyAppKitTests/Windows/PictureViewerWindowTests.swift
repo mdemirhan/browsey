@@ -43,9 +43,10 @@ extension ExplorerWindowlessTests {
                 }
             }
             let chosen = ["1.jpg", "2.jpg", "3.jpg"].map { real(harness, $0) }
-            tab.activePane.content.select(paths: chosen)
+            tab.activePane.content.select(paths: chosen.map(DiskPath.init))
             tab.activePane.content.selectionChanged(
-                ContentSelection(paths: chosen, anchorPath: chosen[0], leadPath: chosen[0]))
+                ContentSelection(
+                    paths: chosen.map(DiskPath.init), anchorPath: DiskPath(chosen[0]), leadPath: DiskPath(chosen[0])))
             return (tab, chosen)
         }
 
@@ -417,8 +418,8 @@ extension ExplorerWindowlessTests {
             #expect(viewer.isComparing)
             #expect(viewer.comparePath == real(harness, "2.jpg"))
             // The selection is the select and the candidate, the candidate leading.
-            #expect(tab.activePane.content.selection.paths == [one, real(harness, "2.jpg")])
-            #expect(tab.activePane.content.selection.leadPath == real(harness, "2.jpg"))
+            #expect(tab.activePane.content.selection.paths == [DiskPath(one), DiskPath(real(harness, "2.jpg"))])
+            #expect(tab.activePane.content.selection.leadPath == DiskPath(real(harness, "2.jpg")))
             let candidate = viewer.pictures.candidate
             #expect(await waitUntil { candidate.drawn != nil })
             #expect(!candidate.panel.isHidden && candidate.panel.caption.stringValue == "Candidate: 2.jpg")
@@ -429,7 +430,7 @@ extension ExplorerWindowlessTests {
             }
             #expect(barSays("name") == "2.jpg")
             let items = tab.viewerStrip(of: tab.activePane).items
-            let place = try #require(items.firstIndex(of: real(harness, "2.jpg")))
+            let place = try #require(items.firstIndex(of: DiskPath(real(harness, "2.jpg"))))
             #expect(barSays("position") == "\(place + 1) of \(items.count)")
 
             // → steps the candidate through the pictures, past the text file, and stops at the last; ← back, past the
@@ -463,7 +464,7 @@ extension ExplorerWindowlessTests {
             // candidate leading; C compares them again.
             try press("\u{1b}", 53, in: tab)
             #expect(!viewer.isComparing && candidate.panel.isHidden)
-            #expect(tab.activePane.content.selection.paths == [one, real(harness, "2.jpg")])
+            #expect(tab.activePane.content.selection.paths == [DiskPath(one), DiskPath(real(harness, "2.jpg"))])
             #expect(
                 await waitUntil {
                     tab.activePane.viewer === viewer && viewer.showsSeveral
@@ -546,8 +547,8 @@ extension ExplorerWindowlessTests {
                 try arrow(right: right, in: tab)
                 #expect(viewer.comparePath == two && viewer.path == one)
                 #expect(viewer.targetPath == two)
-                #expect(tab.activePane.content.selection.paths == [one, two])
-                #expect(tab.activePane.content.selection.leadPath == two)
+                #expect(tab.activePane.content.selection.paths == [DiskPath(one), DiskPath(two)])
+                #expect(tab.activePane.content.selection.leadPath == DiskPath(two))
             }
         }
 
@@ -586,8 +587,11 @@ extension ExplorerWindowlessTests {
             try press("s", 1, in: tab)
             #expect(viewer.isComparing)
             #expect(name(viewer.path) == "2.jpg" && name(viewer.comparePath) == "3.jpg")
-            #expect(tab.activePane.content.selection.paths == [real(harness, "2.jpg"), real(harness, "3.jpg")])
-            #expect(tab.activePane.content.selection.leadPath == real(harness, "3.jpg"))
+            #expect(
+                tab.activePane.content.selection.paths == [
+                    DiskPath(real(harness, "2.jpg")), DiskPath(real(harness, "3.jpg")),
+                ])
+            #expect(tab.activePane.content.selection.leadPath == DiskPath(real(harness, "3.jpg")))
             #expect(await waitUntil { main.drawn != nil && candidate.drawn != nil && main.path == viewer.path })
             #expect(main.panel.caption.stringValue == "Select: 2.jpg")
             #expect(candidate.panel.caption.stringValue == "Candidate: 3.jpg")
@@ -600,8 +604,11 @@ extension ExplorerWindowlessTests {
             // ⇧S: the two change round.
             try press("S", 1, [.shift], in: tab)
             #expect(name(viewer.path) == "3.jpg" && name(viewer.comparePath) == "2.jpg")
-            #expect(tab.activePane.content.selection.paths == [real(harness, "2.jpg"), real(harness, "3.jpg")])
-            #expect(tab.activePane.content.selection.leadPath == real(harness, "2.jpg"))
+            #expect(
+                tab.activePane.content.selection.paths == [
+                    DiskPath(real(harness, "2.jpg")), DiskPath(real(harness, "3.jpg")),
+                ])
+            #expect(tab.activePane.content.selection.leadPath == DiskPath(real(harness, "2.jpg")))
             #expect(await waitUntil { main.path == viewer.path && main.drawn != nil && candidate.drawn != nil })
             #expect(main.imageView.rotation.quarters == 1 && candidate.imageView.rotation.quarters == 1)
 
@@ -626,7 +633,10 @@ extension ExplorerWindowlessTests {
             #expect(makeSelectItem()?.isEnabled == false)
             try press("s", 1, in: tab)
             #expect(viewer.isComparing && name(viewer.path) == "3.jpg" && name(viewer.comparePath) == "4.jpg")
-            #expect(tab.activePane.content.selection.paths == [real(harness, "3.jpg"), real(harness, "4.jpg")])
+            #expect(
+                tab.activePane.content.selection.paths == [
+                    DiskPath(real(harness, "3.jpg")), DiskPath(real(harness, "4.jpg")),
+                ])
             try press("S", 1, [.shift], in: tab)
             #expect(viewer.isComparing && name(viewer.path) == "4.jpg" && name(viewer.comparePath) == "3.jpg")
             // After the candidate only the select: still nowhere to go. ← to the picture before, and it can again.
@@ -710,7 +720,7 @@ extension ExplorerWindowlessTests {
             // The select alone, zoomed in; Compare begun opens the candidate fitted.
             try press("c", 8, in: tab)
             #expect(await waitUntil { !viewer.isComparing })
-            tab.activePane.content.select(paths: [real(harness, "1.jpg")])
+            tab.activePane.content.select(paths: [DiskPath(real(harness, "1.jpg"))])
             #expect(
                 await waitUntil { !viewer.showsSeveral && main.drawn != nil && main.path == real(harness, "1.jpg") })
             try press("z", 6, in: tab)
@@ -751,7 +761,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { viewer.lastStatus?.contains(together) == true }, "\(viewer.lastStatus ?? "")")
 
             // The lead alone fits the whole viewer: larger than either half was.
-            tab.activePane.content.select(paths: [real(harness, "2.jpg")])
+            tab.activePane.content.select(paths: [DiskPath(real(harness, "2.jpg"))])
             #expect(await waitUntil { !viewer.showsSeveral && viewer.pictures.main.drawn != nil })
             window.layoutIfNeeded()
             #expect(viewer.imageView.scale > half * 1.2)
@@ -775,7 +785,7 @@ extension ExplorerWindowlessTests {
             #expect(viewer.isComparing && viewer.path == two && viewer.comparePath == one)
             try press("s", 1, in: tab)
             #expect(viewer.isComparing && viewer.path == two && viewer.comparePath == one)
-            #expect(tab.activePane.content.selection.paths == [one, two])
+            #expect(tab.activePane.content.selection.paths == [DiskPath(one), DiskPath(two)])
         }
 
         // A right-click in Compare has Make Select on the candidate and Swap on either picture, with their keys.
@@ -847,10 +857,10 @@ extension ExplorerWindowlessTests {
             // Text keeps the theme's look, whatever the background; a picture again has them dark. Each selected, as the
             // Viewer view shows a file: shown behind the selection's back, the folder read again (the files just
             // written, heard of late) would show the selection again.
-            pane.content.select(paths: [real(harness, "t.txt")])
+            pane.content.select(paths: [DiskPath(real(harness, "t.txt"))])
             #expect(await waitUntil { viewer.isText })
             #expect(!viewer.chromeIsDark && theThemes())
-            pane.content.select(paths: [real(harness, "p.jpg")])
+            pane.content.select(paths: [DiskPath(real(harness, "p.jpg"))])
             #expect(await waitUntil { viewer.chromeIsDark && dark() })
             viewer.pictureBackground = .window
             #expect(theThemes())
@@ -945,7 +955,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { viewer.path == chosen[0] && viewer.shownBodyIsPicture })
             #expect(tab.runPaletteKeyCommand(.nextViewerFile))
             #expect(await waitUntil { viewer.path == chosen[1] })
-            #expect(tab.activePane.content.selection.paths == chosen)
+            #expect(tab.activePane.content.selection.paths == chosen.map(DiskPath.init))
             for command in [
                 AppCommand.copyPath, .renameSelection, .duplicateSelection, .editTags, .shareSelection, .showInFinder,
             ] {
@@ -955,7 +965,7 @@ extension ExplorerWindowlessTests {
             // selection in the view the pane was in before.
             #expect(!tab.canPerform(.openSelectionInOtherPane) && tab.canPerform(.revealInFolder))
             #expect(!tab.canPerform(.toggleFavorite))
-            #expect(tab.selectedPaths == chosen)
+            #expect(tab.selectedPaths == chosen.map(DiskPath.init))
             tab.perform(.copyPath)
             #expect(harness.pasteboard.string(forType: .string) == chosen.joined(separator: "\n"))
             var shared: [[String]] = []
@@ -973,7 +983,7 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
             let (tab, chosen) = try await threeSelected(harness)
-            tab.activePane.content.select(paths: [chosen[0], chosen[2]])
+            tab.activePane.content.select(paths: [DiskPath(chosen[0]), DiskPath(chosen[2])])
             #expect(tab.canPerform(.compare))
             tab.perform(.compare)
             let viewer = try #require(tab.activePane.viewer)
@@ -994,7 +1004,7 @@ extension ExplorerWindowlessTests {
             _ = await tab.closeViewer(in: tab.activePane)
             #expect(tab.activePane.viewer == nil)
 
-            tab.activePane.content.select(paths: [chosen[1]])
+            tab.activePane.content.select(paths: [DiskPath(chosen[1])])
             tab.perform(.compare)
             let one = try #require(tab.activePane.viewer)
             #expect(await waitUntil { one.isComparing })
@@ -1002,7 +1012,7 @@ extension ExplorerWindowlessTests {
             _ = await tab.closeViewer(in: tab.activePane)
 
             let last = real(harness, "4.jpg")
-            tab.activePane.content.select(paths: [last])
+            tab.activePane.content.select(paths: [DiskPath(last)])
             tab.perform(.compare)
             let fromLast = try #require(tab.activePane.viewer)
             #expect(await waitUntil { fromLast.isComparing })
@@ -1014,7 +1024,7 @@ extension ExplorerWindowlessTests {
 
             // Two shown together in the Viewer: Compare of them, the lead the select, the other the candidate; ended,
             // the two show together again.
-            tab.activePane.content.select(paths: [chosen[0], chosen[1]])
+            tab.activePane.content.select(paths: [DiskPath(chosen[0]), DiskPath(chosen[1])])
             #expect(tab.viewFile())
             let two = try #require(tab.activePane.viewer)
             #expect(await waitUntil { two.showsSeveral && two.pictures.severalPictures.count == 2 })

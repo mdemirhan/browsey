@@ -232,7 +232,7 @@ extension SavedViewText {
         case .plain: return "New tab"
         case .tabView(let id): return SavedViewNames.index(id: id, in: tabViews).map { tabViews[$0].name } ?? "New tab"
         case .own(let keeps):
-            let folders = keeps.folders.map { NodePath.basename($0) }
+            let folders = keeps.folders.map(\.name)
             return folders.isEmpty ? "its own settings" : folders.joined(separator: ", ")
         }
     }

@@ -80,7 +80,9 @@ extension ExplorerWindowlessTests {
             harness.layout(tab)
             let selected = try ["Alpha", "Tool.app", "Link", "Beta"].map { try path($0, in: tab) }
             let beta = selected[3]
-            tab.content.applySelection(ContentSelection(paths: selected, anchorPath: selected[0], leadPath: beta))
+            tab.content.applySelection(
+                ContentSelection(
+                    paths: selected.map(DiskPath.init), anchorPath: DiskPath(selected[0]), leadPath: DiskPath(beta)))
             #expect(await waitUntil { texts("infoPanel.subtitle", in: tab) == ["2 folders and 2 files"] })
             #expect(texts("infoPanel.name", in: tab) == ["4 items"])
             // Beta is left out by the filter, and stays selected as it has the lead.
@@ -101,7 +103,9 @@ extension ExplorerWindowlessTests {
             harness.layout(tab)
             let selected = try ["aaa.txt", "aab.txt", "zzz.txt"].map { try path($0, in: tab) }
             tab.content.applySelection(
-                ContentSelection(paths: selected, anchorPath: selected[0], leadPath: selected[2]))
+                ContentSelection(
+                    paths: selected.map(DiskPath.init), anchorPath: DiskPath(selected[0]),
+                    leadPath: DiskPath(selected[2])))
             let all = SizeText.size(700)
             #expect(await waitUntil { texts("infoPanel.subtitle", in: tab) == ["3 files · \(all)"] })
             #expect(await waitUntil { status(tab).hasSuffix(" selected · \(all)") })
@@ -123,7 +127,7 @@ extension ExplorerWindowlessTests {
             let tab = try await harness.open()
             tab.perform(.toggleInfoPanel)
             harness.layout(tab)
-            tab.content.select(paths: [try path("note.txt", in: tab)])
+            tab.content.select(paths: [try path("note.txt", in: tab)].map(DiskPath.init))
             let info = try #require(tab.infoController)
             // Not the keyboard's: Option held by someone typing would open the menu as Always Open With.
             info.optionHeld = { false }
@@ -198,7 +202,7 @@ extension ExplorerWindowlessTests {
             harness.layout(tab)
             let folderName = harness.folder.path.split(separator: "/").last.map(String.init) ?? ""
             #expect(await waitUntil { texts("infoPanel.name", in: tab) == [folderName] })
-            tab.content.select(paths: [try path("note.txt", in: tab)])
+            tab.content.select(paths: [try path("note.txt", in: tab)].map(DiskPath.init))
             // At once: still the folder, not the note with dashes.
             #expect(texts("infoPanel.name", in: tab) == [folderName])
             #expect(await waitUntil { texts("infoPanel.name", in: tab) == ["note.txt"] })
@@ -257,7 +261,7 @@ extension ExplorerWindowlessTests {
             tab.perform(.viewAsIcons)
             #expect(await waitUntil { tab.content.mode == .icons && !tab.content.entries.isEmpty })
             let alpha = try path("Alpha", in: tab)
-            tab.content.select(paths: [alpha])
+            tab.content.select(paths: [DiskPath(alpha)])
             tab.perform(.focusContentPane)
             tab.perform(.calculateSize)
             #expect(await waitUntil { tab.folderSizes.readySize(alpha) == 2000 })
@@ -288,16 +292,16 @@ extension ExplorerWindowlessTests {
             let link = try #require(tab.content.listed.first { $0.name == "link.txt" })
             #expect(link.sizeBytes == nil && link.modifiedMs == nil && link.permissionMode == nil)
             let listed = tab.content.listed.count
-            tab.content.select(paths: [try path("aaa.txt", in: tab)])
+            tab.content.select(paths: [try path("aaa.txt", in: tab)].map(DiskPath.init))
             #expect(await waitUntil { status(tab) == "1 of \(listed) selected · \(SizeText.size(100))" })
-            tab.content.select(paths: try ["aaa.txt", "aab.txt"].map { try path($0, in: tab) })
+            tab.content.select(paths: try ["aaa.txt", "aab.txt"].map { DiskPath(try path($0, in: tab)) })
             #expect(await waitUntil { status(tab) == "2 of \(listed) selected · \(SizeText.size(300))" })
-            tab.content.select(paths: [try path("link.txt", in: tab)])
+            tab.content.select(paths: [try path("link.txt", in: tab)].map(DiskPath.init))
             #expect(await waitUntil { status(tab) == "1 of \(listed) selected · \(SizeText.size(400))" })
 
             tab.perform(.viewAsList)
             #expect(await waitUntil { tab.content.mode == .list })
-            tab.content.select(paths: [try path("aac.txt", in: tab)])
+            tab.content.select(paths: [try path("aac.txt", in: tab)].map(DiskPath.init))
             #expect(await waitUntil { status(tab) == "1 of \(listed) selected · \(SizeText.size(400))" })
             await harness.close()
         }
@@ -312,7 +316,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { tab.content.listed.count >= names.count })
             harness.layout(tab)
             let selected = try names.map { try path($0, in: tab) }
-            tab.content.select(paths: selected)
+            tab.content.select(paths: selected.map(DiskPath.init))
             let listed = tab.content.listed.count
             #expect(
                 await waitUntil {
@@ -328,7 +332,7 @@ extension ExplorerWindowlessTests {
             try files(["Alpha/one.txt": 1000], in: harness)
             let tab = try await harness.open()
             let alpha = try path("Alpha", in: tab)
-            tab.content.select(paths: [alpha])
+            tab.content.select(paths: [DiskPath(alpha)])
             tab.perform(.focusContentPane)
             tab.perform(.calculateSize)
             #expect(await waitUntil { tab.folderSizes.readySize(alpha) == 1000 })
@@ -345,12 +349,12 @@ extension ExplorerWindowlessTests {
             let tab = try await harness.open()
             let alpha = try path("Alpha", in: tab)
             let beta = try path("Beta", in: tab)
-            tab.content.select(paths: [alpha])
+            tab.content.select(paths: [DiskPath(alpha)])
             tab.perform(.focusContentPane)
             tab.perform(.calculateSize)
             #expect(await waitUntil { tab.folderSizes.readySize(alpha) == 1000 })
             try files(["Alpha/two.txt": 500], in: harness)
-            tab.content.select(paths: [alpha, beta])
+            tab.content.select(paths: [DiskPath(alpha), DiskPath(beta)])
             tab.perform(.calculateSize)
             #expect(await waitUntil { tab.folderSizes.readySize(beta) == 300 })
             #expect(await waitUntil { tab.folderSizes.readySize(alpha) == 1500 })

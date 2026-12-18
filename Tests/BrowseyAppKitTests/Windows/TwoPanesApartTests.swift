@@ -63,7 +63,7 @@ extension ExplorerWindowlessTests {
             await settle()
             #expect(info.targetOverride == beta)
             #expect(info.propertiesLoad.requests == asked)
-            #expect(tab.sidebarController.paneFolders == [real(harness), real(harness, "Alpha")])
+            #expect(tab.sidebarController.paneFolders == [DiskPath(real(harness)), DiskPath(real(harness, "Alpha"))])
         }
 
         // The other pane opening a folder (⌥-click in the tree, Show Folder in Other Pane) leaves Get Info's item and
@@ -84,7 +84,7 @@ extension ExplorerWindowlessTests {
             await settle()
             #expect(info.targetOverride == beta)
             #expect(info.propertiesLoad.requests == asked)
-            #expect(tab.sidebarController.paneFolders == [real(harness), real(harness, "Gamma")])
+            #expect(tab.sidebarController.paneFolders == [DiskPath(real(harness)), DiskPath(real(harness, "Gamma"))])
 
             // The active pane opening a folder still lets it go.
             tab.activePane.go(to: real(harness, "Beta"), cause: .command)
@@ -275,7 +275,7 @@ extension ExplorerWindowlessTests {
         private func visitsByHand(_ panes: BrowserPane...) {
             for pane in panes {
                 pane.visitTracker = FolderVisitTracker(scheduler: TestTimers()) { path, kind in
-                    MainWindowController.visitStore()?.recordFolderVisit(path, kind: kind)
+                    MainWindowController.visitStore()?.recordFolderVisit(DiskPath(path), kind: kind)
                 }
             }
         }
@@ -473,7 +473,10 @@ extension ExplorerWindowlessTests {
             #expect(info.targetOverride == real(harness, "Gamma"))
             #expect(info.propertiesLoad.requests == asked)
             // The tree marks the folders of both all along.
-            #expect(tab.sidebarController.paneFolders == [real(harness, "Beta"), real(harness, "Gamma")])
+            #expect(
+                tab.sidebarController.paneFolders == [
+                    DiskPath(real(harness, "Beta")), DiskPath(real(harness, "Gamma")),
+                ])
 
             left.go(to: real(harness), history: .back, cause: .command)
             #expect(await waitUntil { left.shownFolderPath == real(harness) && !left.isNavigating })
@@ -525,15 +528,15 @@ extension ExplorerWindowlessTests {
             let told = Told(tab)
 
             let inner = real(harness, "Alpha") + "/Inner"
-            right.content.select(paths: [inner])
+            right.content.select(paths: [DiskPath(inner)])
             await settle()
-            #expect(right.content.selection.paths == [inner])
+            #expect(right.content.selection.paths == [DiskPath(inner)])
             #expect(told.changes.contains(.otherPane(.selection)))
             #expect(!told.changes.contains(.selection))
             #expect(info.targetOverride == real(harness, "Gamma"))
             #expect(info.propertiesLoad.requests == asked)
 
-            left.content.select(paths: [real(harness, "Beta")])
+            left.content.select(paths: [real(harness, "Beta")].map(DiskPath.init))
             #expect(told.changes.contains(.selection))
             #expect(info.targetOverride == nil)
         }

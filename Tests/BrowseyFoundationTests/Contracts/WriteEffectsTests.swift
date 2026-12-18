@@ -32,8 +32,10 @@ struct WriteEffectsTests {
         -> [String]
     {
         WriteEffects.pathsChangedByWrite(
-            targetPath: target, destinationDirectoryPath: directory,
-            items: items.map { (sourcePath: $0.0, destinationPath: $0.1) }, trashedPaths: trashed)
+            targetPath: target.map(DiskPath.init), destinationDirectoryPath: directory.map(DiskPath.init),
+            items: items.map { (sourcePath: $0.0.map(DiskPath.init), destinationPath: $0.1.map(DiskPath.init)) },
+            trashedPaths: trashed.map(DiskPath.init)
+        ).map(\.string)
     }
 
     // MARK: pathsChangedByWrite
@@ -159,7 +161,7 @@ struct WriteEffectsTests {
     // MARK: itemsForOtherWindows
 
     static func item(_ source: String?, _ destination: String?, _ status: WriteItemEndStatus = .completed) -> Item {
-        Item(sourcePath: source, destinationPath: destination, status: status)
+        Item(sourcePath: source.map(DiskPath.init), destinationPath: destination.map(DiskPath.init), status: status)
     }
 
     @Test func leavesOutAnItemInAFolderAlreadyKnownToHoldWhatChanged() {
@@ -219,13 +221,19 @@ struct WriteEffectsTests {
     /// The golden's item, with its status as the item's own (a missing one is "completed").
     static func effectItem(_ item: GoldenItem) -> Item {
         guard let name = item.status else {
-            return Item(sourcePath: item.sourcePath, destinationPath: item.destinationPath)
+            return Item(
+                sourcePath: item.sourcePath.map(DiskPath.init), destinationPath: item.destinationPath.map(DiskPath.init)
+            )
         }
         guard let status = WriteItemEndStatus(rawValue: name) else {
             Issue.record("unknown item status \(name) in the golden")
-            return Item(sourcePath: item.sourcePath, destinationPath: item.destinationPath)
+            return Item(
+                sourcePath: item.sourcePath.map(DiskPath.init), destinationPath: item.destinationPath.map(DiskPath.init)
+            )
         }
-        return Item(sourcePath: item.sourcePath, destinationPath: item.destinationPath, status: status)
+        return Item(
+            sourcePath: item.sourcePath.map(DiskPath.init), destinationPath: item.destinationPath.map(DiskPath.init),
+            status: status)
     }
 
     /// The golden's action, by its name in the file: "delete" is Delete Immediately.
@@ -245,8 +253,8 @@ struct WriteEffectsTests {
     struct Indexed: WrittenItem {
         let index: Int
         let item: Item
-        var sourcePath: String? { item.sourcePath }
-        var destinationPath: String? { item.destinationPath }
+        var sourcePath: DiskPath? { item.sourcePath }
+        var destinationPath: DiskPath? { item.destinationPath }
         var status: WriteItemEndStatus { item.status }
     }
 
@@ -255,9 +263,16 @@ struct WriteEffectsTests {
         switch input.fn {
         case "pathsChangedByWrite":
             output.paths = WriteEffects.pathsChangedByWrite(
-                targetPath: input.targetPath, destinationDirectoryPath: input.destinationDirectoryPath,
-                items: (input.items ?? []).map { (sourcePath: $0.sourcePath, destinationPath: $0.destinationPath) },
-                trashedPaths: input.trashedPaths ?? [])
+                targetPath: input.targetPath.map(DiskPath.init),
+                destinationDirectoryPath: input.destinationDirectoryPath.map(DiskPath.init),
+                items: (input.items ?? []).map {
+                    (
+                        sourcePath: $0.sourcePath.map(DiskPath.init),
+                        destinationPath: $0.destinationPath.map(DiskPath.init)
+                    )
+                },
+                trashedPaths: (input.trashedPaths ?? []).map(DiskPath.init)
+            ).map(\.string)
         case "isAffectedByChange":
             output.value = WriteEffects.isAffectedByChange(input.path ?? "", changedPaths: input.changed ?? [])
         case "changeMatcher":
@@ -271,7 +286,7 @@ struct WriteEffectsTests {
             guard let action = action(input.action) else { break }
             let items = (input.items ?? []).enumerated().map { Indexed(index: $0.offset, item: effectItem($0.element)) }
             let kept = WriteEffects.itemsForOtherWindows(
-                action: action, targetPath: input.targetPath, items: items
+                action: action, targetPath: input.targetPath.map(DiskPath.init), items: items
             ).map(\.index)
             output.indices = kept
         default:

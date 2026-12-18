@@ -37,7 +37,7 @@ struct SidebarLongFolderSpeedTests {
         }
         // Forty steps on, the last one or two given to "N more".
         let reached = rig.model.selected?.filesystemPath.flatMap {
-            Self.names.firstIndex(of: ($0 as NSString).lastPathComponent)
+            Self.names.firstIndex(of: $0.name)
         }
         #expect((1_538...1_540).contains(reached ?? 0), "\(rig.model.selected?.rawValue ?? "none")")
         #expect(rig.model.holdsTidy)

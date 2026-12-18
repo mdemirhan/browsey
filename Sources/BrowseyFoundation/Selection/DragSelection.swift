@@ -30,10 +30,10 @@ extension DragSelectionHit {
 }
 
 public struct DragSelectionHit: Equatable, Sendable, Codable {
-    public var path: String
+    public var path: DiskPath
     public var rect: DragSelectionBox
 
-    public init(path: String, rect: DragSelectionBox) {
+    public init(path: DiskPath, rect: DragSelectionBox) {
         self.path = path
         self.rect = rect
     }
@@ -88,7 +88,7 @@ public enum DragSelection {
     }
 
     /// One row per item, at least as wide as the pane, so only the box's height matters.
-    public static func detailsItems(box: DragSelectionBox, entryPaths: [String], rowHeight: Double)
+    public static func detailsItems(box: DragSelectionBox, entryPaths: [DiskPath], rowHeight: Double)
         -> [DragSelectionHit]
     {
         let firstRow = max(0, floorInt(box.top / rowHeight))
@@ -106,7 +106,7 @@ public enum DragSelection {
     /// Items fill a column top to bottom, then go on in the next column. An item is as wide as
     /// its icon and name, at most its column's width.
     public static func flowListItems(
-        box: DragSelectionBox, entryPaths: [String], rowsPerColumn: Int, rowHeight: Double, itemWidth: Double,
+        box: DragSelectionBox, entryPaths: [DiskPath], rowsPerColumn: Int, rowHeight: Double, itemWidth: Double,
         columnGap: Double, sizes: [DiskPath: DragSelectionSize] = [:]
     ) -> [DragSelectionHit] {
         let rows = max(1, rowsPerColumn)
@@ -124,7 +124,7 @@ public enum DragSelection {
                 guard index < entryPaths.count else { continue }
                 let path = entryPaths[index]
                 let left = Double(column) * columnStep
-                let width = min(itemWidth, sizes[DiskPath(path)]?.width ?? itemWidth)
+                let width = min(itemWidth, sizes[path]?.width ?? itemWidth)
                 let top = Double(row) * rowHeight
                 let rect = DragSelectionBox(left: left, top: top, right: left + width, bottom: top + rowHeight)
                 if box.intersects(rect) { hits.append(DragSelectionHit(path: path, rect: rect)) }
@@ -136,7 +136,7 @@ public enum DragSelection {
     /// Items read left to right in columns that share the grid's width, each item in the middle
     /// of its column. An item is touched on its icon's tile or on its name, not on the space around them.
     public static func iconGridItems(
-        box: DragSelectionBox, entryPaths: [String], columns: Int, gridWidth: Double, layout: IconGridLayout,
+        box: DragSelectionBox, entryPaths: [DiskPath], columns: Int, gridWidth: Double, layout: IconGridLayout,
         sizes: [DiskPath: DragSelectionSize] = [:]
     ) -> [DragSelectionHit] {
         let columnCount = max(1, columns)
@@ -160,7 +160,7 @@ public enum DragSelection {
                 let tile = DragSelectionBox(
                     left: center - layout.iconBoxSize / 2, top: top + tileTop, right: center + layout.iconBoxSize / 2,
                     bottom: top + tileTop + layout.iconBoxSize)
-                let size = sizes[DiskPath(path)]
+                let size = sizes[path]
                 let labelWidth = min(layout.labelWidth, size?.width ?? layout.labelWidth)
                 let label = DragSelectionBox(
                     left: center - labelWidth / 2, top: top + labelTop, right: center + labelWidth / 2,
@@ -180,12 +180,12 @@ public enum DragSelection {
 
     /// The selection while the box is drawn, what it touches combined with the selection the
     /// drag started with.
-    public static func combine(startPaths: [String], hitPaths: [String], mode: Mode) -> [String] {
+    public static func combine(startPaths: [DiskPath], hitPaths: [DiskPath], mode: Mode) -> [DiskPath] {
         if mode == .replace { return hitPaths }
-        let hit = Set(hitPaths.lazy.map(DiskPath.init))
-        if mode == .add { return startPaths.filter { !hit.contains(DiskPath($0)) } + hitPaths }
-        let start = Set(startPaths.lazy.map(DiskPath.init))
-        return startPaths.filter { !hit.contains(DiskPath($0)) } + hitPaths.filter { !start.contains(DiskPath($0)) }
+        let hit = Set(hitPaths)
+        if mode == .add { return startPaths.filter { !hit.contains($0) } + hitPaths }
+        let start = Set(startPaths)
+        return startPaths.filter { !hit.contains($0) } + hitPaths.filter { !start.contains($0) }
     }
 
     /// How far to scroll this frame while the pointer is `overshoot` points past an
@@ -198,10 +198,10 @@ public enum DragSelection {
 
     /// The selection's lead at button up: the touched item nearest the pointer (the distance from the pointer to each
     /// item's box), or the last item selected when the box touches none.
-    public static func nearestLead(hits: [DragSelectionHit], pointer: (x: Double, y: Double), shownPaths: [String])
-        -> String?
+    public static func nearestLead(hits: [DragSelectionHit], pointer: (x: Double, y: Double), shownPaths: [DiskPath])
+        -> DiskPath?
     {
-        var best: (path: String, distance: Double)?
+        var best: (path: DiskPath, distance: Double)?
         for hit in hits {
             let dx = max(hit.rect.left - pointer.x, 0, pointer.x - hit.rect.right)
             let dy = max(hit.rect.top - pointer.y, 0, pointer.y - hit.rect.bottom)

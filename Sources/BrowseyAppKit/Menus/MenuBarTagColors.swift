@@ -50,7 +50,7 @@ final class MenuBarTagColors {
         row.isEnabled = !paths.isEmpty
         guard !paths.isEmpty, paths.count <= TagColorsMenuRow.stateLimit else { return }
         Task { @MainActor [weak self, weak row] in
-            let states = await BlockingWork.run { FinderTags.states(of: paths) }
+            let states = await BlockingWork.run { FinderTags.states(of: paths.map(\.string)) }  // path-border
             // A read of an earlier opening that ends late would put that selection's checks back.
             guard self?.shows == show else { return }
             row?.show(states)
@@ -61,6 +61,6 @@ final class MenuBarTagColors {
         guard let tab else { return }
         let paths = tab.selectedPaths
         guard !paths.isEmpty else { return NSSound.beep() }
-        tab.contextMenus.contextMenu(toggleTag: color, paths: paths)
+        tab.contextMenus.contextMenu(toggleTag: color, paths: paths.map(\.string))  // path-border
     }
 }

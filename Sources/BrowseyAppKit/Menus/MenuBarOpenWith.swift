@@ -13,7 +13,7 @@ final class MenuBarOpenWith: NSObject, NSMenuDelegate {
     /// The window whose selection is opened; tests give their own.
     var focusedWindow: () -> NSWindow? = { NSApp.windowWithKeyboard }
 
-    private var paths: [String] = []
+    private var paths: [DiskPath] = []
     private var lookup: OpenWithLookup?
     private weak var tab: MainWindowController?
 
@@ -34,7 +34,7 @@ final class MenuBarOpenWith: NSObject, NSMenuDelegate {
             return
         }
         // By their bytes: two names that differ only in how an accent is spelled are two items.
-        if tab.selectedPaths.map(DiskPath.init) != paths.map(DiskPath.init) {
+        if tab.selectedPaths != paths {
             paths = tab.selectedPaths
             lookup = nil
             ask(paths, pinned: tab.preferences.openWithApplications, menu: menu)
@@ -42,11 +42,12 @@ final class MenuBarOpenWith: NSObject, NSMenuDelegate {
         fill(menu, pinned: tab.preferences.openWithApplications)
     }
 
-    private func ask(_ asked: [String], pinned: [OpenWithApplication], menu: NSMenu) {
+    private func ask(_ asked: [DiskPath], pinned: [OpenWithApplication], menu: NSMenu) {
         let pinnedPaths = pinned.map(\.appPath)
         Task { [weak self, weak menu] in
-            let answer = await SystemActions.openWithApplications(paths: asked, pinnedAppPaths: pinnedPaths)
-            guard let self, self.paths.map(DiskPath.init) == asked.map(DiskPath.init) else { return }
+            let answer = await SystemActions.openWithApplications(
+                paths: asked.map(\.string), pinnedAppPaths: pinnedPaths.map(\.string))  // path-border
+            guard let self, self.paths == asked else { return }
             self.lookup = answer
             if let menu { self.fill(menu, pinned: pinned) }
         }
@@ -70,6 +71,7 @@ final class MenuBarOpenWith: NSObject, NSMenuDelegate {
 
     @objc private func choose(_ item: NSMenuItem) {
         guard let choice = item.representedObject as? OpenWithChoice, let tab else { return }
-        tab.contextMenus.contextMenu(open: paths, with: choice.action, kind: lookup?.kinds.first)
+        // path-border
+        tab.contextMenus.contextMenu(open: paths.map(\.string), with: choice.action, kind: lookup?.kinds.first)
     }
 }

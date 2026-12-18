@@ -72,7 +72,7 @@ private final class FakeHost: WriteSessionHost {
     var isClosed = false
     var activeTabID: Int? = 1
     var currentPath = "/Users/demo/Folder"
-    var selectedPaths: [String] = []
+    var selectedPaths: [DiskPath] = []
     var isSearching = false
     var selectedTreePath: String?
 

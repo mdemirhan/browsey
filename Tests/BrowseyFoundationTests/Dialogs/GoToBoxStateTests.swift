@@ -14,7 +14,8 @@ struct GoToBoxStateTests {
         -> Place
     {
         Place(
-            path: path, name: name, displayPath: path.replacingOccurrences(of: home, with: "~"), isFavorite: favorite,
+            path: DiskPath(path), name: name, displayPath: path.replacingOccurrences(of: home, with: "~"),
+            isFavorite: favorite,
             isVisited: visited, score: score)
     }
 
@@ -186,7 +187,7 @@ struct GoToBoxStateTests {
         _ = state.setText("/Users/")
         state.setCompletions([GoToCompletion(path: "/Users/demo", name: "demo")])
         #expect(state.click(0) == .submit(.row(path: "/Users/demo", isDirectory: true)))
-        var choosing = GoToBoxState(places: Self.places, purpose: .chooseFolder, homePath: Self.home)
+        var choosing = GoToBoxState(places: Self.places, purpose: .chooseFolder, homePath: DiskPath(Self.home))
         #expect(choosing.click(1) == .none)
         #expect(choosing.text == "~/Downloads/")
         #expect(selected(choosing) == "Downloads")
@@ -201,7 +202,7 @@ struct GoToBoxStateTests {
     // Where a folder is chosen for items, the pointer over a row chooses nothing: Return sends them where the field
     // says, a folder still to be made too.
     @Test func thePointerOverARowDoesntChooseWhereItemsGo() {
-        var choosing = GoToBoxState(places: Self.places, purpose: .chooseFolder, homePath: Self.home)
+        var choosing = GoToBoxState(places: Self.places, purpose: .chooseFolder, homePath: DiskPath(Self.home))
         _ = choosing.setText("~/src/new")
         choosing.setCompletions([GoToCompletion(path: "/Users/demo/src/news-archive", name: "news-archive")])
         choosing.pointerMoved(over: 0, at: CGPoint(x: 1, y: 1))
@@ -222,7 +223,7 @@ struct GoToBoxStateTests {
     // A folder shown in the field that is forgotten (it was gone when Return went to it) gives the field back what
     // was typed: the next Return goes where the field and the selection say, not to whichever row took its place.
     @Test func aRowShownInTheFieldThatLeavesTheListGivesBackWhatWasTyped() {
-        var state = GoToBoxState(places: Self.places, homePath: Self.home)
+        var state = GoToBoxState(places: Self.places, homePath: DiskPath(Self.home))
         state.moveSelection(1)
         state.moveSelection(1)
         #expect(state.text == "~/src/render-farm/")
@@ -272,7 +273,7 @@ struct GoToBoxStateTests {
 
     // A row chosen with ↓ is in the field, and typing goes on from it: a place's path from "~", ending in "/".
     @Test func typingGoesOnFromTheRowInTheField() {
-        var state = GoToBoxState(places: Self.places, homePath: Self.home)
+        var state = GoToBoxState(places: Self.places, homePath: DiskPath(Self.home))
         _ = state.setText("src")
         #expect(names(state) == ["browsey", "render-farm"])
         state.moveSelection(1)
@@ -292,7 +293,7 @@ struct GoToBoxStateTests {
 
     // Escape lets go of the row in the field first; only then does it close the box.
     @Test func escapeGivesBackWhatWasTyped() {
-        var state = GoToBoxState(places: Self.places, homePath: Self.home)
+        var state = GoToBoxState(places: Self.places, homePath: DiskPath(Self.home))
         _ = state.setText("down")
         let first = state.escape()
         #expect(!first)
@@ -308,12 +309,12 @@ struct GoToBoxStateTests {
 
     // Tab puts the selected place in the field, and the list moves on to the folders inside it.
     @Test func tabTakesAPlaceIntoTheField() {
-        var state = GoToBoxState(places: Self.places, homePath: Self.home)
+        var state = GoToBoxState(places: Self.places, homePath: DiskPath(Self.home))
         _ = state.setText("render")
         #expect(state.tab() == .requestCompletions("~/src/render-farm/"))
         #expect(state.text == "~/src/render-farm/")
         #expect(state.isPathMode)
-        var choosing = GoToBoxState(places: Self.places, purpose: .chooseFolder, homePath: Self.home)
+        var choosing = GoToBoxState(places: Self.places, purpose: .chooseFolder, homePath: DiskPath(Self.home))
         // Nothing is chosen for the user: Tab moves the focus.
         #expect(choosing.tab() == nil)
     }
@@ -321,7 +322,7 @@ struct GoToBoxStateTests {
     // A box choosing a folder can open on the folder shown: a path, so Return sends the items there.
     @Test func opensOnAPath() {
         var state = GoToBoxState(
-            places: Self.places, purpose: .chooseFolder, homePath: Self.home, text: "~/src/")
+            places: Self.places, purpose: .chooseFolder, homePath: DiskPath(Self.home), text: "~/src/")
         #expect(state.isPathMode)
         #expect(state.rows.isEmpty)
         #expect(state.emptyText == "No folders in this folder")
@@ -336,7 +337,7 @@ struct GoToBoxStateTests {
 
     // A folder that doesn't exist is made on the next submit of the same text, and only that text.
     @Test func offersToCreateForTheTextAsked() {
-        var state = GoToBoxState(places: [], purpose: .chooseFolder, homePath: Self.home)
+        var state = GoToBoxState(places: [], purpose: .chooseFolder, homePath: DiskPath(Self.home))
         _ = state.setText("~/New")
         #expect(!state.createsFolder)
         state.error = "Destination must be an existing folder."
@@ -377,7 +378,7 @@ struct GoToBoxStateTests {
         #expect(state.createsFolder)
 
         // Pressing Down when already clamped to the last shown row is a no-op and leaves editRevision intact.
-        var listState = GoToBoxState(places: Self.places, purpose: .chooseFolder, homePath: Self.home)
+        var listState = GoToBoxState(places: Self.places, purpose: .chooseFolder, homePath: DiskPath(Self.home))
         for _ in 0..<listState.rows.count { listState.moveSelection(1) }
         let revAtLastRow = listState.editRevision
         listState.moveSelection(1)
@@ -386,7 +387,7 @@ struct GoToBoxStateTests {
 
     // A folder chosen from the system picker preserves trailing spaces until the field is edited.
     @Test func pickedFolderPreservesTrailingSpaceUntilEdited() {
-        var state = GoToBoxState(places: [], purpose: .chooseFolder, homePath: Self.home)
+        var state = GoToBoxState(places: [], purpose: .chooseFolder, homePath: DiskPath(Self.home))
         _ = state.setPickedFolder("/tmp/Exports ")
         #expect(state.submission == .row(path: "/tmp/Exports ", isDirectory: true))
         _ = state.setText("/tmp/Exports ")
@@ -417,14 +418,14 @@ struct GoToBoxStateTests {
         let decomposed = "/Users/demo/cafe\u{301}"
         var state = GoToBoxState(
             places: [Self.place(composed, "caf\u{E9}", 5)],
-            subfolders: [GoToCompletion(path: decomposed, name: "cafe\u{301}")])
+            subfolders: [GoToCompletion(path: DiskPath(decomposed), name: "cafe\u{301}")])
         _ = state.setText("caf")
-        #expect(state.rows.map { Array($0.path.utf8) } == [Array(composed.utf8), Array(decomposed.utf8)])
+        #expect(state.rows.map { Array($0.path.string.utf8) } == [Array(composed.utf8), Array(decomposed.utf8)])
         var both = GoToBoxState(places: [
             Self.place(composed, "caf\u{E9}", 5), Self.place(decomposed, "cafe\u{301}", 4),
         ])
-        both.forgetPlace(decomposed)
-        #expect(both.rows.map { Array($0.path.utf8) } == [Array(composed.utf8)])
+        both.forgetPlace(DiskPath(decomposed))
+        #expect(both.rows.map { Array($0.path.string.utf8) } == [Array(composed.utf8)])
     }
 
     // A name that starts with a combining mark makes one Character with the slash before it: the slash still splits
@@ -465,7 +466,7 @@ struct GoToBoxStateTests {
     // A file suggested in Go To's path mode keeps no trailing "/" in the field, and Tab once it is already in the field
     // moves the focus rather than repeating the same completion.
     @Test func fileCompletionsHaveNoTrailingSlashAndStopTabOnceComplete() {
-        var state = GoToBoxState(places: Self.places, homePath: Self.home)
+        var state = GoToBoxState(places: Self.places, homePath: DiskPath(Self.home))
         _ = state.setText("~/src/")
         #expect(state.emptyText == "No items in this folder")
         state.setCompletions([
@@ -495,7 +496,7 @@ struct GoToBoxStateTests {
         let composed = "~/src/caf\u{E9}"
         let decomposed = "/Users/demo/src/cafe\u{301}"
         _ = state.setText(composed)
-        state.setCompletions([GoToCompletion(path: decomposed, name: "cafe\u{301}", isDirectory: false)])
+        state.setCompletions([GoToCompletion(path: DiskPath(decomposed), name: "cafe\u{301}", isDirectory: false)])
         #expect(state.tab() == .requestCompletions("~/src/cafe\u{301}"))
         #expect(Array(state.text.utf8) == Array("~/src/cafe\u{301}".utf8))
     }
@@ -562,7 +563,7 @@ struct GoToBoxStateTests {
         #expect(pathState.displayed == "'/tmp/Arc'")
 
         // GoToBoxState enters path mode for quoted paths and keeps bare quoted names in name mode.
-        var state = GoToBoxState(places: Self.places, homePath: Self.home)
+        var state = GoToBoxState(places: Self.places, homePath: DiskPath(Self.home))
         #expect(state.setText("'/Users/demo/My Folder/'") == .requestCompletions("'/Users/demo/My Folder/'"))
         #expect(state.isPathMode)
         #expect(state.emptyText == "No items in this folder")
@@ -587,7 +588,7 @@ struct PathCompletionRequestsTests {
         var heard: [[GoToCompletion]] = []
         let requests = PathCompletionRequests(timers: timers) { input in
             asked.append(input)
-            return [GoToCompletion(path: input, name: "x")]
+            return [GoToCompletion(path: DiskPath(input), name: "x")]
         }
         requests.onAnswer = { heard.append($0) }
         requests.setOpen(true)
@@ -627,7 +628,7 @@ struct PathCompletionRequestsTests {
                     cont.resume()
                 }
             }
-            return [GoToCompletion(path: input + "item", name: "item")]
+            return [GoToCompletion(path: DiskPath(input + "item"), name: "item")]
         }
         var heard2: [[GoToCompletion]] = []
         requests2.onAnswer = { heard2.append($0) }
@@ -643,7 +644,7 @@ struct PathCompletionRequestsTests {
         // Once NFD's debounce fires, NFD's own completions are delivered.
         timers.advance(0.35)
         #expect(await settle { heard2.count == 1 })
-        #expect(heard2.first?.first.map { ExactBytes.equal($0.path, nfd + "item") } == true)
+        #expect(heard2.first?.first.map { ExactBytes.equal($0.path.string, nfd + "item") } == true)
 
         // Switching to a non-requesting edit before the debounce fires cancels the pending timer.
         requests2.setValue("/pending", requests: true)

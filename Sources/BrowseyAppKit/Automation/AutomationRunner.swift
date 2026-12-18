@@ -311,7 +311,7 @@
                 guard let sidebar = currentController?.sidebarController else {
                     return Outcome(.failed, "no folder tree")
                 }
-                sidebar.rootTree(at: path)
+                sidebar.rootTree(at: DiskPath(path))  // path-border
                 try? await Task.sleep(for: .milliseconds(300))
                 return Outcome(.ok)
             case .systemClipboard(let action, let paths, let text):
@@ -459,7 +459,7 @@
             if let tab = (window as? ExplorerTabWindow)?.explorerTab, let viewer = tab.viewerInView {
                 // The Viewer view: the pane's selection, the last named leading, as a click and ⌘-clicks would.
                 let content = tab.activePane.content
-                let paths = content.entries.filter { missing.remove($0.name) != nil }.map(\.path.string)  // path-border
+                let paths = content.entries.filter { missing.remove($0.name) != nil }.map(\.path)
                 content.selectionChanged(.of(paths))
                 window.makeFirstResponder(viewer.keyboardView)
             } else if let table = Views.folderTable(in: window) {

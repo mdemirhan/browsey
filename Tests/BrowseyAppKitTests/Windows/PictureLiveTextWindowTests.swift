@@ -202,7 +202,7 @@ extension ExplorerWindowlessTests {
             await timers.advanceAndDrain(.milliseconds(300))
             #expect(calls.turns == [0], "nothing is looked for in Compare or over several")
             // One picture again: its text shows again (its picture drawn anew, found again).
-            tab.activePane.content.select(paths: [real(harness, "1.jpg")])
+            tab.activePane.content.select(paths: [DiskPath(real(harness, "1.jpg"))])
             #expect(
                 await waitUntil { !viewer.showsSeveral && viewer.path == real(harness, "1.jpg") && slot.drawn != nil })
             await timers.advanceAndDrain(PictureSlot.scoringRest + .milliseconds(50))
@@ -282,7 +282,7 @@ extension ExplorerWindowlessTests {
             #expect(tab.viewerSelectAll(in: pane) == ViewerSelectAll.nothing)
             #expect(tab.menuState.disabledCommands.contains(.editSelectAll))
             tab.perform(.editSelectAll)
-            #expect(pane.content.selection.paths == [real(harness, "2.jpg")])
+            #expect(pane.content.selection.paths == [DiskPath(real(harness, "2.jpg"))])
             #expect(viewer.settings.pictureTools.pointer == .liveText && !slot.panel.area.isActive)
         }
 
@@ -977,7 +977,7 @@ extension ExplorerWindowlessTests {
             try press("c", 8, in: tab)
             #expect(await waitUntil { !viewer.isComparing && viewer.showsSeveral })
             #expect(bar.isHidden)
-            tab.activePane.content.select(paths: [real(harness, "1.jpg")])
+            tab.activePane.content.select(paths: [DiskPath(real(harness, "1.jpg"))])
             #expect(await waitUntil { !viewer.showsSeveral && !bar.isHidden })
         }
 
@@ -1000,7 +1000,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { bar.status == .found(lines: 1) })
 
             // Jump straight to 5.jpg (beyond read-ahead): banner stays shown as Scanning before 5.jpg is drawn.
-            tab.activePane.content.select(paths: [real(harness, "5.jpg")])
+            tab.activePane.content.select(paths: [DiskPath(real(harness, "5.jpg"))])
             #expect(viewer.path == real(harness, "5.jpg"))
             #expect(!bar.isHidden && bar.status == .scanning)
             #expect(await waitUntil { slot.drawn != nil && bar.status == .found(lines: 1) })

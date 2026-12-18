@@ -87,8 +87,13 @@ extension ExplorerWindowlessTests {
         }
 
         private func bytes(_ paths: [String?]) -> [[UInt8]?] { paths.map { $0.map { Array($0.utf8) } } }
+        private func bytes(_ paths: [DiskPath?]) -> [[UInt8]?] { paths.map { $0.map { Array($0.string.utf8) } } }
 
         /// The paths among `paths` that are "café" by either spelling, each as it is spelled.
+        private func spellings(_ paths: [DiskPath], of made: Made) -> [String] {
+            spellings(paths.map(\.string), of: made)
+        }
+
         private func spellings(_ paths: [String], of made: Made) -> [String] {
             paths.filter { samePath($0, made.composed) || samePath($0, made.decomposed) }
         }
@@ -106,7 +111,8 @@ extension ExplorerWindowlessTests {
         private func tabView(_ left: String, _ right: String) -> TabView {
             TabView(
                 id: "tab-view-1", name: "Work",
-                keeps: TabViewKeeps(panes: 2, left: PaneKeeps(folder: left), right: PaneKeeps(folder: right)))
+                keeps: TabViewKeeps(
+                    panes: 2, left: PaneKeeps(folder: DiskPath(left)), right: PaneKeeps(folder: DiskPath(right))))
         }
 
         /// The harness's window, with the folders' views kept in its store and its visits recorded there, as the
@@ -153,15 +159,15 @@ extension ExplorerWindowlessTests {
             let alpha = made.parent + "/Alpha"
             store.update {
                 $0.favorites = [
-                    FavoritePreference(path: alpha, icon: .folder),
-                    FavoritePreference(path: made.decomposed, icon: .star),
+                    FavoritePreference(path: DiskPath(alpha), icon: .folder),
+                    FavoritePreference(path: DiskPath(made.decomposed), icon: .star),
                 ]
                 $0.favoritesInitialized = true
                 $0.tabViews = [tabView(made.decomposed, alpha)]
             }
-            store.updateFolderViews { $0.set(FolderView(path: made.decomposed, keeps: Self.previews)) }
-            store.recordFolderVisit(made.decomposed, kind: .goTo, now: 1_000)
-            store.recordDestination(made.decomposed, now: 2_000)
+            store.updateFolderViews { $0.set(FolderView(path: DiskPath(made.decomposed), keeps: Self.previews)) }
+            store.recordFolderVisit(DiskPath(made.decomposed), kind: .goTo, now: 1_000)
+            store.recordDestination(DiskPath(made.decomposed), now: 2_000)
             let (tab, views) = try await open(made.harness)
             let pane = tab.activePane
             #expect(pane.shownMode == .list)
@@ -173,12 +179,12 @@ extension ExplorerWindowlessTests {
             #expect(bytes([pane.folderView?.use.view.path]) == bytes([made.composed]))
             #expect(pane.shownMode == .previewGrid)
             #expect(pane.shownSortBy == .modified && pane.shownSortDirection == .desc)
-            #expect(views.views.own(made.decomposed) == nil)
-            #expect(views.views.own(made.composed)?.keeps == Self.previews)
+            #expect(views.views.own(DiskPath(made.decomposed)) == nil)
+            #expect(views.views.own(DiskPath(made.composed))?.keeps == Self.previews)
             // It is the favorite: once in the list, in its place, and offered to be taken out, not added again.
             #expect(bytes(tab.preferences.favorites.map(\.path)) == bytes([alpha, made.composed]))
             #expect(tab.preferences.favorites.map(\.icon) == [.folder, .star])
-            #expect(tab.sidebarController.isFavorite(made.composed))
+            #expect(tab.sidebarController.isFavorite(DiskPath(made.composed)))
             #expect(bytes(tab.sidebarController.model.favorites.map(\.path)) == bytes([alpha, made.composed]))
             // The tab view's pane opens it.
             #expect(bytes(store.preferences().tabViews[0].keeps.folders) == bytes([made.composed, alpha]))
@@ -187,7 +193,8 @@ extension ExplorerWindowlessTests {
             #expect(bytes(spellings(store.folders().map(\.path), of: made)) == bytes([made.composed]))
             let places = Places.build(
                 visitedFolders: store.folders(), favoritePaths: tab.preferences.favorites.map(\.path),
-                currentPath: made.parent, homePath: made.parent, now: 3_000, destinationFolders: store.destinations())
+                currentPath: made.parent, homePath: DiskPath(made.parent), now: 3_000,
+                destinationFolders: store.destinations())
             #expect(bytes(spellings(places.map(\.path), of: made)) == bytes([made.composed]))
             #expect(places.first { samePath($0.path, made.composed) }?.isDestination == true)
 
@@ -224,7 +231,7 @@ extension ExplorerWindowlessTests {
             let made = try made()
             let store = made.harness.store
             store.updateFolderViews {
-                $0.set(FolderView(path: made.decomposed, subfolders: true, keeps: Self.previews))
+                $0.set(FolderView(path: DiskPath(made.decomposed), subfolders: true, keeps: Self.previews))
             }
             let (tab, views) = try await open(made.harness)
 
@@ -234,7 +241,7 @@ extension ExplorerWindowlessTests {
             #expect(pane.folderView?.use.own == false)
             #expect(bytes([pane.folderView?.use.view.path]) == bytes([made.composed]))
             #expect(pane.shownMode == .previewGrid)
-            #expect(views.views.own(made.decomposed) == nil)
+            #expect(views.views.own(DiskPath(made.decomposed)) == nil)
             await close(made.harness)
         }
 
@@ -244,14 +251,14 @@ extension ExplorerWindowlessTests {
             let made = try made()
             let store = made.harness.store
             store.update {
-                $0.favorites = [FavoritePreference(path: made.decomposed, icon: .star)]
+                $0.favorites = [FavoritePreference(path: DiskPath(made.decomposed), icon: .star)]
                 $0.favoritesInitialized = true
             }
             let (tab, _) = try await open(made.harness)
             let sidebar = tab.sidebarController
-            #expect(!sidebar.isFavorite(made.composed))
+            #expect(!sidebar.isFavorite(DiskPath(made.composed)))
 
-            sidebar.model.selectItem(.favorite(made.decomposed))
+            sidebar.model.selectItem(.favorite(DiskPath(made.decomposed)))
             #expect(await waitUntil { shows(tab.activePane, made.composed) })
 
             #expect(bytes(store.preferences().favorites.map(\.path)) == bytes([made.composed]))
@@ -260,8 +267,8 @@ extension ExplorerWindowlessTests {
             #expect(
                 bytes([tab.activePaneTab.favoritePath, tab.activePaneTab.path])
                     == bytes([made.composed, made.composed]))
-            #expect(sidebar.isFavorite(made.composed))
-            sidebar.toggleFavorite(made.composed)
+            #expect(sidebar.isFavorite(DiskPath(made.composed)))
+            sidebar.toggleFavorite(DiskPath(made.composed))
             #expect(store.preferences().favorites.isEmpty)
             await close(made.harness)
         }
@@ -283,15 +290,15 @@ extension ExplorerWindowlessTests {
             let icons = FolderViewKeeps(view: .icons)
             store.update {
                 $0.favorites = [
-                    FavoritePreference(path: decomposed, icon: .star),
-                    FavoritePreference(path: composed, icon: .folder),
+                    FavoritePreference(path: DiskPath(decomposed), icon: .star),
+                    FavoritePreference(path: DiskPath(composed), icon: .folder),
                 ]
                 $0.favoritesInitialized = true
                 $0.tabViews = [tabView(decomposed, composed)]
             }
             store.updateFolderViews {
-                $0.set(FolderView(path: decomposed, keeps: Self.previews))
-                $0.set(FolderView(path: composed, keeps: icons))
+                $0.set(FolderView(path: DiskPath(decomposed), keeps: Self.previews))
+                $0.set(FolderView(path: DiskPath(composed), keeps: icons))
             }
             let (tab, views) = try await open(harness, disk: disk)
             let pane = tab.activePane
@@ -312,16 +319,16 @@ extension ExplorerWindowlessTests {
             #expect(pane.shownMode == .previewGrid)
 
             // One taken out leaves the other: the favorite, and the view.
-            tab.sidebarController.toggleFavorite(composed)
+            tab.sidebarController.toggleFavorite(DiskPath(composed))
             #expect(bytes(store.preferences().favorites.map(\.path)) == bytes([decomposed]))
-            #expect(tab.sidebarController.isFavorite(decomposed))
-            views.update(from: nil) { $0.remove(composed) }
-            #expect(views.views.own(decomposed)?.keeps == Self.previews)
+            #expect(tab.sidebarController.isFavorite(DiskPath(decomposed)))
+            views.update(from: nil) { $0.remove(DiskPath(composed)) }
+            #expect(views.views.own(DiskPath(decomposed))?.keeps == Self.previews)
             // The folder left with no view of its own doesn't take the other folder's: the disk says they are two.
             await go(tab, to: composed)
             #expect(pane.folderView == nil)
             #expect(pane.shownMode == .list)
-            #expect(views.views.own(decomposed)?.keeps == Self.previews)
+            #expect(views.views.own(DiskPath(decomposed))?.keeps == Self.previews)
             #expect(bytes(store.preferences().favorites.map(\.path)) == bytes([decomposed]))
             await close(harness)
         }
@@ -341,9 +348,9 @@ extension ExplorerWindowlessTests {
             let store = harness.store
             store.update {
                 $0.favorites = [
-                    FavoritePreference(path: named + "/Desktop", icon: .desktop),
-                    FavoritePreference(path: named + "/Documents", icon: .documents),
-                    FavoritePreference(path: link, icon: .folder),
+                    FavoritePreference(path: DiskPath(named + "/Desktop"), icon: .desktop),
+                    FavoritePreference(path: DiskPath(named + "/Documents"), icon: .documents),
+                    FavoritePreference(path: DiskPath(link), icon: .folder),
                 ]
                 $0.favoritesInitialized = true
             }
@@ -351,13 +358,13 @@ extension ExplorerWindowlessTests {
             let sidebar = tab.sidebarController
 
             // By its row, which asks for the path saved.
-            sidebar.model.selectItem(.favorite(named + "/Desktop"))
+            sidebar.model.selectItem(.favorite(DiskPath(named + "/Desktop")))
             #expect(await waitUntil { shows(tab.activePane, home + "/Desktop") })
             #expect(
                 bytes(store.preferences().favorites.map(\.path))
                     == bytes([home + "/Desktop", named + "/Documents", link]))
             #expect(await waitUntil { bytes([sidebar.model.selected?.favoritePath]) == bytes([home + "/Desktop"]) })
-            #expect(sidebar.isFavorite(home + "/Desktop"))
+            #expect(sidebar.isFavorite(DiskPath(home + "/Desktop")))
 
             // By the folder's own path.
             await go(tab, to: home + "/Documents")
@@ -366,7 +373,7 @@ extension ExplorerWindowlessTests {
                     == bytes([home + "/Desktop", home + "/Documents", link]))
 
             // A link opens the folder it leads to, and the favorite is still the link.
-            sidebar.model.selectItem(.favorite(link))
+            sidebar.model.selectItem(.favorite(DiskPath(link)))
             #expect(await waitUntil { shows(tab.activePane, parent + "/Alpha") })
             #expect(bytes([store.preferences().favorites.last?.path]) == bytes([link]))
             await close(harness)

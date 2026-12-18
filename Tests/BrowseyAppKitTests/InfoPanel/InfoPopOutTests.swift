@@ -34,7 +34,7 @@ extension ExplorerWindowlessTests {
             let colors = MenuBarTagColors()
             colors.focusedWindow = { info }
             #expect(colors.tab == nil)
-            let note = try #require(tab.content.listed.first { $0.name == "note.txt" }?.path.string)
+            let note = try #require(tab.content.listed.first { $0.name == "note.txt" }?.path)
             tab.content.applySelection(ContentSelection(paths: [note], anchorPath: note, leadPath: note))
             #expect(colors.tab === tab)
             popOut.owner = nil
@@ -116,7 +116,7 @@ extension ExplorerWindowlessTests {
                 return InfoDetailsReader.read(path, sidecars: sidecars, cancel: cancel)
             }
             tab.perform(.toggleInfoPanel)
-            tab.content.select(paths: [harness.folder.appending("note.txt").path])
+            tab.content.select(paths: [harness.folder.appending("note.txt").path].map(DiskPath.init))
             await timers.advanceAndDrain(InfoMetrics.fetchDelay + 0.05)
             #expect(await waitUntil { reads.value == 1 && !info.isAsking })
             await timers.advanceAndDrain(0.1)
@@ -158,13 +158,13 @@ extension ExplorerWindowlessTests {
             info.holdGrace = 0.3
             // 0.12s after a.txt and b.txt (0.24s total < 0.3s) stays on the previous item; another 0.12s after c.txt
             // (0.36s >= 0.3s from the first change, even though only 0.12s after c.txt) fires the hold deadline.
-            tab.content.select(paths: [harness.folder.appending("a.txt").path])
+            tab.content.select(paths: [harness.folder.appending("a.txt").path].map(DiskPath.init))
             await timers.advanceAndDrain(0.12)
             #expect(texts("infoPanel.name", in: tab) == [folderName])
-            tab.content.select(paths: [harness.folder.appending("b.txt").path])
+            tab.content.select(paths: [harness.folder.appending("b.txt").path].map(DiskPath.init))
             await timers.advanceAndDrain(0.12)
             #expect(texts("infoPanel.name", in: tab) == [folderName])
-            tab.content.select(paths: [harness.folder.appending("c.txt").path])
+            tab.content.select(paths: [harness.folder.appending("c.txt").path].map(DiskPath.init))
             await timers.advanceAndDrain(0.12)
             #expect(texts("infoPanel.name", in: tab) != [folderName])
             await harness.close()

@@ -48,14 +48,16 @@ extension ExplorerWindowlessTests {
             // The Viewer view goes on into the folders gone to.
             tab.updatePreferences { $0.leavesViewerInAnotherFolder = false }
             tab.perform(.refreshOrApplySearchSort)
-            #expect(await waitUntil { tab.activePane.content.listedEntry(at: real(harness, "Setup link")) != nil })
+            #expect(
+                await waitUntil { tab.activePane.content.listedEntry(at: DiskPath(real(harness, "Setup link"))) != nil }
+            )
             tab.perform(.viewAsIcons)
             return tab
         }
 
         /// `path` selected alone, shown in the Viewer view.
         private func show(_ path: String, in tab: MainWindowController) throws -> ViewerController {
-            tab.activePane.content.select(paths: [path])
+            tab.activePane.content.select(paths: [DiskPath(path)])
             if tab.activePane.viewer == nil { tab.perform(.viewFile) }
             return try #require(tab.activePane.viewer)
         }
@@ -90,10 +92,12 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { viewer.shownCard == .link })
             #expect(try pressReturn(in: viewer))
             #expect(await waitUntil { samePath(tab.activePane.shownFolderPath, real(harness, "Beta")) })
-            #expect(await waitUntil { tab.activePane.content.selection.paths == [real(harness, "Beta/c.pkg")] })
+            #expect(
+                await waitUntil { tab.activePane.content.selection.paths == [DiskPath(real(harness, "Beta/c.pkg"))] })
             // Over a picture Return does nothing, as before.
             tab.go(to: real(harness))
-            #expect(await waitUntil { tab.activePane.content.listedEntry(at: real(harness, "p1.jpg")) != nil })
+            #expect(
+                await waitUntil { tab.activePane.content.listedEntry(at: DiskPath(real(harness, "p1.jpg"))) != nil })
             let picture = try show(real(harness, "p1.jpg"), in: tab)
             #expect(await waitUntil { picture.fileName == "p1.jpg" && picture.file != nil })
             #expect(try !pressReturn(in: picture))
@@ -112,31 +116,31 @@ extension ExplorerWindowlessTests {
             tab.openFile = { handed.append($0.path) }
             #expect(tab.preferences.doubleClickAction(in: .previews) == .viewer)
             _ = try show(real(harness, "Tool.app"), in: tab)
-            let app = try #require(pane.content.position(of: real(harness, "Tool.app")))
+            let app = try #require(pane.content.position(of: DiskPath(real(harness, "Tool.app"))))
             tab.filmstripOpened(app, in: pane)
             #expect(await waitUntil { handed == [real(harness, "Tool.app")] })
             let picture = real(harness, "p1.jpg")
-            pane.content.select(paths: [picture])
-            tab.filmstripOpened(try #require(pane.content.position(of: picture)), in: pane)
+            pane.content.select(paths: [DiskPath(picture)])
+            tab.filmstripOpened(try #require(pane.content.position(of: DiskPath(picture))), in: pane)
             // Nothing to wait for but a picture shown already: the folder after it is the mark it opened nothing.
-            pane.content.select(paths: [real(harness, "Alpha")])
-            tab.filmstripOpened(try #require(pane.content.position(of: real(harness, "Alpha"))), in: pane)
+            pane.content.select(paths: [real(harness, "Alpha")].map(DiskPath.init))
+            tab.filmstripOpened(try #require(pane.content.position(of: DiskPath(real(harness, "Alpha")))), in: pane)
             #expect(await waitUntil { samePath(pane.shownFolderPath, real(harness, "Alpha")) && !pane.isNavigating })
             #expect(pane.content.mode == .viewer && handed == [real(harness, "Tool.app")], "the picture opened nothing")
 
             tab.go(to: real(harness))
-            #expect(await waitUntil { pane.content.listedEntry(at: picture) != nil && !pane.isNavigating })
+            #expect(await waitUntil { pane.content.listedEntry(at: DiskPath(picture)) != nil && !pane.isNavigating })
             _ = try show(picture, in: tab)
-            tab.filmstripOpened(try #require(pane.content.position(of: picture)), option: true, in: pane)
+            tab.filmstripOpened(try #require(pane.content.position(of: DiskPath(picture))), option: true, in: pane)
             #expect(await waitUntil { handed.last == picture }, "⌥ opens it in its app: \(handed)")
             tab.updatePreferences { $0.previewsDoubleClickAction = .open }
             handed = []
-            tab.filmstripOpened(try #require(pane.content.position(of: picture)), in: pane)
+            tab.filmstripOpened(try #require(pane.content.position(of: DiskPath(picture))), in: pane)
             #expect(await waitUntil { handed == [picture] }, "Open with its app: \(handed)")
             handed = []
-            tab.filmstripOpened(try #require(pane.content.position(of: picture)), option: true, in: pane)
-            pane.content.select(paths: [real(harness, "Beta")])
-            tab.filmstripOpened(try #require(pane.content.position(of: real(harness, "Beta"))), in: pane)
+            tab.filmstripOpened(try #require(pane.content.position(of: DiskPath(picture))), option: true, in: pane)
+            pane.content.select(paths: [real(harness, "Beta")].map(DiskPath.init))
+            tab.filmstripOpened(try #require(pane.content.position(of: DiskPath(real(harness, "Beta")))), in: pane)
             #expect(await waitUntil { samePath(pane.shownFolderPath, real(harness, "Beta")) && !pane.isNavigating })
             #expect(pane.content.mode == .viewer && handed.isEmpty, "⌥ shows it, shown already; a folder goes in")
         }
@@ -192,7 +196,7 @@ extension ExplorerWindowlessTests {
             let pane = tab.activePane
             let grid = pane.content.columnState.previewLooks.grid
             pane.content.selectionChanged(
-                ContentSelection(paths: [real(harness, "p1.jpg"), real(harness, "p2.jpg")]))
+                ContentSelection(paths: [real(harness, "p1.jpg"), real(harness, "p2.jpg")].map(DiskPath.init)))
             tab.perform(.viewAsViewer)
             let viewer = try #require(tab.activePane.viewer)
             #expect(await waitUntil { viewer.showsSeveral })

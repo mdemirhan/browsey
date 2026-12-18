@@ -493,7 +493,7 @@ final class TagChecklistRowView: NSTableRowView {
 extension MainWindowController {
     /// File ▸ Tags… and its key: the items selected, in every view, the Viewer view's too.
     func editTags() {
-        editTags(selectedPaths)
+        editTags(selectedPaths.map(\.string))  // path-border
     }
 
     /// The Tags popover for `paths`, at the lead item of the selection in the list (the first of `paths` when the
@@ -538,7 +538,7 @@ extension MainWindowController {
         guard let window, let list = content.view.window == nil ? nil : content.view else { return nil }
         let lead =
             content.selection.leadPath.flatMap { lead in
-                paths.contains { DiskPath($0) == DiskPath(lead) } ? lead : nil
+                paths.contains { DiskPath($0) == lead } ? lead.string : nil  // path-border
             } ?? paths[0]
         let visible = list.visibleRect
         if let itemFrame = QuickLookItemFrame.screenFrame(of: lead, entries: content.entries, in: content.view) {

@@ -26,8 +26,8 @@ extension ExplorerWindowlessTests {
             let tab = try await harness.open()
             tab.perform(.refreshOrApplySearchSort)
             let notes = real(harness, "notes.md")
-            #expect(await waitUntil { tab.activePane.content.listedEntry(at: notes) != nil })
-            tab.activePane.content.select(paths: [notes])
+            #expect(await waitUntil { tab.activePane.content.listedEntry(at: DiskPath(notes)) != nil })
+            tab.activePane.content.select(paths: [DiskPath(notes)])
             tab.perform(.viewFile)
             let viewer = try #require(tab.activePane.viewer)
             #expect(await waitUntil { viewer.isText && viewer.previewText.length > 0 })
@@ -57,12 +57,12 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { viewer.path == data && viewer.isText })
             #expect(pane.viewer === viewer && tab.shownViewMode == .viewer)
             #expect(viewer.textView.string == "{\"b\": 2}\n")
-            #expect(pane.content.selection.paths == [data])
+            #expect(pane.content.selection.paths == [DiskPath(data)])
             #expect(pane.navigationHistory == history, "no step of Back")
 
             try #require(pane.viewer).previewView.cancelOperation(nil)
             #expect(await waitUntil { pane.viewer == nil })
-            #expect(pane.content.selection.paths == [data])
+            #expect(pane.content.selection.paths == [DiskPath(data)])
         }
 
         // A link to a heading of the file brings it to the top of the Preview, whatever its letter case; one to a
@@ -98,7 +98,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { pane.viewer?.path == guide && pane.viewer?.isText == true })
             let opened = try #require(pane.viewer)
             #expect(samePath(pane.shownFolderPath, real(harness, "Alpha")) && tab.shownViewMode == .viewer)
-            #expect(pane.content.selection.paths == [guide])
+            #expect(pane.content.selection.paths == [DiskPath(guide)])
             let usage = try #require(MarkdownLink.headingLine("usage-now", in: guideText))
             #expect(await waitUntil { topLine(opened) == usage }, "\(String(describing: topLine(opened)))")
 
@@ -153,14 +153,16 @@ extension ExplorerWindowlessTests {
             pane.rememberFolderView()
             tab.goBack(nil)
             #expect(await waitUntil { samePath(pane.shownFolderPath, real(harness, "")) && !pane.isNavigating })
-            pane.content.select(paths: [real(harness, "notes.md")])
+            pane.content.select(paths: [real(harness, "notes.md")].map(DiskPath.init))
             tab.perform(.viewFile)
             let shown = try #require(tab.viewerInView)
             #expect(await waitUntil { shown.isText && shown.previewText.length > 0 })
             try click("inside", in: shown)
             #expect(await waitUntil { samePath(pane.shownFolderPath, real(harness, "Alpha")) })
             #expect(await waitUntil { tab.viewerInView?.path == real(harness, "Alpha/in.md") })
-            #expect(pane.shownViewMode == .viewer && pane.content.selection.paths == [real(harness, "Alpha/in.md")])
+            #expect(
+                pane.shownViewMode == .viewer
+                    && pane.content.selection.paths == [DiskPath(real(harness, "Alpha/in.md"))])
             _ = viewer
         }
 
@@ -175,7 +177,7 @@ extension ExplorerWindowlessTests {
             try click("the settings", in: viewer)
             #expect(await waitUntil { tab.frontAlert != nil })
             #expect(tab.frontAlert?.titleLabel.stringValue == "The Linked File Isn\u{2019}t Shown")
-            #expect(viewer.path == notes && tab.activePane.content.selection.paths == [notes])
+            #expect(viewer.path == notes && tab.activePane.content.selection.paths == [DiskPath(notes)])
             DialogKeys.press(KeyCode.returnKey, "\r", in: tab.window)
             #expect(await waitUntil { tab.frontAlert == nil })
         }
@@ -256,8 +258,8 @@ extension ExplorerWindowlessTests {
             let tab = try await harness.open()
             tab.perform(.refreshOrApplySearchSort)
             let notes = real(harness, "notes.md")
-            #expect(await waitUntil { tab.activePane.content.listedEntry(at: notes) != nil })
-            tab.activePane.content.select(paths: [notes])
+            #expect(await waitUntil { tab.activePane.content.listedEntry(at: DiskPath(notes)) != nil })
+            tab.activePane.content.select(paths: [DiskPath(notes)])
             tab.perform(.openSelectionInOtherPane)
             #expect(await waitUntil { tab.otherPane?.viewer != nil })
             let other = try #require(tab.otherPane)
@@ -267,7 +269,7 @@ extension ExplorerWindowlessTests {
 
             try click("the data", in: viewer)
             #expect(await waitUntil { viewer.path == real(harness, "b.json") && viewer.isText })
-            #expect(!viewer.follows && other.content.selection.paths == [real(harness, "b.json")])
+            #expect(!viewer.follows && other.content.selection.paths == [DiskPath(real(harness, "b.json"))])
         }
     }
 }

@@ -443,7 +443,6 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     /// Counted for the whole app, not per tab: the drafts of renames are kept by this number, and a rename left open in
     /// one tab must not lend what was typed to another tab's.
     private static var renameSessions = 0
-    private(set) var entryPaths: [String] = []
     /// Each shown entry's path as the disk spells it, in order: what a row and the selection are found by, byte for
     /// byte. Made once with the order, so no row is given one again as it is drawn.
     private(set) var entryKeys: [DiskPath] = []
@@ -559,7 +558,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     /// The order on screen just before a write or a drag took items away. Their sizes are forgotten first, and a size
     /// order puts a folder without one at the end, so where a selected one stood is counted in this order instead.
     /// Used once, by the selection letting go of what left, and dropped when the selection changes.
-    private var orderBeforeRemoval: [String]?
+    private var orderBeforeRemoval: [DiskPath]?
     private var updatingSearchStatus = false
     /// While search results show: what is shown in place of the folder, and the folder as it was, which comes
     /// back when the results are put away.
@@ -776,7 +775,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         // Only the preview views and the Viewer view fold sidecars: the folder's items are taken again from the listing
         // as it was read, with or without them, before the new view draws them.
         let refolds = keepSidecarsShown(foldedBefore: foldedBefore, viewChanged: true)
-        let previousPaths = entryPaths
+        let previousPaths = entryKeys
         if refolds {
             invalidateListedIndex()
             listed = foldedListing
@@ -1045,7 +1044,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     /// looked when it was left (Back, Forward): its selection, trimmed to what is still there, and its scroll position.
     func show(
         folder path: String, entries whole: [DirectoryEntry], sidecars found: ListingSidecars = .none,
-        selecting paths: [String]?, keepingScroll: Bool, reordered: Bool = false, changedPaths: [DiskPath]? = nil,
+        selecting paths: [DiskPath]?, keepingScroll: Bool, reordered: Bool = false, changedPaths: [DiskPath]? = nil,
         restoring memory: FolderViewMemory? = nil, reads: ListingReads = ListingReads()
     ) {
         // A list left undrawn for a filter's keys is drawn whole, whatever changed.
@@ -1093,12 +1092,11 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
 
     /// How the items stood before `show` ordered them again.
     private struct OrderBefore {
-        let paths: [String]
         let keys: [DiskPath]
         let groups: [ShownGroup]
         let keysVersion: Int
         /// The order before items were taken out, kept by the write that took them (`takeOrderBeforeRemoval`).
-        let beforeRemoval: [String]?
+        let beforeRemoval: [DiskPath]?
     }
 
     /// What is made of the folder's tags, and of its last read, as a read of it comes in.
@@ -1251,14 +1249,14 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     /// The items are ordered and grouped again, or, the same items in the same order, taken as they are, with the
     /// index by path kept where the keys didn't change.
     private func order(
-        _ read: ReadTaken, keepingScroll: Bool, restoring memory: FolderViewMemory?, selecting paths: [String]?
+        _ read: ReadTaken, keepingScroll: Bool, restoring memory: FolderViewMemory?, selecting paths: [DiskPath]?
     ) -> OrderBefore {
         let sameFolder = read.sameFolder
         let unchanged = read.unchanged
         let redrawWaited = read.redrawWaited
         let newEntries = read.newEntries
         let before = OrderBefore(
-            paths: entryPaths, keys: entryKeys, groups: groups, keysVersion: keysVersion,
+            keys: entryKeys, groups: groups, keysVersion: keysVersion,
             beforeRemoval: takeOrderBeforeRemoval())
         let previousKeys = before.keys
         let groupsBefore = before.groups
@@ -1304,11 +1302,11 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
 
     /// What is selected: what Back or Forward restores, what was asked for, or what still is.
     private func restoreSelection(
-        _ read: ReadTaken, _ before: OrderBefore, selecting paths: [String]?, restoring memory: FolderViewMemory?
+        _ read: ReadTaken, _ before: OrderBefore, selecting paths: [DiskPath]?, restoring memory: FolderViewMemory?
     ) {
         let sameFolder = read.sameFolder
         let changedOrFound = read.changedOrFound
-        let previousPaths = before.paths
+        let previousPaths = before.keys
         let previousKeys = before.keys
         let orderBefore = before.beforeRemoval
         // Nil keeps the selection that still exists (a quiet read); a list of paths is the new selection.
@@ -1320,12 +1318,12 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             restored.gapIndex = nil
             setSelection(restored, notify: true)
         } else if let paths {
-            let existing: [String]
+            let existing: [DiskPath]
             if paths.count <= 2 {
-                existing = paths.filter { listedIndex(of: DiskPath($0)) != nil }
+                existing = paths.filter { listedIndex(of: $0) != nil }
             } else {
                 let lookup = listedIndexByPath
-                existing = paths.filter { lookup[DiskPath($0)] != nil }
+                existing = paths.filter { lookup[$0] != nil }
             }
             setSelection(ContentSelection.of(existing), notify: true)
         } else {
@@ -1529,7 +1527,6 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         sidecars = .none
         sidecarsKeptShown = []
         entries = []
-        entryPaths = []
         entryKeys = []
         positionsCache = nil
         groups = []
@@ -1651,7 +1648,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         }
         listFilter.set(text)
         if text.isEmpty { typedNameEnded() }
-        filterChanged(shouldReopenBar ? .keptWhereShown(previousPaths: entryPaths) : .kept(previousPaths: entryPaths))
+        filterChanged(shouldReopenBar ? .keptWhereShown(previousPaths: entryKeys) : .kept(previousPaths: entryKeys))
     }
 
     /// A filter starting from nothing takes the default mode, or the one it is given.
@@ -1663,7 +1660,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     /// filtering can then be seen among its neighbours.
     func clearFilter() {
         guard !filter.isEmpty else { return }
-        let previous = entryPaths
+        let previous = entryKeys
         listFilter.clear()
         typedNameEnded()
         filterChanged(.kept(previousPaths: previous))
@@ -1823,7 +1820,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     /// field in one update.
     func setFilterDateField(_ field: DateFilterField) {
         guard paneFilters.dateField != field || paneFilters.unknownDateField != nil else { return }
-        let previous = entryPaths
+        let previous = entryKeys
         updatePaneFilters {
             paneFilters.setDateField(field)
         }
@@ -1890,7 +1887,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
                     // What it was read for changed meanwhile: what is wanted now is asked for.
                     self.reconcileFilterDateDemand()
                 case .kept where self.paneFilters.isFiltering && self.paneFilters.choosesDates:
-                    self.filterChanged(.keptWhereShown(previousPaths: self.entryPaths))
+                    self.filterChanged(.keptWhereShown(previousPaths: self.entryKeys))
                 case .kept, .noAnswer:
                     self.readingDates = false
                     self.updateFilterBar()
@@ -1912,7 +1909,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     /// nothing on screen changes; the bar stays from then on.
     func togglePin() {
         guard canTogglePin else { return }
-        let previous = entryPaths
+        let previous = entryKeys
         paneFilters.names.append(NameFilter(text: filter, mode: filterMode))
         barOpenedByTyping = false
         paneFilters.isShown = true
@@ -1937,7 +1934,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         let wasOnScreen = filterBarShows
         barOpenedByTyping = false
         guard shown != paneFilters.isShown || (!shown && wasOnScreen) else { return }
-        let previous = entryPaths
+        let previous = entryKeys
         paneFilters.isShown = shown
         if !shown {
             listFilter.clear()
@@ -1952,7 +1949,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     /// Clear and View ▸ Clear Filters: every name and value goes, and the name typed; the bar stays as it is.
     func clearFilters() {
         guard canClearFilters else { return }
-        let previous = entryPaths
+        let previous = entryKeys
         if searchDisplay == nil { paneFilters.clear() }
         listFilter.clear()
         reconcileFilterDateDemand()
@@ -1963,7 +1960,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     /// (`PaneFilters.toggleDate`). False when it can't be chosen, the menu holding as many as are kept.
     @discardableResult
     func toggleFilterValue(_ id: String, in group: FilterGroup) -> Bool {
-        let previous = entryPaths
+        let previous = entryKeys
         if group == .date {
             let nowDate = now()
             let finder = filterDayFinder(nowDate: nowDate)
@@ -1984,7 +1981,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     /// A menu's Clear: its values all come off.
     func clearFilterGroup(_ group: FilterGroup) {
         guard !paneFilters.chosenIDs(group).isEmpty else { return }
-        let previous = entryPaths
+        let previous = entryKeys
         paneFilters.chosen[group] = nil
         if group == .date { reconcileFilterDateDemand() }
         filterChanged(.kept(previousPaths: previous))
@@ -1993,7 +1990,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     /// A name filter of the bar changed (its way of matching, Matches or Doesn't match) or was removed (nil).
     func setNameFilter(at index: Int, to name: NameFilter?) {
         guard paneFilters.names.indices.contains(index) else { return }
-        let previous = entryPaths
+        let previous = entryKeys
         if let name { paneFilters.names[index] = name } else { paneFilters.names.remove(at: index) }
         filterChanged(.keptWhereShown(previousPaths: previous))
     }
@@ -2001,7 +1998,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     /// Remove All Names: every name filter of the bar goes; the name typed and the menus' values stay.
     func removeAllNameFilters() {
         guard !paneFilters.names.isEmpty else { return }
-        let previous = entryPaths
+        let previous = entryKeys
         paneFilters.names = []
         filterChanged(.keptWhereShown(previousPaths: previous))
     }
@@ -2011,7 +2008,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     /// restore).
     func setPaneFilters(_ filters: PaneFilters, keepingHiddenSelection: Bool = false) {
         guard filters != paneFilters else { return }
-        let previous = entryPaths
+        let previous = entryKeys
         barOpenedByTyping = false
         paneFilters = filters
         filterDates.forgetWorkedOut()
@@ -2023,7 +2020,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     /// An item a filter hides is to be shown (Reveal, Go To a file, a paste, a rename): what hides it goes, and only
     /// that. When the bar's filters hide it they are hidden, kept for when the bar is shown again, and a toast says
     /// so; the typed name (the results' own, over search results) is cleared when it hides the item.
-    private func showHidden(_ path: String) {
+    private func showHidden(_ path: DiskPath) {
         guard position(of: path) == nil, let entry = listedEntry(at: path),
             !filter.isEmpty || paneFilters.isFiltering
         else { return }
@@ -2128,7 +2125,8 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     /// Whether the bar's filters hide the item at `path` once it has the tags `names`, as a tag key just left it. Search
     /// results aren't filtered by them.
     func filtersHide(_ path: String, withTags names: [String]) -> Bool {
-        guard searchDisplay == nil, paneFilters.isFiltering, let entry = listedEntry(at: path) else {
+        // path-border
+        guard searchDisplay == nil, paneFilters.isFiltering, let entry = listedEntry(at: DiskPath(path)) else {
             return false
         }
         let filters = effectiveBarFilters()
@@ -2214,10 +2212,10 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     /// What becomes of the selection when the filter changes.
     private enum SelectionAfterFilter {
         /// Kept, without what is no longer listed; `previousPaths` is the order the items that left stood in.
-        case kept(previousPaths: [String])
+        case kept(previousPaths: [DiskPath])
         /// Kept as far as it still shows: the chip switched the mode, or the bar was shown, which can hide an
         /// item selected by hand.
-        case keptWhereShown(previousPaths: [String])
+        case keptWhereShown(previousPaths: [DiskPath])
         /// The name the text fits best, as typing selects; kept when the text is empty.
         case bestMatch
         /// Left as it is: whoever changed the filter sets it next.
@@ -2247,8 +2245,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         case .bestMatch:
             if !filter.isEmpty {
                 let match = ListFilter.selection(in: entries, query: filter, mode: filterMode, cache: foldedNames)
-                // path-border
-                selectionChanged = updateSelectionModel(match.map { ContentSelection.single($0.path.string) } ?? .empty)
+                selectionChanged = updateSelectionModel(match.map { ContentSelection.single($0.path) } ?? .empty)
             }
         case .untouched:
             break
@@ -2421,7 +2418,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         viewFilterMode = next
         guard !filter.isEmpty else { return next }
         typedFilterMode = next
-        filterChanged(.keptWhereShown(previousPaths: entryPaths))
+        filterChanged(.keptWhereShown(previousPaths: entryKeys))
         return next
     }
 
@@ -2503,7 +2500,6 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             return
         }
         entryKeys = nextKeys
-        entryPaths = nextKeys.map(\.string)
         positionsCache = nil
         bumpKeysVersion()
     }
@@ -2556,7 +2552,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     /// them, where the list is scrolled.
     private func searchValuesArrived() {
         guard searchDisplay != nil else { return }
-        let before = entryPaths
+        let before = entryKeys
         let keysBefore = entryKeys
         let groupsBefore = groups
         let versionBefore = keysVersion
@@ -2665,7 +2661,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     /// results grouped otherwise (`newOrderShown`); not the day or the time zone changing, which keep the order and
     /// leave the list where it is scrolled.
     private func regroup(reordered: Bool = false) {
-        let previousPaths = entryPaths
+        let previousPaths = entryKeys
         reorder()
         resanitizeSelection(previousPaths: previousPaths)
         reloadPane(atTopKeepingLeft: newOrderShown(reordered))
@@ -2683,7 +2679,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         if searchDisplay == nil,
             dateMenuOpenedFolder != nil || (paneFilters.isFiltering && paneFilters.choosesDates)
         {
-            filterChanged(.keptWhereShown(previousPaths: entryPaths))
+            filterChanged(.keptWhereShown(previousPaths: entryKeys))
         }
     }
 
@@ -2717,7 +2713,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         if searchDisplay == nil,
             dateMenuOpenedFolder != nil || (paneFilters.isFiltering && paneFilters.choosesDates)
         {
-            filterChanged(.keptWhereShown(previousPaths: entryPaths))
+            filterChanged(.keptWhereShown(previousPaths: entryKeys))
         }
     }
 
@@ -2792,7 +2788,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         // hides its picture alone.
         reads.onAllRead = { [weak self] in
             guard let self, self.searchDisplay == nil, self.paneFilters.choosesRatings else { return }
-            self.filterChanged(.keptWhereShown(previousPaths: self.entryPaths))
+            self.filterChanged(.keptWhereShown(previousPaths: self.entryKeys))
         }
         return reads
     }()
@@ -2889,23 +2885,23 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         }
         let entries: [DirectoryEntry]
         if selection.paths.count <= 2 {
-            entries = selection.paths.compactMap { listedIndex(of: DiskPath($0)).map { listed[$0] } }
+            entries = selection.paths.compactMap { listedIndex(of: $0).map { listed[$0] } }
         } else {
             let index = listedIndexByPath
-            entries = selection.paths.compactMap { index[DiskPath($0)].map { listed[$0] } }
+            entries = selection.paths.compactMap { index[$0].map { listed[$0] } }
         }
         cachedSelectedEntries = (selectionItemsVersion, listedVersion, entries)
         return entries
     }
 
     /// The listed entry at `path`, shown or left out by the filter.
-    func listedEntry(at path: String) -> DirectoryEntry? {
-        listedIndex(of: DiskPath(path)).map { listed[$0] }
+    func listedEntry(at path: DiskPath) -> DirectoryEntry? {
+        listedIndex(of: path).map { listed[$0] }
     }
 
-    func position(of path: String?) -> Int? {
+    func position(of path: DiskPath?) -> Int? {
         guard let path else { return nil }
-        return position(of: DiskPath(path))
+        return position(of: path)
     }
 
     func position(of asked: DiskPath) -> Int? {
@@ -2928,10 +2924,10 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         return true
     }
 
-    private func sanitizedSelection(previousPaths: [String], keepingHidden: Bool) -> ContentSelection? {
+    private func sanitizedSelection(previousPaths: [DiskPath], keepingHidden: Bool) -> ContentSelection? {
         guard !selection.isEmpty || selection.gapIndex != nil else { return nil }
         if keepingHidden, let lead = selection.leadPath, position(of: lead) == nil,
-            listedIndex(of: DiskPath(lead)) != nil
+            listedIndex(of: lead) != nil
         {
             return nil
         }
@@ -2961,19 +2957,19 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     /// list is dropped, and a selection whose items all left keeps their place for the arrow keys. A renamed, pasted or
     /// new item outside the filter is selected on purpose, and is kept (`keepingHidden`); one the filter itself came
     /// to hide, by another mode or by the bar's filters shown, is not.
-    private func resanitizeSelection(previousPaths: [String], keepingHidden: Bool = true) {
+    private func resanitizeSelection(previousPaths: [DiskPath], keepingHidden: Bool = true) {
         guard let next = sanitizedSelection(previousPaths: previousPaths, keepingHidden: keepingHidden) else { return }
         setSelection(next, notify: true)
     }
 
     /// Items a write took away leave the selection before the read that follows it comes in, keeping their place for the
     /// arrow keys. Selected items the filter hides stay.
-    func dropFromSelection(_ paths: [String]) {
-        let left = Set(paths.lazy.map(DiskPath.init))
-        guard selection.paths.contains(where: { left.contains(DiskPath($0)) }) else { return }
-        let order = takeOrderBeforeRemoval() ?? entryPaths
+    func dropFromSelection(_ paths: [DiskPath]) {
+        let left = Set(paths)
+        guard selection.paths.contains(where: { left.contains($0) }) else { return }
+        let order = takeOrderBeforeRemoval() ?? entryKeys
         let listed = order + selection.paths.filter { position(of: $0) == nil }
-        let staying = listed.filter { !left.contains(DiskPath($0)) }
+        let staying = listed.filter { !left.contains($0) }
         droppedByWrite = left
         defer { droppedByWrite = [] }
         setSelection(selection.sanitized(entryPaths: staying, previousPaths: order), notify: true)
@@ -2986,14 +2982,14 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     /// Called just before the sizes of what a write or a drag took away are forgotten: the order on screen is kept for
     /// where the selected items that left stood.
     func keepOrderBeforeRemoval() {
-        orderBeforeRemoval = selection.isEmpty ? nil : entryPaths
+        orderBeforeRemoval = selection.isEmpty ? nil : entryKeys
     }
 
     /// The order kept before a removal, when the list still holds the same items and was only sorted again since.
-    private func takeOrderBeforeRemoval() -> [String]? {
+    private func takeOrderBeforeRemoval() -> [DiskPath]? {
         guard let order = orderBeforeRemoval else { return nil }
         orderBeforeRemoval = nil
-        guard order.count == entryKeys.count, Set(order.lazy.map(DiskPath.init)) == Set(entryKeys) else { return nil }
+        guard order.count == entryKeys.count, Set(order) == Set(entryKeys) else { return nil }
         return order
     }
 
@@ -3004,14 +3000,14 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     /// Selects the paths that are listed; the view keeps their lead in view (`RevealKeeper`). A lead a filter hides is
     /// shown: the filter that hides it goes (`showHidden`). With `revealing`, the view scrolls to the lead even when
     /// it was selected already.
-    func select(paths: [String], leadingWithFirstListed: Bool = false, revealing: Bool = false) {
+    func select(paths: [DiskPath], leadingWithFirstListed: Bool = false, revealing: Bool = false) {
         applyPendingFilter()
-        let existing: [String]
+        let existing: [DiskPath]
         if paths.count <= 2 {
-            existing = paths.filter { listedIndex(of: DiskPath($0)) != nil }
+            existing = paths.filter { listedIndex(of: $0) != nil }
         } else {
             let lookup = listedIndexByPath
-            existing = paths.filter { lookup[DiskPath($0)] != nil }
+            existing = paths.filter { lookup[$0] != nil }
         }
         var selecting = ContentSelection.of(existing)
         // Every one a filter hides is shown, not only the lead: one left hidden would stay selected unseen, and be
@@ -3030,10 +3026,10 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
 
     /// `selection` back as it was, what has left the list since left out, `lead` leading when it is still selected:
     /// the items a viewer stepped through, its last file leading, or those a double-click's first click narrowed.
-    func restoreSelection(_ selection: ContentSelection, lead: String?) {
+    func restoreSelection(_ selection: ContentSelection, lead: DiskPath?) {
         applyPendingFilter()
         var next = selection.sanitized(entryCount: entryKeys.count, contains: { position(of: $0) != nil })
-        if let lead, next.paths.contains(where: { DiskPath($0) == DiskPath(lead) }) { next.leadPath = lead }
+        if let lead, next.paths.contains(lead) { next.leadPath = lead }
         for path in next.paths where position(of: path) == nil { showHidden(path) }
         setSelection(next, notify: true)
         pane?.syncSelection()
@@ -3048,7 +3044,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     /// ⌘A with the list focused: every entry on screen (only the matching ones while a filter is typed).
     func selectAllEntries() {
         applyPendingFilter()
-        selectionChanged(.all(entryPaths: entryPaths))
+        selectionChanged(.all(entryPaths: entryKeys))
     }
 
     /// Edit ▸ Deselect All.
@@ -3061,7 +3057,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     /// filter hides.
     func invertSelection() {
         applyPendingFilter()
-        selectionChanged(selection.inverted(entryPaths: entryPaths))
+        selectionChanged(selection.inverted(entryPaths: entryKeys))
     }
 
     func focusList() {
@@ -3093,11 +3089,10 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     /// Starts renaming the item in its row. The item is shown first: the filter that hides it goes (`showHidden`).
     /// Whether the item is listed.
     @discardableResult
-    func beginRename(path: String) -> Bool {
+    func beginRename(path key: DiskPath) -> Bool {
         applyPendingFilter()
-        let key = DiskPath(path)
         guard listedIndex(of: key) != nil else { return false }
-        showHidden(path)
+        showHidden(key)
         Self.renameSessions += 1
         inlineRename = InlineRenameState(key: key, error: nil, refusalCount: 0, sessionID: Self.renameSessions)
         pane?.syncRename()
@@ -3107,7 +3102,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
 
     func renameSubmitted(_ name: String) {
         guard let rename = inlineRename else { return }
-        onRenameSubmit?(rename.path, name)
+        onRenameSubmit?(rename.key.string, name)  // path-border
     }
 
     func renameCancelled() { endRename() }
@@ -3140,7 +3135,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         guard let rename = inlineRename, listedIndex(of: rename.key) == nil else { return }
         let refusal = rename.error
         endRename()
-        onRenameLost?(rename.path, refusal)
+        onRenameLost?(rename.key.string, refusal)  // path-border
     }
 
     // MARK: Search results
@@ -3447,14 +3442,14 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             narrowedFrom = nil
             let kept: [DirectoryEntry]
             if narrowed.selection.paths.count <= 2 {
-                kept = narrowed.selection.paths.compactMap { listedIndex(of: DiskPath($0)).map { listed[$0] } }
+                kept = narrowed.selection.paths.compactMap { listedIndex(of: $0).map { listed[$0] } }
             } else {
                 let lookup = listedIndexByPath
-                kept = narrowed.selection.paths.compactMap { lookup[DiskPath($0)].map { listed[$0] } }
+                kept = narrowed.selection.paths.compactMap { lookup[$0].map { listed[$0] } }
             }
             if kept.count > 1 {
                 entries = kept
-                restoreSelection(narrowed.selection, lead: entry.path.string)  // path-border
+                restoreSelection(narrowed.selection, lead: entry.path)
             }
         }
         guard let onDoubleClick else { return activate([entry], newTab: newTab) }
@@ -3463,7 +3458,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
 
     func narrowSelection(to entry: DirectoryEntry) {
         narrowedFrom = (entry.path, selection)
-        selectionChanged(.single(entry.path.string))  // path-border
+        selectionChanged(.single(entry.path))
     }
 
     func pressCount(on key: DiskPath?, systemCount: Int, at time: TimeInterval) -> Int {
@@ -4006,7 +4001,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     /// The tags of the item listed at `path` as the pane knows them now, colors and names, as `tagColors(for:)` says;
     /// nil for an item it doesn't list.
     func tagsNow(at path: String) -> (colors: [FinderTagColor], names: [String])? {
-        guard let entry = listedEntry(at: path) else { return nil }
+        guard let entry = listedEntry(at: DiskPath(path)) else { return nil }  // path-border
         if let read = tags.current(entry.path) { return (FinderTags.colors(of: read), read.map(\.name)) }
         let read = tags[entry.path]
         return (
@@ -4154,7 +4149,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         }
         guard any, searchDisplay == nil, !paneFilters.chosenIDs(.tags).isEmpty else { return }
         // What its new tags hide leaves the selection, so no key acts on an item out of sight (Tags…, the colors).
-        filterChanged(.keptWhereShown(previousPaths: entryPaths))
+        filterChanged(.keptWhereShown(previousPaths: entryKeys))
     }
 
     // MARK: Folder sizes
@@ -4245,7 +4240,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         {
             return (cached.items, cached.size)
         }
-        let items = Set(selection.paths.map(DiskPath.init))
+        let items = Set(selection.paths)
         let size = selectionSize()
         // Record `detailsVersion` after `selectionSize()` because requesting unread metadata mutates `details`.
         cachedSelectionStatus = (selectionItemsVersion, listedVersion, detailsVersion, folderSizesVersion, items, size)
@@ -4343,11 +4338,11 @@ extension ContentPaneController {
     fileprivate var loneSidecarsSelected: Set<DiskPath> {
         guard !sidecars.isEmpty else { return [] }
         let selectedSidecars = selection.paths.compactMap { path -> DiskPath? in
-            let key = DiskPath(path)
+            let key = path
             return sidecars.foldsAway(key) ? key : nil
         }
         guard !selectedSidecars.isEmpty else { return [] }
-        let selected = Set(selection.paths.lazy.map(DiskPath.init))
+        let selected = Set(selection.paths)
         return Set(selectedSidecars.filter { sidecars.picturesOf[$0]?.contains(where: selected.contains) == false })
     }
 

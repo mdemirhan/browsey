@@ -16,12 +16,12 @@ public struct SidebarKeyContext: Sendable {
     /// The tree's rows: the filesystem alone in the separate layout.
     public var presentation: TreePresentation
     public var nodes: TreeNodes
-    public var rootPath: String
+    public var rootPath: DiskPath
 
     public init(
         separate: Bool, subview: SidebarSubview, selected: TreeItemID?,
         favoriteList: [(id: TreeItemID, label: String)], presentation: TreePresentation, nodes: TreeNodes,
-        rootPath: String
+        rootPath: DiskPath
     ) {
         self.separate = separate
         self.subview = subview
@@ -42,14 +42,14 @@ public enum SidebarKeyAction: Equatable, Sendable {
     /// Selects the row and opens its folder (history push), first switching to `subview` when given.
     case select(TreeItemID, subview: SidebarSubview?)
     /// Reads the folder's children and expands it.
-    case load(path: String)
+    case load(path: DiskPath)
     /// Opens or closes the folder's branch; a folded row opens with what it kept open.
-    case toggle(path: String)
+    case toggle(path: DiskPath)
     /// Closes a folded row: it no longer keeps its open folders.
-    case close(path: String)
+    case close(path: DiskPath)
     /// Closes a folded row drawn as a closed one (no trail, nothing open inside) and goes to its parent, as ← does on a
     /// closed row: the row it looks like.
-    case closeAndSelectParent(path: String, parent: TreeItemID)
+    case closeAndSelectParent(path: DiskPath, parent: TreeItemID)
     /// Shows the folders a long folder's "N more" stands for, and goes to the first of them.
     case showMore(TreeItemID)
 }
@@ -125,7 +125,7 @@ public enum SidebarKeyboard {
             if let item = context.presentation.items[safeCurrent], item.folded {
                 let keepsOpen = node.childPaths.contains { context.nodes[$0]?.expanded == true }
                 if item.trail == nil, !keepsOpen, let parent = TreePaths.parent(of: path),
-                    !JSString.equals(path, context.rootPath)
+                    path != context.rootPath
                 {
                     return .closeAndSelectParent(path: path, parent: .filesystem(parent))
                 }
@@ -134,8 +134,8 @@ public enum SidebarKeyboard {
             // An open row closes first, empty or not, as its chevron shows it open; a closed one goes to its parent.
             if node.expanded { return .toggle(path: path) }
             // The top of the tree, or of a disk: there is nothing above it to go to.
-            if JSString.equals(path, context.rootPath) || isVolumeRoot(path) { return .none }
-            guard let parent = TreePaths.parent(of: path), !JSString.equals(parent, path) else { return .none }
+            if path == context.rootPath || isVolumeRoot(path) { return .none }
+            guard let parent = TreePaths.parent(of: path), parent != path else { return .none }
             return .select(.filesystem(parent), subview: nil)
         }
     }
@@ -182,14 +182,14 @@ public enum SidebarKeyboard {
         if case .more(let parent, _) = context.selected { return .select(.filesystem(parent), subview: nil) }
         guard let current = context.selected, current.favoritePath == nil, current.locationPath == nil,
             let path = current.filesystemPath, !isVolumeRoot(path),
-            let parent = TreePaths.parent(of: path), !JSString.equals(parent, path)
+            let parent = TreePaths.parent(of: path), parent != path
         else { return .none }
         return .select(.filesystem(parent), subview: nil)
     }
 
     /// Whether `path` is the top of a disk: "/" or /Volumes/<name>.
-    static func isVolumeRoot(_ path: String) -> Bool {
-        JSString.equals(VolumePaths.volumeRootPath(path), path)
+    static func isVolumeRoot(_ path: DiskPath) -> Bool {
+        DiskPath(VolumePaths.volumeRootPath(path.string)) == path
     }
 
     // MARK: Type to select

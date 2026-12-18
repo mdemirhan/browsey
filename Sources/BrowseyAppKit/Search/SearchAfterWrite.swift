@@ -19,7 +19,6 @@ struct SearchAfterWrite: Equatable {
     private var targets: [DiskPath] = []
 
     init(_ result: WriteOperationResult, homePath: String) {
-        // What a write did is told as text (`WriteEffects`): each path becomes a `DiskPath` where it is taken.
         let effects = result.items.map(\.effect)
         let completed = effects.filter { $0.status == .completed }
         var renamedTo = Set<DiskPath>()
@@ -27,10 +26,10 @@ struct SearchAfterWrite: Equatable {
             // The shallowest first: a folder renamed with items inside it is known before they are, so an item
             // whose folder took it along under its new name is renamed (or stays as it is) rather than moved away.
             let moves = WriteEffects.followedMoves(result.action, items: effects)
-                .sorted { $0.from.utf8.count < $1.from.utf8.count }
+                .sorted { $0.from.string.utf8.count < $1.from.string.utf8.count }
             var renames = SearchResultRenames()
             for move in moves {
-                let (from, to) = (DiskPath(move.from), DiskPath(move.to))  // path-border
+                let (from, to) = (move.from, move.to)
                 let folder = from.parent
                 let folderNow = renames.path(folder) ?? folder
                 if folderNow == to.parent {
@@ -44,18 +43,15 @@ struct SearchAfterWrite: Equatable {
             }
         }
         // What a Replace removed has another item at its path now: its result stays.
-        // path-border
-        removed += WriteEffects.removedPaths(result.action, items: effects, replacedPaths: []).map(DiskPath.init)
+        removed += WriteEffects.removedPaths(result.action, items: effects, replacedPaths: [])
+        let home = DiskPath(homePath)  // path-border
         arrived = completed.compactMap { item in
-            guard let text = item.destinationPath, !text.isEmpty else { return nil }
-            let path = DiskPath(text)  // path-border
-            guard !renamedTo.contains(path), !Paths.isInsideTrash(text, homePath: homePath) else { return nil }
+            guard let path = item.destinationPath, !path.string.isEmpty else { return nil }
+            guard !renamedTo.contains(path), !Paths.isInsideTrash(path, homePath: home) else { return nil }
             return path
         }
-        // path-border
-        items = effects.compactMap { $0.sourcePath.flatMap { $0.isEmpty ? nil : DiskPath($0) } }
-        // path-border
-        targets = completed.compactMap { $0.destinationPath.flatMap { $0.isEmpty ? nil : DiskPath($0).parent } }
+        items = effects.compactMap { $0.sourcePath.flatMap { $0.string.isEmpty ? nil : $0 } }
+        targets = completed.compactMap { $0.destinationPath.flatMap { $0.string.isEmpty ? nil : $0.parent } }
         if let target = result.targetPath, !target.string.isEmpty { targets.append(target) }
     }
 

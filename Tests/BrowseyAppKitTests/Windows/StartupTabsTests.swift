@@ -38,7 +38,8 @@ import Testing
                 // Its second pane in the Viewer view, following the first pane's selection; its tree filtering by
                 // what names contain.
                 tab.secondPane = OpenPanePreference(
-                    path: second, viewMode: .icons, searchViewMode: .list, sortBy: .modified, sortDirection: .desc,
+                    path: DiskPath(second), viewMode: .icons, searchViewMode: .list, sortBy: .modified,
+                    sortDirection: .desc,
                     includeHidden: true, foldersFirst: false,
                     viewer: ViewerPreference(
                         follows: true, path: second + "/notes.md", preview: false, editing: true, before: .list))
@@ -95,9 +96,9 @@ import Testing
     ) -> StartupTab? {
         var preferences = AppPreferences.defaults()
         preferences.restoreSessionOnStartup = restore
-        preferences.lastVisitedPath = last
-        preferences.lastVisitedFavoritePath = favorite
-        preferences.treeRootPath = root
+        preferences.lastVisitedPath = last.map(DiskPath.init)
+        preferences.lastVisitedFavoritePath = favorite.map(DiskPath.init)
+        preferences.treeRootPath = root.map(DiskPath.init)
         preferences.openTabs = []
         let resolved = StartupTabs.resolve(
             preferences, homePath: Self.home, startupFolderPath: startupFolder, restoreTabs: false)
@@ -230,7 +231,8 @@ import Testing
                     $0.viewer = ViewerPreference(path: "/Users/demo/gone/a.jpg", before: .details)
                     if let second {
                         $0.secondPane = OpenPanePreference(
-                            path: second, viewMode: .icons, searchViewMode: .list, sortBy: .name, sortDirection: .asc,
+                            path: DiskPath(second), viewMode: .icons, searchViewMode: .list, sortBy: .name,
+                            sortDirection: .asc,
                             includeHidden: false, foldersFirst: true)
                         $0.activePane = 1
                     }
@@ -270,7 +272,8 @@ import Testing
         -> OpenTabPreference
     {
         var tab = OpenTabPreference(
-            path: path, treeRootPath: "/Users/demo", favoritePath: nil, viewMode: .list, searchViewMode: .details,
+            path: path.map(DiskPath.init), treeRootPath: "/Users/demo", favoritePath: nil, viewMode: .list,
+            searchViewMode: .details,
             sortBy: .name, sortDirection: .asc, includeHidden: false, foldersFirst: true, favoritesExpanded: true,
             locationsExpanded: true)
         change(&tab)

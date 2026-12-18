@@ -80,7 +80,7 @@ extension ExplorerWindowlessTests {
             let opened = try #require(group.tabs.first { $0 !== tab })
             #expect(await waitUntil { opened.content.selection.paths.count == 10 })
             #expect(opened.shownFolderPath == out.path)
-            #expect(Set(opened.content.selection.paths.map(NodePath.basename)) == Set(names.map { "\($0).txt" }))
+            #expect(Set(opened.content.selection.paths.map(\.name)) == Set(names.map { "\($0).txt" }))
             // Nothing else opens later.
             #expect(await waitUntil { !opened.activePane.hasPendingFolderChangeRead })
             await drainMainQueue()
@@ -113,7 +113,7 @@ extension ExplorerWindowlessTests {
             let opened = group.tabs.filter { $0 !== tab }
             #expect(await waitUntil { opened.allSatisfy { !$0.content.selection.paths.isEmpty } })
             let shown = opened.map { tab in
-                let selected = tab.content.selection.paths.map(NodePath.basename).sorted()
+                let selected = tab.content.selection.paths.map(\.name).sorted()
                 return "\(NodePath.basename(tab.shownFolderPath)): \(selected.joined(separator: ", "))"
             }
             #expect(Set(shown) == ["Alpha: a.txt, c.txt", "Beta: b.txt"])

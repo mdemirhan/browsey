@@ -246,12 +246,12 @@ final class ViewsWindowController: NSWindowController, NSWindowDelegate, NSOutli
 
     /// The rows again from the folders as they are now, keeping the selection where its folders still are.
     func reload() {
-        let selected = Set(selectedNodes.map { DiskPath($0.view.path) })
+        let selected = Set(selectedNodes.map { $0.view.path })
         roots = FolderViewNode.tree(views.views.all)
         table.reloadData()
         table.expandItem(nil, expandChildren: true)
         let rows = (0..<table.numberOfRows).filter { row in
-            (table.item(atRow: row) as? FolderViewNode).map { selected.contains(DiskPath($0.view.path)) } == true
+            (table.item(atRow: row) as? FolderViewNode).map { selected.contains($0.view.path) } == true
         }
         table.selectRowIndexes(IndexSet(rows), byExtendingSelection: false)
         empty.isHidden = !roots.isEmpty
@@ -268,7 +268,8 @@ final class ViewsWindowController: NSWindowController, NSWindowDelegate, NSOutli
         remove.isEnabled = !selected.isEmpty
         removeTree.isEnabled = !Self.insideAny(selected.map(\.view.path), of: views.views).isEmpty
         removeAll.isEnabled = !roots.isEmpty
-        openButton.isEnabled = selected.count == 1 && FolderIdentity.isFolder(selected[0].view.path)
+        // path-border
+        openButton.isEnabled = selected.count == 1 && FolderIdentity.isFolder(selected[0].view.path.string)
     }
 
     // MARK: Toolbar
@@ -336,10 +337,11 @@ final class ViewsWindowController: NSWindowController, NSWindowDelegate, NSOutli
 
     static func summary(_ view: FolderView) -> Summary {
         let missing =
-            FolderIdentity.isFolder(view.path)
-            ? nil : (view.path.hasPrefix("/Volumes/") ? "Disk Not Connected" : "Not Found")
+            FolderIdentity.isFolder(view.path.string)  // path-border
+            ? nil : (view.path.string.hasPrefix("/Volumes/") ? "Disk Not Connected" : "Not Found")
         return Summary(
-            name: FolderViewText.name(view.path), path: shortPath(view.path), subfolders: view.subfolders,
+            name: FolderViewText.name(view.path.string), path: shortPath(view.path.string),
+            subfolders: view.subfolders,  // path-border
             missing: missing)
     }
 
@@ -373,9 +375,9 @@ final class ViewsWindowController: NSWindowController, NSWindowDelegate, NSOutli
     }
 
     /// The customized folders inside any of `paths` (not those folders themselves).
-    static func insideAny(_ paths: [String], of views: FolderViews) -> [String] {
-        let inside = Set(paths.flatMap { views.inside($0).map { DiskPath($0.path) } })
-        return inside.subtracting(paths.map { DiskPath($0) }).sorted().map(\.string)
+    static func insideAny(_ paths: [DiskPath], of views: FolderViews) -> [DiskPath] {
+        let inside = Set(paths.flatMap { views.inside($0).map(\.path) })
+        return inside.subtracting(paths).sorted()
     }
 
     @objc private func askToRemoveAll() {
@@ -401,10 +403,11 @@ final class ViewsWindowController: NSWindowController, NSWindowDelegate, NSOutli
 
     @objc private func openSelected() {
         let row = table.clickedRow >= 0 ? table.clickedRow : table.selectedRow
-        guard let node = table.item(atRow: row) as? FolderViewNode, FolderIdentity.isFolder(node.view.path) else {
+        guard let node = table.item(atRow: row) as? FolderViewNode, FolderIdentity.isFolder(node.view.path.string)
+        else {  // path-border
             return
         }
-        open(node.view.path)
+        open(node.view.path.string)  // path-border
     }
 
     /// Esc closes the window, as it does a panel.
@@ -452,7 +455,7 @@ final class FolderViewNode {
     /// folder is one by its path's bytes, as its view is kept: two whose paths differ only in how an accent is
     /// encoded are two rows.
     static func tree(_ views: [FolderView]) -> [FolderViewNode] {
-        let paths = Set(views.map { DiskPath($0.path) })
+        let paths = Set(views.map { $0.path })
         func parent(of path: DiskPath) -> String? {
             var current = path.parent
             while current != path {
@@ -464,7 +467,7 @@ final class FolderViewNode {
         }
         var nodes: [DiskPath: FolderViewNode] = [:]
         for view in views {
-            let path = DiskPath(view.path)
+            let path = view.path
             nodes[path] = FolderViewNode(view, parent: parent(of: path))
         }
         var roots: [FolderViewNode] = []
@@ -480,11 +483,12 @@ final class FolderViewNode {
         func key(_ node: FolderViewNode) -> (Int, String) {
             let path = node.view.path
             guard let parent = node.parent else {
-                return (DiskPath(path).isAtOrInside(home) ? 0 : 1, path)
+                return (path.isAtOrInside(home) ? 0 : 1, path.string)
             }
             // What follows the folder above and its slash, counted in bytes as the two paths are matched.
-            let rest = path.utf8.index(path.utf8.startIndex, offsetBy: parent == "/" ? 1 : parent.utf8.count + 1)
-            return (0, String(path[rest...]))
+            let text = path.string
+            let rest = text.utf8.index(text.utf8.startIndex, offsetBy: parent == "/" ? 1 : parent.utf8.count + 1)
+            return (0, String(text[rest...]))
         }
         func sorted(_ nodes: [FolderViewNode]) -> [FolderViewNode] {
             for node in nodes { node.children = sorted(node.children) }

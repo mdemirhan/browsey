@@ -5,11 +5,11 @@ import Foundation
 public enum TreeItemID: Hashable, Sendable {
     case favoritesRoot
     case locationsRoot
-    case favorite(String)
-    case location(String)
-    case filesystem(String)
+    case favorite(DiskPath)
+    case location(DiskPath)
+    case filesystem(DiskPath)
     /// A long folder's "N more": the subfolders of `parent` left out from the one at `first` on.
-    case more(parent: String, first: Int)
+    case more(parent: DiskPath, first: Int)
 
     static let favoritePrefix = "favorite:"
     static let locationPrefix = "location:"
@@ -27,15 +27,15 @@ public enum TreeItemID: Hashable, Sendable {
         } else if rawValue == "locations-root" {
             self = .locationsRoot
         } else if let path = path(after: Self.favoritePrefix) {
-            self = .favorite(path)
+            self = .favorite(DiskPath(path))
         } else if let path = path(after: Self.locationPrefix) {
-            self = .location(path)
+            self = .location(DiskPath(path))
         } else if let path = path(after: Self.filesystemPrefix) {
-            self = .filesystem(path)
+            self = .filesystem(DiskPath(path))
         } else if let rest = path(after: Self.morePrefix), let colon = rest.firstIndex(of: ":"),
             let first = Int(rest[..<colon])
         {
-            self = .more(parent: String(rest[rest.index(after: colon)...]), first: first)
+            self = .more(parent: DiskPath(String(rest[rest.index(after: colon)...])), first: first)
         } else {
             return nil
         }
@@ -45,10 +45,10 @@ public enum TreeItemID: Hashable, Sendable {
         switch self {
         case .favoritesRoot: "favorites-root"
         case .locationsRoot: "locations-root"
-        case .favorite(let path): Self.favoritePrefix + path
-        case .location(let path): Self.locationPrefix + path
-        case .filesystem(let path): Self.filesystemPrefix + path
-        case .more(let parent, let first): "\(Self.morePrefix)\(first):\(parent)"
+        case .favorite(let path): Self.favoritePrefix + path.string
+        case .location(let path): Self.locationPrefix + path.string
+        case .filesystem(let path): Self.filesystemPrefix + path.string
+        case .more(let parent, let first): "\(Self.morePrefix)\(first):\(parent.string)"
         }
     }
 
@@ -63,67 +63,29 @@ public enum TreeItemID: Hashable, Sendable {
         self == .favoritesRoot || self == .locationsRoot
     }
 
-    public var favoritePath: String? {
+    public var favoritePath: DiskPath? {
         if case .favorite(let path) = self { return path }
         return nil
     }
 
-    public var locationPath: String? {
+    public var locationPath: DiskPath? {
         if case .location(let path) = self { return path }
         return nil
     }
 
-    public var filesystemPath: String? {
+    public var filesystemPath: DiskPath? {
         if case .filesystem(let path) = self { return path }
         return nil
     }
 
     /// A favorite or a location: a sidebar row that goes to its folder.
-    public var shortcutPath: String? {
+    public var shortcutPath: DiskPath? {
         favoritePath ?? locationPath
     }
 
     /// The folder a row stands for, whatever the row (nil for a heading).
-    public var path: String? {
+    public var path: DiskPath? {
         shortcutPath ?? filesystemPath
-    }
-
-    /// Two rows are one when their raw forms are, byte for byte: the two spellings of an accent in a path are two
-    /// folders, and two rows. Each kind's raw form has a prefix of its own, so that is the same kind with the same
-    /// path, byte for byte, told without making either raw form.
-    public static func == (left: TreeItemID, right: TreeItemID) -> Bool {
-        switch (left, right) {
-        case (.favoritesRoot, .favoritesRoot), (.locationsRoot, .locationsRoot):
-            true
-        case (.favorite(let left), .favorite(let right)), (.location(let left), .location(let right)),
-            (.filesystem(let left), .filesystem(let right)):
-            ExactBytes.equal(left, right)
-        case (.more(let left, let leftFirst), .more(let right, let rightFirst)):
-            leftFirst == rightFirst && ExactBytes.equal(left, right)
-        default:
-            false
-        }
-    }
-
-    /// By the kind and the path's bytes: two rows `==` calls one have the same hash.
-    public func hash(into hasher: inout Hasher) {
-        switch self {
-        case .favoritesRoot: hasher.combine(0 as UInt8)
-        case .locationsRoot: hasher.combine(1 as UInt8)
-        case .favorite(let path):
-            hasher.combine(2 as UInt8)
-            ExactBytes.hash(path, into: &hasher)
-        case .location(let path):
-            hasher.combine(3 as UInt8)
-            ExactBytes.hash(path, into: &hasher)
-        case .filesystem(let path):
-            hasher.combine(4 as UInt8)
-            ExactBytes.hash(path, into: &hasher)
-        case .more(let parent, let first):
-            hasher.combine(5 as UInt8)
-            hasher.combine(first)
-            ExactBytes.hash(parent, into: &hasher)
-        }
     }
 }
 
@@ -142,12 +104,12 @@ public enum TreeItemKind: String, Sendable, Hashable {
 /// the other disks mounted, and the Trash. Like a favorite it is a place to go to, not a folder to expand. A disk
 /// Finder would eject has an Eject button after its name.
 public struct SidebarLocation: Equatable, Sendable {
-    public var path: String
+    public var path: DiskPath
     public var label: String
     public var icon: FavoriteIconID
     public var canEject: Bool
 
-    public init(path: String, label: String, icon: FavoriteIconID, canEject: Bool = false) {
+    public init(path: DiskPath, label: String, icon: FavoriteIconID, canEject: Bool = false) {
         self.path = path
         self.label = label
         self.icon = icon
@@ -157,12 +119,12 @@ public struct SidebarLocation: Equatable, Sendable {
 
 /// What the sidebar needs of a mounted disk.
 public struct SidebarVolume: Equatable, Sendable {
-    public var path: String
+    public var path: DiskPath
     public var name: String
     public var isLocal: Bool
     public var canEject: Bool
 
-    public init(path: String, name: String, isLocal: Bool, canEject: Bool) {
+    public init(path: DiskPath, name: String, isLocal: Bool, canEject: Bool) {
         self.path = path
         self.name = name
         self.isLocal = isLocal
@@ -172,7 +134,7 @@ public struct SidebarVolume: Equatable, Sendable {
 
 /// A folder of the tab's tree. A link to a folder is listed but never expands.
 public struct TreeNodeState: Equatable, Sendable {
-    public var path: String
+    public var path: DiskPath
     public var name: String
     public var isHidden: Bool
     public var isSymlink: Bool
@@ -180,16 +142,16 @@ public struct TreeNodeState: Equatable, Sendable {
     public var loading: Bool
     public var loaded: Bool
     public var loadedIncludeHidden: Bool
-    public var forcedVisibleHiddenChildPath: String?
-    public var forcedVisiblePackageChildPath: String?
+    public var forcedVisibleHiddenChildPath: DiskPath?
+    public var forcedVisiblePackageChildPath: DiskPath?
     public var error: String?
-    public var childPaths: [String]
+    public var childPaths: [DiskPath]
 
     public init(
-        path: String, name: String, isHidden: Bool = false, isSymlink: Bool = false, expanded: Bool = false,
+        path: DiskPath, name: String, isHidden: Bool = false, isSymlink: Bool = false, expanded: Bool = false,
         loading: Bool = false, loaded: Bool = false, loadedIncludeHidden: Bool = false,
-        forcedVisibleHiddenChildPath: String? = nil, forcedVisiblePackageChildPath: String? = nil,
-        error: String? = nil, childPaths: [String] = []
+        forcedVisibleHiddenChildPath: DiskPath? = nil, forcedVisiblePackageChildPath: DiskPath? = nil,
+        error: String? = nil, childPaths: [DiskPath] = []
     ) {
         self.path = path
         self.name = name
@@ -206,11 +168,12 @@ public struct TreeNodeState: Equatable, Sendable {
     }
 
     /// A folder not read yet. The tree draws `/` with the startup disk's name (`Favorites.presentation`).
-    public init(path: String, expanded: Bool) {
+    public init(path: DiskPath, expanded: Bool) {
         self.init(
             path: path,
-            name: path == "/"
-                ? VolumePaths.defaultStartupDiskName : (JSString.components(path, separator: 0x2F).last ?? path),
+            name: path.isRoot
+                ? VolumePaths.defaultStartupDiskName
+                : (JSString.components(path.string, separator: 0x2F).last ?? path.string),
             expanded: expanded)
     }
 }
@@ -218,17 +181,17 @@ public struct TreeNodeState: Equatable, Sendable {
 /// The folders of a tab's tree by path, keyed by the exact code units of the path (the NFC and NFD spellings of a
 /// name are two folders).
 public struct TreeNodes: Equatable, Sendable {
-    private var storage: [ExactKey: TreeNodeState] = [:]
+    private var storage: [DiskPath: TreeNodeState] = [:]
 
     public init() {}
 
     public init(_ nodes: [TreeNodeState]) {
-        for node in nodes { storage[ExactKey(node.path)] = node }
+        for node in nodes { storage[node.path] = node }
     }
 
-    public subscript(path: String) -> TreeNodeState? {
-        get { storage[ExactKey(path)] }
-        set { storage[ExactKey(path)] = newValue }
+    public subscript(path: DiskPath) -> TreeNodeState? {
+        get { storage[path] }
+        set { storage[path] = newValue }
     }
 
     public var isEmpty: Bool { storage.isEmpty }
@@ -240,7 +203,7 @@ public struct TreePresentationItem: Equatable, Sendable {
     public var kind: TreeItemKind
     public var label: String
     public var depth: Int
-    public var path: String?
+    public var path: DiskPath?
     public var parentID: TreeItemID?
     public var expanded: Bool
     public var canExpand: Bool
@@ -265,7 +228,7 @@ public struct TreePresentationItem: Equatable, Sendable {
     public var isFilterContext = false
 
     public init(
-        id: TreeItemID, kind: TreeItemKind, label: String, depth: Int, path: String?, parentID: TreeItemID?,
+        id: TreeItemID, kind: TreeItemKind, label: String, depth: Int, path: DiskPath?, parentID: TreeItemID?,
         expanded: Bool, canExpand: Bool, loading: Bool = false, error: String? = nil, isSymlink: Bool = false,
         isHidden: Bool = false, childIDs: [TreeItemID] = [], icon: FavoriteIconID? = nil, canEject: Bool = false
     ) {

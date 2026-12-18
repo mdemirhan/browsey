@@ -3,10 +3,10 @@ import Testing
 @testable import BrowseyFoundation
 
 struct DragSelectionTests {
-    private let entries = (0..<10).map { "/demo/item-\($0)" }
+    private let entries = (0..<10).map { DiskPath("/demo/item-\($0)") }
 
     private func names(_ hits: [DragSelectionHit]) -> [String] {
-        hits.map { $0.path.replacingOccurrences(of: "/demo/", with: "") }
+        hits.map { $0.path.string.replacingOccurrences(of: "/demo/", with: "") }
     }
 
     @Test func makesABoxWhicheverWayThePointerMovesFromWhereItStarted() {

@@ -36,7 +36,7 @@ extension ExplorerWindowlessTests {
             // ⇧ makes the range from the anchor, in the order shown; clicking back past the anchor reverses it.
             await list.click(name: "note.txt", modifiers: .shift)
             #expect(list.selectedNames == ["Beta", "Gamma", "note.txt"])
-            #expect(tab.content.selection.anchorPath?.hasSuffix("Beta") == true)
+            #expect(tab.content.selection.anchorPath?.string.hasSuffix("Beta") == true)
             await list.click(name: "Alpha", modifiers: .shift)
             #expect(list.selectedNames == ["Alpha", "Beta"])
             // ⌘ flips one item and keeps the order.
@@ -58,7 +58,7 @@ extension ExplorerWindowlessTests {
         @Test func pressingASelectedItemKeepsTheSelectionUntilTheClick() async throws {
             let harness = try ExplorerHarness.windowless()
             let (tab, list) = try await harness.openList()
-            tab.content.select(paths: tab.content.entries.prefix(3).map(\.path.string))
+            tab.content.select(paths: tab.content.entries.prefix(3).map(\.path))
             #expect(list.selectedNames.count == 3)
             // The press alone changes nothing; a drag from it carries the whole selection.
             var narrowedOnPress = true
@@ -84,8 +84,8 @@ extension ExplorerWindowlessTests {
             // Edit › Select All, as the menu sends it (the test process need not be the active app).
             tab.perform(.editSelectAll)
             #expect(list.selectedNames == ["Alpha", "Beta", "Gamma", "note.txt"])
-            #expect(tab.content.selection.anchorPath?.hasSuffix("Alpha") == true)
-            #expect(tab.content.selection.leadPath?.hasSuffix("note.txt") == true)
+            #expect(tab.content.selection.anchorPath?.string.hasSuffix("Alpha") == true)
+            #expect(tab.content.selection.leadPath?.string.hasSuffix("note.txt") == true)
             // A press on empty space with ⇧ or ⌘ keeps the selection; a plain one clears it.
             await list.click(at: list.emptyPoint(belowRows: 4), modifiers: .shift)
             #expect(list.selectedNames.count == 4)
@@ -124,7 +124,7 @@ extension ExplorerWindowlessTests {
             let end = list.center(ofRow: 1)
             await list.drag(from: start, to: end, modifiers: [])
             #expect(list.selectedNames == ["Beta", "Gamma", "note.txt"])
-            #expect(tab.content.selection.leadPath?.hasSuffix("Beta") == true)
+            #expect(tab.content.selection.leadPath?.string.hasSuffix("Beta") == true)
             #expect(tab.content.selection.anchorPath == tab.content.selection.leadPath)
             // The box is gone when the button is up.
             #expect(identified("marquee", in: list.table as NSView?).isEmpty)
@@ -148,7 +148,7 @@ extension ExplorerWindowlessTests {
             let (tab, list) = try await harness.openList()
             await list.drag(from: list.emptyPoint(belowRows: 4), to: list.center(ofRow: 1), released: false)
             #expect(list.selectedNames == ["Beta", "Gamma", "note.txt"])
-            #expect(tab.content.selection.leadPath?.hasSuffix("Beta") == true)
+            #expect(tab.content.selection.leadPath?.string.hasSuffix("Beta") == true)
             #expect(identified("marquee", in: list.table as NSView?).isEmpty)
             await harness.close()
         }
@@ -179,7 +179,7 @@ extension ExplorerWindowlessTests {
             #expect(list.selectedNames == ["note.txt"])
             // The selected item left the list: the arrow keys carry on from where it stood.
             let removed = try #require(tab.content.entries.first { $0.name == "Beta" })
-            tab.content.select(paths: [removed.path.string])
+            tab.content.select(paths: [DiskPath(removed.path.string)])
             try FileManager.default.removeItem(atPath: removed.path.string)
             tab.refresh()
             #expect(await waitUntil { tab.content.selection.paths.isEmpty && tab.content.entries.count == 3 })

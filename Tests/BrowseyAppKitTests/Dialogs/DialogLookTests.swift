@@ -214,7 +214,7 @@ extension ExplorerWindowlessTests {
         @Test func rowsShowTheNameWholeAndTextStartsAtTheSameEdge() async throws {
             let (harness, tab) = try await open()
             for name in ["Alpha", "Beta", "Gamma"] {
-                harness.store.recordFolderVisit(harness.folder.appending(name).path, kind: .stay)
+                harness.store.recordFolderVisit(DiskPath(harness.folder.appending(name).path), kind: .stay)
             }
             let box = try openBox(tab)
             DialogKeys.type("a", into: box)

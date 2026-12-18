@@ -489,9 +489,9 @@ public enum BatchRename {
     }
 
     /// The folder an item is in: its path up to the last "/".
-    public static func parentPath(of path: String) -> String {
-        let units = Array(path.utf16)
+    public static func parentPath(of path: DiskPath) -> DiskPath {
+        let units = Array(path.string.utf16)
         guard let slash = units.lastIndex(of: 0x2F), slash > 0 else { return "/" }
-        return JSString.string(units[..<slash])
+        return DiskPath(JSString.string(units[..<slash]))
     }
 }

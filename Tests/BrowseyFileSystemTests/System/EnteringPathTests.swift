@@ -158,7 +158,8 @@ import Testing
                 kinds: [OpenWithKind(contentType: "public.text", name: "text", isFolder: false)],
                 pinnedApps: [ApplicationInfo(path: saved, name: "Caf\u{E9}", bundleId: nil, version: nil)])
             let sections = OpenWithMenu.sections(
-                lookup: lookup, pinned: [OpenWithApplication(id: "cafe", appPath: saved, appName: "Caf\u{E9}")])
+                lookup: lookup,
+                pinned: [OpenWithApplication(id: "cafe", appPath: DiskPath(saved), appName: "Caf\u{E9}")])
             #expect(sections.pinned.map(\.path).map(utf8Bytes) == [utf8Bytes(saved)])
             #expect(sections.others.isEmpty)
         }

@@ -6,11 +6,12 @@ import Testing
 struct PlacesTests {
     static let now = 1_800_000_000_000.0
     static let hour = 60.0 * 60 * 1000
-    static let home = "/Users/demo"
+    static let home: DiskPath = "/Users/demo"
 
     // A folder opened `count` times an hour ago.
     private func visited(_ path: String, _ count: Int) -> VisitedFolder {
-        VisitedFolder(path: path, visits: (0..<count).map { _ in FolderVisit(at: Self.now - Self.hour, kind: .stay) })
+        VisitedFolder(
+            path: DiskPath(path), visits: (0..<count).map { _ in FolderVisit(at: Self.now - Self.hour, kind: .stay) })
     }
 
     private func places(currentPath: String = "/somewhere/else") -> [Place] {
@@ -43,7 +44,7 @@ struct PlacesTests {
                 "/Users/demo/Desktop",
                 "/Users/demo/.Trash",
             ])
-        func byPath(_ path: String) -> Place? { all.first { $0.path == path } }
+        func byPath(_ path: DiskPath) -> Place? { all.first { $0.path == path } }
         #expect(byPath(Self.home)?.name == "Home")
         #expect(byPath(Self.home)?.isFavorite == true)
         #expect(byPath(Self.home)?.isVisited == false)
@@ -51,7 +52,7 @@ struct PlacesTests {
         #expect(byPath("/Users/demo/Downloads")?.isFavorite == true)
         #expect(byPath("/Users/demo/Downloads")?.isVisited == true)
         // The folder on screen is not somewhere to go.
-        #expect(!places(currentPath: "/Users/demo/Downloads").contains { $0.path.hasSuffix("/Downloads") })
+        #expect(!places(currentPath: "/Users/demo/Downloads").contains { $0.path.string.hasSuffix("/Downloads") })
     }
 
     @Test func listsTheMostUsedPlacesFirstWhenNothingIsTyped() {
@@ -187,13 +188,14 @@ struct PlacesTests {
         #expect(cases.count >= 200)
         Golden.expectMatches(cases) { input in
             let places = Places.build(
-                visitedFolders: input.visited, favoritePaths: input.favorites, currentPath: input.currentPath,
-                homePath: input.homePath, now: input.now)
+                visitedFolders: input.visited, favoritePaths: input.favorites.map(DiskPath.init),
+                currentPath: input.currentPath,
+                homePath: DiskPath(input.homePath), now: input.now)
             let ranked = Places.rank(places, query: input.query)
             return RankedOutput(
                 places: places,
                 ranked: ranked.map {
-                    .init(path: $0.place.path, nameRanges: $0.nameRanges.map { [$0.lowerBound, $0.upperBound] })
+                    .init(path: $0.place.path.string, nameRanges: $0.nameRanges.map { [$0.lowerBound, $0.upperBound] })
                 },
                 locations: ranked.map {
                     Places.describeLocation(name: $0.place.name, displayPath: $0.place.displayPath)
@@ -226,7 +228,7 @@ struct PlacesTests {
 
     // MARK: History menu
 
-    private let history = ["/", Self.home, "/Users/demo/src", "/Users/demo/src/app", "/Applications"]
+    private let history: [DiskPath] = ["/", Self.home, "/Users/demo/src", "/Users/demo/src/app", "/Applications"]
 
     @Test func listsWhereBackLeadsNearestFirst() {
         #expect(
@@ -250,11 +252,12 @@ struct PlacesTests {
 
     @Test func stopsAtADozenFoldersInEitherDirection() {
         let long = (0..<40).map { "/folders/\($0)" }
-        let back = HistoryMenu.backEntries(historyPaths: long, historyIndex: 30, homePath: Self.home)
+        let back = HistoryMenu.backEntries(historyPaths: long.map(DiskPath.init), historyIndex: 30, homePath: Self.home)
         #expect(back.count == HistoryMenu.limit)
         #expect(back.first?.index == 29)
         #expect(back.last?.index == 30 - HistoryMenu.limit)
-        let forward = HistoryMenu.forwardEntries(historyPaths: long, historyIndex: 5, homePath: Self.home)
+        let forward = HistoryMenu.forwardEntries(
+            historyPaths: long.map(DiskPath.init), historyIndex: 5, homePath: Self.home)
         #expect(forward.count == HistoryMenu.limit)
         #expect(forward.first?.index == 6)
     }

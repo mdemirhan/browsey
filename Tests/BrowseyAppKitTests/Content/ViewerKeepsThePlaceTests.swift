@@ -20,7 +20,7 @@ extension ExplorerWindowlessTests {
 
         private func leadIsInView(_ tab: MainWindowController) throws -> Bool {
             let lead = try #require(tab.content.selection.leadPath)
-            let index = try #require(tab.content.entries.firstIndex { $0.path == DiskPath(lead) })
+            let index = try #require(tab.content.entries.firstIndex { $0.path == DiskPath(lead.string) })
             return try scroller(tab).isInView(index: index)
         }
 
@@ -41,7 +41,7 @@ extension ExplorerWindowlessTests {
                 view == .viewAsList ? (top: 0, left: 2_000) : (top: 2_000, left: 0)
             let shown = try (0..<400).filter { try scroller(tab).isInView(index: $0) }
             let chosen = try #require(shown.first)
-            tab.content.select(paths: [tab.content.entries[chosen].path.string])
+            tab.content.select(paths: [DiskPath(tab.content.entries[chosen].path.string)])
             let place = try #require(tab.content.pane?.scrollPosition)
             #expect(place.top > 0 || place.left > 0, "scrolled away from the start")
 
@@ -56,7 +56,7 @@ extension ExplorerWindowlessTests {
 
             // The Viewer steps to a file out of that view: the view comes back there, then shows it.
             #expect(tab.viewFile())
-            tab.content.select(paths: [tab.content.entries[399].path.string])
+            tab.content.select(paths: [DiskPath(tab.content.entries[399].path.string)])
             #expect(await tab.closeViewer(in: tab.activePane))
             harness.layout(tab)
             #expect(try leadIsInView(tab))

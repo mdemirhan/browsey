@@ -23,7 +23,7 @@ extension ExplorerWindowlessTests {
             tab.updatePreferences { $0.showAvailableSpace = true }
             #expect(await waitUntil { available(tab)?.hasSuffix(" available") == true })
             let note = try #require(tab.content.entries.first { $0.name == "note.txt" })
-            tab.content.select(paths: [note.path.string])
+            tab.content.select(paths: [DiskPath(note.path.string)])
             #expect(await waitUntil { tab.content.selection.paths.count == 1 })
             #expect(available(tab)?.hasSuffix(" available") == true)
             tab.updatePreferences { $0.showAvailableSpace = false }
@@ -76,7 +76,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { !tab.content.entries.isEmpty })
             let disk = try #require(tab.content.entries.first { VolumePaths.isVolumeRootPath($0.path.string) })
             #expect(available(tab) == nil)
-            tab.content.select(paths: [disk.path.string])
+            tab.content.select(paths: [DiskPath(disk.path.string)])
             #expect(await waitUntil { available(tab)?.hasSuffix(" available") == true })
             tab.content.select(paths: [])
             #expect(await waitUntil { available(tab) == nil })

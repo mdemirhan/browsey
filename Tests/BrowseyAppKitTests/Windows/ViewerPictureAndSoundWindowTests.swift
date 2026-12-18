@@ -27,12 +27,13 @@ extension ExplorerWindowlessTests {
             try "{\"b\": 2}\n".write(to: harness.folder.appending("b.json"), atomically: true, encoding: .utf8)
             let tab = try await harness.open()
             tab.perform(.refreshOrApplySearchSort)
-            #expect(await waitUntil { tab.activePane.content.listedEntry(at: real(harness, "b.json")) != nil })
+            #expect(
+                await waitUntil { tab.activePane.content.listedEntry(at: DiskPath(real(harness, "b.json"))) != nil })
             return tab
         }
 
         private func select(_ path: String, in tab: MainWindowController) {
-            tab.activePane.content.select(paths: [path])
+            tab.activePane.content.select(paths: [DiskPath(path)])
         }
 
         /// Over a picture, Copy takes the file shown, as Cut does, not the picture's pixels; Add to Copied, Add to Cut
@@ -49,7 +50,7 @@ extension ExplorerWindowlessTests {
             defer { withExtendedLifetime(operations) {} }
             let pane = tab.activePane
             let shown = real(harness, "p.png")
-            #expect(await waitUntil { pane.content.listedEntry(at: real(harness, "q.png")) != nil })
+            #expect(await waitUntil { pane.content.listedEntry(at: DiskPath(real(harness, "q.png"))) != nil })
             select(shown, in: tab)
             tab.perform(.viewFile)
             let viewer = try #require(pane.viewer)
@@ -57,18 +58,18 @@ extension ExplorerWindowlessTests {
             #expect(viewer.keyboardInPages && !viewer.copiesWhatIsSelected)
             let clipboard = tab.services.clipboard
             tab.perform(.editCopy)
-            #expect(clipboard.contents.sourcePaths == [shown])
+            #expect(clipboard.contents.sourcePaths == [DiskPath(shown)])
             #expect(tab.canPerform(.removeFromClipboard))
             tab.perform(.removeFromClipboard)
             #expect(clipboard.contents.sourcePaths.isEmpty)
             #expect(tab.canPerform(.addToCopied) && tab.canPerform(.addToCut))
             tab.perform(.addToCopied)
-            #expect(clipboard.contents.sourcePaths == [shown])
+            #expect(clipboard.contents.sourcePaths == [DiskPath(shown)])
             // Stepped on, Add to Copied adds the next file shown.
             tab.stepFile(by: 1)
             #expect(await waitUntil { viewer.imageView.pixelSize.width == 40 })
             tab.perform(.addToCopied)
-            #expect(Set(clipboard.contents.sourcePaths) == [shown, real(harness, "q.png")])
+            #expect(Set(clipboard.contents.sourcePaths) == [DiskPath(shown), DiskPath(real(harness, "q.png"))])
 
             // Over text, with the keyboard in it, they act on the file shown too; under a dialog they wait.
             let text = real(harness, "a.swift")
@@ -80,7 +81,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { textViewer.isText && textViewer.textHasKeyboard })
             #expect(tab.canPerform(.addToCut))
             tab.perform(.addToCut)
-            #expect(clipboard.contents.sourcePaths.contains(text))
+            #expect(clipboard.contents.sourcePaths.contains(DiskPath(text)))
             #expect(tab.canPerform(.removeFromClipboard))
             let scrim = InWindowAlerts.present(
                 AlertContent(
@@ -100,7 +101,7 @@ extension ExplorerWindowlessTests {
             try writePNG(width: 40, height: 30, to: harness.folder.appending("q.png"))
             let tab = try await tabWithFiles(harness)
             let pane = tab.activePane
-            #expect(await waitUntil { pane.content.listedEntry(at: real(harness, "q.png")) != nil })
+            #expect(await waitUntil { pane.content.listedEntry(at: DiskPath(real(harness, "q.png"))) != nil })
             select(real(harness, "p.png"), in: tab)
             tab.perform(.viewFile)
             let viewer = try #require(pane.viewer)
@@ -152,7 +153,7 @@ extension ExplorerWindowlessTests {
             try writePNG(width: 3000, height: 4000, to: harness.folder.appending("shot3.png"))
             let tab = try await tabWithFiles(harness)
             let pane = tab.activePane
-            #expect(await waitUntil { pane.content.listedEntry(at: real(harness, "shot3.png")) != nil })
+            #expect(await waitUntil { pane.content.listedEntry(at: DiskPath(real(harness, "shot3.png"))) != nil })
             select(real(harness, "shot1.png"), in: tab)
             tab.perform(.viewFile)
             let viewer = try #require(pane.viewer)
@@ -199,7 +200,7 @@ extension ExplorerWindowlessTests {
             let tab = try await tabWithFiles(harness)
             let pane = tab.activePane
             let m = real(harness, "m.wav")
-            #expect(await waitUntil { pane.content.listedEntry(at: m) != nil })
+            #expect(await waitUntil { pane.content.listedEntry(at: DiskPath(m)) != nil })
             select(m, in: tab)
             tab.perform(.viewFile)
             let viewer = try #require(pane.viewer)

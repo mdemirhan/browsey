@@ -38,7 +38,7 @@ extension ExplorerWindowlessTests {
         }
 
         private func treeRows(_ tab: MainWindowController) -> [String] {
-            tab.sidebarController.model.treePresentation.visibleItemIDs.compactMap(\.filesystemPath)
+            tab.sidebarController.model.treePresentation.visibleItemIDs.compactMap { $0.filesystemPath?.string }
         }
 
         // The tree stays at the folder it was rooted at, by the listing's spelling, with the folder's row selected.
@@ -49,7 +49,10 @@ extension ExplorerWindowlessTests {
             let sub = made.folder + "/sub"
 
             #expect(await waitUntil { samePath(tab.shownFolderPath, sub) && !tab.isNavigating })
-            #expect(await waitUntil { model.selected == .filesystem(sub) && model.nodes[made.folder]?.loaded == true })
+            #expect(
+                await waitUntil {
+                    model.selected == .filesystem(DiskPath(sub)) && model.nodes[DiskPath(made.folder)]?.loaded == true
+                })
             #expect(bytes([tab.treeRootPath]) == bytes([made.folder]))
             #expect(bytes(treeRows(tab)) == bytes([made.folder, sub]))
             tab.window?.close()
@@ -65,7 +68,8 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { samePath(tab.shownFolderPath, made.folder) && !tab.isNavigating })
             #expect(
                 await waitUntil {
-                    model.selected == .filesystem(made.folder) && model.nodes[made.folder]?.loaded == true
+                    model.selected == .filesystem(DiskPath(made.folder))
+                        && model.nodes[DiskPath(made.folder)]?.loaded == true
                 })
             #expect(bytes([tab.treeRootPath]) == bytes([made.folder]))
             #expect(bytes(treeRows(tab)) == bytes([made.folder, made.folder + "/sub"]))

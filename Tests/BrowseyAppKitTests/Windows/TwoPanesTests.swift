@@ -71,8 +71,11 @@ extension ExplorerWindowlessTests {
             #expect(left.shownFolderPath == real(harness))
 
             await right.navigate(to: real(harness, "Alpha/Inner"), cause: .command)
-            #expect(right.navigationHistory.paths == [real(harness, "Alpha"), real(harness, "Alpha/Inner")])
-            #expect(left.navigationHistory.paths == [real(harness)])
+            #expect(
+                right.navigationHistory.paths == [
+                    DiskPath(real(harness, "Alpha")), DiskPath(real(harness, "Alpha/Inner")),
+                ])
+            #expect(left.navigationHistory.paths == [DiskPath(real(harness))])
             // The tab reads the active pane: the left one still.
             #expect(tab.shownFolderPath == real(harness))
             #expect(!tab.canGoBack)
@@ -133,8 +136,8 @@ extension ExplorerWindowlessTests {
 
             // A name being renamed is the pane's keyboard too.
             let item = try #require(tab.content.entries.first)
-            tab.content.select(paths: [item.path.string])
-            #expect(tab.content.beginRename(path: item.path.string))
+            tab.content.select(paths: [DiskPath(item.path.string)])
+            #expect(tab.content.beginRename(path: DiskPath(item.path.string)))
             harness.layout(tab)
             #expect(line.look == expectedLook(tab, lit: true))
             tab.content.renameCancelled()
@@ -194,22 +197,22 @@ extension ExplorerWindowlessTests {
             let root = model.rootPath
 
             tab.focusPane(right)
-            #expect(await waitUntil { model.selected == .filesystem(real(harness, "Beta/Inner")) })
-            #expect(model.nodes[real(harness, "Beta")]?.expanded == true)
+            #expect(await waitUntil { model.selected == .filesystem(DiskPath(real(harness, "Beta/Inner"))) })
+            #expect(model.nodes[DiskPath(real(harness, "Beta"))]?.expanded == true)
             #expect(model.rootPath == root)
             tab.focusPane(left)
-            #expect(await waitUntil { model.selected == .filesystem(real(harness)) })
+            #expect(await waitUntil { model.selected == .filesystem(DiskPath(real(harness))) })
 
             // A tree rooted below the other pane's folder goes back to that pane's own top when it becomes active,
             // and back again with the first.
-            model.initializeTree(real(harness, "Alpha"))
+            model.initializeTree(DiskPath(real(harness, "Alpha")))
             await left.navigate(to: real(harness, "Alpha"), cause: .command)
             await settle()
             tab.focusPane(right)
             #expect(await waitUntil { model.rootPath == root })
-            #expect(await waitUntil { model.selected == .filesystem(real(harness, "Beta/Inner")) })
+            #expect(await waitUntil { model.selected == .filesystem(DiskPath(real(harness, "Beta/Inner"))) })
             tab.focusPane(left)
-            #expect(await waitUntil { model.rootPath == real(harness, "Alpha") })
+            #expect(await waitUntil { model.rootPath == DiskPath(real(harness, "Alpha")) })
         }
 
         @Test func twoPanesAgainClosesThePaneThatIsntActiveAndBringsItBackWhereItWas() async throws {
@@ -222,7 +225,7 @@ extension ExplorerWindowlessTests {
             #expect(tab.window?.minSize != oneMinimum)
             tab.focusPane(right)
 
-            #expect(tab.sidebarController.paneFolders == [real(harness), real(harness, "Gamma")])
+            #expect(tab.sidebarController.paneFolders == [DiskPath(real(harness)), DiskPath(real(harness, "Gamma"))])
             tab.perform(.toggleTwoPanes)
             #expect(tab.panes.count == 1)
             #expect(tab.sidebarController.paneFolders.isEmpty)
@@ -247,10 +250,10 @@ extension ExplorerWindowlessTests {
             await right.navigate(to: real(harness, "Alpha"), cause: .command)
             await arrived(right)
             right.content.setViewFilterMode(.contains)
-            right.content.select(paths: [real(harness, "Alpha/Inner")])
+            right.content.select(paths: [real(harness, "Alpha/Inner")].map(DiskPath.init))
             right.content.setFilter("inn")
             let history = right.navigationHistory
-            #expect(history.paths == [real(harness), real(harness, "Alpha")])
+            #expect(history.paths == [DiskPath(real(harness)), DiskPath(real(harness, "Alpha"))])
             left.content.setViewFilterMode(.fuzzy)
 
             tab.perform(.toggleTwoPanes)
@@ -261,7 +264,7 @@ extension ExplorerWindowlessTests {
             #expect(back.shownFolderPath == real(harness, "Alpha"))
             #expect(back.navigationHistory == history)
             #expect(back.content.folderFilterMode == .contains)
-            #expect(back.content.selection.paths == [real(harness, "Alpha/Inner")])
+            #expect(back.content.selection.paths == [DiskPath(real(harness, "Alpha/Inner"))])
             #expect(back.content.filter == "inn")
             #expect(tab.activePane === left)
         }
@@ -303,7 +306,7 @@ extension ExplorerWindowlessTests {
             defer { withExtendedLifetime(operations) {} }
             let note = real(harness, "note.txt")
             left.content.focusList()
-            left.content.select(paths: [note])
+            left.content.select(paths: [DiskPath(note)])
             #expect(tab.canPerform(.copyToOtherPane))
 
             tab.perform(.copyToOtherPane)
@@ -312,16 +315,16 @@ extension ExplorerWindowlessTests {
             #expect(FileManager.default.fileExists(atPath: note))
             #expect(tab.activePane === left)
             // The other pane shows what arrived, selected, without waiting for a folder watch.
-            #expect(await waitUntil { right.content.selection.paths == [copied] })
+            #expect(await waitUntil { right.content.selection.paths == [DiskPath(copied)] })
             #expect(right.content.listed.contains { $0.path == DiskPath(copied) })
 
             try FileManager.default.removeItem(atPath: copied)
             #expect(await waitUntil { !tab.isWriteLocked })
-            left.content.select(paths: [note])
+            left.content.select(paths: [DiskPath(note)])
             tab.perform(.moveToOtherPane)
             #expect(await waitUntil { FileManager.default.fileExists(atPath: copied) })
             #expect(await waitUntil { !FileManager.default.fileExists(atPath: note) })
-            #expect(await waitUntil { right.content.selection.paths == [copied] })
+            #expect(await waitUntil { right.content.selection.paths == [DiskPath(copied)] })
             // The pane it left lets go of it at once.
             #expect(await waitUntil { !left.content.listed.contains { $0.path == DiskPath(note) } })
         }
@@ -331,7 +334,7 @@ extension ExplorerWindowlessTests {
             defer { Task { await harness.close() } }
             let tab = try await harness.open()
             tab.content.focusList()
-            tab.content.select(paths: [real(harness, "note.txt")])
+            tab.content.select(paths: [real(harness, "note.txt")].map(DiskPath.init))
             #expect(!tab.canPerform(.copyToOtherPane))
             #expect(!tab.canPerform(.moveToOtherPane))
             let second = tab.openSecondPane()
@@ -348,7 +351,7 @@ extension ExplorerWindowlessTests {
             defer { Task { await harness.close() } }
             let tab = try await harness.open()
             tab.content.focusList()
-            tab.content.select(paths: [real(harness, "Alpha")])
+            tab.content.select(paths: [real(harness, "Alpha")].map(DiskPath.init))
             #expect(tab.canPerform(.openSelectionInOtherPane))
 
             tab.perform(.openSelectionInOtherPane)
@@ -356,10 +359,11 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { other.shownFolderPath == real(harness, "Alpha") })
             #expect(tab.activePane === tab.panes[0])
 
-            tab.content.select(paths: [real(harness, "Beta")])
+            tab.content.select(paths: [real(harness, "Beta")].map(DiskPath.init))
             tab.perform(.openSelectionInOtherPane)
             #expect(await waitUntil { other.shownFolderPath == real(harness, "Beta") })
-            #expect(other.navigationHistory.paths == [real(harness, "Alpha"), real(harness, "Beta")])
+            #expect(
+                other.navigationHistory.paths == [DiskPath(real(harness, "Alpha")), DiskPath(real(harness, "Beta"))])
         }
 
         // Close Other Pane closes the pane that isn't active, which ever side it is on; with one pane it can't run.
@@ -540,12 +544,12 @@ extension ExplorerWindowlessTests {
             tab.workspace.setPaneSplit(0.6)
 
             let saved = tab.openTab
-            #expect(saved.path == real(harness))
-            #expect(saved.secondPane?.path == real(harness, "Beta"))
+            #expect(saved.path == DiskPath(real(harness)))
+            #expect(saved.secondPane?.path == DiskPath(real(harness, "Beta")))
             #expect(saved.secondPane?.viewMode == .icons)
             #expect(saved.activePane == 1)
             #expect(saved.paneSplit == 0.6)
-            #expect(tab.activePaneTab.path == real(harness, "Beta"))
+            #expect(tab.activePaneTab.path == DiskPath(real(harness, "Beta")))
             #expect(tab.activePaneTab.secondPane == nil)
 
             let start = StartupTabs.startupTab(saved, homePath: real(harness))
@@ -598,14 +602,14 @@ extension ExplorerWindowlessTests {
             copy.perform(.goBack)
             #expect(await waitUntil { copyLeft.shownFolderPath == real(harness) })
             await arrived(copyLeft)
-            copyLeft.content.select(paths: [real(harness, "note.txt")])
-            copyRight.content.select(paths: [real(harness, "Alpha/Inner")])
+            copyLeft.content.select(paths: [real(harness, "note.txt")].map(DiskPath.init))
+            copyRight.content.select(paths: [real(harness, "Alpha/Inner")].map(DiskPath.init))
             copyRight.content.setFilter("inn")
             let leftHistory = copyLeft.navigationHistory
             let rightHistory = copyRight.navigationHistory
-            #expect(leftHistory.paths == [real(harness), real(harness, "Beta")])
+            #expect(leftHistory.paths == [DiskPath(real(harness)), DiskPath(real(harness, "Beta"))])
             #expect(leftHistory.index == 0)
-            #expect(left.navigationHistory.paths == [real(harness)])
+            #expect(left.navigationHistory.paths == [DiskPath(real(harness))])
             #expect(right.content.selection.paths.isEmpty)
 
             group.closeTab(copy)
@@ -616,8 +620,8 @@ extension ExplorerWindowlessTests {
             await arrived(back.panes[1])
             #expect(back.panes[0].navigationHistory == leftHistory)
             #expect(back.panes[1].navigationHistory == rightHistory)
-            #expect(back.panes[0].content.selection.paths == [real(harness, "note.txt")])
-            #expect(back.panes[1].content.selection.paths == [real(harness, "Alpha/Inner")])
+            #expect(back.panes[0].content.selection.paths == [DiskPath(real(harness, "note.txt"))])
+            #expect(back.panes[1].content.selection.paths == [DiskPath(real(harness, "Alpha/Inner"))])
             #expect(back.panes[1].content.filter == "inn")
             #expect(back.panes[0].content.filter.isEmpty)
         }
@@ -748,7 +752,8 @@ extension ExplorerWindowlessTests {
             tab.contextMenus.contextMenu(
                 otherPane: .copyToOtherPane,
                 subject: ContextMenuSubject(
-                    surface: .content, scope: .selection, paths: [note.path.string], targetPath: note.path.string,
+                    surface: .content, scope: .selection, paths: [DiskPath(note.path.string)],
+                    targetPath: note.path.string,
                     entries: [ContextMenuCoordinator.commandEntry(note)]))
             let copied = real(harness, "Beta") + "/note.txt"
             #expect(await waitUntil { FileManager.default.fileExists(atPath: copied) })
@@ -757,7 +762,8 @@ extension ExplorerWindowlessTests {
             tab.contextMenus.contextMenu(
                 otherPane: .openSelectionInOtherPane,
                 subject: ContextMenuSubject(
-                    surface: .content, scope: .selection, paths: [alpha.path.string], targetPath: alpha.path.string,
+                    surface: .content, scope: .selection, paths: [DiskPath(alpha.path.string)],
+                    targetPath: alpha.path.string,
                     entries: [ContextMenuCoordinator.commandEntry(alpha)]))
             #expect(await waitUntil { right.shownFolderPath == real(harness, "Alpha") })
         }

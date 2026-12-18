@@ -59,7 +59,7 @@ func settle() async {
 
 func tab(_ path: String) -> OpenTabPreference {
     OpenTabPreference(
-        path: path, treeRootPath: "/Users/demo", favoritePath: nil, viewMode: .list, searchViewMode: .details,
+        path: DiskPath(path), treeRootPath: "/Users/demo", favoritePath: nil, viewMode: .list, searchViewMode: .details,
         sortBy: .name, sortDirection: .asc, includeHidden: false, foldersFirst: true, favoritesExpanded: true,
         locationsExpanded: true)
 }

@@ -355,8 +355,9 @@ final class ExplorerWindows: ExplorerWindowHost, ExplorerWindowListing {
             group.disksUnmounted(mountPaths, homePath: home, volumeRoot: volumeRoot)
         }
         let before = clipboard.contents
-        let followed = ClipboardRules.followThroughRemoval(before, Array(mountPaths))
-        clipboard.followKept { ClipboardRules.followThroughRemoval($0, Array(mountPaths)) }
+        let gone = mountPaths.map(DiskPath.init)  // path-border
+        let followed = ClipboardRules.followThroughRemoval(before, gone)
+        clipboard.followKept { ClipboardRules.followThroughRemoval($0, gone) }
         if followed != before {
             clipboard.set(followed, follows: before.capturedAt, from: nil)
             CutItemsLeftNotice.show(from: before, to: followed, in: controller.frontWindow()?.selected?.window)

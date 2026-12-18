@@ -340,15 +340,12 @@ public final class WriteCoordinator {
     {
         let items = result.items.map { item in
             WriteEffectItem(
-                sourcePath: item.sourcePath.string, destinationPath: item.destinationPath.string, status: item.status,
+                sourcePath: item.sourcePath, destinationPath: item.destinationPath, status: item.status,
                 mode: item.mode)
         }
-        // path-border
-        let changed = WriteEffects.pathsChangedForFolderSizes(
-            action: action, cut: result.mode == .cut, targetPath: result.destinationDirectoryPath.string, items: items,
-            trashedPaths: (result.trashedPaths ?? []).map(\.string),
-            replacedPaths: (result.replacedPaths ?? []).map(\.string), merged: result.merged)
-        return changed.map(DiskPath.init)
+        return WriteEffects.pathsChangedForFolderSizes(
+            action: action, cut: result.mode == .cut, targetPath: result.destinationDirectoryPath, items: items,
+            trashedPaths: result.trashedPaths ?? [], replacedPaths: result.replacedPaths ?? [], merged: result.merged)
     }
 
     private func writeServiceEvent(_ event: CopyPasteProgressEvent) {

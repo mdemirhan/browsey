@@ -33,14 +33,14 @@
                 let text = try #require(
                     await waitUntil { tab.content.entries.contains { $0.name == "w.txt" } }
                         ? tab.content.entries.first { $0.name == "w.txt" }?.path.string : nil)
-                tab.content.select(paths: [text])
+                tab.content.select(paths: [DiskPath(text)])
                 tab.perform(.viewAsViewer)
                 let viewer = try #require(tab.viewerInView)
                 #expect(await waitUntil { viewer.path == text && viewer.textView.string == "words\n" })
                 tab.focusPane(tab.activePane)
                 #expect(AutomationCommands.run("editSelectAll", controller: tab, window: window).status == .ok)
                 #expect(viewer.textView.selectedRange() == NSRange(location: 0, length: 6))
-                #expect(tab.selectedPaths == [text])
+                #expect(tab.selectedPaths == [DiskPath(text)])
                 tab.perform(.deselectAll)
                 #expect(await waitUntil { viewer.showsNothing })
                 #expect(AutomationCommands.run("editSelectAll", controller: tab, window: window).status == .ok)

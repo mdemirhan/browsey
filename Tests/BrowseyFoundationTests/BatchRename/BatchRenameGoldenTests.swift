@@ -18,7 +18,7 @@ struct BatchRenameGoldenTests {
 
         var item: BatchRenameItem {
             BatchRenameItem(
-                path: path ?? "/trip/\(name)", name: name, isFolder: isFolder, createdAt: createdAt,
+                path: DiskPath(path ?? "/trip/\(name)"), name: name, isFolder: isFolder, createdAt: createdAt,
                 modifiedAt: modifiedAt, takenAt: takenAt)
         }
     }

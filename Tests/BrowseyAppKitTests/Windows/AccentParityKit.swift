@@ -341,6 +341,8 @@ struct AccentNames {
 
     func told(_ text: String?) -> String { text.map { told($0) } ?? "nil" }
 
+    func told(_ path: DiskPath) -> String { told(path.string) }
+
     /// Several paths or texts, in the order given.
     func told(_ texts: [String]) -> String { "[" + texts.map { told($0) }.joined(separator: ", ") + "]" }
 
@@ -425,3 +427,7 @@ enum AccentParity {
         #expect(facts.map(\.key) == plain.map(\.key), "\(kind.testDescription): the same steps ran")
     }
 }
+
+/// `samePath` where one side is a path the app holds as a `DiskPath` now: by the same bytes.
+func samePath(_ left: DiskPath, _ right: String) -> Bool { samePath(left.string, right) }
+func samePath(_ left: String, _ right: DiskPath) -> Bool { samePath(left, right.string) }

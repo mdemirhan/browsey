@@ -2,7 +2,7 @@ import Foundation
 
 /// One row of the Go To list: a folder (or a file, in Go To's path mode) to go to, however it was found (`GoToRow`).
 public struct GoToRow: Equatable, Sendable {
-    public var path: String
+    public var path: DiskPath
     public var name: String
     /// Where it is, beside the name: a place's folder, a completion's whole path.
     public var detail: String
@@ -15,7 +15,7 @@ public struct GoToRow: Equatable, Sendable {
     public var isDirectory: Bool
 
     public init(
-        path: String, name: String, detail: String, nameRanges: [Range<Int>], isFavorite: Bool, canForget: Bool,
+        path: DiskPath, name: String, detail: String, nameRanges: [Range<Int>], isFavorite: Bool, canForget: Bool,
         isDirectory: Bool = true
     ) {
         self.path = path
@@ -30,11 +30,11 @@ public struct GoToRow: Equatable, Sendable {
 
 /// An item the disk offers to complete a typed path with: a folder, or a file in Go To.
 public struct GoToCompletion: Equatable, Sendable {
-    public var path: String
+    public var path: DiskPath
     public var name: String
     public var isDirectory: Bool
 
-    public init(path: String, name: String, isDirectory: Bool = true) {
+    public init(path: DiskPath, name: String, isDirectory: Bool = true) {
         self.path = path
         self.name = name
         self.isDirectory = isDirectory
@@ -45,11 +45,12 @@ public struct GoToCompletion: Equatable, Sendable {
 /// free-form text typed in the field.
 public enum GoToSubmission: Equatable, Sendable {
     case typed(String)
-    case row(path: String, isDirectory: Bool)
+    case row(path: DiskPath, isDirectory: Bool)
 
     public var path: String {
         switch self {
-        case .typed(let path), .row(let path, _): return path
+        case .typed(let path): return path
+        case .row(let path, _): return path.string  // path-border
         }
     }
 }
@@ -62,7 +63,7 @@ public enum GoToEffect: Equatable, Sendable {
     /// The folder or file to go to (or folder to move into).
     case submit(GoToSubmission)
     /// The opened folder to forget.
-    case forget(String)
+    case forget(DiskPath)
 }
 
 /// What a Go To box is for.
@@ -88,7 +89,7 @@ public struct GoToBoxState: Equatable, Sendable {
     public let purpose: GoToPurpose
     public let canForgetPlaces: Bool
     /// The home folder, written "~" in a path the field takes from a row.
-    public let homePath: String
+    public let homePath: DiskPath
     public private(set) var text = ""
     /// What the list was made for: what was typed. It differs from `text` while a row is shown in the field.
     public private(set) var listText = ""
@@ -108,13 +109,13 @@ public struct GoToBoxState: Equatable, Sendable {
     public var lastPointer: CGPoint?
     /// A completion or picker path put into the field: kept while the field still holds that exact byte spelling so
     /// Return submits the exact path on disk without trimming a literal trailing space.
-    private var completedRow: (text: String, path: String, isDirectory: Bool)?
+    private var completedRow: (text: String, path: DiskPath, isDirectory: Bool)?
     /// Incremented whenever `text` changes so delayed async create offers from an earlier edit are discarded.
     public private(set) var editRevision = 0
 
     public init(
         places: [Place], subfolders: [GoToCompletion] = [], purpose: GoToPurpose = .goTo, canForgetPlaces: Bool = true,
-        homePath: String = "", text: String = ""
+        homePath: DiskPath = "", text: String = ""
     ) {
         self.places = places
         self.subfolders = subfolders
@@ -147,7 +148,7 @@ public struct GoToBoxState: Equatable, Sendable {
     public static func trim(_ text: String) -> String { JSString.trimmed(text) }
     public var hasQuery: Bool { !JSString.trimmed(listText).isEmpty }
     /// Exact disk path held from Choose… or a folder completion row while the field still holds that exact spelling.
-    public var exactPickedFolderPath: String? {
+    public var exactPickedFolderPath: DiskPath? {
         guard let completed = completedRow, completed.isDirectory, ExactBytes.equal(completed.text, text) else {
             return nil
         }
@@ -219,7 +220,7 @@ public struct GoToBoxState: Equatable, Sendable {
     /// a "/" for a file: from the home folder as "~", unless a path from "/" was typed.
     public func fieldPath(for row: GoToRow) -> String {
         let fromRoot = isPathMode && PathText2.unquotedPath(listText).utf8.first == UInt8(ascii: "/")
-        let path = fromRoot ? row.path : Places.abbreviate(row.path, homePath: homePath)
+        let path = fromRoot ? row.path.string : Places.abbreviate(row.path, homePath: homePath)
         guard row.isDirectory else { return path }
         return path.hasSuffix("/") ? path : path + "/"
     }
@@ -243,9 +244,9 @@ public struct GoToBoxState: Equatable, Sendable {
 
     /// Sets a folder returned by the system folder picker, keeping its exact disk spelling (including any trailing
     /// space) until the field is edited.
-    public mutating func setPickedFolder(_ path: String) -> GoToEffect {
-        let effect = setText(path)
-        completedRow = (text: path, path: path, isDirectory: true)
+    public mutating func setPickedFolder(_ path: DiskPath) -> GoToEffect {
+        let effect = setText(path.string)
+        completedRow = (text: path.string, path: path, isDirectory: true)
         return effect
     }
 
@@ -269,9 +270,9 @@ public struct GoToBoxState: Equatable, Sendable {
 
     /// A folder was forgotten: it leaves the list at once, and the row that takes its place is the one selected (the
     /// last row when it was the last), so that ⌘⌫ again forgets the next folder down rather than the one at the top.
-    public mutating func forgetPlace(_ path: String) {
+    public mutating func forgetPlace(_ path: DiskPath) {
         let at = selectedIndex
-        places.removeAll { DiskPath($0.path) == DiskPath(path) }
+        places.removeAll { $0.path == path }
         letGoOfRow()
         rebuild(reselect: false)
         if at >= 0, !rows.isEmpty { selectedIndex = min(at, rows.count - 1) }
@@ -285,7 +286,7 @@ public struct GoToBoxState: Equatable, Sendable {
         self.places = places
         rebuild(reselect: false)
         guard let shown else { return }
-        if let index = rows.firstIndex(where: { DiskPath($0.path) == DiskPath(shown) }) {
+        if let index = rows.firstIndex(where: { $0.path == shown }) {
             selectedIndex = index
         } else {
             letGoOfRow()
@@ -315,7 +316,8 @@ public struct GoToBoxState: Equatable, Sendable {
         if isPathMode {
             rows = completions.map {
                 GoToRow(
-                    path: $0.path, name: $0.name, detail: $0.path, nameRanges: [], isFavorite: false, canForget: false,
+                    path: $0.path, name: $0.name, detail: $0.path.string, nameRanges: [], isFavorite: false,
+                    canForget: false,
                     isDirectory: $0.isDirectory)
             }
         } else {
@@ -328,7 +330,7 @@ public struct GoToBoxState: Equatable, Sendable {
                     nameRanges: match.nameRanges, isFavorite: match.place.isFavorite,
                     canForget: match.place.canForget)
             }
-            rows += subfolderRows(skipping: Set(rows.map { DiskPath($0.path) }))
+            rows += subfolderRows(skipping: Set(rows.map(\.path)))
         }
         // What is typed decides what is selected: the best place while a name is typed (and before, for Go To),
         // nothing while a path is typed until ↓ picks a completion. Re-evaluated when the text, the mode or the
@@ -341,7 +343,7 @@ public struct GoToBoxState: Equatable, Sendable {
     /// by name alone, as the folder they are in would match them all.
     private func subfolderRows(skipping listed: Set<DiskPath>) -> [GoToRow] {
         guard hasQuery, !subfolders.isEmpty else { return [] }
-        let candidates = subfolders.filter { !listed.contains(DiskPath($0.path)) }.map {
+        let candidates = subfolders.filter { !listed.contains($0.path) }.map {
             Place(path: $0.path, name: $0.name, displayPath: $0.name, isFavorite: false, isVisited: false, score: 0)
         }
         return Places.rank(candidates, query: listText).map { match in

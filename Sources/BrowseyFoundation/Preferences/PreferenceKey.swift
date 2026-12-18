@@ -112,9 +112,9 @@ public enum PreferenceKey: String, CaseIterable, Sendable, Hashable {
         case .restoreSessionOnStartup: .of(\.restoreSessionOnStartup)
         case .openTabs: .of(\.openTabs)
         case .activeTabIndex: .of(\.activeTabIndex)
-        case .treeRootPath: .ofPath(\.treeRootPath)
-        case .lastVisitedPath: .ofPath(\.lastVisitedPath)
-        case .lastVisitedFavoritePath: .ofPath(\.lastVisitedFavoritePath)
+        case .treeRootPath: .of(\.treeRootPath)
+        case .lastVisitedPath: .of(\.lastVisitedPath)
+        case .lastVisitedFavoritePath: .of(\.lastVisitedFavoritePath)
         case .favorites: .of(\.favorites)
         case .favoritesPlacement: .of(\.favoritesPlacement)
         case .favoritesExpanded: .of(\.favoritesExpanded)
@@ -132,7 +132,7 @@ public enum PreferenceKey: String, CaseIterable, Sendable, Hashable {
         case .windowViews: .of(\.windowViews)
         case .newTabViewID: .of(\.newTabViewID)
         case .newWindowsOpenIn: .of(\.newWindowsOpenIn)
-        case .newWindowsFolder: .ofPath(\.newWindowsFolder)
+        case .newWindowsFolder: .of(\.newWindowsFolder)
         case .memoryForSpeed: .of(\.memoryForSpeed)
         case .lastRunVersion: .of(\.lastRunVersion)
         }
@@ -169,15 +169,6 @@ private struct PreferenceField: @unchecked Sendable {
             encode: { (try? JSONNode.of($0[keyPath: keyPath])) ?? .null })
     }
 
-    /// A field that is a folder's path: the same as another when it is the same bytes, as a `DiskPath` is. Swift's
-    /// `==` on its text would take a path respelled for no change, and it would never be written.
-    static func ofPath(_ keyPath: WritableKeyPath<AppPreferences, String?>) -> PreferenceField {
-        PreferenceField(
-            keyPath: keyPath,
-            same: { $0[keyPath: keyPath].map { DiskPath($0) } == $1[keyPath: keyPath].map { DiskPath($0) } },
-            copy: { source, target in target[keyPath: keyPath] = source[keyPath: keyPath] },
-            encode: { (try? JSONNode.of($0[keyPath: keyPath])) ?? .null })
-    }
 }
 
 extension AppPreferences {

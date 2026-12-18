@@ -6,10 +6,10 @@ import BrowseyFoundation
 extension SidebarViewController {
     // MARK: What a tab keeps
 
-    var treeRootPath: String { model.rootPath }
+    var treeRootPath: DiskPath { model.rootPath }
 
     /// The favorite the tab was opened on, if its favorite row is the selection.
-    var favoritePath: String? { model.selected?.favoritePath }
+    var favoritePath: DiskPath? { model.selected?.favoritePath }
 
     var selectedTreeItemID: String? { model.selected?.rawValue }
 
@@ -21,14 +21,15 @@ extension SidebarViewController {
 
     /// A tab opens with the sidebar it was saved with: the tree's top, the row selected and the sections open.
     func restore(
-        rootPath: String, folder: String, favoritePath: String?, favoritesExpanded: Bool, locationsExpanded: Bool,
+        rootPath: DiskPath, folder: DiskPath, favoritePath: DiskPath?, favoritesExpanded: Bool, locationsExpanded: Bool,
         includeHidden: Bool
     ) {
-        model.homePath = DiskPath.home.string
+        model.homePath = DiskPath.home
         model.includeHidden = includeHidden
         model.currentPath = folder
         let selected: TreeItemID? =
-            favoritePath.map { TreeItemID.favorite($0) } ?? (folder.isEmpty ? nil : TreeItemID.filesystem(folder))
+            favoritePath.map { TreeItemID.favorite($0) }
+            ?? (folder.string.isEmpty ? nil : TreeItemID.filesystem(folder))
         model.restore(
             rootPath: rootPath, selected: selected,
             subview: favoritePath != nil && model.placement == .separate ? .favorites : .tree,
@@ -57,20 +58,20 @@ extension SidebarViewController {
 
     /// The window opened a folder. `open` says how it was reached. `path` is the folder's as its pane knows it
     /// (`BrowserPane.folderPath`), which is how the tree's rows spell it: the tree tells its folders apart byte for byte.
-    func folderOpened(_ path: String, _ open: SidebarOpen = .other) {
+    func folderOpened(_ path: DiskPath, _ open: SidebarOpen = .other) {
         Task { await model.folderOpened(path, open) }
     }
 
     /// Another pane of the tab became the active one (`SidebarModel.activePaneChanged`), with where the tree started
     /// while it was last active. Hidden Files is the tab's, so the tree's hidden folders stay as they are.
-    func activePaneChanged(to path: String, root: String? = nil) {
+    func activePaneChanged(to path: DiskPath, root: DiskPath? = nil) {
         // What clicks in the tree left waiting tidies first (`SidebarModel.activePaneChanged`).
         Task { await model.activePaneChanged(to: path, root: root) }
     }
 
     /// The window opened a folder it can't read, showing why.
     func folderOpenedWithError(_ path: String, _ open: SidebarOpen) {
-        Task { await model.folderOpenedWithError(path, open) }
+        Task { await model.folderOpenedWithError(DiskPath(path), open) }  // path-border
     }
 
     /// The folder asked for could not be opened.
@@ -122,13 +123,14 @@ extension SidebarViewController {
 
     /// The folder "Use as Tree Root" roots the tree at.
     func rootTreeTarget(
-        focusedPane: ExplorerPane?, lastFocusedPane: ExplorerPane?, selectedContentFolder: String?, currentPath: String
-    ) -> String? {
+        focusedPane: ExplorerPane?, lastFocusedPane: ExplorerPane?, selectedContentFolder: DiskPath?,
+        currentPath: DiskPath
+    ) -> DiskPath? {
         if let menu = model.menuTarget?.path { return menu }
         let active = focusedPane ?? lastFocusedPane
         let selected = active == .tree ? model.selectedTreeTargetPath : selectedContentFolder
-        if let selected, !selected.isEmpty { return selected }
-        return currentPath.isEmpty ? nil : currentPath
+        if let selected, !selected.string.isEmpty { return selected }
+        return currentPath.string.isEmpty ? nil : currentPath
     }
 
     /// Opens the selected row again (Return).
@@ -171,7 +173,7 @@ extension SidebarViewController {
         if outlineList(for: model.subview) === tree { holdTidy() }
     }
 
-    func rootTree(at path: String) {
+    func rootTree(at path: DiskPath) {
         model.rootTree(at: path)
     }
 
@@ -205,10 +207,12 @@ extension SidebarViewController {
     }
 
     /// Folders were renamed or moved: what the tree knows of how each was used goes with them.
-    func followMoves(_ moves: [PathMove]) { model.followMoves { ExplorerTabs.followMovedPath($0, moves) } }
+    func followMoves(_ moves: [PathMove]) {
+        model.followMoves { DiskPath(ExplorerTabs.followMovedPath($0.string, moves)) }
+    }  // path-border
 
     /// Adds `path` to the favorites, or takes it out when it is one; a change that would do nothing is not saved.
-    func toggleFavorite(_ path: String) {
+    func toggleFavorite(_ path: DiskPath) {
         let homePath = model.homePath
         if Favorites.contains(model.favorites, path: path) {
             guard let next = Favorites.removing(path, from: model.favorites) else { return }
@@ -222,13 +226,13 @@ extension SidebarViewController {
         refresh()
     }
 
-    func isFavorite(_ path: String) -> Bool {
+    func isFavorite(_ path: DiskPath) -> Bool {
         Favorites.contains(model.favorites, path: path)
     }
 
     /// Change Icon…: the icon picker beside the favorite's row. What is chosen is the favorite's icon in every window.
-    func changeIcon(ofFavorite path: String) {
-        guard let favorite = model.favorites.first(where: { JSString.equals($0.path, path) }) else { return }
+    func changeIcon(ofFavorite path: DiskPath) {
+        guard let favorite = model.favorites.first(where: { $0.path == path }) else { return }
         let name = FavoriteLabel.label(for: path, homePath: model.homePath, startupDiskName: model.startupDiskName())
         let popover = FavoriteIconPopover(name: name, current: favorite.icon) { [weak self] icon in
             self?.setIcon(icon, ofFavorite: path)
@@ -238,7 +242,7 @@ extension SidebarViewController {
     }
 
     /// The favorite at `path` takes `icon`; nothing is saved when it has it already, or is no longer a favorite.
-    func setIcon(_ icon: FavoriteIconID, ofFavorite path: String) {
+    func setIcon(_ icon: FavoriteIconID, ofFavorite path: DiskPath) {
         guard let next = Favorites.changingIcon(of: path, to: icon, in: model.favorites) else { return }
         model.favorites = next
         updatePreferences { $0.favorites = next }
@@ -246,7 +250,7 @@ extension SidebarViewController {
     }
 
     /// Where the favorite's row is in view, in the list that shows it: the tree, or Favorites in their own section.
-    func favoriteRowPlace(_ path: String) -> (rect: NSRect, view: NSView)? {
+    func favoriteRowPlace(_ path: DiskPath) -> (rect: NSRect, view: NSView)? {
         for list in [sections, tree] {
             guard let index = list.index(ofItem: .favorite(path)) else { continue }
             let visible = list.outline.visibleRect
@@ -257,11 +261,11 @@ extension SidebarViewController {
     }
 
     /// `revealFavoriteInTree`: the menu's Reveal in Tree, and taking a favorite out from its own menu.
-    func revealFavoriteInTree(_ path: String) {
+    func revealFavoriteInTree(_ path: DiskPath) {
         model.selectItem(.filesystem(path), replacingFolderOnScreen: true)
     }
 
-    var selectedTreeTargetPath: String? { model.selectedTreeTargetPath }
+    var selectedTreeTargetPath: DiskPath? { model.selectedTreeTargetPath }
 
     /// What kind of row the selection is, for the rules of which commands act (`selectedTreeTargetKind`).
     var selectedTreeTargetKind: SelectedTreeTargetKind? {
@@ -272,7 +276,7 @@ extension SidebarViewController {
     }
 
     /// Go ▸ the startup disk and Go ▸ Trash: as a click on the Locations row.
-    func openLocation(_ path: String) {
+    func openLocation(_ path: DiskPath) {
         model.selectItem(.location(path))
     }
 

@@ -7,13 +7,13 @@ import Testing
 /// from Linux). The selection takes them for two items: a path is told from another by its bytes.
 struct TwoSpellingsSelectionTests {
     /// "café.txt" with its "é" as one scalar, and as an "e" and its accent.
-    private let composed = "/demo/caf\u{E9}.txt"
-    private let decomposed = "/demo/cafe\u{301}.txt"
-    private let plain = "/demo/plain.txt"
-    private var entries: [String] { [composed, decomposed, plain] }
+    private let composed: DiskPath = "/demo/caf\u{E9}.txt"
+    private let decomposed: DiskPath = "/demo/cafe\u{301}.txt"
+    private let plain: DiskPath = "/demo/plain.txt"
+    private var entries: [DiskPath] { [composed, decomposed, plain] }
 
-    private func bytes(_ paths: [String]) -> [DiskPath] { paths.map(DiskPath.init) }
-    private func bytes(_ path: String?) -> DiskPath? { path.map(DiskPath.init) }
+    private func bytes(_ paths: [DiskPath]) -> [DiskPath] { paths }
+    private func bytes(_ path: DiskPath?) -> DiskPath? { path }
 
     @Test func aSelectionOfOneSpellingIsNotASelectionOfTheOther() {
         #expect(ContentSelection.single(composed) != ContentSelection.single(decomposed))
@@ -32,14 +32,14 @@ struct TwoSpellingsSelectionTests {
             paths: [composed, decomposed, "/demo/gone.txt"], anchorPath: decomposed, leadPath: "/demo/gone.txt")
         let kept = all.sanitized(entryPaths: entries)
         #expect(bytes(kept.paths) == bytes([composed, decomposed]))
-        #expect(bytes(kept.anchorPath) == DiskPath(decomposed))
-        #expect(bytes(kept.leadPath) == DiskPath(decomposed))
+        #expect(bytes(kept.anchorPath) == decomposed)
+        #expect(bytes(kept.leadPath) == decomposed)
 
         // One spelling leaves the list: the other stays selected, and is not taken for it.
         let one = ContentSelection.of([composed, decomposed]).sanitized(entryPaths: [decomposed, plain])
         #expect(bytes(one.paths) == bytes([decomposed]))
-        #expect(bytes(one.anchorPath) == DiskPath(decomposed))
-        #expect(bytes(one.leadPath) == DiskPath(decomposed))
+        #expect(bytes(one.anchorPath) == decomposed)
+        #expect(bytes(one.leadPath) == decomposed)
 
         // The one selected leaves, the other stays listed: nothing is selected, and the place is the one it left.
         let gone = ContentSelection.single(decomposed).sanitized(entryPaths: [composed, plain], previousPaths: entries)
@@ -55,21 +55,21 @@ struct TwoSpellingsSelectionTests {
                 == bytes([decomposed, plain]))
         let extended = ContentSelection.single(composed).extended(entryPaths: entries, to: decomposed)
         #expect(bytes(extended.paths) == bytes([composed, decomposed]))
-        #expect(bytes(extended.anchorPath) == DiskPath(composed))
-        #expect(bytes(extended.leadPath) == DiskPath(decomposed))
+        #expect(bytes(extended.anchorPath) == composed)
+        #expect(bytes(extended.leadPath) == decomposed)
     }
 
     @Test func aToggleFlipsTheSpellingPressedAndLeavesTheOther() {
         // Added beside the other.
         let both = ContentSelection.single(composed).toggled(entryPaths: entries, path: decomposed)
         #expect(bytes(both.paths) == bytes([composed, decomposed]))
-        #expect(bytes(both.anchorPath) == DiskPath(decomposed))
-        #expect(bytes(both.leadPath) == DiskPath(decomposed))
+        #expect(bytes(both.anchorPath) == decomposed)
+        #expect(bytes(both.leadPath) == decomposed)
         // Taken out, the other stays, and becomes the lead and the anchor.
         let one = both.toggled(entryPaths: entries, path: decomposed)
         #expect(bytes(one.paths) == bytes([composed]))
-        #expect(bytes(one.anchorPath) == DiskPath(composed))
-        #expect(bytes(one.leadPath) == DiskPath(composed))
+        #expect(bytes(one.anchorPath) == composed)
+        #expect(bytes(one.leadPath) == composed)
         // The other spelling of the only one selected is not the one selected: it is added, not taken out.
         let added = ContentSelection.single(decomposed).toggled(entryPaths: entries, path: composed)
         #expect(bytes(added.paths) == bytes([composed, decomposed]))
@@ -100,7 +100,7 @@ struct TwoSpellingsSelectionTests {
         let box = DragSelectionBox(left: 40, top: 0, right: 60, bottom: 2 * layout.rowHeight)
         let hits = DragSelection.flowListItems(
             box: box, entryPaths: entries, rowsPerColumn: 3, rowHeight: layout.rowHeight, itemWidth: layout.itemWidth,
-            columnGap: layout.columnGap, sizes: [DiskPath(composed): narrow])
+            columnGap: layout.columnGap, sizes: [composed: narrow])
         #expect(bytes(hits.map(\.path)) == bytes([decomposed]))
     }
 
@@ -109,16 +109,19 @@ struct TwoSpellingsSelectionTests {
         let (first, second) = ("/demo/caf\u{E9}", "/demo/cafe\u{301}")
         var memories: FolderViewMemories = [:]
         memories = memories.remembering(
-            FolderViewMemory(selection: .single(first + "/a"), scrollTop: 1), at: first, historyPaths: [first])
+            FolderViewMemory(selection: .single(DiskPath(first + "/a")), scrollTop: 1), at: DiskPath(first),
+            historyPaths: [DiskPath(first)]
+        )
         memories = memories.remembering(
-            FolderViewMemory(selection: .single(second + "/b"), scrollTop: 2), at: second,
-            historyPaths: [first, second])
+            FolderViewMemory(selection: .single(DiskPath(second + "/b")), scrollTop: 2), at: DiskPath(second),
+            historyPaths: [DiskPath(first), DiskPath(second)])
         #expect(memories.count == 2)
         #expect(memories[DiskPath(first)]?.scrollTop == 1)
         #expect(memories[DiskPath(second)]?.scrollTop == 2)
         // A folder no longer in the history is forgotten, the other spelling of it kept.
         memories = memories.remembering(
-            FolderViewMemory(selection: .empty, scrollTop: 3), at: "/demo", historyPaths: [second, "/demo"])
+            FolderViewMemory(selection: .empty, scrollTop: 3), at: "/demo",
+            historyPaths: [second, "/demo"].map(DiskPath.init))
         #expect(memories[DiskPath(first)] == nil && memories[DiskPath(second)]?.scrollTop == 2)
     }
 }

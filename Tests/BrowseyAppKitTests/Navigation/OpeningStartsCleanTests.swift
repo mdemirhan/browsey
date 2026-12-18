@@ -77,14 +77,14 @@ extension ExplorerWindowlessTests {
             }
 
             let alpha = listed(harness, "Alpha")
-            #expect(await waitUntil { model.nodes[alpha] != nil })
-            model.selectItem(.filesystem(alpha))
+            #expect(await waitUntil { model.nodes[DiskPath(alpha)] != nil })
+            model.selectItem(.filesystem(DiskPath(alpha)))
             #expect(await waitUntil { tab.shownFolderPath == alpha })
             harness.layout(tab)
             expectNothingSelected()
 
             let beta = listed(harness, "Beta")
-            model.selectItem(.favorite(beta))
+            model.selectItem(.favorite(DiskPath(beta)))
             #expect(await waitUntil { tab.shownFolderPath == beta })
             harness.layout(tab)
             expectNothingSelected()
@@ -92,7 +92,7 @@ extension ExplorerWindowlessTests {
             tab.go(to: listed(harness, ""))
             #expect(await waitUntil { tab.shownFolderPath == listed(harness, "") })
             let gamma = try #require(tab.content.entries.first { $0.name == "Gamma" })
-            tab.content.select(paths: [gamma.path.string])
+            tab.content.select(paths: [DiskPath(gamma.path.string)])
             tab.content.focusList()
             tab.perform(.openSelection)
             #expect(await waitUntil { tab.shownFolderPath == listed(harness, "Gamma") })
@@ -151,26 +151,26 @@ extension ExplorerWindowlessTests {
             await rooted(tab, harness)
             let model = sidebar(tab).model
             let beta = listed(harness, "Beta")
-            #expect(await waitUntil { model.nodes[beta] != nil })
+            #expect(await waitUntil { model.nodes[DiskPath(beta)] != nil })
             let files = HeldFolder(beta)
             defer { files.letGo() }
             reading(files, tab, harness)
             let timers = TestTimers()
             tab.timers = timers
 
-            model.selectItem(.filesystem(beta))
+            model.selectItem(.filesystem(DiskPath(beta)))
             #expect(await waitUntil { files.reads(of: beta) == 1 })
             #expect(tab.isNavigating)
-            #expect(model.selected == .filesystem(beta))
+            #expect(model.selected == .filesystem(DiskPath(beta)))
             #expect(tab.shownFolderPath == root)
 
             tab.perform(.refreshOrApplySearchSort)
             await settle()
-            #expect(model.selected == .filesystem(beta))
+            #expect(model.selected == .filesystem(DiskPath(beta)))
             #expect(tab.pendingChange == nil)
             tab.readAgain()
             await settle()
-            #expect(model.selected == .filesystem(beta))
+            #expect(model.selected == .filesystem(DiskPath(beta)))
             #expect(tab.pendingChange == nil)
             #expect(tab.isNavigating)
 
@@ -181,7 +181,7 @@ extension ExplorerWindowlessTests {
             await comeBack(timers)
             #expect(tab.shownFolderPath == beta)
             #expect(names(tab) == ["Inner"])
-            #expect(model.selected == .filesystem(beta))
+            #expect(model.selected == .filesystem(DiskPath(beta)))
             #expect(files.reads(of: root) == 0)
             #expect(files.reads(of: beta) == 1)
             await harness.close()

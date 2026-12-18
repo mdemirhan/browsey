@@ -416,7 +416,7 @@ struct ContentModelTests {
         controller.onTagRefresh = { tagBatches.append($0) }
         var scrollIdleCalls = 0
         controller.onScrollIdle = { scrollIdleCalls += 1 }
-        controller.show(folder: "/f", entries: [entry], selecting: [entry.path.string], keepingScroll: false)
+        controller.show(folder: "/f", entries: [entry], selecting: [entry.path], keepingScroll: false)
         spy.repaintBatches.removeAll()
         spy.refreshCalls = 0
 
@@ -492,7 +492,7 @@ struct ContentModelTests {
         sidebar.view.layoutSubtreeIfNeeded()
 
         var openedPaths: [String] = []
-        sidebar.model.openFolder = { path, _ in openedPaths.append(path) }
+        sidebar.model.openFolder = { path, _ in openedPaths.append(path.string) }
         scrolling = true
         let targetID = TreeItemID.filesystem("/Users/demo/Folder-06")
         let rowBefore = try #require(sidebar.tree.index(ofItem: targetID))
@@ -534,7 +534,7 @@ struct ContentModelTests {
         let ctrlPoint = sidebar.tree.outline.convert(NSPoint(x: ctrlRect.midX, y: ctrlRect.midY), to: nil)
         var menuPaths: [String] = []
         sidebar.contextMenuProvider = { request in
-            menuPaths.append(request.item.path ?? "")
+            menuPaths.append(request.item.path?.string ?? "")
             return nil
         }
         scrolling = true

@@ -193,12 +193,12 @@ extension ExplorerWindowlessTests {
             tab.perform(.viewAsDetails)
             _ = await waitUntil { !bars(tab).isEmpty }
             let note = try #require(tab.content.entries.first { $0.name == "note.txt" }).path.string
-            tab.content.select(paths: [note])
-            #expect(tab.selectedPaths == [note])
+            tab.content.select(paths: [DiskPath(note)])
+            #expect(tab.selectedPaths == [DiskPath(note)])
             try "y".write(to: harness.folder.appending("new.txt"), atomically: true, encoding: .utf8)
             tab.refresh()
             #expect(await waitUntil { tab.content.entries.contains { $0.name == "new.txt" } })
-            #expect(tab.selectedPaths == [note])
+            #expect(tab.selectedPaths == [DiskPath(note)])
             #expect(tab.content.container(for: .none))
             try FileManager.default.removeItem(atPath: note)
             tab.refresh()

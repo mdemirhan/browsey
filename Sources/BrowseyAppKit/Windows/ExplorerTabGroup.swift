@@ -365,10 +365,10 @@ final class ExplorerTabGroup: ExplorerWindowLike {
     /// other than the active pane's (`AppPreferences.newWindowsFolderPath`); nil where they open on that pane's folder.
     private func newWindowsFolder(from tab: MainWindowController) -> String? {
         let home = host?.home ?? DiskPath.home.string
-        guard let folder = tab.preferences.newWindowsFolderPath(home: home),
-            !samePath(folder, tab.activePane.shownFolderPath)
+        guard let folder = tab.preferences.newWindowsFolderPath(home: DiskPath(home)),  // path-border
+            !samePath(folder.string, tab.activePane.shownFolderPath)  // path-border
         else { return nil }
-        return folder
+        return folder.string  // path-border
     }
 
     /// `openNewTab` (⌘T): a tab on the folder on screen, with a history of its own and the view, selection and scroll
@@ -618,10 +618,10 @@ final class ExplorerTabGroup: ExplorerWindowLike {
             preference.viewMode != .viewer
             ? nil : copiesPane ? tab.activePane.viewerForCopy : tab.activePane.viewerForNewPane
         if let path {
-            preference.path = path
+            preference.path = DiskPath(path)  // path-border
             preference.favoritePath = nil
         }
-        guard preference.path?.isEmpty == false, let host else { return }
+        guard preference.path?.string.isEmpty == false, let host else { return }
         guard host.controller.openWindowFrom(windowID, tabs: [preference], activeTabIndex: 0, newTab: newTab) else {
             return
         }

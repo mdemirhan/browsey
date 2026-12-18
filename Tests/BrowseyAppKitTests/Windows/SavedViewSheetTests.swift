@@ -501,13 +501,13 @@ extension ExplorerWindowlessTests {
             let sheet = try SheetInput.tabSheet(tab)
             try SheetInput.click("tabViewOptions.keep.Folder", in: sheet)
             try SheetInput.choose("Choose Folder\u{2026}", in: "tabViewOptions.folder", of: sheet)
-            #expect(await waitUntil { sheet.draft.keeps.pane?.folder == beta })
+            #expect(await waitUntil { sheet.draft.keeps.pane?.folder == DiskPath(beta) })
             let folder = try #require(SheetInput.control("tabViewOptions.folder", in: sheet, as: NSPopUpButton.self))
             #expect(folder.titleOfSelectedItem == "Beta")
             answer.path = nil
             try SheetInput.choose("Choose Folder\u{2026}", in: "tabViewOptions.folder", of: sheet)
             #expect(await waitUntil { folder.titleOfSelectedItem == "Beta" })
-            #expect(sheet.draft.keeps.pane?.folder == beta)
+            #expect(sheet.draft.keeps.pane?.folder == DiskPath(beta))
         }
 
         // MARK: Size

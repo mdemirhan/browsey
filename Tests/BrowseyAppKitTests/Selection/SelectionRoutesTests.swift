@@ -80,7 +80,7 @@ extension ExplorerWindowlessTests {
                 directoryService: service, iconStore: TestServices.icons, clipboard: harness.windows.clipboard,
                 preferences: harness.channel)
             let lead = tab.content.entries[250].path.string
-            tab.content.select(paths: [lead])
+            tab.content.select(paths: [DiskPath(lead)])
             let (history, shown) = (tab.navigationHistory.paths, tab.shownFolderPath)
 
             tab.perform(.viewAsIcons)
@@ -88,8 +88,8 @@ extension ExplorerWindowlessTests {
             harness.layout(tab)
             await settle()
             #expect(tab.viewMode == .icons)
-            #expect(tab.selectedPaths == [lead])
-            #expect(tab.content.selection.leadPath == lead)
+            #expect(tab.selectedPaths == [DiskPath(lead)])
+            #expect(tab.content.selection.leadPath == DiskPath(lead))
             #expect(tab.navigationHistory.paths == history)
             #expect(tab.shownFolderPath == shown)
             #expect(counter.reads == 0)
@@ -97,7 +97,7 @@ extension ExplorerWindowlessTests {
             #expect(scroller.isInView(index: 250))
 
             // A lead at the start of the list: the new view is at its top, not where the last one was.
-            tab.content.select(paths: [tab.content.entries[0].path.string])
+            tab.content.select(paths: [DiskPath(tab.content.entries[0].path.string)])
             tab.content.pane?.scrollPosition = (top: 2_000, left: 0)
             tab.perform(.viewAsDetails)
             #expect(await waitUntil { !(tab.content.pane is ItemGridPane) })

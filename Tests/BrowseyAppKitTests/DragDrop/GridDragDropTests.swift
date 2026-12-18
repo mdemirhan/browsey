@@ -11,7 +11,7 @@ extension ExplorerWindowlessTests {
     @MainActor
     @Suite struct GridDragDropTests {
         private func marks(_ mode: ClipboardMode, _ paths: [String]) -> ClipboardMarks? {
-            ClipboardMarks(ClipboardRules.set(mode, paths, capturedAt: "t"), enabled: true)
+            ClipboardMarks(ClipboardRules.set(mode, paths.map(DiskPath.init), capturedAt: "t"), enabled: true)
         }
 
         // In the Compact List an item on the clipboard has the copy or scissors glyph

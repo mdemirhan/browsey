@@ -1,7 +1,7 @@
 import Foundation
 
 public struct Place: Codable, Equatable, Sendable {
-    public var path: String
+    public var path: DiskPath
     public var name: String
     /// The path as shown, with the home folder as "~"; also what a typed word is looked for in.
     public var displayPath: String
@@ -21,7 +21,7 @@ public struct Place: Codable, Equatable, Sendable {
     }
 
     public init(
-        path: String, name: String, displayPath: String, isFavorite: Bool, isVisited: Bool, score: Double,
+        path: DiskPath, name: String, displayPath: String, isFavorite: Bool, isVisited: Bool, score: Double,
         isDestination: Bool = false, isOtherPane: Bool = false
     ) {
         self.path = path
@@ -45,20 +45,20 @@ public struct PlaceMatch: Equatable, Sendable {
 }
 
 public enum FavoriteLabel {
-    public static func trashPath(homePath: String) -> String {
-        homePath.isEmpty ? "" : "\(homePath)/.Trash"
+    public static func trashPath(homePath: DiskPath) -> DiskPath {
+        homePath.string.isEmpty ? "" : DiskPath("\(homePath.string)/.Trash")
     }
 
     /// Home, Applications, Trash (the home folder's or a disk's, as its tab says), the startup disk's name, or the
     /// folder's own name.
     public static func label(
-        for path: String, homePath: String, startupDiskName: String = VolumePaths.defaultStartupDiskName
+        for path: DiskPath, homePath: DiskPath, startupDiskName: String = VolumePaths.defaultStartupDiskName
     ) -> String {
-        if JSString.equals(path, homePath) { return "Home" }
-        if JSString.equals(path, "/Applications") { return "Applications" }
+        if path == homePath { return "Home" }
+        if path == "/Applications" { return "Applications" }
         if Paths.isTrashFolder(path, homePath: homePath) { return "Trash" }
-        if JSString.equals(path, "/") { return startupDiskName }
-        return PathText.leafName(path)
+        if path.isRoot { return startupDiskName }
+        return PathText.leafName(path.string)
     }
 }
 
@@ -79,57 +79,58 @@ public enum Places {
     /// items, the folders chosen before (`destinationFolders`) join them, each scored by its visits and its choices
     /// together, and the other pane's folder comes first.
     public static func build(
-        visitedFolders: [VisitedFolder], favoritePaths: [String], currentPath: String, homePath: String, now: Double,
+        visitedFolders: [VisitedFolder], favoritePaths: [DiskPath], currentPath: String, homePath: DiskPath,
+        now: Double,
         startupDiskName: String = VolumePaths.defaultStartupDiskName, destinationFolders: [VisitedFolder] = [],
         otherPanePath: String? = nil
     ) -> [Place] {
-        let favorites = Set(favoritePaths.map(ExactKey.init))
+        let favorites = Set(favoritePaths)
         // Insertion order is kept, as a Map keeps it; setting a path again replaces its value in place.
-        var order: [ExactKey] = []
-        var places: [ExactKey: Place] = [:]
-        func set(_ key: ExactKey, _ place: Place) {
+        var order: [DiskPath] = []
+        var places: [DiskPath: Place] = [:]
+        func set(_ key: DiskPath, _ place: Place) {
             if places.updateValue(place, forKey: key) == nil {
                 order.append(key)
             }
         }
         for folder in visitedFolders {
             set(
-                ExactKey(folder.path),
+                folder.path,
                 Place(
                     path: folder.path,
                     // Named as the sidebar names them: Home, Trash, the startup disk.
                     name: FavoriteLabel.label(
                         for: folder.path, homePath: homePath, startupDiskName: startupDiskName),
                     displayPath: abbreviate(folder.path, homePath: homePath),
-                    isFavorite: favorites.contains(ExactKey(folder.path)),
+                    isFavorite: favorites.contains(folder.path),
                     isVisited: true,
                     score: VisitedFolders.score(folder, now: now)))
         }
-        func place(_ path: String, isVisited: Bool, score: Double) -> Place {
+        func place(_ path: DiskPath, isVisited: Bool, score: Double) -> Place {
             Place(
                 path: path, name: FavoriteLabel.label(for: path, homePath: homePath, startupDiskName: startupDiskName),
-                displayPath: abbreviate(path, homePath: homePath), isFavorite: favorites.contains(ExactKey(path)),
+                displayPath: abbreviate(path, homePath: homePath), isFavorite: favorites.contains(path),
                 isVisited: isVisited, score: score)
         }
         for folder in destinationFolders {
-            let key = ExactKey(folder.path)
+            let key = folder.path
             var chosen = places[key] ?? place(folder.path, isVisited: false, score: 0)
             chosen.isDestination = true
             chosen.score += VisitedFolders.score(folder, now: now)
             set(key, chosen)
         }
         if let otherPanePath, !otherPanePath.isEmpty {
-            let key = ExactKey(otherPanePath)
-            var shown = places[key] ?? place(otherPanePath, isVisited: false, score: 0)
+            let key = DiskPath(otherPanePath)  // path-border
+            var shown = places[key] ?? place(key, isVisited: false, score: 0)
             shown.isOtherPane = true
             // First in the list, ahead of the opened folders.
             places[key] = shown
             order.removeAll { $0 == key }
             order.insert(key, at: 0)
         }
-        for path in favoritePaths where places[ExactKey(path)] == nil {
+        for path in favoritePaths where places[path] == nil {
             set(
-                ExactKey(path),
+                path,
                 Place(
                     path: path,
                     name: FavoriteLabel.label(for: path, homePath: homePath, startupDiskName: startupDiskName),
@@ -138,7 +139,7 @@ public enum Places {
                     isVisited: false,
                     score: 0))
         }
-        let current = ExactKey(currentPath)
+        let current = DiskPath(currentPath)  // path-border
         return order.filter { $0 != current }.compactMap { places[$0] }
     }
 
@@ -262,7 +263,8 @@ public enum Places {
     }
 
     /// The path as shown next to a name: the home folder as "~", like Terminal.
-    public static func abbreviate(_ path: String, homePath: String) -> String {
+    public static func abbreviate(_ path: DiskPath, homePath: DiskPath) -> String {
+        let (path, homePath) = (path.string, homePath.string)
         if homePath.utf16.count > 1, JSString.equals(path, homePath) || JSString.hasPrefix(path, "\(homePath)/") {
             return "~" + JSString.string(Array(path.utf16)[homePath.utf16.count...])
         }

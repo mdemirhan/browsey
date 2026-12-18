@@ -23,7 +23,7 @@ import Foundation
 /// a folder gives every name decomposed while every call about one item takes the spelling it was made or first looked
 /// up by, the only one `rename` (FAT) and `unlink` (exFAT) accept, so whatever reads a folder there asks the disk for
 /// each accented name (`browsey_held_name`; `AccentSpellingSourcesTests` and `HeldNamesTests` hold the measured
-/// facts). The paths inside the models are still `String`; making every one a `DiskPath` is
+/// facts). Many of AppKit's paths are still `String`; making every one a `DiskPath` is
 /// `docs/plans/one-path-type.md`.
 public struct DiskPath: Hashable, Comparable, Sendable {
     /// The path's text, held as contiguous UTF-8: what a C call and the screen are given.

@@ -4,7 +4,7 @@ import Testing
 @testable import BrowseyFoundation
 
 struct ContentSelectionTests {
-    private let entries = ["/demo/alpha", "/demo/beta", "/demo/gamma", "/demo/delta"]
+    private let entries: [DiskPath] = ["/demo/alpha", "/demo/beta", "/demo/gamma", "/demo/delta"]
 
     @Test func sanitizesStalePathsAndRepairsAnchorAndLead() {
         let selection = ContentSelection(
@@ -45,7 +45,7 @@ struct ContentSelectionTests {
         #expect(ContentSelection.empty.inverted(entryPaths: entries) == .all(entryPaths: entries))
         #expect(ContentSelection.all(entryPaths: entries).inverted(entryPaths: entries) == .empty)
         // A filter shows two: an item it hides is neither kept nor added.
-        let shown = ["/demo/alpha", "/demo/gamma"]
+        let shown: [DiskPath] = ["/demo/alpha", "/demo/gamma"]
         let hidden = ContentSelection.of(["/demo/alpha", "/demo/delta"])
         #expect(hidden.inverted(entryPaths: shown) == .single("/demo/gamma"))
         #expect(ContentSelection.empty.inverted(entryPaths: []) == .empty)
@@ -156,7 +156,7 @@ struct ContentSelectionTests {
 
     // Selecting tens of thousands of items at once does not stall.
     @Test func selectsTensOfThousandsOfItemsWithoutStalling() {
-        let paths = (0..<60_000).map { "/demo/folder/item-\($0).txt" }
+        let paths = (0..<60_000).map { DiskPath("/demo/folder/item-\($0).txt") }
         // CPU time of this thread, not wall time, so a busy machine does not fail it.
         let (_, seconds) = CPUTime.measureThread {
             let all = ContentSelection.all(entryPaths: paths)
@@ -198,7 +198,7 @@ struct ContentSelectionTests {
             previousPaths: entries)
         #expect(gap == ContentSelection(gapIndex: 3) && probes == 0)
 
-        let available = Set(entries.dropLast().map(DiskPath.init))
+        let available = Set(entries.dropLast())
         let selection = ContentSelection(
             paths: ["/demo/alpha", "/demo/delta", "/demo/gamma"], anchorPath: "/demo/delta", leadPath: "/demo/delta")
         let viaArray = selection.sanitized(entryPaths: Array(entries.dropLast()), previousPaths: entries)

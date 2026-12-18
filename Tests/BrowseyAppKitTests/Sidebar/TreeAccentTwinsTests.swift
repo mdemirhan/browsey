@@ -24,15 +24,15 @@ import Testing
         var folders: [DiskPath: [TreePaths.Child]] = [:]
         func folder(_ path: String, _ names: [String]) {
             folders[DiskPath(path)] = names.map {
-                TreePaths.Child(path: path + "/" + $0, name: $0, isHidden: false, isSymlink: false)
+                TreePaths.Child(path: DiskPath(path + "/" + $0), name: $0, isHidden: false, isSymlink: false)
             }
         }
         folder(top, ["caf\u{E9}", "cafe\u{301}", "plain"])
         folder(composed, ["in-composed"])
         folder(decomposed, ["in-decomposed"])
         let listed = folders
-        controller.model.readChildren = { path, _ in listed[DiskPath(path)] ?? [] }
-        await controller.model.folderOpened(top, .other)
+        controller.model.readChildren = { path, _ in listed[path] ?? [] }
+        await controller.model.folderOpened(DiskPath(top), .other)
         return controller
     }
 
@@ -45,23 +45,24 @@ import Testing
     }
 
     private func bytes(_ paths: [String?]) -> [[UInt8]] { paths.map { Array(($0 ?? "").utf8) } }
+    private func bytes(_ paths: [DiskPath?]) -> [[UInt8]] { paths.map { Array(($0?.string ?? "").utf8) } }
 
     // Each is a row of its own, and opens onto its own folders.
     @Test func theTwoAreTwoRowsEachOpeningOntoItsOwnFolders() async {
         let controller = await sidebar()
         #expect(bytes(rows(controller).map(\.item.path)) == bytes([top, composed, decomposed, plain]))
 
-        await controller.model.loadChildren(decomposed, expandOnSuccess: true)
-        await controller.model.loadChildren(composed, expandOnSuccess: true)
+        await controller.model.loadChildren(DiskPath(decomposed), expandOnSuccess: true)
+        await controller.model.loadChildren(DiskPath(composed), expandOnSuccess: true)
 
         let expected = [top, composed, composed + "/in-composed", decomposed, decomposed + "/in-decomposed", plain]
         #expect(bytes(rows(controller).map(\.item.path)) == bytes(expected))
-        #expect(rows(controller).map(\.item.id) == expected.map { .filesystem($0) })
+        #expect(rows(controller).map(\.item.id) == expected.map { .filesystem(DiskPath($0)) })
         // No row of the list stands for two folders.
         let items = (0..<controller.tree.rowCount).compactMap { controller.tree.item(at: $0) }
         #expect(Set(items.map(ObjectIdentifier.init)).count == items.count)
 
-        controller.model.toggle(composed)
+        controller.model.toggle(DiskPath(composed))
         #expect(
             bytes(rows(controller).map(\.item.path))
                 == bytes([top, composed, decomposed, decomposed + "/in-decomposed", plain]))
@@ -69,9 +70,9 @@ import Testing
 
     @Test func selectingOneSelectsOnlyIt() async {
         let controller = await sidebar()
-        controller.model.selectItem(.filesystem(decomposed))
+        controller.model.selectItem(.filesystem(DiskPath(decomposed)))
         #expect(bytes(rows(controller).filter { $0.selection != .none }.map(\.item.path)) == bytes([decomposed]))
-        controller.model.selectItem(.filesystem(composed))
+        controller.model.selectItem(.filesystem(DiskPath(composed)))
         #expect(bytes(rows(controller).filter { $0.selection != .none }.map(\.item.path)) == bytes([composed]))
     }
 
@@ -85,20 +86,20 @@ import Testing
 
     @Test func thePaneMarkIsOnTheFolderItsPaneShows() async {
         let controller = await sidebar()
-        controller.paneFolders = [decomposed, plain]
+        controller.paneFolders = [DiskPath(decomposed), DiskPath(plain)]
         let marked = rows(controller).filter { $0.paneMark != nil }
         #expect(bytes(marked.map(\.item.path)) == bytes([decomposed, plain]))
         #expect(marked.map(\.paneMark) == [SidebarPaneMark(left: true, right: false), .init(left: false, right: true)])
-        controller.paneFolders = [plain, composed]
+        controller.paneFolders = [DiskPath(plain), DiskPath(composed)]
         #expect(bytes(rows(controller).filter { $0.paneMark != nil }.map(\.item.path)) == bytes([composed, plain]))
     }
 
     // The ring of the row a menu is open for goes from one to the other.
     @Test func aMenusRingMovesFromOneToTheOther() async {
         let controller = await sidebar()
-        controller.model.menuTarget = SidebarMenuTarget(path: composed, subview: .tree, kind: .treeFolder)
+        controller.model.menuTarget = SidebarMenuTarget(path: DiskPath(composed), subview: .tree, kind: .treeFolder)
         #expect(bytes(rows(controller).filter(\.menuTarget).map(\.item.path)) == bytes([composed]))
-        controller.model.menuTarget = SidebarMenuTarget(path: decomposed, subview: .tree, kind: .treeFolder)
+        controller.model.menuTarget = SidebarMenuTarget(path: DiskPath(decomposed), subview: .tree, kind: .treeFolder)
         #expect(bytes(rows(controller).filter(\.menuTarget).map(\.item.path)) == bytes([decomposed]))
     }
 
@@ -106,16 +107,17 @@ import Testing
     @Test func aFavoriteDraggedOverItsTwinIsTheOnlyOneDragged() async {
         let controller = await sidebar()
         controller.model.favorites = [
-            FavoritePreference(path: composed, icon: .folder), FavoritePreference(path: decomposed, icon: .folder),
+            FavoritePreference(path: DiskPath(composed), icon: .folder),
+            FavoritePreference(path: DiskPath(decomposed), icon: .folder),
         ]
-        controller.sidebarList(controller.tree, favoriteDragStarted: composed)
+        controller.sidebarList(controller.tree, favoriteDragStarted: DiskPath(composed))
         #expect(bytes(rows(controller, .favorite).filter(\.dragging).map(\.item.path)) == bytes([composed]))
 
-        controller.sidebarList(controller.tree, favoriteDragOver: (path: decomposed, position: .after))
+        controller.sidebarList(controller.tree, favoriteDragOver: (path: DiskPath(decomposed), position: .after))
         #expect(
             bytes(rows(controller, .favorite).filter { $0.dropLine != nil }.map(\.item.path)) == bytes([decomposed]))
 
-        controller.sidebarList(controller.tree, favoriteDropped: composed)
+        controller.sidebarList(controller.tree, favoriteDropped: DiskPath(composed))
         #expect(bytes(controller.model.favorites.map(\.path)) == bytes([decomposed, composed]))
     }
 
@@ -123,20 +125,24 @@ import Testing
     // A row's id is read back from its saved text with every scalar of its path, and is told from its twin's.
     @Test func aRowsSavedTextIsItsPathByteForByte() throws {
         for path in [composed, decomposed, "/", "", "/\u{301}starts-with-an-accent", "\u{301}relative"] {
-            for id in [TreeItemID.filesystem(path), .favorite(path), .location(path)] {
+            for id in [TreeItemID.filesystem(DiskPath(path)), .favorite(DiskPath(path)), .location(DiskPath(path))] {
                 let read = try #require(TreeItemID(rawValue: id.rawValue))
                 #expect(read == id)
                 #expect(bytes([read.path]) == bytes([path]))
             }
         }
-        #expect(TreeItemID.filesystem(composed).rawValue == "fs:" + composed)
-        #expect(TreeItemID.favorite(composed).rawValue == "favorite:" + composed)
-        #expect(TreeItemID.location(composed).rawValue == "location:" + composed)
+        #expect(TreeItemID.filesystem(DiskPath(composed)).rawValue == "fs:" + composed)
+        #expect(TreeItemID.favorite(DiskPath(composed)).rawValue == "favorite:" + composed)
+        #expect(TreeItemID.location(DiskPath(composed)).rawValue == "location:" + composed)
         #expect(TreeItemID(rawValue: "favorites-root") == .favoritesRoot)
         #expect(TreeItemID(rawValue: "locations-root") == .locationsRoot)
         #expect(TreeItemID(rawValue: "elsewhere:/a") == nil)
-        #expect(TreeItemID.filesystem(composed) != .filesystem(decomposed))
-        #expect(Set([TreeItemID.filesystem(composed), .filesystem(decomposed), .favorite(composed)]).count == 3)
+        #expect(TreeItemID.filesystem(DiskPath(composed)) != .filesystem(DiskPath(decomposed)))
+        #expect(
+            Set([
+                TreeItemID.filesystem(DiskPath(composed)), .filesystem(DiskPath(decomposed)),
+                .favorite(DiskPath(composed)),
+            ]).count == 3)
     }
 
     @Test func aDiskBeingEjectedIsNotItsTwin() async {
@@ -168,6 +174,7 @@ import Testing
     private let kept = "/Volumes/Twins/cafe\u{301}"
 
     private func bytes(_ paths: [String]) -> [[UInt8]] { paths.map { Array($0.utf8) } }
+    private func bytes(_ paths: [DiskPath]) -> [[UInt8]] { paths.map { Array($0.string.utf8) } }
 
     /// A link to the folder, named with an accent of its own.
     private let link = "/Volumes/Twins/lie\u{301}"
@@ -184,11 +191,11 @@ import Testing
         ]
         var asked: [String] = []
         model.listedPath = { path in
-            asked.append(path)
-            return spellings[DiskPath(path)] ?? path
+            asked.append(path.string)
+            return spellings[path].map { DiskPath($0) } ?? path
         }
         model.readChildren = { path, _ in
-            let real = spellings[DiskPath(path)] ?? path
+            let real = spellings[path] ?? path.string
             let names: [String]
             switch DiskPath(real) {
             case DiskPath("/Volumes/Twins"): names = ["caf\u{E9}", "lie\u{301}", "plain"]
@@ -196,25 +203,27 @@ import Testing
             default: names = []
             }
             return names.map {
-                TreePaths.Child(path: real + "/" + $0, name: $0, isHidden: false, isSymlink: !$0.hasPrefix("caf"))
+                TreePaths.Child(
+                    path: DiskPath(real + "/" + $0), name: $0, isHidden: false, isSymlink: !$0.hasPrefix("caf"))
             }
         }
         model.restore(
-            rootPath: root, selected: .filesystem(root + "/sub"), subview: .tree, favoritesExpanded: true,
+            rootPath: DiskPath(root), selected: .filesystem(DiskPath(root + "/sub")), subview: .tree,
+            favoritesExpanded: true,
             locationsExpanded: true)
         return (model, { asked })
     }
 
     private func rows(_ model: SidebarModel) -> [String] {
-        model.treePresentation.visibleItemIDs.compactMap(\.filesystemPath)
+        model.treePresentation.visibleItemIDs.compactMap { $0.filesystemPath?.string }
     }
 
     // The top spelled otherwise than its listing spells it: the tree stays there, by the listing's spelling.
     @Test func aTopSpelledOtherwiseStartsAgainFromItsListingsSpelling() async {
         let made = model(root: kept)
-        await made.model.folderOpened(listed + "/sub", .other)
+        await made.model.folderOpened(DiskPath(listed + "/sub"), .other)
         #expect(bytes([made.model.rootPath]) == bytes([listed]))
-        #expect(made.model.selected == .filesystem(listed + "/sub"))
+        #expect(made.model.selected == .filesystem(DiskPath(listed + "/sub")))
         #expect(bytes(rows(made.model)) == bytes([listed, listed + "/sub"]))
         #expect(bytes(made.asked()) == bytes([kept]))
 
@@ -227,7 +236,7 @@ import Testing
     // The top spelled as its listing spells it holds the folder byte for byte: nothing is asked.
     @Test func aTopSpelledAsListedIsNotAskedAbout() async {
         let made = model(root: listed)
-        await made.model.folderOpened(listed + "/sub", .other)
+        await made.model.folderOpened(DiskPath(listed + "/sub"), .other)
         #expect(bytes([made.model.rootPath]) == bytes([listed]))
         #expect(made.asked().isEmpty)
         await made.model.folderOpened("/Volumes/Twins", .other)
@@ -238,27 +247,27 @@ import Testing
     // outside its top.
     @Test func aTopThatIsALinkMovesAsBefore() async {
         let made = model(root: link)
-        await made.model.folderOpened(listed + "/sub", .other)
+        await made.model.folderOpened(DiskPath(listed + "/sub"), .other)
         #expect(made.model.rootPath == "/Volumes/Twins")
-        #expect(made.model.selected == .filesystem(listed + "/sub"))
+        #expect(made.model.selected == .filesystem(DiskPath(listed + "/sub")))
         #expect(bytes(made.asked()) == bytes([link]))
     }
 
     // A top with no accent in it has one spelling: no disk is asked, whatever is opened.
     @Test func aTopOfPlainLettersIsNeverAskedAbout() async {
         let made = model(root: "/Volumes/Twins/plain")
-        await made.model.folderOpened(listed + "/sub", .other)
+        await made.model.folderOpened(DiskPath(listed + "/sub"), .other)
         #expect(made.model.rootPath == "/Volumes/Twins")
-        #expect(made.model.selected == .filesystem(listed + "/sub"))
+        #expect(made.model.selected == .filesystem(DiskPath(listed + "/sub")))
         #expect(made.asked().isEmpty)
     }
 
     // The other pane of a tab becoming the active one finds its folder in the tree kept so, too.
     @Test func theOtherPanesFolderIsFoundInATopSpelledOtherwise() async {
         let made = model(root: kept)
-        await made.model.activePaneChanged(to: listed + "/sub")
+        await made.model.activePaneChanged(to: DiskPath(listed + "/sub"))
         #expect(bytes([made.model.rootPath]) == bytes([listed]))
-        #expect(made.model.selected == .filesystem(listed + "/sub"))
+        #expect(made.model.selected == .filesystem(DiskPath(listed + "/sub")))
     }
 }
 

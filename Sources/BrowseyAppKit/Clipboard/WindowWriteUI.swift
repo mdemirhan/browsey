@@ -73,10 +73,9 @@ final class WindowWriteUI {
         let fromExternalDrop = TabDragDrop.externalDropOperations.remove(event.operationId) != nil
         // The clipboard follows what the write did before anything is said about it.
         if let result = event.result, let clipboard = session?.clipboard {
-            // path-border
             let write = ClipboardWrite(
-                action: result.action, mode: result.mode,
-                items: result.items.map(\.effect), replacedPaths: (result.replacedPaths ?? []).map(\.string))
+                action: result.action, mode: result.mode, items: result.items.map(\.effect),
+                replacedPaths: result.replacedPaths ?? [])
             let followed = ClipboardRules.followThroughWrite(clipboard.contents, write)
             clipboard.followKept { ClipboardRules.followThroughWrite($0, write) }
             if followed != clipboard.contents {

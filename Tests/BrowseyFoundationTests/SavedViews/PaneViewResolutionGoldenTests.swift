@@ -74,9 +74,9 @@ struct PaneViewResolutionGoldenTests {
 
     static func shown(_ input: Input) -> [String: String] {
         let views = FolderViews(input.views)
-        var onScreen = views.use(for: input.folder).map(FolderViewOnScreen.init)
+        var onScreen = views.use(for: DiskPath(input.folder)).map(FolderViewOnScreen.init)
         if let unsaved = input.unsaved {
-            var changed = onScreen ?? .draft(FolderView(path: input.folder))
+            var changed = onScreen ?? .draft(FolderView(path: DiskPath(input.folder)))
             for setting in unsaved.kept { changed.shown.take(setting, from: unsaved) }
             onScreen = changed
         }

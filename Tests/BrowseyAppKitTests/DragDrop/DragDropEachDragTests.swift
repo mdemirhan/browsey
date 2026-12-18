@@ -152,7 +152,7 @@ extension ExplorerWindowlessTests {
             tab.dragDrop.ownDragEnded(paths: [path(window, "note.txt")], operation: .move, over: .elsewhere)
             #expect(await waitUntil { samePath(tab.folderPath, start) && tab.historyPaths == before })
             #expect(tab.historyIndex == 0)
-            #expect(tab.navigationHistory.forwardTarget == before[1])
+            #expect(tab.navigationHistory.forwardTarget == DiskPath(before[1]))
             await window.close()
         }
 
@@ -162,15 +162,16 @@ extension ExplorerWindowlessTests {
             let tab = window.tab
             let start = tab.folderPath
             let model = tab.sidebarController.model
-            model.selectItem(.favorite(start))
-            #expect(await waitUntil { model.selected == .favorite(start) && !tab.isNavigating })
+            model.selectItem(.favorite(DiskPath(start)))
+            #expect(await waitUntil { model.selected == .favorite(DiskPath(start)) && !tab.isNavigating })
             let alpha = path(window, "Alpha")
             tab.dragDrop.springOpen(alpha, sequence: 9)
-            #expect(await waitUntil { samePath(tab.folderPath, alpha) && model.selected == .filesystem(alpha) })
+            #expect(
+                await waitUntil { samePath(tab.folderPath, alpha) && model.selected == .filesystem(DiskPath(alpha)) })
             tab.dragDrop.ownDragEnded(paths: [path(window, "note.txt")], operation: .move, over: .elsewhere)
-            #expect(await waitUntil { samePath(tab.folderPath, start) && model.selected == .favorite(start) })
+            #expect(await waitUntil { samePath(tab.folderPath, start) && model.selected == .favorite(DiskPath(start)) })
             await tab.settled()
-            #expect(model.selected == .favorite(start))
+            #expect(model.selected == .favorite(DiskPath(start)))
             await window.close()
         }
 

@@ -107,7 +107,7 @@ extension BrowserPane {
             viewer.follows ? PaneViewer(follows: true, editing: viewer.isEditing) : nil
         }
         return PaneState(
-            folder: folderLetGo ? nil : folderPath, settings: settings, viewer: viewer,
+            folder: folderLetGo ? nil : DiskPath(folderPath), settings: settings, viewer: viewer,  // path-border
             viewerInPlace: shownMode == .viewer && viewer == nil, viewerDefaults: ownViewerDefaults,
             searchResults: searchResultsState, filters: content.keptFilters,
             pictureTools: tab.map { viewerSettings($0.preferences, own: true).pictureTools } ?? PictureToolsShown(),

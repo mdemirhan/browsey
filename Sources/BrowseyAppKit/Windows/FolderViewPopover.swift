@@ -434,7 +434,7 @@ final class FolderViewPopover {
     ) {
         let view = pane.shownFolderView
         let fromAbove = view.map { !$0.use.own } ?? false
-        let owner = view.map { FolderViewText.name($0.use.view.path) } ?? ""
+        let owner = view.map { FolderViewText.name($0.use.view.path.string) } ?? ""  // path-border
         let here = FolderViewText.name(pane.shownFolderPath)
         let changed = view?.hasUnsavedChanges == true
         add(header("Folder View Options", pane), to: stack, spacingAfter: 10)
@@ -445,7 +445,7 @@ final class FolderViewPopover {
             let go = button("Go to \u{201C}\(owner)\u{201D}") { [weak self, weak tab, weak pane] in
                 self?.dismiss()
                 tab?.keyboardBackFromPopover()
-                pane?.go(to: ownerPath, cause: .command)
+                pane?.go(to: ownerPath.string, cause: .command)  // path-border
             }
             go.controlSize = .small
             let note = NSTextField(
@@ -505,7 +505,8 @@ final class FolderViewPopover {
         if let stopped {
             does =
                 "Folders inside \u{201C}\(here)\u{201D} stop using the view of "
-                + "\u{201C}\(FolderViewText.name(stopped.path))\u{201D}, unless they have a view of their own."
+                // path-border
+                + "\u{201C}\(FolderViewText.name(stopped.path.string))\u{201D}, unless they have a view of their own."
         } else if keepsNothing {
             does = "Check a setting to have the folders inside \u{201C}\(here)\u{201D} look the same."
         } else {

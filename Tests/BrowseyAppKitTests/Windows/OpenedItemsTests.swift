@@ -43,7 +43,7 @@ extension ExplorerWindowlessTests {
             #expect(group.tabs.count == 2)
             let opened = try #require(group.selected)
             #expect(opened !== tab)
-            #expect(await waitUntil { opened.content.selection.paths == [note] })
+            #expect(await waitUntil { opened.content.selection.paths == [DiskPath(note)] })
             #expect(opened.shownFolderPath == tab.shownFolderPath)
             #expect(await waitUntil { opened.focusedPane == .content })
             await harness.close()
@@ -65,7 +65,7 @@ extension ExplorerWindowlessTests {
             opened.whenFirstReadFinished { read = $0 }
             #expect(await waitUntil { read != nil })
             #expect(read == true)
-            #expect(opened.content.selection.paths == [hidden.path])
+            #expect(opened.content.selection.paths == [DiskPath(hidden.path)])
             #expect(opened.infoController?.targetPath == hidden.path)
             await harness.close()
         }
@@ -114,7 +114,7 @@ extension ExplorerWindowlessTests {
 
             let tab = try #require(harness.windows.front as? MainWindowController)
             #expect(await waitUntil { tab.content.selection.paths.count == 1 })
-            #expect(NodePath.basename(tab.content.selection.paths[0]) == "note.txt")
+            #expect(tab.content.selection.paths[0].name == "note.txt")
             #expect(tab.group?.tabs.count == 1)
             #expect(tab.focusedPane == .content)
             await harness.close()
@@ -132,7 +132,7 @@ extension ExplorerWindowlessTests {
 
             let tab = try #require(harness.windows.front as? MainWindowController)
             #expect(await waitUntil { tab.content.selection.paths.count == 1 })
-            #expect(tab.content.selection.paths.first.map(NodePath.basename) == "note.txt")
+            #expect(tab.content.selection.paths.first.map(\.name) == "note.txt")
             await harness.close()
         }
     }

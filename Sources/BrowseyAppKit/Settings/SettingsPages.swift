@@ -186,7 +186,7 @@ final class SettingsPageView: NSView {
     private func newWindowsPopup() -> SettingsFolderPopup {
         let popup = SettingsFolderPopup(
             label: "New windows and tabs open in", choice: preferences.newWindowsOpenIn,
-            folder: preferences.newWindowsFolder)
+            folder: preferences.newWindowsFolder?.string)  // path-border
         popup.onPick = { [weak self] pick in
             switch pick {
             case .choice(let choice):
@@ -194,16 +194,17 @@ final class SettingsPageView: NSView {
             case .chooseFolder:
                 Task { @MainActor [weak self] in
                     guard let self, let host,
-                        let folder = await host.services.pickFolder(preferences.newWindowsFolder, host.pageWindow)
+                        let folder = await host.services.pickFolder(
+                            preferences.newWindowsFolder?.string, host.pageWindow)  // path-border
                     else { return }
                     update {
                         $0.newWindowsOpenIn = .other
-                        $0.newWindowsFolder = folder
+                        $0.newWindowsFolder = DiskPath(folder)  // path-border
                     }
                 }
             }
         }
-        onRefresh { popup.update(choice: $0.newWindowsOpenIn, folder: $0.newWindowsFolder) }
+        onRefresh { popup.update(choice: $0.newWindowsOpenIn, folder: $0.newWindowsFolder?.string) }  // path-border
         return popup
     }
 
@@ -410,9 +411,10 @@ final class SettingsPageView: NSView {
             let missing = self.store?.missingOpenWithAppPaths ?? []
             list.setRows(
                 preferences.openWithApplications.map { app in
-                    let icon = SettingsAppIconView(path: app.appPath)
+                    let icon = SettingsAppIconView(path: app.appPath.string)  // path-border
                     return SettingsListRow.Spec(
-                        name: app.appName, path: app.appPath, missing: missing.contains(app.appPath), leading: icon)
+                        name: app.appName, path: app.appPath.string, missing: missing.contains(app.appPath.string),
+                        leading: icon)  // path-border
                 })
         }
         return list

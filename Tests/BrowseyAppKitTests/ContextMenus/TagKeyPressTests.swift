@@ -87,7 +87,7 @@ extension ExplorerWindowlessTests {
             let green = FinderTag(name: "Green", color: .green)
             try FinderTags.write([work, green], to: paths[0])
             setKeys(tab)
-            tab.content.select(paths: paths)
+            tab.content.select(paths: paths.map(DiskPath.init))
 
             // The Icons view's own keys and the window's both reach it.
             let icons = try #require(tab.content.pane as? ItemGridPane)
@@ -99,7 +99,7 @@ extension ExplorerWindowlessTests {
             let added = "Tags of \u{201C}\(NodePath.basename(paths[1]))\u{201D}"
             #expect(undoTitle() == added)
             // Selected as before: moving on is off at first.
-            #expect(tab.content.selection.paths == paths)
+            #expect(tab.content.selection.paths == paths.map(DiskPath.init))
 
             // Again, every item having it: it stays on every one, and nothing is written.
             #expect(tab.windowKeyDown(try option(1, tab)))
@@ -120,7 +120,7 @@ extension ExplorerWindowlessTests {
             tab.perform(.viewAsDetails)
             tab.content.focusList()
             let list = try #require(tab.content.pane as? ListViewController)
-            tab.content.select(paths: paths)
+            tab.content.select(paths: paths.map(DiskPath.init))
             #expect(list.handleKeyDown(try option(1, tab)))
             await written(tab)
             #expect(read(paths[1]) == [green])
@@ -136,7 +136,7 @@ extension ExplorerWindowlessTests {
             let path = try #require(files(tab).first)
             defer { try? FinderTags.write([], to: path) }
             setKeys(tab)
-            tab.content.select(paths: [path])
+            tab.content.select(paths: [DiskPath(path)])
             #expect(tab.windowKeyDown(try option(2, tab)))
             await written(tab)
             #expect(read(path) == [FinderTag(name: Self.gone.name, color: .purple)])
@@ -165,7 +165,7 @@ extension ExplorerWindowlessTests {
             tab.tagColorNames = { TestTagColorNames.german }
             #expect(tab.preferences.tagKeys.isEmpty && tab.preferences.tagKeysCleared.isEmpty)
             try FinderTags.write([FinderTag(name: "Rot", color: .red)], to: path)
-            tab.content.select(paths: [path])
+            tab.content.select(paths: [DiskPath(path)])
             #expect(tab.windowKeyDown(try control(1, tab)))
             #expect(tab.windowKeyDown(try control(3, tab)))
             #expect(tab.windowKeyDown(try control(6, tab)))
@@ -213,7 +213,7 @@ extension ExplorerWindowlessTests {
                     windowNumber: tab.window?.windowNumber ?? 0, context: nil, characters: "-",
                     charactersIgnoringModifiers: "-", isARepeat: false, keyCode: 22))
 
-            tab.content.select(paths: [path])
+            tab.content.select(paths: [DiskPath(path)])
             let icons = try #require(tab.content.pane as? ItemGridPane)
             #expect(icons.handleKeyDown(frenchFour))
             await written(tab)
@@ -242,9 +242,9 @@ extension ExplorerWindowlessTests {
             let paths = files(tab)
             defer { for path in paths { try? FinderTags.write([], to: path) } }
             setKeys(tab, selectNext: true)
-            tab.content.select(paths: [paths[0]])
+            tab.content.select(paths: [DiskPath(paths[0])])
             #expect(tab.windowKeyDown(try option(1, tab)))
-            #expect(tab.content.selection.paths == [paths[0]])
+            #expect(tab.content.selection.paths == [DiskPath(paths[0])])
             await written(tab)
             #expect(read(paths[0]) == [FinderTag(name: "Green", color: .green)])
             #expect(read(paths[1]).isEmpty)
@@ -264,18 +264,18 @@ extension ExplorerWindowlessTests {
             tab.content.toggleFilterValue(FilterValue.noTags.id, in: .tags)
             let paths = files(tab)
             #expect(paths.count >= 4)
-            tab.content.select(paths: [paths[1]])
+            tab.content.select(paths: [DiskPath(paths[1])])
             #expect(tab.windowKeyDown(try option(1, tab)))
             await written(tab)
             #expect(read(paths[1]) == [FinderTag(name: "Green", color: .green)])
-            #expect(tab.content.selection.paths == [paths[2]])
+            #expect(tab.content.selection.paths == [DiskPath(paths[2])])
             // The last item shown: the one before it.
             let last = try #require(tab.content.entries.last?.path.string)
             let before = try #require(tab.content.entries.dropLast().last?.path.string)
-            tab.content.select(paths: [last])
+            tab.content.select(paths: [DiskPath(last)])
             #expect(tab.windowKeyDown(try option(1, tab)))
             await written(tab)
-            #expect(tab.content.selection.paths == [before])
+            #expect(tab.content.selection.paths == [DiskPath(before)])
             // The filters stay as they were.
             #expect(tab.content.paneFilters.isFiltering)
             await harness.close()
@@ -299,11 +299,11 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { tab.content.listed.allSatisfy { $0.tagNames != nil } })
             tab.content.toggleFilterValue(FilterValue.noTags.id, in: .tags)
             let paths = tab.content.entries.map(\.path.string)
-            tab.content.select(paths: [paths[0]])
+            tab.content.select(paths: [DiskPath(paths[0])])
             #expect(tab.windowKeyDown(try option(1, tab)))
             await written(tab)
             #expect(await waitUntil { tab.content.entries.map(\.path.string) == Array(paths.dropFirst()) })
-            #expect(tab.content.selection.paths == [paths[1]])
+            #expect(tab.content.selection.paths == [DiskPath(paths[1])])
             // With the filter taken off, it shows again.
             tab.content.toggleFilterValue(FilterValue.noTags.id, in: .tags)
             #expect(await waitUntil { tab.content.entries.count == 3 })
@@ -328,11 +328,11 @@ extension ExplorerWindowlessTests {
             let paths = tab.content.entries.map(\.path.string)
             defer { for path in paths { try? FinderTags.write([], to: path) } }
             let tagged = Array(paths.prefix(2))
-            tab.content.select(paths: tagged)
+            tab.content.select(paths: tagged.map(DiskPath.init))
             for path in tagged { try FinderTags.write([FinderTag(name: "Green", color: .green)], to: path) }
             tab.content.tagsChanged(tagged.map(DiskPath.init))
             #expect(await waitUntil { tab.content.entries.map(\.path.string) == [paths[2]] })
-            #expect(tab.content.selection.paths.allSatisfy { !tagged.contains($0) })
+            #expect(tab.content.selection.paths.allSatisfy { !tagged.contains($0.string) })
             #expect(!tab.canPerform(.trashSelection))
             await harness.close()
         }
@@ -355,7 +355,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { tab.content.listed.allSatisfy { $0.tagNames != nil } })
             tab.content.toggleFilterValue(FilterValue.noTags.id, in: .tags)
             let paths = tab.content.entries.map(\.path.string)
-            tab.content.select(paths: paths)
+            tab.content.select(paths: paths.map(DiskPath.init))
             #expect(tab.windowKeyDown(try option(1, tab)))
             await written(tab)
             #expect(paths.allSatisfy { read($0) == [FinderTag(name: "Green", color: .green)] })
@@ -373,7 +373,7 @@ extension ExplorerWindowlessTests {
             // On where the key would act: with nothing selected, nothing to tag.
             tab.content.select(paths: [])
             #expect(!tab.tagKeyCanRun)
-            tab.content.select(paths: [path])
+            tab.content.select(paths: [DiskPath(path)])
             #expect(tab.tagKeyCanRun)
             #expect(tab.runPaletteKeyCommand(.tagKey1))
             await written(tab)
@@ -390,7 +390,7 @@ extension ExplorerWindowlessTests {
             defer { for path in paths { try? FinderTags.write([], to: path) } }
             setKeys(tab, selectNext: true)
             let pane = tab.activePane
-            tab.content.select(paths: [paths[0]])
+            tab.content.select(paths: [DiskPath(paths[0])])
             tab.perform(.viewFile)
             let viewer = try #require(pane.viewer)
             #expect(await waitUntil { viewer.path == paths[0] && viewer.isText })
@@ -428,7 +428,7 @@ extension ExplorerWindowlessTests {
             let x = SettingsTestKit.letter("x", window: tab.window)
 
             // In the list: the letter types the filter, and tags nothing.
-            tab.content.select(paths: [paths[0]])
+            tab.content.select(paths: [DiskPath(paths[0])])
             #expect(!tab.viewerPagesKey(g))
             #expect(!tab.windowKeyDown(g))
             let icons = try #require(tab.content.pane as? ItemGridPane)
@@ -441,7 +441,7 @@ extension ExplorerWindowlessTests {
 
             // In the viewer: the file shown is tagged, and the next one shown.
             let pane = tab.activePane
-            tab.content.select(paths: [paths[0]])
+            tab.content.select(paths: [DiskPath(paths[0])])
             tab.perform(.viewFile)
             let viewer = try #require(pane.viewer)
             #expect(await waitUntil { viewer.path == paths[0] && viewer.isText })
@@ -504,7 +504,7 @@ extension ExplorerWindowlessTests {
             setKeys(tab)
             tab.updatePreferences { $0.shortcutOverrides["viewerTagKey1"] = ["+"] }
             let pane = tab.activePane
-            tab.content.select(paths: [paths[0]])
+            tab.content.select(paths: [DiskPath(paths[0])])
             tab.perform(.viewFile)
             let viewer = try #require(pane.viewer)
             #expect(await waitUntil { viewer.path == paths[0] && viewer.isText })
@@ -540,7 +540,7 @@ extension ExplorerWindowlessTests {
                 $0.shortcutOverrides["viewerTagKey2"] = ["Option+P"]
             }
             let optionP = SettingsTestKit.letter("p", .option, window: tab.window)
-            tab.content.select(paths: [paths[0]])
+            tab.content.select(paths: [DiskPath(paths[0])])
             // In the list the window keeps ⌥P, as any command's key, and tags nothing.
             #expect(tab.windowKeyDown(optionP))
             await written(tab)

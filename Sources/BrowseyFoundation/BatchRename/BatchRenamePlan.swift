@@ -34,7 +34,7 @@ extension BatchRename {
         var folderOrder: [DiskPath] = []
         var byFolder: [DiskPath: [Int]] = [:]
         for (index, item) in input.items.enumerated() {
-            let key = DiskPath(parentPath(of: item.path))
+            let key = parentPath(of: item.path)
             if byFolder[key] == nil { folderOrder.append(key) }
             byFolder[key, default: []].append(index)
         }
@@ -56,7 +56,7 @@ extension BatchRename {
                     continue
                 }
                 let invalid = emptyName ? "The name can\u{2019}t be only an extension." : ItemNames.error(for: name)
-                let locked = input.cannotRename[DiskPath(item.path)]
+                let locked = input.cannotRename[item.path]
                 if invalid != nil || locked != nil {
                     plan[index] = .problem(
                         proposedName: name, segments: segments,
