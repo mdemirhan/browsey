@@ -72,6 +72,7 @@ How to use Browsey, with pictures, is in [the guide](https://browsey.app/) (Help
 - **Closing panes and tabs**: `⌘W` closes the active pane when a tab has two, or the tab when it has one;
   `⌥⌘W` closes the tab with both panes.
   `⌘\` brings a closed pane back as it was.
+  When you close a tab you just opened, before switching to another tab, the tab you opened it from comes back to the front.
 - **Windows**, each with its own tabs: break a tab out into its own window, or merge all windows back into one.
 
 ### Saved views and session restore

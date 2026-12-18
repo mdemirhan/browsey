@@ -254,8 +254,8 @@ final class ExplorerTabGroup: ExplorerWindowLike {
         host?.controller.closeWindow(of: windowID)
     }
 
-    /// `closeTab` (⌘W): the tab on screen hands over to the tab on its right, or its left when it was last. The last
-    /// tab closes the window.
+    /// `closeTab` (⌘W): the tab on screen hands over to the tab it opened in front of, while no other tab has come to the
+    /// front since; otherwise to the tab on its right, or its left when it was last. The last tab closes the window.
     func closeTab(_ tab: MainWindowController) {
         guard !isBlocked, tabs.contains(where: { $0 === tab }) else { return }
         // A file with edits is asked about first; the tab closes once it is saved or dropped.
@@ -295,8 +295,10 @@ final class ExplorerTabGroup: ExplorerWindowLike {
             session.rememberClosedTab(
                 tab.closedSnapshot, at: tabs.firstIndex { $0 === tab }, tab: ObjectIdentifier(tab))
         }
+        let openedOver = openedInFront?.opened === tab ? openedInFront?.over.map(ObjectIdentifier.init) : nil
         if selected === tab,
-            let next = ExplorerTabs.tabAfterClose(tabs.map(ObjectIdentifier.init), closing: ObjectIdentifier(tab)),
+            let next = ExplorerTabs.tabAfterClose(
+                tabs.map(ObjectIdentifier.init), closing: ObjectIdentifier(tab), openedOver: openedOver),
             let nextTab = tabs.first(where: { ObjectIdentifier($0) == next })
         {
             select(nextTab)
@@ -469,6 +471,7 @@ final class ExplorerTabGroup: ExplorerWindowLike {
         tab.group = self
         tab.showPanels(session.panels)
         tab.giveKeyboardToStartingPane()
+        let front = selected
         let index = max(0, min(index, tabs.count))
         let neighbor = index > 0 ? tabs[index - 1] : tabs.first
         tabs.insert(tab, at: index)
@@ -477,9 +480,22 @@ final class ExplorerTabGroup: ExplorerWindowLike {
             anchorWindow.addTabbedWindow(window, ordered: index > 0 ? .above : .below)
             isArranging = false
         }
-        if selectIt { select(tab) }
+        if selectIt {
+            select(tab)
+            if lastShown === tab, let front, front !== tab { openedInFront = OpenedInFront(opened: tab, over: front) }
+        }
         tabsChanged()
     }
+
+    /// A tab that opened in front of `over`: closed before another tab comes to the front, it hands the front back to
+    /// `over`, so a tab opened for a moment and closed again leads back to where it was opened.
+    private struct OpenedInFront {
+        weak var opened: MainWindowController?
+        weak var over: MainWindowController?
+    }
+
+    /// The tab in front, while it is the one last opened and no other has come to the front since.
+    private var openedInFront: OpenedInFront?
 
     /// Brings `tab` to the front of the tab bar.
     func select(_ tab: MainWindowController) {
@@ -499,6 +515,7 @@ final class ExplorerTabGroup: ExplorerWindowLike {
     /// A tab is shown: a tab that has its folder reads it again, since it may have changed meanwhile.
     private func tabCameToFront(_ tab: MainWindowController) {
         guard lastShown !== tab else { return }
+        if openedInFront?.opened !== tab { openedInFront = nil }
         lastShown?.wentToTheBack(for: tab)
         lastShown = tab
         tab.cameBack()
@@ -760,6 +777,8 @@ final class ExplorerTabGroup: ExplorerWindowLike {
     func replaceTabs(_ native: [MainWindowController]) {
         guard !isDestroyed, native.map(ObjectIdentifier.init) != tabs.map(ObjectIdentifier.init) else { return }
         tabs = native
+        // A tab dragged in comes to the front without telling this window; one dragged along the row keeps its place.
+        if openedInFront?.opened !== selected { openedInFront = nil }
         for tab in native where tab.group !== self {
             tab.group = self
             tab.showPanels(session.panels)

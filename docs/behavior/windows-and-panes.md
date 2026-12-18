@@ -141,6 +141,16 @@ the cost is a second press to close a tab with two panes.
   With Settings or Help in front the item reads Close Tab, as ⌘W closes that window.
 - The Viewer view is no level of its own: ⌘W there closes the pane as in any view, after asking about edits not saved.
 
+### A tab closed before you left it goes back to the tab it opened over
+
+When the tab in front closes, the tab it opened in front of comes back, if no other tab has been in front since and that tab is still open:
+New Tab, the tab bar's +, Duplicate Tab, Open in New Tab, Reopen Closed Tab, a folder or file from another app opened in a new tab.
+Otherwise the tab on its right comes to the front, or the one on its left when it was last.
+A tab opened for a moment and closed again leads back to where you were, not to whatever was to the right of the new tab, as Firefox and Chrome do.
+Going to another folder in the new tab, dragging tabs along the row, or going to another window and back keeps it;
+any other tab in front of the window, even for a moment, ends it.
+The same holds for a tab that leaves by Move Tab to New Window or as its disk is ejected.
+
 ### A closed tab or pane comes back as it was
 
 Reopen Closed Tab (⇧⌘T) brings back each pane's folder, view, order, sizes, filters, selection and scroll, its Back and Forward with the place in each folder of the history, the tree, the two panes and the divider, and where the tab was in the row.

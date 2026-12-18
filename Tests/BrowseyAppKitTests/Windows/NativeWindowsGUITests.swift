@@ -69,6 +69,59 @@ struct NativeWindowsGUITests {
         await app.closeAll()
     }
 
+    // In the system's tab bar: a tab closed before another tab came to the front hands the front back to the tab it
+    // opened over, by ⌘W or its close button; once another tab has been in front, the tab on its right takes over.
+    @Test func aTabClosedRightAfterOpeningGoesBackToTheTabItOpenedOver() async throws {
+        let folder = try NativeApp.folders(prefix: "browsey-windows-gui")
+        defer { folder.remove() }
+        let app = launch(folder.appending("app-state.json").path)
+        app.windows.openStartupWindows(folder: DiskPath(folder.path))
+        let first = try #require(app.frontTab)
+        #expect(await waitUntil { first.window?.isVisible == true })
+        let group = try #require(first.group)
+        first.perform(.newTab)
+        try #require(await waitUntil { first.window?.tabbedWindows?.count == 2 })
+        let last = group.tabs[1]
+        // A click on a tab in the tab bar, once the window has taken it in: it saves which tab is in front.
+        func click(_ tab: MainWindowController) async throws {
+            first.window?.tabGroup?.selectedWindow = tab.window
+            let index = try #require(group.tabs.firstIndex { $0 === tab })
+            try #require(
+                await waitUntil {
+                    group.selected === tab && app.store.windowPreferences(group.recordID).activeTabIndex == index
+                })
+        }
+        try await click(first)
+
+        func openOver(_ count: Int) async throws -> MainWindowController {
+            first.perform(.newTab)
+            try #require(await waitUntil { group.tabs.count == count && first.window?.tabbedWindows?.count == count })
+            let opened = group.tabs[1]
+            try #require(group.selected === opened)
+            return opened
+        }
+
+        var opened = try await openOver(3)
+        opened.perform(.closeTab)
+        #expect(await waitUntil { group.tabs.count == 2 })
+        #expect(group.selected === first)
+        #expect(first.window?.tabGroup?.selectedWindow === first.window)
+
+        opened = try await openOver(3)
+        opened.window?.performClose(nil)
+        #expect(await waitUntil { group.tabs.count == 2 })
+        #expect(group.selected === first)
+
+        // The last tab in front for a moment, by the tab bar.
+        opened = try await openOver(3)
+        try await click(last)
+        try await click(opened)
+        opened.perform(.closeTab)
+        #expect(await waitUntil { group.tabs.count == 2 })
+        #expect(group.selected === last)
+        await app.closeAll()
+    }
+
     // A tab dropped into a window that is full goes back out into a window of its own, and the notice says why in that
     // window, where the tab is. A limit of 1 stands for the 25.
     @Test func aTabDroppedIntoAFullWindowGoesBackOutAndIsToldWhy() async throws {

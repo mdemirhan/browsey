@@ -41,6 +41,15 @@ import Testing
         #expect(ExplorerTabs.tabAfterClose(tabs, closing: "missing") == nil)
     }
 
+    @Test func handsAClosedTabsPlaceBackToTheTabItOpenedOverWhileThatIsInTheRow() {
+        #expect(ExplorerTabs.tabAfterClose(tabs, closing: "b", openedOver: "a") == "a")
+        #expect(ExplorerTabs.tabAfterClose(tabs, closing: "a", openedOver: "c") == "c")
+        // One closed since goes by the row.
+        #expect(ExplorerTabs.tabAfterClose(tabs, closing: "b", openedOver: "gone") == "c")
+        #expect(ExplorerTabs.tabAfterClose(tabs, closing: "b", openedOver: "b") == "c")
+        #expect(ExplorerTabs.tabAfterClose(tabs, closing: "missing", openedOver: "a") == nil)
+    }
+
     @Test func stepsToTheNextAndPreviousTabWrappingAround() {
         #expect(ExplorerTabs.adjacentTab(tabs, active: "a", .next) == "b")
         #expect(ExplorerTabs.adjacentTab(tabs, active: "c", .next) == "a")

@@ -260,10 +260,11 @@ public enum ExplorerTabs {
 
     // MARK: The row of tabs
 
-    /// The tab that takes over when `closed` closes: the one to its right, or to its left when
-    /// it was last.
-    public static func tabAfterClose<ID: Equatable>(_ tabs: [ID], closing closed: ID) -> ID? {
+    /// The tab that takes over when `closed` closes: `openedOver`, the tab it opened in front of, while that is still
+    /// in the row; otherwise the one to its right, or to its left when it was last.
+    public static func tabAfterClose<ID: Equatable>(_ tabs: [ID], closing closed: ID, openedOver: ID? = nil) -> ID? {
         guard let index = tabs.firstIndex(of: closed) else { return nil }
+        if let openedOver, openedOver != closed, tabs.contains(openedOver) { return openedOver }
         if tabs.indices.contains(index + 1) { return tabs[index + 1] }
         return index > 0 ? tabs[index - 1] : nil
     }
