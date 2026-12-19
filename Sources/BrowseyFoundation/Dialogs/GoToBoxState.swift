@@ -88,8 +88,8 @@ public struct GoToBoxState: Equatable, Sendable {
     public let subfolders: [GoToCompletion]
     public let purpose: GoToPurpose
     public let canForgetPlaces: Bool
-    /// The home folder, written "~" in a path the field takes from a row.
-    public let homePath: DiskPath
+    /// The home folder, written "~" in a path the field takes from a row; nil leaves every path whole.
+    public let homePath: DiskPath?
     public private(set) var text = ""
     /// What the list was made for: what was typed. It differs from `text` while a row is shown in the field.
     public private(set) var listText = ""
@@ -115,7 +115,7 @@ public struct GoToBoxState: Equatable, Sendable {
 
     public init(
         places: [Place], subfolders: [GoToCompletion] = [], purpose: GoToPurpose = .goTo, canForgetPlaces: Bool = true,
-        homePath: DiskPath = "", text: String = ""
+        homePath: DiskPath? = nil, text: String = ""
     ) {
         self.places = places
         self.subfolders = subfolders
@@ -297,7 +297,7 @@ public struct GoToBoxState: Equatable, Sendable {
     /// and `notice` says so. The disk may answer after the field has changed: an offer from an earlier `revision` or
     /// for different bytes is ignored.
     public mutating func offerToCreate(
-        notice: String, for submitted: String, path: DiskPath = "", revision: Int? = nil
+        notice: String, for submitted: String, path: DiskPath, revision: Int? = nil
     ) {
         if let revision, revision != editRevision { return }
         guard DiskPath(submitted) == DiskPath(text) else { return }

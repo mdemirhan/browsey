@@ -255,7 +255,7 @@ public enum CommandAvailability {
     /// Where New Folder from the keyboard or the menu bar makes a folder, and Paste as File a file: the folder on
     /// screen, whatever is selected; none in search results or in the Trash. The menu bar dims them when there is none.
     static func newFolderTargetPath(
-        currentPath: DiskPath?, selectedPaths: [DiskPath], isSearchMode: Bool, homePath: DiskPath
+        currentPath: DiskPath?, selectedPaths: [DiskPath], isSearchMode: Bool, homePath: DiskPath?
     ) -> DiskPath? {
         if isSearchMode {
             return nil
@@ -274,7 +274,7 @@ public enum CommandAvailability {
     /// The items' folder and the folder on screen are both the listing's, so they are one folder only when they are
     /// spelled the same, byte for byte, as the items are among themselves.
     public static func newFolderWithSelectionTarget(
-        currentPath: DiskPath?, selectedPaths: [DiskPath], isSearchMode: Bool, homePath: DiskPath
+        currentPath: DiskPath?, selectedPaths: [DiskPath], isSearchMode: Bool, homePath: DiskPath?
     ) -> DiskPath? {
         guard let first = selectedPaths.first, let parent = Paths.parentDirectoryPath(first),
             let target = newFolderTargetPath(
@@ -397,8 +397,7 @@ public enum CommandAvailability {
     }
 
     private static func selectionIsInTrash(_ context: CommandAvailabilityContext) -> Bool {
-        let homePath = context.homePath ?? ""
-        return context.selectedPathsInViewOrder.contains { Paths.isInsideTrash($0, homePath: homePath) }
+        context.selectedPathsInViewOrder.contains { Paths.isInsideTrash($0, homePath: context.homePath) }
     }
 
     // MARK: Rules
@@ -514,7 +513,7 @@ public enum CommandAvailability {
         case .newFolder:
             return newFolderTargetPath(
                 currentPath: context.currentPath, selectedPaths: context.selectedPathsInViewOrder,
-                isSearchMode: context.isSearchMode, homePath: context.homePath ?? "") != nil
+                isSearchMode: context.isSearchMode, homePath: context.homePath) != nil
         case .saveAsTemplate:
             // Files of the list, wherever they are but in the Trash: New File makes files from files only.
             guard focusedPane != .tree, selectedCount > 0, !selectionIsInTrash(context) else { return false }
@@ -524,11 +523,11 @@ public enum CommandAvailability {
             // Into the folder on screen, as New Folder and Paste as File.
             return newFolderTargetPath(
                 currentPath: context.currentPath, selectedPaths: context.selectedPathsInViewOrder,
-                isSearchMode: context.isSearchMode, homePath: context.homePath ?? "") != nil
+                isSearchMode: context.isSearchMode, homePath: context.homePath) != nil
         case .newFolderWithSelection:
             return newFolderWithSelectionTarget(
                 currentPath: context.currentPath, selectedPaths: context.selectedPathsInViewOrder,
-                isSearchMode: context.isSearchMode, homePath: context.homePath ?? "") != nil
+                isSearchMode: context.isSearchMode, homePath: context.homePath) != nil
         case .copySelection, .cutSelection:
             if focusedPane == .tree {
                 return context.selectedTreeTargetPath != nil
@@ -543,7 +542,7 @@ public enum CommandAvailability {
             guard let found = context.systemClipboard, found != .nothing else { return false }
             return newFolderTargetPath(
                 currentPath: context.currentPath, selectedPaths: context.selectedPathsInViewOrder,
-                isSearchMode: context.isSearchMode, homePath: context.homePath ?? "") != nil
+                isSearchMode: context.isSearchMode, homePath: context.homePath) != nil
         case .showClipboard, .clearClipboard:
             return context.clipboardHasItems
         case .copyContents:
@@ -579,7 +578,7 @@ public enum CommandAvailability {
             // selected nothing, as it says. The entries the window gives are the selected ones, so they can't tell.
             return context.listShowsItems
         case .goDocuments, .goDesktop, .goDownloads, .goLibrary, .goMacintoshHD, .goApplications, .goTrash:
-            return GoMenuPlaceCommand(rawValue: command.rawValue)?.place(homePath: context.homePath ?? "")
+            return GoMenuPlaceCommand(rawValue: command.rawValue)?.place(homePath: context.homePath)
                 != nil
         case .calculateSize:
             return !calculateSizePaths(target).isEmpty

@@ -33,7 +33,7 @@ public enum GoMenuPlaceCommand: String, CaseIterable, Sendable {
     }
 
     /// Nil until the home folder is known, for the places in it.
-    public func place(homePath: DiskPath) -> GoMenuPlace? {
+    public func place(homePath: DiskPath?) -> GoMenuPlace? {
         switch self {
         case .goMacintoshHD:
             return GoMenuPlace(path: "/", asLocation: true)
@@ -42,9 +42,7 @@ public enum GoMenuPlaceCommand: String, CaseIterable, Sendable {
         default:
             break
         }
-        if homePath.string.isEmpty {
-            return nil
-        }
+        guard let homePath else { return nil }
         if self == .goTrash {
             return GoMenuPlace(path: FavoriteLabel.trashPath(homePath: homePath), asLocation: true)
         }

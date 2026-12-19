@@ -47,7 +47,7 @@ struct PathsTests {
         #expect(!Paths.isInsideTrash("/Users/demo/Documents/.Trash", homePath: "/Users/demo"))
         #expect(!Paths.isInsideTrash("/Volumes/USB/.TrashesBackup", homePath: "/Users/demo"))
         #expect(!Paths.isInsideTrash("/Volumes/USB/Stuff/.Trashes", homePath: "/Users/demo"))
-        #expect(!Paths.isInsideTrash("/Users/demo/.Trash", homePath: ""))
+        #expect(!Paths.isInsideTrash("/Users/demo/.Trash", homePath: nil))
     }
 
     @Test func knowsTheTrashFolderOfTheHomeAndOfOtherDisksAndEachUsersTrash() {
@@ -63,7 +63,7 @@ struct PathsTests {
         #expect(!Paths.isTrashFolder("/Volumes/USB/.Trashes/501/a.txt", homePath: "/Users/demo"))
         #expect(!Paths.isTrashFolder("/Volumes/USB/.Trashes2", homePath: "/Users/demo"))
         #expect(!Paths.isTrashFolder("/Volumes/USB/Stuff/.Trashes", homePath: "/Users/demo"))
-        #expect(!Paths.isTrashFolder("/Users/demo/.Trash", homePath: ""))
+        #expect(!Paths.isTrashFolder("/Users/demo/.Trash", homePath: nil))
         #expect(!Paths.isTrashFolder("/", homePath: "/Users/demo"))
     }
 

@@ -572,7 +572,9 @@ struct InfoPanelModelTests {
     }
 
     @Test func onlyTheHomeFolderOrAFolderInsideItIsMeasuredAutomatically() {
-        func path(open: Bool = true, selected: [DiskPath], kind: EntryKind = .directory, home: DiskPath = "/Users/demo")
+        func path(
+            open: Bool = true, selected: [DiskPath], kind: EntryKind = .directory, home: DiskPath? = "/Users/demo"
+        )
             -> DiskPath?
         {
             AutoFolderSize.path(
@@ -591,7 +593,7 @@ struct InfoPanelModelTests {
         #expect(path(selected: ["/Volumes/Disk/x"]) == nil)
         #expect(path(selected: ["/Users/demo/file.txt"], kind: .file) == nil)
         #expect(path(selected: ["/Users/demo/link"], kind: .symlinkDirectory) == nil)
-        #expect(path(selected: ["/Users/demo/Projects"], home: "") == nil)
+        #expect(path(selected: ["/Users/demo/Projects"], home: nil) == nil)
         #expect(path(selected: ["/Users/demo/Projects"], home: "/Users/demo/") == "/Users/demo/Projects")
         #expect(AutoFolderSize.delayMilliseconds == 500)
     }

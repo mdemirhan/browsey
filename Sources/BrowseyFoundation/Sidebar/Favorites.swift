@@ -6,10 +6,10 @@ public enum Favorites {
     /// Home, the startup disk and the Trash always come first and keep their rows; the disks
     /// come and go after them.
     public static func locations(
-        volumes: [SidebarVolume], homePath: DiskPath, startupDiskName: String = VolumePaths.defaultStartupDiskName
+        volumes: [SidebarVolume], homePath: DiskPath?, startupDiskName: String = VolumePaths.defaultStartupDiskName
     ) -> [SidebarLocation] {
         var places: [SidebarLocation] = []
-        if !homePath.string.isEmpty {
+        if let homePath {
             places.append(
                 SidebarLocation(
                     path: homePath,
@@ -17,7 +17,7 @@ public enum Favorites {
                     icon: .home))
         }
         places.append(SidebarLocation(path: "/", label: startupDiskName, icon: .drive))
-        if !homePath.string.isEmpty {
+        if let homePath {
             places.append(
                 SidebarLocation(path: FavoriteLabel.trashPath(homePath: homePath), label: "Trash", icon: .trash))
         }
@@ -61,8 +61,8 @@ public enum Favorites {
 
     /// Finder's sidebar places, all ordinary favorites the user can remove or reorder. Home,
     /// the startup disk and the Trash are under Locations, as in Finder.
-    public static func defaults(homePath: DiskPath) -> [FavoritePreference] {
-        if homePath.string.isEmpty {
+    public static func defaults(homePath: DiskPath?) -> [FavoritePreference] {
+        guard let homePath else {
             return [FavoritePreference(path: "/Applications", icon: .applications)]
         }
         return [
@@ -154,7 +154,7 @@ public enum Favorites {
     public struct PresentationInput {
         public var favorites: [FavoritePreference]
         public var favoritesExpanded: Bool
-        public var homePath: DiskPath
+        public var homePath: DiskPath?
         public var rootPath: DiskPath?
         public var nodes: TreeNodes
         public var includeFavorites = true
@@ -167,7 +167,7 @@ public enum Favorites {
         public var shape: TreeShape?
 
         public init(
-            favorites: [FavoritePreference], favoritesExpanded: Bool, homePath: DiskPath, rootPath: DiskPath?,
+            favorites: [FavoritePreference], favoritesExpanded: Bool, homePath: DiskPath?, rootPath: DiskPath?,
             nodes: TreeNodes, includeFavorites: Bool = true, locations: [SidebarLocation] = [],
             locationsExpanded: Bool = true, startupDiskName: String = VolumePaths.defaultStartupDiskName
         ) {

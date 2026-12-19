@@ -83,7 +83,8 @@ struct CommandAvailabilityGoldenTests {
             openItemLimit: input.openItemLimit, writeOperationLocked: input.writeOperationLocked,
             canGoBack: input.canGoBack, canGoForward: input.canGoForward, hasCachedSearch: input.hasCachedSearch,
             tabCount: input.tabCount, trashPath: input.trashPath.map(DiskPath.init),
-            homePath: input.homePath.map(DiskPath.init),
+            // The golden file writes no home as an empty path.
+            homePath: input.homePath.flatMap { $0.isEmpty ? nil : DiskPath($0) },
             trashIsEmpty: input.trashIsEmpty, ejectTargetPath: input.ejectTargetPath.map(DiskPath.init))
         let state = ApplicationMenuState.build(
             viewMode: .list, sortBy: .name, foldersFirst: true, hiddenFilesShown: false, folderTreeOpen: true,

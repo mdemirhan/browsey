@@ -46,13 +46,13 @@ public struct PlaceMatch: Equatable, Sendable {
 
 public enum FavoriteLabel {
     public static func trashPath(homePath: DiskPath) -> DiskPath {
-        homePath.string.isEmpty ? "" : DiskPath("\(homePath.string)/.Trash")
+        DiskPath("\(homePath.string)/.Trash")
     }
 
     /// Home, Applications, Trash (the home folder's or a disk's, as its tab says), the startup disk's name, or the
     /// folder's own name.
     public static func label(
-        for path: DiskPath, homePath: DiskPath, startupDiskName: String = VolumePaths.defaultStartupDiskName
+        for path: DiskPath, homePath: DiskPath?, startupDiskName: String = VolumePaths.defaultStartupDiskName
     ) -> String {
         if path == homePath { return "Home" }
         if path == "/Applications" { return "Applications" }
@@ -79,7 +79,7 @@ public enum Places {
     /// items, the folders chosen before (`destinationFolders`) join them, each scored by its visits and its choices
     /// together, and the other pane's folder comes first.
     public static func build(
-        visitedFolders: [VisitedFolder], favoritePaths: [DiskPath], currentPath: DiskPath?, homePath: DiskPath,
+        visitedFolders: [VisitedFolder], favoritePaths: [DiskPath], currentPath: DiskPath?, homePath: DiskPath?,
         now: Double,
         startupDiskName: String = VolumePaths.defaultStartupDiskName, destinationFolders: [VisitedFolder] = [],
         otherPanePath: DiskPath? = nil
@@ -261,8 +261,10 @@ public enum Places {
     }
 
     /// The path as shown next to a name: the home folder as "~", like Terminal.
-    public static func abbreviate(_ path: DiskPath, homePath: DiskPath) -> String {
-        guard homePath.string.utf8.count > 1, path.isAtOrInside(homePath) else { return path.string }
+    public static func abbreviate(_ path: DiskPath, homePath: DiskPath?) -> String {
+        guard let homePath, !homePath.isRoot, !homePath.string.isEmpty, path.isAtOrInside(homePath) else {
+            return path.string
+        }
         // Cut at the slash after home, so at a whole character.
         return "~" + String(decoding: path.string.utf8.dropFirst(homePath.string.utf8.count), as: UTF8.self)
     }

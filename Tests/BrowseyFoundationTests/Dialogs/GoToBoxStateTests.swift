@@ -209,7 +209,7 @@ struct GoToBoxStateTests {
         choosing.pointerMoved(over: 0, at: CGPoint(x: 2, y: 1))
         #expect(choosing.selectedRow == nil)
         #expect(choosing.submitValue == "~/src/new")
-        choosing.offerToCreate(notice: "It will be made.", for: "~/src/new")
+        choosing.offerToCreate(notice: "It will be made.", for: "~/src/new", path: "/Users/demo/src/new")
         choosing.pointerMoved(over: 0, at: CGPoint(x: 3, y: 1))
         #expect(choosing.createsFolder)
         #expect(choosing.pressReturn() == .submit(.typed("~/src/new")))
@@ -341,7 +341,7 @@ struct GoToBoxStateTests {
         _ = state.setText("~/New")
         #expect(!state.createsFolder)
         state.error = "Destination must be an existing folder."
-        state.offerToCreate(notice: "There’s no folder “New”.", for: "~/New")
+        state.offerToCreate(notice: "There’s no folder “New”.", for: "~/New", path: "/Users/demo/New")
         #expect(state.createsFolder)
         #expect(state.error == nil)
         _ = state.setText("~/Newer")
@@ -349,7 +349,7 @@ struct GoToBoxStateTests {
         // The disk answers for "~/Newer" once the field says something else: that text, never looked for, is not
         // made, and typing starts over.
         _ = state.setText("~/Other")
-        state.offerToCreate(notice: "There’s no folder “Newer”.", for: "~/Newer")
+        state.offerToCreate(notice: "There’s no folder “Newer”.", for: "~/Newer", path: "/Users/demo/Newer")
         #expect(!state.createsFolder)
         _ = state.setText("~/Newer")
         #expect(!state.createsFolder)

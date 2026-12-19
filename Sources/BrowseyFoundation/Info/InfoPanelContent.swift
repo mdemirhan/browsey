@@ -69,7 +69,7 @@ extension InfoPanelModel {
     public static func itemContent(
         item: InfoItem, pending isPending: Bool, volume: InfoVolume?, isVolumeRoot: Bool, hasFolderSize: Bool,
         folderSize measuring: FolderSizeEntry?, measuredBefore: FolderSizeEntry? = nil, opensWith: OpensWithState,
-        dates: DateText = .shared, homePath: DiskPath = "",
+        dates: DateText = .shared, homePath: DiskPath? = nil,
         startupDiskName: String = VolumePaths.defaultStartupDiskName,
         tags: InfoTagsState = .hidden, details detailsState: InfoDetailsState = .pending,
         signing: InfoSigningState = .none
@@ -200,7 +200,7 @@ extension InfoPanelModel {
     }
 
     /// Where a symbolic link or an alias leads: a link to it, "Can't be found", or a dash until it is resolved.
-    private static func originalRow(_ item: InfoItem, homePath: DiskPath, startupDiskName: String) -> InfoRow {
+    private static func originalRow(_ item: InfoItem, homePath: DiskPath?, startupDiskName: String) -> InfoRow {
         switch item.original {
         case .found(let path):
             InfoRow(
@@ -576,7 +576,7 @@ extension InfoPanelModel {
     /// many have each).
     public static func selectionContent(
         _ selection: InfoSelection, facts: InfoSelectionFacts, hasFolderSize: Bool, folderSize: FolderSizeEntry?,
-        dates: DateText = .shared, homePath: DiskPath = "",
+        dates: DateText = .shared, homePath: DiskPath? = nil,
         startupDiskName: String = VolumePaths.defaultStartupDiskName, tags: InfoTagsState = .hidden
     ) -> [InfoSection] {
         var general: [InfoRow] = []

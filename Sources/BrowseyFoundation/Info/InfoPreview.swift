@@ -106,7 +106,7 @@ public enum InfoPreview {
     /// from what the file list already knows, so switching items updates in place instead of blanking.
     public static func resolve(
         path: DiskPath?, currentPath: DiskPath?, entries: [InfoEntry], metadataByPath: [DiskPath: InfoMetadata],
-        properties: InfoItem?, homePath: DiskPath = "", startupDiskName: String = VolumePaths.defaultStartupDiskName
+        properties: InfoItem?, homePath: DiskPath? = nil, startupDiskName: String = VolumePaths.defaultStartupDiskName
     ) -> Resolved? {
         guard let path, !path.string.isEmpty else { return nil }
         if var properties, properties.path == path {
@@ -132,7 +132,7 @@ public enum InfoPreview {
 
     /// A folder the list shows no row of, named as its tab is: `/` has the startup disk's name, a Trash folder "Trash".
     public static func folderEntry(
-        _ path: DiskPath, homePath: DiskPath = "", startupDiskName: String = VolumePaths.defaultStartupDiskName
+        _ path: DiskPath, homePath: DiskPath? = nil, startupDiskName: String = VolumePaths.defaultStartupDiskName
     ) -> InfoEntry {
         InfoEntry(
             path: path, name: TabText.folderDisplayName(path, homePath: homePath, startupDiskName: startupDiskName),
@@ -140,7 +140,7 @@ public enum InfoPreview {
     }
 
     /// An item's name in the info views: "Trash" for a Trash folder, as its tab and the path bar call it, else `name`.
-    public static func displayName(_ path: DiskPath, name: String, homePath: DiskPath) -> String {
+    public static func displayName(_ path: DiskPath, name: String, homePath: DiskPath?) -> String {
         Paths.isTrashFolder(path, homePath: homePath) ? "Trash" : name
     }
 

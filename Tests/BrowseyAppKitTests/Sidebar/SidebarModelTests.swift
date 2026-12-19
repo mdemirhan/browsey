@@ -52,8 +52,8 @@ private final class Rig {
     var released = 0
     var savedFavorites: [[FavoritePreference]] = []
 
-    init(home: String = "/Users/demo") {
-        model.homePath = DiskPath(home)
+    init() {
+        model.homePath = "/Users/demo"
         disk.folder("/", ["Applications", "Users", "Volumes"])
         disk.folder("/Users", ["demo", "other"])
         disk.folder("/Users/demo", ["Documents", "Linked", "src"], hidden: [".config"], aliases: ["Linked"])
@@ -75,7 +75,7 @@ private final class Rig {
             timers.append((clock + milliseconds, fire, id))
             return { [weak self] in self?.timers.removeAll { $0.id == id } }
         }
-        model.favorites = Favorites.defaults(homePath: DiskPath(home))
+        model.favorites = Favorites.defaults(homePath: model.homePath)
     }
 
     func advance(_ milliseconds: Int) {
@@ -514,7 +514,7 @@ struct SidebarModelTests {
     }
 
     @Test @MainActor func aPackageOnThePathIsAddedInOrderAndVolumesLeavesMacintoshHDUnlessHiddenShow() async {
-        let rig = Rig(home: "")
+        let rig = Rig()
         rig.disk.folder("/Applications", ["Alpha", "Zed"])
         await rig.model.folderOpened("/Applications/Mail.app/Contents", .other)
         #expect(

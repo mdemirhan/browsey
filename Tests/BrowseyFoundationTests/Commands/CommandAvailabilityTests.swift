@@ -666,7 +666,7 @@ struct CommandAvailabilityTests {
         #expect(!Self.run(.goDocuments, Self.context()))
         #expect(Self.run(.goDocuments, Self.context { $0.homePath = "/Users/demo" }))
         #expect(Self.run(.goTrash, Self.context { $0.homePath = "/Users/demo" }))
-        #expect(!Self.run(.goTrash, Self.context { $0.homePath = "" }))
+        #expect(!Self.run(.goTrash, Self.context { $0.homePath = nil }))
     }
 
     // Two sibling folders that differ only in NFC vs NFD accent spelling are distinct folders on disk: Go to Other

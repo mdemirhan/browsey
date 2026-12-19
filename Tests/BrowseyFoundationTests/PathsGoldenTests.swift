@@ -24,9 +24,11 @@ struct PathsGoldenTests {
         let cases: [GoldenCase<TrashInput, TrashOutput>] = try Golden.load(suite: "trash-paths")
         #expect(cases.count == 68)
         Golden.expectMatches(cases) {
-            TrashOutput(
-                insideTrash: Paths.isInsideTrash(DiskPath($0.path), homePath: DiskPath($0.homePath)),
-                trashFolder: Paths.isTrashFolder(DiskPath($0.path), homePath: DiskPath($0.homePath)))
+            // The golden file writes no home as an empty path.
+            let home = $0.homePath.isEmpty ? nil : DiskPath($0.homePath)
+            return TrashOutput(
+                insideTrash: Paths.isInsideTrash(DiskPath($0.path), homePath: home),
+                trashFolder: Paths.isTrashFolder(DiskPath($0.path), homePath: home))
         }
     }
 

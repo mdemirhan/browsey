@@ -190,7 +190,8 @@ struct PlacesTests {
             let places = Places.build(
                 visitedFolders: input.visited, favoritePaths: input.favorites.map(DiskPath.init),
                 currentPath: DiskPath(input.currentPath),
-                homePath: DiskPath(input.homePath), now: input.now)
+                // The golden file writes no home as an empty path.
+                homePath: input.homePath.isEmpty ? nil : DiskPath(input.homePath), now: input.now)
             let ranked = Places.rank(places, query: input.query)
             return RankedOutput(
                 places: places,
@@ -221,9 +222,9 @@ struct PlacesTests {
     }
 
     @Test func hasNoPlaceInHomeUntilHomeIsKnown() {
-        #expect(GoMenuPlaceCommand.goDownloads.place(homePath: "") == nil)
-        #expect(GoMenuPlaceCommand.goTrash.place(homePath: "") == nil)
-        #expect(GoMenuPlaceCommand.goMacintoshHD.place(homePath: "")?.path == "/")
+        #expect(GoMenuPlaceCommand.goDownloads.place(homePath: nil) == nil)
+        #expect(GoMenuPlaceCommand.goTrash.place(homePath: nil) == nil)
+        #expect(GoMenuPlaceCommand.goMacintoshHD.place(homePath: nil)?.path == "/")
     }
 
     // MARK: History menu

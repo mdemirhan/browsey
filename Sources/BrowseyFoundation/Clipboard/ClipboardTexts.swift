@@ -206,7 +206,7 @@ public enum PasteDestination {
     /// not itself on the clipboard. Never in search results, never into the Trash.
     public static func resolve(
         menu: Menu?, menuEntryPath: DiskPath? = nil, menuEntryKind: EntryKind? = nil, clipboardSourcePaths: [DiskPath],
-        currentPath: DiskPath?, isSearchMode: Bool, homePath: DiskPath
+        currentPath: DiskPath?, isSearchMode: Bool, homePath: DiskPath?
     ) -> DiskPath? {
         guard
             let destination = ignoringTrash(

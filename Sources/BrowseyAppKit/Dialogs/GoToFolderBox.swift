@@ -235,7 +235,7 @@ final class GoToFolderBox: DialogPanelView, NSTextFieldDelegate, GoToRowOwner {
     }
 
     /// The typed folder doesn't exist: the footer's button makes it first, and `notice` says so under the field.
-    func offerToCreate(notice: String, for submitted: String, path: DiskPath = "", revision: Int? = nil) {
+    func offerToCreate(notice: String, for submitted: String, path: DiskPath, revision: Int? = nil) {
         state.offerToCreate(notice: notice, for: submitted, path: path, revision: revision)
         render()
     }

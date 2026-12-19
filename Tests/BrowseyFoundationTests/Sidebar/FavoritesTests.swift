@@ -14,7 +14,7 @@ struct FavoritesTests {
                 FavoritePreference(path: "/Users/demo/Downloads", icon: .downloads),
             ])
         // Without a home folder, only /Applications.
-        #expect(Favorites.defaults(homePath: "") == [FavoritePreference(path: "/Applications", icon: .applications)])
+        #expect(Favorites.defaults(homePath: nil) == [FavoritePreference(path: "/Applications", icon: .applications)])
     }
 
     @Test func listsHomeMacintoshHDAndTheTrashUnderLocationsThenTheDisksMounted() {
@@ -32,7 +32,7 @@ struct FavoritesTests {
             ])
         // Without a home folder there is no Home or Trash to list.
         #expect(
-            Favorites.locations(volumes: [], homePath: "") == [
+            Favorites.locations(volumes: [], homePath: nil) == [
                 SidebarLocation(path: "/", label: "Macintosh HD", icon: .drive)
             ])
     }

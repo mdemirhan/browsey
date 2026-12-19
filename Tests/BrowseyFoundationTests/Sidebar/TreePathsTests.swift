@@ -66,7 +66,7 @@ struct TreePathsTests {
         #expect(TreePaths.resolveRootPath(for: "/Users", homePath: "/Users/demo") == "/")
         #expect(TreePaths.resolveRootPath(for: "/Applications", homePath: "/Users/demo") == "/")
         // Without a known home, everything is on the startup disk.
-        #expect(TreePaths.resolveRootPath(for: "/Users/demo", homePath: "") == "/")
+        #expect(TreePaths.resolveRootPath(for: "/Users/demo", homePath: nil) == "/")
     }
 
     @Test func rootsTheTreeAtTheDiskForAFolderOnAnotherDisk() {

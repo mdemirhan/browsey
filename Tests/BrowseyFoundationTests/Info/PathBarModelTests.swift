@@ -57,7 +57,7 @@ struct PathBarModelTests {
         #expect(
             decomposed.map { Array(($0.path?.string ?? "").utf8) }.last == Array("/Users/cafe\u{301}/.Trash/x".utf8))
         // With no home, a disk's Trash goes to its own.
-        let onDisk = PathBarModel.segments("/Volumes/Photos/.Trashes/501/a", homePath: "")
+        let onDisk = PathBarModel.segments("/Volumes/Photos/.Trashes/501/a", homePath: nil)
         #expect(onDisk.map(\.path) == ["/Volumes/Photos/.Trashes/501", "/Volumes/Photos/.Trashes/501/a"])
     }
 

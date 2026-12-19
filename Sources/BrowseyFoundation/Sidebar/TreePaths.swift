@@ -51,8 +51,8 @@ public enum TreePaths {
 
     /// The top the tree takes for `path` when it is not rooted somewhere holding it:
     /// Home for what is in Home, the disk for what is on another disk, otherwise the startup disk.
-    public static func resolveRootPath(for path: DiskPath, homePath: DiskPath) -> DiskPath {
-        if !homePath.string.isEmpty, isWithinRoot(path, homePath) { return homePath }
+    public static func resolveRootPath(for path: DiskPath, homePath: DiskPath?) -> DiskPath {
+        if let homePath, isWithinRoot(path, homePath) { return homePath }
         return VolumePaths.volumeRootPath(path)
     }
 

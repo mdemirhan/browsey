@@ -29,7 +29,7 @@ public enum AutoFolderSize {
     public static func path(
         measures: Bool, selectedPaths: [DiskPath],
         selected: (path: DiskPath, kind: EntryKind)?, shownFolder: (path: DiskPath, kind: EntryKind)? = nil,
-        showInfoPath: DiskPath? = nil, infoItem: (path: DiskPath, kind: EntryKind)? = nil, homePath: DiskPath
+        showInfoPath: DiskPath? = nil, infoItem: (path: DiskPath, kind: EntryKind)? = nil, homePath: DiskPath?
     ) -> DiskPath? {
         guard measures else { return nil }
         let item: (path: DiskPath, kind: EntryKind)?
@@ -51,7 +51,7 @@ public enum AutoFolderSize {
         measures: Bool, selectedPaths: [DiskPath],
         selected: (path: DiskPath, kind: EntryKind)?, selection: [(path: DiskPath, kind: EntryKind)] = [],
         shownFolder: (path: DiskPath, kind: EntryKind)? = nil, showInfoPath: DiskPath? = nil,
-        infoItem: (path: DiskPath, kind: EntryKind)? = nil, homePath: DiskPath
+        infoItem: (path: DiskPath, kind: EntryKind)? = nil, homePath: DiskPath?
     ) -> [DiskPath] {
         guard measures else { return [] }
         if selectedPaths.count > 1, showInfoPath == nil {
@@ -64,9 +64,10 @@ public enum AutoFolderSize {
     }
 
     /// Whether the app measures `item` by itself: a bundle anywhere, else a folder that is the home folder or in it.
-    private static func isMeasured(_ item: (path: DiskPath, kind: EntryKind), homePath: DiskPath) -> Bool {
+    private static func isMeasured(_ item: (path: DiskPath, kind: EntryKind), homePath: DiskPath?) -> Bool {
         guard item.kind.isFolderSizeEligible else { return false }
         if item.kind == .bundle { return true }
+        guard let homePath else { return false }
         var home = homePath.string
         while home.hasSuffix("/") { home.removeLast() }
         guard !home.isEmpty else { return false }

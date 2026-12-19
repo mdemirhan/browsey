@@ -44,14 +44,14 @@ public enum Paths {
     /// Where the Trash is: the home folder's ".Trash", and on every other disk its ".Trashes" folder
     /// (which holds one Trash per user). Nothing is pasted, dropped or made there, and only what is in
     /// it may be deleted for good. The disks ignore letter case by default, so case is ignored here too.
-    public static func isInsideTrash(_ path: DiskPath, homePath: DiskPath) -> Bool {
-        let (path, homePath) = (path.string, homePath.string)
+    public static func isInsideTrash(_ path: DiskPath, homePath: DiskPath?) -> Bool {
+        let path = path.string
         // Only a path with "/.trash" in it, in any case, can be in a Trash (".Trash", ".Trashes"): a letter that
         // decomposes to one of these leaves a combining mark after it, which no Trash's name has. Looked at first, as
         // ⌘A in a big folder asks this of every item for several commands.
         guard containsTrashMarker(path) else { return false }
         let key = comparable(path)
-        let home = trimmingAllTrailingSlashes(comparable(homePath))
+        let home = homeKey(homePath)
         if !home.isEmpty {
             let trash = home + scalars("/.trash")
             if key == trash || key.starts(with: trash + scalars("/")) {
@@ -66,10 +66,9 @@ public enum Paths {
     /// A Trash folder itself, not something in it: the home folder's ".Trash", and on another disk its
     /// ".Trashes" and each user's Trash in that. It is never deleted, renamed, moved or put in the
     /// Trash; only what is in it may be deleted for good.
-    public static func isTrashFolder(_ path: DiskPath, homePath: DiskPath) -> Bool {
-        let (path, homePath) = (path.string, homePath.string)
-        let key = trimmingTrailingSlashesAfterCharacter(comparable(path))
-        let home = trimmingAllTrailingSlashes(comparable(homePath))
+    public static func isTrashFolder(_ path: DiskPath, homePath: DiskPath?) -> Bool {
+        let key = trimmingTrailingSlashesAfterCharacter(comparable(path.string))
+        let home = homeKey(homePath)
         if !home.isEmpty && key == home + scalars("/.trash") {
             return true
         }
@@ -160,6 +159,11 @@ public enum Paths {
             }
         }
         return false
+    }
+
+    /// The home folder as its Trash is looked for: nothing for no home, or one of slashes alone.
+    private static func homeKey(_ homePath: DiskPath?) -> Scalars {
+        homePath.map { trimmingAllTrailingSlashes(comparable($0.string)) } ?? []
     }
 
     private static func comparable(_ path: String) -> Scalars {

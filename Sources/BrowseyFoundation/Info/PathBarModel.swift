@@ -88,7 +88,7 @@ public enum PathBarModel {
     public static func label(
         _ path: DiskPath, homePath: DiskPath? = nil, startupDiskName: String = VolumePaths.defaultStartupDiskName
     ) -> String {
-        TabText.folderDisplayName(path, homePath: homePath ?? "", startupDiskName: startupDiskName)
+        TabText.folderDisplayName(path, homePath: homePath, startupDiskName: startupDiskName)
     }
 
     /// The folder a segment is in ("/" for the folders at the top of the disk).
@@ -109,8 +109,7 @@ public enum PathBarModel {
             return [PathbarSegment(label: "No folder selected", path: nil)]
         }
         if path.isRoot { return [PathbarSegment(label: startupDiskName, path: "/")] }
-        // None for no home (or an empty one).
-        let homeTrash = homePath.map { FavoriteLabel.trashPath(homePath: $0) }.flatMap { $0.string.isEmpty ? nil : $0 }
+        let homeTrash = homePath.map { FavoriteLabel.trashPath(homePath: $0) }
         if let homeTrash, path.isAtOrInside(homeTrash) {
             return inTrash(start: homeTrash, rest: folders(dropBytes(path, homeTrash)), trashPath: homeTrash)
         }
