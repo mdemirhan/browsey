@@ -226,6 +226,12 @@ A tag left open styles the rest of its paragraph and no further.
 `- [ ]` and `- [x]` show ☐ and ☑ in the bullet's place, and after the number in a numbered list, as GitHub shows them.
 The box is ticked in the source, not in the Preview, which is for reading.
 
+### Markdown's source and Preview keep the place between them
+
+Going from the source to the Preview (Source or Preview, or Edit to Read), the line at the top of the source is at the top of the Preview, and the other way;
+a line inside a block the Preview draws as one (a block of HTML, a table's row, a code block) is the block's start.
+Switched back with nothing scrolled or changed since, each is where it was.
+
 ### Markdown's Preview is made off the main thread
 
 The window never waits on a long file's parse when a file is shown, a picture lands or the theme or size changes ([the previews' pipeline](../../records/previews-pipeline.md) has the timings).

@@ -438,16 +438,19 @@ enum MarkdownRendering {
         return text
     }
 
-    /// Where the Preview `text` shows the Markdown's line `line` (from 1): the start of the last piece that begins on
-    /// it or before it, the block the line is in.
+    /// Where the Preview `text` shows the Markdown's line `line` (from 1): the first piece from the last line on it or
+    /// before it that a piece comes from, the block the line is in. A block of HTML comes from its first line however
+    /// many pieces its tags make of it (its lines, its paragraphs), so it is found at its start.
     static func location(ofSourceLine line: Int, in text: NSAttributedString) -> Int {
         var found = 0
+        var foundLine = Int.min
         text.enumerateAttribute(sourceLine, in: NSRange(location: 0, length: text.length)) { value, range, stop in
             guard let start = value as? Int else { return }
             if start > line {
                 stop.pointee = true
-            } else {
+            } else if start > foundLine {
                 found = range.location
+                foundLine = start
             }
         }
         return found

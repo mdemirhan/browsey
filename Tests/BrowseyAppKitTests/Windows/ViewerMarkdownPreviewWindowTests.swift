@@ -133,6 +133,34 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { widths() == [20, 40] }, "\(widths())")
         }
 
+        // Read further down, then Edit scrolled back to the file's first line, a block of HTML over several lines:
+        // back in Read, the Preview is at its top, the block's start, not at the block's last line.
+        @Test func leavingEditAtAnHTMLBlocksLinePutsTheBlocksStartAtTheTop() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let rest = (1...120).map { "Line \($0) of the notes." }.joined(separator: "\n\n")
+            try "<pre>/away [note]\n/change [small]\nR = default</pre>\n\n### Backlog\n\n\(rest)\n".write(
+                to: harness.folder.appending("notes.md"), atomically: true, encoding: .utf8)
+            let tab = try await tabWithFiles(harness)
+            let pane = tab.activePane
+            let notes = real(harness, "notes.md")
+            #expect(await waitUntil { pane.content.listedEntry(at: DiskPath(notes)) != nil })
+            select(notes, in: tab)
+            tab.perform(.viewFile)
+            let viewer = try #require(pane.viewer)
+            #expect(await waitUntil { viewer.previewText.string.contains("Line 120") }, "\(shown(viewer))")
+            let preview = try #require(viewer.previewView.enclosingScrollView)
+            func top(_ scroll: NSScrollView) -> CGFloat { scroll.contentView.bounds.origin.y }
+            viewer.previewView.scrollLineToTop((viewer.previewText.string as NSString).range(of: "Line 40").location)
+            #expect(top(preview) > 0)
+
+            viewer.setEditing(true)
+            viewer.textView.scrollLineToTop(0)
+            #expect(top(viewer.scrollView) == 0)
+            viewer.setEditing(false)
+            #expect(await waitUntil { top(preview) == 0 }, "the Preview's top is at \(top(preview))")
+        }
+
         // Markdown's Preview is made off the main actor. Made again from the same file (edits
         // read back here), the Preview it showed stays on screen until the new one is made, never empty; a Preview made
         // for text asked for before another is let go when it comes after; what the find bar looks for is found in the

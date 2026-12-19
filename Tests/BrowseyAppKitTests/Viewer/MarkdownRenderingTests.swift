@@ -162,6 +162,45 @@ struct MarkdownRenderingTests {
         #expect(MarkdownRendering.sourceLine(at: string.length, in: rendered) == nil)
     }
 
+    // A line in a block of HTML is shown at the block's start, however many lines and paragraphs its tags make of it,
+    // so leaving Edit with the block's line at the top puts the block's start at the top of the Preview: a `<pre>`,
+    // paragraphs, a list, a table, `<details>`, a rule, a centered block. In a paragraph broken by `<br>`, each line is
+    // its own, as in any paragraph.
+    @Test func aLineInABlockOfHTMLIsShownAtTheBlocksStart() {
+        let blocks = [
+            "<pre>\nfirst\nsecond\nthird\n</pre>",
+            "<p>first</p>\n<p>second</p>\n<p>third</p>",
+            "<ul>\n<li>first</li>\n<li>second</li>\n</ul>",
+            "<table>\n<tr><td>first</td><td>one</td></tr>\n<tr><td>second</td><td>two</td></tr>\n</table>",
+            "<details>\n<summary>first</summary>\nsecond\n</details>",
+            "<hr>\n<p>first</p>\n<p>second</p>",
+            "<div align=\"center\">\n<h1>first</h1>\n<p>second</p>\n</div>",
+        ]
+        for block in blocks {
+            let markdown = "Intro\n\n" + block + "\n\n## After\n\nThe end.\n"
+            let rendered = MarkdownRendering.render(markdown, theme: ViewerTheme.light[0], fontSize: 13)
+            let string = rendered.string as NSString
+            let start = string.range(of: block.hasPrefix("<hr>") ? "─" : "first").location
+            for line in 3..<(3 + block.components(separatedBy: "\n").count) {
+                #expect(
+                    MarkdownRendering.location(ofSourceLine: line, in: rendered) == start, "line \(line) of \(block)")
+            }
+            let after = (markdown.components(separatedBy: "\n").firstIndex(of: "## After") ?? 0) + 1
+            #expect(
+                MarkdownRendering.location(ofSourceLine: after, in: rendered) == string.range(of: "After").location,
+                "after \(block)")
+            #expect(MarkdownRendering.location(ofSourceLine: 1, in: rendered) == 0)
+        }
+        let broken = MarkdownRendering.render(
+            "Intro\n\nfirst<br>\nsecond<br>\nthird\n\n## After\n", theme: ViewerTheme.light[0], fontSize: 13)
+        let string = broken.string as NSString
+        for (line, word) in [(3, "first"), (4, "second"), (5, "third"), (7, "After")] {
+            #expect(
+                MarkdownRendering.location(ofSourceLine: line, in: broken) == string.range(of: word).location,
+                "line \(line) of the paragraph broken by <br>")
+        }
+    }
+
     /// Where each piece's first character sits once `text` is laid out 600 points wide: the baseline's height from the
     /// top.
     private func baselines(_ text: NSAttributedString) -> (String) -> CGFloat? {
