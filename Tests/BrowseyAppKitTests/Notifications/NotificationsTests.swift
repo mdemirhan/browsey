@@ -52,6 +52,24 @@ extension ExplorerWindowlessTests {
             await harness.close()
         }
 
+        // The sign is cut out of the disc, so what is behind the card (its glass) shows through it, in both appearances.
+        @Test func theSignIsCutOutOfItsDisc() throws {
+            for appearance in [ThemeAppearance.light, .dark] {
+                let icon = ToastIconView(theme: Theme(appearance: appearance, accentHex: "#007AFF"))
+                icon.kind = .success
+                icon.frame = NSRect(x: 0, y: 0, width: 32, height: 32)
+                let image = try #require(icon.bitmapImageRepForCachingDisplay(in: icon.bounds))
+                icon.cacheDisplay(in: icon.bounds, to: image)
+                let scale = CGFloat(image.pixelsWide) / icon.bounds.width
+                func alpha(_ x: CGFloat, _ y: CGFloat) -> CGFloat {
+                    image.colorAt(x: Int(x * scale), y: Int(y * scale))?.alphaComponent ?? -1
+                }
+                // The tick's corner (7.1, 10.4 on the 16-point square), and the disc left of it.
+                #expect(alpha(14.2, 20.8) < 0.1)
+                #expect(alpha(6, 16) > 0.9)
+            }
+        }
+
         // A title wider than the card can be (a long name in a narrow window) is shortened in the middle, the card
         // inside the window; a title that fits stays whole, the detail after it shortened first.
         @Test func aLongTitleIsShortenedInTheMiddleAndTheCardStaysInTheWindow() throws {

@@ -21,7 +21,7 @@ enum MenuSurface {
     }
 }
 
-/// The filled mark of a notification: a disc in the text color with the sign cut out of it in the card's color.
+/// The filled mark of a notification: a disc in the text color with the sign cut out of it.
 final class ToastIconView: NSView, ThemeApplying {
     var kind: ToastKind = .info { didSet { needsDisplay = true } }
     private var theme: Theme
@@ -47,12 +47,17 @@ final class ToastIconView: NSView, ThemeApplying {
         // Drawn on a 16-point square, scaled to the view.
         let scale = bounds.width / 16
         let transform = AffineTransform(scaleByX: scale, byY: scale)
+        guard let context = NSGraphicsContext.current?.cgContext else { return }
+        // The sign is taken out of the disc, in a layer of their own, so the glass shows through it.
+        context.beginTransparencyLayer(auxiliaryInfo: nil)
+        defer { context.endTransparencyLayer() }
         let disc = NSBezierPath(ovalIn: NSRect(x: 1, y: 1, width: 14, height: 14))
         disc.transform(using: transform)
         NSColor(theme.palette.textPrimary).setFill()
         disc.fill()
         let signs: [String] = kind == .success ? ["M5 8.3l2.1 2.1L11.2 6"] : ["M8 7.6v3.6", "M8 4.9h.01"]
-        NSColor(theme.palette.contextMenuBg).setStroke()
+        context.setBlendMode(.destinationOut)
+        NSColor.black.setStroke()
         for data in signs {
             let path = SVGPath.path(data)
             path.transform(using: transform)
