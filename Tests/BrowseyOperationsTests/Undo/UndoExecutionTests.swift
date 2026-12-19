@@ -221,6 +221,32 @@ struct UndoExecutionTests {
         }
     }
 
+    // The copies are named by the run's own names, as the items moved in are: the new folder's disk is asked its kind
+    // once for the whole run.
+    @Test func theNewFoldersDiskIsAskedItsKindOnceForTheItemsAndTheCopies() async throws {
+        try await withUndoFolder { root, trashDir in
+            for name in ["caf\u{E9}.JPG", "caf\u{E9}.ARW", "caf\u{E9}.xmp"] {
+                try UndoDisk.write("\(root)/\(name)", name)
+            }
+            let folder = DiskPath("\(root)/untitled folder")
+            let asked = Locked<[DiskPath]>([])
+            let t = UndoTest(root: root, trashDir: trashDir) { fileSystem in
+                fileSystem.fileSystemTypeImpl = { path in
+                    asked.mutate { $0.append(path) }
+                    return fileSystem.base.fileSystemType(path)
+                }
+            }
+            let made = try await t.finish(
+                t.coordinator.newFolderWithSelection(
+                    parentDirectoryPath: DiskPath(root), itemPaths: ["\(root)/caf\u{E9}.JPG"],
+                    copies: [.init(path: "\(root)/caf\u{E9}.xmp")], folderName: "untitled folder", window: t.window))
+            #expect(made.status == .completed)
+            #expect(made.result?.items.map(\.mode) == [nil, .copy])
+            #expect(asked.value.filter { $0 == folder }.count == 1)
+            await t.shutDown()
+        }
+    }
+
     // A Stop given while the copies are made ends the write as stopped, not as done: the copy it kept from being made
     // is said not reached, and one Undo takes back what was done.
     @Test func aStopDuringTheCopiesIsSaidStopped() async throws {

@@ -196,15 +196,15 @@ extension LocalOperations {
     }
 
     /// Each of `copies` (a source and the path of its copy) made in turn, until `signal` stops them; those not begun
-    /// are said so. `journal` as for `copyFile`.
+    /// are said so. `journal` as for `copyFile`. `madeNames` is the run's, so a folder its other steps made something
+    /// in isn't looked at again.
     static func copyFiles(
         _ copies: [(source: DiskPath, destination: DiskPath)], _ fileSystem: any LocalWriteFileSystem,
         signal: StopSignal,
-        journal: (any WriteJournal)? = nil
+        journal: (any WriteJournal)? = nil, madeNames: RunMadeNames
     ) -> [MadeCopy] {
         var made: [MadeCopy] = []
         let foldersChecked = FoldersChecked()
-        let madeNames = RunMadeNames()
         for (index, copy) in copies.enumerated() {
             if signal.isStopped {
                 made += stoppedCopies(copies[index...].map(\.source))

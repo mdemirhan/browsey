@@ -126,11 +126,13 @@ extension WriteCoordinator {
             (source: $0.sourcePath, destination: $0.sourcePath.parent.appending($0.destinationName))
         }
         let disk = fileSystem.disk
+        // The run's names, the copies' and the renamed items': each folder's disk is looked at once.
+        let madeNames = RunMadeNames()
         let copiesMade =
             copies.isEmpty
             ? []
             : await LocalOperations.onDisk {
-                LocalOperations.copyFiles(copies, disk, signal: signal, journal: journal)
+                LocalOperations.copyFiles(copies, disk, signal: signal, journal: journal, madeNames: madeNames)
             }
         // Read before the renames, as a rename of one item reads it: Undo renames each item back to its own name,
         // however its path was spelled when it was asked for (another case, an accent encoded otherwise).
@@ -165,10 +167,9 @@ extension WriteCoordinator {
         // accent decomposed) is still renamed. Then what was renamed is named as the disk holds it, the step too.
         let asked = run.items
         let (renamedItems, renamedTo) = await LocalOperations.onDisk { () -> ([BatchRenamedItem], [DiskPath?]) in
-            var names = MadeNames()
             // An item that failed may still have moved: put back under a number, or taken along by its folder.
             let made = asked.map(\.destinationPath)
-            let held = names.held(made, disk)
+            let held = madeNames.held(made, disk)
             let heldAs = Dictionary(zip(made, held).compactMap { made, held in made.map { ($0, held ?? $0) } }) {
                 first, _ in first
             }

@@ -151,7 +151,7 @@ struct CopiesBesideTests {
                 [
                     (source, root.path + "/a.xmp"), (source, root.path + "/b.xmp"), (source, root.path + "/c.xmp"),
                     (source, root.path + "/other/d.xmp"),
-                ].map { (DiskPath($0), DiskPath($1)) }, disk, signal: StopSignal())
+                ].map { (DiskPath($0), DiskPath($1)) }, disk, signal: StopSignal(), madeNames: RunMadeNames())
 
             #expect(made.map(\.item.status) == [.completed, .completed, .completed, .completed])
             #expect(asked.value == [NodePath.basename(root.path), "other"])
@@ -175,7 +175,7 @@ struct CopiesBesideTests {
             let made = LocalOperations.copyFiles(
                 [(source, root.path + "/a.xmp"), (source, root.path + "/b.xmp")].map { (DiskPath($0), DiskPath($1)) },
                 NativeWriteFileSystem(),
-                signal: signal)
+                signal: signal, madeNames: RunMadeNames())
 
             #expect(made.map(\.item.status) == [.cancelled, .cancelled])
             #expect(made.allSatisfy { $0.step == nil && $0.item.mode == .copy })

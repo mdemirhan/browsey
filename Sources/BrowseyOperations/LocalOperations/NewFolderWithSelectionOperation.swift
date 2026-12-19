@@ -190,7 +190,7 @@ extension WriteCoordinator {
             }
             let signal = operation.signal
             let made = await LocalOperations.onDisk {
-                LocalOperations.copyFiles(copies, fileSystem, signal: signal, journal: journal)
+                LocalOperations.copyFiles(copies, fileSystem, signal: signal, journal: journal, madeNames: madeNames)
             }
             for copy in made {
                 items.append(copy.item)

@@ -29,6 +29,7 @@ final class UndoTestFileSystem: UndoFileSystem, @unchecked Sendable {
     var openArchiveImpl: ((DiskPath) throws -> Int32)?
     var copyFileImpl: ((DiskPath, DiskPath, StopSignal?) throws -> Void)?
     var assertItemsCanLeaveImpl: ((DiskPath) throws -> Void)?
+    var fileSystemTypeImpl: ((DiskPath) -> String?)?
 
     /// The disk, with a Trash that is the folder `trashDir`.
     init(trashDir: String) {
@@ -67,7 +68,10 @@ final class UndoTestFileSystem: UndoFileSystem, @unchecked Sendable {
     }
     func isAppleDouble(_ path: DiskPath) -> Bool { base.isAppleDouble(path) }
     func isQuarantined(_ path: DiskPath) -> Bool { base.isQuarantined(path) }
-    func fileSystemType(_ path: DiskPath) -> String? { base.fileSystemType(path) }
+    func fileSystemType(_ path: DiskPath) -> String? {
+        if let fileSystemTypeImpl = impl(\.fileSystemTypeImpl) { return fileSystemTypeImpl(path) }
+        return base.fileSystemType(path)
+    }
     func rename(_ from: DiskPath, _ to: DiskPath) throws {
         if let renameImpl = impl(\.renameImpl) { return try renameImpl(from, to) }
         try base.rename(from, to)
