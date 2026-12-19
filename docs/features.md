@@ -500,5 +500,5 @@ How to use Browsey, with pictures, is in [the guide](https://browsey.app/) (Help
   It keeps working when the link and the item move together: for example, when you rename the folder that holds both, copy it to another disk or zip it.
   A plain symbolic link breaks once the item moves, but an alias finds it again.
   *Make Alias In…*, *Make Symbolic Link In…* and *Make Relative Symbolic Link In…* make them in a folder chosen in the Move To box.
-  All six are in File ▸ Links & Aliases and the same submenu of an item's right-click menu.
+  All six are in File ▸ Aliases and Symbolic Links and the same submenu of an item's right-click menu.
 - **Native system icons**: every file and folder shows macOS's own icons.

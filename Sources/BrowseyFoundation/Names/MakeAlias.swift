@@ -14,7 +14,7 @@ public enum MakeAlias {
     public static let symbolicLinkCommandLabel = "Make Symbolic Link"
 
     /// The submenu of the File menu and the items' right-click menus that holds the commands that make links.
-    public static let submenuLabel = "Links & Aliases"
+    public static let submenuLabel = "Aliases and Symbolic Links"
     /// The commands that make links in a folder chosen in a box, as Move To moves items, and the relative link.
     public static let aliasInCommandLabel = "Make Alias In\u{2026}"
     public static let relativeSymbolicLinkCommandLabel = "Make Relative Symbolic Link"

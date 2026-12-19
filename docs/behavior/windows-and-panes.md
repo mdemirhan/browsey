@@ -694,7 +694,7 @@ Window keeps Finder's four tab items together, with Switch to Other Pane after t
 
 ### An item's right-click menu starts with Open and Open With, as Finder's does
 
-It has Compress, Extract, Extract To and Convert Images in a group after Rename, Duplicate, Links & Aliases ▸, Move To… and New Folder;
+It has Compress, Extract, Extract To and Convert Images in a group after Rename, Duplicate, Aliases and Symbolic Links ▸, Move To… and New Folder;
 the tag colors and Tags… come after both (Tags… under the colors, as in Finder).
 Share…, Save as Template, Add to Favorites, Open in Terminal and Show in Finder are one group after them, what hands the items to something else and leaves them as they are.
 
@@ -709,7 +709,7 @@ A group of items that share a name is a submenu, so the File menu's end (Move to
   Open in Terminal and Show in Finder keep their own items, with what hands the items on.
 - File ▸ New File ▸ has Save as Template, beside Open Templates Folder.
 - View ▸ Panes ▸ has Duplicate Pane, Swap Panes, Close Other Pane and Make Panes Equal Width, under Two Panes, which stays an item of View.
-- File ▸ Links & Aliases ▸ has Make Alias and Make Alias In…, then Make Symbolic Link, Make Relative Symbolic Link, Make Symbolic Link In… and Make Relative Symbolic Link In…, where Finder has Make Alias.
+- File ▸ Aliases and Symbolic Links ▸ has Make Alias and Make Alias In…, then Make Symbolic Link, Make Relative Symbolic Link, Make Symbolic Link In… and Make Relative Symbolic Link In…, where Finder has Make Alias.
   An item's right-click menu has the same submenu, the one the right-click menus share with the File menu, as six links in a row would make them long.
 - The right-click menus keep the others as items of their own, as they list only what fits what was clicked and are short already;
   their keys work wherever they are, and the palette, Help and Settings → Shortcuts name the submenu.
@@ -717,7 +717,7 @@ A group of items that share a name is a submenu, so the File menu's end (Move to
 ### The File menu is in the right-click menu's groups
 
 Opening and looking (Open, Open With ▸, Open In ▸, Edit in, Quick Look, Calculate Size, Reveal in Folder, Show Original);
-what changes the items (Rename, Duplicate, Links & Aliases ▸, Move To…);
+what changes the items (Rename, Duplicate, Aliases and Symbolic Links ▸, Move To…);
 what makes files of them (Compress, Extract, Extract To…, Convert Images…);
 the tag colors and Tags… (Finder has them at the end of its File menu, where this one has closing);
 what hands them on (Share…, Add to Favorites, Open in Terminal, Show in Finder);

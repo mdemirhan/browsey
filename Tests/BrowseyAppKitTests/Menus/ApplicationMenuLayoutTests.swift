@@ -29,7 +29,7 @@ import Testing
                 "New Window", "New Tab", "Duplicate Tab", "New Folder", "New Folder with Selection", "New File", "-",
                 "Open", "Open With", "Open In",
                 "Edit in Text Editor", "Quick Look", "Calculate Size", "Reveal in Folder", "Show Original", "-",
-                "Rename", "Duplicate", "Links & Aliases", "Move To…", "-",
+                "Rename", "Duplicate", "Aliases and Symbolic Links", "Move To…", "-",
                 "Compress", "Extract", "Extract To…", "Convert Images…", "-",
                 // The row of tag colors, a view of its own, and Tags… under it.
                 "Tag Colors", "Tags…", "Remove All Tags", "-",
@@ -249,7 +249,7 @@ import Testing
         #expect(accelerator(delete) == "Command+Alt+Backspace")
     }
 
-    // File ▸ Links & Aliases holds the six, each an item of its own whatever keys they are given: none is the one ⌥
+    // File ▸ Aliases and Symbolic Links holds the six, each an item of its own whatever keys they are given: none is the one ⌥
     // shows in another's place, with no key on any or with keys that differ by ⌥ alone.
     @Test func theLinksAreOneSubmenuEachAnItemOfItsOwn() {
         var noKeys = ShortcutCommands.defaultBindings
@@ -259,7 +259,8 @@ import Testing
         optionApart[.makeAliasIn] = ["Ctrl+Cmd+Option+Shift+A"]
         for bindings in [ShortcutCommands.defaultBindings, noKeys, optionApart] {
             let links = submenu(
-                submenu(build(ApplicationMenuOptions(shortcuts: bindings)).0.menu, "File"), "Links & Aliases")
+                submenu(build(ApplicationMenuOptions(shortcuts: bindings)).0.menu, "File"), "Aliases and Symbolic Links"
+            )
             #expect(
                 titles(links) == [
                     "Make Alias", "Make Alias In…", "-", "Make Symbolic Link", "Make Relative Symbolic Link",
@@ -267,7 +268,7 @@ import Testing
                 ])
             #expect(links.items.allSatisfy { !$0.isAlternate })
         }
-        let links = submenu(submenu(build().0.menu, "File"), "Links & Aliases")
+        let links = submenu(submenu(build().0.menu, "File"), "Aliases and Symbolic Links")
         #expect(accelerator(item(links, "Make Alias")) == "Control+Command+A")
         #expect(accelerator(item(links, "Make Symbolic Link")) == nil)
         #expect(accelerator(item(submenu(build().0.menu, "File"), "Remove All Tags")) == "Control+0")
@@ -367,12 +368,12 @@ import Testing
             ("File", "Rename", nil, .renameSelection),
             ("File", "Edit in Text Editor", "Command+Shift+E", .editSelection),
             ("File", "Duplicate", "Command+D", .duplicateSelection),
-            ("File > Links & Aliases", "Make Alias", "Control+Command+A", .makeAlias),
-            ("File > Links & Aliases", "Make Alias In…", nil, .makeAliasIn),
-            ("File > Links & Aliases", "Make Symbolic Link", nil, .makeSymbolicLink),
-            ("File > Links & Aliases", "Make Relative Symbolic Link", nil, .makeRelativeSymbolicLink),
-            ("File > Links & Aliases", "Make Symbolic Link In…", nil, .makeSymbolicLinkIn),
-            ("File > Links & Aliases", "Make Relative Symbolic Link In…", nil, .makeRelativeSymbolicLinkIn),
+            ("File > Aliases and Symbolic Links", "Make Alias", "Control+Command+A", .makeAlias),
+            ("File > Aliases and Symbolic Links", "Make Alias In…", nil, .makeAliasIn),
+            ("File > Aliases and Symbolic Links", "Make Symbolic Link", nil, .makeSymbolicLink),
+            ("File > Aliases and Symbolic Links", "Make Relative Symbolic Link", nil, .makeRelativeSymbolicLink),
+            ("File > Aliases and Symbolic Links", "Make Symbolic Link In…", nil, .makeSymbolicLinkIn),
+            ("File > Aliases and Symbolic Links", "Make Relative Symbolic Link In…", nil, .makeRelativeSymbolicLinkIn),
             ("File", "Move To…", "Command+Shift+M", .moveSelection),
             ("File", "Add to Favorites", "Control+Command+T", .toggleFavorite),
             ("File", "Open in Terminal", "Command+Alt+T", .openInTerminal),

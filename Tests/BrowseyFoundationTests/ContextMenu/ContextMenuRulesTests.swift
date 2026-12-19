@@ -148,7 +148,7 @@ struct ContextMenuRulesTests {
                 "Get Info",
                 "Cut", "Copy",
                 "Copy Path",
-                "Copy Text", "Rename", "Duplicate", "Links & Aliases", "Move To…",
+                "Copy Text", "Rename", "Duplicate", "Aliases and Symbolic Links", "Move To…",
                 "Compress \u{201C}b.txt\u{201D}",
                 // Under the row of tag colors, which the menu adds.
                 "Tags…",
@@ -162,7 +162,7 @@ struct ContextMenuRulesTests {
                 "Open", "Open With", "Open in New Tab", "Open in New Window", "Open in Other Pane", "Quick Look",
                 "Get Info",
                 "Calculate Size", "Cut", "Copy", "Paste into Folder", "Copy Path", "Rename", "Duplicate",
-                "Links & Aliases", "Move To…",
+                "Aliases and Symbolic Links", "Move To…",
                 "New Folder", "Compress \u{201C}F\u{201D}", "Tags…", "Share…", "Remove from Favorites",
                 "Open in Terminal",
                 "Show in Finder",
@@ -181,7 +181,7 @@ struct ContextMenuRulesTests {
             ])
         let linkToFile = labels(subject(.content, [("/a/b link", .symlinkFile)]), world(), editor: "TextEdit")
         #expect(linkToFile.contains("Show Original"))
-        #expect(linkToFile.contains("Links & Aliases"))
+        #expect(linkToFile.contains("Aliases and Symbolic Links"))
         #expect(!hidden(subject(.content, [("/a/b link", .symlinkFile)]), world()).contains(.makeAlias))
         #expect(!hidden(subject(.content, [("/a/b link", .symlinkFile)]), world()).contains(.makeSymbolicLink))
         let found = subject(.search, [("/a/b alias", .alias)])
@@ -226,7 +226,7 @@ struct ContextMenuRulesTests {
         #expect(hidden(subject(.background, [], scope: .background), world()).contains(.share))
     }
 
-    /// The Links & Aliases submenu holds the six, the line between the aliases and the links only where both show; the
+    /// The Aliases and Symbolic Links submenu holds the six, the line between the aliases and the links only where both show; the
     /// beside ones go for search results from several folders, the In… ones stay; in the Trash, during a write and for a
     /// disk's top folder, all six go and the submenu with them.
     @Test func theLinksSubmenuHoldsWhatApplies() {
@@ -268,7 +268,7 @@ struct ContextMenuRulesTests {
             ).split { $0.actionID == nil }.map { $0.compactMap(\.label) }
         }
         let archive = groups(subject(.content, [("/a/Photos.zip", .file)]))
-        #expect(archive.contains(["Rename", "Duplicate", "Links & Aliases", "Move To…"]))
+        #expect(archive.contains(["Rename", "Duplicate", "Aliases and Symbolic Links", "Move To…"]))
         #expect(archive.contains(["Share…", "Save as Template", "Open in Terminal", "Show in Finder"]))
         #expect(archive.contains(["Compress \u{201C}Photos.zip\u{201D}", "Extract", "Extract To…"]))
         let image = groups(subject(.content, [("/a/p.png", .file)]))

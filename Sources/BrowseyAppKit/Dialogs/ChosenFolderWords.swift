@@ -2,7 +2,7 @@
 import BrowseyFoundation
 import BrowseyOperations
 
-/// What a Move To box says of what is done in the folder chosen: Move To's, Extract To's and the Links & Aliases ones'.
+/// What a Move To box says of what is done in the folder chosen: Move To's, Extract To's and the Aliases and Symbolic Links ones'.
 struct ChosenFolderWords: Equatable {
     /// The box's button, which "Create Folder and …" names when a folder typed is made first.
     var button: String
@@ -32,7 +32,7 @@ struct ChosenFolderWords: Equatable {
     }
 }
 
-/// Which link a Links & Aliases command makes in a folder chosen for it.
+/// Which link a Aliases and Symbolic Links command makes in a folder chosen for it.
 enum MadeLink: Equatable {
     case alias, symbolicLink, relativeSymbolicLink
 

@@ -521,9 +521,9 @@ extension HelpContent {
                                 "The Empty button at the top of the Trash empties it, after asking. {deleteImmediately} deletes the selected items there for good."
                         ),
                         HelpRow(
-                            label: "Aliases and Links",
+                            label: "Aliases and Symbolic Links",
                             description:
-                                "{makeAlias} makes an alias beside each item. An alias finds its item even after the item moves. {makeSymbolicLink} makes a symbolic link, for Terminal, scripts and git. It breaks if the item moves. A relative symbolic link keeps working when the link and the item move together, for example when you rename, copy or zip the folder that holds both. File ▸ Links & Aliases also makes them in a folder you choose. {showOriginal} selects the original of an alias or link."
+                                "{makeAlias} makes an alias beside each item. An alias finds its item even after the item moves. {makeSymbolicLink} makes a symbolic link, for Terminal, scripts and git. It breaks if the item moves. A relative symbolic link keeps working when the link and the item move together, for example when you rename, copy or zip the folder that holds both. File ▸ Aliases and Symbolic Links also makes them in a folder you choose. {showOriginal} selects the original of an alias or link."
                         ),
                         HelpRow(
                             label: "Tags",

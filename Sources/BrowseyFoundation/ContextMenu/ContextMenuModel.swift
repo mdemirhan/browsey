@@ -22,7 +22,7 @@ public enum ContextMenuActionID: String, Sendable, CaseIterable, Hashable, Codab
     /// An alias, or a symbolic link, of each item beside it; and a symbolic link's or an alias's original, selected in
     /// its folder.
     case makeAlias, makeSymbolicLink, showOriginal
-    /// The submenu that holds the commands that make links (File ▸ Links & Aliases), and those of them that make links
+    /// The submenu that holds the commands that make links (File ▸ Aliases and Symbolic Links), and those of them that make links
     /// in a folder chosen in a box, or hold the way to the item from the link's folder.
     case linksAndAliases, makeAliasIn, makeRelativeSymbolicLink, makeSymbolicLinkIn, makeRelativeSymbolicLinkIn
     case newFolder, newFolderWithSelection, saveAsTemplate, compress, extract, extractTo
@@ -288,7 +288,7 @@ public enum ContextMenuItems {
 
     /// The items a menu shows: the hidden ones left out, and the separators that would stand first, last or twice in
     /// a row dropped.
-    /// The Links & Aliases submenu's items, those `hidden` left out, with the line between the aliases and the links
+    /// The Aliases and Symbolic Links submenu's items, those `hidden` left out, with the line between the aliases and the links
     /// only where both are.
     public static func linkItems(hidden: Set<ContextMenuActionID> = []) -> [ContextMenuItem] {
         let all: [ContextMenuItem] = [

@@ -511,22 +511,22 @@ extension ShortcutCommands {
         // shows in another's place.
         ShortcutCommandDefinition(
             id: .makeAlias, label: "Make Alias", group: .files, defaults: ["Ctrl+Cmd+A"],
-            menuPath: "File > Links & Aliases > Make Alias"),
+            menuPath: "File > Aliases and Symbolic Links > Make Alias"),
         ShortcutCommandDefinition(
             id: .makeAliasIn, label: "Make Alias In\u{2026}", group: .files, defaults: [],
-            menuPath: "File > Links & Aliases > Make Alias In\u{2026}"),
+            menuPath: "File > Aliases and Symbolic Links > Make Alias In\u{2026}"),
         ShortcutCommandDefinition(
             id: .makeSymbolicLink, label: "Make Symbolic Link", group: .files, defaults: [],
-            menuPath: "File > Links & Aliases > Make Symbolic Link"),
+            menuPath: "File > Aliases and Symbolic Links > Make Symbolic Link"),
         ShortcutCommandDefinition(
             id: .makeRelativeSymbolicLink, label: "Make Relative Symbolic Link", group: .files, defaults: [],
-            menuPath: "File > Links & Aliases > Make Relative Symbolic Link"),
+            menuPath: "File > Aliases and Symbolic Links > Make Relative Symbolic Link"),
         ShortcutCommandDefinition(
             id: .makeSymbolicLinkIn, label: "Make Symbolic Link In\u{2026}", group: .files, defaults: [],
-            menuPath: "File > Links & Aliases > Make Symbolic Link In\u{2026}"),
+            menuPath: "File > Aliases and Symbolic Links > Make Symbolic Link In\u{2026}"),
         ShortcutCommandDefinition(
             id: .makeRelativeSymbolicLinkIn, label: "Make Relative Symbolic Link In\u{2026}", group: .files,
-            defaults: [], menuPath: "File > Links & Aliases > Make Relative Symbolic Link In\u{2026}"),
+            defaults: [], menuPath: "File > Aliases and Symbolic Links > Make Relative Symbolic Link In\u{2026}"),
         ShortcutCommandDefinition(
             id: .showOriginal, label: "Show Original", group: .files, defaults: ["Cmd+Option+R"],
             menuPath: "File > Show Original"),

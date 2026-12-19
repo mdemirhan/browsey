@@ -1,4 +1,4 @@
-// Checks the way a relative symbolic link holds to its original, and where the Links & Aliases commands run
+// Checks the way a relative symbolic link holds to its original, and where the Aliases and Symbolic Links commands run
 import BrowseyFoundation
 import Testing
 

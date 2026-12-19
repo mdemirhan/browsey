@@ -52,7 +52,7 @@ struct GoToBoxOptions {
             browse: browse)
     }
 
-    /// The box of a Links & Aliases command that makes `kind` in a folder chosen: Move To's, with its own title and
+    /// The box of a Aliases and Symbolic Links command that makes `kind` in a folder chosen: Move To's, with its own title and
     /// button.
     static func links(
         _ paths: [DiskPath], kind: MadeLink, currentPath: DiskPath?,

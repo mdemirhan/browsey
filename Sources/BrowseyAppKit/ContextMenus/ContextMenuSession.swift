@@ -86,7 +86,7 @@ final class ContextMenuSession: NSObject, NSMenuDelegate, NSMenuItemValidation {
     private weak var responder: (any ContextMenuResponder)?
     private(set) var menu = NSMenu()
     private var disabled: Set<ContextMenuActionID> = []
-    /// What the menu leaves out, for the submenus that hold commands of their own (Links & Aliases).
+    /// What the menu leaves out, for the submenus that hold commands of their own (Aliases and Symbolic Links).
     private var hidden: Set<ContextMenuActionID> = []
     let openWith: OpenWithLookupModel
     private(set) var isOpen = false

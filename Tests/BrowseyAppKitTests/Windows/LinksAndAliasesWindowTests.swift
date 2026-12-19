@@ -1,4 +1,4 @@
-// File ▸ Links & Aliases in a tab: links beside their items or in a folder chosen in the Move To box, relative or not
+// File ▸ Aliases and Symbolic Links in a tab: links beside their items or in a folder chosen in the Move To box, relative or not
 import AppKit
 import BrowseyFileSystem
 import BrowseyFoundation

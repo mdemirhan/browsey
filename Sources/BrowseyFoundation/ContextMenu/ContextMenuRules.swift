@@ -94,7 +94,7 @@ public enum ContextMenuRules {
         .convertImages, .trash, .compress, .extract,
     ]
 
-    /// What the Links & Aliases submenu holds.
+    /// What the Aliases and Symbolic Links submenu holds.
     public static let linkActions: [ContextMenuActionID] = [
         .makeAlias, .makeAliasIn, .makeSymbolicLink, .makeRelativeSymbolicLink, .makeSymbolicLinkIn,
         .makeRelativeSymbolicLinkIn,

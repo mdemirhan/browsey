@@ -882,7 +882,7 @@ Dropped on another window of the app, the drag is still the app's own: its items
 Make Alias (⌃⌘A, Finder's key) makes Finder's alias, which finds its original again after it is moved or renamed and which other apps understand.
 Make Symbolic Link makes a link holding the item's whole path, which leads there from wherever the link is moved and breaks once the item moves;
 Make Relative Symbolic Link one holding the way from its own folder (the item's name, beside it), which still leads there when both move together, as a folder renamed, copied to another disk or archived.
-Each is in File ▸ Links & Aliases and the same submenu of an item's right-click menu, with the three that make them in a folder chosen ("Made in a folder chosen", below).
+Each is in File ▸ Aliases and Symbolic Links and the same submenu of an item's right-click menu, with the three that make them in a folder chosen ("Made in a folder chosen", below).
 Symbolic links are still shown and followed, and are called what they are: "Symbolic Link" in the Kind column and Get Info, "Symlink" on the tree's badge, "symbolic link" in the paste review.
 Not built yet: Fix Alias…, and making an alias by dragging with ⌥⌘.
 
