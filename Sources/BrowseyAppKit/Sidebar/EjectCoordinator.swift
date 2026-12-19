@@ -70,26 +70,32 @@ final class EjectCoordinator {
     }
 
     /// Force Eject, Try Again or Cancel. Both go on from the volume in use: volumes of the same disk unmounted before it
-    /// was refused are gone already.
-    func answerBusy(busyPath: DiskPath, wholeDisk: Bool, _ answer: EjectBusyAnswer) {
+    /// was refused are gone already. `disk`: the whole disk, when it was the one in use (`EjectRequest.disk`).
+    func answerBusy(busyPath: DiskPath, wholeDisk: Bool, disk: PhysicalDisk? = nil, _ answer: EjectBusyAnswer) {
         guard answer != .cancel else { return }
-        Task { await run(path: busyPath, wholeDisk: wholeDisk, force: answer == .force) }
+        Task { await run(path: busyPath, wholeDisk: wholeDisk, force: answer == .force, disk: disk) }
     }
 
     /// Runs one eject and reports how it went. Awaiting it is for tests.
-    func run(path: DiskPath, wholeDisk: Bool, force: Bool) async {
+    func run(path: DiskPath, wholeDisk: Bool, force: Bool, disk: PhysicalDisk? = nil) async {
         guard ejectingPaths.insert(path).inserted else { return }
         onChange()
-        let response = await eject(EjectRequest(path: path, wholeDisk: wholeDisk, force: force))
+        let response = await eject(EjectRequest(path: path, wholeDisk: wholeDisk, force: force, disk: disk))
         ejectingPaths.remove(path)
         onChange()
         switch response.status {
         case .ejected:
             break
         case .busy:
-            let busyPath = response.failedPath ?? path
+            // The disk itself, refused once its volumes were unmounted, answers by its device (/dev/disk4): asked of
+            // by the volume asked for, which Try Again goes on from, with the disk to eject. Its device is no volume:
+            // an eject of it would find none there, and count that as done.
+            let failed = response.failedPath ?? path
+            let byDevice = failed.parent == "/dev"
+            let busyDisk = byDevice ? response.disk ?? disk : nil
+            let busyPath = byDevice ? path : failed
             presenter?.askBusy(EjectPlanning.describeEjectBusy(volumes(), busyPath: busyPath)) { [weak self] answer in
-                self?.answerBusy(busyPath: busyPath, wholeDisk: wholeDisk, answer)
+                self?.answerBusy(busyPath: busyPath, wholeDisk: wholeDisk, disk: busyDisk, answer)
             }
         case .failed:
             presenter?.show(

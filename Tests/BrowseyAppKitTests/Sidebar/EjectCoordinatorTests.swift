@@ -124,6 +124,36 @@ struct EjectCoordinatorTests {
         #expect(harness.requests.count == 2)
     }
 
+    // The disk itself busy once its volume was unmounted answers by its device: the question names the volume, and
+    // Try Again goes on from the volume with the disk to eject, never from the device, where an eject finds no volume
+    // and counts that as done.
+    @Test @MainActor func tryAgainAfterTheDiskItselfWasBusyGoesOnFromTheVolumeWithItsDisk() async {
+        let disk4 = PhysicalDisk(whole: "disk4", ejectable: true, registryID: 4242)
+        let harness = Harness(
+            volumes: [volume("USB", "disk4")],
+            responses: [
+                EjectResponse(status: .busy, failedPath: "/dev/disk4", errnum: EBUSY, disk: disk4),
+                EjectResponse(status: .busy, failedPath: "/dev/disk4", errnum: EBUSY, disk: disk4),
+            ])
+        harness.coordinator.requestEject(path: "/Volumes/USB")
+        await settleTasks()
+        #expect(
+            harness.presenter.busy.first?.title
+                == "The disk \u{201C}USB\u{201D} wasn\u{2019}t ejected because one or more programs may be using it.")
+        harness.presenter.busyAnswer?(.retry)
+        await settleTasks()
+        // Busy again: asked again of the volume, and Force Eject goes on from it with its disk too.
+        #expect(harness.presenter.busy.count == 2)
+        harness.presenter.busyAnswer?(.force)
+        await settleTasks()
+        #expect(
+            harness.requests == [
+                EjectRequest(path: "/Volumes/USB", wholeDisk: true, force: false),
+                EjectRequest(path: "/Volumes/USB", wholeDisk: true, force: false, disk: disk4),
+                EjectRequest(path: "/Volumes/USB", wholeDisk: true, force: true, disk: disk4),
+            ])
+    }
+
     @Test @MainActor func tellsOfAnyOtherFailureInANotice() async {
         let harness = Harness(
             volumes: [volume("USB", "disk4")],

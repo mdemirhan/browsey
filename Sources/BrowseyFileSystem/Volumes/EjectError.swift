@@ -8,10 +8,14 @@ public struct EjectError: Error, Equatable, Sendable {
     public var errnum: Int32
     public var path: DiskPath
     public var reason: String?
+    /// The whole disk, when it was the disk itself that refused once its volumes were unmounted: a Try Again ejects it
+    /// (`EjectRequest.disk`).
+    public var disk: PhysicalDisk?
 
-    public init(errnum: Int32, path: DiskPath, reason: String? = nil) {
+    public init(errnum: Int32, path: DiskPath, reason: String? = nil, disk: PhysicalDisk? = nil) {
         self.errnum = errnum
         self.path = path
         self.reason = reason
+        self.disk = disk
     }
 }

@@ -8,10 +8,14 @@ public struct PhysicalDisk: Sendable, Equatable {
     public var whole: String
     /// Whether Finder shows an Eject button: it can be ejected or removed, or isn't inside the Mac.
     public var ejectable: Bool
+    /// The whole disk's entry in the I/O Registry, which no other disk is given while the Mac runs: `whole` is given
+    /// again to the next disk attached once this one is gone. Nil where it wasn't read.
+    public var registryID: UInt64?
 
-    public init(whole: String, ejectable: Bool) {
+    public init(whole: String, ejectable: Bool, registryID: UInt64? = nil) {
         self.whole = whole
         self.ejectable = ejectable
+        self.registryID = registryID
     }
 
     // The values of kIOMediaWholeKey, kIOMediaEjectableKey, kIOMediaRemovableKey, kIOBSDNameKey, kIOMediaClass.
@@ -74,6 +78,9 @@ public struct PhysicalDisk: Sendable, Equatable {
             isInternal = (characteristics["Physical Interconnect Location"] as? String) == "Internal"
         }
         let ejectable = registryBool(top, ejectableKey) || registryBool(top, removableKey) || !isInternal
-        return PhysicalDisk(whole: name, ejectable: ejectable)
+        var registryID: UInt64 = 0
+        let read = IORegistryEntryGetRegistryEntryID(top, &registryID) == KERN_SUCCESS
+        // 0 is the registry's own "no entry".
+        return PhysicalDisk(whole: name, ejectable: ejectable, registryID: read && registryID != 0 ? registryID : nil)
     }
 }
