@@ -147,9 +147,9 @@ extension ExplorerWindowlessTests {
             #expect(
                 await waitUntil { tab.content.metadata(for: passedEntry.path) != nil },
                 """
-                reading \(tab.content.readingMetadata.contains(passedEntry.path.string)), \
-                stale \(tab.content.staleMetadata.contains(passedEntry.path.string)), \
-                unanswered \(tab.content.unansweredMetadata.contains(passedEntry.path.string)), \
+                reading \(tab.content.readingMetadata.contains(passedEntry.path)), \
+                stale \(tab.content.staleMetadata.contains(passedEntry.path)), \
+                unanswered \(tab.content.unansweredMetadata.contains(passedEntry.path)), \
                 near screen \(list.entriesNearScreen.map(String.init(describing:)) ?? "none"), asked \(asked)
                 """)
             #expect(tab.content.isActivelyScrolling)

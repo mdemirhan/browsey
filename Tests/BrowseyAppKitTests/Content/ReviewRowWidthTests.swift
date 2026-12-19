@@ -66,7 +66,7 @@ struct ReviewStaleDetailsTests {
         controller.show(
             folder: "/f", entries: entries, selecting: nil, keepingScroll: true, changedPaths: [entries[0].path])
         #expect(controller.metadata(for: entries[0].path) != nil)
-        #expect(controller.staleMetadata == [entries[0].path.string])
+        #expect(controller.staleMetadata == [entries[0].path])
     }
 
     // A folder read again with nothing said to have changed keeps its details as read (here with hidden files shown).
@@ -91,14 +91,14 @@ struct ReviewStaleDetailsTests {
         controller.endSearch()
 
         #expect(controller.metadata(for: entries[0].path) != nil)
-        #expect(controller.staleMetadata == [entries[0].path.string])
+        #expect(controller.staleMetadata == [entries[0].path])
     }
 
     @MainActor @Test func aFullReadKeepsEveryRowsDetails() async {
         let (controller, entries) = await loadedController()
         controller.show(folder: "/f", entries: entries, selecting: nil, keepingScroll: true)
         #expect(entries.allSatisfy { controller.metadata(for: $0.path) != nil })
-        #expect(controller.staleMetadata == Set(entries.map(\.path.string)))
+        #expect(controller.staleMetadata == Set(entries.map(\.path)))
     }
 
     // A read that finds nothing (the results' folder is gone) isn't asked again each time the rows ask, only once the

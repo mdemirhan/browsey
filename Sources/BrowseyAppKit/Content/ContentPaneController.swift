@@ -455,10 +455,10 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         didSet { detailsVersion &+= 1 }
     }
     /// Items that changed on disk: they keep what is shown until their details are read again.
-    var staleMetadata: Set<String> { Set(details.stale.map(\.string)) }
+    var staleMetadata: Set<DiskPath> { details.stale }
     /// Items whose details are being read, and those a read found nothing for.
-    var readingMetadata: Set<String> { Set(details.reading.map(\.string)) }
-    var unansweredMetadata: Set<String> { Set(details.unanswered.map(\.string)) }
+    var readingMetadata: Set<DiskPath> { details.reading }
+    var unansweredMetadata: Set<DiskPath> { details.unanswered }
     /// Details asked for and not sent yet: they go together, a batch per folder, once the rows have all asked.
     private var metadataQueue: [DiskPath] = []
     /// The Date Added and the kind of the folder's rows asked for by their entries, as their listing gave them, until
