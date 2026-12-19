@@ -41,6 +41,8 @@ final class SystemFileClipboard {
     var beforeWrite: (@Sendable () -> Void)?
     var beforeRead: (@Sendable () -> Void)?
     var beforeLanding: (@Sendable () -> Void)?
+    /// The clock a wait's time limit runs on (`settled(within:)`); a test puts its own.
+    var timers: any TimerScheduling = TaskTimerScheduler()
 
     init(pasteboard: NSPasteboard, canRead: (() -> Bool)? = nil) {
         self.pasteboard = pasteboard
@@ -193,10 +195,7 @@ final class SystemFileClipboard {
         await withCheckedContinuation { continuation in
             waitingForWrites.append((id, continuation))
             guard let limit else { return }
-            Task { @MainActor [weak self] in
-                try? await Task.sleep(for: limit)
-                self?.stopWaiting(id)
-            }
+            _ = timers.schedule(after: limit) { [weak self] in self?.stopWaiting(id) }
         }
     }
 

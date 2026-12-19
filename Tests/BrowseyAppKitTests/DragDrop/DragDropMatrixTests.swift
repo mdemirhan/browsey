@@ -104,7 +104,7 @@ extension ExplorerWindowlessTests {
                 window.tab.dragDrop.drop(
                     session: external(["/Volumes/Backup"], kind: .directory), target: target, offersMove: true,
                     modifiers: [], sequence: 102))
-            try await Task.sleep(for: .milliseconds(100))
+            #expect(await waitUntil { window.tab.dragDrop.dropsUnderWay == 0 })
             withExtendedLifetime(observation) {}
             #expect(cards == 0)
             #expect(window.recorder.shown.isEmpty)

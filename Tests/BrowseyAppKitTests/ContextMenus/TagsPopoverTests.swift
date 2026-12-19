@@ -284,8 +284,10 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { reads.count == 1 })
             tab.content.tagsChanged([DiskPath(path)])
             #expect(await waitUntil { reads.count == 2 })
+            let ended = info.tagReadsEnded
             first.signal()
-            try await Task.sleep(for: .milliseconds(100))
+            // The read before the change answers first, and is dropped.
+            #expect(await waitUntil { info.tagReadsEnded == ended + 1 })
             second.signal()
             harness.layout(tab)
             #expect(await waitUntil { infoTags(tab) == "New" })

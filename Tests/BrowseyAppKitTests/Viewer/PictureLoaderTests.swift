@@ -289,6 +289,7 @@ private final class LightsAsked: @unchecked Sendable {
     @Test func aRenderingHeldPastTheLimitLetsTheNextGo() async throws {
         let order = Order()
         let held = Gate()
+        let otherHeaderRead = OSAllocatedUnfairLock(initialState: false)
         let image = try #require(TestPictures.image(width: 8, height: 8, color: .green))
         let work: PictureLoader.Work = { job in
             var made = job.kept
@@ -299,6 +300,7 @@ private final class LightsAsked: @unchecked Sendable {
                 made.headerTried = true
                 made.longestSide = PictureLoader.longestSide(header, room: job.wants.room)
                 if job.wants.embedded { made.embeddedTried = true }
+                if job.path == "/local/a.dng" { otherHeaderRead.withLock { $0 = true } }
             case .render:
                 order.begin(job.path.string)
                 if job.path == "/share/stuck.dng" { held.wait() }
@@ -311,24 +313,24 @@ private final class LightsAsked: @unchecked Sendable {
             return PictureMade(made)
         }
         let loader = PictureLoader(pressure: MemoryPressure(), work: work)
+        let timers = TestTimers()
+        loader.clock = timers
         loader.rawTurnStuckAfter = .seconds(1)
         var settings = ViewerSettings()
         settings.rawFiles.show = .embeddedOnly
         let one = ViewerPictures(loader: loader)
         one.settings = settings
-        // The limit runs from the stuck rendering's turn, which comes after this: while less than the limit has gone
-        // since, the next can't have begun. A machine so busy that the limit has gone by the look can't tell.
-        let asked = ContinuousClock.now
         one.show("/share/stuck.dng", modified: nil, fit: .opening, scale: 1)
         #expect(await waitUntil { order.begun == ["/share/stuck.dng"] })
         let other = ViewerPictures(loader: loader)
         other.settings = settings
         other.show("/local/a.dng", modified: nil, fit: .opening, scale: 1)
-        // The limit runs on the wall clock: a while of it, short of the limit, for the next to begin if it didn't wait.
-        try await Task.sleep(for: .milliseconds(300))
-        if ContinuousClock.now - asked < .milliseconds(900) {
-            #expect(order.begun == ["/share/stuck.dng"], "waits its turn before the limit")
-        }
+        // Its header read, its rendering waits its turn: the limit is on the test's clock, which hasn't moved.
+        #expect(await waitUntil { otherHeaderRead.withLock { $0 } && loader.waitingPaths == ["/local/a.dng"] })
+        timers.advance(0.9)
+        await drainMainQueue()
+        #expect(order.begun == ["/share/stuck.dng"], "waits its turn before the limit")
+        timers.advance(0.2)
         #expect(await waitUntil { other.main.drawn != nil })
         #expect(order.mostAtOnce == 2)
         held.open()

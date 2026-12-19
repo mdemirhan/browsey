@@ -422,19 +422,21 @@ extension ExplorerWindowlessTests {
             let begun = OSAllocatedUnfairLock(initialState: 0)
             let held = DispatchSemaphore(value: 0)
             let paths = (0..<(limit + 40)).map { "/Volumes/Stalled/folder \($0)" }
+            let ended = OSAllocatedUnfairLock(initialState: false)
             let started = ContinuousClock.now
-            let kept = ScreenGeometry.keepsWaitingTabs(paths.map(DiskPath.init), wait: 0.3) { _ in
-                begun.withLock { $0 += 1 }
-                return held.wait(timeout: .now() + 10) == .success
-            }
+            let kept = ScreenGeometry.keepsWaitingTabs(
+                paths.map(DiskPath.init), wait: 0.3,
+                isFolder: { _ in
+                    begun.withLock { $0 += 1 }
+                    return held.wait(timeout: .now() + 10) == .success
+                },
+                looksEnded: { ended.withLock { $0 = true } })
             #expect(ContinuousClock.now - started < .seconds(2))
             #expect(kept == Array(repeating: true, count: paths.count))
             #expect(begun.withLock { $0 } <= limit)
             // Let go, the stalled looks end; those that were waiting their turn when the check answered stay unbegun.
             for _ in 0..<paths.count { held.signal() }
-            // A while for any look still in line to begin, on a thread of its own: the check keeps no way to wait for
-            // its looks once it has answered.
-            try? await Task.sleep(for: .milliseconds(300))
+            #expect(await waitUntil { ended.withLock { $0 } })
             #expect(begun.withLock { $0 } <= limit)
         }
 

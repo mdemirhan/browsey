@@ -208,6 +208,9 @@
 
         // MARK: Settling
 
+        /// How many times `settle` has looked whether the windows changed, for a test.
+        private(set) var settleLooks = 0
+
         /// Waits until the windows stop changing: navigation done, rows loaded, run loop idle.
         func settle() async {
             let deadline = ContinuousClock.now + .seconds(5)
@@ -215,6 +218,7 @@
             var stable = 0
             while stable < 3, ContinuousClock.now < deadline {
                 try? await Task.sleep(for: .milliseconds(40))
+                settleLooks += 1
                 let current = fingerprint()
                 // The details of the rows on screen are part of what a step waits for.
                 if current == last, currentController?.content.isReadingDetails != true {

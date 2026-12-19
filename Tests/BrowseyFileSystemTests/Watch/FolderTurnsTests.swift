@@ -55,8 +55,8 @@ struct FolderTurnsTests {
 
         // Another folder is watched beside it, at once.
         #expect(await turns.run("/Users/demo/Downloads") { await BlockingWork.runForWatches { 3 } } == 3)
-        // Time for a start asked for again to begin out of its turn, were it let: nothing tells when all of them wait.
-        try? await Task.sleep(for: .milliseconds(200))
+        // Each start asked for again waits its turn; none began out of it.
+        #expect(await reached { turns.waitingCount == 20 })
         #expect(began.withLock { $0 } == 1)
 
         release.signal()

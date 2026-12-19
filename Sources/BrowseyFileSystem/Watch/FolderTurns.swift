@@ -8,10 +8,19 @@ import os
 /// to, its window hidden and shown) or its time read; the work asked for meanwhile waits without a place or a thread.
 /// Work on other folders goes on beside it.
 final class FolderTurns: Sendable {
-    /// The last piece asked for on each folder, ending once it has; a folder whose last piece ended has none. Folders
-    /// are told apart byte for byte, as the disk spells them: two whose names differ only in how an accent is stored
-    /// are two folders.
-    private let last = OSAllocatedUnfairLock<[DiskPath: Task<Void, Never>]>(initialState: [:])
+    private struct State {
+        /// The last piece asked for on each folder, ending once it has; a folder whose last piece ended has none.
+        /// Folders are told apart byte for byte, as the disk spells them: two whose names differ only in how an accent
+        /// is stored are two folders.
+        var last: [DiskPath: Task<Void, Never>] = [:]
+        /// The pieces waiting for the one before them on their folder to end.
+        var waiting = 0
+    }
+
+    private let state = OSAllocatedUnfairLock(initialState: State())
+
+    /// How many pieces wait for their turn, for a test.
+    var waitingCount: Int { state.withLock { $0.waiting } }
 
     /// `work`'s answer, once the work asked for before it on `folder` has ended. Cancelling the caller cancels `work`,
     /// which still waits for its turn: work that checks for it there (`runForWatchesUnlessCancelled`) answers at once
@@ -19,15 +28,19 @@ final class FolderTurns: Sendable {
     func run<T: Sendable>(_ folder: DiskPath, _ work: @escaping @Sendable () async -> T) async -> T {
         // A caller cancelled already: its work is too from the start, as the task it runs in doesn't take that on.
         let cancelled = Task.isCancelled
-        let (task, turn) = last.withLock { last -> (Task<T, Never>, Task<Void, Never>) in
-            let before = last[folder]
+        let (task, turn) = state.withLock { state -> (Task<T, Never>, Task<Void, Never>) in
+            let before = state.last[folder]
             let task = Task<T, Never> {
                 if cancelled { withUnsafeCurrentTask { $0?.cancel() } }
-                await before?.value
+                if let before {
+                    self.state.withLock { $0.waiting += 1 }
+                    await before.value
+                    self.state.withLock { $0.waiting -= 1 }
+                }
                 return await work()
             }
             let turn = Task<Void, Never> { _ = await task.value }
-            last[folder] = turn
+            state.last[folder] = turn
             return (task, turn)
         }
         let answer = await withTaskCancellationHandler {
@@ -35,8 +48,8 @@ final class FolderTurns: Sendable {
         } onCancel: {
             task.cancel()
         }
-        last.withLock { last in
-            if last[folder] == turn { last[folder] = nil }
+        state.withLock { state in
+            if state.last[folder] == turn { state.last[folder] = nil }
         }
         return answer
     }

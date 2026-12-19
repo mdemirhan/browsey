@@ -166,9 +166,8 @@
                     await steps.settle()
                     settled = true
                 }
-                // The runner settles by the wall clock, as a capture run does: past the 120 ms a step takes to settle
-                // with nothing going on.
-                try await Task.sleep(for: .milliseconds(200))
+                // Past the three looks a step takes to settle with nothing going on.
+                #expect(await waitUntil { steps.settleLooks >= 5 })
                 #expect(!settled)
                 #expect(tab.content.metadata(for: shown) == nil)
                 gate.open()

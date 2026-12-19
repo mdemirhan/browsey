@@ -36,6 +36,28 @@ import os
         }
     }
 
+    /// The decodes' stall checks, each run when the test says, as its time would come.
+    private final class StallChecks: @unchecked Sendable {
+        private let lock = NSLock()
+        private var checks: [DispatchWorkItem] = []
+
+        var count: Int { lock.withLock { checks.count } }
+
+        func start(_: TimeInterval, _ check: DispatchWorkItem) {
+            lock.withLock { checks.append(check) }
+        }
+
+        /// The time of the check of the `index`th decode to begin comes, unless it returned before; false when no such
+        /// decode began.
+        func comes(_ index: Int) -> Bool {
+            guard let check = lock.withLock({ checks.indices.contains(index) ? checks[index] : nil }) else {
+                return false
+            }
+            if !check.isCancelled { check.perform() }
+            return true
+        }
+    }
+
     @Test func onlySoManyRunAtOnce() async {
         let gate = DecodeGate(limit: 2)
         let held = Held()
@@ -111,11 +133,14 @@ import os
     // A decode that never returns, as one reading a share gone away doesn't, gives up its place after a while, and
     // those behind it go on; one that returns after all gives back no second place.
     @Test func aDecodeThatNeverReturnsGivesUpItsPlace() async {
-        let gate = DecodeGate(limit: 1, stallAfter: 0.2, maxStalled: 1)
+        let checks = StallChecks()
+        let gate = DecodeGate(limit: 1, stallAfter: 0.2, maxStalled: 1, startStallTimer: checks.start)
         let hung = Held()
         let stuck = Task { await gate.run { hung.work() } }
         await pollUntil { hung.running == 1 }
         let next = Task { await gate.run { 2 } }
+        await pollUntil { gate.waitingCount == 1 }
+        #expect(checks.comes(0))
         #expect(await next.value == 2)
         #expect(gate.stalledCount == 1)
         // As many as may be stalled are: the next to hang keeps its place, so a third waits for it.
@@ -124,14 +149,14 @@ import os
         await pollUntil { alsoHung.running == 1 }
         let third = Task { await gate.run { 3 } }
         await pollUntil { gate.waitingCount == 1 }
-        // Past the 0.2 s after which the gate would give the second's place up, on the real clock the gate keeps.
-        try? await Task.sleep(for: .milliseconds(400))
+        // The second's time to give up its place comes, and one is stalled already: it keeps it.
+        #expect(checks.count == 3)
+        #expect(checks.comes(2))
         #expect(gate.waitingCount == 1)
         alsoHung.release(1)
         #expect(await second.value == 1)
         #expect(await third.value == 3)
-        // The first returns at last: no place more than the one there is. (Counted, not watched: a decode run now
-        // would give its place up again 0.2 s on, as it should, so how many ran at once would depend on the clock.)
+        // The first returns at last: no place more than the one there is.
         hung.release(1)
         #expect(await stuck.value == 1)
         #expect(gate.stalledCount == 0 && gate.waitingCount == 0)

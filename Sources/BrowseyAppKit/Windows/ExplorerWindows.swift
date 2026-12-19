@@ -53,12 +53,16 @@ enum ScreenGeometry {
     ///
     /// The looks go through the app's lane of blocking work, so a launch of many windows on such a share holds no
     /// more threads than any other reads would (`BlockingWork`); those that haven't begun when the wait is over are
-    /// never begun.
+    /// never begun. `looksEnded` hears when every look has ended or been dropped, after the answer.
     static func keepsWaitingTabs(
         _ paths: [DiskPath], wait: Double = 0.5,
-        isFolder: @escaping @Sendable (DiskPath) -> Bool = { ScreenGeometry.isFolder($0) }
+        isFolder: @escaping @Sendable (DiskPath) -> Bool = { ScreenGeometry.isFolder($0) },
+        looksEnded: (@Sendable () -> Void)? = nil
     ) -> [Bool] {
-        guard !paths.isEmpty else { return [] }
+        guard !paths.isEmpty else {
+            looksEnded?()
+            return []
+        }
         let answers = OSAllocatedUnfairLock<[Bool?]>(initialState: Array(repeating: nil, count: paths.count))
         let looked = DispatchGroup()
         let looks = paths.enumerated().map { index, path in
@@ -72,6 +76,7 @@ enum ScreenGeometry {
         }
         _ = looked.wait(timeout: .now() + wait)
         for look in looks { look.cancel() }
+        if let looksEnded { looked.notify(queue: .global(qos: .userInitiated), execute: looksEnded) }
         return answers.withLock { $0.map { $0 ?? true } }
     }
 }

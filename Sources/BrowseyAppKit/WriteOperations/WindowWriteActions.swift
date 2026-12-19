@@ -50,6 +50,7 @@ final class WindowWriteActions {
     /// in the way, the coordinator is asked first: this window may have missed its end, and then lets go of it instead;
     /// nothing is shown, and the next try goes ahead.
     func refuseWhileBusy(_ action: WriteStartAction) -> Bool {
+        session.writeAsked()
         guard session.isWriteLocked else { return false }
         if session.card == nil, session.releaseEndedForeign() {
             return true

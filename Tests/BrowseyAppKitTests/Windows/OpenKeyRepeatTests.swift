@@ -50,14 +50,17 @@ extension ExplorerWindowlessTests {
             // The key is still down, and what came out is selected now: its repeats don't open that.
             #expect(await waitUntil { tab.content.selectedEntries.map(\.name) == ["Box"] })
             let shown = tab.shownFolderPath
+            let session = try #require(tab.writeActions?.session)
+            let asked = session.writesAsked
             tab.currentEvent = { returnKey(repeating: true) }
             for _ in 0..<3 { tab.openSelection(nil) }
             // Nor do they open the archive again, which would extract it once more.
             window.select(["Box.zip"])
             for _ in 0..<3 { tab.openSelection(nil) }
-            // An extraction the repeats wrongly began is a write analysed off the main thread before anything marks the
-            // window busy, so nothing tells when it would have started: the time an extraction takes to show.
-            try? await Task.sleep(for: .milliseconds(500))
+            // An extraction the repeats wrongly began would be asked for in a task of the main actor's, and a folder
+            // they wrongly opened would be navigated to: both are over once the tab has settled.
+            await tab.settled()
+            #expect(session.writesAsked == asked)
             #expect(tab.shownFolderPath == shown)
             #expect(tab.writeActions?.session.activeOperationId == nil)
             #expect(try names(window).filter { $0.hasPrefix("Box") } == ["Box", "Box.zip"])
@@ -118,9 +121,10 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { mounted == [image] })
             tab.currentEvent = { returnKey(repeating: true) }
             for _ in 0..<3 { tab.open([link]) }
-            // A mount the repeats wrongly asked for comes after the link's original is looked up off the main thread, which
-            // nothing tells the end of: the time that look takes.
-            try? await Task.sleep(for: .milliseconds(300))
+            // A mount the repeats wrongly asked for is asked once the link's original is looked up off the main thread,
+            // in a task of the main actor's.
+            #expect(await waitUntil { tab.originalLookups == 0 })
+            await drainMainQueue()
             #expect(mounted == [image])
             await harness.close()
         }
@@ -177,13 +181,15 @@ extension ExplorerWindowlessTests {
             tab.content.focusList()
             let pane = try #require(tab.content.pane as? ListViewController)
 
+            let session = try #require(tab.writeActions?.session)
+            let asked = session.writesAsked
             // The window's keys.
             #expect(tab.windowKeyDown(try commandD(repeating: true)))
             // The list's.
             #expect(pane.handleKeyDown(try commandD(repeating: true)))
-            // A copy the repeats wrongly began is a write analysed off the main thread before anything marks the window
-            // busy, so nothing tells when it would have started: the time a copy takes to show.
-            try? await Task.sleep(for: .milliseconds(300))
+            // A copy the repeats wrongly began would be asked for at once, or in a task of the main actor's.
+            await drainMainQueue()
+            #expect(session.writesAsked == asked)
             #expect(tab.writeActions?.session.activeOperationId == nil)
             #expect(try copies() == ["note.txt"])
 

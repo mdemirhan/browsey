@@ -144,6 +144,14 @@ final class ExplorerWriteSession: WriteOperationWindow {
     /// Whether a write holds this window: one runs here, or in another window.
     var isWriteLocked: Bool { card != nil || foreign != nil }
 
+    /// How many times a write was asked to start here, refused or not, before any of its work off the main thread: a
+    /// test that a key's repeat starts none counts them.
+    private(set) var writesAsked = 0
+
+    func writeAsked() {
+        writesAsked += 1
+    }
+
     /// Tells `handler` of every event until the token goes.
     func observe(_ handler: @escaping (WindowWriteEvent) -> Void) -> ExplorerWindowObservation {
         let token = ExplorerWindowObservation()

@@ -1,5 +1,6 @@
 import AppKit
 import BrowseyFoundation
+import BrowseyTestSupport
 import Foundation
 import Testing
 
@@ -36,10 +37,12 @@ extension ExplorerWindowlessTests {
             #expect(tab.focusedPane == .content)
             #expect(!tab.canPerform(.deleteImmediately))
 
+            let session = try #require(tab.writeActions?.session)
+            let writesAsked = session.writesAsked
             tab.perform(.deleteImmediately)
-            // A delete wrongly begun asks first after work off the main thread, which nothing tells the end of: the time
-            // its question takes to come.
-            try await Task.sleep(for: .milliseconds(300))
+            // A delete wrongly begun would be asked for in a task of the main actor's, before its question.
+            await drainMainQueue()
+            #expect(session.writesAsked == writesAsked)
             #expect(FileManager.default.fileExists(atPath: path))
             #expect(asked.isEmpty)
             await harness.close()

@@ -1250,7 +1250,9 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
                     // Another tab may have come to the front while the link was looked up.
                     let pane = activePane
                     let token = pane.navigationCount
+                    originalLookups += 1
                     Task {
+                        defer { originalLookups -= 1 }
                         guard let original = await Self.original(of: path) else {
                             if firstPress { showOriginalMissing(path) }
                             return
@@ -1287,6 +1289,9 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
             }
         }
     }
+
+    /// The links being opened whose originals are being looked up off the main thread, for a test.
+    private(set) var originalLookups = 0
 
     /// The key now held down (Return, ⌘↓, ⌘O) extracted an archive or mounted a disk image when it was pressed. It is
     /// so until a key is let go, or the next press of a key that opens.

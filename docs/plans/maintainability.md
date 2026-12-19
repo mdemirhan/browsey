@@ -173,6 +173,12 @@ What is left:
 - Ten stay only until the app gives a signal or a clock, each a small change for when its file is next touched:
   `SystemFileClipboard`'s write limit (`SystemClipboardBridgeTests`), `PictureLoader.takeRawTurn`'s limit (`PictureLoaderTests`), `DecodeGate`'s stall timer (`DecodeGateTests`), `FolderTurns`' count of starts waiting (`FolderTurnsTests`), `ScreenGeometry.keepsWaitingTabs`' looks (`NativeWindowsTests`), the Info panel's `tagsLoad.readsEnded` (`TagsPopoverTests`), a count of drops under way in `TabDragDrop` (`DragDropMatrixTests`) `AutomationRunner.settle` (`AutomationStepWindowTests`), a link's original looked up off the main thread (`OpenKeyRepeatTests`), and a write's analysis before its card marks the window busy (`OpenKeyRepeatTests`, `DeleteImmediatelyWindowTests`).
 
+  As done, each test waits on what the app now gives:
+  - a clock a test puts in: the clipboard's wait limit (`SystemFileClipboard.timers`) and the RAW turn's (`PictureLoader.clock`);
+  - the stall checks run by the test (`DecodeGate`'s `startStallTimer`);
+  - counts: the pieces waiting their turn (`FolderTurns.waitingCount`), the tag reads ended (`InfoController.tagReadsEnded`), the drops under way (`TabDragDrop.dropsUnderWay`), the runner's settling looks (`AutomationRunner.settleLooks`), the links whose originals are looked up (`MainWindowController.originalLookups`) and the writes asked to start (`ExplorerWriteSession.writesAsked`, which a repeat that starts nothing leaves as it was);
+  - word that the waiting tabs' looks have all ended (`keepsWaitingTabs`'s `looksEnded`).
+
 2.4 **A small window driver (done; no mass rewrite, the owner's choice of 2026-12-17).**
 `WindowDriver` (`tab.driver`, in `Tests/BrowseyAppKitTests/Windows/`) and `PaneDriver` give a test its hands on a tab: a pane by side, `select(paths:)` and `select(_ names:)`, `focusList`, `open`, `run` and `canRun` (false where a menu item would be dimmed), `press` (a key down as macOS hands it to the window), `folder`, `entries`, `names`, `selectedPaths`, `selectedNames`, `viewer`, `settled` and `until`.
 New tests start with it, and a test touched for another reason may move to it.

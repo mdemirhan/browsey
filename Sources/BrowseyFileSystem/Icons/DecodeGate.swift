@@ -27,11 +27,19 @@ final class DecodeGate: Sendable {
     private let state: OSAllocatedUnfairLock<State>
     private let stallAfter: TimeInterval
     private let maxStalled: Int
+    /// Runs a decode's stall check `stallAfter` seconds on, unless it is cancelled first; a test runs them itself.
+    private let startStallTimer: @Sendable (_ after: TimeInterval, _ check: DispatchWorkItem) -> Void
 
-    init(limit: Int, stallAfter: TimeInterval = 5, maxStalled: Int = 8) {
+    init(
+        limit: Int, stallAfter: TimeInterval = 5, maxStalled: Int = 8,
+        startStallTimer: @escaping @Sendable (_ after: TimeInterval, _ check: DispatchWorkItem) -> Void = {
+            DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + $0, execute: $1)
+        }
+    ) {
         state = OSAllocatedUnfairLock(initialState: State(free: limit))
         self.stallAfter = stallAfter
         self.maxStalled = maxStalled
+        self.startStallTimer = startStallTimer
     }
 
     /// How many wait in line, for a test.
@@ -45,7 +53,7 @@ final class DecodeGate: Sendable {
     func run<T: Sendable>(_ work: @escaping @Sendable () -> T?) async -> T? {
         guard let id = await enter() else { return nil }
         let stall = DispatchWorkItem { [self] in giveUpPlace(of: id) }
-        DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + stallAfter, execute: stall)
+        startStallTimer(stallAfter, stall)
         // Cancelled while it waits for a thread, it isn't begun either.
         let result = await BlockingWork.runUnlessCancelled { work() } ?? nil
         stall.cancel()

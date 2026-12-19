@@ -394,6 +394,8 @@ final class PictureLoader {
     private var rawTurns: [Int: ContinuousClock.Instant] = [:]
     /// How long a RAW's rendering holds the turn before the next may go beside it; a rendering takes 0.5 to 4 s.
     var rawTurnStuckAfter: Duration = .seconds(20)
+    /// The clock a RAW turn is held by against `rawTurnStuckAfter`; a test puts its own.
+    var clock: any TimerScheduling = TaskTimerScheduler()
     /// The most renderings at once, those held past `rawTurnStuckAfter` among them.
     static let mostRawTurns = 3
     private var nextPartTurn = -1
@@ -403,16 +405,14 @@ final class PictureLoader {
 
     /// Whether a RAW's rendering may begin now: none is rendered but those held past the limit, and there is room.
     private var rawTurnFree: Bool {
-        let now = ContinuousClock.now
+        let now = clock.now
         return rawTurns.count < Self.mostRawTurns && !rawTurns.values.contains { now - $0 <= rawTurnStuckAfter }
     }
 
     /// `turn` takes the RAW turn; once it has held it past the limit, the next may go, which is looked at then.
     private func takeRawTurn(_ turn: Int) {
-        rawTurns[turn] = .now
-        let after = rawTurnStuckAfter
-        Task { [weak self] in
-            try? await Task.sleep(for: after + .milliseconds(10))
+        rawTurns[turn] = clock.now
+        _ = clock.schedule(after: rawTurnStuckAfter + .milliseconds(10)) { [weak self] in
             guard let self, self.rawTurns[turn] != nil else { return }
             self.rawTurnMayBeFree()
         }
@@ -1078,7 +1078,7 @@ final class PictureLoader {
     private func nextJob() -> Int? {
         // A rendering held past the limit (its disk stopped answering) takes no room of the work at once, so it
         // doesn't hold back other files' pictures either; `mostRunning` still bounds all of it.
-        let now = ContinuousClock.now
+        let now = clock.now
         let counted = running.filter { job in
             rawTurns[job.id].map { now - $0 <= rawTurnStuckAfter } ?? true
         }

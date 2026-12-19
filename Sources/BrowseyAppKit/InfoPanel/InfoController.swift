@@ -91,6 +91,8 @@ final class InfoController {
     // until read again. Only the answer to the latest request is kept.
     private var tagsRead: (key: [DiskPath], value: FinderTagsOnItems)?
     private let tagsLoad = LatestRead<[DiskPath], FinderTagsOnItems>()
+    /// How many reads of the tags have come back, their answers given or dropped, for a test.
+    var tagReadsEnded: Int { tagsLoad.readsEnded }
     private var tagsStale = false
     // The details of the one item described (`InfoDetailsReader`), and an app's signing: those read, shown until read
     // again; stale once its folder changed.

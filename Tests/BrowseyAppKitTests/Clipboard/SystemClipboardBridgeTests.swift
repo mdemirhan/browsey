@@ -392,16 +392,20 @@ struct SystemClipboardBridgeTests {
         #expect(rig.clipboard.hasUnlookedChange)
     }
 
-    /// A wait with a time limit stops at it while a write is still held, and one without waits for the write. What is
-    /// checked is the order, not the time: in a full run the main actor, which the limit's timer resumes on, can be
-    /// seconds late, so the write is held for longer than any run takes.
+    /// A wait with a time limit stops at it while a write is still held, and one without waits for the write. The
+    /// limit runs on a clock of the test's, which moves only when told.
     @Test func aWaitWithATimeLimitStopsAtIt() async throws {
         let rig = try Rig()
+        let timers = TestTimers()
+        rig.system.timers = timers
         let a = try rig.make("a.txt")
         let writing = Gate()
         rig.system.beforeWrite = { writing.wait() }
         rig.clipboard.replace(with: ClipboardRules.set(.copy, [DiskPath(a)], capturedAt: "t"), from: nil)
-        await rig.system.settled(within: .milliseconds(100))
+        async let limited: Void = rig.system.settled(within: .milliseconds(100))
+        #expect(await waitUntil { timers.pending == 1 })
+        timers.advance(0.1)
+        await limited
         // Back while the write is still held.
         #expect(rig.system.hasPendingWrites)
         writing.open()
@@ -414,11 +418,13 @@ struct SystemClipboardBridgeTests {
         rig.system.beforeWrite = { second.wait() }
         rig.clipboard.replace(with: ClipboardRules.set(.cut, [DiskPath(a)], capturedAt: "u"), from: nil)
         async let waited: Void = rig.system.settled(within: .milliseconds(300))
-        DispatchQueue.global().asyncAfter(deadline: .now() + 0.02) { second.open() }
+        #expect(await waitUntil { timers.pending == 1 })
+        second.open()
         await waited
         #expect(!rig.system.hasPendingWrites)
-        // The limit's timer runs on the wall clock and comes at 300 ms: a second resume then would crash this run.
-        try await Task.sleep(for: .milliseconds(400))
+        // The limit comes after all: a second resume then would crash this run.
+        timers.advance(0.3)
+        #expect(timers.pending == 0)
     }
 
     /// ⌘V while a big write waits its turn and Finder copied meanwhile waits for the write, then pastes Finder's

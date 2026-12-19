@@ -75,6 +75,8 @@ final class TabDragDrop {
 
     private(set) weak var tab: MainWindowController?
     private var external: (sequence: Int, session: DragSession?)?
+    /// Drops taken and not yet started or let go (waiting for the disks to say whether it is a move), for a test.
+    private(set) var dropsUnderWay = 0
     private var spring = SpringHold()
     /// Where the tab was before the drag's first spring in it, and whether a folder opened.
     /// Where a drag that sprang left the tab, from the first folder it asked for. `arrived`: one is on screen, so the
@@ -708,8 +710,10 @@ final class TabDragDrop {
         let waitsForDisks =
             !modifiers.contains(.option) && !modifiers.contains(.command)
             && onSameDisk(session, target.path, answers: answers) == nil
+        dropsUnderWay += 1
         Task { [weak self] in
             guard let self else { return }
+            defer { self.dropsUnderWay -= 1 }
             var operation = decision.operation
             if waitsForDisks {
                 guard let answered = await self.waitForDisks(session, target.path, answers: answers) else {
