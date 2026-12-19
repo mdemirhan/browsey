@@ -8,7 +8,8 @@ Nothing is taken over as code: each part is written on today's `main` (`dc2fd1fd
 reference.
 
 **Status:** landed on 2026-12-19 as four commits (the decisions entry and this record, C6, C1, C8). Left: the PDF
-view's fitting beside a legacy scroller (round 2, S5), a change of its own.
+view's fitting beside a legacy scroller (round 2, S5), a change of its own, made on 2026-12-19: the view fits the width
+itself, PDFKit's fit narrowed by the scroller.
 
 The owner is away while this is built (docs/process/away.md); the "Task orchestration" session stands in for the
 owner's answers, decisions.md included, and every decision taken is written here.

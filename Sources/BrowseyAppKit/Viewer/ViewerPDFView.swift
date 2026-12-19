@@ -2,8 +2,12 @@ import AppKit
 import PDFKit
 
 /// A PDF shown by the viewer itself, as Preview shows one: its pages one under another, at the pane's width when it
-/// opens and again with Zoom to Fit, kept so as the pane is resized. It zooms, and goes a page at a time with ← and →
-/// while the page is no wider than the pane.
+/// opens and again with Zoom to Fit, kept so as the pane is resized and as the system's scroll bars change. It zooms,
+/// and goes a page at a time with ← and → while the page is no wider than the pane.
+///
+/// The width is fitted here, not by PDFKit's `autoScales`, which fits the pages to the view's whole width: a scroller of
+/// the legacy style beside them then covers their right edge, and they scroll sideways by its width, which takes ← and
+/// → from the pages (`stepPage`).
 final class ViewerPDFView: PDFView {
     /// The scale changed, or the page shown: the menus and the pane's bottom bar say so.
     var onChange: () -> Void = {}
@@ -13,6 +17,9 @@ final class ViewerPDFView: PDFView {
     private var scaleSet: CGFloat?
     /// ↑ and ↓ glide, as a web view's do; PDFKit's own move a line for each key repeat.
     private lazy var keyScroller = ViewerKeyScroller { [weak self] in self?.documentView?.enclosingScrollView }
+    /// PDFKit's scroll view, resized or given the other style of scrollers: the width is fitted again.
+    private var visibleArea: VisibleAreaWatch?
+    private weak var watchedScroll: NSScrollView?
 
     enum Fit { case width, none }
 
@@ -42,7 +49,7 @@ final class ViewerPDFView: PDFView {
         super.init(frame: frame)
         displayMode = .singlePageContinuous
         displaysPageBreaks = true
-        autoScales = true
+        autoScales = false
         minScaleFactor = 0.1
         maxScaleFactor = 8
         let center = NotificationCenter.default
@@ -60,6 +67,7 @@ final class ViewerPDFView: PDFView {
         // and keep it, until its end.
         if document !== self.document { stopFinding() }
         self.document = document
+        watchVisibleArea()
         guard let place, let document else {
             fitWidth()
             toTop()
@@ -78,7 +86,7 @@ final class ViewerPDFView: PDFView {
     var canZoomInNow: Bool { document != nil && canZoomIn }
     var canZoomOutNow: Bool { document != nil && canZoomOut }
     var isActualSize: Bool { abs(scaleFactor - 1) < 0.005 }
-    var fitsWidth: Bool { fit == .width && autoScales }
+    var fitsWidth: Bool { fit == .width }
 
     func zoomInStep() {
         let page = currentPage
@@ -105,14 +113,65 @@ final class ViewerPDFView: PDFView {
     func fitWidth() {
         let page = currentPage
         fit = .width
-        scaleSet = nil
-        autoScales = true
+        fitToWidth()
         if let page, currentPage != page { go(to: page) }
         onChange()
     }
 
+    /// The scale that fits the widest page, with its margins, in the width that shows: PDFKit's own fit to the view's
+    /// whole width, narrowed by a legacy scroller's width when the pages are too tall to show without one. Decided from
+    /// the pages, not from whether a scroller shows now, so a scale that makes it come or go doesn't swing back.
+    var widthFitScale: CGFloat {
+        let whole = scaleFactorForSizeToFit
+        guard whole > 0, let scroll = documentView?.enclosingScrollView else { return whole }
+        let width = scroll.frame.width
+        let scroller = scroll.legacyScrollerWidth
+        guard scroller > 0, width > scroller, pagesAreTaller(than: scroll.frame.height, at: whole) else { return whole }
+        return whole * (width - scroller) / width
+    }
+
+    /// Whether the pages, one under another with their breaks, are taller than `height` at `scale`: counted from the
+    /// first page until they are, so a long document stops at its first pages.
+    private func pagesAreTaller(than height: CGFloat, at scale: CGFloat) -> Bool {
+        guard let document else { return false }
+        let breaks = displaysPageBreaks ? pageBreakMargins.top + pageBreakMargins.bottom : 0
+        var total: CGFloat = 0
+        for index in 0..<document.pageCount {
+            guard let page = document.page(at: index) else { continue }
+            let size = page.bounds(for: displayBox).size
+            total += (page.rotation % 180 == 0 ? size.height : size.width) + breaks
+            if total * scale > height + 0.5 { return true }
+        }
+        return false
+    }
+
+    private func fitToWidth() {
+        guard fit == .width, document != nil else { return }
+        let scale = widthFitScale
+        guard scale > 0, abs(scaleFactor - scale) > 0.0005 else { return }
+        set(scale)
+    }
+
+    override func setFrameSize(_ newSize: NSSize) {
+        super.setFrameSize(newSize)
+        if fit == .width { needsLayout = true }
+    }
+
+    override func layout() {
+        super.layout()
+        fitToWidth()
+    }
+
+    private func watchVisibleArea() {
+        guard let scroll = documentView?.enclosingScrollView, scroll !== watchedScroll else { return }
+        watchedScroll = scroll
+        visibleArea = VisibleAreaWatch(scroll) { [weak self] in
+            guard let self, self.fit == .width else { return }
+            self.needsLayout = true
+        }
+    }
+
     private func setScale(_ scale: CGFloat) {
-        autoScales = false
         fit = .none
         set(scale)
     }
@@ -124,7 +183,6 @@ final class ViewerPDFView: PDFView {
     }
 
     private func fixedAfterZoom(on page: PDFPage?) {
-        autoScales = false
         fit = .none
         scaleSet = scaleFactor
         if let page, currentPage != page { go(to: page) }
@@ -132,12 +190,10 @@ final class ViewerPDFView: PDFView {
     }
 
     @objc private func scaleChanged() {
-        // A pinch: the scale is the one chosen from then on.
-        if fit != .width, let scaleSet, abs(scaleSet - scaleFactor) > 0.005 {
+        // A scale this view didn't set came from a pinch: it is the one chosen from then on.
+        if let scaleSet, abs(scaleSet - scaleFactor) > 0.005 {
             fit = .none
             self.scaleSet = scaleFactor
-        } else if fit == .width, !autoScales {
-            fit = .none
         }
         onChange()
     }

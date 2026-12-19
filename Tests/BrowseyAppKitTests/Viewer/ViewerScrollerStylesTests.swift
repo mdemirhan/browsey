@@ -188,9 +188,7 @@ extension ExplorerWindowlessTests {
     }
 
     // A PDF with each style as it changes, its pages in PDFKit's own scroll view: it settles, nothing left to lay
-    // out. (Fitted to the width, PDFKit fits the pages to the view's own width, a legacy scroller's too, so they
-    // scroll sideways by it: a fault of PDFKit's fitting, with legacy scroll bars from the start as much as after a
-    // change, left for a change of its own.)
+    // out. How its pages fit beside each is ViewerPDFFitTests'.
     @Test func aPDFSettlesWithEitherScroller() throws {
         let view = ViewerPDFView(frame: NSRect(x: 0, y: 0, width: 500, height: 400))
         let window = window(view, view.frame.size)

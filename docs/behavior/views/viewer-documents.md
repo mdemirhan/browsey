@@ -103,6 +103,8 @@ A presentation's slides, drawn by Quick Look's own pages, don't zoom: the comman
 
 Zoom to Fit is the default, the same for both kinds.
 It stays as wide as the pane as the pane is resized, until it is zoomed.
+A PDF's pages fit the width that shows: beside scroll bars that always show (System Settings ▸ Appearance ▸ Show scroll bars), they fit beside the bar rather than under it, so nothing of them is covered, they don't move sideways, and ← and → still turn them; and they are fitted again when that setting changes while the PDF shows.
+A PDF short enough to show whole, which needs no scroll bar, fits the whole width.
 A PDF opens at the top of its first page, at whatever zoom it opens, not where PDFKit would keep it while it sets the scale, a sixth of a page down with the top cut off.
 There is no setting for it;
 Actual Size, chosen once, goes on to the next document as any zoom does.
