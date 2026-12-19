@@ -259,7 +259,8 @@ func stageThenPlace(
                 itemStatus: .failed, skipReason: nil,
                 error:
                     "The old \u{201C}\(finalPath.name)\u{201D} \(oldItemWent), but the new one couldn\u{2019}t take its name, so it was saved as \u{201C}\(visiblePath.name)\u{201D}. \(describeCopyPasteError(error))",
-                destinationPath: visiblePath, childItems: stagedChildItems.map { .item($0) })
+                destinationPath: visiblePath,
+                childItems: rebaseItemResults(stagedChildItems, finalPath, visiblePath).map { .item($0) })
         }
         restoreAfterMove(fileSystem, finalPath, stagedMode, stagedFlags)
         applyStagedFolderMetadata(context, currentNode, finalPath, movedByRename)

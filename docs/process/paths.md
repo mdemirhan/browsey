@@ -97,7 +97,7 @@ Each fails naming the file and line, says the rule, and points here.
 | Step | Fails on | Allowed lines |
 |---|---|---|
 | `url-paths` | a path read back from a file URL | `scripts/lib/url-path-readbacks.txt` |
-| `url-constructors` | `URL(fileURLWithPath:)`, `URL(filePath:)` and their kin | none |
+| `url-constructors` | `URL(fileURLWithPath:)`, `URL(filePath:)` and their kin, and a URL respelled by `.standardizedFileURL` or `.resolvingSymlinksInPath()` | none |
 | `path-strings` | a property, parameter or return whose name holds `path` or `Path`, typed `String`, `String?` or `[String]` | `scripts/lib/path-strings-allowed.txt` |
 | `path-keys` | a `Set<String>` or `[String: …]` on a declaration named as paths | `scripts/lib/path-string-keys-allowed.txt` |
 | `path-creators` | `createDirectory(atPath:)`, `createFile(atPath:)`, `write(toFile:)` | `scripts/lib/path-creators-allowed.txt` |

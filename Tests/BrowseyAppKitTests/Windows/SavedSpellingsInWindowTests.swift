@@ -115,6 +115,14 @@ extension ExplorerWindowlessTests {
                 ]
                 $0.favoritesInitialized = true
                 $0.tabViews = [tabView(made.decomposed, alpha)]
+                $0.windowViews = [
+                    WindowView(
+                        id: "window-view-1", name: "Desk",
+                        tabs: [
+                            .plain, .own(TabViewKeeps(panes: 1, pane: PaneKeeps(folder: DiskPath(made.decomposed)))),
+                        ])
+                ]
+                $0.newWindowsFolder = DiskPath(made.decomposed)
             }
             store.updateFolderViews { $0.set(FolderView(path: DiskPath(made.decomposed), keeps: Self.previews)) }
             store.recordFolderVisit(DiskPath(made.decomposed), kind: .goTo, now: 1_000)
@@ -139,6 +147,10 @@ extension ExplorerWindowlessTests {
             #expect(bytes(tab.sidebarController.model.favorites.map(\.path)) == bytes([alpha, made.composed]))
             // The tab view's pane opens it.
             #expect(bytes(store.preferences().tabViews[0].keeps.folders) == bytes([made.composed, alpha]))
+            // So does the window view's tab, and new windows open in it.
+            let windowTabs = store.preferences().windowViews.first?.tabs ?? []
+            #expect(bytes(windowTabs.flatMap { $0.ownKeeps?.folders ?? [] }) == bytes([made.composed]))
+            #expect(bytes([store.preferences().newWindowsFolder]) == bytes([made.composed]))
             // Go To and Move To list it once.
             #expect(bytes(store.destinations().map(\.path)) == bytes([made.composed]))
             #expect(bytes(spellings(store.folders().map(\.path), of: made)) == bytes([made.composed]))

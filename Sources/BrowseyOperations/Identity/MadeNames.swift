@@ -31,6 +31,13 @@ struct MadeNames: Sendable {
         return spelled(path, rule)
     }
 
+    /// Whether the disk `folder` is on keeps names as made (APFS), its kind read once for each folder.
+    mutating func keepsAsMade(_ folder: DiskPath, _ fileSystem: some AnalysisFileSystem) -> Bool {
+        let rule = rules[folder] ?? Self.rule(fileSystem.fileSystemType(folder))
+        rules[folder] = rule
+        return rule == .asMade
+    }
+
     /// Whether `path`'s name has more than one spelling: one with nothing beyond ASCII never is looked at.
     static func mayBeRespelled(_ path: DiskPath) -> Bool { path.name.utf8.contains(where: { $0 >= 0x80 }) }
 

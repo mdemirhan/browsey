@@ -62,8 +62,14 @@ func executeCopyPasteFromAnalysisHere(_ run: CopyPasteRun) {
         // too, reads its mode from here.
         context.mode = run.report.mode(of: node.node)
         let firstResult = itemResults.count
+        // Where its own results end: those after it, of items a Stop left unstarted, were made by nothing.
+        var madeEnd: Int?
         shared.undo.unit = []
         defer {
+            // What it made, inside it too, is named as its disk holds it (`MadeNames`): a folder's own spelling goes
+            // into the paths of what is inside it.
+            nameAsHeld(
+                context, &itemResults, firstResult..<(madeEnd ?? itemResults.count), merged: node.action == .merge)
             // What was done for this item counts, even when it then failed or was stopped.
             closeUndoUnit(context)
             if mixed {
@@ -73,10 +79,7 @@ func executeCopyPasteFromAnalysisHere(_ run: CopyPasteRun) {
             }
         }
         do {
-            var outcome = try executeResolvedNode(context, node)
-            if outcome.itemStatus != .failed {
-                outcome.destinationPath = heldAs(context, outcome.destinationPath)
-            }
+            let outcome = try executeResolvedNode(context, node)
             itemResults.append(outcomeItemResult(asExecuted(context, node), outcome))
             // Surface children (files, and folders that failed) in the result.
             appendItems(&itemResults, outcome.childItems)
@@ -98,6 +101,7 @@ func executeCopyPasteFromAnalysisHere(_ run: CopyPasteRun) {
                 if let stopped = rootError(error) as? CancelledWithItemsError {
                     appendItems(&itemResults, stopped.childItems)
                 }
+                madeEnd = itemResults.count
                 recordNotStarted(run.resolvedNodes[(nodeIndex + 1)...])
                 break
             }
@@ -283,6 +287,35 @@ func recordCreated(_ context: ExecutionContext, _ node: ResolvedCopyPasteNode, _
 /// `path`, which the paste made, named as its disk holds it (`MadeNames`).
 func heldAs(_ context: ExecutionContext, _ path: DiskPath) -> DiskPath {
     context.shared.madeNames.held(path, context.fileSystem)
+}
+
+/// The items of `results` in `range`, what the paste made for one item (it first), named as their disk holds them
+/// (`MadeNames`). One that failed may be on the disk all the same (a folder with an item in it that failed), and one
+/// that isn't keeps its path, as the disk names nothing there. The folders between the item and those inside it are
+/// asked too, as only files and the folders that failed are among the results. Nothing is asked where no name has a
+/// byte beyond ASCII, nor for an item made anew on a disk that keeps names as made, as everything in it is on that
+/// disk: a folder merged into may hold another disk's mount.
+func nameAsHeld(
+    _ context: ExecutionContext, _ results: inout [CopyPasteItemResult], _ range: Range<Int>, merged: Bool
+) {
+    guard !range.isEmpty,
+        results[range].contains(where: { $0.destinationPath.string.utf8.contains { $0 >= 0x80 } })
+    else { return }
+    let top = results[range.lowerBound].destinationPath
+    if !merged, context.shared.madeNames.keepsAsMade(top.parent, context.fileSystem) { return }
+    var paths: [DiskPath?] = results[range].map(\.destinationPath)
+    var listed = Set(paths.compactMap { $0 })
+    for index in range.dropFirst() {
+        var folder = results[index].destinationPath.parent
+        while folder.isInside(top) {
+            if MadeNames.mayBeRespelled(folder), listed.insert(folder).inserted { paths.append(folder) }
+            folder = folder.parent
+        }
+    }
+    let held = context.shared.madeNames.held(paths, context.fileSystem)
+    for (offset, index) in range.enumerated() {
+        if let path = held[offset] { results[index].destinationPath = path }
+    }
 }
 
 /// `moved` is the item as the check just before the move saw it: a move on one disk keeps the item's id, so it

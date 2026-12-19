@@ -64,6 +64,29 @@ struct RuntimeSafetyReplaceTests {
         }
     }
 
+    // A folder kept under a visible name names the items inside it there too.
+    @Test func aFolderKeptUnderAVisibleNameHasItsItemsThere() async throws {
+        try await withPlaces { _, src, dst, trash in
+            try Disk.write(src + "/d/f.txt", "new")
+            try Disk.write(dst + "/d/old.txt", "old")
+            let fileSystem = TestFileSystem(NativePaste.withTrash(trash))
+            fileSystem.renameExclusiveImpl = { from, to in
+                if to == DiskPath(dst + "/d") {
+                    throw NativeError(message: "EIO: i/o error", code: .errno(EIO))
+                }
+                try NativeFS.renameExclusive(from, to)
+            }
+
+            let run = try await runPaste(
+                mode: .copy, sources: [src + "/d"], into: dst, policy: NativePaste.replaceAll,
+                fileSystem: fileSystem)
+
+            let paths = run.result?.items.map(\.destinationPath.string) ?? []
+            #expect(paths == [dst + "/d copy", dst + "/d copy/f.txt"], "\(paths)")
+            #expect(Disk.read(dst + "/d copy/f.txt") == "new")
+        }
+    }
+
     // MARK: Going on after the item being pasted changed
 
     @Test func replacesWithTheWholePackageNeverWithAnEmptyFolder() async throws {

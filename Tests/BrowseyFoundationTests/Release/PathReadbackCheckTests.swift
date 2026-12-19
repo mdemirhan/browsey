@@ -164,12 +164,15 @@ import Testing
                 "let d = URL.init(fileURLWithPath: path)",
                 "let e: URL = .init(filePath: path)",
                 "let f = NSURL.fileURL(withPath: path)",
+                "let g = url.standardizedFileURL",
+                "let h = path.url(isDirectory: false).resolvingSymlinksInPath()",
             ]
         ])
         #expect(!result.passed)
-        for line in 1...6 {
+        for line in 1...8 {
             #expect(
-                result.output.contains("Sources/BrowseyFileSystem/Reader.swift:\(line): a file URL made from text:"))
+                result.output.contains(
+                    "Sources/BrowseyFileSystem/Reader.swift:\(line): a file URL made from text or respelled:"))
         }
         #expect(result.output.contains("path.url(isDirectory:)"))
         #expect(result.output.contains("(docs/process/paths.md)"))
@@ -187,6 +190,8 @@ import Testing
                 "let c = CustomURL(filePath: path)",
                 "let d = URL(", "    fileURLWithPath: path)",
                 "let e = URL(string: \"file://\" + path)",
+                "// `standardizedFileURL` and `resolvingSymlinksInPath()` decompose accents",
+                "let f = DiskPath(path).resolved.url(isDirectory: false)",
             ]
         ])
         #expect(result.passed, "\(result.output)")

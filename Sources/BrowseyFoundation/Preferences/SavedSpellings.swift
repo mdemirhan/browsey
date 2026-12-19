@@ -135,6 +135,13 @@ public enum SavedSpellings {
         next.viewer?.path = respelled(tab.viewer?.path)
         next.secondPane?.path = respelled(tab.secondPane?.path)
         next.secondPane?.viewer?.path = respelled(tab.secondPane?.viewer?.path)
+        if let waiting = tab.keepsWaiting {
+            var keeps = waiting
+            for pane in [\TabViewKeeps.left, \.right, \.pane] {
+                keeps[keyPath: pane]?.folder = respelled(waiting[keyPath: pane]?.folder)
+            }
+            next.keepsWaiting = keeps
+        }
         return next
     }
 
@@ -201,11 +208,38 @@ public enum SavedSpellings {
         var next = views
         var changed = false
         for index in views.indices {
-            for pane in [\TabViewKeeps.left, \.right, \.pane] {
-                guard let folder = views[index].keeps[keyPath: pane]?.folder, folder == old else { continue }
-                next[index].keeps[keyPath: pane]?.folder = path
+            if let keeps = keeps(views[index].keeps, from: old, to: path) {
+                next[index].keeps = keeps
                 changed = true
             }
+        }
+        return changed ? next : nil
+    }
+
+    /// The window views with every folder of their tabs' own settings saved as `old` spelled `path`. Nil when no
+    /// window view has one.
+    public static func windowViews(_ views: [WindowView], from old: DiskPath, to path: DiskPath) -> [WindowView]? {
+        guard old != path else { return nil }
+        var next = views
+        var changed = false
+        for index in views.indices {
+            for (place, tab) in views[index].tabs.enumerated() {
+                guard let own = tab.ownKeeps, let keeps = keeps(own, from: old, to: path) else { continue }
+                next[index].tabs[place] = .own(keeps)
+                changed = true
+            }
+        }
+        return changed ? next : nil
+    }
+
+    /// The settings a tab view, or a window view's tab, keeps, with each pane's folder saved as `old` spelled `path`.
+    /// Nil when none is.
+    private static func keeps(_ keeps: TabViewKeeps, from old: DiskPath, to path: DiskPath) -> TabViewKeeps? {
+        var next = keeps
+        var changed = false
+        for pane in [\TabViewKeeps.left, \.right, \.pane] where keeps[keyPath: pane]?.folder == old {
+            next[keyPath: pane]?.folder = path
+            changed = true
         }
         return changed ? next : nil
     }
@@ -213,7 +247,8 @@ public enum SavedSpellings {
     // MARK: What is saved under a spelling
 
     /// Which of the spellings the folder listed as `listed` may have been saved under has something saved under it:
-    /// `earlier`'s guesses that the favorites, the tab views' folders, the folders' views, the visits, the folders
+    /// `earlier`'s guesses that the favorites, the folders of the tab views and of the window views' own tabs, the
+    /// folder new windows open in, the folders' views, the visits, the folders
     /// chosen in Move To or the favorites' rows in the sidebar (`rows`) hold, and, for a path with an accent, what
     /// they hold spelled otherwise part by part (`savedOtherwise`). In memory; whether one names the same folder is
     /// the disk's to say.
@@ -227,8 +262,7 @@ public enum SavedSpellings {
         }
         guard listed.string.utf8.contains(where: { $0 >= 0x80 }) else { return held }
         let saved =
-            preferences.favorites.map(\.path) + preferences.tabViews.flatMap(\.keeps.folders) + views.byPath.keys
-            + visits.map(\.path) + destinations.map(\.path) + rows
+            savedFolders(preferences) + views.byPath.keys + visits.map(\.path) + destinations.map(\.path) + rows
         for spelling in savedOtherwise(of: listed, among: saved, home: home)
         where !held.contains(where: { $0.old == spelling.old }) {
             held.append(spelling)
@@ -236,10 +270,18 @@ public enum SavedSpellings {
         return held
     }
 
-    /// Whether a favorite or a tab view's folder is saved as `old`.
+    /// Whether a favorite, a folder of a tab view or of a window view's own tab, or the folder new windows open in is
+    /// saved as `old`.
     public static func preferencesHold(_ old: DiskPath, _ preferences: AppPreferences) -> Bool {
-        preferences.favorites.contains { $0.path == old }
-            || preferences.tabViews.contains { $0.keeps.folders.contains(old) }
+        savedFolders(preferences).contains(old)
+    }
+
+    /// The folders the preferences save: the favorites', the tab views', the window views' own tabs', and the one new
+    /// windows open in.
+    private static func savedFolders(_ preferences: AppPreferences) -> [DiskPath] {
+        preferences.favorites.map(\.path) + preferences.tabViews.flatMap(\.keeps.folders)
+            + preferences.windowViews.flatMap { $0.tabs.flatMap { $0.ownKeeps?.folders ?? [] } }
+            + [preferences.newWindowsFolder].compactMap { $0 }
     }
 
     /// Whether a visit, or a folder chosen in Move To, is recorded as `old`.

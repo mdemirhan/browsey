@@ -478,7 +478,7 @@ final class PreviewPages: NSObject, WKURLSchemeHandler {
     nonisolated static func read(_ path: DiskPath) -> (Data, String)? {
         var info = stat()
         guard stat(path.string, &info) == 0, info.st_flags & UInt32(SF_DATALESS) == 0 else { return nil }
-        let url = path.url(isDirectory: false).resolvingSymlinksInPath()
+        let url = path.asOnDisk().url(isDirectory: false)
         guard let values = try? url.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey]),
             values.isRegularFile == true, (values.fileSize ?? 0) <= resourceLimit,
             let data = try? Data(contentsOf: url, options: .mappedIfSafe)

@@ -194,6 +194,37 @@ struct SavedSpellingsTests {
         #expect(back.secondPane?.path == "/Volumes/Data/demo/b")
     }
 
+    // A window view's tab not shown yet comes back with the folders it is to take under home too.
+    @Test func aWaitingTabsFoldersComeBackUnderHome() {
+        let home = SavedSpellings.Home(system: "/Users/demo", real: "/Volumes/Data/demo")
+        var tab = Self.tab("/Users/demo/a")
+        tab.keepsWaiting = TabViewKeeps(
+            panes: 2, left: PaneKeeps(folder: "/Users/demo/l"), right: PaneKeeps(folder: "/tmp/r"))
+        let back = SavedSpellings.respellingHome(tab, home: home)
+        #expect(back.keepsWaiting?.folders == ["/Volumes/Data/demo/l", "/tmp/r"])
+    }
+
+    // A window view's own tab, and the folder new windows open in, saved under the old spelling, go to the listing's.
+    @Test func aWindowViewsFoldersAndNewWindowsFolderSavedUnderTheOldSpellingAreHeld() throws {
+        let (old, path) = (Self.decomposed, Self.composed)
+        let views = [
+            WindowView(
+                id: "w", name: "W",
+                tabs: [.plain, .own(TabViewKeeps(panes: 1, pane: PaneKeeps(folder: old))), "tab-view-1"])
+        ]
+        var preferences = AppPreferences.defaults()
+        preferences.windowViews = views
+        #expect(SavedSpellings.preferencesHold(old, preferences))
+        let taken = try #require(SavedSpellings.windowViews(views, from: old, to: path))
+        #expect(bytes(taken[0].tabs.flatMap { $0.ownKeeps?.folders ?? [] }) == bytes([path]))
+        #expect(taken[0].tabs[0] == .plain && taken[0].tabs[2] == "tab-view-1")
+        #expect(SavedSpellings.windowViews(taken, from: old, to: path) == nil)
+        preferences.windowViews = taken
+        #expect(!SavedSpellings.preferencesHold(old, preferences))
+        preferences.newWindowsFolder = old
+        #expect(SavedSpellings.preferencesHold(old, preferences))
+    }
+
     // MARK: Taking over
 
     @Test func aFavoriteSavedUnderTheOldSpellingKeepsItsPlaceAndIcon() throws {

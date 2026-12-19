@@ -3,7 +3,9 @@
 # against it.
 #
 #   path_readbacks         a path read back from a URL                        url-path-readbacks.txt
-#   file_url_constructors  URL(fileURLWithPath:), URL(filePath:)              none allowed
+#   file_url_constructors  URL(fileURLWithPath:), URL(filePath:), a URL      none allowed
+#                          respelled by standardizedFileURL or
+#                          resolvingSymlinksInPath()
 #   path_strings           a declaration named as a path, typed String        path-strings-allowed.txt
 #   path_string_keys       a Set<String> or [String: …] named as paths        path-string-keys-allowed.txt
 #   path_creators          FileManager making an item by its path             path-creators-allowed.txt
@@ -233,22 +235,24 @@ path_readbacks() { path_check path_readbacks "$1" "$2"; }
 # MARK: A file URL made from text
 
 # file_url_constructors <sources>: fails on any `URL(fileURLWithPath:)`, `URL(filePath:)`, `URL.init(fileURLWithPath:)`,
-# `.init(fileURLWithPath:)`, `NSURL(fileURLWithPath:)` or `NSURL.fileURL(withPath:)`. There is no allow-list: the
-# boundary files make a file URL from the path's file-system representation, and nothing makes one from text.
+# `.init(fileURLWithPath:)`, `NSURL(fileURLWithPath:)` or `NSURL.fileURL(withPath:)`, and on a URL respelled by
+# `.standardizedFileURL` or `.resolvingSymlinksInPath()`, which decompose an accent as they do. There is no allow-list:
+# the boundary files make a file URL from the path's file-system representation, nothing makes one from text, and a
+# link is followed, or ".." taken out, on the `DiskPath` (`asOnDisk()`, `resolved`).
 #
 # Can't see: a call broken over lines before its label, and a file URL made from text another way
 # (`URL(string: "file://…")`).
-FILE_URL_CONSTRUCTORS='(^|[^A-Za-z0-9_])((NS)?URL(\.init)?\((fileURLWithPath|filePath):|\.init\((fileURLWithPath|filePath):|NSURL\.fileURL\(withPath:)'
+FILE_URL_CONSTRUCTORS='(^|[^A-Za-z0-9_])((NS)?URL(\.init)?\((fileURLWithPath|filePath):|\.init\((fileURLWithPath|filePath):|NSURL\.fileURL\(withPath:)|\.(standardizedFileURL|resolvingSymlinksInPath\(\))'
 file_url_constructors() {
     local sources="$1"
     if [ ! -d "$sources" ]; then
         echo "file_url_constructors: needs the sources folder ($sources)"
         return 2
     fi
-    path_swift_lines "$sources" 'fileURLWithPath:|filePath:|fileURL\(withPath:' "$FILE_URL_CONSTRUCTORS" |
-        path_listed /dev/null "a file URL made from text" \
-            "A file URL is made from a DiskPath, never with URL(fileURLWithPath:) or URL(filePath:), which decompose an accent whatever the disk stores." \
-            "Use path.url(isDirectory:) on the DiskPath when you know whether it is a folder, or path.fileURL() to ask the disk."
+    path_swift_lines "$sources" 'fileURLWithPath:|filePath:|fileURL\(withPath:|standardizedFileURL|resolvingSymlinksInPath' "$FILE_URL_CONSTRUCTORS" |
+        path_listed /dev/null "a file URL made from text or respelled" \
+            "A file URL is made from a DiskPath, never with URL(fileURLWithPath:) or URL(filePath:), nor respelled by .standardizedFileURL or .resolvingSymlinksInPath(): each decomposes an accent whatever the disk stores." \
+            "Use path.url(isDirectory:) on the DiskPath when you know whether it is a folder, or path.fileURL() to ask the disk; path.asOnDisk() follows a link, and path.resolved takes out \".\" and \"..\"."
 }
 
 # MARK: A path held as a String

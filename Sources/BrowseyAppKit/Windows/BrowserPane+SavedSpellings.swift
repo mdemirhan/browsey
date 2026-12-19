@@ -75,6 +75,8 @@ extension BrowserPane {
         }
         var favorites: [FavoritePreference]?
         var tabViews: [TabView]?
+        var windowViews: [WindowView]?
+        var newWindowsFolder: DiskPath?
         let current = tab.preferences
         for spelling in same {
             if let next = SavedSpellings.favorites(
@@ -85,11 +87,19 @@ extension BrowserPane {
             if let next = SavedSpellings.tabViews(tabViews ?? current.tabViews, from: spelling.old, to: spelling.path) {
                 tabViews = next
             }
+            if let next = SavedSpellings.windowViews(
+                windowViews ?? current.windowViews, from: spelling.old, to: spelling.path)
+            {
+                windowViews = next
+            }
+            if current.newWindowsFolder == spelling.old { newWindowsFolder = spelling.path }
         }
-        if favorites != nil || tabViews != nil {
+        if favorites != nil || tabViews != nil || windowViews != nil || newWindowsFolder != nil {
             tab.updatePreferences {
                 if let favorites { $0.favorites = favorites }
                 if let tabViews { $0.tabViews = tabViews }
+                if let windowViews { $0.windowViews = windowViews }
+                if let newWindowsFolder { $0.newWindowsFolder = newWindowsFolder }
             }
         }
         if !rows.isEmpty { result.open = favoriteRowsFollowed(same, open: open, in: tab) }

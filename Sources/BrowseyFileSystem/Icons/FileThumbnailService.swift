@@ -718,7 +718,7 @@ public struct QuickLookThumbnailRenderer: PreprobedThumbnailRendering {
     /// Whether the file is a picture or a video (`showsPicture`), and whether it is one ImageIO may read: an image,
     /// or a file of no known type; a video or a sound isn't. A symlink counts as what it points to.
     static func pictureKind(_ url: URL) -> (showsPicture: Bool, isImage: Bool) {
-        let target = url.resolvingSymlinksInPath()
+        let target = linkTarget(of: url)
         guard let type = try? target.resourceValues(forKeys: [.contentTypeKey]).contentType else {
             return (true, true)
         }

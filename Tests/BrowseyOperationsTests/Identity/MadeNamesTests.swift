@@ -310,6 +310,40 @@ private func heldSpelling(of name: String, in folder: String) throws -> String? 
             await t.shutDown()
         }
     }
+
+    // A folder pasted: the items inside it are named as the disk holds them too, under the folder's own spelling.
+    @Test(.tags(.diskImage), .diskImages, arguments: disks)
+    func theItemsInAPastedFolderAreNamedAsTheDiskHoldsThem(kind: DiskImage.Kind) async throws {
+        try await DiskImage.withSharedVolume(kind) { volume in
+            let root = volume.path
+            let (source, into, trash) = (root + "/from", root + "/into", root + "/Trash")
+            #expect(mkdir(source, 0o755) == 0 && mkdir(into, 0o755) == 0 && mkdir(trash, 0o755) == 0)
+            // A folder inside it with an accent too, and a file of plain ASCII in that.
+            let nested = "\u{C9}t\u{E9}"
+            #expect(mkdir(source + "/" + typed, 0o755) == 0 && mkdir(source + "/" + typed + "/" + nested, 0o755) == 0)
+            for name in [typed + ".txt", "plain.txt", nested + "/plain.txt"] {
+                close(open(source + "/" + typed + "/" + name, O_CREAT | O_WRONLY, 0o644))
+            }
+            let t = UndoTest(root: root, trashDir: trash)
+            let pasted = try await t.paste(.copy, [source + "/" + typed], into: into)
+            let folder = try #require(try heldSpelling(of: typed, in: into))
+            let inside = into + "/" + folder
+            // The files, as the disk lists each folder (the item pasted, and the files: the folders done aren't named).
+            func files(_ folder: String) throws -> [DiskPath] {
+                try held(in: folder).flatMap { name -> [DiskPath] in
+                    var info = stat()
+                    let path = folder + "/" + name
+                    return lstat(path, &info) == 0 && (info.st_mode & S_IFMT) == S_IFDIR
+                        ? try files(path) : [DiskPath(path)]
+                }
+            }
+            let expected = Set([DiskPath(inside)] + (try files(inside)))
+            #expect(expected.count == 4)
+            let made = Set(pasted.items.map(\.destinationPath))
+            #expect(made == expected, "\(made.map(\.debugDescription)) \(expected.map(\.debugDescription))")
+            await t.shutDown()
+        }
+    }
 }
 
 /// A value set on one thread and read on another after a semaphore says it was set.
