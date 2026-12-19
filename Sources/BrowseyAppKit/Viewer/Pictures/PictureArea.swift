@@ -545,7 +545,7 @@ enum PictureAreaCopy {
                 PictureReader.part(url, header: header, rect: upright, hdr: false, develop: develop)?.image
                 ?? embeddedPart(url, header: header, rect: upright)
         } else if !develop.isPlain {
-            // Auto-adjusted (a JPEG or HEIC): as shown, not as the file stores it.
+            // Auto-adjusted (a JPEG, HEIC or TIFF): as shown, not as the file stores it.
             part = PictureReader.part(url, header: header, rect: upright, hdr: false, develop: develop)?.image
         } else {
             part =

@@ -1,5 +1,24 @@
 import Foundation
 
+/// A section of a Settings page that a command elsewhere in the app opens Settings at, scrolled to its top.
+public enum SettingsSection: Sendable, Hashable {
+    /// Previews ▸ Auto-Adjust, from Auto-Adjust Settings… on the Viewer's bar.
+    case autoAdjust
+
+    public var tab: SettingsTab {
+        switch self {
+        case .autoAdjust: .previews
+        }
+    }
+
+    /// The title it has on its page.
+    public var title: String {
+        switch self {
+        case .autoAdjust: "Auto-Adjust"
+        }
+    }
+}
+
 /// A section of the Settings window, in the order of its sidebar.
 public enum SettingsTab: String, CaseIterable, Sendable, Hashable {
     case general, previews, files, shortcuts

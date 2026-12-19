@@ -12,7 +12,8 @@ public enum AutoDarken: String, CaseIterable, Codable, Sendable {
     case never, toSaveHighlights, likeItBrightens
 }
 
-/// The pictures Auto-Adjust adjusts: RAWs, or RAWs, JPEGs and HEICs.
+/// The pictures Auto-Adjust adjusts: RAWs, or RAWs, JPEGs, HEICs and TIFFs. The second's name is what Settings keeps,
+/// from before TIFFs were added to it.
 public enum AutoAdjustPictures: String, CaseIterable, Codable, Sendable {
     case raw, rawJPEGAndHEIC
 }

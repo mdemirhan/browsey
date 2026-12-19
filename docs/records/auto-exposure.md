@@ -185,7 +185,7 @@ RAW Files                  (heading)
 
 ### The wand on the viewer's bar
 
-**Set aside** (see "Decided while the owner was away"), **then built on 2026-12-19 as a change of its own**, at the owner's word through the orchestration session: the wand and the menus' chevron as one button, a click on the chevron opening the Picture menu's Auto-Adjust and Auto-Adjust Settings… (Settings opens on Previews; it has no opening at a section), and its fill, on, covering both. First built as an arrow beside the wand; the owner asked for the fill to cover both, as is standard (Preview's Highlight button).
+**Set aside** (see "Decided while the owner was away"), **then built on 2026-12-19 as a change of its own**, at the owner's word through the orchestration session: the wand and the menus' chevron as one button, a click on the chevron opening the Picture menu's Auto-Adjust and Auto-Adjust Settings… (Settings opens on Previews, scrolled to the Auto-Adjust section, at the owner's word), and its fill, on, covering both. First built as an arrow beside the wand; the owner asked for the fill to cover both, as is standard (Preview's Highlight button).
 What follows was the design.
 
 - A click turns Auto-Adjust on and off for the pane, as today.
@@ -420,3 +420,21 @@ Not checked by QA: the badge's tooltip (no step reads one), the wand's click (no
 - In a debug build (`swift test`), the meter's own Swift loops make each RAW about 750 ms: the app is built with `-O`.
 - **The Picture menu**: 783 points tall with the Auto-Adjust group, about 660 before; the smallest laptop screen leaves 863 below the menu bar, and macOS moves a menu up to fit it whole (`theSwitchesSitInRawFilesAndDimUnderEmbeddedJPEGOnly`).
 - **Tests**: the full `scripts/ci.sh` passed before the reviews (8,860 tests, 67 skipped: those that run only when asked or need the fixtures) and again before landing; GUI suites not run (none was asked for).
+
+### TIFF, 2026-12-19, added at the owner's word ("TIFF should be included"), with Settings opening at the section
+
+Four of the owner's pictures (three JPEGs, one HEIC), each also as an 8-bit TIFF, an 8-bit TIFF with LZW and a 16-bit TIFF, at 3456 px, the code built with `-O`, medians of five.
+The Mac was busy (load 20 falling to 8, another session building), so the times are high; what Auto-Adjust adds is the measure.
+
+| | decoded (plain) | Meter Whole Frame | Meter Faces | 100% part, plain → adjusted |
+|---|---|---|---|---|
+| JPEG | 109 to 150 ms | +34 to +45 | +42 to +54 | 34–85 → 39–51 ms |
+| HEIC | 46 ms | +37 | +46 | 33 → 33 ms |
+| TIFF, 8-bit | 56 to 105 ms | +33 to +44 | +40 to +51 | 19–44 → 20–43 ms |
+| TIFF, 8-bit LZW | 56 to 240 ms | +31 to +45 | +39 to +53 | 43–158 → 46–163 ms |
+| TIFF, 16-bit | 112 to 185 ms | +37 to +51 | +45 to +62 | 39–296 → 40–296 ms |
+
+- Auto-Adjust adds the same to a TIFF as to a JPEG: it works on the picture already decoded at the screen's size.
+- A TIFF's own decode is the larger cost, by its compression and depth, with or without Auto-Adjust: ImageIO decodes a TIFF whole, where it decodes a JPEG or HEIC smaller.
+- Its part at 100% costs no more adjusted: a TIFF's part is read whole already, where a JPEG's is cut from the file.
+

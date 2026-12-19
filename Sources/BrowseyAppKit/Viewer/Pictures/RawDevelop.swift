@@ -4,7 +4,7 @@ import BrowseyFoundation
 import CoreImage
 
 /// What a RAW's rendering applies over macOS's own: the edits Lightroom or Capture One saved for it, or Auto-Adjust
-/// (its metered exposure and Core Image's auto adjustment), or nothing; for a JPEG or HEIC, Auto-Adjust or nothing.
+/// (its metered exposure and Core Image's auto adjustment), or nothing; for a JPEG, HEIC or TIFF, Auto-Adjust or nothing.
 /// Worked out once, as the picture at the screen's size is made, and kept with the file's pictures
 /// (`PictureVersions.develop`): the part shown at 100% and the whole are made with the same, so zooming in shows the
 /// picture zoomed, never another one.
@@ -238,7 +238,7 @@ struct AutoAdjustment: @unchecked Sendable {
     /// The exposure metered (`ExposureMeter`).
     let exposure: ExposureReading
     /// The exposure is the RAW filter's own (`RawDevelop.prepare`), before its tone curve, where a highlight can still
-    /// be brought back; for a JPEG or HEIC it is applied to the picture decoded, first.
+    /// be brought back; for a JPEG, HEIC or TIFF it is applied to the picture decoded, first.
     let exposureInFilter: Bool
     /// Each filter's name and the values it was given, the image apart; none with Also adjust color and tone off.
     let filters: [(name: String, parameters: [String: Any])]
@@ -262,7 +262,7 @@ struct AutoAdjustment: @unchecked Sendable {
         return AutoAdjustment(exposure: exposure, exposureInFilter: exposureInFilter, filters: filters)
     }
 
-    /// `image` adjusted: for a JPEG or HEIC its exposure first, then the filters.
+    /// `image` adjusted: for a JPEG, HEIC or TIFF its exposure first, then the filters.
     func apply(to image: CIImage) -> CIImage {
         guard !exposureInFilter, exposure.ev != 0 else { return applyFilters(to: image) }
         return applyFilters(to: image.applyingFilter("CIExposureAdjust", parameters: [kCIInputEVKey: exposure.ev]))

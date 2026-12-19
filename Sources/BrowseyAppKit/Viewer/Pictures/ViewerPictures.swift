@@ -967,7 +967,7 @@ final class ViewerPictures {
         let modified: Date?
         let upright: CGRect
         let rotation: PictureRotation
-        /// How a RAW is rendered for it, and a JPEG or HEIC adjusted.
+        /// How a RAW is rendered for it, and a JPEG, HEIC or TIFF adjusted.
         let adjustments: RawAdjustments
         let auto: AutoAdjustOptions
         let showsHDR: Bool

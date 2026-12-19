@@ -407,12 +407,15 @@ Saved edits win: a picture with them is never auto-adjusted on top of them.
 
 The badge says *RAW · Auto*, its tooltip what was done: "Auto-adjusted, exposure +0.7 EV metered from 2 faces", "… metered from the whole frame", "… exposure not adjusted", with the compensation where it isn't 0, and "exposure only" where color and tone are left.
 
-### Auto-Adjust can adjust JPEG and HEIC pictures too
-With Settings → Previews ▸ Auto-Adjust ▸ Adjust set to RAW, JPEG and HEIC pictures, a JPEG or HEIC still picture is metered and adjusted as a RAW is, its exposure applied to the picture decoded, then Core Image's adjustment, in half floats so it doesn't band.
+### Auto-Adjust can adjust JPEG, HEIC and TIFF pictures too
+With Settings → Previews ▸ Auto-Adjust ▸ Adjust set to RAW, JPEG, HEIC and TIFF, a JPEG, HEIC or TIFF still picture is metered and adjusted as a RAW is, its exposure applied to the picture decoded, then Core Image's adjustment, in half floats so it doesn't band.
 It has nothing past white, so it is never darkened to save highlights.
 One with a gain map isn't adjusted while Show HDR photos in HDR is on, on any display, so it looks the same on every one: it is shown as the camera made it.
 An adjusted one shows *Auto* on the bar, with the tooltip a RAW's has; one left as it was shows no badge, as before.
-Its part at 100%, its whole and a copy of an area are read whole, adjusted, then cut, not cut from the file as a JPEG's otherwise are.
+Its part at 100%, its whole and a copy of an area are read whole, adjusted, then cut, not cut from the file as a JPEG's otherwise are (a TIFF's are read whole already).
+Not a PNG, a GIF, a WebP or an AVIF: PNGs and GIFs are mostly screenshots and drawings, which an exposure set for a photo would spoil, and WebP and AVIF aren't adjusted yet.
+A TIFF can be a scanned page, which is adjusted too: the choice says so.
+Adjusting costs a TIFF what it costs a JPEG, about 40 ms more at the screen's size, as a TIFF is already decoded whole ("What was checked" in [the plan's record](../../records/auto-exposure.md)).
 
 ### Both switches are off at first
 Today's look and speed until someone turns one on.
@@ -424,7 +427,7 @@ A button is on while its switch is, and dimmed where its menu item is: only with
 ### With either switch on, the picture changes twice, never three times
 The embedded JPEG, then the adjusted RAW, never the RAW unadjusted between them.
 A switch turned while a RAW shows renders it again at once, the picture rendered before standing in and the badge's spinner turning until the adjusted one comes.
-So does a choice of Settings → Previews ▸ Auto-Adjust or of the meter items (in the Picture menu, or the arrow of the bar's Auto-Adjust button) changed, for every Viewer on screen showing a picture Auto-Adjust made, a JPEG or HEIC among them;
+So does a choice of Settings → Previews ▸ Auto-Adjust or of the meter items (in the Picture menu, or the arrow of the bar's Auto-Adjust button) changed, for every Viewer on screen showing a picture Auto-Adjust made, a JPEG, HEIC or TIFF among them;
 a Viewer not on screen (its tab behind another, its pane hidden) is made again once it shows, so it never goes before the pictures on screen.
 What is kept of a file is kept for each way it is asked for, so turning a switch back shows the earlier rendering at once, and two panes asking two ways each keep their own.
 The files ahead are asked for as the switches are now.
@@ -531,7 +534,7 @@ Under Viewer, one value for the whole app, as Show HDR photos in HDR is: whether
 - **Compensation**: −1 to +1 EV in thirds of a stop, 0 at first; under it, "Added to the exposure Auto-Adjust picks."
 - **Brighten faces even if the background turns white**: off at first.
 - **Also adjust color and tone**: on at first; off, Auto-Adjust sets the exposure alone.
-- **Adjust**: RAW pictures (at first), or RAW, JPEG and HEIC pictures; under it, "A JPEG or HEIC has less room to work with than a RAW: the camera already processed it. One shown in HDR is left as it is."
+- **Adjust**: RAW (at first), or RAW, JPEG, HEIC and TIFF (kept as `rawJPEGAndHEIC`, its name from before TIFFs were added); under it, "A JPEG, HEIC or TIFF has less room to work with than a RAW: it was processed already. One shown in HDR is left as it is."
   One pop-up, not two switches, so Auto-Adjust is never on and adjusting nothing.
 
 With Exposure Off, Darken, Compensation and the faces switch are dimmed, and Also adjust color and tone is dimmed and shown on, as it is then all Auto-Adjust does.

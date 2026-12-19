@@ -7,6 +7,7 @@ import BrowseyTestSupport
 import CoreImage
 import Foundation
 import Testing
+import UniformTypeIdentifiers
 
 @testable import BrowseyAppKit
 
@@ -249,6 +250,31 @@ import Testing
             auto: AutoAdjustOptions(compensationThirds: 1, colorAndTone: false))
         let more = try #require(compensated.develop.auto?.exposure)
         #expect(abs(more.ev - auto.exposure.ev - 1.0 / 3) < 0.01, "\(more) vs \(auto.exposure)")
+    }
+
+    // A TIFF is adjusted as a JPEG is where Auto-Adjust covers them; a PNG, mostly screenshots and drawings, never.
+    @Test func aTIFFIsAdjustedAndAPNGIsNot() throws {
+        let folder = try TemporaryDirectory()
+        defer { folder.remove() }
+        let image = try #require(
+            TestPictures.image(width: 600, height: 400, color: TestPictures.Color(0.12, 0.12, 0.12)))
+        func write(_ name: String, _ type: UTType) throws -> URL {
+            let url = folder.url.appending(path: name)
+            let destination = try #require(
+                CGImageDestinationCreateWithURL(url as CFURL, type.identifier as CFString, 1, nil))
+            CGImageDestinationAddImage(destination, image, nil)
+            #expect(CGImageDestinationFinalize(destination))
+            return url
+        }
+        let covers = AutoAdjustOptions(colorAndTone: false, pictures: .rawJPEGAndHEIC)
+        let tiff = try write("dim.tif", .tiff)
+        let tiffHeader = try header(tiff)
+        #expect(tiffHeader.isAdjustablePhoto && tiffHeader.adjusts(covers, showsHDR: true))
+        #expect(!tiffHeader.adjusts(AutoAdjustOptions(), showsHDR: true), "RAWs alone: the TIFF is left")
+        let adjusted = PictureReader.adjusted(tiff, header: tiffHeader, longestSide: 300, auto: covers)
+        #expect((adjusted.develop.auto?.exposure.ev ?? 0) > 0.3, "the dim TIFF brightened")
+        let png = try header(write("dim.png", .png))
+        #expect(!png.isAdjustablePhoto && !png.adjusts(covers, showsHDR: true))
     }
 
     // A JPEG is adjusted only where Auto-Adjust covers JPEG and HEIC, and never one with a gain map shown in HDR; its

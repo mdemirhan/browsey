@@ -109,7 +109,7 @@ struct PictureVersions: @unchecked Sendable {
     }
 
     /// What another key's versions of the same file give one asking anew: its header and a RAW's embedded JPEG, which
-    /// no adjustment changes, so only the RAW is rendered again, and a JPEG or HEIC decoded again, as Auto-Adjust may
+    /// no adjustment changes, so only the RAW is rendered again, and a JPEG, HEIC or TIFF decoded again, as Auto-Adjust may
     /// adjust it; another picture whole, which no adjustment touches.
     var shared: PictureVersions {
         var shared = self

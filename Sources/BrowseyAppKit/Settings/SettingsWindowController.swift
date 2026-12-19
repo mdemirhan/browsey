@@ -89,6 +89,12 @@ public final class SettingsWindowController: PageWindowController, SettingsPageH
         settingsView.reveal(shortcutGroup: group)
     }
 
+    /// Settings on `section`'s tab, the section at the top of the page.
+    public func show(section: SettingsSection) {
+        settingsView.select(tab: section.tab)
+        settingsView.reveal(section: section)
+    }
+
     // MARK: Preferences
 
     /// A change of the app's preferences, made here or in another window: shown here. Only the keys the whole app

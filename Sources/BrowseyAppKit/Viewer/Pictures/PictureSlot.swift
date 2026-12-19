@@ -5,14 +5,14 @@ import BrowseyFileSystem
 import BrowseyFoundation
 @preconcurrency import VisionKit
 
-/// What the bar's badge says of a RAW shown, or of a JPEG or HEIC Auto-Adjust adjusted.
+/// What the bar's badge says of a RAW shown, or of a JPEG, HEIC or TIFF Auto-Adjust adjusted.
 enum PictureBadge: Equatable {
     case embedded
     /// The RAW rendered, with what was applied: nothing, its saved edits, or its auto adjustment.
     case raw(RawApplied)
     /// A camera macOS can't render: its embedded JPEG shows.
     case unsupported
-    /// A JPEG or HEIC Auto-Adjust adjusted.
+    /// A JPEG, HEIC or TIFF Auto-Adjust adjusted.
     case adjusted(ExposureReading, exposureOnly: Bool)
 
     var text: String {
@@ -720,7 +720,7 @@ final class PictureSlot {
         // The picture standing in for the RAW rendered as the switches are now stays drawn until that comes (or is
         // found unrenderable): what comes of the file meanwhile (its header and embedded JPEG) would draw the JPEG.
         // J pressed meanwhile asks for the embedded JPEG, which is then what is drawn; a file found unreadable shows so.
-        // (Embedded JPEG Only and several shown prefer a RAW's embedded JPEG; a JPEG or HEIC has none to prefer.)
+        // (Embedded JPEG Only and several shown prefer a RAW's embedded JPEG; a JPEG, HEIC or TIFF has none to prefer.)
         if awaitingAdjusted, versions.standsIn, !made.renderTried, !made.isUnreadable,
             !(made.header?.isRaw == true && prefersEmbedded)
         {
@@ -756,7 +756,7 @@ final class PictureSlot {
         let made = versions.header?.isRaw == true || versions.header?.isAdjustablePhoto == true
         guard made, !rawFiles.adjustments.isNone else { return .plain }
         guard !versions.standsIn, versions.renderTried else { return nil }
-        // A JPEG or HEIC Auto-Adjust left as it was has none.
+        // A JPEG, HEIC or TIFF Auto-Adjust left as it was has none.
         return versions.develop ?? .plain
     }
 
@@ -991,7 +991,7 @@ final class PictureSlot {
     /// switches were turned.
     var isRendering: Bool {
         guard let header = versions.header else { return false }
-        // A JPEG or HEIC made again as Auto-Adjust works now, the one before drawn meanwhile.
+        // A JPEG, HEIC or TIFF made again as Auto-Adjust works now, the one before drawn meanwhile.
         if !header.isRaw { return header.isAdjustablePhoto && awaitingAdjusted }
         guard !isUnsupported else { return false }
         // Its embedded JPEG asked for, and found to be none: the RAW is rendered in its place.

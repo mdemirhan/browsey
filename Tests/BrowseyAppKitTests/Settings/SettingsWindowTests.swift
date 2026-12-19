@@ -479,7 +479,7 @@ import Testing
         #expect(compensation.itemTitles == ["−1 EV", "−2/3 EV", "−1/3 EV", "0 EV", "+1/3 EV", "+2/3 EV", "+1 EV"])
         #expect(compensation.titleOfSelectedItem == "0 EV")
         let adjust = try Kit.control("Adjust", SettingsPopup.self, in: controller)
-        #expect(adjust.itemTitles == ["RAW pictures", "RAW, JPEG and HEIC pictures"])
+        #expect(adjust.itemTitles == ["RAW", "RAW, JPEG, HEIC and TIFF"])
         let colorAndTone = try Kit.control("Also adjust color and tone", SettingsSwitch.self, in: controller)
         #expect(colorAndTone.isOn && colorAndTone.isEnabled)
         Kit.click(colorAndTone)
@@ -506,6 +506,27 @@ import Testing
         try Kit.control("Adjust", SettingsPopup.self, in: controller).choose("rawJPEGAndHEIC")
         #expect(recorder.saved["viewerAutoAdjust"]?.object?["facesMayWhitenBackground"] == .bool(true))
         #expect(recorder.saved["viewerAutoAdjust"]?.object?["pictures"] == .string("rawJPEGAndHEIC"))
+    }
+
+    // Auto-Adjust Settings… on the Viewer's bar opens Settings on Previews with the Auto-Adjust section at the top,
+    // from another tab, and again from the page scrolled elsewhere.
+    @Test func settingsOpensAtAutoAdjust() throws {
+        let (controller, _) = Kit.make(tab: .general)
+        controller.show(section: .autoAdjust)
+        #expect(controller.activeTab == .previews)
+        Kit.layout(controller)
+        let page = try Kit.page(controller)
+        let auto = try #require(
+            page.blocks.compactMap { $0 as? SettingsSectionView }.first { $0.titleText?.stringValue == "Auto-Adjust" })
+        let clip = try #require(auto.enclosingScrollView?.contentView)
+        let top = auto.convert(auto.bounds, to: clip.documentView).minY
+        let most = max(0, (clip.documentView?.frame.height ?? 0) - clip.bounds.height)
+        let expected = min(top - SettingsMetrics.pagePaddingTop, most)
+        #expect(clip.bounds.minY > 0)
+        #expect(abs(clip.bounds.minY - expected) < 1)
+        clip.scroll(to: .zero)
+        controller.show(section: .autoAdjust)
+        #expect(abs(clip.bounds.minY - expected) < 1)
     }
 
     // The Viewer group comes first on the page, then Auto-Adjust, then Preview Grid and Preview Rows, then Icon

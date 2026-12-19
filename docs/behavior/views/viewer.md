@@ -548,7 +548,7 @@ A pop-up's arrow at the far edge leaves a gap after the symbol, and `ellipsis.ci
 ### Auto-Adjust's button has an arrow that opens its choices
 
 One button, its symbol and the menus' small chevron as one face, 38 pt wide as the menus are.
-A click on the chevron's end (its last 14 pt) opens the Picture menu's Auto-Adjust under it: Auto-Adjust, then Meter Faces, Meter Whole Frame and Don't Adjust Exposure, ticked and dimmed as there, then Auto-Adjust Settings…, which opens Settings on Previews, its section second there after the Viewer's (Settings opens on a tab, not at a section).
+A click on the chevron's end (its last 14 pt) opens the Picture menu's Auto-Adjust under it: Auto-Adjust, then Meter Faces, Meter Whole Frame and Don't Adjust Exposure, ticked and dimmed as there, then Auto-Adjust Settings…, which opens Settings on Previews scrolled to the Auto-Adjust section's top, as far as the page goes, also when Settings is open on that page scrolled elsewhere.
 A click anywhere else turns Auto-Adjust on and off for the pane, as before;
 on, the accent's fill covers the symbol and the chevron together, as Preview's Highlight button draws it.
 Dimmed, a click on the chevron opens nothing either, the Picture menu still holding its items.

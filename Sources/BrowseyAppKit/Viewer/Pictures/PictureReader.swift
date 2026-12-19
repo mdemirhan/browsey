@@ -38,13 +38,13 @@ struct PictureHeader: Equatable, Sendable {
     /// by it, and every picture of it made so. Nil where no sidecar turns it.
     var sidecarTurn: UInt8?
 
-    /// A JPEG or HEIC still picture, which Auto-Adjust may adjust (`adjusts`).
+    /// A JPEG, HEIC or TIFF still picture, which Auto-Adjust may adjust (`adjusts`).
     var isAdjustablePhoto = false
 
     /// Whether it has light above white to show where the display can.
     var holdsHDR: Bool { hasGainMap || isProRaw }
 
-    /// Whether Auto-Adjust, on, adjusts this picture that isn't a RAW: a JPEG or HEIC, where `auto` covers them, and
+    /// Whether Auto-Adjust, on, adjusts this picture that isn't a RAW: a JPEG, HEIC or TIFF, where `auto` covers them, and
     /// not one shown in HDR, which is shown as the camera made it. Shown in HDR is taken from the setting (`showsHDR`),
     /// not the display, so a picture is the same on every display.
     func adjusts(_ auto: AutoAdjustOptions, showsHDR: Bool) -> Bool {
@@ -106,7 +106,7 @@ enum PictureReader {
             let animates = type.map { [UTType.gif, .png, .webP].contains(where: $0.conforms) } ?? false
             if animates { header.frames = CGImageSourceGetCount(source) }
             header.isAdjustablePhoto =
-                type.map { $0.conforms(to: .jpeg) || $0.conforms(to: .heic) || $0.conforms(to: .heif) } ?? false
+                type.map { [UTType.jpeg, .heic, .heif, .tiff].contains(where: $0.conforms) } ?? false
         }
         return header
     }
@@ -440,7 +440,7 @@ enum PictureReader {
         return (render(develop.auto?.applyFilters(to: kept) ?? kept, hdr: wantsHDR), develop)
     }
 
-    /// A JPEG or HEIC decoded at the screen's size, no larger than `longestSide`, adjusted by Auto-Adjust as `auto`
+    /// A JPEG, HEIC or TIFF decoded at the screen's size, no larger than `longestSide`, adjusted by Auto-Adjust as `auto`
     /// says: metered (its faces found on it), its exposure applied, then Core Image's adjustment of it, in half floats
     /// so it doesn't band; `decoded`, where it was decoded already. Nil picture where it can't be read. A picture shown
     /// in HDR is never asked for here (`PictureHeader.adjusts`).
@@ -564,7 +564,7 @@ enum PictureReader {
             return render(filter, part: part, hdr: hdr && header.isProRaw, develop: develop)
         }
         let wantsHDR = hdr && header.hasGainMap
-        // Auto-adjusted (a JPEG or HEIC, never one shown in HDR): the whole read, adjusted, then cut, as an adjustment
+        // Auto-adjusted (a JPEG, HEIC or TIFF, never one shown in HDR): the whole read, adjusted, then cut, as an adjustment
         // that looks around each pixel would come out otherwise at the part's edges.
         let auto = wantsHDR ? nil : develop.auto
         if !wantsHDR, auto == nil, let cut = jpegPart(url, upright: wanted, resolution: resolution) { return cut }

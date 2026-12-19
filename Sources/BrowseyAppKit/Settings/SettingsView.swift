@@ -407,6 +407,21 @@ final class SettingsView: ThemedView {
         needsLayout = true
         layoutSubtreeIfNeeded()
         guard let view = shortcuts.groups.first(where: { $0.group == group }) else { return }
+        scrollToTop(of: view)
+    }
+
+    /// Scrolls the page so `section` starts at the top of what shows (as far as the page goes), on its tab.
+    func reveal(section: SettingsSection) {
+        guard let page, page.tab == section.tab else { return }
+        needsLayout = true
+        layoutSubtreeIfNeeded()
+        let view = page.blocks.lazy.compactMap { $0 as? SettingsSectionView }
+            .first { $0.titleText?.stringValue == section.title }
+        guard let view else { return }
+        scrollToTop(of: view)
+    }
+
+    private func scrollToTop(of view: NSView) {
         let clip = scroll.contentView
         let top = view.convert(view.bounds, to: document).minY - SettingsMetrics.pagePaddingTop
         let most = max(0, document.frame.height - clip.bounds.height)

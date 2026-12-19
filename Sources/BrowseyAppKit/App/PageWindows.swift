@@ -47,16 +47,20 @@ public final class PageWindows {
 
     /// Settings opens on the tab asked for, or the one it was left on; one already open shows and focuses it, on the tab
     /// asked for if any. `shortcutGroup`: the group of Settings → Shortcuts scrolled to the top (Tags, from the Tags
-    /// menus' line).
-    public func openSettings(tab: SettingsTab? = nil, shortcutGroup: ShortcutGroup? = nil) {
+    /// menus' line); `section`: the section of a page scrolled to the top, on its tab (Auto-Adjust, from the Viewer's
+    /// bar).
+    public func openSettings(
+        tab: SettingsTab? = nil, shortcutGroup: ShortcutGroup? = nil, section: SettingsSection? = nil
+    ) {
         if let settings {
             if let tab { settings.show(tab: tab) }
             if let shortcutGroup { settings.show(shortcutGroup: shortcutGroup) }
+            if let section { settings.show(section: section) }
             settings.present()
             return
         }
         let read = loadPreferences ?? { [preferences] in preferences() }
-        let opening = tab ?? lastSettingsTab ?? .general
+        let opening = section?.tab ?? tab ?? lastSettingsTab ?? .general
         let controller = SettingsWindowController(
             tab: opening, load: read,
             update: { [weak self] change in self?.updatePreferences(change) }, services: settingsServices,
@@ -70,6 +74,7 @@ public final class PageWindows {
         settings = controller
         controller.ordersWindow = presentsWindows
         if let shortcutGroup { controller.show(shortcutGroup: shortcutGroup) }
+        if let section { controller.show(section: section) }
         controller.present()
     }
 

@@ -231,7 +231,7 @@ final class SettingsPageView: NSView {
     /// How Auto-Adjust works, the app's; whether a pane uses it is the pane's, in the Viewer. With the exposure not
     /// adjusted, the exposure's choices are dimmed, and color and tone shows on, as it is then all Auto-Adjust does.
     private func buildAutoAdjust() {
-        let auto = section("Auto-Adjust")
+        let auto = section(SettingsSection.autoAdjust.title)
         popup(
             auto, "Exposure", "Faces are metered first. With no face found, the whole frame is.", label: "Exposure",
             options: [(AutoExposure.faces, "Faces"), (.wholeFrame, "Whole frame"), (.off, "Off")],
@@ -257,10 +257,12 @@ final class SettingsPageView: NSView {
         let colorAndTone = toggle(auto, "Also adjust color and tone", nil, \.viewerAutoAdjust.colorAndTone)
         popup(
             auto, "Adjust",
-            "A JPEG or HEIC has less room to work with than a RAW: the camera already processed it. One shown in HDR "
+            "A JPEG, HEIC or TIFF has less room to work with than a RAW: it was processed already. One shown in HDR "
                 + "is left as it is.",
             label: "Adjust",
-            options: [(AutoAdjustPictures.raw, "RAW pictures"), (.rawJPEGAndHEIC, "RAW, JPEG and HEIC pictures")],
+            options: [
+                (AutoAdjustPictures.raw, "RAW"), (.rawJPEGAndHEIC, "RAW, JPEG, HEIC and TIFF"),
+            ],
             \.viewerAutoAdjust.pictures)
         let dim = { (preferences: AppPreferences) in
             let exposes = preferences.viewerAutoAdjust.shownExposure != .off
