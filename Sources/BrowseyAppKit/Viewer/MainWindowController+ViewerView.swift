@@ -525,10 +525,13 @@ extension MainWindowController {
     /// with several selected, the lead moves among them, the selection kept, or with several shown among every item
     /// shown, across their pages. In Compare the candidate steps, past the select. Nothing selected, → selects the
     /// first item and ← the last. At an end the key does nothing, quietly, as a list's arrows stop at its ends. False
-    /// when it didn't step.
+    /// when it didn't step. `in`: the pane whose Viewer view steps, where it isn't the commands' (a step after a tag
+    /// key, in the pane the key tagged in).
     @discardableResult
-    func stepFile(by step: Int, toEnd: Bool = false) -> Bool {
-        guard let pane = panes.first(where: { viewerOfView(in: $0) != nil && $0.viewer === commandViewer }),
+    func stepFile(by step: Int, toEnd: Bool = false, in asked: BrowserPane? = nil) -> Bool {
+        guard
+            let pane = asked
+                ?? panes.first(where: { viewerOfView(in: $0) != nil && $0.viewer === commandViewer }),
             let viewer = viewerOfView(in: pane),
             let next = stepTarget(by: step, toEnd: toEnd, in: pane)
         else { return false }

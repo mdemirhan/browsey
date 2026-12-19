@@ -513,20 +513,21 @@ public enum UndoPlan {
                 }
             }
         }
-        let goingBack = sources.compactMap { source -> BatchRenamedItem? in
-            if case .going(let item, _) = source { return item }
+        let goingBack = sources.compactMap { source -> (item: BatchRenamedItem, stats: WriteServiceStats)? in
+            if case .going(let item, let stats) = source { return (item, stats) }
             return nil
         }
         // Places the batch's own items leave, as they are spelled, and the items themselves: on a disk that ignores
         // case, "B" finds the batch's own item now at "b".
-        let vacated = Set(goingBack.map(\.from))
+        let vacated = Set(goingBack.map(\.item.from))
         // Each item of the batch by id, with where it is: found under another spelling of that place it is the item
-        // itself; elsewhere (a hard link to it) it is another entry.
+        // itself; elsewhere (a hard link to it) it is another entry. By the id it has now, which is another than the
+        // one recorded for a document saved by replacing its file.
         var ownPlaces: [ItemId: NameKeys.Exact] = [:]
         // An item without an id (FAT, exFAT) goes by its place alone, with how it is spelled there.
         var placesWithoutId: [NameKeys.Exact: DiskPath] = [:]
-        for item in goingBack {
-            if let id = item.id {
+        for (item, stats) in goingBack {
+            if let id = itemIdOf(stats) {
                 ownPlaces[id] = placeKey(item.from)
             } else {
                 placesWithoutId[placeKey(item.from)] = item.from
@@ -556,7 +557,10 @@ public enum UndoPlan {
             }
             checks.append(
                 BatchItemCheck(
-                    item: item, refusal: nil, nameTaken: there.map { !isOwn(fileSystem, $0, target, own) } ?? false,
+                    item: item, refusal: nil,
+                    // The file whose only name it is, by its id, is the item itself whatever the disk folds ("straße"
+                    // and "STRASSE" on APFS), as for a single rename.
+                    nameTaken: there.map { !stats.isOnlyName($0) && !isOwn(fileSystem, $0, target, own) } ?? false,
                     isFolder: kindOfStats(stats) == .directory))
         }
         return checks

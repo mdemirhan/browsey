@@ -454,17 +454,29 @@ final class WindowWriteActions {
     func makeFolder(at path: DiskPath) async -> MadeFolder {
         final class Ends {
             var seen: [String: WriteOperationEvent] = [:]
-            var waiting: (id: String, resume: CheckedContinuation<WriteOperationEvent, Never>)?
+            var closed = false
+            var waiting: (id: String, resume: CheckedContinuation<WriteOperationEvent?, Never>)?
         }
         let ends = Ends()
-        // Listening before it starts: a folder is made quickly.
+        // Listening before it starts: a folder is made quickly. Its window closing ends the wait: the operation ends
+        // in the window it was handed to, which this one never hears of.
         let observation = session.observe { event in
-            guard case .ended(let ended, _) = event else { return }
-            if let waiting = ends.waiting, waiting.id == ended.operationId {
-                ends.waiting = nil
-                waiting.resume.resume(returning: ended)
-            } else {
-                ends.seen[ended.operationId] = ended
+            switch event {
+            case .ended(let ended, _):
+                if let waiting = ends.waiting, waiting.id == ended.operationId {
+                    ends.waiting = nil
+                    waiting.resume.resume(returning: ended)
+                } else {
+                    ends.seen[ended.operationId] = ended
+                }
+            case .closed:
+                ends.closed = true
+                if let waiting = ends.waiting {
+                    ends.waiting = nil
+                    waiting.resume.resume(returning: nil)
+                }
+            default:
+                break
             }
         }
         defer { withExtendedLifetime(observation) {} }
@@ -477,13 +489,16 @@ final class WindowWriteActions {
             default: return .cancelled
             }
         }
-        let ended = await withCheckedContinuation { resume in
+        let ended = await withCheckedContinuation { (resume: CheckedContinuation<WriteOperationEvent?, Never>) in
             if let seen = ends.seen[operationId] {
                 resume.resume(returning: seen)
+            } else if ends.closed {
+                resume.resume(returning: nil)
             } else {
                 ends.waiting = (operationId, resume)
             }
         }
+        guard let ended else { return .cancelled }
         let item = ended.result?.items.first
         if let made = item?.destinationPath, item?.status == .completed { return .made(made) }
         return .failed(item?.error ?? "The folder couldn\u{2019}t be made.")
@@ -717,6 +732,13 @@ final class WindowWriteActions {
         let dialogs = dialogs
         let tab = tab
         once.token = session.observe { [once] event in
+            // Its window closed: the end goes to the window the operation was handed to, and this one stops listening,
+            // which lets go of the window's session and tab.
+            if event == .closed {
+                once.token?.invalidate()
+                once.token = nil
+                return
+            }
             guard case .ended(let end, let inTabOnScreen) = event, end.operationId == operationId else { return }
             once.token?.invalidate()
             once.token = nil

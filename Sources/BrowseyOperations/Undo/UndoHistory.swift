@@ -13,6 +13,9 @@ public struct UndoEntry: Equatable, Sendable {
     public var size: Int
     /// When it was done or, on the Redo list, undone: what the history's list shows.
     public var date: Date
+    /// Counts the changes to it under its id (`replaceTop`, what a stopped Undo leaves), for what is made of it to be
+    /// made again: a change may leave as many items, with others' names.
+    public var revision = 0
 }
 
 /// An operation that couldn't be undone, kept in the history where it happened: what it was, when, and why it can't
@@ -181,6 +184,7 @@ public final class UndoHistory {
             entry.units = units
             entry.size = Self.itemStepCount(units)
             entry.date = clock()
+            entry.revision += 1
             undoList[undoList.count - 1] = .entry(entry)
             keepWithinSize([entry.id])
         }
@@ -270,6 +274,8 @@ public final class UndoHistory {
             var rest = entry
             rest.units = UndoPlan.remapIds(leftover, remade)
             rest.size = Self.itemStepCount(leftover)
+            // An Undo that did nothing (its disk didn't answer) leaves the operation as it was.
+            if rest.units != entry.units { rest.revision += 1 }
             left = rest
             kept.insert(rest.id)
         }

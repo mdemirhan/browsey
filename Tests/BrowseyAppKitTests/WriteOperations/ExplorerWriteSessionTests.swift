@@ -1,6 +1,8 @@
 // One explorer window's side of the file operations, driven as the coordinator drives it (its own operations' progress,
 // other windows' broadcasts, hand-overs)
+import BrowseyFileSystem
 import BrowseyFoundation
+import BrowseyTestSupport
 import Foundation
 import Testing
 
@@ -109,11 +111,14 @@ private struct Fixture {
         weak var session: ExplorerWriteSession?
     }
 
-    init(successor: (@MainActor () -> (any WriteOperationWindow)?)? = nil) {
+    init(
+        successor: (@MainActor () -> (any WriteOperationWindow)?)? = nil,
+        fileSystem: any UndoFileSystem = NativeWriteFileSystem()
+    ) {
         let boxed = Events()
         let listener = SessionBox()
         coordinator = WriteCoordinator(
-            writeService: service, fileSystem: NativeWriteFileSystem(),
+            writeService: service, fileSystem: fileSystem,
             options: WriteCoordinatorOptions(
                 // This window hears every other window's operation.
                 broadcastProgress: { event, owner in
@@ -362,6 +367,60 @@ private func gatheredPasteEnded(lockedMoved: Bool) -> WriteOperationEvent {
         #expect(fixture.shown.map(\.0) == ["Couldn’t Move to Trash"])
         #expect(fixture.session.isWriteLocked)
         await fixture.coordinator.shutDown(maxWaitMs: 0)
+    }
+
+    // A folder made for Move To's "Create and Move": its window closes while it is made, another window open, which
+    // the operation goes to; the wait for it ends, as this window never hears its end.
+    @Test func makingAFolderStopsWaitingWhenItsWindowCloses() async throws {
+        let folder = try TemporaryDirectory()
+        defer { folder.remove() }
+        let disk = HeldMkdir()
+        let successor = Fixture.SessionBox()
+        let fixture = Fixture(successor: { successor.session }, fileSystem: disk)
+        let otherHost = FakeHost()
+        let other = ExplorerWriteSession(coordinator: fixture.coordinator, host: otherHost, clipboard: nil)
+        successor.session = other
+        let actions = fixture.actions
+        final class Outcome {
+            var value: WindowWriteActions.MadeFolder?
+        }
+        let outcome = Outcome()
+        let making = Task { outcome.value = await actions.makeFolder(at: DiskPath(folder.path).appending("New")) }
+        #expect(await waitUntil { disk.isHeld })
+
+        fixture.coordinator.windowClosed(fixture.session)
+        fixture.session.windowClosed()
+
+        #expect(await waitUntil { outcome.value != nil })
+        #expect(outcome.value == .cancelled)
+        disk.release()
+        await making.value
+        await fixture.coordinator.shutDown(maxWaitMs: 1_000)
+        withExtendedLifetime((other, otherHost)) {}
+    }
+
+    // What stops listening as the window closes is let go then: a listener that holds the session and the tab (Delete
+    // Immediately offered after a Trash) no longer keeps them for as long as the app runs.
+    @Test func aListenerThatStopsAsTheWindowClosesIsLetGo() {
+        let fixture = Fixture()
+        final class Held {}
+        final class Once {
+            var token: ExplorerWindowObservation?
+        }
+        weak var weakHeld: Held?
+        do {
+            let held = Held()
+            weakHeld = held
+            let once = Once()
+            let session = fixture.session
+            once.token = session.observe { [once] event in
+                withExtendedLifetime((held, session)) {}
+                if event == .closed { once.token?.invalidate() }
+            }
+        }
+        #expect(weakHeld != nil)
+        fixture.session.windowClosed()
+        #expect(weakHeld == nil)
     }
 
     @Test func takesItOverWhenItWasHandedOver() async throws {
@@ -789,4 +848,69 @@ private func gatheredPasteEnded(lockedMoved: Bool) -> WriteOperationEvent {
 
         #expect(fixture.host.refreshes.last?.treeSelectionPath.map { Array($0.string.utf8) } == Array(made.utf8))
     }
+}
+
+/// The disk, but making a folder waits until let go.
+private final class HeldMkdir: UndoFileSystem, @unchecked Sendable {
+    private let disk = NativeWriteFileSystem()
+    private let gate = DispatchSemaphore(value: 0)
+    private let lock = NSLock()
+    private var held = false
+
+    var isHeld: Bool { lock.withLock { held } }
+    func release() { gate.signal() }
+
+    func mkdir(_ path: DiskPath) throws {
+        lock.withLock { held = true }
+        gate.wait()
+        try disk.mkdir(path)
+    }
+
+    func rename(_ from: DiskPath, _ to: DiskPath) throws { try disk.rename(from, to) }
+    func itemSize(_ path: DiskPath) throws -> ItemSize { try disk.itemSize(path) }
+    func writeNewFile(_ path: DiskPath, _ contents: Data) throws { try disk.writeNewFile(path, contents) }
+    func openArchive(_ path: DiskPath) throws -> Int32 { try disk.openArchive(path) }
+    func renameExclusive(_ from: DiskPath, _ to: DiskPath) throws { try disk.renameExclusive(from, to) }
+    func rm(_ path: DiskPath, recursive: Bool, force: Bool) throws {
+        try disk.rm(path, recursive: recursive, force: force)
+    }
+    func rm(_ path: DiskPath, recursive: Bool, force: Bool, stop: StopSignal?) throws {
+        try disk.rm(path, recursive: recursive, force: force, stop: stop)
+    }
+    func rmdir(_ path: DiskPath) throws { try disk.rmdir(path) }
+    func copyFile(
+        _ source: DiskPath, _ destination: DiskPath, stop: StopSignal?, onProgress: (@Sendable (Int64) -> Void)?
+    ) throws { try disk.copyFile(source, destination, stop: stop, onProgress: onProgress) }
+    func getFlags(_ path: DiskPath) throws -> UInt32 { try disk.getFlags(path) }
+    func setFlags(_ path: DiskPath, _ flags: UInt32) throws { try disk.setFlags(path, flags) }
+    func chmod(_ path: DiskPath, _ mode: UInt32) throws { try disk.chmod(path, mode) }
+    func utimes(_ path: DiskPath, _ atimeMs: Double, _ mtimeMs: Double) throws {
+        try disk.utimes(path, atimeMs, mtimeMs)
+    }
+    func copyMetadata(_ source: DiskPath, _ destination: DiskPath) throws {
+        try disk.copyMetadata(source, destination)
+    }
+    func copyMetadataToRunInPlace(_ source: DiskPath, _ destination: DiskPath) throws {
+        try disk.copyMetadataToRunInPlace(source, destination)
+    }
+    func setAcl(_ path: DiskPath, _ acl: String?) throws { try disk.setAcl(path, acl) }
+    func getAcl(_ path: DiskPath) throws -> String? { try disk.getAcl(path) }
+    func extendedAttributes(_ path: DiskPath) throws -> [String: Data] { try disk.extendedAttributes(path) }
+    func setExtendedAttribute(_ path: DiskPath, _ name: String, _ value: Data) throws {
+        try disk.setExtendedAttribute(path, name, value)
+    }
+    func trash(_ path: DiskPath) throws -> DiskPath? { try disk.trash(path) }
+    func canModifyFolder(_ path: DiskPath) throws { try disk.canModifyFolder(path) }
+    func flushToDisk(_ path: DiskPath, wholeDisk: Bool) throws { try disk.flushToDisk(path, wholeDisk: wholeDisk) }
+    func assertItemsCanLeave(_ folder: DiskPath) throws { try disk.assertItemsCanLeave(folder) }
+    func isCaseSensitive(_ path: DiskPath) throws -> Bool? { try disk.isCaseSensitive(path) }
+    func isPackage(_ path: DiskPath) throws -> Bool? { try disk.isPackage(path) }
+    func isAppleDouble(_ path: DiskPath) -> Bool { disk.isAppleDouble(path) }
+    func isQuarantined(_ path: DiskPath) -> Bool { disk.isQuarantined(path) }
+    func fileSystemType(_ path: DiskPath) -> String? { disk.fileSystemType(path) }
+    func lstat(_ path: DiskPath) throws -> WriteServiceStats { try disk.lstat(path) }
+    func stat(_ path: DiskPath) throws -> WriteServiceStats { try disk.stat(path) }
+    func realpath(_ path: DiskPath) throws -> DiskPath { try disk.realpath(path) }
+    func readdir(_ path: DiskPath) throws -> [String] { try disk.readdir(path) }
+    func readlink(_ path: DiskPath) throws -> String { try disk.readlink(path) }
 }

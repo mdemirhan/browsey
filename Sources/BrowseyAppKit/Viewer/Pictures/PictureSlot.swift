@@ -473,7 +473,7 @@ final class PictureSlot {
         token = nil
         shows += 1
         let number = shows
-        showBegan = timers.now
+        showBegan = .now
         editsCheck?.cancel()
         editsCheck = nil
         sidecarsCheck?.cancel()
@@ -1381,7 +1381,7 @@ final class PictureSlot {
         let now = timers.now
         let wait: Duration
         if zoomedPast {
-            let still = Duration.seconds(ViewerImageView.settleDelay)
+            let still = Duration.delay(ViewerImageView.settleDelay)
             let landed = landedAt.map { now - $0 < still } ?? false
             let quiet = viewChangedAt.map { now - $0 } ?? still
             wait = landed ? .zero : still - quiet

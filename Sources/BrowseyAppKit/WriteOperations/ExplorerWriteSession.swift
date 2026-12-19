@@ -23,6 +23,8 @@ enum WindowWriteEvent: Equatable, Sendable {
     case ended(WriteOperationEvent, inTabOnScreen: Bool)
     /// Another window's operation started or ended: this window is locked meanwhile.
     case foreign(ForeignWriteOperation?)
+    /// Its window closed: its operation, handed to another window or stopped, ends there, not here.
+    case closed
 }
 
 /// What a write's end does to the tab on screen.
@@ -159,9 +161,16 @@ final class ExplorerWriteSession: WriteOperationWindow {
         return token
     }
 
+    /// Its window closed: what waits for its operation's end stops waiting.
+    func windowClosed() {
+        notify(.closed)
+    }
+
     private func notify(_ event: WindowWriteEvent) {
         observers.removeAll { $0.token.value?.isValid != true }
         for observer in observers { observer.handler(event) }
+        // One that stopped listening as it was told is let go now: the last event (`.closed`) has no next one.
+        observers.removeAll { $0.token.value?.isValid != true }
     }
 
     // MARK: What the coordinator sends

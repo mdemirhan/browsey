@@ -36,11 +36,11 @@ public struct UndoHistoryContent: Equatable, Sendable {
 }
 
 /// The rows built for the list, by operation of one history: an operation is gone over once, the first time the list
-/// shows it, and again only when a stopped Undo left it smaller.
+/// shows it, and again only when it changed under its id (`UndoEntry.revision`).
 @MainActor
 public final class UndoHistoryRowCache {
     fileprivate weak var history: UndoHistory?
-    fileprivate var rows: [Int: (size: Int, row: UndoHistoryRow)] = [:]
+    fileprivate var rows: [Int: (revision: Int, row: UndoHistoryRow)] = [:]
 
     public init() {}
 }
@@ -70,16 +70,16 @@ public enum UndoHistoryRows {
             cache.history = history
             cache.rows = [:]
         }
-        var built: [Int: (size: Int, row: UndoHistoryRow)] = [:]
-        // An operation is on one list only, and a stopped Undo leaves it with fewer steps under the same id.
+        var built: [Int: (revision: Int, row: UndoHistoryRow)] = [:]
+        // An operation is on one list only, and a stopped Undo leaves it with what is left under the same id.
         func rowOf(_ entry: UndoEntry, _ direction: UndoDirection) -> UndoHistoryRow {
             let row =
-                if let kept = cache?.rows[entry.id], kept.size == entry.size {
+                if let kept = cache?.rows[entry.id], kept.revision == entry.revision {
                     kept.row
                 } else {
                     row(entry, direction, homePath: homePath)
                 }
-            built[entry.id] = (entry.size, row)
+            built[entry.id] = (entry.revision, row)
             return row
         }
         defer { cache?.rows = built }

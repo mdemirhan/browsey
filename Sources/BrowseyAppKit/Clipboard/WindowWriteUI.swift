@@ -63,7 +63,7 @@ final class WindowWriteUI {
         case .ended(let event, let inTabOnScreen):
             runtimeConflicts.ended(event.operationId)
             ended(event, inTabOnScreen: inTabOnScreen)
-        case .foreign:
+        case .foreign, .closed:
             break
         }
     }

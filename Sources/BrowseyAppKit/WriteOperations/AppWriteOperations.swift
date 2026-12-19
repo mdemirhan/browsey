@@ -159,6 +159,7 @@ final class AppWriteOperations {
         MainWindowController.forgetBatchRenameFolders(windowID: group.windowID)
         guard let session = sessions.removeValue(forKey: group.windowID) else { return }
         coordinator.windowClosed(session)
+        session.windowClosed()
     }
 
     /// A tab came to the front: another window's operation whose end its window missed is let go of.

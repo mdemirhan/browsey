@@ -224,6 +224,28 @@ struct UndoBatchWithoutIdsTests {
         }
     }
 
+    // "straße.jpg" renamed "STRASSE.jpg" in a batch, on APFS, which takes both for one name: the file whose only name
+    // it is is the item itself, and its name is free to go back to.
+    @Test func findsItselfUnderANameTheDiskFoldsBeyondCase() {
+        let disk = PlanDisk([
+            "/Docs": .dir(ino: 1), "/Docs/STRASSE.jpg": .file(ino: 10, links: 1),
+            "/Docs/stra\u{DF}e.jpg": .file(ino: 10, links: 1),
+        ])
+        let checks = UndoPlan.checkBatch(disk, [item("/Docs/STRASSE.jpg", "/Docs/stra\u{DF}e.jpg", 10)])
+        #expect(checks.map(\.nameTaken) == [false])
+    }
+
+    // A document saved by replacing its file since the batch renamed it has another id than the one recorded: found
+    // under another spelling of its own name, it is still the item itself.
+    @Test func takesADocumentSavedSinceForItselfByTheIdItHasNow() {
+        let disk = PlanDisk([
+            "/Docs": .dir(ino: 1), "/Docs/A.txt": .file(ino: 10, links: 2), "/Docs/a.txt": .file(ino: 10, links: 2),
+        ])
+        let checks = UndoPlan.checkBatch(disk, [item("/Docs/A.txt", "/Docs/a.txt", 9)])
+        #expect(checks.map(\.refusal) == [nil])
+        #expect(checks.map(\.nameTaken) == [false])
+    }
+
     @Test func letsTwoItemsWithoutIdsSwapNamesSpelledOtherwise() {
         let disk = PlanDisk([
             "/Docs": .dir(ino: 1), "/Docs/a": .file(ino: nil), "/Docs/A": .file(ino: nil),

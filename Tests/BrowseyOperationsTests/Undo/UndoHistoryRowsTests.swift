@@ -361,6 +361,11 @@ struct UndoHistoryRowsTests {
         let after = same()
         #expect(after.undo.map(\.items) == [["a → b"]])
         #expect(after.redo.map(\.items) == [["c → d"]])
+        // Changed in place under its id, with as many items (the permissions popover's change of another bit): told
+        // again.
+        let renamed = try #require(history.top(.undo))
+        #expect(history.replaceTop(renamed.id, units: [UndoUnit(steps: [moved("/p/g", "/p/h")])]))
+        #expect(same().undo.map(\.items) == [["g → h"]])
         let other = UndoHistory()
         other.record(
             FinishedWrite(

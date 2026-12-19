@@ -129,8 +129,9 @@ extension MainWindowController {
             // The Viewer view steps on, as → does; Compare's candidate through the pictures, past the select.
             guard viewerOfView(in: pane) === viewer, viewer.timesPutAway == target.viewerPutAway else { return false }
             // Nothing to step to after it (Compare's last picture, a text after it): the one before, where asked.
-            if target.after != nil, stepFile(by: 1) { return true }
-            return orBefore || target.after == nil ? stepFile(by: -1) : false
+            // In the pane tagged in, whichever has the keyboard since.
+            if target.after != nil, stepFile(by: 1, in: pane) { return true }
+            return orBefore || target.after == nil ? stepFile(by: -1, in: pane) : false
         } else if pane.content.position(of: next) != nil {
             pane.content.select(paths: [next])
             return true

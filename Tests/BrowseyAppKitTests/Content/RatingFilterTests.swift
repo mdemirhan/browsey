@@ -97,6 +97,32 @@ extension ExplorerWindowlessTests {
             #expect(rows["Unrated"] == 1 && rows["Rejected"] == 1)
         }
 
+        // A folder that can't be read, or no folder, while its ratings are read: the status bar no longer says they
+        // are being read.
+        @Test(arguments: [false, true]) func aFolderThatGoesStopsSayingItsRatingsAreRead(noFolder: Bool) async throws {
+            let held = DispatchSemaphore(value: 0)
+            PreviewsViewController.readFactsForTests = { path in
+                held.wait()
+                return PreviewFacts.find(path, sidecars: [])
+            }
+            defer {
+                PreviewsViewController.readFactsForTests = nil
+                for _ in 0..<8 { held.signal() }
+            }
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await harness.open(try shoot(harness))
+            tab.perform(.toggleFilterBar)
+            tab.content.toggleFilterValue(FilterValue.rating(stars: 5).id, in: .rating)
+            #expect(await waitUntil { tab.content.readingRatings })
+            if noFolder {
+                tab.content.showNoFolder()
+            } else {
+                tab.content.showError(folder: tab.folderPath, error: FolderReadError(message: "gone", errnum: EIO))
+            }
+            #expect(!tab.content.readingRatings)
+        }
+
         // A rating read while its sidecar is in iCloud only is for now: the filter goes by it, asks for it again once the
         // folder is listed again (the sidecar may have come down, though nothing of it changed), and not again within a
         // listing.

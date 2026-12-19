@@ -135,6 +135,8 @@ final class InfoController {
         followedPane = host.content
         auto = AutoFolderSizeController(sizes: host.folderSizes, scheduler: host.clock)
         actions = InfoActions(host: host)
+        // On the window's clock before the first update below, which may set a timer.
+        setTimers(host.clock)
         actions.onLookupsForgotten = { [weak self] in self?.forgetLookups() }
         wirePanel(panel)
         observation = host.observe { [weak self] change in

@@ -998,7 +998,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             forgetFilterDates()
             startDetailsOver()
             datesTaken.forgetWanted()
-            if ratings.holdsAny { ratings.forget() }
+            forgetRatings()
             hiddenItemCount = 0
             newFilterListing(reads: change.reads)
         case .readAgain(let again, _):
@@ -1494,7 +1494,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     /// A folder that could not be read: its error shows, and nothing is selected.
     func showError(folder path: DiskPath, error: FolderReadError) {
         let sameFolder = path == folderPath
-        if ratings.holdsAny { ratings.forget() }
+        forgetRatings()
         dateMenuOpenedFolder = nil
         forgetFilterDates()
         if searchDisplay != nil, var kept = keptFolder, sameFolder {
@@ -1549,6 +1549,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         dateMenuOpenedFolder = nil
         container.filterBar.closePopover()
         forgetFilterDates()
+        forgetRatings()
         datesTaken.forgetWanted()
         filterListingGeneration &+= 1
         listingReads = ListingReads()
@@ -1845,6 +1846,13 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     private func forgetFilterDates() {
         filterDates.forget()
         readingDates = false
+    }
+
+    /// Stops the ratings being read for the Rating filter, and lets go of those read: the status bar no longer says
+    /// they are being read.
+    private func forgetRatings() {
+        if ratings.holdsAny { ratings.forget() }
+        readingRatings = false
     }
 
     /// Single source of truth for starting or cancelling slow-date and symlink-date background reads.
@@ -3184,7 +3192,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     func showSearch(_ display: ContentSearchDisplay) {
         let entering = searchDisplay == nil
         // The Rating and slow Date filters narrow folders alone: what they were reading stops.
-        if ratings.holdsAny { ratings.forget() }
+        forgetRatings()
         dateMenuOpenedFolder = nil
         forgetFilterDates()
         let newList = entering || searchDisplay.map { NameKeys.Exact($0.viewKey) } != NameKeys.Exact(display.viewKey)

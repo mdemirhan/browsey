@@ -568,7 +568,6 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         installClipboardAndDrags()
         wirePathBar(activePane)
         infoController = InfoController(host: self, panel: infoPanel)
-        infoController?.setTimers(clock)
         explorerToolbar.timers = clock
         explorerToolbar.attach(self)
         connectSearchField()

@@ -121,7 +121,9 @@ new="$(git -C "$scratch/tree" rev-parse HEAD)"
 
 if [ "$builds" -eq 1 ]; then
     for sha in $(git rev-list --reverse "main..$new~1"); do
-        if git diff-tree --no-commit-id --name-only -r "$sha" | grep -qE '\.swift$|^Package\.swift$'; then
+        # grep reads to the end (no -q): stopping at the first match would end git's write with SIGPIPE, which
+        # pipefail takes for a failed pipeline, and a long commit's build would be skipped.
+        if git diff-tree --no-commit-id --name-only -r "$sha" | grep -E '\.(swift|c|h)$|^Package\.swift$' >/dev/null; then
             git -C "$scratch/tree" checkout --quiet --detach "$sha"
             if ! (cd "$scratch/tree" && swift build --build-tests >"$scratch/build.log" 2>&1); then
                 tail -20 "$scratch/build.log" >&2
@@ -137,7 +139,7 @@ echo "land: $branch is $(git rev-list --count "main..$new") commit(s), the same 
 git log --oneline "main..$new"
 
 if [ "$lands" -eq 1 ]; then
-    main_checkout="$(git worktree list --porcelain | awk '/^worktree /{path=$2} /^branch refs\/heads\/main$/{print path}')"
+    main_checkout="$(git worktree list --porcelain | awk '/^worktree /{path=substr($0, 10)} /^branch refs\/heads\/main$/{print path}')"
     [ -n "$main_checkout" ] || fail "main isn't checked out anywhere: move it by hand"
     git -C "$main_checkout" merge --quiet --ff-only "$branch" || fail "main didn't move by fast-forward"
     echo "land: main is $(git rev-parse --short main)"

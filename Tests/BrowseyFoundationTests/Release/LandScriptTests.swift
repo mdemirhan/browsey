@@ -12,9 +12,9 @@ import Testing
 
     /// Runs a tool in the folder; its output and errors, and whether it succeeded.
     @discardableResult
-    private static func run(_ tool: String, _ arguments: [String], in folder: String) throws -> (
-        output: String, succeeded: Bool
-    ) {
+    private static func run(
+        _ tool: String, _ arguments: [String], in folder: String, adding added: [String: String] = [:]
+    ) throws -> (output: String, succeeded: Bool) {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: tool)
         process.arguments = arguments
@@ -25,6 +25,7 @@ import Testing
         environment["GIT_AUTHOR_EMAIL"] = "test@example.com"
         environment["GIT_COMMITTER_NAME"] = "Test"
         environment["GIT_COMMITTER_EMAIL"] = "test@example.com"
+        environment.merge(added) { _, new in new }
         process.environment = environment
         let output = Pipe()
         process.standardOutput = output
@@ -66,8 +67,10 @@ import Testing
             return path
         }
 
-        func land(_ arguments: [String]) throws -> (output: String, succeeded: Bool) {
-            try LandScriptTests.run("/bin/bash", [LandScriptTests.script] + arguments, in: branch)
+        func land(_ arguments: [String], adding added: [String: String] = [:]) throws -> (
+            output: String, succeeded: Bool
+        ) {
+            try LandScriptTests.run("/bin/bash", [LandScriptTests.script] + arguments, in: branch, adding: added)
         }
 
         func subjects() throws -> [String] {
@@ -75,9 +78,9 @@ import Testing
         }
     }
 
-    private func withRepository(_ body: (Repository) throws -> Void) throws {
+    private func withRepository(main name: String = "repo", _ body: (Repository) throws -> Void) throws {
         try withTemporaryDirectory(prefix: "browsey-land") { root in
-            let main = root.path + "/repo"
+            let main = root.path + "/" + name
             try FileManager.default.createDirectory(atPath: main, withIntermediateDirectories: false)
             _ = try Self.run("/usr/bin/git", ["init", "-q", "-b", "main"], in: main)
             let repository = Repository(main: main, branch: root.path + "/work", root: root.path)
@@ -160,6 +163,36 @@ import Testing
             #expect(try repository.git("rev-parse", "main") == repository.git("rev-parse", "HEAD"))
             #expect(try repository.git("log", "--format=%s", "-1", "main") == "The change")
             #expect(FileManager.default.fileExists(atPath: repository.main + "/b.txt"))
+        }
+    }
+
+    // main checked out in a folder whose name has a space is found, and moved.
+    @Test func landMovesMainCheckedOutUnderANameWithASpace() throws {
+        try withRepository(main: "my repo") { repository in
+            try repository.commit("a.txt", "one")
+            let message = try repository.message("m.txt", "The change\n")
+            let result = try repository.land(["--one", message, "--no-build", "--land"])
+            #expect(result.succeeded, "\(result.output)")
+            #expect(try repository.git("rev-parse", "main") == repository.git("rev-parse", "HEAD"))
+        }
+    }
+
+    // A commit before the last that changes only C code builds on its own too.
+    @Test func aCommitOfCCodeAloneIsBuiltOnItsOwn() throws {
+        try withRepository { repository in
+            let tools = repository.root + "/tools"
+            try FileManager.default.createDirectory(atPath: tools, withIntermediateDirectories: false)
+            let built = repository.root + "/built.txt"
+            try "#!/bin/sh\necho \"$*\" >> \"\(built)\"\n".write(
+                toFile: tools + "/swift", atomically: true, encoding: .utf8)
+            try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: tools + "/swift")
+            let c = try repository.commit("walk.c", "int x;")
+            let text = try repository.commit("notes.txt", "two")
+            let (first, second) = (try repository.message("1.txt", "C\n"), try repository.message("2.txt", "Notes\n"))
+            let path = tools + ":" + (ProcessInfo.processInfo.environment["PATH"] ?? "/usr/bin:/bin")
+            let result = try repository.land(["--group", first, c, "--group", second, text], adding: ["PATH": path])
+            #expect(result.succeeded, "\(result.output)")
+            #expect((try? String(contentsOfFile: built, encoding: .utf8)) == "build --build-tests\n")
         }
     }
 }
