@@ -277,6 +277,29 @@ import UniformTypeIdentifiers
         #expect(!png.isAdjustablePhoto && !png.adjusts(covers, showsHDR: true))
     }
 
+    // A TIFF with transparency (a cutout) is left as it is: its clear half would be metered as black and brighten the
+    // subject as far as Auto-Adjust goes.
+    @Test func aTIFFWithTransparencyIsNotAdjusted() throws {
+        let folder = try TemporaryDirectory()
+        defer { folder.remove() }
+        let space = try #require(CGColorSpace(name: CGColorSpace.sRGB))
+        let context = try #require(
+            CGContext(
+                data: nil, width: 600, height: 400, bitsPerComponent: 8, bytesPerRow: 0, space: space,
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        context.setFillColor(CGColor(srgbRed: 0.18, green: 0.18, blue: 0.18, alpha: 1))
+        context.fill(CGRect(x: 0, y: 0, width: 300, height: 400))
+        let image = try #require(context.makeImage())
+        let url = folder.url.appending(path: "cutout.tif")
+        let destination = try #require(
+            CGImageDestinationCreateWithURL(url as CFURL, UTType.tiff.identifier as CFString, 1, nil))
+        CGImageDestinationAddImage(destination, image, nil)
+        #expect(CGImageDestinationFinalize(destination))
+        let cutout = try header(url)
+        #expect(!cutout.isAdjustablePhoto)
+        #expect(!cutout.adjusts(AutoAdjustOptions(colorAndTone: false, pictures: .rawJPEGAndHEIC), showsHDR: true))
+    }
+
     // A JPEG is adjusted only where Auto-Adjust covers JPEG and HEIC, and never one with a gain map shown in HDR; its
     // part at 100%, its whole and a copy of an area are adjusted as its picture is.
     @Test func aJPEGIsAdjustedAsItsPictureAtEverySize() throws {

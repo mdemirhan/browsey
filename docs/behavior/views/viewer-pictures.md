@@ -415,6 +415,7 @@ An adjusted one shows *Auto* on the bar, with the tooltip a RAW's has; one left 
 Its part at 100%, its whole and a copy of an area are read whole, adjusted, then cut, not cut from the file as a JPEG's otherwise are (a TIFF's are read whole already).
 Not a PNG, a GIF, a WebP or an AVIF: PNGs and GIFs are mostly screenshots and drawings, which an exposure set for a photo would spoil, and WebP and AVIF aren't adjusted yet.
 A TIFF can be a scanned page, which is adjusted too: the choice says so.
+A picture with transparency (a cutout TIFF or HEIC) isn't adjusted: its clear parts would be metered as black, and its subject brightened as far as Auto-Adjust goes.
 Adjusting costs a TIFF what it costs a JPEG, about 40 ms more at the screen's size, as a TIFF is already decoded whole ("What was checked" in [the plan's record](../../records/auto-exposure.md)).
 
 ### Both switches are off at first

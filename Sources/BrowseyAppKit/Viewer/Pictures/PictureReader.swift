@@ -105,8 +105,11 @@ enum PictureReader {
             header.hasGainMap = PictureGainMap.has(source, at: 0)
             let animates = type.map { [UTType.gif, .png, .webP].contains(where: $0.conforms) } ?? false
             if animates { header.frames = CGImageSourceGetCount(source) }
+            // Not one with transparency (a cutout): its clear parts would be metered as black, and its subject
+            // brightened as far as Auto-Adjust goes.
             header.isAdjustablePhoto =
                 type.map { [UTType.jpeg, .heic, .heif, .tiff].contains(where: $0.conforms) } ?? false
+                && (properties[kCGImagePropertyHasAlpha] as? Bool) != true
         }
         return header
     }
