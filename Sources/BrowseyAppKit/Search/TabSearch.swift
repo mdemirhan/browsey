@@ -630,13 +630,7 @@ final class TabSearch: NSObject, SearchSessionHost, NSSearchFieldDelegate {
     private func handleListKey(_ selector: Selector) -> Bool {
         switch selector {
         case #selector(NSResponder.moveDown(_:)):
-            // While no row is highlighted the list is only an offer, and with results on screen ↓ goes into them, as
-            // it does with no list: a word typed that could also be a condition ("doc", "red") doesn't take the key.
-            // ↑ still goes into the list, and Tab takes its first row.
-            if dropdown.view.highlighted < 0, session.isSearchMode {
-                dropdown.hide()
-                return false
-            }
+            // While the list shows, ↓ goes into it, also over results: Esc closes it, and ↓ then goes into them.
             dropdown.view.move(1)
             return true
         case #selector(NSResponder.moveUp(_:)):

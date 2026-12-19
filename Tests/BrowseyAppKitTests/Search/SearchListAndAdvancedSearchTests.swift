@@ -128,33 +128,56 @@ extension ExplorerWindowlessTests {
 
         // MARK: The arrows, a row taken, and the list of another pane
 
-        // A plain word that could also be a condition lists it, with no row highlighted: over results ↓ goes into
-        // them as it does with no list, ↑ goes into the list, and Tab takes its first row.
-        @Test func downGoesIntoTheResultsWhileNoRowIsHighlighted() async throws {
+        // While the list shows, ↓ goes into it, over results too: a condition's word half typed ("ki") is finished
+        // from the keyboard. Esc closes the list, and ↓ then goes into the results.
+        @Test func downGoesIntoTheListOverResultsAndIntoThemOnceItIsClosed() async throws {
             let (harness, tab, engine, timers) = try await open()
-            engine.finds = { _ in (["doc-one.txt", "doc-two.txt"], false, false) }
+            engine.finds = { _ in (["kite.txt", "kiwi.txt"], false, false) }
             let editor = try focus(tab)
-            type("doc", into: editor)
+            type("ki", into: editor)
             timers.advance(0.4)
             #expect(tab.search.session.isSearchMode)
-            #expect(list(tab)?.rows.map(\.hint).contains("category:document") == true)
+            #expect(list(tab)?.rows.first?.hint == "kind:")
             #expect(tab.search.dropdown.view.highlighted == -1)
-            // ↑ is the way into the list.
-            editor.doCommand(by: #selector(NSResponder.moveUp(_:)))
-            #expect(tab.search.dropdown.view.highlighted >= 0)
-            #expect(tab.searchField?.isActive == true)
-            editor.doCommand(by: #selector(NSResponder.cancelOperation(_:)))
-            type("s", into: editor)
-            editor.deleteBackward(nil)
-            #expect(list(tab) != nil)
-            #expect(tab.search.dropdown.view.highlighted == -1)
-            // ↓ leaves the field for the results, the first selected, and the text is as typed.
             editor.doCommand(by: #selector(NSResponder.moveDown(_:)))
+            #expect(tab.search.dropdown.view.highlightedRow?.hint == "kind:")
+            #expect(tab.searchField?.isActive == true)
+            #expect(tab.content.selection.paths.isEmpty)
+            editor.doCommand(by: #selector(NSResponder.insertNewline(_:)))
+            #expect(editor.string == "kind:")
+            #expect(list(tab)?.sections.first?.title == "Kind")
+            // A word that could be a name or a condition ("doc") takes ↓ into the list just the same.
+            editor.insertText("doc", replacementRange: NSRange(location: 0, length: (editor.string as NSString).length))
+            timers.advance(0.4)
+            #expect(list(tab)?.rows.map(\.hint).contains("category:document") == true)
+            editor.doCommand(by: #selector(NSResponder.moveDown(_:)))
+            #expect(tab.search.dropdown.view.highlighted == 0)
+            // Esc closes the list and keeps the text; ↓ then leaves the field for the results, the first selected.
+            editor.doCommand(by: #selector(NSResponder.cancelOperation(_:)))
             #expect(list(tab) == nil)
+            #expect(editor.string == "doc")
+            editor.doCommand(by: #selector(NSResponder.moveDown(_:)))
             #expect(tab.searchField?.currentEditor() == nil)
             #expect(tab.searchField?.stringValue == "doc")
             #expect(tab.content.selection.paths.count == 1)
             #expect(engine.starts.last?.conditions.isEmpty == true)
+            await harness.close()
+        }
+
+        // The list hangs just under the field, in a window of its own over the window's, so the system tab bar
+        // between the toolbar and the files doesn't push it down.
+        @Test func theListHangsUnderTheField() async throws {
+            let (harness, tab, _, _) = try await open()
+            _ = try focus(tab)
+            let field = try #require(tab.searchField)
+            let window = try #require(tab.window)
+            let panel = try #require(tab.search.dropdown.view.window)
+            #expect(panel !== window)
+            #expect(panel.parent === window)
+            let fieldOnScreen = window.convertToScreen(field.convert(field.bounds, to: nil))
+            #expect(abs(panel.frame.maxY - (fieldOnScreen.minY - SearchFieldDropdown.gap)) < 1)
+            tab.search.dropdown.hide()
+            #expect(panel.parent == nil)
             await harness.close()
         }
 

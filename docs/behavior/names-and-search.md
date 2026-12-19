@@ -271,11 +271,13 @@ A word turns once: `!not:executable` and `not:!executable` are `is:executable`;
   `perm:` is an item's permissions exactly, as three or four octal digits or the letters `ls` shows;
   `?` is any digit or any letter, each form read by what its own characters say (`?5?` is a group digit of 5 and anything else, set-group too; `???r-x???` a group of r-x, which a set-group 2755, `r-s`, isn't).
   Permissions pasted from `ls -l` are read with its closing `@` or `+`.
-- **The list under the field** highlights nothing once what is typed reads as it is, so Return and Tab keep it.
+- **The list under the field** hangs just under it, over the tab bar where the window has one.
+  It highlights nothing once what is typed reads as it is, so Return and Tab keep it.
   A tag or a folder name that reads as typed has no row highlighted, since it may be a name of one's own ("B" beside Blue): Return searches for it and Tab completes it.
   A range is offered only once `..` is typed.
   The date list's month row is named in the calendar it types, and four digits offer the year first, as its months (`2026-01..2026-12`), since a year alone is no date.
-  While no row is highlighted the list is only an offer: ↓ goes into the results when there are any, as it does with no list, ↑ goes into the list, and Tab takes its first row, so ↓ after a word that could also be a condition (“doc”, “red”) doesn't go into the list, where Return would rewrite the search;
+  While no row is highlighted the list is only an offer, and Return searches for the text as it is; ↓ and ↑ go into the list whenever it shows, over results too, so a condition's word half typed (“ki”) is finished from the keyboard, and Tab takes its first row.
+  Esc closes the list and keeps the text, and ↓ then goes into the results;
   in the Advanced Search box ↓ and ↑ move the caret between the text's lines where it has them.
   The pointer passing over the list doesn't choose for Return: it moves the highlight only where a row already has it, and a click takes any row.
   A row says what it types, “Not” and all, wherever the `!` was typed.
