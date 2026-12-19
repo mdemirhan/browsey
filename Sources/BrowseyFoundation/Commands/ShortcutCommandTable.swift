@@ -254,6 +254,9 @@ public enum ShortcutCommandID: String, Codable, CaseIterable, Sendable, Hashable
     case viewerRawPreview
     case viewerUseSavedEdits
     case viewerAutoAdjust
+    case viewerMeterFaces
+    case viewerMeterWholeFrame
+    case viewerNoExposure
     case viewerHistogram
     case viewerExposureWarnings
     case viewerFocusPeaking
@@ -880,8 +883,8 @@ extension ShortcutCommands {
         ShortcutCommandDefinition(id: .viewerEditing, label: "Read or Edit", group: .viewer, defaults: []),
         ShortcutCommandDefinition(id: .viewerFollow, label: "Follow", group: .viewer, defaults: []),
         // What the ⋯ menu and the Picture menu do besides, for the palette and a key of one's own: Source or Preview,
-        // Revert to Saved and Show Next File After a Tag Key take keys; the text's
-        // look and how RAW files show are set once and left, keyless.
+        // Revert to Saved, Show Next File After a Tag Key and how RAW files show take keys; the text's look is set
+        // once and left, keyless.
         ShortcutCommandDefinition(id: .viewerPreview, label: "Source or Preview", group: .viewer, defaults: []),
         ShortcutCommandDefinition(id: .viewerRevert, label: "Revert to Saved", group: .viewer, defaults: []),
         ShortcutCommandDefinition(
@@ -891,13 +894,10 @@ extension ShortcutCommands {
         ShortcutCommandDefinition(
             id: .viewerLineNumbers, label: "Line Numbers", group: .viewer, defaults: [], keyless: true),
         ShortcutCommandDefinition(
-            id: .viewerRawEmbeddedThenRaw, label: "RAW Files: Embedded JPEG, Then RAW", group: .viewer, defaults: [],
-            keyless: true),
+            id: .viewerRawEmbeddedThenRaw, label: "RAW Files: Embedded JPEG, Then RAW", group: .viewer, defaults: []),
         ShortcutCommandDefinition(
-            id: .viewerRawEmbeddedOnly, label: "RAW Files: Embedded JPEG Only", group: .viewer, defaults: [],
-            keyless: true),
-        ShortcutCommandDefinition(
-            id: .viewerRawOnly, label: "RAW Files: RAW Only", group: .viewer, defaults: [], keyless: true),
+            id: .viewerRawEmbeddedOnly, label: "RAW Files: Embedded JPEG Only", group: .viewer, defaults: []),
+        ShortcutCommandDefinition(id: .viewerRawOnly, label: "RAW Files: RAW Only", group: .viewer, defaults: []),
         // The picture's tools: Z and C are Lightroom's keys for Zoom and Compare, the rest a letter of the tool's name
         // (J for the JPEG the camera put in a RAW).
         // Z zooms to the zoom last chosen in the pane, 100% at first, as Lightroom's Z goes back
@@ -928,6 +928,12 @@ extension ShortcutCommands {
         // How a pane's RAWs are rendered: no keys to begin with, as none was asked for; Settings may give them some.
         ShortcutCommandDefinition(id: .viewerUseSavedEdits, label: "Use Saved Edits", group: .viewer, defaults: []),
         ShortcutCommandDefinition(id: .viewerAutoAdjust, label: "Auto-Adjust", group: .viewer, defaults: []),
+        // What Auto-Adjust meters, the app's: no keys to begin with either.
+        ShortcutCommandDefinition(id: .viewerMeterFaces, label: "Meter Faces", group: .viewer, defaults: []),
+        ShortcutCommandDefinition(
+            id: .viewerMeterWholeFrame, label: "Meter Whole Frame", group: .viewer, defaults: []),
+        ShortcutCommandDefinition(
+            id: .viewerNoExposure, label: "Don’t Adjust Exposure", group: .viewer, defaults: []),
         ShortcutCommandDefinition(id: .viewerHistogram, label: "Histogram", group: .viewer, defaults: ["H"]),
         ShortcutCommandDefinition(
             id: .viewerExposureWarnings, label: "Exposure Warnings", group: .viewer, defaults: ["E"]),

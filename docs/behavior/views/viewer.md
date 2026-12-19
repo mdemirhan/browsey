@@ -515,7 +515,8 @@ In order, each group between separators:
 - Compare and its moves (Make Select, Swap) and Sync Pictures;
 - Extend Selection Right and Left;
 - Rotate Right and Left;
-- RAW Files under a heading: its three choices of what RAW files show, then Use Saved Edits and Auto-Adjust, in the menu itself, flat so it is more discoverable.
+- Auto-Adjust under a heading: Auto-Adjust, the pane's, then what it meters, the app's: Meter Faces, Meter Whole Frame and Don't Adjust Exposure, one ticked, dimmed while Auto-Adjust is off;
+- RAW Files under a heading: its three choices of what RAW files show, then Use Saved Edits, in the menu itself, flat so it is more discoverable.
 
 It is there over several shown too, and there is none for other files.
 Not built: submenus in one ⋯, as both menus stay flat and they split by what an item acts on, which can be guessed, not by how often it is used;

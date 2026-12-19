@@ -92,6 +92,10 @@
           "previewFormatBadges": false,
           "viewerZoomPhysicalPixels": false,
           "viewerShowsHDR": true,
+          "viewerAutoAdjust": {
+            "darken": "toSaveHighlights", "compensationThirds": 0, "facesMayWhitenBackground": false,
+            "colorAndTone": true, "pictures": "raw"
+          },
           "autoCalculateFolderSizes": true,
           "autoCalculateFolderSizesAlways": false,
           "showAvailableSpace": false,
@@ -365,6 +369,10 @@
           "previewFormatBadges": false,
           "viewerZoomPhysicalPixels": false,
           "viewerShowsHDR": true,
+          "viewerAutoAdjust": {
+            "darken": "toSaveHighlights", "compensationThirds": 0, "facesMayWhitenBackground": false,
+            "colorAndTone": true, "pictures": "raw"
+          },
           "autoCalculateFolderSizes": true,
           "autoCalculateFolderSizesAlways": false,
           "showAvailableSpace": false,
@@ -6517,6 +6525,45 @@
       "name": "330: viewer HDR that isn't true or false is on",
       "base": "0: empty object",
       "input": {"defaultTheme": null, "text": "{\"preferences\":{\"viewerShowsHDR\":0}}"},
+      "changes": {}
+    },
+    {
+      "name": "331: Auto-Adjust's choices are kept, its exposure once chosen",
+      "base": "0: empty object",
+      "input": {
+        "defaultTheme": null,
+        "text": "{\"preferences\":{\"viewerAutoAdjust\":{\"exposure\":\"faces\",\"darken\":\"never\",\"compensationThirds\":-2,\"facesMayWhitenBackground\":true,\"colorAndTone\":false,\"pictures\":\"rawJPEGAndHEIC\"}}}"
+      },
+      "changes": {
+        "preferences": {
+          "viewerAutoAdjust": {
+            "exposure": "faces", "darken": "never", "compensationThirds": -2, "facesMayWhitenBackground": true,
+            "colorAndTone": false, "pictures": "rawJPEGAndHEIC"
+          }
+        }
+      }
+    },
+    {
+      "name": "332: Auto-Adjust's parts not understood are as at first, each on its own",
+      "base": "0: empty object",
+      "input": {
+        "defaultTheme": null,
+        "text": "{\"preferences\":{\"viewerAutoAdjust\":{\"exposure\":\"spot\",\"darken\":\"never\",\"compensationThirds\":7,\"colorAndTone\":\"no\",\"pictures\":\"all\"}}}"
+      },
+      "changes": {"preferences": {"viewerAutoAdjust": {"darken": "never"}}}
+    },
+    {
+      "name": "333: Auto-Adjust's compensation that isn't whole thirds is none",
+      "base": "0: empty object",
+      "input": {
+        "defaultTheme": null, "text": "{\"preferences\":{\"viewerAutoAdjust\":{\"compensationThirds\":1.5}}}"
+      },
+      "changes": {}
+    },
+    {
+      "name": "334: Auto-Adjust's choices that aren't an object are as at first",
+      "base": "0: empty object",
+      "input": {"defaultTheme": null, "text": "{\"preferences\":{\"viewerAutoAdjust\":\"faces\"}}"},
       "changes": {}
     }
   ]

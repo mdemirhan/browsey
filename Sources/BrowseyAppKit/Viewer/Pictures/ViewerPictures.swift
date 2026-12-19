@@ -87,6 +87,23 @@ final class ViewerPictures {
     /// changed (`PictureSlot.rawFilesChanged`), and the files ahead are asked for as they are now, so a step lands on
     /// one rendered so. The file hidden behind several shown takes them as they end (`endSeveral`), never rendered for
     /// no one.
+    /// How Auto-Adjust works, the app's, changed (`PictureLoader.autoAdjust`): each picture shown made with it is made
+    /// again as it works now, once on screen (`PictureSlot.autoAdjustChanged`), and the files ahead are asked for anew.
+    func autoAdjustChanged() {
+        guard settings.rawFiles.autoAdjust else { return }
+        if !showsSeveral { main.autoAdjustChanged() }
+        candidate.autoAdjustChanged()
+        for slot in severalPictures { slot.autoAdjustChanged() }
+        // The files ahead of a viewer not on screen are asked for at its next step, not now, before the pictures on
+        // screen.
+        guard stage.window != nil, !stage.isHiddenOrHasHiddenAncestor else { return }
+        if let asked = aheadAsked {
+            prepareAhead(asked.paths, aheadCount: asked.count, memory: memory)
+        } else {
+            keepWanted()
+        }
+    }
+
     private func rawFilesChanged() {
         if !showsSeveral { main.rawFilesChanged(settings.rawFiles) }
         candidate.rawFilesChanged(settings.rawFiles)
@@ -847,6 +864,14 @@ final class ViewerPictures {
 
     // MARK: The tools
 
+    /// How Auto-Adjust works, the app's.
+    var autoAdjust: AutoAdjustOptions { loader.autoAdjust }
+
+    /// The Picture menu's meter items, each the exposure Auto-Adjust meters.
+    static let meterCommands: [ShortcutCommandID: AutoExposure] = [
+        .viewerMeterFaces: .faces, .viewerMeterWholeFrame: .wholeFrame, .viewerNoExposure: .off,
+    ]
+
     /// Whether a picture is shown, to which the tools apply: with several shown, any of their pictures.
     var showsPicture: Bool { showsSeveral ? severalPictures.contains { $0.drawn != nil } : main.drawn != nil }
 
@@ -866,10 +891,14 @@ final class ViewerPictures {
                 && PictureTextReader.isSupported
         }
         // How the pane's RAWs are rendered, while a picture shows: dimmed while it shows their embedded JPEG only,
-        // which renders none.
-        if command == .viewerUseSavedEdits || command == .viewerAutoAdjust {
+        // which renders none; Auto-Adjust not while it adjusts JPEGs and HEICs too, which it adjusts then.
+        if command == .viewerUseSavedEdits {
             return showsPicture && settings.rawFiles.show != .embeddedOnly
         }
+        let adjusts = settings.rawFiles.show != .embeddedOnly || autoAdjust.pictures == .rawJPEGAndHEIC
+        if command == .viewerAutoAdjust { return showsPicture && adjusts }
+        // What Auto-Adjust meters: while it is on, ticked and dimmed while it is off.
+        if Self.meterCommands[command] != nil { return showsPicture && adjusts && settings.rawFiles.autoAdjust }
         if showsSeveral {
             if [.viewerNavigator, .viewerExposureWarnings, .viewerFocusPeaking, .viewerFocusPoint, .viewerScores]
                 .contains(command)
@@ -938,8 +967,10 @@ final class ViewerPictures {
         let modified: Date?
         let upright: CGRect
         let rotation: PictureRotation
-        /// How a RAW is rendered for it.
+        /// How a RAW is rendered for it, and a JPEG or HEIC adjusted.
         let adjustments: RawAdjustments
+        let auto: AutoAdjustOptions
+        let showsHDR: Bool
     }
 
     /// The copy being made, and how many were asked for: one is made at a time, a later one waiting for the one before
@@ -965,7 +996,8 @@ final class ViewerPictures {
         else { return false }
         let key = AreaCopyKey(
             path: path, modified: main.versions.modified, upright: main.imageView.uprightPixels(ofShown: rect).integral,
-            rotation: main.imageView.rotation, adjustments: main.rawFiles.adjustments)
+            rotation: main.imageView.rotation, adjustments: main.rawFiles.adjustments, auto: loader.autoAdjust,
+            showsHDR: loader.showsHDR)
         // The same area asked again while it is made is that copy, unless something else was copied since, which that
         // copy would then let go: this one is asked anew, after it.
         if let copying = areaCopying, copying.key == key, copying.copiedAt == pasteboard.changeCount { return true }
@@ -982,6 +1014,7 @@ final class ViewerPictures {
         let pasteboard = self.pasteboard
         let copiedAt = pasteboard.changeCount
         let loader = self.loader
+        let (auto, showsHDR, hdr) = (key.auto, key.showsHDR, room().hdr)
         let tell = onAreaCopy
         let slowDelay = areaCopySlowDelay
         let timers = self.timers
@@ -1002,7 +1035,8 @@ final class ViewerPictures {
                         url, header: header, upright: key.upright, rotation: key.rotation,
                         develop: develop
                             ?? RawDevelop.workedOut(
-                                ofPicture: path, header: header, adjustments: adjustments, longestSide: longestSide)),
+                                ofPicture: path, header: header, adjustments: adjustments, longestSide: longestSide,
+                                auto: auto, showsHDR: showsHDR, hdr: hdr)),
                     let png = PictureAreaCopy.clipboardPNG(image)
                 else { return nil }
                 return (png, CGSize(width: image.width, height: image.height))

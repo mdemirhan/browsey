@@ -9,7 +9,7 @@ public enum PreferenceKey: String, CaseIterable, Sendable, Hashable {
         viewerBackground,
         viewerSidecars, viewerFilmstrip, leavesViewerInAnotherFolder
     case markClipboardItems, iconPreviewKindsOff, previewFormatBadges, viewerZoomPhysicalPixels,
-        viewerShowsHDR,
+        viewerShowsHDR, viewerAutoAdjust,
         autoCalculateFolderSizes, autoCalculateFolderSizesAlways,
         showAvailableSpace, folderTreeOpen, propertiesOpen
     case infoPanelPoppedOut, infoPanelPopOutShown, infoFoldedSections, topToolbarItems, terminalApp,
@@ -76,6 +76,7 @@ public enum PreferenceKey: String, CaseIterable, Sendable, Hashable {
         case .previewFormatBadges: .of(\.previewFormatBadges)
         case .viewerZoomPhysicalPixels: .of(\.viewerZoomPhysicalPixels)
         case .viewerShowsHDR: .of(\.viewerShowsHDR)
+        case .viewerAutoAdjust: .of(\.viewerAutoAdjust)
         case .autoCalculateFolderSizes: .of(\.autoCalculateFolderSizes)
         case .autoCalculateFolderSizesAlways: .of(\.autoCalculateFolderSizesAlways)
         case .showAvailableSpace: .of(\.showAvailableSpace)

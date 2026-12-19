@@ -20,6 +20,22 @@ enum FaceFinder {
         return PictureFaces.ordered(found)
     }
 
+    /// The boxes of the faces in `image`, as `faces` gives them but without their eyes, which Auto-Adjust's meter
+    /// doesn't need: Vision's lighter request, about 30 ms for a picture 1024 pixels long.
+    nonisolated static func boxes(in image: CGImage) -> [PictureFace] {
+        let request = VNDetectFaceRectanglesRequest()
+        let handler = VNImageRequestHandler(cgImage: image, options: [:])
+        do {
+            try handler.perform([request])
+        } catch {
+            return []
+        }
+        return (request.results ?? []).map { observation in
+            let box = observation.boundingBox
+            return PictureFace(box: CGRect(x: box.minX, y: 1 - box.maxY, width: box.width, height: box.height))
+        }
+    }
+
     /// A face Vision found, its box and its landmarks given from the picture's bottom left, from its top left.
     private nonisolated static func face(_ observation: VNFaceObservation) -> PictureFace {
         let box = observation.boundingBox

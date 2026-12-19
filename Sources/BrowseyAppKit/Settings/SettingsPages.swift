@@ -92,20 +92,23 @@ final class SettingsPageView: NSView {
         SettingsRowView(title: title, description: description, control: control, theme: theme)
     }
 
+    @discardableResult
     private func toggle(
         _ section: SettingsSectionView, _ title: String, _ description: String?,
         _ keyPath: WritableKeyPath<AppPreferences, Bool>
-    ) {
+    ) -> SettingsSwitch {
         let control = SettingsSwitch(label: title, isOn: preferences[keyPath: keyPath], theme: theme)
         control.onChange = { [weak self] value in self?.update { $0[keyPath: keyPath] = value } }
         section.card.add(row(title, description, control))
         onRefresh { control.isOn = $0[keyPath: keyPath] }
+        return control
     }
 
+    @discardableResult
     private func popup<Value: RawRepresentable & Equatable & Sendable>(
         _ section: SettingsSectionView, _ title: String, _ description: String?, label: String,
         options: [(Value, String)], _ keyPath: WritableKeyPath<AppPreferences, Value>
-    ) where Value.RawValue == String {
+    ) -> SettingsPopup where Value.RawValue == String {
         let control = SettingsPopup(
             label: label, options: options.map { .init(value: $0.0.rawValue, title: $0.1) },
             value: preferences[keyPath: keyPath].rawValue, theme: theme)
@@ -115,6 +118,7 @@ final class SettingsPageView: NSView {
         }
         section.card.add(row(title, description, control))
         onRefresh { control.update(options: control.options, value: $0[keyPath: keyPath].rawValue) }
+        return control
     }
 
     // MARK: General
@@ -224,6 +228,63 @@ final class SettingsPageView: NSView {
 
     // MARK: Previews
 
+    /// How Auto-Adjust works, the app's; whether a pane uses it is the pane's, in the Viewer. With the exposure not
+    /// adjusted, the exposure's choices are dimmed, and color and tone shows on, as it is then all Auto-Adjust does.
+    private func buildAutoAdjust() {
+        let auto = section("Auto-Adjust")
+        popup(
+            auto, "Exposure", "Faces are metered first. With no face found, the whole frame is.", label: "Exposure",
+            options: [(AutoExposure.faces, "Faces"), (.wholeFrame, "Whole frame"), (.off, "Off")],
+            \.viewerAutoAdjust.shownExposure)
+        let darken = popup(
+            auto, "Darken", "Bright scenes stay bright. Faces that are too bright are still brought down.",
+            label: "Darken",
+            options: [
+                (AutoDarken.never, "Never"), (.toSaveHighlights, "Only to save highlights"),
+                (.likeItBrightens, "Like it brightens"),
+            ], \.viewerAutoAdjust.darken)
+        let compensation = SettingsPopup(
+            label: "Compensation",
+            options: AutoAdjustOptions.compensationRange.map { .init(value: String($0), title: Self.thirds($0)) },
+            value: String(preferences.viewerAutoAdjust.compensationThirds), theme: theme)
+        compensation.onChange = { [weak self] raw in
+            guard let thirds = Int(raw) else { return }
+            self?.update { $0.viewerAutoAdjust.compensationThirds = thirds }
+        }
+        auto.card.add(row("Compensation", "Added to the exposure Auto-Adjust picks.", compensation))
+        let faces = toggle(
+            auto, "Brighten faces even if the background turns white", nil, \.viewerAutoAdjust.facesMayWhitenBackground)
+        let colorAndTone = toggle(auto, "Also adjust color and tone", nil, \.viewerAutoAdjust.colorAndTone)
+        popup(
+            auto, "Adjust",
+            "A JPEG or HEIC has less room to work with than a RAW: the camera already processed it. One shown in HDR "
+                + "is left as it is.",
+            label: "Adjust",
+            options: [(AutoAdjustPictures.raw, "RAW pictures"), (.rawJPEGAndHEIC, "RAW, JPEG and HEIC pictures")],
+            \.viewerAutoAdjust.pictures)
+        let dim = { (preferences: AppPreferences) in
+            let exposes = preferences.viewerAutoAdjust.shownExposure != .off
+            darken.isEnabled = exposes
+            compensation.isEnabled = exposes
+            compensation.update(
+                options: compensation.options, value: String(preferences.viewerAutoAdjust.compensationThirds))
+            faces.isEnabled = exposes
+            colorAndTone.isEnabled = exposes
+            if !exposes { colorAndTone.isOn = true }
+        }
+        // After the toggles' own, so color and tone shows on while the exposure isn't adjusted.
+        onRefresh(dim)
+        dim(preferences)
+    }
+
+    /// Thirds of a stop as Compensation lists them: "−2/3 EV", "0 EV", "+1 EV".
+    private static func thirds(_ thirds: Int) -> String {
+        let sign = thirds < 0 ? "−" : thirds > 0 ? "+" : ""
+        let size = abs(thirds)
+        let amount = size % 3 == 0 ? "\(size / 3)" : "\(size)/3"
+        return "\(sign)\(amount) EV"
+    }
+
     private func buildPreviews() {
         let viewer = section("Viewer")
         toggle(
@@ -235,6 +296,7 @@ final class SettingsPageView: NSView {
             viewer, "Show HDR photos in HDR",
             "When this is off, HDR photos show in standard range, without the display’s extra brightness.",
             \.viewerShowsHDR)
+        buildAutoAdjust()
         // The format on the pictures comes above the longer list of the kinds of the icon previews.
         let pictures = section("Preview Grid and Preview Rows")
         toggle(

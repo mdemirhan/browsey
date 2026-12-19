@@ -426,24 +426,69 @@ import Testing
         #expect(recorder.saved["viewerShowsHDR"] == .bool(true))
     }
 
-    // The Viewer group comes first on the page, then Preview Grid and Preview Rows, then Icon Previews, 20 apart as
-    // every group.
+    // Settings → Previews ▸ Auto-Adjust: Whole frame at first, the exposure never written until chosen; Off dims the
+    // exposure's choices and shows color and tone on.
+    @Test func autoAdjustsChoicesSitUnderTheViewer() throws {
+        let (controller, recorder) = Kit.make(tab: .previews)
+        let exposure = try Kit.control("Exposure", SettingsPopup.self, in: controller)
+        #expect(exposure.itemTitles == ["Faces", "Whole frame", "Off"])
+        #expect(exposure.titleOfSelectedItem == "Whole frame")
+        let darken = try Kit.control("Darken", SettingsPopup.self, in: controller)
+        #expect(darken.titleOfSelectedItem == "Only to save highlights")
+        let compensation = try Kit.control("Compensation", SettingsPopup.self, in: controller)
+        #expect(compensation.itemTitles == ["−1 EV", "−2/3 EV", "−1/3 EV", "0 EV", "+1/3 EV", "+2/3 EV", "+1 EV"])
+        #expect(compensation.titleOfSelectedItem == "0 EV")
+        let adjust = try Kit.control("Adjust", SettingsPopup.self, in: controller)
+        #expect(adjust.itemTitles == ["RAW pictures", "RAW, JPEG and HEIC pictures"])
+        let colorAndTone = try Kit.control("Also adjust color and tone", SettingsSwitch.self, in: controller)
+        #expect(colorAndTone.isOn && colorAndTone.isEnabled)
+        Kit.click(colorAndTone)
+        let saved = recorder.saved["viewerAutoAdjust"]?.object
+        #expect(saved?["colorAndTone"] == .bool(false) && saved?["exposure"] == nil, "\(String(describing: saved))")
+        exposure.choose("off")
+        #expect(recorder.saved["viewerAutoAdjust"]?.object?["exposure"] == .string("off"))
+        #expect(!compensation.isEnabled && !darken.isEnabled && !colorAndTone.isEnabled && colorAndTone.isOn)
+        exposure.choose("faces")
+        #expect(compensation.isEnabled && colorAndTone.isEnabled && !colorAndTone.isOn)
+    }
+
+    // A switch turned after the exposure was chosen stays as turned, on screen and saved, through the next choice.
+    @Test func autoAdjustsSwitchKeepsItsValueAfterTheExposureChanges() throws {
+        let (controller, recorder) = Kit.make(tab: .previews)
+        try Kit.control("Exposure", SettingsPopup.self, in: controller).choose("faces")
+        let faces = try Kit.control(
+            "Brighten faces even if the background turns white", SettingsSwitch.self, in: controller)
+        Kit.click(faces)
+        #expect(recorder.saved["viewerAutoAdjust"]?.object?["facesMayWhitenBackground"] == .bool(true))
+        let shown = try Kit.control(
+            "Brighten faces even if the background turns white", SettingsSwitch.self, in: controller)
+        #expect(shown.isOn)
+        try Kit.control("Adjust", SettingsPopup.self, in: controller).choose("rawJPEGAndHEIC")
+        #expect(recorder.saved["viewerAutoAdjust"]?.object?["facesMayWhitenBackground"] == .bool(true))
+        #expect(recorder.saved["viewerAutoAdjust"]?.object?["pictures"] == .string("rawJPEGAndHEIC"))
+    }
+
+    // The Viewer group comes first on the page, then Auto-Adjust, then Preview Grid and Preview Rows, then Icon
+    // Previews, 20 apart as every group.
     @Test func theFormatOnPicturesComesAboveTheIconPreviews() throws {
         let (controller, _) = Kit.make(tab: .previews)
         Kit.layout(controller)
         let page = try Kit.page(controller)
         let sections = page.blocks.compactMap { $0 as? SettingsSectionView }
         #expect(
-            sections.map { $0.titleText?.stringValue } == ["Viewer", "Preview Grid and Preview Rows", "Icon Previews"])
+            sections.map { $0.titleText?.stringValue } == [
+                "Viewer", "Auto-Adjust", "Preview Grid and Preview Rows", "Icon Previews",
+            ])
         #expect(sections[0].frame.minY == 0)
-        #expect(sections[1].frame.minY == sections[0].frame.maxY + SettingsMetrics.sectionGap)
-        #expect(sections[2].frame.minY == sections[1].frame.maxY + SettingsMetrics.sectionGap)
+        for index in 1..<sections.count {
+            #expect(sections[index].frame.minY == sections[index - 1].frame.maxY + SettingsMetrics.sectionGap)
+        }
         let zoom = try Kit.control("Use actual screen pixels for zoom", SettingsSwitch.self, in: controller)
         let format = try Kit.control("Show the format on pictures", SettingsSwitch.self, in: controller)
         let first = try Kit.control(PreviewKind.allCases[0].label, SettingsSwitch.self, in: controller)
         #expect(zoom.isDescendant(of: sections[0]))
-        #expect(format.isDescendant(of: sections[1]))
-        #expect(first.isDescendant(of: sections[2]))
+        #expect(format.isDescendant(of: sections[2]))
+        #expect(first.isDescendant(of: sections[3]))
     }
 
     // With no row selected (the selection cleared), ⌫, Return and Space act on no row; an arrow selects the first.

@@ -2512,6 +2512,11 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
                 pane.viewer?.pictures.memory = preferences.memoryForSpeed
                 pane.viewer?.pictures.zoomUsesPhysicalPixels = preferences.viewerZoomPhysicalPixels
             }
+            // How Auto-Adjust works, which every viewer shares (set on the loader by the app first): each viewer's
+            // pictures made with it are made again as it works now.
+            if change.changed?.contains(.viewerAutoAdjust) != false {
+                for pane in panes { pane.viewer?.pictures.autoAdjustChanged() }
+            }
         }
         if areas.contains(.statusBar) {
             for pane in panes { pane.content.showsAvailableSpace = preferences.showAvailableSpace }

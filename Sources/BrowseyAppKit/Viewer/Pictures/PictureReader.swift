@@ -38,8 +38,18 @@ struct PictureHeader: Equatable, Sendable {
     /// by it, and every picture of it made so. Nil where no sidecar turns it.
     var sidecarTurn: UInt8?
 
+    /// A JPEG or HEIC still picture, which Auto-Adjust may adjust (`adjusts`).
+    var isAdjustablePhoto = false
+
     /// Whether it has light above white to show where the display can.
     var holdsHDR: Bool { hasGainMap || isProRaw }
+
+    /// Whether Auto-Adjust, on, adjusts this picture that isn't a RAW: a JPEG or HEIC, where `auto` covers them, and
+    /// not one shown in HDR, which is shown as the camera made it. Shown in HDR is taken from the setting (`showsHDR`),
+    /// not the display, so a picture is the same on every display.
+    func adjusts(_ auto: AutoAdjustOptions, showsHDR: Bool) -> Bool {
+        !isRaw && isAdjustablePhoto && auto.pictures == .rawJPEGAndHEIC && !(showsHDR && hasGainMap)
+    }
 }
 
 /// Reads pictures for the viewer, each call off the main thread: ImageIO for the header, a RAW's embedded JPEG and a
@@ -95,6 +105,8 @@ enum PictureReader {
             header.hasGainMap = PictureGainMap.has(source, at: 0)
             let animates = type.map { [UTType.gif, .png, .webP].contains(where: $0.conforms) } ?? false
             if animates { header.frames = CGImageSourceGetCount(source) }
+            header.isAdjustablePhoto =
+                type.map { $0.conforms(to: .jpeg) || $0.conforms(to: .heic) || $0.conforms(to: .heif) } ?? false
         }
         return header
     }
@@ -349,27 +361,171 @@ enum PictureReader {
     }
 
     /// A RAW rendered at the screen's size, no larger than `longestSide`: with `edits`, the edits found saved for it
-    /// (`RawDevelop.savedEdits`), where there are some, else Core Image's auto adjustment of it where `autoAdjust`, else
-    /// as macOS renders it; with what was applied, kept with the file's pictures so its part at 100% and its whole are
-    /// rendered the same way. Auto-adjusted, the picture is rendered plain first, in half floats so the adjustment
-    /// doesn't band, then analyzed and adjusted; the plain picture is never shown.
+    /// (`RawDevelop.savedEdits`), where there are some, else Auto-Adjust where `auto` (the app's choices, nil with it
+    /// off), else as macOS renders it; with what was applied, kept with the file's pictures so its part at 100% and its
+    /// whole are rendered the same way. Auto-adjusted, the exposure is metered first and set in the RAW filter, then the
+    /// picture is rendered in half floats so the adjustment doesn't band, then analyzed and adjusted; the picture before
+    /// the adjustment is never shown.
+    ///
+    /// The exposure is metered on the embedded JPEG, where its faces are found too, as rendering a RAW costs its whole
+    /// decode each time (about 0.35 s), and a picture already decoded costs 10 to 30 ms to meter; the camera's JPEG
+    /// reads about 0.19 EV brighter than macOS renders the RAW, which is taken off (`embeddedBrighter`). The RAW
+    /// rendered is metered again: where it asks for more than `rawDisagrees` beyond what the JPEG gave (a camera that
+    /// underexposes the RAW to keep its highlights, a preview with another app's edits), it is rendered again with the
+    /// RAW's own reading. With no JPEG to meter (none, too small, framed otherwise), the RAW is rendered, metered, and
+    /// rendered again where the exposure changes. A ProRAW shown in HDR is adjusted in color and tone only: the meter
+    /// reads standard range, and would take its light above white for highlights to bring down.
     static func developed(
-        _ url: URL, header: PictureHeader, longestSide: Int, hdr: Bool, edits: FoundEdits?, autoAdjust: Bool
+        _ url: URL, header: PictureHeader, longestSide: Int, hdr: Bool, edits: FoundEdits?, auto: AutoAdjustOptions?
     ) -> (picture: DecodedPicture?, develop: RawDevelop) {
-        guard edits == nil, autoAdjust else {
+        guard edits == nil, let auto else {
             let develop = RawDevelop(edits: edits, auto: nil)
             return (rendered(url, header: header, longestSide: longestSide, hdr: hdr, develop: develop), develop)
         }
         guard let filter = screenFilter(url, header: header, longestSide: longestSide) else { return (nil, .plain) }
         let wantsHDR = hdr && header.isProRaw
         if wantsHDR { filter.extendedDynamicRangeAmount = 1 }
-        guard let output = filter.outputImage, let plain = halfFloats(output, hdr: wantsHDR) else {
-            return (nil, .plain)
+        let base = filter.exposure
+        func renderedAt(_ ev: Float) -> CIImage? {
+            filter.exposure = base + ev
+            return filter.outputImage.flatMap { halfFloats($0, hdr: wantsHDR) }.map { CIImage(cgImage: $0) }
         }
-        let kept = CIImage(cgImage: plain)
-        let develop = RawDevelop(edits: nil, auto: AutoAdjustment.analyzing(kept))
-        guard let auto = develop.auto else { return (render(kept, hdr: wantsHDR), develop) }
-        return (render(auto.apply(to: kept), hdr: wantsHDR), develop)
+        var reading = ExposureReading.notAdjusted
+        var kept: CIImage?
+        if auto.exposure != .off, !wantsHDR {
+            let shape = filter.outputImage.map { $0.extent.width / max($0.extent.height, 1) } ?? 0
+            let jpeg = embedded(url, header: header, longestSide: meterFacesSide).map(\.image).flatMap {
+                image -> CGImage? in
+                guard max(image.width, image.height) >= meterFacesSide * 3 / 5 else { return nil }
+                let own = CGFloat(image.width) / CGFloat(image.height)
+                return abs(own - shape) < 0.01 * shape ? image : nil
+            }
+            var faces: [PictureFace] = []
+            var brightest: Float?
+            func read(_ frame: MeterFrame) -> ExposureReading {
+                if brightest == nil, ExposureMeter.needsBrightest(frame, options: auto) {
+                    brightest = brightestPastWhite(url, header: header)
+                }
+                return ExposureMeter.reading(of: frame, faces: faces, options: auto, brightest: brightest)
+            }
+            if let jpeg, let frame = meterFrame(CIImage(cgImage: jpeg), divide: embeddedBrighter) {
+                if auto.exposure == .faces { faces = FaceFinder.boxes(in: jpeg) }
+                reading = read(frame)
+                kept = renderedAt(reading.ev)
+                // The RAW as rendered, its exposure taken back out, metered as the JPEG was: by its middle tones,
+                // as a highlight the rendering clipped, taken back out, would read darker than it is and let the
+                // RAW's own reading raise it further (with Compensation, faces let to whiten the background).
+                if let shown = kept, let own = meterFrame(shown, divide: reading.ev),
+                    abs(ExposureMeter.middleTones(own) - ExposureMeter.middleTones(frame)) > rawDisagrees
+                {
+                    reading = read(own)
+                    kept = renderedAt(reading.ev)
+                }
+            } else if let plain = renderedAt(0), let frame = meterFrame(plain, divide: 0) {
+                if auto.exposure == .faces, let small = smallImage(plain, side: meterFacesSide) {
+                    faces = FaceFinder.boxes(in: small)
+                }
+                reading = read(frame)
+                kept = reading.ev == 0 ? plain : renderedAt(reading.ev)
+            }
+        } else {
+            kept = renderedAt(0)
+        }
+        guard let kept else { return (nil, .plain) }
+        let develop = RawDevelop(
+            edits: nil,
+            auto: AutoAdjustment.analyzing(
+                kept, exposure: reading, exposureInFilter: true, colorAndTone: auto.colorAndTone))
+        // Rendered with the exposure: what is left to apply is the filters.
+        return (render(develop.auto?.applyFilters(to: kept) ?? kept, hdr: wantsHDR), develop)
+    }
+
+    /// A JPEG or HEIC decoded at the screen's size, no larger than `longestSide`, adjusted by Auto-Adjust as `auto`
+    /// says: metered (its faces found on it), its exposure applied, then Core Image's adjustment of it, in half floats
+    /// so it doesn't band; `decoded`, where it was decoded already. Nil picture where it can't be read. A picture shown
+    /// in HDR is never asked for here (`PictureHeader.adjusts`).
+    static func adjusted(
+        _ url: URL, header: PictureHeader, longestSide: Int, auto: AutoAdjustOptions, decoded: DecodedPicture? = nil
+    ) -> (picture: DecodedPicture?, develop: RawDevelop) {
+        guard
+            let picture = decoded
+                ?? rendered(url, header: header, longestSide: longestSide, hdr: false, develop: .plain)
+        else { return (nil, .plain) }
+        let image = CIImage(cgImage: picture.image)
+        var reading = ExposureReading.notAdjusted
+        if auto.exposure != .off, let frame = meterFrame(image, divide: 0) {
+            var faces: [PictureFace] = []
+            if auto.exposure == .faces, let small = smallImage(image, side: meterFacesSide) {
+                faces = FaceFinder.boxes(in: small)
+            }
+            // Nothing past white in a JPEG: what is white stays so, and it is never darkened to save it.
+            reading = ExposureMeter.reading(of: frame, faces: faces, options: auto, brightest: nil)
+        }
+        guard reading.ev != 0 || auto.colorAndTone else { return (picture, .plain) }
+        let exposed =
+            reading.ev == 0 ? image : image.applyingFilter("CIExposureAdjust", parameters: [kCIInputEVKey: reading.ev])
+        guard let half = halfFloats(exposed, hdr: false) else { return (picture, .plain) }
+        let kept = CIImage(cgImage: half)
+        guard
+            let auto = AutoAdjustment.analyzing(
+                kept, exposure: reading, exposureInFilter: false, colorAndTone: auto.colorAndTone)
+        else { return (picture, .plain) }
+        // Decoded with the exposure applied already: what is left to apply is the filters.
+        return (render(auto.applyFilters(to: kept), hdr: false) ?? picture, RawDevelop(edits: nil, auto: auto))
+    }
+
+    // MARK: Metering
+
+    /// How much brighter a camera's embedded JPEG reads than macOS renders its RAW: 0.187 EV, the median over the 62
+    /// RAWs of the owner's test pictures (docs/records/auto-exposure.md, Part 0).
+    static let embeddedBrighter: Float = 0.187
+    /// How far the RAW rendered may read from its embedded JPEG's reading before it is rendered again with its own.
+    static let rawDisagrees: Float = 0.5
+    /// The size faces are looked for at: groups' faces are too small to find on the meter's frame.
+    static let meterFacesSide = 1024
+    /// The size a picture is metered at.
+    static let meterSide: CGFloat = 384
+
+    /// `image` made small and read as linear luminance for the meter, divided by `divide` stops (an exposure applied
+    /// taken back out, a JPEG's brightness over its RAW's); nil where it can't be rendered.
+    static func meterFrame(_ image: CIImage, divide: Float) -> MeterFrame? {
+        let scale = min(1, meterSide / max(image.extent.width, image.extent.height, 1))
+        let small = image.applyingFilter("CILanczosScaleTransform", parameters: [kCIInputScaleKey: scale])
+        let extent = small.extent.integral
+        let (width, height) = (Int(extent.width), Int(extent.height))
+        guard width > 0, height > 0, let linear = CGColorSpace(name: CGColorSpace.extendedLinearSRGB) else {
+            return nil
+        }
+        var pixels = [Float](repeating: 0, count: width * height * 4)
+        pixels.withUnsafeMutableBytes {
+            context.render(
+                small, toBitmap: $0.baseAddress!, rowBytes: width * 16, bounds: extent, format: .RGBAf,
+                colorSpace: linear)
+        }
+        let factor = Float(pow(2, -Double(divide)))
+        var luminance = [Float](repeating: 0, count: width * height)
+        for index in luminance.indices {
+            let at = index * 4
+            let value = 0.2126 * pixels[at] + 0.7152 * pixels[at + 1] + 0.0722 * pixels[at + 2]
+            luminance[index] = max(0, value) * factor
+        }
+        return MeterFrame(luminance: luminance, width: width, height: height)
+    }
+
+    /// How far past white the brightest 1% of a RAW goes, rendered small with the light above white it holds: asked
+    /// only where the whole frame would be darkened to save highlights, as it costs a rendering of its own.
+    private static func brightestPastWhite(_ url: URL, header: PictureHeader) -> Float? {
+        guard let filter = screenFilter(url, header: header, longestSide: Int(meterSide)) else { return nil }
+        filter.extendedDynamicRangeAmount = 1
+        return filter.outputImage.flatMap { meterFrame($0, divide: 0) }?.brightest
+    }
+
+    /// `image` drawn no larger than `side`, in 8 bits, for Vision.
+    private static func smallImage(_ image: CIImage, side: Int) -> CGImage? {
+        let scale = min(1, CGFloat(side) / max(image.extent.width, image.extent.height, 1))
+        let small = image.applyingFilter("CILanczosScaleTransform", parameters: [kCIInputScaleKey: scale])
+        let space = CGColorSpace(name: CGColorSpace.displayP3) ?? CGColorSpaceCreateDeviceRGB()
+        return context.createCGImage(small, from: small.extent.integral, format: .RGBA8, colorSpace: space)
     }
 
     /// `image` rendered in half floats, in the space a picture shown is made in.
@@ -408,12 +564,16 @@ enum PictureReader {
             return render(filter, part: part, hdr: hdr && header.isProRaw, develop: develop)
         }
         let wantsHDR = hdr && header.hasGainMap
-        if !wantsHDR, let cut = jpegPart(url, upright: wanted, resolution: resolution) { return cut }
+        // Auto-adjusted (a JPEG or HEIC, never one shown in HDR): the whole read, adjusted, then cut, as an adjustment
+        // that looks around each pixel would come out otherwise at the part's edges.
+        let auto = wantsHDR ? nil : develop.auto
+        if !wantsHDR, auto == nil, let cut = jpegPart(url, upright: wanted, resolution: resolution) { return cut }
         let read =
             wantsHDR
             ? CIImage(contentsOf: url, options: [.applyOrientationProperty: true, .expandToHDR: true])
             : upright(url)
-        guard let image = read else { return nil }
+        guard let read else { return nil }
+        let image = auto.map { $0.apply(to: read) } ?? read
         let part = image.cropped(to: flipped)
         guard resolution < 1 else { return render(part, hdr: wantsHDR) }
         // Cut first, then made smaller, its edges carried on so none comes out dark: only the part is read.

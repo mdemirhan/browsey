@@ -90,7 +90,7 @@ struct ShortcutsTests {
                 .showKindColumn, .showCategoryColumn, .showTagsColumn, .showPermissionsColumn, .updateFolderView,
                 .revertFolderView, .manageFolderViews, .toggleTreePinnedParents, .toggleTreeBackButton,
                 .toggleTreeSingleClickExpand, .toggleTreeFavoritesApart, .customizeToolbar, .openKeyboardShortcuts,
-                .viewerWrapLines, .viewerLineNumbers, .viewerRawEmbeddedThenRaw, .viewerRawEmbeddedOnly, .viewerRawOnly,
+                .viewerWrapLines, .viewerLineNumbers,
             ])
         #expect(keyless.allSatisfy { $0.defaults.isEmpty && !$0.fixed })
         let resolved = ShortcutCommands.resolve(["showSizeColumn": ["Cmd+Shift+J"], "customizeToolbar": ["Cmd+K"]])
@@ -611,7 +611,7 @@ struct ShortcutsTests {
             // What the viewer's bar does, and its zooms, start with no key.
             (.firstViewerFile, []), (.lastViewerFile, []), (.closeViewer, []), (.viewerEditing, []),
             (.viewerFollow, []),
-            // So do what else its menus do (Wrap Lines, Line Numbers and the RAW Files choices are keyless).
+            // So do what else its menus do (Wrap Lines and Line Numbers are keyless).
             (.viewerPreview, []), (.viewerRevert, []), (.viewerNextAfterTagKey, []), (.viewerWrapLines, []),
             (.viewerLineNumbers, []), (.viewerRawEmbeddedThenRaw, []), (.viewerRawEmbeddedOnly, []),
             (.viewerRawOnly, []),
@@ -619,6 +619,7 @@ struct ShortcutsTests {
             (.viewerZoom, ["Z"]), (.viewerZoomActual, ["Ctrl+Z"]), (.viewerZoomToFace, ["D", "Shift+Z"]),
             (.viewerZoomToPreviousFace, ["Shift+D"]), (.viewerZoomToFocusPoint, ["Shift+A"]),
             (.viewerRawPreview, ["J"]), (.viewerUseSavedEdits, []), (.viewerAutoAdjust, []),
+            (.viewerMeterFaces, []), (.viewerMeterWholeFrame, []), (.viewerNoExposure, []),
             (.viewerHistogram, ["H"]), (.viewerExposureWarnings, ["E"]), (.viewerFocusPeaking, ["Ctrl+P"]),
             (.viewerFocusPoint, ["A"]), (.viewerScores, ["Q"]),
             (.viewerInfo, ["I"]), (.viewerZoomTool, []), (.viewerSelectArea, ["M"]), (.viewerLiveText, ["T"]),

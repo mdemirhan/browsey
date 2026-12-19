@@ -384,13 +384,39 @@ A sidecar beside it changing while it shows reads it again.
 Capture One's settings sit in a folder that isn't watched, so a RAW shown again from what is kept looks for its edits again, off the main thread, once it has rested a moment (so stepping past reads nothing), and is rendered again where they changed, the picture kept drawn until then.
 Nothing of a sidecar's develop settings or of Capture One's files is read until Use Saved Edits asks for a RAW's edits, as it is rendered (the files read ahead too) or shown again.
 
-### Auto-Adjust renders a RAW with no saved edits with Core Image's automatic adjustment
-It is worked out from the picture rendered at the screen's size (its faces' skin balanced, no red-eye fix), which is never shown plain, and applied the same way to its part at 100% and its whole, so zooming in shows the picture zoomed.
+### Auto-Adjust meters a RAW's exposure, then applies Core Image's automatic adjustment
+For a RAW with no saved edits applied.
 Saved edits win: a picture with them is never auto-adjusted on top of them.
+- **The exposure** is metered first, as Settings → Previews ▸ Auto-Adjust says (below), and set in macOS's RAW rendering, before its tone curve, where a highlight can still be brought back.
+  It is read from the RAW's embedded JPEG where that is at least 614 pixels long and framed as the RAW (a camera's crop or aspect setting can frame it otherwise), as rendering a RAW costs its whole decode each time and a picture already decoded costs 10 to 30 ms to meter;
+  the camera's JPEG reads about 0.19 EV brighter than macOS renders the RAW, which is taken off.
+  The RAW rendered is metered again (13 ms), and where it asks for more than half a stop beyond what the JPEG gave (a camera that underexposes the RAW to keep its highlights, a preview with another app's edits), it is rendered again with its own reading.
+  With no such JPEG, the RAW is rendered, metered, and rendered again where the exposure changes.
+- **The whole frame** is metered by its log-average brightness, its darkest and brightest 2% left out, brought 70% of the way to a little under middle grey, from −1.5 to +2 EV;
+  a change under 0.2 EV is none, and a raise stops before 2% more of the picture turns white.
+- **Faces**, found on the Mac by Vision on the embedded JPEG (or the RAW rendered) at 1024 pixels, pull the whole frame's exposure towards their own middles' brightness, by up to three quarters of the gap and never more than 1 EV either way, less for faces covering under 2% of the picture;
+  a raise for faces may turn 6% more of the picture white, but no more of a face, and never goes below what the whole frame asked for.
+  With no face found, the whole frame is metered.
+- **Darkening**, by Darken: Only to save highlights darkens just so far as brings the brightest 1% of the picture back to white, read from a small rendering of the RAW with the light above white it holds (a rendering of its own, made only where the whole frame would darken), and never further than Like It Brightens would;
+  a blown sky over a dark foreground, for which the whole frame asks no darkening, isn't rescued, and Compensation is the way to darken it.
+  A face too bright is brought down whatever Darken says.
+- **Compensation** is added last, outside the range and the guards, so it is always applied as set.
+- **Then Core Image's adjustment** (its face balance, vibrance, tone curve and shadow lift; no red-eye fix), worked out from the picture rendered at the screen's size with the exposure, which is never shown before it, where Also adjust color and tone is on.
+- It is all worked out once and applied the same way to the part at 100%, the whole and Copy of a selected area, so zooming in shows the picture zoomed.
+- A ProRAW shown in HDR has color and tone adjusted only, its exposure not metered: the meter reads standard range, and would take its light above white for highlights to bring down.
+
+The badge says *RAW · Auto*, its tooltip what was done: "Auto-adjusted, exposure +0.7 EV metered from 2 faces", "… metered from the whole frame", "… exposure not adjusted", with the compensation where it isn't 0, and "exposure only" where color and tone are left.
+
+### Auto-Adjust can adjust JPEG and HEIC pictures too
+With Settings → Previews ▸ Auto-Adjust ▸ Adjust set to RAW, JPEG and HEIC pictures, a JPEG or HEIC still picture is metered and adjusted as a RAW is, its exposure applied to the picture decoded, then Core Image's adjustment, in half floats so it doesn't band.
+It has nothing past white, so it is never darkened to save highlights.
+One with a gain map isn't adjusted while Show HDR photos in HDR is on, on any display, so it looks the same on every one: it is shown as the camera made it.
+An adjusted one shows *Auto* on the bar, with the tooltip a RAW's has; one left as it was shows no badge, as before.
+Its part at 100%, its whole and a copy of an area are read whole, adjusted, then cut, not cut from the file as a JPEG's otherwise are.
 
 ### Both switches are off at first
 Today's look and speed until someone turns one on.
-They stay ticked and are dimmed under Embedded JPEG Only, which renders no RAW;
+They stay ticked and are dimmed under Embedded JPEG Only, which renders no RAW, Auto-Adjust only while it adjusts RAWs alone;
 one J renders there is adjusted as they say.
 Each has a button for the bar in Show in Toolbar, under Picture Tools after Embedded JPEG, ticked at first so they are found, showing over every picture as Embedded JPEG's does.
 A button is on while its switch is, and dimmed where its menu item is: only with no picture drawn and under Embedded JPEG Only, as they are the pane's settings, not the file's, so one turned on over a JPEG is how the next RAW is rendered.
@@ -398,6 +424,8 @@ A button is on while its switch is, and dimmed where its menu item is: only with
 ### With either switch on, the picture changes twice, never three times
 The embedded JPEG, then the adjusted RAW, never the RAW unadjusted between them.
 A switch turned while a RAW shows renders it again at once, the picture rendered before standing in and the badge's spinner turning until the adjusted one comes.
+So does a choice of Settings → Previews ▸ Auto-Adjust or of the Picture menu's meter items changed, for every Viewer on screen showing a picture Auto-Adjust made, a JPEG or HEIC among them;
+a Viewer not on screen (its tab behind another, its pane hidden) is made again once it shows, so it never goes before the pictures on screen.
 What is kept of a file is kept for each way it is asked for, so turning a switch back shows the earlier rendering at once, and two panes asking two ways each keep their own.
 The files ahead are asked for as the switches are now.
 
@@ -493,6 +521,21 @@ One that holds no light above white is the same on either, and made once.
 macOS raises the display's extra brightness over a moment once HDR is on screen, and lowers it once it goes, so such a photo brightens as it opens, each time, most visibly in the dark theme;
 that is the system's, kept as it is ([hdr-setting-and-badge.md](../../records/hdr-setting-and-badge.md)), and the picture drawn is the one made, not made again.
 With two panes or windows on the same photo, the photo made again for one (stepped away from and back to after the setting changed) is drawn in the other too, as it is the same file's.
+
+### Settings → Previews ▸ Auto-Adjust is how Auto-Adjust works, the app's
+Under Viewer, one value for the whole app, as Show HDR photos in HDR is: whether a pane uses Auto-Adjust is the pane's (above), how it works isn't, and no tab view or folder view keeps it.
+- **Exposure**: Faces, Whole frame (at first), Off; under it, "Faces are metered first. With no face found, the whole frame is."
+  Whole frame comes first until Faces has been tried on pictures of a wider range of people; a choice made is kept, and one never made follows the default.
+  The Picture menu's Meter Faces, Meter Whole Frame and Don't Adjust Exposure set it too.
+- **Darken**: Never, Only to save highlights (at first), Like it brightens; under it, "Bright scenes stay bright. Faces that are too bright are still brought down."
+- **Compensation**: −1 to +1 EV in thirds of a stop, 0 at first; under it, "Added to the exposure Auto-Adjust picks."
+- **Brighten faces even if the background turns white**: off at first.
+- **Also adjust color and tone**: on at first; off, Auto-Adjust sets the exposure alone.
+- **Adjust**: RAW pictures (at first), or RAW, JPEG and HEIC pictures; under it, "A JPEG or HEIC has less room to work with than a RAW: the camera already processed it. One shown in HDR is left as it is."
+  One pop-up, not two switches, so Auto-Adjust is never on and adjusting nothing.
+
+With Exposure Off, Darken, Compensation and the faces switch are dimmed, and Also adjust color and tone is dimmed and shown on, as it is then all Auto-Adjust does.
+None of these is a command: none is in a menu, Settings → Shortcuts or the command palette.
 
 ### Show HDR photos in HDR
 Settings → Previews ▸ Show HDR photos in HDR is under Viewer, below Use actual screen pixels for zoom;

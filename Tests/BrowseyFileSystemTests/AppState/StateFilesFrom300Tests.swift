@@ -81,6 +81,15 @@ struct StateFilesFrom300Tests {
             reason: "added in 3.3: whether the Viewer shows HDR photos with the display's extra brightness; on at first"
         ),
         Expected(
+            path: ["preferences", "viewerAutoAdjust"], kind: .added,
+            reads: .object([
+                "darken": .string("toSaveHighlights"), "compensationThirds": .number(0),
+                "facesMayWhitenBackground": .bool(false), "colorAndTone": .bool(true), "pictures": .string("raw"),
+            ]),
+            reason:
+                "added in 3.4: how Auto-Adjust meters exposure and what it adjusts; its exposure written only once chosen"
+        ),
+        Expected(
             path: ["preferences", "autoCalculateFolderSizesAlways"], kind: .added, reads: .bool(false),
             reason:
                 "added in 3.4: folder sizes measured by themselves with the Info panel closed too (Always); off at first"
@@ -222,8 +231,8 @@ struct StateFilesFrom300Tests {
         let missing = PreferenceKey.allCases.map(\.rawValue).filter { wrote[$0] == nil }
         #expect(
             missing == [
-                "viewerZoomPhysicalPixels", "viewerShowsHDR", "autoCalculateFolderSizesAlways", "newWindowsOpenIn",
-                "newWindowsFolder", "lastRunVersion",
+                "viewerZoomPhysicalPixels", "viewerShowsHDR", "viewerAutoAdjust", "autoCalculateFolderSizesAlways",
+                "newWindowsOpenIn", "newWindowsFolder", "lastRunVersion",
             ]
         )
     }

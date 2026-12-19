@@ -41,12 +41,19 @@ import Testing
 
     /// The RAW at `url` rendered at the screen's size as the loader renders it for `adjustments`.
     private func developed(
-        _ url: URL, header: PictureHeader, longestSide: Int, adjustments: RawAdjustments
+        _ url: URL, header: PictureHeader, longestSide: Int, adjustments: RawAdjustments,
+        auto: AutoAdjustOptions = AutoAdjustOptions()
     ) -> (picture: DecodedPicture?, develop: RawDevelop) {
         PictureReader.developed(
             url, header: header, longestSide: longestSide, hdr: false,
             edits: RawDevelop.savedEdits(ofPicture: DiskPath(url.path), for: adjustments),
-            autoAdjust: adjustments.autoAdjust)
+            auto: adjustments.autoAdjust ? auto : nil)
+    }
+
+    /// Whether `applied` is Auto-Adjust's.
+    private func isAuto(_ applied: RawApplied) -> Bool {
+        if case .auto = applied { return true }
+        return false
     }
 
     private func header(_ url: URL) throws -> PictureHeader {
@@ -114,7 +121,14 @@ import Testing
             #expect(PictureBadge.raw(.edits(app)).text == text)
             #expect(PictureBadge.raw(.edits(app)).tooltip == "Rendered with the edits saved in \(name)")
         }
-        #expect(PictureBadge.raw(.auto).text == "RAW · Auto" && PictureBadge.raw(.nothing).text == "RAW")
+        #expect(
+            PictureBadge.raw(.auto(.notAdjusted, exposureOnly: false)).text == "RAW · Auto"
+                && PictureBadge.raw(.nothing).text == "RAW")
+        let reading = ExposureReading(metered: 0.66, compensation: 0, source: .faces(2))
+        #expect(PictureBadge.adjusted(reading, exposureOnly: false).text == "Auto")
+        #expect(
+            PictureBadge.raw(.auto(reading, exposureOnly: false)).tooltip
+                == "Auto-adjusted, exposure +0.7 EV metered from 2 faces")
     }
 
     // Saved edits win over Auto-Adjust: a RAW with edits is never auto-adjusted on top of them.
@@ -134,13 +148,17 @@ import Testing
     @Test func autoAdjustIsWorkedOutOnceAndAppliedToPartsAndWholes() throws {
         let folder = try TemporaryDirectory()
         defer { folder.remove() }
-        let url = try dng(folder, gray: 0.08)
+        // Dark enough to be raised: at 0.08 it renders near the meter's target.
+        let url = try dng(folder, gray: 0.02)
         let header = try header(url)
         let plain = developed(
             url, header: header, longestSide: 300, adjustments: .none)
         let adjusted = developed(
             url, header: header, longestSide: 300, adjustments: Self.auto)
-        #expect(adjusted.develop.applied == .auto && adjusted.develop.auto != nil)
+        #expect(isAuto(adjusted.develop.applied) && adjusted.develop.auto != nil)
+        // Metered from the whole frame, which is dark: raised, in the RAW filter.
+        let exposure = try #require(adjusted.develop.auto?.exposure)
+        #expect(exposure.metered > 0.5 && exposure.source == .wholeFrame, "\(exposure)")
         let screen = try #require(brightness(adjusted.picture))
         #expect(abs(screen - (try #require(brightness(plain.picture)))) > 0.02)
         let part = PictureReader.part(
@@ -168,9 +186,10 @@ import Testing
             PictureAreaCopy.image(url, header: header, upright: rect, rotation: PictureRotation(), develop: .plain))
         // Auto-Adjust, nothing saved: the adjustment found as the loader finds it.
         let auto = RawDevelop.workedOut(
-            ofPicture: DiskPath(url.path), header: header, adjustments: Self.auto, longestSide: 300)
+            ofPicture: DiskPath(url.path), header: header, adjustments: Self.auto, longestSide: 300,
+            auto: AutoAdjustOptions(), showsHDR: true)
         let loaded = developed(url, header: header, longestSide: 300, adjustments: Self.auto)
-        #expect(auto.applied == .auto)
+        #expect(isAuto(auto.applied))
         let autoCopy = try #require(
             PictureAreaCopy.image(url, header: header, upright: rect, rotation: PictureRotation(), develop: auto))
         let screen = try #require(brightness(loaded.picture))
@@ -180,7 +199,8 @@ import Testing
         try lightroomSidecar(beside: url, stops: "+1.50")
         let both = RawAdjustments(savedEdits: true, autoAdjust: true)
         let edits = RawDevelop.workedOut(
-            ofPicture: DiskPath(url.path), header: header, adjustments: both, longestSide: 300)
+            ofPicture: DiskPath(url.path), header: header, adjustments: both, longestSide: 300,
+            auto: AutoAdjustOptions(), showsHDR: true)
         #expect(edits.applied == .edits(.lightroom) && edits.auto == nil)
         let editsCopy = try #require(
             PictureAreaCopy.image(url, header: header, upright: rect, rotation: PictureRotation(), develop: edits))
@@ -189,6 +209,109 @@ import Testing
             try #require(brightness(editsCopy))
         )
         #expect(after > before + 0.1, "\(before) → \(after)")
+    }
+
+    // The exposure is metered on the embedded JPEG where it is framed as the RAW; the RAW rendered is metered again,
+    // and where it asks for much more (a camera that underexposes its RAW, a preview with another app's edits), it is
+    // rendered again with its own reading.
+    @Test func aRawIsMeteredAgainWhereItsEmbeddedJPEGDisagrees() throws {
+        let folder = try TemporaryDirectory()
+        defer { folder.remove() }
+        let url = folder.url.appending(path: "under.dng")
+        try TestPictures.writeDNG(
+            width: 1200, height: 800, raw: TestPictures.Color(0.04, 0.04, 0.04),
+            embedded: TestPictures.Color(0.6, 0.6, 0.6), embeddedWidth: 900, to: url)
+        let header = try header(url)
+        let adjusted = developed(url, header: header, longestSide: 600, adjustments: Self.auto)
+        let exposure = try #require(adjusted.develop.auto?.exposure)
+        // The bright JPEG alone would leave it as it is, or darken it.
+        #expect(exposure.metered > 1, "\(exposure)")
+    }
+
+    // Don't Adjust Exposure: Core Image's adjustment alone, as before; Also adjust color and tone off: the exposure
+    // alone.
+    @Test func theExposureAndTheColorAndToneAreEachTheirOwnChoice() throws {
+        let folder = try TemporaryDirectory()
+        defer { folder.remove() }
+        let url = try dng(folder, gray: 0.02)
+        let header = try header(url)
+        let noExposure = developed(
+            url, header: header, longestSide: 300, adjustments: Self.auto, auto: AutoAdjustOptions(exposure: .off))
+        #expect(noExposure.develop.auto?.exposure == ExposureReading.notAdjusted)
+        let exposureOnly = developed(
+            url, header: header, longestSide: 300, adjustments: Self.auto, auto: AutoAdjustOptions(colorAndTone: false))
+        let auto = try #require(exposureOnly.develop.auto)
+        #expect(auto.filters.isEmpty && auto.exposure.ev > 0.5)
+        #expect(exposureOnly.develop.applied == .auto(auto.exposure, exposureOnly: true))
+        // Compensation is added: a third of a stop more.
+        let compensated = developed(
+            url, header: header, longestSide: 300, adjustments: Self.auto,
+            auto: AutoAdjustOptions(compensationThirds: 1, colorAndTone: false))
+        let more = try #require(compensated.develop.auto?.exposure)
+        #expect(abs(more.ev - auto.exposure.ev - 1.0 / 3) < 0.01, "\(more) vs \(auto.exposure)")
+    }
+
+    // A JPEG is adjusted only where Auto-Adjust covers JPEG and HEIC, and never one with a gain map shown in HDR; its
+    // part at 100%, its whole and a copy of an area are adjusted as its picture is.
+    @Test func aJPEGIsAdjustedAsItsPictureAtEverySize() throws {
+        let folder = try TemporaryDirectory()
+        defer { folder.remove() }
+        let url = folder.url.appending(path: "dim.jpg")
+        try TestPictures.writeJPEG(width: 600, height: 400, color: TestPictures.Color(0.12, 0.12, 0.12), to: url)
+        let header = try header(url)
+        // Core Image's tone curve takes a picture of one color back towards where it was, so its brightness is checked
+        // with the exposure alone.
+        let covers = AutoAdjustOptions(colorAndTone: false, pictures: .rawJPEGAndHEIC)
+        #expect(header.isAdjustablePhoto && header.adjusts(covers, showsHDR: true))
+        #expect(!header.adjusts(AutoAdjustOptions(), showsHDR: true))
+        var withGainMap = header
+        withGainMap.hasGainMap = true
+        #expect(!withGainMap.adjusts(covers, showsHDR: true) && withGainMap.adjusts(covers, showsHDR: false))
+        let plain = try #require(
+            PictureReader.rendered(url, header: header, longestSide: 300, hdr: false, develop: .plain))
+        let adjusted = PictureReader.adjusted(url, header: header, longestSide: 300, auto: covers)
+        let auto = try #require(adjusted.develop.auto)
+        #expect(!auto.exposureInFilter && auto.exposure.ev > 0.3, "\(auto.exposure)")
+        let screen = try #require(brightness(adjusted.picture))
+        #expect(screen > (try #require(brightness(plain))) + 0.1)
+        let rect = CGRect(x: 200, y: 100, width: 200, height: 200)
+        let part = PictureReader.part(url, header: header, rect: rect, hdr: false, develop: adjusted.develop)
+        let whole = PictureReader.whole(url, header: header, hdr: false, develop: adjusted.develop)
+        #expect(abs((try #require(brightness(part))) - screen) < 0.03)
+        #expect(abs((try #require(brightness(whole))) - screen) < 0.03)
+        let worked = RawDevelop.workedOut(
+            ofPicture: DiskPath(url.path), header: header, adjustments: Self.auto, longestSide: 300, auto: covers,
+            showsHDR: true)
+        let copy = try #require(
+            PictureAreaCopy.image(url, header: header, upright: rect, rotation: PictureRotation(), develop: worked))
+        #expect(abs((try #require(brightness(copy))) - screen) < 0.03)
+        // With color and tone, its part is adjusted as its picture is too.
+        let toned = PictureReader.adjusted(
+            url, header: header, longestSide: 300, auto: AutoAdjustOptions(pictures: .rawJPEGAndHEIC))
+        #expect(toned.develop.auto?.filters.isEmpty == false)
+        let tonedPart = PictureReader.part(url, header: header, rect: rect, hdr: false, develop: toned.develop)
+        #expect(abs((try #require(brightness(tonedPart))) - (try #require(brightness(toned.picture)))) < 0.03)
+    }
+
+    // The meter's frame is read from the top: its first row is the picture's top, as the faces' boxes are given.
+    @Test func theMeterReadsAPictureFromItsTop() throws {
+        let width = 40
+        var pixels = [UInt8](repeating: 255, count: width * width * 4)
+        // The bottom half black, the image's own rows from the top.
+        for row in (width / 2)..<width {
+            for column in 0..<width {
+                for channel in 0..<3 { pixels[(row * width + column) * 4 + channel] = 0 }
+            }
+        }
+        let space = try #require(CGColorSpace(name: CGColorSpace.sRGB))
+        let provider = try #require(CGDataProvider(data: Data(pixels) as CFData))
+        let image = try #require(
+            CGImage(
+                width: width, height: width, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: width * 4,
+                space: space, bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue),
+                provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent))
+        let frame = try #require(PictureReader.meterFrame(CIImage(cgImage: image), divide: 0))
+        #expect(frame.luminance[0] > 0.9 && frame.luminance[frame.luminance.count - 1] < 0.05)
     }
 
     // A part of a RAW with its saved edits is rendered with them, as its picture is.
@@ -366,6 +489,39 @@ import Testing
         #expect(first.last?.rendered?.image !== second.last?.rendered?.image)
         loader.stopListening("/a.dng", one)
         loader.stopListening("/a.dng", two)
+    }
+
+    // How Auto-Adjust works changed: what was made with Auto-Adjust goes, and is made again as asked; what was made
+    // without it stays.
+    @Test func autoAdjustChangedLetsGoOfWhatWasMadeWithIt() async throws {
+        let steps = Steps()
+        let loader = PictureLoader(pressure: MemoryPressure(), work: steps.work)
+        loader.load("/a.dng", wants: wants(.none), ahead: false)
+        loader.load("/a.dng", wants: wants(Self.auto), ahead: false)
+        #expect(
+            await waitUntil {
+                loader.versions(of: "/a.dng")?.renderTried == true
+                    && loader.versions(of: "/a.dng", adjustments: Self.auto)?.renderTried == true
+            })
+        loader.autoAdjust = AutoAdjustOptions(exposure: .faces)
+        #expect(loader.versions(of: "/a.dng")?.rendered != nil)
+        #expect(loader.versions(of: "/a.dng", adjustments: Self.auto)?.rendered == nil)
+        // The same again changes nothing.
+        loader.autoAdjust = AutoAdjustOptions(exposure: .faces)
+        #expect(loader.versions(of: "/a.dng")?.rendered != nil)
+    }
+
+    // Show HDR photos in HDR turned on, with Auto-Adjust adjusting JPEGs and HEICs: what it made goes, as a picture
+    // with a gain map is adjusted no more.
+    @Test func showHDRTurnedOnLetsGoOfWhatAutoAdjustMade() async throws {
+        let steps = Steps()
+        let loader = PictureLoader(pressure: MemoryPressure(), work: steps.work)
+        loader.autoAdjust = AutoAdjustOptions(pictures: .rawJPEGAndHEIC)
+        loader.showsHDR = false
+        loader.load("/a.dng", wants: wants(Self.auto), ahead: false)
+        #expect(await waitUntil { loader.versions(of: "/a.dng", adjustments: Self.auto)?.renderTried == true })
+        loader.showsHDR = true
+        #expect(loader.versions(of: "/a.dng", adjustments: Self.auto)?.rendered == nil)
     }
 
     // A file changed on disk, or its sidecars, is forgotten every way it was asked for; moved, every way goes with it.

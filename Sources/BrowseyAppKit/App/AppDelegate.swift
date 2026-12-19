@@ -90,6 +90,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         PreviewThumbnails.start(preferences.memoryForSpeed)
         // Whether the viewer's pictures are made with HDR, the app's, before any window asks for one.
         PictureLoader.shared.showsHDR = preferences.viewerShowsHDR
+        PictureLoader.shared.autoAdjust = preferences.viewerAutoAdjust.options
         followWindowVisibility()
         buildMenus(explorerWindows)
         let flagValues = Set(
@@ -543,6 +544,10 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         if change.keys.contains(.memoryForSpeed) { PreviewThumbnails.apply(preferences.memoryForSpeed) }
         // So is whether the viewer's pictures are made with HDR, which every viewer shares.
         if change.keys.contains(.viewerShowsHDR) { PictureLoader.shared.showsHDR = preferences.viewerShowsHDR }
+        // And how Auto-Adjust works: set before the windows hear of it, so what they ask for again is made so.
+        if change.keys.contains(.viewerAutoAdjust) {
+            PictureLoader.shared.autoAdjust = preferences.viewerAutoAdjust.options
+        }
         explorerWindows?.preferencesChanged(preferences, change)
         pageWindows?.preferencesChanged(preferences, change)
         if change.keys.contains(.shortcutOverrides) || change.keys.contains(.defaultTextEditor)

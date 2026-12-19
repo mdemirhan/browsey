@@ -122,8 +122,22 @@ final class ViewerHeaderView: NSView {
         [.viewerRotateRight, .viewerRotateLeft],
     ]
 
+    /// The Picture menu's Auto-Adjust: whether the pane uses it, then what it meters, the app's.
+    static let autoAdjustCommands: [ShortcutCommandID] = [
+        .viewerAutoAdjust, .viewerMeterFaces, .viewerMeterWholeFrame, .viewerNoExposure,
+    ]
+
     /// How a pane's RAWs are rendered, under what they show in the Picture menu's RAW Files.
-    static let rawFilesCommands: [ShortcutCommandID] = [.viewerUseSavedEdits, .viewerAutoAdjust]
+    static let rawFilesCommands: [ShortcutCommandID] = [.viewerUseSavedEdits]
+
+    /// What the pane's RAW files show, each its command, for its key in the Picture menu.
+    static func command(_ shown: RawFilesShow) -> ShortcutCommandID {
+        switch shown {
+        case .embeddedThenRaw: .viewerRawEmbeddedThenRaw
+        case .embeddedOnly: .viewerRawEmbeddedOnly
+        case .rawOnly: .viewerRawOnly
+        }
+    }
 
     /// Live Text's command and button, left out on a Mac that doesn't read text in pictures.
     static let liveTextCommands: Set<ShortcutCommandID> = [.viewerLiveText]
@@ -132,7 +146,8 @@ final class ViewerHeaderView: NSView {
     /// Every picture tool the two menus and the bar list, each once, with its state and its key (`State.tools`).
     static let menuTools: [ShortcutCommandID] = {
         var seen = Set<ShortcutCommandID>()
-        return (pictureZooms + pictureMenuGroups.flatMap { $0 } + rawFilesCommands + [.viewerFilmstrip]).filter {
+        let all = pictureZooms + pictureMenuGroups.flatMap { $0 } + autoAdjustCommands + rawFilesCommands
+        return (all + [.viewerFilmstrip]).filter {
             seen.insert($0).inserted
         }
     }()
@@ -757,7 +772,10 @@ final class ViewerHeaderView: NSView {
             menu.autoenablesItems = false
         }
 
-        func add(_ title: String, _ action: Action, key: String? = nil, enabled: Bool = true, on: Bool = false) {
+        func add(
+            _ title: String, _ action: Action, key: String? = nil, enabled: Bool = true, on: Bool = false,
+            tip: String? = nil
+        ) {
             let onAction = onAction
             let item = ClosureMenuItem(title: title) { onAction(action) }
             // The key is the item's only while the menu is open, shown as every menu shows keys, lined up with the
@@ -773,15 +791,16 @@ final class ViewerHeaderView: NSView {
             }
             item.isEnabled = enabled
             item.state = on ? .on : .off
+            item.toolTip = tip
             menu.addItem(item)
         }
 
         /// A picture tool's item: its name, its key, dimmed where it doesn't apply, checked where it is on.
-        func add(_ command: ShortcutCommandID, in state: State) {
+        func add(_ command: ShortcutCommandID, in state: State, tip: String? = nil) {
             let tool = state.tools[command] ?? Tool(enabled: false, on: false)
             add(
                 ShortcutCommands.definition(command).label, .tool(command), key: state.keys.tools[command],
-                enabled: tool.enabled, on: tool.on)
+                enabled: tool.enabled, on: tool.on, tip: tip)
         }
 
         /// A separator, unless the menu has no item yet past its face or ends with one.
@@ -900,8 +919,8 @@ final class ViewerHeaderView: NSView {
     }
 
     /// The Picture menu, while a picture shows: its tools in groups, dimmed where they don't apply to it and checked
-    /// where they are on, then RAW Files: what RAW files show, then Use Saved Edits and Auto-Adjust, in the menu itself
-    /// rather than a submenu, to be found.
+    /// where they are on, then Auto-Adjust: whether the pane uses it and what it meters, then RAW Files: what RAW files
+    /// show, then Use Saved Edits, in the menu itself rather than submenus, to be found.
     private func pictureMenu(_ state: State) -> NSMenu {
         let bar = BarMenu(face: ViewerMenuButton.face("camera.aperture", "Picture")) { [weak self] in
             self?.onAction($0)
@@ -914,9 +933,18 @@ final class ViewerHeaderView: NSView {
             }
         }
         bar.separate()
+        bar.menu.addItem(.sectionHeader(title: "Auto-Adjust"))
+        for command in Self.autoAdjustCommands {
+            bar.add(
+                command, in: state,
+                tip: command == .viewerMeterFaces ? "With no face found, the whole frame is metered." : nil)
+        }
+        bar.separate()
         bar.menu.addItem(.sectionHeader(title: "RAW Files"))
         for shown in RawFilesShow.allCases {
-            bar.add(shown.label, .settings { $0.rawFiles.show = shown }, on: state.rawFiles.show == shown)
+            bar.add(
+                shown.label, .settings { $0.rawFiles.show = shown }, key: state.keys.tools[Self.command(shown)],
+                on: state.rawFiles.show == shown)
         }
         for command in Self.rawFilesCommands { bar.add(command, in: state) }
         return bar.menu

@@ -487,6 +487,17 @@ import Testing
         #expect(view.row(.newFolder)?.slots.map(\.stringValue) == ["⇧⌘N", "⌃↑"])
     }
 
+    // A label longer than its column wraps, never cut: the RAW Files choices, beside a viewer command's two keys.
+    @Test func aLongLabelWrapsRatherThanBeingCut() throws {
+        let (controller, _, view) = try make()
+        Kit.layout(controller)
+        for id in [ShortcutCommandID.viewerRawEmbeddedThenRaw, .viewerRawEmbeddedOnly] {
+            let label = try #require(view.row(id)?.labelText)
+            #expect(label.frame.width > 0)
+            #expect(label.height(forWidth: label.frame.width) <= label.frame.height + 0.5, "\(id) \(label.frame)")
+        }
+    }
+
     @Test func findsCommandsByNameOrByKey() throws {
         let (controller, _, view) = try make()
         view.setQuery("new folder")

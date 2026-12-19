@@ -1320,7 +1320,15 @@ extension HelpContent {
             "Show RAWs with the edits saved in Lightroom, Camera Raw or Capture One"),
         HelpShortcutItem(
             group: .photos, .command(.viewerAutoAdjust),
-            "Adjust the RAWs that have no saved edits automatically, in this pane"),
+            "Set the exposure and colors of RAWs with no saved edits, in this pane"),
+        HelpShortcutItem(
+            group: .photos, .command(.viewerMeterFaces),
+            "Have Auto-Adjust set exposure from the faces, or the whole frame with none"),
+        HelpShortcutItem(
+            group: .photos, .command(.viewerMeterWholeFrame), "Have Auto-Adjust set exposure from the whole frame"),
+        HelpShortcutItem(
+            group: .photos, .command(.viewerNoExposure),
+            "Have Auto-Adjust leave the exposure as it is, adjusting color and tone only"),
         HelpShortcutItem(
             group: .photos, .command(.viewerHistogram), "Show or hide the histogram over the picture in the Viewer"),
         HelpShortcutItem(

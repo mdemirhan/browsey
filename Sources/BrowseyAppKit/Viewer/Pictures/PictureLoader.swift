@@ -109,10 +109,18 @@ struct PictureVersions: @unchecked Sendable {
     }
 
     /// What another key's versions of the same file give one asking anew: its header and a RAW's embedded JPEG, which
-    /// no adjustment changes, so only the RAW is rendered again; another picture whole, which no adjustment touches.
+    /// no adjustment changes, so only the RAW is rendered again, and a JPEG or HEIC decoded again, as Auto-Adjust may
+    /// adjust it; another picture whole, which no adjustment touches.
     var shared: PictureVersions {
         var shared = self
         shared.standsIn = false
+        if let header, !header.isRaw, header.isAdjustablePhoto {
+            shared.rendered = nil
+            shared.develop = nil
+            shared.madeHDR = false
+            shared.renderTried = false
+            return shared
+        }
         guard header?.isRaw == true else { return shared }
         shared.rendered = nil
         shared.develop = nil
@@ -279,6 +287,11 @@ struct PictureJob: Sendable {
     /// The picture's sidecars as its folder's listing pairs them, where the one asking had them; nil, looked for
     /// beside it (`XMPLookup`).
     var sidecars: [DirectoryEntry]? = nil
+    /// How Auto-Adjust works, the app's, as the step began (`PictureLoader.autoAdjust`).
+    var auto = AutoAdjustOptions()
+    /// Settings → Previews ▸ Show HDR photos in HDR, as the step began: a picture with a gain map isn't auto-adjusted
+    /// while it is on.
+    var showsHDR = true
 }
 
 /// A part at its own pixels a slot keeps, as the loader counts it: its picture, of which file, whether of the file shown
@@ -509,7 +522,10 @@ final class PictureLoader {
     /// made again with it as it is asked for on a display that shows it, as for a window moved onto one.
     var showsHDR = true {
         didSet {
-            guard showsHDR != oldValue, !showsHDR else { return }
+            guard showsHDR != oldValue else { return }
+            // Turned on: a JPEG or HEIC with a gain map, auto-adjusted while it was off, is adjusted no more.
+            if showsHDR, autoAdjust.pictures == .rawJPEGAndHEIC { forgetAutoAdjusted() }
+            guard !showsHDR else { return }
             shownWants?.wants.hdr = false
             // Forgotten as a file changed on disk is: work running is dropped as it ends, and work waiting that a slot
             // listens for is asked for again, the rest given up, as the viewers ask for the files ahead at their next step.
@@ -520,6 +536,28 @@ final class PictureLoader {
             for key in busy { forget(key) }
             fitParts()
         }
+    }
+
+    /// How Auto-Adjust works, the app's (Settings → Previews, the Picture menu's meter items). Changed, every picture
+    /// kept or being made with Auto-Adjust goes, as a file changed on disk does: work running is dropped as it ends, and
+    /// work waiting that a slot listens for is asked for again. A pane's viewer on screen asks for its file again
+    /// (`PictureSlot.autoAdjustChanged`), its picture standing in until then; one hidden asks once it shows.
+    var autoAdjust = AutoAdjustOptions() {
+        didSet {
+            guard autoAdjust != oldValue else { return }
+            forgetAutoAdjusted()
+        }
+    }
+
+    /// Forgets every picture kept or being made with Auto-Adjust, as a file changed on disk is.
+    private func forgetAutoAdjusted() {
+        let adjusted = { (key: PictureKey) in key.adjustments.autoAdjust }
+        let busy = Set(running.map(\.key)).union(pending.map(\.key)).filter(adjusted)
+        cache.trim(to: 0, onlyWhere: adjusted)
+        for key in wholes.keys where adjusted(key) { wholes[key] = nil }
+        wholesRefused = wholesRefused.filter { !adjusted($0) }
+        for key in busy { forget(key) }
+        fitParts()
     }
 
     /// Settings → General ▸ Use more memory, disk and processor for speed: how many pictures are made at once, and what they may keep.
@@ -1058,7 +1096,8 @@ final class PictureLoader {
             let urgent =
                 job.rendersRaw || !job.ahead || !running.contains { $0.id != job.id && $0.ahead }
             let asked = PictureJob(
-                step: job.step, path: job.path, wants: job.wants, kept: kept, whole: whole, sidecars: job.sidecars)
+                step: job.step, path: job.path, wants: job.wants, kept: kept, whole: whole, sidecars: job.sidecars,
+                auto: autoAdjust, showsHDR: showsHDR)
             Task { [weak self] in
                 let made = await PictureWork.run(qos: urgent ? .userInitiated : .utility) { work(asked) }
                 self?.finished(job, made)
@@ -1268,9 +1307,17 @@ final class PictureLoader {
                 }
                 if !header.readsInImageIO { made.renderTried = true }
             } else if wants.decodesAPicture, !made.renderTried {
-                made.rendered = PictureReader.rendered(
-                    url, header: header, longestSide: made.longestSide, hdr: wants.hdr, develop: .plain)
-                made.madeHDR = header.madeHDR(wants.hdr)
+                if wants.adjustments.autoAdjust, header.adjusts(job.auto, showsHDR: job.showsHDR) {
+                    let adjusted = PictureReader.adjusted(
+                        url, header: header, longestSide: made.longestSide, auto: job.auto)
+                    made.rendered = adjusted.picture
+                    made.develop = adjusted.develop.isPlain ? nil : adjusted.develop
+                    made.madeHDR = false
+                } else {
+                    made.rendered = PictureReader.rendered(
+                        url, header: header, longestSide: made.longestSide, hdr: wants.hdr, develop: .plain)
+                    made.madeHDR = header.madeHDR(wants.hdr)
+                }
                 made.renderTried = true
             }
         case .render:
@@ -1295,7 +1342,7 @@ final class PictureLoader {
             }
             let developed = PictureReader.developed(
                 url, header: header, longestSide: made.longestSide, hdr: wants.hdr, edits: edits,
-                autoAdjust: wants.adjustments.autoAdjust)
+                auto: wants.adjustments.autoAdjust ? job.auto : nil)
             made.rendered = developed.picture
             made.develop = developed.develop
             made.madeHDR = header.madeHDR(wants.hdr)

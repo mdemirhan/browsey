@@ -21,6 +21,8 @@ final class ViewerImageView: NSScrollView {
     var onSettled: () -> Void = {}
     /// The view was laid out, at a new size maybe: the navigator follows.
     var onLayout: () -> Void = {}
+    /// The view came into a window (its tab brought to the front, its viewer shown again).
+    var onInWindow: () -> Void = {}
     private let canvas = PictureCanvas()
     private lazy var keyScroller = ViewerKeyScroller { [weak self] in self }
     /// How the picture is sized: to fit as it opens (never enlarged), to fit (enlarged too), or a scale chosen.
@@ -946,7 +948,9 @@ final class ViewerImageView: NSScrollView {
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
-        if window != nil { syncZoomUnit() }
+        guard window != nil else { return }
+        syncZoomUnit()
+        onInWindow()
     }
 
     override func viewDidChangeBackingProperties() {

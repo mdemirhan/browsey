@@ -1242,8 +1242,9 @@ extension ExplorerWindowlessTests {
                     "Focus Point", "Scores", "Compare",
                     "Make Select", "Swap Select and Candidate",
                     "Sync Pictures", "Extend Selection Right", "Extend Selection Left", "Rotate Right",
-                    "Rotate Left", "RAW Files", "Embedded JPEG, Then RAW", "Embedded JPEG Only", "RAW Only",
-                    "Use Saved Edits", "Auto-Adjust",
+                    "Rotate Left", "Auto-Adjust", "Auto-Adjust", "Meter Faces", "Meter Whole Frame",
+                    "Don’t Adjust Exposure", "RAW Files", "Embedded JPEG, Then RAW", "Embedded JPEG Only", "RAW Only",
+                    "Use Saved Edits",
                 ])
             let pictureItems = titles()
             #expect(

@@ -3,10 +3,11 @@ import BrowseyFoundation
 // How a RAW is rendered: as macOS renders it, with the edits another app saved for it, or auto-adjusted
 import CoreImage
 
-/// What a RAW's rendering applies over macOS's own: the edits Lightroom or Capture One saved for it, or Core Image's
-/// auto adjustment of it, or nothing. Worked out once, as the picture at the screen's size is rendered, and kept with
-/// the file's pictures (`PictureVersions.develop`): the part shown at 100% and the whole are rendered with the same,
-/// so zooming in shows the picture zoomed, never another one.
+/// What a RAW's rendering applies over macOS's own: the edits Lightroom or Capture One saved for it, or Auto-Adjust
+/// (its metered exposure and Core Image's auto adjustment), or nothing; for a JPEG or HEIC, Auto-Adjust or nothing.
+/// Worked out once, as the picture at the screen's size is made, and kept with the file's pictures
+/// (`PictureVersions.develop`): the part shown at 100% and the whole are made with the same, so zooming in shows the
+/// picture zoomed, never another one.
 struct RawDevelop: @unchecked Sendable {
     /// The saved edits applied, where there are some.
     let edits: FoundEdits?
@@ -43,7 +44,8 @@ struct RawDevelop: @unchecked Sendable {
     /// What the bar's badge says was applied.
     var applied: RawApplied {
         if let edits { return .edits(edits.edits.app) }
-        return auto == nil ? .nothing : .auto
+        guard let auto else { return .nothing }
+        return .auto(auto.exposure, exposureOnly: auto.filters.isEmpty)
     }
 
     var isPlain: Bool { edits == nil && auto == nil }
@@ -56,17 +58,24 @@ struct RawDevelop: @unchecked Sendable {
         adjustments.savedEdits ? SavedEditsLookup.edits(ofPicture: path, sidecars: sidecars) : nil
     }
 
-    /// What the RAW at `path` rendered for `adjustments` applies, worked out where no rendering of it says so: its
-    /// saved edits looked for, or, with none applied and Auto-Adjust on, the adjustment found in it rendered
-    /// `longestSide` long, as the loader renders it for the screen. Off the main thread.
+    /// What the picture at `path` made for `adjustments` applies, worked out where no making of it says so: a RAW's
+    /// saved edits looked for, or, with none applied and Auto-Adjust on, the adjustment found in it made `longestSide`
+    /// long, as the loader makes it for the screen, with `auto`, the app's Auto-Adjust choices, `showsHDR`, the app's
+    /// Show HDR photos in HDR, and `hdr`, whether the picture is shown with the light above white (a ProRAW is then
+    /// adjusted in color and tone only). Off the main thread.
     static func workedOut(
-        ofPicture path: DiskPath, header: PictureHeader, adjustments: RawAdjustments, longestSide: Int
+        ofPicture path: DiskPath, header: PictureHeader, adjustments: RawAdjustments, longestSide: Int,
+        auto: AutoAdjustOptions, showsHDR: Bool, hdr: Bool = false
     ) -> RawDevelop {
+        let url = path.url(isDirectory: false)
+        guard header.isRaw else {
+            guard adjustments.autoAdjust, header.adjusts(auto, showsHDR: showsHDR) else { return .plain }
+            return PictureReader.adjusted(url, header: header, longestSide: longestSide, auto: auto).develop
+        }
         let edits = savedEdits(ofPicture: path, for: adjustments)
         guard edits == nil, adjustments.autoAdjust else { return RawDevelop(edits: edits, auto: nil) }
         return PictureReader.developed(
-            path.url(isDirectory: false), header: header, longestSide: longestSide, hdr: false, edits: nil,
-            autoAdjust: true
+            url, header: header, longestSide: longestSide, hdr: hdr, edits: nil, auto: auto
         ).develop
     }
 
@@ -75,6 +84,7 @@ struct RawDevelop: @unchecked Sendable {
     /// Sets what the RAW filter itself applies: the exposure, the white balance, sharpening and noise reduction.
     /// Before its output is read.
     func prepare(_ filter: CIRAWFilter) {
+        if let auto, auto.exposureInFilter, auto.exposure.ev != 0 { filter.exposure += auto.exposure.ev }
         guard let saved = edits?.edits else { return }
         if saved.exposure != 0 { filter.exposure += Float(saved.exposure) }
         if case .temperature(let kelvin, let tint) = saved.whiteBalance {
@@ -213,23 +223,32 @@ struct RawDevelop: @unchecked Sendable {
     private static let tablesSpace = CGColorSpace(name: CGColorSpace.displayP3) ?? CGColorSpaceCreateDeviceRGB()
 }
 
-/// What a RAW shown was rendered with, as the bar's badge says it.
+/// What a picture shown was made with, as the bar's badge says it.
 enum RawApplied: Equatable {
     case nothing
     case edits(SavedEdits.App)
-    case auto
+    /// Auto-Adjust: the exposure it metered, and whether that was all (Also adjust color and tone off).
+    case auto(ExposureReading, exposureOnly: Bool)
 }
 
-/// Core Image's auto adjustment of a picture: its filters and their values, worked out once from the picture rendered
-/// at the screen's size and applied the same way to its part shown at 100% and to its whole.
+/// Auto-Adjust's adjustment of a picture: the exposure metered, and Core Image's filters and their values, worked out
+/// once from the picture made at the screen's size and applied the same way to its part shown at 100% and to its
+/// whole.
 struct AutoAdjustment: @unchecked Sendable {
-    /// Each filter's name and the values it was given, the image apart.
+    /// The exposure metered (`ExposureMeter`).
+    let exposure: ExposureReading
+    /// The exposure is the RAW filter's own (`RawDevelop.prepare`), before its tone curve, where a highlight can still
+    /// be brought back; for a JPEG or HEIC it is applied to the picture decoded, first.
+    let exposureInFilter: Bool
+    /// Each filter's name and the values it was given, the image apart; none with Also adjust color and tone off.
     let filters: [(name: String, parameters: [String: Any])]
 
-    /// The adjustment Core Image works out for `image`, with its faces looked for (their skin is balanced), and no
-    /// red-eye fix; nil where it finds nothing to adjust.
-    static func analyzing(_ image: CIImage) -> AutoAdjustment? {
-        let found = image.autoAdjustmentFilters(options: [.redEye: false])
+    /// The adjustment with `exposure`, and Core Image's filters for `image` where `colorAndTone`, with its faces looked
+    /// for (their skin is balanced), and no red-eye fix; nil where it changes nothing.
+    static func analyzing(
+        _ image: CIImage, exposure: ExposureReading, exposureInFilter: Bool, colorAndTone: Bool
+    ) -> AutoAdjustment? {
+        let found = colorAndTone ? image.autoAdjustmentFilters(options: [.redEye: false]) : []
         let filters = found.map { filter in
             (
                 name: filter.name,
@@ -239,10 +258,18 @@ struct AutoAdjustment: @unchecked Sendable {
                     })
             )
         }
-        return filters.isEmpty ? nil : AutoAdjustment(filters: filters)
+        guard !filters.isEmpty || exposure.ev != 0 else { return nil }
+        return AutoAdjustment(exposure: exposure, exposureInFilter: exposureInFilter, filters: filters)
     }
 
+    /// `image` adjusted: for a JPEG or HEIC its exposure first, then the filters.
     func apply(to image: CIImage) -> CIImage {
+        guard !exposureInFilter, exposure.ev != 0 else { return applyFilters(to: image) }
+        return applyFilters(to: image.applyingFilter("CIExposureAdjust", parameters: [kCIInputEVKey: exposure.ev]))
+    }
+
+    /// `image`, made with the exposure already, with the filters alone.
+    func applyFilters(to image: CIImage) -> CIImage {
         filters.reduce(image) { image, filter in image.applyingFilter(filter.name, parameters: filter.parameters) }
             .cropped(to: image.extent)
     }

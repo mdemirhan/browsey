@@ -38,7 +38,9 @@ import Testing
         #expect(keys(of: .clipboardMarks) == [.markClipboardItems])
         #expect(
             keys(of: .previews) == [
-                .iconPreviewKindsOff, .previewFormatBadges, .viewerZoomPhysicalPixels, .viewerShowsHDR, .memoryForSpeed,
+                .iconPreviewKindsOff, .previewFormatBadges, .viewerZoomPhysicalPixels, .viewerShowsHDR,
+                .viewerAutoAdjust,
+                .memoryForSpeed,
             ])
         #expect(keys(of: .commands) == Set(PreferenceKey.allCases).subtracting(listsOnly))
     }

@@ -82,6 +82,8 @@ final class ViewerController: NSViewController, NSTextViewDelegate {
         didSet { if showsNextAfterTagKey != oldValue { refreshChrome() } }
     }
     var onShowsNextAfterTagKeyChange: (Bool) -> Void = { _ in }
+    /// A meter item chosen (Meter Faces, Meter Whole Frame, Don't Adjust Exposure): the app's, kept by Settings.
+    var onAutoExposureChosen: (AutoExposure) -> Void = { _ in }
     /// The side the filmstrip runs along chosen in the ⋯ menu: the pane keeps it, as it keeps the strip's size.
     var onFilmstripSide: (FilmstripSide) -> Void = { _ in }
     /// What is drawn behind pictures: the Viewer view's own.
@@ -2007,8 +2009,8 @@ extension ViewerController {
     /// The commands of the picture's tools, taken while the viewer has the keyboard.
     static let pictureCommands: Set<ShortcutCommandID> = [
         .viewerZoom, .viewerZoomToFace, .viewerZoomToPreviousFace, .viewerRawPreview,
-        .viewerUseSavedEdits, .viewerAutoAdjust, .viewerHistogram,
-        .viewerExposureWarnings,
+        .viewerUseSavedEdits, .viewerAutoAdjust, .viewerMeterFaces, .viewerMeterWholeFrame, .viewerNoExposure,
+        .viewerHistogram, .viewerExposureWarnings,
         .viewerFocusPeaking, .viewerFocusPoint, .viewerZoomToFocusPoint, .viewerScores, .viewerInfo, .viewerZoomTool,
         .viewerSelectArea, .viewerLiveText, .viewerNavigator, .viewerCompare, .viewerMakeSelect,
         .viewerSwapCompare,

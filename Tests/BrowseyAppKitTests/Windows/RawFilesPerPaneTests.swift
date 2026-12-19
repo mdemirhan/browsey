@@ -98,7 +98,7 @@ extension ExplorerWindowlessTests {
             let app = tab.preferences.textViewerSettings.rawFiles
             #expect(app.savedEdits && app.autoAdjust)
             // The right's file has edits but the right doesn't use them: auto-adjusted.
-            #expect(await waitUntil { rightViewer.pictures.main.badge == .raw(.auto) })
+            #expect(await waitUntil { rightViewer.pictures.main.badge?.isRawAuto == true })
 
             // A viewer opened again in a pane starts with the pane's.
             #expect(await tab.closeViewer(in: left))
@@ -225,16 +225,17 @@ extension ExplorerWindowlessTests {
             viewer.pictures.show(DiskPath(real(harness, "b.dng")), modified: nil, fit: .opening, scale: 1)
             #expect(await waitUntil { slot.badge == .raw(.nothing) && !slot.isRendering })
             #expect(viewer.runPictureCommand(.viewerAutoAdjust))
-            #expect(await waitUntil { slot.badge == .raw(.auto) && !slot.isRendering })
+            #expect(await waitUntil { slot.badge?.isRawAuto == true && !slot.isRendering })
             // To a, kept plain only: its JPEG, then auto-adjusted.
             viewer.pictures.show(DiskPath(real(harness, "a.dng")), modified: nil, fit: .opening, scale: 1)
-            let seen = await watch(slot) { slot.badge == .raw(.auto) }
+            let seen = await watch(slot) { slot.badge?.isRawAuto == true }
             #expect(seen.done && !seen.pictures.contains { $0 === plainA }, "\(seen.badges)")
             #expect(seen.badges.allSatisfy { $0 != .raw(.nothing) }, "\(seen.badges)")
         }
 
-        // The switches sit in the Picture menu's RAW Files, under what RAW files show, ticked as they are, and dimmed
-        // while only the embedded JPEG shows, their ticks kept.
+        // Use Saved Edits sits in the Picture menu's RAW Files, under what RAW files show, and Auto-Adjust under its own
+        // heading above, with what it meters, the app's; ticked as they are, and dimmed while only the embedded JPEG
+        // shows, their ticks kept, the meter items while Auto-Adjust is off.
         @Test func theSwitchesSitInRawFilesAndDimUnderEmbeddedJPEGOnly() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
@@ -242,14 +243,27 @@ extension ExplorerWindowlessTests {
             let viewer = try await view("b.dng", in: tab.activePane, of: tab, harness)
             #expect(viewer.runPictureCommand(.viewerAutoAdjust))
             let menu = try #require(pictureMenu(viewer))
+            // It fits the smallest laptop screen whole, 900 points less the menu bar's 37, with no scrolling
+            // (docs/decisions.md): macOS moves a menu that would run off the screen's bottom up until it fits. 783
+            // points with the Auto-Adjust group.
+            #expect(menu.size.height < 863, "\(menu.size.height)")
             let titles = menu.items.map { String($0.title.prefix { $0 != "\t" }) }
+            let autoHeading = try #require(titles.firstIndex(of: "Auto-Adjust"))
+            #expect(
+                Array(titles[(autoHeading + 1)...].prefix(5)) == [
+                    "Auto-Adjust", "Meter Faces", "Meter Whole Frame", "Don’t Adjust Exposure", "",
+                ])
             let heading = try #require(titles.firstIndex(of: "RAW Files"))
             #expect(
-                Array(titles[(heading + 1)...].prefix(5)) == [
-                    "Embedded JPEG, Then RAW", "Embedded JPEG Only", "RAW Only", "Use Saved Edits", "Auto-Adjust",
+                Array(titles[(heading + 1)...].prefix(4)) == [
+                    "Embedded JPEG, Then RAW", "Embedded JPEG Only", "RAW Only", "Use Saved Edits",
                 ])
-            let auto = try #require(menu.items.first { $0.title.hasPrefix("Auto-Adjust") })
+            let auto = try #require(menu.items.first { $0.title.hasPrefix("Auto-Adjust") && !$0.isSectionHeader })
             #expect(auto.state == .on && auto.isEnabled)
+            // Whole Frame at first, ticked; the meter items on while Auto-Adjust is.
+            let wholeFrame = try #require(menu.items.first { $0.title.hasPrefix("Meter Whole Frame") })
+            #expect(wholeFrame.state == .on && wholeFrame.isEnabled)
+            #expect(menu.items.first { $0.title.hasPrefix("Meter Faces") }?.state == .off)
             #expect(menu.items.first { $0.title.hasPrefix("Use Saved Edits") }?.state == .off)
 
             var next = viewer.settings
@@ -258,8 +272,11 @@ extension ExplorerWindowlessTests {
             viewer.onSettingsChange(next)
             #expect(
                 !viewer.pictureCommandApplies(.viewerAutoAdjust) && !viewer.pictureCommandApplies(.viewerUseSavedEdits))
-            let dimmed = try #require(pictureMenu(viewer)?.items.first { $0.title.hasPrefix("Auto-Adjust") })
+            let dimmed = try #require(
+                pictureMenu(viewer)?.items.first { $0.title.hasPrefix("Auto-Adjust") && !$0.isSectionHeader })
             #expect(!dimmed.isEnabled && dimmed.state == .on)
+            let meter = try #require(pictureMenu(viewer)?.items.first { $0.title.hasPrefix("Meter Whole Frame") })
+            #expect(!meter.isEnabled && meter.state == .on)
             #expect(tab.activePane.viewSizes?.rawFiles == RawFilesOptions(show: .embeddedOnly, autoAdjust: true))
         }
 

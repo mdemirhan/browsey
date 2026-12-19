@@ -5,13 +5,15 @@ import BrowseyFileSystem
 import BrowseyFoundation
 @preconcurrency import VisionKit
 
-/// What the bar's badge says of a RAW shown.
+/// What the bar's badge says of a RAW shown, or of a JPEG or HEIC Auto-Adjust adjusted.
 enum PictureBadge: Equatable {
     case embedded
     /// The RAW rendered, with what was applied: nothing, its saved edits, or its auto adjustment.
     case raw(RawApplied)
     /// A camera macOS can't render: its embedded JPEG shows.
     case unsupported
+    /// A JPEG or HEIC Auto-Adjust adjusted.
+    case adjusted(ExposureReading, exposureOnly: Bool)
 
     var text: String {
         switch self {
@@ -20,15 +22,17 @@ enum PictureBadge: Equatable {
         case .raw(.edits(let app)): "RAW · Edits (\(app.shortName))"
         case .raw(.auto): "RAW · Auto"
         case .unsupported: "Embedded JPEG · RAW unsupported"
+        case .adjusted: "Auto"
         }
     }
 
-    /// What the badge's tooltip says: whose edits are applied, that Core Image adjusted it, or why the embedded JPEG
-    /// shows; nil for the rest.
+    /// What the badge's tooltip says: whose edits are applied, what Auto-Adjust did, or why the embedded JPEG shows;
+    /// nil for the rest.
     var tooltip: String? {
         switch self {
         case .raw(.edits(let app)): "Rendered with the edits saved in \(app.name)"
-        case .raw(.auto): "Rendered with Auto-Adjust"
+        case .raw(.auto(let reading, let exposureOnly)), .adjusted(let reading, let exposureOnly):
+            reading.tooltip(exposureOnly: exposureOnly)
         case .unsupported: "macOS can’t render this camera’s RAW files, so the JPEG inside the file shows."
         default: nil
         }
@@ -37,6 +41,12 @@ enum PictureBadge: Equatable {
     /// The RAW rendered, whatever was applied.
     var isRaw: Bool {
         if case .raw = self { return true }
+        return false
+    }
+
+    /// The RAW rendered with Auto-Adjust, whatever it metered.
+    var isRawAuto: Bool {
+        if case .raw(.auto) = self { return true }
         return false
     }
 }
@@ -311,6 +321,7 @@ final class PictureSlot {
         // Shown again after being hidden: once this turn is over, as what unhides it often shows another picture at
         // once (a step, the viewer put away), which wants nothing worked out for this one.
         panel.onShownAgain = { [weak self] in Task { @MainActor [weak self] in self?.shownAgain() } }
+        imageView.onInWindow = { [weak self] in Task { @MainActor [weak self] in self?.autoAdjustIfStale() } }
         panel.navigator.onPress = { [weak self] in
             guard let self, let window = self.imageView.window else { return }
             window.makeFirstResponder(self.imageView.keyboardView)
@@ -368,6 +379,29 @@ final class PictureSlot {
         renderedAgain(path)
     }
 
+    /// How Auto-Adjust works, the app's, changed (`PictureLoader.autoAdjust`): the file shown, made with Auto-Adjust,
+    /// is asked for again as it works now, its picture standing in until then, as for a switch turned. Not while it
+    /// isn't on screen (its tab behind another, its pane hidden), as it would be made first, before the pictures on
+    /// screen: once it shows again (`autoAdjustIfStale`).
+    func autoAdjustChanged() {
+        guard rawFiles.autoAdjust, let path, let header = versions.header, header.isRaw || header.isAdjustablePhoto
+        else { return }
+        guard panel.window != nil, !panel.isHiddenOrHasHiddenAncestor else {
+            autoAdjustStale = true
+            return
+        }
+        renderedAgain(path)
+    }
+
+    /// Auto-Adjust changed while the file shown wasn't on screen: it is asked for as it works now once it is.
+    private var autoAdjustStale = false
+
+    private func autoAdjustIfStale() {
+        guard autoAdjustStale, panel.window != nil, !panel.isHiddenOrHasHiddenAncestor else { return }
+        autoAdjustStale = false
+        autoAdjustChanged()
+    }
+
     /// The pane's RAW options, taken with nothing asked for them: for the file hidden behind several shown, which is
     /// shown anew or cleared next, as they end.
     func takeRawFiles(_ next: RawFilesOptions) {
@@ -379,8 +413,8 @@ final class PictureSlot {
     /// now (`arrived`): it changes once, never by way of its embedded JPEG or the RAW as macOS renders it. A RAW shown
     /// from its embedded JPEG (J, several shown) keeps it, and any other picture is the same however it is asked for.
     private func renderedAgain(_ path: DiskPath) {
-        if versions.header?.isRaw == true, !isUnsupported, !prefersEmbedded, let drawn,
-            drawn.image === versions.rendered?.image
+        if versions.header?.isRaw == true || versions.header?.isAdjustablePhoto == true, !isUnsupported,
+            !(versions.header?.isRaw == true && prefersEmbedded), let drawn, drawn.image === versions.rendered?.image
         {
             versions.standsIn = true
             awaitingAdjusted = true
@@ -434,6 +468,8 @@ final class PictureSlot {
         if let old = self.path { loader.stopListening(old, token) }
         // Another file: Select Area's area was of the one before.
         if !again { panel.area.clear() }
+        // Asked for as Auto-Adjust works now.
+        autoAdjustStale = false
         token = nil
         shows += 1
         let number = shows
@@ -684,7 +720,12 @@ final class PictureSlot {
         // The picture standing in for the RAW rendered as the switches are now stays drawn until that comes (or is
         // found unrenderable): what comes of the file meanwhile (its header and embedded JPEG) would draw the JPEG.
         // J pressed meanwhile asks for the embedded JPEG, which is then what is drawn; a file found unreadable shows so.
-        if awaitingAdjusted, versions.standsIn, !made.renderTried, !made.isUnreadable, !prefersEmbedded { return }
+        // (Embedded JPEG Only and several shown prefer a RAW's embedded JPEG; a JPEG or HEIC has none to prefer.)
+        if awaitingAdjusted, versions.standsIn, !made.renderTried, !made.isUnreadable,
+            !(made.header?.isRaw == true && prefersEmbedded)
+        {
+            return
+        }
         // Never less than was had: a file read again from its start, once let go from the budget, keeps what was
         // drawn of it meanwhile. What stood in for the picture until it was made for this room, or as the switches
         // are, gives way to it whole: a RAW rendering kept would say the RAW is rendered already.
@@ -712,9 +753,11 @@ final class PictureSlot {
     /// (not while another stands in for it, nor where only its embedded JPEG was read); nil where it has to be worked
     /// out (`RawDevelop.workedOut`). Nothing for any other picture, or with both switches off.
     var developShown: RawDevelop? {
-        guard versions.header?.isRaw == true, !rawFiles.adjustments.isNone else { return .plain }
+        let made = versions.header?.isRaw == true || versions.header?.isAdjustablePhoto == true
+        guard made, !rawFiles.adjustments.isNone else { return .plain }
         guard !versions.standsIn, versions.renderTried else { return nil }
-        return versions.develop
+        // A JPEG or HEIC Auto-Adjust left as it was has none.
+        return versions.develop ?? .plain
     }
 
     /// The show whose RAW's saved edits were checked (`checkSavedEdits`), and the check waiting or running.
@@ -914,9 +957,15 @@ final class PictureSlot {
 
     // MARK: The badge and J
 
-    /// What the bar's badge says: nil for a picture that isn't a RAW.
+    /// What the bar's badge says: nil for a picture that isn't a RAW, but for one Auto-Adjust adjusted.
     var badge: PictureBadge? {
-        guard let header = versions.header, header.isRaw else { return nil }
+        guard let header = versions.header else { return nil }
+        guard header.isRaw else {
+            guard let drawn, drawn.image === versions.rendered?.image, let auto = versions.develop?.auto else {
+                return nil
+            }
+            return .adjusted(auto.exposure, exposureOnly: auto.filters.isEmpty)
+        }
         if isUnsupported { return .unsupported }
         if let drawn, drawn.image === versions.rendered?.image {
             return .raw(versions.develop?.applied ?? .nothing)
@@ -941,7 +990,10 @@ final class PictureSlot {
     /// The RAW is being rendered, to show in place of its embedded JPEG, or of the picture rendered before the
     /// switches were turned.
     var isRendering: Bool {
-        guard let header = versions.header, header.isRaw, !isUnsupported else { return false }
+        guard let header = versions.header else { return false }
+        // A JPEG or HEIC made again as Auto-Adjust works now, the one before drawn meanwhile.
+        if !header.isRaw { return header.isAdjustablePhoto && awaitingAdjusted }
+        guard !isUnsupported else { return false }
         // Its embedded JPEG asked for, and found to be none: the RAW is rendered in its place.
         guard !prefersEmbedded else { return versions.lacksEmbedded && !versions.renderTried }
         return !versions.renderTried || awaitingAdjusted
@@ -1573,6 +1625,7 @@ final class PictureSlot {
     /// The picture is on screen again (several shown gave way to it): what its tools want and wasn't worked out while
     /// it was hidden is now.
     func shownAgain() {
+        autoAdjustIfStale()
         showFocus()
         updateScores()
         updateLiveText()

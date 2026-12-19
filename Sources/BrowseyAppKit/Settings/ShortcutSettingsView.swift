@@ -261,11 +261,13 @@ final class ShortcutRowView: ThemedView {
         self.owner = owner
         viewerCommand = ViewerKeyRows.viewerCommand(of: command.id).map(ShortcutCommands.definition)
         let label = ShortcutSettingsText.withoutEllipsis(command.label)
+        // Wrapped where it is longer than its column, never cut: a viewer command's column is narrower, beside both
+        // its keys, and two rows reading "RAW Files: Embedded JP" can't be told apart.
         labelText = ThemedText(
             label,
             style: SettingsStyle.style(DesignTokens.typeScale.body) {
                 command.fixed ? $0.palette.textTertiary : $0.palette.textPrimary
-            })
+            }, wrapping: true)
         hintText = hint.map { ThemedText($0, style: ShortcutSettingsView.hintStyle, wrapping: true) }
         tagPicker = TagKeys.slot(of: command.id) != nil ? TagKeyPicker(label: "Tag for \(label)") : nil
         if viewerCommand != nil {

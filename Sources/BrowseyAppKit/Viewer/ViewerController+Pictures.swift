@@ -75,6 +75,9 @@ extension ViewerController {
             next.pictureTools.navigator.toggle()
             settings = next
             onSettingsChange(next)
+        case .viewerMeterFaces, .viewerMeterWholeFrame, .viewerNoExposure:
+            guard let exposure = ViewerPictures.meterCommands[command] else { return false }
+            onAutoExposureChosen(exposure)
         case .viewerUseSavedEdits, .viewerAutoAdjust:
             var next = settings
             if command == .viewerUseSavedEdits {
@@ -248,6 +251,8 @@ extension ViewerController {
                 case .viewerNavigator: settings.pictureTools.navigator
                 case .viewerUseSavedEdits: settings.rawFiles.savedEdits
                 case .viewerAutoAdjust: settings.rawFiles.autoAdjust
+                case .viewerMeterFaces, .viewerMeterWholeFrame, .viewerNoExposure:
+                    ViewerPictures.meterCommands[command] == pictures.autoAdjust.exposure
                 default:
                     tool.map(pictures.isOn) ?? (command == .viewerRawPreview && pictures.showsEmbedded && showsPicture)
                 }
@@ -258,9 +263,11 @@ extension ViewerController {
 
     /// The tools' keys, and Zoom to 25%, 50%, 100% and 200% or to Fit's, as Settings → Shortcuts has them.
     var pictureToolKeys: [ShortcutCommandID: String] {
-        // The filmstrip's side too, which the ⋯ menu lists after Filmstrip, its key shown beside it where it has one.
+        // The filmstrip's side too, which the ⋯ menu lists after Filmstrip, its key shown beside it where it has one,
+        // and what RAW files show, which the Picture menu lists under RAW Files.
         let sides = FilmstripSide.allCases.compactMap { ShortcutCommandID(rawValue: $0.command.rawValue) }
-        let ids = ViewerHeaderView.menuTools + Self.zoomPresets.map(\.command) + sides
+        let shows = RawFilesShow.allCases.map(ViewerHeaderView.command)
+        let ids = ViewerHeaderView.menuTools + Self.zoomPresets.map(\.command) + sides + shows
         return Dictionary(uniqueKeysWithValues: ids.compactMap { id in keyLabel(id).map { (id, $0) } })
     }
 }

@@ -69,6 +69,9 @@ public struct AppPreferences: Codable, Equatable, Sendable {
     /// The Viewer shows a photo with HDR (a gain map, a ProRAW) with the display's extra brightness where the display
     /// has it; off, in standard range (Settings → Previews). On at first.
     public var viewerShowsHDR: Bool
+    /// Settings → Previews ▸ Auto-Adjust: how Auto-Adjust works, the app's; whether a pane uses it is the pane's
+    /// (`RawFilesOptions.autoAdjust`).
+    public var viewerAutoAdjust = AutoAdjustSettings()
     /// Folders are measured by themselves (Settings → General ▸ Calculate folder sizes automatically): with the Info
     /// panel open, or always with `autoCalculateFolderSizesAlways`; off, never. Read and written as one choice,
     /// `autoFolderSizeMode`.

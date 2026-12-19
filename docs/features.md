@@ -405,8 +405,11 @@ How to use Browsey, with pictures, is in [the guide](https://browsey.app/) (Help
 - **Instant RAWs**: camera RAW files show their embedded JPEG at once, then the RAW itself once it is ready.
   `J` (*Embedded JPEG* in the Picture menu) switches the picture shown between them, and RAW Files in the Picture menu chooses what the pane's RAWs show: *Embedded JPEG, Then RAW*, *Embedded JPEG Only*, or *RAW Only*.
   RAWs from cameras macOS can't yet read still show their embedded JPEG.
-- **Saved edits and Auto-Adjust for RAWs**: under RAW Files in the Picture menu, *Use Saved Edits* shows a RAW with an estimate of the edits Lightroom, Camera Raw or Capture One saved for it, and *Auto-Adjust* applies macOS's automatic adjustment to a RAW with no saved edits.
-  The badge then says *RAW · Edits* with whose edits (*LR*, *ACR* or *C1*), or *RAW · Auto*.
+- **Saved edits and Auto-Adjust for RAWs**: under RAW Files in the Picture menu, *Use Saved Edits* shows a RAW with an estimate of the edits Lightroom, Camera Raw or Capture One saved for it.
+  Under Auto-Adjust, *Auto-Adjust* sets the exposure of a RAW with no saved edits, then applies macOS's automatic adjustment.
+  It meters the whole frame, or the faces (*Meter Faces*, falling back to the whole frame with no face), or leaves the exposure alone (*Don't Adjust Exposure*).
+  Settings → Previews ▸ Auto-Adjust sets how far it darkens, a compensation, whether faces may be brightened past a white background, whether color and tone are adjusted too, and whether JPEG and HEIC pictures are adjusted as well.
+  The badge then says *RAW · Edits* with whose edits (*LR*, *ACR* or *C1*), or *RAW · Auto* (*Auto* for a JPEG or HEIC), its tooltip saying the exposure and where it was metered from.
   Both are off at first, each pane's own and kept by tab views and folder views, and each has a button on the viewer's bar.
 - **Single-key photography tools** (all customizable in Settings → Shortcuts → Viewer):
   - `Z`: switch between fit and the zoom last chosen in the pane (100% at first).

@@ -113,7 +113,8 @@ public enum ShortcutSettingsText {
         case .compare:
             "Compares the pictures selected. The Viewer keys work only while the Viewer has the keyboard."
         case .viewerZoom, .viewerZoomActual, .viewerZoomToFace, .viewerZoomToPreviousFace, .viewerRawPreview,
-            .viewerUseSavedEdits, .viewerAutoAdjust, .viewerHistogram,
+            .viewerUseSavedEdits, .viewerAutoAdjust, .viewerMeterFaces, .viewerMeterWholeFrame, .viewerNoExposure,
+            .viewerRawEmbeddedThenRaw, .viewerRawEmbeddedOnly, .viewerRawOnly, .viewerHistogram,
             .viewerExposureWarnings, .viewerInfo,
             .viewerNavigator, .viewerMakeSelect, .viewerSwapCompare, .viewerFilmstrip,
             .viewerRotateRight, .viewerRotateLeft, .firstViewerFile, .lastViewerFile, .closeViewer, .viewerEditing,

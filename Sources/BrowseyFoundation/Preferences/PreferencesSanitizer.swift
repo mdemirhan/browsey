@@ -400,6 +400,9 @@ public enum PreferencesSanitizer {
             previewFormatBadges: bool(record, "previewFormatBadges", defaults.previewFormatBadges),
             viewerZoomPhysicalPixels: bool(record, "viewerZoomPhysicalPixels", defaults.viewerZoomPhysicalPixels),
             viewerShowsHDR: bool(record, "viewerShowsHDR", defaults.viewerShowsHDR),
+            // A record that doesn't hold it (a window's session read over the app's) keeps the one it has.
+            viewerAutoAdjust: record["viewerAutoAdjust"] == nil
+                ? defaults.viewerAutoAdjust : AutoAdjustSettings.sanitize(record["viewerAutoAdjust"]),
             autoCalculateFolderSizes: bool(record, "autoCalculateFolderSizes", defaults.autoCalculateFolderSizes),
             autoCalculateFolderSizesAlways: bool(
                 record, "autoCalculateFolderSizesAlways", defaults.autoCalculateFolderSizesAlways),
