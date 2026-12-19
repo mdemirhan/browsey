@@ -3,7 +3,8 @@
 #
 # Measures the frame times of scrolling on demand: FrameTimeGUITests puts a window on a folder of 3,000 files on screen
 # and scrolls the List, the Icons view and the Compact List, each at its default size and at its largest, and each
-# grouped by Kind at its default size, three times.
+# grouped by Kind at its default size, then the Icons view at 32 pt and the Compact List at 160 pt in a window as large as
+# the screen, three times.
 # It runs behind the test lock, needs the fixture trees (bun tools/fixtures/generate.ts) and jq, and writes the numbers
 # to --out (build/frame-timings.json by default).
 #

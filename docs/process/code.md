@@ -98,7 +98,7 @@ How a change goes from `/change` to landing is in [changes.md](changes.md), and 
 ## Speed
 
 - **Speed is measured on demand, in the worst cases**, never by a release or CI.
-  - The frame times of scrolling by `scripts/frame-times.sh`, which is to include the smallest sizes (32 pt icons, 160 pt columns) in a window as large as the screen: a screen of the smallest items is where scrolling stutters.
+  - The frame times of scrolling by `scripts/frame-times.sh`, which includes the smallest sizes (32 pt icons, 160 pt columns) in a window as large as the screen: a screen of the smallest items is where scrolling stutters.
   - The main thread's stalls while large folders are opened, gone back into and filtered by `scripts/stalls.sh`, which scrolling's frame times never see.
   - Each script's header says what it runs and what it compares with; nothing passes or fails on either, as a Mac's numbers move with its load.
   - Anything else wanting speed is guarded by a test that bounds CPU time (`CPUTime.measureThread`).

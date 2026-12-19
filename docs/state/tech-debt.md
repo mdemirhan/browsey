@@ -135,10 +135,6 @@ Measured on 2026-12-16; the work for each is planned in [plans/maintainability.m
 
 ## Speed left unmeasured
 
-- **`scripts/frame-times.sh` doesn't measure the smallest sizes.**
-  It scrolls each view at its default size and its largest;
-  the smallest (32 pt icons, 160 pt columns) in a window as large as the screen, where scrolling stutters most, is what [process/code.md](../process/code.md) ("Speed is measured on demand, in the worst cases") asks of it, and is left from phase 3 of [records/performance.md](../records/performance.md).
-  Until then `scripts/stalls.sh` covers those sizes for opening, going back in and filtering, not frame by frame.
 - **What reading XMP costs on a network share, and while another app rewrites a sidecar, was never timed.**
   The culling work measured folders with sidecars on the startup disk only ([records/photo-culling-speed.md](../records/photo-culling-speed.md), "Not measured").
 - **One face-quality request took 465 ms once** (`VNDetectFaceCaptureQualityRequest`, a 24 MP JPEG with many faces), against 2 to 5 ms every other time;

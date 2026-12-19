@@ -1,6 +1,7 @@
 // The frame times of scrolling, measured on demand by scripts/frame-times.sh: a real window on a folder of 3,000 files,
-// each view scrolled at its default size and at its largest, and grouped by Kind at its default size, the main thread's
-// time over each frame measured as the scenario's `scroll` step measures it
+// each view scrolled at its default size and at its largest, grouped by Kind at its default size, and the Icons view and
+// the Compact List at their smallest in a window as large as the screen, the main thread's time over each frame measured
+// as the scenario's `scroll` step measures it
 import AppKit
 import BrowseyFileSystem
 import BrowseyFoundation
@@ -49,6 +50,8 @@ struct FrameTimeGUITests {
         var value: Double?
         /// The groups shown, by Kind: a header held at the top over the items scrolling under it, and others passing.
         var grouped = false
+        /// The window as large as the screen: with the smallest items, the most of them drawn at once.
+        var screenSized = false
     }
 
     private static let setups = [
@@ -60,6 +63,8 @@ struct FrameTimeGUITests {
         Setup(view: "list", size: "grouped", command: .viewAsDetails, value: nil, grouped: true),
         Setup(view: "icons", size: "grouped", command: .viewAsIcons, value: 64, grouped: true),
         Setup(view: "compact", size: "grouped", command: .viewAsList, value: 292, grouped: true),
+        Setup(view: "icons", size: "smallest", command: .viewAsIcons, value: 32, screenSized: true),
+        Setup(view: "compact", size: "smallest", command: .viewAsList, value: 160, screenSized: true),
     ]
 
     private func waitUntil(_ condition: () -> Bool) async -> Bool {
@@ -86,11 +91,13 @@ struct FrameTimeGUITests {
         let tab = try #require(windows.front as? MainWindowController)
         let window = try #require(tab.window)
         #expect(await waitUntil { window.isVisible })
-        window.setFrame(NSRect(x: 80, y: 80, width: 1_280, height: 800), display: true)
+        let usual = NSRect(x: 80, y: 80, width: 1_280, height: 800)
+        let screen = try #require(window.screen ?? NSScreen.main).visibleFrame
         defer { for tab in windows.allTabs { tab.window?.close() } }
 
         var timings: [FrameTiming] = []
         for setup in Self.setups {
+            window.setFrame(setup.screenSized ? screen : usual, display: true)
             tab.perform(setup.command)
             tab.perform(setup.grouped ? .groupByKind : .groupByNone)
             if let value = setup.value {
