@@ -4301,10 +4301,13 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     /// A disk's top folder, or a selection with a disk in it, is never measured from here (a walk of the whole disk),
     /// as the bar offers no Calculate size or refresh for it; a measurement of it under way can be stopped.
     func askStatusSize(_ ask: WindowFolderSizes.Ask) {
-        let paths =
+        var paths =
             selection.isEmpty
             ? statusFolderPath.map { [$0] } ?? [] : selectedEntries.filter(\.isFolderSizeEligible).map(\.path)
         if ask != .stop, paths.contains(where: VolumePaths.isVolumeRootPath) { return }
+        // A folder whose name can't be read can't be reached: its walk would fail, or measure the folder really named so.
+        let unreadable = unreadableNamePaths
+        paths.removeAll { unreadable.contains($0) }
         folderSizes.ask(ask, of: paths)
     }
 }

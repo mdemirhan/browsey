@@ -189,6 +189,19 @@ extension ExplorerWindowlessTests {
             await window.close()
         }
 
+        // The status bar's Calculate size leaves a folder whose name can't be read: its walk would fail, or measure the
+        // folder really named so.
+        @Test func theStatusBarMeasuresNoFolderWhoseNameCantBeRead() async throws {
+            let window = try await BadBytesWindow.open()
+            let tab = window.tab
+            let bad = try #require(
+                tab.content.entries.first { $0.name == collidedFolder && $0.nameIsUnreadable == true })
+            tab.content.select(paths: [bad.path])
+            tab.content.askStatusSize(.calculate)
+            #expect(tab.content.folderSizes.entryNow(bad.path) == .idle)
+            await window.close()
+        }
+
         // So are the other ways to act on it: a double-click, Return, a drag out, the menu on its row, the Tags
         // popover, a rename begun in its row.
         @Test func theOtherWaysToActOnABadRowAreRefused() async throws {
