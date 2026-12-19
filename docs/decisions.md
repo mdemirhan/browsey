@@ -149,7 +149,8 @@ How to write an entry, and what is not one: [process/proposing-a-decision.md](pr
   no command outside the Viewer takes a key without ⌘, ⌃ or ⌥**, so typing a name never runs a command.
 - **A search's conditions are words typed in its text** (`kind:pdf`, `size:>10mb`, `tag:red`), and the text is the one place a condition is added and changed.
 - **The menus keep Finder's order and groups, and fit a laptop's screen with no scrolling;
-  the command palette lists every command.**
+  where both can't hold, commands that share a name become a submenu in Finder's place.**
+  The command palette lists every command.
 
 ## Where the app differs from Finder
 
