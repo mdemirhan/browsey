@@ -121,6 +121,21 @@ extension MainWindowController {
         MainActor.assumeIsolated {
             panel.dataSource = QuickLookController.shared
             panel.delegate = QuickLookController.shared
+            quickLookTakenOver()
+        }
+    }
+
+    /// The panel open as this window comes forward was another window's, which let go of its item: it shows what is
+    /// selected here, as Finder's does, or closes with nothing to show.
+    func quickLookTakenOver() {
+        let quickLook = QuickLookController.shared
+        guard quickLook.panel.isVisible, quickLook.path == nil else { return }
+        let selection = content.selection
+        guard let path = selection.leadPath ?? selection.paths.first, !content.unreadableNamePaths.contains(path)
+        else { return quickLook.close() }
+        let content = content
+        quickLook.show(path, from: window) { path in
+            QuickLookItemFrame.picture(of: path, entries: content.entries, in: content.view)
         }
     }
 

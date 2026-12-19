@@ -90,7 +90,6 @@ not fixed yet.
 - **A window keeps a folder's size after an Undo or Redo of a merge made under another spelling of the name**: the window is told the paths in the pasted spelling, so its own copy of the folder merged into under the disk's spelling keeps its old size until the window asks again;
   the shared store forgets it, so no automatic total takes it ([records/folder-sizes.md](../records/folder-sizes.md)).
 - **With Calculate folder sizes automatically set to Always and the Info panel closed**, a bundle opened as a folder outside the home folder isn't measured until the panel opens, and several folders selected while the Viewer shows several, or Compare, are not measured.
-- **Quick Look open while another window comes forward** keeps its panel but shows no item there.
 - **The journal's record of a move to another disk isn't flushed.**
   Lost at a power cut in the first seconds of the copy, it leaves the copy so far under a hidden name on the other disk, nothing telling of it; its original is whole.
   No file is at stake, and flushing it would cost each folder moved about 9 ms (2026-12-13).

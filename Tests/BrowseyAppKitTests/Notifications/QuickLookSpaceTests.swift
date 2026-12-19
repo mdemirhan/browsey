@@ -224,5 +224,33 @@ extension ExplorerWindowlessTests {
             quickLook.close()
             await harness.close()
         }
+
+        // Quick Look open in one window as another comes forward: it shows what the window in front has selected, or
+        // closes when nothing is, instead of staying open with nothing in it.
+        @Test func quickLookFollowsTheWindowThatComesForward() async throws {
+            let harness = try ExplorerHarness.windowless()
+            let tab = try await opened(harness)
+            let note = try #require(tab.content.entries.first { $0.name == "note.txt" })
+            let quickLook = QuickLookController.shared
+            let system = quickLook.panel
+            let fake = FakeQuickLookPanel()
+            quickLook.panel = fake
+            defer { quickLook.panel = system }
+            fake.isVisible = true
+            // The other window let go of its item.
+            quickLook.ended()
+
+            tab.content.select(paths: [note.path])
+            tab.quickLookTakenOver()
+            #expect(quickLook.path == note.path)
+            #expect(fake.isVisible)
+
+            quickLook.ended()
+            tab.content.select(paths: [])
+            tab.quickLookTakenOver()
+            #expect(!fake.isVisible)
+            #expect(quickLook.path == nil)
+            await harness.close()
+        }
     }
 }

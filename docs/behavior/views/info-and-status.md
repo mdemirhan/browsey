@@ -13,6 +13,11 @@ The File menu, Help and the toolbar's tooltip name ⌘Y;
 Open in Viewer's item shows Space, which the window handles, as Rename's shows F2.
 Quick Look's button is Finder's eye, and no other button shows an eye.
 
+### Quick Look follows the window in front
+
+With Quick Look open, another Browsey window coming forward shows the item selected there, as Finder does;
+with nothing selected there, or a name that can't be read, Quick Look closes rather than staying open with nothing in it.
+
 ## The Info panel
 
 ### The Info panel shows the file's own picture
