@@ -9,14 +9,14 @@ import BrowseyOperations
 /// commands are in ClipboardShelfActions.swift.
 @MainActor
 final class TabClipboard {
-    private(set) weak var tab: MainWindowController?
+    private(set) weak var tab: (any ClipboardHost)?
     private var flash = ClipboardFlashTracker()
     private(set) var menu: ClipboardMenuView?
     private var list: ToolbarListPopover?
     /// The list was opened by a click on the button: a key typed then shows the button's keyboard ring.
     private var openedByClick = false
 
-    init(tab: MainWindowController) {
+    init(tab: any ClipboardHost) {
         self.tab = tab
     }
 
@@ -25,14 +25,14 @@ final class TabClipboard {
     /// The marks the rows show now, without a flash.
     var marks: ClipboardMarks? {
         guard let tab else { return nil }
-        return ClipboardMarks(tab.services.clipboard.contents, enabled: tab.preferences.markClipboardItems)
+        return ClipboardMarks(tab.sharedClipboard.contents, enabled: tab.preferences.markClipboardItems)
     }
 
     /// The clipboard or the setting changed: the rows mark it again, and flash: every mark for a new Copy, Cut or Put
     /// Back, the marks an Add put on or switched for an Add.
     func marksChanged() {
         guard let tab else { return }
-        let clipboard = tab.services.clipboard
+        let clipboard = tab.sharedClipboard
         let contents = clipboard.contents
         // Files another app copied are marked without a flash: the flash says "you just did this", and the person
         // did nothing here.
@@ -40,8 +40,7 @@ final class TabClipboard {
         let flashing: ClipboardFlashTracker.Flash = clipboard.isTakingIn ? .none : changed
         let marks = marks?.flashing(flashing.paths)
         let flashes = flashing != .none && marks != nil
-        for pane in tab.panes { pane.content.clipboardMarksChanged(marks, flash: flashes) }
-        tab.sidebarController.clipboardMarksChanged(marks, flash: flashes)
+        tab.showClipboardMarks(marks, flash: flashes)
         // An emptied clipboard closes its list (and a later Copy doesn't open it again).
         if let menu {
             if let summary = ClipboardRules.describe(contents) {
@@ -77,22 +76,22 @@ final class TabClipboard {
         guard tab != nil, !isOpen else { return }
         afterLookingAtSystemClipboard { [weak self] in
             guard let self, let tab = self.tab, !isOpen else { return }
-            open(from: tab.explorerToolbar.button(.clipboard) ?? NSView())
+            open(from: tab.clipboardButton ?? NSView())
         }
     }
 
     private func open(from button: NSView) {
         guard let tab, let window = tab.window, let host = window.contentView,
-            let summary = ClipboardRules.describe(tab.services.clipboard.contents)
+            let summary = ClipboardRules.describe(tab.sharedClipboard.contents)
         else { return }
-        tab.undoHistoryUI.close()
+        tab.closeUndoHistoryList()
         AppMenuPresenter.shared.close()
         let hint = pasteKeyLabel.map { "Paste with \($0)" } ?? "Ready to paste"
         let view = ClipboardMenuView(
             summary: summary, pasteHint: hint, putBackCount: putBackCount,
-            offersCopyAgain: tab.services.clipboard.isOnlyHere)
-        view.iconStore = tab.services.iconStore
-        view.showsPutBackDot = tab.services.clipboard.offersPutBack
+            offersCopyAgain: tab.sharedClipboard.isOnlyHere)
+        view.iconStore = tab.iconStore
+        view.showsPutBackDot = tab.sharedClipboard.offersPutBack
         view.onReveal = { [weak self] path in
             self?.close()
             self?.revealClipboardItem(path)
@@ -167,13 +166,13 @@ final class TabClipboard {
 
     /// How many items Put Back would bring back, or nil.
     private var putBackCount: Int? {
-        tab?.services.clipboard.previous.map(\.picks.count)
+        tab?.sharedClipboard.previous.map(\.picks.count)
     }
 
     /// The × of an item: only it goes; the list stays open.
     private func remove(_ path: DiskPath) {
         guard let tab else { return }
-        let clipboard = tab.services.clipboard
+        let clipboard = tab.sharedClipboard
         // The same clipboard with an item fewer: what Put Back would bring back stays.
         clipboard.set(
             ClipboardRules.removeItem(clipboard.contents, path), follows: clipboard.contents.capturedAt,
@@ -188,7 +187,7 @@ extension TabClipboard {
     /// app copied are taken in. Paste, Move Items Here, the Adds and the clipboard's list go through it; Clear looks
     /// too, quietly (`clearClipboard`).
     func afterLookingAtSystemClipboard(_ then: @escaping @MainActor () -> Void) {
-        guard let clipboard = tab?.services.clipboard else { return }
+        guard let clipboard = tab?.sharedClipboard else { return }
         guard clipboard.hasUnlookedChange else {
             then()
             return
@@ -206,7 +205,7 @@ extension TabClipboard {
     /// back (a Clear or a Copy while the look went on let it go).
     func clipboardTookIn(_ taken: SharedClipboard.TakenIn) {
         guard let tab else { return }
-        let clipboard = tab.services.clipboard
+        let clipboard = tab.sharedClipboard
         guard let kept = taken.kept, clipboard.offersPutBack, clipboard.previous == kept else { return }
         NotificationOverlay.push(
             .success, title: ClipboardTexts.takenInMessage(count: taken.count, replaced: kept.picks.count),
@@ -214,7 +213,7 @@ extension TabClipboard {
     }
 
     func copyClipboardAgainForOtherApps() {
-        tab?.services.clipboard.copyAgainForOtherApps()
+        tab?.sharedClipboard.copyAgainForOtherApps()
     }
 
     /// Paste's key as the menus show it ("⌘V"), or nil when it has none.
@@ -237,7 +236,7 @@ extension TabClipboard {
     /// list Clear is about to let go of. Something put on the clipboard while it looked (a Copy, an Add) is what was
     /// done last, and isn't cleared.
     func clearClipboard() {
-        guard let clipboard = tab?.services.clipboard else { return }
+        guard let clipboard = tab?.sharedClipboard else { return }
         guard clipboard.hasUnlookedChange else {
             clearNow()
             return
@@ -252,7 +251,7 @@ extension TabClipboard {
 
     private func clearNow() {
         guard let tab else { return }
-        tab.services.clipboard.set(.empty, from: tab.windowID)
+        tab.sharedClipboard.set(.empty, from: tab.windowID)
         tab.clipboardChanged()
     }
 
@@ -261,11 +260,7 @@ extension TabClipboard {
     func revealClipboardItem(_ path: DiskPath) {
         guard let tab else { return }
         let parent = ClipboardRules.parentPath(path)
-        let selectIt = { [weak tab] in
-            guard let tab else { return }
-            tab.content.select(paths: [path])
-            tab.content.focusList()
-        }
+        let selectIt = { [weak tab] in tab?.selectInList([path]) }
         if parent == tab.shownFolderPath {
             selectIt()
             return
@@ -280,7 +275,7 @@ extension TabClipboard {
             once.token = nil
             if tab.folderPath == parent { selectIt() }
         }
-        tab.go(to: parent)
+        tab.openFolder(parent)
     }
 
     /// What Copy records of each item: from the list, its kind, link and executable flags; from the tree,
@@ -288,12 +283,12 @@ extension TabClipboard {
     var clipboardSourceEntries: [DiskPath: ClipboardSourceEntry] {
         guard let tab else { return [:] }
         if tab.focusedPane == .tree {
-            guard let path = tab.sidebarController.selectedTreeTargetPath else { return [:] }
+            guard let path = tab.selectedTreeTargetPath else { return [:] }
             return [path: ClipboardSourceEntry(kind: .directory, isSymlink: false)]
         }
         var entries: [DiskPath: ClipboardSourceEntry] = [:]
         let selected = Set(tab.selectedPaths)
-        for entry in tab.content.entries where selected.contains(entry.path) {
+        for entry in tab.listedEntries where selected.contains(entry.path) {
             entries[entry.path] = ClipboardSourceEntry(
                 kind: entry.kind.rules, isSymlink: entry.isSymlink, isExecutable: entry.isExecutable)
         }
@@ -305,7 +300,7 @@ extension TabClipboard {
     var pasteDestinationPath: DiskPath? {
         guard let tab else { return nil }
         return PasteDestination.resolve(
-            menu: nil, clipboardSourcePaths: tab.services.clipboard.contents.sourcePaths,
+            menu: nil, clipboardSourcePaths: tab.sharedClipboard.contents.sourcePaths,
             currentPath: tab.shownFolderPath, isSearchMode: tab.searchRootPath != nil,
             homePath: DiskPath.home)
     }
@@ -332,7 +327,7 @@ extension TabClipboard {
                     writeLocked: tab.isWriteLocked)
                 guard
                     let destination = ContextMenuRules.pasteDestination(
-                        subject, world, clipboardSourcePaths: tab.services.clipboard.contents.sourcePaths)
+                        subject, world, clipboardSourcePaths: tab.sharedClipboard.contents.sourcePaths)
                 else { return }
                 Task { await actions.pasteFromClipboard(into: destination) }
             }
@@ -353,7 +348,7 @@ extension TabClipboard {
                 self?.addToClipboard(mode, paths: paths, entries: entries)
             }
         case .switchClipboardMode:
-            let contents = tab.services.clipboard.contents
+            let contents = tab.sharedClipboard.contents
             let paths = subject.paths
             guard let mode = paths.compactMap({ contents.pick(at: $0)?.mode }).first else { return }
             // A picture's folded sidecars switch with it, unless another of their pictures keeps the intent they had.
@@ -377,7 +372,7 @@ extension TabClipboard {
         }
         if !tree, let tab {
             let listed = Set(subject.paths)
-            for entry in tab.content.entries where listed.contains(entry.path) {
+            for entry in tab.listedEntries where listed.contains(entry.path) {
                 entries[entry.path] = ClipboardSourceEntry(
                     kind: entry.kind.rules, isSymlink: entry.isSymlink, isExecutable: entry.isExecutable)
             }

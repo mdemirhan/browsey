@@ -499,6 +499,13 @@ Not done, weighed after 5.1 and 5.2:
 - The one form that would buy testability is a narrow host for `TabClipboard` alone, its needs of the panes turned into members that give values ("show these marks", "the selected entries"): about 150 lines and its tests, not covering drags or search.
   It is the owner's to choose, later.
 
+As done, the narrow host the owner chose (`Clipboard/ClipboardHost.swift`): `TabClipboard` holds a `ClipboardHost`, not the window.
+- It is what the clipboard uses of its tab: the window, its ID and preferences, the app's clipboard, the icons, the toolbar's button, the folder on screen and the search, the selection and the list's entries, the tree's selected folder, the write gate and the file operations, and the sidecars a picture takes along;
+  the requests are to show the marks (every pane's rows and the sidebar's), to say the clipboard changed, to close the Undo History, to select items in the list, to open a folder, and to hear of the folder opening.
+- The window conforms, each member a line or two over what it was called before;
+  `TabDragDrop` and `TabSearch` still take the window.
+- `ClipboardHostTests` run the clipboard over a stand-in with no window: the marks and their flash, what Copy records from the list and from the tree, where Paste goes, Clear, and Reveal in place or once the folder has opened.
+
 5.4 **`performCommand` by area.**
 - 92 case labels over all 181 `AppCommand`s become handlers by area:
   - view and look (71 commands);

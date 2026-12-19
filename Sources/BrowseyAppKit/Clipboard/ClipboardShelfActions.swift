@@ -41,12 +41,12 @@ extension TabClipboard {
     /// stays as it is.
     func addToClipboard(_ mode: ClipboardMode, paths: [DiskPath], entries: [DiskPath: ClipboardSourceEntry]) {
         guard let tab, !paths.isEmpty else { return }
-        let contents = tab.services.clipboard.contents
+        let contents = tab.sharedClipboard.contents
         let (carried, kept) = clipboardSidecars(
             with: paths, keptBy: contents.picks.filter { $0.mode != mode }.map(\.path))
         let onClipboard = Set(contents.sourcePaths)
         let paths = paths + carried.filter { !kept.contains($0) || !onClipboard.contains($0) }
-        let plan = ClipboardRules.planAdd(tab.services.clipboard.contents, mode, paths, entries: entries)
+        let plan = ClipboardRules.planAdd(tab.sharedClipboard.contents, mode, paths, entries: entries)
         guard !plan.clashes.isEmpty else {
             finishAdd(mode, paths: paths, entries: entries, answer: .keepBoth)
             return
@@ -63,7 +63,7 @@ extension TabClipboard {
         answer: ClipboardClashAnswer
     ) {
         guard let tab else { return }
-        let clipboard = tab.services.clipboard
+        let clipboard = tab.sharedClipboard
         let current = clipboard.contents
         let plan = ClipboardRules.planAdd(current, mode, paths, entries: entries)
         let stamp = WindowWriteActions.clipboardStamp()
@@ -87,7 +87,7 @@ extension TabClipboard {
     /// pictures stays; the rest stay as they are.
     func removeFromClipboard(_ paths: [DiskPath]) {
         guard let tab else { return }
-        let clipboard = tab.services.clipboard
+        let clipboard = tab.sharedClipboard
         let (carried, kept) = clipboardSidecars(with: paths, keptBy: clipboard.contents.sourcePaths)
         let removing = paths + carried.filter { !kept.contains($0) }
         // A sidecar a picture still on the clipboard keeps is moved only while every picture of its is.
@@ -102,7 +102,7 @@ extension TabClipboard {
     /// Copy Instead of Moving, Move Instead of Copying: the items at `paths` are pasted as `mode` says from now on.
     func setClipboardMode(_ paths: [DiskPath], to mode: ClipboardMode) {
         guard let tab else { return }
-        let clipboard = tab.services.clipboard
+        let clipboard = tab.sharedClipboard
         let stamp = WindowWriteActions.clipboardStamp()
         // The sidecars of the pictures switched are moved only while every picture of theirs is.
         let next = settlingSidecarIntents(
@@ -115,7 +115,7 @@ extension TabClipboard {
     /// Use This One Instead: the item at `path` keeps its name when pasted, and the other of its name takes another.
     func keepClipboardName(of path: DiskPath) {
         guard let tab else { return }
-        let clipboard = tab.services.clipboard
+        let clipboard = tab.sharedClipboard
         let next = ClipboardRules.keepName(clipboard.contents, of: path)
         guard next != clipboard.contents else { return }
         clipboard.set(next, follows: clipboard.contents.capturedAt, from: tab.windowID)
@@ -126,7 +126,7 @@ extension TabClipboard {
     /// in its place, so a second Put Back swaps them again.
     func putBackClipboard() {
         guard let tab else { return }
-        let clipboard = tab.services.clipboard
+        let clipboard = tab.sharedClipboard
         guard clipboard.putBack(from: tab.windowID) else { return }
         tab.clipboardChanged()
         NotificationOverlay.push(.success, title: ClipboardTexts.putBackMessage(clipboard.contents), in: tab.window)
@@ -134,7 +134,7 @@ extension TabClipboard {
 
     /// A Copy or Cut just replaced a clipboard built with Add: the toast says so, with Put Back.
     func clipboardReplaced(keeping kept: CopyPasteClipboard) {
-        guard let tab, let summary = ClipboardRules.describe(tab.services.clipboard.contents) else { return }
+        guard let tab, let summary = ClipboardRules.describe(tab.sharedClipboard.contents) else { return }
         NotificationOverlay.push(
             .success, title: ClipboardTexts.replacedMessage(summary, replaced: kept.picks.count), in: tab.window,
             action: (ClipboardTexts.putBackButton, { [weak self] in self?.putBackClipboard() }))
