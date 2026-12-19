@@ -146,7 +146,7 @@ Each found by the file operations review on disk images, and still so ([records/
 - **On exFAT a case-only batch rename of a name with Σ is reported as gone though it happened**, and Undo records nothing: a fault of macOS 27's exFAT driver, which `mv` shows too.
 - **A batch rename whose chain has an item that can't move aside late in it** can leave another item numbered ("b 2"), even with Skip or Block; with the stuck item earlier, everything is put back.
 - **A Delete Immediately that fails part way names only the item that stopped it**, not that part of the folder is already gone.
-- **Empty Trash holds the write slot for as long as Finder takes**, up to the script's one-day limit, with no Stop.
+- **Empty Trash holds the write slot for as long as Finder takes**, up to the script's one-day limit, with no Stop in Browsey: a write refused meanwhile names Finder.
 - **A person's own `._x` file copied beside `x` to a disk that keeps attributes in `._` files** is written over by the disk's attribute file for `x`; a move notices, a copy reports success.
 - **A folder whose ACL denies its own deletion, moved to another disk,** is emptied and then left behind.
 

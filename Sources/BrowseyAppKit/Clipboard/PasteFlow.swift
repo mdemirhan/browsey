@@ -269,8 +269,8 @@ extension WindowWriteActions {
         guard !missing.isEmpty else {
             switch outcome {
             case .blocked(let message), .error(let message):
-                if message == WriteDialogs.busyMessage {
-                    dialogs.showBusy(.operation(action), in: window)
+                if WriteDialogs.isBusyMessage(message) {
+                    dialogs.showBusy(.operation(action), while: session.coordinator.activeOperation, in: window)
                 } else {
                     dialogs.showRefusal(.operation(action), message: message, in: window)
                 }

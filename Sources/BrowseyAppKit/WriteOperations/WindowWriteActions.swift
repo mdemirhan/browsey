@@ -55,7 +55,7 @@ final class WindowWriteActions {
         if session.card == nil, session.releaseEndedForeign() {
             return true
         }
-        dialogs.showBusy(action, in: window)
+        dialogs.showBusy(action, while: coordinator.activeOperation, in: window)
         return true
     }
 
@@ -828,8 +828,8 @@ final class WindowWriteActions {
             if error is StopError { return .cancelled }
             let message = errorMessage(error)
             if message.contains(WriteServiceMessages.writeOperationBusy) {
-                dialogs.showBusy(.operation(action), in: window)
-                return .blocked(message: WriteDialogs.busyMessage)
+                dialogs.showBusy(.operation(action), while: coordinator.activeOperation, in: window)
+                return .blocked(message: WriteDialogs.busyMessage(coordinator.activeOperation))
             }
             if showsRefusal {
                 dialogs.showRefusal(.operation(action), message: message, in: window)
@@ -884,8 +884,8 @@ final class WindowWriteActions {
         }
         guard let ticket = prepared.ticket else {
             if prepared.refusal == .busy {
-                dialogs.showBusy(.operation(action), in: window)
-                return .blocked(message: WriteDialogs.busyMessage)
+                dialogs.showBusy(.operation(action), while: coordinator.activeOperation, in: window)
+                return .blocked(message: WriteDialogs.busyMessage(coordinator.activeOperation))
             }
             // Undo met an operation that can't be undone: nothing is undone, and it is said, once. The next Undo
             // goes on to the operation before it.
@@ -1176,7 +1176,7 @@ final class WindowWriteActions {
     private func refused(_ action: WriteStartAction, _ error: any Error) -> CopyLikeOutcome {
         let outcome = refusal(error)
         switch outcome {
-        case .blocked: dialogs.showBusy(action, in: window)
+        case .blocked: dialogs.showBusy(action, while: coordinator.activeOperation, in: window)
         case .error(let message): dialogs.showRefusal(action, message: message, in: window)
         default: break
         }
@@ -1187,7 +1187,7 @@ final class WindowWriteActions {
     private func refusal(_ error: any Error) -> CopyLikeOutcome {
         let message = errorMessage(error)
         if message.contains(WriteServiceMessages.writeOperationBusy) {
-            return .blocked(message: WriteDialogs.busyMessage)
+            return .blocked(message: WriteDialogs.busyMessage(coordinator.activeOperation))
         }
         return .error(message: message)
     }

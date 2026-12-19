@@ -41,6 +41,18 @@ enum WriteStartAction: Equatable, Sendable {
 @MainActor
 struct WriteDialogs {
     static let busyMessage = "Browsey is still working on other items. Try again when it has finished."
+    static let emptyingTrashMessage = "Finder is emptying the Trash. Try again when it has finished."
+
+    /// What the busy notice says while `active` holds the write slot: Finder named while its Empty Trash runs, as
+    /// nothing in Browsey shows it.
+    static func busyMessage(_ active: ActiveWriteOperation?) -> String {
+        active?.kind == .emptyTrash ? emptyingTrashMessage : busyMessage
+    }
+
+    /// Whether `message` is the busy notice's, either of its wordings.
+    static func isBusyMessage(_ message: String) -> Bool {
+        message == busyMessage || message == emptyingTrashMessage
+    }
 
     /// Shows a warning with `title` and `message` on `window` (or on its own, with none).
     var show: (_ title: String, _ message: String, _ window: NSWindow?) -> Void = { title, message, window in
@@ -170,8 +182,8 @@ struct WriteDialogs {
     }
 
     /// Every write asked for while one runs says so the same way.
-    func showBusy(_ action: WriteStartAction, in window: NSWindow?) {
-        show(action.failureTitle, Self.busyMessage, window)
+    func showBusy(_ action: WriteStartAction, while active: ActiveWriteOperation?, in window: NSWindow?) {
+        show(action.failureTitle, Self.busyMessage(active), window)
     }
 
     /// A write the coordinator refused before it began, with its reason ("Nothing can be pasted into the Trash.").

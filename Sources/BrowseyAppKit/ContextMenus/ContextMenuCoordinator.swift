@@ -439,7 +439,8 @@ final class ContextMenuCoordinator: ContextMenuResponder {
             let message = errorMessage(error)
             notices.show(
                 title: Self.tagsFailureTitle,
-                message: message.contains(WriteServiceMessages.writeOperationBusy) ? WriteDialogs.busyMessage : message,
+                message: message.contains(WriteServiceMessages.writeOperationBusy)
+                    ? WriteDialogs.busyMessage(coordinator.activeOperation) : message,
                 in: window)
             return nil
         }
@@ -464,7 +465,8 @@ final class ContextMenuCoordinator: ContextMenuResponder {
             let message = errorMessage(error)
             notices.show(
                 title: Self.permissionsFailureTitle,
-                message: message.contains(WriteServiceMessages.writeOperationBusy) ? WriteDialogs.busyMessage : message,
+                message: message.contains(WriteServiceMessages.writeOperationBusy)
+                    ? WriteDialogs.busyMessage(coordinator.activeOperation) : message,
                 in: window)
             return await BlockingWork.run(qos: .userInitiated) { PermissionsReader.read(paths) }
         }

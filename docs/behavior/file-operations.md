@@ -122,6 +122,11 @@ On a share that stopped answering that look can wait for as long as the share ta
 Stop on the window's card (it shows after a moment, as for any write) ends the wait at once, and so does closing the window: nothing was changed, the slot is free for the other windows, and what the disk answers later is dropped.
 Tags and permissions are changed during that look, so Stop doesn't end theirs.
 
+### A write refused while Finder empties the Trash says so
+
+Empty Trash is Finder's: Browsey asks Finder to empty every Trash and holds the one write slot until Finder says it is done, so nothing Browsey puts in a Trash meanwhile is erased with it.
+Browsey shows no card for it, as only Finder can stop it; a write asked for meanwhile, in any window, is refused with "Finder is emptying the Trash. Try again when it has finished." in place of the usual busy notice.
+
 ### A disk mounted in a folder is never replaced
 
 A folder on another disk than the folder holding it is where a disk is mounted (a share at `~/mnt/server`, a disk image at a mount point of its own).

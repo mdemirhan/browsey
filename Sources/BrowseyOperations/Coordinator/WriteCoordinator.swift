@@ -592,7 +592,9 @@ public final class WriteCoordinator {
                 false,
                 closing
                     ? "Browsey is quitting."
-                    : "The Trash can\u{2019}t be emptied while Browsey is still working on other items. Try again when it has finished."
+                    : emptyTrashOperationId != nil
+                        ? "Finder is already emptying the Trash."
+                        : "The Trash can\u{2019}t be emptied while Browsey is still working on other items. Try again when it has finished."
             )
         }
         localSequence += 1

@@ -428,6 +428,36 @@ private func gatheredPasteEnded(lockedMoved: Bool) -> WriteOperationEvent {
         await fixture.coordinator.shutDown(maxWaitMs: 1_000)
     }
 
+    // While Finder empties the Trash, a write refused as busy says so: nothing in Browsey shows it running.
+    @Test func aWriteRefusedWhileFinderEmptiesTheTrashSaysSo() async throws {
+        let folder = try TemporaryDirectory()
+        defer { folder.remove() }
+        let fixture = Fixture()
+        final class Finder {
+            var finish: CheckedContinuation<Void, Never>?
+        }
+        let finder = Finder()
+        let emptying = Task {
+            await fixture.coordinator.emptyTrash {
+                await withCheckedContinuation { finder.finish = $0 }
+                return (true, nil)
+            }
+        }
+        #expect(await waitUntil { finder.finish != nil })
+
+        // In a dialog, and under a box's field (Move To, Make Alias In…) where a write is refused without one.
+        #expect(
+            await fixture.actions.makeFolder(at: DiskPath(folder.path).appending("New"))
+                == .failed(WriteDialogs.emptyingTrashMessage))
+        #expect(fixture.shown.last?.1 == "Finder is emptying the Trash. Try again when it has finished.")
+        let again = await fixture.coordinator.emptyTrash { (true, nil) }
+        #expect(again.error == "Finder is already emptying the Trash.")
+
+        finder.finish?.resume()
+        _ = await emptying.value
+        await fixture.coordinator.shutDown(maxWaitMs: 1_000)
+    }
+
     // What stops listening as the window closes is let go then: a listener that holds the session and the tab (Delete
     // Immediately offered after a Trash) no longer keeps them for as long as the app runs.
     @Test func aListenerThatStopsAsTheWindowClosesIsLetGo() {
