@@ -777,6 +777,9 @@ public final class FolderSizeJobs {
                 // It gave way while automatic; asked for now, it is no longer put aside.
                 dropAskedOverLimit()
             } else if queuedJobIds.contains(jobId) {
+                // Asked for now, it is the newest asked for: past the limit, one asked for before it goes.
+                queuedJobIds.removeAll { $0 == jobId }
+                queuedJobIds.append(jobId)
                 dropAskedOverLimit()
             } else if jobId == activeJobId, activeRun?.reusing == true {
                 // Its walk takes stored sizes, which a size asked for doesn't: it stops, and the measurement waits
@@ -834,6 +837,9 @@ public final class FolderSizeJobs {
         if !forEveryone, var owners = jobOwners[jobId], let index = owners.firstIndex(of: owner), owners.count > 1 {
             owners.remove(at: index)
             jobOwners[jobId] = owners
+            // The front window may have let go of it: a walk only windows behind want gives way to what waits.
+            preemptForQueued()
+            onActivityChanged?()
             return
         }
         let wasPreempted = preemptedJobIds.remove(jobId) != nil

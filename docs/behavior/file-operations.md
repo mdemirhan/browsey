@@ -354,6 +354,7 @@ A size let go leaves the folders inside a measured one without sizes until it is
 
 They stay until measured again;
 the app's own writes still adjust or forget them.
+An item dragged to another app (Finder, the Trash in the Dock), once gone, is taken as a delete of an item whose size isn't known: the folders that held it, and the Trash for a drag there, are forgotten and measured again.
 An automatic measurement walks only what has no size stored, so it doesn't catch such a change elsewhere: asking for the size does.
 
 ### The app's own writes forget only the folder sizes they changed
@@ -366,6 +367,8 @@ A Calculate Size waiting its turn doesn't then take the size from before for the
 A paste, Duplicate, Copy To, Move To, Extract, Compress, Convert Images, Make Alias or Make Symbolic Link, or a rename of several with an item skipped or a sidecar copied, with no item failed or stopped and no folder merged into one already there, forgets what it placed or renamed and the folders holding it, not the sizes of what was already in the folder it wrote in;
 a copy keeps its originals' sizes, and an item skipped for a conflict changed nothing.
 A merge (Merge, Add Missing, Replace if Newer of a folder), or a write with an item failed or stopped, forgets the folder written into whole: a merge into `Photos` by the name `photos` on a disk that doesn't tell case apart says `photos`, and the size stored as `Photos` would stay.
+Its Undo, and its Redo, forget the folder holding the one merged into.
+A folder a write takes items out of before it puts the folder in the Trash (an Undo of New Folder with Selection) is forgotten, not added to the Trash's size, as its size still counts them: the Trash is measured again.
 A tag, Locked or Hidden forgets no size, except a tag on a disk that keeps it in a "._" file beside the item (FAT, exFAT, most shares), whose size a folder counts;
 a change of the read and write settings forgets, as a folder may become readable or not.
 

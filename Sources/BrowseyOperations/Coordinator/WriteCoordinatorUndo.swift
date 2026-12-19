@@ -271,17 +271,18 @@ extension WriteCoordinator {
         operation.emit(
             operation.progress(
                 status, completedItemCount: run.completedItemCount, totalItemCount: totalItemCount, result: result),
-            removedItems: run.removedItems, changedWhole: Self.foldersHoldingMerges(units))
+            removedItems: run.removedItems, changedWhole: Self.foldersHoldingMerges(units, direction))
     }
 
     /// The folders holding each folder a merge in `units` put items into. A merge's paths are spelled as the items
     /// pasted were, and the folder merged into may be stored under another spelling (`photos` into `Photos`, on a disk
     /// that doesn't tell case apart): undone or done again, its folder sizes are forgotten whole, as a paste that
-    /// merged forgets the folder it pasted into.
-    nonisolated static func foldersHoldingMerges(_ units: [UndoUnit]) -> [DiskPath] {
+    /// merged forgets the folder it pasted into. A Redo's step is the Undo's, its `from` the folder merged into.
+    nonisolated static func foldersHoldingMerges(_ units: [UndoUnit], _ direction: UndoDirection) -> [DiskPath] {
         units.flatMap(\.steps).flatMap { step -> [DiskPath] in
             guard case .merged(let merged) = step else { return [] }
-            return [merged.to.parent] + foldersHoldingMerges(merged.units)
+            let into = direction == .redo ? merged.from : merged.to
+            return [into.parent] + foldersHoldingMerges(merged.units, direction)
         }
     }
 

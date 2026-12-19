@@ -1293,6 +1293,36 @@ private func settle() async {
         #expect(native.cancelCount == 0)
     }
 
+    // An automatic measurement waiting, asked for now, is the newest asked for: past the limit, the oldest of the
+    // others goes, not it.
+    @Test func anAutomaticMeasurementAskedForNowIsTheNewestAskedFor() {
+        let native = MockNative()
+        let jobs = make(native)
+
+        _ = start(jobs, "/test/running", owner: 1)
+        let automatic = start(jobs, "/test/auto", owner: 2, automatic: true)
+        let waiting = (0..<FolderSizeJobs.maxAskedWaiting).map { start(jobs, "/test/\($0)", owner: 3) }
+        _ = start(jobs, "/test/auto", owner: 2)
+        #expect(jobs.getStatus(jobId: automatic.jobId).status == .queued)
+        #expect(jobs.getStatus(jobId: waiting[0].jobId).status == .cancelled)
+    }
+
+    // The front window stops a walk it shared with a window behind: the walk, now only that window's, gives way to a
+    // measurement asked for that waits.
+    @Test func aSharedWalkLeftByTheFrontWindowGivesWay() {
+        let native = MockNative()
+        let jobs = make(native)
+        jobs.frontOwner = 1
+
+        let shared = start(jobs, "/test/shared", owner: 2, automatic: true)
+        _ = start(jobs, "/test/shared", owner: 1, automatic: true)
+        _ = start(jobs, "/test/asked", owner: 3)
+        #expect(native.cancelCount == 0)
+        jobs.cancel(jobId: shared.jobId, owner: 1)
+        #expect(native.cancelCount == 1)
+        #expect(jobs.getStatus(jobId: shared.jobId).status == .queued)
+    }
+
     // A window closing stops what only it asked for.
     @Test func aWindowClosingLeavesWhatAnotherAlsoAskedFor() {
         let native = MockNative()

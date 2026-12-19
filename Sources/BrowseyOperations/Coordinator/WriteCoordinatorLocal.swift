@@ -152,8 +152,11 @@ extension WriteCoordinator {
         }
         // A path an item went from is taken off the sizes, not forgotten; unless another item came to it (an Undo of a
         // Replace takes the new item away and puts the old one back there).
+        // Nor a folder the write took items out of, or put items in, before it removed it (an Undo of New Folder with
+        // Selection): its size counts what it held when measured, which the Trash would take in.
         let arrived = Set(result.items.compactMap(\.destinationPath))
         let removedPaths = Set(removedItems.map { $0.path }).subtracting(arrived)
+            .subtracting(Self.holdingItems(of: result.items, among: removedItems))
         let changed = WriteEffects.pathsChangedForFolderSizes(
             action: event.action, targetPath: result.targetPath, items: result.items.map(\.effect),
             trashedPaths: result.trashedPaths ?? [])
@@ -162,6 +165,27 @@ extension WriteCoordinator {
 }
 
 extension WriteCoordinator {
+    /// The removed paths that hold a place an item of the write went from or to. Each item's folders are looked at,
+    /// not every pair, as an Undo of a paste removes thousands.
+    nonisolated static func holdingItems(of items: [WriteOperationItem], among removed: [RemovedItem]) -> Set<DiskPath>
+    {
+        guard !removed.isEmpty else { return [] }
+        let removedPaths = Set(removed.map(\.path))
+        var holding = Set<DiskPath>()
+        for item in items {
+            for path in [item.sourcePath, item.destinationPath].compactMap({ $0 }) where !path.string.isEmpty {
+                var folder = path.parent
+                while !folder.isRoot, !folder.string.isEmpty {
+                    if removedPaths.contains(folder) { holding.insert(folder) }
+                    let above = folder.parent
+                    if above == folder { break }
+                    folder = above
+                }
+            }
+        }
+        return holding
+    }
+
     /// Whether a write's items are the new items it says it made and nothing else: each finished, with no old path.
     nonisolated static func madeOnly(_ added: [AddedItem], _ items: [WriteOperationItem]) -> Bool {
         let made = Set(added.map { $0.path })

@@ -202,6 +202,27 @@ extension ExplorerWindowlessTests {
             await window.close()
         }
 
+        // An item another app took away: the folder size jobs forget the sizes of the folders that held it, so no
+        // window reads them back from the jobs as they were.
+        @Test(arguments: [false, true]) func anItemDraggedAwayIsForgottenByTheFolderSizeJobs(intoTrash: Bool)
+            async throws
+        {
+            let window = try await WritingWindow.open()
+            let tab = window.tab
+            let note = url(window, "note.txt").path
+            let folder = DiskPath(note).parent
+            let jobs = FolderSizeJobs(native: MeasuredAtOnce(), pressure: MemoryPressure())
+            _ = jobs.start(FolderSizeStartRequest(path: folder, recalculate: true))
+            #expect(await waitUntil { jobs.cachedSize(folder) == 10 })
+
+            try FileManager.default.removeItem(atPath: note)
+            tab.dragDrop.checkDraggedAway([note].map(DiskPath.init), intoTrash: intoTrash, after: [0])
+
+            #expect(await waitUntil { jobs.cachedSize(folder) == nil })
+            withExtendedLifetime(jobs) {}
+            await window.close()
+        }
+
         // Empty Trash from the menu with a Trash item on the clipboard: it leaves the clipboard, and the results
         // on screen, which it didn't act on, stay as they are.
         @Test func emptyTrashWithTrashedItemsOnTheClipboardLeavesTheResults() async throws {
@@ -248,4 +269,17 @@ extension ExplorerWindowlessTests {
             await window.close()
         }
     }
+}
+
+/// A walker whose every walk ends at once, 10 bytes in all.
+@MainActor
+private final class MeasuredAtOnce: FolderSizeNative {
+    func getFolderSize(
+        _ path: DiskPath, background: Bool, known: [KnownFolderSize],
+        onFinished: @escaping @MainActor (FinishedFolders) -> Void
+    ) -> Task<FolderSizeResult, any Error> {
+        Task { FolderSizeResult(total: 10, diskTotal: 10, fileCount: 1, folderCount: 0, dev: 1) }
+    }
+
+    func cancelFolderSize() {}
 }

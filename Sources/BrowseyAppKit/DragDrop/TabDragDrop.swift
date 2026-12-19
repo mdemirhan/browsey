@@ -257,6 +257,9 @@ final class TabDragDrop {
         }
         let tabs = (NSApp.delegate as? AppDelegate)?.explorerWindows?.allTabs ?? [tab]
         let clearedPaths = cleared
+        // The jobs forget them first, as for a delete of items whose sizes aren't known, so the windows don't read
+        // their old sizes back from the jobs.
+        FolderSizeWrites.forget(removedItems: gone.map { RemovedItem(path: $0, item: nil, intoHomeTrash: intoTrash) })
         for each in tabs {
             // Before a size order puts what left at the end: its place is kept for the arrow keys.
             each.content.keepOrderBeforeRemoval()

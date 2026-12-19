@@ -12,7 +12,7 @@ import Testing
 @Suite(.serialized, .localOperationHang)
 struct FolderSizeForgettingTests {
     /// What the coordinator told the caches.
-    @MainActor private final class Told {
+    @MainActor final class Told {
         var forgot: [[String]] = []
         var listingsOnly = 0
         var renamed: [[String]] = []
@@ -118,6 +118,40 @@ struct FolderSizeForgettingTests {
             await t.shutDown()
         }
     }
+
+    // An Undo of New Folder with Selection takes the items out of the folder, then puts the folder in the Trash: its
+    // size still counts them, so it is forgotten, not taken into the Trash's.
+    @Test func aFolderEmptiedBeforeItGoesToTheTrashIsForgotten() async throws {
+        try await withUndoFolder { root, trashDir in
+            try UndoDisk.mkdir("\(root)/d")
+            try UndoDisk.write("\(root)/d/a.txt", "x")
+            let told = Told()
+            let t = UndoTest(root: root, trashDir: trashDir, caches: told.caches)
+            try await t.newFolderWithSelection("\(root)/d", ["\(root)/d/a.txt"])
+            told.forgot = []
+
+            try await t.undo()
+
+            let inTrash = UndoDisk.names(trashDir)
+            #expect(inTrash.contains { $0.hasSuffix("untitled folder") }, "\(inTrash)")
+            #expect(told.forgot.contains { $0.contains("\(root)/d/untitled folder") }, "\(told.forgot)")
+            await t.shutDown()
+        }
+    }
+
+    // A folder put in the Trash with nothing taken out of it first is taken off the sizes, not forgotten.
+    @Test func aFolderPutInTheTrashAsItIsIsTakenOffTheSizes() async throws {
+        try await withUndoFolder { root, trashDir in
+            try UndoDisk.mkdir("\(root)/d/f")
+            let told = Told()
+            let t = UndoTest(root: root, trashDir: trashDir, caches: told.caches)
+
+            try await t.trash("\(root)/d/f")
+
+            #expect(!told.forgot.contains { $0.contains("\(root)/d/f") }, "\(told.forgot)")
+            await t.shutDown()
+        }
+    }
 }
 
 /// What an Undo or Redo of a merge forgets of the folder sizes: the folder holding each folder merged into, whole, as
@@ -130,8 +164,32 @@ struct FolderSizeForgettingTests {
         let units = [UndoUnit(steps: [outer]), UndoUnit(steps: [])]
 
         #expect(
-            WriteCoordinator.foldersHoldingMerges(units) == ["/h/Pictures", "/h/Pictures/photos"])
-        #expect(WriteCoordinator.foldersHoldingMerges([]).isEmpty)
+            WriteCoordinator.foldersHoldingMerges(units, .undo) == ["/h/Pictures", "/h/Pictures/photos"])
+        #expect(WriteCoordinator.foldersHoldingMerges([], .undo).isEmpty)
+    }
+
+    // The Redo of a merge puts the items back into the folder merged into, which its step names as `from`: the folder
+    // holding that one is forgotten, not the one holding where the items came from.
+    @MainActor
+    @Test(.localOperationHang) func theRedoOfAMergeForgetsTheFolderHoldingTheOneMergedInto() async throws {
+        try await withUndoFolder { root, trashDir in
+            try UndoDisk.mkdir("\(root)/from/photos")
+            try UndoDisk.write("\(root)/from/photos/a.txt", "x")
+            try UndoDisk.mkdir("\(root)/into/photos")
+            let told = FolderSizeForgettingTests.Told()
+            let t = UndoTest(root: root, trashDir: trashDir, caches: told.caches)
+            try await t.paste(.copy, ["\(root)/from/photos"], into: "\(root)/into")
+            #expect(FileManager.default.fileExists(atPath: "\(root)/into/photos/a.txt"))
+            try await t.undo()
+            told.forgot = []
+
+            try await t.undo(.redo)
+
+            #expect(FileManager.default.fileExists(atPath: "\(root)/into/photos/a.txt"))
+            #expect(told.forgot.last?.contains("\(root)/into") == true, "\(told.forgot)")
+            #expect(told.forgot.last?.contains("\(root)/from") == false, "\(told.forgot)")
+            await t.shutDown()
+        }
     }
 }
 
