@@ -178,11 +178,11 @@ extension ExplorerWindowlessTests {
         }
 
         // A name too long for two lines keeps its first line and shortens the rest in the middle like Finder.
-        @Test func longNamesAreShortenedInTheMiddle() {
+        @Test func longNamesAreShortenedInTheMiddle() throws {
             let name = "Panorama of the Miradouro da Senhora do Monte at sunset.jpeg"
             let fitted = IconLabelText.fitLines(name: name, layout: DesignTokens.iconGrid)
             #expect(fitted.joinedText != name)
-            #expect(fitted.lines.count == 2)
+            try #require(fitted.lines.count == 2)
             #expect(fitted.lines[1].contains(IconLabel.ellipsis))
             #expect(fitted.lines[1].hasSuffix(".jpeg"))
             #expect(IconLabelText.fitLines(name: "note.txt", layout: DesignTokens.iconGrid).lines == ["note.txt"])

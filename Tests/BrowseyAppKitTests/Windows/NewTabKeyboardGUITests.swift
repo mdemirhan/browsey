@@ -17,6 +17,7 @@ extension ExplorerWindowGUITests {
 
             tab.perform(.newTab)
             let index = try #require(group.tabs.firstIndex { $0 === tab })
+            try #require(group.tabs.indices.contains(index + 1))
             let new = group.tabs[index + 1]
             new.servicesOverride = tab.servicesOverride
 

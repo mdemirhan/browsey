@@ -341,7 +341,7 @@ extension ExplorerWindowlessTests {
                 folder: DiskPath(path + "/Projects"), entries: [unreadEntry], selecting: nil, keepingScroll: false)
             #expect(tab.content.tagsUnread)
             let unreadRows = tab.content.filterMenuRows(.tags)
-            #expect(unreadRows.count == 1)
+            try #require(unreadRows.count == 1)
             #expect(unreadRows[0].isChosen && !unreadRows[0].countKnown && !unreadRows[0].isMissing)
         }
 

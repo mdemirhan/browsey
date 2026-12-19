@@ -179,13 +179,13 @@ struct WindowFolderSizesTests {
     // A folder the app measures by itself, asked for while it is measured, is told to the jobs once, which join the
     // two: it is asked for from then on, and asked for again, nothing more goes. The refresh button says it is a
     // recalculation, so the jobs measure afresh if the measurement had ended meanwhile.
-    @Test func askingForAFolderMeasuredByItselfTellsTheJobsOnce() {
+    @Test func askingForAFolderMeasuredByItselfTellsTheJobsOnce() throws {
         sizes.calculate("/a", automatic: true)
         #expect(!sizes.isAskedFor("/a"))
         sizes.calculate("/a", automatic: true)
         #expect(jobs.starts.count == 1)
         sizes.recalculate("/a")
-        #expect(jobs.starts.count == 2)
+        try #require(jobs.starts.count == 2)
         let joined = jobs.starts[1]
         #expect(!joined.automatic && joined.recalculate)
         #expect(sizes.isAskedFor("/a") && sizes.cachedEntry("/a") == .calculating(jobID: "job-1"))

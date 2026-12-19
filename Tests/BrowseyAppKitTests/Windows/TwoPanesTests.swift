@@ -529,6 +529,7 @@ extension ExplorerWindowlessTests {
             let group = try #require(tab.group)
             try #require(await waitUntil { group.tabs.count == count + 1 })
             let index = try #require(group.tabs.firstIndex { $0 === tab })
+            try #require(group.tabs.indices.contains(index + 1))
             let new = group.tabs[index + 1]
             new.servicesOverride = tab.servicesOverride
             #expect(await waitUntil { new.panes.allSatisfy { $0.loaded && !$0.isNavigating } })
@@ -556,7 +557,7 @@ extension ExplorerWindowlessTests {
             let again = MainWindowController(tab: start)
             again.servicesOverride = tab.servicesOverride
             defer { again.window?.close() }
-            #expect(again.panes.count == 2)
+            try #require(again.panes.count == 2)
             #expect(again.activePaneIndex == 1)
             #expect(again.panes[1].folderPath == DiskPath(real(harness, "Beta")))
             #expect(again.panes[1].viewMode == .icons)
@@ -572,7 +573,7 @@ extension ExplorerWindowlessTests {
 
             group.duplicateTab(tab)
             let copy = try await opened(tab, after: 1)
-            #expect(copy.panes.count == 2)
+            try #require(copy.panes.count == 2)
             #expect(copy.panes[1].shownFolderPath == DiskPath(real(harness, "Alpha/Inner")))
             #expect(copy.panes[1].navigationHistory.paths == right.navigationHistory.paths)
 
@@ -580,7 +581,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { group.tabs.count == 1 })
             group.reopenClosedTab(from: tab)
             let back = try await opened(tab, after: 1)
-            #expect(back.panes.count == 2)
+            try #require(back.panes.count == 2)
             #expect(back.panes[1].shownFolderPath == DiskPath(real(harness, "Alpha/Inner")))
         }
 

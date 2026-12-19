@@ -96,7 +96,7 @@ extension ExplorerWindowlessTests {
             let copy = MainWindowController(snapshot: tab.snapshot, frame: nil)
             for restored in [relaunched, copy] {
                 // Each list has its mode from the start, before its folder is read.
-                #expect(restored.panes.count == 2)
+                try #require(restored.panes.count == 2)
                 #expect(restored.panes[0].content.filterMode == .contains)
                 #expect(restored.panes[1].content.filterMode == .fuzzy)
             }

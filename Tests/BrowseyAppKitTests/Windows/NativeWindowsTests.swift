@@ -497,7 +497,8 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { app.frontTab?.loaded == true })
             let front = try #require(app.frontTab)
             let group = try #require(front.group)
-            #expect(group.tabs.map(\.folderPath) == [folder.path, folder.appending("Sub").path].map(DiskPath.init))
+            try #require(
+                group.tabs.map(\.folderPath) == [folder.path, folder.appending("Sub").path].map(DiskPath.init))
             #expect(front.folderPath == DiskPath(folder.path))
             let waiting = group.tabs[1]
             #expect(!waiting.loaded)

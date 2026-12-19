@@ -88,7 +88,7 @@ import Testing
         let tabs = PreferencesSanitizer.openTabs(
             try JSONNode.parse(Data(json.utf8)), includeHidden: false, foldersFirst: true, favoritesExpanded: true,
             locationsExpanded: true)
-        #expect(tabs.count == 2)
+        try #require(tabs.count == 2)
         #expect(tabs[0].viewer == ViewerPreference(path: "/Users/me/a.txt"))
         #expect(tabs[0].secondPane?.viewer == ViewerPreference(follows: true, path: "/Users/me/b.txt", editing: true))
         // With no file it was saying nothing is selected, and reads back so; with no second pane, on its own.

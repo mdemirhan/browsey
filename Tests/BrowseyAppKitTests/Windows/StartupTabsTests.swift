@@ -350,11 +350,11 @@ import Testing
 
     // A folder the app is launched with is shown in a tab of its own, not by a tab not shown yet that started there: it
     // goes elsewhere once shown.
-    @Test func theLaunchFolderIsntATabNotShownYet() {
+    @Test func theLaunchFolderIsntATabNotShownYet() throws {
         var preferences = Self.preferences
         preferences.openTabs[0].keepsWaiting = Self.waitsFor
         let resolved = resolve(preferences, startupFolder: "/Users/demo/work")
-        #expect(resolved.tabs.count == 4 && resolved.activeIndex == 3)
+        try #require(resolved.tabs.count == 4 && resolved.activeIndex == 3)
         #expect(resolved.tabs[3].path == "/Users/demo/work" && resolved.tabs[3].keepsWaiting == nil)
         #expect(resolved.tabs[0].keepsWaiting == Self.waitsFor)
     }

@@ -832,7 +832,7 @@ extension ExplorerWindowlessTests {
             draft.name = "kept 3"
             try tabSheet(tab).onSave(draft)
             #expect(await waitUntil { tab.dialogs.isEmpty })
-            #expect(tab.preferences.tabViews.count == SavedViewNames.limit)
+            try #require(tab.preferences.tabViews.count == SavedViewNames.limit)
             #expect(tab.preferences.tabViews[3].id == "t3" && tab.preferences.tabViews[3].name == "kept 3")
         }
 

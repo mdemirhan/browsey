@@ -737,7 +737,7 @@ struct LeadStaysOnThePaneTests {
     func clearingTheFilterLeavesALeadScrolledAwayAlone(_ view: ExplorerViewMode) throws {
         let (content, scroller) = try pane(view)
         content.setFilter("1")
-        #expect(content.entries.count < 400 && content.entries.count > 50)
+        try #require(content.entries.count < 400 && content.entries.count > 50)
         content.view.layoutSubtreeIfNeeded()
         content.select(paths: [DiskPath(content.entries[1].path.string)])
         scrollAway(view, content, by: 1_500)
@@ -753,7 +753,7 @@ struct LeadStaysOnThePaneTests {
     func clearingTheFilterKeepsALeadInViewInView(_ view: ExplorerViewMode) throws {
         let (content, scroller) = try pane(view)
         content.setFilter("1")
-        #expect(content.entries.count < 400 && content.entries.count > 50)
+        try #require(content.entries.count < 400 && content.entries.count > 50)
         content.view.layoutSubtreeIfNeeded()
         content.select(paths: [DiskPath(content.entries[30].path.string)])
         #expect(try leadIsInView(content, scroller))

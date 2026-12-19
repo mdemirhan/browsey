@@ -121,7 +121,7 @@ final class FakeSearchHost: SearchSessionHost {
         engine.finds = { request in (table[request.query] ?? [], running, false) }
     }
 
-    @Test func searchesAsYouTypeOnceTheKeyboardRestsFromTwoCharacters() {
+    @Test func searchesAsYouTypeOnceTheKeyboardRestsFromTwoCharacters() throws {
         finding(["so": ["source.txt", "sonar.txt"]])
         let search = session()
         search.updateDraft("s")
@@ -136,7 +136,7 @@ final class FakeSearchHost: SearchSessionHost {
         #expect(engine.starts.isEmpty)
         timers.advance(0.01)
         // A burst of keys makes one search, for the trimmed text, live and with the options of a fresh launch.
-        #expect(engine.starts.count == 1)
+        try #require(engine.starts.count == 1)
         #expect(engine.starts[0].query == "so")
         #expect(engine.starts[0].rootPath == "/demo")
         #expect(engine.starts[0].patternMode == .text)
@@ -151,7 +151,7 @@ final class FakeSearchHost: SearchSessionHost {
         #expect(!search.startedLive)
         // Return searches at once, whatever the length.
         search.submit("x")
-        #expect(engine.starts.count == 2)
+        try #require(engine.starts.count == 2)
         #expect(engine.starts[1].query == "x")
         // Text too short clears the cached search, and the folder list comes back.
         search.updateDraft("s")
@@ -337,7 +337,7 @@ final class FakeSearchHost: SearchSessionHost {
         #expect(engine.starts.count == 3)
     }
 
-    @Test func searchesForTheLongerTextItselfWhenTheSearchItWouldNarrowStoppedAtItsLimit() {
+    @Test func searchesForTheLongerTextItselfWhenTheSearchItWouldNarrowStoppedAtItsLimit() throws {
         engine.finds = { request in
             request.query == "so" ? (["source.txt", "sonar.txt"], false, true) : (["soup.md"], false, false)
         }
@@ -350,13 +350,13 @@ final class FakeSearchHost: SearchSessionHost {
         // Not refined: the walk stopped at its limit, so the longer text is searched for itself after the rest.
         #expect(engine.starts.count == 1)
         timers.advance(0.4)
-        #expect(engine.starts.count == 2)
+        try #require(engine.starts.count == 2)
         #expect(engine.starts[1].query == "sou")
         // What was on screen and still matches stays; the new walk's own copy of it is not listed twice.
         #expect(Set(names(search)) == ["source.txt", "soup.md"])
     }
 
-    @Test func aWalkThatStopsShortWhileNarrowerTextIsTypedIsSearchedAgain() {
+    @Test func aWalkThatStopsShortWhileNarrowerTextIsTypedIsSearchedAgain() throws {
         engine.finds = { request in (["source.txt"], request.query == "so", false) }
         let search = session()
         search.updateDraft("so")
@@ -367,7 +367,7 @@ final class FakeSearchHost: SearchSessionHost {
         #expect(search.baseQuery == "so")
         engine.progress("search-1", add: ["soup.md"], finish: true, truncated: true)
         timers.advance(0.12)
-        #expect(engine.starts.count == 2)
+        try #require(engine.starts.count == 2)
         #expect(engine.starts[1].query == "sou")
     }
 
@@ -481,7 +481,7 @@ final class FakeSearchHost: SearchSessionHost {
         #expect(!search.cachedSearchComesBackFromField)
     }
 
-    @Test func optionsAndScopesRunTheSearchAgainWithoutKeepingResults() {
+    @Test func optionsAndScopesRunTheSearchAgainWithoutKeepingResults() throws {
         finding(["so": ["source.txt"]])
         let search = session()
         search.setPatternMode(.glob)
@@ -490,10 +490,10 @@ final class FakeSearchHost: SearchSessionHost {
         timers.advance(0.4)
         #expect(engine.starts[0].patternMode == .glob)
         search.setMatchScope(.path)
-        #expect(engine.starts.count == 2)
+        try #require(engine.starts.count == 2)
         #expect(engine.starts[1].matchScope == .path)
         search.changeRoot("/Users/demo")
-        #expect(engine.starts.count == 3)
+        try #require(engine.starts.count == 3)
         #expect(engine.starts[2].rootPath == "/Users/demo")
         // A widened scope survives further typing in the same folder.
         #expect(search.resolveRootPath() == "/Users/demo")
@@ -580,13 +580,13 @@ final class FakeSearchHost: SearchSessionHost {
         #expect(names(search) == ["source.txt"])
     }
 
-    @Test func resultsFoundWithTheOtherHiddenFilesSettingAreSearchedAgain() {
+    @Test func resultsFoundWithTheOtherHiddenFilesSettingAreSearchedAgain() throws {
         finding(["so": ["source.txt"]])
         let search = session()
         search.submit("so")
         host.searchIncludeHidden = true
         search.hiddenFilesChanged(true)
-        #expect(engine.starts.count == 2)
+        try #require(engine.starts.count == 2)
         #expect(engine.starts[1].includeHidden)
         // A tab that comes back after the setting changed runs its search again.
         search.enterBackground()

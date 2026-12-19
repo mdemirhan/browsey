@@ -49,7 +49,7 @@ extension ExplorerWindowlessTests {
             #expect(driver.run(.viewAsDetails))
             harness.layout(tab)
             let names = driver.names
-            #expect(names.count >= 2)
+            try #require(names.count >= 2)
             driver.select([names[0]])
             driver.focusList()
             driver.press(125)

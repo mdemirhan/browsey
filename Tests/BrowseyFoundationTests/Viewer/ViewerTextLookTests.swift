@@ -43,7 +43,7 @@ struct ViewerTextLookTests {
 
     // A saved tab's panes come back with their own; a pane saved before panes had their own, or with a record not
     // understood, takes the app's.
-    @Test func aSavedTabsPanesComeBackWithTheirOwnAndOldOnesWithTheApps() {
+    @Test func aSavedTabsPanesComeBackWithTheirOwnAndOldOnesWithTheApps() throws {
         let state = AppStateReaderTests.read(
             """
             {"preferences": {"textViewerSettings": {"fontSize": 15, "wrapLines": false, "lineNumbers": false}},
@@ -58,7 +58,7 @@ struct ViewerTextLookTests {
         let app = ViewerTextLook(fontSize: 15, wrapLines: false, lineNumbers: false)
         #expect(state.preferences?.textViewerSettings.text == app)
         let tabs = state.windows?.first?.session.openTabs ?? []
-        #expect(tabs.count == 3)
+        try #require(tabs.count == 3)
         #expect(tabs.first?.viewSizes?.viewerText == ViewerTextLook(fontSize: 20, wrapLines: true, lineNumbers: false))
         #expect(
             tabs.first?.secondPane?.viewSizes?.viewerText

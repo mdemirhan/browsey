@@ -81,7 +81,7 @@ struct TextViewFindTests {
         defer { window.close() }
         let all = matches(of: "lighthouse", in: view)
         find.find("lighthouse")
-        #expect(find.matchCount == 5_000 && all.count == 5_000)
+        try #require(find.matchCount == 5_000 && all.count == 5_000)
         #expect(find.matchIndex == 0)
         #expect(mark(view, at: all[0].location) == .shown)
         #expect(mark(view, at: all[1].location) == .all)
@@ -151,7 +151,7 @@ struct TextViewFindTests {
         view.string = "# Notes\n\n\u{FFFC}\n\nThe lighthouse and the Lighthouse, one more lighthouse.\n"
         find.textChanged()
         let now = matches(of: "lighthouse", in: view)
-        #expect(find.matchCount == 3 && now.count == 3)
+        try #require(find.matchCount == 3 && now.count == 3)
         #expect(find.matchIndex == 2, "the last, as the one shown was")
         #expect(markedRanges(view) == now)
         #expect(mark(view, at: now[2].location) == .shown)

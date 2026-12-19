@@ -75,7 +75,7 @@ extension ExplorerWindowlessTests {
             tab.search.session.submit(".SubFolder")
             tab.search.session.changeRoot(DiskPath(parent))
             #expect(tab.content.searchDisplay != nil)
-            #expect(tab.content.entries.count == 1)
+            try #require(tab.content.entries.count == 1)
             let resultPath = tab.content.entries[0].path.string
             #expect(DiskPath(resultPath) == DiskPath(child.path))
             tab.content.select(paths: [DiskPath(resultPath)])

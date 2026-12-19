@@ -374,7 +374,7 @@ struct AppStateReaderTests {
 
     // A pane's Read or Edit, Source or Preview and Follow are read back with it; a pane saved before it had them
     // starts at the app's Read or Edit and Source or Preview, with Follow on.
-    @Test func aPanesReadOrEditAndFollowAreReadBack() {
+    @Test func aPanesReadOrEditAndFollowAreReadBack() throws {
         let state = Self.read(
             """
             {"preferences": {"textViewerSettings": {"opensForEditing": true, "opensPreview": false}},
@@ -386,7 +386,7 @@ struct AppStateReaderTests {
                                                    {"path": "/Users/demo/c", "viewSizes": {"viewerFollows": "no"}}]}}]}
             """)
         let tabs = state.windows?.first?.session.openTabs ?? []
-        #expect(tabs.count == 3)
+        try #require(tabs.count == 3)
         #expect(tabs[0].viewSizes?.viewerEditing == false && tabs[0].viewSizes?.viewerFollows == false)
         #expect(tabs[1].viewSizes?.viewerEditing == true && tabs[1].viewSizes?.viewerFollows == true)
         #expect(tabs[2].viewSizes?.viewerFollows == true)
@@ -395,7 +395,7 @@ struct AppStateReaderTests {
 
     // A pane's picture tools are read back with it, each checked: a tool it doesn't say, or says wrongly, is the
     // app's, and a pane saved before it had them starts with the app's.
-    @Test func aPanesPictureToolsAreReadBack() {
+    @Test func aPanesPictureToolsAreReadBack() throws {
         let state = Self.read(
             """
             {"preferences": {"textViewerSettings": {"pictureTools": {"histogram": true, "filmstrip": false}}},
@@ -412,7 +412,7 @@ struct AppStateReaderTests {
         let app = state.preferences?.textViewerSettings.pictureTools
         #expect(app?.histogram == true && app?.filmstrip == false)
         let tabs = state.windows?.first?.session.openTabs ?? []
-        #expect(tabs.count == 3)
+        try #require(tabs.count == 3)
         let first = tabs.first?.viewSizes?.pictureTools
         #expect(first?.info == true && first?.histogram == false && first?.navigator == true)
         #expect(first?.filmstrip == false && first?.exposureWarnings == false)

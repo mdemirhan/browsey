@@ -224,7 +224,7 @@ struct PicturePanelTests {
     }
 
     // Showing the notice again cancels the earlier timer and restarts its hold; firing the latest hides it.
-    @Test func theNoticeTimerResetsOnReshowAndCancelsOnHide() {
+    @Test func theNoticeTimerResetsOnReshowAndCancelsOnHide() throws {
         let notice = PictureNoticeView()
         var pending: [(cancelled: Bool, work: @MainActor () -> Void)] = []
         notice.schedule = { _, work in
@@ -234,10 +234,11 @@ struct PicturePanelTests {
         }
         notice.show("Subject 1 of 2 · no faces")
         #expect(!notice.isHidden && notice.stringValue == "Subject 1 of 2 · no faces")
-        #expect(pending.count == 1)
+        try #require(pending.count == 1)
 
         notice.show("Subject 2 of 2 · no faces")
-        #expect(pending[0].cancelled && pending.count == 2)
+        try #require(pending.count == 2)
+        #expect(pending[0].cancelled)
         // Stale timer firing does nothing.
         pending[0].work()
         #expect(!notice.isHidden && notice.stringValue == "Subject 2 of 2 · no faces")
@@ -248,7 +249,8 @@ struct PicturePanelTests {
 
         // Explicit hide cancels its pending timer.
         notice.show("Subject 1 of 1 · no faces")
-        #expect(pending.count == 3 && !pending[2].cancelled)
+        try #require(pending.count == 3)
+        #expect(!pending[2].cancelled)
         notice.hide()
         #expect(notice.isHidden && pending[2].cancelled)
 
@@ -258,7 +260,8 @@ struct PicturePanelTests {
             defer: false)
         window.contentView?.addSubview(notice)
         notice.show("Face 1 of 2")
-        #expect(!notice.isHidden && pending.count == 4 && !pending[3].cancelled)
+        try #require(pending.count == 4)
+        #expect(!notice.isHidden && !pending[3].cancelled)
         notice.removeFromSuperview()
         #expect(notice.isHidden && pending[3].cancelled)
     }

@@ -110,7 +110,7 @@ extension ExplorerWindowlessTests {
 
             #expect(copy !== other)
             expectCopy(copy, of: active)
-            #expect(tab.panes.count == 2)
+            try #require(tab.panes.count == 2)
             #expect(tab.activePane === active)
             #expect(tab.activePaneIndex == (rightActive ? 1 : 0))
             #expect(tab.workspace.activePane == tab.activePaneIndex)

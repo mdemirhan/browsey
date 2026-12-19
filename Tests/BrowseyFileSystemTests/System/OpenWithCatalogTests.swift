@@ -58,7 +58,7 @@ import os
             #expect(result.defaultApp == nil)
             #expect(result.apps.isEmpty)
             #expect(result.kinds.isEmpty)
-            #expect(result.appInfo.count == 2)
+            try #require(result.appInfo.count == 2)
             let textEdit = try #require(result.appInfo[0])
             #expect(textEdit.path == "/System/Applications/TextEdit.app")
             #expect(textEdit.name == "TextEdit")

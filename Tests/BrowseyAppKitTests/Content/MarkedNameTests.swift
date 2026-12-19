@@ -158,7 +158,7 @@ struct MarkedNameTests {
 
         let pdfSpans = pdfLine.visualSpans(for: pdfMark)
         let wordSpans = wordLine.visualSpans(for: wordMark)
-        #expect(pdfSpans.count == 1 && wordSpans.count == 1)
+        try #require(pdfSpans.count == 1 && wordSpans.count == 1)
         #expect(abs(pdfSpans[0].left - pdfMinX) < 1 && abs(pdfSpans[0].right - pdfMaxX) < 1)
         #expect(wordSpans[0].left > pdfWidth + 10 && wordSpans[0].right <= totalWidth + 1)
 
@@ -373,7 +373,7 @@ struct MarkedNameTests {
 
     // Two-line wrapping (Icons view and two-line Filmstrip captions): line 1 stays fixed (ellipsis never pulled onto
     // line 1), embedded newlines stay within 2 lines, and line 2 middle-shortens like Finder.
-    @Test func twoLineFitPreservesLineOneHandlesNewlinesAndMatchesFinderIconView() {
+    @Test func twoLineFitPreservesLineOneHandlesNewlinesAndMatchesFinderIconView() throws {
         let iconWidth = DesignTokens.iconGrid.labelTextWidth
         let fontSize = DesignTokens.iconGrid.labelFontSize
         let cases = [
@@ -386,7 +386,7 @@ struct MarkedNameTests {
         ]
         for sample in cases {
             let fitted = IconLabelText.fitLines(name: sample, fontSize: fontSize, textWidth: iconWidth)
-            #expect(fitted.lines.count == 2, "expected 2 lines for \(sample), got \(fitted.lines)")
+            try #require(fitted.lines.count == 2, "expected 2 lines for \(sample), got \(fitted.lines)")
             #expect(!fitted.lines[0].contains("…"), "ellipsis pulled onto line 1 for \(sample): \(fitted.lines)")
             #expect(fitted.lines[1].contains("…"), "expected line 2 middle ellipsis for \(sample), got \(fitted.lines)")
             #expect(
@@ -398,7 +398,7 @@ struct MarkedNameTests {
         // both in Icons (`lines`) and in Filmstrip (`multilineText`).
         let pullUp = "Hi abcdefghijklmnopqrstuvwxyz a b c d e f g h i j k l m n o.txt"
         let pullFit = IconLabelText.fitLines(name: pullUp, fontSize: 13, textWidth: 100)
-        #expect(pullFit.lines.count == 2)
+        try #require(pullFit.lines.count == 2)
         #expect(pullFit.lines[0] == "Hi ")
         #expect(!pullFit.lines[0].contains("…"))
         #expect(pullFit.lines[1].contains("…") && pullFit.lines[1].hasSuffix(".txt"))
@@ -419,14 +419,14 @@ struct MarkedNameTests {
             let charRange = manager.characterRange(forGlyphRange: range, actualGlyphRange: nil)
             renderedLines.append((pullFit.multilineText as NSString).substring(with: charRange))
         }
-        #expect(renderedLines.count == 2)
+        try #require(renderedLines.count == 2)
         #expect(!renderedLines[0].contains("…"))
         #expect(renderedLines[1].contains("…") && renderedLines[1].hasSuffix(".txt"))
 
         // Regression: embedded newlines never escape the 2-line limit and keep the suffix visible & marks aligned.
         let hardBreaks = "a\nb\nc.jpg"
         let hardFit = IconLabelText.fitLines(name: hardBreaks, fontSize: 11, textWidth: 80)
-        #expect(hardFit.lines.count == 2)
+        try #require(hardFit.lines.count == 2)
         #expect(hardFit.lines[0] == "a\n")
         #expect(hardFit.lines[1] == "b c.jpg")
         #expect(hardFit.multilineText == "a\nb c.jpg")
@@ -437,7 +437,7 @@ struct MarkedNameTests {
 
         let longHardBreaks = "a\nvery long second line\nand third line_154928.jpg"
         let longHardFit = IconLabelText.fitLines(name: longHardBreaks, fontSize: 11, textWidth: 80)
-        #expect(longHardFit.lines.count == 2)
+        try #require(longHardFit.lines.count == 2)
         #expect(longHardFit.lines[0] == "a\n")
         #expect(longHardFit.lines[1].contains("…") && longHardFit.lines[1].hasSuffix(".jpg"))
 
@@ -448,7 +448,7 @@ struct MarkedNameTests {
         #expect(nelFit.multilineText == "a\nb c.jpg")
         let crlfBreaks = "a\r\nb\r\nc.jpg"
         let crlfFit = IconLabelText.fitLines(name: crlfBreaks, fontSize: 11, textWidth: 80)
-        #expect(crlfFit.lines.count == 2)
+        try #require(crlfFit.lines.count == 2)
         #expect(crlfFit.lines[1] == "b  c.jpg")
         #expect(crlfFit.joinedText.utf16.count == crlfBreaks.utf16.count)
 
@@ -456,14 +456,14 @@ struct MarkedNameTests {
         let indented = IconLabelText.fitLines(
             name: "Panorama of the Miradouro da Senhora do Monte at sunset.jpeg",
             fontSize: fontSize, textWidth: iconWidth, firstLineIndent: 18)
-        #expect(indented.lines.count == 2)
+        try #require(indented.lines.count == 2)
         #expect(!indented.lines[0].contains("…"))
         #expect(indented.lines[1].contains("…") && indented.lines[1].hasSuffix(".jpeg"))
 
         // Filmstrip two-line font size (11 pt) at narrow thumbnail widths.
         let filmstrip = IconLabelText.fitLines(
             name: "2021_09_05_Panorama_Miradouro_da_Senhora_do_Monte_154928.ARW", fontSize: 11, textWidth: 68)
-        #expect(filmstrip.lines.count == 2)
+        try #require(filmstrip.lines.count == 2)
         #expect(!filmstrip.lines[0].contains("…"))
         #expect(filmstrip.lines[1].contains("…") && filmstrip.lines[1].hasSuffix(".ARW"))
     }

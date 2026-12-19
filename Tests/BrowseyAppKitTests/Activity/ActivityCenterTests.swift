@@ -55,13 +55,13 @@ struct ActivityCenterTests {
         center.diskImageOpening(DiskPath(composed), ended: nil)
         center.diskImageOpening(DiskPath(decomposed), ended: nil)
         center.refresh()
-        #expect(center.items.count == 2)
+        try #require(center.items.count == 2)
         let second = center.items[1]
         center.stop(second)
         #expect(stopped.map { Array($0.utf8) } == [Array(decomposed.utf8)])
         center.diskImageOpening(DiskPath(decomposed), ended: .stopped)
         center.refresh()
-        #expect(center.items.count == 1, "the other one is still being opened")
+        try #require(center.items.count == 1, "the other one is still being opened")
         #expect(center.outcome(of: second) == .stopped)
         #expect(center.outcome(of: center.items[0]) == nil)
         for index in 0...ActivityCenter.diskImageEndsKept {

@@ -464,7 +464,7 @@ extension ExplorerWindowlessTests {
             let (group, tab) = try await rig.openWindow(at: alphaPath)
             let initialSize = tab.activePane.content.listedEntry(at: DiskPath(notePath))?.sizeBytes ?? 0
             tab.toggleTwoPanes()
-            #expect(tab.panes.count == 2)
+            try #require(tab.panes.count == 2)
             let secondPane = tab.panes[1]
             let expectedBeta = try NativeFileSystem().realpath(DiskPath(betaPath))
             secondPane.go(to: DiskPath(betaPath), cause: .command)

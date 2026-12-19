@@ -109,7 +109,7 @@ import Testing
             parentDirectoryPath: "/Users/demo", fileName: "Pasted Image.png", contents: Data([1, 2, 3]), window: window)
         let end = await window.ended("write-op-1")
         #expect(end.status == .failed)
-        #expect(fileSystem.calls.writeNewFile.count == 1)
+        try #require(fileSystem.calls.writeNewFile.count == 1)
         #expect(fileSystem.calls.writeNewFile[0].hasPrefix("/Users/demo/."))
         #expect(fileSystem.calls.renameExclusive.isEmpty)
         await coordinator.shutDown(maxWaitMs: 0)

@@ -47,7 +47,7 @@ extension ExplorerWindowlessTests {
             let sheet = try #require(CopyPasteReviewPresenter.shared.sheet)
             #expect(window.firstResponder === sheet.primaryButton)
             let order = sheet.focusOrder()
-            #expect(order.count == 5)
+            try #require(order.count == 5)
             for expected in order + [order[0]] {
                 pressTab(window)
                 #expect(window.firstResponder === expected)

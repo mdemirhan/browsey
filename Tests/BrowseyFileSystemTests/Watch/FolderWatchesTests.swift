@@ -562,7 +562,7 @@ struct FolderWatchesTests {
         return paths.isEmpty ? "none" : paths.map(\.string).joined(separator: ",")
     }
 
-    @Test func reconcileOnStartWaitsForStreamReadinessAndInvalidatesEvenWithUnchangedModifiedTime() async {
+    @Test func reconcileOnStartWaitsForStreamReadinessAndInvalidatesEvenWithUnchangedModifiedTime() async throws {
         let harness = Harness()
         harness.holdsStarts = true
         harness.modifiedTimes["/a"] = 500
@@ -603,12 +603,12 @@ struct FolderWatchesTests {
         harness.run("/a")
         await drain()
         #expect(order == ["forget:/a:none", "notify:1:none"])
-        #expect(harness.changes.count == 1)
+        try #require(harness.changes.count == 1)
         #expect(harness.changes[0].change == FolderChange(path: "/a", changedPaths: []))
         watches.stopAll()
     }
 
-    @Test func ignoresStaleCallbacksFromSupersededStreamGeneration() async {
+    @Test func ignoresStaleCallbacksFromSupersededStreamGeneration() async throws {
         let harness = Harness()
         var starts: [@MainActor () -> Void] = []
         var changes: [@MainActor (String?) -> Void] = []
@@ -644,12 +644,12 @@ struct FolderWatchesTests {
         // Generation 2's onStart still reconciles cleanly.
         starts[1]()
         await drain()
-        #expect(harness.changes.count == 1)
+        try #require(harness.changes.count == 1)
         #expect(harness.changes[0].change == FolderChange(path: "/a", changedPaths: []))
         watches.stopAll()
     }
 
-    @Test func failedReconcileOnStartRefreshesNowAndStillReconcilesAfterSuccessfulRetry() async {
+    @Test func failedReconcileOnStartRefreshesNowAndStillReconcilesAfterSuccessfulRetry() async throws {
         let harness = Harness()
         harness.holdsStarts = true
         harness.modifiedTimes["/a"] = 100
@@ -658,7 +658,7 @@ struct FolderWatchesTests {
         harness.watches.watch(windowID: 1, path: "/a", listedModifiedTime: 100, reconcileOnStart: true)
         await drain()
         // Immediate fallback refresh ran because the stream could not start yet.
-        #expect(harness.changes.count == 1)
+        try #require(harness.changes.count == 1)
         #expect(harness.changes[0].change == FolderChange(path: "/a", changedPaths: []))
         harness.changes.removeAll()
 
@@ -670,12 +670,12 @@ struct FolderWatchesTests {
 
         harness.run("/a")
         await drain()
-        #expect(harness.changes.count == 1)
+        try #require(harness.changes.count == 1)
         #expect(harness.changes[0].change == FolderChange(path: "/a", changedPaths: []))
         harness.watches.stopAll()
     }
 
-    @Test func onFailBeforeStartPreservesReconcileOnStartAcrossRetry() async {
+    @Test func onFailBeforeStartPreservesReconcileOnStartAcrossRetry() async throws {
         let harness = Harness()
         harness.holdsStarts = true
         harness.modifiedTimes["/a"] = 100
@@ -693,13 +693,13 @@ struct FolderWatchesTests {
         harness.watches.watch(windowID: 1, path: "/a", listedModifiedTime: 100, reconcileOnStart: false)
         harness.run("/a")
         await drain()
-        #expect(harness.changes.count == 1)
+        try #require(harness.changes.count == 1)
         #expect(harness.changes[0].change == FolderChange(path: "/a", changedPaths: []))
         #expect(reconciled.count == 1 && reconciled[0].0 == 1 && reconciled[0].1 == "/a")
         harness.watches.stopAll()
     }
 
-    @Test func failedWatchRetryViaFocusAndWatchReconcilesAfterDelayedStart() async {
+    @Test func failedWatchRetryViaFocusAndWatchReconcilesAfterDelayedStart() async throws {
         // 1. Retry via `checkForMissedChanges` with delayed `onStart` and a change landing during the startup delay.
         do {
             let harness = Harness()
@@ -725,7 +725,7 @@ struct FolderWatchesTests {
             harness.run("/a")
             await drain()
             #expect(harness.watched == ["/a"])
-            #expect(harness.changes.count == 1)
+            try #require(harness.changes.count == 1)
             #expect(harness.changes[0].change == FolderChange(path: "/a", changedPaths: []))
             #expect(harness.forgotten.contains { $0.path == "/a" && $0.changed == [] })
 
@@ -759,7 +759,7 @@ struct FolderWatchesTests {
             harness.run("/a")
             await drain()
             #expect(harness.watched == ["/a"])
-            #expect(harness.changes.count == 1)
+            try #require(harness.changes.count == 1)
             #expect(harness.changes[0].change == FolderChange(path: "/a", changedPaths: []))
             #expect(harness.forgotten.contains { $0.path == "/a" && $0.changed == [] })
             harness.watches.stopAll()
@@ -782,7 +782,7 @@ struct FolderWatchesTests {
             harness.watches.checkForMissedChanges(windowID: 1)
             await drain()
             #expect(harness.watched.isEmpty)
-            #expect(harness.changes.count == 1)
+            try #require(harness.changes.count == 1)
             #expect(harness.changes[0].change == FolderChange(path: "/share", changedPaths: nil))
             harness.watches.stopAll()
         }

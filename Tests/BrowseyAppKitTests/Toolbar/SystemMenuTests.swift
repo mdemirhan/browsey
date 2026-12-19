@@ -116,7 +116,7 @@ import Testing
         #expect(views("menu.item.checked", in: root).compactMap { $0.accessibilityLabel() } == ["One"])
         // The rows follow the menu.
         menu.setItems(menu.items + [AppMenuItem(title: "Three")])
-        #expect(views("menu.item", in: root).count == 3)
+        try #require(views("menu.item", in: root).count == 3)
         // A disabled row does nothing.
         _ = views("menu.item", in: root)[1].accessibilityPerformPress()
         #expect(presenter.isOpen)
@@ -242,7 +242,7 @@ struct SystemMenuTrackingGUITests {
         // Watched only from here: the app's timer would read the real key and swap back.
         menu.watchOption(held: false) { held in held ? [.heading("Always Open With")] + plain : plain }
         menu.optionChanged(held: true)
-        #expect(menu.nsMenu.items.count == 3)
+        try #require(menu.nsMenu.items.count == 3)
         #expect(await waitUntil { menu.nsMenu.highlightedItem === menu.nsMenu.items[2] })
         presenter.close()
         #expect(await waitUntil { !menu.isTracking })

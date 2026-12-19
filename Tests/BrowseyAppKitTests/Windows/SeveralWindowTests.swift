@@ -178,7 +178,7 @@ extension ExplorerWindowlessTests {
             try arrow(124, in: tab)
             #expect(lead(tab) == pictures[1] && viewer.path == pictures[1])
             let rows = viewer.pictures.stage.rows
-            #expect(rows.count >= 2, "\(rows)")
+            try #require(rows.count >= 2, "\(rows)")
             try arrow(125, in: tab)
             let below = try #require(lead(tab))
             #expect(pictures.firstIndex(of: below).map { $0 >= rows[0] } == true, "\(below)")

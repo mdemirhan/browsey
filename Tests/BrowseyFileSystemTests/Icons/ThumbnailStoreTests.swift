@@ -1056,7 +1056,7 @@ private func request(
 
     // An edit changes nothing a listing shows: a file named as changed is checked again in the same listing, and gets
     // its new preview. One not named is not asked again.
-    @Test func aFileNamedAsChangedIsCheckedAgainInTheSameListing() async {
+    @Test func aFileNamedAsChangedIsCheckedAgainInTheSameListing() async throws {
         let responses = ResponseQueue([
             ThumbnailResponse(version: "10:20", unchanged: false, picture: picture()),
             ThumbnailResponse(version: "10:20", unchanged: false, picture: picture()),
@@ -1079,7 +1079,7 @@ private func request(
         // The picture kept shows until the new one comes.
         #expect(edited.last?.image === original?.image)
         await idle(queue)
-        #expect(provider.calls.count == 3)
+        try #require(provider.calls.count == 3)
         #expect(provider.calls[2] == .init(path: "/Users/demo/photo.jpeg", size: 128, knownVersion: "10:20"))
         #expect(edited.last != nil && edited.last?.image !== original?.image)
 

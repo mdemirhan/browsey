@@ -46,6 +46,7 @@ extension ExplorerWindowlessTests {
             let group = try #require(tab.group)
             try #require(await waitUntil { group.tabs.count == count + 1 })
             let index = try #require(group.tabs.firstIndex { $0 === tab })
+            try #require(group.tabs.indices.contains(index + 1))
             let new = group.tabs[index + 1]
             new.servicesOverride = tab.servicesOverride
             await firstRead(new)
@@ -255,6 +256,7 @@ extension ExplorerWindowlessTests {
         {
             let group = try #require(tab.group)
             let index = try #require(group.tabs.firstIndex { $0 === tab })
+            try #require(group.tabs.indices.contains(index + 1))
             let new = group.tabs[index + 1]
             new.servicesOverride = tab.servicesOverride
             harness.layout(new)

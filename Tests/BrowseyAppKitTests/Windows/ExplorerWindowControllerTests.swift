@@ -152,7 +152,7 @@ import Testing
         // Opened here, not by the window in front, which can't while a sheet is open in it.
         setup.controller.openNewWindowFromFront()
 
-        #expect(setup.windows.count == 2)
+        try #require(setup.windows.count == 2)
         #expect(front.openRequestsTold == 0)
         let opened = setup.store.windowPreferences(setup.windows[1].recordID)
         #expect(opened.openTabs == [tab("/Users/demo/b")])
@@ -372,7 +372,7 @@ import Testing
         #expect(setup.controller.openFromOtherApp(image))
         setup.controller.openWindowOnFolder("/Volumes/Install")
 
-        #expect(setup.windows.count == 1)
+        try #require(setup.windows.count == 1)
         #expect(setup.controller.takeOpenRequests(setup.windows[0].windowID).isEmpty)
     }
 }
@@ -463,12 +463,12 @@ import Testing
         window.close()
         await settle()
 
-        #expect(setup.questions.count == 1)
+        try #require(setup.questions.count == 1)
         #expect(setup.questions.first?.question.buttons == ["Keep Working", "Stop and Close"])
         #expect(setup.controller.stopQuestionParent === window)
         // ⌘W again while the question is up does nothing more.
         window.close()
-        #expect(setup.questions.count == 1)
+        try #require(setup.questions.count == 1)
         setup.questions[0].answer(QuitWhileBusy.keepWorkingButtonIndex)
         await settle()
         #expect(!window.destroyed)
@@ -492,7 +492,7 @@ import Testing
 
         #expect(await setup.quit.quit() == .questionBroughtForward)
 
-        #expect(setup.questions.count == 1)
+        try #require(setup.questions.count == 1)
         #expect(!window.minimized)
         #expect(window.focused == 1)
         #expect(setup.exits == 0)
@@ -554,7 +554,7 @@ import Testing
         second.close()
         await settle()
 
-        #expect(setup.questions.count == 1)
+        try #require(setup.questions.count == 1)
         #expect(first.destroyed)
         // The copy is handed to the window still open, which asks before it goes too.
         #expect(setup.controller.successor(of: first.windowID) === second)
@@ -684,7 +684,7 @@ import Testing
         await settle()
         #expect(await setup.quit.quit() == .questionBroughtForward)
 
-        #expect(setup.questions.count == 1)
+        try #require(setup.questions.count == 1)
         #expect(setup.controller.stopQuestionParent == nil)
         #expect(forward == 1)
         setup.questions[0].answer(QuitWhileBusy.keepWorkingButtonIndex)

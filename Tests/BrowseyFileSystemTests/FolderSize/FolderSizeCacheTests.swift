@@ -1008,7 +1008,7 @@ private struct RandomCache {
         cache.stopRecording()
     }
 
-    @Test func forEachPresentInvalidatesParentCursorWhenCallbackMutatesCache() {
+    @Test func forEachPresentInvalidatesParentCursorWhenCallbackMutatesCache() throws {
         let cache = FolderSizeCache()
         cache.store("/a/one", stats(1))
         cache.store("/a/two", stats(2))
@@ -1022,7 +1022,7 @@ private struct RandomCache {
                 cache.store("/b/two", stats(99))
             }
         }
-        #expect(visited.count == 1)
+        try #require(visited.count == 1)
         #expect(visited[0].0 == "/a/one" && visited[0].1 == stats(1))
         #expect(cache.get("/b/two") == stats(99))
     }

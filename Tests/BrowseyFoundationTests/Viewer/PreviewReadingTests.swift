@@ -127,7 +127,7 @@ struct JSONOutlineTests {
     @Test func jsonLinesAreAnArrayOfTheLines() throws {
         let node = try root("{\"a\": 1}\n\n[2]\n\"three\"\n", lines: true)
         #expect(node.value == .array)
-        #expect(node.children.count == 3)
+        try #require(node.children.count == 3)
         #expect(node.children[2].value == .string("three"))
         let result = try #require(JSONOutline.parse("{\"a\": 1} {\"b\": 2}\n", lines: true))
         guard case .failure(let failure) = result else {

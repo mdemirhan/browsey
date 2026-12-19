@@ -41,7 +41,7 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             let tab = try await harness.open()
             let entries = tab.content.listed
-            #expect(entries.count > 1)
+            try #require(entries.count > 1)
             #expect(InfoController.sharedParent(entries) == PathBarModel.parentPath(entries[0].path))
             var elsewhere = entries[1]
             elsewhere.path = DiskPath("/elsewhere/" + elsewhere.name)
@@ -71,7 +71,7 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             let tab = try await harness.open()
             let entries = tab.content.listed
-            #expect(entries.count > 1)
+            try #require(entries.count > 1)
             var composed = entries[0]
             composed.name = "a"
             composed.path = "/Users/caf\u{E9}/a"

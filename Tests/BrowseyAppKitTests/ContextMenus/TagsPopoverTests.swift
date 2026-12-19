@@ -336,7 +336,7 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             let tab = try await opened(harness)
             let paths = files(tab)
-            #expect(paths.count >= 3)
+            try #require(paths.count >= 3)
             defer { for path in paths { try? FinderTags.write([], to: DiskPath(path)) } }
             try FinderTags.write([FinderTag(name: "Zebra", color: nil)], to: DiskPath(paths[0]))
             try FinderTags.write(

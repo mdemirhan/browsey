@@ -263,7 +263,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { tab.content.listed.allSatisfy { $0.tagNames != nil } })
             tab.content.toggleFilterValue(FilterValue.noTags.id, in: .tags)
             let paths = files(tab)
-            #expect(paths.count >= 4)
+            try #require(paths.count >= 4)
             tab.content.select(paths: [DiskPath(paths[1])])
             #expect(tab.windowKeyDown(try option(1, tab)))
             await written(tab)

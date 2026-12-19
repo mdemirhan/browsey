@@ -40,6 +40,7 @@ extension ExplorerWindowlessTests {
             group.openNewTab(from: tab)
             try #require(await waitUntil { group.tabs.count == count + 1 })
             let index = try #require(group.tabs.firstIndex { $0 === tab })
+            try #require(group.tabs.indices.contains(index + 1))
             let new = group.tabs[index + 1]
             new.servicesOverride = tab.servicesOverride
             #expect(await waitUntil { new.panes.allSatisfy { $0.loaded && !$0.isNavigating } })

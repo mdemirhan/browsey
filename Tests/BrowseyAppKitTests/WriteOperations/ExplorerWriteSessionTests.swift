@@ -631,7 +631,7 @@ private func gatheredPasteEnded(lockedMoved: Bool) -> WriteOperationEvent {
 
         #expect(fixture.session.card == nil)
         // What it would have selected belonged to the window that started it.
-        #expect(fixture.host.refreshes.count == 1)
+        try #require(fixture.host.refreshes.count == 1)
         #expect(fixture.host.refreshes[0].path == "/Users/demo/Folder")
         #expect(fixture.host.refreshes[0].selecting == nil)
         // It is over: this window may start the next one.

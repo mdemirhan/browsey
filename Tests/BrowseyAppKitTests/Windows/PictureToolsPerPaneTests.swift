@@ -54,6 +54,7 @@ extension ExplorerWindowlessTests {
             let group = try #require(tab.group)
             try #require(await waitUntil { group.tabs.count == count + 1 })
             let index = try #require(group.tabs.firstIndex { $0 === tab })
+            try #require(group.tabs.indices.contains(index + 1))
             let new = group.tabs[index + 1]
             new.servicesOverride = tab.servicesOverride
             #expect(await waitUntil { new.panes.allSatisfy { $0.loaded && !$0.isNavigating } })
@@ -196,7 +197,7 @@ extension ExplorerWindowlessTests {
             let group = try #require(tab.group)
             group.duplicateTab(tab)
             let copy = try await opened(tab, after: 1)
-            #expect(copy.panes.count == 2)
+            try #require(copy.panes.count == 2)
             #expect(copy.panes[0].viewSizes?.pictureTools == leftTools)
             #expect(copy.panes[1].viewSizes?.pictureTools == rightTools)
             let copied = try await view("p.jpg", in: copy.panes[1], of: copy, harness)
