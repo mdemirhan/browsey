@@ -707,4 +707,137 @@ struct MarkdownRenderingTests {
                 "•\t[x] code",
             ])
     }
+
+    // What a `<script>` or a `<style>` holds styles nothing, tags written in its code too.
+    @Test func whatAScriptHoldsStylesNothing() {
+        var open: [MarkdownHTML.Tag] = []
+        #expect(
+            MarkdownHTML.parts(
+                of: "<script>document.write('<b><a href=\"y\">')</script>after", file: nil, open: &open)
+                == [.text("after", [])])
+        #expect(open.isEmpty)
+        // A `<style>` a script writes doesn't end the script.
+        #expect(
+            MarkdownHTML.parts(
+                of: "<script>var css = '<style>b{}</style>'; x = '<b>';</script>after", file: nil, open: &open)
+                == [.text("after", [])])
+        #expect(!MarkdownHTML.isCentered("<script>var x = '<style></style><center>';</script>"))
+        #expect(
+            MarkdownHTML.parts(of: "<style>i { }</i></style><i>it</i>", file: nil, open: &open) == [
+                .text("it", [MarkdownHTML.Tag(name: "i")])
+            ])
+    }
+
+    // A picture after a `<br>` is the same picture again, shown again.
+    @Test func thePictureAgainAfterALineBreakTagShowsAgain() throws {
+        let folder = try TemporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: folder.url) }
+        let star = folder.url.appendingPathComponent("star.png")
+        try png(width: 10, height: 10).write(to: star)
+        let file = folder.url.appendingPathComponent("README.md")
+        let images = MarkdownImages.read([star], spent: 0)
+        let text = MarkdownRendering.render(
+            "![s](star.png)<br>![s](star.png)\n", theme: ViewerTheme.light[0], fontSize: 13, file: file,
+            images: images
+        ).text
+        #expect(pictures(text).count == 2)
+    }
+
+    // A `[ ]` in bold, a quote or a heading in a list item is text, not a task; a picture after a task's box, or an
+    // HTML picture starting an item, hangs from the bullet's line.
+    @Test func onlyPlainBracketsStartingAnItemAreATaskAndAPictureAfterTheBoxHangs() throws {
+        let markdown = "- **[x] important**\n- > [ ] quote\n- # [ ] Title\n"
+        let rendered = MarkdownRendering.render(markdown, theme: ViewerTheme.light[0], fontSize: 13)
+        #expect(!rendered.string.contains("☐") && !rendered.string.contains("☑"), "\(rendered.string)")
+
+        let folder = try TemporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: folder.url) }
+        let lake = folder.url.appendingPathComponent("lake.png")
+        try png(width: 100, height: 200).write(to: lake)
+        let file = folder.url.appendingPathComponent("README.md")
+        let text = MarkdownRendering.render(
+            "- [ ] ![lake](lake.png)\n\n- <img src=\"lake.png\">\n\n- [ ] <img src=\"lake.png\">\n\n"
+                + "- <div><img src=\"lake.png\"> text <img src=\"lake.png\"></div>\n", theme: ViewerTheme.light[0],
+            fontSize: 13,
+            file: file, images: MarkdownImages.read([lake], spent: 0)
+        ).text
+        var hangs: [Bool] = []
+        text.enumerateAttribute(.attachment, in: NSRange(location: 0, length: text.length)) { value, _, _ in
+            if let picture = value as? MarkdownPicture { hangs.append(picture.hangsFrom != nil) }
+        }
+        // Only the first of the same picture twice in an item's HTML hangs.
+        #expect(hangs == [true, true, true, true, false])
+    }
+
+    // The rest of what HTML and line breaks show: a `<pre>`'s blank last line before `</code>` goes, a tag of no
+    // element in it keeps its lines, `<code>` in `<b>` is bold, a line break starts its line with no space and no new
+    // paragraph, and only a block's own `align` or `<center>` centers it.
+    @Test func preformattedEndsLineBreaksAndCenteringShowAsABrowserShowsThem() throws {
+        var open: [MarkdownHTML.Tag] = []
+        let (pre, code) = (MarkdownHTML.Tag(name: "pre"), MarkdownHTML.Tag(name: "code"))
+        #expect(
+            MarkdownHTML.parts(of: "<pre><code>\nlet x = 1\n</code>\n</pre>", file: nil, open: &open) == [
+                .text("let x = 1", [pre, code])
+            ])
+        #expect(
+            MarkdownHTML.parts(of: "<pre><command>\n  --flag  x\n</pre>", file: nil, open: &open) == [
+                .text("<command>\u{2028}  --flag  x", [pre])
+            ])
+        let bold = MarkdownRendering.render("<b><code>x</code></b>\n", theme: ViewerTheme.light[0], fontSize: 13)
+        let font = try #require(bold.attribute(.font, at: 0, effectiveRange: nil) as? NSFont)
+        #expect(font.isFixedPitch && font.fontDescriptor.symbolicTraits.contains(.bold))
+        let breaks = MarkdownRendering.render(
+            "one<br> two\n\nthree  \nfour\n", theme: ViewerTheme.light[0], fontSize: 13)
+        #expect(paragraphs(breaks).map(\.text) == ["one\u{2028}two", "three\u{2028}four"])
+        #expect(MarkdownHTML.isCentered("<div align=\"center\">") && MarkdownHTML.isCentered("<center>"))
+        for html in [
+            "<!-- <center> -->", "<table><tr><th align=\"center\">A</th></tr></table>",
+            "<script>'<center>'</script>", "<pre>&lt;p align=\"center\"&gt;</pre>",
+        ] {
+            #expect(!MarkdownHTML.isCentered(html), "\(html)")
+        }
+    }
+
+    // A size past any screen, or no number at all, is taken as no larger than a picture is read.
+    @Test func aPicturesSizePastAnyScreenIsKeptFinite() {
+        var open: [MarkdownHTML.Tag] = []
+        for width in ["infinity", "1e308", "nan"] {
+            let parts = MarkdownHTML.parts(of: "<img src=\"a.png\" width=\"\(width)\">", file: nil, open: &open)
+            guard case .picture(let picture, _)? = parts.first else {
+                Issue.record("no picture for \(width)")
+                continue
+            }
+            let size = picture.size(of: NSSize(width: 10, height: 10))
+            #expect(size.width.isFinite && size.height.isFinite, "\(width): \(size)")
+        }
+    }
+
+    // A list's bullet is the block's, not its first word's; a list in a quote is inside the quote's indent; an
+    // item's second paragraph lines up with its text.
+    @Test func aBulletIsTheBlocksAndAnItemsParagraphsLineUp() throws {
+        let markdown = "- [link](https://example.com) text\n- **bold**\n\n> - quoted\n\n- one\n\n  two\n"
+        let rendered = MarkdownRendering.render(markdown, theme: ViewerTheme.light[0], fontSize: 13)
+        let string = rendered.string as NSString
+        var bullet = string.range(of: "•")
+        #expect(rendered.attribute(.link, at: bullet.location, effectiveRange: nil) == nil)
+        bullet = string.range(
+            of: "•", range: NSRange(location: NSMaxRange(bullet), length: string.length - NSMaxRange(bullet)))
+        let font = try #require(rendered.attribute(.font, at: bullet.location, effectiveRange: nil) as? NSFont)
+        #expect(!font.fontDescriptor.symbolicTraits.contains(.bold))
+        let found = paragraphs(rendered)
+        let quoted = try #require(found.first { $0.text.hasSuffix("quoted") }?.style)
+        let plain = try #require(found.first { $0.text.hasSuffix("one") }?.style)
+        #expect(quoted.headIndent > plain.headIndent, "\(quoted.headIndent) \(plain.headIndent)")
+        let two = try #require(found.first { $0.text == "two" }?.style)
+        #expect(two.firstLineHeadIndent == two.headIndent)
+    }
+
+    // The entities READMEs write show as their characters, by number too; one not known stays as written.
+    @Test func entitiesShowAsTheirCharacters() {
+        var open: [MarkdownHTML.Tag] = []
+        #expect(
+            MarkdownHTML.parts(
+                of: "<p>a &mdash; b &#8212; &#x2014; &amp;lt; &apos; &bogus; &#0;</p>", file: nil, open: &open)
+                == [.text("a — b — — &lt; ' &bogus; &#0;", [])])
+    }
 }

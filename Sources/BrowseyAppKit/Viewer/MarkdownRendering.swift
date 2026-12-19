@@ -69,6 +69,9 @@ enum MarkdownRendering {
         var previousWasCode = false
         /// The picture the run before showed, and its block.
         var previousImage: (url: URL, block: Int?)?
+        /// Where the text ends when all a list item has so far is its bullet and its task's box: a picture next starts
+        /// the item.
+        var bareItemEndsAt: Int?
         var tables: [Int: NSTextTable] = [:]
         /// The cell the run before was in, to give the cells a row leaves empty blocks of their own.
         var lastCell: TablePlace?
@@ -134,8 +137,15 @@ enum MarkdownRendering {
                 case "b", "strong", "summary": styled[.font] = withTrait(.bold, of: font)
                 case "i", "em": styled[.font] = withTrait(.italic, of: font)
                 case "code", "kbd", "samp", "tt", "pre":
-                    // `<pre><code>` is one code font, not one smaller again.
-                    if !font.isFixedPitch { styled[.font] = ThemeFonts.mono(Double(font.pointSize) - 1) }
+                    // `<pre><code>` is one code font, not one smaller again. In `<b>` or `<i>` it is bold or italic too.
+                    if !font.isFixedPitch {
+                        var mono = ThemeFonts.mono(Double(font.pointSize) - 1)
+                        for trait in [NSFontDescriptor.SymbolicTraits.bold, .italic]
+                        where font.fontDescriptor.symbolicTraits.contains(trait) {
+                            mono = withTrait(trait, of: mono)
+                        }
+                        styled[.font] = mono
+                    }
                     styled[.foregroundColor] = NSColor(theme.color(for: .code))
                     styled[.backgroundColor] = codeBackground
                 case "s", "del", "strike": styled[.strikethroughStyle] = NSUnderlineStyle.single.rawValue
@@ -171,6 +181,9 @@ enum MarkdownRendering {
 
         for run in parsed.runs {
             runNumber += 1
+            // Only the run right after a picture's may be more of its text: anything between (a `<br>`) ends it.
+            let imageBefore = previousImage
+            previousImage = nil
             var piece = String(parsed[run.range].characters)
             let intent = run.presentationIntent
             let components = intent?.components ?? []
@@ -253,16 +266,28 @@ enum MarkdownRendering {
             }
             // A task's `[ ]` or `[x]` is a box, in the bullet's place or after the number; it can't be ticked here.
             // In code it is what the code says.
+            // Only in plain text right at the start of the item's paragraph: `**[x] done**`, a quote's or a heading's
+            // `[ ]` is no task.
             let inCode = isCode || run.inlinePresentationIntent?.contains(.code) == true
-            if !prefix.isEmpty, html == nil, !inCode, let task = piece.prefixMatch(of: #/\[([ xX])\] /#) {
+            let startsItsItem =
+                components.count >= 2 && { if case .paragraph = components[0].kind { true } else { false } }()
+                && { if case .listItem = components[1].kind { true } else { false } }()
+            let plain =
+                (run.inlinePresentationIntent ?? []).isEmpty && run.link == nil && run.imageURL == nil
+                && openTags.isEmpty
+            if !prefix.isEmpty, html == nil, !inCode, startsItsItem, plain,
+                let task = piece.prefixMatch(of: #/\[([ xX])\] /#)
+            {
                 let box = task.output.1 == " " ? "☐" : "☑"
                 prefix = isBullet ? "\(box)\t" : prefix + "\(box) "
                 piece = String(piece[task.range.upperBound...])
             }
+            // Inside a quote's indent. Only the line with the bullet starts left of the text: an item's next paragraph,
+            // or its code, lines up with its text.
             if listDepth > 0 {
-                let indent = CGFloat(listDepth) * 22
+                let indent = paragraph.headIndent + CGFloat(listDepth) * 22
                 paragraph.headIndent = indent
-                paragraph.firstLineHeadIndent = indent - 18
+                paragraph.firstLineHeadIndent = prefix.isEmpty ? indent : indent - 18
                 paragraph.tabStops = [NSTextTab(textAlignment: .left, location: indent)]
             }
             var place: TablePlace?
@@ -283,6 +308,15 @@ enum MarkdownRendering {
             }
             attributes[.paragraphStyle] = paragraph
             if let line = run.markdownSourcePosition?.startLine { attributes[Self.sourceLine] = line }
+            // The bullet, or the number, and the task's box are the block's, not its first word's: no link, code or
+            // emphasis.
+            var bulletAttributes = attributes
+            bulletAttributes[.backgroundColor] = nil
+            func appendPrefix() {
+                guard !prefix.isEmpty else { return }
+                result.append(NSAttributedString(string: prefix, attributes: bulletAttributes))
+                prefix = ""
+            }
 
             if let inline = run.inlinePresentationIntent {
                 let size = (attributes[.font] as? NSFont)?.pointSize ?? body.pointSize
@@ -336,16 +370,23 @@ enum MarkdownRendering {
                 if html.contains(where: { if case .picture = $0 { true } else { false } }) {
                     paragraph.lineHeightMultiple = 1
                 }
-                var lead = prefix
-                for part in html {
+                // After the bullet, or after a task's box alone.
+                let startsItem = !prefix.isEmpty || bareItemEndsAt == result.length
+                bareItemEndsAt = nil
+                appendPrefix()
+                for (index, part) in html.enumerated() {
                     switch part {
                     case .text(let words, let tags):
-                        let shown = NSMutableAttributedString(
-                            string: lead + words, attributes: styled(attributes, by: tags))
-                        // HTML's line breaks (`<br>`, a `<pre>`'s lines) carry none of `notOnLineBreaks` either.
-                        for found in (lead + words).ranges(of: "\u{2028}") {
-                            let range = NSRange(found, in: lead + words)
-                            for key in notOnLineBreaks { shown.removeAttribute(key, range: range) }
+                        let shown = NSMutableAttributedString(string: words, attributes: styled(attributes, by: tags))
+                        // HTML's line breaks (`<br>`, a `<pre>`'s lines) carry none of `notOnLineBreaks` either. Found
+                        // in one pass: a `<pre>` may have thousands.
+                        let characters = shown.mutableString
+                        var rest = NSRange(location: 0, length: characters.length)
+                        while case let found = characters.range(of: "\u{2028}", options: .literal, range: rest),
+                            found.location != NSNotFound
+                        {
+                            for key in notOnLineBreaks { shown.removeAttribute(key, range: found) }
+                            rest = NSRange(location: NSMaxRange(found), length: characters.length - NSMaxRange(found))
                         }
                         result.append(shown)
                     case .paragraphBreak:
@@ -357,34 +398,39 @@ enum MarkdownRendering {
                         let image = picture.url.flatMap { $0.isFileURL ? images[$0] : nil }
                         if let url = picture.url, url.isFileURL { found(url, image: image) }
                         guard let image else {
-                            result.append(NSAttributedString(string: lead + picture.alt, attributes: around))
+                            result.append(NSAttributedString(string: picture.alt, attributes: around))
                             break
                         }
-                        if !lead.isEmpty { result.append(NSAttributedString(string: lead, attributes: around)) }
+                        // Starting a list item, it hangs from the bullet's line, as a Markdown picture does.
+                        let ascent =
+                            startsItem && index == 0 ? ((bulletAttributes[.font] as? NSFont) ?? body).ascender : nil
                         var pictured = around
-                        pictured[.attachment] = MarkdownPicture(image, size: picture.size(of: image.size))
+                        pictured[.attachment] = MarkdownPicture(
+                            image, size: picture.size(of: image.size), hangsFrom: ascent)
                         result.append(NSAttributedString(string: "\u{FFFC}", attributes: pictured))
                     }
-                    lead = ""
                 }
                 continue
             }
             // A picture read takes the place of its text. Its text may be several runs (`![a *b*](c.png)`): the
             // picture goes in once, for the first.
-            let picture = run.imageURL.flatMap { $0.isFileURL ? $0.absoluteURL.standardizedFileURL : nil }
+            let picture = run.imageURL.flatMap(MarkdownImages.fileAddress)
             let image = picture.flatMap { images[$0] }
             if let picture { found(picture, image: image) }
             defer { previousImage = image == nil ? nil : picture.map { ($0, block) } }
             if let image {
-                guard previousImage?.url != picture || previousImage?.block != block else { continue }
-                // Starting a list item, it hangs from the bullet's line, so the bullet is at its top.
-                let ascent = prefix.isEmpty ? nil : ((attributes[.font] as? NSFont) ?? body).ascender
+                guard imageBefore?.url != picture || imageBefore?.block != block else { continue }
+                // Starting a list item, after its task's box too, it hangs from the bullet's line, so the bullet is at
+                // its top.
+                let startsItem = !prefix.isEmpty || bareItemEndsAt == result.length
+                let ascent = startsItem ? ((bulletAttributes[.font] as? NSFont) ?? body).ascender : nil
                 let attachment = MarkdownPicture(image, hangsFrom: ascent)
                 // The line is the picture's height: the text's line spacing under a tall picture is a gap.
                 let tight = (paragraph.mutableCopy() as? NSMutableParagraphStyle) ?? paragraph
                 tight.lineHeightMultiple = 1
                 attributes[.paragraphStyle] = tight
-                if !prefix.isEmpty { result.append(NSAttributedString(string: prefix, attributes: attributes)) }
+                bulletAttributes[.paragraphStyle] = tight
+                appendPrefix()
                 attributes[.attachment] = attachment
                 result.append(NSAttributedString(string: "\u{FFFC}", attributes: attributes))
                 continue
@@ -402,12 +448,30 @@ enum MarkdownRendering {
                     tight.paragraphSpacing = 0
                     var lines = attributes
                     lines[.paragraphStyle] = tight
-                    result.append(NSAttributedString(string: prefix + shown[...lastBreak], attributes: lines))
+                    bulletAttributes[.paragraphStyle] = tight
+                    appendPrefix()
+                    result.append(NSAttributedString(string: String(shown[...lastBreak]), attributes: lines))
                     shown = String(shown[shown.index(after: lastBreak)...])
-                    prefix = ""
                 }
             }
-            result.append(NSAttributedString(string: prefix + shown, attributes: attributes))
+            // A Markdown line break (two spaces or `\` at a line's end) breaks the line, in the same paragraph, as
+            // `<br>` does; the space after a `<br>` doesn't start the next line.
+            if run.inlinePresentationIntent?.contains(.lineBreak) == true, shown == "\n" {
+                var lineBreak = attributes
+                for key in notOnLineBreaks { lineBreak[key] = nil }
+                appendPrefix()
+                result.append(NSAttributedString(string: "\u{2028}", attributes: lineBreak))
+                continue
+            }
+            if !isCode, !inCode, prefix.isEmpty, shown.hasPrefix(" "), result.length > 0,
+                result.mutableString.character(at: result.length - 1) == 0x2028
+            {
+                shown.removeFirst()
+            }
+            let bare = shown.isEmpty && !prefix.isEmpty
+            appendPrefix()
+            result.append(NSAttributedString(string: shown, attributes: attributes))
+            bareItemEndsAt = bare ? result.length : nil
         }
         if let lastCell, lastCell.column + 1 < lastCell.table.numberOfColumns {
             var lineBreak = previousAttributes

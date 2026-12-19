@@ -37,25 +37,47 @@ enum MarkdownLink: Equatable, Sendable {
     /// tag with it as its `id` or `name` (`<a name="setup"></a>`); nil when none has.
     static func headingLine(_ name: String, in markdown: String) -> Int? {
         let wanted = name.lowercased()
-        if let line = headings(in: markdown).first(where: { $0.name == name || $0.name == wanted })?.line {
+        guard let parsed = parsed(markdown) else { return nil }
+        if let line = headings(in: parsed).first(where: { $0.name == name || $0.name == wanted })?.line {
             return line
         }
+        // The value whole, in its quotes or up to where an unquoted one ends: `id="setup-2"` isn't "setup".
         let quoted = NSRegularExpression.escapedPattern(for: name)
-        guard let anchor = (try? Regex(#"<[^<>]*\s(?:id|name)\s*=\s*["']?"# + quoted + #"(?:["'\s/>])"#))?.ignoresCase()
+        guard
+            let anchor =
+                (try? Regex(
+                    #"<[^<>]*\s(?:id|name)\s*=\s*(?:""# + quoted + #""|'"# + quoted + #"'|"# + quoted + #"(?=[\s/>]))"#))?
+                .ignoresCase()
         else {
             return nil
         }
-        let lines = markdown.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
-        return lines.firstIndex { $0.contains(anchor) }.map { $0 + 1 }
+        // In the HTML only, not in code or text that shows a tag; a tag may go over several lines.
+        for run in parsed.runs {
+            guard let intent = run.inlinePresentationIntent, !intent.isDisjoint(with: [.inlineHTML, .blockHTML]),
+                let start = run.markdownSourcePosition?.startLine
+            else { continue }
+            let html = String(parsed[run.range].characters)
+            guard let found = html.firstMatch(of: anchor) else { continue }
+            return start + html[..<found.range.lowerBound].count { $0.isNewline }
+        }
+        return nil
+    }
+
+    private static func parsed(_ markdown: String) -> AttributedString? {
+        let options = AttributedString.MarkdownParsingOptions(
+            allowsExtendedAttributes: false, interpretedSyntax: .full, failurePolicy: .returnPartiallyParsedIfPossible,
+            appliesSourcePositionAttributes: true)
+        return try? AttributedString(markdown: markdown, options: options)
     }
 
     /// Each heading of `markdown` in order: its name, as `headingLine` finds it by, and the line it starts on.
     static func headings(in markdown: String) -> [(name: String, line: Int)] {
-        let options = AttributedString.MarkdownParsingOptions(
-            allowsExtendedAttributes: false, interpretedSyntax: .full, failurePolicy: .returnPartiallyParsedIfPossible,
-            appliesSourcePositionAttributes: true)
-        guard let parsed = try? AttributedString(markdown: markdown, options: options) else { return [] }
-        // A heading's text is several runs when part of it is code, emphasized or a link.
+        parsed(markdown).map { headings(in: $0) } ?? []
+    }
+
+    private static func headings(in parsed: AttributedString) -> [(name: String, line: Int)] {
+        // A heading's text is several runs when part of it is code, emphasized or a link; of its HTML, only the text
+        // shows (`<img>` none), as GitHub names it.
         var found: [(identity: Int, text: String, line: Int)] = []
         for run in parsed.runs {
             guard
@@ -63,7 +85,13 @@ enum MarkdownLink: Equatable, Sendable {
                     if case .header = $0.kind { true } else { false }
                 })
             else { continue }
-            let piece = String(parsed[run.range].characters)
+            var piece = String(parsed[run.range].characters)
+            if run.inlinePresentationIntent?.contains(.inlineHTML) == true {
+                var open: [MarkdownHTML.Tag] = []
+                piece = MarkdownHTML.parts(of: piece, file: nil, open: &open).map { part in
+                    if case .text(let text, _) = part { text } else { "" }
+                }.joined()
+            }
             if let last = found.last, last.identity == header.identity {
                 found[found.count - 1].text += piece
             } else {

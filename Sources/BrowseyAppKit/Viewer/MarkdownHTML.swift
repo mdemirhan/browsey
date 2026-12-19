@@ -68,7 +68,6 @@ enum MarkdownHTML {
         .dotMatchesNewlines()
     nonisolated(unsafe) private static let attribute =
         /([A-Za-z_:][-A-Za-z0-9_:.]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))/
-    nonisolated(unsafe) private static let centered = /\balign\s*=\s*["']?center\b|<center\b/.ignoresCase()
 
     /// `html` as its text and pictures, each in the tags open around it, from those `open` holds; `open` is left with
     /// the tags still open at its end, for the HTML after it in the same paragraph. A closing tag closes the tags
@@ -76,9 +75,10 @@ enum MarkdownHTML {
     /// `file`: the Markdown file's own address, which a picture's or a link's relative path is read from.
     nonisolated static func parts(of html: String, file: URL?, open: inout [Tag]) -> [Part] {
         var parts: [Part] = []
-        var hidden = 0
+        // The `<script>` or `<style>` open: nothing shows until its own end.
+        var hidden: String?
         func add(_ text: String, asWritten: Bool = false) {
-            guard hidden == 0 else { return }
+            guard hidden == nil else { return }
             var words = asWritten ? text : text.replacing(/\s+/, with: " ")
             // Spaces in a row are one across tags too, and none follows a line break.
             if !asWritten, words.hasPrefix(" "), case .text(let before, _)? = parts.last,
@@ -87,8 +87,12 @@ enum MarkdownHTML {
                 words.removeFirst()
             }
             if words.isEmpty { return }
-            if case .text(let before, let tags)? = parts.last, tags == open {
-                parts[parts.count - 1] = .text(before + words, tags)
+            // Taken off before it grows, so its text is the only copy and grows in place: a `<pre>` of a thousand `<span>`s
+            // is one text.
+            if case .text(var before, let tags)? = parts.last, tags == open {
+                parts.removeLast()
+                before += words
+                parts.append(.text(before, tags))
             } else {
                 parts.append(.text(words, open))
             }
@@ -104,34 +108,59 @@ enum MarkdownHTML {
             let written = text.replacingOccurrences(of: "\r\n", with: "\n")
             let lines = preStart && written.hasPrefix("\n") ? String(written.dropFirst()) : written
             add(lines.replacingOccurrences(of: "\n", with: "\u{2028}"), asWritten: true)
-            guard closesPre, case .text(let last, let tags)? = parts.last, isPre(tags) else { return }
-            let kept = String(last.reversed().drop(while: \.isWhitespace).reversed())
-            parts.removeLast()
-            if !kept.isEmpty { parts.append(.text(kept, tags)) }
+            guard closesPre else { return }
+            // The space may be in several parts, the line break before `</code>` and the one after it.
+            while case .text(let last, let tags)? = parts.last, isPre(tags) {
+                let kept = String(last.reversed().drop(while: \.isWhitespace).reversed())
+                parts.removeLast()
+                if !kept.isEmpty {
+                    parts.append(.text(kept, tags))
+                    break
+                }
+            }
         }
         for match in html.matches(of: token) {
             let name = match.output.2?.lowercased()
             let closing = match.output.1?.isEmpty == false
+            // In a `<script>` or a `<style>` nothing shows, and only its own end is a tag: one written in its code (a
+            // `<style>` a script writes) styles nothing.
+            if let open = hidden {
+                start = match.range.upperBound
+                if closing, name == open { hidden = nil }
+                continue
+            }
             addText(upTo: match.range.lowerBound, closesPre: name == "pre" && closing)
             preStart = (name == "pre" && !closing) || (preStart && match.range.lowerBound == start)
             start = match.range.upperBound
             guard let name else { continue }  // a comment
             guard elements.contains(name) else {
-                add(String(match.output.0))
+                // Text: in a `<pre>`, as written.
+                let written = String(match.output.0)
+                if isPre(open) {
+                    preStart = false
+                    add(
+                        written.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(
+                            of: "\n", with: "\u{2028}"),
+                        asWritten: true)
+                } else {
+                    add(written)
+                }
                 continue
             }
             let tag = String(match.output.0)
             switch name {
             case "script", "style":
-                hidden = closing ? max(hidden - 1, 0) : hidden + 1
-            case "img" where hidden == 0:
+                if !closing { hidden = name }
+            case "img":
+                preStart = false
                 parts.append(.picture(picture(tag, file: file), open))
-            case "br" where hidden == 0:
+            case "br":
+                preStart = false
                 add("\u{2028}", asWritten: true)
             default:
-                if blocks.contains(name), hidden == 0 { parts.append(.paragraphBreak) }
+                if blocks.contains(name) { parts.append(.paragraphBreak) }
                 if name == "td" || name == "th", !closing { add(" ") }
-                if name == "hr", hidden == 0 {
+                if name == "hr" {
                     parts.append(.text(String(repeating: "─", count: 24), []))
                     parts.append(.paragraphBreak)
                 }
@@ -181,9 +210,28 @@ enum MarkdownHTML {
         html.matches(of: token).contains { $0.output.2.map { blocks.contains($0.lowercased()) } ?? false }
     }
 
-    /// Whether the HTML centers what it holds (`align="center"`, `<center>`).
+    /// Whether the HTML centers what it holds: a `<center>`, or a block element (`<p>`, `<div>`, `<h1>`…) whose
+    /// `align` is `center`. Not a cell's, which centers only its cell, nor a tag in a comment, a script or a style.
     nonisolated static func isCentered(_ html: String) -> Bool {
-        html.contains(centered)
+        var hidden: String?
+        for match in html.matches(of: token) {
+            guard let name = match.output.2?.lowercased() else { continue }  // a comment
+            let closing = match.output.1?.isEmpty == false
+            if let open = hidden {
+                if closing, name == open { hidden = nil }
+                continue
+            }
+            if name == "script" || name == "style" {
+                if !closing { hidden = name }
+                continue
+            }
+            if closing { continue }
+            if name == "center" { return true }
+            if blocks.contains(name), attributes(of: String(match.output.0))["align"]?.lowercased() == "center" {
+                return true
+            }
+        }
+        return false
     }
 
     private nonisolated static func attributes(of tag: String) -> [String: String] {
@@ -208,22 +256,36 @@ enum MarkdownHTML {
         let values = attributes(of: tag)
         // A size in pixels only: "50%" says nothing of points.
         func points(_ name: String) -> CGFloat? {
-            values[name].flatMap { Double($0.hasSuffix("px") ? String($0.dropLast(2)) : $0) }.map { CGFloat($0) }
-                .flatMap { $0 > 0 ? $0 : nil }
+            // One far past any screen (`1e308`, `infinity`) is at most as large as a picture is read.
+            values[name].flatMap { Double($0.hasSuffix("px") ? String($0.dropLast(2)) : $0) }
+                .flatMap { $0.isFinite && $0 > 0 ? CGFloat(min($0, Double(MarkdownImages.side) * 8)) : nil }
         }
         return Picture(
-            url: address(values["src"] ?? "", file: file).map {
-                $0.isFileURL ? $0.absoluteURL.standardizedFileURL : $0.absoluteURL
-            }, alt: values["alt"] ?? "", width: points("width"),
+            url: address(values["src"] ?? "", file: file).map { MarkdownImages.fileAddress($0) ?? $0.absoluteURL },
+            alt: values["alt"] ?? "", width: points("width"),
             height: points("height"))
     }
 
-    /// The few entities written in a README's HTML.
+    /// The entities written in a README's HTML: a character by its number (`&#8212;`, `&#x2014;`), and the names
+    /// READMEs use. In one pass, so `&amp;lt;` is `&lt;`. One not known, or no character's number, stays as written.
     private nonisolated static func decoded(_ text: String) -> String {
         guard text.contains("&") else { return text }
-        return text.replacingOccurrences(of: "&quot;", with: "\"").replacingOccurrences(of: "&#39;", with: "'")
-            .replacingOccurrences(of: "&lt;", with: "<").replacingOccurrences(of: "&gt;", with: ">")
-            .replacingOccurrences(of: "&nbsp;", with: " ").replacingOccurrences(of: "&copy;", with: "©")
-            .replacingOccurrences(of: "&amp;", with: "&")
+        return text.replacing(entity) { match -> String in
+            let body = match.output.1
+            guard body.first == "#" else { return entityNames[String(body)] ?? String(match.output.0) }
+            let digits = body.dropFirst()
+            let number =
+                digits.first == "x" || digits.first == "X" ? UInt32(digits.dropFirst(), radix: 16) : UInt32(digits)
+            guard let number, number != 0, let scalar = Unicode.Scalar(number) else { return String(match.output.0) }
+            return String(Character(scalar))
+        }
     }
+
+    nonisolated(unsafe) private static let entity = /&(#[0-9]{1,7}|#[xX][0-9A-Fa-f]{1,6}|[A-Za-z][A-Za-z0-9]{1,7});/
+    private static let entityNames: [String: String] = [
+        "quot": "\"", "apos": "'", "lt": "<", "gt": ">", "amp": "&", "nbsp": " ", "copy": "©", "reg": "®",
+        "trade": "™", "mdash": "—", "ndash": "–", "hellip": "…", "middot": "·", "bull": "•", "laquo": "«",
+        "raquo": "»", "lsquo": "‘", "rsquo": "’", "ldquo": "“", "rdquo": "”", "larr": "←", "rarr": "→", "uarr": "↑",
+        "darr": "↓", "times": "×", "deg": "°", "check": "✓", "star": "☆",
+    ]
 }

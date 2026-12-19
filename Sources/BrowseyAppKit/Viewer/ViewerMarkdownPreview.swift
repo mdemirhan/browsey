@@ -284,10 +284,12 @@ final class ViewerMarkdownPreview {
                 self.imagesReading = nil
             }
             guard number == self.host?.showingNumber, !Task.isCancelled else { return }
-            // None read, and none shown before that these take the place of: the Preview would be drawn the same.
+            // None read, and none shown before that these take the place of: the Preview would be drawn the same. Unless
+            // the file changed while they were read, whose Preview couldn't read its pictures again then: drawn again,
+            // it does.
             let changes = read.hasPictures || (again && self.images.hasPictures)
             if again { self.images = read } else { self.images.add(read) }
-            guard changes, !self.scroll.isHidden else { return }
+            guard changes || self.imagesAreStale, !self.scroll.isHidden else { return }
             let place = self.scroll.contentView.bounds.origin
             self.render()
             self.whenShown { [weak self] in

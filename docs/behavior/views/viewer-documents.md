@@ -199,8 +199,10 @@ A kind the system can't play (an AVI, an MKV) is Quick Look's.
 
 A relative path is read from the file's folder;
 the picture is drawn at its pixels as points, as a browser shows it, shrunk to fit the pane and never enlarged.
-An HTML `<img>` is drawn the same way at its `width` and `height`, centered by `align="center"` or `<center>`, with the tags around it left out.
-A picture that starts a list item has the bullet at its top.
+An HTML `<img>` is drawn the same way at its `width` and `height`, centered by `align="center"` or `<center>`, with the tags around it left out;
+a `width` or `height` past any screen (`1e308`, `infinity`) is taken as no larger than a picture is read.
+A picture that starts a list item, an HTML `<img>` and one after a task's box too, has the bullet at its top.
+The same picture twice in a row is shown twice when anything comes between them, a `<br>` too.
 One on the web shows as its description: fetching it tells whoever serves it that the file was read (a tracking pixel), and the viewer reads nothing from the network.
 The text shows first and the pictures once they are read, the Preview keeping its place, so a file of a hundred photos never shows nothing for seconds;
 they are read again when the file changes on disk, those shown staying until then.
@@ -213,18 +215,28 @@ A picture that is a symbolic link is read as its original.
 The tags of HTML's elements are left out.
 `<b>` and `<strong>`, `<i>` and `<em>`, `<code>` and `<kbd>`, `<sup>`, `<sub>`, `<s>` and `<del>`, `<u>` and `<ins>`, and `<mark>` style the text they hold;
 `<h1>` to `<h6>` make it a heading, `<summary>` makes it bold, and `<a href>` makes it a link, followed as a Markdown link is.
-`<br>` breaks the line, in a table's cell too, and a block element (`<p>`, `<div>`, `<details>`, a table's row) starts a paragraph.
-`<pre>` keeps its spaces and its lines, in the code's font.
-`align="center"` and `<center>` center a block of HTML.
-Comments, and `<script>` and `<style>` with what they hold, show nothing, and take no place.
-A tag of no HTML element, as `Vec<String>` written outside code, shows as written: it is more likely text than a tag.
+`<br>` breaks the line, in a table's cell too, and a space after it doesn't start the next line;
+a Markdown line break (two spaces or `\` at a line's end) breaks the line in the same way, in the same paragraph.
+A block element (`<p>`, `<div>`, `<details>`, a table's row) starts a paragraph.
+`<code>` in `<b>` or `<i>` is bold or italic too.
+`<pre>` keeps its spaces and its lines, in the code's font, but for the blank line before its end (`</code>` on a line of its own too).
+A block element's `align="center"` (`<p>`, `<div>`, `<h1>`…) and `<center>` center a block of HTML; a cell's (`<th align="center">`), or one in a comment, centers nothing more.
+Comments, and `<script>` and `<style>` with what they hold, show nothing, and take no place, nor do tags written in their code style anything.
+Entities show as their characters: by number (`&#8212;`, `&#x2014;`), and by the names READMEs write (`&mdash;`, `&copy;`, `&rarr;`…); one not known shows as written.
+A tag of no HTML element, as `Vec<String>` written outside code, shows as written: it is more likely text than a tag, and in a `<pre>` with its spaces and lines.
 A tag left open styles the rest of its paragraph and no further.
 `<details>` shows open.
 
 ### A task in a Markdown list shows its box
 
 `- [ ]` and `- [x]` show ☐ and ☑ in the bullet's place, and after the number in a numbered list, as GitHub shows them.
+Only `[ ]` or `[x]` in plain text right at the start of the item is a task: `- **[x] done**`, and one in a quote or a heading in the item, are text.
 The box is ticked in the source, not in the Preview, which is for reading.
+
+### A Markdown list's bullet is the item's
+
+A bullet, a number and a task's box are never styled as the item's first word (a link, code, bold).
+A list in a quote is inside the quote's indent, and an item's next paragraph, or its code, lines up with its text.
 
 ### Markdown's source and Preview keep the place between them
 
@@ -245,7 +257,7 @@ the find bar finds in the one made.
 ### A link in Markdown's Preview opens what it names, in the app where it can
 
 A relative path is read from the file's folder, as a picture's is.
-`#name` goes to that heading of the file, by the name GitHub gives it (its text in lowercase, spaces as hyphens, punctuation left out; a second heading of the same text `-1`), or else to an HTML tag with that `name` or `id` (`<a name="setup"></a>`), with no step of Back;
+`#name` goes to that heading of the file, by the name GitHub gives it (its text in lowercase, spaces as hyphens, punctuation left out; of its HTML only the text it shows, so `## <img src="icon.png"> Setup` is `-setup`; a second heading of the same text `-1`), or else to an HTML tag with that `name` or `id`, the value whole (`<a name="setup"></a>`, in the file's HTML, not in its code), with no step of Back;
 one the file doesn't have beeps.
 **A file in the same folder is selected**, and shown at the heading the link names, if any;
 Back stays a folder step, and the selection is how to go back.

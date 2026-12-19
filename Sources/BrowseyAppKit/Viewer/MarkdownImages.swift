@@ -19,9 +19,16 @@ struct MarkdownImages: Sendable {
     private var unread: Set<URL> = []
     private(set) var bytes = 0
 
-    subscript(url: URL) -> NSImage? { images[url.standardizedFileURL] }
+    subscript(url: URL) -> NSImage? { images[url] }
 
-    /// Whether `url` (standardized) has been read or found unreadable.
+    /// The file `url` names, its "." and ".." taken out, by the path its text spells (`DiskPath(urlSpelling:)`); nil
+    /// for one that isn't a file's. What the pictures are read and kept by.
+    nonisolated static func fileAddress(_ url: URL) -> URL? {
+        guard url.isFileURL, let path = DiskPath(urlSpelling: url.absoluteURL), !path.string.isEmpty else { return nil }
+        return path.resolved.url(isDirectory: false)
+    }
+
+    /// Whether `url` (a `fileAddress`) has been read or found unreadable.
     func tried(_ url: URL) -> Bool { images[url] != nil || unread.contains(url) }
 
     /// Whether any picture was read: with none, the Preview shows each one named as its text.

@@ -95,4 +95,26 @@ struct MarkdownLinkTests {
         #expect(MarkdownLink.headingLine("setup", in: cased) == 3, "in another case")
         #expect(MarkdownLink.headingLine("faq", in: cased) == nil, "an attribute only ending in id")
     }
+
+    // HTML in a heading names it by the text it shows, as GitHub does; an anchor is looked for in the HTML only (not in
+    // code that shows one), by its value whole, in a tag over several lines too.
+    @Test func htmlInAHeadingAndAnchorsAreReadAsGitHubReadsThem() {
+        let markdown = """
+            ## <img src="icon.png"> Getting Started
+
+            ## <b>Install</b> now
+
+            ```html
+            <a name="setup"></a>
+            ```
+
+            <a id="setup/old"></a>
+
+            <a
+              name="setup"></a>
+            """
+        #expect(MarkdownLink.headings(in: markdown).map(\.name) == ["-getting-started", "install-now"])
+        #expect(MarkdownLink.headingLine("-getting-started", in: markdown) == 1)
+        #expect(MarkdownLink.headingLine("setup", in: markdown) == 11)
+    }
 }
