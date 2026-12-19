@@ -169,6 +169,8 @@ final class PathBarRowView: NSView {
             }
             var measuring = false
             if case .calculating? = statusLine.size { measuring = true }
+            // Other items measured straight after: their first moment is counted from now, as the cells count it.
+            if statusLine.sizeOf != oldValue.sizeOf { calculatingShown.reset() }
             calculatingShown.update(active: measuring, delay: InfoMetrics.calculatingDelay)
             // Whole at once; the layout shortens it where the room is short.
             status.stringValue = Self.statusForms(statusLine.text, sizePlace: shownSize?.place).full

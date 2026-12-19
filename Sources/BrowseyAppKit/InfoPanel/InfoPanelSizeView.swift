@@ -87,6 +87,8 @@ final class InfoPanelSizeView: NSView {
             stop.isWaiting = waiting
         }
         isMeasuringAgain = measuringAgain
+        // Another subject's moment is counted from now, as the cells count it.
+        if isNew { measuringShown.reset() }
         measuringShown.update(active: measuringAgain, delay: InfoMetrics.calculatingDelay)
         if case .ready(let size, let disk, let files, let folders)? = FolderSizeEntry.shown(
             entry, measuredBefore: measuredBefore)

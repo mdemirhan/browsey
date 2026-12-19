@@ -153,6 +153,16 @@ struct StatusBarGiveWayTests {
         #expect(bar.calculateLink.isHidden && bar.stopButton.frame.minX >= bar.status.frame.maxX)
         #expect(bar.stopButton.frame.width == bar.refreshButton.frame.width || bar.refreshButton.frame.width == 0)
         #expect(bar.stopButton.toolTip == "Stop Calculating" && !bar.stopButton.acceptsFirstResponder)
+        // Another folder measured straight after shows nothing for its own first moment too.
+        bar.statusLine = .init(text: "80 items", size: .calculating(waiting: false), sizeOf: .folder("/f2"))
+        bar.layoutSubtreeIfNeeded()
+        #expect(bar.status.stringValue == "80 items" && bar.stopButton.isHidden)
+        bar.statusLine = .init(text: "120 items", size: .calculating(waiting: false), sizeOf: .folder("/f1"))
+        #expect(
+            await waitUntil {
+                bar.layoutSubtreeIfNeeded()
+                return !bar.stopButton.isHidden
+            })
         bar.stopButton.onClick?()
         #expect(asked == ["stop", "focus"])
         bar.statusLine = .init(text: "120 items", size: .calculating(waiting: true), sizeOf: .folder("/f1"))
