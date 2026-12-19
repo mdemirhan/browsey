@@ -277,7 +277,7 @@ PY
     # scene wrote its report.
     # Dates and numbers follow the region; the pictures show US English's formats whatever this Mac is set to.
     for attempt in 1 2 3 4 5; do
-        for _ in $(seq 30); do pgrep -f "$app/Contents/MacOS/" >/dev/null || break; sleep 1; done
+        for _ in $(seq 30); do /usr/bin/pgrep -f "$app/Contents/MacOS/" >/dev/null || break; sleep 1; done
         open -W -n --env "CFFIXED_USER_HOME=$home" --env "BROWSEY_NOW=2026-10-13T14:46:00" \
             --stdout "$PWD/$out/$scene/app.log" --stderr "$PWD/$out/$scene/app.log" "$app" --args \
             --automation "$PWD/$file" --out "$PWD/$out/$scene" \

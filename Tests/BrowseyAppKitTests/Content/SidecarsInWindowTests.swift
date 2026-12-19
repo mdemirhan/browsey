@@ -736,7 +736,7 @@ extension ExplorerWindowlessTests {
             let window = try await open()
             let tab = window.tab
             // The pictures are found, the sidecar beside them; then both found, the sidecar among them.
-            for (query, conditions) in [("IMG kind:image", " kind:image"), ("IMG_0003", "")] {
+            for (query, conditions) in [("IMG category:picture", " category:picture"), ("IMG_0003", "")] {
                 try await search(query, in: tab)
                 await foldResults(tab)
                 let raw = path(window, "IMG_0003.ARW")
@@ -771,7 +771,7 @@ extension ExplorerWindowlessTests {
             let window = try await open()
             let tab = window.tab
             tab.search.session.engine = WalkEngine(WalkSearchRuntime(threads: 1, limit: 2))
-            try await search("kind:image", in: tab)
+            try await search("category:picture", in: tab)
             #expect(tab.search.session.truncated)
             await foldResults(tab)
             #expect(await waitUntil { names(tab).count == 2 }, "\(names(tab))")

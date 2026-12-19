@@ -55,6 +55,9 @@ extension ExplorerWindowlessTests {
         // same distance (they once went up under the sheets).
         @Test func thePanelsShadowFallsBelowIt() async throws {
             let (harness, tab) = try await open()
+            // In the light look, whatever the Mac's: a drop is measured by how much darker it makes what is under it,
+            // and in the dark one there is too little light under the panel to tell.
+            tab.window?.appearance = NSAppearance(named: .aqua)
             let box = try openBox(tab)
             let scrim = try #require(DialogScrim.front(in: tab.window))
             #expect(box.layer?.shadowOpacity == 0)

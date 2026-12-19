@@ -83,9 +83,9 @@ import Testing
     private func reading(_ reads: Reads, cache: PreviewFactsCache, readers: Int = 1) -> (PreviewFactsReading, Told) {
         let reading = PreviewFactsReading(cache: cache) { path, _, _ in reads(path.string) }
         reading.readersAtOnce = readers
-        // A file held here stays one reader's, however long a busy run takes: no other goes on past it, but where a
-        // test says so.
-        reading.stuckAfter = .seconds(60)
+        // A file held here stays one reader's, however long a busy run takes (a crowded full run has held one past a
+        // minute): no other goes on past it, but where a test says so.
+        reading.stuckAfter = .seconds(3600)
         let told = Told()
         reading.onRead = { told.batches.append($0.map(\.key.name)) }
         return (reading, told)

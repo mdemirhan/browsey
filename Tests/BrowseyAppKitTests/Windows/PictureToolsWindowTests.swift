@@ -1063,9 +1063,13 @@ extension ExplorerWindowlessTests {
             #expect(PictureLoader.shared.partsShown >= Int(full.size.width * full.size.height) * 4)
             #expect(isGreen(TestPictures.middleColor(of: try #require(slot.imageView.detailImage))))
 
-            // Between the size drawn and 100%: the part at the share the screen shows, up to twice as many pixels.
+            // Between the size drawn and 100%: the part at the share the screen shows, up to twice as many pixels. Away
+            // from the part at 100%, which is kept wherever it covers what is shown, and at a share of 0.6 at most,
+            // which a part is made at 0.71 of: a 5K screen draws the picture 5,120 wide, and 1.5 times that share
+            // would round up to 100%.
             let drawn = CGFloat(try #require(slot.drawn).image.width)
-            picture.show(place: (min(0.9, 1.5 * drawn / 10_000) / backing, CGPoint(x: 0.5, y: 0.5)))
+            picture.show(place: (min(0.6, 1.5 * drawn / 10_000) / backing, CGPoint(x: 0.2, y: 0.5)))
+            #expect(!full.rect.contains(picture.visiblePixelRect))
             #expect(
                 await waitUntil(timeout: .seconds(60)) { (slot.partDrawn?.resolution ?? 1) < 1 },
                 "\(String(describing: slot.partDrawn))")

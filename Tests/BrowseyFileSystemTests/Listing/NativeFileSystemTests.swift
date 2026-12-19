@@ -375,13 +375,16 @@ struct NativeFileSystemTests {
     @Test func treatsAFolderTheSystemCallsAPackageAsOneItemWhateverItsExtension() async throws {
         try await withTemporaryDirectory { directory in
             let path = directory.path
-            // "Machine.utm" has the package bit, as a virtual machine of UTM's has; ".scptd" is a package type macOS
-            // declares itself. Neither extension is on the app's list.
-            for name in ["Machine.utm", "Plain.utm", "Script.scptd", "Notes.d", "Other.d", "Plain", "Sample.app"] {
+            // "Machine.vmpack" has the package bit, as a virtual machine of UTM's has; ".scptd" is a package type macOS
+            // declares itself. Neither extension is on the app's list, and no app declares ".vmpack" (".utm" was a
+            // package on a Mac with UTM, which declares it one).
+            for name in ["Machine.vmpack", "Plain.vmpack", "Script.scptd", "Notes.d", "Other.d", "Plain", "Sample.app"]
+            {
                 try FileManager.default.createDirectory(atPath: path + "/" + name, withIntermediateDirectories: false)
             }
-            try Self.setPackageBit(path + "/Machine.utm")
-            try FileManager.default.createSymbolicLink(atPath: path + "/Link.utm", withDestinationPath: "Machine.utm")
+            try Self.setPackageBit(path + "/Machine.vmpack")
+            try FileManager.default.createSymbolicLink(
+                atPath: path + "/Link.vmpack", withDestinationPath: "Machine.vmpack")
             try "x".write(toFile: path + "/notes.txt", atomically: true, encoding: .utf8)
             let disk = AskedDisk()
             let service = DirectoryService(fileSystem: disk, kinds: .system)
@@ -389,50 +392,52 @@ struct NativeFileSystemTests {
             let kinds = Dictionary(uniqueKeysWithValues: snapshot.entries.map { ($0.name, $0.kind) })
             #expect(
                 kinds == [
-                    "Machine.utm": .bundle, "Plain.utm": .directory, "Script.scptd": .bundle, "Notes.d": .directory,
-                    "Other.d": .directory, "Plain": .directory, "Sample.app": .bundle, "Link.utm": .bundle,
+                    "Machine.vmpack": .bundle, "Plain.vmpack": .directory, "Script.scptd": .bundle,
+                    "Notes.d": .directory,
+                    "Other.d": .directory, "Plain": .directory, "Sample.app": .bundle, "Link.vmpack": .bundle,
                     "notes.txt": .file,
                 ])
             // A link to a package is listed as one, and is a link all the same: it is drawn with the link's chain.
             let links = Set(snapshot.entries.filter(\.isSymlink).map(\.name))
-            #expect(links == ["Link.utm"])
+            #expect(links == ["Link.vmpack"])
             // With Folders First, the packages sort with the files.
             #expect(
                 snapshot.entries.map(\.name) == [
-                    "Notes.d", "Other.d", "Plain", "Plain.utm", "Link.utm", "Machine.utm", "notes.txt", "Sample.app",
+                    "Notes.d", "Other.d", "Plain", "Plain.vmpack", "Link.vmpack", "Machine.vmpack", "notes.txt",
+                    "Sample.app",
                     "Script.scptd",
                 ])
             // The read gives the bundle bit. The system's types are asked once for each extension that isn't on the
             // list, however many folders have it, and no folder is looked into but the one the link named so leads to.
             let root = try native.realpath(DiskPath(path))
             let records = try native.readDirectory(root)
-            #expect(Set(records.filter(\.hasBundleBit).map(\.name)) == ["Machine.utm"])
-            #expect(disk.askedTypes.sorted() == ["d", "scptd", "utm"])
-            #expect(disk.askedPaths == [root.string + "/Machine.utm"])
+            #expect(Set(records.filter(\.hasBundleBit).map(\.name)) == ["Machine.vmpack"])
+            #expect(disk.askedTypes.sorted() == ["d", "scptd", "vmpack"])
+            #expect(disk.askedPaths == [root.string + "/Machine.vmpack"])
             // The tree doesn't open a package.
             let tree = try await service.treeChildren(path: DiskPath(path))
-            #expect(tree.children.map(\.name) == ["Notes.d", "Other.d", "Plain", "Plain.utm"])
+            #expect(tree.children.map(\.name) == ["Notes.d", "Other.d", "Plain", "Plain.vmpack"])
             // A package's kind is the one the system gives it, as for the packages of the list.
             let details = try await service.metadata(
-                directoryPath: DiskPath(path), paths: [root.appending("Script.scptd"), root.appending("Plain.utm")])
+                directoryPath: DiskPath(path), paths: [root.appending("Script.scptd"), root.appending("Plain.vmpack")])
             let labels = details.items.map(\.kindLabel)
             #expect(labels.count == 2 && labels[1] == "Folder")
             #expect(labels.first.map { !["Folder", "Bundle"].contains($0) } == true, "\(labels)")
             // The details of a row say what its listing made of it: the folder isn't asked again.
             let asked = disk.askedPaths
             let listed = try await service.metadata(
-                directoryPath: DiskPath(path), paths: [root.appending("Notes.d"), root.appending("Machine.utm")],
-                listedKinds: [root.appending("Notes.d"): .directory, root.appending("Machine.utm"): .bundle])
+                directoryPath: DiskPath(path), paths: [root.appending("Notes.d"), root.appending("Machine.vmpack")],
+                listedKinds: [root.appending("Notes.d"): .directory, root.appending("Machine.vmpack"): .bundle])
             #expect(disk.askedPaths == asked)
             #expect(listed.items.map(\.kindLabel).first == "Folder")
             #expect(listed.items.map(\.kindLabel).last.map { $0 != "Folder" } == true)
             // A search result is a package as the listing says, by its type: a search doesn't look into its results, so a
             // folder known only by its bundle bit is a folder there.
             #expect(SearchResults.item(rootPath: root, outputPath: root.string + "/Script.scptd/").kind == .bundle)
-            #expect(SearchResults.item(rootPath: root, outputPath: root.string + "/Plain.utm/").kind == .directory)
+            #expect(SearchResults.item(rootPath: root, outputPath: root.string + "/Plain.vmpack/").kind == .directory)
             // An alias's original is not a folder to open in place when it is such a package.
-            #expect(Links.originalItem(of: DiskPath(root.string + "/Link.utm"))?.isFolder == false)
-            #expect(Links.originalItem(of: DiskPath(root.string + "/Plain.utm"))?.isFolder == true)
+            #expect(Links.originalItem(of: DiskPath(root.string + "/Link.vmpack"))?.isFolder == false)
+            #expect(Links.originalItem(of: DiskPath(root.string + "/Plain.vmpack"))?.isFolder == true)
         }
     }
 

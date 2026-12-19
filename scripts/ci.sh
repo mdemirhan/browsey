@@ -408,7 +408,7 @@ format_out="$logs/.ci-format-summary"
 ) &
 format_pid=$!
 # A background process ignores Ctrl-C, so the lint is stopped with the run.
-trap 'if [ -n "$format_pid" ]; then pkill -P "$format_pid"; kill "$format_pid"; fi 2>/dev/null; echo "stopped" >&2; exit 130' INT
+trap 'if [ -n "$format_pid" ]; then /usr/bin/pkill -P "$format_pid"; kill "$format_pid"; fi 2>/dev/null; echo "stopped" >&2; exit 130' INT
 
 # What a failed test step reports: not a test that passes with "Fatal" or "error:" in its name, nor the system's
 # sandbox_extension_consume lines.

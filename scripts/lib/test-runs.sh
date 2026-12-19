@@ -11,7 +11,8 @@ ran_some_tests() {
 test_process_tree() {
     local child
     echo "$1"
-    for child in $(pgrep -P "$1"); do
+    # The system's own: Homebrew's proctools `pgrep -P` matches every process, and the walk would never end.
+    for child in $(/usr/bin/pgrep -P "$1"); do
         test_process_tree "$child"
     done
 }

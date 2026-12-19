@@ -2,39 +2,54 @@ import BrowseyFoundation
 import BrowseyTestSupport
 import Darwin
 import Foundation
+import IOKit
 import Testing
 
 @testable import BrowseyFileSystem
 
-/// A disk image hdiutil has attached. Its image file is a test's own; the `/dev/diskN` it had, and the
+/// A disk image attached on this Mac. Its image file is a test's own; the `/dev/diskN` it had, and the
 /// `/Volumes/<name>` its volume had, go to the next disk attached anywhere on the Mac once it is gone
 /// (other test processes attach and detach clones all the time), so a test asks after the image.
+///
+/// Read from the I/O Registry, where every disk of an attached image (its whole disk, its slices, the APFS
+/// container synthesized on it) has the image's path above it, and not from `hdiutil info`: that listing now
+/// and then leaves out an image that is attached while the Mac is busy (one listing has it, the next doesn't,
+/// with nothing detaching it).
 private struct AttachedImage {
     let path: String
     let devices: Set<String>
     let mountPoints: Set<String>
 }
 
-private func attachedImages() throws -> [AttachedImage] {
-    let process = Process()
-    process.executableURL = URL(fileURLWithPath: "/usr/bin/hdiutil")
-    process.arguments = ["info", "-plist"]
-    let pipe = Pipe()
-    process.standardOutput = pipe
-    process.standardError = FileHandle.nullDevice
-    try process.run()
-    let data = pipe.fileHandleForReading.readDataToEndOfFile()
-    process.waitUntilExit()
-    try #require(process.terminationStatus == 0, "hdiutil info failed")
-    let plist = try PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any]
-    return (plist?["images"] as? [[String: Any]] ?? []).compactMap { image in
-        guard let path = image["image-path"] as? String else { return nil }
-        let entities = image["system-entities"] as? [[String: Any]] ?? []
-        let mountPoints = entities.compactMap { $0["mount-point"] as? String }
-        return AttachedImage(
-            path: realPath(path), devices: Set(entities.compactMap { $0["dev-entry"] as? String }),
-            mountPoints: Set(mountPoints.map(realPath)))
+private let parentsRecursively = IOOptionBits(kIORegistryIterateParents | kIORegistryIterateRecursively)
+
+/// The path of the image a disk entry of the registry is on; nil for a disk that isn't an image's.
+private func imagePath(of media: io_registry_entry_t) -> String? {
+    let value = IORegistryEntrySearchCFProperty(
+        media, kIOServicePlane, "image-path" as CFString, kCFAllocatorDefault, parentsRecursively)
+    let path: String? =
+        if let data = value as? Data { String(decoding: data.prefix { $0 != 0 }, as: UTF8.self) } else {
+            value as? String
+        }
+    return path.map(realPath)
+}
+
+/// The devices (`/dev/disk5s1`) of the disks on the image at `path`, empty once it is detached.
+private func devices(ofImageAt path: String) -> Set<String> {
+    var media: io_iterator_t = IO_OBJECT_NULL
+    guard IOServiceGetMatchingServices(kIOMainPortDefault, IOServiceMatching("IOMedia"), &media) == KERN_SUCCESS
+    else { return [] }
+    defer { IOObjectRelease(media) }
+    var devices = Set<String>()
+    while case let entry = IOIteratorNext(media), entry != IO_OBJECT_NULL {
+        defer { IOObjectRelease(entry) }
+        guard imagePath(of: entry) == path,
+            let name = IORegistryEntryCreateCFProperty(entry, "BSD Name" as CFString, kCFAllocatorDefault, 0)?
+                .takeRetainedValue() as? String
+        else { continue }
+        devices.insert("/dev/\(name)")
     }
+    return devices
 }
 
 /// realpath(3): resolvingSymlinksInPath would take /private off a mount point in a temporary folder.
@@ -44,19 +59,38 @@ private func realPath(_ path: String) -> String {
     return String(cString: resolved)
 }
 
-/// The image whose volume is mounted at `path`. `hdiutil info` can leave out a volume for a moment while other test
-/// processes attach theirs, so it is asked again for a few seconds.
+/// The image at `path` as attached now; nil once it is detached.
+private func attachedImage(at path: String) -> AttachedImage? {
+    let devices = devices(ofImageAt: path)
+    guard !devices.isEmpty else { return nil }
+    let mountPoints = VolumeListing.mounts().filter { devices.contains($0.source) }.map { realPath($0.path.string) }
+    return AttachedImage(path: path, devices: devices, mountPoints: Set(mountPoints))
+}
+
+/// The image whose volume is mounted at `path`.
 private func image(mountedAt path: String) throws -> AttachedImage {
-    for _ in 0..<50 {
-        if let image = try attachedImages().first(where: { $0.mountPoints.contains(path) }) { return image }
-        usleep(100_000)
-    }
-    return try #require(attachedImages().first { $0.mountPoints.contains(path) })
+    let source = try source(of: path)
+    let bsdName = String(source.dropFirst("/dev/".count))
+    let media = IOServiceGetMatchingService(kIOMainPortDefault, IOBSDNameMatching(kIOMainPortDefault, 0, bsdName))
+    try #require(media != IO_OBJECT_NULL, "the registry has no \(source)")
+    defer { IOObjectRelease(media) }
+    let imagePath = try #require(imagePath(of: media), "\(source) is not on a disk image")
+    return try #require(attachedImage(at: imagePath))
 }
 
 /// `image` as attached now; nil once it is detached.
-private func attached(_ image: AttachedImage) throws -> AttachedImage? {
-    try attachedImages().first { $0.path == image.path }
+private func attached(_ image: AttachedImage) -> AttachedImage? {
+    attachedImage(at: image.path)
+}
+
+/// Whether `image` is detached, waiting a few seconds for the registry to let go of its disks: Disk Arbitration
+/// can tell of an eject before the kernel has taken the disks away.
+private func detached(_ image: AttachedImage) -> Bool {
+    for _ in 0..<50 {
+        if attached(image) == nil { return true }
+        usleep(100_000)
+    }
+    return attached(image) == nil
 }
 
 private func isMounted(_ path: String) -> Bool {
@@ -89,7 +123,7 @@ private func wholeDevice(of path: String) throws -> String {
             #expect(try image.devices.contains(wholeDevice(of: folder.path)))
             try await VolumeEjector.eject(path: DiskPath(folder.path), wholeDisk: true)
             // Detached, so none of its volumes is mounted either.
-            #expect(try attached(image) == nil)
+            #expect(detached(image))
         }
     }
 
@@ -115,7 +149,7 @@ private func wholeDevice(of path: String) throws -> String {
             let source = try source(of: folder.path)
             try await VolumeEjector.eject(path: DiskPath(folder.path))
             // Still attached, the image keeps its devices, so what is mounted from them would be its own.
-            let still = try #require(try attached(image))
+            let still = try #require(attached(image))
             #expect(still.devices.contains(device) && still.devices.contains(source))
             #expect(still.mountPoints.isEmpty)
             #expect(!isMounted(source: source))
@@ -138,9 +172,9 @@ private func wholeDevice(of path: String) throws -> String {
                 #expect(error.errnum == EBUSY)
                 #expect(error.path == DiskPath(folder.path))
             }
-            #expect(try attached(image)?.mountPoints.contains(folder.path) == true)
+            #expect(attached(image)?.mountPoints.contains(folder.path) == true)
             try await VolumeEjector.eject(path: DiskPath(folder.path), force: true, wholeDisk: true)
-            #expect(try attached(image) == nil)
+            #expect(detached(image))
         }
     }
 

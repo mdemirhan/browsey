@@ -582,8 +582,13 @@ import Testing
     }
 
     // ⌘+ is typed as ⇧⌘= on a US keyboard: the menu takes it, ⌘- and ⌘0, and leaves ⌘=, Make Bigger's other key, to
-    // the window.
-    @Test func theSizeItemsTakeTheirKeysAndLeaveCommandEqualsToTheWindow() throws {
+    // the window. The menu reads the press by the Mac's own layout, so this runs where it types = and - where the U.S.
+    // layout does.
+    @Test(
+        .enabled("the Mac's keyboard layout puts the menu's keys elsewhere") {
+            await MainActor.run { macTypesUSMenuKeys }
+        })
+    func theSizeItemsTakeTheirKeysAndLeaveCommandEqualsToTheWindow() throws {
         let (built, _) = build()
         let chosen = ChosenItems()
         for id in ["increaseSize", "decreaseSize", "resetSize"] {

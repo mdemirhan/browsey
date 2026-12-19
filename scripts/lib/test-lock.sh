@@ -65,3 +65,7 @@ with_test_lock() {
         shift 2
         exec "$@"' with-test-lock "$name" "$lock" "$@"
 }
+
+# Swift Testing prints SF Symbols' own glyphs in place of ✔, ✘ and ◇ on a Mac that has them, where scripts/ci.sh counts
+# and catches tests by the plain ones: every test process started behind the lock prints those.
+export SWT_SF_SYMBOLS_ENABLED=0

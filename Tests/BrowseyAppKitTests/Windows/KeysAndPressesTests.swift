@@ -2,18 +2,81 @@
 import AppKit
 import BrowseyFileSystem
 import BrowseyFoundation
+import Carbon
 import Foundation
 import Testing
 
 @testable import BrowseyAppKit
 
-/// A key press as the system makes it, characters and all.
+/// A key press as the system makes it, characters and all, typed on the U.S. layout whatever layout the Mac has: the
+/// tests name keys by what they type there (the key left of right Shift types "?" with ⇧, where the Turkish layout types
+/// ":"). ⌥ without ⌘ or ⌃ keeps the Mac's own characters. Where the Mac's layout types what the U.S. one does, the
+/// press is left as the system made it: written over, a menu would no longer take it for its key.
 @MainActor
 func systemKeyEvent(_ code: UInt16, _ flags: CGEventFlags = []) throws -> NSEvent {
     let source = CGEventSource(stateID: .privateState)
     let event = try #require(CGEvent(keyboardEventSource: source, virtualKey: code, keyDown: true))
     event.flags = flags
+    let typesOption = flags.contains(.maskAlternate) && flags.intersection([.maskCommand, .maskControl]).isEmpty
+    let shift = flags.contains(.maskShift)
+    if !typesOption, let typed = USKeyboard.characters(code, shift: shift),
+        typed != USKeyboard.macCharacters(code, shift: shift)
+    {
+        let units = Array(typed.utf16)
+        event.keyboardSetUnicodeString(stringLength: units.count, unicodeString: units)
+    }
     return try #require(NSEvent(cgEvent: event))
+}
+
+/// Whether the Mac's own keyboard layout types = and - on the keys the U.S. layout does. A menu reads a key press by
+/// the Mac's layout, not by the characters the event carries, and moves its keys to suit it (on the Turkish layout ⌘-
+/// is the key of = on the U.S. one), so a test that presses a menu's keys by their U.S. place runs only then.
+@MainActor let macTypesUSMenuKeys: Bool = {
+    guard let source = TISCopyCurrentKeyboardLayoutInputSource()?.takeRetainedValue(),
+        let data = TISGetInputSourceProperty(source, kTISPropertyUnicodeKeyLayoutData)
+    else { return false }
+    let layout = Unmanaged<CFData>.fromOpaque(data).takeUnretainedValue()
+    return USKeyboard.characters(24, shift: false, on: layout) == "="
+        && USKeyboard.characters(27, shift: false, on: layout) == "-"
+}()
+
+/// What a key types on the U.S. layout.
+enum USKeyboard {
+    @MainActor private static let layout: CFData? = {
+        let wanted = [kTISPropertyInputSourceID: "com.apple.keylayout.US"] as CFDictionary
+        guard let list = TISCreateInputSourceList(wanted, true)?.takeRetainedValue() as? [TISInputSource],
+            let source = list.first, let data = TISGetInputSourceProperty(source, kTISPropertyUnicodeKeyLayoutData)
+        else { return nil }
+        return Unmanaged<CFData>.fromOpaque(data).takeUnretainedValue()
+    }()
+
+    @MainActor static func characters(_ code: UInt16, shift: Bool) -> String? {
+        layout.flatMap { characters(code, shift: shift, on: $0) }
+    }
+
+    /// What a key types on the Mac's own layout.
+    @MainActor static func macCharacters(_ code: UInt16, shift: Bool) -> String? {
+        guard let source = TISCopyCurrentKeyboardLayoutInputSource()?.takeRetainedValue(),
+            let data = TISGetInputSourceProperty(source, kTISPropertyUnicodeKeyLayoutData)
+        else { return nil }
+        return characters(code, shift: shift, on: Unmanaged<CFData>.fromOpaque(data).takeUnretainedValue())
+    }
+
+    /// What a key types on a layout.
+    static func characters(_ code: UInt16, shift: Bool, on layout: CFData) -> String? {
+        guard let bytes = CFDataGetBytePtr(layout) else { return nil }
+        var dead: UInt32 = 0
+        var length = 0
+        var units = [UniChar](repeating: 0, count: 4)
+        let modifiers = shift ? UInt32(shiftKey >> 8) : 0
+        let status = bytes.withMemoryRebound(to: UCKeyboardLayout.self, capacity: 1) {
+            UCKeyTranslate(
+                $0, code, UInt16(kUCKeyActionDown), modifiers, UInt32(LMGetKbdType()),
+                OptionBits(kUCKeyTranslateNoDeadKeysBit), &dead, units.count, &length, &units)
+        }
+        guard status == noErr, length > 0 else { return nil }
+        return String(utf16CodeUnits: units, count: length)
+    }
 }
 
 /// A wheel event as the system makes it, from a source of its own: one made without a source carries the keys someone

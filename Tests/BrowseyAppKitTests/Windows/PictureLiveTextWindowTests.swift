@@ -221,7 +221,7 @@ extension ExplorerWindowlessTests {
             defer { Task { await harness.close() } }
             let tab = try await tab(harness, last: "2.jpg") {
                 try TestPictures.writeTextJPEG(
-                    lines: ["HARBOR STREET MARKET", "OPEN EVERY SATURDAY", "CALL AHEAD"],
+                    lines: ["HARBOR STREET MARKET", "OPEN EVERY SATURDAY", "CLOSED ON SUNDAY"],
                     to: harness.folder.appending("1.jpg"))
                 try TestPictures.writeJPEG(width: 600, height: 400, color: .blue, to: harness.folder.appending("2.jpg"))
             }
@@ -257,13 +257,13 @@ extension ExplorerWindowlessTests {
             #expect(slot.panel.text.hasSelection)
             #expect(slot.panel.text.selectedText.contains("HARBOR STREET MARKET"))
             #expect(slot.panel.text.selectedText.contains("OPEN EVERY SATURDAY"))
-            #expect(slot.panel.text.selectedText.contains("CALL AHEAD"))
+            #expect(slot.panel.text.selectedText.contains("CLOSED ON SUNDAY"))
             #expect(pane.content.selection == selected && viewer.settings.pictureTools.pointer == .liveText)
             #expect(slot.imageView.scale == scale && !slot.panel.area.isActive)
             #expect(viewer.copiesWhatIsSelected)
             tab.perform(.editCopy)
             let text = try #require(board.string(forType: .string))
-            #expect(text.contains("HARBOR STREET MARKET") && text.contains("CALL AHEAD"))
+            #expect(text.contains("HARBOR STREET MARKET") && text.contains("CLOSED ON SUNDAY"))
             #expect(text.split(whereSeparator: \.isNewline).count == 3, "\(text)")
             // Esc clears the selection, Live Text staying on; ⌘A selects it all again.
             try press("\u{1b}", 53, in: tab)

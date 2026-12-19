@@ -73,7 +73,8 @@ struct FadesAndShadowsTests {
     @Test func thePathSuggestionsHaveAMenusShadowFallingDown() {
         let view = PathSuggestionsView()
         view.applyLook()
-        let shadow = ThemePalette.light.contextMenuShadow[0]
+        // The theme of the Mac's appearance, light or dark: the two drops differ.
+        let shadow = Theme.of(view).palette.contextMenuShadow[0]
         #expect(view.layer?.shadowOffset.height == CGFloat(shadow.y))
         #expect(view.layer?.shadowRadius == CGFloat(shadow.blur / 2))
     }

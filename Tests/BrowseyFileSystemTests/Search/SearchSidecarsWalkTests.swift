@@ -74,7 +74,7 @@ struct SearchSidecarsWalkTests {
                 try makeSearchFile(top + "/" + name, "x")
             }
             let started = runtime.startSearch(
-                SearchRequest(rootPath: DiskPath(top), query: "", conditions: [.kind(["image"])]))
+                SearchRequest(rootPath: DiskPath(top), query: "", conditions: [.category([.pictures])]))
             var companions: [SearchResultItem] = []
             var folders: [String] = []
             var cursor = 0
@@ -98,15 +98,16 @@ struct SearchSidecarsWalkTests {
         }
     }
 
-    // `kind:image` finds no sidecar, yet each picture found has its sidecars beside it, in every folder; a sidecar
-    // whose picture isn't there stays out, and a movie's flight log goes with the movie only where it is found.
+    // `category:picture` finds no sidecar, yet each picture found has its sidecars beside it, in every folder; a sidecar
+    // whose picture isn't there stays out, and a movie's flight log goes with the movie only where it is found. The
+    // pictures are found by their category, not by `kind:image`: macOS calls a raw file "CR2 file" on some Macs.
     @Test func aSearchForPicturesFindsTheirSidecars() throws {
         let runtime = WalkSearchRuntime()
         defer { runtime.close() }
         try withTemporaryDirectory { folder in
             let top = folder.path
             try makeShoot(top)
-            let (items, sidecars, folders) = try run(runtime, top, conditions: [.kind(["image"])])
+            let (items, sidecars, folders) = try run(runtime, top, conditions: [.category([.pictures])])
             #expect(items == ["IMG_0001.CR2", "IMG_0002.CR2", "IMG_0002.JPG", "IMG_0003.jpg", "day2/DSC_0100.NEF"])
             // Both folders were listed to their end, each holding a result and a sidecar.
             #expect(folders == [".", "day2"])
@@ -193,7 +194,7 @@ struct SearchSidecarsWalkTests {
             try makeSearchFile(top + "/IMG_0007.JPG", "picture")
             try makeSearchFile(top + "/IMG_0007.xmp", "a sidecar's text")
             let started = runtime.startSearch(
-                SearchRequest(rootPath: DiskPath(top), query: "", conditions: [.kind(["image"])]))
+                SearchRequest(rootPath: DiskPath(top), query: "", conditions: [.category([.pictures])]))
             var items: [SearchResultItem] = []
             var companions: [SearchResultItem] = []
             var update: SearchUpdate?
