@@ -1182,9 +1182,6 @@ extension MainWindowController {
         _ saved: ViewerPreference, in pane: BrowserPane, waitsForRead: Bool, selectsFile: Bool
     ) {
         let itemPath = services.directoryService.itemPath
-        // A file in another folder isn't looked for among the pane's own rows. A move that carries the pane's folder
-        // before its read carries the file in it too (`viewersFollow`), so it stays in its own folder.
-        let inOwnFolder = saved.path.map { Paths.parentDirectoryPath($0) == pane.folderPath } ?? false
         pane.whenFirstReadFinished { [weak self, weak pane] read in
             guard let self, let pane else { return }
             var saved = saved
@@ -1201,6 +1198,11 @@ extension MainWindowController {
             var saves = waitsForRead
             defer { if saves { self.viewersChanged(always: true) } }
             guard read, selectsFile, let path = saved.path else { return }
+            // A file in another folder isn't looked for among the pane's own rows. A move that carries the pane's
+            // folder before its read carries the file in it too (`viewersFollow`), so it stays in its own folder. The
+            // folder as read: a tab saved under another spelling of its folder (renamed by case meanwhile) has its
+            // file in the folder by that spelling, which the disk is asked to name.
+            let inOwnFolder = Paths.parentDirectoryPath(path) == pane.folderPath
             // The file by its bytes, at once, as the read finishes; the disk is asked only for one spelled otherwise.
             if pane.content.listedEntry(at: path) != nil {
                 saves = false

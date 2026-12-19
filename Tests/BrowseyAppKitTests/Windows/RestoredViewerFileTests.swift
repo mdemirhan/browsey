@@ -132,6 +132,27 @@ extension ExplorerWindowlessTests {
             await opened.harness.close()
         }
 
+        // Saved on "Photos/a.txt" and its folder renamed "photos" by case while the app was closed: the tab comes back on
+        // the file, as the folder read is the one it was saved in under another spelling.
+        @Test func aViewerSavedInAFolderSinceRenamedByCaseComesBackOnItsFile() async throws {
+            let harness = try ExplorerHarness.windowless()
+            let real = FolderIdentity.realPath(DiskPath(harness.folder.path)).appending("photos")
+            try FileManager.default.createDirectory(atPath: real.string, withIntermediateDirectories: false)
+            #expect(FileManager.default.createFile(atPath: real.appending("a.txt").string, contents: Data()))
+            let saved = real.parent.appending("Photos")
+            var startup = StartupTab(
+                path: saved, rootPath: saved, favoritePath: nil, viewMode: .details, searchViewMode: .details,
+                sortBy: .name, sortDirection: .asc, includeHidden: false, foldersFirst: true, favoritesExpanded: true,
+                locationsExpanded: true)
+            startup.viewer = ViewerPreference(path: saved.appending("a.txt"))
+            let tab = MainWindowController(tab: startup, loadNow: false)
+            tab.servicesOverride = harness.services
+            tab.ensureLoaded()
+            #expect(await waitUntil { bytes(tab.content.selection.paths) == bytes([real.appending("a.txt")]) })
+            tab.window?.close()
+            await harness.close()
+        }
+
         // A file chosen while the disk is asked stays chosen; so does the list a person went back to.
         @Test func whatIsChosenWhileTheDiskIsAskedWins() async throws {
             let opened = try await opened()
