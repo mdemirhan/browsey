@@ -22,6 +22,13 @@ import Testing
         }
         #expect(try enabled(adjustsNonRaw: false) == (false, false))
         #expect(try enabled(adjustsNonRaw: true) == (false, true))
+        // Its title names Auto there when it is on, as the item it ticks says.
+        options.autoAdjust = true
+        _ = try enabled(adjustsNonRaw: true)
+        #expect(pullDown.item(at: 0)?.title == "JPEG Only · Auto" && pullDown.toolTip == "JPEG Only · Auto")
+        _ = try enabled(adjustsNonRaw: false)
+        #expect(pullDown.item(at: 0)?.title == "JPEG Only")
+        options.autoAdjust = false
         options.show = RawFilesShow.allCases.first { $0 != .embeddedOnly }!
         #expect(try enabled(adjustsNonRaw: false) == (true, true))
     }

@@ -117,8 +117,15 @@ public struct RawFilesOptions: Codable, Equatable, Sendable {
     /// The RAW Files pull-down's title: what it shows, by its short name, then the switches on, "JPEG, Then RAW ·
     /// Edits, Auto" (short words, so it fits whole). Embedded JPEG Only names no switch, as none
     /// applies to what it shows.
-    public var title: String {
-        guard show != .embeddedOnly, let switches = switchesTitle else { return show.shortLabel }
+    public var title: String { title(adjustsNonRaw: false) }
+
+    /// `title`, where Auto-Adjust adjusts JPEGs, HEICs and TIFFs too: under Embedded JPEG Only it names Auto when on,
+    /// the one switch that applies there ("JPEG Only · Auto").
+    public func title(adjustsNonRaw: Bool) -> String {
+        if show == .embeddedOnly {
+            return adjustsNonRaw && autoAdjust ? "\(show.shortLabel) · Auto" : show.shortLabel
+        }
+        guard let switches = switchesTitle else { return show.shortLabel }
         return "\(show.shortLabel) · \(switches)"
     }
 

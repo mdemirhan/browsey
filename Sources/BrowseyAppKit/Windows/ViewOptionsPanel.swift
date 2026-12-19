@@ -450,7 +450,8 @@ enum ViewOptionsControls {
     /// switches dimmed while only the embedded JPEG shows, which renders no RAW: Auto-Adjust not while it adjusts JPEGs,
     /// HEICs and TIFFs too (`adjustsNonRaw`), as the Viewer has it.
     static func show(_ options: RawFilesOptions, in pullDown: NSPopUpButton, adjustsNonRaw: Bool) {
-        if pullDown.item(at: 0)?.title != options.title { pullDown.item(at: 0)?.title = options.title }
+        let title = options.title(adjustsNonRaw: adjustsNonRaw)
+        if pullDown.item(at: 0)?.title != title { pullDown.item(at: 0)?.title = title }
         for (index, shown) in RawFilesShow.allCases.enumerated() {
             pullDown.item(at: index + 1)?.state = options.show == shown ? .on : .off
         }
@@ -460,7 +461,7 @@ enum ViewOptionsControls {
             item?.state = on ? .on : .off
             item?.isEnabled = options.show != .embeddedOnly || (offset == 1 && adjustsNonRaw)
         }
-        pullDown.toolTip = options.title
+        pullDown.toolTip = title
     }
 
     /// The "Each View's Options" checkbox over the views' rows: on with every view's kept, off with none, mixed with
