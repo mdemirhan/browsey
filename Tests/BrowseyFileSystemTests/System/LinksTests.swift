@@ -268,4 +268,81 @@ import Testing
         try FileManager.default.createSymbolicLink(atPath: folder.path + "/round", withDestinationPath: "round")
         #expect(broken("round", link: true))
     }
+
+    private func held(_ link: String) throws -> String {
+        try FileManager.default.destinationOfSymbolicLink(atPath: link)
+    }
+
+    /// A relative link holds the way from its folder, worked out from both folders' real paths: through a folder
+    /// reached by a link of its own, and to a link itself, not to what that link leads to.
+    @Test func aRelativeLinkHoldsTheWayFromItsFolderByRealPaths() throws {
+        let folder = try TemporaryDirectory(prefix: "browsey-links")
+        defer { folder.remove() }
+        let base = real(folder)
+        for made in ["Shoot/Raw", "Shoot/Picks", "Elsewhere"] {
+            try FileManager.default.createDirectory(atPath: base + "/" + made, withIntermediateDirectories: true)
+        }
+        _ = try file(folder, "Shoot/Raw/IMG_0001.CR3")
+        try Links.writeRelativeSymbolicLink(
+            to: DiskPath(base + "/Shoot/Raw/IMG_0001.CR3"), at: DiskPath(base + "/Shoot/Picks/IMG_0001.CR3 symlink"))
+        #expect(try held(base + "/Shoot/Picks/IMG_0001.CR3 symlink") == "../Raw/IMG_0001.CR3")
+        try Links.writeRelativeSymbolicLink(
+            to: DiskPath(base + "/Shoot/Raw/IMG_0001.CR3"), at: DiskPath(base + "/Shoot/Raw/IMG_0001.CR3 symlink"))
+        #expect(try held(base + "/Shoot/Raw/IMG_0001.CR3 symlink") == "IMG_0001.CR3")
+
+        // The link's folder reached through a link to it: the way is from where the folder really is.
+        try FileManager.default.createSymbolicLink(
+            atPath: base + "/To Picks", withDestinationPath: base + "/Shoot/Picks")
+        try Links.writeRelativeSymbolicLink(
+            to: DiskPath(base + "/Shoot/Raw/IMG_0001.CR3"), at: DiskPath(base + "/To Picks/through"))
+        #expect(try held(base + "/Shoot/Picks/through") == "../Raw/IMG_0001.CR3")
+
+        // A link to a link leads to that link, which goes on leading wherever it does.
+        try Links.writeRelativeSymbolicLink(
+            to: DiskPath(base + "/Shoot/Picks/IMG_0001.CR3 symlink"), at: DiskPath(base + "/Elsewhere/again"))
+        #expect(try held(base + "/Elsewhere/again") == "../Shoot/Picks/IMG_0001.CR3 symlink")
+        #expect(Links.original(of: DiskPath(base + "/Elsewhere/again")) == DiskPath(base + "/Shoot/Raw/IMG_0001.CR3"))
+    }
+
+    @Test func aRelativeLinkNeverReplacesAnItem() throws {
+        let folder = try TemporaryDirectory(prefix: "browsey-links")
+        defer { folder.remove() }
+        let original = try file(folder, "a.txt")
+        let taken = try file(folder, "taken")
+        #expect(throws: POSIXError.self) {
+            try Links.writeRelativeSymbolicLink(to: DiskPath(original), at: DiskPath(taken))
+        }
+        #expect(try String(contentsOfFile: taken, encoding: .utf8) == "text")
+        #expect(Links.relativeLinkRefusal(to: DiskPath(original), in: DiskPath(real(folder))) == nil)
+    }
+
+    /// An original on another disk is refused, before anything is made: in a folder that is there, in one not made
+    /// yet (asked of the nearest folder that is), and through a link to the disk. The same disk reached by a link
+    /// is not another disk.
+    @Test(.tags(.diskImage), .diskImages)
+    func aRelativeLinkToAnotherDiskIsRefused() async throws {
+        try await DiskImage.withVolume(.apfs) { volume in
+            let folder = try TemporaryDirectory(prefix: "browsey-links")
+            defer { folder.remove() }
+            let base = real(folder)
+            let onDisk = volume.path + "/a.txt"
+            try "text".write(toFile: onDisk, atomically: true, encoding: .utf8)
+            try FileManager.default.createSymbolicLink(atPath: base + "/To Disk", withDestinationPath: volume.path)
+            let original = DiskPath(onDisk)
+
+            #expect(
+                Links.relativeLinkRefusal(to: original, in: DiskPath(base)) == RelativeLinkError(original: original))
+            #expect(Links.relativeLinkRefusal(to: original, in: DiskPath(base + "/Not/Made")) != nil)
+            #expect(Links.relativeLinkRefusal(to: original, in: DiskPath(base + "/To Disk")) == nil)
+            #expect(
+                Links.relativeLinkRefusal(to: DiskPath(try file(folder, "here.txt")), in: DiskPath(volume.path)) != nil)
+            #expect(throws: RelativeLinkError(original: original)) {
+                try Links.writeRelativeSymbolicLink(to: original, at: DiskPath(base + "/a.txt symlink"))
+            }
+            #expect(!FileManager.default.fileExists(atPath: base + "/a.txt symlink"))
+            // On the disk itself, beside the original, it is made.
+            try Links.writeRelativeSymbolicLink(to: original, at: DiskPath(volume.path + "/a.txt symlink"))
+            #expect(try held(volume.path + "/a.txt symlink") == "a.txt")
+        }
+    }
 }

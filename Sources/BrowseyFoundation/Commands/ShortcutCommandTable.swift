@@ -100,7 +100,11 @@ public enum ShortcutCommandID: String, Codable, CaseIterable, Sendable, Hashable
     case renameSelection
     case duplicateSelection
     case makeAlias
+    case makeAliasIn
     case makeSymbolicLink
+    case makeRelativeSymbolicLink
+    case makeSymbolicLinkIn
+    case makeRelativeSymbolicLinkIn
     case showOriginal
     case convertImages
     case moveSelection
@@ -502,15 +506,27 @@ extension ShortcutCommands {
         ShortcutCommandDefinition(
             id: .duplicateSelection, label: "Duplicate", group: .files, defaults: ["Cmd+D"],
             menuPath: "File > Duplicate"),
-        // Make Alias has Finder's ⌃⌘A. Show Original uses ⌥⌘R, beside Refresh's ⌘R.
+        // Make Alias has Finder's ⌃⌘A. Show Original uses ⌥⌘R, beside Refresh's ⌘R. The links are one submenu, so the
+        // File menu fits a laptop's screen; each is an item of its own whatever keys they are given, never the one ⌥
+        // shows in another's place.
         ShortcutCommandDefinition(
             id: .makeAlias, label: "Make Alias", group: .files, defaults: ["Ctrl+Cmd+A"],
-            menuPath: "File > Make Alias"),
-        // Make Symbolic Link has no key, and is an item of its own under Make Alias whatever
-        // keys they are given: never the one ⌥ shows in Make Alias's place.
+            menuPath: "File > Links & Aliases > Make Alias"),
+        ShortcutCommandDefinition(
+            id: .makeAliasIn, label: "Make Alias In\u{2026}", group: .files, defaults: [],
+            menuPath: "File > Links & Aliases > Make Alias In\u{2026}"),
         ShortcutCommandDefinition(
             id: .makeSymbolicLink, label: "Make Symbolic Link", group: .files, defaults: [],
-            menuPath: "File > Make Symbolic Link"),
+            menuPath: "File > Links & Aliases > Make Symbolic Link"),
+        ShortcutCommandDefinition(
+            id: .makeRelativeSymbolicLink, label: "Make Relative Symbolic Link", group: .files, defaults: [],
+            menuPath: "File > Links & Aliases > Make Relative Symbolic Link"),
+        ShortcutCommandDefinition(
+            id: .makeSymbolicLinkIn, label: "Make Symbolic Link In\u{2026}", group: .files, defaults: [],
+            menuPath: "File > Links & Aliases > Make Symbolic Link In\u{2026}"),
+        ShortcutCommandDefinition(
+            id: .makeRelativeSymbolicLinkIn, label: "Make Relative Symbolic Link In\u{2026}", group: .files,
+            defaults: [], menuPath: "File > Links & Aliases > Make Relative Symbolic Link In\u{2026}"),
         ShortcutCommandDefinition(
             id: .showOriginal, label: "Show Original", group: .files, defaults: ["Cmd+Option+R"],
             menuPath: "File > Show Original"),

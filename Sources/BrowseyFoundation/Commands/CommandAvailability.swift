@@ -219,7 +219,8 @@ public enum CommandAvailability {
     /// a clipboard, so they stay available. A held key runs them once per press (`WriteStartingShortcuts`).
     static let writeLockedCommands: Set<AppCommand> = [
         .undo, .redo, .pasteSelection, .pasteAsFile, .moveSelection, .renameSelection, .duplicateSelection,
-        .makeAlias, .makeSymbolicLink, .newFolder, .newFolderWithSelection, .newTextFile, .saveAsTemplate,
+        .makeAlias, .makeAliasIn, .makeSymbolicLink, .makeRelativeSymbolicLink, .makeSymbolicLinkIn,
+        .makeRelativeSymbolicLinkIn, .newFolder, .newFolderWithSelection, .newTextFile, .saveAsTemplate,
         .trashSelection,
         .deleteImmediately, .emptyTrash,
         .copyToOtherPane,
@@ -481,9 +482,13 @@ public enum CommandAvailability {
             return selectedCount > 0 && !selectionIsInTrash(context)
                 && (!context.isSearchMode
                     || Set(context.selectedPathsInViewOrder.map(Paths.parentDirectoryPath)).count == 1)
-        case .makeAlias, .makeSymbolicLink:
+        case .makeAlias, .makeSymbolicLink, .makeRelativeSymbolicLink:
             // Beside each item, where Duplicate puts its copies.
             return focusedPane != .tree && canRun(.duplicateSelection, context)
+        case .makeAliasIn, .makeSymbolicLinkIn, .makeRelativeSymbolicLinkIn:
+            // In one folder chosen for them all, so search results from several folders too; nothing is made of what
+            // is in the Trash, which goes once it is emptied.
+            return focusedPane != .tree && selectedCount > 0 && !selectionIsInTrash(context)
         case .showOriginal:
             // One symbolic link or alias of the list.
             guard focusedPane != .tree, selectedCount == 1 else { return false }

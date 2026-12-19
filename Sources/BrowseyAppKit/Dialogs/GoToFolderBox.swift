@@ -52,6 +52,15 @@ struct GoToBoxOptions {
             browse: browse)
     }
 
+    /// The box of a Links & Aliases command that makes `kind` in a folder chosen: Move To's, with its own title and
+    /// button.
+    static func links(
+        _ paths: [DiskPath], kind: MadeLink, currentPath: DiskPath?,
+        browse: @escaping @MainActor (GoToSubmission) async -> DiskPath?
+    ) -> GoToBoxOptions {
+        chooseFolder(title: kind.title(paths), submitLabel: kind.words.button, currentPath: currentPath, browse: browse)
+    }
+
     /// "Move “Report.pdf” To", "Move 3 Items To".
     static func title(_ verb: String, _ paths: [DiskPath], items: String) -> String {
         if paths.count == 1 { return "\(verb) \u{201C}\(paths[0].name)\u{201D} To" }

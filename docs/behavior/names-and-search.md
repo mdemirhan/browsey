@@ -428,6 +428,8 @@ How long 50,000 rows take to lay out is in [records/behavior-measurements.md](..
 
 ### Go To, Move To and Extract To are one box with two purposes
 
+Make Alias In…, Make Symbolic Link In… and Make Relative Symbolic Link In… are Move To's box too, with their own title ("Make Alias of “Report.pdf” In", "Make Symbolic Links to 3 Items In") and button (Make Alias, Make Link, Make Relative Link); all that is said of Move To below holds for them.
+
 They share the field, the completions, the ranking and the keys, so a fix to the field is made once.
 
 - A few letters find the folders opened before and the favorites, then the folders of the folder on screen, each said to be "In this folder", so a folder right under the one shown, never opened, is found by its name without "./" first.

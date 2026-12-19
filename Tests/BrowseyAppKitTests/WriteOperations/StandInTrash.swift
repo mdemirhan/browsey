@@ -16,7 +16,8 @@ extension TrashItem {
                 try manager.createDirectory(at: folder, withIntermediateDirectories: true)
                 let name = (path.string as NSString).lastPathComponent
                 var target = folder.appendingPathComponent(name)
-                if manager.fileExists(atPath: target.path) {
+                // Asked without following a link: one in the Trash that leads nowhere now still takes its name.
+                if (try? manager.attributesOfItem(atPath: target.path)) != nil {
                     target = folder.appendingPathComponent(UUID().uuidString + " " + name)
                 }
                 try manager.moveItem(atPath: path.string, toPath: target.path)

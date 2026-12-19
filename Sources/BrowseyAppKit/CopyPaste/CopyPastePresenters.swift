@@ -205,20 +205,27 @@ final class CopyPasteResultPresenter: WriteResultPresenting {
     /// with the retry policy (files that arrived are skipped, half-copied folders are merged), which the review opens
     /// with and a retry with nothing to review runs with. Each item is copied or moved again as it was the first
     /// time, and what a retry moves leaves the clipboard it was on. A rename is tried again from its sheet; Make Alias and
-    /// Make Symbolic Link run again on the items left.
+    /// Make Symbolic Link run again on the items left, in the folder they were made in and of the same kind.
     func retry(_ event: WriteOperationEvent, in tab: MainWindowController) {
         guard let result = event.result else { return }
         if event.action == .batchRename {
             tab.reopenBatchRename(after: event)
             return
         }
-        // Make Alias and Make Symbolic Link make theirs again for the items that have none.
+        // Make Alias and Make Symbolic Link make theirs again for the items that have none: in the folder they were
+        // made in, the one chosen or the items' own when they are all in one (beside each item when they aren't), and
+        // holding what they held, the whole path or the way from their folder.
         if event.action == .makeAlias || event.action == .makeSymbolicLink {
             let paths = CopyPasteResultText.retrySourcePaths(result.items.map(ResultItem.init))
             guard let actions = tab.writeActions, !paths.isEmpty else { return }
             let action = event.action
+            let folder = result.targetPath
+            let relative = result.linksAreRelative
             Task { @MainActor in
-                _ = action == .makeAlias ? await actions.makeAliases(paths) : await actions.makeSymbolicLinks(paths)
+                _ =
+                    action == .makeAlias
+                    ? await actions.makeAliases(paths, into: folder)
+                    : await actions.makeSymbolicLinks(paths, into: folder, relative: relative)
             }
             return
         }

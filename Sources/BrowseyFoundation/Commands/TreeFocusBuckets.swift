@@ -49,7 +49,8 @@ extension ShortcutPolicy {
             .focusContentPane, .openHelp, .openKeyboardShortcuts:
             .globalExplorer
         case .openSelection, .editSelection, .openInTerminal, .moveSelection, .renameSelection, .duplicateSelection,
-            .makeAlias, .makeSymbolicLink, .showOriginal,
+            .makeAlias, .makeAliasIn, .makeSymbolicLink, .makeRelativeSymbolicLink, .makeSymbolicLinkIn,
+            .makeRelativeSymbolicLinkIn, .showOriginal,
             .convertImages, .newFolder, .newFolderWithSelection, .saveAsTemplate, .trashSelection, .deleteImmediately,
             .copySelection,
             .cutSelection,

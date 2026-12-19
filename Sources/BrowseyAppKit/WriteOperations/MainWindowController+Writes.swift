@@ -7,7 +7,8 @@ import BrowseyOperations
 extension MainWindowController {
     /// The commands that write, the clipboard's among them: each goes to the file operations.
     static let writeCommands: Set<AppCommand> = [
-        .undo, .redo, .renameSelection, .duplicateSelection, .makeAlias, .makeSymbolicLink, .newFolder,
+        .undo, .redo, .renameSelection, .duplicateSelection, .makeAlias, .makeAliasIn, .makeSymbolicLink,
+        .makeRelativeSymbolicLink, .makeSymbolicLinkIn, .makeRelativeSymbolicLinkIn, .newFolder,
         .newFolderWithSelection,
         .newTextFile,
         .saveAsTemplate, .pasteAsFile,
@@ -123,11 +124,18 @@ extension MainWindowController {
             let paths = selectedPaths
             guard !paths.isEmpty, canPerform(.makeAlias) else { return true }
             Task { _ = await actions.makeAliases(paths) }
-        case .makeSymbolicLink:
+        case .makeSymbolicLink, .makeRelativeSymbolicLink:
             // As Make Alias.
             let paths = selectedPaths
-            guard !paths.isEmpty, canPerform(.makeSymbolicLink) else { return true }
-            Task { _ = await actions.makeSymbolicLinks(paths) }
+            guard !paths.isEmpty, canPerform(command) else { return true }
+            Task { _ = await actions.makeSymbolicLinks(paths, relative: command == .makeRelativeSymbolicLink) }
+        case .makeAliasIn, .makeSymbolicLinkIn, .makeRelativeSymbolicLinkIn:
+            // In a folder chosen in the Move To box; says so as soon as pressed, not after a folder was chosen.
+            let paths = selectedPaths
+            guard let kind = MadeLink(command), !paths.isEmpty, canPerform(command),
+                !actions.refuseWhileBusy(.operation(kind.action))
+            else { return true }
+            openLinksDialog(paths, kind, actions)
         case .moveSelection:
             // Move To says so as soon as pressed, not after a folder was chosen.
             let paths = selectedPaths
@@ -381,9 +389,14 @@ extension MainWindowController {
             // Beside each item, as Duplicate's copies; the menu offers it where Duplicate is offered.
             guard !paths.isEmpty else { return }
             Task { _ = await actions.makeAliases(paths) }
-        case .makeSymbolicLink:
+        case .makeSymbolicLink, .makeRelativeSymbolicLink:
             guard !paths.isEmpty else { return }
-            Task { _ = await actions.makeSymbolicLinks(paths) }
+            Task { _ = await actions.makeSymbolicLinks(paths, relative: action == .makeRelativeSymbolicLink) }
+        case .makeAliasIn, .makeSymbolicLinkIn, .makeRelativeSymbolicLinkIn:
+            // Says so as soon as chosen, not after a folder was chosen.
+            guard let kind = MadeLink(action), !paths.isEmpty, !actions.refuseWhileBusy(.operation(kind.action))
+            else { return }
+            openLinksDialog(paths, kind, actions)
         case .compress:
             guard !paths.isEmpty else { return }
             Task { _ = await actions.compress(paths) }

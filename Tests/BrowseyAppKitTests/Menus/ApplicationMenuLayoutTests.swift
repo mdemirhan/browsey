@@ -29,7 +29,7 @@ import Testing
                 "New Window", "New Tab", "Duplicate Tab", "New Folder", "New Folder with Selection", "New File", "-",
                 "Open", "Open With", "Open In",
                 "Edit in Text Editor", "Quick Look", "Calculate Size", "Reveal in Folder", "Show Original", "-",
-                "Rename", "Duplicate", "Make Alias", "Make Symbolic Link", "Move To…", "-",
+                "Rename", "Duplicate", "Links & Aliases", "Move To…", "-",
                 "Compress", "Extract", "Extract To…", "Convert Images…", "-",
                 // The row of tag colors, a view of its own, and Tags… under it.
                 "Tag Colors", "Tags…", "Remove All Tags", "-",
@@ -249,21 +249,27 @@ import Testing
         #expect(accelerator(delete) == "Command+Alt+Backspace")
     }
 
-    // Make Symbolic Link, with no key, shows under Make Alias, an item of its own whatever keys the two are given:
-    // neither is the one ⌥ shows in the other's place, with no key on either or with keys that differ by ⌥ alone.
-    @Test func makeSymbolicLinkShowsUnderMakeAlias() {
+    // File ▸ Links & Aliases holds the six, each an item of its own whatever keys they are given: none is the one ⌥
+    // shows in another's place, with no key on any or with keys that differ by ⌥ alone.
+    @Test func theLinksAreOneSubmenuEachAnItemOfItsOwn() {
         var noKeys = ShortcutCommands.defaultBindings
         noKeys[.makeAlias] = []
         var optionApart = ShortcutCommands.defaultBindings
         optionApart[.makeSymbolicLink] = ["Ctrl+Cmd+Option+A"]
+        optionApart[.makeAliasIn] = ["Ctrl+Cmd+Option+Shift+A"]
         for bindings in [ShortcutCommands.defaultBindings, noKeys, optionApart] {
-            let file = submenu(build(ApplicationMenuOptions(shortcuts: bindings)).0.menu, "File")
-            let alias = item(file, "Make Alias")
-            let link = item(file, "Make Symbolic Link")
-            #expect(!alias.isAlternate && !link.isAlternate)
-            #expect(file.index(of: link) == file.index(of: alias) + 1)
+            let links = submenu(
+                submenu(build(ApplicationMenuOptions(shortcuts: bindings)).0.menu, "File"), "Links & Aliases")
+            #expect(
+                titles(links) == [
+                    "Make Alias", "Make Alias In…", "-", "Make Symbolic Link", "Make Relative Symbolic Link",
+                    "Make Symbolic Link In…", "Make Relative Symbolic Link In…",
+                ])
+            #expect(links.items.allSatisfy { !$0.isAlternate })
         }
-        #expect(accelerator(item(submenu(build().0.menu, "File"), "Make Symbolic Link")) == nil)
+        let links = submenu(submenu(build().0.menu, "File"), "Links & Aliases")
+        #expect(accelerator(item(links, "Make Alias")) == "Control+Command+A")
+        #expect(accelerator(item(links, "Make Symbolic Link")) == nil)
         #expect(accelerator(item(submenu(build().0.menu, "File"), "Remove All Tags")) == "Control+0")
     }
 
@@ -361,8 +367,12 @@ import Testing
             ("File", "Rename", nil, .renameSelection),
             ("File", "Edit in Text Editor", "Command+Shift+E", .editSelection),
             ("File", "Duplicate", "Command+D", .duplicateSelection),
-            ("File", "Make Alias", "Control+Command+A", .makeAlias),
-            ("File", "Make Symbolic Link", nil, .makeSymbolicLink),
+            ("File > Links & Aliases", "Make Alias", "Control+Command+A", .makeAlias),
+            ("File > Links & Aliases", "Make Alias In…", nil, .makeAliasIn),
+            ("File > Links & Aliases", "Make Symbolic Link", nil, .makeSymbolicLink),
+            ("File > Links & Aliases", "Make Relative Symbolic Link", nil, .makeRelativeSymbolicLink),
+            ("File > Links & Aliases", "Make Symbolic Link In…", nil, .makeSymbolicLinkIn),
+            ("File > Links & Aliases", "Make Relative Symbolic Link In…", nil, .makeRelativeSymbolicLinkIn),
             ("File", "Move To…", "Command+Shift+M", .moveSelection),
             ("File", "Add to Favorites", "Control+Command+T", .toggleFavorite),
             ("File", "Open in Terminal", "Command+Alt+T", .openInTerminal),

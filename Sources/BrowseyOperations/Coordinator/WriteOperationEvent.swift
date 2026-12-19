@@ -71,6 +71,8 @@ public struct WriteOperationResult: Equatable, Sendable {
     public var trashedPaths: [DiskPath]?
     /// Where the items a Replace removed were: another item is at each path now.
     public var replacedPaths: [DiskPath]?
+    /// A Make Symbolic Link's: whether its links hold the way to each item from their folder, so a Retry makes the same.
+    public var linksAreRelative = false
     public var error: String?
 
     public init(

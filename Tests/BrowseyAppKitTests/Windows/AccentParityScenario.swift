@@ -40,6 +40,7 @@ final class AccentScenario: SidebarTesting, ListTesting {
         if scenario.anySpelling { await scenario.goesIntoTheSubfolder() }
         await scenario.movesToTheFolderTyped()
         await scenario.extractsToTheFolderTyped()
+        await scenario.linksInTheFolderTyped()
         await scenario.goesToTheFolderTyped()
         await scenario.compressesAndExtracts()
         await scenario.trashesAndUndoes()

@@ -582,13 +582,15 @@ final class ContextMenuCoordinator: ContextMenuResponder {
                 tab.sidebarController.eject(target)
             }
         case .cut, .copy, .paste, .pasteAsFile, .pasteAsFileIntoFolder, .move, .rename, .duplicate, .makeAlias,
-            .makeSymbolicLink, .newFolder,
+            .makeSymbolicLink, .makeAliasIn, .makeRelativeSymbolicLink, .makeSymbolicLinkIn,
+            .makeRelativeSymbolicLinkIn,
+            .newFolder,
             .newFolderWithSelection, .trash, .deleteImmediately, .emptyTrash, .compress, .extract, .extractTo,
             .saveAsTemplate:
             fileOperation(action, subject)
         case .addToCopied, .addToCut, .switchClipboardMode, .removeFromClipboard:
             tab.clipboardUI.contextMenuClipboardAction(action, subject)
-        case .openWith, .viewAs, .sortBy, .otherPane, .newFile, .folderView, .groupBy:
+        case .openWith, .viewAs, .sortBy, .otherPane, .newFile, .folderView, .groupBy, .linksAndAliases:
             break
         }
     }
@@ -602,8 +604,9 @@ final class ContextMenuCoordinator: ContextMenuResponder {
         case .move: return .operation(.moveTo)
         case .rename: return .operation(.rename)
         case .duplicate: return .operation(.duplicate)
-        case .makeAlias: return .operation(.makeAlias)
-        case .makeSymbolicLink: return .operation(.makeSymbolicLink)
+        case .makeAlias, .makeAliasIn: return .operation(.makeAlias)
+        case .makeSymbolicLink, .makeRelativeSymbolicLink, .makeSymbolicLinkIn, .makeRelativeSymbolicLinkIn:
+            return .operation(.makeSymbolicLink)
         case .convertImages: return .operation(.convertImages)
         case .newFolder: return .operation(.newFolder)
         case .newFolderWithSelection: return .operation(.newFolderWithSelection)

@@ -148,7 +148,7 @@ struct ContextMenuRulesTests {
                 "Get Info",
                 "Cut", "Copy",
                 "Copy Path",
-                "Copy Text", "Rename", "Duplicate", "Make Alias", "Make Symbolic Link", "Move To…",
+                "Copy Text", "Rename", "Duplicate", "Links & Aliases", "Move To…",
                 "Compress \u{201C}b.txt\u{201D}",
                 // Under the row of tag colors, which the menu adds.
                 "Tags…",
@@ -162,7 +162,7 @@ struct ContextMenuRulesTests {
                 "Open", "Open With", "Open in New Tab", "Open in New Window", "Open in Other Pane", "Quick Look",
                 "Get Info",
                 "Calculate Size", "Cut", "Copy", "Paste into Folder", "Copy Path", "Rename", "Duplicate",
-                "Make Alias", "Make Symbolic Link", "Move To…",
+                "Links & Aliases", "Move To…",
                 "New Folder", "Compress \u{201C}F\u{201D}", "Tags…", "Share…", "Remove from Favorites",
                 "Open in Terminal",
                 "Show in Finder",
@@ -181,8 +181,9 @@ struct ContextMenuRulesTests {
             ])
         let linkToFile = labels(subject(.content, [("/a/b link", .symlinkFile)]), world(), editor: "TextEdit")
         #expect(linkToFile.contains("Show Original"))
-        #expect(linkToFile.contains("Make Alias"))
-        #expect(linkToFile.contains("Make Symbolic Link"))
+        #expect(linkToFile.contains("Links & Aliases"))
+        #expect(!hidden(subject(.content, [("/a/b link", .symlinkFile)]), world()).contains(.makeAlias))
+        #expect(!hidden(subject(.content, [("/a/b link", .symlinkFile)]), world()).contains(.makeSymbolicLink))
         let found = subject(.search, [("/a/b alias", .alias)])
         #expect(!hidden(found, world(search: true)).contains(.showOriginal))
         #expect(hidden(subject(.content, [("/a/b.txt", .file)]), world()).contains(.showOriginal))
@@ -225,6 +226,39 @@ struct ContextMenuRulesTests {
         #expect(hidden(subject(.background, [], scope: .background), world()).contains(.share))
     }
 
+    /// The Links & Aliases submenu holds the six, the line between the aliases and the links only where both show; the
+    /// beside ones go for search results from several folders, the In… ones stay; in the Trash, during a write and for a
+    /// disk's top folder, all six go and the submenu with them.
+    @Test func theLinksSubmenuHoldsWhatApplies() {
+        func links(_ hidden: Set<ContextMenuActionID>) -> [String] {
+            ContextMenuItems.linkItems(hidden: hidden).map { $0.label ?? "-" }
+        }
+        #expect(
+            links([]) == [
+                "Make Alias", "Make Alias In…", "-", "Make Symbolic Link", "Make Relative Symbolic Link",
+                "Make Symbolic Link In…", "Make Relative Symbolic Link In…",
+            ])
+        let several = subject(.search, [("/a/b.txt", .file), ("/c/b.txt", .file)])
+        let fromSeveral = hidden(several, world(search: true))
+        #expect(
+            links(fromSeveral) == ["Make Alias In…", "-", "Make Symbolic Link In…", "Make Relative Symbolic Link In…"])
+        let trashed = hidden(subject(.trash, [(Self.trash + "/b.txt", .file)]), world(current: Self.trash))
+        #expect(links(trashed).isEmpty)
+        let options = ContextMenuRules.options(subject(.content, [("/a/b.txt", .file)]), world(), textEditorName: nil)
+        let all = Set(ContextMenuRules.linkActions)
+        #expect(
+            !ContextMenuItems.visibleItems(surface: .content, options: options, hidden: all)
+                .contains { $0.actionID == .linksAndAliases })
+        #expect(
+            ContextMenuItems.visibleItems(surface: .content, options: options, hidden: [])
+                .contains { $0.actionID == .linksAndAliases })
+        #expect(Set(ContextMenuRules.writeLockedActions).isSuperset(of: all))
+        #expect(hidden(subject(.treeFolder, [("/", .directory)]), world()).isSuperset(of: all))
+        // An item in the Trash found by a search, and the Trash folder itself listed with hidden items.
+        #expect(hidden(subject(.search, [(Self.trash + "/b.txt", .file)]), world(search: true)).isSuperset(of: all))
+        #expect(hidden(subject(.content, [(Self.trash, .directory)]), world(current: Self.home)).isSuperset(of: all))
+    }
+
     /// What makes new files from the items has a group of its own, after Rename's.
     @Test func compressExtractAndConvertImagesAreAGroupOfTheirOwn() {
         func groups(_ subject: ContextMenuSubject) -> [[String]] {
@@ -234,7 +268,7 @@ struct ContextMenuRulesTests {
             ).split { $0.actionID == nil }.map { $0.compactMap(\.label) }
         }
         let archive = groups(subject(.content, [("/a/Photos.zip", .file)]))
-        #expect(archive.contains(["Rename", "Duplicate", "Make Alias", "Make Symbolic Link", "Move To…"]))
+        #expect(archive.contains(["Rename", "Duplicate", "Links & Aliases", "Move To…"]))
         #expect(archive.contains(["Share…", "Save as Template", "Open in Terminal", "Show in Finder"]))
         #expect(archive.contains(["Compress \u{201C}Photos.zip\u{201D}", "Extract", "Extract To…"]))
         let image = groups(subject(.content, [("/a/p.png", .file)]))

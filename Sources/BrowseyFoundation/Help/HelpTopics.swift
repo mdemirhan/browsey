@@ -523,7 +523,7 @@ extension HelpContent {
                         HelpRow(
                             label: "Aliases",
                             description:
-                                "{makeAlias} makes an alias beside each item, and {makeSymbolicLink} makes a symbolic link. {showOriginal} selects the original of an alias or link."
+                                "{makeAlias} makes an alias beside each item, and {makeSymbolicLink} makes a symbolic link. File ▸ Links & Aliases also makes them in a folder you choose, and relative links, which keep working when their folder moves. {showOriginal} selects the original of an alias or link."
                         ),
                         HelpRow(
                             label: "Tags",
@@ -1422,7 +1422,18 @@ extension HelpContent {
         HelpShortcutItem(group: .files, .command(.duplicateSelection), "Make a copy of each selected item beside it"),
         HelpShortcutItem(group: .files, .command(.makeAlias), "Make an alias of each selected item beside it"),
         HelpShortcutItem(
+            group: .files, .command(.makeAliasIn), "Make an alias of each selected item in a folder you choose"),
+        HelpShortcutItem(
             group: .files, .command(.makeSymbolicLink), "Make a symbolic link to each selected item beside it"),
+        HelpShortcutItem(
+            group: .files, .command(.makeRelativeSymbolicLink),
+            "Make a link beside each selected item that holds just its name"),
+        HelpShortcutItem(
+            group: .files, .command(.makeSymbolicLinkIn),
+            "Make a symbolic link to each selected item in a folder you choose"),
+        HelpShortcutItem(
+            group: .files, .command(.makeRelativeSymbolicLinkIn),
+            "Make relative links to the selected items in a folder you choose"),
         HelpShortcutItem(
             group: .files, .command(.showOriginal), "Select the original of the selected alias or symbolic link"),
         HelpShortcutItem(

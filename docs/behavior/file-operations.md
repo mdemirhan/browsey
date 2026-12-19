@@ -877,6 +877,9 @@ Dropped on another window of the app, the drag is still the app's own: its items
 ### An alias is Finder's; a symbolic link is called one
 
 Make Alias (⌃⌘A, Finder's key) makes Finder's alias, which finds its original again after it is moved or renamed and which other apps understand.
+Make Symbolic Link makes a link holding the item's whole path, which leads there from wherever the link is moved and breaks once the item moves;
+Make Relative Symbolic Link one holding the way from its own folder (the item's name, beside it), which still leads there when both move together, as a folder renamed, copied to another disk or archived.
+Each is in File ▸ Links & Aliases and the same submenu of an item's right-click menu, with the three that make them in a folder chosen ("Made in a folder chosen", below).
 Symbolic links are still shown and followed, and are called what they are: "Symbolic Link" in the Kind column and Get Info, "Symlink" on the tree's badge, "symbolic link" in the paste review.
 Not built yet: Fix Alias…, and making an alias by dragging with ⌥⌘.
 
@@ -956,6 +959,18 @@ Both say in their result what they couldn't make ("1 item couldn’t be given a 
 It goes beside each item, never in the Trash, and for search results only from one folder at a time.
 It is named as Finder names one ("Report.pdf alias", then "Report.pdf alias 2").
 One Undo moves what one Make Alias made to the Trash.
+Make Symbolic Link and Make Relative Symbolic Link go where it goes, named "Report.pdf symlink", then "Report.pdf symlink 2".
+
+#### Made in a folder chosen
+
+Make Alias In…, Make Symbolic Link In… and Make Relative Symbolic Link In… make them in the folder chosen in Move To's box, which opens on the folder shown, so Return makes them beside the items ([names-and-search.md](names-and-search.md), "Go To, Move To and Extract To").
+They take search results from several folders, as they are all made in one.
+Each is named as beside its item wherever it is made ("Report.pdf alias" in another folder too), numbered after a name taken, and nothing is replaced.
+A relative link holds the way from the folder chosen to the item, both taken as the disk has them with every link on the way followed (`realpath`), as the system follows ".." from where the link really is ("../Raw/IMG_0001.CR3").
+One to an item on another disk is refused under the field, before a folder typed there is made: that way breaks once the disk is mounted under another name.
+A folder that takes no new item is refused there too, before anything is made.
+None of the six is offered in the Trash, nor for a disk's top folder, which has no name for a link to take.
+Retry makes the ones left in the folder they were made in, of the kind they were.
 
 #### A drop on an alias or a symbolic link of a folder goes into its original
 

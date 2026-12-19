@@ -341,6 +341,37 @@ extension AccentScenario {
         noteState("extracted")
     }
 
+    /// Make Relative Symbolic Link In… with the sub-folder typed in each spelling: the link is made there under the
+    /// item's name, leads up to the item, and one Undo takes it away.
+    func linksInTheFolderTyped() async {
+        begin("relative link in")
+        await backInTheFolder()
+        for (typed, spelling) in [
+            (names.sub.precomposedStringWithCanonicalMapping, "typed composed"),
+            (names.sub.decomposedStringWithCanonicalMapping, "typed decomposed"),
+        ] {
+            guard let items = rows([.movedOne]) else { continue }
+            let name = names.name(.movedOne)
+            select(items)
+            tab.perform(.makeRelativeSymbolicLinkIn)
+            note("\(spelling): the box takes the folder", await submit(typed))
+            let made = await arrives {
+                self.tab.goToBox == nil && self.holds(name + " symlink", in: self.names.sub) && self.isIdle
+            }
+            note("\(spelling): the link is in the folder", made)
+            let link = DiskPath(names.sub + "/" + name + " symlink")
+            let held = try? FileManager.default.destinationOfSymbolicLink(atPath: link.string)
+            note("\(spelling): it holds the way up", held?.hasPrefix("../") == true)
+            note(
+                "\(spelling): it leads to the item",
+                Links.original(of: link).map { same($0, folder + "/" + name) } ?? false)
+            note("\(spelling): Undo runs", await undo())
+            note(
+                "\(spelling): Undo takes it away",
+                await arrives { !self.holds(name + " symlink", in: self.names.sub) && self.isIdle })
+        }
+    }
+
     func goesToTheFolderTyped() async {
         begin("go to")
         await backInTheFolder()

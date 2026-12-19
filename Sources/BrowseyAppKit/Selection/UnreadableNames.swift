@@ -8,7 +8,8 @@ extension MainWindowController {
     /// (`refusesUnreadableNames`). Commands on the folder on screen, the view or the clipboard as it is aren't.
     static let unreadableNameRefused: Set<AppCommand> = [
         .openSelection, .editSelection, .openInTerminal, .moveSelection, .compressSelection, .extractSelection,
-        .extractSelectionTo, .renameSelection, .duplicateSelection, .makeAlias, .makeSymbolicLink, .showOriginal,
+        .extractSelectionTo, .renameSelection, .duplicateSelection, .makeAlias, .makeAliasIn, .makeSymbolicLink,
+        .makeRelativeSymbolicLink, .makeSymbolicLinkIn, .makeRelativeSymbolicLinkIn, .showOriginal,
         .convertImages, .newFolderWithSelection, .saveAsTemplate, .trashSelection, .deleteImmediately,
         .copySelection, .cutSelection, .editCopy, .editCut, .copyPath, .copyContents, .shareSelection, .editTags,
         .removeAllTags, .addToCopied, .addToCut, .rootTreeAtSelection, .openSelectionInNewTab,

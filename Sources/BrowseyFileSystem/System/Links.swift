@@ -126,6 +126,37 @@ public enum Links {
         }
     }
 
+    /// Writes a symbolic link at `linkPath` holding the way to `original` from the link's folder ("IMG_0001.CR3" beside
+    /// it, "../Raw/IMG_0001.CR3" from a folder beside Raw), so it still leads there when the two move together: the
+    /// folder renamed, copied to another disk, archived. Worked out from both folders' real paths (`RelativeLink`).
+    /// An original on another disk than the link is refused (`RelativeLinkError`): that way breaks once the disk is
+    /// mounted under another name. An item already at `linkPath` is never replaced.
+    public static func writeRelativeSymbolicLink(to original: DiskPath, at linkPath: DiskPath) throws {
+        let folder = linkPath.parent
+        guard let realFolder = realPath(folder), let realOriginalFolder = realPath(original.parent) else {
+            throw POSIXError(.ENOENT)
+        }
+        if let refusal = relativeLinkRefusal(to: original, in: folder) { throw refusal }
+        let held = RelativeLink.text(to: realOriginalFolder.appending(original.name), from: realFolder)
+        guard symlink(held, linkPath.string) == 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+    }
+
+    /// Why a relative link to `original` can't be made in `folder`, or nil when it can: the two are on different disks.
+    /// The original itself, not followed (`lstat`): a disk's own top folder is on that disk, though the folder it is in
+    /// isn't, and a link to a link is on the disk the link is. A folder not made yet is on its nearest folder's disk.
+    /// Each is asked of the disk, so call it away from the main thread.
+    public static func relativeLinkRefusal(to original: DiskPath, in folder: DiskPath) -> RelativeLinkError? {
+        var originalInfo = stat()
+        guard lstat(original.string, &originalInfo) == 0 else { return nil }
+        var folderInfo = stat()
+        var existing = folder
+        while stat(existing.string, &folderInfo) != 0 {
+            guard errno == ENOENT, !existing.isRoot else { return nil }
+            existing = existing.parent
+        }
+        return folderInfo.st_dev == originalInfo.st_dev ? nil : RelativeLinkError(original: original)
+    }
+
     /// Writes a Finder alias of `original` at `aliasPath`, as Finder's Make Alias does: a file holding where the
     /// original is, marked as an alias, that finds it again after it is moved or renamed. Like Finder's, it also holds
     /// where the original is from the alias, which the system looks at first: an alias copied with its original leads
@@ -147,5 +178,15 @@ public enum Links {
             unlink(aliasPath.string)
             throw error
         }
+    }
+}
+
+/// A relative symbolic link refused: its original is on another disk than the folder it would be made in.
+public struct RelativeLinkError: Error, LocalizedError, Equatable {
+    public let original: DiskPath
+
+    public var errorDescription: String? {
+        "\u{201C}\(original.name)\u{201D} is on another disk, so a relative link to it would break once that disk is "
+            + "mounted under another name. Use Make Symbolic Link In\u{2026} instead."
     }
 }

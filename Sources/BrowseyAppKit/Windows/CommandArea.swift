@@ -61,7 +61,9 @@ enum CommandArea: CaseIterable, Sendable {
         case .viewFile, .compare, .showClipboard, .clearClipboard:
             .viewerAndClipboard
         case .undo, .redo, .editCut, .editCopy, .editPaste, .moveSelection, .duplicateSelection, .makeAlias,
-            .makeSymbolicLink, .newFolder, .newFolderWithSelection, .newTextFile, .saveAsTemplate, .pasteAsFile,
+            .makeAliasIn, .makeSymbolicLink, .makeRelativeSymbolicLink, .makeSymbolicLinkIn,
+            .makeRelativeSymbolicLinkIn,
+            .newFolder, .newFolderWithSelection, .newTextFile, .saveAsTemplate, .pasteAsFile,
             .trashSelection, .deleteImmediately, .emptyTrash, .copySelection, .cutSelection, .pasteSelection,
             .addToCopied, .addToCut, .moveItemsHere, .removeFromClipboard, .compressSelection, .extractSelection,
             .extractSelectionTo:

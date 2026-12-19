@@ -22,6 +22,9 @@ public enum ContextMenuActionID: String, Sendable, CaseIterable, Hashable, Codab
     /// An alias, or a symbolic link, of each item beside it; and a symbolic link's or an alias's original, selected in
     /// its folder.
     case makeAlias, makeSymbolicLink, showOriginal
+    /// The submenu that holds the commands that make links (File ▸ Links & Aliases), and those of them that make links
+    /// in a folder chosen in a box, or hold the way to the item from the link's folder.
+    case linksAndAliases, makeAliasIn, makeRelativeSymbolicLink, makeSymbolicLinkIn, makeRelativeSymbolicLinkIn
     case newFolder, newFolderWithSelection, saveAsTemplate, compress, extract, extractTo
     /// File ▸ New File's submenu, on the folder's background: Text File, the templates, the Templates folder.
     case newFile
@@ -51,7 +54,7 @@ public enum ContextMenuActionID: String, Sendable, CaseIterable, Hashable, Codab
     /// The items that open a submenu rather than act.
     public var isSubmenu: Bool {
         self == .openWith || self == .viewAs || self == .sortBy || self == .otherPane || self == .newFile
-            || self == .folderView || self == .groupBy
+            || self == .folderView || self == .groupBy || self == .linksAndAliases
     }
 }
 
@@ -162,8 +165,7 @@ public enum ContextMenuItems {
                 pasteAsFileIntoFolder(options), item(.copyPath, "Copy Path", .copyPath),
                 line("separator-tree-clipboard"),
                 item(.rename, "Rename", .rename), item(.duplicate, "Duplicate", .duplicate),
-                item(.makeAlias, MakeAlias.commandLabel, .makeAlias),
-                item(.makeSymbolicLink, MakeAlias.symbolicLinkCommandLabel, .makeAlias),
+                item(.linksAndAliases, MakeAlias.submenuLabel, .makeAlias, submenu: true),
                 item(.move, "Move To…", .move), line("separator-tree-organize"),
                 item(.toggleFavorite, favoriteToggleLabel, .favorite),
                 item(.terminal, "Open in Terminal", .terminal), item(.showInFinder, "Show in Finder", .showInFinder),
@@ -246,8 +248,7 @@ public enum ContextMenuItems {
                 item(.copyContents, options.copyContentsLabel ?? CopyContents.commandLabel, .copyContents),
                 line("separator-clipboard"),
                 item(.rename, options.renameLabel ?? "Rename", .rename), item(.duplicate, "Duplicate", .duplicate),
-                item(.makeAlias, MakeAlias.commandLabel, .makeAlias),
-                item(.makeSymbolicLink, MakeAlias.symbolicLinkCommandLabel, .makeAlias),
+                item(.linksAndAliases, MakeAlias.submenuLabel, .makeAlias, submenu: true),
                 item(.move, "Move To…", .move), item(.newFolder, "New Folder", .newFolder),
                 item(.newFolderWithSelection, "New Folder with Selection", .newFolder),
                 line("separator-rename"),
@@ -287,12 +288,33 @@ public enum ContextMenuItems {
 
     /// The items a menu shows: the hidden ones left out, and the separators that would stand first, last or twice in
     /// a row dropped.
+    /// The Links & Aliases submenu's items, those `hidden` left out, with the line between the aliases and the links
+    /// only where both are.
+    public static func linkItems(hidden: Set<ContextMenuActionID> = []) -> [ContextMenuItem] {
+        let all: [ContextMenuItem] = [
+            item(.makeAlias, MakeAlias.commandLabel, .makeAlias),
+            item(.makeAliasIn, MakeAlias.aliasInCommandLabel, .makeAlias), line("separator-links"),
+            item(.makeSymbolicLink, MakeAlias.symbolicLinkCommandLabel, .makeAlias),
+            item(.makeRelativeSymbolicLink, MakeAlias.relativeSymbolicLinkCommandLabel, .makeAlias),
+            item(.makeSymbolicLinkIn, MakeAlias.symbolicLinkInCommandLabel, .makeAlias),
+            item(.makeRelativeSymbolicLinkIn, MakeAlias.relativeSymbolicLinkInCommandLabel, .makeAlias),
+        ]
+        return compacted(all, hidden: hidden)
+    }
+
     public static func visibleItems(
         surface: ContextMenuSurface, options: ContextMenuOptions = .init(), hidden: Set<ContextMenuActionID> = []
     ) -> [ContextMenuItem] {
+        // The submenu goes when every item of it is left out.
+        let hidden = linkItems(hidden: hidden).isEmpty ? hidden.union([.linksAndAliases]) : hidden
+        return compacted(items(surface: surface, options: options), hidden: hidden)
+    }
+
+    /// `items` without those `hidden` leaves out, and without a line at either end or after another.
+    private static func compacted(_ items: [ContextMenuItem], hidden: Set<ContextMenuActionID>) -> [ContextMenuItem] {
         var compacted: [ContextMenuItem] = []
         var previousWasSeparator = true
-        for item in items(surface: surface, options: options) {
+        for item in items {
             switch item {
             case .separator:
                 if previousWasSeparator { continue }

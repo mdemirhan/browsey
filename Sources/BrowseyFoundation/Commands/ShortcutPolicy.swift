@@ -130,7 +130,9 @@ public enum ShortcutPolicy {
         "calculateSize": .calculateSize,
         "revealInFolder": .revealInFolder, "edit": .editSelection, "cut": .cut, "copy": .copy, "paste": .paste,
         "move": .moveSelection, "rename": .renameSelection, "duplicate": .duplicateSelection, "newFolder": .newFolder,
-        "makeAlias": .makeAlias, "makeSymbolicLink": .makeSymbolicLink, "showOriginal": .showOriginal,
+        "makeAlias": .makeAlias, "makeAliasIn": .makeAliasIn, "makeSymbolicLink": .makeSymbolicLink,
+        "makeRelativeSymbolicLink": .makeRelativeSymbolicLink, "makeSymbolicLinkIn": .makeSymbolicLinkIn,
+        "makeRelativeSymbolicLinkIn": .makeRelativeSymbolicLinkIn, "showOriginal": .showOriginal,
         "newFolderWithSelection": .newFolderWithSelection, "saveAsTemplate": .saveAsTemplate,
         "pasteAsFile": .pasteAsFile, "terminal": .openInTerminal, "copyPath": .copyPath,
         "copyContents": .copyContents, "share": .shareSelection, "tags": .editTags,
@@ -193,6 +195,14 @@ public enum ShortcutPolicy {
             return context.focusedPane != .tree && canHandle(.makeAlias, context)
         case "makeSymbolicLink":
             return context.focusedPane != .tree && canHandle(.makeSymbolicLink, context)
+        case "makeAliasIn":
+            return context.focusedPane != .tree && canHandle(.makeAliasIn, context)
+        case "makeRelativeSymbolicLink":
+            return context.focusedPane != .tree && canHandle(.makeRelativeSymbolicLink, context)
+        case "makeSymbolicLinkIn":
+            return context.focusedPane != .tree && canHandle(.makeSymbolicLinkIn, context)
+        case "makeRelativeSymbolicLinkIn":
+            return context.focusedPane != .tree && canHandle(.makeRelativeSymbolicLinkIn, context)
         case "showOriginal":
             return canHandle(.showOriginal, context)
         case "newFolder":

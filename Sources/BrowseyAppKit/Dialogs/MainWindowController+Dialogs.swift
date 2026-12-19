@@ -490,7 +490,7 @@ extension MainWindowController {
         box.onSubmit = { [weak self, weak box] destination in
             guard let self, let box else { return }
             self.submitChosenFolder(
-                destination, box: box, actions: actions, verb: "Move",
+                destination, box: box, actions: actions, words: .move,
                 refusal: { Self.alreadyThere(paths, in: $0) ?? Self.insideItself(paths, folder: $0) },
                 // A file's edits not saved in a Viewer view among them are asked about once the folder is chosen,
                 // before a folder typed there is made.
@@ -513,8 +513,41 @@ extension MainWindowController {
         box.onSubmit = { [weak self, weak box] destination in
             guard let self, let box else { return }
             self.submitChosenFolder(
-                destination, box: box, actions: actions, verb: "Extract",
+                destination, box: box, actions: actions, words: .extract,
                 start: { folder in await actions.extract(paths, into: folder, reportsRefusals: false) })
+        }
+    }
+
+    /// The box of Make Alias In…, Make Symbolic Link In… or Make Relative Symbolic Link In…, on the folder shown now:
+    /// the links are made in the folder chosen, named as beside their items ("Report.pdf alias"). A relative link to an
+    /// item on another disk is refused under the field, before a folder typed there is made. The busy notice was said
+    /// before it opens.
+    func openLinksDialog(_ paths: [DiskPath], _ kind: MadeLink, _ actions: WindowWriteActions) {
+        guard !paths.isEmpty, let window, !isDialogOpen else { return }
+        AppMenuPresenter.shared.close()
+        let options = GoToBoxOptions.links(
+            paths, kind: kind, currentPath: shownFolderPath, browse: browseFolder(window))
+        let box = presentGoToBox(options, in: window)
+        box.onSubmit = { [weak self, weak box] destination in
+            guard let self, let box else { return }
+            self.submitChosenFolder(
+                destination, box: box, actions: actions, words: kind.words,
+                diskRefusal: { folder in
+                    guard kind == .relativeSymbolicLink else { return nil }
+                    return await BlockingWork.run {
+                        paths.lazy.compactMap { Links.relativeLinkRefusal(to: $0, in: folder) }.first?
+                            .errorDescription
+                    }
+                },
+                start: { folder in
+                    switch kind {
+                    case .alias:
+                        return await actions.makeAliases(paths, into: folder, reportsRefusals: false)
+                    case .symbolicLink, .relativeSymbolicLink:
+                        return await actions.makeSymbolicLinks(
+                            paths, into: folder, relative: kind == .relativeSymbolicLink, reportsRefusals: false)
+                    }
+                })
         }
     }
 
@@ -543,8 +576,9 @@ extension MainWindowController {
     /// refused, it says why under the field. A folder that doesn't exist yet, in one that does, is offered to be made
     /// first: the box's button says "Create and Move" (or Extract), and the next submit makes it.
     func submitChosenFolder(
-        _ destination: GoToSubmission, box: GoToFolderBox, actions: WindowWriteActions, verb: String,
+        _ destination: GoToSubmission, box: GoToFolderBox, actions: WindowWriteActions, words: ChosenFolderWords,
         refusal: @escaping @MainActor (DiskPath) -> String? = { _ in nil },
+        diskRefusal: @escaping @MainActor (DiskPath) async -> String? = { _ in nil },
         mayStart: @escaping @MainActor () async -> Bool = { true },
         start: @escaping @MainActor (DiskPath) async -> CopyLikeOutcome,
         started: @escaping @MainActor (CopyLikeOutcome) -> Void = { _ in }
@@ -599,7 +633,8 @@ extension MainWindowController {
             }
             var recordedFolder = folder
             let outcome = await self.sendToChosenFolder(
-                folder, creates: creates, actions: actions, verb: verb, refusal: refusal, mayStart: mayStart,
+                folder, creates: creates, actions: actions, words: words, refusal: refusal, diskRefusal: diskRefusal,
+                mayStart: mayStart,
                 isStillActive: isStillActive,
                 start: { destination in
                     recordedFolder = destination
@@ -630,8 +665,9 @@ extension MainWindowController {
 
     /// The folder checked, made when that was offered, and the items started into it.
     private func sendToChosenFolder(
-        _ folder: DiskPath, creates: Bool, actions: WindowWriteActions, verb: String,
-        refusal: @MainActor (DiskPath) -> String?, mayStart: @MainActor () async -> Bool,
+        _ folder: DiskPath, creates: Bool, actions: WindowWriteActions, words: ChosenFolderWords,
+        refusal: @MainActor (DiskPath) -> String?, diskRefusal: @MainActor (DiskPath) async -> String?,
+        mayStart: @MainActor () async -> Bool,
         isStillActive: @MainActor () -> Bool,
         start: @MainActor (DiskPath) async -> CopyLikeOutcome, offer: @MainActor (String, DiskPath) -> Void
     ) async -> CopyLikeOutcome {
@@ -641,8 +677,10 @@ extension MainWindowController {
         if let message = refusal(folder) { return .blocked(message: message) }
         // Before a folder is made for them: nothing is made in the Trash.
         if Paths.isInsideTrash(folder, homePath: trashHomePath) {
-            return .blocked(message: "Items can\u{2019}t be \(verb == "Move" ? "moved" : "extracted") into the Trash.")
+            return .blocked(message: words.intoTrash)
         }
+        // What only the disk can tell, before a folder is made for them too.
+        if let message = await diskRefusal(folder) { return .blocked(message: message) }
         guard let refused = await TabDragDrop.destinationRefusal(folder, services.directoryService) else {
             guard isStillActive() else { return .cancelled }
             guard await mayStart(), isStillActive() else { return .cancelled }
@@ -660,7 +698,7 @@ extension MainWindowController {
         guard creates else {
             offer(
                 "There\u{2019}s no folder \u{201C}\(folder.name)\u{201D} yet. "
-                    + "Create and \(verb) makes it, then \(verb == "Move" ? "moves" : "extracts") the items.",
+                    + "Create and \(words.button) makes it, then \(words.afterCreating).",
                 folder)
             return .cancelled
         }

@@ -1022,33 +1022,42 @@ final class WindowWriteActions {
 
     // MARK: Make Alias
 
-    /// Make Alias: an alias of each item beside it, selected once made.
-    func makeAliases(_ paths: [DiskPath]) async -> CopyLikeOutcome {
-        await makeLinks(.makeAlias, paths) { [coordinator, session] in
-            try await coordinator.makeAliases(paths: paths, window: session)
+    /// Make Alias: an alias of each item beside it, or in `destination` (Make Alias In…), selected once made.
+    /// `reportsRefusals`: false where a box says why under its field instead.
+    func makeAliases(_ paths: [DiskPath], into destination: DiskPath? = nil, reportsRefusals: Bool = true) async
+        -> CopyLikeOutcome
+    {
+        await makeLinks(.makeAlias, paths, into: destination, reportsRefusals: reportsRefusals) {
+            [coordinator, session] in
+            try await coordinator.makeAliases(paths: paths, into: destination, window: session)
         }
     }
 
-    /// Make Symbolic Link: a symbolic link to each item beside it, selected once made.
-    func makeSymbolicLinks(_ paths: [DiskPath]) async -> CopyLikeOutcome {
-        await makeLinks(.makeSymbolicLink, paths) { [coordinator, session] in
-            try await coordinator.makeSymbolicLinks(paths: paths, window: session)
+    /// Make Symbolic Link: a symbolic link to each item beside it, or in `destination` (Make Symbolic Link In…),
+    /// selected once made; `relative`, holding the way to the item from the link's folder.
+    func makeSymbolicLinks(
+        _ paths: [DiskPath], into destination: DiskPath? = nil, relative: Bool = false, reportsRefusals: Bool = true
+    ) async -> CopyLikeOutcome {
+        await makeLinks(.makeSymbolicLink, paths, into: destination, reportsRefusals: reportsRefusals) {
+            [coordinator, session] in
+            try await coordinator.makeSymbolicLinks(
+                paths: paths, into: destination, relative: relative, window: session)
         }
     }
 
     private func makeLinks(
-        _ action: WriteOperationAction, _ paths: [DiskPath],
+        _ action: WriteOperationAction, _ paths: [DiskPath], into destination: DiskPath?, reportsRefusals: Bool,
         start: @escaping @MainActor () async throws -> WriteOperationHandle
     ) async -> CopyLikeOutcome {
         guard let first = paths.first else { return .cancelled }
         if refuseWhileBusy(.operation(action)) { return .cancelled }
-        let folders = Set(paths.map { $0.parent })
+        let folders = destination.map { Set([$0]) } ?? Set(paths.map { $0.parent })
         return await startLocal(
             action,
             card: WriteOperationCardState(
                 action: action, stage: .starting, targetPath: folders.count == 1 ? folders.first : nil,
                 totalItemCount: paths.count, currentSourcePath: first),
-            showsRefusal: true,
+            showsRefusal: reportsRefusals,
             beforeAdopting: { [weak self] _ in self?.session.pendingTreeSelectionPath = nil },
             start: start)
     }

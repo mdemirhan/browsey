@@ -79,7 +79,8 @@ public enum ContextMenuRules {
     /// only fill a clipboard, so they stay available.
     public static let writeLockedActions: [ContextMenuActionID] = [
         .paste, .pasteAsFile, .pasteAsFileIntoFolder, .move, .rename, .duplicate, .makeAlias, .makeSymbolicLink,
-        .convertImages, .newFolder,
+        .makeAliasIn, .makeRelativeSymbolicLink, .makeSymbolicLinkIn, .makeRelativeSymbolicLinkIn, .convertImages,
+        .newFolder,
         .newFolderWithSelection, .newFile, .saveAsTemplate, .trash, .deleteImmediately, .emptyTrash, .compress,
         .extract, .extractTo, .tags,
     ]
@@ -89,8 +90,14 @@ public enum ContextMenuRules {
     /// archive's items elsewhere.
     public static let trashHiddenActions: [ContextMenuActionID] = [
         .paste, .newFolder, .newFolderWithSelection, .newFile, .saveAsTemplate, .duplicate, .makeAlias,
-        .makeSymbolicLink,
+        .makeSymbolicLink, .makeAliasIn, .makeRelativeSymbolicLink, .makeSymbolicLinkIn, .makeRelativeSymbolicLinkIn,
         .convertImages, .trash, .compress, .extract,
+    ]
+
+    /// What the Links & Aliases submenu holds.
+    public static let linkActions: [ContextMenuActionID] = [
+        .makeAlias, .makeAliasIn, .makeSymbolicLink, .makeRelativeSymbolicLink, .makeSymbolicLinkIn,
+        .makeRelativeSymbolicLinkIn,
     ]
 
     /// Background-menu actions that act on the folder on screen rather than on a selection.
@@ -188,6 +195,12 @@ public enum ContextMenuRules {
         var hidden = Set<ContextMenuActionID>()
         let surface = subject.surface
         let entries = subject.entries
+        // A disk's top folder (a tree rooted at "/") has no name for an alias or a link of it to take; an item in a
+        // Trash, on any surface (search results, a Trash folder listed with hidden items), would be linked to until the
+        // Trash is emptied, as the File menu has it.
+        if subject.paths.contains(where: { $0.isRoot || Paths.isInsideTrash($0, homePath: world.homePath) }) {
+            hidden.formUnion(linkActions)
+        }
         let isItemListSurface = surface == .content || surface == .search || surface == .trash
         // With one pane there is no other pane to copy or move to, but Open in Other Pane opens the second; with two,
         // a list's items have the Other Pane submenu, whose Open is the same.
@@ -341,6 +354,7 @@ public enum ContextMenuRules {
                 hidden.insert(.duplicate)
                 hidden.insert(.makeAlias)
                 hidden.insert(.makeSymbolicLink)
+                hidden.insert(.makeRelativeSymbolicLink)
                 hidden.insert(.compress)
             }
         case .content:

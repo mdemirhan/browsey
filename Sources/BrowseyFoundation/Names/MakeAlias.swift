@@ -13,6 +13,14 @@ public enum MakeAlias {
     /// Make Symbolic Link: what Make Alias makes, as a symbolic link.
     public static let symbolicLinkCommandLabel = "Make Symbolic Link"
 
+    /// The submenu of the File menu and the items' right-click menus that holds the commands that make links.
+    public static let submenuLabel = "Links & Aliases"
+    /// The commands that make links in a folder chosen in a box, as Move To moves items, and the relative link.
+    public static let aliasInCommandLabel = "Make Alias In\u{2026}"
+    public static let relativeSymbolicLinkCommandLabel = "Make Relative Symbolic Link"
+    public static let symbolicLinkInCommandLabel = "Make Symbolic Link In\u{2026}"
+    public static let relativeSymbolicLinkInCommandLabel = "Make Relative Symbolic Link In\u{2026}"
+
     /// The name of a symbolic link of an item named `name`, as an alias's is named: "Report.pdf symlink", then
     /// "Report.pdf symlink 2".
     public static func symbolicLinkName(for name: String) -> String { "\(name) symlink" }

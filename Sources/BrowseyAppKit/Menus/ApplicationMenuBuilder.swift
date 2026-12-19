@@ -143,9 +143,21 @@ enum ApplicationMenuBuilder {
             // What changes the items, then makes or reads archives and images, in the order of the right-click menu.
             menu.addItem(context.command(.renameSelection, "Rename"))
             menu.addItem(context.command(.duplicateSelection, "Duplicate"))
-            // Make Symbolic Link is under Make Alias, an item of its own whatever their keys: never the one ⌥ shows.
-            menu.addItem(context.command(.makeAlias, MakeAlias.commandLabel))
-            menu.addItem(context.command(.makeSymbolicLink, MakeAlias.symbolicLinkCommandLabel))
+            // The links in one submenu where Finder has Make Alias, so the File menu fits a laptop's screen; the
+            // items' right-click menus have the same. Each is an item of its own whatever their keys: never the one
+            // ⌥ shows in another's place.
+            let links = NSMenuItem(title: MakeAlias.submenuLabel, action: nil, keyEquivalent: "")
+            let linksMenu = NSMenu(title: MakeAlias.submenuLabel)
+            linksMenu.addItem(context.command(.makeAlias, MakeAlias.commandLabel))
+            linksMenu.addItem(context.command(.makeAliasIn, MakeAlias.aliasInCommandLabel))
+            linksMenu.addItem(.separator())
+            linksMenu.addItem(context.command(.makeSymbolicLink, MakeAlias.symbolicLinkCommandLabel))
+            linksMenu.addItem(context.command(.makeRelativeSymbolicLink, MakeAlias.relativeSymbolicLinkCommandLabel))
+            linksMenu.addItem(context.command(.makeSymbolicLinkIn, MakeAlias.symbolicLinkInCommandLabel))
+            linksMenu.addItem(
+                context.command(.makeRelativeSymbolicLinkIn, MakeAlias.relativeSymbolicLinkInCommandLabel))
+            links.submenu = linksMenu
+            menu.addItem(links)
             menu.addItem(context.command(.moveSelection, "Move To…"))
             menu.addItem(.separator())
             // Names what it makes a zip of once the menu is synced: Compress “Photos”, Compress 3 Items.

@@ -86,6 +86,8 @@ final class ContextMenuSession: NSObject, NSMenuDelegate, NSMenuItemValidation {
     private weak var responder: (any ContextMenuResponder)?
     private(set) var menu = NSMenu()
     private var disabled: Set<ContextMenuActionID> = []
+    /// What the menu leaves out, for the submenus that hold commands of their own (Links & Aliases).
+    private var hidden: Set<ContextMenuActionID> = []
     let openWith: OpenWithLookupModel
     private(set) var isOpen = false
 
@@ -109,6 +111,7 @@ final class ContextMenuSession: NSObject, NSMenuDelegate, NSMenuItemValidation {
         let options = ContextMenuRules.options(
             subject, request.world, textEditorName: request.textEditorName)
         let hidden = ContextMenuRules.hiddenActions(subject, request.world).union(request.hidden)
+        self.hidden = hidden
         disabled = ContextMenuRules.disabledActions(request.world)
         menu = NSMenu(title: "")
         menu.allowsContextMenuPlugIns = false
@@ -272,6 +275,23 @@ final class ContextMenuSession: NSObject, NSMenuDelegate, NSMenuItemValidation {
             for name in request.templates { add(MenuName.shortened(name), .template(name)) }
             submenu.addItem(.separator())
             add("Open Templates Folder", .openTemplatesFolder)
+            entry.submenu = submenu
+        case .linksAndAliases:
+            // The items' own commands, each chosen as an item of the menu is, with its key where pressing it would do
+            // the same.
+            let submenu = NSMenu(title: entry.title)
+            for item in ContextMenuItems.linkItems(hidden: hidden) {
+                guard case .action(let id, let label, let icon, _, _) = item else {
+                    submenu.addItem(.separator())
+                    continue
+                }
+                let link = NSMenuItem(title: label, action: #selector(choose(_:)), keyEquivalent: "")
+                link.target = self
+                link.identifier = NSUserInterfaceItemIdentifier(id.rawValue)
+                link.showImage(icon.image)
+                applyShortcut(id, to: link)
+                submenu.addItem(link)
+            }
             entry.submenu = submenu
         case .otherPane, .folderView, .groupBy:
             let choices =
