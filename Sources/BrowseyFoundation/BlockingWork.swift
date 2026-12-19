@@ -79,6 +79,8 @@ public enum BlockingWork {
 
     /// How many of the Viewer's reads run at once.
     public static var viewerLimit: Int { viewer.limit }
+    /// How many of the Viewer's reads of `disk` wait their turn, for a test.
+    public static func viewerWaiting(on disk: DiskPath) -> Int { viewer.waiting(on: disk) }
     /// How many of the Viewer's reads of one disk that may stop answering run at once.
     public static var viewerLimitPerDisk: Int { viewer.perKey ?? viewer.limit }
 
@@ -244,6 +246,11 @@ public enum BlockingWork {
 
         var counts: (running: Int, waiting: Int) {
             state.withLock { ($0.running, $0.waiting.count - $0.next) }
+        }
+
+        /// How many given `key` wait their turn, for a test.
+        func waiting(on key: DiskPath) -> Int {
+            state.withLock { state in state.waiting[state.next...].count { $0.key == key } }
         }
 
         /// Whether work given `key` may start now, as far as its key goes.

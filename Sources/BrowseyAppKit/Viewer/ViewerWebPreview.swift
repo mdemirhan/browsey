@@ -364,6 +364,14 @@ final class PreviewPages: NSObject, WKURLSchemeHandler {
     var document: Document?
     /// The loads under way, so one stopped (another page) is never answered.
     private var running: Set<ObjectIdentifier> = []
+    /// The reads of a page's files from the disk, each let go of as its load stops: one still waiting its turn is
+    /// never begun.
+    private var reads: [ObjectIdentifier: Task<Void, Never>] = [:]
+    /// The share a file is on, from the system's table (no disk is asked); nil for this Mac's own disks. A test puts
+    /// its own.
+    var shareOf: (DiskPath) -> DiskPath? = { path in
+        MountTable.mount(holding: path, in: MountTable.list()).flatMap { $0.isLocal ? nil : $0.path }
+    }
 
     /// What is read from the disk for a page, at most: past it a style sheet, a picture or a font isn't loaded.
     nonisolated static let resourceLimit = 64 * 1024 * 1024
@@ -442,10 +450,15 @@ final class PreviewPages: NSObject, WKURLSchemeHandler {
                     ? "application/xhtml+xml; charset=utf-8" : "text/html; charset=utf-8"
             return answer(task, url: url, Data(document.text.utf8), type: type)
         }
-        Task { [weak self] in
-            let read = await BlockingWork.run { Self.read(path) }
-            guard let self, self.running.contains(id) else { return }
-            guard let (data, type) = read else {
+        // In the Viewer's lane, as the page's own file was read: a page of many files on a share that stopped answering
+        // holds at most that share's few places, never those of the folders' listings, saves and renames.
+        let share = shareOf(path)
+        reads[id] = Task { [weak self] in
+            let read = await BlockingWork.runForViewerUnlessCancelled(on: share) { Self.read(path) }
+            guard let self else { return }
+            self.reads[id] = nil
+            guard self.running.contains(id) else { return }
+            guard let (data, type) = read ?? nil else {
                 self.running.remove(id)
                 return task.didFailWithError(URLError(.fileDoesNotExist))
             }
@@ -454,7 +467,9 @@ final class PreviewPages: NSObject, WKURLSchemeHandler {
     }
 
     func webView(_ webView: WKWebView, stop task: any WKURLSchemeTask) {
-        running.remove(ObjectIdentifier(task))
+        let id = ObjectIdentifier(task)
+        running.remove(id)
+        reads.removeValue(forKey: id)?.cancel()
     }
 
     private func answer(_ task: any WKURLSchemeTask, url: URL, _ data: Data, type: String) {

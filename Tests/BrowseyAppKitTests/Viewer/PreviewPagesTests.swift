@@ -1,6 +1,7 @@
 import BrowseyFoundation
 import Foundation
 import Testing
+import WebKit
 
 @testable import BrowseyAppKit
 
@@ -97,4 +98,64 @@ struct PreviewPagesTests {
         #expect(PreviewPages.read(DiskPath(folder.path)) == nil)
         #expect(PreviewPages.read(DiskPath(folder.appending(path: "gone.png").path)) == nil)
     }
+
+    // A page's files are read in the Viewer's own lane, as the page itself is: a page of many files on a share that
+    // stopped answering holds that share's few places, never those of the folders' listings, saves and renames.
+    @MainActor
+    @Test func aPagesFilesAreReadInTheViewersLane() async throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "preview-lane-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let sheet = DiskPath(folder.appending(path: "site.css").path)
+        try "p { color: red }".write(toFile: sheet.string, atomically: true, encoding: .utf8)
+        // A share of this test's own, every place of it held: no other test reads by it.
+        let share = DiskPath("/Volumes/preview-lane-\(UUID().uuidString)")
+        let gate = DispatchSemaphore(value: 0)
+        let begun = Begun()
+        let held = (0..<BlockingWork.viewerLimitPerDisk).map { _ in
+            Task {
+                await BlockingWork.runForViewerUnlessCancelled(on: share) {
+                    begun.add()
+                    gate.wait()
+                }
+            }
+        }
+        #expect(await waitUntil { begun.count == BlockingWork.viewerLimitPerDisk })
+        let pages = PreviewPages()
+        pages.shareOf = { _ in share }
+        let load = FakeSchemeTask(PreviewPages.address(of: sheet, page: false))
+        pages.webView(WKWebView(), start: load)
+        #expect(await waitUntil { BlockingWork.viewerWaiting(on: share) == 1 })
+        #expect(!load.finished)
+        for _ in held { gate.signal() }
+        for task in held { _ = await task.value }
+        #expect(await waitUntil { load.finished })
+        #expect(String(decoding: load.data, as: UTF8.self) == "p { color: red }")
+    }
+}
+
+/// How many pieces of work began, told from off the main thread.
+private final class Begun: @unchecked Sendable {
+    private let lock = NSLock()
+    private var begun = 0
+
+    func add() { lock.withLock { begun += 1 } }
+    var count: Int { lock.withLock { begun } }
+}
+
+/// A load the web view asks the page for, and what it was answered.
+@MainActor
+private final class FakeSchemeTask: NSObject, @MainActor WKURLSchemeTask {
+    let request: URLRequest
+    private(set) var data = Data()
+    private(set) var finished = false
+
+    init(_ url: URL) {
+        request = URLRequest(url: url)
+    }
+
+    func didReceive(_ response: URLResponse) {}
+    func didReceive(_ data: Data) { self.data.append(data) }
+    func didFinish() { finished = true }
+    func didFailWithError(_ error: any Error) { finished = true }
 }
