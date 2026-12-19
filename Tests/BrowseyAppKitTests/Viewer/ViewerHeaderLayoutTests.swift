@@ -712,6 +712,10 @@ struct ViewerHeaderLayoutTests {
         // The arrow's end opens the menu; the rest of the button presses it.
         #expect(button.opensChoices(at: NSPoint(x: button.bounds.maxX - 4, y: button.bounds.midY)))
         #expect(!button.opensChoices(at: NSPoint(x: button.bounds.midX - 4, y: button.bounds.midY)))
+        // Dimmed, VoiceOver's Show Menu opens nothing, as a click on the arrow doesn't.
+        button.isEnabled = false
+        #expect(!button.accessibilityPerformShowMenu())
+        button.isEnabled = true
         #expect(
             header.autoAdjustMenuTitles == [
                 "Auto-Adjust", "", "Meter Faces", "Meter Whole Frame", "Don’t Adjust Exposure", "",

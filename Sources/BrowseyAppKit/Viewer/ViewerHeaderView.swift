@@ -1325,9 +1325,9 @@ final class ViewerSplitButton: NSButton {
         choices.popUp(positioning: nil, at: NSPoint(x: 0, y: isFlipped ? bounds.maxY + 2 : -2), in: self)
     }
 
-    /// VoiceOver's Show Menu opens `choices`, which a click on part of the button does.
+    /// VoiceOver's Show Menu opens `choices`, which a click on part of the button does; dimmed, as a click, nothing.
     override func accessibilityPerformShowMenu() -> Bool {
-        guard choices != nil else { return false }
+        guard isEnabled, choices != nil else { return false }
         showChoices()
         return true
     }
