@@ -791,7 +791,7 @@
             {
               "shortcuts": [{"group": "search", "shortcut": "Esc", "description": "Close the results"}],
               "topic": "search",
-              "rows": []
+              "rows": [["Conditions", "Typing one"]]
             },
             {
               "shortcuts": [{"group": "files", "shortcut": "Esc", "description": "Cancel a dialog (⌘. also works)"}],
@@ -2287,7 +2287,7 @@
             {
               "shortcuts": [{"group": "search", "shortcut": "Esc", "description": "Close the results"}],
               "topic": "search",
-              "rows": []
+              "rows": [["Conditions", "Typing one"]]
             },
             {
               "shortcuts": [{"group": "files", "shortcut": "Esc", "description": "Cancel a dialog (⌘. also works)"}],
@@ -3345,7 +3345,7 @@
             {
               "shortcuts": [{"group": "search", "shortcut": "Esc", "description": "Close the results"}],
               "topic": "search",
-              "rows": []
+              "rows": [["Conditions", "Typing one"]]
             },
             {
               "shortcuts": [{"group": "files", "shortcut": "Esc", "description": "Cancel a dialog (⌘. also works)"}],
@@ -4421,7 +4421,7 @@
             {
               "shortcuts": [{"group": "search", "shortcut": "Esc", "description": "Close the results"}],
               "topic": "search",
-              "rows": []
+              "rows": [["Conditions", "Typing one"]]
             },
             {
               "shortcuts": [{"group": "files", "shortcut": "Esc", "description": "Cancel a dialog (⌘. also works)"}],
@@ -5487,7 +5487,7 @@
             {
               "shortcuts": [{"group": "search", "shortcut": "Esc", "description": "Close the results"}],
               "topic": "search",
-              "rows": []
+              "rows": [["Conditions", "Typing one"]]
             },
             {
               "shortcuts": [{"group": "files", "shortcut": "Esc", "description": "Cancel a dialog (⌘. also works)"}],
@@ -6694,7 +6694,7 @@
             {
               "shortcuts": [{"group": "search", "shortcut": "Esc", "description": "Close the results"}],
               "topic": "search",
-              "rows": []
+              "rows": [["Conditions", "Typing one"]]
             },
             {
               "shortcuts": [{"group": "files", "shortcut": "Esc", "description": "Cancel a dialog (⌘. also works)"}],
@@ -7570,7 +7570,7 @@
             {
               "shortcuts": [{"group": "search", "shortcut": "Esc", "description": "Close the results"}],
               "topic": "search",
-              "rows": []
+              "rows": [["Conditions", "Typing one"]]
             },
             {
               "shortcuts": [{"group": "files", "shortcut": "Esc", "description": "Cancel a dialog (⌘. also works)"}],
@@ -8638,7 +8638,7 @@
             {
               "shortcuts": [{"group": "search", "shortcut": "Esc", "description": "Close the results"}],
               "topic": "search",
-              "rows": []
+              "rows": [["Conditions", "Typing one"]]
             },
             {
               "shortcuts": [{"group": "files", "shortcut": "Esc", "description": "Cancel a dialog (⌘. also works)"}],
@@ -9750,7 +9750,7 @@
             {
               "shortcuts": [{"group": "search", "shortcut": "Esc", "description": "Close the results"}],
               "topic": "search",
-              "rows": []
+              "rows": [["Conditions", "Typing one"]]
             },
             {
               "shortcuts": [{"group": "files", "shortcut": "Esc", "description": "Cancel a dialog (⌘. also works)"}],
@@ -10806,7 +10806,7 @@
             {
               "shortcuts": [{"group": "search", "shortcut": "Esc", "description": "Close the results"}],
               "topic": "search",
-              "rows": []
+              "rows": [["Conditions", "Typing one"]]
             },
             {
               "shortcuts": [{"group": "files", "shortcut": "Esc", "description": "Cancel a dialog (⌘. also works)"}],
@@ -11933,7 +11933,7 @@
             {
               "shortcuts": [{"group": "search", "shortcut": "Esc", "description": "Close the results"}],
               "topic": "search",
-              "rows": []
+              "rows": [["Conditions", "Typing one"]]
             },
             {
               "shortcuts": [{"group": "files", "shortcut": "Esc", "description": "Cancel a dialog (⌘. also works)"}],
@@ -13004,7 +13004,7 @@
             {
               "shortcuts": [{"group": "search", "shortcut": "Esc", "description": "Close the results"}],
               "topic": "search",
-              "rows": []
+              "rows": [["Conditions", "Typing one"]]
             },
             {
               "shortcuts": [{"group": "files", "shortcut": "Esc", "description": "Cancel a dialog (⌘. also works)"}],
@@ -14089,7 +14089,7 @@
             {
               "shortcuts": [{"group": "search", "shortcut": "Esc", "description": "Close the results"}],
               "topic": "search",
-              "rows": []
+              "rows": [["Conditions", "Typing one"]]
             },
             {
               "shortcuts": [{"group": "files", "shortcut": "Esc", "description": "Cancel a dialog (⌘. also works)"}],
@@ -15184,7 +15184,7 @@
             {
               "shortcuts": [{"group": "search", "shortcut": "Esc", "description": "Close the results"}],
               "topic": "search",
-              "rows": []
+              "rows": [["Conditions", "Typing one"]]
             },
             {
               "shortcuts": [{"group": "files", "shortcut": "Esc", "description": "Cancel a dialog (⌘. also works)"}],
@@ -16231,7 +16231,7 @@
             {
               "shortcuts": [{"group": "search", "shortcut": "Esc", "description": "Close the results"}],
               "topic": "search",
-              "rows": []
+              "rows": [["Conditions", "Typing one"]]
             },
             {
               "shortcuts": [{"group": "files", "shortcut": "Esc", "description": "Cancel a dialog (⌘. also works)"}],
@@ -17414,7 +17414,7 @@
             {
               "shortcuts": [{"group": "search", "shortcut": "Esc", "description": "Close the results"}],
               "topic": "search",
-              "rows": []
+              "rows": [["Conditions", "Typing one"]]
             },
             {
               "shortcuts": [{"group": "files", "shortcut": "Esc", "description": "Cancel a dialog (⌘. also works)"}],

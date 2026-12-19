@@ -198,7 +198,7 @@ extension HelpContent {
                         HelpRow(
                             label: "Typing one",
                             description:
-                                "Type a word and a colon, such as `kind:`, and the list under the field offers its values. The rest is the name to find."
+                                "Type a word and a colon, such as `kind:`, and the list under the field offers its values. Press ↓ to go into the list, and Esc to close it. The rest is the name to find."
                         ),
                         HelpRow(
                             label: "kind:image", code: true,
