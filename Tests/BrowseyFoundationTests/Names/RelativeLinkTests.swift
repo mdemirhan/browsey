@@ -13,8 +13,11 @@ import Testing
         #expect(way("/Users/demo/Shoot/Raw/IMG_0001.CR3", from: "/Users/demo/Shoot/Selects") == "../Raw/IMG_0001.CR3")
         #expect(way("/Users/demo/a.txt", from: "/Users/demo/Shoot/Selects/Best") == "../../../a.txt")
         #expect(way("/Volumes/Disk/a.txt", from: "/") == "Volumes/Disk/a.txt")
-        // A folder's link made inside that folder leads out and back in.
-        #expect(way("/Users/demo/Shoot", from: "/Users/demo/Shoot") == "../Shoot")
+        // A folder's link made inside that folder leads up to it, never out and back in by its name: renamed or copied,
+        // the folder is still where the link leads.
+        #expect(way("/Users/demo/Shoot", from: "/Users/demo/Shoot") == ".")
+        #expect(way("/Users/demo/Shoot", from: "/Users/demo/Shoot/Selects") == "..")
+        #expect(way("/Users/demo/Shoot", from: "/Users/demo/Shoot/Selects/Best") == "../..")
     }
 
     // Two folders whose names differ only in how an accent is stored are two folders, as the disk keeps them: the way

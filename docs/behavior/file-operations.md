@@ -982,6 +982,7 @@ Make Alias In…, Make Symbolic Link In… and Make Relative Symbolic Link In…
 They take search results from several folders, as they are all made in one.
 Each is named as beside its item wherever it is made ("Report.pdf alias" in another folder too), numbered after a name taken, and nothing is replaced.
 A relative link holds the way from the folder chosen to the item, both taken as the disk has them with every link on the way followed (`realpath`), as the system follows ".." from where the link really is ("../Raw/IMG_0001.CR3").
+A link made inside the folder it leads to holds ".." for each folder up to it ("." in the folder itself), never the way out and back in by the folder's name, so it still leads there once that folder is renamed, and a copy of the folder holds a link to the copy.
 One to an item on another disk is refused under the field, before a folder typed there is made: that way breaks once the disk is mounted under another name.
 A folder that takes no new item is refused there too, before anything is made.
 None of the six is offered in the Trash, nor for a disk's top folder, which has no name for a link to take.
