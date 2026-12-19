@@ -132,6 +132,19 @@ extension WriteCoordinator {
             : await LocalOperations.onDisk {
                 LocalOperations.copyFiles(copies, disk, signal: signal, journal: journal)
             }
+        // Read before the renames, as a rename of one item reads it: Undo renames each item back to its own name,
+        // however its path was spelled when it was asked for (another case, an accent encoded otherwise).
+        // A Stop meanwhile ends the reads, and the run after them sees the same Stop.
+        let sources = request.items.map(\.sourcePath.resolved)
+        let ownSources = await LocalOperations.onDisk {
+            var own: [DiskPath: DiskPath] = [:]
+            for source in sources {
+                if signal.isStopped { break }
+                let held = pathAsOnDisk(source)
+                if held != source { own[source] = held }
+            }
+            return own
+        }
         var run: BatchRenameRun
         do {
             run = try await LocalOperations.onDisk {
@@ -161,6 +174,7 @@ extension WriteCoordinator {
             }
             let moved = BatchRenameExecution.movedItemsOf(fileSystem, asked).map { item in
                 var item = item
+                item.from = ownSources[item.from] ?? item.from
                 item.to = heldAs[item.to] ?? item.to
                 return item
             }

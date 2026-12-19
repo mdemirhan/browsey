@@ -67,8 +67,8 @@ private func item(
     }
 
     // The folder on screen and the folder a write names are both as the listing spells them: what the write made is
-    // selected there by their bytes, and a folder spelled with its accent the other way (a twin a disk can keep) is
-    // another folder, where nothing is selected.
+    // selected there by their bytes. A folder spelled with its accent the other way may be the same folder or a twin a
+    // disk can keep: what was made is handed on for the pane to ask the disk which (`BrowserPane.writeEndShown`).
     @Test func whatAWriteMadeIsSelectedInItsFolderByItsBytes() {
         // As bytes: `String`'s own `==` takes the two spellings for one.
         func selection(_ result: WriteOperationResult, in folder: String) -> [[UInt8]]? {
@@ -82,17 +82,17 @@ private func item(
             .convertImages,
             [item(composed + "/a.png", composed + "/a.jpg"), item(composed + "/b.png", composed + "/b.jpg")],
             targetPath: composed)
-        #expect(selection(converted, in: decomposed) == nil)
+        #expect(selection(converted, in: decomposed) == bytes(composed + "/a.jpg", composed + "/b.jpg"))
         #expect(selection(converted, in: composed) == bytes(composed + "/a.jpg", composed + "/b.jpg"))
         let renamed = result(.rename, [item(composed + "/old", composed + "/new")])
-        #expect(selection(renamed, in: decomposed) == nil)
+        #expect(selection(renamed, in: decomposed) == bytes(composed + "/new"))
         #expect(selection(renamed, in: composed) == bytes(composed + "/new"))
         // New Folder with Selection: the folder it made beside its items.
         let gathered = result(
             .newFolderWithSelection,
             [item(composed + "/a.png", composed + "/untitled folder/a.png")],
             targetPath: composed + "/untitled folder")
-        #expect(selection(gathered, in: decomposed) == nil)
+        #expect(selection(gathered, in: decomposed) == bytes(composed + "/untitled folder"))
         #expect(selection(gathered, in: composed) == bytes(composed + "/untitled folder"))
         // Case counts, and another folder is another folder.
         #expect(selection(converted, in: "/Users/demo/Caf\u{E9}") == nil)

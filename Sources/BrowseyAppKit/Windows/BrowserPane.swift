@@ -697,8 +697,9 @@ final class BrowserPane {
         var finish: ((Bool, [DiskPath: DiskPath]) -> Void)?
     }
 
-    /// What the disk names the item at a path, for one a write made that no row is spelled as; tests give their own.
-    var nameOnDisk: @Sendable (DiskPath) -> DiskPath = { $0.namedAsOnDisk() }
+    /// The item at a path as its disk has it, its folder's spelling too (`itemAsOnDisk()`), for one a write made that
+    /// no row is spelled as; tests give their own.
+    var nameOnDisk: @Sendable (DiskPath) -> DiskPath = { $0.itemAsOnDisk() }
 
     /// A write that ended is yet to show in this pane: it waits for the pane's own read of its folder, whichever
     /// other pane's read lands first.
@@ -795,9 +796,10 @@ final class BrowserPane {
     /// write ended and the one asked for is still waiting. Another folder's listing ends the wait.
     ///
     /// The engine names what a write made as the disk holds it (`MadeNames`), so each path has its row. A disk the
-    /// engine takes at its word (a network share) may still list a name otherwise: a path that has no row spelled as
-    /// it is has the disk asked what it names the item, once and off the main thread, and is selected by that name.
-    /// Nothing is asked when every path has its row.
+    /// engine takes at its word (a network share) may still list a name otherwise, and a write may name its folder
+    /// with an accent encoded otherwise than the listing does: a path that has no row spelled as it is has the disk
+    /// asked for the item, folder and name, once and off the main thread, and is selected as the disk has it when that
+    /// is in the folder on screen. Nothing is asked when every path has its row.
     private func writeEndShown(in path: DiskPath) {
         guard let waiting = writeEndRead else { return }
         guard path == waiting.folder else {
@@ -807,10 +809,13 @@ final class BrowserPane {
         if let pending = folderChanges.pending, pending.path == path { return }
         writeEndRead = nil
         let made = (waiting.selecting ?? []) + (waiting.naming.map { [$0] } ?? [])
-        // Only what is in the folder can have a row: the items inside a pasted folder are never asked for.
+        // Only what is in the folder can have a row: the items inside a pasted folder are never asked for. A folder
+        // spelled only otherwise may be this one, or its twin on a disk that keeps both: the disk says which.
+        let folder = waiting.folder
         let unlisted = Array(
             Set(made).filter {
-                $0.parent == waiting.folder && content.listedEntry(at: $0) == nil
+                ($0.parent == folder || NameKeys.pathsMatchIgnoringEncoding($0.parent, folder))
+                    && content.listedEntry(at: $0) == nil
             })
         guard !unlisted.isEmpty else {
             if let selecting = waiting.selecting { selectWritten(selecting) }
@@ -826,10 +831,12 @@ final class BrowserPane {
                 waiting.finish?(false, [:])
                 return
             }
-            let onDisk = Dictionary(uniqueKeysWithValues: zip(unlisted, named))
-            // Something picked meanwhile stays picked.
-            if let selecting = waiting.selecting, self.content.selection == selection {
-                self.selectWritten(selecting.map { onDisk[$0] ?? $0 })
+            let onDisk = Dictionary(uniqueKeysWithValues: zip(unlisted, named).filter { $1.parent == folder })
+            // Something picked meanwhile stays picked. Only what the disk puts in the folder on screen is selected:
+            // what went into a twin folder leaves the selection as it was.
+            let shown = waiting.selecting.map { $0.map { onDisk[$0] ?? $0 }.filter { $0.parent == folder } } ?? []
+            if !shown.isEmpty, self.content.selection == selection {
+                self.selectWritten(shown)
             }
             waiting.finish?(true, onDisk)
         }

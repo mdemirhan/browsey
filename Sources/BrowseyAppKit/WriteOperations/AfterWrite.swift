@@ -168,7 +168,8 @@ enum AfterWrite {
     ///
     /// The folder the write names is spelled as the rows it was started on, which is how the folder on screen is
     /// spelled too: the write respells only the names it made (`MadeNames`; HFS+ stores an accent decomposed), never
-    /// their folder. So they are matched by their bytes, and a twin folder spelled otherwise is another folder.
+    /// their folder. One spelled only otherwise, its accents encoded another way, may be the folder on screen or a twin
+    /// on a disk that keeps both: what it made is handed on, and the pane asks the disk which (`writeEndShown`).
     static func selection(
         _ result: WriteOperationResult, currentPath: DiskPath?, isSearching: Bool, selectionChanged: Bool
     ) -> [DiskPath]? {
@@ -177,15 +178,20 @@ enum AfterWrite {
         if result.action == .newFolderWithSelection {
             guard !isSearching, !selectionChanged, result.status == .completed || result.status == .partial,
                 let folder = nonEmpty(result.targetPath),
-                Paths.parentDirectoryPath(folder) == currentPath
+                let parent = Paths.parentDirectoryPath(folder), mayBeShown(in: currentPath, parent)
             else { return nil }
             return [folder]
         }
         let made = result.items.compactMap { $0.status == .completed ? $0.destinationPath : nil }
         guard !isSearching, let folder = selectionDirectoryPath(result, selectedPaths: made),
-            currentPath == folder, !selectionChanged, !made.isEmpty
+            mayBeShown(in: currentPath, folder), !selectionChanged, !made.isEmpty
         else { return nil }
         return made
+    }
+
+    /// Whether `folder` is the folder on screen, or spelled only otherwise, which the disk is asked about.
+    private static func mayBeShown(in currentPath: DiskPath, _ folder: DiskPath) -> Bool {
+        folder == currentPath || NameKeys.pathsMatchIgnoringEncoding(folder, currentPath)
     }
 
     /// Whether `path` is `folder` or starts with it and a "/", byte for byte: "/" holds only itself. Asked of every

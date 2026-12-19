@@ -50,7 +50,7 @@ struct UndoNamesLockedTests {
 
     // Chosen as "notes.txt" while the disk keeps "Notes.txt" (a listing not yet read again after a rename in Finder,
     // or a path from another app): Undo puts each item back under its own name.
-    @Test(arguments: ["trash", "rename", "cut"])
+    @Test(arguments: ["trash", "rename", "batchRename", "cut"])
     func putsAnItemChosenUnderAnotherSpellingBackUnderItsOwnName(_ operation: String) async throws {
         try await withUndoFolder { root, trashDir in
             try UndoDisk.mkdir("\(root)/src")
@@ -61,6 +61,7 @@ struct UndoNamesLockedTests {
             switch operation {
             case "trash": try await t.trash(chosen)
             case "rename": try await t.rename(chosen, "other.txt")
+            case "batchRename": try await t.batchRename([(chosen, "other.txt")])
             default: try await t.paste(.cut, [chosen], into: "\(root)/dst")
             }
             #expect(!UndoDisk.names("\(root)/src").contains("Notes.txt"))

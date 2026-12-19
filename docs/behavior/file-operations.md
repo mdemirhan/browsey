@@ -13,6 +13,7 @@ So what a write made is selected and named in its row, and Undo finds it, howeve
 A name with nothing beyond ASCII is never looked at again, and on APFS nothing is asked; on HFS+, exFAT and FAT32 the disk is asked once for each such name (`MadeNames`).
 A folder merged into one already there that the disk spells otherwise (another case, another encoding of an accent) is named, with what went into it, as the disk spells it: the disk is asked once for each folder merged into.
 A disk of any other kind (a network share) is taken at its word; the pane then asks the disk what it names a path the write gave in its folder that no row is spelled as, so it is still selected.
+So it does for a path in a folder the write spells with an accent encoded otherwise than the folder on screen: the disk is asked for the item, folder and name, and it is selected and named in its row when the disk says it is in the folder on screen, and not where the other spelling is another folder (a twin a share or FAT32 keeps).
 
 ### A full disk ends a paste
 

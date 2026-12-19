@@ -282,12 +282,13 @@ extension MainWindowController {
     ) {
         guard let path = session.pendingInlineRenamePath else { return }
         session.pendingInlineRenamePath = nil
-        // The folder written into is the one on screen by its bytes (or New Folder with Selection's, spelled as its
-        // rows): a pane that left it, for a twin spelled otherwise, names nothing.
-        guard let shown = pane.shownFolderPath, path.parent == shown else { return }
+        // The folder written into is the one on screen by its bytes, as the disk has it (or New Folder with
+        // Selection's, spelled as its rows): a pane that left it, for a twin spelled otherwise, names nothing.
+        let held = onDisk[path] ?? path
+        guard let shown = pane.shownFolderPath, held.parent == shown else { return }
         // By its name in the folder on screen: the listing gives its rows the folder's real path, which may be spelled
         // otherwise than the one the tab was opened on (/private/var for /var).
-        let name = (onDisk[path] ?? path).name
+        let name = held.name
         guard let row = pane.content.listed.first(where: { $0.name.utf16.elementsEqual(name.utf16) }) else { return }
         if let actions = writeActions, actions.refuseWhileBusy(.operation(.rename)) { return }
         // The Viewer view has no row to name it in: the Rename dialog names it, as Rename does there.

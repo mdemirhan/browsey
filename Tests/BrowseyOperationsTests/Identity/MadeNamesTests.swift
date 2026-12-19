@@ -52,6 +52,45 @@ private final class NamesAsked: @unchecked Sendable {
     }
 }
 
+/// An HFS+ disk whose answers for the folder "/Slow" wait until let go, as a share that stopped answering does: its
+/// kind (`slowKind`), or what it names an item (`slowName`).
+private final class SlowDisk: ReadOnlyWriteFileSystem, @unchecked Sendable {
+    let slowKind: Bool
+    let entered = DispatchSemaphore(value: 0)
+    let release = DispatchSemaphore(value: 0)
+    private let lock = NSLock()
+    private var asked = 0
+
+    init(slowKind: Bool) { self.slowKind = slowKind }
+
+    var askedCount: Int { lock.withLock { asked } }
+
+    func wait(_ path: DiskPath) {
+        guard path == "/Slow" || path.parent == "/Slow" else { return }
+        entered.signal()
+        release.wait()
+    }
+
+    func fileSystemType(_ path: DiskPath) -> String? {
+        lock.withLock { asked += 1 }
+        if slowKind { wait(path) }
+        return "hfs"
+    }
+
+    func names() -> RunMadeNames {
+        RunMadeNames { path in
+            if !self.slowKind { self.wait(path) }
+            return path.name.decomposedStringWithCanonicalMapping
+        }
+    }
+
+    func lstat(_ path: DiskPath) throws -> WriteServiceStats { throw codedError(.errno(ENOENT)) }
+    func stat(_ path: DiskPath) throws -> WriteServiceStats { throw codedError(.errno(ENOENT)) }
+    func realpath(_ path: DiskPath) throws -> DiskPath { path }
+    func readdir(_ path: DiskPath) throws -> [String] { [] }
+    func readlink(_ path: DiskPath) throws -> String { throw codedError(.errno(EINVAL)) }
+}
+
 struct MadeNamesTests {
     // A name with nothing beyond ASCII has one spelling: the disk isn't looked at, whatever its kind.
     @Test func neverLooksAtANameOfOnlyASCII() {
@@ -102,6 +141,43 @@ struct MadeNamesTests {
     @Test func takesAnyOtherDiskAtItsWord() {
         #expect(MadeNames.held(DiskPath("/D/\(typed)"), KindOfDisk("smbfs")) == DiskPath("/D/\(typed)"))
         #expect(MadeNames.held(DiskPath("/D/\(typed)"), KindOfDisk(nil)) == DiskPath("/D/\(typed)"))
+    }
+
+    // A run's names asked from several threads: a disk slow to say its kind, or to name an item, holds up only the
+    // names in its folder; another folder's is given at once.
+    @Test(arguments: [true, false]) func aSlowDiskHoldsUpOnlyTheNamesInItsFolder(slowKind: Bool) {
+        let disk = SlowDisk(slowKind: slowKind)
+        let names = disk.names()
+        let slowDone = DispatchSemaphore(value: 0)
+        DispatchQueue.global().async {
+            _ = names.held(DiskPath("/Slow/\(typed)"), disk)
+            slowDone.signal()
+        }
+        #expect(disk.entered.wait(timeout: .now() + 10) == .success)
+        let fast = Box<DiskPath?>(nil)
+        let fastDone = DispatchSemaphore(value: 0)
+        DispatchQueue.global().async {
+            fast.value = names.held(DiskPath("/Fast/\(typed)"), disk)
+            fastDone.signal()
+        }
+        let given = fastDone.wait(timeout: .now() + 5)
+        disk.release.signal()
+        #expect(given == .success)
+        #expect(fast.value == DiskPath("/Fast/\(decomposed)"))
+        #expect(slowDone.wait(timeout: .now() + 10) == .success)
+        if given != .success { _ = fastDone.wait(timeout: .now() + 10) }
+    }
+
+    // Many steps of a run asking names in one folder at once: its disk's kind is asked once.
+    @Test func aFoldersDiskIsAskedOnceForARunFromEveryThread() {
+        let disk = KindOfDisk("hfs")
+        let names = RunMadeNames { $0.name.decomposedStringWithCanonicalMapping }
+        DispatchQueue.concurrentPerform(iterations: 64) { index in
+            _ = names.held(DiskPath("/D/\(typed) \(index)"), disk)
+        }
+        #expect(disk.askedCount == 1)
+        #expect(names.held(DiskPath("/E/\(typed)"), disk) == DiskPath("/E/\(decomposed)"))
+        #expect(disk.askedCount == 2)
     }
 
     // A folder renamed in the same batch as an item in it: the item's path takes the folder's own spelling.
@@ -234,4 +310,10 @@ private func heldSpelling(of name: String, in folder: String) throws -> String? 
             await t.shutDown()
         }
     }
+}
+
+/// A value set on one thread and read on another after a semaphore says it was set.
+private final class Box<Value>: @unchecked Sendable {
+    var value: Value
+    init(_ value: Value) { self.value = value }
 }

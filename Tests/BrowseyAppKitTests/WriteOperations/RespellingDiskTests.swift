@@ -264,5 +264,60 @@ extension ExplorerWindowlessTests {
             withExtendedLifetime(operations) {}
             await harness.close()
         }
+
+        // A write that names the folder on screen with its accent encoded otherwise than the listing does: what it made
+        // is asked of the disk, folder and name, and selected and named in its row as the disk has it. Where the disk
+        // says the other spelling is another folder (a twin a share or FAT keeps), nothing is.
+        @Test(arguments: [true, false])
+        func whatAWriteMadeInTheFolderSpelledOtherwiseIsSelectedWhereTheDiskSaysItIsThatFolder(sameFolder: Bool)
+            async throws
+        {
+            PreparingSheet.isEnabled = false
+            let harness = try ExplorerHarness.windowless()
+            let tab = try await harness.open()
+            let parent = try #require(realpath(tab.folderPath.string, nil).map { String(cString: $0) })
+            let shown = parent + "/" + typed
+            let spelledOtherwise = parent + "/" + stored
+            // mkdir(2) keeps the name composed; the decomposed spelling reaches the same folder on this Mac's disk.
+            #expect(mkdir(shown, 0o755) == 0)
+            let operations = AppWriteOperations(
+                userData: try TemporaryDirectory.shallow(prefix: "respelling-writes").url,
+                directoryService: harness.services.directoryService, windows: harness.windows, trash: .standIn,
+                emptyTrash: { (true, nil) }, log: { _ in })
+            operations.dialogs = DialogRecorder().dialogs
+            let asked = Asked()
+            if !sameFolder {
+                // The disk names the folder as given: another folder than the one on screen.
+                tab.activePane.nameOnDisk = { path in
+                    asked.add(path)
+                    return path
+                }
+            }
+            touch(shown + "/picked.txt")
+            tab.perform(.viewAsDetails)
+            tab.go(to: DiskPath(shown))
+            #expect(await waitUntil { !tab.isNavigating && tab.activePane.shownFolderPath == DiskPath(shown) })
+            harness.layout(tab)
+            // Something picked before the write, which a write into a twin folder leaves picked.
+            let picked = DiskPath(shown + "/picked.txt")
+            tab.content.select(paths: [picked])
+            _ = await tab.writeActions?.newFile(
+                in: DiskPath(spelledOtherwise), named: "x.txt", contents: Data("x".utf8))
+            #expect(await waitUntil { row("x.txt", in: tab) != nil && !tab.isWriteLocked })
+            let made = try #require(row("x.txt", in: tab))
+            #expect(made.path == DiskPath(shown + "/x.txt"))
+            if sameFolder {
+                #expect(await waitUntil { isSelected("x.txt", in: tab) && tab.content.inlineRename != nil })
+                #expect(tab.content.inlineRename.map(\.key) == made.path)
+                tab.content.renameCancelled()
+            } else {
+                #expect(await waitUntil { asked.paths == [DiskPath(spelledOtherwise + "/x.txt")] })
+                await drainMainQueue()
+                #expect(tab.content.selection.paths == [picked])
+                #expect(tab.content.inlineRename == nil)
+            }
+            withExtendedLifetime(operations) {}
+            await harness.close()
+        }
     }
 }
