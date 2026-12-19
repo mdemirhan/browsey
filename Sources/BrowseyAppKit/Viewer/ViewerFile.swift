@@ -54,13 +54,24 @@ struct ViewerFile: @unchecked Sendable {
         .spreadsheet, .executable, .rtf,
     ]
 
-    /// Reads `path`, off the main actor and out of Swift's shared threads (`BlockingWork`): a disk that stops
-    /// answering holds the read, not the app's other work, however many files are stepped onto meanwhile. `reading`:
-    /// the read itself, `readNow`; a test's holds it as such a disk would.
+    /// Reads `path`, off the main actor and out of Swift's shared threads, in the Viewer's own few places
+    /// (`BlockingWork.runForViewerUnlessCancelled`): a disk that stops answering holds those reads, not the app's
+    /// other work, however many files are stepped onto meanwhile, and a share holds only its own few of them, not the
+    /// reads of other disks. Nil when the task is cancelled (the file stepped past) before the read begins.
+    /// `mounts`: the mounted disks, `MountTable.list()`, or a test's. `reading`: the read itself, `readNow`; a test's
+    /// holds it as such a disk would.
     static func read(
-        _ path: DiskPath, reading: @escaping @Sendable (DiskPath) -> ViewerFile = ViewerFile.readNow
-    ) async -> ViewerFile {
-        var file = await BlockingWork.run { reading(path) }
+        _ path: DiskPath, mounts: [Mount]? = nil,
+        reading: @escaping @Sendable (DiskPath) -> ViewerFile = ViewerFile.readNow
+    ) async -> ViewerFile? {
+        // The share the file is on, from the system's table (no disk is asked), by the path as it is spelled: a file
+        // on this Mac's own disks, or through a link on one into a share, takes any place.
+        let share = MountTable.mount(holding: path, in: mounts ?? MountTable.list()).flatMap {
+            $0.isLocal ? nil : $0.path
+        }
+        guard var file = await BlockingWork.runForViewerUnlessCancelled(on: share, { reading(path) }) else {
+            return nil
+        }
         if file.mayPlay {
             // A kind the system can't play (an AVI, an MKV) is Quick Look's.
             let asset = AVURLAsset(url: file.path.url(isDirectory: false))

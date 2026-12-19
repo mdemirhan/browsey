@@ -336,7 +336,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     var holdsViewerOpening: Bool?
     /// How the window's viewers and the Viewer view coming up read a file: one read for both, so a Viewer view that
     /// comes up before its file is read waits for that read (`ViewerReadAhead`); a test's own to time it.
-    var readViewerFile: @Sendable (DiskPath) async -> ViewerFile = { await ViewerFile.read($0) }
+    var readViewerFile: @Sendable (DiskPath) async -> ViewerFile? = { await ViewerFile.read($0) }
     /// How the Preview of a Markdown file the Viewer view comes up on is made (`ViewerController.makePreview`, a
     /// test's taking its time).
     var makeViewerPreview: @Sendable (String, ViewerTheme, Double, URL?, MarkdownImages) -> MarkdownPreview = {

@@ -27,6 +27,12 @@ struct BlockingWorkTests {
         return Int(match.1)
     }
 
+    /// How many wait their turn in the Viewer's lane, as `BlockingWork.counts` tells it.
+    private static func waitingForTheViewer() -> Int? {
+        guard let match = BlockingWork.counts.firstMatch(of: #/viewer \d+ running, (\d+) waiting/#) else { return nil }
+        return Int(match.1)
+    }
+
     @Test func blockedWorkLeavesSwiftsThreadsFree() async {
         // More than the pool's threads, one for each core.
         let count = ProcessInfo.processInfo.activeProcessorCount + 4
@@ -120,6 +126,154 @@ struct BlockingWorkTests {
         for _ in 0..<limit { release.signal() }
         let all = await reached { ended.withLock { $0 } == limit }
         #expect(all)
+    }
+
+    // Stepping through a folder on a share that stopped answering asks for a read at each file, more of them than
+    // there are cores. Only the Viewer's few places hold a thread, the rest wait without one, and a read stepped past
+    // while it waits is never begun: Swift's shared threads, and a read asked for now (a listing, a save), still run.
+    @Test func theViewersReadsHoldOnlyItsFewPlaces() async throws {
+        let count = ProcessInfo.processInfo.activeProcessorCount + 4
+        let limit = BlockingWork.viewerLimit
+        #expect(limit < count)
+        let started = OSAllocatedUnfairLock(initialState: Set<Int>())
+        let release = DispatchSemaphore(value: 0)
+        let reads = (0..<count).map { index in
+            Task {
+                await BlockingWork.runForViewerUnlessCancelled { () -> Int in
+                    started.withLock { _ = $0.insert(index) }
+                    release.wait()
+                    return index
+                }
+            }
+        }
+        var released = false
+        func releaseAll() {
+            guard !released else { return }
+            released = true
+            for _ in 0..<count { release.signal() }
+        }
+        defer { releaseAll() }
+        let full = await reached { started.withLock { $0.count } == limit }
+        #expect(full)
+        let asked = await reached { Self.waitingForTheViewer() == count - limit }
+        #expect(asked, "\(BlockingWork.counts)")
+        #expect(await Task.detached { 42 }.value == 42, "Swift's shared threads are free")
+        #expect(await BlockingWork.run { 7 } == 7, "a read asked for now runs")
+        #expect(started.withLock { $0.count } == limit, "\(BlockingWork.counts)")
+
+        // One stepped past while it waits: nil at once, and never begun.
+        let waiting = try #require((0..<count).first { index in !started.withLock { $0.contains(index) } })
+        reads[waiting].cancel()
+        #expect(await reads[waiting].value == nil)
+        releaseAll()
+        for (index, read) in reads.enumerated() where index != waiting {
+            #expect(await read.value == index)
+        }
+        #expect(started.withLock { $0.count } == count - 1 && !started.withLock { $0.contains(waiting) })
+    }
+
+    /// Work given `key` in `lane`, held until `gate` is signalled, noting its name in `begun` as it begins.
+    private func held(
+        _ name: String, on key: DiskPath?, in lane: BlockingWork.Lane, gate: DispatchSemaphore,
+        begun: OSAllocatedUnfairLock<[String]>
+    ) -> Task<String?, Never> {
+        Task {
+            await BlockingWork.runUnlessCancelled(in: lane, qos: .userInitiated, key: key) { () -> String in
+                begun.withLock { $0.append(name) }
+                gate.wait()
+                return name
+            }
+        }
+    }
+
+    // A share that stopped answering holds two places of the Viewer's lane at most, however many of its files are
+    // stepped onto: a read of this Mac's own disk still runs at once, a second share that stopped holds two of its
+    // own, and a read waiting for a share whose places are held is passed over for the next one, keeping its place
+    // in line until one of them is given back. One called off while it waits is never begun.
+    @Test func aShareHoldsOnlyItsOwnFewPlacesOfALane() async throws {
+        let lane = BlockingWork.Lane(limit: 6, perKey: 2)
+        let (shareA, shareB, shareC) = (DiskPath("/Volumes/A"), DiskPath("/Volumes/B"), DiskPath("/Volumes/C"))
+        let begun = OSAllocatedUnfairLock(initialState: [String]())
+        let (gateA, gateB, gateC) = (
+            DispatchSemaphore(value: 0), DispatchSemaphore(value: 0), DispatchSemaphore(value: 0)
+        )
+        var released = false
+        func releaseAll() {
+            guard !released else { return }
+            released = true
+            for gate in [gateA, gateB, gateC] { for _ in 0..<8 { gate.signal() } }
+        }
+        defer { releaseAll() }
+        let names: @Sendable () -> [String] = { begun.withLock { $0 }.sorted() }
+        let begunOn: @Sendable (String) -> Int = { share in names().filter { $0.hasPrefix(share) }.count }
+
+        let a = (1...4).map { held("a\($0)", on: shareA, in: lane, gate: gateA, begun: begun) }
+        #expect(await reached { lane.counts == (2, 2) }, "\(lane.counts)")
+        #expect(begunOn("a") == 2)
+        // This Mac's own disk: at once, beside them.
+        let local = Task { await BlockingWork.runUnlessCancelled(in: lane, qos: .userInitiated) { 7 } }
+        #expect(await local.value == 7)
+        // A second share that stopped: two places of its own.
+        let b = (1...3).map { held("b\($0)", on: shareB, in: lane, gate: gateB, begun: begun) }
+        #expect(await reached { lane.counts == (4, 3) }, "\(lane.counts)")
+        #expect(begunOn("b") == 2)
+        // A third fills the lane; a read of this Mac's own disk waits behind the shares' now.
+        let c = (1...2).map { held("c\($0)", on: shareC, in: lane, gate: gateC, begun: begun) }
+        #expect(await reached { lane.counts == (6, 3) }, "\(lane.counts)")
+        let behind = OSAllocatedUnfairLock(initialState: false)
+        let waitingLocal = Task {
+            await BlockingWork.runUnlessCancelled(in: lane, qos: .userInitiated) { () -> Int in
+                behind.withLock { $0 = true }
+                return 8
+            }
+        }
+        #expect(await reached { lane.counts == (6, 4) }, "\(lane.counts)")
+        // The third share answers one read: the place goes past the first two shares' reads waiting, whose places
+        // are held, to the read of this Mac's own disk.
+        gateC.signal()
+        #expect(await reached { behind.withLock { $0 } }, "\(lane.counts)")
+        #expect(begunOn("a") == 2 && begunOn("b") == 2)
+        // One of the first share's reads waiting is called off: never begun. Its share answering one read, the
+        // other waiting takes the place.
+        let calledOff = try #require(a.indices.first { !names().contains("a\($0 + 1)") })
+        a[calledOff].cancel()
+        #expect(await a[calledOff].value == nil)
+        gateA.signal()
+        #expect(await reached { begunOn("a") == 3 }, "\(names())")
+        #expect(!names().contains("a\(calledOff + 1)"))
+        releaseAll()
+        for task in a + b + c { _ = await task.value }
+        #expect(await waitingLocal.value == 8)
+        #expect(await reached { lane.counts == (0, 0) }, "\(lane.counts)")
+        // Every read but the one called off: three of the first share, three of the second, two of the third.
+        let all = names().count
+        #expect(all == 8)
+    }
+
+    // Reads called off while they wait behind one for a share whose places are held are let go of as soon as the lane
+    // passes them, not kept and passed again at each read of another disk that ends.
+    @Test func readsCalledOffBehindAFullShareAreLetGo() async {
+        let lane = BlockingWork.Lane(limit: 3, perKey: 1)
+        let share = DiskPath("/Volumes/A")
+        let gate = DispatchSemaphore(value: 0)
+        let begun = OSAllocatedUnfairLock(initialState: [String]())
+        defer { for _ in 0..<4 { gate.signal() } }
+        let holding = held("held", on: share, in: lane, gate: gate, begun: begun)
+        #expect(await reached { begun.withLock { $0 } == ["held"] })
+        let live = held("live", on: share, in: lane, gate: gate, begun: begun)
+        let calledOff = (0..<50).map { held("off \($0)", on: share, in: lane, gate: gate, begun: begun) }
+        #expect(await reached { lane.counts == (1, 51) }, "\(lane.counts)")
+        for task in calledOff { task.cancel() }
+        for task in calledOff { #expect(await task.value == nil) }
+
+        let local = Task { await BlockingWork.runUnlessCancelled(in: lane, qos: .userInitiated) { 7 } }
+        #expect(await local.value == 7)
+        #expect(await reached { lane.counts == (1, 1) }, "\(lane.counts)")
+        gate.signal()
+        gate.signal()
+        #expect(await holding.value == "held")
+        #expect(await live.value == "live")
+        #expect(await reached { lane.counts == (0, 0) }, "\(lane.counts)")
     }
 
     // A preview of a row scrolled past while its read waits for a free place is never read: its caller has nil at

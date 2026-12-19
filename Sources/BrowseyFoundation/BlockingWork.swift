@@ -64,9 +64,28 @@ public enum BlockingWork {
         try await runUnlessCancelled(in: watches, qos: .utility, work)
     }
 
-    /// `runUnlessCancelled` in `lane`: the app's, or a test's own.
+    /// `runUnlessCancelled` for the Viewer's reads of the file it shows. They have a lane of their own, a few wide:
+    /// stepping through a folder on a share that stopped answering holds a read for each file stepped onto, and in the
+    /// lane of what is asked for now they would come to hold every place, and with them the folders' listings, a
+    /// rename's look at the names taken and a save. Here they hold at most these few; a read stepped past while it
+    /// waits its turn is never begun. `disk`: the disk the work reads when it is one that may stop answering (a
+    /// share), as the caller finds it; it holds at most `viewerLimitPerDisk` places, so one that stopped leaves the
+    /// rest to the Viewer's reads of other disks. Nil for this Mac's own, which take any place.
+    public static func runForViewerUnlessCancelled<T: Sendable, Failure: Error>(
+        on disk: DiskPath? = nil, _ work: @escaping @Sendable () throws(Failure) -> T
+    ) async throws(Failure) -> T? {
+        try await runUnlessCancelled(in: viewer, qos: .userInitiated, key: disk, work)
+    }
+
+    /// How many of the Viewer's reads run at once.
+    public static var viewerLimit: Int { viewer.limit }
+    /// How many of the Viewer's reads of one disk that may stop answering run at once.
+    public static var viewerLimitPerDisk: Int { viewer.perKey ?? viewer.limit }
+
+    /// `runUnlessCancelled` in `lane`: the app's, or a test's own. `key`: the place it holds of `lane.perKey`.
     static func runUnlessCancelled<T: Sendable, Failure: Error>(
-        in lane: Lane, qos: DispatchQoS.QoSClass, _ work: @escaping @Sendable () throws(Failure) -> T
+        in lane: Lane, qos: DispatchQoS.QoSClass, key: DiskPath? = nil,
+        _ work: @escaping @Sendable () throws(Failure) -> T
     ) async throws(Failure) -> T? {
         let ticket = Ticket(work)
         let result: Result<T, Failure>? = await withTaskCancellationHandler {
@@ -75,7 +94,7 @@ public enum BlockingWork {
                     continuation.resume(returning: nil)
                     return
                 }
-                lane.run(qos: qos, skip: { ticket.isCancelled() }) {
+                lane.run(qos: qos, key: key, skip: { ticket.isCancelled() }) {
                     guard let (waiting, work) = ticket.begin() else { return }
                     waiting.resume(returning: Result { () throws(Failure) -> T in try work() })
                 }
@@ -174,9 +193,11 @@ public enum BlockingWork {
         let (nowRunning, nowWaiting) = now.counts
         let (laterRunning, laterWaiting) = later.counts
         let (watchesRunning, watchesWaiting) = watches.counts
+        let (viewerRunning, viewerWaiting) = viewer.counts
         return "now \(nowRunning) running, \(nowWaiting) waiting; "
             + "later \(laterRunning) running, \(laterWaiting) waiting; "
-            + "watches \(watchesRunning) running, \(watchesWaiting) waiting"
+            + "watches \(watchesRunning) running, \(watchesWaiting) waiting; "
+            + "viewer \(viewerRunning) running, \(viewerWaiting) waiting"
     }
 
     /// Those asked for now run at once up to the cores and a few more, or 32; those that may wait, 16.
@@ -184,6 +205,9 @@ public enum BlockingWork {
     private static let later = Lane(limit: 16)
     /// Starting the folder watches and reading their folders' times: a watch is one per pane on screen, so a few.
     private static let watches = Lane(limit: 8)
+    /// The Viewer's reads: one at a time for each Viewer on screen, as a file stepped past is no longer read; two of
+    /// them at most for one share.
+    private static let viewer = Lane(limit: 6, perKey: 2)
 
     private static func lane(for qos: DispatchQoS.QoSClass) -> Lane {
         switch qos {
@@ -192,49 +216,63 @@ public enum BlockingWork {
         }
     }
 
-    /// Runs up to `limit` pieces of work at once, each on a thread of a global queue; the others wait in the order
-    /// they came, holding no thread.
+    /// Runs up to `limit` pieces of work at once, each on a thread of a global queue, and up to `perKey` of those
+    /// given one key (a disk); the others wait in the order they came, holding no thread. One whose key holds all its
+    /// places is passed over for the next, keeping its own place in line.
     final class Lane: Sendable {
         let limit: Int
+        let perKey: Int?
         private struct Waiting {
             let qos: DispatchQoS.QoSClass
+            let key: DiskPath?
             /// Whether the work is no longer wanted, so its turn goes to the next without a thread.
             let skip: (@Sendable () -> Bool)?
             let work: @Sendable () -> Void
         }
         private struct State {
             var running = 0
+            var runningByKey: [DiskPath: Int] = [:]
             var waiting: [Waiting] = []
             var next = 0
         }
         private let state = OSAllocatedUnfairLock(initialState: State())
 
-        init(limit: Int) {
+        init(limit: Int, perKey: Int? = nil) {
             self.limit = limit
+            self.perKey = perKey
         }
 
         var counts: (running: Int, waiting: Int) {
             state.withLock { ($0.running, $0.waiting.count - $0.next) }
         }
 
-        func run(
-            qos: DispatchQoS.QoSClass, skip: (@Sendable () -> Bool)? = nil, _ work: @escaping @Sendable () -> Void
-        ) {
-            let starts = state.withLock { state -> Bool in
-                if state.running < limit {
-                    state.running += 1
-                    return true
-                }
-                state.waiting.append(Waiting(qos: qos, skip: skip, work: work))
-                return false
-            }
-            if starts { start(qos: qos, work) }
+        /// Whether work given `key` may start now, as far as its key goes.
+        private func hasRoom(for key: DiskPath?, in state: State) -> Bool {
+            guard let key, let perKey else { return true }
+            return state.runningByKey[key, default: 0] < perKey
         }
 
-        private func start(qos: DispatchQoS.QoSClass, _ work: @escaping @Sendable () -> Void) {
+        func run(
+            qos: DispatchQoS.QoSClass, key: DiskPath? = nil, skip: (@Sendable () -> Bool)? = nil,
+            _ work: @escaping @Sendable () -> Void
+        ) {
+            let starts = state.withLock { state -> Bool in
+                if state.running < limit, hasRoom(for: key, in: state) {
+                    state.running += 1
+                    if let key { state.runningByKey[key, default: 0] += 1 }
+                    return true
+                }
+                state.waiting.append(Waiting(qos: qos, key: key, skip: skip, work: work))
+                return false
+            }
+            if starts { start(qos: qos, key: key, work) }
+        }
+
+        /// The place is given back by the key it was taken with, whatever the caller would find now.
+        private func start(qos: DispatchQoS.QoSClass, key: DiskPath?, _ work: @escaping @Sendable () -> Void) {
             DispatchQueue.global(qos: qos).async {
                 work()
-                self.finished()
+                self.finished(key)
             }
         }
 
@@ -251,23 +289,46 @@ public enum BlockingWork {
 
         /// Gives back places `lend` took: each goes to the next waiting, as when a piece of work ends.
         func takeBack(_ count: Int) {
-            for _ in 0..<count { finished() }
+            for _ in 0..<count { finished(nil) }
         }
 
-        /// One ended: the first of those waiting still wanted takes its place; those no longer wanted are passed over.
-        private func finished() {
+        /// One given `key` ended: the first of those waiting still wanted, whose key has room, takes its place; those
+        /// no longer wanted are let go of as they are passed, and those whose key is full wait until it has room.
+        private func finished(_ key: DiskPath?) {
             let next = state.withLock { state -> Waiting? in
-                while state.next < state.waiting.count, state.waiting[state.next].skip?() == true {
-                    state.next += 1
+                if let key {
+                    let left = state.runningByKey[key, default: 1] - 1
+                    state.runningByKey[key] = left > 0 ? left : nil
                 }
-                guard state.next < state.waiting.count else {
+                var index = state.next
+                while index < state.waiting.count {
+                    let waiting = state.waiting[index]
+                    if waiting.skip?() == true {
+                        // Behind one whose key is full, it would be passed again at each end of a piece of work.
+                        if index == state.next {
+                            state.next += 1
+                            index += 1
+                        } else {
+                            state.waiting.remove(at: index)
+                        }
+                        continue
+                    }
+                    if hasRoom(for: waiting.key, in: state) { break }
+                    index += 1
+                }
+                guard index < state.waiting.count else {
                     state.running -= 1
-                    state.waiting.removeAll(keepingCapacity: false)
+                    state.waiting.removeFirst(state.next)
                     state.next = 0
                     return nil
                 }
-                let next = state.waiting[state.next]
-                state.next += 1
+                let next = state.waiting[index]
+                if index == state.next {
+                    state.next += 1
+                } else {
+                    state.waiting.remove(at: index)
+                }
+                if let key = next.key { state.runningByKey[key, default: 0] += 1 }
                 // The ones that left are let go of once they are half of what is kept.
                 if state.next > 64, state.next * 2 > state.waiting.count {
                     state.waiting.removeFirst(state.next)
@@ -275,7 +336,7 @@ public enum BlockingWork {
                 }
                 return next
             }
-            if let next { start(qos: next.qos, next.work) }
+            if let next { start(qos: next.qos, key: next.key, next.work) }
         }
     }
 }

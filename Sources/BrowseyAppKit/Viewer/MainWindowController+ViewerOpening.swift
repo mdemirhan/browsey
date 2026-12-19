@@ -8,7 +8,9 @@ import BrowseyFoundation
 struct ViewerReadAhead {
     let path: DiskPath
     let file: ViewerFile?
-    let reading: Task<ViewerFile, Never>
+    let reading: Task<ViewerFile?, Never>
+    /// The viewer took the read (it came up on this file): its own to call off from then on.
+    var taken = false
     /// The Markdown Preview of the file, made with the read where the viewer will show it.
     var preview: ViewerPreviewAhead?
 }
@@ -44,7 +46,7 @@ final class ViewerOpening {
     /// The file, read.
     var file: ViewerFile?
     /// Its read, handed to the viewer, finished or not.
-    var reading: Task<ViewerFile, Never>?
+    var reading: Task<ViewerFile?, Never>?
     /// A picture is waited for: the file is a picture file.
     var waitsForPicture = false
     /// Its picture can be drawn, or can't be made at all (drawn in its place by what draws such a file).
@@ -79,9 +81,11 @@ final class ViewerOpening {
     }
 
     /// What the loader was asked for it is given back: its listener, and the file kept wanted. Once it is up, the
-    /// viewer listens and wants it in its place.
+    /// viewer listens and wants it in its place. Its read not handed to a viewer is called off, if it hasn't begun.
     func letGo() {
         limit?.cancel()
+        reading?.cancel()
+        reading = nil
         // A Preview made for it and not handed to a viewer isn't made, if it hasn't begun.
         preview?.making.cancel()
         preview = nil
@@ -147,8 +151,8 @@ extension MainWindowController {
         let reading = Task { await read(lead) }
         opening.reading = reading
         Task { [weak self, weak pane, weak opening] in
-            let file = await reading.value
-            guard let self, let pane, let opening, pane.viewerOpening === opening else { return }
+            guard let file = await reading.value, let self, let pane, let opening, pane.viewerOpening === opening
+            else { return }
             opening.file = file
             // Markdown the viewer shows as its Preview: the Preview is made too, as a picture is, so it comes up drawn.
             if let preview = self.previewAhead(of: file, in: pane) {
@@ -242,8 +246,9 @@ extension MainWindowController {
             ViewerReadAhead(path: opening.path, file: opening.file, reading: $0, preview: opening.preview)
         }
         opening.comeUp()
-        // Taken by the viewer with the read, the Preview is the viewer's now; one not taken (the Viewer came up on
-        // another file, stepped to meanwhile) is let go with the opening.
+        // Taken by the viewer with the read, the read and the Preview are the viewer's now; those not taken (the Viewer
+        // came up on another file, stepped to meanwhile) are let go with the opening.
+        if pane.viewerReadAhead?.taken == true { opening.reading = nil }
         if pane.viewerReadAhead?.preview == nil { opening.preview = nil }
         pane.viewerReadAhead = nil
         // Let go once the viewer has asked for the file itself, so what was made for it (a whole) is taken, not dropped.

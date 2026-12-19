@@ -1,4 +1,5 @@
-// The viewer's read of a file, on a disk that stops answering
+// The Viewer's read of a file, on a share that stops answering
+import BrowseyFileSystem
 import BrowseyFoundation
 import Dispatch
 import Foundation
@@ -7,63 +8,55 @@ import os
 
 @testable import BrowseyAppKit
 
-@MainActor
-struct ViewerFileTests {
-    // Reads held by a disk that stops answering (a network share gone) hold threads of their own, never Swift's shared
-    // ones: more of them than there are cores, as stepping through such a folder starts, leave the app's other work
-    // running. Each read goes on once the disk answers.
-    @Test func readsHeldByTheDiskLeaveTheAppsOtherWorkRunning() async throws {
-        let count = ProcessInfo.processInfo.activeProcessorCount + 4
-        let disk = DispatchSemaphore(value: 0)
-        let started = OSAllocatedUnfairLock(initialState: 0)
-        let ended = OSAllocatedUnfairLock(initialState: 0)
-        let reads = (0..<count).map { index in
-            Task.detached {
-                let file = await ViewerFile.read("/Volumes/Gone/file \(index).txt") { path in
-                    started.withLock { $0 += 1 }
-                    disk.wait()
-                    return ViewerFile(path: path, content: .folder, modified: nil, size: 0)
+// With the other tests that hold places of the Viewer's lane, one at a time: side by side they would hold them all.
+extension ExplorerWindowlessTests {
+    @Suite struct ViewerFileTests {
+        // Files stepped onto on a share that stopped answering hold that share's few places of the Viewer's reads: a
+        // file of another share, and one of this Mac's own disk, are still read at once.
+        @Test func aShareThatStoppedHoldsOnlyItsOwnPlaces() async throws {
+            let mounts = [
+                Mount(path: "/", isLocal: true), Mount(path: "/Volumes/Gone", isLocal: false),
+                Mount(path: "/Volumes/Other", isLocal: false),
+            ]
+            let gate = DispatchSemaphore(value: 0)
+            let begun = OSAllocatedUnfairLock(initialState: 0)
+            let reads = (1...4).map { index in
+                Task.detached {
+                    await ViewerFile.read("/Volumes/Gone/file \(index).txt", mounts: mounts) { path in
+                        begun.withLock { $0 += 1 }
+                        gate.wait()
+                        return ViewerFile(path: path, content: .folder, modified: nil, size: 0)
+                    }
                 }
-                ended.withLock { $0 += 1 }
-                return file.path
             }
-        }
-        // The disk answers whatever is found, so no read is left held past the test.
-        var answered = false
-        func answer() {
-            guard !answered else { return }
-            answered = true
-            for _ in 0..<count { disk.signal() }
-        }
-        defer { answer() }
-        let deadline = Date().addingTimeInterval(5)
-        while started.withLock({ $0 }) < count, Date() < deadline { try await Task.sleep(for: .milliseconds(10)) }
-        #expect(
-            started.withLock { $0 } == count && ended.withLock { $0 } == 0,
-            "every read begun and held: reads on Swift's shared threads let only as many begin as there are cores")
-
-        #expect(await Self.ranWithin(seconds: 2), "other work ran while \(count) reads were held")
-
-        answer()
-        var paths: [DiskPath] = []
-        for read in reads { paths.append(await read.value) }
-        #expect(paths == (0..<count).map { DiskPath("/Volumes/Gone/file \($0).txt") })
-        #expect(ended.withLock { $0 } == count)
-    }
-
-    /// Whether a task started on Swift's shared threads runs within `seconds`, timed on a dispatch queue.
-    private static func ranWithin(seconds: Double) async -> Bool {
-        let answered = OSAllocatedUnfairLock(initialState: false)
-        return await withCheckedContinuation { (done: CheckedContinuation<Bool, Never>) in
-            @Sendable func answer(_ ran: Bool) {
-                let first = answered.withLock { answered -> Bool in
-                    defer { answered = true }
-                    return !answered
-                }
-                if first { done.resume(returning: ran) }
+            var answered = false
+            func answer() {
+                guard !answered else { return }
+                answered = true
+                for _ in 0..<4 { gate.signal() }
             }
-            Task.detached { answer(true) }
-            DispatchQueue.global().asyncAfter(deadline: .now() + seconds) { answer(false) }
+            defer { answer() }
+            let perDisk = BlockingWork.viewerLimitPerDisk
+            #expect(perDisk < BlockingWork.viewerLimit)
+            let deadline = ContinuousClock.now + .seconds(20)
+            while begun.withLock({ $0 }) < perDisk, ContinuousClock.now < deadline {
+                try await Task.sleep(for: .milliseconds(5))
+            }
+            #expect(begun.withLock { $0 } == perDisk, "the share's places held")
+
+            func read(_ path: DiskPath) async -> DiskPath? {
+                await ViewerFile.read(path, mounts: mounts) {
+                    ViewerFile(path: $0, content: .folder, modified: nil, size: 0)
+                }?
+                .path
+            }
+            #expect(await read("/Volumes/Other/a.txt") == DiskPath("/Volumes/Other/a.txt"), "another share's")
+            #expect(await read("/Users/someone/b.txt") == DiskPath("/Users/someone/b.txt"), "this Mac's own")
+            #expect(begun.withLock { $0 } == perDisk, "no more of the share's begun")
+
+            answer()
+            for read in reads { #expect(await read.value != nil) }
+            #expect(begun.withLock { $0 } == 4)
         }
     }
 }

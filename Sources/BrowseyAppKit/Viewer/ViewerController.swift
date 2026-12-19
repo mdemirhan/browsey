@@ -238,7 +238,10 @@ final class ViewerController: NSViewController, NSTextViewDelegate {
     var knownModified: Date? { document.knownModified }
     private(set) var loadNumber = 0
     /// How the file is read: `ViewerFile.read`, or a test's, which changes the disk around a read.
-    var readFile: @Sendable (DiskPath) async -> ViewerFile = { await ViewerFile.read($0) }
+    var readFile: @Sendable (DiskPath) async -> ViewerFile? = { await ViewerFile.read($0) }
+    /// The read of the file shown, or of it again: called off as the file is let go (`forgetFileShown`), so a read
+    /// stepped past before its turn is never begun, on a disk that stopped answering.
+    private var fileRead: Task<Void, Never>?
     /// How Markdown's Preview is made (`ViewerMarkdownPreview.make`).
     var makePreview: @Sendable (String, ViewerTheme, Double, URL?, MarkdownImages) -> MarkdownPreview {
         get { markdownPreview.make }
@@ -418,8 +421,9 @@ final class ViewerController: NSViewController, NSTextViewDelegate {
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
-    // Empty, and kept: the viewer and its views are let go on the main actor wherever the last reference to it drops.
-    isolated deinit {}
+    // On the main actor wherever the last reference to it drops (a tab, a window or a pane closed): its read waiting
+    // its turn is never begun.
+    isolated deinit { fileRead?.cancel() }
 
     override func loadView() {
         let root = ViewerRootView()
@@ -732,7 +736,7 @@ extension ViewerController {
     func show(
         _ path: DiskPath?, focus: Bool = false, editing: Bool? = nil, heading: String? = nil,
         keepsCompare: Bool = false,
-        beginsPicture: Bool = false, read: ViewerFile? = nil, reading: Task<ViewerFile, Never>? = nil,
+        beginsPicture: Bool = false, read: ViewerFile? = nil, reading: Task<ViewerFile?, Never>? = nil,
         preview: ViewerPreviewAhead? = nil
     ) {
         // A saved file's own Read or Edit, once, where this is that file.
@@ -787,10 +791,19 @@ extension ViewerController {
             return
         }
         let readFile = readFile
-        Task { [weak self] in
-            let file: ViewerFile
-            if let reading { file = await reading.value } else { file = await readFile(path) }
-            guard let self, number == self.loadNumber else { return }
+        fileRead = Task { [weak self] in
+            let file: ViewerFile?
+            if let reading {
+                // The Viewer view's read as it came up, the viewer's now: let go of with the file, it isn't begun.
+                file = await withTaskCancellationHandler {
+                    await reading.value
+                } onCancel: {
+                    reading.cancel()
+                }
+            } else {
+                file = await readFile(path)
+            }
+            guard let file, let self, number == self.loadNumber else { return }
             self.received(file, focus: focus, editing: chosen)
         }
     }
@@ -919,6 +932,8 @@ extension ViewerController {
         textView.stopGliding()
         previewView.stopGliding()
         loadNumber += 1
+        fileRead?.cancel()
+        fileRead = nil
         // Its watch stops, and a look at the disk begun for it isn't this one's, even where it is the same file again.
         tracking.letGo()
         document.conflictBarIfMade?.isHidden = true
@@ -956,21 +971,31 @@ extension ViewerController {
     /// stars and its turn with it, keeping its place; so is each of several shown, and Compare's candidate.
     func sidecarsChanged(_ paths: [DiskPath]) {
         let changed = Set(paths)
-        // Several shown read their pictures again themselves; the file behind them isn't read alone.
-        if let path, changed.contains(path), shownBody == .image, !pictures.showsSeveral { reload() }
         pictures.sidecarsChanged(changed)
+        // Several shown read their pictures again themselves; the file behind them isn't read alone.
+        if let path, changed.contains(path), shownBody == .image, !pictures.showsSeveral {
+            // Its first read still waiting its turn: the picture alone is read again, as the file's own date, which
+            // that read checks, didn't change.
+            if file == nil {
+                if pictures.main.path.map(changed.contains) == true { pictures.main.readAgain() }
+            } else {
+                reload()
+            }
+        }
         filmstrip.picturesChanged(changed)
     }
 
-    /// The file read again after another app changed it, keeping the place in it.
+    /// The file read again after another app changed it, keeping the place in it. Only a file read already: one still
+    /// being read is read as it is now, and its first read, which watches it, isn't to be called off.
     private func reload() {
-        guard let path = filePath else { return }
+        guard let path = file?.path else { return }
         let number = loadNumber
         let saves = document.savesBegun
         let readFile = readFile
-        Task { [weak self] in
-            let file = await readFile(path)
-            guard let self, number == self.loadNumber else { return }
+        // A read again still waiting its turn is this one's now.
+        fileRead?.cancel()
+        fileRead = Task { [weak self] in
+            guard let file = await readFile(path), let self, number == self.loadNumber else { return }
             // A save begun meanwhile, under way or ended, wrote the file over what was read: the disk is looked at again
             // once it ends (`saveEnded`).
             guard saves == self.document.savesBegun else { return }

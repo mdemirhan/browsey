@@ -286,7 +286,10 @@ extension MainWindowController {
         } else if viewer.showsSeveral || viewer.showsNothing || !Self.isShown(lead, in: viewer) {
             let readAhead = pane.viewerReadAhead.flatMap { ($0.path == lead) ? $0 : nil }
             // Its Preview is the viewer's now (`finishOpening` lets go of one not taken).
-            if readAhead != nil { pane.viewerReadAhead?.preview = nil }
+            if readAhead != nil {
+                pane.viewerReadAhead?.preview = nil
+                pane.viewerReadAhead?.taken = true
+            }
             viewer.show(
                 lead, focus: viewer.hasKeyboard || pane === activePane && focusedPane == .content,
                 beginsPicture: content.listedEntry(at: lead).map(Self.isPictureFile) == true,

@@ -368,7 +368,7 @@ extension ExplorerWindowlessTests {
 
             viewer.readFile = { path in
                 var file = await ViewerFile.read(path)
-                file.identity = nil
+                file?.identity = nil
                 return file
             }
             viewer.show(viewer.path)
@@ -394,7 +394,7 @@ extension ExplorerWindowlessTests {
 
             viewer.readFile = { path in
                 var file = await ViewerFile.read(path)
-                file.identity = nil
+                file?.identity = nil
                 return file
             }
             try "let a = 2\n".write(toFile: real(harness, "a.swift"), atomically: false, encoding: .utf8)

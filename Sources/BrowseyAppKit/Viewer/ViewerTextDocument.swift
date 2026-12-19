@@ -19,7 +19,7 @@ protocol ViewerTextDocumentHost: AnyObject {
     /// The window the questions and alerts about the edits are asked in.
     var documentWindow: NSWindow? { get }
     var timers: any TimerScheduling { get }
-    var readFile: @Sendable (DiskPath) async -> ViewerFile { get }
+    var readFile: @Sendable (DiskPath) async -> ViewerFile? { get }
     /// Whether the window refuses to write the file at `path`, and says why (`ViewerController.refusesPath`).
     func refusesWriting(_ path: DiskPath) -> Bool
     func refreshChrome()
@@ -492,8 +492,7 @@ final class ViewerTextDocument {
             while let pending = self?.saving?.task { _ = await pending.value }
             guard let path = self?.tracking.filePath, number == self?.host?.showingNumber, let saves = self?.savesBegun
             else { return }
-            let file = await readFile(path)
-            guard let self, let host = self.host, number == host.showingNumber,
+            guard let file = await readFile(path), let self, let host = self.host, number == host.showingNumber,
                 case .text(let text, let format, _, _) = file.content
             else {
                 return
