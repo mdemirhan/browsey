@@ -380,9 +380,9 @@ final class PictureSlot {
     }
 
     /// How Auto-Adjust works, the app's, changed (`PictureLoader.autoAdjust`): the file shown, made with Auto-Adjust,
-    /// is asked for again as it works now, its picture standing in until then, as for a switch turned. Not while it
-    /// isn't on screen (its tab behind another, its pane hidden), as it would be made first, before the pictures on
-    /// screen: once it shows again (`autoAdjustIfStale`).
+    /// is asked for again as it works now, its picture standing in until then, as for a switch turned. Not while its
+    /// pane is hidden, as it would be made first, before the pictures on screen: once it shows again
+    /// (`autoAdjustIfStale`). A tab behind another passes this check, and is made again at once.
     func autoAdjustChanged() {
         guard rawFiles.autoAdjust, let path, let header = versions.header, header.isRaw || header.isAdjustablePhoto
         else { return }
