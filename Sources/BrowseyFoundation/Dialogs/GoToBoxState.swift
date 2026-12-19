@@ -112,6 +112,9 @@ public struct GoToBoxState: Equatable, Sendable {
     private var completedRow: (text: String, path: DiskPath, isDirectory: Bool)?
     /// Incremented whenever `text` changes so delayed async create offers from an earlier edit are discarded.
     public private(set) var editRevision = 0
+    /// What the empty list says in place of "No folders match this path" when the folder typed can be made, and how:
+    /// set once the disk says so (`showMakeHint`), gone as the text changes.
+    public private(set) var makeHint: String?
 
     public init(
         places: [Place], subfolders: [GoToCompletion] = [], purpose: GoToPurpose = .goTo, canForgetPlaces: Bool = true,
@@ -136,6 +139,7 @@ public struct GoToBoxState: Equatable, Sendable {
             && lhs.folderToCreate?.text == rhs.folderToCreate?.text
             && lhs.folderToCreate?.path == rhs.folderToCreate?.path
             && lhs.folderToCreate?.notice == rhs.folderToCreate?.notice && lhs.lastPointer == rhs.lastPointer
+            && lhs.makeHint == rhs.makeHint
             && lhs.completedRow?.text == rhs.completedRow?.text
             && lhs.completedRow?.path == rhs.completedRow?.path
             && lhs.completedRow?.isDirectory == rhs.completedRow?.isDirectory
@@ -207,6 +211,7 @@ public struct GoToBoxState: Equatable, Sendable {
             if purpose == .goTo {
                 return endsWithSlash ? "No items in this folder" : "No items match this path"
             }
+            if !endsWithSlash, let makeHint { return makeHint }
             return endsWithSlash ? "No folders in this folder" : "No folders match this path"
         }
         return hasQuery
@@ -236,6 +241,7 @@ public struct GoToBoxState: Equatable, Sendable {
         isShowingRow = false
         completedRow = nil
         folderToCreate = nil
+        makeHint = nil
         error = nil
         completions = []
         rebuild(reselect: true)
@@ -258,6 +264,7 @@ public struct GoToBoxState: Equatable, Sendable {
         isShowingRow = false
         completedRow = nil
         folderToCreate = nil
+        makeHint = nil
         completions = []
         rebuild(reselect: true)
     }
@@ -303,6 +310,13 @@ public struct GoToBoxState: Equatable, Sendable {
         guard DiskPath(submitted) == DiskPath(text) else { return }
         folderToCreate = (submitted, path, notice)
         error = nil
+    }
+
+    /// The folder typed can be made, as the first submit would offer: the empty list says `hint`. A hint from an
+    /// earlier `revision` is ignored, as the disk may answer after the field has changed.
+    public mutating func showMakeHint(_ hint: String, revision: Int) {
+        guard revision == editRevision else { return }
+        makeHint = hint
     }
 
     /// Whether the next submit makes the typed folder first, matched byte for byte against the offered text.

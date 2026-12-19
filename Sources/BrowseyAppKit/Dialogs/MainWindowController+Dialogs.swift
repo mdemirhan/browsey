@@ -487,11 +487,15 @@ extension MainWindowController {
         AppMenuPresenter.shared.close()
         let options = GoToBoxOptions.moveTo(paths, currentPath: shownFolderPath, browse: browseFolder(window))
         let box = presentGoToBox(options, in: window)
+        let refusal: @MainActor (DiskPath) -> String? = {
+            Self.alreadyThere(paths, in: $0) ?? Self.insideItself(paths, folder: $0)
+        }
+        hintsMakingFolders(box, count: paths.count, actions: actions, words: .move, refusal: refusal)
         box.onSubmit = { [weak self, weak box] destination in
             guard let self, let box else { return }
             self.submitChosenFolder(
                 destination, box: box, actions: actions, words: .move,
-                refusal: { Self.alreadyThere(paths, in: $0) ?? Self.insideItself(paths, folder: $0) },
+                refusal: refusal,
                 // A file's edits not saved in a Viewer view among them are asked about once the folder is chosen,
                 // before a folder typed there is made.
                 mayStart: { [weak self] in await self?.editsMayGo(of: paths) ?? false },
@@ -510,6 +514,7 @@ extension MainWindowController {
         AppMenuPresenter.shared.close()
         let options = GoToBoxOptions.extractTo(paths, currentPath: shownFolderPath, browse: browseFolder(window))
         let box = presentGoToBox(options, in: window)
+        hintsMakingFolders(box, count: paths.count, actions: actions, words: .extract)
         box.onSubmit = { [weak self, weak box] destination in
             guard let self, let box else { return }
             self.submitChosenFolder(
@@ -528,17 +533,18 @@ extension MainWindowController {
         let options = GoToBoxOptions.links(
             paths, kind: kind, currentPath: shownFolderPath, browse: browseFolder(window))
         let box = presentGoToBox(options, in: window)
+        let diskRefusal: @MainActor (DiskPath) async -> String? = { folder in
+            guard kind == .relativeSymbolicLink else { return nil }
+            return await BlockingWork.run {
+                paths.lazy.compactMap { Links.relativeLinkRefusal(to: $0, in: folder) }.first?.errorDescription
+            }
+        }
+        hintsMakingFolders(box, count: paths.count, actions: actions, words: kind.words, diskRefusal: diskRefusal)
         box.onSubmit = { [weak self, weak box] destination in
             guard let self, let box else { return }
             self.submitChosenFolder(
                 destination, box: box, actions: actions, words: kind.words,
-                diskRefusal: { folder in
-                    guard kind == .relativeSymbolicLink else { return nil }
-                    return await BlockingWork.run {
-                        paths.lazy.compactMap { Links.relativeLinkRefusal(to: $0, in: folder) }.first?
-                            .errorDescription
-                    }
-                },
+                diskRefusal: diskRefusal,
                 start: { folder in
                     switch kind {
                     case .alias:
@@ -583,8 +589,7 @@ extension MainWindowController {
         start: @escaping @MainActor (DiskPath) async -> CopyLikeOutcome,
         started: @escaping @MainActor (CopyLikeOutcome) -> Void = { _ in }
     ) {
-        let home = DiskPath.home.string
-        let currentPath = box.options.currentPath?.string ?? ""
+        let currentPath = box.options.currentPath
         let creates = box.state.createsFolder
         let confirmedCreatePath = creates ? box.state.folderToCreate?.path : nil
         let submitted = box.state.text
@@ -602,29 +607,7 @@ extension MainWindowController {
                 case .row(let path, _):
                     folder = await Self.typedDestinationAsOnDisk(path)
                 case .typed(let typed):
-                    let parsed = PathText2.parseTypedPath(typed)
-                    let slash = UInt8(ascii: "/")
-                    func stripTrailingSlash(_ s: String) -> String {
-                        s.count > 1 && s.utf8.last == slash ? String(s.dropLast()) : s
-                    }
-                    let anchoredLiteral = stripTrailingSlash(
-                        GoToBoxState.anchorExact(parsed.literal, homePath: home, currentPath: currentPath))
-                    let lexicalLiteral = GoToBoxState.folderPathExact(
-                        parsed.literal, homePath: home, currentPath: currentPath)
-                    let anchoredFallback = parsed.unescapedFallback.map {
-                        stripTrailingSlash(GoToBoxState.anchorExact($0, homePath: home, currentPath: currentPath))
-                    }
-                    let lexicalFallback = parsed.unescapedFallback.map {
-                        GoToBoxState.folderPathExact($0, homePath: home, currentPath: currentPath)
-                    }
-                    folder = await BlockingWork.run {
-                        if let anchoredFallback, let lexicalFallback,
-                            Self.literalIsAbsent(anchoredLiteral), !Self.literalIsAbsent(anchoredFallback)
-                        {
-                            return Self.resolveDestinationPath(anchored: anchoredFallback, lexical: lexicalFallback)
-                        }
-                        return Self.resolveDestinationPath(anchored: anchoredLiteral, lexical: lexicalLiteral)
-                    }
+                    folder = await Self.typedDestination(typed, currentPath: currentPath)
                 }
             }
             let isStillActive: @MainActor () -> Bool = { [weak self, weak box] in
@@ -663,6 +646,88 @@ extension MainWindowController {
         }
     }
 
+    /// The folder a path typed in a box choosing one names: as typed, or shell-unescaped where only that spelling is
+    /// there, resolved as the disk spells it.
+    private static func typedDestination(_ typed: String, currentPath folder: DiskPath?) async -> DiskPath {
+        let home = DiskPath.home.string
+        let currentPath = folder?.string ?? ""
+        let parsed = PathText2.parseTypedPath(typed)
+        let slash = UInt8(ascii: "/")
+        func stripTrailingSlash(_ s: String) -> String {
+            s.count > 1 && s.utf8.last == slash ? String(s.dropLast()) : s
+        }
+        let anchoredLiteral = stripTrailingSlash(
+            GoToBoxState.anchorExact(parsed.literal, homePath: home, currentPath: currentPath))
+        let lexicalLiteral = GoToBoxState.folderPathExact(parsed.literal, homePath: home, currentPath: currentPath)
+        let anchoredFallback = parsed.unescapedFallback.map {
+            stripTrailingSlash(GoToBoxState.anchorExact($0, homePath: home, currentPath: currentPath))
+        }
+        let lexicalFallback = parsed.unescapedFallback.map {
+            GoToBoxState.folderPathExact($0, homePath: home, currentPath: currentPath)
+        }
+        return await BlockingWork.run {
+            if let anchoredFallback, let lexicalFallback,
+                Self.literalIsAbsent(anchoredLiteral), !Self.literalIsAbsent(anchoredFallback)
+            {
+                return Self.resolveDestinationPath(anchored: anchoredFallback, lexical: lexicalFallback)
+            }
+            return Self.resolveDestinationPath(anchored: anchoredLiteral, lexical: lexicalLiteral)
+        }
+    }
+
+    /// A path typed in a box choosing a folder that matches none: once the disk says it can be made, as the first
+    /// submit would offer, the list says how (`ChosenFolderWords.makeHint`). `count` is how many items go there.
+    private func hintsMakingFolders(
+        _ box: GoToFolderBox, count: Int, actions: WindowWriteActions, words: ChosenFolderWords,
+        refusal: @escaping @MainActor (DiskPath) -> String? = { _ in nil },
+        diskRefusal: @escaping @MainActor (DiskPath) async -> String? = { _ in nil }
+    ) {
+        let currentPath = box.options.currentPath
+        box.onNothingMatches = { [weak self, weak box] text, revision in
+            guard !PathText2.unquotedPath(text).hasSuffix("/") else { return }
+            Task { @MainActor [weak self, weak box] in
+                guard let self else { return }
+                let folder = await Self.typedDestination(text, currentPath: currentPath)
+                let found = await self.checkChosenFolder(
+                    folder, actions: actions, words: words, refusal: refusal, diskRefusal: diskRefusal)
+                guard case .makeFirst = found else { return }
+                box?.showMakeHint(words.makeHint(folder: folder.name, count: count), revision: revision)
+            }
+        }
+    }
+
+    /// What the first submit finds of a folder chosen: the items can go in, it can be made first, or why neither.
+    private enum ChosenFolderCheck {
+        case ready
+        case makeFirst
+        case refused(String)
+    }
+
+    private func checkChosenFolder(
+        _ folder: DiskPath, actions: WindowWriteActions, words: ChosenFolderWords,
+        refusal: @MainActor (DiskPath) -> String?, diskRefusal: @MainActor (DiskPath) async -> String?
+    ) async -> ChosenFolderCheck {
+        if folder.string.utf8.first != UInt8(ascii: "/") { return .refused("Choose a destination folder.") }
+        if folder.hasDotSegments { return .refused("Destination must be an existing folder.") }
+        if actions.session.isWriteLocked { return .refused(WriteDialogs.busyMessage) }
+        if let message = refusal(folder) { return .refused(message) }
+        // Before a folder is made for them: nothing is made in the Trash.
+        if Paths.isInsideTrash(folder, homePath: trashHomePath) { return .refused(words.intoTrash) }
+        // What only the disk can tell, before a folder is made for them too.
+        if let message = await diskRefusal(folder) { return .refused(message) }
+        guard let refused = await TabDragDrop.destinationRefusal(folder, services.directoryService) else {
+            return .ready
+        }
+        // A folder that isn't there, in one that is, can be made first.
+        let parent = folder.parent
+        let isMissing = await BlockingWork.run { Self.literalIsAbsent(folder.string) }
+        guard isMissing, parent != folder,
+            await TabDragDrop.destinationRefusal(parent, services.directoryService) == nil
+        else { return .refused(refused) }
+        if let nameError = ItemNames.error(for: folder.name, preserveWhitespace: true) { return .refused(nameError) }
+        return .makeFirst
+    }
+
     /// The folder checked, made when that was offered, and the items started into it.
     private func sendToChosenFolder(
         _ folder: DiskPath, creates: Bool, actions: WindowWriteActions, words: ChosenFolderWords,
@@ -671,29 +736,17 @@ extension MainWindowController {
         isStillActive: @MainActor () -> Bool,
         start: @MainActor (DiskPath) async -> CopyLikeOutcome, offer: @MainActor (String, DiskPath) -> Void
     ) async -> CopyLikeOutcome {
-        if folder.string.utf8.first != UInt8(ascii: "/") { return .blocked(message: "Choose a destination folder.") }
-        if folder.hasDotSegments { return .blocked(message: "Destination must be an existing folder.") }
-        if actions.session.isWriteLocked { return .blocked(message: WriteDialogs.busyMessage) }
-        if let message = refusal(folder) { return .blocked(message: message) }
-        // Before a folder is made for them: nothing is made in the Trash.
-        if Paths.isInsideTrash(folder, homePath: trashHomePath) {
-            return .blocked(message: words.intoTrash)
-        }
-        // What only the disk can tell, before a folder is made for them too.
-        if let message = await diskRefusal(folder) { return .blocked(message: message) }
-        guard let refused = await TabDragDrop.destinationRefusal(folder, services.directoryService) else {
+        switch await checkChosenFolder(
+            folder, actions: actions, words: words, refusal: refusal, diskRefusal: diskRefusal)
+        {
+        case .refused(let message):
+            return .blocked(message: message)
+        case .ready:
             guard isStillActive() else { return .cancelled }
             guard await mayStart(), isStillActive() else { return .cancelled }
             return await start(folder)
-        }
-        // A folder that isn't there, in one that is, can be made first.
-        let parent = folder.parent
-        let isMissing = await BlockingWork.run { Self.literalIsAbsent(folder.string) }
-        guard isMissing, parent != folder,
-            await TabDragDrop.destinationRefusal(parent, services.directoryService) == nil
-        else { return .blocked(message: refused) }
-        if let nameError = ItemNames.error(for: folder.name, preserveWhitespace: true) {
-            return .blocked(message: nameError)
+        case .makeFirst:
+            break
         }
         guard creates else {
             offer(

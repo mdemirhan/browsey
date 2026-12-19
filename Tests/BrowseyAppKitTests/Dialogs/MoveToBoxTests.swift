@@ -120,6 +120,26 @@ extension ExplorerWindowlessTests {
             await close(window)
         }
 
+        // A folder typed that isn't there, in one that is, says before any Return how two make it. Typed on to another
+        // path, the hint goes with the text it was for. (Where the first Return would refuse to make the folder, the
+        // hint, which asks the same check, never shows: those refusals are tested with the Return.)
+        @Test func aFolderThatCanBeMadeSaysHowBeforeReturn() async throws {
+            let window = try await open()
+            let box = try openMove(window, ["note.txt", "Alpha"])
+            let made =
+                "No folders match this path. Press Return twice to create the folder \u{201C}Nowhere\u{201D} and "
+                + "move the 2 items into it."
+            DialogKeys.type(window.folder.appendingPathComponent("Nowhere").path, into: box)
+            #expect(await waitUntil { box.emptyLabel.stringValue == made && !box.emptyLabel.isHidden })
+            #expect(box.submitButton.title == "Move")
+            #expect(!window.exists("Nowhere"))
+            DialogKeys.type(window.folder.appendingPathComponent("Nowhere/Deeper").path, into: box)
+            #expect(await waitUntil { box.emptyLabel.stringValue == "No folders match this path" })
+            DialogKeys.type(window.folder.appendingPathComponent("Alpha/Inside").path, into: box)
+            #expect(await waitUntil { box.emptyLabel.stringValue == "No folders match this path" })
+            await close(window)
+        }
+
         // A folder that isn't there, in one that is, is offered to be made: the button says Create Folder and Move, and the
         // next Return makes it and moves the item into it. Typing something else takes the offer back.
         @Test func makesAFolderThatIsNotThereYet() async throws {

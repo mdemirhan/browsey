@@ -452,6 +452,8 @@ They share the field, the completions, the ranking and the keys, so a fix to the
   a click only puts a folder in the field, the pointer over a row selects nothing, and Return or a double click sends the items where the field says.
   Their list adds the folders chosen there before and puts the other pane's folder first.
 - A folder typed that doesn't exist yet, in one that does, is made after a second Return, the button saying Create Folder and Move (or Extract, Make Alias, Make Link, Make Relative Link).
+  Before any Return, once the disk says such a folder can be made, the empty list says so and how, in place of "No folders match this path": "No folders match this path. Press Return twice to create the folder “test” and move the item into it." (extract the archive, make the alias, the link or the relative link; "the 3 items" for several).
+  It says it only where the first Return would offer to make it: not for a folder in one that isn't there either, in the Trash, inside an item being moved, or with a name a folder can't have.
   It is a New Folder of its own, undone apart from the move, and none is made inside an item being moved or in the Trash.
 - ↑ and ↓ put the selected folder's path in the field;
   Esc gives back what was typed, and a second Esc closes the box.

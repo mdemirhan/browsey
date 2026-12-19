@@ -10,12 +10,26 @@ struct ChosenFolderWords: Equatable {
     var intoTrash: String
     /// What the button does once it has made the folder: "moves the items".
     var afterCreating: String
+    /// What is done with the items in the folder, for the hint: "move", "item", "items", "into".
+    var verb: String
+    var one: String
+    var many: String
+    var into: String
 
     static let move = ChosenFolderWords(
-        button: "Move", intoTrash: "Items can\u{2019}t be moved into the Trash.", afterCreating: "moves the items")
+        button: "Move", intoTrash: "Items can\u{2019}t be moved into the Trash.", afterCreating: "moves the items",
+        verb: "move", one: "item", many: "items", into: "into")
     static let extract = ChosenFolderWords(
         button: "Extract", intoTrash: "Items can\u{2019}t be extracted into the Trash.",
-        afterCreating: "extracts the items")
+        afterCreating: "extracts the items", verb: "extract", one: "archive", many: "archives", into: "into")
+
+    /// What the empty list says while a folder typed can be made: "No folders match this path. Press Return twice to
+    /// create the folder “test” and move the item into it."
+    func makeHint(folder name: String, count: Int) -> String {
+        let items = count == 1 ? "the \(one)" : "the \(FormatLocale.count(count)) \(many)"
+        return "No folders match this path. Press Return twice to create the folder \u{201C}\(name)\u{201D} and "
+            + "\(verb) \(items) \(into) it."
+    }
 }
 
 /// Which link a Links & Aliases command makes in a folder chosen for it.
@@ -48,15 +62,16 @@ enum MadeLink: Equatable {
         case .alias:
             ChosenFolderWords(
                 button: "Make Alias", intoTrash: "Aliases can\u{2019}t be made in the Trash.",
-                afterCreating: "makes the aliases")
+                afterCreating: "makes the aliases", verb: "make", one: "alias", many: "aliases", into: "in")
         case .symbolicLink:
             ChosenFolderWords(
                 button: "Make Link", intoTrash: "Links can\u{2019}t be made in the Trash.",
-                afterCreating: "makes the links")
+                afterCreating: "makes the links", verb: "make", one: "link", many: "links", into: "in")
         case .relativeSymbolicLink:
             ChosenFolderWords(
                 button: "Make Relative Link", intoTrash: "Links can\u{2019}t be made in the Trash.",
-                afterCreating: "makes the links")
+                afterCreating: "makes the links", verb: "make", one: "relative link", many: "relative links",
+                into: "in")
         }
     }
 

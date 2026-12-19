@@ -319,6 +319,26 @@ struct GoToBoxStateTests {
         #expect(choosing.tab() == nil)
     }
 
+    // A path that matches no folder says how it can be made once told it can, for the text it was told of only, and
+    // not once the text changes or ends in "/".
+    @Test func aFolderThatCanBeMadeSaysHow() {
+        var state = GoToBoxState(places: Self.places, purpose: .chooseFolder, homePath: DiskPath(Self.home))
+        _ = state.setText("~/src/new")
+        state.setCompletions([])
+        #expect(state.emptyText == "No folders match this path")
+        let hint = "No folders match this path. Press Return twice to create the folder \u{201C}new\u{201D}."
+        state.showMakeHint(hint, revision: state.editRevision - 1)
+        #expect(state.emptyText == "No folders match this path")
+        state.showMakeHint(hint, revision: state.editRevision)
+        #expect(state.emptyText == hint)
+        _ = state.setText("~/src/newer")
+        state.setCompletions([])
+        #expect(state.emptyText == "No folders match this path")
+        _ = state.setText("~/src/")
+        state.showMakeHint(hint, revision: state.editRevision)
+        #expect(state.emptyText == "No folders in this folder")
+    }
+
     // A box choosing a folder can open on the folder shown: a path, so Return sends the items there.
     @Test func opensOnAPath() {
         var state = GoToBoxState(

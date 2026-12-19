@@ -117,6 +117,9 @@ final class GoToFolderBox: DialogPanelView, NSTextFieldDelegate, GoToRowOwner {
     var onClose: () -> Void = {}
     /// ⌘⌫ on an opened folder.
     var onForget: (DiskPath) -> Void = { _ in }
+    /// A path typed in a box choosing a folder matched no folder: whether it can be made is asked of the disk
+    /// (`showMakeHint`).
+    var onNothingMatches: (_ text: String, _ revision: Int) -> Void = { _, _ in }
 
     private static let labelFont = ThemeFonts.sans(DesignTokens.typeScale.small, .semibold)
     private static let hintFont = ThemeFonts.sans(DesignTokens.typeScale.small)
@@ -198,8 +201,14 @@ final class GoToFolderBox: DialogPanelView, NSTextFieldDelegate, GoToRowOwner {
         footer.addSubview(cancelButton)
         footer.addSubview(submitButton)
         requests.onAnswer = { [weak self] completions in
-            self?.state.setCompletions(completions)
-            self?.render()
+            guard let self else { return }
+            self.state.setCompletions(completions)
+            self.render()
+            if self.options.purpose == .chooseFolder, self.state.isPathMode, self.state.rows.isEmpty,
+                !self.state.isShowingRow
+            {
+                self.onNothingMatches(self.state.text, self.state.editRevision)
+            }
         }
         applyTheme(theme)
         render()
@@ -248,6 +257,12 @@ final class GoToFolderBox: DialogPanelView, NSTextFieldDelegate, GoToRowOwner {
     }
 
     /// The typed folder doesn't exist: the footer's button makes it first, and `notice` says so under the field.
+    /// The folder typed can be made: the empty list says how (`GoToBoxState.showMakeHint`).
+    func showMakeHint(_ hint: String, revision: Int) {
+        state.showMakeHint(hint, revision: revision)
+        render()
+    }
+
     func offerToCreate(notice: String, for submitted: String, path: DiskPath, revision: Int? = nil) {
         state.offerToCreate(notice: notice, for: submitted, path: path, revision: revision)
         render()

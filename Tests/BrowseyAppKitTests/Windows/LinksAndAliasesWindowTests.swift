@@ -122,6 +122,20 @@ extension ExplorerWindowlessTests {
             await window.close()
         }
 
+        // The hint before any Return names what each box makes, one or several.
+        @Test func theHintNamesWhatTheBoxMakes() async throws {
+            let window = try await open()
+            let box = try openBox(window, .makeRelativeSymbolicLinkIn, ["note.txt"])
+            DialogKeys.type(path(window, "Alpha/New"), into: box)
+            #expect(
+                await waitUntil {
+                    box.emptyLabel.stringValue
+                        == "No folders match this path. Press Return twice to create the folder \u{201C}New\u{201D} "
+                        + "and make the relative link in it."
+                })
+            await window.close()
+        }
+
         // The longest of the boxes' buttons, a relative link made in a folder made first, fits its title and stays
         // clear of Choose… and Cancel inside the footer.
         @Test func theLongestButtonFitsBesideTheOthers() async throws {
