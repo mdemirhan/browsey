@@ -1088,7 +1088,8 @@ final class FolderViewPopover {
                 keeps.viewer?.rawFiles = choice.applied(to: current)
             }
         }
-        ViewOptionsControls.show(rawShown, in: raw)
+        ViewOptionsControls.show(
+            rawShown, in: raw, adjustsNonRaw: PictureLoader.shared.autoAdjust.pictures == .rawJPEGAndHEIC)
         let lines: [(FolderViewSetting, NSControl)] = [
             (.viewerBackground, background), (.viewerSidecars, sidecars), (.viewerEditing, editing),
             (.pictureTools, tools), (.pointerTool, pointer), (.rawFiles, raw),

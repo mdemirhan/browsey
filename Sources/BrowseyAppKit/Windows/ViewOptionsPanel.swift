@@ -447,8 +447,9 @@ enum ViewOptionsControls {
     }
 
     /// `pullDown`, made by `rawFilesPullDown`, shows `options`: its title and tooltip, its items' ticks, and the
-    /// switches dimmed while only the embedded JPEG shows.
-    static func show(_ options: RawFilesOptions, in pullDown: NSPopUpButton) {
+    /// switches dimmed while only the embedded JPEG shows, which renders no RAW: Auto-Adjust not while it adjusts JPEGs,
+    /// HEICs and TIFFs too (`adjustsNonRaw`), as the Viewer has it.
+    static func show(_ options: RawFilesOptions, in pullDown: NSPopUpButton, adjustsNonRaw: Bool) {
         if pullDown.item(at: 0)?.title != options.title { pullDown.item(at: 0)?.title = options.title }
         for (index, shown) in RawFilesShow.allCases.enumerated() {
             pullDown.item(at: index + 1)?.state = options.show == shown ? .on : .off
@@ -457,7 +458,7 @@ enum ViewOptionsControls {
         for (offset, on) in [options.savedEdits, options.autoAdjust].enumerated() {
             let item = pullDown.item(at: switches + offset)
             item?.state = on ? .on : .off
-            item?.isEnabled = options.show != .embeddedOnly
+            item?.isEnabled = options.show != .embeddedOnly || (offset == 1 && adjustsNonRaw)
         }
         pullDown.toolTip = options.title
     }

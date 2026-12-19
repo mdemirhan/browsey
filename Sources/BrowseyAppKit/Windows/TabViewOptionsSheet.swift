@@ -1031,7 +1031,9 @@ final class TabViewOptionsSheet: SavedViewSheet {
         ViewOptionsControls.show(viewer.pictureTools ?? PictureToolsShown(), in: pictureToolsPullDown)
         let pointer = viewer.pointerTool ?? .none
         pointerToolPopUp.selectItem(at: ViewOptionsControls.pointerTools.firstIndex(of: pointer) ?? 0)
-        ViewOptionsControls.show(viewer.rawFiles ?? RawFilesOptions(), in: rawFilesPullDown)
+        ViewOptionsControls.show(
+            viewer.rawFiles ?? RawFilesOptions(), in: rawFilesPullDown,
+            adjustsNonRaw: PictureLoader.shared.autoAdjust.pictures == .rawJPEGAndHEIC)
         let text = pane.text
         textSizePopUp.selectItem(at: Self.textSizes.firstIndex(of: text.fontSize) ?? 0)
         let on = Self.textLines.filter { text[keyPath: $0.on] }.map(\.title)
