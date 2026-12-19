@@ -141,6 +141,13 @@ final class InfoPanelView: NSView {
             height: max(0, bounds.height - InfoMetrics.panelHeaderHeight))
         content.frame.size.width = scroll.visibleWidth
         content.relayout()
+        // A legacy scroller the rows' height brings narrows what shows at once: the rows are laid out again for it now,
+        // not a turn later when the scroll view says so, which would draw them under it.
+        scroll.tile()
+        if content.frame.width != scroll.visibleWidth {
+            content.frame.size.width = scroll.visibleWidth
+            content.relayout()
+        }
         backdrop.frame = bounds
     }
 

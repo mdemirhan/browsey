@@ -150,18 +150,21 @@ import Testing
     // A long list with each of the system's scroll bars, changed while the popover is open: AppKit fits the table and
     // its value column to what the list shows, less a legacy scroller beside it.
     @Test func aLongListFitsBesideEitherScroller() {
-        let fields = (0..<200).map { ImageMetadata.Field(key: "K\($0)", name: "Field \($0)", value: "\($0)") }
-        let view = ImageMetadataView(
-            title: "a.jpg", metadata: ImageMetadata(groups: [.init(name: "EXIF", fields: fields)]))
-        let window = NSWindow(
-            contentRect: NSRect(origin: .zero, size: view.frame.size), styleMask: [], backing: .buffered, defer: true)
-        window.isReleasedWhenClosed = false
-        defer { window.close() }
-        window.contentView = view
-        view.layoutSubtreeIfNeeded()
-        ScrollerStyles.check(view) { _ in
-            let shown = view.scroll.contentView.bounds.width
-            #expect(view.table.rect(ofColumn: 1).maxX <= shown)
+        ScrollerStyles.eachOpening { _ in
+            let fields = (0..<200).map { ImageMetadata.Field(key: "K\($0)", name: "Field \($0)", value: "\($0)") }
+            let view = ImageMetadataView(
+                title: "a.jpg", metadata: ImageMetadata(groups: [.init(name: "EXIF", fields: fields)]))
+            let window = NSWindow(
+                contentRect: NSRect(origin: .zero, size: view.frame.size), styleMask: [], backing: .buffered,
+                defer: true)
+            window.isReleasedWhenClosed = false
+            defer { window.close() }
+            window.contentView = view
+            view.layoutSubtreeIfNeeded()
+            ScrollerStyles.check(view) { _ in
+                let shown = view.scroll.contentView.bounds.width
+                #expect(view.table.rect(ofColumn: 1).maxX <= shown)
+            }
         }
     }
 

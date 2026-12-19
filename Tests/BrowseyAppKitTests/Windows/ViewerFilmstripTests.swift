@@ -124,6 +124,10 @@ extension ExplorerWindowlessTests {
             #expect(checked(tab, .filmstripOnRight) == true && checked(tab, .filmstripAtBottom) == false)
             #expect(pane.content.contentShell.pathBarRow.filmstrip?.side == .right)
             #expect(strip.isVertical && strip.look.side == .right)
+            // Laid out on its side, then told, as the next turn tells it, the depth it has there: with legacy scroll bars
+            // a scroller across its places, which more places than show bring, widens it by its own width.
+            viewer.view.layoutSubtreeIfNeeded()
+            strip.tellPendingThicknessForTesting()
             viewer.view.layoutSubtreeIfNeeded()
             let bounds = viewer.view.bounds
             #expect(strip.frame.maxX == bounds.maxX && strip.frame.width == strip.stripThickness, "\(strip.frame)")
@@ -133,7 +137,11 @@ extension ExplorerWindowlessTests {
             #expect(strip.stripThickness == FilmstripView.thickness)
             strip.onResize(96, true)
             #expect(pane.content.viewerFilmstrip == FilmstripLook(size: 96, caption: .twoLines, side: .right))
-            #expect(strip.frame.width == FilmstripView.thickness + 32, "\(strip.frame)")
+            #expect(FilmstripView.thickness(for: strip.look) == FilmstripView.thickness + 32)
+            viewer.view.layoutSubtreeIfNeeded()
+            strip.tellPendingThicknessForTesting()
+            viewer.view.layoutSubtreeIfNeeded()
+            #expect(strip.frame.width == strip.stripThickness, "\(strip.frame)")
             // Out of the Viewer and back, still on the right; then at the bottom again, as wide as the Viewer.
             tab.perform(.viewAsIcons)
             #expect(!tab.canPerform(.filmstripOnRight) && !tab.canPerform(.filmstripAtBottom))

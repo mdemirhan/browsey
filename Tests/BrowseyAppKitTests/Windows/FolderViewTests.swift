@@ -806,24 +806,28 @@ extension ExplorerWindowlessTests {
         // More customized folders than the window shows, with each of the system's scroll bars, changed while it is
         // open: AppKit fits the list and its column to what it shows, less a legacy scroller beside it.
         @Test func theFolderViewsWindowFitsItsRowsBesideEitherScroller() throws {
-            _ = NSApplication.shared
-            let shared = SharedFolderViews()
-            shared.update(from: nil) {
-                for number in 0..<40 {
-                    $0.set(FolderView(path: DiskPath("/nowhere/Folder \(number)"), keeps: FolderViewKeeps(view: .list)))
+            try ScrollerStyles.eachOpening { _ in
+                _ = NSApplication.shared
+                let shared = SharedFolderViews()
+                shared.update(from: nil) {
+                    for number in 0..<40 {
+                        $0.set(
+                            FolderView(path: DiskPath("/nowhere/Folder \(number)"), keeps: FolderViewKeeps(view: .list))
+                        )
+                    }
                 }
-            }
-            let views = ViewsWindowController(views: shared, open: { _ in })
-            defer { views.close() }
-            views.window?.setContentSize(NSSize(width: 600, height: 320))
-            views.listForTesting(.folderViews, explorer: nil)
-            let content = try #require(views.window?.contentView)
-            content.layoutSubtreeIfNeeded()
-            let table = views.tableView
-            #expect(table.numberOfRows == 40)
-            let scroll = try #require(table.enclosingScrollView)
-            ScrollerStyles.check(content) { _ in
-                #expect(table.rect(ofColumn: 0).maxX <= scroll.contentView.bounds.width)
+                let views = ViewsWindowController(views: shared, open: { _ in })
+                defer { views.close() }
+                views.window?.setContentSize(NSSize(width: 600, height: 320))
+                views.listForTesting(.folderViews, explorer: nil)
+                let content = try #require(views.window?.contentView)
+                content.layoutSubtreeIfNeeded()
+                let table = views.tableView
+                #expect(table.numberOfRows == 40)
+                let scroll = try #require(table.enclosingScrollView)
+                ScrollerStyles.check(content) { _ in
+                    #expect(table.rect(ofColumn: 0).maxX <= scroll.contentView.bounds.width)
+                }
             }
         }
 

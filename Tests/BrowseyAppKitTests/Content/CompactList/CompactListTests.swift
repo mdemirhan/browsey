@@ -190,8 +190,13 @@ extension ExplorerWindowlessTests {
             let compact = try #require(probe.compact)
             #expect(compact.scroll.hasHorizontalScroller)
             #expect(compact.scroll.horizontalScroller?.isHidden == false)
-            // An overlay scroller leaves the columns their room.
-            #expect(compact.viewport.height == compact.scroll.frame.height)
+            // An overlay scroller leaves the columns their room; a legacy one takes its own from under them.
+            for style in [NSScroller.Style.overlay, .legacy, .overlay] {
+                ScrollerStyles.switchTo(style, in: compact.scroll)
+                let bar = style == .legacy ? compact.scroll.legacyScrollerWidth : 0
+                #expect(compact.viewport.height == compact.scroll.frame.height - bar)
+                #expect(compact.scroll.horizontalScroller?.isHidden == false)
+            }
             compact.scroll.scrollSideways(by: 500)
             #expect(compact.scroll.horizontalScroller?.isHidden == false)
             #expect(compact.scroll.horizontalScroller?.doubleValue ?? 0 > 0)

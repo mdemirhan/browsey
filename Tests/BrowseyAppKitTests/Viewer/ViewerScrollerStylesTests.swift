@@ -93,71 +93,79 @@ extension ExplorerWindowlessTests {
     }
 
     @Test func aTablePreviewSettlesWithEitherScroller() throws {
-        let titles = (0..<30).map { "Column \($0)" }.joined(separator: ",")
-        let body = (0..<200).map { row in (0..<30).map { "value \(row)-\($0)" }.joined(separator: ",") }
-        let table = try #require(DelimitedText.parse(([titles] + body).joined(separator: "\n")))
-        let view = ViewerTablePreview(frame: NSRect(x: 0, y: 0, width: 600, height: 400))
-        view.applyLook(theme: ViewerTheme.light[0], textSize: 13)
-        let window = window(view, view.frame.size)
-        defer { window.close() }
-        view.show(table, keepingPlace: false)
-        view.layoutSubtreeIfNeeded()
-        try ScrollerStyles.check(view) { _ in
-            let scroll = try #require(view.tableView.enclosingScrollView)
-            #expect(view.tableView.frame.width > scroll.contentView.bounds.width)
+        try ScrollerStyles.eachOpening { _ in
+            let titles = (0..<30).map { "Column \($0)" }.joined(separator: ",")
+            let body = (0..<200).map { row in (0..<30).map { "value \(row)-\($0)" }.joined(separator: ",") }
+            let table = try #require(DelimitedText.parse(([titles] + body).joined(separator: "\n")))
+            let view = ViewerTablePreview(frame: NSRect(x: 0, y: 0, width: 600, height: 400))
+            view.applyLook(theme: ViewerTheme.light[0], textSize: 13)
+            let window = window(view, view.frame.size)
+            defer { window.close() }
+            view.show(table, keepingPlace: false)
+            view.layoutSubtreeIfNeeded()
+            try ScrollerStyles.check(view) { _ in
+                let scroll = try #require(view.tableView.enclosingScrollView)
+                #expect(view.tableView.frame.width > scroll.contentView.bounds.width)
+            }
         }
     }
 
     @Test func aTreePreviewSettlesWithEitherScroller() throws {
-        let tree = ViewerTreePreview(frame: NSRect(x: 0, y: 0, width: 400, height: 200))
-        let window = window(tree, tree.frame.size)
-        defer { window.close() }
-        let json = "{" + (0..<60).map { "\"key \($0)\": \($0)" }.joined(separator: ", ") + "}"
-        guard case .success(let root) = try #require(JSONOutline.parse(json)) else {
-            Issue.record("the JSON wasn't read")
-            return
+        try ScrollerStyles.eachOpening { _ in
+            let tree = ViewerTreePreview(frame: NSRect(x: 0, y: 0, width: 400, height: 200))
+            let window = window(tree, tree.frame.size)
+            defer { window.close() }
+            let json = "{" + (0..<60).map { "\"key \($0)\": \($0)" }.joined(separator: ", ") + "}"
+            guard case .success(let root) = try #require(JSONOutline.parse(json)) else {
+                Issue.record("the JSON wasn't read")
+                return
+            }
+            tree.show(root, keepingPlace: false)
+            tree.outlineView.expandItem(nil, expandChildren: true)
+            tree.layoutSubtreeIfNeeded()
+            ScrollerStyles.check(tree)
         }
-        tree.show(root, keepingPlace: false)
-        tree.outlineView.expandItem(nil, expandChildren: true)
-        tree.layoutSubtreeIfNeeded()
-        ScrollerStyles.check(tree)
     }
 
     @Test func aPictureSettlesWithEitherScroller() throws {
-        let view = ViewerImageView(frame: NSRect(x: 0, y: 0, width: 300, height: 200))
-        let window = window(view, view.frame.size)
-        defer { window.close() }
-        let space = try #require(CGColorSpace(name: CGColorSpace.sRGB))
-        let context = try #require(
-            CGContext(
-                data: nil, width: 800, height: 600, bitsPerComponent: 8, bytesPerRow: 800 * 4, space: space,
-                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
-        let image = try #require(context.makeImage())
-        view.show(
-            DecodedPicture(image: image, isHDR: false), pixelSize: CGSize(width: 800, height: 600), kept: .none,
-            scale: 1)
-        view.show(place: (1, CGPoint(x: 0.5, y: 0.5)))
-        view.layoutSubtreeIfNeeded()
-        ScrollerStyles.check(view)
+        try ScrollerStyles.eachOpening { _ in
+            let view = ViewerImageView(frame: NSRect(x: 0, y: 0, width: 300, height: 200))
+            let window = window(view, view.frame.size)
+            defer { window.close() }
+            let space = try #require(CGColorSpace(name: CGColorSpace.sRGB))
+            let context = try #require(
+                CGContext(
+                    data: nil, width: 800, height: 600, bitsPerComponent: 8, bytesPerRow: 800 * 4, space: space,
+                    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+            let image = try #require(context.makeImage())
+            view.show(
+                DecodedPicture(image: image, isHDR: false), pixelSize: CGSize(width: 800, height: 600), kept: .none,
+                scale: 1)
+            view.show(place: (1, CGPoint(x: 0.5, y: 0.5)))
+            view.layoutSubtreeIfNeeded()
+            ScrollerStyles.check(view)
+        }
     }
 
     // A tree whose rows fit across: its last column takes what the tree shows, less a legacy scroller beside it, so
     // nothing scrolls sideways.
     @Test func aTreeThatFitsAcrossDoesntScrollSidewaysBesideEitherScroller() throws {
-        let tree = ViewerTreePreview(frame: NSRect(x: 0, y: 0, width: 800, height: 200))
-        let window = window(tree, tree.frame.size)
-        defer { window.close() }
-        let json = "{" + (0..<60).map { "\"k\($0)\": \($0)" }.joined(separator: ", ") + "}"
-        guard case .success(let root) = try #require(JSONOutline.parse(json)) else {
-            Issue.record("the JSON wasn't read")
-            return
-        }
-        tree.show(root, keepingPlace: false)
-        tree.outlineView.expandItem(nil, expandChildren: true)
-        tree.layoutSubtreeIfNeeded()
-        let scroll = try #require(tree.outlineView.enclosingScrollView)
-        ScrollerStyles.check(tree) { _ in
-            #expect(tree.outlineView.frame.width <= scroll.contentView.bounds.width + 0.5)
+        try ScrollerStyles.eachOpening { _ in
+            let tree = ViewerTreePreview(frame: NSRect(x: 0, y: 0, width: 800, height: 200))
+            let window = window(tree, tree.frame.size)
+            defer { window.close() }
+            let json = "{" + (0..<60).map { "\"k\($0)\": \($0)" }.joined(separator: ", ") + "}"
+            guard case .success(let root) = try #require(JSONOutline.parse(json)) else {
+                Issue.record("the JSON wasn't read")
+                return
+            }
+            tree.show(root, keepingPlace: false)
+            tree.outlineView.expandItem(nil, expandChildren: true)
+            tree.layoutSubtreeIfNeeded()
+            let scroll = try #require(tree.outlineView.enclosingScrollView)
+            ScrollerStyles.check(tree) { _ in
+                #expect(tree.outlineView.frame.width <= scroll.contentView.bounds.width + 0.5)
+            }
         }
     }
 

@@ -150,17 +150,19 @@ struct AlertCardTests {
     // A box of lines shorter than they are, with each of the system's scroll bars, changed while the alert shows: the
     // lines wrap in what the box shows, less a legacy scroller beside them, and none ends under it.
     @Test func theDetailLinesFitBesideEitherScroller() {
-        let names = (0..<30).map { "A file with a name long enough to wrap in the box \($0).txt" }
-        let list = DetailListView(lines: names)
-        list.frame = NSRect(x: 0, y: 0, width: 300, height: 90)
-        list.layoutSubtreeIfNeeded()
-        #expect(list.scrolls)
-        let padding = CGFloat(DialogLayout.DetailList.paddingHorizontal)
-        ScrollerStyles.check(list) { _ in
-            let shown = list.scroll.contentView.bounds.width
-            for row in list.rows {
-                #expect(row.frame.minX == padding && row.frame.maxX <= shown - padding, "\(row.frame) in \(shown)")
-                #expect(row.frame.height == ceil(row.height(forWidth: shown - 2 * padding)))
+        ScrollerStyles.eachOpening { _ in
+            let names = (0..<30).map { "A file with a name long enough to wrap in the box \($0).txt" }
+            let list = DetailListView(lines: names)
+            list.frame = NSRect(x: 0, y: 0, width: 300, height: 90)
+            list.layoutSubtreeIfNeeded()
+            #expect(list.scrolls)
+            let padding = CGFloat(DialogLayout.DetailList.paddingHorizontal)
+            ScrollerStyles.check(list) { _ in
+                let shown = list.scroll.contentView.bounds.width
+                for row in list.rows {
+                    #expect(row.frame.minX == padding && row.frame.maxX <= shown - padding, "\(row.frame) in \(shown)")
+                    #expect(row.frame.height == ceil(row.height(forWidth: shown - 2 * padding)))
+                }
             }
         }
     }

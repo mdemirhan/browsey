@@ -29,6 +29,9 @@ public final class HelpView: ThemedView {
     /// Lays the page out again when a scroller of the legacy style comes or goes (a page outgrowing the window, or the
     /// system's setting changed while Help is open).
     private var visibleArea: VisibleAreaWatch?
+    /// Laying the page out again for a scroller its first arrangement brought: once, so a page that brings the scroller
+    /// at one width and not the other can't go back and forth.
+    private var rearranging = false
     private let document: NSView
     private(set) var page: HelpPageView?
 
@@ -221,6 +224,14 @@ public final class HelpView: ThemedView {
         }
         page.frame = NSRect(x: sidePadding, y: top, width: columnWidth, height: height)
         document.frame = NSRect(x: 0, y: 0, width: scrollWidth, height: top + height + bottom)
+        // A legacy scroller that the page's height brings (or takes away) narrows what shows at once: the page is laid
+        // out again for it now, not a turn later when the scroll view says so, which would draw it under the scroller.
+        scroll.tile()
+        if scroll.visibleWidth != scrollWidth, !rearranging {
+            rearranging = true
+            defer { rearranging = false }
+            arrangePage(compact: compact)
+        }
     }
 }
 

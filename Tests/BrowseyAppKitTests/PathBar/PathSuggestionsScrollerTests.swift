@@ -29,24 +29,27 @@ import Testing
     // More rows than show: they end inside what the list shows, with a legacy scroller beside them or an overlay one
     // over them, as the setting changes while they show; and the list asks for the legacy scroller's room.
     @Test func moreRowsThanShowFitBesideEitherScroller() throws {
-        let view = Self.shown(20, maxHeight: 200)
-        let height = Double(view.frame.height)
-        #expect(height < 2 * PathSuggestionsView.padding + 20 * PathSuggestionsView.rowHeight)
-        let scroll = try #require(ScrollerStyles.scrollViews(in: view).first)
-        let widest = view.rows.map { Double($0.fittingWidth) }.max() ?? 0
-        let scroller = Double(NSScroller.scrollerWidth(for: .regular, scrollerStyle: .legacy))
-        #expect(widest + 2 * PathSuggestionsView.padding + scroller < PathSuggestionsView.maxWidth)
-        ScrollerStyles.check(view) { style in
-            let shown = scroll.contentView.bounds.width
-            for row in view.rows {
-                #expect(abs(row.frame.maxX - (shown - PathSuggestionsView.padding)) < 0.001, "\(row.frame) in \(shown)")
+        try ScrollerStyles.eachOpening { _ in
+            let view = Self.shown(20, maxHeight: 200)
+            let height = Double(view.frame.height)
+            #expect(height < 2 * PathSuggestionsView.padding + 20 * PathSuggestionsView.rowHeight)
+            let scroll = try #require(ScrollerStyles.scrollViews(in: view).first)
+            let widest = view.rows.map { Double($0.fittingWidth) }.max() ?? 0
+            let scroller = Double(NSScroller.scrollerWidth(for: .regular, scrollerStyle: .legacy))
+            #expect(widest + 2 * PathSuggestionsView.padding + scroller < PathSuggestionsView.maxWidth)
+            ScrollerStyles.check(view) { style in
+                let shown = scroll.contentView.bounds.width
+                for row in view.rows {
+                    #expect(
+                        abs(row.frame.maxX - (shown - PathSuggestionsView.padding)) < 0.001, "\(row.frame) in \(shown)")
+                }
+                let room = style == .legacy ? scroller : 0
+                #expect(
+                    view.fittingWidth(height: height)
+                        == min(
+                            PathSuggestionsView.maxWidth,
+                            max(PathSuggestionsView.minWidth, widest + 2 * PathSuggestionsView.padding + room)))
             }
-            let room = style == .legacy ? scroller : 0
-            #expect(
-                view.fittingWidth(height: height)
-                    == min(
-                        PathSuggestionsView.maxWidth,
-                        max(PathSuggestionsView.minWidth, widest + 2 * PathSuggestionsView.padding + room)))
         }
     }
 

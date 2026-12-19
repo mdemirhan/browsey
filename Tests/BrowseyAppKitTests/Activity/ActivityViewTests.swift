@@ -17,56 +17,63 @@ struct ActivityViewTests {
     // More rows than show, with each of the system's scroll bars, changed while the list is open: the rows are as wide
     // as what the list shows, less a legacy scroller beside them, so Stop is never under it.
     @Test func theRowsFollowTheScrollBarsChangedWhileTheListIsOpen() {
-        let view = ActivityView(
-            items: (0..<11).map {
-                ActivityItem(
-                    id: "job-\($0)", kind: .folderSize, title: "Folder \($0)", detail: "Waiting to calculate its size",
-                    progress: nil, isWaiting: true)
-            })
-        view.frame = NSRect(origin: .zero, size: view.listSize)
-        view.layoutSubtreeIfNeeded()
-        ScrollerStyles.check(view) { _ in
-            let shown = view.scroll.contentView.bounds.width
-            #expect(view.rows.allSatisfy { $0.frame.width == shown })
-            #expect(view.rows.allSatisfy { $0.stop.frame.maxX <= $0.bounds.width })
+        ScrollerStyles.eachOpening { _ in
+            let view = ActivityView(
+                items: (0..<11).map {
+                    ActivityItem(
+                        id: "job-\($0)", kind: .folderSize, title: "Folder \($0)",
+                        detail: "Waiting to calculate its size",
+                        progress: nil, isWaiting: true)
+                })
+            view.frame = NSRect(origin: .zero, size: view.listSize)
+            view.layoutSubtreeIfNeeded()
+            ScrollerStyles.check(view) { _ in
+                let shown = view.scroll.contentView.bounds.width
+                #expect(view.rows.allSatisfy { $0.frame.width == shown })
+                #expect(view.rows.allSatisfy { $0.stop.frame.maxX <= $0.bounds.width })
+            }
         }
     }
 
-    // A row for each, a bar only where how far is known, and Stop for the row's own item.
+    // A row for each, a bar only where how far is known, and Stop for the row's own item, opened with each of the
+    // system's scroll bars.
     @Test func listsEachWithItsBarAndStop() throws {
-        let view = ActivityView(items: Self.items)
-        var stopped: [String] = []
-        view.onStop = { stopped.append($0.id) }
-        view.frame = NSRect(origin: .zero, size: view.listSize)
-        view.layoutSubtreeIfNeeded()
-        let rows = view.rows
-        #expect(rows.map(\.item.id) == ["op", "job"])
-        let bars = rows.map { $0.subviews.compactMap { $0 as? NSProgressIndicator }.first }
-        #expect(bars.map { $0?.isHidden } == [false, true])
-        #expect(bars.first??.doubleValue == 0.25)
-        #expect(rows.map(\.stop.toolTip) == ["Stop", "Stop Waiting"])
-        rows[1].stop.sendAction(rows[1].stop.action, to: rows[1].stop.target)
-        #expect(stopped == ["job"])
-        #expect(view.listSize.height > 2 * ActivityView.rowHeight)
+        ScrollerStyles.eachOpening { _ in
+            let view = ActivityView(items: Self.items)
+            var stopped: [String] = []
+            view.onStop = { stopped.append($0.id) }
+            view.frame = NSRect(origin: .zero, size: view.listSize)
+            view.layoutSubtreeIfNeeded()
+            let rows = view.rows
+            #expect(rows.map(\.item.id) == ["op", "job"])
+            let bars = rows.map { $0.subviews.compactMap { $0 as? NSProgressIndicator }.first }
+            #expect(bars.map { $0?.isHidden } == [false, true])
+            #expect(bars.first??.doubleValue == 0.25)
+            #expect(rows.map(\.stop.toolTip) == ["Stop", "Stop Waiting"])
+            rows[1].stop.sendAction(rows[1].stop.action, to: rows[1].stop.target)
+            #expect(stopped == ["job"])
+            #expect(view.listSize.height > 2 * ActivityView.rowHeight)
 
-        // More rows than it shows at once scroll under the header: the list grows no taller, and every row is there.
-        let many = ActivityView(
-            items: (0..<11).map {
-                ActivityItem(
-                    id: "job-\($0)", kind: .folderSize, title: "Folder \($0)", detail: "Waiting to calculate its size",
-                    progress: nil, isWaiting: true)
-            })
-        let six = ActivityView(items: Array(many.items.prefix(ActivityView.visibleRows)))
-        #expect(many.listSize == six.listSize)
-        many.frame = NSRect(origin: .zero, size: many.listSize)
-        many.layoutSubtreeIfNeeded()
-        #expect(many.rows.count == 11 && many.scroll.documentView?.frame.height == 11 * ActivityView.rowHeight)
-        #expect(abs(many.scroll.frame.height - Double(ActivityView.visibleRows) * ActivityView.rowHeight) < 0.5)
-        #expect(many.rows.allSatisfy { $0.frame.width == many.scroll.frame.width })
+            // More rows than it shows at once scroll under the header: the list grows no taller, and every row is there.
+            let many = ActivityView(
+                items: (0..<11).map {
+                    ActivityItem(
+                        id: "job-\($0)", kind: .folderSize, title: "Folder \($0)",
+                        detail: "Waiting to calculate its size",
+                        progress: nil, isWaiting: true)
+                })
+            let six = ActivityView(items: Array(many.items.prefix(ActivityView.visibleRows)))
+            #expect(many.listSize == six.listSize)
+            many.frame = NSRect(origin: .zero, size: many.listSize)
+            many.layoutSubtreeIfNeeded()
+            #expect(many.rows.count == 11 && many.scroll.documentView?.frame.height == 11 * ActivityView.rowHeight)
+            #expect(abs(many.scroll.frame.height - Double(ActivityView.visibleRows) * ActivityView.rowHeight) < 0.5)
+            #expect(many.rows.allSatisfy { $0.frame.width == many.scroll.visibleWidth })
 
-        // Opened on what runs, it lists that in its usual order.
-        let later = ActivityView(items: [Self.items[1]])
-        #expect(later.rows.map(\.item.id) == ["job"])
+            // Opened on what runs, it lists that in its usual order.
+            let later = ActivityView(items: [Self.items[1]])
+            #expect(later.rows.map(\.item.id) == ["job"])
+        }
     }
 
     // The list is told what runs several times a second: a row whose item is still listed stays the view it was,

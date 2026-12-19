@@ -66,24 +66,26 @@ extension ExplorerWindowlessTests {
         // More operations than the list shows, with each of the system's scroll bars, changed while it is open: the
         // rows are as wide as what the list shows, less a legacy scroller beside them.
         @Test func theRowsFitBesideEitherScroller() {
-            let history = UndoHistory(clock: { Date(timeIntervalSince1970: 1_700_000_000) })
-            for number in 0..<30 { history.record(UndoToolbarTests.rename("/p/a\(number)", "/p/b\(number)")) }
-            let view = UndoHistoryView(
-                content: UndoHistoryRows.content(history, homePath: "/Users/demo"), undoKey: "⌘Z", redoKey: "⇧⌘Z",
-                now: { Date(timeIntervalSince1970: 1_700_000_000) })
-            let size = view.fittingSize(viewportWidth: 1000)
-            let window = NSWindow(
-                contentRect: NSRect(origin: .zero, size: size), styleMask: [.borderless], backing: .buffered,
-                defer: true)
-            window.isReleasedWhenClosed = false
-            defer { window.close() }
-            window.contentView = view
-            view.layoutSubtreeIfNeeded()
-            let scrolls = ScrollerStyles.scrollViews(in: view)
-            ScrollerStyles.check(view) { _ in
-                for scroll in scrolls {
-                    let shown = scroll.contentView.bounds.width
-                    #expect(scroll.documentView?.subviews.allSatisfy { $0.frame.width == shown } == true)
+            ScrollerStyles.eachOpening { _ in
+                let history = UndoHistory(clock: { Date(timeIntervalSince1970: 1_700_000_000) })
+                for number in 0..<30 { history.record(UndoToolbarTests.rename("/p/a\(number)", "/p/b\(number)")) }
+                let view = UndoHistoryView(
+                    content: UndoHistoryRows.content(history, homePath: "/Users/demo"), undoKey: "⌘Z", redoKey: "⇧⌘Z",
+                    now: { Date(timeIntervalSince1970: 1_700_000_000) })
+                let size = view.fittingSize(viewportWidth: 1000)
+                let window = NSWindow(
+                    contentRect: NSRect(origin: .zero, size: size), styleMask: [.borderless], backing: .buffered,
+                    defer: true)
+                window.isReleasedWhenClosed = false
+                defer { window.close() }
+                window.contentView = view
+                view.layoutSubtreeIfNeeded()
+                let scrolls = ScrollerStyles.scrollViews(in: view)
+                ScrollerStyles.check(view) { _ in
+                    for scroll in scrolls {
+                        let shown = scroll.contentView.bounds.width
+                        #expect(scroll.documentView?.subviews.allSatisfy { $0.frame.width == shown } == true)
+                    }
                 }
             }
         }

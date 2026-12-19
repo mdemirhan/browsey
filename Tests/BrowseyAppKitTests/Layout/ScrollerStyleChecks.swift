@@ -1,6 +1,7 @@
 // What every scroll view's tests check of the system's two scroller styles, and the guard that none forces one
 import AppKit
 import Foundation
+import ObjectiveC
 import Testing
 
 @testable import BrowseyAppKit
@@ -20,6 +21,27 @@ enum ScrollerStyles {
         }
         walk(view)
         return found
+    }
+
+    /// Runs `body` once as each of the system's settings opens the app with: overlay scroll bars, then legacy ones
+    /// (Show scroll bars: Always). Every scroll view `body` makes starts with that style, whatever this Mac's setting
+    /// is, so a view made with either is checked on any Mac. `body` runs on the main thread without a pause, so no other
+    /// test makes a scroll view meanwhile.
+    static func eachOpening(_ body: @MainActor (NSScroller.Style) throws -> Void) rethrows {
+        for style in [NSScroller.Style.overlay, .legacy] {
+            try opening(with: style) { try body(style) }
+        }
+    }
+
+    /// `body`, with the system's style taken to be `style` (`NSScroller.preferredScrollerStyle`) while it runs.
+    static func opening<T>(with style: NSScroller.Style, _ body: () throws -> T) rethrows -> T {
+        let selector = #selector(getter: NSScroller.preferredScrollerStyle)
+        guard let method = class_getClassMethod(NSScroller.self, selector) else { return try body() }
+        let system = method_getImplementation(method)
+        let chosen: @convention(block) (AnyObject) -> Int = { _ in style.rawValue }
+        method_setImplementation(method, imp_implementationWithBlock(chosen))
+        defer { method_setImplementation(method, system) }
+        return try body()
     }
 
     /// Switches every scroll view under `root` to `style`, as the system does when its setting changes, then lays out

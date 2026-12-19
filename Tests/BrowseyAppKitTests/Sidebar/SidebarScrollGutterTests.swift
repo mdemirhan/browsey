@@ -79,32 +79,35 @@ import Testing
     // gutter leaves each time (the gutter a legacy scroller's width while it shows, 8 otherwise), and the rows' views
     // end inside what the list shows.
     @Test func aListOfRowsFollowsTheScrollBarsChangedWhileItShows() throws {
-        let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 260, height: 300), styleMask: [], backing: .buffered, defer: true)
-        window.isReleasedWhenClosed = false
-        defer { window.close() }
-        let list = SidebarListView(subview: .tree)
-        window.contentView = list
-        list.frame = NSRect(x: 0, y: 0, width: 260, height: 300)
-        let rows = (0..<40).map { number in
-            let item = TreePresentationItem(
-                id: .filesystem("/Folder \(number)"), kind: .filesystem, label: "Folder \(number)", depth: 0,
-                path: "/Folder \(number)", parentID: nil, expanded: false, canExpand: false)
-            return SidebarListRow.item(
-                SidebarRowState(
-                    item: item, subview: .tree, selection: .none, menuTarget: false, drop: nil, ejecting: false,
-                    dragging: false, dropLine: nil, showsLoading: false, hasDisclosure: true))
-        }
-        list.apply(rows)
-        list.layoutSubtreeIfNeeded()
-        let scroll = list.scroll
-        let scroller = NSScroller.scrollerWidth(for: .regular, scrollerStyle: .legacy)
-        ScrollerStyles.check(list) { style in
-            let gutter = style == .legacy ? Double(scroller) : 8
-            #expect(scroll.gutter == gutter)
-            #expect(scroll.contentView.frame.width == 260 - CGFloat(gutter))
-            #expect(list.outline.tableColumns.first?.width == 260 - CGFloat(gutter))
-            #expect(ScrollerStyles.overhangs(in: scroll).isEmpty, "\(ScrollerStyles.overhangs(in: scroll))")
+        try ScrollerStyles.eachOpening { _ in
+            let window = NSWindow(
+                contentRect: NSRect(x: 0, y: 0, width: 260, height: 300), styleMask: [], backing: .buffered, defer: true
+            )
+            window.isReleasedWhenClosed = false
+            defer { window.close() }
+            let list = SidebarListView(subview: .tree)
+            window.contentView = list
+            list.frame = NSRect(x: 0, y: 0, width: 260, height: 300)
+            let rows = (0..<40).map { number in
+                let item = TreePresentationItem(
+                    id: .filesystem("/Folder \(number)"), kind: .filesystem, label: "Folder \(number)", depth: 0,
+                    path: "/Folder \(number)", parentID: nil, expanded: false, canExpand: false)
+                return SidebarListRow.item(
+                    SidebarRowState(
+                        item: item, subview: .tree, selection: .none, menuTarget: false, drop: nil, ejecting: false,
+                        dragging: false, dropLine: nil, showsLoading: false, hasDisclosure: true))
+            }
+            list.apply(rows)
+            list.layoutSubtreeIfNeeded()
+            let scroll = list.scroll
+            let scroller = NSScroller.scrollerWidth(for: .regular, scrollerStyle: .legacy)
+            ScrollerStyles.check(list) { style in
+                let gutter = style == .legacy ? Double(scroller) : 8
+                #expect(scroll.gutter == gutter)
+                #expect(scroll.contentView.frame.width == 260 - CGFloat(gutter))
+                #expect(list.outline.tableColumns.first?.width == 260 - CGFloat(gutter))
+                #expect(ScrollerStyles.overhangs(in: scroll).isEmpty, "\(ScrollerStyles.overhangs(in: scroll))")
+            }
         }
     }
 }

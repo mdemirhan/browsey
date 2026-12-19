@@ -231,35 +231,40 @@ import Testing
     }
 
     // The conflict: after a refusal, the recorder still takes ⌘D before the menu would; the row grows to 60 with the
-    // note and its buttons on one line under the keys.
+    // note and its buttons on one line under the keys. Opened with each of the system's scroll bars.
     @Test func drawsTheConflictUnderTheKeysWithReassignAndCancelAtTheEnd() throws {
-        let (controller, _, view) = try make()
-        view.setQuery("Move to Trash")
-        let place = try slot(.trashSelection, 1, in: view)
-        place.perform()
-        press(Kit.letter("k", window: controller.window), in: controller)
-        #expect(notes(view) == ["Typing K in the list filters it. Add ⌘, ⌃ or ⌥ to use it as a shortcut."])
-        #expect(press(Kit.letter("d", .command, window: controller.window), in: controller))
-        #expect(notes(view) == ["⌘D is already used by Duplicate."])
-        Kit.layout(controller)
-        let row = try #require(view.row(.trashSelection))
-        // The row is wider than its content by what its keys draw past it, on each side (`ShortcutRowView.place`).
-        let width = row.contentWidth
-        #expect(width == 540 && row.frame.width == 540 + 2 * ShortcutRowView.overhang)
-        #expect(row.arrange(width: width) == 60)
-        let note = try #require(row.noteText)
-        let reassign = try #require(row.reassignButton)
-        let cancel = try #require(row.cancelButton)
-        // 5 of padding, the line of 22, 6, then the buttons' 22 with the note centred on them.
-        #expect(reassign.frame.minY == 33 && cancel.frame.minY == 33 && reassign.frame.height == 22)
-        #expect(abs(note.frame.midY - reassign.frame.midY) < 0.01)
-        #expect(cancel.frame.maxX == width)
-        #expect(cancel.frame.minX - reassign.frame.maxX == 6)
-        #expect(reassign.frame.minX - note.frame.maxX == 10)
-        // Cancel takes the note away and the row back to its one line.
-        Kit.click(cancel)
-        #expect(notes(view).isEmpty)
-        #expect(view.row(.trashSelection)?.arrange(width: width) == 32)
+        try ScrollerStyles.eachOpening { style in
+            let (controller, _, view) = try make()
+            view.setQuery("Move to Trash")
+            let place = try slot(.trashSelection, 1, in: view)
+            place.perform()
+            press(Kit.letter("k", window: controller.window), in: controller)
+            #expect(notes(view) == ["Typing K in the list filters it. Add ⌘, ⌃ or ⌥ to use it as a shortcut."])
+            #expect(press(Kit.letter("d", .command, window: controller.window), in: controller))
+            #expect(notes(view) == ["⌘D is already used by Duplicate."])
+            Kit.layout(controller)
+            let row = try #require(view.row(.trashSelection))
+            // The row is wider than its content by what its keys draw past it, on each side (`ShortcutRowView.place`).
+            let width = row.contentWidth
+            // The page's width less the card's 12 on each side: 540 beside an overlay scroll bar.
+            let page = try Kit.page(controller)
+            #expect(width == page.frame.width - 24 && row.frame.width == width + 2 * ShortcutRowView.overhang)
+            #expect(style == .legacy || width == 540)
+            #expect(row.arrange(width: width) == 60)
+            let note = try #require(row.noteText)
+            let reassign = try #require(row.reassignButton)
+            let cancel = try #require(row.cancelButton)
+            // 5 of padding, the line of 22, 6, then the buttons' 22 with the note centred on them.
+            #expect(reassign.frame.minY == 33 && cancel.frame.minY == 33 && reassign.frame.height == 22)
+            #expect(abs(note.frame.midY - reassign.frame.midY) < 0.01)
+            #expect(cancel.frame.maxX == width)
+            #expect(cancel.frame.minX - reassign.frame.maxX == 6)
+            #expect(reassign.frame.minX - note.frame.maxX == 10)
+            // Cancel takes the note away and the row back to its one line.
+            Kit.click(cancel)
+            #expect(notes(view).isEmpty)
+            #expect(view.row(.trashSelection)?.arrange(width: width) == 32)
+        }
     }
 
     // Every row has the same fixed columns, so nothing moves: ↺ (only on a changed row), Key 1 and Key 2, each key as

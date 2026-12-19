@@ -45,31 +45,33 @@ extension ExplorerWindowlessTests {
         // grid shows, a legacy scroller beside them rather than over the last column, and the picker asks for the
         // scroller's width more, which holds it with the grid's margin either side.
         @Test func theGridKeepsItsColumnsBesideEitherScroller() throws {
-            let picker = FavoriteIconPopover(name: "Box", current: .folder, choose: { _ in })
-            let view = picker.view
-            let window = NSWindow(
-                contentRect: NSRect(origin: .zero, size: view.fittedSize), styleMask: [], backing: .buffered,
-                defer: true)
-            window.isReleasedWhenClosed = false
-            defer { window.close() }
-            window.contentView = view
-            view.layoutSubtreeIfNeeded()
-            let scroll = try #require(ScrollerStyles.scrollViews(in: view).first)
-            let scroller = NSScroller.scrollerWidth(for: .regular, scrollerStyle: .legacy)
-            let margin = FavoriteIconPickerView.inset + FavoriteIconPickerView.gridMargin
-            ScrollerStyles.check(view) { style in
-                let room = style == .legacy ? scroller : 0
-                #expect(scroll.contentView.bounds.width == FavoriteIconGridView.width)
-                #expect(view.grid.frame.width == FavoriteIconGridView.width)
-                #expect(scroll.frame.width == FavoriteIconGridView.width + room)
-                #expect(view.fittedSize == FavoriteIconPickerView.size(scrollerStyle: style))
-                #expect(view.fittedSize.width == 2 * margin + FavoriteIconGridView.width + room)
-                // The popover itself takes that size, as the style changes.
-                #expect(picker.contentSizeForTesting == view.fittedSize)
-                // At that size, as the popover takes it, the scroller is inside with the grid's margin either side.
-                window.setContentSize(view.fittedSize)
+            try ScrollerStyles.eachOpening { _ in
+                let picker = FavoriteIconPopover(name: "Box", current: .folder, choose: { _ in })
+                let view = picker.view
+                let window = NSWindow(
+                    contentRect: NSRect(origin: .zero, size: view.fittedSize), styleMask: [], backing: .buffered,
+                    defer: true)
+                window.isReleasedWhenClosed = false
+                defer { window.close() }
+                window.contentView = view
                 view.layoutSubtreeIfNeeded()
-                #expect(scroll.frame.minX == margin && scroll.frame.maxX == view.bounds.width - margin)
+                let scroll = try #require(ScrollerStyles.scrollViews(in: view).first)
+                let scroller = NSScroller.scrollerWidth(for: .regular, scrollerStyle: .legacy)
+                let margin = FavoriteIconPickerView.inset + FavoriteIconPickerView.gridMargin
+                ScrollerStyles.check(view) { style in
+                    let room = style == .legacy ? scroller : 0
+                    #expect(scroll.contentView.bounds.width == FavoriteIconGridView.width)
+                    #expect(view.grid.frame.width == FavoriteIconGridView.width)
+                    #expect(scroll.frame.width == FavoriteIconGridView.width + room)
+                    #expect(view.fittedSize == FavoriteIconPickerView.size(scrollerStyle: style))
+                    #expect(view.fittedSize.width == 2 * margin + FavoriteIconGridView.width + room)
+                    // The popover itself takes that size, as the style changes.
+                    #expect(picker.contentSizeForTesting == view.fittedSize)
+                    // At that size, as the popover takes it, the scroller is inside with the grid's margin either side.
+                    window.setContentSize(view.fittedSize)
+                    view.layoutSubtreeIfNeeded()
+                    #expect(scroll.frame.minX == margin && scroll.frame.maxX == view.bounds.width - margin)
+                }
             }
         }
 
