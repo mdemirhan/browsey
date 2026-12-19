@@ -4,7 +4,7 @@ import BrowseyOperations
 
 /// What a Move To box says of what is done in the folder chosen: Move To's, Extract To's and the Links & Aliases ones'.
 struct ChosenFolderWords: Equatable {
-    /// The box's button, which "Create and …" names when a folder typed is made first.
+    /// The box's button, which "Create Folder and …" names when a folder typed is made first.
     var button: String
     /// Why nothing is done in the Trash.
     var intoTrash: String

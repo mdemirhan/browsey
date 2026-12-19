@@ -574,7 +574,7 @@ extension MainWindowController {
     /// (`typedDestinationAsOnDisk`): the write is sent there and the folder remembered by that spelling. Queued or sent
     /// to the review, the box closes and the folder is remembered as a destination; cancelled, it stays as it was;
     /// refused, it says why under the field. A folder that doesn't exist yet, in one that does, is offered to be made
-    /// first: the box's button says "Create and Move" (or Extract), and the next submit makes it.
+    /// first: the box's button says "Create Folder and Move" (or Extract), and the next submit makes it.
     func submitChosenFolder(
         _ destination: GoToSubmission, box: GoToFolderBox, actions: WindowWriteActions, words: ChosenFolderWords,
         refusal: @escaping @MainActor (DiskPath) -> String? = { _ in nil },
@@ -698,7 +698,7 @@ extension MainWindowController {
         guard creates else {
             offer(
                 "There\u{2019}s no folder \u{201C}\(folder.name)\u{201D} yet. "
-                    + "Create and \(words.button) makes it, then \(words.afterCreating).",
+                    + "Create Folder and \(words.button) makes it, then \(words.afterCreating).",
                 folder)
             return .cancelled
         }

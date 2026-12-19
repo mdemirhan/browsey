@@ -414,7 +414,7 @@ final class GoToFolderBox: DialogPanelView, NSTextFieldDelegate, GoToRowOwner {
     }
 
     private var submitTitle: String {
-        if state.createsFolder { return "Create and \(options.submitLabel)" }
+        if state.createsFolder { return "Create Folder and \(options.submitLabel)" }
         return commandHeld ? Self.newTabTitle : options.submitLabel
     }
 

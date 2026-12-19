@@ -451,7 +451,7 @@ They share the field, the completions, the ranking and the keys, so a fix to the
 - Move To and Extract To choose where items go, so they open on the folder shown with nothing in the list selected;
   a click only puts a folder in the field, the pointer over a row selects nothing, and Return or a double click sends the items where the field says.
   Their list adds the folders chosen there before and puts the other pane's folder first.
-- A folder typed that doesn't exist yet, in one that does, is made after a second Return, the button saying Create and Move (or Extract).
+- A folder typed that doesn't exist yet, in one that does, is made after a second Return, the button saying Create Folder and Move (or Extract, Make Alias, Make Link, Make Relative Link).
   It is a New Folder of its own, undone apart from the move, and none is made inside an item being moved or in the Trash.
 - ↑ and ↓ put the selected folder's path in the field;
   Esc gives back what was typed, and a second Esc closes the box.

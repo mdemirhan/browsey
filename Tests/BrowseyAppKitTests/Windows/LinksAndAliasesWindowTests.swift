@@ -112,13 +112,31 @@ extension ExplorerWindowlessTests {
             let box = try openBox(window, .makeSymbolicLinkIn, ["note.txt"])
             let new = path(window, "Alpha/New")
             submit(box, new, in: window)
-            #expect(await waitUntil { box.submitButton.title == "Create and Make Link" })
+            #expect(await waitUntil { box.submitButton.title == "Create Folder and Make Link" })
             #expect(
                 box.errorLabel.stringValue
-                    == "There\u{2019}s no folder \u{201C}New\u{201D} yet. Create and Make Link makes it, then makes the links."
+                    == "There\u{2019}s no folder \u{201C}New\u{201D} yet. Create Folder and Make Link makes it, then makes the links."
             )
             DialogKeys.press(36, "\r", in: window.tab.window)
             #expect(await waitUntil { held(window, "Alpha/New/note.txt symlink") != nil && !window.tab.isWriteLocked })
+            await window.close()
+        }
+
+        // The longest of the boxes' buttons, a relative link made in a folder made first, fits its title and stays
+        // clear of Choose… and Cancel inside the footer.
+        @Test func theLongestButtonFitsBesideTheOthers() async throws {
+            let window = try await open()
+            let box = try openBox(window, .makeRelativeSymbolicLinkIn, ["note.txt"])
+            submit(box, path(window, "Alpha/New"), in: window)
+            #expect(await waitUntil { box.submitButton.title == "Create Folder and Make Relative Link" })
+            window.tab.window?.contentView?.layoutSubtreeIfNeeded()
+            let submit = box.submitButton.frame
+            let cancel = box.cancelButton.frame
+            let browse = try #require(box.browseButton).frame
+            #expect(submit.width >= box.submitButton.preferredWidth)
+            #expect(submit.maxX <= box.footer.bounds.maxX)
+            #expect(cancel.maxX <= submit.minX)
+            #expect(browse.maxX <= cancel.minX)
             await window.close()
         }
 

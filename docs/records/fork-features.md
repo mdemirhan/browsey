@@ -145,7 +145,7 @@ an extension, a slow run). Each is taken where today's test still has the assump
    (search results) are numbered in the folder chosen.
 7. Make Relative Symbolic Link In… into a folder on another disk is refused under the field: a relative path there
    breaks when that disk is mounted under another name.
-8. A folder typed that isn't there is made first ("Create and Make Alias"), as Move To does.
+8. A folder typed that isn't there is made first ("Create Folder and Make Alias"), as Move To does.
 9. One Undo moves what one command made to the Trash; a stop says how many were made.
 10. The right-click menu of an item has the same Links & Aliases submenu where Make Alias and Make Symbolic Link were.
 11. Each command is in the command palette, Help and Settings → Shortcuts.
@@ -188,7 +188,8 @@ Answered by "Task orchestration" for the owner (decided with Fable at medium), 2
    “Report.pdf” In" / "Make Symbolic Links to 3 Items In", "Make Relative Symbolic Link to “Report.pdf” In" / "Make
    Relative Symbolic Links to 3 Items In"; buttons "Make Alias", "Make Link", "Make Relative Link", and "Create and Make
    Link" where a typed folder is made first, as "Create and Move". Logged for the owner: "Create Folder and Make Link",
-   which would change Move To and Extract To too.
+   which would change Move To and Extract To too. The owner chose it on 2026-12-19, for all five boxes: "Create Folder
+   and Move", "… and Extract", "… and Make Alias", "… and Make Link", "… and Make Relative Link".
 3. **Legacy scroll bars, superseded by the owner on 2026-12-19:** "yes, include it. and if the user or macos changes
    this while app is running, it should automatically switch all views correctly. there should be very solid tests
    around this as well. no room for mistakes here." Every scroll view follows the system's scroll bar setting from

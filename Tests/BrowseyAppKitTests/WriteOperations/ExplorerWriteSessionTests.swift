@@ -369,7 +369,7 @@ private func gatheredPasteEnded(lockedMoved: Bool) -> WriteOperationEvent {
         await fixture.coordinator.shutDown(maxWaitMs: 0)
     }
 
-    // A folder made for Move To's "Create and Move": its window closes while it is made, another window open, which
+    // A folder made for Move To's "Create Folder and Move": its window closes while it is made, another window open, which
     // the operation goes to; the wait for it ends, as this window never hears its end.
     @Test func makingAFolderStopsWaitingWhenItsWindowCloses() async throws {
         let folder = try TemporaryDirectory()

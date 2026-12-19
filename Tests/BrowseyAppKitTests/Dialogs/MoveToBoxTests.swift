@@ -120,24 +120,24 @@ extension ExplorerWindowlessTests {
             await close(window)
         }
 
-        // A folder that isn't there, in one that is, is offered to be made: the button says Create and Move, and the
+        // A folder that isn't there, in one that is, is offered to be made: the button says Create Folder and Move, and the
         // next Return makes it and moves the item into it. Typing something else takes the offer back.
         @Test func makesAFolderThatIsNotThereYet() async throws {
             let window = try await open()
             let box = try openMove(window, ["note.txt"])
             let nowhere = window.folder.appendingPathComponent("Nowhere").path
             submit(box, nowhere, in: window)
-            #expect(await waitUntil { box.submitButton.title == "Create and Move" })
+            #expect(await waitUntil { box.submitButton.title == "Create Folder and Move" })
             #expect(
                 box.errorLabel.stringValue
                     == "There\u{2019}s no folder \u{201C}Nowhere\u{201D} yet. "
-                    + "Create and Move makes it, then moves the items.")
+                    + "Create Folder and Move makes it, then moves the items.")
             #expect(!window.exists("Nowhere"))
             DialogKeys.type(nowhere + "2", into: box)
             #expect(box.submitButton.title == "Move")
             #expect(box.errorLabel.isHidden)
             submit(box, nowhere, in: window)
-            #expect(await waitUntil { box.submitButton.title == "Create and Move" })
+            #expect(await waitUntil { box.submitButton.title == "Create Folder and Move" })
             DialogKeys.press(36, "\r", in: window.tab.window)
             #expect(await waitUntil { window.exists("Nowhere/note.txt") })
             #expect(await waitUntil { window.tab.goToBox == nil })
@@ -145,7 +145,7 @@ extension ExplorerWindowlessTests {
             await close(window)
         }
 
-        // A text edited in the Viewer view is asked about before Create and Move makes its folder: Cancel leaves no
+        // A text edited in the Viewer view is asked about before Create Folder and Move makes its folder: Cancel leaves no
         // folder, the box and the edits; Don't Save makes it and moves the file.
         @Test func asksAboutEditsBeforeMakingTheFolder() async throws {
             let window = try await open()
@@ -160,7 +160,7 @@ extension ExplorerWindowlessTests {
             let box = try #require(window.tab.goToBox)
             let nowhere = window.folder.appendingPathComponent("Nowhere").path
             submit(box, nowhere, in: window)
-            #expect(await waitUntil { box.submitButton.title == "Create and Move" })
+            #expect(await waitUntil { box.submitButton.title == "Create Folder and Move" })
             DialogKeys.press(36, "\r", in: window.tab.window)
             #expect(await waitUntil { window.tab.frontAlert != nil })
             #expect(!window.exists("Nowhere"), "nothing made while it asks")
@@ -169,7 +169,7 @@ extension ExplorerWindowlessTests {
             #expect(!window.exists("Nowhere"))
             #expect(await waitUntil { window.tab.goToBox === box && !box.state.submitting })
             #expect(viewer.isDirty)
-            #expect(box.submitButton.title == "Create and Move")
+            #expect(box.submitButton.title == "Create Folder and Move")
             #expect(box.field.currentEditor() != nil, "the field has the keyboard again")
             box.submitButton.performClick(nil)
             #expect(await waitUntil { window.tab.frontAlert != nil })
@@ -295,13 +295,13 @@ extension ExplorerWindowlessTests {
             await close(window)
         }
 
-        // Create and Move preserves a trailing space protected by quotes in the created folder's exact bytes.
+        // Create Folder and Move preserves a trailing space protected by quotes in the created folder's exact bytes.
         @Test func createAndMovePreservesTrailingSpaceInQuotedFolderName() async throws {
             let window = try await open()
             let spaced = window.folder.appendingPathComponent("Archive ").path
             let box = try openMove(window, ["note.txt"])
             submit(box, "'\(spaced)'", in: window)
-            #expect(await waitUntil { box.state.createsFolder && box.submitButton.title == "Create and Move" })
+            #expect(await waitUntil { box.state.createsFolder && box.submitButton.title == "Create Folder and Move" })
             DialogKeys.press(36, "\r", in: window.tab.window)
             #expect(await waitUntil { window.exists("Archive /note.txt") })
             #expect(!window.exists("Archive/note.txt"))
@@ -332,7 +332,7 @@ extension ExplorerWindowlessTests {
             await close(window)
         }
 
-        // Confirming Create and Move creates the exact offered destination even if an unescaped twin appears before
+        // Confirming Create Folder and Move creates the exact offered destination even if an unescaped twin appears before
         // confirmation.
         @Test func confirmingCreateAndMoveKeepsOfferedLiteralDestination() async throws {
             let window = try await open()
@@ -340,7 +340,7 @@ extension ExplorerWindowlessTests {
             let unescapedTwin = window.folder.appendingPathComponent("New Folder")
             let box = try openMove(window, ["note.txt"])
             submit(box, literal.path, in: window)
-            #expect(await waitUntil { box.state.createsFolder && box.submitButton.title == "Create and Move" })
+            #expect(await waitUntil { box.state.createsFolder && box.submitButton.title == "Create Folder and Move" })
             // Another process creates the unescaped twin before confirmation.
             try FileManager.default.createDirectory(at: unescapedTwin, withIntermediateDirectories: true)
             DialogKeys.press(36, "\r", in: window.tab.window)
