@@ -109,13 +109,19 @@ public enum SavedSpellings {
     /// system's name for it, or either as a `URL` spells it. Each names the real home, on the system's own disk, so
     /// no disk is asked: a saved tab comes back by it before anything is listed. Any other path as it is.
     public static func respellingHome(_ path: DiskPath, home: Home) -> DiskPath {
-        guard !home.real.string.isEmpty else { return path }
-        let earlier = [home.system, home.system.asAURLSpells(), home.real.asAURLSpells()]
-            .compactMap { $0 }
-            .filter { $0 != home.real && !$0.string.isEmpty }
-        guard let old = earlier.first(where: { path.isAtOrInside($0) }) else { return path }
+        guard !home.real.string.isEmpty,
+            let old = earlierHomes(home).first(where: { path.isAtOrInside($0) })
+        else { return path }
         let rest = path.string.utf8.index(path.string.utf8.startIndex, offsetBy: old.string.utf8.count)
         return DiskPath(home.real.string + path.string[rest...])
+    }
+
+    /// The earlier spellings of home: the system's name for it, and either as a `URL` spells it. The system's name
+    /// may be a link, which leads to home all the same.
+    public static func earlierHomes(_ home: Home) -> [DiskPath] {
+        [home.system, home.system.asAURLSpells(), home.real.asAURLSpells()]
+            .compactMap { $0 }
+            .filter { $0 != home.real && !$0.string.isEmpty }
     }
 
     /// The saved tab with each of its paths under an earlier spelling of home respelled (`respellingHome`): its

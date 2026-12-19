@@ -538,6 +538,77 @@ extension ExplorerWindowlessTests {
             await close(twins.harness)
         }
 
+        // On a disk that keeps both names, a link named as a folder's other spelling leads to the folder, but a
+        // favorite saved on it is the link's: opening the folder leaves it where it is.
+        @Test func aFavoriteOnALinkNamedAsTheFoldersTwinStaysTheLinks() async throws {
+            let harness = try ExplorerHarness.windowless()
+            let parent = listed(harness, "")
+            #expect(mkdir(parent + "/behind-folder", 0o755) == 0)
+            #expect(symlink("behind-folder", parent + "/behind-link") == 0)
+            let composed = parent + "/caf\u{E9}"
+            let decomposed = parent + "/cafe\u{301}"
+            let disk = TwinLinkDisk(
+                parent: DiskPath(parent), folder: ("caf\u{E9}", "behind-folder"), link: ("cafe\u{301}", "behind-link"))
+            let store = harness.store
+            store.update {
+                $0.favorites = [FavoritePreference(path: DiskPath(decomposed), icon: .star)]
+                $0.favoritesInitialized = true
+            }
+            let (tab, _) = try await open(harness, disk: disk)
+
+            await go(tab, to: composed)
+            #expect(bytes(store.preferences().favorites.map(\.path)) == bytes([decomposed]))
+            #expect(tab.sidebarController.isFavorite(DiskPath(decomposed)))
+            await close(harness)
+        }
+
+        // A home folder the system names by a link is taken over through that link: a favorite of home saved under
+        // that name is the folder's once it is listed.
+        @Test func aFavoriteOfHomeSavedUnderTheSystemsNameIsTheFoldersOnceItIsListed() async throws {
+            let harness = try ExplorerHarness.windowless()
+            let parent = listed(harness, "")
+            let home = parent + "/home"
+            let named = parent + "/named"
+            #expect(mkdir(home, 0o755) == 0)
+            #expect(symlink(home, named) == 0)
+            BrowserPane.savedHome = SavedSpellings.Home(system: DiskPath(named), real: DiskPath(home))
+            let store = harness.store
+            store.update {
+                $0.favorites = [FavoritePreference(path: DiskPath(named), icon: .home)]
+                $0.favoritesInitialized = true
+            }
+            let (tab, _) = try await open(harness)
+
+            await go(tab, to: home)
+            #expect(bytes(store.preferences().favorites.map(\.path)) == bytes([home]))
+            await close(harness)
+        }
+
+        // The same for the system's name for home with an accent, saved as a `URL` spells it: the link, by that
+        // spelling too, is home's.
+        @Test func aFavoriteOfHomeSavedUnderTheSystemsAccentedNameAsAURLSpellsItIsTheFolders() async throws {
+            let harness = try ExplorerHarness.windowless()
+            let parent = listed(harness, "")
+            let home = parent + "/home"
+            // symlink(2) keeps the name as given.
+            let named = parent + "/n\u{E9}"
+            #expect(mkdir(home, 0o755) == 0)
+            #expect(symlink(home, named) == 0)
+            let saved = try #require(DiskPath(named).asAURLSpells())
+            #expect(!samePath(saved.string, named))
+            BrowserPane.savedHome = SavedSpellings.Home(system: DiskPath(named), real: DiskPath(home))
+            let store = harness.store
+            store.update {
+                $0.favorites = [FavoritePreference(path: saved, icon: .home)]
+                $0.favoritesInitialized = true
+            }
+            let (tab, _) = try await open(harness)
+
+            await go(tab, to: home)
+            #expect(bytes(store.preferences().favorites.map(\.path)) == bytes([home]))
+            await close(harness)
+        }
+
         // A home folder the system names by a link: a favorite saved under that name is the folder's once it is
         // listed, by either path. A favorite that is itself a link to a folder stays the link it is.
         @Test func aFavoriteSavedUnderTheSystemsNameForHomeIsTheFoldersOnceItIsListed() async throws {
@@ -583,5 +654,54 @@ extension ExplorerWindowlessTests {
             #expect(bytes([store.preferences().favorites.last?.path]) == bytes([link]))
             await close(harness)
         }
+    }
+}
+
+/// A disk that keeps "café" twice: one spelling a folder, the other a link to it. Each stands on an item of the real
+/// disk named otherwise, as a Mac's own disk can't keep both names.
+private final class TwinLinkDisk: ExplorerFileSystem, @unchecked Sendable {
+    private let real = NativeFileSystem()
+    private let parent: DiskPath
+    private let folder: (name: String, behind: String)
+    private let link: (name: String, behind: String)
+
+    init(parent: DiskPath, folder: (name: String, behind: String), link: (name: String, behind: String)) {
+        self.parent = parent
+        self.folder = folder
+        self.link = link
+    }
+
+    /// `path` with the part named `name` in place of `from`'s, when it is at or inside it.
+    private func swapped(_ path: DiskPath, from: String, to: String) -> DiskPath? {
+        let own = parent.appending(from)
+        guard path.isAtOrInside(own) else { return nil }
+        let rest = path.string.utf8.index(path.string.utf8.startIndex, offsetBy: own.string.utf8.count)
+        return DiskPath(parent.appending(to).string + path.string[rest...])
+    }
+
+    /// The item of the real disk that stands behind `path`.
+    private func behind(_ path: DiskPath) -> DiskPath {
+        swapped(path, from: folder.name, to: folder.behind) ?? swapped(path, from: link.name, to: link.behind) ?? path
+    }
+
+    func readDirectory(_ path: DiskPath) throws -> [DirectoryRecord] {
+        var records = try real.readDirectory(behind(path))
+        guard path == parent else { return records }
+        for index in records.indices {
+            if DiskPath(records[index].name) == DiskPath(folder.behind) { records[index].name = folder.name }
+            if DiskPath(records[index].name) == DiskPath(link.behind) { records[index].name = link.name }
+        }
+        return records
+    }
+
+    func stat(_ path: DiskPath) throws -> FileStats { try real.stat(behind(path)) }
+    func lstat(_ path: DiskPath) throws -> FileStats { try real.lstat(behind(path)) }
+
+    /// The link leads to the folder; the folder is where it is.
+    func realpath(_ path: DiskPath) throws -> DiskPath {
+        _ = try real.stat(behind(path))
+        if let through = swapped(path, from: link.name, to: folder.name) { return through }
+        if swapped(path, from: folder.name, to: folder.name) != nil { return path }
+        return try real.realpath(path)
     }
 }

@@ -50,11 +50,16 @@ extension BrowserPane {
         guard !held.isEmpty else { return result }
 
         let service = tab.services.directoryService
+        let homes = SavedSpellings.earlierHomes(Self.savedHome)
         var same: [SavedSpellings.Earlier] = []
         for spelling in held {
-            if let real = await service.realPath(spelling.old), real == spelling.path {
-                same.append(spelling)
-            }
+            // A link named as the folder's other spelling (on a disk that keeps both) leads to the folder too, but what
+            // is saved on it is the link's. The system's own name for home may itself be a link, by any of its
+            // spellings, and is the folder's.
+            let real =
+                homes.contains(spelling.old)
+                ? await service.realPath(spelling.old) : await service.realPathUnlessLink(spelling.old)
+            if real == spelling.path { same.append(spelling) }
         }
         // The tab may have closed while the disk was asked.
         guard !same.isEmpty, let tab = self.tab else { return result }

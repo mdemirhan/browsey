@@ -149,6 +149,17 @@ public final class DirectoryService: Sendable {
         return await BlockingWork.run { try? fileSystem.realpath(path) }
     }
 
+    /// `realPath`, nil where the item at `path` is itself a link (`lstat`, the last part not followed): for a path
+    /// saved under another spelling of a folder, which a link named as the folder's twin would lead to as well.
+    @concurrent
+    public func realPathUnlessLink(_ path: DiskPath) async -> DiskPath? {
+        let fileSystem = fileSystem
+        return await BlockingWork.run { () -> DiskPath? in
+            guard (try? fileSystem.lstat(path))?.isSymbolicLink != true else { return nil }
+            return try? fileSystem.realpath(path)
+        }
+    }
+
     /// The item at `path` named as a listing of its folder names it, a link at the end not followed (as
     /// `DiskPath.itemAsOnDisk()` asks): its folder's real path (`realPath`), then its own name as that folder holds
     /// it, or as given where the disk names none (no such item, or a file where the folder would be). nil when the
