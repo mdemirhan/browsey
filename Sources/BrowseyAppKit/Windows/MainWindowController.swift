@@ -2368,6 +2368,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         for pane in panes { pane.viewer?.letGoOfHolds() }
         // A page still answering a right-click or ⌘C answers a window no longer in front: nothing comes of it.
         viewerCoordinator.pageRequests.invalidate()
+        // The search field's list stays only over the window in front, as the field's keyboard does.
+        activePane.searchStore?.dropdown.hide()
     }
 
     func windowDidBecomeKey(_ notification: Notification) {
@@ -2397,6 +2399,9 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     func windowDidResize(_ notification: Notification) {
         group?.tabBoundsChanged(self)
         explorerToolbar.windowResized()
+        // The search field's list is placed on the screen under the field, which moves with the window's width: it
+        // goes, and comes back under the field at the next key.
+        activePane.searchStore?.dropdown.hide()
     }
 
     /// A search field that grew for long text grows again once the window is let go (`growSearchFieldIfLong`).

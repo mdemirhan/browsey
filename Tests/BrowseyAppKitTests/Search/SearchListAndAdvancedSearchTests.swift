@@ -288,6 +288,21 @@ extension ExplorerWindowlessTests {
             await harness.close()
         }
 
+        // The list is placed on the screen under the field: the window resized, or no longer in front, it goes, and the
+        // next key brings it back under the field.
+        @Test func theListGoesAsTheWindowIsResizedOrLeft() async throws {
+            let (harness, tab, _, _) = try await open()
+            let editor = try focus(tab)
+            #expect(tab.search.dropdown.isShown)
+            tab.windowDidResize(Notification(name: NSWindow.didResizeNotification))
+            #expect(!tab.search.dropdown.isShown)
+            type("k", into: editor)
+            #expect(tab.search.dropdown.isShown)
+            tab.windowDidResignKey(Notification(name: NSWindow.didResignKeyNotification))
+            #expect(!tab.search.dropdown.isShown)
+            await harness.close()
+        }
+
         // A condition's word not finished yet is in the field and not in the search: leaving the field for the
         // results and coming back keeps it, and so does Cancel in the Advanced Search box.
         @Test func aWordBeingTypedStaysWhenTheFieldIsComeBackTo() async throws {
