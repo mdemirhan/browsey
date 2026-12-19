@@ -200,6 +200,9 @@ final class TagsPopoverView: NSView, NSTableViewDataSource, NSTableViewDelegate,
     let filter = NSSearchField()
     let table = NSTableView()
     private let scroll = NSScrollView()
+    /// Lays it out again when a scroller of the legacy style comes or goes (more than shows, or the system's
+    /// setting changed while it is open).
+    private var visibleArea: VisibleAreaWatch?
     let removeAllButton = NSButton(title: "Remove All Tags", target: nil, action: nil)
     private let hint = NSTextField(labelWithString: "↑↓ Move  ↩ Apply")
     private var rows: [FinderTagChecklistRow] = []
@@ -243,6 +246,7 @@ final class TagsPopoverView: NSView, NSTableViewDataSource, NSTableViewDelegate,
         table.action = #selector(clicked)
         table.setAccessibilityIdentifier("tagsPopover.list")
         scroll.documentView = table
+        visibleArea = VisibleAreaWatch(scroll) { [weak self] in self?.needsLayout = true }
         scroll.drawsBackground = false
         scroll.hasVerticalScroller = true
         scroll.autohidesScrollers = true
@@ -273,7 +277,7 @@ final class TagsPopoverView: NSView, NSTableViewDataSource, NSTableViewDelegate,
         y += Self.filterHeight + 8
         let listHeight = max(0, bounds.height - y - 8 - Self.footHeight - 4)
         scroll.frame = NSRect(x: inset - 4, y: y, width: width + 8, height: listHeight)
-        table.tableColumns.first?.width = scroll.contentSize.width
+        table.tableColumns.first?.width = scroll.visibleWidth
         y += listHeight + 8
         let buttonWidth = removeAllButton.intrinsicContentSize.width
         removeAllButton.frame = NSRect(x: inset, y: y + 2, width: buttonWidth, height: Self.footHeight - 4)

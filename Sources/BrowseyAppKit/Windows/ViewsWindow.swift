@@ -416,6 +416,13 @@ final class ViewsWindowController: NSWindowController, NSWindowDelegate, NSOutli
     override func cancelOperation(_ sender: Any?) { window?.performClose(sender) }
 
     #if DEBUG
+        /// Lists what `present` lists on `pane`, acting on `explorer`, with the window never put on screen, for tests.
+        func listForTesting(_ pane: ViewsWindowPane, explorer: MainWindowController?) {
+            self.explorer = explorer
+            reload()
+            savedViewsChanged()
+            select(pane)
+        }
         /// The window's rows, top to bottom, and its buttons, for tests.
         var shownRows: [FolderView] {
             (0..<table.numberOfRows).compactMap { (table.item(atRow: $0) as? FolderViewNode)?.view }

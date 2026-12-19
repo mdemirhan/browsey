@@ -235,14 +235,42 @@ final class SidebarOutlineView: NSOutlineView, @MainActor NSViewContentSelection
 }
 
 /// A scroll view whose vertical scroller sits in a gutter of its own, 8 pt wide, kept whether or not it shows.
+///
+/// A scroller of the legacy style (scroll bars shown always, or with a mouse connected) takes its own width from the
+/// content while it shows, wider than the gutter: the gutter is then that width, as the tiling makes it. Were the
+/// content widened back to the gutter's after the tiling, every tiling would narrow it again, the rows would be resized
+/// at each pass, and the window would draw again until AppKit ended the app.
 final class SidebarScrollView: NSScrollView {
-    var gutter = 8.0
+    /// The gutter beside an overlay scroller, or a legacy one while it is hidden.
+    private var overlayGutter = 8.0
+    /// The gutter the last tiling left, so a scroller that comes or goes lays the list out again.
+    private var tiledGutter = 8.0
+    /// Told when the gutter changes, for what is placed by it beside the list (the way finder's Back button).
+    var onGutterChange: (() -> Void)?
+
+    /// The width kept at the right of the content for the scroller.
+    var gutter: Double {
+        get { max(overlayGutter, legacyScrollerShowing ? Double(legacyScrollerWidth) : 0) }
+        set { overlayGutter = newValue }
+    }
+
+    /// Whether a vertical scroller of the legacy style shows, taking its width from the content.
+    private var legacyScrollerShowing: Bool {
+        scrollerStyle == .legacy && verticalScroller.map { !$0.isHidden } == true
+    }
 
     override func tile() {
         super.tile()
+        let gutter = gutter
         var frame = contentView.frame
         frame.size.width = max(0, bounds.width - gutter)
-        contentView.frame = frame
+        if frame != contentView.frame { contentView.frame = frame }
+        // The list sizes its column and its rows' notes by the gutter.
+        if gutter != tiledGutter {
+            tiledGutter = gutter
+            superview?.needsLayout = true
+            onGutterChange?()
+        }
     }
 }
 
@@ -319,7 +347,6 @@ final class SidebarListView: NSView, NSOutlineViewDataSource, NSOutlineViewDeleg
         scroll.hasVerticalScroller = true
         scroll.hasHorizontalScroller = false
         scroll.autohidesScrollers = true
-        scroll.scrollerStyle = .overlay
         scroll.automaticallyAdjustsContentInsets = false
         scroll.borderType = .noBorder
         scroll.contentView.drawsBackground = false

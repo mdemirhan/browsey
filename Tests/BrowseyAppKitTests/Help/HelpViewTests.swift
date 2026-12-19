@@ -35,6 +35,24 @@ import Testing
     private func headings(_ view: HelpView) -> [String] { texts("help.sectionTitle", in: view) }
     private func shortcutTexts(_ view: HelpView) -> [String] { texts("help.shortcutRow.description", in: view) }
 
+    // A page longer than the window, with each of the system's scroll bars, changed while Help is open: the page is
+    // narrowed by 8 for an overlay scroller, which floats over it, and not for a legacy one, which takes its own room.
+    @Test func thePageFollowsTheScrollBarsChangedWhileHelpIsOpen() throws {
+        let view = make(topic: .navigation, size: NSSize(width: 900, height: 400))
+        let page = try #require(view.page)
+        let scroll = try #require(
+            ScrollerStyles.scrollViews(in: view).first { $0.accessibilityIdentifier() == "help.content" })
+        let scroller = NSScroller.scrollerWidth(for: .regular, scrollerStyle: .legacy)
+        ScrollerStyles.check(view) { style in
+            let shown = scroll.contentView.bounds.width
+            #expect(shown == scroll.bounds.width - (style == .legacy ? scroller : 0))
+            let column = shown - 2 * 28 - (style == .overlay ? 8 : 0)
+            #expect(column < HelpPageView.maxWidth)
+            #expect(page.frame.minX == 28, "\(page.frame)")
+            #expect(page.frame.width == column, "\(page.frame) in \(shown)")
+        }
+    }
+
     // Code in a sentence sits on its line: raised as the words beside it are, in every text of every topic.
     @Test func codeSitsOnTheLineOfTheTextAroundIt() {
         for topic in HelpTopicID.allCases {

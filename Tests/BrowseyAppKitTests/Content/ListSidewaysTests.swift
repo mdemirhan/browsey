@@ -192,6 +192,100 @@ extension ExplorerWindowlessTests {
             await harness.close()
         }
 
+        // With scroll bars that take room (shown always, or with a mouse), a list whose columns fit doesn't scroll
+        // sideways by the vertical scroll bar's width, and its header ends where the rows can be seen.
+        @Test func columnsThatFitDontScrollSidewaysWithScrollBarsThatTakeRoom() async throws {
+            let harness = try ExplorerHarness.windowless()
+            for index in 0..<40 {
+                try "x".write(
+                    to: harness.folder.url.appendingPathComponent("file\(index).txt"), atomically: true,
+                    encoding: .utf8)
+            }
+            let tab = try await harness.open()
+            tab.perform(.viewAsDetails)
+            #expect(await waitUntil { !bars(tab).isEmpty })
+            let list = try #require(tab.content.pane as? ListViewController)
+            list.scroll.scrollerStyle = .legacy
+            tab.window?.setContentSize(NSSize(width: 2400, height: 300))
+            harness.layout(tab)
+            let clip = list.scroll.contentView
+            let scroller = try #require(list.scroll.verticalScroller)
+            #expect(!scroller.isHidden)
+            #expect(clip.bounds.width < list.view.bounds.width)
+            #expect(list.table.frame.width == clip.bounds.width)
+            let inset = CGFloat(list.layoutMetrics.rowInset)
+            let shown = try #require(header(tab))
+            #expect(shown.frame.width == clip.bounds.width - 2 * inset)
+            // Back to overlay scroll bars, as when a mouse is unplugged, the rows take the whole pane again.
+            list.scroll.scrollerStyle = .overlay
+            harness.layout(tab)
+            #expect(clip.bounds.width == list.view.bounds.width)
+            #expect(list.table.frame.width == clip.bounds.width)
+            await harness.close()
+        }
+
+        // A folder long enough to scroll, opened from one that isn't, brings a legacy scroller as its rows come in,
+        // after the columns were sized for the whole width: they are sized again for what is left.
+        @Test func aLegacyScrollerComingWithALongerFolderSizesTheColumnsAgain() async throws {
+            let harness = try ExplorerHarness.windowless()
+            let short = harness.folder.url.appendingPathComponent("Short")
+            let long = harness.folder.url.appendingPathComponent("Long")
+            for folder in [short, long] {
+                try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+            }
+            try "x".write(to: short.appendingPathComponent("one.txt"), atomically: true, encoding: .utf8)
+            for index in 0..<60 {
+                try "x".write(to: long.appendingPathComponent("file\(index).txt"), atomically: true, encoding: .utf8)
+            }
+            let tab = try await harness.open()
+            tab.perform(.viewAsDetails)
+            #expect(await waitUntil { !bars(tab).isEmpty })
+            tab.window?.setContentSize(NSSize(width: 2400, height: 300))
+            await go(tab, short.path, harness)
+            let list = try #require(tab.content.pane as? ListViewController)
+            list.scroll.scrollerStyle = .legacy
+            harness.layout(tab)
+            #expect(list.scroll.verticalScroller?.isHidden != false)
+            await go(tab, long.path, harness)
+            #expect(await waitUntil { tab.content.entries.count == 60 && !bars(tab).isEmpty })
+            harness.layout(tab)
+            let clip = list.scroll.contentView
+            #expect(list.scroll.verticalScroller?.isHidden == false)
+            #expect(clip.bounds.width < list.view.bounds.width)
+            #expect(list.table.frame.width == clip.bounds.width)
+            await harness.close()
+        }
+
+        // The setting changed while the list shows, from scroll bars that take room to ones that float and back, on
+        // the same list: with columns that fit, the rows and the header end where the rows can be seen each time, and
+        // the list lays itself out for it, with nothing laid out by hand.
+        @Test func columnsThatFitFollowTheScrollBarsChangedWhileTheListShows() async throws {
+            let harness = try ExplorerHarness.windowless()
+            for index in 0..<40 {
+                try "x".write(
+                    to: harness.folder.url.appendingPathComponent("file\(index).txt"), atomically: true,
+                    encoding: .utf8)
+            }
+            let tab = try await harness.open()
+            tab.perform(.viewAsDetails)
+            #expect(await waitUntil { !bars(tab).isEmpty })
+            tab.window?.setContentSize(NSSize(width: 2400, height: 300))
+            harness.layout(tab)
+            let list = try #require(tab.content.pane as? ListViewController)
+            let clip = list.scroll.contentView
+            let inset = CGFloat(list.layoutMetrics.rowInset)
+            let scroller = NSScroller.scrollerWidth(for: .regular, scrollerStyle: .legacy)
+            for style in [NSScroller.Style.legacy, .overlay, .legacy] {
+                ScrollerStyles.switchTo(style, in: list.view)
+                #expect(ScrollerStyles.stillNeedingLayout(in: list.view).isEmpty)
+                if style == .legacy { #expect(ScrollerStyles.showsLegacyScroller(list.scroll)) }
+                #expect(clip.bounds.width == list.scroll.bounds.width - (style == .legacy ? scroller : 0))
+                #expect(list.table.frame.width == clip.bounds.width)
+                #expect(try #require(header(tab)).frame.width == clip.bounds.width - 2 * inset)
+            }
+            await harness.close()
+        }
+
         // Renaming with Name scrolled out of view brings Name back first: the field opens where it can be seen.
         @Test func renameBringsNameIntoViewFirst() async throws {
             let (harness, tab, list) = try await openNarrow()

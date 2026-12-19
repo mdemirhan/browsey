@@ -803,6 +803,30 @@ extension ExplorerWindowlessTests {
                 ])
         }
 
+        // More customized folders than the window shows, with each of the system's scroll bars, changed while it is
+        // open: AppKit fits the list and its column to what it shows, less a legacy scroller beside it.
+        @Test func theFolderViewsWindowFitsItsRowsBesideEitherScroller() throws {
+            _ = NSApplication.shared
+            let shared = SharedFolderViews()
+            shared.update(from: nil) {
+                for number in 0..<40 {
+                    $0.set(FolderView(path: DiskPath("/nowhere/Folder \(number)"), keeps: FolderViewKeeps(view: .list)))
+                }
+            }
+            let views = ViewsWindowController(views: shared, open: { _ in })
+            defer { views.close() }
+            views.window?.setContentSize(NSSize(width: 600, height: 320))
+            views.listForTesting(.folderViews, explorer: nil)
+            let content = try #require(views.window?.contentView)
+            content.layoutSubtreeIfNeeded()
+            let table = views.tableView
+            #expect(table.numberOfRows == 40)
+            let scroll = try #require(table.enclosingScrollView)
+            ScrollerStyles.check(content) { _ in
+                #expect(table.rect(ofColumn: 0).maxX <= scroll.contentView.bounds.width)
+            }
+        }
+
         @Test func theFolderViewsWindowListsEachFolderUnderTheOneAboveAndRemovesTheOnesSelected() throws {
             _ = NSApplication.shared
             let shared = SharedFolderViews()
@@ -1318,6 +1342,55 @@ extension ExplorerWindowlessTests {
             #expect(popover.contentView.frame.height > FolderViewPopover.leastRoom)
             popover.setRoomForTesting(nil)
             #expect(popover.contentView.frame.height == whole)
+            await harness.close()
+        }
+
+        // With little room, the settings scroll with each of the system's scroll bars, changed while the popover is
+        // open: a legacy scroller takes room of its own, the popover growing by it, so the settings keep their width
+        // and every control clears the right margin of what the list shows.
+        @Test func folderViewOptionsClearTheMarginWithEitherScroller() async throws {
+            let harness = try ExplorerHarness.windowless()
+            let tab = try await harness.open()
+            await go(tab, harness, "Alpha")
+            let popover = FolderViewPopover(pane: tab.activePane, tab: tab, dismiss: {})
+            popover.setRoomForTesting(FolderViewPopover.leastRoom + 120)
+            let root = popover.contentView
+            let window = NSWindow(
+                contentRect: NSRect(origin: .zero, size: root.frame.size), styleMask: [], backing: .buffered,
+                defer: true)
+            window.isReleasedWhenClosed = false
+            defer { window.close() }
+            window.contentView = root
+            root.layoutSubtreeIfNeeded()
+            let scroll = try #require(popover.scrollForTesting)
+            let document = try #require(scroll.documentView)
+            var controls: [NSView] = []
+            func collect(_ view: NSView) {
+                if view is NSControl, !view.isHiddenOrHasHiddenAncestor { controls.append(view) }
+                view.subviews.forEach(collect)
+            }
+            collect(document)
+            #expect(controls.count > 10)
+            let scroller = NSScroller.scrollerWidth(for: .regular, scrollerStyle: .legacy)
+            func find(_ id: String, in view: NSView) -> NSView? {
+                if view.accessibilityIdentifier() == id { return view }
+                return view.subviews.lazy.compactMap { find(id, in: $0) }.first
+            }
+            let save = try #require(find("folderViewPopover.update", in: root))
+            try ScrollerStyles.check(root) { style in
+                #expect(abs(root.frame.width - (FolderViewPopover.width + (style == .legacy ? scroller : 0))) < 0.01)
+                #expect(abs(scroll.frame.width - root.frame.width) < 0.01)
+                #expect(abs(scroll.contentView.bounds.width - FolderViewPopover.width) < 0.01)
+                let edge = scroll.contentView.bounds.width - FolderViewPopover.margin
+                // The foot's row of buttons ends at the popover's right margin, as wide as it is.
+                let footer = try #require(save.superview)
+                let end = footer.convert(footer.bounds, to: root).maxX
+                #expect(abs(end - (root.frame.width - FolderViewPopover.margin)) < 0.5, "the foot ends at \(end)")
+                for control in controls {
+                    let frame = control.convert(control.alignmentRect(forFrame: control.bounds), to: document)
+                    #expect(frame.maxX <= edge, "\(control.accessibilityIdentifier()) ends at \(frame.maxX)")
+                }
+            }
             await harness.close()
         }
 

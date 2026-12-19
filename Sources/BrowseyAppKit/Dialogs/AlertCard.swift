@@ -338,6 +338,9 @@ final class DetailListView: NSView, AlertAccessory, ThemeApplying {
     let scroll = NSScrollView()
     private let lines = FlippedView()
     private var theme = AppearanceModel.shared.theme
+    /// Lays the lines out again when a scroller of the legacy style comes or goes (a window too short for them, or the
+    /// system's setting changed while the alert shows).
+    private var visibleArea: VisibleAreaWatch?
     /// The lines shown at least when the box scrolls: lines of text, so a few long names that wrap scroll too.
     static let scrollingLines = 3
 
@@ -348,19 +351,19 @@ final class DetailListView: NSView, AlertAccessory, ThemeApplying {
         rows = lines.map { ThemedText($0, style: style, wrapping: true) }
         super.init(frame: .zero)
         setAccessibilityIdentifier("alert.detailList")
-        // Its corners clip what scrolls, and the scroller lies over the text, so the lines wrap at the width they
-        // were measured at whatever scroll bars the Mac shows.
+        // Its corners clip what scrolls. An overlay scroller lies over the text; a legacy one takes its room beside the
+        // lines, which wrap in what is left, so none is cut under it.
         wantsLayer = true
         layer?.cornerRadius = CGFloat(DesignTokens.radii.control)
         layer?.masksToBounds = true
         scroll.drawsBackground = false
         scroll.hasVerticalScroller = true
         scroll.autohidesScrollers = true
-        scroll.scrollerStyle = .overlay
         scroll.borderType = .noBorder
         scroll.automaticallyAdjustsContentInsets = false
         scroll.contentInsets = NSEdgeInsetsZero
         scroll.documentView = self.lines
+        visibleArea = VisibleAreaWatch(scroll) { [weak self] in self?.needsLayout = true }
         addSubview(scroll)
         for row in rows {
             row.setAccessibilityIdentifier("alert.detailList.item")
@@ -431,7 +434,10 @@ final class DetailListView: NSView, AlertAccessory, ThemeApplying {
         let list = DialogLayout.DetailList.self
         // The box's padding is inside what scrolls, so the first and last lines scroll clear of its edge.
         scroll.frame = bounds
-        let inner = max(0, bounds.width - 2 * CGFloat(list.paddingHorizontal))
+        // The height at the box's width first, so the width read is the one a legacy scroller leaves once it came or
+        // went for it.
+        lines.frame.size.height = max(height(forWidth: bounds.width), bounds.height)
+        let inner = max(0, scroll.visibleWidth - 2 * CGFloat(list.paddingHorizontal))
         var y = CGFloat(list.paddingVertical)
         for row in rows {
             let height = row.height(forWidth: inner)
@@ -439,7 +445,7 @@ final class DetailListView: NSView, AlertAccessory, ThemeApplying {
             y += height + CGFloat(list.rowGap)
         }
         let whole = rows.isEmpty ? 0 : y - CGFloat(list.rowGap) + CGFloat(list.paddingVertical)
-        lines.frame = NSRect(x: 0, y: 0, width: scroll.contentSize.width, height: max(ceil(whole), bounds.height))
+        lines.frame = NSRect(x: 0, y: 0, width: scroll.visibleWidth, height: max(ceil(whole), bounds.height))
     }
 
     override func draw(_ dirtyRect: NSRect) {

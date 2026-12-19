@@ -36,11 +36,12 @@ final class SearchFieldDropdown {
         }
         let fieldInWindow = field.convert(field.bounds, to: nil)
         let windowWidth = window.frame.width
-        let width = min(max(view.preferredWidth, Self.minWidth, fieldInWindow.width), windowWidth - 2 * Self.gap)
-        let x = max(Self.gap, min(fieldInWindow.minX, windowWidth - Self.gap - width))
         // The content's top, under the toolbar, in the window's own coordinates; a short window has the rows scroll.
         let top = window.contentLayoutRect.maxY - Self.gap
         let height = view.height(fitting: max(80, top - Self.gap))
+        let width = min(
+            max(view.preferredWidth(height: height), Self.minWidth, fieldInWindow.width), windowWidth - 2 * Self.gap)
+        let x = max(Self.gap, min(fieldInWindow.minX, windowWidth - Self.gap - width))
         let frame = host.convert(NSRect(x: x, y: top - height, width: width, height: height), from: nil)
         if view.frame != frame { view.frame = frame }
         view.needsDisplay = true

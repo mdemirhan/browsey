@@ -60,7 +60,22 @@ final class ItemGridLayout: NSCollectionViewLayout {
     override var collectionViewContentSize: NSSize {
         let viewport = self.viewport
         let size = placement?.contentSize(viewport: viewport) ?? .zero
-        return NSSize(width: max(size.width, viewport.width), height: max(size.height, viewport.height))
+        return NSSize(
+            width: max(size.width, viewport.width),
+            height: holdsLegacyScroller(content: size, viewport: viewport)
+                ? viewport.height + 1 : max(size.height, viewport.height))
+    }
+
+    /// Whether a vertical scroller of the legacy style showing is kept: the content outgrows the pane at its whole
+    /// width, and fits in the narrower room the scroller leaves. Rows of previews can be shorter at a narrower width,
+    /// and the scroller would go, the room widen, the rows outgrow it and the scroller come back at every tiling, which
+    /// AppKit ends the app for. The content is held a point taller than the room instead, so the scroller stays.
+    private func holdsLegacyScroller(content: NSSize, viewport: NSSize) -> Bool {
+        guard content.height <= viewport.height, let placement, let scroll = collectionView?.enclosingScrollView,
+            scroll.scrollerStyle == .legacy, scroll.hasVerticalScroller, scroll.verticalScroller?.isHidden == false
+        else { return false }
+        let whole = NSSize(width: viewport.width + scroll.legacyScrollerWidth, height: viewport.height)
+        return placement.contentSize(viewport: whole).height > viewport.height
     }
 
     override func layoutAttributesForElements(in rect: NSRect) -> [NSCollectionViewLayoutAttributes] {
@@ -92,7 +107,7 @@ final class ItemGridLayout: NSCollectionViewLayout {
     }
 }
 
-/// The scroll container: thin overlay scrollers, no background of its own. The wheel is left to AppKit, which then
+/// The scroll container: the system's scrollers, overlay or legacy as it is set, and no background of its own. The wheel is left to AppKit, which then
 /// scrolls on a thread of its own (responsive scrolling) while the main thread fills in the items: a scroll view that
 /// overrides `scrollWheel(with:)` gives that up and scrolls only as fast as the main thread lays out and draws.
 class ItemGridScrollView: NSScrollView {

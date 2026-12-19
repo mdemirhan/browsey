@@ -67,6 +67,26 @@ extension ExplorerWindowlessTests {
 
         var many: [String] { (1...10).map { "e\($0)" } }
 
+        // More values than the menu shows, with each of the system's scroll bars, changed while it is open: the list
+        // is as wide as what it shows, less a legacy scroller beside it, so no count is under the scroller.
+        @Test func theValuesFitBesideEitherScroller() throws {
+            let popover = popover(Menu((1...40).map { "e\($0)" }))
+            let view = popover.view
+            let window = NSWindow(
+                contentRect: NSRect(origin: .zero, size: view.frame.size), styleMask: [], backing: .buffered,
+                defer: true)
+            window.isReleasedWhenClosed = false
+            defer { window.close() }
+            window.contentView = view
+            view.layoutSubtreeIfNeeded()
+            let scroll = try #require(view.table.enclosingScrollView)
+            ScrollerStyles.check(view) { _ in
+                let shown = scroll.contentView.bounds.width
+                #expect(view.table.frame.width == shown)
+                #expect(view.table.tableColumns.first?.width == shown)
+            }
+        }
+
         @Test func theArrowsMoveTheHighlightAndReturnChoosesIt() {
             let menu = Menu(many)
             let popover = popover(menu)

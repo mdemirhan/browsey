@@ -14,6 +14,24 @@ struct ActivityViewTests {
             isWaiting: true),
     ]
 
+    // More rows than show, with each of the system's scroll bars, changed while the list is open: the rows are as wide
+    // as what the list shows, less a legacy scroller beside them, so Stop is never under it.
+    @Test func theRowsFollowTheScrollBarsChangedWhileTheListIsOpen() {
+        let view = ActivityView(
+            items: (0..<11).map {
+                ActivityItem(
+                    id: "job-\($0)", kind: .folderSize, title: "Folder \($0)", detail: "Waiting to calculate its size",
+                    progress: nil, isWaiting: true)
+            })
+        view.frame = NSRect(origin: .zero, size: view.listSize)
+        view.layoutSubtreeIfNeeded()
+        ScrollerStyles.check(view) { _ in
+            let shown = view.scroll.contentView.bounds.width
+            #expect(view.rows.allSatisfy { $0.frame.width == shown })
+            #expect(view.rows.allSatisfy { $0.stop.frame.maxX <= $0.bounds.width })
+        }
+    }
+
     // A row for each, a bar only where how far is known, and Stop for the row's own item.
     @Test func listsEachWithItsBarAndStop() throws {
         let view = ActivityView(items: Self.items)

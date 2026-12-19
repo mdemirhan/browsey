@@ -26,6 +26,9 @@ public final class HelpView: ThemedView {
     let sidebar: ThemedView
     private(set) var topicButtons: [HelpTopicButton] = []
     private let scroll = NSScrollView()
+    /// Lays the page out again when a scroller of the legacy style comes or goes (a page outgrowing the window, or the
+    /// system's setting changed while Help is open).
+    private var visibleArea: VisibleAreaWatch?
     private let document: NSView
     private(set) var page: HelpPageView?
 
@@ -67,9 +70,9 @@ public final class HelpView: ThemedView {
         scroll.automaticallyAdjustsContentInsets = false
         scroll.contentInsets = NSEdgeInsetsZero
         scroll.hasVerticalScroller = true
-        scroll.scrollerStyle = .overlay
         scroll.autohidesScrollers = true
         scroll.documentView = document
+        visibleArea = VisibleAreaWatch(scroll) { [weak self] in self?.needsLayout = true }
         scroll.setAccessibilityIdentifier("help.content")
         addSubview(scroll)
         addSubview(sidebar)
@@ -206,12 +209,13 @@ public final class HelpView: ThemedView {
         let top: CGFloat = compact ? 16 : (topInset ?? 22)
         let sidePadding: CGFloat = compact ? 16 : 28
         let bottom: CGFloat = compact ? 28 : 36
-        let scrollWidth = scroll.contentSize.width
+        let scrollWidth = scroll.visibleWidth
         func column(_ width: CGFloat) -> CGFloat { min(HelpPageView.maxWidth, max(0, width - 2 * sidePadding)) }
         var columnWidth = column(scrollWidth)
         var height = page.arrange(width: columnWidth, compact: compact)
-        // The scroll bar (8 wide) takes room from the page once it has something to scroll.
-        if top + height + bottom > scroll.contentSize.height {
+        // An overlay scroll bar (8 wide) takes room from the page once it has something to scroll; a legacy one takes
+        // its own from the view, which the visible width already leaves out once it shows.
+        if scroll.scrollerStyle == .overlay, top + height + bottom > scroll.contentSize.height {
             columnWidth = column(scrollWidth - 8)
             height = page.arrange(width: columnWidth, compact: compact)
         }

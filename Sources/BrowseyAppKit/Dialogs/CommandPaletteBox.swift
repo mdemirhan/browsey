@@ -18,6 +18,9 @@ final class CommandPaletteBox: DialogPanelView, NSTextFieldDelegate {
     let shell = GoToFieldShell(
         label: "Command name", placeholder: CommandPalette.placeholder, identifier: "commandPalette")
     let scroll = NSScrollView()
+    /// Lays it out again when a scroller of the legacy style comes or goes (more than shows, or the system's
+    /// setting changed while it is open).
+    private var visibleArea: VisibleAreaWatch?
     private let listContent = PaletteListView()
     let footer = DialogFooterLine(thickness: DialogLayout.GoTo.footerBorder)
     let hintLabel = PlainLabel(labelWithString: "↑↓ Choose     ↩ Run     Esc Close")
@@ -71,6 +74,7 @@ final class CommandPaletteBox: DialogPanelView, NSTextFieldDelegate {
         scroll.autohidesScrollers = true
         scroll.borderType = .noBorder
         scroll.documentView = listContent
+        visibleArea = VisibleAreaWatch(scroll) { [weak self] in self?.needsLayout = true }
         scroll.setAccessibilityIdentifier("commandPalette.list")
         scroll.contentView.postsBoundsChangedNotifications = true
         NotificationCenter.default.addObserver(
@@ -459,7 +463,9 @@ final class CommandPaletteBox: DialogPanelView, NSTextFieldDelegate {
             return
         }
         scroll.frame = NSRect(x: sectionX, y: y, width: max(0, width - 2 * sectionX), height: max(0, listBottom - y))
-        listContent.frame = NSRect(x: 0, y: 0, width: scroll.contentSize.width, height: listHeight)
+        // The height first, so the width read is the one left once a legacy scroller came or went for it.
+        listContent.frame.size.height = listHeight
+        listContent.frame = NSRect(x: 0, y: 0, width: scroll.visibleWidth, height: listHeight)
         showRowsInView()
     }
 }

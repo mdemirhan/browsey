@@ -120,6 +120,9 @@ class ItemGridPane: NSViewController, FolderPane, NSCollectionViewDataSource, NS
     /// The items made and still kept, shown or not, for a test.
     var madeItems: [NSCollectionViewItem] { itemRounds.keyEnumerator().compactMap { $0 as? NSCollectionViewItem } }
     private var scrollObserver: (any NSObjectProtocol)?
+    /// Lays the items out again when a scroller of the legacy style comes or goes, as the folder grows past the pane or
+    /// the system's setting changes: the room it leaves decides how many a row holds, and the headers' width.
+    private var visibleArea: VisibleAreaWatch?
     private var liveScrollObservers: [any NSObjectProtocol] = []
     private var inLiveScroll = false
     private var scrollIdleWork: DispatchWorkItem?
@@ -236,9 +239,9 @@ class ItemGridPane: NSViewController, FolderPane, NSCollectionViewDataSource, NS
         scroll.documentView = collection
         scroll.drawsBackground = false
         scroll.autohidesScrollers = true
-        scroll.scrollerStyle = .overlay
         scroll.borderType = .noBorder
         scroll.contentView.postsBoundsChangedNotifications = true
+        visibleArea = VisibleAreaWatch(scroll) { [weak self] in self?.root.needsLayout = true }
         let center = NotificationCenter.default
         scrollObserver = center.addObserver(
             forName: NSView.boundsDidChangeNotification, object: scroll.contentView, queue: .main

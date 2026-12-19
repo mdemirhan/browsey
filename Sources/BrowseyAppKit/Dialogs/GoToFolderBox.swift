@@ -82,6 +82,9 @@ final class GoToFolderBox: DialogPanelView, NSTextFieldDelegate, GoToRowOwner {
     let hintLabel = PlainLabel(labelWithString: "")
     let emptyLabel = PlainLabel(wrappingLabelWithString: "")
     let scroll = NSScrollView()
+    /// Lays it out again when a scroller of the legacy style comes or goes (more than shows, or the system's
+    /// setting changed while it is open).
+    private var visibleArea: VisibleAreaWatch?
     private let listContent = FlippedView()
     let footer = DialogFooterLine(thickness: DialogLayout.GoTo.footerBorder)
     let browseButton: SystemButton?
@@ -165,6 +168,7 @@ final class GoToFolderBox: DialogPanelView, NSTextFieldDelegate, GoToRowOwner {
         scroll.autohidesScrollers = true
         scroll.borderType = .noBorder
         scroll.documentView = listContent
+        visibleArea = VisibleAreaWatch(scroll) { [weak self] in self?.needsLayout = true }
         scroll.setAccessibilityIdentifier("goToFolder.list")
         addSubview(scroll)
         footer.setAccessibilityIdentifier("goToFolder.footer")
@@ -646,7 +650,9 @@ final class GoToFolderBox: DialogPanelView, NSTextFieldDelegate, GoToRowOwner {
         let listBottom = bounds.height - footerHeight - CGFloat(layout.sectionBottom)
         let listHeight = max(0, min(CGFloat(layout.visibleRows) * rowHeight, listBottom - y))
         scroll.frame = NSRect(x: sectionX, y: y, width: sectionWidth, height: listHeight)
-        let contentWidth = scroll.contentSize.width
+        // The height first, so the width read is the one left once a legacy scroller came or went for it.
+        listContent.frame.size.height = CGFloat(rowViews.count) * rowHeight
+        let contentWidth = scroll.visibleWidth
         listContent.frame = NSRect(x: 0, y: 0, width: contentWidth, height: CGFloat(rowViews.count) * rowHeight)
         for view in rowViews {
             view.frame = NSRect(x: 0, y: CGFloat(view.index) * rowHeight, width: contentWidth, height: rowHeight)

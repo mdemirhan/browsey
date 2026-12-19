@@ -96,8 +96,20 @@ final class WindowViewOptionsSheet: SavedViewSheet {
         scroll.autohidesScrollers = true
         scroll.drawsBackground = false
         scroll.translatesAutoresizingMaskIntoConstraints = false
+        tabVisibleArea = VisibleAreaWatch(scroll) { [weak self] in self?.fitTabDocument() }
         return scroll
     }()
+    /// Fits the tabs' rows to what their list shows when a scroller of the legacy style comes or goes (more tabs than
+    /// show, or the system's setting changed while the sheet is open).
+    private var tabVisibleArea: VisibleAreaWatch?
+
+    /// The tabs' rows as wide as their list shows them: the rows' width, less a legacy scroller while one shows.
+    private func fitTabDocument() {
+        let width = tabScroll.visibleWidth > 0 ? Double(tabScroll.visibleWidth) : rowsWidth
+        tabList.setRowsWidth(width)
+        tabDocument.frame = NSRect(x: 0, y: 0, width: width, height: tabDocument.frame.height)
+        tabList.frame = tabDocument.bounds
+    }
     private lazy var tabScrollHeight: NSLayoutConstraint = {
         let height = tabScroll.heightAnchor.constraint(equalToConstant: FolderViewPopover.rowHeight)
         height.isActive = true
@@ -282,8 +294,9 @@ final class WindowViewOptionsSheet: SavedViewSheet {
         let listHeight = rows * FolderViewPopover.rowHeight + rows - 1
         let shown = Double(min(count, Self.tabsShown))
         tabScrollHeight.constant = shown * FolderViewPopover.rowHeight + shown - 1
+        // The height first, so a legacy scroller comes or goes for it; the rows then fit the room it leaves.
         tabDocument.frame = NSRect(x: 0, y: 0, width: rowsWidth, height: listHeight)
-        tabList.frame = tabDocument.bounds
+        fitTabDocument()
     }
 
     /// A tab pop-up's item as it reads.

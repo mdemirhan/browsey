@@ -34,6 +34,19 @@ extension ExplorerWindowlessTests {
             box.textChanged(text)
         }
 
+        // Every command listed, more than show, with each of the system's scroll bars, changed while the box is open:
+        // the rows are as wide as what the list shows, less a legacy scroller beside them.
+        @Test func theRowsFitBesideEitherScroller() async throws {
+            let (harness, tab, menu) = try await open()
+            let box = try openBox(tab, menu)
+            let scroll = box.scroll
+            ScrollerStyles.check(box) { _ in
+                #expect(scroll.documentView?.frame.width == scroll.contentView.bounds.width)
+                #expect(ScrollerStyles.overhangs(in: scroll).isEmpty, "\(ScrollerStyles.overhangs(in: scroll))")
+            }
+            await harness.close()
+        }
+
         // The foot shows a command's Help line on one line and cuts off what doesn't fit: every command's line fits.
         @Test func everyCommandsHelpLineFitsTheFoot() async throws {
             let (harness, tab, menu) = try await open()

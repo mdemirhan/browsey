@@ -29,6 +29,13 @@ Segmented controls, buttons, pop-ups and fields in the panes' bars and in sheets
 The selected segment keeps the accent.
 The toolbar's groups and search field stay capsules, as Finder's are.
 
+### Scroll bars are the system's, and follow its setting while the app runs
+
+Every scroll view shows the scroll bars System Settings ▸ Appearance ▸ Show scroll bars asks for: over the content while it scrolls, or always beside it.
+A change of the setting, or a mouse plugged in or out with "Automatically", reaches every open view at once, with nothing reopened.
+A scroll bar beside the content takes its width from it, and the content is laid out again in what is left: the List's columns, the sidebar's rows, the grids, the Viewer's filmstrip (which grows by the bar while its pictures don't all fit), the popovers, sheets and suggestion lists.
+Previews in Rows, whose rows would be shorter without the bar, keep it rather than show and hide it in turn.
+
 ### Font sizes and row heights are the app's own, not Finder's
 
 Sidebar 14 pt, icon labels 13, list 14, path bar 12.

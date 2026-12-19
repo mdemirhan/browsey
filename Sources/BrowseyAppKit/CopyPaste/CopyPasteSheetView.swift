@@ -10,6 +10,9 @@ class CopyPasteSheetView: DialogPanelView {
     let messageLabel: ThemedText
     let scroll = NSScrollView()
     let list = SheetListContent()
+    /// Lays the rows out again when a scroller of the legacy style comes or goes (more rows than the sheet shows, or
+    /// the system's setting changed while it is open).
+    private var visibleArea: VisibleAreaWatch?
     /// The footer's buttons, left to right, at its right.
     var buttons: [SystemButton] = [] {
         didSet {
@@ -58,6 +61,7 @@ class CopyPasteSheetView: DialogPanelView {
         scroll.autohidesScrollers = true
         scroll.borderType = .noBorder
         scroll.documentView = list
+        visibleArea = VisibleAreaWatch(scroll) { [weak self] in self?.needsLayout = true }
         scroll.setAccessibilityIdentifier("\(identifier).list")
         addSubview(scroll)
         addSubview(footerLine)
@@ -178,9 +182,13 @@ class CopyPasteSheetView: DialogPanelView {
         let footer = footerHeight(width: width)
         let footerTop = bounds.height - footer
         if showsList {
-            let rows = layoutRows(width: width)
             scroll.frame = NSRect(x: 0, y: y, width: width, height: max(0, footerTop - y))
-            list.frame = NSRect(x: 0, y: 0, width: width, height: listInsets.top + rows + listInsets.bottom)
+            var rows = layoutRows(width: width)
+            // The height first, so a legacy scroller comes or goes for it; the rows then fit the room it leaves.
+            list.frame.size.height = listInsets.top + rows + listInsets.bottom
+            let shown = scroll.visibleWidth
+            if shown != width { rows = layoutRows(width: shown) }
+            list.frame = NSRect(x: 0, y: 0, width: shown, height: listInsets.top + rows + listInsets.bottom)
         }
         // The footer: the note at the left, the buttons in a row at the right, centered on one line.
         let contentTop = footerTop + CGFloat(layout.border) + CGFloat(layout.footerTop)

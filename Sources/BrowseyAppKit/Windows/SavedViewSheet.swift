@@ -39,6 +39,9 @@ class SavedViewSheet: DialogPanelView {
     let stack = NSStackView()
     private let scroll = NSScrollView()
     private let document = SheetDocumentView()
+    /// Lays the rows out again when a scroller of the legacy style comes or goes (more rows than the sheet shows, or the
+    /// system's setting changed while it is open).
+    private var visibleArea: VisibleAreaWatch?
     private var footerView: NSView?
     /// A hairline over the buttons while the rows scroll under them.
     private let footerLine = NSBox()
@@ -80,6 +83,7 @@ class SavedViewSheet: DialogPanelView {
         stack.edgeInsets = NSEdgeInsets(top: Self.margin, left: Self.margin, bottom: 4, right: Self.margin)
         document.addSubview(stack)
         scroll.documentView = document
+        visibleArea = VisibleAreaWatch(scroll) { [weak self] in self?.needsLayout = true }
         scroll.hasVerticalScroller = true
         scroll.autohidesScrollers = true
         scroll.drawsBackground = false
@@ -243,7 +247,12 @@ class SavedViewSheet: DialogPanelView {
                 height: footerHeight - 2 * Self.margin)
         }
         scroll.frame = NSRect(x: 0, y: 0, width: Self.width, height: max(0, bounds.height - footerHeight))
-        document.frame = NSRect(x: 0, y: 0, width: Self.width, height: rowsHeight)
+        // The height first, so a legacy scroller comes or goes for it; the rows then fit the room it leaves.
+        document.frame.size.height = rowsHeight
+        document.frame = NSRect(x: 0, y: 0, width: scroll.visibleWidth, height: rowsHeight)
+        // A legacy scroller takes its room from the rows' right margin, which is wider: the rows keep their width.
+        let right = max(0, Self.margin - (scroll.frame.width - scroll.visibleWidth))
+        if stack.edgeInsets.right != right { stack.edgeInsets.right = right }
         stack.frame = document.bounds
         footerLine.frame = NSRect(x: 0, y: scroll.frame.maxY, width: Self.width, height: 1)
         footerLine.isHidden = rowsHeight <= scroll.frame.height + 0.5
@@ -756,6 +765,7 @@ final class KeepRow {
 @MainActor
 final class SheetCard: NSStackView {
     private var cardRows: [(line: NSBox, row: NSView)] = []
+    private var widths: [NSLayoutConstraint] = []
 
     init(rows: [NSView], width: Double) {
         super.init(frame: .zero)
@@ -766,12 +776,19 @@ final class SheetCard: NSStackView {
             let line = NSBox()
             line.boxType = .separator
             addArrangedSubview(line)
-            line.widthAnchor.constraint(equalToConstant: width).isActive = true
             addArrangedSubview(row)
-            row.widthAnchor.constraint(equalToConstant: width).isActive = true
+            widths += [
+                line.widthAnchor.constraint(equalToConstant: width), row.widthAnchor.constraint(equalToConstant: width),
+            ]
             cardRows.append((line, row))
         }
+        NSLayoutConstraint.activate(widths)
         updateLines()
+    }
+
+    /// How wide its rows and hairlines are: a list of them narrowed beside a legacy scroller narrows them with it.
+    func setRowsWidth(_ width: Double) {
+        for constraint in widths where constraint.constant != width { constraint.constant = width }
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }

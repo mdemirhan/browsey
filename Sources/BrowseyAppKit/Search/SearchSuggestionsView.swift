@@ -23,6 +23,9 @@ final class SearchSuggestionsView: NSView, ThemeApplying {
 
     private let scroll = NSScrollView()
     let rows = SearchSuggestionRows()
+    /// Lays the rows out again when a scroller of the legacy style comes or goes (more rows than the room, or the
+    /// system's setting changed while they show).
+    private var visibleArea: VisibleAreaWatch?
     private var theme = AppearanceModel.shared.theme
     /// Drawn over what is under it, with a shadow.
     private let floating: Bool
@@ -42,9 +45,9 @@ final class SearchSuggestionsView: NSView, ThemeApplying {
         scroll.drawsBackground = false
         scroll.hasVerticalScroller = true
         scroll.autohidesScrollers = true
-        scroll.scrollerStyle = .overlay
         scroll.borderType = .noBorder
         scroll.documentView = rows
+        visibleArea = VisibleAreaWatch(scroll) { [weak self] in self?.needsLayout = true }
         addSubview(scroll)
         helpLink.isHidden = true
         helpLink.onPress = { [weak self] in self?.onHelp?() }
@@ -92,8 +95,13 @@ final class SearchSuggestionsView: NSView, ThemeApplying {
         return bottom + chrome
     }
 
-    /// Wide enough for its longest row.
-    var preferredWidth: Double { rows.contentWidth + 2 * Self.padding }
+    /// Wide enough for its longest row, and, `height` tall, for a scroller of the legacy style beside the rows when they
+    /// don't all fit in it.
+    func preferredWidth(height: Double) -> Double {
+        let room = height - 2 * Self.padding - Self.footHeight
+        let scroller = rows.contentHeight > room ? scroll.legacyScrollerWidth : 0
+        return rows.contentWidth + 2 * Self.padding + scroller
+    }
 
     func applyTheme(_ theme: Theme) {
         self.theme = theme
@@ -120,7 +128,9 @@ final class SearchSuggestionsView: NSView, ThemeApplying {
         scroll.frame = NSRect(
             x: Self.padding, y: Self.padding, width: max(0, bounds.width - 2 * Self.padding),
             height: max(0, bounds.height - 2 * Self.padding - Self.footHeight))
-        rows.frame = NSRect(x: 0, y: 0, width: scroll.contentSize.width, height: rows.contentHeight)
+        // The height first, so the width read is the one left once a legacy scroller came or went for it.
+        rows.frame.size.height = rows.contentHeight
+        rows.frame = NSRect(x: 0, y: 0, width: scroll.visibleWidth, height: rows.contentHeight)
         rows.scrollToVisible(rows.highlightedFrame)
         let link = helpLink.fittingSize
         let inset = Self.padding + SearchSuggestionRows.rowInset

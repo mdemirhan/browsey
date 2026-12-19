@@ -24,6 +24,9 @@ final class UndoHistoryView: NSView {
     private let title = ClipboardMenuText(identifier: "undoHistoryPopover.title")
     private let subtitle = ClipboardMenuText(identifier: "undoHistoryPopover.subtitle")
     private let scroll = NSScrollView()
+    /// Lays it out again when a scroller of the legacy style comes or goes (more than shows, or the system's
+    /// setting changed while it is open).
+    private var visibleArea: VisibleAreaWatch?
     private let list = FlippedView()
     private var now: () -> Date
 
@@ -48,6 +51,7 @@ final class UndoHistoryView: NSView {
         scroll.autohidesScrollers = true
         scroll.borderType = .noBorder
         scroll.documentView = list
+        visibleArea = VisibleAreaWatch(scroll) { [weak self] in self?.needsLayout = true }
         list.setAccessibilityIdentifier("undoHistoryPopover.list")
         for view in [title, subtitle, scroll] as [NSView] { addSubview(view) }
         update(content)
@@ -191,7 +195,7 @@ final class UndoHistoryView: NSView {
             + ClipboardLayout.Menu.headerPaddingVertical
         y += Self.separatorHeight
         scroll.frame = NSRect(x: inset, y: y, width: width, height: max(0, bounds.height - y - inset))
-        list.frame.size.width = scroll.contentSize.width
+        list.frame.size.width = scroll.visibleWidth
         for view in list.subviews { view.frame.size.width = list.frame.width }
     }
 

@@ -110,6 +110,11 @@ extension BatchRenamePreviewRow {
 final class BatchRenamePreviewView: NSView, ThemeApplying, NSTableViewDataSource, NSTableViewDelegate {
     let head = BatchRenamePreviewHead()
     let scroll = NSScrollView()
+    /// Lays the rows out again when a scroller of the legacy style comes or goes (more than 8 rows, or the system's
+    /// setting changed while the sheet is open): the room it leaves is the rows' width, and the notes wrap in it.
+    private var visibleArea: VisibleAreaWatch?
+    /// The width the rows were laid out at last: what the list shows.
+    private var rowsWidth: CGFloat = 0
     let table = BatchRenamePreviewTable()
     private(set) var rows: [BatchRenamePreviewRow] = []
     private var theme = AppearanceModel.shared.theme
@@ -146,10 +151,10 @@ final class BatchRenamePreviewView: NSView, ThemeApplying, NSTableViewDataSource
         scroll.drawsBackground = false
         scroll.hasVerticalScroller = true
         scroll.autohidesScrollers = true
-        scroll.scrollerStyle = .overlay
         scroll.borderType = .noBorder
         scroll.automaticallyAdjustsContentInsets = false
         scroll.contentInsets = NSEdgeInsetsZero
+        visibleArea = VisibleAreaWatch(scroll) { [weak self] in self?.needsLayout = true }
         addSubview(scroll)
     }
 
@@ -199,9 +204,12 @@ final class BatchRenamePreviewView: NSView, ThemeApplying, NSTableViewDataSource
         let headHeight = CGFloat(BatchRenameSheetLayout.Preview.headHeight)
         head.frame = NSRect(x: 0, y: 0, width: bounds.width, height: headHeight)
         scroll.frame = NSRect(x: 0, y: headHeight, width: bounds.width, height: max(0, bounds.height - headHeight))
-        table.tableColumns.first?.width = bounds.width
-        _ = rowHeights(width: bounds.width)
-        table.frame = NSRect(x: 0, y: 0, width: bounds.width, height: heightsTotal)
+        // What the list shows, less a legacy scroller while one shows: the head's columns stay over the rows'.
+        rowsWidth = scroll.visibleWidth
+        head.columnsWidth = rowsWidth
+        table.tableColumns.first?.width = rowsWidth
+        _ = rowHeights(width: rowsWidth)
+        table.frame = NSRect(x: 0, y: 0, width: rowsWidth, height: heightsTotal)
         // Told only when the heights were measured again (new rows, a new width), not at every layout of the sheet.
         if !heightsNoted {
             table.noteHeightOfRows(withIndexesChanged: IndexSet(integersIn: 0..<rows.count))
@@ -233,7 +241,7 @@ final class BatchRenamePreviewView: NSView, ThemeApplying, NSTableViewDataSource
     func numberOfRows(in tableView: NSTableView) -> Int { rows.count }
 
     func tableView(_ tableView: NSTableView, heightOfRow row: Int) -> CGFloat {
-        let heights = rowHeights(width: bounds.width)
+        let heights = rowHeights(width: rowsWidth > 0 ? rowsWidth : bounds.width)
         return heights.indices.contains(row) ? heights[row] : CGFloat(BatchRenameSheetLayout.Preview.rowMinHeight)
     }
 
@@ -289,6 +297,11 @@ final class BatchRenamePreviewHead: NSView, ThemeApplying {
     let nameLabel: ThemedText
     let newNameLabel: ThemedText
     private var theme = AppearanceModel.shared.theme
+    /// The rows' width, which a legacy scroller beside them makes narrower than the head: the columns are laid out
+    /// in it, so each label stays over its column. Nil: the head's own width.
+    var columnsWidth: CGFloat? {
+        didSet { if columnsWidth != oldValue { needsLayout = true } }
+    }
 
     override init(frame: NSRect) {
         let style = batchRenameStyle(BatchRenameSheetLayout.Fonts.small, { $0.palette.textTertiary })
@@ -315,7 +328,7 @@ final class BatchRenamePreviewHead: NSView, ThemeApplying {
     override func layout() {
         super.layout()
         let layout = BatchRenameSheetLayout.Preview.self
-        let columns = layout.columns(width: Double(bounds.width))
+        let columns = layout.columns(width: Double(columnsWidth ?? bounds.width))
         let line = batchRenameLine(BatchRenameSheetLayout.Fonts.small)
         let inner = bounds.height - CGFloat(layout.headBorder)
         let y = ((inner - line) / 2).rounded()

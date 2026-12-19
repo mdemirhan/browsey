@@ -53,6 +53,9 @@ final class InfoPanelView: NSView {
     private let backdrop = ContentBackdrop()
     private let header = InfoPanelHeader()
     private let scroll = NSScrollView()
+    /// Lays the panel out again when a scroller of the legacy style comes or goes (what it describes outgrowing it, or
+    /// the system's setting changed while it is open).
+    private var visibleArea: VisibleAreaWatch?
     private let content = InfoPanelContentView()
     private(set) var display = InfoPanelDisplay(body: .blank, wantsSpinner: false)
     private let spinnerDelay = DelayedFlag()
@@ -97,9 +100,9 @@ final class InfoPanelView: NSView {
         scroll.drawsBackground = false
         scroll.hasVerticalScroller = true
         scroll.autohidesScrollers = true
-        scroll.scrollerStyle = .overlay
         scroll.borderType = .noBorder
         scroll.documentView = content
+        visibleArea = VisibleAreaWatch(scroll) { [weak self] in self?.needsLayout = true }
         addSubview(backdrop)
         addSubview(scroll)
         addSubview(header)
@@ -136,7 +139,7 @@ final class InfoPanelView: NSView {
         scroll.frame = NSRect(
             x: 0, y: InfoMetrics.panelHeaderHeight, width: bounds.width,
             height: max(0, bounds.height - InfoMetrics.panelHeaderHeight))
-        content.frame.size.width = scroll.contentSize.width
+        content.frame.size.width = scroll.visibleWidth
         content.relayout()
         backdrop.frame = bounds
     }

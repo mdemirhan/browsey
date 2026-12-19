@@ -8,6 +8,9 @@ final class PathSuggestionsView: NSView, GoToRowOwner {
     private let scroll = NSScrollView()
     private let document = InfoFlippedView()
     private(set) var rows: [GoToRowView] = []
+    /// Lays the rows out again when a scroller of the legacy style comes or goes (more rows than the room, or the
+    /// system's setting changed while they show).
+    private var visibleArea: VisibleAreaWatch?
     /// Around the rows, as a menu has.
     static let padding = 5.0
     static let minWidth = 280.0
@@ -29,9 +32,9 @@ final class PathSuggestionsView: NSView, GoToRowOwner {
         scroll.drawsBackground = false
         scroll.hasVerticalScroller = true
         scroll.autohidesScrollers = true
-        scroll.scrollerStyle = .overlay
         scroll.borderType = .noBorder
         scroll.documentView = document
+        visibleArea = VisibleAreaWatch(scroll) { [weak self] in self?.needsLayout = true }
         addSubview(material)
         material.addSubview(scroll)
         applyLook()
@@ -88,23 +91,29 @@ final class PathSuggestionsView: NSView, GoToRowOwner {
         min(maxHeight, 2 * Self.padding + Double(rows.count) * Self.rowHeight)
     }
 
-    /// As wide as the widest row, from 280 to 520.
-    func fittingWidth() -> Double {
+    /// As wide as the widest row, from 280 to 520, and, `height` tall, with a scroller of the legacy style beside the
+    /// rows when they don't all fit in it.
+    func fittingWidth(height: Double) -> Double {
         let widest = rows.map { Double($0.fittingWidth) }.max() ?? 0
-        return min(Self.maxWidth, max(Self.minWidth, widest + 2 * Self.padding))
+        let content = 2 * Self.padding + Double(rows.count) * Self.rowHeight
+        let scroller = content > height ? Double(scroll.legacyScrollerWidth) : 0
+        return min(Self.maxWidth, max(Self.minWidth, widest + 2 * Self.padding + scroller))
     }
 
     override func layout() {
         super.layout()
         material.frame = bounds
         scroll.frame = bounds
+        // The height first, so the width read is the one left once a legacy scroller came or went for it.
+        let height = 2 * Self.padding + Double(rows.count) * Self.rowHeight
+        document.frame.size.height = height
+        let width = scroll.visibleWidth
         var y = Self.padding
         for row in rows {
-            row.frame = NSRect(
-                x: Self.padding, y: y, width: max(0, scroll.bounds.width - 2 * Self.padding), height: Self.rowHeight)
+            row.frame = NSRect(x: Self.padding, y: y, width: max(0, width - 2 * Self.padding), height: Self.rowHeight)
             y += Self.rowHeight
         }
-        document.frame = NSRect(x: 0, y: 0, width: scroll.bounds.width, height: y + Self.padding)
+        document.frame = NSRect(x: 0, y: 0, width: width, height: height)
         layer?.shadowPath = CGPath(
             roundedRect: bounds, cornerWidth: Self.radius, cornerHeight: Self.radius, transform: nil)
     }
@@ -284,7 +293,7 @@ final class PathEditorView: NSView, NSTextFieldDelegate, TextStyleSource {
         let top = host.isFlipped ? rect.minY : host.bounds.height - rect.maxY
         let maxHeight = min(InfoMetrics.suggestionsMaxHeight, host.bounds.height - 180)
         let height = suggestionsView.height(maxHeight: maxHeight)
-        let width = min(suggestionsView.fittingWidth(), rect.width)
+        let width = min(suggestionsView.fittingWidth(height: height), rect.width)
         let y = top - InfoMetrics.suggestionsGap - height
         suggestionsView.frame = NSRect(
             x: rect.minX, y: host.isFlipped ? y : host.bounds.height - y - height, width: width, height: height)

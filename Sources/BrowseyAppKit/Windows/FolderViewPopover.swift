@@ -28,6 +28,11 @@ final class FolderViewPopover {
     private var room: Double?
     /// The settings, which scroll where the popover has no room for them all.
     private var scroll: NSScrollView?
+    /// Fits the popover to the scroller its settings show when the system's setting changes while it is open.
+    private var visibleArea: VisibleAreaWatch?
+    /// The foot, as wide as the popover, and its divider's and buttons' row, as wide as it less its margins.
+    private var footWidth: NSLayoutConstraint?
+    private var footRowWidths: [NSLayoutConstraint] = []
     /// The content is being made again; and it was asked for again meanwhile (a size being typed, taken as its field
     /// goes), to be made once more after.
     private var building = false
@@ -202,6 +207,9 @@ final class FolderViewPopover {
             retired += takenOff
         }
         scroll = nil
+        visibleArea = nil
+        footWidth = nil
+        footRowWidths = []
         defaultAction = nil
         sizeBox = nil
         guard let pane, let tab else { return }
@@ -227,17 +235,25 @@ final class FolderViewPopover {
         scroll.borderType = .noBorder
         scroll.hasVerticalScroller = bodyHeight > bodyRoom
         scroll.autohidesScrollers = true
-        // Up and down only: a scroller always shown takes its room from the right margin, which the rows clear.
+        // Up and down only.
         scroll.horizontalScrollElasticity = .none
-        document.frame.size.width = scroll.contentSize.width
         scroll.documentView = document
+        footWidth = foot.constraints.first { $0.firstAttribute == .width && $0.secondItem == nil }
+        footRowWidths = foot.arrangedSubviews.compactMap { row in
+            row.constraints.first {
+                $0.firstAttribute == .width && $0.secondItem == nil && $0.constant == contentWidth
+            }
+        }
         root.addSubview(scroll)
         root.addSubview(foot)
         NSLayoutConstraint.activate([
             foot.leadingAnchor.constraint(equalTo: root.leadingAnchor),
             foot.topAnchor.constraint(equalTo: root.topAnchor, constant: bodyRoom),
         ])
-        root.frame.size = NSSize(width: Self.width, height: height)
+        // At its width from the start, so a popover made again as it shows keeps it throughout.
+        let width = fittedWidth(scroll)
+        layOut(scroll, at: width)
+        root.frame.size = NSSize(width: width, height: height)
         // A view's options chosen or a value chosen leaves the settings where they were scrolled.
         let top = min(scrolled, max(0, bodyHeight - bodyRoom))
         if top > 0 {
@@ -245,11 +261,41 @@ final class FolderViewPopover {
             scroll.reflectScrolledClipView(scroll.contentView)
         }
         self.scroll = scroll
+        visibleArea = VisibleAreaWatch(scroll) { [weak self] in self?.fitToScrollers() }
         if let focused, !focused.isEmpty, let window = root.window,
             let control = Self.control(focused, in: root), control.canBecomeKeyView
         {
             window.makeFirstResponder(control)
         }
+    }
+
+    /// As wide as the settings and, while they scroll beside a scroller of the legacy style, that scroller too: it takes
+    /// room of its own rather than the settings' right margin, which a legacy scroller is wider than.
+    private func fittedWidth(_ scroll: NSScrollView) -> Double {
+        Self.width + (scroll.hasVerticalScroller ? Double(scroll.legacyScrollerWidth) : 0)
+    }
+
+    /// The settings' scroll view and the foot at `width`, the settings as wide as what shows of them.
+    private func layOut(_ scroll: NSScrollView, at width: Double) {
+        if scroll.frame.width != width { scroll.frame.size.width = width }
+        footWidth?.constant = width
+        for row in footRowWidths where row.constant != width - 2 * Self.margin {
+            row.constant = width - 2 * Self.margin
+        }
+        scroll.tile()
+        if let document = scroll.documentView, document.frame.width != scroll.visibleWidth {
+            document.frame.size.width = scroll.visibleWidth
+        }
+    }
+
+    /// Fitted again as the system's setting changes while it shows, its size told to the popover when that changed.
+    private func fitToScrollers() {
+        guard let scroll else { return }
+        let width = fittedWidth(scroll)
+        layOut(scroll, at: width)
+        guard root.frame.width != width else { return }
+        root.frame.size.width = width
+        list?.setSize(root.frame.size)
     }
 
     /// The control under `root` named `id`.

@@ -48,7 +48,7 @@ enum SettingsMetrics {
     static let noticeGap: CGFloat = 12
     /// The danger color at 10%.
     static let noticeFillPercent = 0.10
-    /// The scroll bar's room is kept on every page.
+    /// An overlay scroll bar's room is kept on every page.
     static var scrollGutter: CGFloat { CGFloat(DesignTokens.scrollbarWidth) }
 
     // MARK: Page

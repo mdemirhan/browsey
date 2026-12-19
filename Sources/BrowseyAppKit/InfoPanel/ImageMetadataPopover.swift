@@ -78,6 +78,9 @@ final class ImageMetadataView: NSView, NSTableViewDataSource, NSTableViewDelegat
     let subtitle = NSTextField(labelWithString: "")
     let scroll = NSScrollView()
     let table = MetadataTableView()
+    /// Fits the value column again when a scroller of the legacy style comes or goes (the system's setting changed
+    /// while the popover is open).
+    private var visibleArea: VisibleAreaWatch?
     /// Said where nothing could be read.
     let empty = NSTextField(wrappingLabelWithString: "No metadata could be read from this picture.")
     /// Narrows the fields to those its words find (`ImageMetadata.matching`); hidden where nothing could be read.
@@ -168,6 +171,7 @@ final class ImageMetadataView: NSView, NSTableViewDataSource, NSTableViewDelegat
         scroll.hasVerticalScroller = true
         scroll.autohidesScrollers = true
         scroll.borderType = .noBorder
+        visibleArea = VisibleAreaWatch(scroll) { [weak self] in self?.needsLayout = true }
         for view in [title, subtitle, filter, scroll, empty, noMatch] as [NSView] { addSubview(view) }
         scroll.isHidden = lines.isEmpty
         empty.isHidden = !lines.isEmpty
@@ -259,6 +263,10 @@ final class ImageMetadataView: NSView, NSTableViewDataSource, NSTableViewDelegat
         }
         let rest = NSRect(x: inset, y: top, width: width, height: max(0, bounds.height - top - inset))
         scroll.frame = rest
+        // The values take what the list shows past the names and the gaps after each column, less a legacy scroller
+        // while one shows: the table is no wider than what shows, so no value is cut at its right.
+        let gaps = table.intercellSpacing.width * CGFloat(table.numberOfColumns)
+        table.tableColumns.last?.width = max(0, scroll.visibleWidth - Self.nameColumn - gaps)
         empty.frame = rest
         noMatch.frame = NSRect(x: inset, y: top + 12, width: width, height: 16)
     }

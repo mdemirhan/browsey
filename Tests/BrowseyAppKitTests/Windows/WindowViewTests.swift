@@ -836,6 +836,32 @@ extension ExplorerWindowlessTests {
             #expect(tab.preferences.tabViews[3].id == "t3" && tab.preferences.tabViews[3].name == "kept 3")
         }
 
+        // More tab views than the list shows, with each of the system's scroll bars, changed while the window is open:
+        // AppKit fits the table and its last column to what the list shows, less a legacy scroller beside it.
+        @Test func theTabViewsFitBesideEitherScroller() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await harness.open()
+            tab.updatePreferences {
+                $0.tabViews = (0..<SavedViewNames.limit).map {
+                    TabView(id: "t\($0)", name: "Tab view \($0)", keeps: TabViewKeeps(panes: 1))
+                }
+            }
+            let views = ViewsWindowController(views: SharedFolderViews(), open: { _ in })
+            defer { views.close() }
+            views.window?.setContentSize(NSSize(width: 600, height: 320))
+            views.listForTesting(.tabViews, explorer: tab)
+            let content = try #require(views.window?.contentView)
+            content.layoutSubtreeIfNeeded()
+            let table = views.tabViewsPane.tableView
+            #expect(table.numberOfRows == SavedViewNames.limit)
+            let scroll = try #require(table.enclosingScrollView)
+            ScrollerStyles.check(content) { _ in
+                let shown = scroll.contentView.bounds.width
+                #expect(table.rect(ofColumn: table.numberOfColumns - 1).maxX <= shown)
+            }
+        }
+
         // Several rows are selected at once: Duplicate copies each after its own, a drag moves them together in their
         // order, and Remove takes them all; Apply and Edit… act on one alone, and are dimmed for several.
         @Test func severalTabViewsAreDuplicatedMovedAndRemovedAtOnce() async throws {

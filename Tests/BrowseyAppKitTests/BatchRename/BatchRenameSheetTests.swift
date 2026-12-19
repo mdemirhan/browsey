@@ -402,6 +402,39 @@ extension ExplorerWindowlessTests {
 
         // A row's height is measured once for each note it can carry, not once for each row, so fifty thousand rows
         // with notes are laid out at once.
+        // More rows than show, with each of the system's scroll bars, changed while the sheet is open: the rows are as
+        // wide as what the list shows, less a legacy scroller beside them, and the head lays its columns out in the
+        // same width, so Name and New Name stay over their columns.
+        @Test func theHeadStaysOverTheColumnsBesideEitherScroller() throws {
+            let rows = (0..<30).map { index in
+                BatchRenamePreviewRow(
+                    path: "/trip/IMG_\(index).HEIC", oldName: "IMG_\(index).HEIC", newName: "Lisbon \(index).HEIC",
+                    note: nil)
+            }
+            let window = NSWindow(
+                contentRect: NSRect(x: 0, y: 0, width: 700, height: 260), styleMask: [], backing: .buffered,
+                defer: true)
+            window.isReleasedWhenClosed = false
+            defer { window.close() }
+            let preview = BatchRenamePreviewView(frame: NSRect(x: 0, y: 0, width: 700, height: 260))
+            window.contentView = preview
+            preview.setRows(rows)
+            preview.layoutSubtreeIfNeeded()
+            try ScrollerStyles.check(preview) { _ in
+                let shown = preview.scroll.contentView.bounds.width
+                #expect(preview.table.frame.width == shown)
+                #expect(preview.table.tableColumns.first?.width == shown)
+                #expect(preview.head.columnsWidth == shown)
+                let cell = try #require(
+                    preview.table.view(atColumn: 0, row: 0, makeIfNecessary: true) as? BatchRenameRowCell)
+                cell.layoutSubtreeIfNeeded()
+                let x = { (view: NSView) in view.convert(view.bounds, to: preview).minX }
+                #expect(x(cell.oldLabel) == x(preview.head.nameLabel))
+                #expect(x(cell.newColumn) == x(preview.head.newNameLabel))
+                #expect(cell.convert(cell.bounds, to: preview).maxX <= shown)
+            }
+        }
+
         @Test func laysOutFiftyThousandRowsWithNotesQuickly() throws {
             func note(number: Int?, hidden: Bool) throws -> BatchRenameSheetText.RowNote {
                 try #require(

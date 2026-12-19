@@ -39,12 +39,24 @@ final class FavoriteIconPopover: NSObject, NSPopoverDelegate {
         let controller = NSViewController()
         controller.view = view
         popover.contentViewController = controller
-        popover.contentSize = FavoriteIconPickerView.size
+        popover.contentSize = view.fittedSize
         popover.behavior = .transient
         popover.animates = false
         popover.delegate = self
         view.show(symbols, current: current, highlighted: symbols.firstIndex { $0.icon == current })
     }
+
+    /// As wide as the grid and the scroller the system shows now, legacy or overlay: told when that changes while the
+    /// popover is open.
+    func fitToScrollers() {
+        let size = view.fittedSize
+        if popover.contentSize != size { popover.contentSize = size }
+    }
+
+    #if DEBUG
+        /// The size the popover takes, for tests.
+        var contentSizeForTesting: NSSize { popover.contentSize }
+    #endif
 
     /// Shows it at `rect` of `anchor`, closing the one shown before, with the favorite's icon in view.
     func show(relativeTo rect: NSRect, of anchor: NSView) {
@@ -107,27 +119,35 @@ final class FavoriteIconPickerView: NSView, NSSearchFieldDelegate {
     let filter = NSSearchField()
     let grid = FavoriteIconGridView()
     private let scroll = NSScrollView()
+    /// Lays the grid out again, and the popover grows or shrinks, when the system's scroll bars change while it shows.
+    private var visibleArea: VisibleAreaWatch?
     let name = NSTextField(labelWithString: "")
     private let hint = NSTextField(labelWithString: "↑↓←→ Move  ↩ Choose")
 
     static let inset: CGFloat = 10
-    /// The grid's own margin inside the inset, on each side: the overlay scroller shows over it while it scrolls.
+    /// The grid's own margin inside the inset, on each side: an overlay scroller shows over it while it scrolls, and a
+    /// legacy one takes room of its own beside the grid (`size(scrollerStyle:)`).
     static let gridMargin: CGFloat = 6
     static let titleHeight: CGFloat = 18
     static let filterHeight: CGFloat = 24
     static let footHeight: CGFloat = 24
     /// Rows of the grid in view at a time: the popover is as tall whatever the filter leaves.
     static let rowsShown = 6
-    static var size: NSSize {
-        NSSize(
-            width: 2 * (inset + gridMargin) + FavoriteIconGridView.width,
+    /// The picker's size beside a scroller of `scrollerStyle`: the room a legacy one takes beside the grid, none for
+    /// an overlay one. The grid has more rows than show for every symbol, so a legacy scroller shows whenever it is the
+    /// style.
+    static func size(scrollerStyle: NSScroller.Style) -> NSSize {
+        let scrollerRoom =
+            scrollerStyle == .legacy ? NSScroller.scrollerWidth(for: .regular, scrollerStyle: .legacy) : 0
+        return NSSize(
+            width: 2 * (inset + gridMargin) + FavoriteIconGridView.width + scrollerRoom,
             height: inset + titleHeight + 8 + filterHeight + 8 + FavoriteIconGridView.height(rows: rowsShown) + 6
                 + footHeight + 6)
     }
 
     init(title text: String) {
         title = NSTextField(labelWithString: text)
-        super.init(frame: NSRect(origin: .zero, size: Self.size))
+        super.init(frame: NSRect(origin: .zero, size: Self.size(scrollerStyle: NSScroller.preferredScrollerStyle)))
         setAccessibilityIdentifier("favoriteIconPopover")
         title.font = .systemFont(ofSize: NSFont.systemFontSize, weight: .semibold)
         title.alignment = .center
@@ -143,6 +163,11 @@ final class FavoriteIconPickerView: NSView, NSSearchFieldDelegate {
         scroll.hasVerticalScroller = true
         scroll.autohidesScrollers = true
         scroll.borderType = .noBorder
+        visibleArea = VisibleAreaWatch(scroll) { [weak self] in
+            guard let self else { return }
+            self.owner?.fitToScrollers()
+            self.needsLayout = true
+        }
         name.lineBreakMode = .byTruncatingTail
         name.setAccessibilityIdentifier("favoriteIconPopover.name")
         hint.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
@@ -152,6 +177,9 @@ final class FavoriteIconPickerView: NSView, NSSearchFieldDelegate {
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    /// Its size beside the scroller its grid shows now, legacy or overlay.
+    var fittedSize: NSSize { Self.size(scrollerStyle: scroll.scrollerStyle) }
 
     override var isFlipped: Bool { true }
 
@@ -166,7 +194,8 @@ final class FavoriteIconPickerView: NSView, NSSearchFieldDelegate {
         y += Self.filterHeight + 8
         let gridHeight = FavoriteIconGridView.height(rows: Self.rowsShown)
         scroll.frame = NSRect(
-            x: inset + Self.gridMargin, y: y, width: FavoriteIconGridView.width, height: gridHeight)
+            x: inset + Self.gridMargin, y: y, width: FavoriteIconGridView.width + scroll.legacyScrollerWidth,
+            height: gridHeight)
         grid.frame.size.width = FavoriteIconGridView.width
         y += gridHeight + 6
         let hintWidth = ceil(hint.intrinsicContentSize.width)

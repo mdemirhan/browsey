@@ -74,8 +74,61 @@ final class FilmstripView: NSView {
     /// The height of a line of the names.
     static var captionLineHeight: CGFloat { FilmstripStrip.textLine }
 
-    /// The strip's depth as it shows now: its height at the bottom, its width on the right.
-    var stripThickness: CGFloat { Self.thickness(for: look) }
+    /// The strip's depth as it shows now: its height at the bottom, its width on the right, with the room a scroller of
+    /// the legacy style takes across it while the strip has more places than show (`scrollerRoom`).
+    var stripThickness: CGFloat { Self.thickness(for: look) + scrollerRoom }
+
+    /// The room across the strip for a scroller of the legacy style while one shows, beside the places rather than over
+    /// their captions, or on the right their tags and badge; an overlay one floats over them and takes none. Its length
+    /// is the pane's, whatever its depth, so the room it takes can't make it come or go.
+    private var scrollerRoom: CGFloat {
+        guard scroll.scrollerStyle == .legacy, !strip.items.isEmpty else { return 0 }
+        // Not laid out yet, its length is not known: none, as the depth told at first has none.
+        let length = isVertical ? scroll.bounds.height : scroll.bounds.width
+        guard length > 0, placesLength > length else { return 0 }
+        return NSScroller.scrollerWidth(for: .regular, scrollerStyle: .legacy)
+    }
+
+    /// The places' length along the strip.
+    private var placesLength: CGFloat {
+        Self.inset * 2 + CGFloat(strip.items.count) * Self.step(for: look) - Self.gap
+    }
+
+    /// The depth its container was last told of, so a scroller that comes or goes tells it once: at first the depth it
+    /// has with no places, which is what the container lays it out at before anything is told.
+    private var toldThickness = FilmstripView.thickness
+    /// Tells the strip's container to lay it out again when its depth changed: a scroller of the legacy style came or
+    /// went, with more or fewer places, or the system's setting changed while it shows.
+    private var visibleArea: VisibleAreaWatch?
+
+    /// The container told once the depth changed since it was last told.
+    /// On the next turn, as it is found in the middle of a layout: the container lays the strip out again then, not
+    /// in the middle of this one.
+    private func tellThicknessIfChanged() {
+        guard stripThickness != toldThickness, !thicknessToTell else { return }
+        thicknessToTell = true
+        RunLoop.main.perform(inModes: [.common]) { [weak self] in
+            MainActor.assumeIsolated { self?.tellPendingThickness() }
+        }
+    }
+
+    /// A change of depth found and not told yet.
+    private var thicknessToTell = false
+
+    private func tellPendingThickness() {
+        guard thicknessToTell else { return }
+        thicknessToTell = false
+        let thickness = stripThickness
+        guard thickness != toldThickness else { return }
+        toldThickness = thickness
+        onThicknessChanged()
+    }
+
+    #if DEBUG
+        /// Tells now what the next turn would, for a test that can't let other work run between: in a full run, the
+        /// style a test gave its scroll views has been found changed after such a turn.
+        func tellPendingThicknessForTesting() { tellPendingThickness() }
+    #endif
 
     /// Its places run down the pane, on its right.
     var isVertical: Bool { look.side.isVertical }
@@ -94,15 +147,16 @@ final class FilmstripView: NSView {
                 needsDisplay = true
                 window?.invalidateCursorRects(for: self)
             }
+            // Told once below, not again by the strip laid out for the look.
+            let tells = look.side != oldValue.side || Self.thickness(for: look) != Self.thickness(for: oldValue)
+            if tells { toldThickness = stripThickness }
             layoutStrip()
             // Another side: its places are asked for once it has its new frame (`layout`), not from the old one.
             if !centersOnLayout {
                 followCurrent()
                 strip.askForShown()
             }
-            if look.side != oldValue.side || Self.thickness(for: look) != Self.thickness(for: oldValue) {
-                onThicknessChanged()
-            }
+            if tells { onThicknessChanged() }
         }
     }
     /// The strip's depth or side changed with its look: its container lays it out again.
@@ -149,15 +203,13 @@ final class FilmstripView: NSView {
         setAccessibilityIdentifier("textViewer.filmstrip")
         scroll.documentView = strip
         scroll.autohidesScrollers = true
-        // Over the places, as the lists' are: a legacy scroller would take room from a strip only a place deep, and on
-        // the right cover each place's tags and badge.
-        scroll.scrollerStyle = .overlay
         setUpScroll()
         scroll.drawsBackground = false
         scroll.borderType = .noBorder
         scroll.automaticallyAdjustsContentInsets = false
         scroll.contentView.postsBoundsChangedNotifications = true
         addSubview(scroll)
+        visibleArea = VisibleAreaWatch(scroll) { [weak self] in self?.layoutStrip() }
         strip.look = look
         strip.onChoose = { [weak self] index, click in self?.onChoose(index, click) }
         strip.onMenu = { [weak self] index in self?.onMenu(index) }
@@ -349,13 +401,15 @@ final class FilmstripView: NSView {
     }
 
     private func layoutStrip() {
-        let along = Self.inset * 2 + CGFloat(strip.items.count) * Self.step(for: look) - Self.gap
-        let across = stripThickness - Self.border
+        let along = placesLength
+        // The places' depth, without the room a legacy scroller takes beside them.
+        let across = Self.thickness(for: look) - Self.border
         strip.frame =
             isVertical
             ? NSRect(x: 0, y: 0, width: across, height: max(along, scroll.bounds.height))
             : NSRect(x: 0, y: 0, width: max(along, scroll.bounds.width), height: across)
         strip.needsDisplay = true
+        tellThicknessIfChanged()
     }
 
     /// The file shown in the middle, as far as the strip goes, at once; once the strip has a length, if it has none yet.

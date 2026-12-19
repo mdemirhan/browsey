@@ -145,6 +145,9 @@ final class SettingsView: ThemedView {
     /// Builds a tab's page; nil until the preferences are loaded.
     var makePage: ((SettingsTab) -> SettingsPageView)?
     private var scrollObserver: (any NSObjectProtocol)?
+    /// Lays the page out again when a scroller of the legacy style comes or goes (a page outgrowing the window, or the
+    /// system's setting changed while Settings is open).
+    private var visibleArea: VisibleAreaWatch?
     /// Where the page was scrolled to when its bounds last changed: a change that moved it is a scroll.
     private var scrollOrigin = NSPoint.zero
 
@@ -178,10 +181,10 @@ final class SettingsView: ThemedView {
         scroll.automaticallyAdjustsContentInsets = false
         scroll.contentInsets = NSEdgeInsetsZero
         scroll.hasVerticalScroller = true
-        scroll.scrollerStyle = .overlay
         scroll.autohidesScrollers = true
         scroll.documentView = document
         scroll.contentView.postsBoundsChangedNotifications = true
+        visibleArea = VisibleAreaWatch(scroll) { [weak self] in self?.needsLayout = true }
         scroll.setAccessibilityIdentifier("settings.content")
         addSubview(scroll)
         addSubview(header)
@@ -353,13 +356,13 @@ final class SettingsView: ThemedView {
         arrangePage()
     }
 
-    /// The page: at most 600 wide, centered in the room the padding and the scroll bar's gutter leave.
+    /// The page: at most 600 wide, centered in the room the padding and the scroll bar's gutter leave. The gutter is
+    /// for an overlay scroller, which floats over the page; a legacy one takes its own room from the view.
     func arrangePage() {
-        let viewWidth = scroll.contentSize.width
+        let viewWidth = scroll.visibleWidth
+        let gutter = scroll.scrollerStyle == .overlay ? SettingsMetrics.scrollGutter : 0
         let room = max(
-            0,
-            viewWidth - SettingsMetrics.scrollGutter - SettingsMetrics.pagePaddingLeft
-                - SettingsMetrics.pagePaddingRight)
+            0, viewWidth - gutter - SettingsMetrics.pagePaddingLeft - SettingsMetrics.pagePaddingRight)
         let width = min(SettingsMetrics.pageMaxWidth, room)
         guard let page else {
             document.frame = NSRect(x: 0, y: 0, width: viewWidth, height: 0)

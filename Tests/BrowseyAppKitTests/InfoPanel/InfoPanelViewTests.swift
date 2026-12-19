@@ -39,6 +39,18 @@ struct InfoPanelViewTests {
         return laidOut(view, width: 320, height: 700)
     }
 
+    // An item's rows in a panel too short for them, with each of the system's scroll bars, changed while the panel
+    // shows: as wide as what the panel shows, less a legacy scroller beside them, none under it.
+    @Test func theRowsFollowTheScrollBarsChangedWhileThePanelShows() throws {
+        let view = InfoPanelView()
+        view.show(display())
+        _ = laidOut(view, width: 320, height: 220)
+        let scroll = try #require(ScrollerStyles.scrollViews(in: view).first)
+        ScrollerStyles.check(view) { _ in
+            #expect(ScrollerStyles.overhangs(in: scroll).isEmpty, "\(ScrollerStyles.overhangs(in: scroll))")
+        }
+    }
+
     // The same rows for the same item change in place; for its accent twin, another item, they are built anew.
     @Test func anItemsAccentTwinIsShownAnew() {
         var composed = Self.file

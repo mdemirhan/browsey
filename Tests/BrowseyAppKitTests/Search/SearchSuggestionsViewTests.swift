@@ -28,4 +28,25 @@ import Testing
         placed.layoutSubtreeIfNeeded()
         #expect(placed.layer?.shadowPath == nil)
     }
+
+    // More rows than the room, with each of the system's scroll bars, changed while they show: the rows are as wide as
+    // what the list shows, and the list asks for a legacy scroller's room beside them only when they don't all fit in
+    // the height it is given.
+    @Test func theRowsFitBesideEitherScroller() throws {
+        let view = SearchSuggestionsView(floating: true, identifier: "search.suggestions")
+        let list = try #require(SearchQuerySuggestions.make(query: "category:", caret: 9))
+        view.show(list)
+        let height = view.height(fitting: 140)
+        #expect(view.preferredHeight > height)
+        view.frame = NSRect(x: 0, y: 0, width: 320, height: height)
+        view.layoutSubtreeIfNeeded()
+        let scroll = try #require(ScrollerStyles.scrollViews(in: view).first)
+        let scroller = NSScroller.scrollerWidth(for: .regular, scrollerStyle: .legacy)
+        let rowsWidth = view.rows.contentWidth + 2 * SearchSuggestionsView.padding
+        ScrollerStyles.check(view) { style in
+            #expect(view.rows.frame.width == scroll.contentView.bounds.width)
+            #expect(view.preferredWidth(height: height) == rowsWidth + (style == .legacy ? scroller : 0))
+            #expect(view.preferredWidth(height: view.preferredHeight) == rowsWidth)
+        }
+    }
 }

@@ -541,6 +541,72 @@ extension ExplorerWindowlessTests {
             #expect(tall == sheet.panelSize(in: NSSize(width: 1000, height: 3000)))
         }
 
+        // The rows of a short window's sheet scroll, with each of the system's scroll bars, changed while it is open:
+        // what they scroll in is as wide as what the sheet shows, less a legacy scroller beside them, and the rows keep
+        // their width, the scroller taking its room from their right margin, every control clear of it.
+        @Test func theRowsFitBesideEitherScroller() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await harness.open()
+            tab.openSecondPane()
+            try #require(tab.window).setContentSize(NSSize(width: 1000, height: 520))
+            tab.perform(.saveTabView)
+            let sheet = try SheetInput.tabSheet(tab)
+            try #require(tab.dialogs.first).layoutSubtreeIfNeeded()
+            let last = try #require(SheetInput.control("tabViewOptions.keepView", in: sheet))
+            let scroll = try #require(last.enclosingScrollView)
+            let document = try #require(scroll.documentView)
+            var controls: [NSView] = []
+            func collect(_ view: NSView) {
+                if view is NSControl, !view.isHiddenOrHasHiddenAncestor { controls.append(view) }
+                view.subviews.forEach(collect)
+            }
+            collect(document)
+            #expect(controls.count > 5)
+            ScrollerStyles.check(sheet) { _ in
+                #expect(document.frame.width == scroll.contentView.bounds.width)
+                #expect(document.subviews.allSatisfy { $0.frame == document.bounds })
+                for row in sheet.stack.arrangedSubviews where !row.isHidden {
+                    #expect(row.frame.maxX <= scroll.contentView.bounds.width, "a row ends at \(row.frame.maxX)")
+                }
+                for control in controls {
+                    let frame = control.convert(control.alignmentRect(forFrame: control.bounds), to: document)
+                    #expect(
+                        frame.maxX <= scroll.contentView.bounds.width,
+                        "\(control.accessibilityIdentifier()) ends at \(frame.maxX)")
+                }
+            }
+        }
+
+        // More tabs than Window View Options shows: their list scrolls, with each of the system's scroll bars, changed
+        // while the sheet is open, its rows as wide as what it shows, Edit… never under a legacy scroller.
+        @Test func moreTabsThanShowFitBesideEitherScroller() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await harness.open()
+            tab.perform(.saveWindowView)
+            let sheet = try SheetInput.windowSheet(tab)
+            sheet.showPartForTesting(.tabs)
+            try SheetInput.choose("10 tabs", in: "windowViewOptions.count", of: sheet)
+            try #require(tab.dialogs.first).layoutSubtreeIfNeeded()
+            let edit = try #require(SheetInput.control("windowViewOptions.edit10", in: sheet))
+            let scroll = try #require(edit.enclosingScrollView)
+            let document = try #require(scroll.documentView)
+            #expect(document.frame.height > scroll.contentView.bounds.height)
+            ScrollerStyles.check(sheet) { _ in
+                let shown = scroll.contentView.bounds.width
+                #expect(document.frame.width == shown)
+                #expect(document.subviews.allSatisfy { $0.frame == document.bounds })
+                #expect(edit.convert(edit.bounds, to: document).maxX <= shown)
+                // Every row and hairline of the list as wide as it shows, none under the scroller.
+                for subview in document.subviews {
+                    for row in (subview as? NSStackView)?.arrangedSubviews ?? [] where !row.isHidden {
+                        #expect(abs(row.frame.maxX - shown) < 0.01, "a row ends at \(row.frame.maxX), \(shown) shows")
+                    }
+                }
+            }
+        }
+
         // Each preview view's lines have a Background line with a checkbox of its own: checked for Preview Rows and a
         // background chosen, it is all that view keeps, and Preview Grid, not kept, keeps nothing.
         @Test func eachPreviewViewKeepsItsOwnBackground() async throws {

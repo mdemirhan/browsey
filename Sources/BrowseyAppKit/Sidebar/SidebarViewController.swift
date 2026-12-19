@@ -173,6 +173,8 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
             return self.wayFinder.topInset
                 + Double(min(state.item.depth, SidebarWayFinder.maximumParents)) * self.layout.rowHeight
         }
+        // A scroller of the legacy style coming or going moves the Back button beside it.
+        tree.scroll.onGutterChange = { [weak self] in self?.wayFinder.update() }
         // A pinned parent is a row of the tree clicked: it opens as one does, the tree waiting to tidy.
         wayFinder.onOpen = { [weak self] state in
             guard let self else { return }

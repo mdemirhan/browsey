@@ -16,6 +16,9 @@ final class AdvancedSearchBox: DialogPanelView, NSTextViewDelegate {
 
     let textView: AdvancedSearchTextView
     private let scroll = NSScrollView()
+    /// Lays it out again when a scroller of the legacy style comes or goes (more than shows, or the system's
+    /// setting changed while it is open).
+    private var visibleArea: VisibleAreaWatch?
     let shell = AdvancedSearchShell()
     /// Over what is under the text, as a menu would be: the box keeps its size as the list comes and goes.
     let suggestions = SearchSuggestionsView(floating: true, identifier: "advancedSearch.suggestions")
@@ -99,6 +102,7 @@ final class AdvancedSearchBox: DialogPanelView, NSTextViewDelegate {
         scroll.autohidesScrollers = true
         scroll.borderType = .noBorder
         scroll.documentView = textView
+        visibleArea = VisibleAreaWatch(scroll) { [weak self] in self?.needsLayout = true }
         shell.addSubview(scroll)
         shell.holdsKeyboard = { [weak self] in self?.window?.firstResponder === self?.textView }
         addSubview(shell)
@@ -516,8 +520,8 @@ final class AdvancedSearchBox: DialogPanelView, NSTextViewDelegate {
         let height = textHeight(width: textWidth)
         shell.frame = NSRect(x: sectionInset, y: y, width: field, height: height + 2 * textInset.height)
         scroll.frame = NSRect(x: textInset.width, y: textInset.height, width: textWidth, height: height)
-        textView.frame.size.width = scroll.contentSize.width
-        textView.textContainer?.size = NSSize(width: scroll.contentSize.width, height: .greatestFiniteMagnitude)
+        textView.frame.size.width = scroll.visibleWidth
+        textView.textContainer?.size = NSSize(width: scroll.visibleWidth, height: .greatestFiniteMagnitude)
         y = shell.frame.maxY
         if !suggestions.isHidden {
             // Under the text, down to the footer at most; past that its rows scroll.

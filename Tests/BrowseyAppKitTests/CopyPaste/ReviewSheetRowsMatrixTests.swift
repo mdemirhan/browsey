@@ -323,3 +323,49 @@ extension ExplorerWindowlessTests {
 
     }
 }
+
+/// The review's and the result's lists with each of the system's scroll bars, and as they change while the sheet shows.
+@MainActor
+@Suite struct CopyPasteSheetScrollerTests {
+    /// `sheet` at a fixed size, in a window never shown, laid out.
+    private func laidOut(_ sheet: CopyPasteSheetView) -> NSWindow {
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 560, height: 360), styleMask: [], backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
+        window.contentView = sheet
+        sheet.layoutSubtreeIfNeeded()
+        return window
+    }
+
+    /// The list's rows are as wide as what it shows, less a legacy scroller beside them, after each change.
+    private func expectRowsFit(_ sheet: CopyPasteSheetView, sourceLocation: SourceLocation = #_sourceLocation) {
+        ScrollerStyles.check(sheet, sourceLocation: sourceLocation) { _ in
+            let shown = sheet.scroll.contentView.bounds.width
+            #expect(sheet.list.frame.width == shown, sourceLocation: sourceLocation)
+            #expect(
+                ScrollerStyles.overhangs(in: sheet.scroll).isEmpty, "\(ScrollerStyles.overhangs(in: sheet.scroll))",
+                sourceLocation: sourceLocation)
+        }
+    }
+
+    @Test func theReviewsRowsFitBesideEitherScroller() {
+        let nodes = (0..<40).map { node("f\($0).txt", conflict: true) }
+        let sheet = CopyPasteReviewSheet(
+            model: ReviewSheetModel(
+                report: report(nodes), action: .paste, policy: WindowWriteActions.safePolicy, now: 0))
+        let window = laidOut(sheet)
+        defer { window.close() }
+        expectRowsFit(sheet)
+    }
+
+    @Test func theResultsRowsFitBesideEitherScroller() {
+        let items = (0..<40).map {
+            ResultItem(sourcePath: DiskPath("/src/f\($0).txt"), destinationPath: nil, status: .failed)
+        }
+        let sheet = CopyPasteResultSheet(
+            text: CopyPasteResultText(action: .paste, targetPath: "/dest", error: nil, items: items, canRetry: true))
+        let window = laidOut(sheet)
+        defer { window.close() }
+        expectRowsFit(sheet)
+    }
+}

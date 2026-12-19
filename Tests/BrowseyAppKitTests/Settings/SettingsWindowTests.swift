@@ -23,6 +23,46 @@ import Testing
         #expect(window.backgroundColor == NSColor(controller.model.theme.pageWindowBackground))
     }
 
+    // The page with each of the system's scroll bars, changed while Settings is open: as wide as the room the
+    // padding leaves, and an overlay scroller's gutter, which a legacy one doesn't need as it takes its own room.
+    @Test func thePageFollowsTheScrollBarsChangedWhileSettingsIsOpen() throws {
+        let (controller, _) = Kit.make(tab: .shortcuts)
+        let view = controller.settingsView
+        let page = try #require(view.page)
+        let scroller = NSScroller.scrollerWidth(for: .regular, scrollerStyle: .legacy)
+        ScrollerStyles.check(view) { style in
+            let shown = view.scroll.contentView.bounds.width
+            #expect(shown == view.scroll.bounds.width - (style == .legacy ? scroller : 0))
+            let gutter = style == .overlay ? SettingsMetrics.scrollGutter : 0
+            let room = shown - gutter - SettingsMetrics.pagePaddingLeft - SettingsMetrics.pagePaddingRight
+            #expect(room < SettingsMetrics.pageMaxWidth)
+            #expect(page.frame.minX == SettingsMetrics.pagePaddingLeft)
+            #expect(page.frame.width == room)
+        }
+    }
+
+    // A page that fits shows no scroller, so the room it is shown in keeps its size as the style changes: the overlay
+    // scroller's gutter still comes and goes with the style.
+    @Test func aPageThatFitsFollowsTheScrollBarsChangedWhileSettingsIsOpen() throws {
+        let (controller, _) = Kit.make(tab: .general)
+        let window = try #require(controller.window)
+        window.setContentSize(NSSize(width: window.frame.width, height: 4000))
+        let view = controller.settingsView
+        view.layoutSubtreeIfNeeded()
+        let page = try #require(view.page)
+        let document = try #require(view.scroll.documentView)
+        #expect(document.frame.height <= view.scroll.contentView.bounds.height)
+        ScrollerStyles.check(view, scrolls: false) { style in
+            let shown = view.scroll.contentView.bounds.width
+            #expect(shown == view.scroll.bounds.width)
+            let gutter = style == .overlay ? SettingsMetrics.scrollGutter : 0
+            let room = min(
+                SettingsMetrics.pageMaxWidth,
+                shown - gutter - SettingsMetrics.pagePaddingLeft - SettingsMetrics.pagePaddingRight)
+            #expect(page.frame.width == room)
+        }
+    }
+
     @Test func namesTheSectionOnScreenAboveItWithTheShortcutsSearchBesideTheName() throws {
         let (controller, _) = Kit.make()
         let view = controller.settingsView

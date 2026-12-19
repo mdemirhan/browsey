@@ -41,6 +41,63 @@ extension ExplorerWindowlessTests {
             tab.preferences.favorites.first { $0.path == DiskPath(path) }?.icon
         }
 
+        // The grid with each of the system's scroll bars, changed while the picker shows: the symbols fill what the
+        // grid shows, a legacy scroller beside them rather than over the last column, and the picker asks for the
+        // scroller's width more, which holds it with the grid's margin either side.
+        @Test func theGridKeepsItsColumnsBesideEitherScroller() throws {
+            let picker = FavoriteIconPopover(name: "Box", current: .folder, choose: { _ in })
+            let view = picker.view
+            let window = NSWindow(
+                contentRect: NSRect(origin: .zero, size: view.fittedSize), styleMask: [], backing: .buffered,
+                defer: true)
+            window.isReleasedWhenClosed = false
+            defer { window.close() }
+            window.contentView = view
+            view.layoutSubtreeIfNeeded()
+            let scroll = try #require(ScrollerStyles.scrollViews(in: view).first)
+            let scroller = NSScroller.scrollerWidth(for: .regular, scrollerStyle: .legacy)
+            let margin = FavoriteIconPickerView.inset + FavoriteIconPickerView.gridMargin
+            ScrollerStyles.check(view) { style in
+                let room = style == .legacy ? scroller : 0
+                #expect(scroll.contentView.bounds.width == FavoriteIconGridView.width)
+                #expect(view.grid.frame.width == FavoriteIconGridView.width)
+                #expect(scroll.frame.width == FavoriteIconGridView.width + room)
+                #expect(view.fittedSize == FavoriteIconPickerView.size(scrollerStyle: style))
+                #expect(view.fittedSize.width == 2 * margin + FavoriteIconGridView.width + room)
+                // The popover itself takes that size, as the style changes.
+                #expect(picker.contentSizeForTesting == view.fittedSize)
+                // At that size, as the popover takes it, the scroller is inside with the grid's margin either side.
+                window.setContentSize(view.fittedSize)
+                view.layoutSubtreeIfNeeded()
+                #expect(scroll.frame.minX == margin && scroll.frame.maxX == view.bounds.width - margin)
+            }
+        }
+
+        // A word typed that leaves few symbols, no scroller showing: the popover still follows the style, keeping the
+        // room a legacy scroller takes, so it stays as wide as the symbols come back and the scroller with them.
+        @Test func aFilteredGridFollowsTheScrollBarsChanged() throws {
+            let picker = FavoriteIconPopover(name: "Box", current: .folder, choose: { _ in })
+            let view = picker.view
+            let window = NSWindow(
+                contentRect: NSRect(origin: .zero, size: view.fittedSize), styleMask: [], backing: .buffered,
+                defer: true)
+            window.isReleasedWhenClosed = false
+            defer { window.close() }
+            window.contentView = view
+            view.filter.stringValue = "folder"
+            picker.filterChanged()
+            view.layoutSubtreeIfNeeded()
+            let scroll = try #require(ScrollerStyles.scrollViews(in: view).first)
+            let document = try #require(scroll.documentView)
+            #expect(document.frame.height <= scroll.contentView.bounds.height)
+            for style in [NSScroller.Style.legacy, .overlay, .legacy] {
+                ScrollerStyles.switchTo(style, in: view)
+                #expect(ScrollerStyles.stillNeedingLayout(in: view).isEmpty)
+                #expect(view.fittedSize == FavoriteIconPickerView.size(scrollerStyle: style))
+                #expect(picker.contentSizeForTesting == view.fittedSize)
+            }
+        }
+
         // The picker opens on the favorite's own icon, marked and highlighted, among every symbol; a word typed narrows
         // them, the first highlighted, and Return gives the favorite that one, in the preferences and the tree.
         @Test func aSymbolFoundByAWordIsTheFavoritesIcon() async throws {

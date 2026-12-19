@@ -159,6 +159,30 @@ extension ExplorerWindowlessTests {
             await harness.close()
         }
 
+        // More tags than the list shows, with each of the system's scroll bars, changed while it is open: the list is
+        // as wide as what it shows, less a legacy scroller beside it, so no check mark or key is under the scroller.
+        @Test func theTagsFitBesideEitherScroller() throws {
+            let tags = (0..<30).map { FinderTag(name: "Tag \($0)", color: nil) }
+            let popover = TagsPopover(
+                paths: ["/tmp/a"], items: FinderTagsOnItems(itemCount: 1, tags: tags, counts: [:], failures: []),
+                title: "Tags"
+            ) { _, _ in nil }
+            let view = popover.view
+            let window = NSWindow(
+                contentRect: NSRect(origin: .zero, size: view.frame.size), styleMask: [], backing: .buffered,
+                defer: true)
+            window.isReleasedWhenClosed = false
+            defer { window.close() }
+            window.contentView = view
+            view.layoutSubtreeIfNeeded()
+            let scroll = try #require(view.table.enclosingScrollView)
+            ScrollerStyles.check(view) { _ in
+                let shown = scroll.contentView.bounds.width
+                #expect(view.table.frame.width == shown)
+                #expect(view.table.tableColumns.first?.width == shown)
+            }
+        }
+
         // A choice waiting behind a slow write is written though the popover closes before its turn: the list had
         // shown it as made.
         @Test func aChoiceStillWaitingIsWrittenAfterThePopoverCloses() async throws {

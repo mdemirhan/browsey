@@ -69,6 +69,122 @@ import Testing
         #expect(strip.hitTest(strip.convert(NSPoint(x: 200, y: 40), to: container)) !== strip, "the places")
     }
 
+    /// A pane with a filmstrip at its bottom or on its right, laid out at the depth the strip asks for, as the Viewer
+    /// lays it out.
+    private final class StripPane: NSView {
+        let strip = FilmstripView(frame: .zero)
+        /// The depth each time the strip told of a change.
+        var told: [CGFloat] = []
+
+        init(look: FilmstripLook) {
+            super.init(frame: NSRect(x: 0, y: 0, width: 400, height: 500))
+            strip.look = look
+            addSubview(strip)
+            strip.onThicknessChanged = { [unowned self] in
+                told.append(strip.stripThickness)
+                needsLayout = true
+            }
+        }
+
+        required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+        override func layout() {
+            super.layout()
+            let depth = strip.stripThickness
+            strip.frame =
+                strip.isVertical
+                ? NSRect(x: bounds.width - depth, y: 0, width: depth, height: bounds.height)
+                : NSRect(x: 0, y: 0, width: bounds.width, height: depth)
+        }
+    }
+
+    private static func items(_ count: Int) -> [FilmstripItem] {
+        (0..<count).map { FilmstripItem(path: "/f/\($0).jpg", icon: IconEntry(path: "/f/\($0).jpg"), tagColors: []) }
+    }
+
+    // The strip tells its pane of a change of depth on the run loop's next turn; these tests have it tell at once
+    // (`tellPendingThicknessForTesting`): in a full run, the style these tests gave the strip's scroll view was found
+    // changed after that turn, by what wasn't found (not a change of the app's look, nor the system's notice).
+
+    // More places than show, with each of the system's scroll bars, changed while the strip shows, at the bottom and
+    // on the right: a legacy scroller takes room of its own across the strip, which grows by it and tells its pane
+    // once for each change, and the places keep their depth beside it; an overlay one floats over them and takes none.
+    @Test(arguments: [FilmstripSide.bottom, .right])
+    func aLegacyScrollerTakesRoomOfItsOwnBesideThePlaces(_ side: FilmstripSide) async throws {
+        let look = FilmstripLook(caption: .oneLine, side: side)
+        let pane = StripPane(look: look)
+        let strip = pane.strip
+        strip.show(Self.items(40), current: 0)
+        ScrollerStyles.switchTo(.overlay, in: pane)
+        pane.strip.tellPendingThicknessForTesting()
+        ScrollerStyles.settle(pane)
+        let scroll = try #require(ScrollerStyles.scrollViews(in: strip).first)
+        let places = try #require(scroll.documentView)
+        let depth = FilmstripView.thickness(for: look)
+        let scroller = NSScroller.scrollerWidth(for: .regular, scrollerStyle: .legacy)
+        pane.told = []
+        for (number, style) in [NSScroller.Style.legacy, .overlay, .legacy].enumerated() {
+            ScrollerStyles.switchTo(style, in: pane)
+            // Told on the next turn, and laid out then by the pane: told at once here.
+            pane.strip.tellPendingThicknessForTesting()
+            ScrollerStyles.settle(pane)
+            let room = style == .legacy ? scroller : 0
+            #expect(
+                ScrollerStyles.stillNeedingLayout(in: pane).isEmpty, "\(ScrollerStyles.stillNeedingLayout(in: pane))")
+            #expect(ScrollerStyles.misfits(in: pane).isEmpty, "\(ScrollerStyles.misfits(in: pane))")
+            #expect(strip.stripThickness == depth + room)
+            // Once for each change: with the scroller, without, with.
+            #expect(pane.told == (0...number).map { depth + ($0 % 2 == 0 ? scroller : 0) }, "\(pane.told)")
+            let across = side == .right ? strip.frame.width : strip.frame.height
+            #expect(across == depth + room)
+            // The places as deep as with no scroller, and the scroller beside them.
+            let placesDepth = side == .right ? places.frame.width : places.frame.height
+            #expect(placesDepth == depth - FilmstripView.border)
+            let shown = side == .right ? scroll.contentView.bounds.width : scroll.contentView.bounds.height
+            #expect(shown == depth - FilmstripView.border)
+            let bar = try #require(side == .right ? scroll.verticalScroller : scroll.horizontalScroller)
+            if style == .legacy { #expect(!bar.isHidden) }
+        }
+    }
+
+    // Places that all fit take no room for a scroller, legacy or overlay, and the pane is told of nothing.
+    @Test(arguments: [FilmstripSide.bottom, .right])
+    func placesThatFitTakeNoRoomForAScroller(_ side: FilmstripSide) async {
+        let look = FilmstripLook(caption: .oneLine, side: side)
+        let pane = StripPane(look: look)
+        pane.strip.show(Self.items(2), current: 0)
+        ScrollerStyles.switchTo(.overlay, in: pane)
+        pane.strip.tellPendingThicknessForTesting()
+        pane.told = []
+        for style in [NSScroller.Style.legacy, .overlay, .legacy] {
+            ScrollerStyles.switchTo(style, in: pane)
+            pane.strip.tellPendingThicknessForTesting()
+            ScrollerStyles.settle(pane)
+            #expect(ScrollerStyles.misfits(in: pane).isEmpty, "\(ScrollerStyles.misfits(in: pane))")
+            #expect(ScrollerStyles.stillNeedingLayout(in: pane).isEmpty)
+            #expect(pane.strip.stripThickness == FilmstripView.thickness(for: look))
+            #expect(pane.told.isEmpty)
+        }
+    }
+
+    // Opened with legacy scroll bars, before anything is laid out, places that fit at the strip's first look take no
+    // room for a scroller: the strip is as deep as its look, with nothing below it.
+    @Test(arguments: [FilmstripSide.bottom, .right])
+    func placesThatFitFromTheFirstLayoutWithLegacyScrollBarsTakeNoRoom(_ side: FilmstripSide) async {
+        let look = FilmstripLook(side: side)
+        let pane = StripPane(look: look)
+        for scroll in ScrollerStyles.scrollViews(in: pane.strip) { scroll.scrollerStyle = .legacy }
+        pane.strip.show(Self.items(2), current: 0)
+        ScrollerStyles.settle(pane)
+        pane.strip.tellPendingThicknessForTesting()
+        ScrollerStyles.settle(pane)
+        #expect(pane.strip.stripThickness == FilmstripView.thickness(for: look))
+        let across = side == .right ? pane.strip.frame.width : pane.strip.frame.height
+        #expect(across == FilmstripView.thickness(for: look))
+        #expect(ScrollerStyles.misfits(in: pane).isEmpty, "\(ScrollerStyles.misfits(in: pane))")
+        #expect(ScrollerStyles.stillNeedingLayout(in: pane).isEmpty)
+    }
+
     // On the right its places run down it: the line along its left edge, its places inside it, a name below each
     // making each step longer while the strip keeps its width, its left edge its own to drag, a press on a place
     // finding that place, and a new list putting the file shown in its middle.

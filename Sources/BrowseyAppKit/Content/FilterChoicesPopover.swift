@@ -227,6 +227,9 @@ final class FilterChoicesView: NSView, NSTableViewDataSource, NSTableViewDelegat
     let loadingLabel = NSTextField(labelWithString: "")
     let table = NSTableView()
     private let scroll = NSScrollView()
+    /// Lays it out again when a scroller of the legacy style comes or goes (more than shows, or the system's
+    /// setting changed while it is open).
+    private var visibleArea: VisibleAreaWatch?
     let clear = LinkButton(title: "Clear", fontSize: DesignTokens.typeScale.callout)
     private let hint = NSTextField(labelWithString: FilterChoicesView.keysHint)
     private static let keysHint = "↑↓ Move  ↩ Apply"
@@ -309,6 +312,7 @@ final class FilterChoicesView: NSView, NSTableViewDataSource, NSTableViewDelegat
         table.action = #selector(clicked)
         table.setAccessibilityIdentifier("filterChoices.list")
         scroll.documentView = table
+        visibleArea = VisibleAreaWatch(scroll) { [weak self] in self?.needsLayout = true }
         scroll.drawsBackground = false
         scroll.hasVerticalScroller = true
         scroll.autohidesScrollers = true
@@ -447,7 +451,7 @@ final class FilterChoicesView: NSView, NSTableViewDataSource, NSTableViewDelegat
         }
         let listHeight = max(0, bounds.height - y - 8 - Self.footHeight - 4)
         scroll.frame = NSRect(x: inset - 4, y: y, width: width + 8, height: listHeight)
-        table.tableColumns.first?.width = scroll.contentSize.width
+        table.tableColumns.first?.width = scroll.visibleWidth
         empty.frame = NSRect(x: inset, y: y + 4, width: width, height: 17)
         y += listHeight + 8
         let clearSize = clear.preferredSize

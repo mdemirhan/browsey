@@ -439,6 +439,22 @@ extension ExplorerWindowlessTests {
             box.textView.insertText(text, replacementRange: box.textView.selectedRange())
         }
 
+        // A search longer than the box's lines, with each of the system's scroll bars, changed while the box is open:
+        // the text wraps in what the box shows, less a legacy scroller beside it, so no word is under the scroller.
+        @Test func aLongSearchWrapsBesideEitherScroller() async throws {
+            let (harness, tab, _, _) = try await open()
+            let box = try box(tab)
+            typeInBox((0..<200).map { "word\($0)" }.joined(separator: " "), box)
+            box.layoutSubtreeIfNeeded()
+            let scroll = try #require(box.textView.enclosingScrollView)
+            ScrollerStyles.check(box) { _ in
+                let shown = scroll.contentView.bounds.width
+                #expect(box.textView.frame.width == shown)
+                #expect(box.textView.textContainer?.size.width == shown)
+            }
+            await harness.close()
+        }
+
         // The words are the buttons below: the box lists only a condition's values.
         @Test func theBoxListsOnlyValues() async throws {
             let (harness, tab, _, _) = try await open()

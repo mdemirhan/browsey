@@ -238,6 +238,10 @@ final class ListViewController: NSViewController, FolderPane, NSTableViewDataSou
     private var clockRelease: RelativeClock.Release?
     private var minuteHold: RelativeClock.Release?
     private var scrollObserver: (any NSObjectProtocol)?
+    /// Hears the rows' area narrowed or widened by a vertical scroller of the legacy style coming or going.
+    private var visibleArea: VisibleAreaWatch?
+    /// The width of the rows' area the columns were last sized for.
+    private var sizedClipWidth = 0.0
     private var liveScrollObservers: [any NSObjectProtocol] = []
     private var inLiveScroll = false
     private var suppressScrollNotifications = false
@@ -285,10 +289,17 @@ final class ListViewController: NSViewController, FolderPane, NSTableViewDataSou
         scroll.hasVerticalScroller = true
         scroll.hasHorizontalScroller = true
         scroll.autohidesScrollers = true
-        scroll.scrollerStyle = .overlay
         scroll.borderType = .noBorder
         scroll.contentView.postsBoundsChangedNotifications = true
         let center = NotificationCenter.default
+        // A scroller of the legacy style (scroll bars shown always, or with a mouse) takes its width from the rows'
+        // area as it comes, after rows are put in or taken out, or when the setting changes: the columns are sized
+        // again for the area left, or the list would scroll sideways by the scroller.
+        visibleArea = VisibleAreaWatch(scroll) { [weak self] in
+            guard let self, Double(self.scroll.visibleWidth) != self.sizedClipWidth else { return }
+            self.sizeColumns()
+            self.positionHeader()
+        }
         scrollObserver = center.addObserver(
             forName: NSView.boundsDidChangeNotification, object: scroll.contentView, queue: .main
         ) { [weak self] _ in
@@ -629,7 +640,10 @@ final class ListViewController: NSViewController, FolderPane, NSTableViewDataSou
         // (`scrolled`). Were the list to close up at once it would scroll back under the pointer, which the drag would
         // take for the pointer moving on, and the column would close up to its smallest. The room never grows: a
         // list pulled past its end and springing back shows more than it has.
-        let fitted = max(Double(root.bounds.width), table + 2 * layoutMetrics.rowInset)
+        // As wide as the rows are seen, which a scroller of the legacy style (scroll bars shown always, or with a
+        // mouse) makes narrower than the pane: as wide as the pane, the list would scroll sideways by the scroller.
+        sizedClipWidth = Double(scroll.contentView.bounds.width)
+        let fitted = max(sizedClipWidth, table + 2 * layoutMetrics.rowInset)
         // By the width given last, not the table's frame, which AppKit sets to its own between two layouts.
         let shown = min(givenWidth, Double(scroll.contentView.bounds.maxX))
         let documentWidth = max(fitted, shown)
@@ -650,12 +664,13 @@ final class ListViewController: NSViewController, FolderPane, NSTableViewDataSou
         }
     }
 
-    /// The header is as wide as the table, at least the pane; it follows the rows' horizontal scroll.
+    /// The header is as wide as the table, at least as wide as the rows are seen; it follows the rows' horizontal
+    /// scroll.
     private func positionHeader() {
         let inset = CGFloat(layoutMetrics.rowInset)
         let table = DetailsColumns.tableWidth(
             widths: columnSet.widths, columns: columnSet.columns, layout: layoutMetrics)
-        let width = max(CGFloat(table), root.bounds.width - 2 * inset)
+        let width = max(CGFloat(table), scroll.contentView.bounds.width - 2 * inset)
         header.frame = NSRect(
             x: inset - scroll.contentView.bounds.origin.x, y: 0, width: width, height: headerShell.bounds.height)
     }

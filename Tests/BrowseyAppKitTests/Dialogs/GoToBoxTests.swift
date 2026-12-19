@@ -135,6 +135,25 @@ extension ExplorerWindowlessTests {
             await close(harness)
         }
 
+        // More folders in use than the list shows, with each of the system's scroll bars, changed while the box is
+        // open: the rows are as wide as what the list shows, less a legacy scroller beside them.
+        @Test func theRowsFitBesideEitherScroller() async throws {
+            let (harness, tab, _) = try await open()
+            for number in 0..<20 {
+                let folder = path(harness, "Folder \(number)")
+                try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+                harness.store.recordFolderVisit(DiskPath(folder), kind: .goTo)
+            }
+            let box = try openBox(tab)
+            #expect(box.rowViews.count == 20)
+            ScrollerStyles.check(box) { _ in
+                let shown = box.scroll.contentView.bounds.width
+                #expect(box.rowViews.allSatisfy { $0.frame.minX == 0 && $0.frame.width == shown })
+            }
+            box.onClose()
+            await close(harness)
+        }
+
         // A folder of the folder on screen that was never opened is found by its name, from the list already read,
         // and Return goes into it.
         @Test func aFolderOfTheFolderOnScreenIsFoundByName() async throws {
