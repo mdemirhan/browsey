@@ -127,6 +127,9 @@ final class ViewerHeaderView: NSView {
         .viewerAutoAdjust, .viewerMeterFaces, .viewerMeterWholeFrame, .viewerNoExposure,
     ]
 
+    /// Meter Faces's tooltip, in the Picture menu and the menu of the arrow beside Auto-Adjust's button.
+    static let meterFacesTip = "With no face found, the whole frame is metered."
+
     /// How a pane's RAWs are rendered, under what they show in the Picture menu's RAW Files.
     static let rawFilesCommands: [ShortcutCommandID] = [.viewerUseSavedEdits]
 
@@ -179,6 +182,8 @@ final class ViewerHeaderView: NSView {
         case nextAfterTagKey(Bool)
         /// The side the filmstrip runs along chosen.
         case filmstripSide(FilmstripSide)
+        /// Auto-Adjust Settings…: Settings → Previews, which holds its section.
+        case autoAdjustSettings
     }
 
     var onAction: (Action) -> Void = { _ in }
@@ -221,6 +226,12 @@ final class ViewerHeaderView: NSView {
     /// The Picture menu's items' titles, for a test; none while it isn't shown.
     var pictureMenuTitles: [String] {
         pictureMenuButton.isHidden ? [] : pictureMenuButton.menu?.items.map(\.title) ?? []
+    }
+    /// Auto-Adjust's button, its arrow part opening Auto-Adjust, what it meters and Auto-Adjust Settings….
+    private let autoAdjustButton = ViewerSplitButton()
+    /// The arrow's menu's titles, for a test; none while the button isn't shown.
+    var autoAdjustMenuTitles: [String] {
+        autoAdjustButton.isHidden ? [] : autoAdjustButton.choices?.items.map(\.title) ?? []
     }
     private let closeButton = NSButton()
     /// Zoom to Next Face or Subject, before the zoom, for a picture: ⌥-click for the previous one, as ⇧D is.
@@ -419,10 +430,13 @@ final class ViewerHeaderView: NSView {
     private func makeItemButtons() {
         func button(
             _ item: ViewerToolbarItem, _ part: String? = nil, symbol: String, tip: String, toggles: Bool = false,
-            press: @escaping (NSButton) -> Void
+            made button: NSButton = NSButton(), press: @escaping (NSButton) -> Void
         ) -> NSButton {
-            let button = NSButton()
             configure(button, symbol: symbol, tip: tip, action: #selector(itemPressed(_:)))
+            if let split = button as? ViewerSplitButton {
+                split.image = ViewerMenuButton.face(symbol, tip)
+                split.imageScaling = .scaleNone
+            }
             if toggles {
                 button.setButtonType(.pushOnPushOff)
                 self.toggles.insert(ObjectIdentifier(button))
@@ -462,7 +476,7 @@ final class ViewerHeaderView: NSView {
             .autoAdjust: [
                 button(
                     .autoAdjust, symbol: "wand.and.stars", tip: label(.viewerAutoAdjust), toggles: true,
-                    press: command(.viewerAutoAdjust))
+                    made: autoAdjustButton, press: command(.viewerAutoAdjust))
             ],
             .find: [button(.find, symbol: "magnifyingglass", tip: "Find") { [weak self] _ in self?.onAction(.find) }],
             .wrapLines: [
@@ -584,6 +598,7 @@ final class ViewerHeaderView: NSView {
         ] {
             show(item, enabled: tool(id).enabled, on: tool(id).on, key: next.keys.tools[id])
         }
+        if let tip = autoAdjustButton.toolTip { autoAdjustButton.toolTip = tip + "; its arrow shows what it meters" }
         show(.find, key: "⌘F")
         show(.wrapLines, on: next.settings.wrapLines, key: nil)
         show(.lineNumbers, on: next.settings.lineNumbers, key: nil)
@@ -715,6 +730,8 @@ final class ViewerHeaderView: NSView {
         pictureMenuButton.isHidden = !next.pictureMenu
         pictureMenuButton.menu = next.pictureMenu ? pictureMenu(next) : nil
         pictureMenuButton.menu?.delegate = self
+        autoAdjustButton.choices = next.pictureBar == nil ? nil : autoAdjustMenu(next)
+        autoAdjustButton.choices?.delegate = self
         menuIsStale = false
         pictureMenuIsStale = false
         stateShown = Set(managed.filter { !$0.isHidden }.map(ObjectIdentifier.init))
@@ -762,14 +779,21 @@ final class ViewerHeaderView: NSView {
         let menu = NSMenu()
         let onAction: (Action) -> Void
 
-        init(face: NSImage?, onAction: @escaping (Action) -> Void) {
+        /// Items before the first the menu shows: a pull-down's face, none for a menu popped up from a button.
+        private let start: Int
+
+        /// `pullsDown` false for a menu popped up from a button (Auto-Adjust's arrow), which has no face and shows
+        /// its first item.
+        init(face: NSImage?, pullsDown: Bool = true, onAction: @escaping (Action) -> Void) {
             self.onAction = onAction
+            start = pullsDown ? 1 : 0
+            menu.autoenablesItems = false
+            guard pullsDown else { return }
             // The face shows on the button alone: the item has no title for the button or VoiceOver to read, the
             // button's own label naming it.
             let title = NSMenuItem(title: "", action: nil, keyEquivalent: "")
             title.image = face
             menu.addItem(title)
-            menu.autoenablesItems = false
         }
 
         func add(
@@ -805,7 +829,8 @@ final class ViewerHeaderView: NSView {
 
         /// A separator, unless the menu has no item yet past its face or ends with one.
         func separate() {
-            if let last = menu.items.last, !last.isSeparatorItem, menu.items.count > 1 { menu.addItem(.separator()) }
+            guard let last = menu.items.last, !last.isSeparatorItem, menu.items.count > start else { return }
+            menu.addItem(.separator())
         }
     }
 
@@ -935,9 +960,7 @@ final class ViewerHeaderView: NSView {
         bar.separate()
         bar.menu.addItem(.sectionHeader(title: "Auto-Adjust"))
         for command in Self.autoAdjustCommands {
-            bar.add(
-                command, in: state,
-                tip: command == .viewerMeterFaces ? "With no face found, the whole frame is metered." : nil)
+            bar.add(command, in: state, tip: command == .viewerMeterFaces ? Self.meterFacesTip : nil)
         }
         bar.separate()
         bar.menu.addItem(.sectionHeader(title: "RAW Files"))
@@ -947,6 +970,18 @@ final class ViewerHeaderView: NSView {
                 on: state.rawFiles.show == shown)
         }
         for command in Self.rawFilesCommands { bar.add(command, in: state) }
+        return bar.menu
+    }
+
+    /// The menu of Auto-Adjust's arrow: the Picture menu's Auto-Adjust, then Auto-Adjust Settings….
+    private func autoAdjustMenu(_ state: State) -> NSMenu {
+        let bar = BarMenu(face: nil, pullsDown: false) { [weak self] in self?.onAction($0) }
+        for command in Self.autoAdjustCommands {
+            bar.add(command, in: state, tip: command == .viewerMeterFaces ? Self.meterFacesTip : nil)
+            if command == .viewerAutoAdjust { bar.separate() }
+        }
+        bar.separate()
+        bar.add("Auto-Adjust Settings…", .autoAdjustSettings)
         return bar.menu
     }
 
@@ -1074,6 +1109,7 @@ final class ViewerHeaderView: NSView {
         let iconButtons = itemViews.filter { $0 !== zoomLevelButton } + [previousButton, nextButton, closeButton]
         func width(of view: NSView) -> Double {
             if view === menuButton || view === pictureMenuButton { return style.menuWidth }
+            if view === autoAdjustButton { return style.menuWidth }
             if view === spinner { return 16 }
             if view === zoomLevelButton { return zoomLevelWidth(fitting: fitting(view)) }
             if view === tagsView { return Double(tagsView.fittingWidth) }
@@ -1231,8 +1267,7 @@ final class ViewerMenuButton: NSPopUpButton {
         guard
             let main = NSImage(systemSymbolName: symbol, accessibilityDescription: description)?
                 .withSymbolConfiguration(.init(pointSize: size, weight: .regular)),
-            let chevron = NSImage(systemSymbolName: "chevron.down", accessibilityDescription: nil)?
-                .withSymbolConfiguration(.init(pointSize: size * 0.62, weight: .semibold))
+            let chevron = smallChevron()
         else { return nil }
         let gap = 3.0
         let whole = NSSize(
@@ -1251,7 +1286,54 @@ final class ViewerMenuButton: NSPopUpButton {
         return image
     }
 
+    private static func smallChevron() -> NSImage? {
+        NSImage(systemSymbolName: "chevron.down", accessibilityDescription: nil)?
+            .withSymbolConfiguration(.init(pointSize: NSFont.systemFontSize(for: .regular) * 0.62, weight: .semibold))
+    }
+
     @MainActor private static var faces: [String: NSImage] = [:]
+}
+
+/// A button of the bar that is turned on and off and has a menu, as one control: its symbol and the menus' small
+/// chevron as one face (`ViewerMenuButton.face`), a click on the chevron's end opening `choices` under it and anywhere
+/// else pressing it, so that on, its fill covers both, as Preview's Highlight button does. Two controls side by side
+/// drew the fill behind the symbol alone.
+final class ViewerSplitButton: NSButton {
+    /// What the chevron's end opens; nil for none, the whole button then pressing.
+    var choices: NSMenu?
+
+    /// The width at the right end that opens `choices`: the chevron and the gap before it, about half a symbol.
+    static let choicesWidth = 14.0
+
+    /// Whether a click at `point`, in the button's own coordinates, opens `choices`.
+    func opensChoices(at point: NSPoint) -> Bool {
+        choices != nil && point.x >= bounds.maxX - Self.choicesWidth
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        // Dimmed, it opens nothing either: the Picture menu still has its items.
+        if isEnabled, opensChoices(at: convert(event.locationInWindow, from: nil)) {
+            showChoices()
+        } else {
+            super.mouseDown(with: event)
+        }
+    }
+
+    /// Under the button, its left edge at the button's, as a pull-down opens.
+    func showChoices() {
+        guard let choices else { return }
+        choices.popUp(positioning: nil, at: NSPoint(x: 0, y: isFlipped ? bounds.maxY + 2 : -2), in: self)
+    }
+
+    /// VoiceOver's Show Menu opens `choices`, which a click on part of the button does.
+    override func accessibilityPerformShowMenu() -> Bool {
+        guard choices != nil else { return false }
+        showChoices()
+        return true
+    }
+
+    /// A right-click shows the bar's Show in Toolbar, as on its other buttons.
+    override func menu(for event: NSEvent) -> NSMenu? { superview?.menu(for: event) }
 }
 
 extension ViewerHeaderView {
@@ -1530,7 +1612,7 @@ extension ViewerHeaderView: NSMenuDelegate {
     /// The ⋯ menu's items take their keys as it opens, to show them, and give them up as it closes: closed, the
     /// viewer acts on them itself.
     func menuWillOpen(_ menu: NSMenu) {
-        guard menu === menuButton.menu || menu === pictureMenuButton.menu else { return }
+        guard isBarMenu(menu) else { return }
         for case let item as ClosureMenuItem in menu.items {
             item.keyEquivalent = item.shownKey?.key ?? ""
             item.keyEquivalentModifierMask = item.shownKey?.modifiers ?? []
@@ -1538,8 +1620,12 @@ extension ViewerHeaderView: NSMenuDelegate {
     }
 
     func menuDidClose(_ menu: NSMenu) {
-        guard menu === menuButton.menu || menu === pictureMenuButton.menu else { return }
+        guard isBarMenu(menu) else { return }
         for case let item as ClosureMenuItem in menu.items { item.keyEquivalent = "" }
+    }
+
+    private func isBarMenu(_ menu: NSMenu) -> Bool {
+        [menuButton.menu, pictureMenuButton.menu, autoAdjustButton.choices].contains { $0 === menu }
     }
 
     /// The ⋯ menu or the Picture menu made again as it opens when only the zoom changed since it was made.

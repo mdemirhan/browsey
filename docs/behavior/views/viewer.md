@@ -545,11 +545,21 @@ A pop-up's arrow at the far edge leaves a gap after the symbol, and `ellipsis.ci
 `camera.aperture` is Picture's, a photographer's sign over a generic settings one, and `ellipsis` is ⋯'s;
 4 pt apart, never left out for room.
 
+### Auto-Adjust's button has an arrow that opens its choices
+
+One button, its symbol and the menus' small chevron as one face, 38 pt wide as the menus are.
+A click on the chevron's end (its last 14 pt) opens the Picture menu's Auto-Adjust under it: Auto-Adjust, then Meter Faces, Meter Whole Frame and Don't Adjust Exposure, ticked and dimmed as there, then Auto-Adjust Settings…, which opens Settings on Previews, its section second there after the Viewer's (Settings opens on a tab, not at a section).
+A click anywhere else turns Auto-Adjust on and off for the pane, as before;
+on, the accent's fill covers the symbol and the chevron together, as Preview's Highlight button draws it.
+Dimmed, a click on the chevron opens nothing either, the Picture menu still holding its items.
+VoiceOver's Show Menu opens the choices, a right-click shows Show in Toolbar as on every button of the bar, and the menu's keys show only while it is open, as the two menus' do.
+Not a second button beside it: the fill drew behind the symbol alone, so the two read as two controls.
+
 ### The bar's buttons sit in groups
 
 They keep the viewer's own look rather than a toolbar's.
 In order:
-- the picture's tools (Histogram, Exposure Warnings, Focus Peaking, Focus Point, then Scores where ticked, Info, the Navigator, Embedded JPEG, Use Saved Edits and Auto-Adjust where ticked);
+- the picture's tools (Histogram, Exposure Warnings, Focus Peaking, Focus Point, then Scores where ticked, Info, the Navigator, Embedded JPEG, Use Saved Edits and Auto-Adjust, its arrow in it, where ticked);
 - the pointer tools (the Zoom tool, Select Area and Live Text), a group of their own so one turning the others off reads as one control;
 - Compare, its moves, Sync Pictures and Extend Selection where ticked;
 - text's (Find, Wrap Lines, Line Numbers, Smaller and Bigger Text, Edit in Text Editor, where ticked);

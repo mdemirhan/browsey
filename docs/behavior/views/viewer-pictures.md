@@ -424,7 +424,7 @@ A button is on while its switch is, and dimmed where its menu item is: only with
 ### With either switch on, the picture changes twice, never three times
 The embedded JPEG, then the adjusted RAW, never the RAW unadjusted between them.
 A switch turned while a RAW shows renders it again at once, the picture rendered before standing in and the badge's spinner turning until the adjusted one comes.
-So does a choice of Settings → Previews ▸ Auto-Adjust or of the Picture menu's meter items changed, for every Viewer on screen showing a picture Auto-Adjust made, a JPEG or HEIC among them;
+So does a choice of Settings → Previews ▸ Auto-Adjust or of the meter items (in the Picture menu, or the arrow of the bar's Auto-Adjust button) changed, for every Viewer on screen showing a picture Auto-Adjust made, a JPEG or HEIC among them;
 a Viewer not on screen (its tab behind another, its pane hidden) is made again once it shows, so it never goes before the pictures on screen.
 What is kept of a file is kept for each way it is asked for, so turning a switch back shows the earlier rendering at once, and two panes asking two ways each keep their own.
 The files ahead are asked for as the switches are now.

@@ -155,6 +155,8 @@ struct ViewerHeaderLayoutTests {
         #expect(
             near(tools[4].maxX + style.inGroupGap, savedEdits.minX)
                 && near(savedEdits.maxX + style.inGroupGap, autoAdjust.minX))
+        // Auto-Adjust's button holds its arrow, as wide as the menus.
+        #expect(near(autoAdjust.width, style.menuWidth))
         #expect(near(autoAdjust.maxX + style.groupGap, tools[5].minX))
         #expect(
             near(tools[5].maxX + style.inGroupGap, tools[6].minX)
@@ -667,7 +669,7 @@ struct ViewerHeaderLayoutTests {
 
         // A right-click on the menus shows the same rather than their own menu; a button has no menu of its own, so the
         // right-click goes on to the bar.
-        for id in ["menu", "pictureMenu"] {
+        for id in ["menu", "pictureMenu", "item.autoAdjust"] {
             let button = try #require(view(id, in: header))
             #expect(button.menu(for: event)?.items.map(\.title) == again.items.map(\.title), "\(id)")
         }
@@ -689,6 +691,69 @@ struct ViewerHeaderLayoutTests {
                 "Text", "Find", "Wrap Lines", "Line Numbers", "Text Size", "Edit in Text Editor", "Every File",
                 "Filmstrip", "Show Next File After a Tag Key", "", "Restore Default Toolbar",
             ])
+    }
+
+    // Auto-Adjust's button is one control with an arrow at its end, as the menus draw theirs: on, its fill covers both;
+    // a click on the arrow opens the Picture menu's Auto-Adjust, what it meters ticked as the viewer says, then
+    // Auto-Adjust Settings…, and anywhere else turns Auto-Adjust on or off. A choice asks the viewer for it.
+    @Test func autoAdjustsArrowOpensItsChoices() throws {
+        let header = ViewerHeaderView(frame: NSRect(x: 0, y: 0, width: 1100, height: ViewerHeaderView.height))
+        var adjusted = picture()
+        adjusted.tools[.viewerAutoAdjust] = .init(enabled: true, on: true)
+        adjusted.tools[.viewerMeterWholeFrame] = .init(enabled: true, on: true)
+        adjusted.keys.tools = [.viewerMeterFaces: "⌃F"]
+        header.update(adjusted)
+        header.layoutSubtreeIfNeeded()
+        let button = try #require(view("item.autoAdjust", in: header) as? ViewerSplitButton)
+        #expect(!button.isHidden && button.state == .on && button.isBordered, "on, one fill for the symbol and arrow")
+        let face = try #require(button.image)
+        #expect(face.isTemplate && face.size.width > face.size.height, "the symbol and the chevron beside it")
+        #expect(button.toolTip?.hasPrefix("Auto-Adjust") == true && button.toolTip?.contains("arrow") == true)
+        // The arrow's end opens the menu; the rest of the button presses it.
+        #expect(button.opensChoices(at: NSPoint(x: button.bounds.maxX - 4, y: button.bounds.midY)))
+        #expect(!button.opensChoices(at: NSPoint(x: button.bounds.midX - 4, y: button.bounds.midY)))
+        #expect(
+            header.autoAdjustMenuTitles == [
+                "Auto-Adjust", "", "Meter Faces", "Meter Whole Frame", "Don’t Adjust Exposure", "",
+                "Auto-Adjust Settings…",
+            ])
+        let items = try #require(button.choices?.items)
+        func item(_ title: String) throws -> NSMenuItem { try #require(items.first { $0.title == title }, "\(title)") }
+        #expect(try item("Auto-Adjust").state == .on && item("Meter Whole Frame").state == .on)
+        #expect(try item("Meter Faces").state == .off && item("Meter Faces").toolTip == ViewerHeaderView.meterFacesTip)
+        var asked: [String] = []
+        header.onAction = { action in
+            switch action {
+            case .tool(let command): asked.append(command.rawValue)
+            case .autoAdjustSettings: asked.append("settings")
+            default: break
+            }
+        }
+        for title in ["Meter Faces", "Auto-Adjust", "Auto-Adjust Settings…"] {
+            let chosen = try item(title)
+            _ = (chosen.target as? NSObject)?.perform(chosen.action, with: chosen)
+        }
+        button.performClick(nil)
+        #expect(asked == ["viewerMeterFaces", "viewerAutoAdjust", "settings", "viewerAutoAdjust"])
+        #expect(button.state == .on, "the button shows what the viewer says until it says otherwise")
+        // Its keys show only while it is open, as the bar's other menus' do: closed, a key goes to the viewer.
+        let menu = try #require(button.choices)
+        #expect(try item("Meter Faces").keyEquivalent.isEmpty)
+        header.menuWillOpen(menu)
+        #expect(try !item("Meter Faces").keyEquivalent.isEmpty)
+        header.menuDidClose(menu)
+        #expect(try item("Meter Faces").keyEquivalent.isEmpty)
+
+        // Unticked in Show in Toolbar, it goes, its arrow with it.
+        var unticked = adjusted
+        unticked.settings.toolbarItems = ViewerToolbar.setting(.autoAdjust, shown: false, in: nil)
+        header.update(unticked)
+        header.layoutSubtreeIfNeeded()
+        #expect(!shown("item.autoAdjust", in: header) && header.autoAdjustMenuTitles.isEmpty)
+        // Text has no Auto-Adjust.
+        header.update(state("notes.txt", 0, of: 1))
+        header.layoutSubtreeIfNeeded()
+        #expect(!shown("item.autoAdjust", in: header) && header.autoAdjustMenuTitles.isEmpty)
     }
 
     @Test func theCloseButtonAsksTheViewerToClose() throws {

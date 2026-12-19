@@ -185,7 +185,7 @@ RAW Files                  (heading)
 
 ### The wand on the viewer's bar
 
-**Set aside** (see "Decided while the owner was away"): the wand stays as it is, a click turning Auto-Adjust on and off.
+**Set aside** (see "Decided while the owner was away"), **then built on 2026-12-19 as a change of its own**, at the owner's word through the orchestration session: the wand and the menus' chevron as one button, a click on the chevron opening the Picture menu's Auto-Adjust and Auto-Adjust Settings… (Settings opens on Previews; it has no opening at a section), and its fill, on, covering both. First built as an arrow beside the wand; the owner asked for the fill to cover both, as is standard (Preview's Highlight button).
 What follows was the design.
 
 - A click turns Auto-Adjust on and off for the pane, as today.
@@ -295,7 +295,7 @@ Still the owner's: the test of Meter Faces on a wider set of people, on openly l
 Each as it would have been put, the answer taken and why, and what to revert for another.
 
 - **Where the app's choices live in the picture's key.** Held by the loader, not in `RawAdjustments`: the key's 4 ways stay 4, not 2,016 (Neon's finding 3), at the cost of a choice switched back being made again. The smaller change.
-- **The wand's chevron**: set aside. The Picture menu and Settings hold every choice; the chevron needed its own width, bezel and right-click in the bar's layout (Neon's notes), past twice the part's size. Revert: none; building it is a change of its own.
+- **The wand's chevron**: set aside. The Picture menu and Settings hold every choice; the chevron needed its own width, bezel and right-click in the bar's layout (Neon's notes), past twice the part's size. Revert: none; building it is a change of its own. Built afterwards, on 2026-12-19, as that change ("The wand on the viewer's bar").
 - **Compensation as a pop-up, switches for the two on-and-off choices**: Settings has no slider or checkbox in its cards; a pop-up of seven values, and the switches every other on-and-off there is.
 - **Settings' rows aren't dimmed, only their controls**, as Settings' rows have no dimmed look (Neon's note).
 - **The RAW Files pull-down's title under Embedded JPEG Only** still names no switch, though Auto-Adjust adjusts JPEGs there when it covers them: the pull-down is the pane's and doesn't know the app's choices. Left as it was.

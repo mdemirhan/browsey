@@ -265,6 +265,25 @@ extension ExplorerWindowlessTests {
             #expect(wholeFrame.state == .on && wholeFrame.isEnabled)
             #expect(menu.items.first { $0.title.hasPrefix("Meter Faces") }?.state == .off)
             #expect(menu.items.first { $0.title.hasPrefix("Use Saved Edits") }?.state == .off)
+            // The arrow of the bar's Auto-Adjust button has the same, ticked alike, and Auto-Adjust Settings….
+            let autoButton = try #require(
+                identified("textViewer.item.autoAdjust", in: viewer.view).first as? ViewerSplitButton)
+            #expect(!autoButton.isHidden)
+            let arrow = try #require(autoButton.choices)
+            func arrowItem(_ title: String) -> NSMenuItem? {
+                arrow.items.first { $0.title == title || $0.attributedTitle?.string.hasPrefix(title) == true }
+            }
+            #expect(arrowItem("Auto-Adjust")?.state == .on && arrowItem("Meter Whole Frame")?.state == .on)
+            var settingsAsked = false
+            viewer.onOpenAutoAdjustSettings = { settingsAsked = true }
+            let settingsItem = try #require(arrowItem("Auto-Adjust Settings…"))
+            _ = (settingsItem.target as? NSObject)?.perform(settingsItem.action, with: settingsItem)
+            #expect(settingsAsked)
+            var chosen: AutoExposure?
+            viewer.onAutoExposureChosen = { chosen = $0 }
+            let faces = try #require(arrowItem("Meter Faces"))
+            _ = (faces.target as? NSObject)?.perform(faces.action, with: faces)
+            #expect(chosen == .faces)
 
             var next = viewer.settings
             next.rawFiles.show = .embeddedOnly

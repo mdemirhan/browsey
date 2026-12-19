@@ -687,6 +687,10 @@ extension MainWindowController {
         viewer.onAutoExposureChosen = { [weak self] exposure in
             self?.updatePreferences { $0.viewerAutoAdjust.exposure = exposure }
         }
+        // Auto-Adjust's section is on Settings → Previews, under the Viewer's.
+        viewer.onOpenAutoAdjustSettings = {
+            (NSApp.delegate as? AppDelegate)?.pageWindows?.openSettings(tab: .previews)
+        }
         viewer.onCompare = { [weak self, weak pane, weak viewer] begins in
             guard let self, let pane, let viewer, self.viewerOfView(in: pane) === viewer else { return }
             self.compare(begins, in: pane)
