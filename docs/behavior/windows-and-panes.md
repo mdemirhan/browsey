@@ -394,7 +394,7 @@ The setting is the app's, not each pane's: how the app answers a key or a click 
   what always opens opens.
 - **The Viewer's filmstrip follows the preview views' column** for a double-click: a file the viewer shows stays shown under Show in Viewer, or opens in its app under Open with Its App ("A double-click in the strip on a file the viewer shows" in [views/viewer.md](views/viewer.md#return-on-a-card-does-what-its-button-does-a-double-click-in-the-strip-opens-as-a-lists)).
   Return in the Viewer is its own: a card's button.
-- **A double-click on one of several selected items acts on them all**, as in Finder: Open with Its App opens them all, Show in Viewer shows the selection in the Viewer view from the one double-clicked ("The Viewer shows the selection" in [views/viewer.md](views/viewer.md#the-viewer-shows-the-selection)).
+- **A double-click on one of several selected items acts on them all**, as in Finder: Open with Its App opens them all, Show in Viewer shows the selection in the Viewer view from the one double-clicked, and opens only the item double-clicked where the Viewer doesn't show it (an archive, an app, a disk image), which ⌘O opens with the rest ("The Viewer shows the selection" in [views/viewer.md](views/viewer.md#the-viewer-shows-the-selection)).
   The first click of the double-click narrowed the selection to the item clicked, as a click does;
   the second gives the selection back, the item leading.
 - ⌘O, ⌘↓ and the right-click menu's Open always open, whatever the setting.
