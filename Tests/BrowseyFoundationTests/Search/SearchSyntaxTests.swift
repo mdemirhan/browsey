@@ -595,6 +595,10 @@ import Testing
         #expect(try #require(suggest("category:pdf")).typedIsComplete)
         #expect(try !#require(suggest("category:pdf")).highlightsFirst)
         #expect(try #require(suggest("category:pd")).highlightsFirst)
+        // With nothing of the value typed, no row is the likelier: ↓ picks one, and Return says what is missing.
+        #expect(try !#require(suggest("category:")).highlightsFirst)
+        #expect(try !#require(suggest("category:pdf,")).highlightsFirst)
+        #expect(try !#require(suggest("category:!")).highlightsFirst)
         #expect(try !#require(suggest("category:pdf,pic")).typedIsComplete)
         #expect(try #require(suggest("modified:7d")).typedIsComplete)
         #expect(try !#require(suggest("modified:7")).typedIsComplete)

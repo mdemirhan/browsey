@@ -52,7 +52,8 @@ public struct SearchQuerySuggestions: Equatable, Sendable {
     public var range: NSRange
     public var sections: [Section]
     /// Whether the first row is highlighted from the start, for Return to take. A plain word's list starts with none,
-    /// so Return searches for the word as a name; ↓ or Tab takes a condition.
+    /// so Return searches for the word as a name; ↓ or Tab takes a condition. So does a condition's with nothing of
+    /// its value typed, so Return says what is missing.
     public var highlightsFirst = true
     /// What is typed of the word at the caret reads as it is (`size:1mb`, `kind:pdf`): Return and Tab keep it, rather
     /// than take a row nobody chose.
@@ -162,9 +163,11 @@ public struct SearchQuerySuggestions: Equatable, Sendable {
             // A name that reads as typed may be a tag or a folder of its own ("B" beside Blue): Return searches for
             // it, and Tab completes it to the one listed.
             let free = key.takesNames && word.role != .unfinished
+            // With nothing typed of the value yet (`kind:`, `tag:red,`), no row is more likely than another: ↓ picks
+            // one, and Return says what is missing rather than take the first.
             return SearchQuerySuggestions(
                 range: word.range, sections: [Section(title: key.title, rows: rows)],
-                highlightsFirst: !complete && !free, typedIsComplete: complete)
+                highlightsFirst: !complete && !free && !partial.isEmpty, typedIsComplete: complete)
         }
         // A name left out (`!draft`), or the box's plain words: nothing to offer.
         guard offersConditionWords, !word.text.hasPrefix("!") else { return nil }

@@ -146,6 +146,12 @@ extension ExplorerWindowlessTests {
             editor.doCommand(by: #selector(NSResponder.insertNewline(_:)))
             #expect(editor.string == "kind:")
             #expect(list(tab)?.sections.first?.title == "Kind")
+            // No value is typed, so none is highlighted: Return takes none, and says what is missing.
+            #expect(tab.search.dropdown.view.highlighted == -1)
+            editor.doCommand(by: #selector(NSResponder.insertNewline(_:)))
+            #expect(editor.string == "kind:")
+            #expect(tab.searchField?.isActive == true)
+            #expect(list(tab)?.sections.first?.title == "Can’t search yet")
             // A word that could be a name or a condition ("doc") takes ↓ into the list just the same.
             editor.insertText("doc", replacementRange: NSRange(location: 0, length: (editor.string as NSString).length))
             timers.advance(0.4)

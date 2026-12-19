@@ -272,7 +272,7 @@ A word turns once: `!not:executable` and `not:!executable` are `is:executable`;
   `?` is any digit or any letter, each form read by what its own characters say (`?5?` is a group digit of 5 and anything else, set-group too; `???r-x???` a group of r-x, which a set-group 2755, `r-s`, isn't).
   Permissions pasted from `ls -l` are read with its closing `@` or `+`.
 - **The list under the field** hangs just under it, over the tab bar where the window has one.
-  It highlights nothing once what is typed reads as it is, so Return and Tab keep it.
+  It highlights nothing once what is typed reads as it is, so Return and Tab keep it, nor before any of a value is typed (`kind:`, `tag:red,`), so Return says what is missing rather than take a value nobody chose.
   A tag or a folder name that reads as typed has no row highlighted, since it may be a name of one's own ("B" beside Blue): Return searches for it and Tab completes it.
   A range is offered only once `..` is typed.
   The date list's month row is named in the calendar it types, and four digits offer the year first, as its months (`2026-01..2026-12`), since a year alone is no date.
