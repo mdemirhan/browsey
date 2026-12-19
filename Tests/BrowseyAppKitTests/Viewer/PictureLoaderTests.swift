@@ -392,6 +392,41 @@ private final class LightsAsked: @unchecked Sendable {
         #expect(viewers.count == 2)
     }
 
+    // Stepping through pictures on a share that stopped answering: the work begun for each stays, but at most the
+    // share's few places of it, so another window's picture of this Mac's disk still begins at once.
+    @Test func aShareThatStoppedAnsweringHoldsOnlyItsFewPlaces() async throws {
+        let held = HeldWork()
+        let image = try #require(TestPictures.image(width: 8, height: 8, color: .green))
+        let work: PictureLoader.Work = { job in
+            if job.path.string.hasPrefix("/share/") { held.run(job.path.string) }
+            var made = job.kept
+            let header = PictureHeader(pixelSize: CGSize(width: 8, height: 8))
+            made.header = header
+            made.headerTried = true
+            made.longestSide = PictureLoader.longestSide(header, room: job.wants.room)
+            made.rendered = DecodedPicture(image: image, isHDR: false)
+            made.renderTried = true
+            return PictureMade(made)
+        }
+        let loader = PictureLoader(pressure: MemoryPressure(), work: work)
+        loader.shareOf = { $0.string.hasPrefix("/share/") ? "/share" : nil }
+        let stepping = ViewerPictures(loader: loader)
+        // Each file stepped onto begins while the share has room; the later ones wait for it. (Which wait is decided as
+        // each is asked for.)
+        let room = BlockingWork.viewerLimitPerDisk + 1
+        for index in 1...6 {
+            stepping.show(DiskPath("/share/\(index).jpg"), modified: nil, fit: .opening, scale: 1)
+            if index <= room { #expect(await waitUntil { held.begun.count == index }) }
+        }
+        let local = ViewerPictures(loader: loader)
+        local.show("/local/c.jpg", modified: nil, fit: .opening, scale: 1)
+        #expect(await waitUntil { loader.versions(of: "/local/c.jpg")?.renderTried == true })
+        // By then any other work of the share allowed to begin has begun.
+        #expect(held.begun.count == room, "\(held.begun)")
+        for index in 1...6 { held.end("/share/\(index).jpg") }
+        #expect(await waitUntil { loader.workCount == 0 })
+    }
+
     // A picture that isn't a RAW has one picture: Embedded JPEG Only decodes it, shown or far ahead, as the other
     // settings do.
     @Test func aJPEGIsDecodedWhateverTheRawSettingAsks() async throws {

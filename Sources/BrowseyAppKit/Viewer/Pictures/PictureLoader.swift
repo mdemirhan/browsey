@@ -409,6 +409,11 @@ final class PictureLoader {
     var rawTurnStuckAfter: Duration = .seconds(20)
     /// The clock a RAW turn is held by against `rawTurnStuckAfter`; a test puts its own.
     var clock: any TimerScheduling = TaskTimerScheduler()
+    /// The share a picture is on, from the system's table (no disk is asked); nil for this Mac's own disks. A test puts
+    /// its own.
+    var shareOf: (DiskPath) -> DiskPath? = { path in
+        MountTable.mount(holding: path, in: MountTable.list()).flatMap { $0.isLocal ? nil : $0.path }
+    }
     /// The most renderings at once, those held past `rawTurnStuckAfter` among them.
     static let mostRawTurns = 3
     private var nextPartTurn = -1
@@ -464,6 +469,8 @@ final class PictureLoader {
         var rendersRaw = false
         /// How many times memory had been very short as it began (`criticalCount`).
         var criticalAtStart = 0
+        /// The share it reads, which holds at most a few places (`mayStart`); nil for this Mac's own disks.
+        var share: DiskPath?
     }
 
     /// The steps of a picture's work: its header with a RAW's embedded JPEG or any other picture decoded; a RAW
@@ -1006,7 +1013,7 @@ final class PictureLoader {
             pending.append(
                 Job(
                     id: jobCount, path: path, step: step, wants: wants, ahead: ahead,
-                    generation: forgotten[key] ?? 0, sidecars: sidecars))
+                    generation: forgotten[key] ?? 0, sidecars: sidecars, share: shareOf(path)))
         }
         if starts { pump() }
     }
@@ -1124,6 +1131,13 @@ final class PictureLoader {
         let shownBusy = counted.filter { !$0.ahead }.count
         func mayStart(_ job: Job) -> Bool {
             guard (job.ahead ? counted.count : shownBusy) < atOnce, running.count < mostRunning else { return false }
+            // A share holds as many places as the Viewer's reads of it, and one more for the file shown: stepping
+            // through one that stopped answering, the work begun for each file stays, but never so much of it that
+            // the pictures of other disks wait for the share to give up.
+            if let share = job.share {
+                let limit = BlockingWork.viewerLimitPerDisk + (job.ahead ? 0 : 1)
+                guard running.count(where: { $0.share == share }) < limit else { return false }
+            }
             guard Self.rendersRaw(job.step, kept: cache.peek(job.key)) else { return true }
             guard rawTurnFree, partsWaiting.isEmpty else { return false }
             return !job.ahead || job.key == shown || !shownAwaitsRendering
