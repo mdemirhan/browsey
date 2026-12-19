@@ -107,7 +107,7 @@ public enum SearchResults {
         DirectoryEntry(
             path: item.path, name: item.name, fileExtension: item.fileExtension, kind: item.kind,
             isHidden: item.isHidden, isSymlink: item.isSymlink, isExecutable: nil, sizeBytes: item.sizeBytes,
-            modifiedMs: item.modifiedMs)
+            modifiedMs: item.modifiedMs, nameIsUnreadable: item.nameIsUnreadable ? true : nil)
     }
 
     // MARK: - Ordering

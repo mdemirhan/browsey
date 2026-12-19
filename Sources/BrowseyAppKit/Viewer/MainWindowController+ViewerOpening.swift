@@ -129,7 +129,9 @@ extension MainWindowController {
             cancelViewerOpening(in: pane)
         }
         guard let window, holdsViewerOpening ?? window.isVisible, let lead = viewerLead(of: pane),
-            pane.content.selection.paths.count == 1, let entry = pane.content.listedEntry(at: lead)
+            pane.content.selection.paths.count == 1, let entry = pane.content.listedEntry(at: lead),
+            // By the path: a real item and a row whose name can't be read may share it, and a picture its sidecar.
+            !pane.content.listsUnreadableName(among: [lead])
         else {
             enter()
             then?()

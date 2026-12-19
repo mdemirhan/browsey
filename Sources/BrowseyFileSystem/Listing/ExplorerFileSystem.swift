@@ -59,12 +59,15 @@ public struct DirectoryRecord: Sendable, Hashable {
     public var addedMs: Int64?
     /// Finder's flags say it is a package (the bundle bit): a folder the system shows as one item, whatever its name.
     public var hasBundleBit: Bool
+    /// The disk's bytes for the name aren't UTF-8 (`DiskNames.read`): `name` shows them repaired, and names no item.
+    public var nameIsUnreadable: Bool
 
     public init(
         name: String, type: FileType, lstat: FileStats? = nil, hasCustomIcon: Bool = false,
         tagColor: FinderTagColor? = nil, isEmptyFolder: Bool = false, hasHiddenFlag: Bool = false,
-        addedMs: Int64? = nil, isAlias: Bool = false, hasBundleBit: Bool = false
+        addedMs: Int64? = nil, isAlias: Bool = false, hasBundleBit: Bool = false, nameIsUnreadable: Bool = false
     ) {
+        self.nameIsUnreadable = nameIsUnreadable
         self.hasBundleBit = hasBundleBit
         self.isAlias = isAlias
         self.addedMs = addedMs
@@ -127,6 +130,28 @@ extension ExplorerFileSystem {
     public func isPackage(_ path: DiskPath) -> Bool? { SystemPackages.answer(path) }
 }
 
+/// A name, or a path, as the disk's bytes give it.
+public enum DiskNames {
+    /// The bytes as text, and whether they weren't UTF-8. APFS refuses such a name, but a disk that doesn't check
+    /// names (a share of another system) can hold one: its text then has U+FFFD where the bytes were, and as a
+    /// `DiskPath` holds text, no path made of it reaches the item; where another item really has that text, or
+    /// another bad name is repaired alike, it reaches that one.
+    public static func read(_ bytes: UnsafeRawBufferPointer) -> (text: String, isUnreadable: Bool) {
+        var text = String(decoding: bytes, as: UTF8.self)
+        // UTF-8 comes back as it was, and anything else is replaced by what is UTF-8, so a comparison tells them apart
+        // at next to no cost; `String(validating:)` takes twice as long over a folder's names.
+        let same = text.withUTF8 { utf8 in
+            utf8.count == bytes.count
+                && (bytes.isEmpty || memcmp(utf8.baseAddress!, bytes.baseAddress!, bytes.count) == 0)
+        }
+        return (text, !same)
+    }
+
+    public static func read(_ bytes: [UInt8]) -> (text: String, isUnreadable: Bool) {
+        bytes.withUnsafeBytes { read($0) }
+    }
+}
+
 public struct NativeFileSystem: ExplorerFileSystem {
     public init() {}
 
@@ -160,16 +185,18 @@ public struct NativeFileSystem: ExplorerFileSystem {
             let start = Int(entry.name_offset)
             let bytes = UnsafeRawBufferPointer(rebasing: names[start..<(start + Int(entry.name_length))])
             let type = Self.fileType(entry.type)
+            let name = DiskNames.read(bytes)
             records.append(
                 DirectoryRecord(
-                    name: String(decoding: bytes, as: UTF8.self),
+                    name: name.text,
                     type: type,
                     lstat: Self.knownStats(entry, type: type),
                     hasCustomIcon: entry.has_custom_icon != 0,
                     tagColor: FinderTagColor(rawValue: Int(entry.finder_label)),
                     isEmptyFolder: entry.is_empty_folder != 0, hasHiddenFlag: entry.has_hidden_flag != 0,
                     addedMs: entry.added_valid != 0 ? Self.milliseconds(entry.added_sec, entry.added_nsec) : nil,
-                    isAlias: entry.is_alias != 0, hasBundleBit: entry.has_bundle_bit != 0))
+                    isAlias: entry.is_alias != 0, hasBundleBit: entry.has_bundle_bit != 0,
+                    nameIsUnreadable: name.isUnreadable))
         }
         return records
     }

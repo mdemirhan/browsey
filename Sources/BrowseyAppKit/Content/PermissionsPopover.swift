@@ -428,7 +428,7 @@ extension MainWindowController {
     /// The permissions popover for `paths`, hung from `anchor` (the Info panel's Sharing & Permissions title). Items
     /// in the Trash are shown without being changeable.
     func editPermissions(_ paths: [DiskPath], from anchor: NSView) {
-        guard !paths.isEmpty else { return }
+        guard !paths.isEmpty, !refusesUnreadableNames(paths) else { return }
         let home = trashHomePath
         let inTrash = paths.contains {
             Paths.isInsideTrash($0, homePath: home) || $0 == FavoriteLabel.trashPath(homePath: home)

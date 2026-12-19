@@ -1137,6 +1137,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     /// Double-click, ⌘↓ and what Show in Viewer doesn't show: opens the items, archives extracted. ⌘-double-click on
     /// a folder opens it in a new tab, as in Finder.
     func open(_ entries: [DirectoryEntry], inNewTab: Bool = false) {
+        if refusesUnreadableNames(entries.map(\.path)) { return }
         if inNewTab, entries.count == 1, AliasOriginals.shared.commandKind(entries[0]).opensAsFolder {
             openFolderInNewTab(entries[0])
             return
@@ -2603,7 +2604,7 @@ extension MainWindowController: ExplorerWindowHandle {
                     else { return }
                     if selected {
                         if !viewer.performEdit(command) { NSSound.beep() }
-                    } else {
+                    } else if !self.refusesUnreadableNames(for: command) {
                         _ = self.performWriteCommand(command)
                     }
                 }
@@ -2614,6 +2615,7 @@ extension MainWindowController: ExplorerWindowHandle {
                 return
             }
         }
+        if refusesUnreadableNames(for: command) { return }
         // Cut, Copy, Paste and the file operations go to the write coordinator (WriteOperations/).
         if !isCustomizingToolbar, performWriteCommand(command) { return }
         switch CommandArea.of(command) {

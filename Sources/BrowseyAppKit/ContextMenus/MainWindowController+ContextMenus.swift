@@ -104,6 +104,7 @@ extension MainWindowController {
     }
 
     func quickLook(path: DiskPath) {
+        if refusesUnreadableNames([path]) { return }
         if let showQuickLook {
             showQuickLook(path)
             return

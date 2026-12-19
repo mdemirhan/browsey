@@ -207,9 +207,16 @@ final class InfoController {
             guard let panel, let host = self?.liveHost else { return }
             host.setInfoPanelPoppedOut(!panel.isPoppedOut)
         }
-        panel.onShowOriginal = { [weak self] original in self?.liveHost?.revealOriginal(original) }
+        panel.onShowOriginal = { [weak self] original in
+            guard let self, let host = self.liveHost else { return }
+            // The original was read through the item's path: one whose name can't be read leads to another's.
+            if let item = self.resolved?.item.path, host.refusesUnreadableNames([item]) { return }
+            host.revealOriginal(original)
+        }
         panel.onOpen = { [weak self] in
-            guard let self, self.liveHost != nil, !self.isHolding, let path = self.resolved?.item.path else { return }
+            guard let self, let host = self.liveHost, !self.isHolding, let path = self.resolved?.item.path,
+                !host.refusesUnreadableNames([path])
+            else { return }
             self.actions.openExternally(path)
         }
         panel.onOpenWithMenu = { [weak self] anchor in
@@ -879,7 +886,7 @@ final class InfoController {
     }
 
     private func calculate(forced: Bool) {
-        guard !isHolding else { return }
+        guard !isHolding, liveHost?.refusesUnreadableNames(sizeTargets) != true else { return }
         host.folderSizes.ask(forced ? .recalculate : .calculate, of: sizeTargets)
         update()
     }
@@ -936,6 +943,8 @@ final class InfoController {
                 ($0.0.path, BrowseyFoundation.EntryKind(rawValue: $0.0.kind.rawValue) ?? .other)
             }
         }
+        // A folder whose name can't be read is never measured: its path reaches no folder, or another one.
+        let unreadable = content.unreadableNamePaths
         auto.setPaths(
             AutoFolderSize.paths(
                 measures: true,
@@ -943,7 +952,7 @@ final class InfoController {
                 shownFolder: folder,
                 showInfoPath: open ? targetOverride : nil, infoItem: shown.map { ($0.path, $0.kind) },
                 homePath: homePath
-            ))
+            ).filter { !unreadable.contains($0) })
     }
 
     // MARK: Open With
@@ -968,7 +977,9 @@ final class InfoController {
     static var alwaysOpenWithHeading: AppMenuItem { .heading("Always Open With") }
 
     private func presentOpenWith(from anchor: NSView, changeDefault: Bool) {
-        guard !isHolding, let item = resolved?.item, let window = anchor.window else { return }
+        guard !isHolding, let item = resolved?.item, let window = anchor.window,
+            liveHost?.refusesUnreadableNames([item.path]) != true
+        else { return }
         let pinned = host.preferences.openWithApplications
         let lookupValue = lookup.answer(for: item.path)
         let isFile = item.kind == .file || item.kind == .symlinkFile

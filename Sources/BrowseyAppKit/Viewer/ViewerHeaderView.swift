@@ -1354,6 +1354,8 @@ final class ViewerMessageView: NSView {
         case noSelection
         case tooLarge(String, Int64)
         case unreadable(String)
+        /// The item's name can't be read on this Mac (`ViewerController.showNameUnreadable`).
+        case nameUnreadable
         /// The file went while shown, and what the title says of it.
         case gone(ViewerController.GoneFile, String)
     }
@@ -1411,6 +1413,10 @@ final class ViewerMessageView: NSView {
             icon.image = NSImage(systemSymbolName: "exclamationmark.triangle", accessibilityDescription: nil)
             title.stringValue = "Can’t Show This File"
             detail.stringValue = text
+        case .nameUnreadable:
+            icon.image = NSImage(systemSymbolName: "exclamationmark.triangle", accessibilityDescription: nil)
+            title.stringValue = MainWindowController.unreadableNameTitle
+            detail.stringValue = MainWindowController.unreadableNameMessage
         case .gone(let how, let text):
             icon.image = NSImage(systemSymbolName: how == .trashed ? "trash" : "doc", accessibilityDescription: nil)
             title.stringValue = text

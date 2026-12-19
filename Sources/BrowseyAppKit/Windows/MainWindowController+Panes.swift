@@ -168,8 +168,9 @@ extension MainWindowController {
         start.filterMode = gone.content.folderFilterMode
         closedSecondPane = (start, gone.navigationHistory, gone.closedView)
         viewerCoordinator.closedSecondViewer = savedViewer(of: gone)
-        // Alone, the pane kept has no other pane to follow.
+        // Alone, the pane kept has no other pane to follow: it shows its own selection.
         viewerOfView(in: keep)?.follows = false
+        showOwnSelectionAgain(in: keep)
         closedPaneWatchID = gone.watchID
         // Folder View Options open on the pane that goes has nothing left to change.
         if folderViewPopover?.pane === gone { closeFolderViewPopover() }

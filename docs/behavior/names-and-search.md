@@ -32,6 +32,16 @@ Everywhere else paths compare byte for byte (`DiskPath`).
   "ß" stays "ß".
   A ligature is found by its letters, and a full-width letter or digit by the plain one.
 
+### A name that can't be read is shown, and nothing acts on it
+
+APFS refuses a name whose bytes aren't UTF-8, but a disk that doesn't check names, such as a share of another system, can hold one.
+A folder's listing and a search show such a name with "�" in place of the bytes, and mark its row (`DiskNames.read`, `DirectoryEntry.nameIsUnreadable`);
+a search result in a folder so named is marked too.
+A path made of that text reaches no item, or another one that really has it, so every action on the row is refused, with a notification: "Browsey can’t act on this item. Its name can’t be read on this Mac. Rename it on the server it comes from."
+That holds for the menus' and the keys' commands on the selection (Open, Quick Look, Rename and the Rename sheet, Move to Trash, Delete Immediately, Duplicate, Move To, Copy, Cut, Compress, Make Alias, Copy Path and the rest), a double-click, Return, a drag out, the menu on the row, tags, and the Info panel's Open, Open With and Sharing & Permissions (`MainWindowController.refusesUnreadableNames`).
+Where another item of the folder really has the repaired name, both rows have one path, so the selection can't tell them apart: that item is refused with the row until the bad name is renamed where it comes from.
+The tree's folders and a write's own reads of a folder aren't marked.
+
 ## The filter
 
 ### Typing finds names by their letters in order

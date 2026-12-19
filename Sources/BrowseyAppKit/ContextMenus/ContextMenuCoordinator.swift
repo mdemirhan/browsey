@@ -372,6 +372,7 @@ final class ContextMenuCoordinator: ContextMenuResponder {
     }
 
     func contextMenu(otherPane command: AppCommand, subject: ContextMenuSubject) {
+        if tab.refusesUnreadableNames(subject.paths) { return }
         switch command {
         case .openSelectionInOtherPane:
             guard let target = subject.targetPath ?? subject.paths.first else { return }
@@ -388,11 +389,13 @@ final class ContextMenuCoordinator: ContextMenuResponder {
     }
 
     func contextMenu(open paths: [DiskPath], with choice: OpenWithAction, kind: OpenWithKind?) {
+        if tab.refusesUnreadableNames(paths) { return }
         holdingTheTab { [self] in await openWith(paths: paths, choice: choice, kind: kind) }
     }
 
     /// A color of the row chosen: one Undo of its own.
     func contextMenu(toggleTag color: FinderTagColor, paths: [DiskPath]) {
+        if tab.refusesUnreadableNames(paths) { return }
         let name = color.systemName
         holdingTheTab { [self] in
             await writeTags(.color(color, name: name), paths: paths, visit: TagsVisit())
@@ -502,6 +505,8 @@ final class ContextMenuCoordinator: ContextMenuResponder {
     }
 
     func contextMenu(perform action: ContextMenuActionID, subject: ContextMenuSubject) {
+        // A row whose name can't be read is shown, and nothing acts on it.
+        if tab.refusesUnreadableNames(subject.paths) { return }
         // A running operation blocks the others (the menu left them out, unless it began after the menu opened; a key
         // can still ask), and says so. This comes before the actions, some of which ask a
         // question first. A lock this tab hears of late is no refusal: the action goes ahead.

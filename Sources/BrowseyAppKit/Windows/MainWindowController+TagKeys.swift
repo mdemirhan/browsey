@@ -36,6 +36,7 @@ extension MainWindowController {
             NSSound.beep()
             return
         }
+        if refusesUnreadableNames(target.paths) { return }
         // A press while this window's last tag key is still being written waits behind it, as the choices made in
         // Tags… do; another operation running is said now.
         if tagKeyWriting == nil, let actions = writeActions, actions.refuseWhileBusy(.operation(.changeTags)) {

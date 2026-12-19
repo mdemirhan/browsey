@@ -273,6 +273,11 @@ extension MainWindowController {
         if viewer.isDirty, several != nil || !Self.isShown(lead, in: viewer) {
             return askBeforeLeaving(viewer, in: pane)
         }
+        // An item whose name can't be read is never read, alone, among several or in Compare: the viewer says why.
+        if content.listsUnreadableName(among: content.selection.paths) {
+            viewer.showNameUnreadable()
+            return showStrip(of: viewer, in: pane)
+        }
         if viewer.isComparing || viewer.compareWhenShown != nil {
             if candidateLeft(viewer, in: pane, before: before) { return }
             compareSelectionChanged(viewer, in: pane, lead: lead)
@@ -477,6 +482,8 @@ extension MainWindowController {
         let memory = preferences.memoryForSpeed
         let selectedFiles = selectedItems?.filter { strip.fileRank(at: $0.place) != nil }
         let around = selectedFiles?.map(\.path) ?? strip.files
+        // An item whose name can't be read is never read, ahead or not.
+        let unreadable = pane.content.unreadableNamePaths
         let index =
             selectedFiles.map { ViewerStrip.index(ofPlace: current, in: $0) } ?? strip.fileRank(at: current)
         viewer.prepareAhead(
@@ -485,7 +492,8 @@ extension MainWindowController {
                     $0, count: around.count, forward: viewer.lastStepForward, ahead: memory.filesAhead,
                     behind: memory.filesBehind)
             }?
-            .map { around[$0] } ?? [], aheadCount: min(memory.filesAhead, max(0, around.count - 1)), memory: memory)
+            .map { around[$0] }.filter { !unreadable.contains($0) } ?? [],
+            aheadCount: min(memory.filesAhead, max(0, around.count - 1)), memory: memory)
         viewer.labelPicture()
     }
 
@@ -662,6 +670,7 @@ extension MainWindowController {
         // The item the first click chose, which leads the selection: the strip may have glided under the pointer
         // between the clicks, to bring that item into view.
         guard let lead = viewerLead(of: pane), let entry = pane.content.listedEntry(at: lead) else { return }
+        if refusesUnreadableNames([lead]) { return }
         activate(pane)
         let setting = preferences.doubleClickAction(in: .previews)
         if (option ? setting.other : setting) == .open { return open([entry]) }
@@ -851,6 +860,7 @@ extension MainWindowController {
                 paths: Self.inListOrder([select, candidate], in: content),
                 anchorPath: select, leadPath: candidate)
         }
+        if refusesUnreadableNames([select, candidate]) { return }
         guard beginCompare(select: select, candidate: candidate, in: viewer) else { return NSSound.beep() }
         content.selectionChanged(next)
         showStrip(of: viewer, in: pane)
@@ -950,6 +960,7 @@ extension MainWindowController {
     /// pictures, the selection is the two.
     func moveCompare(_ move: CompareMove, in pane: BrowserPane) {
         guard let viewer = viewerOfView(in: pane), let moved = compareMoved(move, in: pane) else { return }
+        if refusesUnreadableNames([moved.select, moved.candidate]) { return }
         let content = pane.content
         viewer.showComparing(select: moved.select, candidate: moved.candidate)
         content.selectionChanged(
@@ -994,6 +1005,7 @@ extension MainWindowController {
     /// Shows `state` in `viewer`: each item of its page as a picture, a preview or an icon.
     private func showSeveral(_ state: SeveralState, in viewer: ViewerController, of pane: BrowserPane) {
         let content = pane.content
+        if content.listsUnreadableName(among: state.shown) { return viewer.showNameUnreadable() }
         let entries = state.shown.compactMap { path -> ViewerPictures.SeveralEntry? in
             guard let entry = content.listedEntry(at: path) else { return nil }
             let picture = Self.isPictureEntry(entry)

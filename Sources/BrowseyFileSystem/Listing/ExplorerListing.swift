@@ -382,6 +382,7 @@ enum ExplorerListing {
                     // leads nowhere is listed as a file.
                     isSymlink: record.type == .symlink && kind != .other)
                 entry.addedMs = record.addedMs
+                if record.nameIsUnreadable { entry.nameIsUnreadable = true }
                 if needsExecutableFlag, let stats {
                     entry.isExecutable = stats.mode & 0o111 != 0
                 }

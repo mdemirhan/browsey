@@ -99,9 +99,9 @@ extension MainWindowController {
     /// among them), or at the top of the list when that item is not on screen. Nothing for items in the Trash,
     /// whichever way it was asked: a key set for Share… comes here though its menu item is dimmed.
     func share(_ paths: [DiskPath], from button: NSView? = nil) {
-        guard !paths.isEmpty, !paths.contains(where: { Paths.isInsideTrash($0, homePath: trashHomePath) }) else {
-            return
-        }
+        guard !paths.isEmpty, !paths.contains(where: { Paths.isInsideTrash($0, homePath: trashHomePath) }),
+            !refusesUnreadableNames(paths)
+        else { return }
         func show(_ rect: NSRect, of view: NSView, sourceFrame: NSRect? = nil) {
             if let showSharePicker {
                 showSharePicker(paths, rect, view)

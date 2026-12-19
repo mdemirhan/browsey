@@ -140,7 +140,9 @@ extension MainWindowController {
             viewer.follows = false
             let notShown: () -> Void = { [weak self] in self?.showLinkNotShown(path) }
             let atHeading: () -> Void = { [weak self, weak pane] in
-                guard let heading, let self, let pane, let viewer = self.viewerOfView(in: pane) else { return }
+                guard let heading, let self, let pane, let viewer = self.viewerOfView(in: pane),
+                    !pane.content.listsUnreadableName(among: [path])
+                else { return }
                 viewer.show(path, focus: true, heading: heading)
             }
             selectInViewerView(path, of: pane, missing: notShown, then: atHeading)
@@ -148,7 +150,8 @@ extension MainWindowController {
         }
         viewer.follows = false
         guard pane.content.listedEntry(at: path) != nil else { return showLinkNotShown(path) }
-        viewer.show(path, focus: true, heading: heading)
+        // Selected alone, a row whose name can't be read shows why in place of the file.
+        if !pane.content.listsUnreadableName(among: [path]) { viewer.show(path, focus: true, heading: heading) }
         pane.content.select(paths: [path])
     }
 
@@ -192,12 +195,33 @@ extension MainWindowController {
         leadPath(of: pane).map { $0 == path } ?? false
     }
 
-    /// Whether `follower` selects what `source` selects already, led by the same item: nothing to follow.
+    /// Whether `follower` selects what `source` selects already, led by the same item, and shows it as it would: the
+    /// card of a name that can't be read (`showNameUnreadable`) where `source` selects such an item, and only there.
+    /// Nothing to follow.
     func mirrors(_ source: BrowserPane, in follower: BrowserPane) -> Bool {
+        let unreadable = source.content.listsUnreadableName(among: source.content.selection.paths)
+        return selectsTheSame(source, in: follower) && unreadable == showsTheUnreadableCard(follower)
+    }
+
+    /// Whether `follower` selects what `source` selects, led by the same item.
+    private func selectsTheSame(_ source: BrowserPane, in follower: BrowserPane) -> Bool {
         let (from, to) = (source.content.selection, follower.content.selection)
         guard from.paths.count == to.paths.count else { return false }
         guard let lead = leadPath(of: source) else { return to.paths.isEmpty }
         return leads(lead, in: follower) && Set(from.paths) == Set(to.paths)
+    }
+
+    private func showsTheUnreadableCard(_ pane: BrowserPane) -> Bool {
+        viewerOfView(in: pane)?.nothingSaysNameUnreadable == true
+    }
+
+    /// `pane`'s Viewer view shows the card of a name that can't be read for a selection it no longer follows, or one
+    /// that is its own and unchanged (the item it already selected, nothing): no change of its selection will tell the
+    /// viewer, so it shows that selection again now.
+    func showOwnSelectionAgain(in pane: BrowserPane) {
+        guard showsTheUnreadableCard(pane), !pane.content.listsUnreadableName(among: pane.content.selection.paths)
+        else { return }
+        viewerSelectionChanged(in: pane)
     }
 
     /// `follower` shows what `source` selects, as the Viewer shows a selection: the same items, led by the same one, in
@@ -205,9 +229,30 @@ extension MainWindowController {
     /// not saved there are asked about first, as any change of its selection asks.
     func showFollowed(_ source: BrowserPane, in follower: BrowserPane) {
         guard !mirrors(source, in: follower) else { return }
+        // An item whose name can't be read is never gone to nor read: its path may lead into another folder of the
+        // repaired name. The follower says so in place of its file, edits not saved there asked about first.
+        if source.content.listsUnreadableName(among: source.content.selection.paths) {
+            follower.followedSourceLead = nil
+            guard let viewer = viewerOfView(in: follower) else { return }
+            guard viewer.isDirty else { return showUnreadableCard(viewer, in: follower) }
+            guard !follower.viewerAsking else { return }
+            follower.viewerAsking = true
+            Task { [weak self, weak viewer, weak follower, weak source] in
+                let leaves = await viewer?.confirmLeave() ?? false
+                follower?.viewerAsking = false
+                // Still this viewer, still following, the source still on such an item, once the answer came.
+                guard leaves, let self, let viewer, let follower, let source,
+                    self.viewerOfView(in: follower) === viewer,
+                    viewer.follows, source.content.listsUnreadableName(among: source.content.selection.paths)
+                else { return }
+                self.showUnreadableCard(viewer, in: follower)
+            }
+            return
+        }
         guard let lead = leadPath(of: source) else {
             follower.followedSourceLead = nil
-            return changeViewerSelection(in: follower, to: .empty)
+            changeViewerSelection(in: follower, to: .empty)
+            return showOwnSelectionAgain(in: follower)
         }
         // Another set of more than twelve opens on its first page, as the Viewer view does on entering: ⌘A leaves the
         // lead on the last item. Within the same set, the lead moved is followed to its page; told again unmoved, it
@@ -218,9 +263,20 @@ extension MainWindowController {
             && Set(paths) == Set(follower.content.selection.paths)
         if sameSet, let followed = follower.followedSourceLead, followed == lead { return }
         follower.followedSourceLead = lead
+        // Over the card, a selection followed that leaves the follower's own as it was (the item it selected already,
+        // one its filters hide or fold, one not listed) tells its viewer nothing: it shows that selection again.
+        let again: () -> Void = { [weak self, weak follower] in
+            guard let self, let follower else { return }
+            self.showOwnSelectionAgain(in: follower)
+        }
         selectInViewerView(
             lead, of: follower, following: true, along: paths,
-            leadsWithFirst: paths.count > SeveralState.places && !sameSet)
+            leadsWithFirst: paths.count > SeveralState.places && !sameSet, missing: again, then: again)
+    }
+
+    private func showUnreadableCard(_ viewer: ViewerController, in pane: BrowserPane) {
+        viewer.showNameUnreadable()
+        showStrip(of: viewer, in: pane)
     }
 
     /// `pane` shows the Viewer view (the pane Open in Other Pane sends a file to), the pane's view from now on as ⌘6
@@ -235,7 +291,10 @@ extension MainWindowController {
     private func link(_ pane: BrowserPane, follows: Bool) {
         guard let viewer = viewerOfView(in: pane) else { return }
         viewer.follows = follows
-        if follows, let other = panes.first(where: { $0 !== pane }) { viewerOfView(in: other)?.follows = false }
+        if follows, let other = panes.first(where: { $0 !== pane }), let otherViewer = viewerOfView(in: other) {
+            otherViewer.follows = false
+            showOwnSelectionAgain(in: other)
+        }
     }
 
     /// Open in Other Pane on a file: the other pane shows it in the Viewer view, selected in its own folder, following
@@ -302,8 +361,12 @@ extension MainWindowController {
                 missing?()
                 return
             }
-            // Following, an item the pane's filters hide leaves the pane on its own selection, its filters kept.
-            if following, pane.content.position(of: path) == nil { return }
+            // Following, an item the pane's filters hide leaves the pane on its own selection, its filters kept, as one
+            // missing does.
+            if following, pane.content.position(of: path) == nil {
+                missing?()
+                return
+            }
             let content = pane.content
             let others = along.filter { $0 != path && content.position(of: $0) != nil }
             if others.isEmpty {
@@ -336,6 +399,7 @@ extension MainWindowController {
         guard let viewer = viewerOfView(in: pane) else { return }
         // On its own selection now, read or edited as the tab view says (its edits asked about before).
         viewer.follows = false
+        showOwnSelectionAgain(in: pane)
         // The folder's view keeping the Viewer's Read or Edit has the last word, as over the pane's own.
         let editing = pane.folderViewer?.editing ?? setting.editing
         if viewer.isEditing != editing, !viewer.isDirty { viewer.setEditing(editing) }
@@ -381,6 +445,7 @@ extension MainWindowController {
         group?.tabChanged(self)
         link(pane, follows: on)
         if on, let source = panes.first(where: { $0 !== pane }) { showFollowed(source, in: pane) }
+        if !on { showOwnSelectionAgain(in: pane) }
         commandsChanged()
         viewersChanged()
     }
@@ -393,6 +458,7 @@ extension MainWindowController {
     /// as ⌘O does (an app launches, a disk image is mounted, a web link opens in the browser, any other file in its
     /// app).
     func runCardAction(_ card: ViewerCard, on path: DiskPath) {
+        if refusesUnreadableNames([path]) { return }
         switch card {
         case .archive:
             // As ⌘O and a double-click extract it.
@@ -562,6 +628,7 @@ extension MainWindowController {
             if let self { self.group?.tabChanged(self) }
         }
         viewer.onOpenInEditor = { [weak self] path in self?.openInTextEditor(path) }
+        viewer.refusesPath = { [weak self] path in self?.refusesUnreadableNames([path]) ?? false }
         viewer.onFocusChange = { [weak self] in self?.commandsChanged() }
         viewer.onMoved = { [weak self, weak pane] old, new in
             guard let self, let pane else { return }
@@ -1008,6 +1075,7 @@ extension MainWindowController {
 
     /// Opens `path` in the text editor chosen in Settings.
     func openInTextEditor(_ path: DiskPath) {
+        if refusesUnreadableNames([path]) { return }
         perform(OpenItems.editPlan([path], limit: preferences.openItemLimit))
     }
 

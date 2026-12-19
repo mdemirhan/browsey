@@ -125,6 +125,9 @@ public struct DirectoryEntry: Sendable, Hashable, Codable {
     public var tagNames: [String]?
     /// Only when listed for an order or groups by kind: the kind the system calls it, as the Kind column shows it.
     public var kindLabel: String?
+    /// Only for an item whose name the disk holds in bytes that aren't UTF-8, or a search result in a folder so named
+    /// (`DiskNames.read`): shown repaired, its path reaches no item, or another one, so nothing acts on it.
+    public var nameIsUnreadable: Bool?
 }
 
 public struct DirectorySnapshot: Sendable, Hashable, Codable {

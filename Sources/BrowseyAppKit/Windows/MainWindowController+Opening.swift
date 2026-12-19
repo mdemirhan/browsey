@@ -11,7 +11,7 @@ extension MainWindowController {
     /// Return in the file list, with something selected: Rename, or Show in Viewer, as Settings says for this view.
     func pressedReturn() {
         let selected = actedOnEntries
-        guard !selected.isEmpty else { return }
+        guard !selected.isEmpty, !refusesUnreadableNames(selected.map(\.path)) else { return }
         switch preferences.returnKeyAction(in: openingViews) {
         case .rename: renameSelected()
         case .viewer: showInViewer(selected, clicked: nil)
@@ -22,6 +22,7 @@ extension MainWindowController {
     /// they open in their apps, all of them, as Finder opens them, or show in the viewer, as Settings says for this
     /// view; ⌥ makes the other choice once. ⌘-double-click on a folder opens it in a new tab, as before.
     func doubleClicked(_ entries: [DirectoryEntry], on clicked: DirectoryEntry, newTab: Bool, option: Bool) {
+        if refusesUnreadableNames(entries.map(\.path) + [clicked.path]) { return }
         if newTab { return open([clicked], inNewTab: true) }
         let setting = preferences.doubleClickAction(in: openingViews)
         switch option ? setting.other : setting {

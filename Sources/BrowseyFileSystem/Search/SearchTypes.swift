@@ -52,6 +52,8 @@ public struct SearchResultItem: Sendable, Equatable {
     /// gives them: what is read of it is kept under them. Nil where it wasn't read.
     public var modifiedMs: Int64?
     public var sizeBytes: Int64?
+    /// The disk's bytes for its name, or a folder's on its path, aren't UTF-8 (`DirectoryEntry.nameIsUnreadable`).
+    public var nameIsUnreadable = false
 
     public init(
         path: DiskPath, name: String, fileExtension: String, kind: EntryKind, isHidden: Bool, isSymlink: Bool = false,

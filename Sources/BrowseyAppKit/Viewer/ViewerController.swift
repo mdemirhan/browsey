@@ -170,6 +170,11 @@ final class ViewerController: NSViewController, NSTextViewDelegate {
     /// Nothing selected shows, or a folder with no file (`showNothingSelected`), and which of the two.
     var showsNothing = false
     var nothingSaysNoSelection = false
+    /// Whether the window refuses to write `path`, and says why: a row of its list whose name can't be read shares it
+    /// (`MainWindowController.refusesUnreadableNames`).
+    var refusesPath: (DiskPath) -> Bool = { _ in false }
+    /// What shows in place of a file is that the item's name can't be read (`showNameUnreadable`).
+    private(set) var nothingSaysNameUnreadable = false
     /// The lead among several shown moved to this item (the arrows, a click on its place, "and N more…"): the window
     /// has it lead the selection.
     var onSeveralLead: (DiskPath) -> Void = { _ in }
@@ -847,6 +852,7 @@ extension ViewerController {
         compareWhenShown = nil
         showsNothing = false
         nothingSaysNoSelection = false
+        nothingSaysNameUnreadable = false
         statusHold = nil
         zoomPercentShown = nil
         showsPreview = opensPreview
@@ -874,7 +880,8 @@ extension ViewerController {
     /// Said once, not again at each change while nothing is selected. Edits not saved are the caller's to ask about
     /// first.
     func showNothingSelected(folderHasItems: Bool) {
-        guard !showsNothing || nothingSaysNoSelection != folderHasItems || path != nil else { return }
+        guard !showsNothing || nothingSaysNoSelection != folderHasItems || nothingSaysNameUnreadable || path != nil
+        else { return }
         // Compare has nothing left to compare: it ends, not left on behind the message.
         if isComparing { endCompareQuietly() }
         leaveSeveral()
@@ -883,6 +890,24 @@ extension ViewerController {
         showMessage(folderHasItems ? .noSelection : .noFiles)
         showsNothing = true
         nothingSaysNoSelection = folderHasItems
+        nothingSaysNameUnreadable = false
+        refreshChrome()
+    }
+
+    /// The item selected is listed under a name its disk's bytes don't spell (`DirectoryEntry.nameIsUnreadable`): its
+    /// path reaches no file, or another one that has the repaired name, so nothing is read, and the viewer holds no
+    /// path that Save, a card's button, Open in Editor or Copy could act on. It says why. Edits not saved are the
+    /// caller's to ask about first.
+    func showNameUnreadable() {
+        guard !nothingSaysNameUnreadable || path != nil else { return }
+        if isComparing { endCompareQuietly() }
+        leaveSeveral()
+        forgetFileShown()
+        path = nil
+        showMessage(.nameUnreadable)
+        showsNothing = true
+        nothingSaysNoSelection = false
+        nothingSaysNameUnreadable = true
         refreshChrome()
     }
 
@@ -890,6 +915,7 @@ extension ViewerController {
     /// read and its watch, its edits (asked about before), Compare waiting for it, a hold on its picture.
     func forgetFileShown() {
         showsNothing = false
+        nothingSaysNameUnreadable = false
         textView.stopGliding()
         previewView.stopGliding()
         loadNumber += 1
@@ -1730,6 +1756,8 @@ extension ViewerController: ViewerTextDocumentHost {
     func save() {
         document.save()
     }
+
+    func refusesWriting(_ path: DiskPath) -> Bool { refusesPath(path) }
 
     /// Saves the text as it is now and waits for it, after the save under way: true once the file has the text.
     func saveAndWait(puttingBack: Bool = false) async -> Bool {

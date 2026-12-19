@@ -122,6 +122,7 @@ final class TabDragDrop {
     /// While a write runs it doesn't, and a toast says why; the gesture is taken either way.
     func beginDrag(_ entries: [DirectoryEntry], event: NSEvent, from view: NSView) -> Bool {
         guard let tab, let window = tab.window, !entries.isEmpty else { return false }
+        if tab.refusesUnreadableNames(entries.map(\.path)) { return true }
         if let refusal = busyRefusal(drop: false) {
             _ = NotificationOverlay.push(.info, title: refusal, in: window)
             return true
@@ -341,9 +342,10 @@ final class TabDragDrop {
     /// The target of a drag over the content pane: a folder row, search results' included, or the folder on screen,
     /// which takes a drag from another app, and the app's own once it has sprung into it. A link or an alias of a
     /// folder takes the drop into its original, as Finder's do (an Applications link beside an app on a disk image);
-    /// nil while where it leads is still being looked up, and one that leads nowhere shows invalid.
+    /// nil while where it leads is still being looked up, and one that leads nowhere shows invalid. A row whose name
+    /// can't be read is none: its path reaches no folder, or another one (`DirectoryEntry.nameIsUnreadable`).
     func contentTarget(_ session: DragSession, entry: DirectoryEntry?) -> Target? {
-        guard let pane = listPane else { return nil }
+        guard let pane = listPane, entry?.nameIsUnreadable != true else { return nil }
         let home = DiskPath.home
         let anotherList = fromTheOtherPane(session, into: pane)
         if let entry {
@@ -484,6 +486,11 @@ final class TabDragDrop {
 
     /// The drag was let go over the content pane.
     func contentPerformDrop(_ info: any NSDraggingInfo, entry: DirectoryEntry?) -> Bool {
+        if let entry, entry.nameIsUnreadable == true {
+            clearTargets()
+            _ = tab?.refusesUnreadableNames([entry.path])
+            return false
+        }
         let session = session(for: info)
         let target = session.flatMap { contentTarget($0, entry: entry) }
         // The pane that takes a drop becomes the active one: what arrives is selected there, and the keys act on it.

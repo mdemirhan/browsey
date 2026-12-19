@@ -500,9 +500,9 @@ extension MainWindowController {
     /// lead isn't among them), or at `anchor` when one was clicked (the Info panel's row), or at the top of the list
     /// when the item is not on screen. Nothing for items in the Trash, whichever way it was asked.
     func editTags(_ paths: [DiskPath], from anchor: NSView? = nil) {
-        guard !paths.isEmpty, !paths.contains(where: { Paths.isInsideTrash($0, homePath: trashHomePath) }) else {
-            return
-        }
+        guard !paths.isEmpty, !paths.contains(where: { Paths.isInsideTrash($0, homePath: trashHomePath) }),
+            !refusesUnreadableNames(paths)
+        else { return }
         // A change of tags is a file operation: while another runs, it is said, as for the others.
         if let actions = writeActions, actions.refuseWhileBusy(.operation(.changeTags)) { return }
         let title =

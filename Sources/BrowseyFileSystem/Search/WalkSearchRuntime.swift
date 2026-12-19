@@ -242,7 +242,8 @@ public final class WalkSearchRuntime: @unchecked Sendable {
             _ path: UnsafeRawBufferPointer, nameOffset: Int, isFolder: Bool, isHidden: Bool, isLink: Bool,
             info: UnsafePointer<stat>? = nil, folder: Int32 = -1, worker: Int = 0
         ) -> Bool {
-            let fullPath = DiskPath(String(decoding: path, as: UTF8.self))
+            let pathText = DiskNames.read(path)
+            let fullPath = DiskPath(pathText.text)
             let name = String(decoding: path[nameOffset...], as: UTF8.self)
             if conditions.readsEachItem {
                 read.withLock { $0 += 1 }
@@ -273,6 +274,7 @@ public final class WalkSearchRuntime: @unchecked Sendable {
                 item.isSymlink = true
                 item.kind = .symlinkFile
             }
+            item.nameIsUnreadable = pathText.isUnreadable
             // A link's own time and size are not its target's, which a listing leaves out too.
             if let info, !isLink { SearchCompanions.stamp(&item, info.pointee) }
             let ended: Bool? = lock.withLock {

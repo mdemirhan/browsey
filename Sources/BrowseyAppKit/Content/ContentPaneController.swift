@@ -194,6 +194,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     private var detailsVersion: UInt64 = 0
     private var folderSizesVersion: UInt64 = 0
     private var cachedSelectedEntries: (itemsVersion: UInt64, listedVersion: UInt64, entries: [DirectoryEntry])?
+    private var cachedUnreadableNamePaths: (listedVersion: UInt64, paths: Set<DiskPath>)?
     private var cachedSelectionStatus:
         (
             itemsVersion: UInt64, listedVersion: UInt64, detailsVersion: UInt64, folderSizesVersion: UInt64,
@@ -251,7 +252,10 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     /// `listed` is made of, the sidecars left out while the pane folds them (View ▸ Sidecar Files). Kept while search
     /// results show, which have no sidecars folded.
     private(set) var listedWhole: [DirectoryEntry] = []
-    private(set) var sidecars = ListingSidecars.none
+    private(set) var sidecars = ListingSidecars.none {
+        // The pictures a folded sidecar whose name can't be read marks (`unreadableNamePaths`) follow them.
+        didSet { cachedUnreadableNamePaths = nil }
+    }
     /// Sidecars selected alone as the pane came into a view that folds them, shown as items there until the pane
     /// leaves the view, goes to another folder or search results, or the sidecar choice changes: through refreshes, and
     /// with the selection moved off them, so nothing shifts under the person.
@@ -2893,6 +2897,20 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         return entries
     }
 
+    /// The paths of the rows listed under a name the disk's bytes don't spell (`DirectoryEntry.nameIsUnreadable`), and
+    /// of the pictures such a sidecar is folded into, which an action on the picture takes along: none in nearly every
+    /// folder. Found once a listing, when an action first asks.
+    var unreadableNamePaths: Set<DiskPath> {
+        if let cached = cachedUnreadableNamePaths, cached.listedVersion == listedVersion { return cached.paths }
+        var paths: Set<DiskPath> = []
+        for entry in listed where entry.nameIsUnreadable == true { paths.insert(entry.path) }
+        for (picture, folded) in sidecars.byPicture where folded.contains(where: { $0.nameIsUnreadable == true }) {
+            paths.insert(picture)
+        }
+        cachedUnreadableNamePaths = (listedVersion, paths)
+        return paths
+    }
+
     /// The listed entry at `path`, shown or left out by the filter.
     func listedEntry(at path: DiskPath) -> DirectoryEntry? {
         listedIndex(of: path).map { listed[$0] }
@@ -3090,7 +3108,8 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     @discardableResult
     func beginRename(path key: DiskPath) -> Bool {
         applyPendingFilter()
-        guard listedIndex(of: key) != nil else { return false }
+        // A name that can't be read is never renamed here: its path reaches no item, or another one.
+        guard listedIndex(of: key) != nil, !unreadableNamePaths.contains(key) else { return false }
         showHidden(key)
         Self.renameSessions += 1
         inlineRename = InlineRenameState(key: key, error: nil, refusalCount: 0, sessionID: Self.renameSessions)

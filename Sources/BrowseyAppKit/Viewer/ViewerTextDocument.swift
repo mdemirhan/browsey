@@ -20,6 +20,8 @@ protocol ViewerTextDocumentHost: AnyObject {
     var documentWindow: NSWindow? { get }
     var timers: any TimerScheduling { get }
     var readFile: @Sendable (DiskPath) async -> ViewerFile { get }
+    /// Whether the window refuses to write the file at `path`, and says why (`ViewerController.refusesPath`).
+    func refusesWriting(_ path: DiskPath) -> Bool
     func refreshChrome()
     /// `bar`, made now, over the text with the viewer's other bars, hidden until it is shown.
     func placeBar(_ bar: NSView)
@@ -244,7 +246,9 @@ final class ViewerTextDocument {
     /// isn't written anew (`ViewerFile.write`).
     @discardableResult
     private func startSave(shown: Bool = false, puttingBack: Bool = false) -> Bool {
-        guard let host, let path = tracking.filePath, host.isText else { return false }
+        // Every save comes here (Save, "Save changes?", one queued after another): a file whose path a row of a name
+        // that can't be read shares is never written.
+        guard let host, let path = tracking.filePath, host.isText, !host.refusesWriting(path) else { return false }
         if saving != nil {
             if canSave {
                 saving?.again = true
@@ -329,14 +333,13 @@ final class ViewerTextDocument {
         }
         // What was typed during the save stays an edit.
         isDirty = textDiffersFromFile
-        if ended.again, end == .written, isDirty {
-            // Save asked for again meanwhile: the edits made since are saved now, the bar still saying so if it did. Not
-            // after a failure, which said so. The disk is looked at once that one ends.
-            startSave(shown: ended.shown)
-        } else {
-            // The disk looked at now, against what was written: what the watch told of meanwhile was held back for this.
-            tracking.changedOnDisk()
-        }
+        // Save asked for again meanwhile: the edits made since are saved now, the bar still saying so if it did. Not
+        // after a failure, which said so. The disk is looked at once that one ends, or now where it doesn't begin (the
+        // window refuses the file).
+        let savesAgain = ended.again && end == .written && isDirty && startSave(shown: ended.shown)
+        // Otherwise the disk looked at now, against what was written: what the watch told of meanwhile was held back
+        // for this.
+        if !savesAgain { tracking.changedOnDisk() }
         host?.refreshChrome()
         return end
     }

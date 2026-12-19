@@ -120,10 +120,10 @@ not fixed yet.
   Following the link without asking the share needs the path read one name at a time (`lstat`, `readlink`), stopping at the first mount that isn't local: worth doing if someone browses shares that way.
 - **A name that isn't valid UTF-8 is listed with U+FFFD in place of its bad bytes, and can't be reached.**
   APFS refuses to make such a name (`EILSEQ`), but a disk that doesn't check names, such as a share of another system, can hold one.
-  A folder's listing, a search and a write's reads of a folder each read a name as UTF-8 and repair what isn't (`ExplorerFileSystem`, `WalkSearchRuntime`, `WriteServiceStats`), so the row shows "�" where the bytes were, and nothing asked of the disk by that name finds the item.
-  Where another item in the folder really has the repaired name, a Trash, Delete Immediately, rename or open of the bad row acts on that other item: the Trash and Undo bring back a Trash, but Delete Immediately, or a delete on a share with no Trash, can't be undone.
-  Where two such names repair to the same text, both rows have one path in the list, and neither can be reached on disk.
-  `DiskPath` holds its text as UTF-8, so it can't hold such a name either: reaching one needs a path held as its bytes.
+  A folder's listing and a search mark its row, and every action on it is refused and said ([behavior/names-and-search.md](../behavior/names-and-search.md), "A name that can't be read is shown, and nothing acts on it"): it can be renamed only where it comes from.
+  Where another item in the folder really has the repaired name, the two rows share one path, and that item is refused with it.
+  The folder tree and a write's reads of a folder (`WriteServiceStats`) still read such a name repaired, unmarked: a tree folder so named opens another folder, or none.
+  `DiskPath` holds its text as UTF-8, so it can't hold such a name: reaching one needs a path held as its bytes.
 
 Engineering faults that people don't see (a read asked twice, a log written again, a test's order) are in [tech-debt.md](tech-debt.md).
 
