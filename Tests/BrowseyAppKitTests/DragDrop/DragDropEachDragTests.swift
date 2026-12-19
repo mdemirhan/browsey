@@ -465,6 +465,7 @@ extension ExplorerWindowlessTests {
         @Test func aDropFromAnotherAppWhoseReviewIsCancelledIsForgotten() async throws {
             let window = try await WritingWindow.open()
             TabDragDrop.bringForward = { _ in }
+            // The app's set is shared by every test running beside this one: its own drop is the one it added.
             let before = TabDragDrop.externalDropAnalyses
             try "old".write(
                 to: window.folder.appendingPathComponent("Beta/note.txt"), atomically: true, encoding: .utf8)
@@ -474,10 +475,11 @@ extension ExplorerWindowlessTests {
                     session: external([path(window, "note.txt")]), target: target, offersMove: true,
                     modifiers: [.option], sequence: 12))
             #expect(await waitUntil { CopyPasteDialogs.isOpen(in: window.tab.window) })
-            #expect(TabDragDrop.externalDropAnalyses.count == before.count + 1)
+            let own = TabDragDrop.externalDropAnalyses.subtracting(before)
+            #expect(own.count == 1)
             DialogKeys.press(53, "\u{1b}", in: window.tab.window)
             #expect(!CopyPasteDialogs.isOpen(in: window.tab.window))
-            #expect(TabDragDrop.externalDropAnalyses == before)
+            #expect(TabDragDrop.externalDropAnalyses.isDisjoint(with: own))
             await window.close()
         }
     }

@@ -24,6 +24,9 @@ private final class ScriptedPasteService: CoordinatorWriteService, @unchecked Se
 
     var analysis: Analysis
     var analyses = 0
+    /// Its reviews' ids are its own: the app's set of drops from another app being reviewed
+    /// (`TabDragDrop.externalDropAnalyses`) is shared by every test running beside this one.
+    private let ids = UUID().uuidString
     /// What each paste was started from.
     var pastedFrom: [CopyPasteAnalysisReport] = []
     /// Why the start is refused, if it is.
@@ -33,6 +36,9 @@ private final class ScriptedPasteService: CoordinatorWriteService, @unchecked Se
     init(_ analysis: Analysis) {
         self.analysis = analysis
     }
+
+    /// The id of the `number`th review, from 1.
+    func analysisId(_ number: Int) -> String { "analysis-\(ids)-\(number)" }
 
     func emit(_ event: CopyPasteProgressEvent) {
         for subscriber in subscribers { subscriber(event) }
@@ -49,7 +55,7 @@ private final class ScriptedPasteService: CoordinatorWriteService, @unchecked Se
         case .failed(let message):
             throw Refused(errorDescription: message ?? "")
         case .report(var report):
-            report.analysisId = "analysis-\(analyses)"
+            report.analysisId = analysisId(analyses)
             return report
         }
     }
@@ -210,7 +216,7 @@ private func report(
             return
         }
         var reviewed = report()
-        reviewed.analysisId = "analysis-1"
+        reviewed.analysisId = fixture.service.analysisId(1)
         // The review adds whether the folder pasted into has a Trash, for what its sheet says of Replace.
         reviewed.destinationHasTrash = true
         #expect(fixture.service.pastedFrom == [reviewed])
@@ -231,7 +237,7 @@ private func report(
     // A drop from another app that went through the review is still one when it starts.
     @Test func aReviewedDropFromAnotherAppIsOneWhenItStarts() async throws {
         let fixture = PasteFixture(.report(report()))
-        let analysisId = "analysis-1"
+        let analysisId = fixture.service.analysisId(1)
         TabDragDrop.externalDropAnalyses.insert(analysisId)
         let outcome = await fixture.actions.pasteFromClipboard(into: DiskPath(PasteFixture.destination))
         guard case .queued(let operationId) = outcome else {
