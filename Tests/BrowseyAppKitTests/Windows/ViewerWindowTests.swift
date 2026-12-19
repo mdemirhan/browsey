@@ -430,6 +430,29 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { (viewer.path?.string ?? "") == real(harness, "b.json") })
         }
 
+        // A pane closed is followed by no other, as a follow it asked for may still be waiting: the pane left, and
+        // one opened beside it after, are none of its.
+        @Test func aClosedPaneHasNoFollower() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await tabWithFiles(harness)
+            select(real(harness, "a.swift"), in: tab)
+            let list = tab.activePane
+            let (viewerPane, viewer) = try await openInOtherPane(tab)
+            #expect(await waitUntil { (viewer.path?.string ?? "") == real(harness, "a.swift") })
+            #expect(tab.follower(of: list) === viewerPane)
+
+            tab.focusPane(list)
+            tab.closePane()
+            #expect(await waitUntil { tab.panes.count == 1 })
+            let opened = tab.openSecondPane(at: DiskPath(real(harness, "")))
+            #expect(tab.panes.count == 2 && tab.panes[0] === viewerPane)
+            // Follow, off while the pane was alone, on again.
+            #expect(!viewer.follows && viewer.runBarCommand(.viewerFollow) && viewer.follows)
+            #expect(tab.follower(of: opened) === viewerPane, "the pane opened is followed")
+            #expect(tab.follower(of: list) == nil)
+        }
+
         // The window closing as a selection waits to be followed: nothing is followed after it, as its viewers go.
         @Test func aSelectionWaitingToBeFollowedIsLetGoAsTheWindowCloses() async throws {
             let harness = try ExplorerHarness.windowless()
@@ -644,6 +667,31 @@ extension ExplorerWindowlessTests {
             #expect(list.content.selection.paths == [DiskPath(real(harness, "b.json"))])
             await timers.advanceAndDrain(MainWindowController.followDelay + 0.3)
             #expect((back.path?.string ?? "") == real(harness, "b.json") && back.isText, "shows \(shown(back))")
+        }
+
+        // A following pane closed with Two Panes and opened again while the list selects nothing selects nothing, as
+        // it follows the list: not the file it showed before.
+        @Test func aFollowingPaneOpenedAgainWhileTheListSelectsNothingShowsNothing() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await tabWithFiles(harness)
+            select(real(harness, "a.swift"), in: tab)
+            let (_, first) = try await openInOtherPane(tab)
+            #expect(await waitUntil { (first.path?.string ?? "") == real(harness, "a.swift") })
+
+            tab.perform(.toggleTwoPanes)
+            #expect(!tab.showsTwoPanes)
+            tab.activePane.content.select(paths: [])
+            tab.perform(.toggleTwoPanes)
+            #expect(tab.otherPane?.firstReadFinished == false)
+            #expect(
+                tab.otherPane.map { tab.savedViewer(of: $0)?.path } == .some(nil), "its old file not saved meanwhile")
+            #expect(await waitUntil { tab.otherPane?.viewer != nil && tab.otherPane?.firstReadFinished == true })
+            let pane = try #require(tab.otherPane)
+            let back = try #require(pane.viewer)
+            #expect(back.follows)
+            #expect(await waitUntil { !pane.isNavigating && pane.navigationsAsked == 0 })
+            #expect(back.path == nil && pane.content.selection.paths.isEmpty, "shows \(shown(back))")
         }
 
         // A second pane closed with Two Panes before its first read ends finishes that read in a pane no longer the

@@ -55,6 +55,8 @@ Panes, tabs and windows keep the Viewer view as they keep any view, with the vie
 A tab duplicated in the Viewer view is in it, and a pane whose Viewer view is under search results in a view of their own comes back in it over its folder.
 A pane an earlier version saved as a passing look, or with a file shown in place, comes back in the Viewer view (on that file, the view it had as the one before);
 a file it showed beside the other pane's list comes back as a Viewer view on its own.
+A tab not read yet (in the background) keeps the file it came back on, and saves it, until it is read: its folder renamed or moved, the file goes along, read or edited as it was;
+its folder left (its disk ejected, another folder opened in it first), the file is let go of, and isn't taken back as the tab is read.
 
 ## Leaving the Viewer
 

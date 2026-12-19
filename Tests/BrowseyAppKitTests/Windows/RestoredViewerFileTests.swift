@@ -361,6 +361,112 @@ extension ExplorerWindowlessTests {
             await opened.harness.close()
         }
 
+        // A file saved in the pane's own folder under another spelling of the folder is selected there: the disk
+        // names it once, and the folder isn't read again by the saved spelling.
+        @Test func aFileSavedInTheFolderSpelledOtherwiseIsSelectedWithoutAnotherRead() async throws {
+            let opened = try await opened()
+            let (tab, disk) = (opened.tab, opened.disk)
+            let pane = tab.activePane
+            let parent = opened.composed.parent
+            // mkdir(2) and open(2) keep the names as given; Foundation would decompose them.
+            let folder = parent.appending("\u{C9}t\u{E9}")
+            #expect(mkdir(folder.string, 0o755) == 0)
+            let file = Darwin.open(folder.appending("x.txt").string, O_CREAT | O_WRONLY, 0o644)
+            #expect(file >= 0)
+            close(file)
+            #expect(await tab.navigate(to: folder))
+            #expect(await waitUntil { pane.content.listedEntry(at: folder.appending("x.txt")) != nil })
+            let saved = parent.appending("E\u{301}te\u{301}").appending("x.txt")
+            let listed = disk.listings.asked
+
+            tab.restoreViewer(ViewerPreference(path: saved), in: pane)
+            #expect(await waitUntil { bytes(pane.content.selection.paths) == bytes([folder.appending("x.txt")]) })
+            #expect(pane.shownFolderPath == folder)
+            #expect(disk.listings.asked == listed, "not read again")
+            await opened.harness.close()
+        }
+
+        /// A folder "name" beside the harness's files, with "x.txt" in it.
+        private func folder(_ name: String, in opened: Opened) -> DiskPath {
+            let folder = opened.composed.parent.appending(name)
+            #expect(mkdir(folder.string, 0o755) == 0)
+            let file = Darwin.open(folder.appending("x.txt").string, O_CREAT | O_WRONLY, 0o644)
+            #expect(file >= 0)
+            close(file)
+            return folder
+        }
+
+        // A file saved in another folder that can't be opened: the pane stays where it is and lets go of the file, so
+        // it isn't saved, nor gone to again at the next launch.
+        @Test func aFileSavedInAFolderThatCantBeOpenedIsLetGoOf() async throws {
+            let opened = try await opened()
+            let tab = opened.tab
+            let pane = tab.activePane
+            let locked = folder("Locked", in: opened)
+            // Its items can't be listed; its name can still be looked up.
+            #expect(chmod(locked.string, 0o311) == 0)
+            defer { chmod(locked.string, 0o755) }
+            pane.restoredFileLook = nil
+            tab.restoreViewer(ViewerPreference(path: locked.appending("x.txt")), in: pane)
+            let look = try #require(pane.restoredFileLook)
+            #expect(await look.value == false)
+            #expect(await waitUntil { !pane.isNavigating && pane.navigationsAsked == 0 })
+            #expect(pane.shownFolderPath == opened.composed.parent)
+            #expect(pane.viewerComingBack == nil)
+            #expect(tab.savedViewer(of: pane)?.path == nil)
+            #expect(chmod(locked.string, 0o755) == 0)
+            await opened.harness.close()
+        }
+
+        // Another folder chosen as the disk answers for a file saved in a third, before its navigation is under way:
+        // the pane goes where it was sent, not to the file's folder.
+        @Test func aFolderChosenAsTheDiskAnswersForAFileElsewhereWins() async throws {
+            let opened = try await opened()
+            let (tab, disk) = (opened.tab, opened.disk)
+            let pane = tab.activePane
+            let other = folder("Other", in: opened)
+            let chosen = folder("Chosen", in: opened)
+            let asked = disk.realPaths.asked
+            disk.realPaths.hold(only: { $0 == other })
+            pane.restoredFileLook = nil
+            tab.restoreViewer(ViewerPreference(path: other.appending("x.txt")), in: pane)
+            #expect(await waitUntil { disk.realPaths.asked > asked })
+            let look = try #require(pane.restoredFileLook)
+
+            let answered = disk.realPaths.answered
+            disk.realPaths.release()
+            // The disk's answer waits for the main thread before the navigation is asked for, so it comes first.
+            blockingTheMainThread(until: { disk.realPaths.answered > answered })
+            pane.go(to: chosen, cause: .command)
+            #expect(pane.navigationsAsked == 1 && !pane.isNavigating)
+            _ = await look.value
+            #expect(await waitUntil { !pane.isNavigating && pane.navigationsAsked == 0 })
+            #expect(pane.shownFolderPath == chosen)
+            #expect(pane.viewerComingBack == nil)
+            await opened.harness.close()
+        }
+
+        // Another tab's save while the disk is asked writes the file the pane came back on; the disk then naming no row
+        // (the file went meanwhile), the session is saved again without it.
+        @Test func aFileSavedByAnotherTabWhileTheDiskIsAskedIsSavedAgainWithoutItOnceItWent() async throws {
+            let opened = try await opened()
+            let (tab, disk) = (opened.tab, opened.disk)
+            let pane = tab.activePane
+            let group = try #require(tab.group)
+            let store = opened.harness.store
+            func savedFile() -> DiskPath? { store.windowPreferences(group.recordID).openTabs.first?.viewer?.path }
+
+            let look = try await restoreAsking(opened, in: pane)
+            group.saveSession()
+            #expect(bytes(savedFile().map { [$0] } ?? []) == bytes([opened.decomposed]))
+            #expect(unlink(opened.composed.string) == 0)
+            disk.realPaths.release()
+            #expect(await look.value == false)
+            #expect(pane.viewerComingBack == nil)
+            #expect(savedFile() == nil)
+            await opened.harness.close()
+        }
+
         // Search results opened in the Viewer view while the disk is asked: the folder's file is no longer what the
         // pane shows.
         @Test func searchResultsOpenedWhileTheDiskIsAskedLetGoOfTheFile() async throws {

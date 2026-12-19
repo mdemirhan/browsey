@@ -538,6 +538,26 @@ extension ExplorerWindowlessTests {
             await close(twins.harness)
         }
 
+        // A folder that can't be read, opened by a favorite saved under the other spelling, is known by the disk's
+        // spelling, as a listing would have named it: its path bar's folder menu ticks it.
+        @Test func aFolderThatCantBeReadOpenedByTheOtherSpellingIsKnownByItsOwn() async throws {
+            let made = try made()
+            // Its items can't be listed; its name can still be looked up.
+            #expect(chmod(made.composed, 0o311) == 0)
+            let store = made.harness.store
+            store.update {
+                $0.favorites = [FavoritePreference(path: DiskPath(made.decomposed), icon: .star)]
+                $0.favoritesInitialized = true
+            }
+            let (tab, _) = try await open(made.harness)
+            tab.sidebarController.model.selectItem(.favorite(DiskPath(made.decomposed)))
+            #expect(
+                await waitUntil { shows(tab.activePane, made.composed) },
+                "\(tab.activePane.shownFolderPath.debugDescription)")
+            #expect(chmod(made.composed, 0o755) == 0)
+            await close(made.harness)
+        }
+
         // On a disk that keeps both names, a link named as a folder's other spelling leads to the folder, but a
         // favorite saved on it is the link's: opening the folder leaves it where it is.
         @Test func aFavoriteOnALinkNamedAsTheFoldersTwinStaysTheLinks() async throws {

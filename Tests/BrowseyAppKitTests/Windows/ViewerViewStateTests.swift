@@ -183,6 +183,185 @@ extension ExplorerWindowlessTests {
             #expect(copy.savedViewer(of: pane)?.path == nil)
         }
 
+        /// A copy of `tab` as it is saved, in the background and not read yet, as a tab of a launch or of a window
+        /// merged waits to be shown.
+        private func unreadCopy(of tab: MainWindowController) throws -> (MainWindowController, ExplorerTabGroup) {
+            let group = try #require(tab.group)
+            group.addTabs([tab.openTab])
+            let copy = try #require(group.tabs.last.flatMap { $0 === tab ? nil : $0 })
+            #expect(!copy.activePane.loaded)
+            return (copy, group)
+        }
+
+        /// `copy` comes to the front and reads its folder.
+        private func shown(_ copy: MainWindowController, in group: ExplorerTabGroup) async {
+            group.select(copy)
+            copy.ensureLoaded()
+            #expect(await waitUntil { copy.panes.allSatisfy(\.firstReadFinished) })
+        }
+
+        /// "café.txt" in the harness's folder, its "é" one scalar, which a restore asks the disk for where its row isn't
+        /// found by its bytes; and the folder "Elsewhere" beside it.
+        private func accented(_ harness: ExplorerHarness) -> (file: DiskPath, elsewhere: DiskPath) {
+            let folder = DiskPath(real(harness))
+            let file = folder.appending("caf\u{E9}.txt")
+            // open(2) keeps the name as given; Foundation would decompose it.
+            let made = Darwin.open(file.string, O_CREAT | O_WRONLY, 0o644)
+            #expect(made >= 0)
+            close(made)
+            let elsewhere = folder.appending("Elsewhere")
+            #expect(mkdir(elsewhere.string, 0o755) == 0)
+            return (file, elsewhere)
+        }
+
+        // A tab not read yet whose folder was moved, or whose disk went, lets go of its file for good: its first read,
+        // in the folder it was sent to, doesn't take the file back, nor ask the disk for it.
+        @Test func aTabNotReadYetThatLetGoOfItsFileDoesNotTakeItBack() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let (file, elsewhere) = accented(harness)
+            let tab = try await opened(harness)
+            tab.activePane.content.select(paths: [file])
+            #expect(tab.viewFile())
+            #expect(await waitUntil { tab.viewerInView?.path == file })
+            let (copy, group) = try unreadCopy(of: tab)
+            let pane = copy.activePane
+            #expect(pane.takePlace(path: elsewhere, historyPaths: [elsewhere], historyIndex: 0))
+            #expect(pane.viewerComingBack == nil)
+
+            await shown(copy, in: group)
+            #expect(pane.shownFolderPath == elsewhere)
+            #expect(pane.viewerComingBack == nil && pane.restoredFileLook == nil, "not held again, nor asked for")
+            #expect(copy.savedViewer(of: pane)?.path == nil)
+        }
+
+        // A tab not read yet whose folder is renamed comes back on its file there, edited as it was: the file goes
+        // with the folder, and is what is saved of the tab meanwhile.
+        @Test func aTabNotReadYetFollowsItsFolderRenamedWithItsFile() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await opened(harness)
+            let work = DiskPath(real(harness, "Work"))
+            #expect(mkdir(work.string, 0o755) == 0)
+            try "work\n".write(toFile: work.appending("w.txt").string, atomically: true, encoding: .utf8)
+            #expect(await tab.navigate(to: work))
+            tab.activePane.content.select(paths: [work.appending("w.txt")])
+            #expect(tab.viewFile())
+            let viewer = try #require(tab.viewerInView)
+            #expect(await waitUntil { viewer.isText })
+            viewer.setEditing(true)
+            #expect(tab.savedViewer(of: tab.activePane)?.editing == true)
+            let (copy, group) = try unreadCopy(of: tab)
+
+            let renamed = DiskPath(real(harness, "Work 2"))
+            #expect(rename(work.string, renamed.string) == 0)
+            group.followMovedItems([PathMove(from: work, to: renamed)])
+            let moved = renamed.appending("w.txt")
+            #expect(copy.activePane.folderPath == renamed)
+            #expect(copy.activePane.viewerComingBack?.path == moved)
+            #expect(copy.savedViewer(of: copy.activePane)?.path == moved)
+
+            await shown(copy, in: group)
+            #expect(await waitUntil { copy.viewerInView?.path == moved && copy.viewerInView?.isText == true })
+            #expect(copy.viewerInView?.isEditing == true, "edited as it was")
+        }
+
+        // A tab not read yet saved on a file beside the other pane, in another folder, renamed before the tab is read:
+        // the file goes along, and the tab comes back on it there.
+        @Test func aTabNotReadYetOnAFileInAnotherFolderRenamedComesBackOnItThere() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await opened(harness)
+            let work = DiskPath(real(harness, "Work"))
+            #expect(mkdir(work.string, 0o755) == 0)
+            try "work\n".write(toFile: work.appending("w.txt").string, atomically: true, encoding: .utf8)
+            tab.activePane.content.select(paths: [DiskPath(real(harness, "t.txt"))])
+            #expect(tab.viewFile())
+            #expect(await waitUntil { tab.viewerInView?.isText == true })
+            let group = try #require(tab.group)
+            var saved = tab.openTab
+            saved.viewer?.path = work.appending("w.txt")
+            group.addTabs([saved])
+            let copy = try #require(group.tabs.last.flatMap { $0 === tab ? nil : $0 })
+            #expect(!copy.activePane.loaded)
+
+            let renamed = DiskPath(real(harness, "Work 2"))
+            #expect(rename(work.string, renamed.string) == 0)
+            group.followMovedItems([PathMove(from: work, to: renamed)])
+            let moved = renamed.appending("w.txt")
+            #expect(copy.activePane.viewerComingBack?.path == moved)
+
+            await shown(copy, in: group)
+            #expect(await waitUntil { copy.viewerInView?.path == moved && copy.viewerInView?.isText == true })
+            #expect(copy.activePane.shownFolderPath == renamed && copy.activePane.viewerComingBack == nil)
+        }
+
+        // A tab not read yet whose folder on screen is followed to a new place before it is read keeps its file only
+        // where the move carried it there too.
+        @Test func aTabNotReadYetFollowedElsewhereKeepsItsFileOnlyWhereItWentAlong() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await opened(harness)
+            tab.activePane.content.select(paths: [DiskPath(real(harness, "t.txt"))])
+            #expect(tab.viewFile())
+            #expect(await waitUntil { tab.viewerInView?.isText == true })
+            let folder = DiskPath(real(harness))
+            let moves = [PathMove(from: folder, to: folder.parent.appending(folder.name + " moved"))]
+
+            let (copy, _) = try unreadCopy(of: tab)
+            copy.activePane.followOnScreen(moves)
+            #expect(copy.activePane.folderPath == moves[0].to)
+            #expect(copy.activePane.viewerComingBack == nil, "not carried: let go of")
+            #expect(copy.savedViewer(of: copy.activePane)?.path == nil)
+
+            let (carried, _) = try unreadCopy(of: tab)
+            carried.viewersFollow(moves)
+            carried.activePane.followOnScreen(moves)
+            #expect(carried.activePane.viewerComingBack?.path == moves[0].to.appending("t.txt"))
+        }
+
+        // A tab not read yet sent to another folder as its first read lets go of its file: it isn't held again there,
+        // nor asked of the disk.
+        @Test func aTabNotReadYetSentElsewhereLetsGoOfItsFile() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let (file, elsewhere) = accented(harness)
+            let tab = try await opened(harness)
+            tab.activePane.content.select(paths: [file])
+            #expect(tab.viewFile())
+            #expect(await waitUntil { tab.viewerInView?.path == file })
+            let (copy, _) = try unreadCopy(of: tab)
+            let pane = copy.activePane
+            #expect(pane.viewerComingBack?.path == file)
+
+            #expect(await pane.navigate(to: elsewhere, cause: .command))
+            #expect(pane.firstReadFinished && pane.shownFolderPath == elsewhere)
+            #expect(pane.viewerComingBack == nil && pane.restoredFileLook == nil, "not held again, nor asked for")
+            #expect(copy.savedViewer(of: pane)?.path == nil)
+        }
+
+        // A tab not read yet whose file went before its first read is saved without it once read, though nothing it
+        // shows changes: the folder left empty, it says so before its read as after.
+        @Test func aTabNotReadYetWhoseFileWentIsSavedWithoutIt() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await opened(harness)
+            let work = DiskPath(real(harness, "Work"))
+            #expect(mkdir(work.string, 0o755) == 0)
+            try "work\n".write(toFile: work.appending("w.txt").string, atomically: true, encoding: .utf8)
+            #expect(await tab.navigate(to: work))
+            tab.activePane.content.select(paths: [work.appending("w.txt")])
+            #expect(tab.viewFile())
+            #expect(await waitUntil { tab.viewerInView?.isText == true })
+            let (copy, group) = try unreadCopy(of: tab)
+            try FileManager.default.removeItem(atPath: work.appending("w.txt").string)
+
+            await shown(copy, in: group)
+            #expect(copy.activePane.viewerComingBack == nil)
+            let saved = harness.store.windowPreferences(group.recordID).openTabs
+            #expect(saved.count == 2 && saved.last?.viewer != nil && saved.last?.viewer?.path == nil, "\(saved)")
+        }
+
         // The Viewer view in a folder that keeps its own view (List) comes back in the Viewer view, the folder's view
         // under it and the pane's own view before it (Icons) kept.
         @Test func theViewerInAFolderWithItsOwnViewComesBackInIt() async throws {

@@ -134,7 +134,16 @@ final class BrowserPane {
         restoredFileLook?.cancel()
         guard firstReadFinished, viewerComingBack != nil else { return }
         viewerComingBack = nil
-        if saving { tab.viewersChanged() }
+        if saving { tab.viewersChanged(always: true) }
+    }
+
+    /// The pane is given `folder` in place of its own (its folder moved, its disk ejected, another folder asked for as
+    /// its first read): what its Viewer view came back on is let go of, unless a move carried its file there with the
+    /// folder (`MainWindowController.viewersFollow`). The caller saves.
+    private func viewerComingBackTakes(_ folder: DiskPath?) {
+        guard viewerComingBack != nil, folder == nil || viewerComingBack?.path?.parent != folder else { return }
+        restoredFileLook?.cancel()
+        viewerComingBack = nil
     }
     /// The Viewer view, left with nothing selected, selects a file once the change that left nothing is over: not nil
     /// while it waits to, the items a write let go of meanwhile, still listed until the folder is read again.
@@ -635,11 +644,8 @@ final class BrowserPane {
             stale = true
             placeTaken = true
         }
-        // The file the Viewer view came back on is in the folder left, read yet or not; the tab saves next.
-        if moved {
-            restoredFileLook?.cancel()
-            viewerComingBack = nil
-        }
+        // The file the Viewer view came back on, read yet or not, goes with the folder left; the tab saves next.
+        if moved { viewerComingBackTakes(path) }
         return moved
     }
 
@@ -653,6 +659,7 @@ final class BrowserPane {
             go(to: followed, history: .replace, cause: .followingMove)
         } else {
             folderPath = followed
+            viewerComingBackTakes(followed)
             tab.updateTitle()
             tab.group?.tabChanged(tab)
         }
@@ -1336,6 +1343,9 @@ final class BrowserPane {
         var bringsResultsBack: Bool
         var leavesResultsShown: Bool
         var leftPlace: NavigationHistory.Place
+        /// A folder that couldn't be read, as the disk spells its path: asked for by another spelling, it is known by
+        /// its own, as a listing would have named it.
+        var unreadAt: DiskPath?
     }
 
     /// The first read of a navigation: the history moved for Back, Forward and the hold menus, the folder left
@@ -1422,10 +1432,17 @@ final class BrowserPane {
                 }
             }
         }
+        // One look at the disk, for a folder it refuses to list alone: one gone has nothing to name, and a share that
+        // stopped answering would hold the look as it held the read.
+        var unreadAt: DiskPath?
+        if case .failure(let error) = read, [EACCES, EPERM].contains(FolderReadFailure.readError(error).errnum) {
+            unreadAt = await BlockingWork.run { path.asOnDisk() }
+            guard token == navigationToken else { return nil }
+        }
         return NavigationRead(
             read: read, readNumber: readNumber, view: view, opensAnotherFolder: opensAnotherFolder, open: open,
             move: move, bringsResultsBack: bringsResultsBack, leavesResultsShown: leavesResultsShown,
-            leftPlace: leftPlace)
+            leftPlace: leftPlace, unreadAt: unreadAt)
     }
 
     /// A folder that couldn't be read: Go To's message goes where Go To asked, the folder on screen stays showing why,
@@ -1489,7 +1506,7 @@ final class BrowserPane {
         let leftPlace = first.leftPlace
         var entries: [DirectoryEntry] = []
         // The folder is known by the real path its listing gives (`response.path`), spelled as the disk spells it, not
-        // by the spelling it was asked by; one that can't be listed has only that spelling.
+        // by the spelling it was asked by; one that can't be listed by the path the disk names it by.
         var shownPath = path
         switch read {
         case .success(let snapshot):
@@ -1497,7 +1514,7 @@ final class BrowserPane {
             shownPath = snapshot.path
             listedModifiedTime = snapshot.modifiedTime
         case .failure:
-            break
+            shownPath = first.unreadAt ?? path
         }
 
         // The folder that arrived is the one on screen: asked for by the pane's own path of it, or found there by its
@@ -1553,6 +1570,8 @@ final class BrowserPane {
         let showsFileHere = showingFileIn.map { $0 == shownPath || $0 == path } ?? false
         if opensAnotherFolder {
             letGoOfViewerComingBack(saving: false)
+            // A first read sent elsewhere than the folder the pane came back in.
+            if !firstReadFinished, !arrivesWhereItWas { viewerComingBackTakes(shownPath) }
             settingsOnArrival = PaneSettingsOnArrival(self)
             // The folder renamed or moved is the one on screen still: its own Viewer closed for now stays closed.
             if cause != .followingMove { forgetViewerClosed() }

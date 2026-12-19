@@ -185,7 +185,8 @@ extension MainWindowController {
 
     /// The pane that shows what `pane` selects: the other of two panes, in the Viewer view with Follow on.
     func follower(of pane: BrowserPane) -> BrowserPane? {
-        guard showsTwoPanes, let other = panes.first(where: { $0 !== pane }),
+        // A pane closed meanwhile (a follow it asked for, waiting) has no other: the one left isn't its.
+        guard showsTwoPanes, panes.contains(where: { $0 === pane }), let other = panes.first(where: { $0 !== pane }),
             viewerOfView(in: other)?.follows == true
         else { return nil }
         return other
@@ -1083,10 +1084,11 @@ extension MainWindowController {
 
     /// A viewer opened, closed, or shows another file or shows it another way: the window's session is saved once what
     /// it keeps of its viewers differs, so the next launch brings back the viewers as they are, and none that was
-    /// closed. Quitting doesn't save the windows again.
-    func viewersChanged() {
+    /// closed. Quitting doesn't save the windows again. `always`: saved even where what it keeps looks the same, as
+    /// a file a pane came back on is let go of: another tab's save may have written it since this one last saved.
+    func viewersChanged(always: Bool = false) {
         let now = panes.map { savedViewer(of: $0) }
-        guard now != viewerCoordinator.keptViewers else { return }
+        guard always || now != viewerCoordinator.keptViewers else { return }
         viewerCoordinator.keptViewers = now
         group?.saveSession()
     }
@@ -1116,21 +1118,27 @@ extension MainWindowController {
     /// followed the other pane follows it again, showing what it selects now where the pane comes back beside another
     /// in use (`beside`, Two Panes after it was closed).
     func restoreViewer(_ saved: ViewerPreference, in pane: BrowserPane, beside list: BrowserPane? = nil) {
+        // Not read yet (a tab in the background): what is saved of it meanwhile is what came back.
+        let waitsForRead = !pane.firstReadFinished
         restoreViewerView(saved, in: pane)
+        var followsList = false
         if saved.follows, viewerOfView(in: pane) != nil {
             link(pane, follows: true)
-            if let list, !mirrors(list, in: pane) { return showFollowed(list, in: pane) }
-        }
-        // A file an earlier version showed beside the other pane, in another folder than the pane's own: the pane goes
-        // to it once it has read its own folder, the Viewer view staying over the other folder's own view.
-        if let path = saved.path, let folder = Paths.parentDirectoryPath(path),
-            folder != pane.folderPath
-        {
-            pane.whenFirstReadFinished { [weak self, weak pane] _ in
-                guard let self, let pane, self.panes.contains(where: { $0 === pane }) else { return }
-                self.selectInViewerView(path, of: pane)
+            // What the list selects now, nothing too, in place of the file it showed: once the pane has read its
+            // folder, as its read brings back the selection it had.
+            if let list {
+                // Not its own file meanwhile either: a session saved before the pane is read keeps none.
+                pane.viewerComingBack = nil
+                pane.whenFirstReadFinished { [weak self, weak pane, weak list] _ in
+                    guard let self, let pane, let list, self.panes.contains(where: { $0 === pane }),
+                        self.viewerOfView(in: pane)?.follows == true
+                    else { return }
+                    self.showFollowed(list, in: pane)
+                }
+                followsList = true
             }
         }
+        lookForRestoredFile(saved, in: pane, waitsForRead: waitsForRead, selectsFile: !followsList)
     }
 
     /// The pane saved in the Viewer view comes back in it, going back to the view it had before as it is left. One an
@@ -1148,26 +1156,54 @@ extension MainWindowController {
             pane.viewBeforeViewer = before
         }
         // Not read yet (a tab in the background): what is saved of it meanwhile is what came back.
-        if !pane.firstReadFinished {
-            pane.viewerComingBack = saved
-            pane.whenFirstReadFinished { [weak pane] _ in pane?.viewerComingBack = nil }
-        }
-        guard let path = saved.path else { return }
+        if !pane.firstReadFinished { pane.viewerComingBack = saved }
         // The file read or edited as it was; the files after it as the pane's own choice has them, which its saved
         // settings bring back.
-        if let viewer = viewerOfView(in: pane) {
+        if let path = saved.path, let viewer = viewerOfView(in: pane) {
             viewer.editingWhenShown = (path, saved.editing)
             viewer.previewWhenShown = (path, saved.preview)
         }
+    }
+
+    /// The file the pane came back on is selected once it has read its folder (`restoreViewer`): by its bytes there,
+    /// or, for one spelled otherwise or in another folder, once the disk has said where it is (`restoredFileLook`),
+    /// what is saved of the pane meanwhile keeping it. `waitsForRead`: the pane wasn't read as it came back, so what
+    /// it holds of it (`viewerComingBack`) is the file, moved with its folder or let go of since. A file an earlier
+    /// version showed beside the other pane, in another folder than the pane's own, is gone to, the Viewer view
+    /// staying over the other folder's own view. `selectsFile`: false where the pane follows what the other pane
+    /// selects now, which it shows in place of its file.
+    private func lookForRestoredFile(
+        _ saved: ViewerPreference, in pane: BrowserPane, waitsForRead: Bool, selectsFile: Bool
+    ) {
         let itemPath = services.directoryService.itemPath
-        // A file in another folder is gone to once the pane has read its own (`restoreViewer`): its own folder's rows
-        // aren't looked through for it.
-        let inOwnFolder = Paths.parentDirectoryPath(path) == pane.folderPath
+        // A file in another folder isn't looked for among the pane's own rows. A move that carries the pane's folder
+        // before its read carries the file in it too (`viewersFollow`), so it stays in its own folder.
+        let inOwnFolder = saved.path.map { Paths.parentDirectoryPath($0) == pane.folderPath } ?? false
         pane.whenFirstReadFinished { [weak self, weak pane] read in
-            guard read, let self, let pane else { return }
+            guard let self, let pane else { return }
+            var saved = saved
+            if waitsForRead {
+                // Let go of before the read (the pane sent elsewhere, its folder moved or its disk ejected while its
+                // tab was in the background): it isn't held again, nor its file looked for. Its file is the one a
+                // move carried it to.
+                guard let back = pane.viewerComingBack else { return }
+                saved = back
+                pane.viewerComingBack = nil
+            }
+            // What came back is saved as the pane has it now, unless its file is selected (which saves) or still
+            // asked of the disk (which saves once answered).
+            var saves = waitsForRead
+            defer { if saves { self.viewersChanged(always: true) } }
+            guard read, selectsFile, let path = saved.path else { return }
             // The file by its bytes, at once, as the read finishes; the disk is asked only for one spelled otherwise.
-            if pane.content.listedEntry(at: path) != nil { return self.selectRestored(path, saved, in: pane) }
-            guard inOwnFolder, path.string.utf8.contains(where: { $0 >= 0x80 }) else { return }
+            if pane.content.listedEntry(at: path) != nil {
+                saves = false
+                return self.selectRestored(path, saved, in: pane)
+            }
+            // In its own folder, the disk is asked only for a name spelled otherwise; in another, it names the folder
+            // first (one look), as that may be the pane's own saved under another spelling: then it is selected there,
+            // and the folder isn't read again by the saved spelling.
+            guard !inOwnFolder || path.string.utf8.contains(where: { $0 >= 0x80 }) else { return }
             // What is done while the disk is asked wins: another file chosen, the filter changed, another folder or a
             // search shown, the Viewer view left, its file edited. The folder read again changes none of it.
             let selection = pane.content.selection
@@ -1188,34 +1224,64 @@ extension MainWindowController {
             // A session saved before the disk answers keeps the file the pane came back on, until the pane leaves its
             // folder or the Viewer view (`letGoOfViewerComingBack`).
             pane.viewerComingBack = saved
+            saves = false
             pane.restoredFileLook?.cancel()
             pane.restoredFileLook = Task { [weak self, weak pane] in
-                let found = await Self.restoredFile(saved: path, in: pane?.content, itemPath: itemPath)
+                // In its own folder, its row; in another, the item as the disk names it (`itemPath`), none where that
+                // folder can't be found.
+                let found =
+                    inOwnFolder
+                    ? await Self.restoredFile(saved: path, in: pane?.content, itemPath: itemPath) : await itemPath(path)
                 // A navigation asked for meanwhile (the folder opened again, perhaps by another spelling: a link, a
-                // favorite spelled otherwise) is waited for, from the moment it is asked, before it is under way:
-                // decided once the pane has arrived, whatever its arrival selects, and once any asked for as it settled
-                // has too. `unchanged` says whether it is still the folder.
-                while !Task.isCancelled, let navigating = pane.map({ $0.navigationsAsked > 0 || $0.isNavigating }),
-                    navigating
-                {
-                    await Self.settled { [weak pane] settle in
-                        guard let pane else { return settle() }
-                        pane.whenNavigationSettles(settle)
+                // favorite spelled otherwise; another chosen) is waited for, from the moment it is asked, before it is
+                // under way: decided once the pane has arrived, whatever its arrival selects, and once any asked for as
+                // it settled has too. `unchanged` says whether it is still the folder.
+                await Self.navigationsSettled { pane }
+                var selected = false
+                var goneTo: DiskPath?
+                if let found, unchanged(), let self, let pane {
+                    if inOwnFolder || found.parent == pane.shownFolderPath {
+                        // The row may have gone with the folder read again.
+                        if pane.content.listedEntry(at: found) != nil {
+                            self.selectRestored(found, saved, in: pane)
+                            selected = true
+                        }
+                    } else {
+                        if found != path, let viewer = self.viewerOfView(in: pane) {
+                            viewer.editingWhenShown = (found, saved.editing)
+                            viewer.previewWhenShown = (found, saved.preview)
+                        }
+                        // Arrived there, the pane selects it and lets go of what it came back on
+                        // (`letGoOfViewerComingBack`), which ends this look; a folder that can't be opened lets go of
+                        // it below.
+                        self.selectInViewerView(found, of: pane)
+                        goneTo = found
                     }
                 }
-                var selected = false
-                // The row may have gone with the folder read again.
-                if let found, unchanged(), let self, let pane, pane.content.listedEntry(at: found) != nil {
-                    self.selectRestored(found, saved, in: pane)
-                    selected = true
+                if let goneTo {
+                    await Self.navigationsSettled { pane }
+                    selected = pane?.content.selection.paths.contains(goneTo) == true
                 }
                 // A session saved meanwhile is saved again, without the file when none was selected; a look called off
                 // leaves what the pane came back with to the look after it.
                 if !Task.isCancelled, let pane, pane.viewerComingBack == saved {
                     pane.viewerComingBack = nil
-                    self?.viewersChanged()
+                    self?.viewersChanged(always: true)
                 }
                 return selected
+            }
+        }
+    }
+
+    /// Once the navigations asked for of the pane `pane` gives, and any asked for as they settle, have settled; at
+    /// once without any, for a pane gone, or for a task cancelled. The pane is looked up each time, not held while
+    /// waiting, so one let go of meanwhile ends the wait.
+    private static func navigationsSettled(in pane: () -> BrowserPane?) async {
+        while !Task.isCancelled, let navigating = pane().map({ $0.navigationsAsked > 0 || $0.isNavigating }), navigating
+        {
+            await settled { settle in
+                guard let pane = pane() else { return settle() }
+                pane.whenNavigationSettles(settle)
             }
         }
     }
@@ -1304,7 +1370,6 @@ extension MainWindowController {
     /// left, as one moved to the Trash leaves, the next file taking its place (`dropFromSelection`, `candidateLeft`).
     func viewersFollow(_ moves: [PathMove]) {
         for pane in panes {
-            guard viewerOfView(in: pane) != nil else { continue }
             let folder = pane.shownFolderPath
             let moves =
                 pane.searchRootPath != nil
@@ -1313,6 +1378,18 @@ extension MainWindowController {
                     move.from.parent != folder || move.to.parent == folder
                 }
             guard !moves.isEmpty else { continue }
+            // The file it came back on, not read yet (a tab in the background), is where it is now, read or edited as
+            // it was: the pane's folder moved with it keeps it (`BrowserPane.takePlace`).
+            if let back = pane.viewerComingBack?.path {
+                pane.viewerComingBack?.path = ExplorerTabs.followMovedPath(back, moves)
+            }
+            guard viewerOfView(in: pane) != nil else { continue }
+            if let once = pane.viewer?.editingWhenShown {
+                pane.viewer?.editingWhenShown = (ExplorerTabs.followMovedPath(once.path, moves), once.editing)
+            }
+            if let once = pane.viewer?.previewWhenShown {
+                pane.viewer?.previewWhenShown = (ExplorerTabs.followMovedPath(once.path, moves), once.preview)
+            }
             pane.viewer?.follow(moves)
             let selection = pane.content.selection
             var next = selection
