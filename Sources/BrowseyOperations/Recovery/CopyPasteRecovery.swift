@@ -461,7 +461,7 @@ private func setAsideMovingCopy(
         return .unreachable(error: describeCopyPasteError(error))
     }
     if !source.exists && !folderIsThere(fileSystem, sourcePath)
-        && sourceDiskMayBeAway(sourcePath, fileSystem)
+        && sourceDiskMayBeAway(sourcePath, { try fileSystem.lstat($0) })
     {
         // Its source's disk isn't connected yet: nothing is touched until it is.
         return .unreachable(error: diskNotConnected(sourcePath))
@@ -502,10 +502,16 @@ private func setAsideMovingCopy(
 /// Whether the folder a source was in may be on a disk that isn't connected, rather than gone from one that is: only
 /// for a path on a disk under /Volumes whose own folder there is missing. Anywhere else (the startup disk, a disk that
 /// is mounted) the folder was taken away, and a copy waiting for it would wait, unseen, for good.
-private func sourceDiskMayBeAway(_ path: DiskPath, _ fileSystem: some IdentityFileSystem) -> Bool {
-    let parts = path.string.split(separator: "/", omittingEmptySubsequences: true)
-    guard parts.count >= 3, parts[0] == "Volumes" else { return false }
-    return (try? fileSystem.lstat("/Volumes/\(parts[1])")) == nil
+func sourceDiskMayBeAway(_ path: DiskPath, _ lstat: (DiskPath) throws -> WriteServiceStats) -> Bool {
+    // The disk's own folder, its path cut at each slash's byte: a disk whose name starts with a combining mark is
+    // still a folder of /Volumes, where cutting by `Character` glues the mark to the slash before it.
+    let volumes: DiskPath = "/Volumes"
+    // A damaged entry's path may be empty or relative, which has no top to stop at.
+    guard path.isAbsolute else { return false }
+    var disk = path
+    while !disk.isRoot, disk.parent != volumes { disk = disk.parent }
+    guard disk.parent == volumes, path.isInside(disk) else { return false }
+    return (try? lstat(disk)) == nil
 }
 
 private func folderIsThere(_ fileSystem: some IdentityFileSystem, _ path: DiskPath) -> Bool {

@@ -46,6 +46,31 @@ struct FolderGoneRecoveryTests {
         #expect(!folderIsGoneForGood(unreadable, DiskPath(hidden), disk: "stick-2", disk))
     }
 
+    // A source whose disk's folder under /Volumes is missing may be on a disk that isn't connected, whatever the
+    // disk's name starts with: a combining mark too, which cutting the path by `Character` glued to the slash.
+    @Test(arguments: ["Stick", "\u{301}Stick", "e\u{301}"])
+    func aSourceOnADiskMissingFromVolumesMayBeAway(name: String) {
+        let source = DiskPath("/Volumes/\(name)/Photos/a.txt")
+        let disk = DiskPath("/Volumes/\(name)")
+        func folders(_ there: Set<DiskPath>) -> (DiskPath) throws -> WriteServiceStats {
+            { path in
+                guard there.contains(path) else { throw OperationError("gone: \(path)", code: .errno(ENOENT)) }
+                return WriteServiceStats(type: .directory, ino: 1, dev: 1)
+            }
+        }
+        #expect(sourceDiskMayBeAway(source, folders(["/", "/Volumes"])), "\(source.debugDescription)")
+        #expect(!sourceDiskMayBeAway(source, folders(["/", "/Volumes", disk])))
+        // The disk's own folder, and anywhere off /Volumes, is no source on a disk.
+        #expect(!sourceDiskMayBeAway(disk, folders(["/", "/Volumes"])))
+        #expect(!sourceDiskMayBeAway(DiskPath("/Users/\(name)/a.txt"), folders(["/"])))
+    }
+
+    // A path a damaged journal gives, empty or relative, is no source on a disk, and is answered at once.
+    @Test(.timeLimit(.minutes(1)), arguments: ["", "Volumes/Stick/a.txt", "a.txt"])
+    func aPathWithNoTopIsNoSourceOnADisk(path: String) {
+        #expect(!sourceDiskMayBeAway(DiskPath(path)) { _ in throw OperationError("gone", code: .errno(ENOENT)) })
+    }
+
     @Test func theAppsJournalWritesEachEntrysDiskAndKeepsItWhenTheEntryIsAddedAgain() throws {
         try withTemporaryDirectory(prefix: "journal-disk") { root in
             let path = root.path + "/journal.json"
